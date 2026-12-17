@@ -57,6 +57,43 @@ jobs:
       - run: test -z "$(git status --porcelain -- packages/server/migrations)"
       - run: pnpm --filter @rollisle/server db:migrate
       - run: pnpm --filter @rollisle/server test:db
+  recovery:
+    # Stage B gate (#65, D81): the real server is killed with SIGKILL mid-auction, mid-debt and mid-trade, then restores.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: rollisle_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/rollisle_test
+      # A server with a database needs a stable guest-token secret (#69); this one signs only throwaway CI guests.
+      BETTER_AUTH_SECRET: ci-only-not-a-secret-0123456789abcdef
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @rollisle/server db:migrate
+      - run: pnpm --filter @rollisle/server test:kill9
+      # #64: the grey client in two tabs across a kill -9 of the server.
+      - run: pnpm --filter @rollisle/client exec playwright install --with-deps chromium
+      - run: pnpm --filter @rollisle/client e2e:restart
+        env:
+          CI: 'true'
   e2e:
     # Client end to end (#46): Playwright drives the grey client against a real game server.
     runs-on: ubuntu-latest
