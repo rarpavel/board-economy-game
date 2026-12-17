@@ -9,7 +9,11 @@ import type { Breadcrumb, ErrorEvent, NodeOptions } from '@sentry/node';
 
 /** The ops events alerts listen for (#74 decision 4). */
 export type OpsEvent =
-  'match.abandoned' | 'storage.paused' | 'journal.conflict' | 'retention.failed';
+  | 'match.abandoned'
+  | 'storage.paused'
+  | 'journal.conflict'
+  | 'retention.failed'
+  | 'retention.blocked';
 
 /** Keys whose values never leave the server, wherever they sit in extra, contexts or breadcrumb data. */
 const SECRET_KEYS =

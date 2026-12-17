@@ -148,6 +148,8 @@ export async function runRetention(
         console.warn(
           `retention: ${o.blocked} finished matches past 30 days wait for their summary`,
         );
+        // Decision 3: the meta job writes the summary; one that failed or never ran needs an operator.
+        reportOps('retention.blocked');
       }
     }
   } finally {
