@@ -10,7 +10,10 @@ import { BoardCanvas } from '../board/BoardCanvas.tsx';
 import { BoardView } from '../board/boardView.ts';
 import { jailCell, playerOfSeat, tokenPositions, type State } from '../board/model.ts';
 import { EventQueue, type PlayedEvent } from '../events/eventQueue.ts';
+import { formatAmount } from '../i18n/i18n.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
 import { ActionBar } from '../match/ActionBar.tsx';
+import { AuctionCard } from '../match/AuctionCard.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
 import type { RoomSession } from '../net/session.ts';
 
@@ -25,8 +28,16 @@ export interface MatchScreenProps {
   readonly send: (action: ClientIntent) => void;
 }
 
+/** How long a result toast stays up. */
+const TOAST_MS = 3000;
+
 export function MatchScreen({ session, feed, send }: MatchScreenProps) {
+  const { t, locale } = useI18n();
   const [view, setView] = useState<BoardView | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  /** Translator for queue callbacks, which live longer than one render. */
+  const text = useRef({ t, locale });
+  text.current = { t, locale };
   const config = session.welcome?.config ?? null;
   const state = session.state;
   /** Latest server state, read by queue callbacks. */
@@ -60,6 +71,17 @@ export function MatchScreen({ session, feed, send }: MatchScreenProps) {
       } else if (e.type === 'JAILED') {
         positions.current.set(playerOfSeat(e.payload.seat), jailCell(config));
         view.placeTokens(positions.current);
+      } else if (e.type === 'AUCTION_CLOSED') {
+        const { t: tr, locale: loc } = text.current;
+        const { winner, amount } = e.payload;
+        setToast(
+          winner === null
+            ? tr('ui.auction.unsold')
+            : tr('ui.auction.sold', {
+                nick: String(playerOfSeat(winner)),
+                amount: formatAmount(loc, amount),
+              }),
+        );
       }
     };
     const q = new EventQueue({ onPlay: play, onJump: settle, onIdle: settle });
@@ -89,11 +111,21 @@ export function MatchScreen({ session, feed, send }: MatchScreenProps) {
     }
   }, [view, state]);
 
+  useEffect(() => {
+    if (toast === null) return;
+    const id = window.setTimeout(() => setToast(null), TOAST_MS);
+    return () => window.clearTimeout(id);
+  }, [toast]);
+
   return (
     <main className="screen match">
       {state !== null && <PlayerPanel state={state} you={session.welcome?.seat ?? null} />}
       <BoardCanvas onReady={onReady} />
+      <AuctionCard session={session} send={send} />
       <ActionBar session={session} send={send} />
+      <p className="toast" role="status" data-testid="toast">
+        {toast}
+      </p>
       <p
         className="debug"
         data-testid="match"

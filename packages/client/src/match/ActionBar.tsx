@@ -88,9 +88,11 @@ export function ActionBar({ session, send }: ActionBarProps) {
 
   return (
     <section className="action-bar" aria-live="polite" data-testid="action-bar">
-      {deadline !== undefined && offer.kind !== 'otherTurn' && offer.kind !== 'waitRoles' && (
-        <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} />
-      )}
+      {deadline !== undefined &&
+        deadline.scope !== 'auction' &&
+        offer.kind !== 'otherTurn' &&
+        offer.kind !== 'waitRoles' &&
+        offer.kind !== 'none' && <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} />}
       {offer.kind === 'pickRole' &&
         offer.roles.map((role) => (
           <button
