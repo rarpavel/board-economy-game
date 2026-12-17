@@ -66,6 +66,12 @@ export interface MediumParams {
    */
   readonly noSaleToLeader: boolean;
   readonly noSaleToGroupOwner: boolean;
+  /**
+   * Issue #163: when it gives a group piece for cash alone (a swap, object for object, is always fine; D96 in a duel).
+   * `parityWithHumans`: at a table with humans only while it holds more full groups than the buyer (the sale must
+   * not hand the buyer more groups than it has); bot-only tables as before. `parity` always so, `always` never limits.
+   */
+  readonly groupCashSale: 'always' | 'parity' | 'parityWithHumans';
   /** Offers trades to human seats first (the intermediate bot does not). */
   readonly offersToHumans: boolean;
   /** Pays the jail fine up to this round when the buy reserve stays. */
@@ -87,6 +93,7 @@ export const MEDIUM_DEFAULTS: MediumParams = {
   sellPriceBp: 14500,
   noSaleToLeader: false,
   noSaleToGroupOwner: false,
+  groupCashSale: 'parityWithHumans',
   offersToHumans: true,
   jailPayUntilRound: 10,
   cardReserve: 300,
@@ -226,6 +233,7 @@ export function tradeIsProfitable(input: BotInput, offerId: number, p: MediumPar
       // D96: a group piece goes only to a buyer that holds the other two; in a duel only object for object.
       const swap = o.give.cells.length > 0;
       if (countInGroup(view, config, g, other) !== 2 || (activeSeats <= 2 && !swap)) return false;
+      if (!swap && !cashSaleAllowed(input, other, p)) return false;
       if (p.noSaleToLeader && isLeader(input, other)) return false;
       if (p.noSaleToGroupOwner && GROUP_IDS.some((x) => fullGroup(view, config, x, other)))
         return false;
@@ -241,6 +249,25 @@ export function tradeIsProfitable(input: BotInput, offerId: number, p: MediumPar
     if (m) received -= m.principal + bpCeil(nominal(config, c), config.mortgagedTakeFeeBp);
   }
   return received > 0 && received >= required;
+}
+
+/**
+ * Issue #163: may it complete `buyer`'s group for cash? Sim (exploiter as a human, 40 min): a seat that never sells
+ * won 48 / 36 / 25% on 3 / 4 / 5 players with free cash sales, 38 / 25 / 20% with `parityWithHumans`.
+ */
+function cashSaleAllowed(input: BotInput, buyer: SeatId, p: MediumParams): boolean {
+  const { view, config, seat } = input;
+  const groups = (q: SeatId): number =>
+    GROUP_IDS.filter((g) => fullGroup(view, config, g, q)).length;
+  switch (p.groupCashSale) {
+    case 'always':
+      return true;
+    case 'parityWithHumans':
+      if (input.table.humans.length === 0) return true;
+      return groups(seat) > groups(buyer);
+    case 'parity':
+      return groups(seat) > groups(buyer);
+  }
 }
 
 /** The seat has the highest capital among active seats (spec §10 capital). */
