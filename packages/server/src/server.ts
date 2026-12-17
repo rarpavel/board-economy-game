@@ -20,6 +20,12 @@ import {
 } from './accounts/account-http.ts';
 import type { Db } from './db/client.ts';
 import {
+  handleLinkEmail,
+  handleLinkEmailVerify,
+  LINK_EMAIL_PATH,
+  LINK_EMAIL_VERIFY_PATH,
+} from './accounts/link-email.ts';
+import {
   handleSessionClaim,
   handleSessionTransfer,
   SESSION_CLAIM_PATH,
@@ -40,6 +46,8 @@ export interface GameServerOptions {
   readonly limits?: RateLimitStore | null;
   /** #109: the database the account deletion runs its registry on; null = Better Auth in memory only. */
   readonly db?: Db | null;
+  /** #109: an email sender is configured, so the link-email routes answer (else 404). */
+  readonly emailLogin?: boolean;
 }
 
 export function createGameServer(options: GameServerOptions = {}): Server {
@@ -65,7 +73,14 @@ export function createGameServer(options: GameServerOptions = {}): Server {
     gracefullyShutdown: false,
     ...(auth === null
       ? {}
-      : { express: mountAuth(auth, options.limits ?? null, options.db ?? null) }),
+      : {
+          express: mountAuth(
+            auth,
+            options.limits ?? null,
+            options.db ?? null,
+            options.emailLogin ?? false,
+          ),
+        }),
   });
   // `join('match', { code })` finds the waiting room whose metadata holds this code (D86).
   server.define(MATCH_ROOM, MatchRoom).filterBy(['code']);
@@ -73,7 +88,12 @@ export function createGameServer(options: GameServerOptions = {}): Server {
 }
 
 /** Routes `/api/auth/*` to Better Auth (spec #69 §3) and the profile API that uses its sessions (#97). A path route, so `/` stays Colyseus's (the healthcheck). */
-function mountAuth(auth: GameAuth, limits: RateLimitStore | null, db: Db | null) {
+function mountAuth(
+  auth: GameAuth,
+  limits: RateLimitStore | null,
+  db: Db | null,
+  emailLogin: boolean,
+) {
   const handler = toNodeHandler(auth);
   const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
   return (app: {
@@ -115,6 +135,13 @@ function mountAuth(auth: GameAuth, limits: RateLimitStore | null, db: Db | null)
     });
     app.all(new RegExp(`^${PROFILE_TIME_ZONE_PATH}$`), (req, res) => {
       void handleTimeZone(auth, req, res);
+    });
+    // #109 part 2: link an email address to the guest (or find that it has an account: the merge path).
+    app.all(new RegExp(`^${LINK_EMAIL_PATH}$`), (req, res) => {
+      void handleLinkEmail(auth, limits, emailLogin, req, res);
+    });
+    app.all(new RegExp(`^${LINK_EMAIL_VERIFY_PATH}$`), (req, res) => {
+      void handleLinkEmailVerify(auth, emailLogin, req, res);
     });
   };
 }

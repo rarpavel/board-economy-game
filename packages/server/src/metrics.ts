@@ -108,4 +108,5 @@ export type RateLimitedWhat =
   | 'codeMiss'
   | 'signup'
   | 'nick'
-  | 'sessionClaim';
+  | 'sessionClaim'
+  | 'otp';

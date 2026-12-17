@@ -71,6 +71,13 @@
       "when": 1797549420584,
       "tag": "0009_user_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797550077148,
+      "tag": "0010_account_link",
+      "breakpoints": true
     }
   ]
 }

@@ -58,3 +58,11 @@ Live linking needs accounts only Pasha can create: Google Cloud OAuth client (co
 
 ## Depends on
 #69, #94 (sign-in screen hook), #100 (event pipeline).
+
+## Implementation notes (part 2: decisions 1–4, server)
+- Part 1 (decisions 5–6) is PR 265. Part 2 is the server side of decisions 1–4; the client (decision 7) and the `account_linked` event (decision 8, needs #100) come in a later PR.
+- Sign-up through every login is off (`disableSignUp` on each provider and on email OTP). A login is created only by linking it to a signed-in guest, so «new login → the guest becomes the account» always keeps the user id. Signing in with a login reaches an existing account only, and with a guest token that is the merge path.
+- Email: a guest links an address through `POST /api/account/link-email` and `/verify` (accounts/link-email.ts), which call Better Auth's change-email routes from the server; an address that has an account gets a sign-in code instead, and `verify` answers `accountExists` only for a valid code. The email plugin exists only when a sender is configured (none in production until #209); local play and e2e log the code.
+- Linking a provider sets `is_anonymous = false` and `linked_at` in the `account.create` hook; the nick stays.
+- Merge (accounts/merge.ts `MERGE_STEPS`, run by the anonymous plugin's `onLinkAccount` in one transaction with the guest's deletion): seats and results repointed, ledger merged, guest XP added only while `guest_merges = 0` (level and stars recomputed), finished matches summed, `minor_until` = the later date, `guest_merges` +1; the account keeps nick, time zone, bot ladder. `first_game_at` and `analytics_consent_at` do not exist yet; their owners (#95, #100) add steps. `user_ledger` (#96): union of done, larger shown.
+- OTP: 6 digits, 10 min, 5 attempts, stored hashed; 5 sends per hour per address and 20 per IP (#70 store).
