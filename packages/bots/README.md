@@ -4,6 +4,7 @@ Bot players (spec v9 §12) and the simulation harness for calibration (D214, D24
 
 - `Bot.decide(BotInput) → ClientIntent`: a bot sees its seat's projection, the config, the decision's legal options and an `isLegal` check; randomness is injected. The room fills seq, seat, dice and spare like for a human.
 - Room side (`legal.ts`): `pendingDecisions`, `legalOptions`, `isLegal`, `toAction`; legality is the engine's `reduce`.
+- Ladder (#97): `nextLadder(state, place, players)` and `effectiveBotLevel(level, lock)`, pure; the server stores the state per user and calls them when a solo match with bots ends.
 - Levels: `createEasyBot`, `createIntermediateBot`, `createMediumBot` (parameters exported for calibration). `sim/exploiter.ts` (never sells) and `sim/newbie.ts` (newcomer stand-in after the reference persona, used to calibrate «Перша гра» to D133) are benchmark players only; `simulate` seats both as humans, so the bots apply their human-table rules (issue #163).
 
 ## Simulation harness
