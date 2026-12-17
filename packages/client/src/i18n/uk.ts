@@ -107,6 +107,8 @@ export const uk = {
   'ui.auction.stillIn': 'ще в грі',
   'ui.auction.sold': 'Продано: {nick} · {amount}',
   'ui.auction.unsold': "Ставок немає, об'єкт вільний",
+  'ui.auction.soldBonus': 'Продано за {amount} + бонус {bonus}',
+  'ui.auction.late': 'Ставка не встигла',
 
   // texts-v1 §4.10 Ролі: назва
   'role.builder.name': 'Будівельник',

@@ -48,13 +48,30 @@ function AuctionView({ session, state, config, auction, send }: ViewProps) {
   const { t, locale } = useI18n();
   const me = session.welcome?.seat ?? null;
   const cash = state.seats.find((s) => s.seat === me)?.cash ?? 0;
-  const role = auctionRole(auction, config, me, cash);
+  /**
+   * Only the auctioneer gets `passed` in the projection, so the card remembers its own pass: a pass is final and is
+   * rejected only when the seat had passed already (or the auction closed, which unmounts the card).
+   */
+  const [passed, setPassed] = useState(false);
+  const role = passed ? ({ kind: 'passed' } as const) : auctionRole(auction, config, me, cash);
   const high = auction.high;
   const [sentAt, setSentAt] = useState<number | null>(null);
+  const [lastBid, setLastBid] = useState<number | null>(null);
+  const [late, setLate] = useState(false);
   const [guardFrom, setGuardFrom] = useState(() => performance.now());
   const [timersAt, setTimersAt] = useState(() => performance.now());
 
   useEffect(() => setSentAt(null), [state.seq, session.lastRejection]);
+  // «Ставка не встигла» (§6.5): the room rejected this card's last bid, e.g. it was outbid or the time ran out.
+  useEffect(() => {
+    if (session.lastRejection !== null && lastBid !== null) setLate(true);
+    setLastBid(null);
+  }, [session.lastRejection]);
+  useEffect(() => {
+    if (!late) return;
+    const id = window.setTimeout(() => setLate(false), 3000);
+    return () => window.clearTimeout(id);
+  }, [late]);
   useEffect(() => setGuardFrom(performance.now()), [high?.bid, high?.seat]);
   useEffect(() => setTimersAt(performance.now()), [session.timers]);
 
@@ -84,14 +101,15 @@ function AuctionView({ session, state, config, auction, send }: ViewProps) {
           {t('ui.auction.cap', { amount: amount(auction.maxBid) })} · {t('ui.auction.ownerOut')}
         </p>
       )}
-      <p className="auction-high" aria-live="polite" data-testid="auction-high">
-        {high === null
-          ? '—'
-          : t('ui.auction.high', {
-              amount: amount(high.bid),
-              nick: String(playerOfSeat(high.seat)),
-            })}
-      </p>
+      {high !== null && (
+        <p className="auction-high" aria-live="polite" data-testid="auction-high">
+          {t('ui.auction.high', {
+            amount: amount(high.bid),
+            nick: String(playerOfSeat(high.seat)),
+          })}
+        </p>
+      )}
+      {late && <p className="hint">{t('ui.auction.late')}</p>}
       {bidders !== null && (
         <ul className="auction-bidders" data-testid="auction-bidders">
           {bidders.map((s) => (
@@ -134,7 +152,8 @@ function AuctionView({ session, state, config, auction, send }: ViewProps) {
             className="secondary far"
             aria-disabled={busy}
             onClick={() => {
-              if (performance.now() - guardFrom < PASS_GUARD_MS) return;
+              if (busy || performance.now() - guardFrom < PASS_GUARD_MS) return;
+              setPassed(true);
               act({ type: 'AUCTION_PASS' });
             }}
           >

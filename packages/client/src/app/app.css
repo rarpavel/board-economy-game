@@ -267,6 +267,9 @@ dialog::backdrop {
   gap: var(--space-2);
 }
 .auction-row .far {
+  /* «Пас» ≥48 pt (#52, D172). */
+  min-width: 48px;
+  min-height: 48px;
   margin-left: auto;
 }
 .toast:empty {

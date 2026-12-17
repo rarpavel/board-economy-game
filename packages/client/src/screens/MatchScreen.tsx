@@ -38,6 +38,10 @@ export function MatchScreen({ session, feed, send }: MatchScreenProps) {
   /** Translator for queue callbacks, which live longer than one render. */
   const text = useRef({ t, locale });
   text.current = { t, locale };
+  const seatRef = useRef<number | null>(null);
+  seatRef.current = session.welcome?.seat ?? null;
+  /** Bank bonus of «Торги на площі» paid to this seat, waiting for its AUCTION_CLOSED. */
+  const bonus = useRef<number | null>(null);
   const config = session.welcome?.config ?? null;
   const state = session.state;
   /** Latest server state, read by queue callbacks. */
@@ -71,16 +75,26 @@ export function MatchScreen({ session, feed, send }: MatchScreenProps) {
       } else if (e.type === 'JAILED') {
         positions.current.set(playerOfSeat(e.payload.seat), jailCell(config));
         view.placeTokens(positions.current);
+      } else if (e.type === 'MONEY' && e.payload.cause === 'auctionBonus') {
+        // «Торги на площі»: the bank bonus to the seller comes just before AUCTION_CLOSED.
+        bonus.current = e.payload.to === seatRef.current ? e.payload.amount : null;
       } else if (e.type === 'AUCTION_CLOSED') {
         const { t: tr, locale: loc } = text.current;
         const { winner, amount } = e.payload;
+        const sellerBonus = bonus.current;
+        bonus.current = null;
         setToast(
           winner === null
             ? tr('ui.auction.unsold')
-            : tr('ui.auction.sold', {
-                nick: String(playerOfSeat(winner)),
-                amount: formatAmount(loc, amount),
-              }),
+            : sellerBonus !== null
+              ? tr('ui.auction.soldBonus', {
+                  amount: formatAmount(loc, amount),
+                  bonus: formatAmount(loc, sellerBonus),
+                })
+              : tr('ui.auction.sold', {
+                  nick: String(playerOfSeat(winner)),
+                  amount: formatAmount(loc, amount),
+                }),
         );
       }
     };
