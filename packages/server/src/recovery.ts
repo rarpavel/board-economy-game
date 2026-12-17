@@ -3,6 +3,7 @@
  * machine owns (or whose owner let the lease run out) is claimed, loaded and rebuilt as a room under its own id.
  * While running, the machine renews its leases; on SIGTERM it saves and hands over every match, then exits.
  */
+import { reportOps } from './observability/sentry.ts';
 import { metrics } from './metrics.ts';
 import { matchMaker, type Server } from '@colyseus/core';
 import { ENGINE_VERSION } from '@rollisle/engine';
@@ -79,6 +80,7 @@ export async function restoreMatch(
       );
       await finishMatch(db, id, machineId, 'abandoned', new Date(now()));
       metrics.matchesFinished.inc('abandoned');
+      reportOps('match.abandoned');
       return 'abandoned';
     }
     pendingRestores.set(id, rec);
@@ -92,6 +94,7 @@ export async function restoreMatch(
       console.error(`match ${id}: abandon after failed restore failed`, (err as Error).message),
     );
     metrics.matchesFinished.inc('abandoned');
+    reportOps('match.abandoned');
     return 'failed';
   }
 }
