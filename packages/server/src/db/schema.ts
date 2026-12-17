@@ -6,6 +6,7 @@
  */
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   index,
   integer,
   jsonb,
@@ -119,4 +120,76 @@ export const rateLimits = pgTable('rate_limits', {
   key: text('key').primaryKey(),
   count: integer('count').notNull(),
   windowStart: at('window_start').notNull(),
+});
+
+export const META_JOB_STATUSES = ['pending', 'done', 'failed'] as const;
+
+/** `meta_jobs.context`: `finishedBefore[seat]` = `users.finished_matches` of the seat's user before this match. */
+export interface MetaJobContext {
+  readonly finishedBefore: Readonly<Record<string, number>>;
+}
+export type MetaJobStatus = (typeof META_JOB_STATUSES)[number];
+
+/**
+ * One meta step per finished match (#111 decision 1): written in the transaction that finishes the match, run by
+ * the meta worker. `context` holds what is only true at that moment (`finishedBefore` per seat, before the
+ * `users.finished_matches` increment).
+ */
+export const metaJobs = pgTable(
+  'meta_jobs',
+  {
+    matchId: uuid('match_id')
+      .primaryKey()
+      .references(() => matches.id, { onDelete: 'cascade' }),
+    status: text('status').$type<MetaJobStatus>().notNull().default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    runAfter: at('run_after').notNull().defaultNow(),
+    lastError: text('last_error'),
+    context: jsonb('context').$type<MetaJobContext>().notNull(),
+    createdAt: at('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('meta_jobs_pending')
+      .on(t.runAfter)
+      .where(sql`${t.status} = 'pending'`),
+  ],
+);
+
+/**
+ * The summary of a match per seat (#111 decisions 2, 5, 8): kept after the journal is deleted (#122, D93). Written
+ * once per (match, seat): the primary key makes the meta step idempotent.
+ */
+export const matchResults = pgTable(
+  'match_results',
+  {
+    matchId: uuid('match_id')
+      .notNull()
+      .references(() => matches.id, { onDelete: 'cascade' }),
+    seat: smallint('seat').notNull(),
+    /** Null for bots, and after an account is deleted (#109, D90). */
+    userId: text('user_id'),
+    place: smallint('place').notNull(),
+    xp: integer('xp').notNull(),
+    xpBreakdown: jsonb('xp_breakdown').notNull(),
+    countedWin: boolean('counted_win').notNull(),
+    countedProgress: boolean('counted_progress').notNull(),
+    leagueEligible: boolean('league_eligible').notNull(),
+    /** MatchFacts seat entry (integers only). */
+    facts: jsonb('facts').notNull(),
+    createdAt: at('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.matchId, t.seat] }),
+    index('match_results_user').on(t.userId, t.createdAt),
+  ],
+);
+
+/** XP and level per user (#111 decision 8; M5: XP keeps growing after level 30, `track_id` for seasons, D77). */
+export const userProgress = pgTable('user_progress', {
+  userId: text('user_id').primaryKey(),
+  xpTotal: integer('xp_total').notNull().default(0),
+  level: smallint('level').notNull().default(1),
+  stars: integer('stars').notNull().default(0),
+  trackId: text('track_id'),
+  updatedAt: at('updated_at').notNull().defaultNow(),
 });

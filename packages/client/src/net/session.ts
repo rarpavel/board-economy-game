@@ -25,6 +25,12 @@ export interface RoomSession {
   readonly soloPaused: boolean;
   /** «Без таймерів» asked «Продовжити?» (#68); an action, `resumed` or the answer clears it. */
   readonly stillThere: boolean;
+  /** The newest rematch count on the results screen (#93 decision 4); null until someone votes. */
+  readonly rematch: Msg<'rematch'> | null;
+  /** C14 / D243: the other human left early; the card «Грати далі» shows until the player closes it. */
+  readonly playOn: Msg<'playOnOffer'> | null;
+  /** The waiting room had a newcomer (D132): the role pick marks the «Проста» roles (Р6-К7). Not known after a rejoin. */
+  readonly newcomerRoom: boolean;
 }
 
 export function emptySession(matchId: string): RoomSession {
@@ -41,6 +47,9 @@ export function emptySession(matchId: string): RoomSession {
     storagePaused: false,
     soloPaused: false,
     stillThere: false,
+    rematch: null,
+    playOn: null,
+    newcomerRoom: false,
   };
 }
 
@@ -50,7 +59,12 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
     case 'joined':
       return msg.matchId === s.matchId ? { ...s, slot: msg.slot } : s;
     case 'lobby':
-      return { ...s, slot: msg.you, lobby: msg };
+      return {
+        ...s,
+        slot: msg.you,
+        lobby: msg,
+        newcomerRoom: msg.members.some((m) => m.newcomer === true),
+      };
     case 'welcome':
       // A new welcome (rejoin) starts from the room's current picture; a pause is sent again if it still holds.
       return msg.matchId === s.matchId
@@ -94,9 +108,12 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       // Events feed the animation queue (#50); acceptance matters to the action sender (#51+).
       return s;
     case 'rematch':
-    case 'rematchRoom':
+      return { ...s, rematch: msg };
     case 'playOnOffer':
-      // Results screen and the C14 card (#93) take these up; the room session itself does not change.
+      // Sent again on a rejoin: the same offer, still open.
+      return { ...s, playOn: msg };
+    case 'rematchRoom':
+      // The app follows it into the new room (#93); this room's view does not change.
       return s;
   }
 }
@@ -104,6 +121,11 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
 /** The player answered «Продовжити?» (#68): the card goes; a solo pause holds until the room's `resumed`. */
 export function answeredStillThere(s: RoomSession): RoomSession {
   return s.stillThere ? { ...s, stillThere: false } : s;
+}
+
+/** «Грати далі» on the C14 card (D243): the card goes; the substitute bot already holds the other seat. */
+export function dismissedPlayOn(s: RoomSession): RoomSession {
+  return s.playOn === null ? s : { ...s, playOn: null };
 }
 
 export type SessionPhase = 'connecting' | 'lobby' | 'match';

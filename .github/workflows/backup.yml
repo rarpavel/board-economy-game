@@ -1,0 +1,95 @@
+name: Backup
+# Daily pg_dump of the Neon database to Cloudflare R2, age-encrypted (#75, docs/ops/backups.md). Pull requests that
+# change the backup path run the whole round trip against a scratch Postgres (scripts/backup-roundtrip.sh). Until
+# the Neon and R2 secrets exist (#71) the scheduled run is that dry run too.
+on:
+  schedule:
+    - cron: '15 3 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/backup.sh'
+      - 'scripts/restore-test.sh'
+      - 'scripts/backup-roundtrip.sh'
+      - 'scripts/ops-alert.sh'
+      - 'packages/server/scripts/**'
+      - 'packages/server/src/ops/**'
+      - '.github/workflows/backup.yml'
+      - '.github/workflows/restore-test.yml'
+concurrency:
+  group: backup-${{ github.ref }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+env:
+  # Client major = Neon's server major; backup.sh refuses a mismatch.
+  PG_MAJOR: '17'
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: rollisle_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: PostgreSQL client and age
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common age
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq "postgresql-client-$PG_MAJOR"
+      - name: Backup
+        env:
+          DATABASE_URL_BACKUP: ${{ secrets.DATABASE_URL_BACKUP }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BACKUP_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "pull_request" ] && [ -n "$DATABASE_URL_BACKUP" ] && [ -n "$R2_ACCOUNT_ID" ] \
+            && [ -n "$R2_BUCKET" ] && [ -n "$AWS_ACCESS_KEY_ID" ]; then
+            bash scripts/backup.sh
+          else
+            if [ "$EVENT" != "pull_request" ]; then
+              # Once the setup is done (the public key is committed), a missing secret is an outage, not a dry run.
+              if [ -s ops/backup-recipient.txt ]; then
+                echo "::error::backup secrets are missing (docs/ops/backups.md, one-time setup)"; exit 1
+              fi
+              echo "::notice::Neon/R2 backup secrets are not set (#71): dry run only"
+            fi
+            PGPASSWORD=postgres psql -h localhost -U postgres -XAtc 'create database rollisle_restore'
+            SOURCE_DATABASE_URL=postgres://postgres:postgres@localhost:5432/rollisle_test \
+              RESTORE_DATABASE_URL=postgres://postgres:postgres@localhost:5432/rollisle_restore \
+              bash scripts/backup-roundtrip.sh
+          fi
+      - name: Alert
+        if: failure() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          bash scripts/ops-alert.sh "Daily backup failed" "The daily database backup failed: $RUN (docs/ops/backups.md)."

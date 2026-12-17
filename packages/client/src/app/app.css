@@ -667,3 +667,154 @@ dialog::backdrop {
   margin: 0;
   align-self: flex-start;
 }
+
+/* #93 hub (M01, M02): brand mark, then the two ways to play as cards. */
+.home .wordmark {
+  margin: 0;
+  font: 700 32px/1 var(--font-display);
+  color: var(--ink);
+}
+.play-option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.play-option h2,
+.play-option .meta {
+  margin: 0;
+}
+
+/* #93 hub header and Settings (UX v2 §4.4): rows of 56 px, «Назад» on the left. */
+.hub-head,
+.settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.settings-head {
+  justify-content: flex-start;
+}
+.settings-head h1 {
+  margin: 0;
+}
+.settings .settings-group {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.settings .settings-group > label,
+.settings .settings-group > .volume {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.play-option .tempo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+
+/* #93 role pick (M10): over the board, two character cards side by side. */
+.role-pick {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  overflow-y: auto;
+  background: var(--surface-0);
+}
+.role-pick header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.role-pick h2 {
+  margin: 0;
+  font: var(--text-title);
+}
+.role-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.role-pick .role-card {
+  max-width: none;
+  padding: var(--space-3);
+  border: 2px solid var(--line);
+}
+.role-pick .role-card strong {
+  font: var(--text-body-strong);
+}
+.role-pick .role-card .meta {
+  color: var(--ink-muted);
+  font: var(--text-caption);
+}
+
+/* #93 waiting room (R01): code card, seat rows with player colours, settings card, «Старт» at the bottom. */
+.room-code-card {
+  gap: var(--space-2);
+}
+.room-code-card h2 {
+  margin: 0;
+  color: var(--ink-muted);
+  font: var(--text-caption);
+}
+.room-code-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.waiting-room .seats {
+  padding-left: 0;
+  list-style: none;
+}
+.waiting-room .seats li {
+  min-height: 56px;
+  border-bottom: 1px solid var(--line);
+}
+.waiting-room .seats li[data-kind='bot'] .seat-name {
+  color: var(--ink-muted);
+}
+.waiting-room .seats .kick {
+  margin-left: auto;
+}
+.room-settings label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+.room-settings label.tempo {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--space-2);
+  align-items: center;
+}
+.room-settings label.tempo input {
+  grid-row: span 2;
+}
+.room-settings label.tempo span {
+  grid-column: 2;
+  color: var(--ink-muted);
+  font: var(--text-caption);
+}
+.room-settings select {
+  min-height: 44px;
+}
+.room-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: var(--space-2) 0;
+  background: var(--surface-0);
+}
+.room-actions .rl-cta {
+  flex: 1;
+}

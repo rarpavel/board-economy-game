@@ -95,6 +95,19 @@ export const uk = {
   'ui.hub.createRoom': 'Створити кімнату',
   'ui.hub.enterCode': 'Ввести код',
   'ui.hub.noConnection': "Немає зв'язку",
+  'ui.hub.howPlay': 'Як граємо?',
+  'ui.hub.vsBots': 'Проти ботів',
+  'ui.hub.vsBotsDesc': 'Соло, з ботами · можна без таймерів',
+  'ui.hub.bots': 'Ботів',
+  'ui.hub.startBots': 'Почати з ботами',
+  'ui.hub.withFriendsDesc': 'Створи кімнату або введи код',
+  'ui.hub.lastChoice': 'Останній вибір',
+  'ui.hub.quickLater': "Швидка гра з'явиться разом з публічним підбором гравців.",
+  'ui.settings.title': 'Налаштування',
+  'ui.settings.language': 'Мова',
+  'ui.settings.language.system': 'Як у системі',
+  'ui.settings.language.uk': 'Українська',
+  'ui.settings.language.en': 'English',
 
   // ux-spec-v2 §6.2 Кімната очікування (D86); «Вийти» з меню партії (§3), «Назад» як у картках texts-v1 §4.3
   'ui.room.code': 'Код кімнати',
@@ -344,6 +357,12 @@ export const uk = {
   'ui.results.holdings': 'Власність',
   'ui.results.levels': 'Рівні',
   'ui.results.rematch': 'Реванш',
+  'ui.results.rematchCount': '{ready} з {of} готові · 0:{sec}',
+  'ui.playOn.text': 'Суперник вийшов: дограй проти бота, щоб партія зарахувалась',
+  'ui.playOn.continue': 'Грати далі',
+  'ui.role.pick': 'Обери роль',
+  'ui.role.simple': 'Проста',
+  'ui.role.simpleTip': 'Працює сама, без рішень',
 
   // texts-v1 §4.10 Ролі: назва
   'role.builder.name': 'Будівельник',

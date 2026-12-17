@@ -6,7 +6,8 @@
 import { expect, test } from '@playwright/test';
 
 test('draft a trade: one holding a side, the 67% rule, then send', async ({ browser }) => {
-  test.setTimeout(150_000);
+  // A turn with «Запас» can run past two minutes before the host owns something (dice are the server's).
+  test.setTimeout(270_000);
   const errors: string[] = [];
   const page = await (await browser.newContext()).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
@@ -27,9 +28,13 @@ test('draft a trade: one holding a side, the 67% rule, then send', async ({ brow
   const pass = page.getByTestId('auction').getByRole('button', { name: 'Пас' });
   const draft = page.getByTestId('trade-draft');
   const giveSide = draft.getByRole('group', { name: 'Даєш' });
+  // An event card with a choice («Час додому» and the like) holds the turn until an option is taken.
+  const choice = page
+    .getByTestId('choice-card')
+    .locator('.choice-options button:not([aria-disabled=true])');
 
   let owns = false;
-  const deadline = Date.now() + 120_000;
+  const deadline = Date.now() + 240_000;
   while (Date.now() < deadline && !owns) {
     // Buttons can go away between two checks (the bot acts too), so a click that misses is just retried.
     const tap = (l: typeof buy): Promise<void> => l.click({ timeout: 1000 }).catch(() => undefined);
@@ -38,6 +43,8 @@ test('draft a trade: one holding a side, the 67% rule, then send', async ({ brow
       (await buy.getAttribute('aria-disabled', { timeout: 1000 }).catch(() => 'true')) !== 'true'
     ) {
       await tap(buy);
+    } else if (await choice.first().isVisible()) {
+      await tap(choice.first());
     } else if (await pass.isVisible()) {
       await tap(pass);
     } else if (await turnButton.first().isVisible()) {

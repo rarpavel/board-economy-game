@@ -12,6 +12,7 @@ kill_timeout = 60
 [env]
   NODE_ENV = 'production'
   PORT = '2567'
+  METRICS_PORT = '9091'
 
 [http_service]
   internal_port = 2567
@@ -33,6 +34,11 @@ kill_timeout = 60
     timeout = '5s'
     method = 'GET'
     path = '/healthz'
+
+# Fly scrapes Prometheus metrics (#74, docs/ops/README.md) over the private network; not routed publicly.
+[metrics]
+  port = 9091
+  path = '/metrics'
 
 [[vm]]
   size = 'shared-cpu-2x'

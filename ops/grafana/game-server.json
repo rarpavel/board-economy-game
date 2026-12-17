@@ -1,0 +1,88 @@
+{
+  "title": "Rollisle game server",
+  "uid": "rollisle-game-server",
+  "schemaVersion": 39,
+  "time": { "from": "now-6h", "to": "now" },
+  "templating": {
+    "list": [{ "name": "ds", "type": "datasource", "query": "prometheus", "label": "Prometheus" }]
+  },
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Matches and sockets",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "targets": [
+        { "expr": "sum(matches_active)", "legendFormat": "matches" },
+        { "expr": "sum(clients_connected)", "legendFormat": "sockets" },
+        { "expr": "sum by (phase) (rooms_active)", "legendFormat": "rooms {{phase}}" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Action latency p95 / p99 (s)",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(action_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p95"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum(rate(action_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p99"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Journal: write p95 (s), oldest unwritten (s), queue",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(journal_write_seconds_bucket[5m])) by (le))",
+          "legendFormat": "write p95"
+        },
+        { "expr": "max(journal_oldest_unwritten_seconds)", "legendFormat": "oldest unwritten" },
+        { "expr": "sum(journal_queue_depth)", "legendFormat": "queue" },
+        { "expr": "sum(storage_paused_matches)", "legendFormat": "paused matches" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Process: event-loop lag p99 (s), memory (bytes), CPU",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "targets": [
+        { "expr": "max(nodejs_eventloop_lag_p99_seconds)", "legendFormat": "lag p99" },
+        { "expr": "sum(process_resident_memory_bytes)", "legendFormat": "rss" },
+        { "expr": "sum(rate(process_cpu_seconds_total[5m]))", "legendFormat": "cpu" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Ends, reconnects, substitutes, rate limits (per 5 min)",
+      "gridPos": { "x": 0, "y": 16, "w": 24, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "targets": [
+        {
+          "expr": "sum by (how) (increase(matches_finished_total[5m]))",
+          "legendFormat": "finished {{how}}"
+        },
+        {
+          "expr": "sum by (kind) (increase(reconnects_total[5m]))",
+          "legendFormat": "reconnect {{kind}}"
+        },
+        {
+          "expr": "sum by (reason) (increase(substitutions_total[5m]))",
+          "legendFormat": "substitute {{reason}}"
+        },
+        {
+          "expr": "sum by (what) (increase(rate_limited_total[5m]))",
+          "legendFormat": "limited {{what}}"
+        }
+      ]
+    }
+  ]
+}
