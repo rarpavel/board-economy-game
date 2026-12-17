@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { ClientIntent } from '@rollisle/protocol';
+import type { SkinManifest } from '@rollisle/skins';
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -22,6 +23,9 @@ import {
 } from './manage.ts';
 import { bpPercent } from './roleText.ts';
 import { TimerRing } from './TimerRing.tsx';
+import { skinCellName } from './buyCard.ts';
+import { cellName } from './CardPanel.tsx';
+import { DecisionCard } from '../ui/index.ts';
 
 type Seat = State['seats'][number]['seat'];
 
@@ -29,11 +33,13 @@ export interface ManagePanelProps {
   readonly session: RoomSession;
   readonly send: (action: ClientIntent) => void;
   readonly onLeave: () => void;
+  /** Skin pack for cell names (#84); null until it loads. */
+  readonly skin?: SkinManifest | null;
 }
 
 type Open = 'none' | 'build' | 'property' | 'surrender' | 'leave';
 
-export function ManagePanel({ session, send, onLeave }: ManagePanelProps) {
+export function ManagePanel({ session, send, onLeave, skin = null }: ManagePanelProps) {
   const { t, locale } = useI18n();
   const state = session.state;
   const config = session.welcome?.config ?? null;
@@ -84,6 +90,8 @@ export function ManagePanel({ session, send, onLeave }: ManagePanelProps) {
   const ownDebt = debt !== null && debt.debtor === me ? debt : null;
   const debtDeadline = session.timers?.deadlines.find((d) => d.scope === 'debt');
   const canBankrupt = ownDebt !== null && liquidationValue(state, config, me) < ownDebt.amount;
+  const label = (cell: number, level: number): string =>
+    `${skinCellName(skin, cell, locale) ?? cellName(t, cell)} · ${'●'.repeat(level)}`;
   const blockText = (b: BuildBlock): string | null =>
     b.kind === 'mortgage'
       ? t('ui.build.mortgage')
@@ -136,16 +144,22 @@ export function ManagePanel({ session, send, onLeave }: ManagePanelProps) {
         </div>
       )}
 
-      {mine.fairDiscountThisTurn && (
-        <p className="hint" data-testid="fair">
-          {groups.length > 0
-            ? `${t('ui.fair.discount', {
-                'term.fair': t('term.fair'),
-                'rules.fairDiscount': bpPercent(locale, config.fairUpgradeDiscountBp),
-              })} · ${t('ui.fair.expires')}`
-            : t('ui.fair.fullSetsOnly', { 'term.fair': t('term.fair') })}
-        </p>
-      )}
+      {mine.fairDiscountThisTurn &&
+        (groups.length > 0 ? (
+          // E05: the fair is a decision card; «Будувати» opens the basket with the discount.
+          <DecisionCard
+            testId="fair"
+            title={t('ui.fair.discount', {
+              'term.fair': t('term.fair'),
+              'rules.fairDiscount': bpPercent(locale, config.fairUpgradeDiscountBp),
+            })}
+            meta={t('ui.fair.expires')}
+          />
+        ) : (
+          <p className="hint" data-testid="fair">
+            {t('ui.fair.fullSetsOnly', { 'term.fair': t('term.fair') })}
+          </p>
+        ))}
       <div className="manage-buttons">
         <button
           type="button"
@@ -178,9 +192,9 @@ export function ManagePanel({ session, send, onLeave }: ManagePanelProps) {
                 const block = r.block;
                 const text = block === null ? null : blockText(block);
                 return (
-                  <li key={r.cell}>
-                    <span>
-                      {r.cell} · {'●'.repeat(r.level)}
+                  <li key={r.cell} className="rl-row">
+                    <span className="grow">
+                      {label(r.cell, r.level)}
                       {'○'.repeat(3 - r.level)}
                     </span>
                     {block?.kind !== 'max' && (
@@ -244,7 +258,15 @@ export function ManagePanel({ session, send, onLeave }: ManagePanelProps) {
       )}
 
       {(open === 'property' || ownDebt !== null) && (
-        <PropertyList state={state} config={config} me={me} mode={mode} busy={busy} act={act} />
+        <PropertyList
+          state={state}
+          config={config}
+          me={me}
+          mode={mode}
+          busy={busy}
+          act={act}
+          label={label}
+        />
       )}
 
       <div className="match-menu">
@@ -289,10 +311,11 @@ interface PropertyListProps {
   readonly mode: ReturnType<typeof manageMode>;
   readonly busy: boolean;
   readonly act: (action: ClientIntent) => void;
+  readonly label: (cell: number, level: number) => string;
 }
 
 /** «Моє майно»: in one's own debt only mortgage and level sale (§4.8). */
-function PropertyList({ state, config, me, mode, busy, act }: PropertyListProps) {
+function PropertyList({ state, config, me, mode, busy, act, label }: PropertyListProps) {
   const { t, locale } = useI18n();
   const cash = state.seats.find((s) => s.seat === me)?.cash ?? 0;
   const amount = (n: number): string => formatAmount(locale, n);
@@ -300,10 +323,8 @@ function PropertyList({ state, config, me, mode, busy, act }: PropertyListProps)
   return (
     <ul className="property-list" data-testid="property">
       {holdings(state, config, me).map((h) => (
-        <li key={h.cell} data-cell={h.cell}>
-          <span>
-            {h.cell} · {'●'.repeat(h.level)}
-          </span>
+        <li key={h.cell} data-cell={h.cell} className="rl-row">
+          <span className="grow">{label(h.cell, h.level)}</span>
           {h.mortgage !== null && (
             <button
               type="button"
