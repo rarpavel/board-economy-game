@@ -191,6 +191,16 @@ export const uk = {
 
   // ux-spec-v2 §6.3–6.4: вибір ролі і контекстна кнопка ходу; «Кинути» = texts-v1 §4.2
   'ui.role.waiting': 'Чекаємо інших',
+  'ui.settings.motion': 'Анімації',
+  'ui.settings.motion.system': 'Як у системі',
+  'ui.settings.motion.normal': 'Звичайні',
+  'ui.settings.motion.fast': 'Швидкі',
+  'ui.settings.motion.reduced': 'Менше руху',
+  'ui.settings.motion.none': 'Без анімацій',
+  'ui.settings.economy': 'Режим економії',
+  'ui.settings.economy.auto': 'Авто',
+  'ui.settings.economy.on': 'Увімк',
+  'ui.settings.economy.off': 'Вимк',
   'ui.dice.sum': '{a} + {b} = {sum}',
   'ui.dice.double': '{a} + {b} = {sum} · Дубль!',
   'ui.turn.roll': 'Кинути',

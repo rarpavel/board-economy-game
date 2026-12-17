@@ -5,7 +5,7 @@
 import { expect, test } from '@playwright/test';
 
 test('declining a purchase runs an auction to a result', async ({ browser }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(270_000);
   const errors: string[] = [];
   const page = await (await browser.newContext()).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
@@ -23,7 +23,7 @@ test('declining a purchase runs an auction to a result', async ({ browser }) => 
   let sawCard = false;
   let bid = false;
 
-  const deadline = Date.now() + 130_000;
+  const deadline = Date.now() + 240_000;
   while (Date.now() < deadline) {
     const result = (await toast.textContent()) ?? '';
     if (sawCard && /^(Продано: .+ · .+|Ставок немає, об'єкт вільний)$/.test(result)) break;

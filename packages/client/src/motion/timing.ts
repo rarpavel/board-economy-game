@@ -67,3 +67,6 @@ export const COUNT_UP_MS = 450;
 export const SUM_HOLD_MS = 600;
 /** The second die lands a little after the first (prototype `d + k·70`). */
 export const DIE_STAGGER_MS = 70;
+
+/** Economy mode frame cap (spec D32). */
+export const ECONOMY_FPS = 30;

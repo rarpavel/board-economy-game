@@ -25,6 +25,8 @@ import { cardOptionLabel, noticeText, rejectionText } from '../match/toasts.ts';
 import type { RoomSession } from '../net/session.ts';
 import { MotionQueue } from '../motion/queue.ts';
 import { cameraCue } from '../motion/cues.ts';
+import { useMotionSettings } from '../motion/settings.ts';
+import { MotionSettings } from '../settings/MotionSettings.tsx';
 import { OTHERS_FACTOR } from '../motion/timing.ts';
 
 /** Feed of `events` messages from the room connection. */
@@ -78,6 +80,9 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
   useEffect(() => () => view?.destroy(), [view]);
 
   const queue = useRef<MotionQueue | null>(null);
+  const motion = useMotionSettings();
+  const motionRef = useRef(motion);
+  motionRef.current = motion;
   /** Test hook: `data-motion` says whether the board is playing (set without a React render). */
   const debug = useRef<HTMLParagraphElement>(null);
   /** Seat whose turn the queue is playing: others' turns play ×0.7 (#88 decision 6). */
@@ -115,6 +120,7 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
           e.payload.dice,
           text.current.t(a === b ? 'ui.dice.double' : 'ui.dice.sum', sum),
           durationMs,
+          q.currentMode === 'reduced',
         );
       } else if (e.type === 'MOVED') {
         const player = playerOfSeat(e.payload.seat);
@@ -175,12 +181,14 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
         },
       },
       {
+        mode: motionRef.current.mode,
         factor: () =>
           turnSeat.current !== null && turnSeat.current !== seatRef.current ? OTHERS_FACTOR : 1,
         frame: (dt) => view.frame(dt),
       },
     );
     queue.current = q;
+    view.setMotion(motionRef.current.mode, motionRef.current.economy);
     jump();
     const unsubscribe = feed((seq, events) => q.push(seq, events));
     // Tap on the board (not a control) or Esc fast-forwards to the final state (#88 decision 5).
@@ -204,6 +212,12 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
       app.ticker?.stop();
     };
   }, [board, feed]);
+
+  // #89: a new mode applies from the next event; the camera and the frame cap follow at once.
+  useEffect(() => {
+    queue.current?.setMode(motion.mode);
+    board?.view.setMotion(motion.mode, motion.economy);
+  }, [board, motion.mode, motion.economy]);
 
   // A welcome comes with a full state (join, rejoin, server restore): queued events of before are stale.
   useEffect(() => {
@@ -321,6 +335,7 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
           you={session.welcome?.seat ?? null}
           onLeave={onLeave}
           wake={wakeMotion}
+          mode={motion.mode}
         />
       )}
       <BoardCanvas onReady={onReady} onTap={() => queue.current?.skip()} />
@@ -329,6 +344,7 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
       <ActionBar session={session} send={send} />
       <TradePanel session={session} send={send} />
       <ManagePanel session={session} send={send} onLeave={onLeave} />
+      <MotionSettings />
       <p className="toast" role="status" data-testid="toast">
         {toast}
       </p>
