@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Web client to Cloudflare Pages (spec #72 decision 5). DRY_RUN=1 builds and prints the upload instead of running it.
-# The per-build copy under /b/<build>/ and the 426 → old bundle redirect come with the client part of #72.
+# Each deploy also publishes the same build at /b/<build>/ (Vite base), where a tab whose match runs on an older
+# server finishes it (#72 decision 5, packages/client/src/net/bundle.ts).
 set -euo pipefail
 
 PROJECT="${PAGES_PROJECT:-rollisle-web}"
@@ -22,8 +23,14 @@ if [ -z "$DRY_RUN" ]; then
 fi
 
 # #74: VITE_SENTRY_DSN (public DSN of the browser project) switches client reporting on; without it the build ships no
-# SDK. The release is the commit, as on the server.
-VITE_SERVER_URL="$SERVER_URL" VITE_RELEASE="${GITHUB_SHA:-$(git rev-parse HEAD)}" \
-  pnpm --filter @rollisle/client build
+# SDK. The release is the commit, as on the server; it is also the build the client compares in a 426 (#72).
+BUILD="${GITHUB_SHA:-$(git rev-parse HEAD)}"
+DIST=packages/client/dist
+COPY="$(mktemp -d)"
+VITE_SERVER_URL="$SERVER_URL" VITE_RELEASE="$BUILD" VITE_BASE="/b/$BUILD/" \
+  pnpm --filter @rollisle/client exec vite build --outDir "$COPY"
+VITE_SERVER_URL="$SERVER_URL" VITE_RELEASE="$BUILD" pnpm --filter @rollisle/client build
+mkdir -p "$DIST/b"
+mv "$COPY" "$DIST/b/$BUILD"
 run npx --yes "$WRANGLER" pages deploy packages/client/dist --project-name "$PROJECT" --branch main \
-  --commit-hash "${GITHUB_SHA:-$(git rev-parse HEAD)}"
+  --commit-hash "$BUILD"
