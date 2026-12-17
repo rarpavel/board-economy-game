@@ -1,4 +1,4 @@
-/* Playwright check for spike #10 (docs/adr/0006). Needs a global playwright install:
+/* Playwright check for spike #10 (docs/adr/0007). Needs a global playwright install:
  * pnpm --filter @rollisle/client spike:plan:build
  * NODE_PATH=$(npm root -g) node packages/client/spikes/plan-dom/check.cjs packages/client/dist/spike-plan
  */

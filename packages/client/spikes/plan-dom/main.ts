@@ -1,6 +1,6 @@
 /**
  * Spike #10: PixiJS board + «План» DOM layer side by side. Run: pnpm --filter @rollisle/client spike:plan
- * Findings: docs/adr/0006-plan-dom-layer.md. Not production code: no engine, scripted dice, fixed players.
+ * Findings: docs/adr/0007-plan-dom-layer.md. Not production code: no engine, scripted dice, fixed players.
  * Journal lines here are placeholders, not texts-v1 copy; do not reuse them.
  */
 // Loads every browser extension now instead of lazily inside app.init(), so they can be removed below.
@@ -20,7 +20,7 @@ import { CELL_A11Y_UK, cellA11yLabel, type CellA11yInput } from '../../src/plan/
 import { mountPlanLayer, type PlanAction } from '../../src/plan/planLayer.ts';
 import { CELLS, JAIL_TERM, OWNERS, SCRIPTED_ROLLS, STAGES, START_AMOUNT } from './data.ts';
 
-// Finding F2 (ADR 0006): PixiJS's own AccessibilitySystem adds a focusable red <button> to <body>
+// Finding F2 (ADR 0007): PixiJS's own AccessibilitySystem adds a focusable red <button> to <body>
 // on phones and tablets, and its own overlay on Tab for containers marked accessible. The «План»
 // layer replaces it, so drop it. app.init() registers it lazily (dynamic import of pixi.js/browser)
 // and extensions.remove() only drops what a loaded renderer has registered, so both are loaded first.

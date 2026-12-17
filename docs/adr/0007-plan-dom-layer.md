@@ -1,4 +1,4 @@
-# ADR 0006: «План» as a DOM layer next to the PixiJS canvas
+# ADR 0007: «План» as a DOM layer next to the PixiJS canvas
 
 - Status: Accepted 17.12.2026 (spike #10, MVP step 1, D189). Real VoiceOver and TalkBack check pending in #139.
 - Spec: docs/product/spec.md §16в step 1 (D189), D209, D224; docs/product/ux-spec-v2.md §7.1–7.3; docs/product/texts-v1.md §7.

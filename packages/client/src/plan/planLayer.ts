@@ -1,6 +1,6 @@
 /**
  * DOM layer of «План» (docs/product/ux-spec-v2.md §7): the accessible mirror of the
- * board that lives next to the PixiJS canvas. Spike for issue #10, see docs/adr/0006.
+ * board that lives next to the PixiJS canvas. Spike for issue #10, see docs/adr/0007.
  *
  * Framework-free on purpose: the spike answers whether the DOM mirror works with
  * screen readers and keyboards, not how React renders it.
