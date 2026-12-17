@@ -40,12 +40,14 @@ export interface RetentionOptions {
   readonly rules?: readonly RetentionRule[];
 }
 
-/** Takes the daily lease, or returns false when another process holds it or the last run is under a day old. */
-async function takeLease(db: Db, now: Date, budgetMs: number): Promise<boolean> {
+/** Takes the daily lease (returns its end, the owner's token), or null when another process holds it or the last run is under a day old. */
+async function takeLease(db: Db, now: Date, budgetMs: number): Promise<Date | null> {
   await db.insert(retentionState).values({ name: RUNNER }).onConflictDoNothing();
+  // Milliseconds as in the database (timestamptz keeps microseconds), so the release can match it exactly.
+  const until = new Date(now.getTime() + budgetMs + LEASE_SLACK_MS);
   const taken = await db
     .update(retentionState)
-    .set({ leaseUntil: new Date(now.getTime() + budgetMs + LEASE_SLACK_MS) })
+    .set({ leaseUntil: until })
     .where(
       and(
         eq(retentionState.name, RUNNER),
@@ -57,7 +59,7 @@ async function takeLease(db: Db, now: Date, budgetMs: number): Promise<boolean> 
       ),
     )
     .returning({ name: retentionState.name });
-  return taken.length === 1;
+  return taken.length === 1 ? until : null;
 }
 
 /** Records a rule's run; returns its failures in a row. */
@@ -125,7 +127,8 @@ export async function runRetention(
   const budgetMs = options.budgetMs ?? RETENTION_BUDGET_MS;
   const rules = options.rules ?? RULES;
   const start = clock().getTime();
-  if (!(await takeLease(db, new Date(start), budgetMs))) return null;
+  const lease = await takeLease(db, new Date(start), budgetMs);
+  if (lease === null) return null;
   const deadline = start + budgetMs;
   const outcomes: RuleOutcome[] = [];
   try {
@@ -151,7 +154,8 @@ export async function runRetention(
     await db
       .update(retentionState)
       .set({ lastRunAt: clock(), leaseUntil: null })
-      .where(eq(retentionState.name, RUNNER));
+      // Only our own lease: a run that outlived it must not end another process's run.
+      .where(and(eq(retentionState.name, RUNNER), eq(retentionState.leaseUntil, lease)));
   }
   const summary = outcomes
     .map(

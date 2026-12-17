@@ -21,13 +21,14 @@ export const EXPIRED_KEEP_MS = DAY_MS;
 /** A guest with matches, inactive this many months, is deleted like an account (прийнято за дорученням Pasha). */
 export const INACTIVE_GUEST_MONTHS = 13;
 
+/** Run order: the match data the privacy promise is about first, so a backlog elsewhere cannot starve it. */
 export const RETENTION_RULES = [
+  'snapshots',
+  'journal',
   'expiredSessions',
   'expiredVerifications',
   'guestsWithoutMatches',
   'inactiveGuests',
-  'snapshots',
-  'journal',
 ] as const;
 export type RetentionRuleName = (typeof RETENTION_RULES)[number];
 
@@ -43,9 +44,14 @@ export interface RetentionRule {
 
 const before = (now: Date, ms: number): Date => new Date(now.getTime() - ms);
 
+/** The same day `months` earlier, clamped to the end of a shorter month (31 March − 1 month = 28/29 February). */
 function monthsBefore(now: Date, months: number): Date {
+  const total = now.getUTCFullYear() * 12 + now.getUTCMonth() - months;
+  const year = Math.floor(total / 12);
+  const month = total - year * 12;
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const d = new Date(now.getTime());
-  d.setUTCMonth(d.getUTCMonth() - months);
+  d.setUTCFullYear(year, month, Math.min(now.getUTCDate(), lastDay));
   return d;
 }
 
@@ -120,6 +126,20 @@ const inactiveGuests = (now: Date, limit: number | null): SQL =>
 
 export const RULES: readonly RetentionRule[] = [
   {
+    name: 'snapshots',
+    count: (db, now) => countOf(db, snapshotRows(now, null)),
+    deleteBatch: (db, now, limit) =>
+      deleted(db, sql`delete from snapshots where match_id in (${snapshotRows(now, limit)})`),
+  },
+  {
+    // The only code path that deletes journal rows (decision 4; retention.db.test.ts checks the code base).
+    name: 'journal',
+    count: (db, now) => countOf(db, journalRows(now, null)),
+    deleteBatch: (db, now, limit) =>
+      deleted(db, sql`delete from journal where (match_id, seq) in (${journalRows(now, limit)})`),
+    blocked: blockedMatches,
+  },
+  {
     name: 'expiredSessions',
     count: (db, now) =>
       countOf(db, sql`select id from sessions where expires_at < ${before(now, EXPIRED_KEEP_MS)}`),
@@ -173,19 +193,5 @@ export const RULES: readonly RetentionRule[] = [
           .returning({ id: users.id });
         return gone.length;
       }),
-  },
-  {
-    name: 'snapshots',
-    count: (db, now) => countOf(db, snapshotRows(now, null)),
-    deleteBatch: (db, now, limit) =>
-      deleted(db, sql`delete from snapshots where match_id in (${snapshotRows(now, limit)})`),
-  },
-  {
-    // The only code path that deletes journal rows (decision 4; retention.db.test.ts checks the code base).
-    name: 'journal',
-    count: (db, now) => countOf(db, journalRows(now, null)),
-    deleteBatch: (db, now, limit) =>
-      deleted(db, sql`delete from journal where (match_id, seq) in (${journalRows(now, limit)})`),
-    blocked: blockedMatches,
   },
 ];

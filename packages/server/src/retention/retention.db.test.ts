@@ -137,6 +137,7 @@ describe('matches: journal and snapshot 30 days, the summary stays', () => {
     const old = await endedMatch(31 * DAY);
     const young = await endedMatch(29 * DAY);
     const abandoned = await endedMatch(31 * DAY, { status: 'abandoned' });
+    const abandonedYoung = await endedMatch(29 * DAY, { status: 'abandoned' });
     expect(await runRetention(h.db)).not.toBeNull();
 
     expect(await journalRows(old)).toBe(0);
@@ -151,6 +152,7 @@ describe('matches: journal and snapshot 30 days, the summary stays', () => {
     expect(await hasSnapshot(young)).toBe(true);
     expect(await journalRows(abandoned)).toBe(0);
     expect(await hasSnapshot(abandoned)).toBe(false);
+    expect(await journalRows(abandonedYoung)).toBe(5);
   });
 
   it('a finished match without its summary is not stripped and is reported as blocked', async () => {
@@ -181,6 +183,8 @@ describe('guests', () => {
     const gone = await user(true, ago(14 * 31 * DAY));
     const match = await endedMatch(14 * 31 * DAY, { userId: gone });
     await h.db.insert(userProgress).values({ userId: gone, xpTotal: 10 });
+    const recentPlayer = await user(true, ago(14 * 31 * DAY));
+    await endedMatch(12 * 30 * DAY, { userId: recentPlayer });
     const active = await user(true, ago(14 * 31 * DAY));
     await endedMatch(14 * 31 * DAY, { userId: active });
     await h.db.insert(sessions).values({
@@ -199,6 +203,7 @@ describe('guests', () => {
     expect(results.map((r) => r.userId)).toEqual([null, null]);
     expect(await h.db.select().from(userProgress).where(eq(userProgress.userId, gone))).toEqual([]);
     expect(await exists(active)).toBe(true);
+    expect(await exists(recentPlayer)).toBe(true);
   });
 });
 
