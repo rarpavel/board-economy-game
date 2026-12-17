@@ -9,7 +9,16 @@ import { DecisionCard } from '../ui/index.ts';
 import type { BuyCardModel } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
 
-export function BuyCard({ model, children }: { model: BuyCardModel; children?: ReactNode }) {
+export function BuyCard({
+  model,
+  note,
+  children,
+}: {
+  model: BuyCardModel;
+  /** A line above the buttons: the on-card hint L01 (#96). */
+  note?: ReactNode;
+  children?: ReactNode;
+}) {
   const { t, locale } = useI18n();
   const n = (v: number): string => formatAmount(locale, v);
   const title = model.name ?? cellName(t, model.cell);
@@ -47,6 +56,7 @@ export function BuyCard({ model, children }: { model: BuyCardModel; children?: R
           </div>
         ))}
       </dl>
+      {note}
       <div className="card-actions">{children}</div>
     </DecisionCard>
   );

@@ -383,6 +383,9 @@ export const en: Partial<Record<MessageKey, string>> = {
   'onb.rules.4.text':
     'Offer anyone, any time: at most one holding each way, plus cash. The deal must be fair to both.',
   'onb.rules.done': 'Done',
+  'hint.L01': 'Buy it and others pay you rent',
+  'hint.L02': 'Bid higher or pass: passing is final',
+  'hint.L09': 'Raise it: mortgage, sell levels or trade',
   'hint.L03.payer': "Pay rent when you land on another's property",
   'hint.L03.receiver': 'Collect rent when others land on your property',
   'hint.L04': 'Complete the set: rent ×{rules.groupRentMult}, then build',

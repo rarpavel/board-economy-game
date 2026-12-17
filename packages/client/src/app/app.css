@@ -918,3 +918,16 @@ dialog::backdrop {
   margin: 0;
   flex: 1 1 12em;
 }
+/* #96 (D61): L01, L02, L09 at the first buy, auction or own debt card, one line inside the card. */
+.card-hint {
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--honey-soft);
+  color: var(--honey-ink);
+  border-radius: var(--radius-md);
+}
+/* #96 L08: the holding the hint suggests to mortgage. */
+.property-list .marked {
+  outline: 2px solid var(--honey);
+  outline-offset: -2px;
+}
