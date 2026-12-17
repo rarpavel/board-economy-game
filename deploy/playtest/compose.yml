@@ -52,7 +52,7 @@ services:
   # Postgres for saved matches. Only the game server reaches it: no published port, an internal network.
   # A deploy changes only the game images, so this container and its volume stay as they are.
   db:
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine # pinned: a new image would restart the database
     restart: unless-stopped
     environment:
       POSTGRES_USER: rollisle
@@ -62,12 +62,15 @@ services:
       - pg-data:/var/lib/postgresql/data
     networks: [db]
     healthcheck:
-      test: ['CMD', 'pg_isready', '-U', 'rollisle', '-d', 'rollisle']
+      # Over TCP: during the first init Postgres runs a temporary server on the socket only.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'rollisle', '-d', 'rollisle']
       interval: 30s
       timeout: 5s
       start_period: 30s
       start_interval: 1s
       retries: 3
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID] # the entrypoint's chown and switch to the postgres user
     security_opt: ['no-new-privileges:true']
     shm_size: 128m
     mem_limit: 512m

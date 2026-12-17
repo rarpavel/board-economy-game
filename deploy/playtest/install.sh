@@ -31,20 +31,29 @@ systemctl enable --now docker
 
 install -d -m 755 /opt/rollisle
 install -d -m 700 /var/lib/rollisle /var/backups/rollisle
-# A changed compose file restarts the game, so it waits for an empty server like an update (rollisle-deploy apply).
-current=$(cat /var/lib/rollisle/current 2>/dev/null || true)
-if [ -n "$current" ] && ! cmp -s compose.yml /opt/rollisle/compose.yml; then
-  touch /var/lib/rollisle/reconfigure
-  [ -s /var/lib/rollisle/pending ] || echo "$current" > /var/lib/rollisle/pending
-  [ -f /var/lib/rollisle/pending-since ] || date +%s > /var/lib/rollisle/pending-since
-fi
-install -m 644 compose.yml /opt/rollisle/compose.yml
-docker pull -q postgres:17-alpine > /dev/null # no download in the middle of an update
+docker pull -q postgres:17.12-alpine > /dev/null # no download in the middle of an update
+# The same lock as rollisle-deploy: its timer must not start containers while the files change.
+exec 9> /var/lib/rollisle/lock
+flock -w 300 9
 # The database password is made here once and never leaves the machine; the data volume keeps the first one.
 db_password=$(sed -n 's/^DB_PASSWORD=//p' /opt/rollisle/env 2>/dev/null || true)
 [ -n "$db_password" ] || db_password=$(openssl rand -hex 32)
 (umask 077; printf 'SITE_ADDRESS=%s\nDB_PASSWORD=%s\n' "$site" "$db_password" > /opt/rollisle/env.new)
 mv /opt/rollisle/env.new /opt/rollisle/env
+# A changed compose file restarts the game, so it waits for an empty server like an update (rollisle-deploy apply),
+# which goes back to compose.yml.prev if the new file does not start.
+current=$(cat /var/lib/rollisle/current 2>/dev/null || true)
+if [ -f /opt/rollisle/compose.yml ] && ! cmp -s compose.yml /opt/rollisle/compose.yml; then
+  cp /opt/rollisle/compose.yml /opt/rollisle/compose.yml.prev
+  install -m 644 compose.yml /opt/rollisle/compose.yml
+  if [ -n "$current" ]; then
+    [ -s /var/lib/rollisle/pending ] || echo "$current" > /var/lib/rollisle/pending
+    [ -f /var/lib/rollisle/pending-since ] || date +%s > /var/lib/rollisle/pending-since
+    touch /var/lib/rollisle/reconfigure
+  fi
+else
+  install -m 644 compose.yml /opt/rollisle/compose.yml
+fi
 install -m 755 rollisle-deploy /usr/local/sbin/rollisle-deploy
 install -m 755 rollisle-deploy-ssh /usr/local/bin/rollisle-deploy-ssh
 install -m 755 rollisle-backup /usr/local/sbin/rollisle-backup

@@ -21,7 +21,7 @@ Start by hand: Actions → Deploy playtest → Run workflow. **Rollback:** the s
 | Running and waiting version | `/var/lib/rollisle/current`, `pending` |
 | Retry timer | `rollisle-deploy.timer` |
 | HTTPS certificate (Caddy renews it) | Docker volume `rollisle_caddy-data` |
-| Database (Postgres 17) | container `rollisle-db-1`, Docker volume `rollisle_pg-data` |
+| Database (Postgres 17.12) | container `rollisle-db-1`, Docker volume `rollisle_pg-data` |
 | Database password | `DB_PASSWORD` in `/opt/rollisle/env` (root only) |
 | Nightly dumps, last 7 days | `/var/backups/rollisle/` (`rollisle-backup.timer`, 03:30 UTC) |
 
