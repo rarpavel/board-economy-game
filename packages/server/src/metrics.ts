@@ -96,4 +96,12 @@ export const metrics = {
 };
 
 export type RateLimitedWhat =
-  'room' | 'sockets' | 'create' | 'spectate' | 'codeJoin' | 'codeMiss' | 'signup';
+  | 'room'
+  | 'sockets'
+  | 'create'
+  | 'spectate'
+  | 'codeJoin'
+  | 'codeMiss'
+  | 'signup'
+  | 'nick'
+  | 'sessionClaim';

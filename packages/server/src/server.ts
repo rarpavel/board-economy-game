@@ -9,6 +9,13 @@ import { guardHttpServer, guardMatchmaking } from './http-guard.ts';
 import { MatchRoom } from './match-room.ts';
 import type { IpPolicy, RateLimitStore } from './rate-limit.ts';
 import { handleBotLevel, PROFILE_BOT_LEVEL_PATH } from './profile.ts';
+import { handleNick, PROFILE_NICK_PATH } from './auth/nick-edit.ts';
+import {
+  handleSessionClaim,
+  handleSessionTransfer,
+  SESSION_CLAIM_PATH,
+  SESSION_TRANSFER_PATH,
+} from './auth/session-transfer.ts';
 
 /** Colyseus room name clients use in `create` and `join`. */
 export const MATCH_ROOM = 'match';
@@ -45,7 +52,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
   const server = new Server({
     transport: new WebSocketTransport({ maxPayload: MAX_FRAME_BYTES, server: http }),
     gracefullyShutdown: false,
-    ...(auth === null ? {} : { express: mountAuth(auth) }),
+    ...(auth === null ? {} : { express: mountAuth(auth, options.limits ?? null) }),
   });
   // `join('match', { code })` finds the waiting room whose metadata holds this code (D86).
   server.define(MATCH_ROOM, MatchRoom).filterBy(['code']);
@@ -53,7 +60,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
 }
 
 /** Routes `/api/auth/*` to Better Auth (spec #69 §3) and the profile API that uses its sessions (#97). A path route, so `/` stays Colyseus's (the healthcheck). */
-function mountAuth(auth: GameAuth) {
+function mountAuth(auth: GameAuth, limits: RateLimitStore | null) {
   const handler = toNodeHandler(auth);
   const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
   return (app: {
@@ -69,6 +76,16 @@ function mountAuth(auth: GameAuth) {
     // #97: the bot level of the player's solo matches (Settings), same bearer session.
     app.all(new RegExp(`^${PROFILE_BOT_LEVEL_PATH}$`), (req, res) => {
       void handleBotLevel(auth, req, res);
+    });
+    // #94: onboarding nick and moving a session out of an in-app browser.
+    app.all(new RegExp(`^${PROFILE_NICK_PATH}$`), (req, res) => {
+      void handleNick(auth, limits, req, res);
+    });
+    app.all(new RegExp(`^${SESSION_TRANSFER_PATH}$`), (req, res) => {
+      void handleSessionTransfer(auth, req, res);
+    });
+    app.all(new RegExp(`^${SESSION_CLAIM_PATH}$`), (req, res) => {
+      void handleSessionClaim(auth, limits, req, res);
     });
   };
 }

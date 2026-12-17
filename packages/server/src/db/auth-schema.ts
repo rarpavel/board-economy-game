@@ -8,6 +8,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  date,
   index,
   integer,
   pgTable,
@@ -41,6 +42,11 @@ export const users = pgTable(
     botLevelLock: text('bot_level_lock'),
     /** Losses in a row since the last win or step. */
     botLossStreak: smallint('bot_loss_streak').notNull().default(0),
+    /**
+     * #94 decision 3: for a 13–17 player, the first day of the month after the 18th birthday month (a month, never
+     * the birth date); null = adult or unknown. #121 reads it for the D191 defaults.
+     */
+    minorUntil: date('minor_until', { mode: 'date' }),
   },
   (t) => [
     check('users_bot_level', sql`${t.botLevel} in ('easy', 'intermediate', 'medium')`),
