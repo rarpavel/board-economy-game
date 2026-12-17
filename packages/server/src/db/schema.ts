@@ -193,3 +193,15 @@ export const userProgress = pgTable('user_progress', {
   trackId: text('track_id'),
   updatedAt: at('updated_at').notNull().defaultNow(),
 });
+
+/**
+ * State of the retention runner (#122): one row per rule (`failures` in a row, for the alert on the second) and the
+ * row `runner`, whose `lease_until` lets one process run at a time and whose `last_run_at` keeps the run daily
+ * across restarts. Neon's pooler keeps no session advisory locks (db/client.ts), so the lock is this lease.
+ */
+export const retentionState = pgTable('retention_state', {
+  name: text('name').primaryKey(),
+  failures: integer('failures').notNull().default(0),
+  lastRunAt: at('last_run_at'),
+  leaseUntil: at('lease_until'),
+});

@@ -11,8 +11,8 @@
  */
 import { randomBytes } from 'node:crypto';
 import { createAuth } from './auth/auth.ts';
-import { startGuestCleanup } from './auth/guest-cleanup.ts';
 import { startMetaWorker } from './meta/worker.ts';
+import { startRetention } from './retention/runner.ts';
 import { connect } from './db/client.ts';
 import { migrateDb } from './db/migrate.ts';
 import { PgMatchStore } from './db/pg-store.ts';
@@ -179,7 +179,8 @@ if (db !== null) {
       (report.abandoned.length > 0 ? `, abandoned ${report.abandoned.length}` : '') +
       (report.failed.length > 0 ? `, failed ${report.failed.length}` : ''),
   );
-  startGuestCleanup(db.db);
+  // #122: journal 30 days, guests 7 days, expired sessions and codes; daily, one process at a time.
+  startRetention(db.db);
   // #111: XP and levels after each finished match, off the room's hot path.
   startMetaWorker(db.db);
 } else {

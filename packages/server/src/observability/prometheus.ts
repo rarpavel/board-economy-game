@@ -160,6 +160,13 @@ export function createExporter(rooms: () => Iterable<RoomView>, defaults = true)
     'how',
     metrics.matchesFinished,
   );
+  counterOf(
+    registry,
+    'retention_deleted_total',
+    'Rows deleted by the retention runner',
+    'rule',
+    metrics.retentionDeleted,
+  );
   return {
     registry,
     close: () => {

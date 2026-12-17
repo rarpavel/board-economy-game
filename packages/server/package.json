@@ -16,6 +16,7 @@
     "test:kill9": "vitest run -c vitest.kill9.config.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node src/db/migrate.ts",
+    "retention": "node scripts/retention.ts",
     "load:smoke": "node load/run.ts smoke",
     "load:steps": "node load/run.ts steps",
     "slo-report": "node scripts/slo-report.ts"

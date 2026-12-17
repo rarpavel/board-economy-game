@@ -3,53 +3,60 @@
 Production runs on one Fly machine in `fra`, Neon in the same region, the client on Cloudflare Pages (spec §16, D189, #72). This page lists every operations promise of spec §16 «Експлуатація», «Відновлення» and «Хостинг», marks it **авто** or **вручну** (D212), and names what keeps it. Target: manual work ≤ 60 min per week. The playtest VPS has its own page: [playtest.md](playtest.md).
 
 ## Promises (D212)
-| Promise (spec) | Авто / вручну | What keeps it | Manual min/week |
-| --- | --- | --- | --- |
-| A restart or deploy does not lose a match (D81, D164) | авто | journal + snapshot per action (#63), restore on boot (#64), drain deploy (#72), kill -9 test in CI (#65); alert «Match lost» | 0 |
-| Neon down: matches go on in memory up to 5 min, then pause; no new matches (D91, D123) | авто | writer queue and storage pause (#63), `/healthz` 503; alert «Storage pause» | 0 |
-| Errors are seen (D92) | авто | Sentry, server now, client with the client part of #74; alert «Error spike» | 10 (read new issues) |
-| Metrics and alerts (D92) | авто | `/metrics` on `METRICS_PORT` scraped by Fly; Grafana panel `ops/grafana/game-server.json`; alerts below | 5 |
-| Daily pg_dump to R2, monthly restore test, RPO/RTO written (D92) | авто | #75 | 0 (a failed run opens an issue) |
-| Hosting cost under the budget (D80) | авто | daily bill check, 50/80/100% alerts, scale-down at 150% (#73) | 5 |
-| Neon and Cloudflare budget alerts (D80) | вручну, once | set in their dashboards (#73) | 0 |
-| Security updates within 48 h (D88) | авто | Dependabot PRs + auto-merge; manual only when an update fails CI | 10 |
-| Secrets only in CI and on the server (D92) | вручну, on change | GitHub secrets, `fly secrets` | 0 |
-| Rate limits from fly-client-ip with a shared store (D88) | авто | #70; `rate_limited_total` on the panel | 0 |
-| Guests without matches deleted after 7 days; journal 30 days (D88, D93) | авто | guest cleanup (#69), retention runner (#122) | 0 |
-| Weekly error budget (#128) | авто | weekly SLO report issue (#128) | 5 |
-| **Total** | | | **≤ 35** |
+
+| Promise (spec)                                                                         | Авто / вручну     | What keeps it                                                                                                                | Manual min/week                 |
+| -------------------------------------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| A restart or deploy does not lose a match (D81, D164)                                  | авто              | journal + snapshot per action (#63), restore on boot (#64), drain deploy (#72), kill -9 test in CI (#65); alert «Match lost» | 0                               |
+| Neon down: matches go on in memory up to 5 min, then pause; no new matches (D91, D123) | авто              | writer queue and storage pause (#63), `/healthz` 503; alert «Storage pause»                                                  | 0                               |
+| Errors are seen (D92)                                                                  | авто              | Sentry, server now, client with the client part of #74; alert «Error spike»                                                  | 10 (read new issues)            |
+| Metrics and alerts (D92)                                                               | авто              | `/metrics` on `METRICS_PORT` scraped by Fly; Grafana panel `ops/grafana/game-server.json`; alerts below                      | 5                               |
+| Daily pg_dump to R2, monthly restore test, RPO/RTO written (D92)                       | авто              | #75                                                                                                                          | 0 (a failed run opens an issue) |
+| Hosting cost under the budget (D80)                                                    | авто              | daily bill check, 50/80/100% alerts, scale-down at 150% (#73)                                                                | 5                               |
+| Neon and Cloudflare budget alerts (D80)                                                | вручну, once      | set in their dashboards (#73)                                                                                                | 0                               |
+| Security updates within 48 h (D88)                                                     | авто              | Dependabot PRs + auto-merge; manual only when an update fails CI                                                             | 10                              |
+| Secrets only in CI and on the server (D92)                                             | вручну, on change | GitHub secrets, `fly secrets`                                                                                                | 0                               |
+| Rate limits from fly-client-ip with a shared store (D88)                               | авто              | #70; `rate_limited_total` on the panel                                                                                       | 0                               |
+| Guests without matches deleted after 7 days; journal 30 days (D88, D93)                | авто              | retention runner (#122, [terms](../privacy/retention.md)); alert «Retention failed»                                          | 0                               |
+| Weekly error budget (#128)                                                             | авто              | weekly SLO report issue (#128)                                                                                               | 5                               |
+| **Total**                                                                              |                   |                                                                                                                              | **≤ 35**                        |
 
 ## Alerts (#74 decision 4)
+
 All go to Pasha's email (the only owner).
 
-| Alert | Source | Rule |
-| --- | --- | --- |
-| Match lost | Sentry event `match.abandoned` (level error, tag `ops`) | any |
-| Storage pause | Sentry event `storage.paused` | any |
-| Optimistic-lock conflict | Sentry event `journal.conflict` | any |
-| Error spike | Sentry issue alert | > 20 events in 5 min, or a new issue |
-| Server down | Sentry uptime monitor on `GET /healthz` | 2 failures in a row |
-| Slow actions | Grafana alert on `histogram_quantile(0.95, sum(rate(action_latency_seconds_bucket[5m])) by (le))` | > 0.25 s for 10 min |
+| Alert                    | Source                                                                                                          | Rule                                 |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Match lost               | Sentry event `match.abandoned` (level error, tag `ops`)                                                         | any                                  |
+| Storage pause            | Sentry event `storage.paused`                                                                                   | any                                  |
+| Optimistic-lock conflict | Sentry event `journal.conflict`                                                                                 | any                                  |
+| Retention failed         | Sentry event `retention.failed` (a retention rule failed on two daily runs in a row, #122)                      | any                                  |
+| Retention blocked        | Sentry event `retention.blocked` (finished matches past 30 days without their summary: a failed meta job, #122) | any                                  |
+| Error spike              | Sentry issue alert                                                                                              | > 20 events in 5 min, or a new issue |
+| Server down              | Sentry uptime monitor on `GET /healthz`                                                                         | 2 failures in a row                  |
+| Slow actions             | Grafana alert on `histogram_quantile(0.95, sum(rate(action_latency_seconds_bucket[5m])) by (le))`               | > 0.25 s for 10 min                  |
 
 ## Metrics
-`GET /metrics` on `METRICS_PORT` (9091 in production), internal only: Fly scrapes it through the `[metrics]` section of `fly.toml` (`port = 9091`, `path = "/metrics"`) into its managed Prometheus; Grafana at fly-metrics.net. Labels are fixed words, never ids. Series: `rooms_active{phase}`, `matches_active`, `clients_connected`, `action_latency_seconds`, `journal_write_seconds`, `journal_queue_depth`, `journal_oldest_unwritten_seconds`, `storage_paused_matches`, `journal_write_errors_total`, `journal_conflicts_total`, `reconnects_total{kind}`, `substitutions_total{reason}`, `rate_limited_total{what}`, `matches_finished_total{how}`, plus Node process metrics (`nodejs_eventloop_lag_p99_seconds`, `process_resident_memory_bytes`, CPU).
+
+`GET /metrics` on `METRICS_PORT` (9091 in production), internal only: Fly scrapes it through the `[metrics]` section of `fly.toml` (`port = 9091`, `path = "/metrics"`) into its managed Prometheus; Grafana at fly-metrics.net. Labels are fixed words, never ids. Series: `rooms_active{phase}`, `matches_active`, `clients_connected`, `action_latency_seconds`, `journal_write_seconds`, `journal_queue_depth`, `journal_oldest_unwritten_seconds`, `storage_paused_matches`, `journal_write_errors_total`, `journal_conflicts_total`, `reconnects_total{kind}`, `substitutions_total{reason}`, `rate_limited_total{what}`, `matches_finished_total{how}`, `retention_deleted_total{rule}`, plus Node process metrics (`nodejs_eventloop_lag_p99_seconds`, `process_resident_memory_bytes`, CPU).
 
 ## Error budget (#128)
 Four weekly SLOs (Monday–Sunday, Europe/Kyiv): lost matches ≤ 0.5% (≤ 1 in a week under 200 matches), availability ≥ 99.5%, action p95 ≤ 100 ms with «Slow actions» firing at most once, client crashes ≤ 1 per 100 matches. `.github/workflows/slo-weekly.yml` runs `pnpm --filter @rollisle/server slo-report --weeks 2` every Monday 07:00 UTC and writes the issue «Error budget: week of …» (label `ops:report`). A row without data does not pass; the release needs two full weeks in a row that pass every row (`docs/release/checklist.md`).
 
 ## Server environment
-| Variable | Meaning |
-| --- | --- |
-| `METRICS_PORT` | Port of `/metrics`; empty = not served |
-| `SENTRY_DSN` | Sentry project DSN (a secret: `fly secrets set`); empty = no reporting |
-| `SENTRY_ENVIRONMENT` | `production` by default; `staging` on the staging app |
-| `SERVER_BUILD` | Release name in Sentry (the commit, set by the deploy) |
+
+| Variable             | Meaning                                                                |
+| -------------------- | ---------------------------------------------------------------------- |
+| `METRICS_PORT`       | Port of `/metrics`; empty = not served                                 |
+| `SENTRY_DSN`         | Sentry project DSN (a secret: `fly secrets set`); empty = no reporting |
+| `SENTRY_ENVIRONMENT` | `production` by default; `staging` on the staging app                  |
+| `SERVER_BUILD`       | Release name in Sentry (the commit, set by the deploy)                 |
 
 What Sentry never receives: the user, request headers, cookies, query strings, IPs, tokens, room codes, game state, snapshots, actions, journal rows, console logs (`packages/server/src/observability/sentry.ts`, tested).
 
 ## One-time setup (Pasha's accounts)
+
 1. Sentry (free tier): create the organisation and a Node project; put its DSN into `fly secrets set SENTRY_DSN=…` on the production and staging apps.
-2. Sentry alerts: three issue alerts «event message is `match.abandoned` / `storage.paused` / `journal.conflict`» → email; one issue alert «> 20 events in 5 min or a new issue» → email.
+2. Sentry alerts: five issue alerts «event message is `match.abandoned` / `storage.paused` / `journal.conflict` / `retention.failed` / `retention.blocked`» → email; one issue alert «> 20 events in 5 min or a new issue» → email.
 3. Sentry uptime monitor: `https://<app>.fly.dev/healthz`, every minute, alert after 2 failures.
 4. Grafana (fly-metrics.net): import `ops/grafana/game-server.json`, choose the Prometheus on Fly data source; add the «Slow actions» alert from the table above.
 5. Error budget report (#128): a read-only Fly token (`fly tokens create readonly`) as repo secret `FLY_METRICS_TOKEN`; a Sentry auth token with `org:read` as `SENTRY_READ_TOKEN`; repo variables `FLY_ORG`, `FLY_APP`, `SENTRY_ORG`, `SENTRY_UPTIME_MONITOR_ID` (the id of the monitor of step 3) and, once the client reports to Sentry, `SENTRY_CLIENT_PROJECT`. Planned drain deploys go into the variable `SLO_PLANNED_WINDOWS` as `[{"from":"ISO","to":"ISO"}]`.
