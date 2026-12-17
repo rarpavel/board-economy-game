@@ -1,0 +1,50 @@
+# Guest nick filter (spec v9 §12 D31). One entry per line, lowercase; `#` starts a comment.
+# Words: no nick noun may equal or contain one of them (nick-nouns.test.ts).
+# Numbers: the generator draws again when the 4 digits equal one of them.
+# Extend this list when #94 lets players edit their nick.
+1488
+8814
+1418
+1312
+0088
+8800
+0666
+6666
+6969
+0069
+fuck
+shit
+bitch
+cunt
+dick
+cock
+whore
+slut
+nazi
+hitler
+rape
+porn
+sex
+nigger
+fag
+retard
+хуй
+хуйло
+пизда
+пізда
+блядь
+бля
+сука
+їбати
+ебать
+мудак
+підор
+пидор
+гандон
+шлюха
+курва
+жид
+нацист
+гітлер
+порно
+секс
