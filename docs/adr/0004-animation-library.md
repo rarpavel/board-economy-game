@@ -21,5 +21,5 @@ Motion needs: overlapping phases inside one move (D4 H1), a global speed for "no
 - No game state in animation callbacks: the server state opens buttons, not the end of a tween (D4 H4).
 
 ## Consequences
-- Dependency `gsap` is added with the client scaffold (ask-first for dependencies is covered by this ADR's acceptance).
+- Dependency `gsap` is added with the client scaffold, through the normal ask-first rule for dependencies (AGENTS.md).
 - Animation durations that affect timers come from the server table (D154, D236), not from client tweens.
