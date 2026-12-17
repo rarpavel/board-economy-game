@@ -40,6 +40,9 @@ export async function createBoardApp(opts: BoardAppOptions): Promise<Application
     background: opts.background,
     antialias: true,
     preference: 'webgl',
+    // The board is still most of the time: BoardView renders on change and runs the ticker only while tokens hop,
+    // so an idle match does not redraw 60 times a second (battery, and CPU in headless e2e).
+    autoStart: false,
   });
   if ('accessibility' in app.renderer) {
     app.destroy(true);
