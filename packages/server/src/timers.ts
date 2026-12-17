@@ -638,6 +638,19 @@ export class RoomTimers {
   }
 
   /**
+   * Timers of a match rebuilt after a restart (#64): the clock and the offers continue from the snapshot (no
+   * downtime is charged); decision timers start with their full duration at the next sync (D81).
+   */
+  static restore(settings: RoomSettings, now: number, snap: TimersSnapshot): RoomTimers {
+    const t = new RoomTimers(settings, now);
+    t.clock = snap.clockMs;
+    t.auctionsSeen = snap.auctionsSeen;
+    for (const [id, ms] of snap.trades) t.trades.set(id, ms);
+    t.turnCharge = { turnId: snap.turnCharge.turnId, ms: snap.turnCharge.ms };
+    return t;
+  }
+
+  /**
    * After the match stood (storage pause #63, recovery #64): decision timers start again with their full duration
    * (D81, engine-draft §5) and the time since the last sync is not charged to the match clock or the offers.
    */

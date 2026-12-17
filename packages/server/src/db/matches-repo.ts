@@ -320,6 +320,54 @@ export async function renewLeases(db: Db, machineId: string, leaseUntil: Date): 
   return r.length;
 }
 
+/** A fresh snapshot without a new journal row (shutdown, #64): only at the stored `last_seq`, only by the owner. */
+export async function writeSnapshot(
+  db: Db,
+  matchId: string,
+  machineId: string,
+  snapshot: Snapshot,
+): Promise<boolean> {
+  assertIntegerJson(snapshot.state);
+  assertIntegerJson(snapshot.room);
+  return db.transaction(async (tx) => {
+    const owned = await tx
+      .select({ id: matches.id })
+      .from(matches)
+      .where(
+        and(
+          eq(matches.id, matchId),
+          eq(matches.ownerMachine, machineId),
+          eq(matches.lastSeq, snapshot.seq),
+        ),
+      )
+      .for('update');
+    if (owned.length !== 1) return false;
+    await tx
+      .insert(snapshots)
+      .values({ matchId, seq: snapshot.seq, state: snapshot.state, room: snapshot.room })
+      .onConflictDoUpdate({
+        target: snapshots.matchId,
+        set: {
+          seq: snapshot.seq,
+          state: snapshot.state,
+          room: snapshot.room,
+          writtenAt: sql`now()`,
+        },
+      });
+    return true;
+  });
+}
+
+/** Shutdown (#64): this machine's live matches may be claimed at once by the next machine. */
+export async function releaseLeases(db: Db, machineId: string, now: Date): Promise<number> {
+  const r = await db
+    .update(matches)
+    .set({ leaseUntil: now })
+    .where(and(eq(matches.ownerMachine, machineId), inArray(matches.status, LIVE)))
+    .returning({ id: matches.id });
+  return r.length;
+}
+
 /** Live status change (playing ⇄ paused) by the owner. */
 export async function setLiveStatus(
   db: Db,
