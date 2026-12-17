@@ -37,6 +37,7 @@ if (secret === null) {
 const db: ReturnType<typeof connect> | null = hasDatabase ? connect(databaseUrl) : null;
 const webOrigin = env('WEB_ORIGIN');
 const auth = createAuth({ secret, db: db?.db ?? null, webOrigin, baseURL: env('BETTER_AUTH_URL') });
+MatchRoom.auth = auth;
 const server = createGameServer({ auth, webOrigin });
 let stopLeases: (() => void) | undefined;
 // Installed before the restore, so a signal during boot still hands over what was claimed.
