@@ -21,7 +21,7 @@ import type {
 import type { SystemPayload } from './match.ts';
 import { shuffle } from './random.ts';
 
-/** D113: a bid keeps at least this much on the auction timer, up to the cap. */
+/** engine-draft §5 «+до 3 с за ставку»: a bid keeps at least this much on the auction timer, up to the cap. */
 export const AUCTION_BID_EXTEND_MS = 3000;
 /** D111: the auction cap = base + 10 s. */
 export const AUCTION_CAP_EXTRA_MS = 10_000;
@@ -65,6 +65,8 @@ export class RoomTimers {
   /** A turn or card step standing while an interrupt is on the stack (engine-draft §5), with the time it had left. */
   private paused: { timer: StepTimer; leftMs: number } | null = null;
   private auction: AuctionTimer | null = null;
+  /** Auctions under a debt or another auction, by key, with the time they had left. */
+  private readonly pausedAuctions = new Map<string, { timer: AuctionTimer; leftMs: number }>();
   private auctionsSeen = 0;
   /** Trade offers: time left, counted only while not paused. */
   private readonly trades = new Map<OfferId, number>();
@@ -115,7 +117,7 @@ export class RoomTimers {
     let t = Number.POSITIVE_INFINITY;
     if (this.step !== null) t = Math.min(t, this.step.at);
     if (this.auction !== null) t = Math.min(t, this.auction.at);
-    for (const left of this.trades.values()) t = Math.min(t, now + left);
+    for (const left of this.trades.values()) t = Math.min(t, now + Math.max(0, left));
     if (this.limitApplies(state)) {
       // The clock runs at most as fast as real time, so the limit is not reached before this.
       t = Math.min(t, now + Math.max(0, this.limitMs() - this.clock));
@@ -166,9 +168,14 @@ export class RoomTimers {
     const trades = this.trades;
     const s = this.prev;
     if (s === null || dt === 0) return;
-    // Trade offers run while no auction is open (the auction collapses the trade drawer, D7).
+    // engine-draft §5: trade offers pause during interrupts, except the debtor's own offer during its debt
+    // (its 15 s offer exists to settle that debt).
     const top = s.interrupts[s.interrupts.length - 1];
-    if (top?.kind !== 'auction') for (const [id, left] of trades) trades.set(id, left - dt);
+    for (const [id, left] of trades) {
+      const o = s.trades[id];
+      const debtorOffer = top?.kind === 'debt' && o !== undefined && o.from === top.debtor;
+      if (top === undefined || debtorOffer) trades.set(id, left - dt);
+    }
     if (s.status !== 'playing') return;
     if (top?.kind === 'auction') {
       if (top.reason !== 'liquidation') this.clock += dt;
@@ -227,7 +234,7 @@ export class RoomTimers {
     const top = s.interrupts[s.interrupts.length - 1];
     if (top?.kind === 'debt') {
       return {
-        key: `debt:${s.interrupts.length}:${top.debtor}:${top.amount}:${top.cause}`,
+        key: `debt:${s.interrupts.length}:${top.debtor}:${top.cause}`,
         scope: 'debt',
         seat: top.debtor,
         ms: st.debtTimerSec * 1000,
@@ -247,8 +254,8 @@ export class RoomTimers {
       };
     }
     // F-07: each step of the turn has its own timer.
-    const key = `turn:${t.turnId}:${t.phase}:${t.rollsThisTurn}:${t.pendingExtraRoll}`;
     const jailed = s.seats[t.seat]?.jail != null;
+    const key = `turn:${t.turnId}:${t.phase}:${t.rollsThisTurn}:${t.pendingExtraRoll}:${jailed}`;
     const scope: TimerScope =
       t.phase === 'awaitBuy'
         ? 'awaitBuy'
@@ -260,21 +267,43 @@ export class RoomTimers {
 
   private syncAuction(s: MatchState, now: number): void {
     const top = s.interrupts[s.interrupts.length - 1];
-    if (s.status !== 'playing' || top?.kind !== 'auction') {
+    const key = top?.kind === 'auction' ? `${s.interrupts.length}:${top.cell}:${top.reason}` : null;
+    const cur = this.auction;
+    if (cur !== null && cur.key !== key) {
+      // Covered by a new interrupt: it stands with its time left; otherwise it is over.
+      const covered = s.interrupts.length > Number(cur.key.split(':')[0]);
+      if (covered)
+        this.pausedAuctions.set(cur.key, { timer: cur, leftMs: Math.max(0, cur.at - now) });
+      this.auction = null;
+    }
+    for (const k of [...this.pausedAuctions.keys()]) {
+      if (Number(k.split(':')[0]) > s.interrupts.length) this.pausedAuctions.delete(k);
+    }
+    if (s.status !== 'playing' || top?.kind !== 'auction' || key === null) {
       this.auction = null;
       return;
     }
-    const key = `${s.interrupts.length}:${top.cell}:${top.reason}`;
     const high = top.high?.bid ?? null;
-    if (this.auction === null || this.auction.key !== key) {
-      this.auctionsSeen += 1;
-      const baseSec =
-        this.auctionsSeen === 1
-          ? Math.max(this.settings.auctionSec, this.settings.firstAuctionSec)
-          : this.settings.auctionSec;
-      const at = now + baseSec * 1000;
-      this.auction = { key, at, cap: at + AUCTION_CAP_EXTRA_MS, high };
-      return;
+    if (this.auction === null) {
+      const paused = this.pausedAuctions.get(key);
+      if (paused !== undefined) {
+        this.pausedAuctions.delete(key);
+        const shift = now + paused.leftMs - paused.timer.at;
+        this.auction = {
+          ...paused.timer,
+          at: paused.timer.at + shift,
+          cap: paused.timer.cap + shift,
+        };
+      } else {
+        this.auctionsSeen += 1;
+        const baseSec =
+          this.auctionsSeen === 1
+            ? Math.max(this.settings.auctionSec, this.settings.firstAuctionSec)
+            : this.settings.auctionSec;
+        const at = now + baseSec * 1000;
+        this.auction = { key, at, cap: at + AUCTION_CAP_EXTRA_MS, high };
+        return;
+      }
     }
     if (high !== this.auction.high) {
       this.auction.high = high;

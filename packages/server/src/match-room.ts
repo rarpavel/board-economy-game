@@ -100,6 +100,8 @@ function send(client: Client, msg: Outgoing): void {
 export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** Seconds a dropped socket may come back (tests shorten it). */
   static reconnectWindowSec = RECONNECT_WINDOW_SEC;
+  /** Wall time of match timers, ms (tests move it). */
+  static now: () => number = () => Date.now();
 
   // Members can hold one half-open socket each while they rejoin (ADR 0006 §2); seat limits live in the lobby.
   override maxClients = 10;
@@ -112,6 +114,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private match: Match | null = null;
   private timers: RoomTimers | null = null;
   private wake: Delayed | null = null;
+  /** After a timer action the engine refused (a room bug): no timer fires again before this. */
+  private timersRetryAt = 0;
   /** Every session bound to a member, dropped ones in their reconnection window included. */
   private readonly slotBySession = new Map<string, number>();
   /** Reconnection windows of dropped sessions, so a superseded one can be ended at once. */
@@ -251,10 +255,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.fireDue();
       let bucket = this.buckets.get(slot);
       if (bucket === undefined) {
-        bucket = new TokenBucket(Date.now());
+        bucket = new TokenBucket(MatchRoom.now());
         this.buckets.set(slot, bucket);
       }
-      if (!bucket.take(Date.now())) return reject('RATE_LIMITED');
+      if (!bucket.take(MatchRoom.now())) return reject('RATE_LIMITED');
       if (jsonBytes(raw) > MAX_FRAME_BYTES) return reject('FRAME_TOO_LARGE');
       const parsed = ActionEnvelope.safeParse(raw);
       if (!parsed.success) return reject('INVALID_MESSAGE');
@@ -282,7 +286,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
   }
 
-  /** Applies every system action whose deadline has passed (engine-draft §5). */
+  /**
+   * Applies every system action whose deadline has passed (engine-draft §5), then schedules the next wake-up. A
+   * wake may come early (the Colyseus clock ticks every 50 ms) or find nothing due: it always reschedules.
+   */
   private fireDue(): void {
     const match = this.match;
     const timers = this.timers;
@@ -290,19 +297,22 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const events: DomainEvent[] = [];
     let applied = false;
     for (let guard = 0; guard < 100; guard++) {
-      const now = Date.now();
+      const now = MatchRoom.now();
       timers.sync(match.state, now, events.splice(0));
+      if (now < this.timersRetryAt) break;
       const p = timers.due(match.state, now, cryptoRng);
       if (p === null) break;
       const r = match.applySystem(p);
       if (!r.ok) {
         console.error(`timer action ${p.type} rejected: ${r.code}`);
+        this.timersRetryAt = now + 1000;
         break;
       }
       events.push(...r.events, ...this.roomSteps());
       applied = true;
     }
     if (applied) this.afterChange(events);
+    else this.scheduleWake();
   }
 
   /** After the match changed: timers, the next wake-up, and every client's new state. */
@@ -310,13 +320,25 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const match = this.match;
     const timers = this.timers;
     if (match === null || timers === null) return;
-    const now = Date.now();
-    timers.sync(match.state, now, events);
+    timers.sync(match.state, MatchRoom.now(), events);
+    this.scheduleWake();
+    this.pushState();
+  }
+
+  private scheduleWake(): void {
+    const match = this.match;
+    const timers = this.timers;
     this.wake?.clear();
     this.wake = null;
-    const at = timers.nextWake(match.state, now);
-    if (at !== null) this.wake = this.clock.setTimeout(() => this.fireDue(), Math.max(0, at - now));
-    this.pushState();
+    if (match === null || timers === null || match.state.status === 'finished') return;
+    const now = MatchRoom.now();
+    const at = Math.max(
+      timers.nextWake(match.state, now) ?? Number.POSITIVE_INFINITY,
+      this.timersRetryAt,
+    );
+    if (Number.isFinite(at)) {
+      this.wake = this.clock.setTimeout(() => this.fireDue(), Math.max(0, at - now));
+    }
   }
 
   /** Every client gets the new state projected for its own viewer (engine-draft §7) and the running timers. */
@@ -338,7 +360,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const match = this.match;
     const timers = this.timers;
     if (match === null || timers === null) return;
-    const now = Date.now();
+    const now = MatchRoom.now();
     send(client, {
       type: 'timers',
       seq: match.state.seq,
@@ -367,8 +389,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // The match outlives its sockets (ADR 0006 §5).
     this.autoDispose = false;
     this.match = Match.start(dealStart(this.setup, table.seatOrder, cryptoRng), cryptoRng);
-    this.timers = new RoomTimers(this.setup.settings, Date.now());
-    this.timers.sync(this.match.state, Date.now());
+    this.timers = new RoomTimers(this.setup.settings, MatchRoom.now());
+    this.timers.sync(this.match.state, MatchRoom.now());
     for (const c of this.clients) this.sync(c);
     this.afterChange([]);
   }

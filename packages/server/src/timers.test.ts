@@ -220,4 +220,32 @@ describe('RoomTimers (engine-draft §5, D122)', () => {
     h.t.sync(s, t0 + 50_000);
     expect(h.t.deadlines()).toEqual([{ scope: 'turnStep', seat, at: t0 + 70_000 }]);
   });
+
+  it('an auction covered by a debt stands and resumes with its time left', () => {
+    const h = harness(2, 5);
+    untilState(h, (s) => s.turn?.phase === 'awaitBuy');
+    const seat = h.m.state.turn?.seat as SeatId;
+    h.submit(seat, 1, { type: 'DECLINE_BUY' });
+    const t0 = h.now;
+    const auction = h.m.state;
+    const covered: MatchState = {
+      ...auction,
+      interrupts: [
+        ...auction.interrupts,
+        {
+          kind: 'debt',
+          debtor: seat,
+          creditor: { kind: 'bank' },
+          amount: 10,
+          cause: 'tax',
+          resume: { kind: 'postRoll' },
+        },
+      ],
+    };
+    h.t.sync(covered, t0 + 5_000);
+    expect(h.t.deadlines().map((d) => d.scope)).toEqual(['debt']);
+    h.t.sync(auction, t0 + 60_000);
+    // The first auction had 20 s; 5 s ran before the debt.
+    expect(h.t.deadlines()).toEqual([{ scope: 'auction', seat: null, at: t0 + 75_000 }]);
+  });
 });
