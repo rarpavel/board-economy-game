@@ -428,12 +428,26 @@ dialog::backdrop {
   flex-direction: column;
   gap: var(--space-2);
 }
-.debt-card,
 .basket {
   padding: var(--space-4);
   background: var(--card);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
+}
+/* M08s: own debt is a decision card that stays over the board (Z1, D130 puts it first). */
+.debt-card {
+  position: sticky;
+  bottom: var(--space-2);
+  z-index: 3;
+}
+.debt-card h2 {
+  font: var(--text-money-xl);
+  font-variant-numeric: tabular-nums;
+}
+.debt-card progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--honey-ink);
 }
 .debt-card header {
   display: flex;
