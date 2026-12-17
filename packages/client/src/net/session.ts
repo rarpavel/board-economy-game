@@ -93,6 +93,11 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
     case 'events':
       // Events feed the animation queue (#50); acceptance matters to the action sender (#51+).
       return s;
+    case 'rematch':
+    case 'rematchRoom':
+    case 'playOnOffer':
+      // Results screen and the C14 card (#93) take these up; the room session itself does not change.
+      return s;
   }
 }
 
