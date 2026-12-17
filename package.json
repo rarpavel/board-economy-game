@@ -9,8 +9,8 @@
   },
   "scripts": {
     "lint": "eslint .",
-    "typecheck": "pnpm -r --parallel typecheck",
-    "test": "pnpm -r test",
+    "typecheck": "pnpm -r --parallel typecheck && tsc -p test/tsconfig.json",
+    "test": "pnpm -r test && vitest run --dir test",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
