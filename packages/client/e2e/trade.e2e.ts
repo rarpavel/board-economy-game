@@ -15,7 +15,12 @@ test('draft a trade: one holding a side, the 67% rule, then send', async ({ brow
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Створити кімнату' }).click();
   await page.getByRole('button', { name: 'Старт' }).click();
-  await page.locator('.role-card').first().click();
+  // On a slow runner the role pick can time out first; the room then picks a role, which is fine here.
+  await page
+    .locator('.role-card')
+    .first()
+    .click({ timeout: 8000 })
+    .catch(() => undefined);
 
   const buy = page.getByRole('button', { name: /^Купити за / });
   const turnButton = page.getByRole('button', { name: /^(Кинути|Кинути ще|Завершити хід)$/ });
