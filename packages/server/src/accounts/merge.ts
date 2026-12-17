@@ -7,7 +7,16 @@
  */
 import { eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
-import { matchResults, matchSeats, userLedger, userProgress, users } from '../db/schema.ts';
+import {
+  blocks,
+  friendRequests,
+  friendships,
+  matchResults,
+  matchSeats,
+  userLedger,
+  userProgress,
+  users,
+} from '../db/schema.ts';
 import { levelOf } from '../meta/levels.ts';
 import { deleteUsersIn, type Tx } from './delete.ts';
 
@@ -82,6 +91,45 @@ export const MERGE_STEPS: readonly MergeStep[] = [
             done: sql`${userLedger.done} or excluded.done`,
           },
         });
+    },
+  },
+  {
+    // #110 decision 10: friendships and blocks are the union (a block wins over a friendship); requests follow the
+    // guest's id, so declines keep their 14 days. Anything between the guest and the account itself is dropped.
+    name: 'friends',
+    run: async (tx, from, to) => {
+      await tx.execute(sql`
+        insert into ${friendships} (user_lo, user_hi, since)
+        select least(other, ${to.id}), greatest(other, ${to.id}), since from (
+          select case when user_lo = ${from} then user_hi else user_lo end as other, since
+          from ${friendships} where user_lo = ${from} or user_hi = ${from}
+        ) f where other <> ${to.id}
+        on conflict do nothing`);
+      await tx.execute(sql`
+        insert into ${blocks} (blocker, blocked, created_at)
+        select case when blocker = ${from} then ${to.id} else blocker end,
+               case when blocked = ${from} then ${to.id} else blocked end, created_at
+        from ${blocks} where (blocker = ${from} or blocked = ${from})
+          and not (blocker = ${to.id} or blocked = ${to.id})
+        on conflict do nothing`);
+      await tx.execute(sql`
+        delete from ${friendships} f using ${blocks} b
+        where (f.user_lo = ${to.id} or f.user_hi = ${to.id})
+          and ((b.blocker = f.user_lo and b.blocked = f.user_hi) or (b.blocker = f.user_hi and b.blocked = f.user_lo))`);
+      // An open request of the guest that the account also has open to the same person: the account's stays.
+      await tx.execute(sql`
+        delete from ${friendRequests} g using ${friendRequests} a
+        where g.decided_at is null and a.decided_at is null
+          and ((g.from_user = ${from} and a.from_user = ${to.id} and g.to_user = a.to_user)
+            or (g.to_user = ${from} and a.to_user = ${to.id} and g.from_user = a.from_user))`);
+      await tx.execute(sql`
+        delete from ${friendRequests}
+        where (from_user = ${from} and to_user = ${to.id}) or (from_user = ${to.id} and to_user = ${from})`);
+      await tx
+        .update(friendRequests)
+        .set({ fromUser: to.id })
+        .where(eq(friendRequests.fromUser, from));
+      await tx.update(friendRequests).set({ toUser: to.id }).where(eq(friendRequests.toUser, from));
     },
   },
   {

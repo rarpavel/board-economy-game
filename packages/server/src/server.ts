@@ -20,6 +20,13 @@ import {
 } from './accounts/account-http.ts';
 import type { Db } from './db/client.ts';
 import {
+  BLOCKS_PATH,
+  FRIENDS_PATH,
+  handleFriends,
+  REPORTS_PATH,
+  SHOW_ONLINE_PATH,
+} from './friends/http.ts';
+import {
   handleLinkEmail,
   handleLinkEmailVerify,
   LINK_EMAIL_PATH,
@@ -136,6 +143,14 @@ function mountAuth(
     app.all(new RegExp(`^${PROFILE_TIME_ZONE_PATH}$`), (req, res) => {
       void handleTimeZone(auth, req, res);
     });
+    // #110: friends, blocks, reports, «show online»; they need the database.
+    if (db !== null) {
+      const friends = (req: IncomingMessage, res: ServerResponse): void => {
+        void handleFriends({ auth, db, limits }, req, res);
+      };
+      app.all(FRIENDS_PATH, friends);
+      app.all(new RegExp(`^(?:${BLOCKS_PATH}|${REPORTS_PATH}|${SHOW_ONLINE_PATH})$`), friends);
+    }
     // #109 part 2: link an email address to the guest (or find that it has an account: the merge path).
     app.all(new RegExp(`^${LINK_EMAIL_PATH}$`), (req, res) => {
       void handleLinkEmail(auth, limits, emailLogin, req, res);

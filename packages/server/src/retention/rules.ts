@@ -3,8 +3,8 @@
  * one statement or transaction per batch, and counts the same rows for the dry run. The terms are written for the
  * privacy policy in docs/privacy/retention.md; changing a term is a one-line edit here and there.
  *
- * Tables of features not built yet (analytics #100, invites #99, friend requests and reports #110, push #120,
- * account linking #109) get their rule with their feature. `rate_limits` keeps its own hourly prune (#70,
+ * Tables of features not built yet (analytics #100, invites #99, push #120) get their rule with their feature;
+ * friend requests and reports (#110) have theirs below. `rate_limits` keeps its own hourly prune (#70,
  * db/rate-limit-store.ts): its rows go a day after their window ends.
  */
 import { sql, type SQL } from 'drizzle-orm';
@@ -18,6 +18,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const JOURNAL_KEEP_MS = 30 * DAY_MS;
 /** Expired sessions and verification values (session transfer codes, #94) stay a day for support. */
 export const EXPIRED_KEEP_MS = DAY_MS;
+/** #110: decided or expired friend requests stay 30 days (the 14-day decline cooldown reads them). */
+export const FRIEND_REQUEST_KEEP_MS = 30 * DAY_MS;
+/** #110: closed reports stay 12 months (placeholder until the lawyer, #123). */
+export const REPORT_KEEP_MONTHS = 12;
 /** A guest with matches, inactive this many months, is deleted like an account (прийнято за дорученням Pasha). */
 export const INACTIVE_GUEST_MONTHS = 13;
 
@@ -30,6 +34,8 @@ export const RETENTION_RULES = [
   'guestsWithoutMatches',
   'inactiveGuests',
   'deletedAccounts',
+  'closedFriendRequests',
+  'closedReports',
 ] as const;
 export type RetentionRuleName = (typeof RETENTION_RULES)[number];
 
@@ -99,6 +105,16 @@ async function blockedMatches(db: Db, now: Date): Promise<number> {
         and not (${strippable(now)})`,
   );
 }
+
+const closedRequests = (now: Date, limit: number | null): SQL =>
+  sql`select id from friend_requests
+    where coalesce(decided_at, expires_at) < ${before(now, FRIEND_REQUEST_KEEP_MS)}
+    ${limit === null ? sql`` : sql`limit ${limit}`}`;
+
+const closedReports = (now: Date, limit: number | null): SQL =>
+  sql`select id from reports
+    where status <> 'open' and closed_at < ${monthsBefore(now, REPORT_KEEP_MONTHS)}
+    ${limit === null ? sql`` : sql`limit ${limit}`}`;
 
 /** D88 (#69): a guest that never sat in a match goes 7 days after it was created; sessions cascade. */
 const staleGuests = (now: Date, limit: number | null): SQL =>
@@ -205,5 +221,18 @@ export const RULES: readonly RetentionRule[] = [
           r.rows.map((row) => row.id),
         );
       }),
+  },
+  {
+    // #110: a request is closed when decided, or when its 14 days ran out without a decision.
+    name: 'closedFriendRequests',
+    count: (db, now) => countOf(db, closedRequests(now, null)),
+    deleteBatch: (db, now, limit) =>
+      deleted(db, sql`delete from friend_requests where id in (${closedRequests(now, limit)})`),
+  },
+  {
+    name: 'closedReports',
+    count: (db, now) => countOf(db, closedReports(now, null)),
+    deleteBatch: (db, now, limit) =>
+      deleted(db, sql`delete from reports where id in (${closedReports(now, limit)})`),
   },
 ];
