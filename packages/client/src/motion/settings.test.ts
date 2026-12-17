@@ -74,7 +74,16 @@ describe('motion settings store', () => {
     expect(new MotionStore(e).get()).toMatchObject({ choice: 'fast', mode: 'fast' });
   });
 
-  it('nothing is written until the player chooses; junk in storage reads as the default', () => {
+  it('nothing is written until the player chooses', () => {
+    const { e, data, systemChange } = env({});
+    const s = new MotionStore(e);
+    systemChange(true);
+    s.setHints({ batteryLow: true, saveData: false });
+    expect(s.get().mode).toBe('reduced');
+    expect(data.size).toBe(0);
+  });
+
+  it('junk in storage reads as the default', () => {
     const { e, data } = env({ [MOTION_KEY]: 'warp', [ECONOMY_KEY]: 'maybe' });
     const s = new MotionStore(e);
     expect(s.get()).toMatchObject({ choice: 'system', economyChoice: 'auto', economy: false });

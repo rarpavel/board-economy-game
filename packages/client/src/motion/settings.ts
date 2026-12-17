@@ -147,7 +147,13 @@ async function browserPower(onChange: (h: PowerHints) => void): Promise<PowerHin
   };
   const saveData = nav.connection?.saveData === true;
   if (nav.getBattery === undefined) return { batteryLow: false, saveData };
-  const battery = await nav.getBattery();
+  let battery: BatteryLike;
+  try {
+    battery = await nav.getBattery();
+  } catch {
+    // Blocked by a permissions policy: the data saver hint still counts.
+    return { batteryLow: false, saveData };
+  }
   const read = (): PowerHints => ({
     batteryLow: !battery.charging && battery.level < LOW_BATTERY,
     saveData,
