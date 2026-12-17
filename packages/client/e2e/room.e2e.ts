@@ -16,6 +16,12 @@ test('two browsers join the same room by link and code, the host starts', async 
   await expect(host.getByTestId('seat')).toHaveCount(4);
   await expect(host.locator('[data-testid=seat][data-kind=bot]')).toHaveCount(3);
 
+  // A reload in the waiting room keeps the seat (ADR 0006).
+  await host.reload();
+  await expect(host.getByTestId('room-code')).toHaveText(code);
+  await expect(host.getByRole('button', { name: 'Старт' })).toHaveCount(1);
+  await expect(host.locator('[data-testid=seat][data-kind=member]')).toHaveCount(1);
+
   // Second player by invite link.
   const guest = await newPlayer(browser);
   await guest.goto(`/?room=${code}`);

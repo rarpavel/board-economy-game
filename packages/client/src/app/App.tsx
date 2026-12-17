@@ -10,6 +10,7 @@ import {
   inviteLink,
   joinFailure,
   loadSeat,
+  saveSeat,
   serverEndpoint,
   type RoomEnd,
   type RoomHandlers,
@@ -43,6 +44,8 @@ export function App() {
   /** Messages that arrive before the connection resolves (Colyseus sends `joined` during the join). */
   const early = useRef<ServerMessage[]>([]);
   const inRoom = useRef(false);
+  /** StrictMode runs the first-load effect twice in dev; a second rejoin would replace the first socket. */
+  const started = useRef(false);
 
   const handlers: RoomHandlers = {
     onMessage: (msg) => {
@@ -81,11 +84,26 @@ export function App() {
 
   // First load: rejoin the seat of this tab, else follow an invite link, else the hub.
   useEffect(() => {
+    if (started.current) return;
+    started.current = true;
     const seat = loadSeat(sessionStorage);
     const code = codeFromUrl(location.search);
     clearInviteFromUrl();
     if (seat !== null) {
-      void enter(() => RoomConnection.rejoin(ENDPOINT, seat, sessionStorage, stable));
+      void enter(async () => {
+        try {
+          return await RoomConnection.rejoin(ENDPOINT, seat, sessionStorage, stable);
+        } catch (e) {
+          // A seat the room no longer knows is dropped, and an invite link opened in this tab still works.
+          if (joinFailure(e) !== 'network') {
+            saveSeat(sessionStorage, null);
+            if (code !== null) {
+              return RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable);
+            }
+          }
+          throw e;
+        }
+      });
     } else if (code !== null) {
       void enter(() => RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable));
     } else {
