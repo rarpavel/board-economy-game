@@ -39,27 +39,30 @@ export function Sheet({
         className="rl-handle"
         aria-expanded={open}
         aria-controls={panel}
-        aria-label={handleLabel}
+        // Visible summary first, so the accessible name contains what is shown (WCAG 2.5.3).
+        aria-label={typeof summary === 'string' ? `${summary} · ${handleLabel}` : handleLabel}
         onClick={onToggle}
       >
         <i aria-hidden="true" />
         <span>{summary}</span>
       </button>
       <div id={panel} hidden={!open}>
-        <div className="rl-sheettabs" role="tablist">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={t.id === tab}
-              onClick={() => onTab(t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        <div role="tabpanel">{children}</div>
+        {tabs.length > 0 && (
+          <div className="rl-sheettabs" role="tablist">
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={t.id === tab}
+                onClick={() => onTab(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
+        <div role={tabs.length > 0 ? 'tabpanel' : undefined}>{children}</div>
       </div>
     </section>
   );
