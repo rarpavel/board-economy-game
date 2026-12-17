@@ -7,6 +7,7 @@ import { and, asc, eq, inArray, lt, notInArray, or, sql } from 'drizzle-orm';
 import type { MatchState } from '@rollisle/engine';
 import type { JournalEntry } from '../match.ts';
 import type { Db } from './client.ts';
+import type { RouteRow } from '../deploy/routing.ts';
 import { assertIntegerJson, toJournalEntry } from './journal-entry.ts';
 import { BOT_LEVELS, nextLadder } from '@rollisle/bots';
 import { ladderOutcome } from '../bot-ladder.ts';
@@ -52,6 +53,7 @@ export interface MatchRow {
   readonly protocolVersion: number;
   readonly seats: number;
   readonly settings: unknown;
+  readonly startedAt: Date | null;
 }
 
 export interface Recovery {
@@ -267,6 +269,7 @@ export async function loadForRecovery(db: Db, matchId: string): Promise<Recovery
       protocolVersion: m.protocolVersion,
       seats: m.seats,
       settings: m.settings,
+      startedAt: m.startedAt,
     },
     seats,
     journal: rows.map(toJournalEntry),
@@ -318,6 +321,32 @@ export async function claimMatch(
     )
     .returning({ lastSeq: matches.lastSeq });
   return r[0]?.lastSeq ?? null;
+}
+
+/** Routing row (#72): who owns a match, by id. */
+export async function routeById(db: Db, matchId: string): Promise<RouteRow | null> {
+  const [r] = await db
+    .select({
+      ownerMachine: matches.ownerMachine,
+      leaseUntil: matches.leaseUntil,
+      status: matches.status,
+    })
+    .from(matches)
+    .where(eq(matches.id, matchId));
+  return r === undefined ? null : { ...r, leaseUntil: r.leaseUntil.getTime() };
+}
+
+/** Routing row (#72): who holds the waiting room with this code (D86 codes are unique among waiting rooms). */
+export async function routeByCode(db: Db, code: string): Promise<RouteRow | null> {
+  const [r] = await db
+    .select({
+      ownerMachine: matches.ownerMachine,
+      leaseUntil: matches.leaseUntil,
+      status: matches.status,
+    })
+    .from(matches)
+    .where(and(eq(matches.code, code), eq(matches.status, 'waiting')));
+  return r === undefined ? null : { ...r, leaseUntil: r.leaseUntil.getTime() };
 }
 
 /** Extends the lease of every waiting or live match this machine owns; returns how many. */

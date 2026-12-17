@@ -4,6 +4,8 @@
  * listens, leases are renewed, and SIGTERM hands every match over. Without it (local play, e2e) matches live in
  * memory only. Guests (#69): Better Auth on /api/auth, users in the same database (in memory without it);
  * BETTER_AUTH_SECRET, WEB_ORIGIN and BETTER_AUTH_URL come only from the environment (.env.example).
+ * Deploys (#72): `/healthz` for the Fly check; `POST /internal/drain` (INTERNAL_TOKEN) makes this machine refuse new
+ * matches and exit once its matches end; on Fly (FLY_MACHINE_ID) requests for a match of another machine are replayed.
  */
 import { randomBytes } from 'node:crypto';
 import { createAuth } from './auth/auth.ts';
@@ -13,9 +15,14 @@ import { migrateDb } from './db/migrate.ts';
 import { PgMatchStore } from './db/pg-store.ts';
 import { PgRateLimitStore, RATE_LIMIT_KEEP_MS } from './db/rate-limit-store.ts';
 import { ipPolicy, MemoryRateLimitStore, type RateLimitStore } from './rate-limit.ts';
-import { MatchRoom } from './match-room.ts';
+import { MatchRoom, roomCodes } from './match-room.ts';
 import { StorageHealth } from './persistence.ts';
-import { restoreMatches, shutdown, startLeaseRenewal } from './recovery.ts';
+import { restoreMatch, restoreMatches, shutdown, startLeaseRenewal } from './recovery.ts';
+import { routeByCode, routeById } from './db/matches-repo.ts';
+import { DeployDrain } from './deploy/drain.ts';
+import { installOpsRoutes } from './deploy/ops-http.ts';
+import { installRouting } from './deploy/routing.ts';
+import { matchMaker } from '@colyseus/core';
 import { createGameServer } from './server.ts';
 
 /** How often the process checks that the storage answers (D91: no new matches while it does not). */
@@ -32,7 +39,9 @@ if (scale !== 1) {
   MatchRoom.now = () => t0 + Math.floor((Date.now() - t0) / scale);
   MatchRoom.timeScale = scale;
 }
-const machineId = process.env['FLY_MACHINE_ID'] ?? 'local';
+const flyMachineId = process.env['FLY_MACHINE_ID'];
+const onFly = flyMachineId !== undefined && flyMachineId !== '';
+const machineId = onFly ? flyMachineId : 'local';
 const databaseUrl = process.env['DATABASE_URL'];
 const hasDatabase = databaseUrl !== undefined && databaseUrl !== '';
 const env = (name: string): string | null => {
@@ -71,13 +80,60 @@ MatchRoom.auth = auth;
 const server = createGameServer({ auth, webOrigin, ipPolicy: ipPolicy(process.env), limits });
 let stopLeases: (() => void) | undefined;
 // Installed before the restore, so a signal during boot still hands over what was claimed.
+const stop = (): Promise<void> =>
+  shutdown(server, {
+    db: db?.db ?? null,
+    machineId,
+    ...(stopLeases === undefined ? {} : { stopLeases }),
+  });
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.on(signal, () => {
-    void shutdown(server, {
-      db: db?.db ?? null,
-      machineId,
-      ...(stopLeases === undefined ? {} : { stopLeases }),
-    });
+    void stop();
+  });
+}
+// #72 decision 4: a draining machine keeps its matches, then takes the SIGTERM path with nothing (or only overdue
+// matches) left. Leases stay renewed until then.
+const drain = new DeployDrain({
+  rooms: () => MatchRoom.live,
+  now: () => MatchRoom.now(),
+  setDraining: (v) => {
+    MatchRoom.deployDraining = v;
+  },
+  exit: stop,
+});
+installOpsRoutes(server, {
+  token: env('INTERNAL_TOKEN'),
+  storageHealthy: () => MatchRoom.persistence?.health.healthy ?? true,
+  draining: () => drain.active || MatchRoom.draining,
+  drain: () => {
+    if (drain.begin()) drain.startTicking();
+  },
+});
+if (db !== null && onFly) {
+  // Two requests for the same orphaned match must not build two rooms.
+  const claiming = new Map<string, Promise<void>>();
+  installRouting(server, {
+    self: machineId,
+    draining: () => drain.active || MatchRoom.draining,
+    isLocalRoom: (id) => matchMaker.getLocalRoomById(id) !== undefined,
+    hasLocalCode: (code) => roomCodes.has(code),
+    byId: (id) => routeById(db.db, id),
+    byCode: (code) => routeByCode(db.db, code),
+    claim: (id) => {
+      const pending = claiming.get(id);
+      if (pending !== undefined) return pending;
+      if (matchMaker.getLocalRoomById(id) !== undefined) return Promise.resolve();
+      const p = restoreMatch(db.db, id, machineId).then(
+        (r) => {
+          console.log(`match ${id}: claimed from a machine that is gone (${r})`);
+        },
+        () => undefined,
+      );
+      claiming.set(id, p);
+      void p.finally(() => claiming.delete(id));
+      return p;
+    },
+    now: () => Date.now(),
   });
 }
 if (db !== null) {

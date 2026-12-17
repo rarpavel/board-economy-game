@@ -39,6 +39,7 @@ import { isNewcomer, Lobby, type StartedTable } from './lobby.ts';
 import { RoomSettingsModel } from './room-settings.ts';
 import { Match } from './match.ts';
 import { MatchWriter, type MatchStore, type StorageHealth } from './persistence.ts';
+import { drainDeadline } from './deploy/drain.ts';
 import { RoomSnapshot, roomSnapshot, ROOM_SNAPSHOT_VERSION } from './room-snapshot.ts';
 import type { Recovery, SeatRow } from './db/matches-repo.ts';
 import { pendingDecisions, type BotLevel } from '@rollisle/bots';
@@ -275,6 +276,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   }
   /** SIGTERM (#64): no new rooms or code joins; running matches are saved and closed with 4104. */
   static draining = false;
+  /** Deploy drain (#72): no new rooms here (routing sends them elsewhere); own waiting rooms and matches go on. */
+  static deployDraining = false;
   /** Rooms of this process, for the shutdown. */
   static readonly live = new Set<MatchRoom>();
 
@@ -297,6 +300,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private soloSaves: Promise<void> = Promise.resolve();
   private writer: MatchWriter | null = null;
   private shuttingDown = false;
+  /** Epoch ms of the match start (stored `started_at` after a restore), for the deploy drain deadline (#72). */
+  private startedAtMs = 0;
   /** Journal entries up to this seq are queued for writing. */
   private queuedSeq = 0;
   private wake: Delayed | null = null;
@@ -325,7 +330,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.onMessage(SEAT_MESSAGE, (client: Client, raw: unknown) => this.onSeat(client, raw));
       return;
     }
-    if (MatchRoom.draining) throw new ServerError(503, 'server shutting down');
+    if (MatchRoom.draining || MatchRoom.deployDraining) {
+      throw new ServerError(503, 'server shutting down');
+    }
     const parsed = CreateMatchOptions.safeParse(options);
     if (!parsed.success) throw new ServerError(400, 'invalid create options');
     if (parsed.data.protocolVersion !== PROTOCOL_VERSION) {
@@ -1119,6 +1126,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // The match outlives its sockets (ADR 0006 §5).
     this.autoDispose = false;
     this.match = Match.start(dealStart(this.setup, table.seatOrder, MatchRoom.rng), MatchRoom.rng);
+    this.startedAtMs = MatchRoom.now();
     this.timers = new RoomTimers(this.setup.settings, MatchRoom.now(), this.setup.timing);
     // D120, #97: bots at the weakest human's level (lock, else ladder); solo = that human's level.
     const botSeatList = botSeats(table.participants);
@@ -1179,6 +1187,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.maxClients = settings.seats * 2 + MAX_SPECTATORS;
     this.setup = matchSetup(settings.seats, settings);
     const match = Match.restore(rec.journal, rec.snapshot, MatchRoom.rng);
+    this.startedAtMs = rec.match.startedAt?.getTime() ?? MatchRoom.now();
     const first = rec.journal[0]?.action;
     if (first?.type !== 'SYS_START') throw new Error(`match ${rec.match.id}: no SYS_START`);
     const tokens = new Map<number, string>();
@@ -1237,6 +1246,13 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.refreeze();
     this.afterChange(match.drainEvents());
     this.soloChanged(this.solo?.set('disconnected', true, MatchRoom.now()) ?? null);
+  }
+
+  /** #72 drain: when this match is handed over at the latest; null while the room waits (it expires, D86). */
+  deadlineAt(): number | null {
+    const match = this.match;
+    if (match === null) return null;
+    return drainDeadline(this.startedAtMs, match.state.settings.matchLimitMin);
   }
 
   /**
