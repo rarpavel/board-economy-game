@@ -282,3 +282,54 @@ dialog::backdrop {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
 }
+.trade-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.trade-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+.trade-card p,
+.trade-open {
+  margin: 0;
+}
+.trade-card .hint,
+.trade-card .status,
+.trade-open .hint {
+  color: var(--ink-muted);
+}
+.trade-sides {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+.trade-side {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+}
+.trade-cells,
+.trade-to,
+.trade-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.trade-cells [aria-pressed='true'],
+.trade-to [aria-checked='true'] {
+  outline: 2px solid var(--ink);
+}
+.trade-actions .far {
+  margin-left: auto;
+}

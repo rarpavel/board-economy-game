@@ -64,5 +64,6 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.auction.title': 'Auction',
   'ui.auction.cap': 'Cap {amount}',
   'ui.auction.ownerOut': "Owner can't bid",
+  'ui.trade.rejected': 'Declined: {nick}',
   'ui.turn.roll': 'Roll',
 };

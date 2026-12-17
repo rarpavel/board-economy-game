@@ -14,6 +14,7 @@ import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { ActionBar } from '../match/ActionBar.tsx';
 import { AuctionCard } from '../match/AuctionCard.tsx';
+import { TradePanel } from '../match/TradePanel.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
 import type { RoomSession } from '../net/session.ts';
 
@@ -78,6 +79,12 @@ export function MatchScreen({ session, feed, send }: MatchScreenProps) {
       } else if (e.type === 'MONEY' && e.payload.cause === 'auctionBonus') {
         // «Торги на площі»: the bank bonus to the seller comes just before AUCTION_CLOSED.
         bonus.current = e.payload.to === seatRef.current ? e.payload.amount : null;
+      } else if (e.type === 'TRADE_REJECTED' && e.payload.from === seatRef.current) {
+        setToast(text.current.t('ui.trade.rejected', { nick: String(playerOfSeat(e.payload.to)) }));
+      } else if (e.type === 'TRADE_EXPIRED' && e.payload.from === seatRef.current) {
+        setToast(
+          text.current.t('ui.toast.timeout.offer', { nick: String(playerOfSeat(e.payload.to)) }),
+        );
       } else if (e.type === 'AUCTION_CLOSED') {
         const { t: tr, locale: loc } = text.current;
         const { winner, amount } = e.payload;
@@ -142,6 +149,7 @@ export function MatchScreen({ session, feed, send }: MatchScreenProps) {
       <BoardCanvas onReady={onReady} />
       <AuctionCard session={session} send={send} />
       <ActionBar session={session} send={send} />
+      <TradePanel session={session} send={send} />
       <p className="toast" role="status" data-testid="toast">
         {toast}
       </p>
