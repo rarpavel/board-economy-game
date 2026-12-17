@@ -368,6 +368,62 @@ export const en: Partial<Record<MessageKey, string>> = {
   'onb.claim.submit': 'Move here',
   'onb.claim.notFound': 'That code is wrong or has expired',
   'onb.claim.rate': 'Too many tries, wait 10 min',
+  'ui.settings.howToPlay': 'How to play',
+  'ui.glossary.title': 'Glossary',
+  'gloss.1.term': 'Property',
+  'gloss.1.text': 'A space in a set that you buy and collect rent on: the cheapest costs 70.',
+  'gloss.2.term': 'Set',
+  'gloss.2.text':
+    'Three properties of one colour: own all three to double the rent and start building.',
+  'gloss.3.term': 'Infrastructure',
+  'gloss.3.text': 'Four spaces whose rent grows with how many the owner has: 30, 60, 100, 160.',
+  'gloss.4.term': 'Rent',
+  'gloss.4.text':
+    'What you pay the owner when you land on their unmortgaged property: 16 alone, 32 with the full set.',
+  'gloss.5.term': 'Level',
+  'gloss.5.text':
+    'An upgrade on a full-set property, up to 3; level 3 rent is 24× the base: 16 → 384.',
+  'gloss.6.term': 'Mortgage',
+  'gloss.6.text':
+    'The bank pays 50% of the price and the property stops earning; to redeem, repay it plus 10%: 95 now, 114 to redeem.',
+  'gloss.7.term': 'Auction',
+  'gloss.7.text':
+    'If nobody buys at full price, everyone bids, starting at 50%: 95 for a 190 property.',
+  'gloss.8.term': 'Trade, holding',
+  'gloss.8.text':
+    'A deal with anyone at any time: at most one holding each way, plus cash. A holding is a property or an infrastructure space.',
+  'gloss.9.term': 'Price cap',
+  'gloss.9.text':
+    'Each side must get ≥67% of what it gives, so a 190 property sells for 283 at most.',
+  'gloss.10.term': 'Start',
+  'gloss.10.text': 'The corner everyone sets off from; each pass pays +240.',
+  'gloss.11.term': 'Hold',
+  'gloss.11.text':
+    'The corner where you wait up to 3 turns; leave with a double, a 40 fine or a pass card.',
+  'gloss.12.term': 'Fair',
+  'gloss.12.text':
+    'The corner where you can buy one level on your full set at 25% off: 120 → 90; it expires at the end of the turn.',
+  'gloss.13.term': 'Event',
+  'gloss.13.text': 'A space where you draw a card: money, a move or a choice of two.',
+  'gloss.14.term': 'Island event',
+  'gloss.14.text':
+    'A card for everyone: one-off ones apply at once, lasting ones until the end of next round, e.g. property rent ×1.25.',
+  'gloss.15.term': 'Tax',
+  'gloss.15.text': 'Pay the bank 100 or 10% of your cash, whichever is less: 60 if you hold 600.',
+  'gloss.16.term': 'Role',
+  'gloss.16.text': 'A perk for the whole game: the Builder pays 15% less per level, 120 → 102.',
+  'gloss.17.term': 'Debt and bankruptcy',
+  'gloss.17.text':
+    "Short of cash: {room.debtSec} s to mortgage, sell or trade (45 s, 60 s at Learning pace); if everything isn't enough, you're bankrupt and watch.",
+  'gloss.18.term': 'Net worth',
+  'gloss.18.text':
+    'Cash + unmortgaged prices + 50% of levels + mortgaged minus redemption + {rules.jailPassValue} for a pass card; when time runs out, it decides places.',
+  'gloss.19.term': 'Game clock, Final round',
+  'gloss.19.text':
+    'The game runs {limit} min on the clock; then one final round is played, trades closed.',
+  'gloss.20.term': 'Spare time',
+  'gloss.20.text':
+    "Your thinking time: reserve plus time bank. The first 12 s of decisions each turn are free, then it draws on Spare time; once it's gone, you get {room.postSpareTurnSec} s for the whole turn (12 s, 24 s at Learning or Relaxed pace). If a game runs to 2.5 × the limit, Spare time switches off for everyone and each turn gets 12 s, at any pace.",
   'onb.next': 'Next',
   'onb.age.month': 'Month',
   'onb.age.year': 'Year',
