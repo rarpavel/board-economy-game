@@ -9,6 +9,20 @@ import { ClientActionId, MatchId, NonNegInt, SeatId } from './primitives.ts';
 import { LobbySlot, MAX_ROOM_SEATS, RoomCode } from './room.ts';
 import { ProjectedState } from './state.ts';
 
+/** What ran out, by the toast it gets (texts-v1 §4.12); `rolePick` has no toast but is still told. */
+export const TIMEOUT_NOTICE_SCOPES = [
+  'rolePick',
+  'roll',
+  'end',
+  'jail',
+  'buy',
+  'card',
+  'debt',
+  'auction',
+  'offer',
+] as const;
+export type TimeoutNoticeScope = (typeof TIMEOUT_NOTICE_SCOPES)[number];
+
 /** Room-side rejections that happen before the engine sees the action (ADR 0003 §3, D83). */
 export const PROTOCOL_REJECT_CODES = [
   /** Failed the Zod schema. */
@@ -125,6 +139,25 @@ export const ServerMessage = z.discriminatedUnion('type', [
         }),
       )
       .max(2),
+  }),
+  /**
+   * A room decision the events alone don't show (texts-v1 §4.12, issue #174): the action journaled at `seq` was a
+   * timeout, or the emergency limit came (D220). Timeout `kind` maps to a `ui.toast.timeout.*` row: a turn step
+   * before the roll is `roll`, after it `end`. `seat` is whose time ran out (null for an auction). An offer's
+   * expiry goes only to its two sides.
+   */
+  z.strictObject({
+    type: z.literal('notice'),
+    seq: NonNegInt,
+    notice: z.discriminatedUnion('kind', [
+      z.strictObject({
+        kind: z.literal('timeout'),
+        scope: z.enum(TIMEOUT_NOTICE_SCOPES),
+        seat: SeatId.nullable(),
+      }),
+      /** `sec` = the time per turn after the limit (12 s, also in the tempos, D250). */
+      z.strictObject({ kind: z.literal('emergency'), sec: z.int().min(1).max(60) }),
+    ]),
   }),
   /** The action was journaled at `seq`; a repeat of the same id gets the same answer (D18, D57). */
   z.strictObject({ type: z.literal('accepted'), clientActionId: ClientActionId, seq: NonNegInt }),
