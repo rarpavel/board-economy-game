@@ -1,21 +1,58 @@
 /** Game server: one Colyseus process with the match room (ADR 0006). */
-import { Server } from '@colyseus/core';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { matchMaker, Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { MAX_FRAME_BYTES } from '@rollisle/protocol';
+import { toNodeHandler } from 'better-auth/node';
+import { AUTH_BASE_PATH, type GameAuth } from './auth/auth.ts';
 import { MatchRoom } from './match-room.ts';
 
 /** Colyseus room name clients use in `create` and `join`. */
 export const MATCH_ROOM = 'match';
 
-export function createGameServer(): Server {
+export interface GameServerOptions {
+  /** Better Auth (#69): its routes are served under /api/auth on the same port; null = no auth routes. */
+  readonly auth?: GameAuth | null;
+  /** WEB_ORIGIN: when set, browsers may call the HTTP API from this origin only (CORS); null = any origin. */
+  readonly webOrigin?: string | null;
+}
+
+export function createGameServer(options: GameServerOptions = {}): Server {
+  const auth = options.auth ?? null;
+  const webOrigin = options.webOrigin ?? null;
+  if (webOrigin !== null) {
+    // Colyseus answers CORS for every HTTP route (preflights included) and echoes any origin by default.
+    matchMaker.controller.getCorsHeaders = () => ({
+      'Access-Control-Allow-Origin': webOrigin,
+      Vary: 'Origin',
+    });
+  }
   // D83: a frame above 16 KB closes the socket at the WebSocket layer (Colyseus's default is 4 KB). The action
   // handler also rejects a decoded message whose JSON is above 16 KB (msgpack is more compact than JSON).
   // Our own SIGTERM handling saves and hands over every match (#64, recovery.ts), so Colyseus's is off.
   const server = new Server({
     transport: new WebSocketTransport({ maxPayload: MAX_FRAME_BYTES }),
     gracefullyShutdown: false,
+    ...(auth === null ? {} : { express: mountAuth(auth) }),
   });
   // `join('match', { code })` finds the waiting room whose metadata holds this code (D86).
   server.define(MATCH_ROOM, MatchRoom).filterBy(['code']);
   return server;
+}
+
+/** Routes `/api/auth/*` to Better Auth (spec #69 §3). A path route, so `/` stays Colyseus's (the healthcheck). */
+function mountAuth(auth: GameAuth) {
+  const handler = toNodeHandler(auth);
+  const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
+  return (app: {
+    all(path: RegExp, fn: (req: IncomingMessage, res: ServerResponse) => void): unknown;
+  }): void => {
+    app.all(path, (req, res) => {
+      handler(req, res).catch((e: unknown) => {
+        console.error('auth request failed', (e as Error).message);
+        if (!res.headersSent) res.writeHead(500);
+        res.end();
+      });
+    });
+  };
 }

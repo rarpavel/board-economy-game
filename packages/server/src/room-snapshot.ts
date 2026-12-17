@@ -18,6 +18,19 @@ export const RoomSnapshot = z.object({
   auctionsSeen: NonNegInt.default(0),
   trades: z.array(z.tuple([NonNegInt, NonNegInt])).default([]),
   turnCharge: z.object({ turnId: z.int(), ms: NonNegInt }).default({ turnId: -1, ms: 0 }),
+  /** #66 «Запас» per seat, ms; [] in older snapshots = dealt again. */
+  zapas: z.array(NonNegInt).max(5).default([]),
+  turnZapas: z
+    .object({
+      turnId: z.int(),
+      seat: z.int().min(0).max(4),
+      freeLeft: NonNegInt,
+      budgetLeft: NonNegInt.nullable(),
+    })
+    .nullable()
+    .default(null),
+  realMs: NonNegInt.default(0),
+  emergencySeen: z.boolean().default(false),
   /** #67: disconnect budgets, idle turns, turn counters and substitutes of the human seats. */
   presence: z
     .array(
@@ -44,6 +57,11 @@ export function roomSnapshot(
     auctionsSeen: timers.auctionsSeen,
     trades: timers.trades.map(([id, ms]) => [id, ms]),
     turnCharge: { ...timers.turnCharge },
+    zapas: [...(timers.zapas ?? [])],
+    turnZapas:
+      timers.turnZapas === undefined || timers.turnZapas === null ? null : { ...timers.turnZapas },
+    realMs: timers.realMs ?? 0,
+    emergencySeen: timers.emergencySeen ?? false,
     presence: presence.map((p) => ({ ...p })),
   };
 }

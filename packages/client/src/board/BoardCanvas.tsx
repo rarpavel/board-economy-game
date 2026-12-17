@@ -11,7 +11,13 @@ import { createBoardApp } from './pixiApp.ts';
 const WIDTH = 600;
 const HEIGHT = 390;
 
-export function BoardCanvas({ onReady }: { onReady?: (app: Application) => void }) {
+export interface BoardCanvasProps {
+  readonly onReady?: (app: Application) => void;
+  /** A tap on the board itself (not on a control): skips the playing motion (#88). */
+  readonly onTap?: () => void;
+}
+
+export function BoardCanvas({ onReady, onTap }: BoardCanvasProps) {
   const host = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -40,5 +46,13 @@ export function BoardCanvas({ onReady }: { onReady?: (app: Application) => void 
     };
   }, [onReady]);
 
-  return <div ref={host} className="board-slot" aria-hidden="true" data-testid="board-slot" />;
+  return (
+    <div
+      ref={host}
+      className="board-slot"
+      aria-hidden="true"
+      data-testid="board-slot"
+      onClick={onTap}
+    />
+  );
 }
