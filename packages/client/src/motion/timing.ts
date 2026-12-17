@@ -1,0 +1,69 @@
+/**
+ * The one timing table of the client motion (#88). A copy of table `T` and `hopTotal` of motion prototype v3.1
+ * (https://claude.ai/artifact/CFBCiXRXducyCpPHi3dFp9), the timing reference (AGENTS.md Gotchas), so the design system
+ * «Motion» tokens and the code read the same numbers. Durations are in ms; `k` multiplies pauses. Every tween in
+ * `motion/` reads its duration from here: no numeric `duration:` literal elsewhere (timing.test.ts greps for it).
+ *
+ * Timer durations are not here: they come from the server table (D154, D236) and never change with the mode.
+ */
+
+/** «Звичайні», «Швидкі», «Менше руху», «Без анімацій» (spec D173; modes in the settings are #89). */
+export type MotionMode = 'normal' | 'fast' | 'reduced' | 'none';
+
+export interface ModeTiming {
+  readonly dice: number;
+  readonly buy: number;
+  readonly build: number;
+  readonly rent: number;
+  readonly card: number;
+  /** Camera move. */
+  readonly cam: number;
+  /** Pause factor. */
+  readonly k: number;
+}
+
+export const TIMING: Readonly<Record<MotionMode, ModeTiming>> = {
+  normal: { dice: 900, buy: 500, build: 600, rent: 700, card: 400, cam: 420, k: 1 },
+  fast: { dice: 300, buy: 200, build: 250, rent: 250, card: 200, cam: 160, k: 0.4 },
+  reduced: { dice: 200, buy: 200, build: 200, rent: 200, card: 200, cam: 0, k: 0.6 },
+  none: { dice: 0, buy: 0, build: 0, rent: 0, card: 0, cam: 0, k: 0.5 },
+};
+
+/** Token move of n cells: 350 + 110·n within 500–1500 ms; fast 140 + 44·n within 200–600; no hops otherwise. */
+export function hopTotal(n: number, mode: MotionMode): number {
+  const cells = Math.abs(n);
+  if (mode === 'normal') return Math.min(1500, Math.max(500, 350 + 110 * cells));
+  if (mode === 'fast') return Math.min(600, Math.max(200, 140 + 44 * cells));
+  return 0;
+}
+
+/** Others' turns play at ×0.7 of the time, with the camera not zooming (prototype «Чужий хід»). */
+export const OTHERS_FACTOR = 0.7;
+
+/** Landing squash after the last hop (prototype `move`: 260 ms, ease back-out). */
+export const LANDING_MS = 260;
+
+/** Share of a hop spent rising; the rest falls onto the next cell (prototype keyframes 0.45 / 0.85). */
+export const HOP_RISE = 0.45;
+/** Lift of a hop and of the last, higher hop, in board pixels (prototype 18 / 28 on its 720 px stage). */
+export const HOP_LIFT = 10;
+export const HOP_LIFT_LAST = 16;
+
+/** Skip: the board shows the final state within this time (#88 decision 5). */
+export const SKIP_WITHIN_MS = 600;
+
+/** Longest frame the motion clock takes in one step, so a stalled tab does not jump every timeline to its end. */
+export const MAX_FRAME_MS = 100;
+
+/** Camera zoom of an own turn: in once, out once (prototype `camTo(…, 1.6)`, spec §13 «Камера», D28). */
+export const ZOOM = 1.6;
+/** Camera lag behind its target: a critically damped spring settling within this time (D4 «Для рушія»). */
+export const CAMERA_LAG_MS = 120;
+
+/** One capital component counting up on the results screen (prototype `roll`: at least 450 ms). */
+export const COUNT_UP_MS = 450;
+
+/** The dice sum stays readable at least this long from its appearance (motion-engine-requirements item 5). */
+export const SUM_HOLD_MS = 600;
+/** The second die lands a little after the first (prototype `d + k·70`). */
+export const DIE_STAGGER_MS = 70;

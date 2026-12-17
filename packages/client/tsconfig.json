@@ -13,6 +13,8 @@
     "e2e-smoke",
     "vite.config.ts",
     "playwright.config.ts",
-    "playwright.smoke.config.ts"
+    "playwright.smoke.config.ts",
+    "e2e-restart",
+    "playwright.restart.config.ts"
   ]
 }
