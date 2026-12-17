@@ -3,7 +3,13 @@ Online economic board game (Monopoly-like mechanics, original name, brand and sk
 Stack (planned, ADR): TypeScript, pnpm monorepo; React (UI) + PixiJS (board); Colyseus (authoritative server); Neon Postgres + Drizzle + Better Auth; Vitest + fast-check; Playwright; Fly.io, Cloudflare Pages + R2.
 
 ## Commands
-TBD after scaffold (planned: pnpm workspaces, Vitest, Playwright). Rerun /project-init after scaffold to fill this section, CI and hooks.
+Node 22 (.nvmrc), pnpm 10 (packageManager; `corepack enable`).
+- `pnpm install` – install workspace
+- `pnpm lint` – ESLint (import direction between packages, engine purity, no Math.random)
+- `pnpm typecheck` – tsc per package (strict, noUncheckedIndexedAccess)
+- `pnpm test` – Vitest in every package (`pnpm --filter @rollisle/engine test` for one)
+- `pnpm format` / `pnpm format:check` – Prettier
+CI (.github/workflows/ci.yml) runs format:check, lint, typecheck, test on every PR.
 
 ## Layout (planned, MVP plan)
 - packages/engine – pure rules: (state, action) → state. Shared by server, client and bots.
