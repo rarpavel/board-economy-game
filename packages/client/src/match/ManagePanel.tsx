@@ -103,7 +103,12 @@ export function ManagePanel({ session, send, onLeave, skin = null }: ManagePanel
     <section className="manage-panel" data-testid="manage">
       {otherDebt}
       {ownDebt !== null && (
-        <div className="debt-card" data-testid="debt" role="group" aria-labelledby="debt-title">
+        <div
+          className="rl-card debt-card"
+          data-testid="debt"
+          role="group"
+          aria-labelledby="debt-title"
+        >
           <header>
             <h2 id="debt-title">{t('ui.debt.collect', { amount: amount(ownDebt.amount) })}</h2>
             {debtDeadline !== undefined && (
@@ -271,7 +276,7 @@ export function ManagePanel({ session, send, onLeave, skin = null }: ManagePanel
 
       <div className="match-menu">
         {open === 'surrender' || open === 'leave' ? (
-          <div className="consequence" role="group">
+          <div className="rl-card consequence" role="group">
             <p>{open === 'surrender' ? t('ui.match.surrenderInfo') : t('ui.match.leaveInfo')}</p>
             <button type="button" onClick={() => setOpen('none')}>
               {t('ui.match.cancel')}
