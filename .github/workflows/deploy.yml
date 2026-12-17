@@ -60,6 +60,8 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # #74: the browser project's DSN is public (it ships in the bundle), so a repo variable.
+          VITE_SENTRY_DSN: ${{ vars.SENTRY_CLIENT_DSN }}
           IMAGE: ${{ inputs.image }}
         run: |
           set -euo pipefail

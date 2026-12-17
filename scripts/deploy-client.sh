@@ -21,6 +21,9 @@ if [ -z "$DRY_RUN" ]; then
   : "${CLOUDFLARE_ACCOUNT_ID:?CLOUDFLARE_ACCOUNT_ID is not set}"
 fi
 
-VITE_SERVER_URL="$SERVER_URL" pnpm --filter @rollisle/client build
+# #74: VITE_SENTRY_DSN (public DSN of the browser project) switches client reporting on; without it the build ships no
+# SDK. The release is the commit, as on the server.
+VITE_SERVER_URL="$SERVER_URL" VITE_RELEASE="${GITHUB_SHA:-$(git rev-parse HEAD)}" \
+  pnpm --filter @rollisle/client build
 run npx --yes "$WRANGLER" pages deploy packages/client/dist --project-name "$PROJECT" --branch main \
   --commit-hash "${GITHUB_SHA:-$(git rev-parse HEAD)}"

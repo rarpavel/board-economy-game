@@ -716,6 +716,18 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `onb.claim.notFound` | Код не підходить або вже не діє | That code is wrong or has expired |
 | `onb.claim.rate` | Забагато спроб, спробуй за 10 хв | Too many tries, wait 10 min |
 
+### 4.31 Старий браузер і збій екрана ✎ v1.4
+
+Чернетка 🔵 за дорученням Pasha (17.12): банер — #128 рішення 3; екран збою — #128 рішення 1 (рядок «Збої клієнта» рахує перехоплені збої, тож гравцеві потрібен вихід замість порожньої сторінки), тексти чекають підтвердження Pasha разом з іншими 🔵. Банер показується лише нижче мінімальної версії збірки (Chrome/Edge 111, Firefox 114, Safari і iOS 16.4, Samsung Internet 22, Android 10), закривається і ніколи не заважає грі. Екран збою з'являється, коли інтерфейс впав; партія живе на сервері, тож перезавантаження повертає в неї.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.oldBrowser.text` | Цей браузер застарий: щось може не працювати. Онови його або відкрий гру в іншому. | This browser is out of date, so some things may not work. Update it or open the game in another one. |
+| `ui.oldBrowser.dismiss` | Зрозуміло | Got it |
+| `ui.crash.title` | Щось зламалось | Something broke |
+| `ui.crash.text` | Партія на сервері ціла. Перезавантаж сторінку, щоб повернутися в неї. | Your match is safe on the server. Reload the page to get back to it. |
+| `ui.crash.reload` | Перезавантажити | Reload |
+
 ## 5. Дані укр-скіна «Україна»
 
 Чинні назви — spec v8 §15 (робочі, рішення Pasha 15.12); перевірка 18 назв у базах УКРНОІВІ і ЄДР ще попереду (D95), тож при перейменуванні міняємо лише рядки цієї таблиці. Тон: гумор, побут, традиції, без воєнної тематики.
