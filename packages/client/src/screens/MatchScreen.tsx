@@ -3,11 +3,12 @@
  * follow the server state at once; tokens follow the event queue (#50), which plays domain events within a time
  * budget and never holds the server or the buttons back (Z23).
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Application } from 'pixi.js';
 import type { ClientIntent, WireEvent } from '@rollisle/protocol';
 import { BoardCanvas } from '../board/BoardCanvas.tsx';
 import { BoardView } from '../board/boardView.ts';
+import { BOARD_COVER_SELECTOR, coveredBottom } from '../board/inset.ts';
 import { DEV_SKIN_URL, loadSkin } from '../skin/loadSkin.ts';
 import { LoadingBoard } from '../match/LoadingBoard.tsx';
 import type { SkinManifest } from '@rollisle/skins';
@@ -103,6 +104,60 @@ export function MatchScreen({
     [config],
   );
   useEffect(() => () => view?.destroy(), [view]);
+
+  // Z1 (#92): a decision card over the bottom of the board pushes the camera's look into the strip above it.
+  const lastInset = useRef(-1);
+  const measureInset = useCallback((): void => {
+    if (board === null) return;
+    const px = coveredBottom(
+      board.app.canvas.getBoundingClientRect(),
+      [...document.querySelectorAll(BOARD_COVER_SELECTOR)].map((e) => e.getBoundingClientRect()),
+      board.app.screen.height,
+    );
+    if (Math.abs(px - lastInset.current) < 2) return;
+    lastInset.current = px;
+    board.view.setInset(px);
+    queue.current?.wake();
+  }, [board]);
+  // Cards come and go with the session, so every render measures again (a few rects, no state change).
+  useLayoutEffect(measureInset);
+  useEffect(() => {
+    // Scrolls of any inner list arrive here too (capture): one measure per frame at most.
+    let pending = 0;
+    const onChange = (): void => {
+      if (pending !== 0) return;
+      pending = requestAnimationFrame(() => {
+        pending = 0;
+        measureInset();
+      });
+    };
+    window.addEventListener('resize', onChange);
+    window.addEventListener('scroll', onChange, true);
+    return () => {
+      cancelAnimationFrame(pending);
+      window.removeEventListener('resize', onChange);
+      window.removeEventListener('scroll', onChange, true);
+    };
+  }, [measureInset]);
+  // Dev server only (e2e): where a seat's token is on the page, to check Z1 against the cards' rects.
+  useEffect(() => {
+    if (!import.meta.env.DEV || board === null) return;
+    const hooks = window as unknown as { __rollisleBoard?: unknown };
+    hooks.__rollisleBoard = {
+      tokenOnPage: (seat: number): { x: number; y: number } | null => {
+        const p = board.view.tokenOnBoard(playerOfSeat(seat));
+        if (p === null) return null;
+        const rect = board.app.canvas.getBoundingClientRect();
+        return {
+          x: rect.left + (p.x * rect.width) / board.app.screen.width,
+          y: rect.top + (p.y * rect.height) / board.app.screen.height,
+        };
+      },
+    };
+    return () => {
+      delete hooks.__rollisleBoard;
+    };
+  }, [board]);
 
   const [skin, setSkin] = useState<SkinManifest | null>(null);
   // #79: the diorama layer from a verified skin pack (dev server only until a signed release pack exists).

@@ -4,7 +4,7 @@
  * (no overshoot), and following a moving token is a target that changes each frame. Pure and time-based, so tests
  * step it with fake frames and a 30 fps economy mode lags no more than 60 fps.
  */
-import { CAMERA_LAG_MS, TIMING, type MotionMode } from './timing.ts';
+import { CAMERA_LAG_MS, TIMING, ZOOM, type MotionMode } from './timing.ts';
 
 export interface Size {
   readonly width: number;
@@ -34,6 +34,8 @@ const SUB_STEP_MS = 8;
 /** Settled: within half a pixel and 0.5% zoom, too little to see. */
 const SETTLED_PX = 0.5;
 const SETTLED_ZOOM = 0.005;
+/** A card never takes the whole board: some strip stays for the look. */
+const MAX_INSET = 0.85;
 
 function spring(a: Axis, target: number, omega: number, dtMs: number): void {
   for (let left = dtMs; left > 0; left -= SUB_STEP_MS) {
@@ -49,6 +51,9 @@ export class Camera {
   private readonly ax: Axis;
   private readonly ay: Axis;
   private readonly az: Axis = { value: 1, speed: 0 };
+  /** Board height covered from below by a decision card (Z1), in view px; eased like the zoom. */
+  private readonly ai: Axis = { value: 0, speed: 0 };
+  private insetTarget = 0;
   private target: Look;
   private follow: (() => { x: number; y: number }) | null = null;
   private mode: MotionMode = 'normal';
@@ -85,6 +90,14 @@ export class Camera {
     this.lookAt(this.view.width / 2, this.view.height / 2, 1);
   }
 
+  /**
+   * A decision card covers the bottom `px` of the board (Z1, #92): the look is centred in the part still visible
+   * above it, and the board may slide up under the card so a cell near its bottom edge stays in view.
+   */
+  setInset(px: number): void {
+    this.insetTarget = Math.min(Math.max(0, px), this.view.height * MAX_INSET);
+  }
+
   /** Jump to the target at once (reduced motion, a full state). */
   snap(): void {
     if (this.follow !== null) this.retarget();
@@ -92,6 +105,7 @@ export class Camera {
       [this.ax, this.target.x],
       [this.ay, this.target.y],
       [this.az, this.target.zoom],
+      [this.ai, this.insetTarget],
     ] as const) {
       a.value = v;
       a.speed = 0;
@@ -112,6 +126,7 @@ export class Camera {
     spring(this.ax, this.target.x, omega, dtMs);
     spring(this.ay, this.target.y, omega, dtMs);
     spring(this.az, this.target.zoom, zoomOmega, dtMs);
+    spring(this.ai, this.insetTarget, zoomOmega, dtMs);
     return this.moving();
   }
 
@@ -122,7 +137,8 @@ export class Camera {
     return !(
       near(this.ax, this.target.x, SETTLED_PX) &&
       near(this.ay, this.target.y, SETTLED_PX) &&
-      near(this.az, this.target.zoom, SETTLED_ZOOM)
+      near(this.az, this.target.zoom, SETTLED_ZOOM) &&
+      near(this.ai, this.insetTarget, SETTLED_PX)
     );
   }
 
@@ -130,12 +146,18 @@ export class Camera {
     return { x: this.ax.value, y: this.ay.value, zoom: this.az.value };
   }
 
-  /** World container transform: centre the look, never show past the board's edges. */
+  /**
+   * World container transform: centre the look in the visible part, never show past the board's top and side edges.
+   * Without a card the bottom edge holds too; with one, a zoomed look may slide the board's bottom under the card
+   * (Z1). The overview (zoom 1) keeps the whole board in place, top included: the slide grows with the zoom.
+   */
   transform(): WorldTransform {
     const { width: w, height: h } = this.view;
     const z = Math.max(1, this.az.value);
+    const slide = Math.min(Math.max((z - 1) / (ZOOM - 1), 0), 1);
+    const visible = h - Math.max(0, this.ai.value) * slide;
     const x = Math.max(Math.min(w / 2 - this.ax.value * z, 0), w - w * z);
-    const y = Math.max(Math.min(h / 2 - this.ay.value * z, 0), h - h * z);
+    const y = Math.max(Math.min(visible / 2 - this.ay.value * z, 0), visible - h * z);
     return { x, y, scale: z };
   }
 
