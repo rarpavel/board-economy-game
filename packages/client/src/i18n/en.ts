@@ -334,4 +334,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.holdings': 'Holdings',
   'ui.results.levels': 'Levels',
   'ui.results.rematch': 'Rematch',
+  'ui.results.rematchCount': '{ready} of {of} ready · 0:{sec}',
+  'ui.playOn.text': 'Your opponent left: play on against a bot so the game counts',
+  'ui.playOn.continue': 'Play on',
 };

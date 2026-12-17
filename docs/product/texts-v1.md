@@ -638,6 +638,16 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.results.levels` | Рівні | Levels |
 | `ui.results.rematch` | Реванш | Rematch |
 
+### 4.25 Реванш і «Грати далі» ✎ v1.4
+
+Чернетка, прийнято за дорученням Pasha (17.12, issue #93, C14, C19, D243): лічильник реваншу з'являється після першого «Реванш»; картка «Грати далі» — коли друга людина здалася чи вийшла до порогу XP, її місце вже грає бот. 🔵
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.results.rematchCount` | {ready} з {of} готові · 0:{sec} | {ready} of {of} ready · 0:{sec} |
+| `ui.playOn.text` | Суперник вийшов: дограй проти бота, щоб партія зарахувалась | Your opponent left: play on against a bot so the game counts |
+| `ui.playOn.continue` | Грати далі | Play on |
+
 ## 5. Дані укр-скіна «Україна»
 
 Чинні назви — spec v8 §15 (робочі, рішення Pasha 15.12); перевірка 18 назв у базах УКРНОІВІ і ЄДР ще попереду (D95), тож при перейменуванні міняємо лише рядки цієї таблиці. Тон: гумор, побут, традиції, без воєнної тематики.

@@ -1,12 +1,13 @@
 /**
- * Results (ux-spec-v2 §6.10, #56): places by capital with its parts and the gap to the leader, a rematch button
- * stub (the rematch counter comes with the room flow), and the way back to the hub. The capital counts up component
+ * Results (ux-spec-v2 §6.10, #56): places by capital with its parts and the gap to the leader, «Реванш» with the
+ * count «2 з 3 готові · 0:14» (#93 decision 4, C19), and the way back to the hub. The capital counts up component
  * by component (#88, C15); in «Без анімацій» this is the table the final animation ends on, shown at once.
  */
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import type { ServerMessage } from '@rollisle/protocol';
 import { audio } from '../audio/engine.ts';
 import { resultCue } from '../audio/cues.ts';
 import { useCountUp } from '../motion/countUp.ts';
@@ -21,9 +22,32 @@ export interface ResultsProps {
   /** Starts the frame source the count-up runs on (the board ticker). */
   readonly wake?: () => boolean;
   readonly mode?: MotionMode;
+  /** The newest rematch count; null until the first vote. */
+  readonly rematch?: Extract<ServerMessage, { type: 'rematch' }> | null;
+  /** Sends the vote; without it (spectators, tests) there is no «Реванш». */
+  readonly onRematch?: () => void;
+}
+
+/** Whole seconds left of the rematch window, counted from when the count arrived. */
+function useSecondsLeft(msLeft: number | null): number | null {
+  const [sec, setSec] = useState<number | null>(null);
+  useEffect(() => {
+    if (msLeft === null) {
+      setSec(null);
+      return;
+    }
+    const deadline = Date.now() + msLeft;
+    const tick = (): void => setSec(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+    tick();
+    const id = window.setInterval(tick, 250);
+    return () => window.clearInterval(id);
+  }, [msLeft]);
+  return sec;
 }
 
 const NO_FRAMES = (): boolean => false;
+/** How long a vote waits for the room's count before the button frees again. */
+const VOTE_ANSWER_MS = 3000;
 
 export function Results({
   state,
@@ -32,6 +56,8 @@ export function Results({
   onLeave,
   wake = NO_FRAMES,
   mode = 'normal',
+  rematch = null,
+  onRematch,
 }: ResultsProps) {
   const { t, locale } = useI18n();
   const amount = (n: number): string => formatAmount(locale, n);
@@ -42,6 +68,17 @@ export function Results({
     const cue = resultCue(place);
     if (cue !== null) audio().play(cue);
   }, [place]);
+  const [voted, setVoted] = useState(false);
+  const counted = you !== null && rematch !== null && rematch.ready.some((seat) => seat === you);
+  // A vote the room did not count (refused, or the socket was gone) frees the button again.
+  useEffect(() => {
+    if (!voted || counted) return;
+    const id = window.setTimeout(() => setVoted(false), VOTE_ANSWER_MS);
+    return () => window.clearTimeout(id);
+  }, [voted, counted]);
+  const sec = useSecondsLeft(rematch?.msLeft ?? null);
+  const ready = voted || counted;
+  const closed = sec === 0;
   const shown = useCountUp(
     rows.map((r) => [r.capital.cash, r.capital.holdings, r.capital.levels, r.capital.pass]),
     mode,
@@ -88,9 +125,31 @@ export function Results({
         </tbody>
       </table>
       <div className="results-actions">
-        <button type="button" className="primary" aria-disabled="true">
-          {t('ui.results.rematch')}
-        </button>
+        {you !== null && onRematch !== undefined && (
+          <button
+            type="button"
+            className="primary"
+            data-testid="rematch"
+            aria-disabled={ready || closed}
+            aria-pressed={ready}
+            onClick={() => {
+              if (ready || closed) return;
+              setVoted(true);
+              onRematch();
+            }}
+          >
+            {t('ui.results.rematch')}
+          </button>
+        )}
+        {rematch !== null && sec !== null && !closed && (
+          <p role="status" data-testid="rematch-count">
+            {t('ui.results.rematchCount', {
+              ready: rematch.ready.length,
+              of: rematch.of,
+              sec: String(sec).padStart(2, '0'),
+            })}
+          </p>
+        )}
         <button type="button" onClick={onLeave}>
           {t('ui.room.toHub')}
         </button>

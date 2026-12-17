@@ -14,6 +14,7 @@ import {
   serverEndpoint,
   type RoomEnd,
   type RoomHandlers,
+  type StoredSeat,
 } from '../net/connection.ts';
 import { withGuest } from '../net/guest.ts';
 import { rejoinWithBackoff } from '../net/rejoin.ts';
@@ -21,6 +22,7 @@ import { WebTokenStore } from '../net/token-store.ts';
 import {
   answeredStillThere,
   applyMessage,
+  dismissedPlayOn,
   emptySession,
   phaseOf,
   type RoomSession,
@@ -40,6 +42,8 @@ type View =
       readonly dropped: boolean;
       /** The server restarted or handed the match over: rejoining with backoff (#64). */
       readonly restoring?: boolean;
+      /** The results room closed (#93): the results stay on screen, without «Реванш». */
+      readonly ended?: boolean;
     };
 
 // PixiJS loads only with the match screen, so the hub and the waiting room stay light (spike #8: weak phones).
@@ -67,6 +71,8 @@ export function App() {
   useEffect(() => installAudio(document), []);
   const { t } = useI18n();
   const [view, setView] = useState<View>({ kind: 'home', notice: null, busy: true });
+  /** #93 rematch: the new room to follow, set by `rematchRoom`. */
+  const [rematchTo, setRematchTo] = useState<string | null>(null);
   const conn = useRef<RoomConnection | null>(null);
   /** Messages that arrive before the connection resolves (Colyseus sends `joined` during the join). */
   const early = useRef<ServerMessage[]>([]);
@@ -89,6 +95,7 @@ export function App() {
       if (msg.type === 'events') {
         for (const l of eventListeners.current) l(msg.seq, msg.events);
       }
+      if (msg.type === 'rematchRoom') setRematchTo(msg.roomId);
       if (!inRoom.current) {
         early.current.push(msg);
         return;
@@ -101,6 +108,12 @@ export function App() {
       conn.current = null;
       inRoom.current = false;
       const seat = loadSeat(sessionStorage);
+      // #93: a finished match's room closes after the results window; the results stay, nothing to rejoin.
+      if (finishedRef.current) {
+        saveSeat(sessionStorage, null);
+        setView((v) => (v.kind === 'room' ? { ...v, dropped: false, ended: true } : v));
+        return;
+      }
       // A match outlives a server restart (#64, D81): keep the screen, show the banner and rejoin.
       if (reason === 'network' && seat !== null && phaseRef.current === 'match') {
         setView((v) => (v.kind === 'room' ? { ...v, dropped: false, restoring: true } : v));
@@ -114,9 +127,11 @@ export function App() {
   const stable = useRef(handlers).current;
   /** Phase of the room on screen, for the leave handler. */
   const phaseRef = useRef<string | null>(null);
+  /** The match on screen has ended (results), for the leave handler. */
+  const finishedRef = useRef(false);
   /** Bumped when the player leaves on purpose, so a running rejoin stops. */
   const generation = useRef(0);
-  const restore = useRef(async (seat: { matchId: string; seatToken: string }): Promise<void> => {
+  const restore = useRef(async (seat: StoredSeat): Promise<void> => {
     const gen = generation.current;
     early.current = [];
     try {
@@ -200,6 +215,22 @@ export function App() {
     }
   }, [enter, stable]);
 
+  // #93 rematch: leave the results room quietly and join the new match, where this session already has a seat.
+  useEffect(() => {
+    if (rematchTo === null) return;
+    setRematchTo(null);
+    const old = conn.current;
+    conn.current = null;
+    inRoom.current = false;
+    generation.current += 1;
+    void old?.leave();
+    void enter(() =>
+      withGuest(ENDPOINT, TOKENS, (token) =>
+        RoomConnection.joinRematch(ENDPOINT, rematchTo, sessionStorage, stable, token),
+      ),
+    );
+  }, [rematchTo, enter, stable]);
+
   // #68 «Пауза в соло»: the room hears when this tab goes to the background and comes back (a room with other people
   // ignores it). A (re)join counts as a visible tab, so a hidden one says so at once.
   const welcome = view.kind === 'room' ? view.session.welcome : null;
@@ -265,6 +296,7 @@ export function App() {
   const restoring = view.restoring === true;
   const phase = phaseOf(session);
   phaseRef.current = phase;
+  finishedRef.current = session.state?.status === 'finished';
   /** Leaves on purpose: in the waiting room the slot frees up; in a match a bot takes the seat (D158). */
   const leaveRoom = (): void => {
     const c = conn.current;
@@ -323,6 +355,12 @@ export function App() {
               if (seat !== null && seat !== undefined) conn.current?.sendAction(seat, action);
             }}
             onImBack={() => conn.current?.sendSeat({ type: 'imBack' })}
+            {...(view.ended === true ? {} : { onRematch: () => conn.current?.sendRematch() })}
+            onPlayOn={() =>
+              setView((v) =>
+                v.kind === 'room' ? { ...v, session: dismissedPlayOn(v.session) } : v,
+              )
+            }
             onLeave={leaveRoom}
           />
         </Suspense>

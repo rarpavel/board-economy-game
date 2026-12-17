@@ -14,6 +14,8 @@ import {
   MOVED_CLOSE_CODE,
   SERVER_MOVING_CLOSE_CODE,
   PROTOCOL_VERSION,
+  REMATCH_MESSAGE,
+  RematchCommand,
   REPLACED_CLOSE_CODE,
   ROOM_EXPIRED_CLOSE_CODE,
   RoomCode,
@@ -114,7 +116,8 @@ export function leaveReason(code: number): RoomEnd {
 /** Seat of this tab, kept for a reload (ADR 0006 §2). Per tab, so two tabs are two players. */
 export interface StoredSeat {
   readonly matchId: string;
-  readonly seatToken: string;
+  /** Null after a rematch (#93): the new room knows this player by session (#69), and no `joined` comes. */
+  readonly seatToken: string | null;
 }
 
 const SEAT_KEY = 'rollisle.seat';
@@ -123,7 +126,10 @@ export function loadSeat(storage: Storage): StoredSeat | null {
   try {
     const raw: unknown = JSON.parse(storage.getItem(SEAT_KEY) ?? 'null');
     const r = raw as Partial<StoredSeat> | null;
-    if (typeof r?.matchId === 'string' && typeof r.seatToken === 'string') {
+    if (
+      typeof r?.matchId === 'string' &&
+      (typeof r.seatToken === 'string' || r.seatToken === null)
+    ) {
       return { matchId: r.matchId, seatToken: r.seatToken };
     }
   } catch {
@@ -201,8 +207,28 @@ export class RoomConnection {
     const room = await roomClient(endpoint, sessionToken).joinById(seat.matchId, {
       protocolVersion: PROTOCOL_VERSION,
       matchId: seat.matchId,
-      seatToken: seat.seatToken,
+      ...(seat.seatToken === null ? {} : { seatToken: seat.seatToken }),
     });
+    return RoomConnection.attach(room, storage, handlers);
+  }
+
+  /**
+   * Follows a rematch (#93 decision 4): the new room already holds a seat for this player's session (#69), so the
+   * join names only the room.
+   */
+  static async joinRematch(
+    endpoint: string,
+    roomId: string,
+    storage: Storage,
+    handlers: RoomHandlers,
+    sessionToken: string | null = null,
+  ): Promise<RoomConnection> {
+    const room = await roomClient(endpoint, sessionToken).joinById(roomId, {
+      protocolVersion: PROTOCOL_VERSION,
+      matchId: roomId,
+    });
+    // A join by session gets no `joined`: keep the room for a reload or a rejoin by the same session.
+    saveSeat(storage, { matchId: roomId, seatToken: null });
     return RoomConnection.attach(room, storage, handlers);
   }
 
@@ -210,6 +236,8 @@ export class RoomConnection {
     const conn = new RoomConnection(room, storage);
     for (const type of Object.keys(MESSAGE_TYPES)) {
       room.onMessage(type, (raw: unknown) => {
+        // After `leave()` (a rematch moves on) late messages of this room must not reach the next one's view.
+        if (conn.leaving) return;
         const parsed = ServerMessage.safeParse(raw);
         if (!parsed.success) {
           console.warn(`dropped a malformed ${type} message`, parsed.error.issues);
@@ -255,6 +283,11 @@ export class RoomConnection {
   /** A word about one's own seat (#67 «Я тут», #68 tab state and «Продовжити»). */
   sendSeat(cmd: SeatCommand): void {
     this.room.send(SEAT_MESSAGE, SeatCommand.parse(cmd));
+  }
+
+  /** «Реванш» on the results screen (#93 decision 4). */
+  sendRematch(): void {
+    this.room.send(REMATCH_MESSAGE, RematchCommand.parse({ type: 'rematch' }));
   }
 
   /** Leaves on purpose: the seat is given up (D86: a member who leaves before the start frees the slot). */

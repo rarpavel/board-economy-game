@@ -20,6 +20,7 @@ import { AuctionCard } from '../match/AuctionCard.tsx';
 import { CardPanel, type DrawnCard } from '../match/CardPanel.tsx';
 import { ClockBar } from '../match/ClockBar.tsx';
 import { Results } from '../match/Results.tsx';
+import { ContextButton, DecisionCard } from '../ui/index.ts';
 import { ManagePanel } from '../match/ManagePanel.tsx';
 import { MatchSheet } from '../match/MatchSheet.tsx';
 import { TradePanel } from '../match/TradePanel.tsx';
@@ -51,6 +52,10 @@ export interface MatchScreenProps {
   /** «Я тут» (#67): take the seat back from the substitute. */
   readonly onImBack: () => void;
   readonly onLeave: () => void;
+  /** «Реванш» on the results screen (#93 decision 4). */
+  readonly onRematch?: () => void;
+  /** «Грати далі» closes the C14 card (D243). */
+  readonly onPlayOn?: () => void;
 }
 
 /** How long a result toast stays up. */
@@ -58,7 +63,15 @@ const TOAST_MS = 3000;
 /** How long a drawn event card stays up. */
 const CARD_MS = 5000;
 
-export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScreenProps) {
+export function MatchScreen({
+  session,
+  feed,
+  send,
+  onImBack,
+  onLeave,
+  onRematch,
+  onPlayOn,
+}: MatchScreenProps) {
   const { t, locale } = useI18n();
   const [board, setBoard] = useState<{
     app: Application;
@@ -453,7 +466,16 @@ export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScr
           onLeave={onLeave}
           wake={wakeMotion}
           mode={motion.mode}
+          rematch={session.rematch}
+          {...(onRematch === undefined ? {} : { onRematch })}
         />
+      )}
+      {state?.status === 'playing' && session.playOn !== null && (
+        <DecisionCard testId="play-on" title={t('ui.playOn.text')}>
+          <div className="card-actions">
+            <ContextButton onClick={() => onPlayOn?.()}>{t('ui.playOn.continue')}</ContextButton>
+          </div>
+        </DecisionCard>
       )}
       {board === null && <LoadingBoard />}
       <BoardCanvas onReady={onReady} onTap={() => skipRef.current?.()} />
