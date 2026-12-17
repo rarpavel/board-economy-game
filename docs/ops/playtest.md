@@ -1,6 +1,6 @@
 # Playtest server (#58)
 
-One Hetzner VPS for games with friends, stage A: one process, no match recovery. A restart of the server ends every match. Production hosting (Fly.io, Cloudflare; spec §16, ADR 0001) is separate and comes with #72.
+One Hetzner VPS for games with friends: one game process and a Postgres container. Every match is saved (#63) and comes back after a restart of the server (#64); players rejoin by themselves. Production hosting (Fly.io, Cloudflare, Neon; spec §16, ADR 0001) is separate and comes with #72.
 
 The VPS also runs **cloudalert** (systemd service, its own user, `/opt/cloudalert`). Nothing here may change, restart or stop it. The game runs in Docker with memory and CPU limits (`deploy/playtest/compose.yml`).
 
@@ -8,9 +8,9 @@ The VPS also runs **cloudalert** (systemd service, its own user, `/opt/cloudaler
 1. `auto-merge.yml` merges a PR and starts `deploy-playtest.yml` (a merge made with `GITHUB_TOKEN` does not emit a `push` run; a merge by hand does).
 2. The workflow builds two images, `rollisle-server` and `rollisle-web` (Caddy + built client), and pushes them to GHCR, tagged with the commit.
 3. It connects over SSH as `rollisle-deploy`. The key can run only `deploy <commit sha>`. The registry token goes through stdin, lives for that run and is not stored on the VPS.
-4. The server pulls the images. If someone has a game open, the update waits (`deferred` in the run summary): a timer tries again every 2 minutes, for at most 6 hours. If the new containers do not get healthy, the previous version starts again.
+4. The server pulls the images. A restart still drops every player for a few seconds, so if someone has a game open, the update waits (`deferred` in the run summary): a timer tries again every 2 minutes, for at most 6 hours. If the new containers do not get healthy, the previous version starts again.
 
-Start by hand: Actions → Deploy playtest → Run workflow. **Rollback:** the same, with `image_sha` = the full commit sha of an earlier deploy.
+Start by hand: Actions → Deploy playtest → Run workflow. **Rollback:** the same, with `image_sha` = the full commit sha of an earlier deploy. Migrations only go forward: an older server meets the newer schema, so roll back past a migration only with a dump from before it.
 
 ## On the VPS
 | What | Where |
@@ -21,8 +21,31 @@ Start by hand: Actions → Deploy playtest → Run workflow. **Rollback:** the s
 | Running and waiting version | `/var/lib/rollisle/current`, `pending` |
 | Retry timer | `rollisle-deploy.timer` |
 | HTTPS certificate (Caddy renews it) | Docker volume `rollisle_caddy-data` |
+| Database (Postgres 17) | container `rollisle-db-1`, Docker volume `rollisle_pg-data` |
+| Database password | `DB_PASSWORD` in `/opt/rollisle/env` (root only) |
+| Nightly dumps, last 7 days | `/var/backups/rollisle/` (`rollisle-backup.timer`, 03:30 UTC) |
 
-These files are copies of `deploy/playtest/`. The workflow updates only the images, so after a change to `compose.yml`, the scripts or the units, run `deploy/playtest/install.sh` again.
+These files are copies of `deploy/playtest/`. The workflow updates only the images, so after a change to `compose.yml`, the scripts or the units, run `deploy/playtest/install.sh` again. A changed `compose.yml` restarts the game like an update: it waits for an empty server.
+
+## Database
+The database has no published port and sits on an internal Docker network that only the game server joins. `install.sh` makes the password once (`openssl rand`) and keeps it on later runs; it never goes to GitHub. The data volume keeps the password it was created with, so do not change `DB_PASSWORD` by hand. The game server applies the migrations (`packages/server/migrations/`) when it starts, before it takes players. An update recreates only the game containers; the database container and its volume stay.
+
+```bash
+sudo rollisle-backup                                         # dump now
+sudo ls -l /var/backups/rollisle/                            # dumps
+sudo docker exec -it rollisle-db-1 psql -U rollisle rollisle # SQL console
+```
+
+**Restore a dump** (ends the open matches):
+
+```bash
+sudo docker compose -p rollisle stop server
+sudo docker exec rollisle-db-1 sh -c 'dropdb -U rollisle rollisle && createdb -U rollisle rollisle'
+sudo docker exec -i rollisle-db-1 pg_restore -U rollisle -d rollisle --no-owner < /var/backups/rollisle/<file>.dump
+sudo docker compose -p rollisle start server
+```
+
+The dumps live on the same disk as the database: they help against a bad migration or a mistake, not against losing the VPS.
 
 ```bash
 sudo rollisle-deploy apply                                  # try a waiting update now
@@ -42,4 +65,4 @@ sudo MAX_WAIT_SEC=0 rollisle-deploy apply
 Secret `PLAYTEST_DEPLOY_KEY`; variables `PLAYTEST_HOST` (`<ip>.sslip.io`), `PLAYTEST_SSH_PORT`, `PLAYTEST_KNOWN_HOSTS` (the server's host key line, `[<host>]:<port> ssh-ed25519 …`).
 
 ## First setup
-`deploy/playtest/install.sh <ssh host> <site host> <deploy public key file>` from a machine with admin SSH access. It can be run again. It installs Docker from the Ubuntu packages, opens ports 80 and 443 in ufw, creates `rollisle-deploy` and adds it to the SSH `AllowUsers` in a separate file.
+`deploy/playtest/install.sh <ssh host> <site host> <deploy public key file>` from a machine with admin SSH access. It can be run again. It installs Docker from the Ubuntu packages, opens ports 80 and 443 in ufw, creates `rollisle-deploy` and adds it to the SSH `AllowUsers` in a separate file, makes the database password and turns on the nightly dump. The deploy public key is the key part of `~rollisle-deploy/.ssh/authorized_keys` on the VPS.

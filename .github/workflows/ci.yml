@@ -119,7 +119,8 @@ jobs:
       - if: failure()
         run: find packages/client/test-results -name error-context.md -exec sed -n '/# Page snapshot/,/# Test source/p' {} +
   playtest-images:
-    # Playtest deploy (#58): both images build, start behind Caddy, and an update waits for an open game.
+    # Playtest deploy (#58): both images build, start behind Caddy with Postgres, an update waits for an open game,
+    # and the database and its nightly dump outlive an update.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -127,7 +128,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - run: shellcheck deploy/playtest/install.sh deploy/playtest/rollisle-deploy deploy/playtest/rollisle-deploy-ssh
+      - run: shellcheck deploy/playtest/install.sh deploy/playtest/rollisle-deploy deploy/playtest/rollisle-deploy-ssh deploy/playtest/rollisle-backup
       - run: |
           for target in server web; do
             docker build -f deploy/playtest/Dockerfile --target "$target" -t "ghcr.io/rarpavel/rollisle-$target:ci" .
@@ -135,13 +136,13 @@ jobs:
       - run: |
           mkdir -p "$APP_DIR" "$STATE_DIR"
           cp deploy/playtest/compose.yml "$APP_DIR/"
-          echo 'SITE_ADDRESS=http://localhost' > "$APP_DIR/env"
+          printf 'SITE_ADDRESS=http://localhost\nDB_PASSWORD=ci\n' > "$APP_DIR/env"
           node deploy/playtest/smoke.ts ci
         env:
           APP_DIR: ${{ runner.temp }}/app
           STATE_DIR: ${{ runner.temp }}/state
       - if: failure()
-        run: docker ps -a; docker logs rollisle-server-1; docker logs rollisle-web-1
+        run: docker ps -a; docker logs rollisle-server-1; docker logs rollisle-web-1; docker logs rollisle-db-1
   golden:
     # Golden replays (tools/README.md): the committed subset is reproducible from the exporter, and the
     # full corpus (>= 1000 matches) is generated, replayed from journals alone and checked for coverage.

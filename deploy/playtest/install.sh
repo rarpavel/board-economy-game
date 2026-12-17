@@ -8,7 +8,8 @@ ssh_host=$1 site=$2 key=$(cat "$3")
 cd "$(dirname "$0")"
 
 tmp=$(ssh "$ssh_host" mktemp -d)
-scp -q compose.yml rollisle-deploy rollisle-deploy-ssh rollisle-deploy.service rollisle-deploy.timer "$ssh_host:$tmp/"
+scp -q compose.yml rollisle-deploy rollisle-deploy-ssh rollisle-deploy.service rollisle-deploy.timer \
+  rollisle-backup rollisle-backup.service rollisle-backup.timer "$ssh_host:$tmp/"
 # shellcheck disable=SC2029 # expanded here on purpose; all three values are checked above
 ssh "$ssh_host" "sudo bash -s -- '$tmp' '$site' '$key'" <<'REMOTE'
 set -euo pipefail
@@ -29,14 +30,28 @@ fi
 systemctl enable --now docker
 
 install -d -m 755 /opt/rollisle
-install -d -m 700 /var/lib/rollisle
+install -d -m 700 /var/lib/rollisle /var/backups/rollisle
+# A changed compose file restarts the game, so it waits for an empty server like an update (rollisle-deploy apply).
+current=$(cat /var/lib/rollisle/current 2>/dev/null || true)
+if [ -n "$current" ] && ! cmp -s compose.yml /opt/rollisle/compose.yml; then
+  touch /var/lib/rollisle/reconfigure
+  [ -s /var/lib/rollisle/pending ] || echo "$current" > /var/lib/rollisle/pending
+  [ -f /var/lib/rollisle/pending-since ] || date +%s > /var/lib/rollisle/pending-since
+fi
 install -m 644 compose.yml /opt/rollisle/compose.yml
-echo "SITE_ADDRESS=$site" > /opt/rollisle/env
+docker pull -q postgres:17-alpine > /dev/null # no download in the middle of an update
+# The database password is made here once and never leaves the machine; the data volume keeps the first one.
+db_password=$(sed -n 's/^DB_PASSWORD=//p' /opt/rollisle/env 2>/dev/null || true)
+[ -n "$db_password" ] || db_password=$(openssl rand -hex 32)
+(umask 077; printf 'SITE_ADDRESS=%s\nDB_PASSWORD=%s\n' "$site" "$db_password" > /opt/rollisle/env.new)
+mv /opt/rollisle/env.new /opt/rollisle/env
 install -m 755 rollisle-deploy /usr/local/sbin/rollisle-deploy
 install -m 755 rollisle-deploy-ssh /usr/local/bin/rollisle-deploy-ssh
-install -m 644 rollisle-deploy.service rollisle-deploy.timer /etc/systemd/system/
+install -m 755 rollisle-backup /usr/local/sbin/rollisle-backup
+install -m 644 rollisle-deploy.service rollisle-deploy.timer rollisle-backup.service rollisle-backup.timer \
+  /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now rollisle-deploy.timer
+systemctl enable --now rollisle-deploy.timer rollisle-backup.timer
 
 id rollisle-deploy > /dev/null 2>&1 || useradd --system --create-home --shell /bin/sh rollisle-deploy
 home=$(getent passwd rollisle-deploy | cut -d: -f6)

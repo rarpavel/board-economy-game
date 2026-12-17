@@ -1,0 +1,11 @@
+[Unit]
+Description=Dump the Rollisle playtest database
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rollisle-backup
+# Lower priority than the game and the other services on this machine.
+Nice=10
+IOSchedulingClass=idle

@@ -1,12 +1,13 @@
 /**
  * CI check of the playtest images and the deploy script (#58), run with both images built locally:
  *   node deploy/playtest/smoke.ts <image tag>
- * Covers: containers get healthy, the page and matchmaking answer through Caddy, the room socket opens, and an
- * update waits while a socket is open.
+ * Covers: containers get healthy, the server uses Postgres, the page and matchmaking answer through Caddy, the room
+ * socket opens, an update waits while a socket is open, the database container outlives updates, and the nightly
+ * dump works.
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { readdirSync, statSync, writeFileSync } from 'node:fs';
 import { PROTOCOL_VERSION } from '../../packages/protocol/src/version.ts';
 
 const BASE = 'http://localhost';
@@ -52,7 +53,30 @@ async function openRoom(): Promise<WebSocket> {
   return ws;
 }
 
+function dbContainer(): string {
+  return execFileSync(
+    'docker',
+    [
+      'ps',
+      '-q',
+      '--filter',
+      'label=com.docker.compose.project=rollisle',
+      '--filter',
+      'label=com.docker.compose.service=db',
+    ],
+    { encoding: 'utf8' },
+  ).trim();
+}
+
 assert.match(apply(tag), /^running: /m);
+// The server connected, applied the migrations and ran the restore (main.ts) before it listened.
+const serverLog = execFileSync('docker', ['logs', 'rollisle-server-1'], {
+  encoding: 'utf8',
+  stdio: 'pipe',
+});
+assert.match(serverLog, /^restored \d+ matches/m, serverLog);
+const db = dbContainer();
+assert.notEqual(db, '');
 
 const page = await fetch(`${BASE}/`);
 assert.equal(page.status, 200);
@@ -78,5 +102,18 @@ for (const name of ['server', 'web']) {
 assert.throws(() => apply('broken'));
 assert.equal((await fetch(`${BASE}/`)).status, 200);
 (await openRoom()).close();
+// Updates and the failed one recreated only the game containers: the database is the same container.
+assert.equal(dbContainer(), db);
+
+const backups = `${STATE_DIR}/backups`;
+const saved = execFileSync('bash', ['deploy/playtest/rollisle-backup'], {
+  encoding: 'utf8',
+  env: { ...process.env, BACKUP_DIR: backups },
+  stdio: ['ignore', 'pipe', 'inherit'],
+});
+console.log(saved.trim());
+const dumps = readdirSync(backups).filter((f) => /^rollisle-.*\.dump$/.test(f));
+assert.equal(dumps.length, 1);
+assert(statSync(`${backups}/${dumps[0]}`).size > 1000, 'the dump holds the schema');
 console.log('playtest smoke: ok');
 process.exit(0);
