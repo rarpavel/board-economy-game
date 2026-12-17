@@ -170,7 +170,8 @@ export function playMatch(seed: number, maxActions: number, onStep: (s: Step) =>
 
   // ---- play ----
   const limitAt = 200 + rng.int(limit * 60);
-  while (state !== null && (state as MatchState).status !== 'finished' && steps < maxActions) {
+  for (let loops = 0; loops < maxActions * 4; loops++) {
+    if (state === null || (state as MatchState).status === 'finished' || steps >= maxActions) break;
     const s: MatchState = state;
     if (steps >= limitAt && !s.lastRound && !s.roundStart) {
       apply(sys({ type: 'SYS_TIME_LIMIT_REACHED' }));
@@ -178,7 +179,7 @@ export function playMatch(seed: number, maxActions: number, onStep: (s: Step) =>
     }
     if (rng.chance(0.0001)) apply(sys({ type: 'SYS_NO_HUMANS' }));
     else if (rng.chance(0.001)) apply(sys({ type: 'SYS_EMERGENCY_TIME' }));
-    else if (rng.chance(0.002)) apply(act(rng.int(n) as SeatId, { type: 'FORFEIT' }));
+    else if (rng.chance(0.0005)) apply(act(rng.int(n) as SeatId, { type: 'FORFEIT' }));
     else if (rng.chance(0.2)) side(s);
     else main(s);
   }

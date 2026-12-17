@@ -2,12 +2,12 @@
  * Invariants of engine-draft v9 §6 as named properties, checked after every action of fuzzed matches (#32).
  *
  * `pnpm --filter @rollisle/engine test` runs a CI sample; `pnpm --filter @rollisle/engine fuzz` runs 10 000
- * matches (FUZZ_MATCHES overrides). fast-check shrinks a failure to the shortest failing prefix of the match and
- * prints its seed; replay it with FUZZ_SEED=<seed>.
+ * matches (FUZZ_MATCHES overrides). A violation prints the seed and the action number; the driver is deterministic
+ * per seed, so FUZZ_SEED=<seed> replays the match and the action number is the shortest failing prefix.
  */
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { project } from '../src/project.ts';
+import { project, type Viewer } from '../src/project.ts';
 import { reduce } from '../src/reduce.ts';
 import { upgradePrice } from '../src/rules/build.ts';
 import { capital, fullGroup, groupOf, holdsAssets, type DraftState } from '../src/rules/core.ts';
@@ -96,9 +96,11 @@ function checkStep(step: Step): void {
   // "rent/events": a liquidation creditor is paid the debt (rent) from a lot that closes on its own pass.
   if (prev !== null && prev.lastRound && action.by !== 'system' && INV5.has(action.type)) {
     const by = action.by;
-    const paidAsCreditor = prev.interrupts.some(
-      (x) => x.kind === 'liquidation' && x.creditor.kind === 'player' && x.creditor.seat === by,
-    );
+    const paidAsCreditor =
+      action.type === 'AUCTION_PASS' &&
+      prev.interrupts.some(
+        (x) => x.kind === 'liquidation' && x.creditor.kind === 'player' && x.creditor.seat === by,
+      );
     if (s.status !== 'finished' && s.seats[by]?.status === 'active' && !paidAsCreditor) {
       inv(
         '5-last-round-capital',
@@ -117,8 +119,24 @@ function checkStep(step: Step): void {
   }
   if (prev !== null && action.type === 'BID') {
     const au = prev.interrupts[prev.interrupts.length - 1];
-    if (au?.kind === 'auction' && au.maxBid !== null)
-      inv('10-torgy-cap', action.amount <= au.maxBid);
+    if (au?.kind === 'auction' && au.reason === 'cardTrade')
+      inv(
+        '10-torgy-cap',
+        action.amount <= Math.floor((149 * au.nominal) / 100),
+        `${action.amount}`,
+      );
+  }
+  // C-13: building needs the whole group unmortgaged.
+  if (prev !== null && (action.type === 'BUILD' || action.type === 'BUILD_BASKET')) {
+    for (const c of s.cells) {
+      if (c.level <= (prev.cells[c.index]?.level ?? 0)) continue;
+      const g = groupOf(d(s), c.index);
+      inv(
+        'C13-build-unmortgaged',
+        s.cells.every((x) => groupOf(d(s), x.index) !== g || x.mortgage === null),
+        `cell ${c.index}`,
+      );
+    }
   }
   // Deck: 20 cards between draw pile, discard, passes in hand and the card being chosen; no duplicates.
   const passes = s.seats.reduce((v, p) => v + p.jailPasses, 0);
@@ -130,6 +148,37 @@ function checkStep(step: Step): void {
   );
   inv('deck-unique', new Set(piles).size === piles.length);
   inv('mini-6', s.globalMiniDeck.drawPile.length + s.globalMiniDeck.discard.length === 6);
+  // 7. Projection hides what the viewer may not see: the spectator and the seat on turn.
+  checkProjection(s, { kind: 'spectator' });
+  if (s.turn !== null) checkProjection(s, { kind: 'seat', seat: s.turn.seat });
+}
+
+/** 7. No config, offer counter or deck order; only own trades and role picks; `passed` only for the auctioneer. */
+function checkProjection(s: MatchState, viewer: Viewer): void {
+  const v = project(s, viewer);
+  const me = viewer.kind === 'seat' ? viewer.seat : null;
+  const raw = v as unknown as Record<string, unknown>;
+  inv('7-no-config', !('config' in raw) && !('lastOfferId' in raw));
+  inv(
+    '7-pile-sizes',
+    typeof v.deck.drawPile === 'number' && typeof v.globalMiniDeck.drawPile === 'number',
+  );
+  inv(
+    '7-own-trades',
+    Object.values(v.trades).every((o) => me !== null && (o.from === me || o.to === me)),
+  );
+  const auctioneer = me !== null && s.seats[me]?.role === 'auctioneer';
+  inv(
+    '7-passed-auctioneer-only',
+    auctioneer || v.interrupts.every((x) => x.kind !== 'auction' || x.passed === undefined),
+  );
+  if (v.rolePick !== null) {
+    const keys = [...Object.keys(v.rolePick.offers), ...Object.keys(v.rolePick.picks)];
+    inv(
+      '7-own-role-pick',
+      keys.every((k) => me !== null && Number(k) === me),
+    );
+  }
 }
 
 /** 6. Replaying the accepted actions gives the same state and the same projection for every viewer. */
@@ -142,8 +191,11 @@ function checkReplay(accepted: readonly Action[], final: MatchState): void {
   }
   inv('6-replay-state', JSON.stringify(s) === JSON.stringify(final));
   if (s === null) return;
-  for (const p of final.seats) {
-    const v = { kind: 'seat', seat: p.seat } as const;
+  const viewers: Viewer[] = [
+    { kind: 'spectator' },
+    ...final.seats.map((p) => ({ kind: 'seat', seat: p.seat }) as const),
+  ];
+  for (const v of viewers) {
     inv('6-replay-projection', JSON.stringify(project(s, v)) === JSON.stringify(project(final, v)));
   }
 }
