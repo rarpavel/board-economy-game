@@ -67,3 +67,8 @@ export function inputFor(
 export function withCash(v: ProjectedState, seat: SeatId, cash: number): ProjectedState {
   return { ...v, seats: v.seats.map((p) => (p.seat === seat ? { ...p, cash } : p)) };
 }
+
+/** The same state with `cells` owned by `seat` (test setup only; the engine accepts any well-formed state). */
+export function own(s: MatchState, seat: SeatId, cells: readonly number[]): MatchState {
+  return { ...s, cells: s.cells.map((x) => (cells.includes(x.index) ? { ...x, owner: seat } : x)) };
+}
