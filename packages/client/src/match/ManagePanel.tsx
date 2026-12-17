@@ -20,6 +20,7 @@ import {
   holdings,
   liquidationValue,
   manageMode,
+  recommendDebtStep,
   type BuildBlock,
 } from './manage.ts';
 import { bpPercent } from './roleText.ts';
@@ -27,7 +28,7 @@ import { CardHint } from './CardHint.tsx';
 import { TimerRing } from './TimerRing.tsx';
 import { skinCellName } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
-import { DecisionCard } from '../ui/index.ts';
+import { Chip, DecisionCard } from '../ui/index.ts';
 
 type Seat = State['seats'][number]['seat'];
 
@@ -37,11 +38,19 @@ export interface ManagePanelProps {
   readonly onLeave: () => void;
   /** Skin pack for cell names (#84); null until it loads. */
   readonly skin?: SkinManifest | null;
+  /** «Перша гра» (#95 decision 3, D61): the own debt card marks one recommended step. */
+  readonly recommend?: boolean;
 }
 
 type Open = 'none' | 'build' | 'property' | 'surrender' | 'leave';
 
-export function ManagePanel({ session, send, onLeave, skin = null }: ManagePanelProps) {
+export function ManagePanel({
+  session,
+  send,
+  onLeave,
+  skin = null,
+  recommend = false,
+}: ManagePanelProps) {
   const { t, locale } = useI18n();
   const state = session.state;
   const config = session.welcome?.config ?? null;
@@ -112,6 +121,7 @@ export function ManagePanel({ session, send, onLeave, skin = null }: ManagePanel
   const ownDebt = debt !== null && debt.debtor === me ? debt : null;
   const debtDeadline = session.timers?.deadlines.find((d) => d.scope === 'debt');
   const canBankrupt = ownDebt !== null && liquidationValue(state, config, me) < ownDebt.amount;
+  const step = recommend && ownDebt !== null ? recommendDebtStep(state, config, me) : null;
   const label = (cell: number, level: number): string =>
     `${skinCellName(skin, cell, locale) ?? cellName(t, cell)} · ${'●'.repeat(level)}`;
   const blockText = (b: BuildBlock): string | null =>
@@ -295,6 +305,7 @@ export function ManagePanel({ session, send, onLeave, skin = null }: ManagePanel
           act={act}
           label={label}
           highlight={highlight}
+          recommended={step?.cell ?? null}
         />
       )}
 
@@ -343,10 +354,22 @@ interface PropertyListProps {
   readonly label: (cell: number, level: number) => string;
   /** L08: the cell to mark, or null. */
   readonly highlight: number | null;
+  /** #95: the debt step to recommend, or null. */
+  readonly recommended: number | null;
 }
 
 /** «Моє майно»: in one's own debt only mortgage and level sale (§4.8). */
-function PropertyList({ state, config, me, mode, busy, act, label, highlight }: PropertyListProps) {
+function PropertyList({
+  state,
+  config,
+  me,
+  mode,
+  busy,
+  act,
+  label,
+  highlight,
+  recommended,
+}: PropertyListProps) {
   const { t, locale } = useI18n();
   const cash = state.seats.find((s) => s.seat === me)?.cash ?? 0;
   const amount = (n: number): string => formatAmount(locale, n);
@@ -357,10 +380,20 @@ function PropertyList({ state, config, me, mode, busy, act, label, highlight }: 
         <li
           key={h.cell}
           data-cell={h.cell}
-          className={h.cell === highlight ? 'rl-row marked' : 'rl-row'}
-          aria-current={h.cell === highlight ? 'true' : undefined}
+          className={
+            h.cell === recommended
+              ? 'rl-row recommended'
+              : h.cell === highlight
+                ? 'rl-row marked'
+                : 'rl-row'
+          }
+          aria-current={h.cell === highlight || h.cell === recommended ? 'true' : undefined}
+          data-recommended={h.cell === recommended ? 'true' : undefined}
         >
-          <span className="grow">{label(h.cell, h.level)}</span>
+          <span className="grow">
+            {label(h.cell, h.level)}
+            {h.cell === recommended && <Chip>{t('ui.debt.recommended')}</Chip>}
+          </span>
           {h.mortgage !== null && (
             <button
               type="button"

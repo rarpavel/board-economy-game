@@ -796,6 +796,20 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `onb.diff.more` | А ще ролі й події острова — побачиш у грі. | Plus roles and island events: you'll see them in play. |
 | `onb.diff.play` | Грати | Play |
 
+### 4.36 Борг і банкрутство в «Першій грі»: ключі ✎ v1.4
+
+Рекомендований крок на картці «Збери X» у «Першій грі» (issue #95, рішення 3, D61): рамка й текстовий чип, не лише колір. Рядки «Чому так сталося» — розділ 4.7 (рішення 7, D68).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.debt.recommended` | Радимо | Recommended |
+| `ui.why.title` | Чому так сталося | Why it happened |
+| `ui.why.payment` | Найбільший платіж: {amount}, рента · {cell} (власник: {nick}). | Biggest payment: {amount}, rent on {cell} (owner: {nick}). |
+| `ui.why.cash` | Готівки було {cash}, а під заставу лишалося {assets}. | You had {cash} in cash and {assets} left to mortgage. |
+| `ui.why.tip.group` | Наступного разу збери групу: рента ×{rules.groupRentMult}. | Next time, complete a set: rent ×{rules.groupRentMult}. |
+| `ui.why.tip.cash` | Тримай готівку на одну велику ренту. | Keep enough cash for one big rent. |
+| `ui.why.tip.trade` | Обмін рятує: пропонуй, поки є що міняти. | Trading saves games: offer while you still can. |
+
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 
 Чернетка 🔵 за дорученням Pasha (17.12): банер — #128 рішення 3; екран збою — #128 рішення 1 (рядок «Збої клієнта» рахує перехоплені збої, тож гравцеві потрібен вихід замість порожньої сторінки), тексти чекають підтвердження Pasha разом з іншими 🔵. Банер показується лише нижче мінімальної версії збірки (Chrome/Edge 111, Firefox 114, Safari і iOS 16.4, Samsung Internet 22, Android 10), закривається і ніколи не заважає грі. Екран збою з'являється, коли інтерфейс впав; партія живе на сервері, тож перезавантаження повертає в неї.
