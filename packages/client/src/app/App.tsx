@@ -164,7 +164,14 @@ export function App() {
       )}
       {phase === 'match' && (
         <Suspense fallback={<p role="status" className="banner" />}>
-          <MatchScreen session={session} feed={feed} />
+          <MatchScreen
+            session={session}
+            feed={feed}
+            send={(action) => {
+              const seat = session.welcome?.seat;
+              if (seat !== null && seat !== undefined) conn.current?.sendAction(seat, action);
+            }}
+          />
         </Suspense>
       )}
       {phase === 'connecting' && <p role="status" className="banner" />}

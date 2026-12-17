@@ -40,6 +40,17 @@ function icuValues(values: MessageValues): Record<string, string | number> {
 
 export type Translate = (key: MessageKey, values?: MessageValues) => string;
 
+const ARG_NAME = /\{\s*([A-Za-z_][\w.]*)/g;
+
+/**
+ * Every argument of a message mapped to its own `{name}`: a value the caller forgot shows as the placeholder instead
+ * of throwing inside a render. `placeholders.test.ts` checks that callers can fill every message.
+ */
+function placeholdersOf(key: MessageKey): Record<string, string> {
+  const names = [...uk[key].matchAll(ARG_NAME)].map((m) => m[1] ?? '');
+  return Object.fromEntries(names.map((n) => [n.replaceAll('.', '__'), `{${n}}`]));
+}
+
 export function createTranslator(locale: Locale): Translate {
   const cache = new Map<MessageKey, IntlMessageFormat>();
   return (key, values = {}) => {
@@ -50,7 +61,7 @@ export function createTranslator(locale: Locale): Translate {
       compiled = new IntlMessageFormat(icuSource(source), fromLocale === undefined ? 'uk' : locale);
       cache.set(key, compiled);
     }
-    const out = compiled.format(icuValues(values));
+    const out = compiled.format({ ...placeholdersOf(key), ...icuValues(values) });
     return typeof out === 'string' ? out : String(out);
   };
 }

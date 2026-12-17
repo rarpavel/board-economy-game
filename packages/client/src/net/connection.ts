@@ -4,6 +4,9 @@
  */
 import { Client, type Room } from '@colyseus/sdk';
 import {
+  ACTION_MESSAGE,
+  ActionEnvelope,
+  ClientIntent,
   HOST_MESSAGE,
   HostCommand,
   KICKED_CLOSE_CODE,
@@ -199,6 +202,19 @@ export class RoomConnection {
       h.onLeave(reason);
     });
     return conn;
+  }
+
+  /**
+   * Sends a player intent (ADR 0003 §2). Each call gets a new id; a repeat of the same intent after a lost answer
+   * reuses the id it got, so the room applies it once (D18).
+   */
+  sendAction(
+    seatId: number,
+    action: ClientIntent,
+    clientActionId: string = crypto.randomUUID(),
+  ): string {
+    this.room.send(ACTION_MESSAGE, ActionEnvelope.parse({ clientActionId, seatId, action }));
+    return clientActionId;
   }
 
   sendHost(cmd: HostCommand): void {

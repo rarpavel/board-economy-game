@@ -50,4 +50,16 @@ export const en: Partial<Record<MessageKey, string>> = {
   'role.logist.name': 'Logistician',
   'role.financier.name': 'Financier',
   'role.traveler.name': 'Traveller',
+
+  'role.builder.desc': 'Levels cost you {rules.builderDiscount} less.',
+  'role.negotiator.desc':
+    'Up to {rules.negotiatorTradesPerPair} trades with each player, no wait between offers, offers last {rules.negotiatorOfferSec} s.',
+  'role.auctioneer.desc':
+    "Auctions you win cost {rules.auctioneerDiscount} less; you see who hasn't passed.",
+  'role.logist.desc': 'Your infrastructure rent +{rules.logistInfraBonus}.',
+  'role.financier.desc':
+    'Mortgages pay {rules.financierMortgagePct} of the price; redeem with no fee.',
+  'role.traveler.desc': 'Each pass or stop on {cell.0} pays +{amount} more.',
+  'term.start': 'Crossroads',
+  'ui.turn.roll': 'Roll',
 };
