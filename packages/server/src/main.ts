@@ -56,9 +56,9 @@ const env = (name: string): string | null => {
 };
 // #72: the deploy sets the git SHA; it goes into matches, Sentry releases and the `build` message.
 const serverBuild = env('SERVER_BUILD') ?? 'dev';
-if (!ServerBuild.safeParse(serverBuild).success)
-  throw new Error('SERVER_BUILD is not a build label');
-MatchRoom.serverBuild = serverBuild;
+// Clients build `/b/<build>/` from it, so only a git SHA or `dev` goes out; anything else is logged, not fatal.
+if (ServerBuild.safeParse(serverBuild).success) MatchRoom.serverBuild = serverBuild;
+else console.warn('SERVER_BUILD is not a git SHA: clients are told `dev`');
 let secret = env('BETTER_AUTH_SECRET');
 if (secret === null) {
   // Stored guests need a stable secret; in-memory guests die with the process, so a fresh one is enough.
