@@ -18,7 +18,13 @@ import {
 import { withGuest } from '../net/guest.ts';
 import { rejoinWithBackoff } from '../net/rejoin.ts';
 import { WebTokenStore } from '../net/token-store.ts';
-import { applyMessage, emptySession, phaseOf, type RoomSession } from '../net/session.ts';
+import {
+  answeredStillThere,
+  applyMessage,
+  emptySession,
+  phaseOf,
+  type RoomSession,
+} from '../net/session.ts';
 import { Home } from '../screens/Home.tsx';
 import { WaitingRoom } from '../screens/WaitingRoom.tsx';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -189,6 +195,21 @@ export function App() {
     }
   }, [enter, stable]);
 
+  // #68 «Пауза в соло»: the room hears when this tab goes to the background and comes back (a room with other people
+  // ignores it). A (re)join counts as a visible tab, so a hidden one says so at once.
+  const welcome = view.kind === 'room' ? view.session.welcome : null;
+  useEffect(() => {
+    if (welcome === null || welcome.seat === null) return;
+    const report = (): void =>
+      conn.current?.sendSeat({
+        type: 'presence',
+        state: document.hidden ? 'background' : 'foreground',
+      });
+    if (document.hidden) report();
+    document.addEventListener('visibilitychange', report);
+    return () => document.removeEventListener('visibilitychange', report);
+  }, [welcome]);
+
   if (view.kind === 'home') {
     return (
       <Home
@@ -237,6 +258,22 @@ export function App() {
         <p role="status" className="banner">
           {t('ui.banner.serverRestore')}
         </p>
+      )}
+      {phase === 'match' && (session.stillThere || session.soloPaused) && (
+        <div role="alertdialog" aria-label={t('ui.solo.stillThere')} className="banner">
+          <button
+            type="button"
+            data-testid="still-there"
+            onClick={() => {
+              conn.current?.sendSeat({ type: 'continue' });
+              setView((v) =>
+                v.kind === 'room' ? { ...v, session: answeredStillThere(v.session) } : v,
+              );
+            }}
+          >
+            {t('ui.solo.stillThere')}
+          </button>
+        </div>
       )}
       {phase === 'lobby' && session.lobby !== null && (
         <WaitingRoom

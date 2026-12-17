@@ -17,6 +17,7 @@ export const uk = {
   'ui.banner.spareOut': '«Запас» скінчився: {sec} с на хід',
   'ui.banner.emergency': 'Партія затяглася · {sec} с на хід',
   'ui.chip.doubles': 'Дублів поспіль: {n}',
+  'ui.solo.stillThere': 'Продовжити?',
 
   // texts-v1 §4.12 Тости тайм-ауту і системних дій (`.others` = що бачать інші)
   'ui.toast.timeout.roll': 'Час вийшов: кубики кинуто',

@@ -16,6 +16,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.banner.spareOut': 'Spare time gone: {sec} s this turn',
   'ui.banner.emergency': 'Running long · {sec} s a turn',
   'ui.chip.doubles': 'Doubles in a row: {n}',
+  'ui.solo.stillThere': 'Still there?',
 
   'ui.toast.timeout.roll': "Time's up: dice rolled",
   'ui.toast.timeout.buy': "Time's up: {cell} to auction",

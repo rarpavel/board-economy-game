@@ -17,6 +17,8 @@ import {
   REPLACED_CLOSE_CODE,
   ROOM_EXPIRED_CLOSE_CODE,
   RoomCode,
+  SEAT_MESSAGE,
+  SeatCommand,
   ServerMessage,
 } from '@rollisle/protocol';
 
@@ -241,6 +243,11 @@ export class RoomConnection {
 
   sendHost(cmd: HostCommand): void {
     this.room.send(HOST_MESSAGE, HostCommand.parse(cmd));
+  }
+
+  /** A word about one's own seat (#67 «Я тут», #68 tab state and «Продовжити»). */
+  sendSeat(cmd: SeatCommand): void {
+    this.room.send(SEAT_MESSAGE, SeatCommand.parse(cmd));
   }
 
   /** Leaves on purpose: the seat is given up (D86: a member who leaves before the start frees the slot). */

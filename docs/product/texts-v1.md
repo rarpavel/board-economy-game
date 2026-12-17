@@ -216,10 +216,11 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.banner.spareOut` | «Запас» скінчився: {sec} с на хід | Spare time gone: {sec} s this turn |
 | `ui.banner.emergency` | Партія затяглася · {sec} с на хід ✎ v1.2 | Running long · {sec} s a turn |
 | `ui.chip.doubles` | Дублів поспіль: {n} | Doubles in a row: {n} |
+| `ui.solo.stillThere` | Продовжити? | Still there? |
 
 Повний текст плашки «Останній раунд: обміни закриті, будувати вже невигідно» (D68) відкривається тапом. У «Плані» і скрінрідері читається повний текст.
 
-`{sec}` у `bankLow` і `spareOut` = 12 або 24 з кімнати (D219: на весь хід, не на крок). `ui.banner.emergency` — системна дія SYS_EMERGENCY_TIME (D220), показується всім до кінця партії; у мить спрацювання — тост `ui.toast.emergency` (розділ 4.12). Після межі `{sec}` у `spareOut` = 12 і в темпах (D250). ✎ v1.2 `ui.chip.doubles` — чіп біля кубиків з n = 1 або 2; на третьому дублі замість нього тост `ui.toast.threeDoubles` (розділ 4.12). ✎ v1.1
+`{sec}` у `bankLow` і `spareOut` = 12 або 24 з кімнати (D219: на весь хід, не на крок). `ui.banner.emergency` — системна дія SYS_EMERGENCY_TIME (D220), показується всім до кінця партії; у мить спрацювання — тост `ui.toast.emergency` (розділ 4.12). Після межі `{sec}` у `spareOut` = 12 і в темпах (D250). ✎ v1.2 `ui.chip.doubles` — чіп біля кубиків з n = 1 або 2; на третьому дублі замість нього тост `ui.toast.threeDoubles` (розділ 4.12). ✎ v1.1 `ui.solo.stillThere` (#68, формулювання D144) — картка з кнопкою в соло-партії «Без таймерів» після 3 хв без дії і поки триває «Пауза в соло»; кнопка продовжує партію.
 
 ### 4.10 Ролі: опис простими словами з прикладом у грошах (spec §9, D9) ✎ v1.1
 
