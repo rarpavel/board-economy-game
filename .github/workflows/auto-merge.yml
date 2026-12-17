@@ -68,11 +68,14 @@ jobs:
             || skip "commit status is $legacy"
 
           # sha pins the merge to the reviewed commit; a newer push makes GitHub refuse it.
-          # A conflict with main is the branch owner's to fix (merge main in); report it without a red run.
+          # A conflict with main is the branch owner's to fix (merge main in, which starts CI and this gate again),
+          # so it is a skip, not a red run. Any other refusal (mergeability still computing, a moved head) fails.
           if ! out=$(gh api -X PUT "repos/$REPO/pulls/$pr/merge" -f merge_method=squash -f sha="$sha" 2>&1); then
-            case "$out" in
-              *"merge conflicts"*|*"not mergeable"*) echo "::warning::$out"; skip "cannot merge: $out" ;;
-              *) echo "$out"; exit 1 ;;
+            echo "$out"
+            now=$(gh api "repos/$REPO/pulls/$pr" --jq '"\(.mergeable) \(.mergeable_state)"' || true)
+            case "$now" in
+              "false dirty") echo "::warning::PR #$pr conflicts with $base"; skip "merge conflict with $base" ;;
+              *) echo "Merge refused (mergeable state: $now)"; exit 1 ;;
             esac
           fi
           echo "Merged #$pr at $sha" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -88,14 +91,14 @@ jobs:
 
           # GITHUB_TOKEN merges do not emit a `push` run, so start the playtest deploy here.
           # Documentation and workflow files (other than the deploy's own) are not in the images.
-          if grep -vE '^(docs/|\.github/)|\.md$' "$files" | grep -q . || grep -qx '.github/workflows/deploy-playtest.yml' "$files"; then
+          if grep -qvE '^(docs/|\.github/)|\.md$' "$files" || grep -qx '.github/workflows/deploy-playtest.yml' "$files"; then
             gh workflow run deploy-playtest.yml --repo "$REPO" --ref main \
               || echo "::warning::Could not start the playtest deploy"
           else
             echo "No playtest deploy: the PR changes only docs or workflows."
           fi
           # Same for skin packs (#77), only when the PR can change a pack or how it is built.
-          if grep -qE '^(packages/skins/|scripts/publish-skins\.sh$|\.github/workflows/skins-publish\.yml$|package\.json$|pnpm-lock\.yaml$|\.nvmrc$)|^ANY$' "$files"; then
+          if grep -qE '^(packages/skins/|scripts/publish-skins\.sh$|\.github/workflows/skins-publish\.yml$|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.npmrc$|\.nvmrc$)|^ANY$' "$files"; then
             gh workflow run skins-publish.yml --repo "$REPO" --ref main \
               || echo "::warning::Could not start the skin publish"
           else
