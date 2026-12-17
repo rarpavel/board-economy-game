@@ -11,6 +11,21 @@ export {
   TradeBundle,
 } from './client.ts';
 export { ProjectedEvent } from './events.ts';
+export {
+  CreateMatchOptions,
+  HOST_MESSAGE,
+  HostCommand,
+  JoinByCodeOptions,
+  KICKED_CLOSE_CODE,
+  LobbySlot,
+  MAX_ROOM_SEATS,
+  MIN_ROOM_SEATS,
+  REPLACED_CLOSE_CODE,
+  ROOM_CODE_ALPHABET,
+  ROOM_CODE_LENGTH,
+  ROOM_EXPIRED_CLOSE_CODE,
+  RoomCode,
+} from './room.ts';
 export { MAX_INTERRUPTS, MAX_VISIBLE_TRADES, ProjectedState } from './state.ts';
 export {
   MAX_EVENTS_PER_MESSAGE,

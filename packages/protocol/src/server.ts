@@ -6,6 +6,7 @@ import { REJECT_CODES } from '@rollisle/engine';
 import { z } from 'zod';
 import { RulesetConfig } from './config.ts';
 import { ClientActionId, MatchId, NonNegInt, SeatId } from './primitives.ts';
+import { LobbySlot, MAX_ROOM_SEATS, RoomCode } from './room.ts';
 import { ProjectedState } from './state.ts';
 
 /** Room-side rejections that happen before the engine sees the action (ADR 0003 §3, D83). */
@@ -20,6 +21,8 @@ export const PROTOCOL_REJECT_CODES = [
   'NOT_YOUR_SEAT',
   /** The handler caught an error; the action is not applied. */
   'INTERNAL_ERROR',
+  /** A host command (kick, start) from a member who is not the host (D86). */
+  'NOT_HOST',
 ] as const;
 export type ProtocolRejectCode = (typeof PROTOCOL_REJECT_CODES)[number];
 
@@ -50,7 +53,35 @@ export type WireEvent = z.infer<typeof WireEvent>;
 /** Bound per `events` message; one action emits a handful of events. */
 export const MAX_EVENTS_PER_MESSAGE = 64;
 
+/** Seat token: printable ASCII, the same bound as `JoinOptions.seatToken`. */
+const SeatToken = z
+  .string()
+  .regex(/^[\x21-\x7e]+$/)
+  .max(128);
+
 export const ServerMessage = z.discriminatedUnion('type', [
+  /**
+   * First join only: the member's lobby slot and the seat token for `joinById(matchId, { seatToken })` (ADR 0006).
+   * The token is sent once; the room keeps only its hash.
+   */
+  z.strictObject({
+    type: z.literal('joined'),
+    matchId: MatchId,
+    slot: LobbySlot,
+    seatToken: SeatToken,
+  }),
+  /** Waiting room (D86): sent to every member on each change, until the start. */
+  z.strictObject({
+    type: z.literal('lobby'),
+    code: RoomCode,
+    seats: z.int().min(2).max(MAX_ROOM_SEATS),
+    host: LobbySlot,
+    /** The receiving member's own slot. */
+    you: LobbySlot,
+    members: z
+      .array(z.strictObject({ slot: LobbySlot, connected: z.boolean() }))
+      .max(MAX_ROOM_SEATS),
+  }),
   /** After join: who the viewer is and the match config (sent once, not with every state). */
   z.strictObject({
     type: z.literal('welcome'),
