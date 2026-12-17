@@ -1,5 +1,5 @@
 {
-  "id": "ab8fcf01-a462-4b7e-a113-08323e2b57e4",
+  "id": "1543fefc-fa2b-49de-9a60-35dffa71064e",
   "prevId": "279cda9a-c322-482c-abb8-0a0d9345a8f3",
   "version": "7",
   "dialect": "postgresql",
@@ -693,7 +693,21 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {},
+      "foreignKeys": {
+        "user_ledger_user_id_users_id_fk": {
+          "name": "user_ledger_user_id_users_id_fk",
+          "tableFrom": "user_ledger",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {
         "user_ledger_user_id_concept_pk": {
           "name": "user_ledger_user_id_concept_pk",

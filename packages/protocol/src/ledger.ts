@@ -5,7 +5,7 @@
  * the text on the card instead of a line, and the room adds no hint budget for them.
  */
 import { z } from 'zod';
-import { Amount, CellIndex, RoleId, SeatId } from './primitives.ts';
+import { Amount, CellIndex, SeatId } from './primitives.ts';
 
 export const LEDGER_CONCEPTS = [
   'L01',
@@ -70,16 +70,19 @@ export const HintMessage = z.discriminatedUnion('concept', [
   hint('L12', none),
   hint('L13', none),
   /**
-   * The seat's own role took effect (texts-v1 §3 «L14 за роллю»): `amount` where the template has one (null for the
-   * negotiator); `redeem` = the financier's first bonus came from a redemption.
+   * The seat's own role took effect (texts-v1 §3 «L14 за роллю»): the role and its `amount`; the negotiator's
+   * template has none; `redeem` = the financier's first bonus came from a redemption.
    */
   hint(
     'L14',
-    z.strictObject({
-      role: RoleId,
-      amount: Amount.nullable(),
-      redeem: z.boolean().optional(),
-    }),
+    z.discriminatedUnion('role', [
+      z.strictObject({ role: z.literal('builder'), amount: Amount }),
+      z.strictObject({ role: z.literal('negotiator') }),
+      z.strictObject({ role: z.literal('auctioneer'), amount: Amount }),
+      z.strictObject({ role: z.literal('logist'), amount: Amount }),
+      z.strictObject({ role: z.literal('financier'), amount: Amount, redeem: z.boolean() }),
+      z.strictObject({ role: z.literal('traveler'), amount: Amount }),
+    ]),
   ),
   hint('L15', none),
   hint('L16', none),

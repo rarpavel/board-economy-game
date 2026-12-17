@@ -22,6 +22,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 export * from './auth-schema.ts';
+import { users } from './auth-schema.ts';
 
 export const MATCH_STATUSES = ['waiting', 'playing', 'paused', 'finished', 'abandoned'] as const;
 export type MatchStatus = (typeof MATCH_STATUSES)[number];
@@ -215,7 +216,10 @@ export const retentionState = pgTable('retention_state', {
 export const userLedger = pgTable(
   'user_ledger',
   {
-    userId: text('user_id').notNull(),
+    // Rows go with the user (guest cleanup, deletion); the #109 merge reads them before the guest is deleted.
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
     /** L01–L16 (`LEDGER_CONCEPTS` of @rollisle/protocol). */
     concept: text('concept').notNull(),
     shown: smallint('shown').notNull().default(0),

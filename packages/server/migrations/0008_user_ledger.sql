@@ -8,3 +8,5 @@ CREATE TABLE "user_ledger" (
 	CONSTRAINT "user_ledger_concept" CHECK ("user_ledger"."concept" ~ '^L(0[1-9]|1[0-6])$'),
 	CONSTRAINT "user_ledger_shown" CHECK ("user_ledger"."shown" >= 0)
 );
+--> statement-breakpoint
+ALTER TABLE "user_ledger" ADD CONSTRAINT "user_ledger_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
