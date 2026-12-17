@@ -29,7 +29,7 @@ export function botLevelView(user: Readonly<Record<string, unknown>>): BotLevelV
   return { level, lock, effective: effectiveBotLevel(level, lock) };
 }
 
-function send(res: ServerResponse, status: number, body?: unknown): void {
+export function send(res: ServerResponse, status: number, body?: unknown): void {
   if (body === undefined) {
     res.writeHead(status);
     res.end();
@@ -39,19 +39,20 @@ function send(res: ServerResponse, status: number, body?: unknown): void {
   res.end(JSON.stringify(body));
 }
 
-function readBody(req: IncomingMessage): Promise<string | null> {
+export function readBody(
+  req: IncomingMessage,
+  maxBytes: number = MAX_BODY_BYTES,
+): Promise<string | null> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
     // An oversized body is read to its end and dropped, so the answer still reaches the client; a flood is cut.
     req.on('data', (c: Buffer) => {
       size += c.length;
-      if (size <= MAX_BODY_BYTES) chunks.push(c);
-      else if (size > 64 * MAX_BODY_BYTES) req.destroy();
+      if (size <= maxBytes) chunks.push(c);
+      else if (size > 64 * maxBytes) req.destroy();
     });
-    req.on('end', () =>
-      resolve(size > MAX_BODY_BYTES ? null : Buffer.concat(chunks).toString('utf8')),
-    );
+    req.on('end', () => resolve(size > maxBytes ? null : Buffer.concat(chunks).toString('utf8')));
     req.on('error', reject);
     // A cut flood ends with 'close' only.
     req.on('close', () => resolve(null));
