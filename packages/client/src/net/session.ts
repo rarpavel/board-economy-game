@@ -29,6 +29,8 @@ export interface RoomSession {
   readonly rematch: Msg<'rematch'> | null;
   /** C14 / D243: the other human left early; the card «Грати далі» shows until the player closes it. */
   readonly playOn: Msg<'playOnOffer'> | null;
+  /** #96: the newest ledger hint for this seat (only this seat receives it); the hint card times it out. */
+  readonly hint: Msg<'hint'> | null;
   /** The waiting room had a newcomer (D132): the role pick marks the «Проста» roles (Р6-К7). Not known after a rejoin. */
   readonly newcomerRoom: boolean;
 }
@@ -49,6 +51,7 @@ export function emptySession(matchId: string): RoomSession {
     stillThere: false,
     rematch: null,
     playOn: null,
+    hint: null,
     newcomerRoom: false,
   };
 }
@@ -78,10 +81,10 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
           }
         : s;
     case 'build':
-    case 'hint':
-      // #72 build: read by the bundle-per-build redirect; #96 hint: the hint card of the client part of #96.
-      // Neither changes the session.
+      // #72: read by the bundle-per-build redirect; the session does not change.
       return s;
+    case 'hint':
+      return { ...s, hint: msg };
     case 'state':
       // A state can only be older than the one held after a restore; the room always sends the newest.
       return { ...s, state: msg.state };

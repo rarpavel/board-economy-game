@@ -1,0 +1,31 @@
+/**
+ * Buttons of the ledger hints (#96 decision 4): a hint asks a panel to open filled. The hint card and the panels
+ * live apart (card queue, match sheet), so the request goes through this one-slot store.
+ */
+export type HintAction =
+  /** L04: a trade draft to `target` asking for `cell`, paying `cash` or giving `give`. */
+  | {
+      readonly kind: 'trade';
+      readonly target: number;
+      readonly cell: number;
+      readonly cash: number;
+      readonly give: number | null;
+    }
+  /** L06, L11: the build basket with one level on `cell`. */
+  | { readonly kind: 'build'; readonly cell: number }
+  /** L08: «Моє майно» with `cell` highlighted. */
+  | { readonly kind: 'property'; readonly cell: number };
+
+type Listener = (action: HintAction) => void;
+const listeners = new Set<Listener>();
+
+export function requestHintAction(action: HintAction): void {
+  for (const l of listeners) l(action);
+}
+
+export function onHintAction(listener: Listener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
