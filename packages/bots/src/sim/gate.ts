@@ -1,0 +1,195 @@
+/**
+ * Gate C calibration of the bot levels (issue #98; spec §12, D133, D214). Measures the frozen config.ts against
+ * the targets with benchmark stand-ins and writes docs/specs/98-bot-calibration-report.md.
+ *
+ *   pnpm --filter @rollisle/bots calibrate --gate                 # 1 600 matches per cell (≈ 10 min)
+ *   pnpm --filter @rollisle/bots calibrate --gate --matches 200   # quick look, report not written
+ */
+import type { RoleId, SeatId } from '@rollisle/engine';
+import { BOTS_CONFIG, BOTS_CONFIG_VERSION } from '../config.ts';
+import { createBot } from '../create.ts';
+import type { Bot, BotLevel, Rng, Table } from '../types.ts';
+import { createExploiterBot } from './exploiter.ts';
+import { runMatch, type Tempo } from './match.ts';
+import { createNewbieBot, POST_FIRST_GAME } from './newbie.ts';
+
+/** People at the table (reference room.py `time2`), as in the stage A calibration (#59). */
+const PEOPLE = { roll: 0.4, buy: 1, card: 0.75 } as const;
+/** Seconds a person takes per purchase decision (#59 «people tempo»). */
+const HUMAN_SEC = 20;
+/** Room bots act 2 s after a decision reaches them (server BOT_DELAY_MS, D133). */
+const ROOM_BOT_SEC = 2;
+/** Report path, relative to this file. */
+export const REPORT_PATH = '../../../../docs/specs/98-bot-calibration-report.md';
+/** Matches per cell for the gate: a seat share then has a standard error ≈ 1 p.p. */
+export const GATE_MATCHES = 1600;
+
+export interface GateCell {
+  readonly id: string;
+  readonly what: string;
+  readonly players: number;
+  readonly limitMin: number;
+  readonly tempo: Tempo;
+  /** The measured seat: a stand-in for a person, or the bot side (M1). */
+  readonly focus: () => Bot;
+  readonly bots: BotLevel;
+  readonly focusRole?: RoleId;
+  readonly newcomer: boolean;
+  /** Whether the share counts for the focus seat or for the bots. */
+  readonly measure: 'focus' | 'bots';
+  readonly opponent?: () => Bot;
+  readonly people: boolean;
+  /** Inclusive target band, percent; null = report only. */
+  readonly band: readonly [number, number] | null;
+}
+
+export const GATE_CELLS: readonly GateCell[] = [
+  {
+    id: 'E1',
+    what: 'newcomer vs 3 easy, «Перша гра» room timing, 20 min, Builder',
+    players: 4,
+    limitMin: 20,
+    tempo: 'firstGameRoom',
+    focus: () => createNewbieBot(),
+    bots: 'easy',
+    focusRole: 'builder',
+    newcomer: true,
+    measure: 'focus',
+    people: true,
+    band: [35, 45],
+  },
+  {
+    id: 'I1',
+    what: 'after the first game vs 3 intermediate, 4 players, 40 min, normal tempo',
+    players: 4,
+    limitMin: 40,
+    tempo: 'normal',
+    focus: () => createNewbieBot(POST_FIRST_GAME),
+    bots: 'intermediate',
+    newcomer: false,
+    measure: 'focus',
+    people: true,
+    band: [25, 30],
+  },
+  {
+    id: 'I2',
+    what: 'after the first game vs 1 intermediate, duel, 40 min, normal tempo',
+    players: 2,
+    limitMin: 40,
+    tempo: 'normal',
+    focus: () => createNewbieBot(POST_FIRST_GAME),
+    bots: 'intermediate',
+    newcomer: false,
+    measure: 'focus',
+    people: true,
+    band: null,
+  },
+  {
+    id: 'M1',
+    what: 'medium vs the exploiter, duel, 40 min, bots 8 s (criterion of #37)',
+    players: 2,
+    limitMin: 40,
+    tempo: 'normal',
+    focus: () => createExploiterBot(),
+    bots: 'medium',
+    newcomer: false,
+    measure: 'bots',
+    people: false,
+    band: [40, 100],
+  },
+];
+
+export interface GateResult {
+  readonly cell: GateCell;
+  readonly n: number;
+  readonly wins: number;
+  readonly share: number;
+  /** 95% normal interval of the share, percent. */
+  readonly low: number;
+  readonly high: number;
+  /** Point estimate inside the band and the interval overlaps it (null band = report only). */
+  readonly pass: boolean | null;
+}
+
+export function playCell(cell: GateCell, n: number, rng: Rng): GateResult {
+  let wins = 0;
+  for (let m = 0; m < n; m++) {
+    const seat = (m % cell.players) as SeatId;
+    const bots = Array.from({ length: cell.players }, (_, i) =>
+      i === seat ? cell.focus() : createBot(cell.bots),
+    );
+    // M1 is a bot-only table (#37); a stand-in sits as a human, a newcomer in E1 (issue #163, К6).
+    const table: Table =
+      cell.measure === 'focus'
+        ? { humans: [seat], newcomers: cell.newcomer ? [seat] : [] }
+        : { humans: [], newcomers: [] };
+    const run = runMatch(
+      {
+        players: cell.players,
+        limitMin: cell.limitMin,
+        bots,
+        tempo: cell.tempo,
+        table,
+        ...(cell.people
+          ? {
+              thinkSec: bots.map((_, i) => (i === seat ? HUMAN_SEC : ROOM_BOT_SEC)),
+              decisionScale: PEOPLE,
+            }
+          : {}),
+        ...(cell.focusRole === undefined
+          ? {}
+          : { roles: bots.map((_, i) => (i === seat ? (cell.focusRole ?? null) : null)) }),
+      },
+      rng,
+    );
+    if (run.rejections.length > 0 || run.botErrors.length > 0)
+      throw new Error(`gate run broke: ${[...run.rejections, ...run.botErrors][0]}`);
+    const focusWon = run.state.result?.ranking[0] === seat;
+    if (cell.measure === 'focus' ? focusWon : !focusWon) wins += 1;
+  }
+  const p = wins / n;
+  const half = 1.96 * Math.sqrt((p * (1 - p)) / n);
+  const share = 100 * p;
+  const low = 100 * Math.max(0, p - half);
+  const high = 100 * Math.min(1, p + half);
+  const pass =
+    cell.band === null
+      ? null
+      : share >= cell.band[0] &&
+        share <= cell.band[1] &&
+        high >= cell.band[0] &&
+        low <= cell.band[1];
+  return { cell, n, wins, share, low, high, pass };
+}
+
+/** The params block of the report; config.test.ts parses it back and compares it with BOTS_CONFIG. */
+export function paramsBlock(): string {
+  return ['```json', JSON.stringify(BOTS_CONFIG, null, 2), '```'].join('\n');
+}
+
+export function formatGateReport(results: readonly GateResult[], date: string): string {
+  const f = (x: number): string => x.toFixed(1);
+  const lines = [
+    '# 98 · Bot calibration report',
+    '',
+    `Written by \`pnpm --filter @rollisle/bots calibrate --gate\` (issue #98). Bots config **${BOTS_CONFIG_VERSION}**, ${date}. Randomness: crypto.randomInt.`,
+    '',
+    `Stand-ins (benchmark only, \`packages/bots/src/sim/\`): newcomer = \`newbie\` (hints 60/70%, accepts from 1.2×); after the first game = \`newbie\` with \`POST_FIRST_GAME\` (hints 80/85%, accepts from 1.1×). A stand-in decides in ${HUMAN_SEC} s per purchase (0.4 of it per roll, 0.75 per card, as in #59); room bots act in ${ROOM_BOT_SEC} s (server \`BOT_DELAY_MS\`). The measured seat rotates. Pass = the point estimate is inside the band and the 95% interval overlaps it.`,
+    '',
+    '| cell | table | N | wins, % | 95% interval | target | result |',
+    '|---|---|---|---|---|---|---|',
+    ...results.map((r) => {
+      const who = r.cell.measure === 'bots' ? `${r.cell.bots} bot wins` : 'stand-in wins';
+      const b = r.cell.band;
+      const target = b === null ? 'report only' : b[1] === 100 ? `≥${b[0]}` : `${b[0]}–${b[1]}`;
+      const res = r.pass === null ? '–' : r.pass ? 'pass' : '**fail**';
+      return `| ${r.cell.id} | ${r.cell.what}; ${who} | ${r.n} | ${f(r.share)} | ${f(r.low)}–${f(r.high)} | ${target} | ${res} |`;
+    }),
+    '',
+    '## Frozen parameters',
+    '',
+    paramsBlock(),
+    '',
+  ];
+  return lines.join('\n');
+}
