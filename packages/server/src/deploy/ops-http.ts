@@ -54,7 +54,9 @@ export function installOpsRoutes(server: Server, deps: OpsDeps): void {
       next();
       return;
     }
-    if (req.method !== 'POST') answer(res, 405, 'method not allowed');
+    // The deploy script calls it over Fly's private network; the edge proxy adds fly-client-ip to public requests.
+    if (req.headers['fly-client-ip'] !== undefined) answer(res, 404, 'not found');
+    else if (req.method !== 'POST') answer(res, 405, 'method not allowed');
     else if (!bearerMatches(req, token)) answer(res, 401, 'unauthorized');
     else {
       deps.drain();

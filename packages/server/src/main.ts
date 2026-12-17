@@ -21,7 +21,7 @@ import { restoreMatch, restoreMatches, shutdown, startLeaseRenewal } from './rec
 import { routeByCode, routeById } from './db/matches-repo.ts';
 import { DeployDrain } from './deploy/drain.ts';
 import { installOpsRoutes } from './deploy/ops-http.ts';
-import { installRouting } from './deploy/routing.ts';
+import { installRouting, type ClaimOutcome } from './deploy/routing.ts';
 import { matchMaker } from '@colyseus/core';
 import { createGameServer } from './server.ts';
 
@@ -111,7 +111,7 @@ installOpsRoutes(server, {
 });
 if (db !== null && onFly) {
   // Two requests for the same orphaned match must not build two rooms.
-  const claiming = new Map<string, Promise<void>>();
+  const claiming = new Map<string, Promise<ClaimOutcome>>();
   installRouting(server, {
     self: machineId,
     draining: () => drain.active || MatchRoom.draining,
@@ -122,12 +122,13 @@ if (db !== null && onFly) {
     claim: (id) => {
       const pending = claiming.get(id);
       if (pending !== undefined) return pending;
-      if (matchMaker.getLocalRoomById(id) !== undefined) return Promise.resolve();
+      if (matchMaker.getLocalRoomById(id) !== undefined) return Promise.resolve('restored');
       const p = restoreMatch(db.db, id, machineId).then(
-        (r) => {
+        (r): ClaimOutcome => {
           console.log(`match ${id}: claimed from a machine that is gone (${r})`);
+          return r === 'restored' || r === 'taken' ? r : 'gone';
         },
-        () => undefined,
+        (): ClaimOutcome => 'gone',
       );
       claiming.set(id, p);
       void p.finally(() => claiming.delete(id));

@@ -65,6 +65,8 @@ export function flyReplayHeader(target: 'elsewhere' | { readonly instance: strin
   return target === 'elsewhere' ? 'elsewhere=true' : `instance=${target.instance}`;
 }
 
+export type ClaimOutcome = 'restored' | 'taken' | 'gone';
+
 export interface RoutingDeps {
   readonly self: string | null;
   readonly draining: () => boolean;
@@ -72,8 +74,11 @@ export interface RoutingDeps {
   readonly hasLocalCode: (code: string) => boolean;
   readonly byId: (matchId: string) => Promise<RouteRow | null>;
   readonly byCode: (code: string) => Promise<RouteRow | null>;
-  /** Claims and restores a match whose owner is gone (#64 claim path); afterwards the room is local. */
-  readonly claim: (matchId: string) => Promise<void>;
+  /**
+   * Claims and restores a match whose owner is gone (#64 claim path). `restored` = the room is local now; `taken` =
+   * another machine claimed it first (look again); `gone` = abandoned or failed (the room answers 404).
+   */
+  readonly claim: (matchId: string) => Promise<ClaimOutcome>;
   readonly now: () => number;
 }
 
@@ -81,9 +86,12 @@ export interface RoutingDeps {
 const REPLAY_STATUS = 409;
 /** Colyseus WebSocket path: `/<processId>/<roomId>`. */
 const UPGRADE_PATH = /^\/[a-zA-Z0-9_-]+\/([a-zA-Z0-9_-]+)$/;
+/** Match ids are UUIDs (ADR 0006 §1); anything else is not looked up (the room answers 404). */
+const MATCH_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function decide(deps: RoutingDeps, req: RouteRequest): Promise<RouteDecision> {
   if (deps.self === null) return SERVE;
+  if (req.kind === 'match' && !MATCH_ID.test(req.matchId)) return SERVE;
   const local =
     req.kind === 'match'
       ? deps.isLocalRoom(req.matchId)
@@ -106,6 +114,16 @@ async function decide(deps: RoutingDeps, req: RouteRequest): Promise<RouteDecisi
     row,
     now: deps.now(),
   });
+}
+
+/** Decides; a claim is carried out here, and a claim lost to another machine is routed to the winner. */
+async function resolve(deps: RoutingDeps, req: RouteRequest): Promise<RouteDecision> {
+  const d = await decide(deps, req);
+  if (d.kind !== 'claim' || req.kind !== 'match') return d;
+  const outcome = await deps.claim(req.matchId);
+  if (outcome !== 'taken') return SERVE;
+  const again = await decide(deps, req);
+  return again.kind === 'claim' ? SERVE : again;
 }
 
 function requestOf(method: string, roomName: string, options: unknown): RouteRequest | null {
@@ -141,8 +159,8 @@ export function installRouting(server: Server, deps: RoutingDeps): () => void {
       return;
     }
     const matchId = m[1];
-    decide(deps, { kind: 'match', matchId }).then(
-      async (d) => {
+    resolve(deps, { kind: 'match', matchId }).then(
+      (d) => {
         if (socket.destroyed) return;
         if (d.kind === 'replay') {
           socket.end(
@@ -151,7 +169,6 @@ export function installRouting(server: Server, deps: RoutingDeps): () => void {
           );
           return;
         }
-        if (d.kind === 'claim') await deps.claim(matchId);
         next();
       },
       (e: unknown) => {
@@ -166,7 +183,7 @@ export function installRouting(server: Server, deps: RoutingDeps): () => void {
   controller.invokeMethod = async (method, roomName, clientOptions = {}, authContext) => {
     const req = requestOf(method, roomName, clientOptions);
     if (req !== null) {
-      const d = await decide(deps, req);
+      const d = await resolve(deps, req);
       if (d.kind === 'replay') {
         const res = responses.getStore();
         if (res !== undefined && !res.headersSent) {
@@ -174,8 +191,6 @@ export function installRouting(server: Server, deps: RoutingDeps): () => void {
           throw new ServerError(REPLAY_STATUS, 'served by another machine');
         }
         // No response to mark (not an HTTP request): serve here, the room decides.
-      } else if (d.kind === 'claim' && req.kind === 'match') {
-        await deps.claim(req.matchId);
       }
     }
     return original(method, roomName, clientOptions, authContext);

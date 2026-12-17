@@ -96,10 +96,12 @@ describe('installRouting on a real server', () => {
   let rows = new Map<string, RouteRow>();
   let draining = false;
   const claimed: string[] = [];
+  // Mutable so single tests can swap a dependency.
+  let deps: { -readonly [K in keyof RoutingDeps]: RoutingDeps[K] };
 
   beforeAll(async () => {
     server = createGameServer();
-    const deps: RoutingDeps = {
+    deps = {
       self: 'm-new',
       draining: () => draining,
       isLocalRoom: (id) => matchMaker.getLocalRoomById(id) !== undefined,
@@ -108,7 +110,7 @@ describe('installRouting on a real server', () => {
       byCode: (code) => Promise.resolve(rows.get(`code:${code}`) ?? null),
       claim: (id) => {
         claimed.push(id);
-        return Promise.resolve();
+        return Promise.resolve('restored');
       },
       now: () => NOW,
     };
@@ -128,8 +130,10 @@ describe('installRouting on a real server', () => {
     });
 
   it('joinById of a match on another machine answers with fly-replay instance', async () => {
-    rows = new Map([['id:m1', live('m-old')]]);
-    const res = await matchmake('joinById', 'm1', { protocolVersion: PROTOCOL_VERSION });
+    rows = new Map([['id:00000000-0000-4000-8000-000000000001', live('m-old')]]);
+    const res = await matchmake('joinById', '00000000-0000-4000-8000-000000000001', {
+      protocolVersion: PROTOCOL_VERSION,
+    });
     expect(res.headers.get('fly-replay')).toBe('instance=m-old');
   });
 
@@ -154,20 +158,54 @@ describe('installRouting on a real server', () => {
   });
 
   it('an expired owner is claimed before Colyseus answers', async () => {
-    rows = new Map([['id:m2', expired('m-gone')]]);
-    const res = await matchmake('joinById', 'm2', { protocolVersion: PROTOCOL_VERSION });
+    rows = new Map([['id:00000000-0000-4000-8000-000000000002', expired('m-gone')]]);
+    const res = await matchmake('joinById', '00000000-0000-4000-8000-000000000002', {
+      protocolVersion: PROTOCOL_VERSION,
+    });
     expect(res.headers.get('fly-replay')).toBeNull();
-    expect(claimed).toContain('m2');
+    expect(claimed).toContain('00000000-0000-4000-8000-000000000002');
+  });
+
+  it('a claim lost to another machine is routed to the winner', async () => {
+    const id = '00000000-0000-4000-8000-000000000004';
+    rows = new Map([[`id:${id}`, expired('m-gone')]]);
+    const original = deps.claim;
+    deps.claim = () => {
+      rows = new Map([[`id:${id}`, live('m-other')]]);
+      return Promise.resolve('taken');
+    };
+    try {
+      const res = await matchmake('joinById', id, { protocolVersion: PROTOCOL_VERSION });
+      expect(res.headers.get('fly-replay')).toBe('instance=m-other');
+    } finally {
+      deps.claim = original;
+    }
+  });
+
+  it('a non-UUID match id is served without a lookup', async () => {
+    let lookups = 0;
+    const original = deps.byId;
+    deps.byId = () => {
+      lookups += 1;
+      return Promise.resolve(live('m-old'));
+    };
+    try {
+      const res = await matchmake('joinById', 'not-a-uuid', { protocolVersion: PROTOCOL_VERSION });
+      expect(res.headers.get('fly-replay')).toBeNull();
+      expect(lookups).toBe(0);
+    } finally {
+      deps.byId = original;
+    }
   });
 
   it('a WebSocket upgrade for another machine is answered with fly-replay, not upgraded', async () => {
-    rows = new Map([['id:m3', live('m-old')]]);
+    rows = new Map([['id:00000000-0000-4000-8000-000000000003', live('m-old')]]);
     const answer = await new Promise<{ status: number; replay: string | undefined }>(
       (resolve, reject) => {
         const req = httpRequest({
           host: '127.0.0.1',
           port: PORT,
-          path: '/someprocess/m3?sessionId=abc',
+          path: '/someprocess/00000000-0000-4000-8000-000000000003?sessionId=abc',
           headers: {
             Connection: 'Upgrade',
             Upgrade: 'websocket',

@@ -1252,6 +1252,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   deadlineAt(): number | null {
     const match = this.match;
     if (match === null) return null;
+    // A finished match only waits for its results screen: it must not hold a draining machine.
+    if (match.state.status === 'finished') return 0;
     return drainDeadline(this.startedAtMs, match.state.settings.matchLimitMin);
   }
 

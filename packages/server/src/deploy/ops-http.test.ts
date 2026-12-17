@@ -78,6 +78,15 @@ describe('POST /internal/drain', () => {
     draining = false;
   });
 
+  it('is not served through the public edge proxy', async () => {
+    const res = await fetch(`${URL_}/internal/drain`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer secret-token', 'fly-client-ip': '203.0.113.7' },
+    });
+    expect(res.status).toBe(404);
+    expect(drains).toBe(1);
+  });
+
   it('only POST', async () => {
     const res = await fetch(`${URL_}/internal/drain`, {
       headers: { authorization: 'Bearer secret-token' },
