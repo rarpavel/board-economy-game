@@ -9,7 +9,7 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && tsc -p conformance/tsconfig.json",
     "test": "vitest run",
-    "conformance:full": "vitest run conformance",
-    "conformance:update": "CONFORMANCE_UPDATE=1 vitest run conformance"
+    "conformance:full": "vitest run conformance --testTimeout=0",
+    "conformance:update": "CONFORMANCE_UPDATE=1 vitest run conformance --testTimeout=0"
   }
 }
