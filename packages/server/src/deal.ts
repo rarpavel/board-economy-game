@@ -64,18 +64,32 @@ export const FIRST_AUCTION_SEC = 20;
  * role pick, debt, offers and the bank, not the reserve; «Навчальний» and «Спокійний» together don't stack: each
  * value is the larger of the two (#66 rule 1).
  */
-export function matchSetup(seats: number, host: HostSettings = {}): MatchSetup {
+/** The host-editable values with their defaults filled in (D122; learning defaults while it is on, D143). */
+export function resolveHost(
+  seats: number,
+  host: HostSettings,
+): { limitMin: number; stepSec: number; reserveSec: number } {
   const learning = host.learningPace === true;
-  const calm = host.calmPace === true;
   const limitMin =
     host.limitMin ??
     (learning ? (seats === 5 ? LEARNING.limitMin5 : LEARNING.limitMin) : defaultLimitMin(seats));
+  const base = defaultSettings(limitMin);
+  return {
+    limitMin,
+    stepSec: host.stepSec ?? (learning ? LEARNING.stepSec : base.turnTimerSec),
+    reserveSec: host.reserveSec ?? (learning ? LEARNING.reserveSec : base.reserveSec),
+  };
+}
+
+export function matchSetup(seats: number, host: HostSettings = {}): MatchSetup {
+  const learning = host.learningPace === true;
+  const calm = host.calmPace === true;
+  const { limitMin, reserveSec } = resolveHost(seats, host);
   const base = defaultSettings(limitMin);
   const k = calm ? 2 : 1;
   const pick = (normal: number, learned: number): number =>
     Math.max(normal * k, learning ? learned : 0);
   const stepSec = host.stepSec ?? base.turnTimerSec;
-  const reserveSec = host.reserveSec ?? (learning ? LEARNING.reserveSec : base.reserveSec);
   const settings: RoomSettings = {
     ...base,
     turnTimerSec: pick(stepSec, host.stepSec ?? LEARNING.stepSec),

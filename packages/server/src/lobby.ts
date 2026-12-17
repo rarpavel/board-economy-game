@@ -12,6 +12,13 @@ export interface Member {
   readonly slot: number;
   readonly tokenHash: string;
   connected: boolean;
+  /** Finished matches of the player; null = unknown (no identity before #69), which counts as not new. */
+  finishedMatches: number | null;
+}
+
+/** D132, Р4-К3: a player with no finished match. */
+export function isNewcomer(m: Readonly<Member>): boolean {
+  return m.finishedMatches === 0;
 }
 
 export type LobbyRefusal = 'NOT_HOST' | 'WRONG_PHASE' | 'NO_SUCH_MEMBER';
@@ -60,6 +67,11 @@ export class Lobby {
     return this.members;
   }
 
+  /** A newcomer is in the room (Р4-К3). */
+  get hasNewcomer(): boolean {
+    return this.members.some(isNewcomer);
+  }
+
   member(slot: number): Member | undefined {
     return this.members.find((m) => m.slot === slot);
   }
@@ -70,7 +82,12 @@ export class Lobby {
     let slot = 0;
     while (this.members.some((m) => m.slot === slot)) slot++;
     const seatToken = randomBytes(32).toString('base64url');
-    this.members.push({ slot, tokenHash: hashToken(seatToken), connected: true });
+    this.members.push({
+      slot,
+      tokenHash: hashToken(seatToken),
+      connected: true,
+      finishedMatches: null,
+    });
     return { slot, seatToken };
   }
 

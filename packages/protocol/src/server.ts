@@ -6,7 +6,7 @@ import { REJECT_CODES } from '@rollisle/engine';
 import { z } from 'zod';
 import { RulesetConfig } from './config.ts';
 import { ClientActionId, MatchId, NonNegInt, SeatId } from './primitives.ts';
-import { LobbySlot, MAX_ROOM_SEATS, RoomCode } from './room.ts';
+import { LobbySlot, MAX_ROOM_SEATS, RoomCode, RoomSettingsInput } from './room.ts';
 import { ProjectedState } from './state.ts';
 
 /** What ran out, by the toast it gets (texts-v1 §4.12); `rolePick` has no toast but is still told. */
@@ -93,8 +93,19 @@ export const ServerMessage = z.discriminatedUnion('type', [
     /** The receiving member's own slot. */
     you: LobbySlot,
     members: z
-      .array(z.strictObject({ slot: LobbySlot, connected: z.boolean() }))
+      .array(
+        z.strictObject({
+          slot: LobbySlot,
+          connected: z.boolean(),
+          /** D132: a player with no finished match; the badge is visible to everyone. */
+          newcomer: z.boolean().optional(),
+        }),
+      )
       .max(MAX_ROOM_SEATS),
+    /** #68: the effective settings (host values over the defaults, learning values while they are on). */
+    settings: RoomSettingsInput.optional(),
+    /** Р4-К3, D143: «Навчальний темп» came on by itself because of a newcomer (the host may switch it off). */
+    learningAuto: z.boolean().optional(),
   }),
   /** After join: who the viewer is and the match config (sent once, not with every state). */
   z.strictObject({
