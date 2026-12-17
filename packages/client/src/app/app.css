@@ -172,7 +172,8 @@ dialog::backdrop {
 }
 .board-slot canvas {
   max-width: 100%;
-  height: auto;
+  /* PixiJS writes the canvas's CSS height inline (autoDensity); narrowed by max-width it would squash the board. */
+  height: auto !important;
 }
 .players {
   /* Design system PlayerBar, portrait: one row of 44 pt avatars, 5 fit in 328 px. */
