@@ -76,10 +76,10 @@ export class RoomTimers {
   private turnCharge = { turnId: -1, ms: 0 };
   private prev: MatchState | null = null;
 
-  constructor(
-    private readonly settings: RoomSettings,
-    now: number,
-  ) {
+  private readonly settings: RoomSettings;
+
+  constructor(settings: RoomSettings, now: number) {
+    this.settings = settings;
     this.last = now;
   }
 
