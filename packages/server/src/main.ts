@@ -6,6 +6,7 @@
  * BETTER_AUTH_SECRET, WEB_ORIGIN and BETTER_AUTH_URL come only from the environment (.env.example).
  * Deploys (#72): `/healthz` for the Fly check; `POST /internal/drain` (INTERNAL_TOKEN) makes this machine refuse new
  * matches and exit once its matches end; on Fly (FLY_MACHINE_ID) requests for a match of another machine are replayed.
+ * Metrics (#74): with METRICS_PORT set, Prometheus metrics on that port at /metrics (internal, not routed publicly).
  */
 import { randomBytes } from 'node:crypto';
 import { createAuth } from './auth/auth.ts';
@@ -24,6 +25,7 @@ import { installOpsRoutes } from './deploy/ops-http.ts';
 import { installRouting, type ClaimOutcome } from './deploy/routing.ts';
 import { matchMaker } from '@colyseus/core';
 import { createGameServer } from './server.ts';
+import { createExporter, serveMetrics } from './observability/prometheus.ts';
 
 /** How often the process checks that the storage answers (D91: no new matches while it does not). */
 const HEALTH_CHECK_MS = 5000;
@@ -168,3 +170,11 @@ if (db !== null) {
 }
 await server.listen(port);
 console.log(`rollisle server listening on ${port}`);
+const metricsPort = env('METRICS_PORT');
+if (metricsPort !== null) {
+  const exporter = createExporter(() =>
+    [...MatchRoom.live].map((r) => ({ phase: r.phase, clients: r.clients.length })),
+  );
+  await serveMetrics(exporter, Number(metricsPort));
+  console.log(`metrics on ${metricsPort}/metrics`);
+}

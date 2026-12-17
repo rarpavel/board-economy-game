@@ -5,6 +5,7 @@
  * limits wrap `matchMaker.controller.invokeMethod`, the one call every matchmaking request goes through, and answer
  * 429; the per-user creation limit needs the session and lives in `MatchRoom.onAuth`.
  */
+import { metrics, type RateLimitedWhat } from './metrics.ts';
 import type { IncomingMessage, Server as HttpServer } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { matchMaker, ServerError } from '@colyseus/core';
@@ -26,7 +27,8 @@ import {
 const NO_ROOM_CODES: readonly unknown[] = [521, 404];
 
 /** A 429 matchmaking answer; the body names the wait in seconds. */
-export function tooManyRequests(retryAfterMs: number): ServerError {
+export function tooManyRequests(retryAfterMs: number, what: RateLimitedWhat): ServerError {
+  metrics.rateLimited.inc(what);
   return new ServerError(429, `rate limited, retry after ${Math.ceil(retryAfterMs / 1000)} s`);
 }
 
@@ -47,6 +49,7 @@ export function guardHttpServer(server: HttpServer, policy: IpPolicy): void {
         const socket = args[1] as Duplex;
         const n = open.get(ip) ?? 0;
         if (n >= MAX_SOCKETS_PER_IP) {
+          metrics.rateLimited.inc('sockets');
           socket.end(
             'HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\nContent-Length: 0\r\n\r\n',
           );
@@ -78,7 +81,11 @@ export function guardMatchmaking(store: RateLimitStore, now: () => number = Date
   uninstall?.();
   const controller = matchMaker.controller;
   const original: Invoke = controller.invokeMethod.bind(controller);
-  const check = async (key: string, limit: { windowMs: number; max: number }): Promise<void> => {
+  const check = async (
+    key: string,
+    what: RateLimitedWhat,
+    limit: { windowMs: number; max: number },
+  ): Promise<void> => {
     let r: Awaited<ReturnType<RateLimitStore['hit']>>;
     try {
       r = await store.hit(key, limit.windowMs, limit.max, now());
@@ -86,15 +93,15 @@ export function guardMatchmaking(store: RateLimitStore, now: () => number = Date
       console.error('rate limit store failed', (e as Error).message);
       return;
     }
-    if (!r.allowed) throw tooManyRequests(r.retryAfterMs);
+    if (!r.allowed) throw tooManyRequests(r.retryAfterMs, what);
   };
   controller.invokeMethod = async (method, roomName, clientOptions = {}, authContext) => {
     const ip = authContext?.headers.get(CLIENT_IP_HEADER) ?? 'unknown';
     if (isLoopback(ip)) return original(method, roomName, clientOptions, authContext);
     if (method === 'create' || method === 'joinOrCreate') {
-      await check(`create:${ip}`, LIMITS.createIp);
+      await check(`create:${ip}`, 'create', LIMITS.createIp);
     } else if (method === 'joinById' && SpectateOptions.safeParse(clientOptions).success) {
-      await check(`spectate:${ip}`, LIMITS.spectate);
+      await check(`spectate:${ip}`, 'spectate', LIMITS.spectate);
     }
     const byCode = method === 'join' && JoinByCodeOptions.safeParse(clientOptions).success;
     if (!byCode) return original(method, roomName, clientOptions, authContext);
@@ -106,12 +113,12 @@ export function guardMatchmaking(store: RateLimitStore, now: () => number = Date
         LIMITS.codeMiss.max,
         now(),
       );
-      if (!misses.allowed) throw tooManyRequests(misses.retryAfterMs);
+      if (!misses.allowed) throw tooManyRequests(misses.retryAfterMs, 'codeMiss');
     } catch (e) {
       if (e instanceof ServerError) throw e;
       console.error('rate limit store failed', (e as Error).message);
     }
-    await check(`codeJoin:${ip}`, LIMITS.codeJoin);
+    await check(`codeJoin:${ip}`, 'codeJoin', LIMITS.codeJoin);
     try {
       return await original(method, roomName, clientOptions, authContext);
     } catch (e) {

@@ -7,6 +7,7 @@ import {
   SeatPresence,
   SUBSTITUTE_AFTER_MS,
 } from './substitutes.ts';
+import { metrics } from './metrics.ts';
 
 const T0 = 1_000_000;
 
@@ -224,5 +225,16 @@ describe('SeatPresence: restore (#67 Risks)', () => {
     expect(p.control(1)).toBe('substitute');
     p.tick(T0 + SUBSTITUTE_AFTER_MS);
     expect(p.control(0)).toBe('substitute');
+  });
+});
+
+describe('SeatPresence metrics (#74)', () => {
+  it('a drop substitute is counted once, however many ticks follow', () => {
+    const before = metrics.substitutions.get('disconnect');
+    const p = new SeatPresence([0, 1], T0);
+    p.observe(st(1, 2), T0);
+    p.setConnected(1, false, T0);
+    for (let t = 0; t <= 5; t++) p.tick(T0 + SUBSTITUTE_AFTER_MS + t * 1000);
+    expect(metrics.substitutions.get('disconnect')).toBe(before + 1);
   });
 });
