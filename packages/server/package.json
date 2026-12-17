@@ -15,7 +15,8 @@
     "test:db": "vitest run -c vitest.db.config.ts",
     "test:kill9": "vitest run -c vitest.kill9.config.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node src/db/migrate.ts"
+    "db:migrate": "node src/db/migrate.ts",
+    "retention": "node scripts/retention.ts"
   },
   "dependencies": {
     "@colyseus/core": "0.18.30",

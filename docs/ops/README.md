@@ -15,7 +15,7 @@ Production runs on one Fly machine in `fra`, Neon in the same region, the client
 | Security updates within 48 h (D88) | авто | Dependabot PRs + auto-merge; manual only when an update fails CI | 10 |
 | Secrets only in CI and on the server (D92) | вручну, on change | GitHub secrets, `fly secrets` | 0 |
 | Rate limits from fly-client-ip with a shared store (D88) | авто | #70; `rate_limited_total` on the panel | 0 |
-| Guests without matches deleted after 7 days; journal 30 days (D88, D93) | авто | guest cleanup (#69), retention runner (#122) | 0 |
+| Guests without matches deleted after 7 days; journal 30 days (D88, D93) | авто | retention runner (#122, [terms](../privacy/retention.md)); alert «Retention failed» | 0 |
 | Weekly error budget (#128) | авто | weekly SLO report issue (#128) | 5 |
 | **Total** | | | **≤ 35** |
 
@@ -27,12 +27,13 @@ All go to Pasha's email (the only owner).
 | Match lost | Sentry event `match.abandoned` (level error, tag `ops`) | any |
 | Storage pause | Sentry event `storage.paused` | any |
 | Optimistic-lock conflict | Sentry event `journal.conflict` | any |
+| Retention failed | Sentry event `retention.failed` (a retention rule failed on two daily runs in a row, #122) | any |
 | Error spike | Sentry issue alert | > 20 events in 5 min, or a new issue |
 | Server down | Sentry uptime monitor on `GET /healthz` | 2 failures in a row |
 | Slow actions | Grafana alert on `histogram_quantile(0.95, sum(rate(action_latency_seconds_bucket[5m])) by (le))` | > 0.25 s for 10 min |
 
 ## Metrics
-`GET /metrics` on `METRICS_PORT` (9091 in production), internal only: Fly scrapes it through the `[metrics]` section of `fly.toml` (`port = 9091`, `path = "/metrics"`) into its managed Prometheus; Grafana at fly-metrics.net. Labels are fixed words, never ids. Series: `rooms_active{phase}`, `matches_active`, `clients_connected`, `action_latency_seconds`, `journal_write_seconds`, `journal_queue_depth`, `journal_oldest_unwritten_seconds`, `storage_paused_matches`, `journal_write_errors_total`, `journal_conflicts_total`, `reconnects_total{kind}`, `substitutions_total{reason}`, `rate_limited_total{what}`, `matches_finished_total{how}`, plus Node process metrics (`nodejs_eventloop_lag_p99_seconds`, `process_resident_memory_bytes`, CPU).
+`GET /metrics` on `METRICS_PORT` (9091 in production), internal only: Fly scrapes it through the `[metrics]` section of `fly.toml` (`port = 9091`, `path = "/metrics"`) into its managed Prometheus; Grafana at fly-metrics.net. Labels are fixed words, never ids. Series: `rooms_active{phase}`, `matches_active`, `clients_connected`, `action_latency_seconds`, `journal_write_seconds`, `journal_queue_depth`, `journal_oldest_unwritten_seconds`, `storage_paused_matches`, `journal_write_errors_total`, `journal_conflicts_total`, `reconnects_total{kind}`, `substitutions_total{reason}`, `rate_limited_total{what}`, `matches_finished_total{how}`, `retention_deleted_total{rule}`, plus Node process metrics (`nodejs_eventloop_lag_p99_seconds`, `process_resident_memory_bytes`, CPU).
 
 ## Server environment
 | Variable | Meaning |
@@ -46,7 +47,7 @@ What Sentry never receives: the user, request headers, cookies, query strings, I
 
 ## One-time setup (Pasha's accounts)
 1. Sentry (free tier): create the organisation and a Node project; put its DSN into `fly secrets set SENTRY_DSN=…` on the production and staging apps.
-2. Sentry alerts: three issue alerts «event message is `match.abandoned` / `storage.paused` / `journal.conflict`» → email; one issue alert «> 20 events in 5 min or a new issue» → email.
+2. Sentry alerts: four issue alerts «event message is `match.abandoned` / `storage.paused` / `journal.conflict` / `retention.failed`» → email; one issue alert «> 20 events in 5 min or a new issue» → email.
 3. Sentry uptime monitor: `https://<app>.fly.dev/healthz`, every minute, alert after 2 failures.
 4. Grafana (fly-metrics.net): import `ops/grafana/game-server.json`, choose the Prometheus on Fly data source; add the «Slow actions» alert from the table above.
 5. Write the date of each step here when done.

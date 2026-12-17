@@ -2,6 +2,8 @@
  * Process metrics as plain counters and gauges (#63), exported in Prometheus format by `observability/prometheus.ts`
  * (#74). Nothing here holds game state or ids: labels are a small fixed set of words.
  */
+import type { RetentionRuleName } from './retention/rules.ts';
+
 export class Counter {
   value = 0;
   inc(n = 1): void {
@@ -93,6 +95,8 @@ export const metrics = {
   rateLimited: new LabeledCounter<RateLimitedWhat>(),
   /** Matches that ended (#74): by the rules, by SYS_NO_HUMANS, or abandoned (failed or version-mismatched restore). */
   matchesFinished: new LabeledCounter<'normal' | 'no_humans' | 'abandoned'>(),
+  /** Rows deleted by the retention runner (#122), by rule. */
+  retentionDeleted: new LabeledCounter<RetentionRuleName>(),
 };
 
 export type RateLimitedWhat =
