@@ -60,7 +60,7 @@ jobs:
   recovery:
     # Stage B gate (#65, D81): the real server is killed with SIGKILL mid-auction, mid-debt and mid-trade, then restores.
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:17
@@ -88,6 +88,11 @@ jobs:
       - run: pnpm --filter @rollisle/server db:migrate
       # Flakiness guard (#65): three runs in a row in the PR that adds the job.
       - run: for i in 1 2 3; do pnpm --filter @rollisle/server test:kill9 || exit 1; done
+      # #64: the grey client in two tabs across a kill -9 of the server.
+      - run: pnpm --filter @rollisle/client exec playwright install --with-deps chromium
+      - run: for i in 1 2 3; do pnpm --filter @rollisle/client e2e:restart || exit 1; done
+        env:
+          CI: 'true'
   e2e:
     # Client end to end (#46): Playwright drives the grey client against a real game server.
     runs-on: ubuntu-latest
