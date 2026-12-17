@@ -6,6 +6,7 @@ import {
   AUTH_BASE_PATH,
   createAuth,
   GUEST_SIGNUPS_PER_HOUR,
+  trustedOrigins,
   userOfToken,
   type GameAuth,
 } from './auth.ts';
@@ -193,5 +194,30 @@ describe('HTTP', () => {
     expect(res.status).toBe(200);
     const missing = await fetch(`http://127.0.0.1:${PORT}/api/other`);
     expect(missing.status).toBe(404);
+  });
+});
+
+describe('trusted origins', () => {
+  it('WEB_ORIGIN only; without it the local dev pages outside production, none in production', () => {
+    expect(trustedOrigins('https://play.example.test', 'production')).toEqual([
+      'https://play.example.test',
+    ]);
+    expect(trustedOrigins(null, 'production')).toEqual([]);
+    expect(trustedOrigins(null, 'development')).toEqual([
+      'http://localhost:*',
+      'http://127.0.0.1:*',
+    ]);
+  });
+
+  it('a page from another local port may sign in when no WEB_ORIGIN is set (dev, e2e)', async () => {
+    const dev = createAuth({ secret: SECRET, db: null, webOrigin: null, rateLimit: false });
+    const res = await dev.handler(
+      new Request('http://127.0.0.1:2577/api/auth/sign-in/anonymous', {
+        method: 'POST',
+        headers: { origin: 'http://127.0.0.1:5183' },
+      }),
+    );
+    // Better Auth skips its origin check under NODE_ENV=test, so the refusal side is covered by the list above.
+    expect(res.status).toBe(200);
   });
 });

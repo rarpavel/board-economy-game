@@ -34,10 +34,26 @@ interface Seat {
   readonly sessionId: string;
 }
 
+/**
+ * Rooms admit only a guest session (#69): sign in the way the web client does. Better Auth refuses a
+ * POST without an Origin in production, so send the one a browser on this site would.
+ */
+async function guestToken(): Promise<string> {
+  const res = await fetch(`${BASE}/game/api/auth/sign-in/anonymous`, {
+    method: 'POST',
+    headers: { origin: BASE },
+  });
+  const body = await res.text();
+  assert.equal(res.status, 200, body);
+  const { token } = JSON.parse(body) as { token?: unknown };
+  assert.equal(typeof token, 'string', body);
+  return token as string;
+}
+
 async function openRoom(): Promise<WebSocket> {
   const res = await fetch(`${BASE}/game/matchmake/create/match`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${await guestToken()}` },
     body: JSON.stringify({ protocolVersion: PROTOCOL_VERSION, seats: 4 }),
   });
   const body = await res.text();
