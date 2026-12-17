@@ -126,3 +126,24 @@ describe('close codes', () => {
     expect(new Set(codes).size).toBe(codes.length);
   });
 });
+
+describe('notice message (#174)', () => {
+  it('timeout with a toast scope, or emergency with sec', () => {
+    const t = { type: 'notice', seq: 9, notice: { kind: 'timeout', scope: 'roll', seat: 2 } };
+    expect(ServerMessage.safeParse(t).success).toBe(true);
+    expect(
+      ServerMessage.safeParse({ ...t, notice: { kind: 'timeout', scope: 'auction', seat: null } })
+        .success,
+    ).toBe(true);
+    expect(
+      ServerMessage.safeParse({ ...t, notice: { kind: 'timeout', scope: 'turnStep', seat: 2 } })
+        .success,
+    ).toBe(false);
+    expect(ServerMessage.safeParse({ ...t, notice: { kind: 'emergency', sec: 12 } }).success).toBe(
+      true,
+    );
+    expect(
+      ServerMessage.safeParse({ ...t, notice: { kind: 'emergency', sec: 12.5 } }).success,
+    ).toBe(false);
+  });
+});
