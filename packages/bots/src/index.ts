@@ -15,5 +15,13 @@ export {
   type Pending,
 } from './legal.ts';
 export { drawChance } from './sim/chance.ts';
-export { ANIM, DECISION_CAP_SEC, defaultSettings, ROLE_IDS, runMatch } from './sim/match.ts';
-export type { MatchRun, MatchSetup } from './sim/match.ts';
+export {
+  ANIM,
+  DECISION_CAP_SEC,
+  defaultSettings,
+  replayJournal,
+  ROLE_IDS,
+  runMatch,
+  TEMPOS,
+} from './sim/match.ts';
+export type { MatchRun, MatchSetup, SeatTime, Tempo } from './sim/match.ts';
