@@ -47,6 +47,8 @@ export const CreateMatchOptions = z.strictObject({
   stepSec: z.int().min(15).max(90).optional(),
   /** D122, Р6-К5 «Спокійний темп»: every timer ×2; the match clock and the bank stay. */
   calmPace: z.boolean().optional(),
+  /** #96 decision 5: Settings → «Підказки» of this device; omitted = on. */
+  hints: z.boolean().optional(),
 });
 export type CreateMatchOptions = z.infer<typeof CreateMatchOptions>;
 
@@ -76,6 +78,8 @@ export type RoomSettingsInput = z.infer<typeof RoomSettingsInput>;
 export const JoinByCodeOptions = z.strictObject({
   protocolVersion: z.int().min(1),
   code: RoomCode,
+  /** #96 decision 5: Settings → «Підказки» of this device; omitted = on. */
+  hints: z.boolean().optional(),
 });
 export type JoinByCodeOptions = z.infer<typeof JoinByCodeOptions>;
 

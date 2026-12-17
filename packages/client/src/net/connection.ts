@@ -40,6 +40,7 @@ const MESSAGE_TYPES: Record<ServerMessage['type'], true> = {
   lobby: true,
   welcome: true,
   build: true,
+  hint: true,
   state: true,
   presence: true,
   events: true,

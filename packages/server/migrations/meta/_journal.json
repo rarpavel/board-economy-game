@@ -64,6 +64,13 @@
       "when": 1797548107391,
       "tag": "0008_account_delete_tz",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797549420584,
+      "tag": "0009_user_ledger",
+      "breakpoints": true
     }
   ]
 }

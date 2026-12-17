@@ -14,7 +14,14 @@ import {
   type SpectateOptions,
 } from '@rollisle/protocol';
 
-const MESSAGE_TYPES = ServerMessage.options.map((o) => o.shape.type.value);
+// `hint` (#96) is itself a union by concept; every other option is one object.
+const MESSAGE_TYPES = [
+  ...new Set(
+    ServerMessage.options.flatMap((o) =>
+      'shape' in o ? [o.shape.type.value] : o.options.map((x) => x.shape.type.value),
+    ),
+  ),
+];
 /** The room's bots fall back to the safe option after this many answers to one decision (room-bots.ts). */
 const MAX_REPEAT = 40;
 
