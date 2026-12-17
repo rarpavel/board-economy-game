@@ -130,6 +130,33 @@ describe('only the anonymous and bearer plugins', () => {
     });
     expect(social.ok).toBe(false);
   });
+
+  it('a guest can call nothing but sign-in, get-session and sign-out', async () => {
+    const res = await signIn();
+    const { token } = (await res.json()) as { token: string };
+    const as = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+    const update = await fetch(`${BASE}/update-user`, {
+      method: 'POST',
+      headers: as,
+      body: JSON.stringify({ name: 'Unfiltered name that is long', image: 'https://x.test/a' }),
+    });
+    expect(update.status).toBe(404);
+    const del = await fetch(`${BASE}/delete-anonymous-user`, {
+      method: 'POST',
+      headers: as,
+      body: '{}',
+    });
+    expect(del.status).toBe(404);
+    const delUser = await fetch(`${BASE}/delete-user`, { method: 'POST', headers: as, body: '{}' });
+    expect(delUser.status).toBe(404);
+    const session = await fetch(`${BASE}/get-session`, { headers: as });
+    const s = (await session.json()) as { user: { name: string; image: string | null } } | null;
+    expect(s?.user.name).toMatch(/^[\p{L}]+ \d{4}$/u);
+    expect(s?.user.image ?? null).toBeNull();
+    const out = await fetch(`${BASE}/sign-out`, { method: 'POST', headers: as, body: '{}' });
+    expect(out.status).toBe(200);
+    expect(await userOfToken(auth, token)).toBeNull();
+  });
 });
 
 describe('HTTP', () => {

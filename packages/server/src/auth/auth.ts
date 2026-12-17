@@ -6,6 +6,7 @@
  * Auth's safe default (no implicit linking by email).
  */
 import { betterAuth } from 'better-auth';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { anonymous, bearer } from 'better-auth/plugins';
@@ -25,6 +26,18 @@ export const GUEST_SIGNUPS_PER_HOUR = 5;
  */
 const SESSION_EXPIRES_SEC = 180 * 24 * 60 * 60;
 const SESSION_UPDATE_AGE_SEC = 24 * 60 * 60;
+
+/**
+ * The only routes a client may call. Better Auth turns on more by default (update-user would let a guest set an
+ * unfiltered display name, delete-anonymous-user would leave its seats pointing at nobody); nick editing is #94,
+ * deleting an account and linking are #109.
+ */
+export const OPEN_AUTH_PATHS: ReadonlySet<string> = new Set([
+  '/sign-in/anonymous',
+  '/get-session',
+  '/sign-out',
+  '/ok',
+]);
 
 export interface AuthOptions {
   /** BETTER_AUTH_SECRET: signs session tokens. */
@@ -83,6 +96,11 @@ export function createAuth(options: AuthOptions) {
             : { window: 60 * 60, max: GUEST_SIGNUPS_PER_HOUR },
       },
     },
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (!OPEN_AUTH_PATHS.has(ctx.path)) throw new APIError('NOT_FOUND');
+      }),
+    },
     databaseHooks: {
       user: {
         create: {
@@ -97,6 +115,7 @@ export function createAuth(options: AuthOptions) {
     telemetry: { enabled: false },
     plugins: [
       anonymous({
+        disableDeleteAnonymousUser: true,
         generateName: (ctx) =>
           generateNick(nickLocale(ctx.request?.headers.get('accept-language'))),
       }),
