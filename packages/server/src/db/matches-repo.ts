@@ -131,6 +131,7 @@ export async function appendActions(
           eq(matches.id, matchId),
           eq(matches.lastSeq, expectedSeq),
           eq(matches.ownerMachine, machineId),
+          inArray(matches.status, LIVE),
         ),
       )
       .returning({ id: matches.id });
@@ -226,6 +227,31 @@ export async function listRecoverable(
     .orderBy(asc(matches.createdAt));
 }
 
+/**
+ * Takes a live match over (#64): this machine already owns it, or its owner let the lease run out (D81). Returns
+ * `last_seq` on success, null when another machine still holds a valid lease.
+ */
+export async function claimMatch(
+  db: Db,
+  matchId: string,
+  machineId: string,
+  now: Date,
+  leaseUntil: Date,
+): Promise<number | null> {
+  const r = await db
+    .update(matches)
+    .set({ ownerMachine: machineId, leaseUntil })
+    .where(
+      and(
+        eq(matches.id, matchId),
+        inArray(matches.status, LIVE),
+        or(eq(matches.ownerMachine, machineId), lt(matches.leaseUntil, now)),
+      ),
+    )
+    .returning({ lastSeq: matches.lastSeq });
+  return r[0]?.lastSeq ?? null;
+}
+
 /** Extends the lease of every waiting or live match this machine owns; returns how many. */
 export async function renewLeases(db: Db, machineId: string, leaseUntil: Date): Promise<number> {
   const r = await db
@@ -270,7 +296,13 @@ export async function finishMatch(
     const r = await tx
       .update(matches)
       .set({ status, finishedAt: now })
-      .where(and(eq(matches.id, matchId), eq(matches.ownerMachine, machineId)))
+      .where(
+        and(
+          eq(matches.id, matchId),
+          eq(matches.ownerMachine, machineId),
+          inArray(matches.status, ['waiting', ...LIVE]),
+        ),
+      )
       .returning({ id: matches.id });
     if (r.length !== 1) return false;
     for (const t of turns) {

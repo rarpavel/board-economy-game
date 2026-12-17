@@ -15,6 +15,7 @@ import { seededRng } from '../rng.test-util.ts';
 import { connect, databaseUrl, type DbHandle } from './client.ts';
 import {
   appendActions,
+  claimMatch,
   createMatch,
   finishMatch,
   listRecoverable,
@@ -174,6 +175,30 @@ describe('matches repo (#62)', () => {
     const rec = await loadForRecovery(h.db, row.id);
     expect(rec?.journal.map((e) => e.seq)).toEqual([1]);
     expect(rec?.snapshot?.seq).toBe(1);
+  });
+
+  it('claim: another machine takes the match only after the lease ran out, then writes', async () => {
+    const m = playOut(11);
+    const row = newRow({ ownerMachine: 'm-a', leaseUntil: new Date(T0.getTime() + MIN) });
+    await createMatch(h.db, row);
+    // A waiting room cannot be claimed or written.
+    expect(await claimMatch(h.db, row.id, 'm-b', T0, T0)).toBeNull();
+    await startMatch(h.db, row.id, [], T0);
+    const [e1, e2] = m.journal;
+    if (e1 === undefined || e2 === undefined) throw new Error('short journal');
+    const snap = (seq: number) => ({ seq, state: replay(m.journal.slice(0, seq)), room: {} });
+    expect((await appendActions(h.db, row.id, 'm-a', 0, [e1], snap(1))).ok).toBe(true);
+    const later = new Date(T0.getTime() + 2 * MIN);
+    // Lease still valid: refused.
+    expect(await claimMatch(h.db, row.id, 'm-b', T0, later)).toBeNull();
+    // Lease expired: m-b gets it at last_seq 1; m-a can no longer write.
+    expect(await claimMatch(h.db, row.id, 'm-b', later, new Date(later.getTime() + MIN))).toBe(1);
+    expect((await appendActions(h.db, row.id, 'm-a', 1, [e2], snap(2))).ok).toBe(false);
+    expect((await appendActions(h.db, row.id, 'm-b', 1, [e2], snap(2))).ok).toBe(true);
+    // Finished: no more writes, no second finish.
+    expect(await finishMatch(h.db, row.id, 'm-b', 'finished', later)).toBe(true);
+    expect(await finishMatch(h.db, row.id, 'm-b', 'abandoned', later)).toBe(false);
+    expect(await claimMatch(h.db, row.id, 'm-b', later, later)).toBeNull();
   });
 
   it('the journal rejects UPDATE (append-only trigger)', async () => {
