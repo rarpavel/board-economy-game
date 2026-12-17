@@ -523,3 +523,17 @@ dialog::backdrop {
 .settings-group select {
   min-height: 44px;
 }
+
+.settings-group .volume {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.settings-group .volume button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.settings-group input[type='checkbox'] {
+  min-width: 24px;
+  min-height: 24px;
+}

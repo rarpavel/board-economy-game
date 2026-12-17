@@ -29,6 +29,10 @@ import { MotionQueue } from '../motion/queue.ts';
 import { cameraCue } from '../motion/cues.ts';
 import { useMotionSettings } from '../motion/settings.ts';
 import { MotionSettings } from '../settings/MotionSettings.tsx';
+import { SoundSettings } from '../settings/SoundSettings.tsx';
+import { audio } from '../audio/engine.ts';
+import { sfxFor, type CueContext } from '../audio/cues.ts';
+import { useSoundSettings } from '../audio/settings.ts';
 import { OTHERS_FACTOR } from '../motion/timing.ts';
 
 /** Feed of `events` messages from the room connection. */
@@ -110,6 +114,13 @@ export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScr
 
   const queue = useRef<MotionQueue | null>(null);
   const motion = useMotionSettings();
+  const sound = useSoundSettings();
+  useEffect(() => {
+    audio().setSettings(sound);
+  }, [sound]);
+  useEffect(() => {
+    audio().setMode(motion.mode);
+  }, [motion.mode]);
   const motionRef = useRef(motion);
   motionRef.current = motion;
   /** Test hook: `data-motion` says whether the board is playing (set without a React render). */
@@ -128,7 +139,21 @@ export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScr
       // Settled on someone else's turn (or no turn): the whole board; own turn keeps the zoom while deciding.
       if (s.turn === null || s.turn.seat !== seatRef.current) view.overview();
     };
+    const cues: CueContext = {
+      me: seatRef.current,
+      cashOf: (seat) => latest.current?.seats.find((x) => x.seat === seat)?.cash ?? 0,
+      groupComplete: (seat, cell) => {
+        const def = config.board[cell];
+        const cells = latest.current?.cells;
+        if (def?.kind !== 'property' || cells === undefined) return false;
+        return config.board.every(
+          (d, i) => d.kind !== 'property' || d.group !== def.group || cells[i]?.owner === seat,
+        );
+      },
+    };
     const jump = (): void => {
+      // Skip (#88): sounds fade out in 50 ms with the motion.
+      audio().stopAll();
       settle();
       view.hideDice();
       view.snapCamera();
@@ -138,6 +163,7 @@ export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScr
         turnSeat.current = e.payload.seat;
         view.hideDice();
       }
+      for (const id of sfxFor(e, { ...cues, me: seatRef.current })) audio().play(id);
       const cue = cameraCue(e, seatRef.current);
       if (cue?.kind === 'focus') view.focusToken(playerOfSeat(cue.seat), cue.zoom);
       else if (cue?.kind === 'follow') view.followToken(playerOfSeat(cue.seat), cue.zoom);
@@ -154,7 +180,15 @@ export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScr
       } else if (e.type === 'MOVED') {
         const player = playerOfSeat(e.payload.seat);
         positions.current.set(player, e.payload.to);
-        view.hop(player, e.payload.from, e.payload.to, durationMs, true, q.currentMode);
+        view.hop(
+          player,
+          e.payload.from,
+          e.payload.to,
+          durationMs,
+          true,
+          q.currentMode,
+          (index, pan) => audio().play('sfx.hop', { index, pan }),
+        );
       } else if (e.type === 'UPGRADE_BUILT' || e.type === 'UPGRADE_SOLD') {
         const to = e.payload.level as 0 | 1 | 2 | 3;
         const from = Math.min(3, Math.max(0, to + (e.type === 'UPGRADE_BUILT' ? -1 : 1)));
@@ -400,6 +434,7 @@ export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScr
       <TradePanel session={session} send={send} />
       <ManagePanel session={session} send={send} onLeave={onLeave} />
       <MotionSettings />
+      <SoundSettings />
       <p className="toast" role="status" data-testid="toast">
         {toast}
       </p>

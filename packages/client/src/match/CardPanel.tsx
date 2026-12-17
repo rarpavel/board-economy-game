@@ -194,7 +194,7 @@ function ChoiceCard({ session, state, config, mine, send }: ChoiceProps) {
       <header>
         <CardFace id={choice.cardId} />
         {mine && deadline !== undefined && (
-          <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} />
+          <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="warn" />
         )}
       </header>
       {!mine && <p className="hint">{playerOfSeat(choice.seat)}</p>}

@@ -86,7 +86,7 @@ function arc(f: number): number {
 /**
  * Hops `target` through `points` (the start spot first, the landing spot last) in `durationMs` as `hops` visible hops
  * (one per cell by default; fewer groups cells, each hop then slides over its cells along the path, never the chord),
- * then squashes it on landing when `landing` is set. A zero duration or a path without legs puts it on the landing
+ * then squashes it on landing when `landing` is set. `onHop` runs at each hop's take-off (its sound). A zero duration or a path without legs puts it on the landing
  * spot at once.
  */
 export function hopAlong(
@@ -95,6 +95,7 @@ export function hopAlong(
   durationMs: number,
   landing: boolean,
   hops: number = points.length - 1,
+  onHop?: (index: number) => void,
 ): Playing {
   stopMotionOf(target);
   const end = points.at(-1);
@@ -137,6 +138,10 @@ export function hopAlong(
   const sec = durationMs / 1000;
   const tl = gsap.timeline();
   tl.to(progress, { u: 1, duration: sec, ease: 'none', onUpdate: draw }, 0);
+  // Sound marks (#91 decision 2): one per visible hop, at its take-off, on the same timeline as the motion.
+  if (onHop !== undefined) {
+    for (let h = 0; h < count; h++) tl.call(onHop, [h], (sec * h) / count);
+  }
   if (landing) {
     const step = LANDING_MS / 1000 / LANDING.length;
     LANDING.forEach((k, i) =>

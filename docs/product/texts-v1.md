@@ -438,6 +438,21 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.settings.economy.on` | Увімк | On |
 | `ui.settings.economy.off` | Вимк | Off |
 
+### 4.18 Звук ✎ v1.4
+
+Чернетка, прийнято за дорученням Pasha (17.12, issue #91): UX v2 §4.4 «Звук: музика, ефекти (повзунки з кнопками «−» і «+»), вібрація; увімкнено». Гучність кроками по 10. На iOS web вібрації немає, той самий перемикач зветься «Візуальний сигнал» (D168). Кнопки «−»/«+» читаються скрінрідером з назвою шини. 🔵
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.settings.sound` | Звук | Sound |
+| `ui.settings.music` | Музика | Music |
+| `ui.settings.effects` | Ефекти | Effects |
+| `ui.settings.volumeDown` | {name}: тихіше | {name}: quieter |
+| `ui.settings.volumeUp` | {name}: гучніше | {name}: louder |
+| `ui.settings.volumeValue` | {value}% | {value}% |
+| `ui.settings.vibration` | Вібрація | Vibration |
+| `ui.settings.visualSignal` | Візуальний сигнал | Visual signal |
+
 ## 5. Дані укр-скіна «Україна»
 
 Чинні назви — spec v8 §15 (робочі, рішення Pasha 15.12); перевірка 18 назв у базах УКРНОІВІ і ЄДР ще попереду (D95), тож при перейменуванні міняємо лише рядки цієї таблиці. Тон: гумор, побут, традиції, без воєнної тематики.

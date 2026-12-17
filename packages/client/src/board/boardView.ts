@@ -255,6 +255,7 @@ export class BoardView {
     durationMs: number,
     landing = true,
     mode: MotionMode = 'normal',
+    onHop?: (index: number, pan: number) => void,
   ): Playing {
     const g = this.token(player);
     g.visible = true;
@@ -289,6 +290,9 @@ export class BoardView {
             Math.max(1, Math.floor(durationMs / MIN_HOP_MS)),
           )
         : path.length - 1,
+      onHop === undefined
+        ? undefined
+        : (index) => onHop(index, (g.x - this.app.screen.width / 2) / (this.app.screen.width / 2)),
     );
     this.redraw();
     return playing;

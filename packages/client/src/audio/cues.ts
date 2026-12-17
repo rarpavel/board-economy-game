@@ -1,0 +1,65 @@
+/**
+ * Which effects a played server event sounds (#91 decision 3). Called from the same `onPlay` that starts the event's
+ * motion timeline, so a sound starts with its motion; hops sound from the hop timeline itself (one per visible hop).
+ */
+import type { GameEvent } from '../events/eventQueue.ts';
+import type { SfxId } from './ids.ts';
+
+/** Coins are «big» from this amount or this share of the payer's cash (basis points). */
+export const BIG_COINS = 200;
+export const BIG_COINS_SHARE_BP = 2500;
+
+export interface CueContext {
+  /** The viewer's seat, or null for a spectator. */
+  readonly me: number | null;
+  /** Cash of a seat before the event (the last state the client saw). */
+  readonly cashOf: (seat: number) => number;
+  /** True when `seat` owns every cell of the group of `cell` (after the event). */
+  readonly groupComplete: (seat: number, cell: number) => boolean;
+}
+
+export function sfxFor(e: GameEvent, c: CueContext): SfxId[] {
+  switch (e.type) {
+    case 'DICE_ROLLED':
+      return e.payload.dice[0] === e.payload.dice[1] ? ['sfx.dice', 'sfx.double'] : ['sfx.dice'];
+    case 'PROPERTY_BOUGHT':
+      return c.groupComplete(e.payload.seat, e.payload.cell)
+        ? ['sfx.buy', 'sfx.group']
+        : ['sfx.buy'];
+    case 'MONEY': {
+      const { from, to, amount } = e.payload;
+      if (from === null || to === null) return [];
+      const share = (amount * 10_000) / Math.max(1, c.cashOf(from));
+      return [
+        amount >= BIG_COINS || share >= BIG_COINS_SHARE_BP ? 'sfx.coins.big' : 'sfx.coins.small',
+      ];
+    }
+    case 'UPGRADE_BUILT':
+      return [
+        e.payload.level >= 3
+          ? 'sfx.build.3'
+          : e.payload.level === 2
+            ? 'sfx.build.2'
+            : 'sfx.build.1',
+      ];
+    case 'CARD_DRAWN':
+      return ['sfx.card'];
+    case 'GLOBAL_DRAWN':
+      return ['sfx.global'];
+    case 'BID_PLACED':
+      return ['sfx.auction.bid'];
+    case 'AUCTION_CLOSED': {
+      const { winner, cell } = e.payload;
+      return winner !== null && c.groupComplete(winner, cell)
+        ? ['sfx.auction.sold', 'sfx.group']
+        : ['sfx.auction.sold'];
+    }
+    case 'TRADE_OFFERED':
+    case 'TRADE_COUNTERED':
+      return e.payload.to === c.me ? ['sfx.trade.in'] : [];
+    case 'BANKRUPT':
+      return ['sfx.bankrupt'];
+    default:
+      return [];
+  }
+}
