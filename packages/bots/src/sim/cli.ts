@@ -11,16 +11,17 @@ import { randomInt } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import type { Action, MatchState, RoleId } from '@rollisle/engine';
+import type { Action, MatchState, RoleId, SeatId } from '@rollisle/engine';
 import { createEasyBot } from '../easy.ts';
 import { createIntermediateBot } from '../intermediate.ts';
 import { createMediumBot } from '../medium.ts';
 import type { Bot, Rng } from '../types.ts';
 import { createExploiterBot } from './exploiter.ts';
+import { createNewbieBot } from './newbie.ts';
 import { replayJournal, ROLE_IDS, runMatch, TEMPOS, type MatchRun, type Tempo } from './match.ts';
 import { formatReport, summarize } from './report.ts';
 
-export const BOT_KINDS = ['easy', 'intermediate', 'medium', 'exploiter'] as const;
+export const BOT_KINDS = ['easy', 'intermediate', 'medium', 'exploiter', 'newbie'] as const;
 export type BotKind = (typeof BOT_KINDS)[number];
 
 export function createBot(kind: BotKind): Bot {
@@ -33,6 +34,8 @@ export function createBot(kind: BotKind): Bot {
       return createMediumBot();
     case 'exploiter':
       return createExploiterBot();
+    case 'newbie':
+      return createNewbieBot();
   }
 }
 
@@ -70,6 +73,13 @@ export function simulate(
   for (let m = 0; m < o.matches; m++) {
     const shift = o.rotate ? m % o.players : 0;
     const mix = o.bots.map((_, i) => o.bots[(i + o.players - shift) % o.players] as BotKind);
+    // The newbie stands in for a human newcomer (К6): the room tells the bots, and in «Перша гра» it is the Builder.
+    const newcomers = mix.flatMap((k, i) => (k === 'newbie' ? [i as SeatId] : []));
+    const roles =
+      o.roles ??
+      (o.tempo === 'firstGame' && newcomers.length > 0
+        ? mix.map((k): RoleId | null => (k === 'newbie' ? 'builder' : null))
+        : null);
     const run = runMatch(
       {
         players: o.players,
@@ -77,7 +87,8 @@ export function simulate(
         bots: mix.map(createBot),
         decisionSec: o.thinkSec,
         tempo: o.tempo,
-        ...(o.roles === null ? {} : { roles: o.roles }),
+        table: { humans: newcomers, newcomers },
+        ...(roles === null ? {} : { roles }),
       },
       rng,
     );
