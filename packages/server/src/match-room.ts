@@ -1530,6 +1530,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.rematchStep();
     } catch (e) {
       console.error('rematch handler failed', e);
+      reportError('rematch handler', e);
       reject('INTERNAL_ERROR');
     }
   }
