@@ -11,6 +11,7 @@
 import { randomBytes } from 'node:crypto';
 import { createAuth } from './auth/auth.ts';
 import { startGuestCleanup } from './auth/guest-cleanup.ts';
+import { startMetaWorker } from './meta/worker.ts';
 import { connect } from './db/client.ts';
 import { migrateDb } from './db/migrate.ts';
 import { PgMatchStore } from './db/pg-store.ts';
@@ -165,6 +166,8 @@ if (db !== null) {
       (report.failed.length > 0 ? `, failed ${report.failed.length}` : ''),
   );
   startGuestCleanup(db.db);
+  // #111: XP and levels after each finished match, off the room's hot path.
+  startMetaWorker(db.db);
 } else {
   console.warn('DATABASE_URL is not set: matches are kept in memory only');
 }

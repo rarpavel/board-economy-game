@@ -1,0 +1,254 @@
+/**
+ * The meta step after a finished match (#111 decisions 1, 8): one worker per server process claims pending
+ * `meta_jobs` (`FOR UPDATE SKIP LOCKED`), replays the journal into facts, computes XP for every human seat and
+ * writes `match_results` and `user_progress` in the job's transaction. Rerunning a job writes nothing twice: a seat
+ * already in `match_results` adds no XP again. Retries back off; after 5 failures the job is `failed` and logged
+ * (the #74 alert hooks the log).
+ *
+ * Inputs not built yet read as their safe default: friendships (#110) → no friend bonus; time zones (#109) → UTC;
+ * «Перша гра» (#95) and «Покликати друга» (#99) → off; device hashes (#111 part 3) → unknown, so no league;
+ * seats that left the room are not persisted yet, so a leaver counts by their own-turn share. The match clock and
+ * limit come from the final snapshot (`room.clockMs`, `state.settings`) instead of new `matches` columns
+ * (decision 1): the job runs right after the finish, long before #122 deletes snapshots.
+ */
+import { and, asc, eq, sql } from 'drizzle-orm';
+import type { MatchState } from '@rollisle/engine';
+import type { Db } from '../db/client.ts';
+import { toJournalEntry } from '../db/journal-entry.ts';
+import {
+  journal,
+  matchResults,
+  matchSeats,
+  matches,
+  metaJobs,
+  snapshots,
+  userProgress,
+  users,
+  type MetaJobContext,
+} from '../db/schema.ts';
+import { extractFacts } from './facts.ts';
+import { levelOf } from './levels.ts';
+import { dayKey } from './time.ts';
+import { matchXp, type HumanContext } from './xp.ts';
+
+export const META_MAX_ATTEMPTS = 5;
+export const META_POLL_MS = 2_000;
+
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+export interface LevelUp {
+  readonly userId: string;
+  readonly from: number;
+  readonly to: number;
+}
+
+/** #112 hook: several levels in one match arrive as one call with the range. */
+export type OnLevelUp = (up: LevelUp) => void;
+
+const backoffMs = (attempts: number): number => Math.min(60 * 60_000, 5_000 * 2 ** attempts);
+
+/**
+ * Bots-only matches of `userId` finished earlier on the UTC day of `at` (D75; time zones arrive with #109). Ordered
+ * by finish time, not by processing order, so a retried job keeps its ordinal.
+ */
+async function botsOnlyBefore(tx: Tx, userId: string, matchId: string, at: Date): Promise<number> {
+  const day = dayKey(at, null);
+  const r = await tx.execute<{ n: number }>(sql`
+    select count(*)::int as n
+    from match_results r join matches m on m.id = r.match_id
+    where r.user_id = ${userId} and r.match_id <> ${matchId}
+      and (m.finished_at < ${at} or (m.finished_at = ${at} and m.id < ${matchId}))
+      and to_char(m.finished_at at time zone 'UTC', 'YYYY-MM-DD') = ${day}
+      and (select count(*) from match_seats s where s.match_id = m.id and s.user_id is not null) = 1`);
+  return r.rows[0]?.n ?? 0;
+}
+
+/** Runs one job inside `tx`. Returns the level-ups it caused (already written). */
+async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise<LevelUp[]> {
+  const [m] = await tx.select().from(matches).where(eq(matches.id, matchId));
+  if (m?.status !== 'finished' || m.finishedAt === null) throw new Error('match is not finished');
+  const rows = await tx
+    .select({
+      seq: journal.seq,
+      actor: journal.actor,
+      clientActionId: journal.clientActionId,
+      action: journal.action,
+    })
+    .from(journal)
+    .where(eq(journal.matchId, matchId))
+    .orderBy(asc(journal.seq));
+  const facts = extractFacts(rows.map(toJournalEntry), { left: [] });
+  const [snap] = await tx.select().from(snapshots).where(eq(snapshots.matchId, matchId));
+  const state = snap?.state as MatchState | undefined;
+  const clockMs = (snap?.room as { clockMs?: number } | undefined)?.clockMs ?? 0;
+  const settings = (m.settings ?? {}) as { learningPace?: boolean };
+  const seats = await tx
+    .select({
+      seat: matchSeats.seat,
+      userId: matchSeats.userId,
+      turnsSubstituted: matchSeats.turnsSubstituted,
+      isAnonymous: users.isAnonymous,
+    })
+    .from(matchSeats)
+    .leftJoin(users, eq(users.id, matchSeats.userId))
+    .where(eq(matchSeats.matchId, matchId));
+  const humans = seats.filter((s) => s.userId !== null);
+  const botsOnly = humans.length === 1;
+  const ctx: HumanContext[] = [];
+  for (const s of humans) {
+    const userId = s.userId ?? '';
+    ctx.push({
+      seat: s.seat as HumanContext['seat'],
+      turnsSubstituted: s.turnsSubstituted,
+      finishedBefore: context.finishedBefore[String(s.seat)] ?? 0,
+      friendInMatch: false,
+      joinedBotSeat: false,
+      botsOnlyOrdinalToday: botsOnly
+        ? (await botsOnlyBefore(tx, userId, matchId, m.finishedAt)) + 1
+        : null,
+      linked: s.isAnonymous === false,
+      deviceHash: null,
+    });
+  }
+  const xp = matchXp(
+    facts,
+    {
+      clockMs,
+      limitMin: state?.settings.matchLimitMin ?? 40,
+      firstGame: false,
+      trainingTempo: settings.learningPace === true,
+      callFriend: false,
+    },
+    ctx,
+  );
+
+  const ups: LevelUp[] = [];
+  for (const f of facts.seats) {
+    const human = humans.find((h) => h.seat === f.seat);
+    const r = xp.find((x) => x.seat === f.seat);
+    const inserted = await tx
+      .insert(matchResults)
+      .values({
+        matchId,
+        seat: f.seat,
+        userId: human?.userId ?? null,
+        place: f.place,
+        xp: r?.xp ?? 0,
+        xpBreakdown: r === undefined ? {} : { ...r.breakdown, ownShareBp: r.ownShareBp },
+        countedWin: r?.countedWin ?? false,
+        countedProgress: r?.countedProgress ?? false,
+        leagueEligible: r?.leagueEligible ?? false,
+        facts: f,
+      })
+      .onConflictDoNothing()
+      .returning({ seat: matchResults.seat });
+    // Written before (a rerun after a crash): its XP is already in user_progress.
+    if (inserted.length === 0 || human?.userId == null || r === undefined || r.xp === 0) continue;
+    // The row exists before it is locked: two jobs of a new user on two machines must not both start from 0.
+    await tx.insert(userProgress).values({ userId: human.userId }).onConflictDoNothing();
+    const [prev] = await tx
+      .select()
+      .from(userProgress)
+      .where(eq(userProgress.userId, human.userId))
+      .for('update');
+    const total = (prev?.xpTotal ?? 0) + r.xp;
+    const next = levelOf(total);
+    await tx
+      .update(userProgress)
+      .set({ xpTotal: total, level: next.level, stars: next.stars, updatedAt: sql`now()` })
+      .where(eq(userProgress.userId, human.userId));
+    const from = prev?.level ?? 1;
+    if (next.level > from) ups.push({ userId: human.userId, from, to: next.level });
+  }
+  return ups;
+}
+
+/**
+ * Claims and runs at most one due job. Returns the match id it handled, or null when nothing was due. A failure is
+ * recorded on the job (attempts, error, backoff) and never thrown.
+ */
+export async function runNextMetaJob(
+  db: Db,
+  now: Date = new Date(),
+  onLevelUp: OnLevelUp = () => undefined,
+): Promise<string | null> {
+  // Set inside the transaction callback; a box keeps TypeScript from narrowing it to null.
+  const box: { claimed: { readonly matchId: string; readonly attempts: number } | null } = {
+    claimed: null,
+  };
+  let ups: LevelUp[] | null;
+  try {
+    ups = await db.transaction(async (tx) => {
+      const [job] = await tx
+        .select()
+        .from(metaJobs)
+        .where(and(eq(metaJobs.status, 'pending'), sql`${metaJobs.runAfter} <= ${now}`))
+        .orderBy(asc(metaJobs.runAfter))
+        .limit(1)
+        .for('update', { skipLocked: true });
+      if (job === undefined) return null;
+      box.claimed = { matchId: job.matchId, attempts: job.attempts };
+      const levelUps = await runJob(tx, job.matchId, job.context);
+      await tx
+        .update(metaJobs)
+        .set({ status: 'done', attempts: job.attempts + 1, lastError: null })
+        .where(eq(metaJobs.matchId, job.matchId));
+      return levelUps;
+    });
+  } catch (e) {
+    const job = box.claimed;
+    if (job === null) throw e;
+    const attempts = job.attempts + 1;
+    const failed = attempts >= META_MAX_ATTEMPTS;
+    const message = (e as Error).message.slice(0, 500);
+    try {
+      await db
+        .update(metaJobs)
+        .set({
+          attempts,
+          lastError: message,
+          status: failed ? 'failed' : 'pending',
+          runAfter: new Date(now.getTime() + backoffMs(attempts)),
+        })
+        .where(eq(metaJobs.matchId, job.matchId));
+    } catch (e2) {
+      // The database is likely down: stop draining; the next poll tries again.
+      console.error(`meta job ${job.matchId}: recording the failure failed`, (e2 as Error).message);
+      return null;
+    }
+    if (failed) console.error(`meta job ${job.matchId} failed ${attempts} times: ${message}`);
+    return job.matchId;
+  }
+  if (ups === null) return null;
+  // Committed: a failing hook must not send the job back to pending.
+  for (const up of ups) {
+    try {
+      onLevelUp(up);
+    } catch (e) {
+      console.error('onLevelUp failed', (e as Error).message);
+    }
+  }
+  return box.claimed?.matchId ?? null;
+}
+
+/** Polls for due jobs every META_POLL_MS and drains them; returns a stop function. */
+export function startMetaWorker(db: Db, onLevelUp?: OnLevelUp): () => void {
+  let running = false;
+  const timer = setInterval(() => {
+    if (running) return;
+    running = true;
+    void (async () => {
+      try {
+        while ((await runNextMetaJob(db, new Date(), onLevelUp)) !== null) {
+          // drain
+        }
+      } catch (e) {
+        console.error('meta worker', (e as Error).message);
+      } finally {
+        running = false;
+      }
+    })();
+  }, META_POLL_MS);
+  timer.unref();
+  return () => clearInterval(timer);
+}
