@@ -1,0 +1,38 @@
+/**
+ * #52 with known dice: the scripted server (every roll 1 + 2, host first) puts the host on cell 3, a free property,
+ * on the first roll. Declining it opens the auction card; the host opens the bidding and the result comes back as a
+ * toast. Replaces the dice-luck loop of e2e/auction.e2e.ts, which can go a whole run without a free property.
+ */
+import { expect, test } from '@playwright/test';
+
+test('declining a purchase runs an auction to a result (scripted dice)', async ({ browser }) => {
+  test.setTimeout(60_000);
+  const context = await browser.newContext();
+  try {
+    const errors: string[] = [];
+    const page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Місця −' }).click();
+    await page.getByRole('button', { name: 'Місця −' }).click();
+    await page.getByRole('button', { name: 'Створити кімнату' }).click();
+    await page.getByRole('button', { name: 'Старт' }).click();
+    await page.locator('.role-card').first().click();
+
+    await page.getByRole('button', { name: 'Кинути', exact: true }).click({ timeout: 20_000 });
+    await expect(page.getByRole('button', { name: /^Купити за / })).toBeVisible();
+    await page.getByRole('button', { name: 'На аукціон' }).click();
+
+    const card = page.getByTestId('auction');
+    await expect(card.getByRole('heading', { name: 'Аукціон' })).toBeVisible();
+    await card.getByRole('button', { name: /^Почати з / }).click();
+    await expect(page.getByText(/^(Ставка .+, \d|Продано: )/)).toBeVisible();
+    await expect(page.getByTestId('toast')).toHaveText(
+      /^(Продано: .+ · .+|Ставок немає, об'єкт вільний)$/,
+      { timeout: 30_000 },
+    );
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
