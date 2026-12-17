@@ -11,6 +11,7 @@ Source: the original ADR document (https://claude.ai/artifact/BE4J9hT4JXLw2qCWSD
 | [0003](0003-action-protocol.md) | Room action protocol and journal format | Accepted |
 | [0004](0004-animation-library.md) | Animation library: GSAP on the PixiJS ticker | Accepted |
 | [0005](0005-payments.md) | Payments: per-platform billing behind one entitlements table | Accepted (web provider pending) |
+| [0006](0006-match-recovery-after-restart.md) | Match recovery after a server restart | Accepted |
 
 ## Updating
 - MVP step 1 spikes (D189) fill the "Pinned versions" table in 0001; change only that table and the status line.
