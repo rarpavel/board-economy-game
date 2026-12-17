@@ -16,6 +16,12 @@ export interface DecisionCardProps {
   readonly testId?: string;
 }
 
+/** Frame and badge colour of a group (`a`…`f`, `infra`); none without a group. */
+export function groupTone(group: string | undefined): string | undefined {
+  if (group === undefined) return undefined;
+  return group === 'infra' ? 'var(--infra)' : `var(--group-${group})`;
+}
+
 export function DecisionCard({
   title,
   meta,
@@ -25,8 +31,7 @@ export function DecisionCard({
   label,
   testId,
 }: DecisionCardProps) {
-  const tone =
-    group === undefined ? undefined : group === 'infra' ? 'var(--infra)' : `var(--group-${group})`;
+  const tone = groupTone(group);
   return (
     <section
       className="rl-card"

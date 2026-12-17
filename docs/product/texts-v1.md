@@ -464,6 +464,23 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.sheet.leader` | Місце 1 | Place 1 |
 | `ui.sheet.toggle` | Майно і налаштування | Property and settings |
 
+### 4.20 Картки рішень: купівля, аукціон, подія ✎ v1.4
+
+Чернетка, прийнято за дорученням Pasha (17.12, issue #92): макет M04s «Купівля». Картка над низом поля показує групу, номер і назву клітинки (зі скіна), ціну й ціну рівня, ренту без рівнів і на рівнях 1–3 (назви рівнів зі скіна, `stage.1–3`). Для інфраструктури рента за кількістю інфраструктури в одного власника. Картка аукціону (M05s) додає номінал клітинки і готівку гравця. Бейдж картки події (E01, E02) — назва колоди зі скіна (`term.deck`, для глобальних `term.islandEvent`) і раунд або «вибери». 🔵
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.buy.number` | № {n} | No. {n} |
+| `ui.buy.free` | Вільний · ціна {price} · рівень {level} | Free · price {price} · level {level} |
+| `ui.buy.freeInfra` | Вільний · ціна {price} | Free · price {price} |
+| `ui.buy.rents` | Рента | Rent |
+| `ui.buy.base` | база | base |
+| `ui.buy.infraCount` | {n} з {total} | {n} of {total} |
+| `ui.auction.nominal` | Номінал {amount} | Face value {amount} |
+| `ui.auction.cash` | Готівка {amount} | Cash {amount} |
+| `ui.card.round` | раунд {n} | round {n} |
+| `ui.card.choose` | вибери | choose |
+
 ## 5. Дані укр-скіна «Україна»
 
 Чинні назви — spec v8 §15 (робочі, рішення Pasha 15.12); перевірка 18 назв у базах УКРНОІВІ і ЄДР ще попереду (D95), тож при перейменуванні міняємо лише рядки цієї таблиці. Тон: гумор, побут, традиції, без воєнної тематики.

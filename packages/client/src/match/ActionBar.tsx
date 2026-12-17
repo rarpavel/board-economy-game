@@ -3,7 +3,8 @@
  * end turn, with the server deadline as a ring. What is enabled comes from the server state only (Z23); a sent
  * action disables the bar until the state moves on or the room rejects it.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { SkinManifest } from '@rollisle/skins';
 import type { ClientIntent } from '@rollisle/protocol';
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
@@ -11,6 +12,9 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { RoomSession } from '../net/session.ts';
 import { roleValues, type RoleId } from './roleText.ts';
 import { TimerRing } from './TimerRing.tsx';
+import { BuyCard } from './BuyCard.tsx';
+import { DecisionCard } from '../ui/index.ts';
+import { buyCardModel, type BuyCardModel } from './buyCard.ts';
 
 export function cellPrice(config: Config, cell: number): number | null {
   const def = config.board[cell];
@@ -77,9 +81,16 @@ export function offerFor(state: State, config: Config, me: number | null): Offer
 export interface ActionBarProps {
   readonly session: RoomSession;
   readonly send: (action: ClientIntent) => void;
+  /** Skin pack for cell and group names (#84); null until it loads. */
+  readonly skin?: SkinManifest | null;
 }
 
-export function ActionBar({ session, send }: ActionBarProps) {
+/** The buy buttons sit inside the buy card (#92 part c); a cell without a card model keeps them bare. */
+function BuyFrame({ model, children }: { model: BuyCardModel | null; children: ReactNode }) {
+  return model === null ? <>{children}</> : <BuyCard model={model}>{children}</BuyCard>;
+}
+
+export function ActionBar({ session, send, skin = null }: ActionBarProps) {
   const { t, locale } = useI18n();
   const state = session.state;
   const config = session.welcome?.config ?? null;
@@ -141,47 +152,49 @@ export function ActionBar({ session, send }: ActionBarProps) {
         </button>
       )}
       {offer.kind === 'jail' && (
-        <>
-          <p className="status">
-            <strong>{t('ui.jail.title', { 'term.jail': t('term.jail') })}</strong> ·{' '}
-            {t('ui.jail.attempt', { n: String(offer.attempt), max: String(offer.max) })}
-          </p>
-          <button
-            type="button"
-            className="chip"
-            aria-disabled={busy || !offer.canPay}
-            onClick={() => offer.canPay && act({ type: 'JAIL_PAY' })}
-          >
-            {t('ui.jail.pay', { 'rules.jailFine': formatAmount(locale, config.jailFine) })}
-          </button>
-          {offer.hasPass && (
+        <DecisionCard
+          testId="jail-card"
+          title={t('ui.jail.title', { 'term.jail': t('term.jail') })}
+          meta={t('ui.jail.attempt', { n: String(offer.attempt), max: String(offer.max) })}
+        >
+          <div className="card-actions jail-actions">
             <button
               type="button"
               className="chip"
-              aria-disabled={busy}
-              onClick={() => act({ type: 'JAIL_USE_PASS' })}
+              aria-disabled={busy || !offer.canPay}
+              onClick={() => offer.canPay && act({ type: 'JAIL_PAY' })}
             >
-              {t('term.pass')}
+              {t('ui.jail.pay', { 'rules.jailFine': formatAmount(locale, config.jailFine) })}
             </button>
-          )}
-          <button
-            type="button"
-            className="primary"
-            aria-disabled={busy}
-            aria-describedby={offer.attempt >= offer.max ? 'jail-last' : undefined}
-            onClick={() => act({ type: 'ROLL' })}
-          >
-            {t('ui.jail.roll')}
-          </button>
+            {offer.hasPass && (
+              <button
+                type="button"
+                className="chip"
+                aria-disabled={busy}
+                onClick={() => act({ type: 'JAIL_USE_PASS' })}
+              >
+                {t('term.pass')}
+              </button>
+            )}
+            <button
+              type="button"
+              className="primary"
+              aria-disabled={busy}
+              aria-describedby={offer.attempt >= offer.max ? 'jail-last' : undefined}
+              onClick={() => act({ type: 'ROLL' })}
+            >
+              {t('ui.jail.roll')}
+            </button>
+          </div>
           {offer.attempt >= offer.max && (
             <span id="jail-last" className="hint">
               {t('ui.jail.last', { 'rules.jailFine': formatAmount(locale, config.jailFine) })}
             </span>
           )}
-        </>
+        </DecisionCard>
       )}
       {offer.kind === 'buy' && (
-        <>
+        <BuyFrame model={buyCardModel(config, offer.cell, skin, locale)}>
           <button
             type="button"
             className="primary"
@@ -205,7 +218,7 @@ export function ActionBar({ session, send }: ActionBarProps) {
           >
             {t('ui.turn.toAuction')}
           </button>
-        </>
+        </BuyFrame>
       )}
       {offer.kind === 'end' && (
         <button type="button" aria-disabled={busy} onClick={() => act({ type: 'END_TURN' })}>

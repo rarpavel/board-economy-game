@@ -9,6 +9,7 @@ import type { ClientIntent, WireEvent } from '@rollisle/protocol';
 import { BoardCanvas } from '../board/BoardCanvas.tsx';
 import { BoardView } from '../board/boardView.ts';
 import { DEV_SKIN_URL, loadSkin } from '../skin/loadSkin.ts';
+import type { SkinManifest } from '@rollisle/skins';
 import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from '../board/model.ts';
 import type { PlayedEvent } from '../events/eventQueue.ts';
 import { formatAmount } from '../i18n/i18n.ts';
@@ -89,6 +90,7 @@ export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScr
   );
   useEffect(() => () => view?.destroy(), [view]);
 
+  const [skin, setSkin] = useState<SkinManifest | null>(null);
   // #79: the diorama layer from a verified skin pack (dev server only until a signed release pack exists).
   useEffect(() => {
     const publicKey = __SKIN_DEV_KEY__;
@@ -104,6 +106,7 @@ export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScr
           return;
         }
         view.attachSkin(skin.manifest, skin.texture);
+        setSkin(skin.manifest);
         await skin.rest;
         if (!cancelled) view.attachSkin(skin.manifest, skin.texture);
       })
@@ -452,9 +455,9 @@ export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScr
         />
       )}
       <BoardCanvas onReady={onReady} onTap={() => skipRef.current?.()} />
-      <CardPanel session={session} send={send} drawn={drawn} />
-      <AuctionCard session={session} send={send} />
-      <ActionBar session={session} send={send} />
+      <CardPanel session={session} send={send} drawn={drawn} skin={skin} />
+      <AuctionCard session={session} send={send} skin={skin} />
+      <ActionBar session={session} send={send} skin={skin} />
       <TradePanel session={session} send={send} />
       <MatchSheet state={state} config={config} me={session.welcome?.seat ?? null}>
         <ManagePanel session={session} send={send} onLeave={onLeave} />

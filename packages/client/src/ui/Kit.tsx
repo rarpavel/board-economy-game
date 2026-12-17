@@ -4,6 +4,7 @@
  */
 import { useState } from 'react';
 import { formatAmount } from '../i18n/i18n.ts';
+import { BuyCard } from '../match/BuyCard.tsx';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import {
   Avatar,
@@ -79,6 +80,23 @@ export function Kit() {
           />
         </DecisionCard>
         <DecisionCard title={t('ui.debt.collect', { amount: n(280) })} meta={t('ui.debt.hint')} />
+      </section>
+      <section data-testid="kit-buy" className="kit-block action-bar">
+        <BuyCard
+          model={{
+            cell: 19,
+            name: 'D-19',
+            group: 'D',
+            groupName: 'D',
+            price: 190,
+            levelPrice: 120,
+            rents: [16, 80, 192, 384],
+            stageNames: ['1', '2', '3'],
+          }}
+        >
+          <ContextButton>{t('ui.turn.buy', { amount: n(190) })}</ContextButton>
+          <Button>{t('ui.turn.toAuction')}</Button>
+        </BuyCard>
       </section>
       <section data-testid="kit-banners" className="kit-block">
         <Banner>{t('ui.turn.other', { nick: 'P2' })}</Banner>
