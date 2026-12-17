@@ -7,7 +7,12 @@ set -euo pipefail
 
 APP="${FLY_APP:-rollisle-server}"
 REGION="${FLY_REGION:-fra}"
-SHA="${SERVER_BUILD:-${GITHUB_SHA:-$(git rev-parse HEAD)}}"
+# The build the machines report (stored with every match): on a rollback, the image's own label, not this checkout.
+if [ -n "${IMAGE:-}" ]; then
+  SHA="${SERVER_BUILD:-${IMAGE##*:}}"
+else
+  SHA="${SERVER_BUILD:-${GITHUB_SHA:-$(git rev-parse HEAD)}}"
+fi
 DRY_RUN="${DRY_RUN:-}"
 
 run() {
