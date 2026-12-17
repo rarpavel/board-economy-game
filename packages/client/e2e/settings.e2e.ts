@@ -21,7 +21,10 @@ test('#68: the host changes room settings and a second browser sees them', async
   await expect(guest.getByTestId('set-limit')).toBeDisabled();
 
   await host.getByTestId('set-limit').selectOption('60');
-  await host.getByTestId('set-calm').check();
+  // The checkbox is controlled by the lobby message, so click and wait for the echo
+  // instead of check(), which expects a synchronous state change.
+  await host.getByTestId('set-calm').click();
+  await expect(host.getByTestId('set-calm')).toBeChecked();
   await expect(guest.getByTestId('set-limit')).toHaveValue('60');
   await expect(guest.getByTestId('set-calm')).toBeChecked();
   // D254: 60 min × 2.3 → about 140 min.
