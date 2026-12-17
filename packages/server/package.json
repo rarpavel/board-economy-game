@@ -23,6 +23,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@colyseus/sdk": "0.18.10"
+    "@colyseus/sdk": "0.18.10",
+    "fast-check": "5.0.1"
   }
 }
