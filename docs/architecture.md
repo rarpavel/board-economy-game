@@ -1,0 +1,34 @@
+# Architecture
+
+Source of truth: docs/product/spec.md §16 (v9) and the ADR (https://claude.ai/artifact/BE4J9hT4JXLw2qCWSDzcRp). This page is a map; on conflict the spec wins.
+
+## Packages
+| Package | Role | May import |
+| --- | --- | --- |
+| engine | Pure rules state machine: (state, action) → state + events | nothing |
+| protocol | Zod schemas of room messages, spectator projection | engine |
+| bots | Bot players, 3 levels | engine, protocol |
+| server | Colyseus rooms, journal + snapshots, timers, RNG, auth, DB | engine, protocol, bots, skins |
+| client | React UI + PixiJS board, DOM "Plan" layer for screen readers | engine, protocol, skins |
+| skins | Versioned skin packs: JSON manifest + Zod schema + assets, CI validates and publishes to CDN | nothing |
+
+## Match flow
+1. Client sends an action with a client action id (idempotent). Room validates the Zod schema, frame ≤16 KB, token bucket 10/s burst 20.
+2. Room adds system randomness (dice + spare die, shuffles, role offers, timeouts) as system actions; engine never generates it.
+3. Engine applies the action in memory; room appends it to the journal and writes a snapshot in one transaction, sequentially and without blocking the reply.
+4. State is split into public and server-only parts; events pass the same spectator projection as state.
+
+## Persistence and recovery
+- Append-only action journal + snapshot per action; match stores the engine version, disputes replay with that version.
+- matches table with owner machine and 10 s lease; optimistic locking on journal writes; SIGTERM → snapshot + SERVER_MOVING; client returns by matchId + session.
+- Without Neon: in-memory buffer up to 5 min, then match pauses; new matches don't start.
+- Deploy: active matches finish on the old machine; forced client update only between matches.
+
+## Conformance
+Python reference engine (tools/reference-engine, R9-2) exports golden replays (action journal + expected states). The TS engine must reproduce them exactly. Golden replays are committed and protected from agent edits.
+
+## Hosting
+Colyseus in Docker on Fly.io (one machine, EU region), web on Cloudflare Pages, skins on R2 + CDN, Neon in the same region, Upstash Redis for presence. Cost caps per spec §16 (D80).
+
+## Open (ADR)
+Tauri vs Electron (spec chose Electron for Steam), payments, animation library, exact versions of Colyseus/PixiJS/Better Auth (spike, MVP step 1).

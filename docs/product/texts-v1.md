@@ -1,0 +1,755 @@
+# Rollisle — тексти і контент v1.2
+
+16.12.2026 · v1.2 за D250 і D254 (раунд 9, R9-10); бекап v1.1: [texts-v1.1.md](texts-v1.1.md). v1.1 за D244–D247 (раунд 8 аудитів) і знахідками R8-4 (H1, H2, M1–M15, L1–L13); v1 — чернетка за D181. Бекап v1: [texts-v1.0.md](texts-v1.0.md). Spec не змінювалась; колоду (design/event-deck.md) змінено в одному рядку (#3 без роду, v7.1).
+
+**Що нового у v1.2.**
+
+- Тост аварійної межі `ui.toast.emergency` (D220, D250): після 2,5 × ліміт усім 12 с на хід, також у темпах — розділи 4.9, 4.12; глосарій 20 доповнено.
+- Чесна обіцянка тривалості для кожного темпу `ui.tempo.*` (D254): «Навчальна» партія на 20 хв ліміту — близько 50 хв (стіл 47–51 хв) — новий розділ 4.13, плейсхолдер `{room.realMin}` у 6.2.
+- Метрика медіани в `game_end`: 54–66 хв на 40 хв ліміту замість 35–60 (D254) — розділ 10.
+
+**Що нового у v1.1.**
+
+- Аналітика до вікового кроку лише в локальному буфері, `age_gate_blocked` — знеособлений лічильник, згода всюди до юриста (D244, H1, M13) — розділ 10.
+- Кнопка L04: адресат-бот отримує мінімальну суму, яку прийме його політика; у дуелі — чернетка «об'єкт на об'єкт»; метрика ініціації = `hint_action` + `trade_result` (D245, H2) — розділи 3, 10.
+- Колода: одне джерело UK-текстів = event-deck v7.1; #13 без «кинь»; `{cell}` лише в називному; нейтральні #3, #14 без роду (D246, M4–M6, M15) — розділи 5.6, 6.
+- L14 за роллю, «не більше 1 власності з кожного боку», ключі `term.*` і таблиця власників, a11y-шаблон з типом для всіх клітинок, описи 6 ролей, «Проста», швидкі фрази, тости тайм-ауту, `is_first_match` і `is_newbie`, `{limit}` з налаштувань кімнати, `rules.*` з таблицею полів engine (M3, M7–M12, M14).
+- SkinManifest за D247: `terms`, `cards` з `opt1`/`opt2`/`badge`, без `titles` — розділ 9.1. Engine-draft ✎ v8 це вже має (M2); таблицю таймерів §5 переписано в D241 (M1).
+- Числа на spec v8: «Запас», крок після «Запасу» 12/24 с на весь хід, борг 45/60 с, капітал з карткою-пропуском (L2); EN «Spare time» замість «Time bank» (L3); en-GB правки (L4); дрібні L1, L5–L13.
+
+## 1. Про документ
+
+Тут лежать усі тексти гравця, яких бракувало spec: глосарій, ledger понять, онбординг, дані укр-скіна, титули, таблиця власника рядків і події аналітики. Числа й правила живуть у spec і ядрі; документ дає лише слова й ключі (D26).
+
+**Джерела.** spec v8 (/mnt/project-files/spec.md), рішення раунду 8 D219–D248 (audit-round8/consolidated.md) і раунду 7 D175–D218; engine-draft ✎ v8 (audit3-engine/engine-draft.md); мета-гра, нейтральний скін і UX spec v2 (/mnt/project-files/content/); колода «Україна» v7.1 (design/event-deck.md); звіти R7-2, R7-3, R8-4. Якщо текст тут розходиться з числом у spec, чинна spec, а текст правимо.
+
+**Правила тексту** (D68, D172, D216).
+
+- Мови MVP: українська (uk) і англійська en-GB (Р4-К5, D216): colour, neighbour, harbour, «−25%», числа за локаллю.
+- Нік не відмінюємо: «Хід: Гліб», «Рента → Гліб: 64». Назва клітинки `{cell}` і будь-яка назва зі скіна (`{term.*}`, `{card.*}`, `{group.name}`) стоять лише в називному відмінку, після двокрапки або як підмет: «Клітинка: {cell}», «Заставлено: {cell}», «Рух: {cell}» (D216). Ніколи після прийменника чи дієслова: не «на {cell}», не «Взяти {term.pass}» (R8-4 M6).
+- Множина лише через ICU MessageFormat: `{n, plural, one {# хід} few {# ходи} many {# ходів} other {# ходу}}` / `{n, plural, one {# turn} other {# turns}}`.
+- Банер ≤40 символів, підказка ledger ≤60 символів і дієслово першим, коротка назва клітинки ≤14 символів у кожній локалі.
+- Без роду в звертаннях до гравця: «Є досвід…», «Твій хід», а не «Ти грав…». Ролі й персонажі скіна мають свій рід, це нормально.
+- Будь-яке число правил у тексті = плейсхолдер з ядра (розділ 6), ніколи не цифра в рядку скіна (M16).
+
+**Ключі.** Рядок має ключ `область.назва`. Ключі `term.*`, `cell.*`, `group.*`, `card.*`, `role.*`, `stage.*` дає маніфест скіна; `ui.*`, `hint.*`, `onb.*` дає UX; `meta.*` дає мета-гра. У рядку UX назва зі скіна стоїть як `{term.fair}`, а не словом (D203).
+
+**Позначки.** 🔵 = рекомендований варіант, прийнятий Claude за дорученням Pasha (16.12, 14:44); наступний раунд може оскаржити. ✎ v1.1 = змінено у v1.1. Нових механік і чисел документ не вводить; де правила бракує, стоїть 🔵 «питання» без числа.
+
+## 2. Глосарій: 20 термінів (D64, D161)
+
+Глосарій відкривається з «?» у меню партії і в Налаштуваннях → «Як грати»; довге натискання на елемент дає той самий рядок тултіпом. Терміни з ключем скіна гравець бачить назвою свого поля. Числа в прикладах підставляються з ядра і кімнати (розділ 6), тут показано значення spec v8 для партії на 40 хв.
+
+| № | Термін (ключ) | Визначення UK | EN: term — definition | Де вперше |
+| --- | --- | --- | --- | --- |
+| 1 | Об'єкт (`term.property`) | Клітинка групи, яку купуєш і з якої береш ренту: найдешевший коштує 70. | Property — a space in a set that you buy and collect rent on: the cheapest costs 70. | Картка купівлі на першій вільній клітинці |
+| 2 | Група (`group.*`) · Україна: регіони (Поділля…) · Острів: Рибальська бухта… | Три об'єкти одного кольору: хто має всі три, бере подвійну ренту і може будувати. | Set — three properties of one colour: own all three to double the rent and start building. | Картка об'єкта, рядок «1 з 3» |
+| 3 | Інфраструктура (`cell.5, 12, 21, 28`) · Україна: Залізниця, Морський порт, Енергомережа, Зв'язок · Острів: Вітряки, Канатна дорога, Маяк, Голубина пошта | Чотири клітинки, рента яких росте з їхньою кількістю у власника: 30, 60, 100, 160. | Infrastructure — four spaces whose rent grows with how many the owner has: 30, 60, 100, 160. | Картка купівлі інфраструктури |
+| 4 | Рента | Плата власнику, коли стаєш на його незаставлений об'єкт: 16 без групи, 32 з групою. | Rent — what you pay the owner when you land on their unmortgaged property: 16 alone, 32 with the full set. | Перший платіж або отримання ренти |
+| 5 | Рівень (`stage.1–3`) · обидва скіни: Оновлення, Розквіт, Перлина острова | Покращення об'єкта повної групи, до 3 рівнів; на 3-му рента у 24 рази більша: 16 → 384. | Level — an upgrade on a full-set property, up to 3; level 3 rent is 24× the base: 16 → 384. | Перша повна група, кнопка «Будувати» |
+| 6 | Застава | Банк дає 50% номіналу, і об'єкт не бере ренту; викуп = застава + 10% номіналу: за 190 отримаєш 95, викупиш за 114. | Mortgage — the bank pays 50% of the price and the property stops earning; to redeem, repay it plus 10%: 95 now, 114 to redeem. | «Моє майно» або екран боргу |
+| 7 | Аукціон | Якщо об'єкт не купили за номінал, торгуються всі, від 50%: для 190 старт 95. | Auction — if nobody buys at full price, everyone bids, starting at 50%: 95 for a 190 property. | Перша відмова від купівлі |
+| 8 | Обмін, власність | Угода з будь-ким у будь-який момент: не більше 1 власності з кожного боку плюс гроші. Власність = об'єкт або інфраструктура. ✎ v1.1 | Trade, holding — a deal with anyone at any time: at most one holding each way, plus cash. A holding is a property or an infrastructure space. | Кнопка «Обмін» або підказка ledger |
+| 9 | Стеля ціни | Кожен в обміні отримує ≥67% вартості того, що віддає, тож об'єкт за 190 не продати дорожче 283. | Price cap — each side must get ≥67% of what it gives, so a 190 property sells for 283 at most. | Картка обміну |
+| 10 | Старт (`term.start`) · Україна: Роздоріжжя · Острів: Причал | Кут, з якого всі рушають; кожен прохід дає +240. | Start — the corner everyone sets off from; each pass pays +240. | Перший прохід |
+| 11 | Затримка (`term.jail`), пропуск (`term.pass`) · Україна: Карантин документів, Довідка · Острів: Штиль, Попутний вітер | Кут, де чекаєш до 3 ходів; виходиш дублем, штрафом 40 або карткою-пропуском. | Hold — the corner where you wait up to 3 turns; leave with a double, a 40 fine or a pass card. | Перша зупинка в утриманні |
+| 12 | Ярмарок (`term.fair`) · Україна: Ярмарок · Острів: Лісопилка | Кут, де одразу купуєш 1 рівень на своїй повній групі на 25% дешевше: 120 → 90; знижка згорає наприкінці ходу. | Fair — the corner where you can buy one level on your full set at 25% off: 120 → 90; it expires at the end of the turn. | Перша зупинка на куті |
+| 13 | Подія (`term.event`) · Україна: Чутки · Острів: Пляшка | Клітинка, де тягнеш картку: гроші, рух або вибір з двох варіантів. | Event — a space where you draw a card: money, a move or a choice of two. | Перша картка |
+| 14 | Подія острова (`term.islandEvent`) | Картка для всіх: разова діє одразу, тривала до кінця наступного раунду, наприклад рента об'єктів ×1,25. | Island event — a card for everyone: one-off ones apply at once, lasting ones until the end of next round, e.g. property rent ×1.25. | Бейдж у центрі поля |
+| 15 | Податок (`term.tax`) · Україна: Комуналка, Плата за вивіску · Острів: Портовий збір, Штормовий фонд | Платиш банку 100 або 10% готівки, менше з двох: з 600 готівки це 60. | Tax — pay the bank 100 or 10% of your cash, whichever is less: 60 if you hold 600. | Перша зупинка на податку |
+| 16 | Роль (`role.*`) | Здібність на всю партію: Будівельник платить за рівень на 15% менше, 120 → 102. | Role — a perk for the whole game: the Builder pays 15% less per level, 120 → 102. | Вибір ролі |
+| 17 | Борг і банкрутство | Не вистачає готівки на платіж: {room.debtSec} с, щоб заставити, продати або обмінятися (45 с, у «Навчальному темпі» 60 с); не вистачає всього майна — банкрутство, і ти глядач. ✎ v1.1 | Debt and bankruptcy — short of cash: {room.debtSec} s to mortgage, sell or trade (45 s, 60 s at Learning pace); if everything isn't enough, you're bankrupt and watch. | Перший платіж понад готівку |
+| 18 | Капітал | Готівка + номінал незаставленої власності + 50% вартості рівнів + заставлені за мінусом викупу + {rules.jailPassValue} за картку-пропуск; коли час вийшов, місця йдуть за ним. ✎ v1.1 | Net worth — cash + unmortgaged prices + 50% of levels + mortgaged minus redemption + {rules.jailPassValue} for a pass card; when time runs out, it decides places. | Смуга капіталу, «Місце 2 · −180» |
+| 19 | Годинник партії, Останній раунд | Партія йде {limit} хв за годинником; потім догравається «Останній раунд», обміни закриті. ✎ v1.1 | Game clock, Final round — the game runs {limit} min on the clock; then one final round is played, trades closed. | Годинник біля аватарів |
+| 20 | Запас | Твій час на роздуми: резерв + банк часу. Перші 12 с рішень за хід безкоштовні, далі час іде із «Запасу»; коли він скінчиться, на весь хід лишається {room.postSpareTurnSec} с (12 с, у «Навчальному» і «Спокійному темпі» 24 с). Якщо партія затяглася до 2,5 × ліміт, «Запас» вимикається в усіх і кожному лишається 12 с на хід, також у темпах. ✎ v1.2 | Spare time — your thinking time: reserve plus time bank. The first 12 s of decisions each turn are free, then it draws on Spare time; once it's gone, you get {room.postSpareTurnSec} s for the whole turn (12 s, 24 s at Learning or Relaxed pace). If a game runs to 2.5 × the limit, Spare time switches off for everyone and each turn gets 12 s, at any pace. | Кільце біля аватара, перше спрацювання |
+
+Вільні 12 с за хід — `{room.freeDecisionSec}` у тексті «Як грати». EN-назва «Запасу» — **Spare time**, не "Time bank": банк часу — лише частина «Запасу» (R8-4 L3). ✎ v1.1
+
+Повні назви UA для глосарію й a11y: Чутки → «Чутки з базару» / Market Rumours; Пляшка → «Пляшка з запискою» / Message in a Bottle (нейтральний скін §2).
+
+## 3. Ledger: 16 понять (D62, D63, D117)
+
+Підказка з'являється при першій появі поняття в будь-якій партії, лише після дії, не більше однієї за хід, бюджет 5 с (D16, D154). Поняття засвоєне, коли дію виконано раз або підказку показано двічі (D62); колонка «Засвоєно» каже, що саме рахується. Ledger один на акаунт і зливається з гостьовим (D165). Підказки з кнопкою дії діють у будь-якій партії до засвоєння, у «Першій грі» обов'язкові (D117). Для рішень з таймером (L01, L02, L09) текст стоїть на самій картці при першій появі, а не рядком після дії (D61; L01 додано у v1.1, R8-4 L8).
+
+| id | Поняття | Тригер (перша поява) | Підказка UK (≤60) | Hint EN | Кнопка дії | Засвоєно |
+| --- | --- | --- | --- | --- | --- | --- |
+| L01 | Купівля | Перша картка купівлі (текст на картці) ✎ v1.1 | Купи, і рента з інших піде тобі | Buy it and others pay you rent | — | 1 купівля |
+| L02 | Аукціон | Перший аукціон (текст на картці) | Став більше або пасуй: пас остаточний | Bid higher or pass: passing is final | — | 1 ставка |
+| L03 | Рента | Перша рента, сплачена або отримана | Платнику: Плати ренту, коли стаєш на чужий об'єкт · Отримувачу: Отримуй ренту, коли стають на твій об'єкт ✎ v1.1 | Payer: Pay rent when you land on another's property · Receiver: Collect rent when others land on your property | — | 2 покази |
+| L04 | Група | Маєш 2 з 3, третій у когось іншого | Збери групу: рента ×{rules.groupRentMult} і можна будувати | Complete the set: rent ×{rules.groupRentMult}, then build | «Запропонувати: {nick} · {amount}» або «Запропонувати: {nick} · обмін» → готова чернетка (D245) ✎ v1.1 | 1 повна група |
+| L05 | Обмін | Перша вхідна пропозиція або перший тап «Обмін» | Міняйся: до 1 власності з кожного боку плюс гроші ✎ v1.1 | Trade: up to one holding each way, plus cash | — | 1 обмін |
+| L06 | Будівництво | Перша повна група | Будуй рівні: рента зросте до ×{rules.levelRentMult3} | Build levels: rent grows up to ×{rules.levelRentMult3} | «Будувати» → заповнений кошик | 1 рівень |
+| L07 | Рівень за коло | «+» недоступний через межу D56 | Чекай {n, plural, one {# хід} few {# ходи} many {# ходів} other {# ходу}}: 1 рівень за коло | Wait {n, plural, one {# turn} other {# turns}}: one level per round | — | 2 покази |
+| L08 | Застава | Бракує готівки на купівлю чи рівень (поза боргом) | Застав об'єкт, щоб отримати {amount} | Mortgage a property to raise {amount} | «Моє майно» | 1 застава |
+| L09 | Борг | Перша фаза боргу (текст на картці) | Збери суму: застав, продай рівні або міняйся | Raise it: mortgage, sell levels or trade | — | 1 закритий борг |
+| L10 | Затримка | Перше утримання на `term.jail` | Вийди дублем, штрафом {rules.jailFine} або карткою-пропуском | Leave with a double, a {rules.jailFine} fine or a pass | — | 1 вихід |
+| L11 | Ярмарок | Перша зупинка на `term.fair` з повною групою | Купи рівень −{rules.fairDiscount} до кінця ходу | Buy a level at −{rules.fairDiscount} this turn | «Будувати» → кошик зі знижкою | 1 купівля або 2 покази |
+| L12 | Інфраструктура | Перша купівля інфраструктури | Збирай інфраструктуру: що більше, то вища рента | Collect infrastructure: more means higher rent | — | 2 покази |
+| L13 | Подія острова | Перша подія острова | Глянь бейдж у центрі: подія діє на всіх | Check the centre badge: it affects everyone | — | 2 покази |
+| L14 | Роль | Перше спрацювання своєї ролі | Шаблон за роллю, таблиця нижче ✎ v1.1 | Per-role template, table below | — | 2 покази |
+| L15 | Останній раунд | Перший «Останній раунд» | Рахуй капітал: обміни закриті, місця за ним | Count your net worth: trades closed, places follow it ✎ v1.1 | — | 1 показ |
+| L16 | Запас | «Запас» уперше почав витрачатися | Вирішуй швидше: зараз іде твій «Запас» | Decide faster: your spare time is running ✎ v1.1 | — | 2 покази |
+
+**L14 за роллю** (R8-4 M7) ✎ v1.1. Без дієслова з родом: назва ролі стоїть як підмет перед двокрапкою; «+» лише для отриманих грошей, для знижок «−». Персонаж скіна в підказці не з'являється (D216).
+
+| RoleId | Тригер | Підказка UK (≤60) | Hint EN |
+| --- | --- | --- | --- |
+| builder | Перший рівень зі знижкою ролі | Глянь: {role.name} · рівень дешевший на {amount} | Look: {role.name} · level {amount} cheaper |
+| negotiator | Перша пропозиція одразу після відхилення | Глянь: {role.name} · пропонуй без паузи | Look: {role.name} · offer again without waiting |
+| auctioneer | Перший виграний аукціон зі знижкою ролі | Глянь: {role.name} · аукціон дешевший на {amount} | Look: {role.name} · auction {amount} cheaper |
+| logist | Перша рента інфраструктури з бонусом | Глянь: {role.name} · рента інфраструктури +{amount} | Look: {role.name} · infrastructure rent +{amount} |
+| financier | Перша застава або викуп з бонусом ролі | Глянь: {role.name} · застава дала ще +{amount} | Look: {role.name} · mortgage paid +{amount} extra |
+| traveler | Перший бонус «Старту» з бонусом ролі | Глянь: {role.name} · {cell.0} дав ще +{amount} | Look: {role.name} · {cell.0} paid +{amount} extra |
+
+Для фінансиста, якщо першою сталася викупна дія: «Глянь: {role.name} · викуп без +{amount}» / "Look: {role.name} · redeemed with no {amount} fee". «{cell.0} дав» — рід дієслова за назвою «Старту» в скіні: укр «Роздоріжжя дало», нейтр. «Причал дав»; тому скін дає готовий рядок `role.traveler.hint` (UK), а EN шаблон спільний. 🔵
+
+- `{nick}` не відмінюється (D172), тому формат кнопки «Запропонувати: Борис · 120», а не «Борису 120» з прикладу D63. 🔵
+- **Сума кнопки L04** (D245, R8-4 H2) ✎ v1.1. Адресат-людина: `{amount}` = номінал потрібного об'єкта. Адресат-бот: `{amount}` = мінімальна сума, яку прийме політика саме цього бота (легкий від новачка 1,2× номіналу, середній 1,45×), завжди не більше стелі ціни. Бот, що за політикою не продає за гроші (дуель D96), отримує кнопку «Запропонувати: {nick} · обмін» / "Offer: {nick} · swap": чернетка «об'єкт на об'єкт» з найдешевшим об'єктом гравця без рівнів, який бот прийме. Якщо бот не прийме жодного варіанта, кнопки немає, лишається лише підказка. Суму і чернетку рахує кімната (модуль бота), не текст. Гравець може змінити чернетку, перевірка 67% діє як завжди.
+- `{amount}` у L08 = 50% номіналу найдешевшого незаставленого об'єкта без рівнів (той, що підсвічено в «Моєму майні»). 🔵
+- **Метрика ініціації** (spec §13, «менше 50% — налаштовуємо бота») ✎ v1.1: частка показаних кнопок L04 і L06, які гравець натиснув (`hint_shown` / `hint_action`), і для L04 — частка прийнятих обмінів серед надісланих з кнопки (`trade_result` з `source = hint_L04`, розділ 10).
+
+## 4. Онбординг
+
+Порядок і умови показу — UX spec v2 §6.1 і §6.2; тут лише тексти. `{seat}` = назва місця бота, `{place}` / `{players}` = місце за капіталом і кількість гравців.
+
+**Звідки `{limit}`** (R8-4 M14) ✎ v1.1. У партії і в кімнаті очікування — `RoomSettings.matchLimitMin` цієї кімнати (з «Навчальним темпом» 20 або 25). Поза партією («Мета» перед «Першою грою», «3 відмінності», «Нагадаємо», глосарій) — значення, яке гравець отримає далі: у «Першій грі» 20, інакше ліміт за замовчуванням нової кімнати (`room.defaultLimitMin`, зараз 40). Цифрою хвилини в рядку не пишемо.
+
+### 4.1 Перший запуск
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `onb.lang.title` | Мова гри | Game language |
+| `onb.age.title` | Місяць і рік народження | Month and year of birth |
+| `onb.age.blocked` | Гра для 13+. Спробувати знову можна після {date} | This game is for ages 13+. You can try again after {date} |
+| `onb.nick.title` | Як тебе звати в грі? | What should we call you? |
+| `onb.nick.reroll` | Інший | Another |
+| `onb.nick.login` | Вже маєш акаунт? Увійти | Already have an account? Sign in |
+| `onb.fork.q` | Є досвід у настільних іграх про купівлю вулиць? | Played property-trading board games before? |
+| `onb.fork.yes` | Так, покажи різницю | Yes, show me what's different |
+| `onb.fork.no` | Ні, навчи мене | No, teach me |
+| `onb.first.cta` | Зіграти першу гру | Play your first game |
+| `onb.first.skip` | Пропустити | Skip |
+| `onb.first.role` | Твоя роль: Будівельник. Рівні для тебе на {rules.builderDiscount} дешевші | Your role: Builder. Levels cost you {rules.builderDiscount} less |
+
+Заголовок віку без питання з родом («Коли ти народився?» не вживаємо). 🔵
+
+### 4.2 Картка «Мета» (перед першим кидком першої гри)
+
+**Мета** / **Your goal**
+
+UK: Купуй об'єкти, збирай групи й будуй рівні. Коли годинник дійде до {limit} хв, переможе найбільший капітал. Хто лишиться єдиним гравцем, перемагає раніше.
+
+EN: Buy properties, complete sets and build levels. When the clock reaches {limit} min, the highest net worth wins. Be the last player standing to win early.
+
+Кнопка: «Кинути» / "Roll".
+
+### 4.3 Чотири картки правил у кімнаті очікування
+
+Кнопки на кожній: «Назад» / «Далі», на останній «Готово» (Back / Next / Done).
+
+| № | UK | EN |
+| --- | --- | --- |
+| 1. Мета | **Мета.** Партія йде {limit} хв за годинником. Перемагає найбільший капітал: готівка плюс майно. | **Goal.** The game runs {limit} min on the clock. Highest net worth wins: cash plus property. |
+| 2. Група | **Група.** Збери всі 3 об'єкти одного кольору: рента подвоїться, і можна будувати до 3 рівнів. | **Sets.** Own all 3 properties of a colour: rent doubles and you can build up to 3 levels. |
+| 3. Аукціон | **Аукціон.** Не купуєш за номінал — торгуються всі, від половини ціни. Пас остаточний. | **Auction.** Don't buy at full price and everyone bids, from half the price. Passing is final. |
+| 4. Обмін | **Обмін.** Пропонуй будь-кому і будь-коли: не більше 1 власності з кожного боку плюс гроші. Угода має бути чесною для обох. ✎ v1.1 | **Trade.** Offer anyone, any time: at most one holding each way, plus cash. The deal must be fair to both. |
+
+### 4.4 Екран «3 відмінності» (для тих, хто знає подібні ігри)
+
+**Що тут інакше** / **What's different here**
+
+1. **Гра на час.** {limit} хв за годинником, потім «Останній раунд»; перемагає капітал, а не лише банкрутство суперників. / **Timed games.** {limit} min on the clock, then a final round; net worth wins, not only bankrupting everyone.
+2. **Будуєш вільно, але по рівню.** До 3 рівнів на об'єкт без рівномірності по групі, проте не більше 1 рівня на об'єкт за коло. / **Build freely, one level at a time.** Up to 3 levels per property with no even-building rule, but one level per property per round.
+3. **Чесні обміни.** Кожна сторона отримує ≥{rules.tradeMinShare} вартості, не більше 1 власності з кожного боку. / **Fair trades.** Each side gets ≥{rules.tradeMinShare} of the value, at most one holding each way. ✎ v1.1
+
+Підпис: «А ще ролі й події острова — побачиш у грі.» / "Plus roles and island events: you'll see them in play." Кнопка «Грати» / "Play".
+
+### 4.5 «Нагадаємо» (після ≥14 днів без гри, D67)
+
+| № | UK | EN |
+| --- | --- | --- |
+| 1 | **Час і мета.** Партія триває {limit} хв за годинником, далі «Останній раунд». Перемагає капітал. | **Time and goal.** A game runs {limit} min on the clock, then a final round. Net worth wins. |
+| 2 | **Групи й рівні.** Повна група подвоює ренту. Рівень на об'єкт — раз за коло. | **Sets and levels.** A full set doubles rent. One level per property per round. |
+| 3 | **Обміни й аукціони.** Не купуєш — аукціон для всіх. Обмін: не більше 1 власності з кожного боку. ✎ v1.1 | **Trades and auctions.** Don't buy and it goes to auction. Trades: at most one holding each way. |
+
+Кнопки: «Далі» / «Пропустити» (Next / Skip).
+
+### 4.6 «Твоя ситуація» (друг заходить посеред партії, D19, D65)
+
+| № | UK | EN |
+| --- | --- | --- |
+| 1 | **Ти граєш за {seat}.** Роль: {role.name}. Готівка {cash}, {n, plural, one {# об'єкт} few {# об'єкти} many {# об'єктів} other {# об'єкта}}. | **You're playing as {seat}.** Role: {role.name}. Cash {cash}, {n, plural, one {# property} other {# properties}}. |
+| 2 | **Твоє майно.** Найближча група: {group.name}, {k} з 3. Наступні 2 ходи таймер у тебе подвійний. | **Your property.** Closest set: {group.name}, {k} of 3. Your timer is doubled for the next 2 turns. |
+| 3 | **Де партія.** Раунд {round}, годинник {clock} з {limit}:00. Місце {place} з {players}. | **Where things stand.** Round {round}, clock {clock} of {limit}:00. Place {place} of {players}. |
+
+Якщо повної групи немає й жодної «2 з 3», рядок 2: «Повних груп поки немає» / "No full sets yet".
+
+### 4.7 «Чому так сталося» (банкрутство в першій грі, D68)
+
+Текст збирається з журналу партії, три рядки.
+
+1. «Найбільший платіж: {amount}, рента · {cell} (власник: {nick}).» / "Biggest payment: {amount}, rent on {cell} (owner: {nick})." ✎ v1.1: без «на {cell}» (M6)
+2. «Готівки було {cash}, а під заставу лишалося {assets}.» / "You had {cash} in cash and {assets} left to mortgage."
+3. Порада за причиною (одна):
+    - без повної групи: «Наступного разу збери групу: рента ×{rules.groupRentMult}.» / "Next time, complete a set: rent ×{rules.groupRentMult}."
+    - готівки менше за найбільшу ренту на полі: «Тримай готівку на одну велику ренту.» / "Keep enough cash for one big rent."
+    - інакше: «Обмін рятує: пропонуй, поки є що міняти.» / "Trading saves games: offer while you still can."
+
+Кнопки: «Нова гра» (головна), «Зіграти з друзями» (Play again / Play with friends).
+
+### 4.8 «Що нового» (D67)
+
+Картка в хабі після зміни правил з останнього входу: заголовок «Що нового» / "What's new", до 3 пунктів по одному реченню, кнопка «Зрозуміло» / "Got it". Приклад формату: «Ярмарок: знижка тепер діє на 1 рівень.» Тексти пишемо до кожного релізу; у MVP картка порожня і не показується.
+
+### 4.9 Банери і плашки (≤40 символів)
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.banner.lastRound` | Останній раунд · обміни закриті | Final round · trades closed |
+| `ui.banner.lastRoundMore` | Ще один останній раунд | One more final round |
+| `ui.banner.reconnecting` | Відновлюємо зв'язок… | Reconnecting… |
+| `ui.banner.serverRestore` | Сервер оновлюється, годинник стоїть | Server updating, clock paused |
+| `ui.banner.botPlays` | Бот грає за тебе · Я тут | A bot is playing for you · I'm back |
+| `ui.banner.calmTempo` | Спокійний темп: усі таймери ×2 | Relaxed pace: all timers ×2 |
+| `ui.banner.learnTempo` | Увімкнено Навчальний темп | Learning pace is on |
+| `ui.banner.bankLow` | «Запас» спливає: далі {sec} с на хід ✎ v1.1 | Spare time low: {sec} s per turn next |
+| `ui.banner.spareOut` | «Запас» скінчився: {sec} с на хід | Spare time gone: {sec} s this turn |
+| `ui.banner.emergency` | Партія затяглася · {sec} с на хід ✎ v1.2 | Running long · {sec} s a turn |
+| `ui.chip.doubles` | Дублів поспіль: {n} | Doubles in a row: {n} |
+
+Повний текст плашки «Останній раунд: обміни закриті, будувати вже невигідно» (D68) відкривається тапом. У «Плані» і скрінрідері читається повний текст.
+
+`{sec}` у `bankLow` і `spareOut` = 12 або 24 з кімнати (D219: на весь хід, не на крок). `ui.banner.emergency` — системна дія SYS_EMERGENCY_TIME (D220), показується всім до кінця партії; у мить спрацювання — тост `ui.toast.emergency` (розділ 4.12). Після межі `{sec}` у `spareOut` = 12 і в темпах (D250). ✎ v1.2 `ui.chip.doubles` — чіп біля кубиків з n = 1 або 2; на третьому дублі замість нього тост `ui.toast.threeDoubles` (розділ 4.12). ✎ v1.1
+
+### 4.10 Ролі: опис простими словами з прикладом у грошах (spec §9, D9) ✎ v1.1
+
+Картка вибору ролі показує назву, персонажа скіна (розділ 5.5), рядок опису і приклад. Читається за 10–20 с вибору, тож опис ≤90 символів, приклад ≤60. Числа з ядра й кімнати (розділ 6); у прикладі — значення spec v8. Ключі `role.*.desc`, `role.*.example`, власник UX (розділ 9.1).
+
+| RoleId | Назва UK / EN | Опис UK | Приклад UK | Description EN | Example EN |
+| --- | --- | --- | --- | --- | --- |
+| builder | Будівельник / Builder | Рівні тобі дешевші на {rules.builderDiscount}. | Рівень за 120 коштує тобі 102. | Levels cost you {rules.builderDiscount} less. | A 120 level costs you 102. |
+| negotiator | Переговник / Negotiator | До {rules.negotiatorTradesPerPair} обмінів з кожним, без паузи між пропозиціями, пропозиція живе {rules.negotiatorOfferSec} с. | Відмовили — одразу пропонуй інше. | Up to {rules.negotiatorTradesPerPair} trades with each player, no wait between offers, offers last {rules.negotiatorOfferSec} s. | Turned down? Offer again straight away. |
+| auctioneer | Аукціоніст / Auctioneer | Виграні аукціони дешевші на {rules.auctioneerDiscount}; бачиш, хто ще не спасував. | Ставка 200 — платиш 180. | Auctions you win cost {rules.auctioneerDiscount} less; you see who hasn't passed. | Bid 200, pay 180. |
+| logist | Логіст / Logistician | Рента твоєї інфраструктури +{rules.logistInfraBonus}. | Рента 60 стає 75. | Your infrastructure rent +{rules.logistInfraBonus}. | Rent 60 becomes 75. |
+| financier | Фінансист / Financier | Застава дає {rules.financierMortgagePct} номіналу, викуп без доплати. | Об'єкт за 190: застава 114, викуп 114. | Mortgages pay {rules.financierMortgagePct} of the price; redeem with no fee. | A 190 property: mortgage 114, redeem 114. |
+| traveler | Мандрівник / Traveller | Кожен прохід чи зупинка на {cell.0} дає ще +{amount}. | На 40 хв: +240 стає +270. | Each pass or stop on {cell.0} pays +{amount} more. | In a 40-min game: +240 becomes +270. |
+
+Приклади рахує ядро з поточних чисел (`role.*.example` має плейсхолдери, як опис); тут показано готовий вигляд. Мандрівник: `{amount}` = min(30, ліміт), тож приклад залежить від `{limit}`. «на {cell.0}»: виняток з правила називного неможливий, тому в укр-скіні скін дає готовий рядок `role.traveler.desc` («Кожен прохід чи зупинка на Роздоріжжі…»), у нейтральному «…на Причалі…». 🔵
+
+**Позначка «Проста»** (Р6-К7): бейдж на картці ролі Будівельника, Логіста, Мандрівника, коли в кімнаті є новачок: «Проста» / "Simple", підказка під бейджем «Працює сама, без рішень» / "Works on its own, no decisions". Заголовок вибору: «Обери роль · {sec} с» / "Pick a role · {sec} s". Тост після тайм-ауту вибору: «Роль обрано випадково: {role.name}» / "Role picked at random: {role.name}". 🔵
+
+### 4.11 Швидкі фрази (spec §12: лише фрази й емодзі, 13+) ✎ v1.1
+
+Набір однаковий для всіх скінів, перекладається за локаллю одержувача: сервер надсилає id фрази, не текст. Жодна фраза не має роду, ніку, числа чи вільного тексту. Не більше 1 реакції на 2 с (D39).
+
+| id | UK | EN |
+| --- | --- | --- |
+| qp.hi | Привіт! | Hi! |
+| qp.gg | Гарна гра! | Good game! |
+| qp.nice | Гарний хід! | Nice move! |
+| qp.wow | Оце так! | Wow! |
+| qp.thanks | Дякую! | Thanks! |
+| qp.sorry | Вибач! | Sorry! |
+| qp.think | Хвилинку, думаю | One moment, thinking |
+| qp.deal | Давай домовимося? | Shall we make a deal? |
+| qp.no | Ні, дякую | No, thanks |
+| qp.luck | Удачі! | Good luck! |
+| qp.rematch | Ще партію? | Another game? |
+| qp.brb | Зараз повернуся | Back in a moment |
+
+Глядач після банкрутства має той самий набір (spec §10). 🔵
+
+### 4.12 Тости тайм-ауту і системних дій ✎ v1.1
+
+Тост ≤40 символів, 3 с, без звинувачення («ти не встиг» не пишемо). Гравцю, за якого спрацювало, і всім іншим — різні рядки; іншим лише там, де дія змінює їхню гру.
+
+| Ключ | Коли | Тобі UK | Тобі EN | Іншим UK | Others EN |
+| --- | --- | --- | --- | --- | --- |
+| `ui.toast.timeout.roll` | Тайм-аут до кидка | Час вийшов: кубики кинуто | Time's up: dice rolled | — | — |
+| `ui.toast.timeout.buy` | Тайм-аут на картці купівлі | Час вийшов: {cell} на аукціоні | Time's up: {cell} to auction | Аукціон: {cell} | Auction: {cell} |
+| `ui.toast.timeout.card` | Тайм-аут на картці з вибором | Час вийшов: обрано «{option}» | Time's up: "{option}" chosen | — | — |
+| `ui.toast.timeout.jail` | Тайм-аут на «Затримці» | Час вийшов: кидок на дубль | Time's up: rolling for a double | — | — |
+| `ui.toast.timeout.end` | Тайм-аут після дії (не рахується) | Хід завершено | Turn ended | — | — |
+| `ui.toast.timeout.debt` | Тайм-аут боргу | Борг закрито автоматично | Debt settled automatically | Борг закрито: {nick} | Debt settled: {nick} |
+| `ui.toast.timeout.auction` | Аукціон закрито за часом | Аукціон закрито | Auction closed | Аукціон закрито | Auction closed |
+| `ui.toast.timeout.offer` | Пропозиція обміну сплила | Пропозиція сплила: {nick} | Offer expired: {nick} | — | — |
+| `ui.toast.botTakeover` | Бот-підміна після 2 тайм-аутів ходу | Бот грає за тебе · Я тут | A bot is playing for you · I'm back | Бот-підміна: {nick} | Bot stand-in: {nick} |
+| `ui.toast.emergency` ✎ v1.2 | Аварійна межа 2,5 × ліміт (SYS_EMERGENCY_TIME, D220, D250) | Партія затяглася: {sec} с на хід | Game running long: {sec} s a turn | Партія затяглася: {sec} с на хід | Game running long: {sec} s a turn |
+| `ui.toast.threeDoubles` | Третій дубль поспіль | Три дублі: {term.jail} | Three doubles: {term.jail} | Три дублі: {nick} · {term.jail} | Three doubles: {nick} · {term.jail} |
+
+`{option}` = підпис варіанта тайм-ауту з картки (`card.N.opt1` або `opt2`, spec §8). «Хід завершено» після дії не є тайм-аутом ходу (D114), тому без «Час вийшов». Іншим «Бот-підміна: {nick}», а не «Бот грає за {nick}», бо нік не відмінюється. Тост аварійної межі однаковий для всіх, бо стосується всіх; «12» тут = `{sec}` з ядра, після межі завжди 12 (D250), тож у рядку стоїть плейсхолдер `{sec}`, а не цифра. Слово «вимкнено» не пишемо, бо «Запас» не вимикається гравцем, і не пишемо «кінець», бо межа партію не закінчує. 🔵
+
+### 4.13 Темпи і чесна обіцянка тривалості (D254) ✎ v1.2
+
+Годинник партії рахує не весь реальний час (spec §3), тож «{limit} хв» на екрані — це не тривалість вечора. Обіцянку в реальних хвилинах показуємо там, де обирають темп і ліміт: налаштування кімнати (хост), кімната очікування, пропозиція «Навчального темпу» новачку. Цифр у рядку немає: `{room.realMin}` рахує клієнт (розділ 6.2). Обіцянка spec §1: близько години на 40 хв ліміту; у темпах до 2,5 ×.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.tempo.normal.name` | Звичайний темп | Normal pace |
+| `ui.tempo.normal.desc` | {limit} хв за годинником · близько {room.realMin} хв гри | {limit} min on the clock · about {room.realMin} min of play |
+| `ui.tempo.learn.name` | Навчальний темп | Learning pace |
+| `ui.tempo.learn.desc` | Більше часу на хід · близько {room.realMin} хв гри | More time per turn · about {room.realMin} min of play |
+| `ui.tempo.calm.name` | Спокійний темп | Relaxed pace |
+| `ui.tempo.calm.desc` | Усі таймери ×2 · близько {room.realMin} хв гри | All timers ×2 · about {room.realMin} min of play |
+| `ui.tempo.notimers.desc` | Без таймерів · гра триває, скільки треба | No timers · the game takes as long as it takes |
+| `ui.tempo.realNote` | Годинник не рахує довгих роздумів, тому гра довша за ліміт | The clock skips long thinking, so play runs past the limit |
+
+Приклади для стандартних налаштувань (D254, сим R9-1): звичайний темп, 40 хв — «близько 60 хв гри» (стіл 20–30 с: 54–66 хв); «Навчальний», 20 хв — «близько 50 хв гри» (стіл 45 с: 47–51 хв, макс 53); «Спокійний», 40 хв — «близько 90 хв гри» (89–96 хв, макс 99). Слово «близько» обов'язкове: межу не обіцяємо, бо аварійна межа 2,5 × партію не закінчує (D220), а найдовші партії в симі 2,7–2,9 ×. Для «Навчального темпу» обіцяємо саме реальні хвилини, бо новачок інакше прочитає «20 хв» як тривалість і піде на 20-й хвилині. 🔵
+
+## 5. Дані укр-скіна «Україна»
+
+Чинні назви — spec v8 §15 (робочі, рішення Pasha 15.12); перевірка 18 назв у базах УКРНОІВІ і ЄДР ще попереду (D95), тож при перейменуванні міняємо лише рядки цієї таблиці. Тон: гумор, побут, традиції, без воєнної тематики.
+
+### 5.1 Гроші
+
+Назви валюти немає (`currency: none` у маніфесті, D198; рішення Р4). Сума показується числом за локаллю з нейтральним значком монети: без ₴, без літер і без слова «гривня». ICU-рядки сум не мають одиниць: «+{amount}», «Рента: {amount}». 🔵
+
+### 5.2 Усі 32 клітинки
+
+Коротка назва ≤14 символів стоїть на клітинці, у банерах і тостах; повна — у картці клітинки, глосарії й «Плані» (D172). Позиції інфраструктури взято в порядку списку spec §15. 🔵
+
+| # | Тип | UK повна | UK коротка | EN full | EN short |
+| --- | --- | --- | --- | --- | --- |
+| 0 | Старт | Роздоріжжя | Роздоріжжя | Crossroads | Crossroads |
+| 1 | A1 | Яблуневий хутір | Хутір ✎ v1.1 | Apple Homestead | Apple Farm |
+| 2 | Подія | Чутки з базару | Чутки | Market Rumours | Rumours |
+| 3 | A2 | Цукрова лавка | Цукрова лавка | Sugar Shop | Sugar Shop |
+| 4 | A3 | Фонтанна набережна | Набережна | Fountain Embankment | Fountain Quay |
+| 5 | Інфра 1 | Залізниця | Залізниця | Railway | Railway |
+| 6 | Податок | Комуналка | Комуналка | Household Bills | Bills |
+| 7 | Подія | Чутки з базару | Чутки | Market Rumours | Rumours |
+| 8 | Затримка | Карантин документів | Карантин | Red Tape Hold | Red Tape |
+| 9 | B1 | Кав'ярня «Під брамою» | Під брамою | Gateway Café | Gateway Café |
+| 10 | B2 | Шоколадна кам'яниця | Шоколадня | Chocolate House | Chocolatier |
+| 11 | B3 | Карпатська сироварня | Сироварня | Carpathian Creamery | Creamery |
+| 12 | Інфра 2 | Морський порт | Морський порт | Seaport | Seaport |
+| 13 | C1 | Медоварня «Бортник» | Медоварня | Wild Hive Meadery | Meadery |
+| 14 | C2 | Поліський льон | Поліський льон | Polissia Linen | Polissia Linen |
+| 15 | C3 | Дубова артіль | Дубова артіль | Oak Guild | Oak Guild |
+| 16 | Ярмарок | Ярмарок | Ярмарок | Fair | Fair |
+| 17 | D1 | Слобідська друкарня | Друкарня | Sloboda Press | Sloboda Press |
+| 18 | Подія | Чутки з базару | Чутки | Market Rumours | Rumours |
+| 19 | D2 | Сталевий плуг | Сталевий плуг | Steel Plough | Steel Plough |
+| 20 | D3 | Код-слобода | Код-слобода | Code Sloboda | Code Sloboda |
+| 21 | Інфра 3 | Енергомережа | Енергомережа | Power Grid | Power Grid |
+| 22 | Податок | Плата за вивіску | За вивіску | Signboard Fee | Signboard Fee |
+| 23 | Подія | Чутки з базару | Чутки | Market Rumours | Rumours |
+| 24 | Відправка | Виклик до податкової | До податкової | Tax Office Summons | Tax Summons |
+| 25 | E1 | Рибальня «Шаланда» | Шаланда | Fishing Boat Diner ✎ v1.1 | Fish Diner |
+| 26 | E2 | Винарня «Лиман» | Винарня Лиман | Estuary Winery | Estuary Winery |
+| 27 | E3 | Яхт-клуб «Маяк» | Яхт-клуб | Beacon Yacht Club | Yacht Club |
+| 28 | Інфра 4 | Зв'язок | Зв'язок | Telecom | Telecom |
+| 29 | F1 | Біолаб на Подолі | Біолаб | Podil Biolab | Podil Biolab |
+| 30 | F2 | Фінтех «Каштан» | Фінтех Каштан | Chestnut Fintech | Chestnut Pay |
+| 31 | F3 | Вежа над Дніпром | Дніпрова вежа | Dnipro Tower | Dnipro Tower |
+
+Назви компаній перекладено за змістом, топоніми транслітеровано (Р4-К5). У v1.1: коротка назва клітинки 1 «Хутір» замість «Яблуневий двір», щоб не розходитися з повною (R8-4 L5); EN клітинки 25 за змістом (шаланда — рибальський човен), а не транслітерацією (L4). 🔵 Колода подій: «Чутки» / "Rumours". Картка-пропуск «Затримки» (#14): «Довідка» / "Clearance Slip". На «Карантині» не вживаємо «просто на екскурсії» і подібного (spec §15).
+
+### 5.3 Групи
+
+| Група | UK | EN | Місто (бейдж ≤14) |
+| --- | --- | --- | --- |
+| A | Поділля | Podillia | Вінниця / Vinnytsia |
+| B | Галичина | Halychyna | Львів / Lviv |
+| C | Полісся | Polissia | Чернігів / Chernihiv |
+| D | Слобожанщина | Slobozhanshchyna | Харків / Kharkiv |
+| E | Причорномор'я | Black Sea Coast | Одеса / Odesa |
+| F | Наддніпрянщина | Dnipro Uplands | Київ / Kyiv |
+
+Назви груп не стоять на клітинці, тож межа 14 символів для них не діє (як у нейтральному скіні). Для E і F EN дає зміст замість довгої транслітерації. 🔵
+
+### 5.4 Стадії об'єкта (D204)
+
+Обидва скіни: 1 — Оновлення / Refresh, 2 — Розквіт / In Bloom, 3 — Перлина острова / Island Gem. Позначка третьої стадії — зірка над будівлею, не прапорець (D170). Рядок «Флагман з прапорцем» у нейтральному скіні §4 замінюється цим.
+
+### 5.5 Персонажі ролей
+
+Персонаж з'являється на картці вибору ролі й у першому тості; тост при кожному спрацюванні називає роль, а не персонажа: «Логіст: +12» (D216).
+
+| RoleId | UK: персонаж · репліка | EN: character · line |
+| --- | --- | --- |
+| builder | Степан, муляр · «Ще цеглинка — і стоїть!» | Stepan the Mason · "One more brick and it stands!" |
+| negotiator | Оксана, крамарка · «Ну що, по руках?» | Oksana the Shopkeeper · "Shall we shake on it?" |
+| auctioneer | Мирон, ведучий торгів · «Хто дасть більше?» | Myron the Auctioneer · "Any advance on that?" |
+| logist | Василь, далекобійник · «Доставлено вчасно!» | Vasyl the Lorry Driver · "Delivered on time!" ✎ v1.1 |
+| financier | Ірина, бухгалтерка · «Дебет з кредитом зійшлися.» | Iryna the Bookkeeper · "The books balance." |
+| traveler | Марко, провідник · «Наступна зупинка — {cell.0}!» | Marko the Conductor · "Next stop: {cell.0}!" |
+
+### 5.6 Колода «Чутки»: тексти UK і EN ✎ v1.1
+
+**Одне джерело** (D246, R8-4 M4). UK-текст картки = рядок «Текст» таблиці design/event-deck.md (v7.1) дослівно; тут його не переписуємо. Цей розділ дає те, чого в колоді немає: назву, EN, варіанти, бейдж. Якщо текст треба змінити, змінюємо event-deck і переносимо сюди; CI порівнює `card.N.text` маніфесту з event-deck. Тексти v1 (#1 «Борщ», #14 «помилка в протоколі») прибрано: #14 саме той, що D216 велів переписати.
+
+**Будова картки.** Назва (`card.N.title`, скін) · текст (`card.N.text`, скін) · рядок ефекту (`ui.card.*`, UX, числа з ядра, розділ 6) · варіанти (`card.N.opt1`, `opt2`, скін) · бейдж тривалої дії (`card.N.badge`, скін). Числа й назви клітинок стоять лише в рядку ефекту й варіантах; текст картки чисел не має. Перший варіант лівіше; варіант тайм-ауту UX позначає підписом «За замовчуванням» / "Default".
+
+| id | UK: назва · текст · ефект · варіанти | EN: title · text · effect · options |
+| --- | --- | --- |
+| 1 | **Путівник.** Твій кіоск потрапив у міський путівник. · +{amount} | **Guidebook.** Your kiosk made it into the city guidebook. · +{amount} |
+| 2 | **Вареники.** Бабуся передала вареники і трохи грошей. · «Взяти {amount}» / «Тягнути ще картку» | **Varenyky.** Gran sent dumplings and a little cash. · "Take {amount}" / "Draw another card" |
+| 3 | **Велосипед.** Старий велосипед знайшов покупця на барахолці. · +{amount} | **Old Bike.** Your old bike found a buyer at the flea market. · +{amount} |
+| 4 | **Драбина.** Сусід позичив драбину і не повернув. · −{amount} | **Ladder.** A neighbour borrowed your ladder and never brought it back. · −{amount} |
+| 5 | **Паркування.** Штраф за паркування біля ринку. · «Сплатити {amount}» / «Пропустити хід» | **Parking.** A parking ticket by the market. · "Pay {amount}" / "Skip a turn" |
+| 6 | **Ремонт.** Ремонт пішов не за планом. · −{amount} | **Renovation.** The renovation went off plan. · −{amount} |
+| 7 | **Торги на площі.** Гукни покупців! · Стеля {amount} · бонус банку {rules.squareBonusPct} · «Виставити власність» / «Не зараз» | **Square Auction.** Call the buyers! · Cap {amount} · bank bonus {rules.squareBonusPct} · "Auction a holding" / "Not now" |
+| 8 | **Сусідська толока.** Усі прийшли допомогти. · Наступне покращення −{rules.tolokaDiscount} · бейдж «Толока» | **Street Work Day.** Everyone came to help. · Next upgrade −{rules.tolokaDiscount} · badge "Work Day" |
+| 9 | **Пором.** Пором через затоку якраз відходить. · {n, plural, one {+# клітинка} few {+# клітинки} many {+# клітинок} other {+# клітинки}} | **Ferry.** The ferry across the bay is just leaving. · {n, plural, one {+# space} other {+# spaces}} |
+| 10 | **Тітка з Подолу.** Тітка з Подолу кличе в гості. · Рух: {cell} | **Auntie from Podil.** Auntie from Podil invites you over. · Move to: {cell} |
+| 11 | **Час додому.** Час додому. · «Додому: {cell}» / «Лишитися: +{amount}» | **Time to Go Home.** Time to head home. · "Home: {cell}" / "Stay: +{amount}" |
+| 12 | **Канцелярія.** Черга в канцелярії довша за вічність. · Пропускаєш наступний хід | **Paperwork.** The queue at the office is endless. · You skip your next turn |
+| 13 | **Попутка.** Попутка! Сусід підвезе. · Кубик сусіда: {n} · {n, plural, one {+# клітинка} few {+# клітинки} many {+# клітинок} other {+# клітинки}} | **A Lift.** A lift! A neighbour will drive you. · Neighbour's die: {n} · {n, plural, one {+# space} other {+# spaces}} |
+| 14 | **Юристка.** Сусідка-юристка оформила тобі довідку наперед. · «Зберегти: {term.pass}» / «Взяти {amount}» | **The Lawyer.** Your lawyer neighbour sorted your paperwork in advance. · "Keep: {term.pass}" / "Take {amount}" |
+| G1 | **Сезон відпусток.** Сезон відпусток: усі в дорозі. · Рента інфраструктури ×{rules.g1Mult} · бейдж «Відпустки» | **Holiday Season.** Holiday season: everyone's travelling. · Infrastructure rent ×{rules.g1Mult} · badge "Holidays" |
+| G2 | **Будівельний бум.** Будівельний бум. · Покращення −{rules.g2Discount} · бейдж «Бум» | **Building Boom.** A building boom. · Upgrades −{rules.g2Discount} · badge "Boom" |
+| G3 | **Нові тарифи.** Нові тарифи. · Кожен платить {rules.g3Pct} готівки, не більше {amount} | **New Tariffs.** New tariffs. · Everyone pays {rules.g3Pct} of cash, up to {amount} |
+| G4 | **Базарний день.** Базарний день. · Рента об'єктів ×{rules.g4Mult} · бейдж «Базар» | **Market Day.** Market day. · Property rent ×{rules.g4Mult} · badge "Market" |
+| G5 | **Санітарний день.** Санітарний день на ринку. · Рента об'єктів ×{rules.g5Mult} · бейдж «Прибирання» | **Cleaning Day.** Cleaning day at the market. · Property rent ×{rules.g5Mult} · badge "Cleaning" |
+| G6 | **День міста.** День міста. · Кожен отримує {amount} | **Town Day.** Town day. · Everyone gets {amount} |
+
+- Для #10 `{cell}` = клітинка 29, для #11 = клітинка 0, за id (D95). `{cell}` лише після двокрапки (M6): «Рух: {cell}», «Додому: {cell}».
+- **#13 без «кинь»** (D141, D215, R8-4 M5): гравець не кидає; запасний кубик з дії показується анімацією, `{n}` = його значення, і рядок ефекту з'являється після неї. Ключ `ui.card.extraDie`.
+- **#14** (M6): «Зберегти: {term.pass}» замість «Взяти {term.pass}», бо назва пропуску стоїть у називному. Номінал пропуску в підказці варіанта: «Можна продати в обміні за {rules.jailPassValue}» / "Worth {rules.jailPassValue} in a trade".
+- **#7** (L11): бонус банку і стелю показує рядок ефекту з ядра (`ui.card.squareAuction`), текст картки їх не пояснює. `{amount}` = стеля з engine, а не множник (L1).
+- Тривалі глобальні: під рядком ефекту `ui.card.lasting` «До кінця наступного раунду» / "Until the end of next round".
+- Коли назва й текст збігаються (G2, G3, G4, G6, #11), UX показує лише назву; текст лишається в маніфесті для скрінрідера й журналу.
+
+**Ключі рядка ефекту** (UX, `ui.card.*`): `gain` «+{amount}», `pay` «−{amount}», `shift` і `extraDie` (plural вище), `moveTo` «Рух: {cell}», `skip` «Пропускаєш наступний хід», `discount` «Наступне покращення −{pct}», `squareAuction`, `globalInfraMult`, `globalPropMult`, `globalUpgrade`, `globalPay`, `globalGet`, `lasting`. Однакові для обох скінів. 🔵
+
+## 6. Числа в текстах: плейсхолдери з ядра і кімнати (M16) ✎ v1.1
+
+Жоден рядок скіна чи UX не містить числа правила. Число правила приходить з `RulesetConfig` ядра як `{rules.*}`, число таймера чи ліміту — з налаштувань кімнати як `{room.*}` або `{limit}` (таймери не живуть у `RulesetConfig`, engine-draft §0, §5). Якщо правило зміниться, тексти не правимо. Значення нижче — spec v8 і engine-draft ✎ v8. 🔵
+
+**Формат** (R8-4 M3 в). Значення плейсхолдера — голе число, без «×» і «%». Знак дає рядок: множник пишемо «×{rules.groupRentMult}» (число за локаллю: «×1,25» / "×1.25"); частку — `{rules.fairDiscount, number, percent}` з 0.25 → «25%»; знижку — «−{rules.fairDiscount}». Тому «××2» більше неможливе. У таблицях документа для читабельності плейсхолдер скорочено до `{rules.fairDiscount}`.
+
+**Цифри «1» і «3» у правилах** («не більше 1 власності», «1 рівень за коло», «до 3 рівнів», «до 3 ходів») у маніфесті теж плейсхолдери: `{rules.maxHoldingsPerSide}`, `{rules.levelsPerRound}`, `{rules.maxLevels}`, `{rules.jailMaxTries}`; у документі показано значення.
+
+### 6.1 `rules.*` → поле engine (R8-4 M3 а, б)
+
+| Плейсхолдер | Значення v8 | Поле `RulesetConfig` (engine-draft §1) | Де вживається |
+| --- | --- | --- | --- |
+| `{rules.startCash}` | 1800 | `startCash` (+ `startCashStepPerSeat`) | «Як грати» |
+| `{rules.startBonus}` | 240 | `passStartBonus` | Глосарій 10, приклад Мандрівника |
+| `{rules.groupRentMult}` | 2 | `groupRentMultiplier` | Глосарій 2, L04, «Чому так сталося» |
+| `{rules.maxLevels}` | 3 | `levelRentMultipliers.length` | Глосарій 5, картка правил 2, «3 відмінності» |
+| `{rules.levelRentMult3}` | 24 | `levelRentMultipliers[2]` | Глосарій 5, L06 |
+| `{rules.levelsPerRound}` | 1 | `levelCooldownTurns = 'activeSeats'` (1 рівень на об'єкт за коло) | L07, «3 відмінності», «Нагадаємо» |
+| `{rules.mortgagePct}` | 0.5 | `mortgagePct` | Глосарій 6 |
+| `{rules.redeemFeePct}` | 0.1 | `redeemFeePctOfNominal` | Глосарій 6, екран отримання заставленого (D50) |
+| `{rules.upgradeSalePct}` | 0.5 | `upgradeSalePct` | Глосарій 18, екран боргу |
+| `{rules.auctionStartPct}` | 0.5 | `auction.minBidPctOfNominal` | Глосарій 7, картка правил 3 |
+| `{rules.taxFlat}`, `{rules.taxPct}` | 100, 0.1 | `tax.flat`, `tax.pctOfCash` | Глосарій 15 |
+| `{rules.jailFine}` | 40 | `jailFine` | Глосарій 11, L10, UX §6.6 |
+| `{rules.jailMaxTries}` | 3 | `jailMaxTurns` | Глосарій 11, UX «Спроба {n} з {rules.jailMaxTries}» |
+| `{rules.jailPassValue}` | 40 | `jailFine` (номінал пропуску = штраф, D34, D126) | Глосарій 18, підказка #14 |
+| `{rules.fairDiscount}` | 0.25 | `fairUpgradeDiscountPct` | Глосарій 12, L11, `{term.fair}` у UX |
+| `{rules.tradeMinShare}` | 0.67 | `trade.minReceivePctOfGiven` | Глосарій 9, «3 відмінності», «Обмін нерівний» |
+| `{rules.maxHoldingsPerSide}` | 1 | — константа (інваріант 10); 🔵 пропозиція поля `trade.maxHoldingsPerSide` | Глосарій 8, L05, картки 4.3–4.5 |
+| `{rules.builderDiscount}` | 0.15 | `roles.builder.upgradeDiscountPct` | Глосарій 16, `onb.first.role`, роль |
+| `{rules.negotiatorTradesPerPair}`, `{rules.negotiatorOfferSec}` | 3, 60 | `roles.negotiator.maxTradesPerPair`, `.offerTtlSec` | Роль |
+| `{rules.auctioneerDiscount}` | 0.1 | `roles.auctioneer.auctionPayDiscountPct` | Роль |
+| `{rules.logistInfraBonus}` | 0.25 | `roles.logist.infraRentBonusPct` | Роль |
+| `{rules.financierMortgagePct}` | 0.6 | `roles.financier.mortgagePct` | Роль |
+| `{rules.tolokaDiscount}` | 0.25 | `deck['8'].effect.pct` | Картка #8 (обидва скіни), бейдж у кошику |
+| `{rules.squareBonusPct}` | 0.1 | `deck['7'].effect.bonusPct` | Картка #7 |
+| `{rules.g1Mult}` | 2 | `G1 infraRentMult.mult` | G1 |
+| `{rules.g2Discount}` | 0.25 | 1 − `G2 upgradePriceMult.mult` | G2 |
+| `{rules.g3Pct}` | 0.03 | `G3 eachPaysPctCash.pct` (межа `cap` → `{amount}`) | G3 |
+| `{rules.g4Mult}`, `{rules.g5Mult}` | 1.25, 0.75 | `propertyRentMult.mult` | G4, G5 |
+
+`{n}` у #9 = `deck['9'].effect.steps` (8). Ключа `{rules.priceCapMult}` більше немає: стелю ціни показуємо сумою з engine `{amount}`, бо правило 67% і floor(1,49×) розходяться на 1 для номіналів 110 і 240 (R8-4 L1). CI: ключ `rules.*`, не вжитий у жодному рядку, або вжитий, але відсутній у цій таблиці, — помилка (M3 г).
+
+### 6.2 `room.*` і `{limit}` (налаштування кімнати)
+
+| Плейсхолдер | Значення v8 | Поле (`RoomSettings` або таблиця таймерів engine-draft §5) | Де вживається |
+| --- | --- | --- | --- |
+| `{limit}` | 40; «Перша гра» 20; «Навчальний темп» 20/25 | `matchLimitMin` | «Мета», картки правил, «Твоя ситуація», глосарій 19 |
+| `{room.defaultLimitMin}` | 40 | дефолт нової кімнати | `{limit}` поза партією (розділ 4) |
+| `{room.debtSec}` | 45; 60 у «Навчальному»; ×2 у «Спокійному» | `debtTimerSec` | Глосарій 17, екран боргу |
+| `{room.postSpareTurnSec}` | 12; 24 у темпах | таймер ходу після «Запасу» (D219) | Глосарій 20, `bankLow`, `spareOut` |
+| `{room.realMin}` ✎ v1.2 | 60 (40 хв, звичайний); 50 («Навчальний», 20 хв); 90 («Спокійний», 40 хв) | рахує клієнт: `matchLimitMin` × коефіцієнт темпу (звичайний 1,5; «Навчальний» 2,45; «Спокійний» 2,3; D254), округлення до 5 хв | Розділ 4.13 |
+| `{room.freeDecisionSec}` | 12 | `matchClockStepCapSec` | «Як грати» |
+| `{room.turnStepSec}`, `{room.reserveSec}` | 30, 60 | `turnTimerSec`, `reserveSec` | «Як грати», налаштування кімнати |
+| `{room.tradeTtlSec}`, `{room.tradeCooldownSec}` | 30, 20 | `tradeTtlSec`, `tradeCooldownSec` | Картка обміну |
+
+Суми, що залежать від стану (рента, ×R, податок, стеля 283, бонус Мандрівника), ядро рахує саме і дає як `{amount}`.
+
+### 6.3 Нейтральний скін: рядки, які замінюються (neutral-skin.md §2, §5)
+
+Правило те саме, що для укр-скіна: числа й назви клітинок лише в рядку ефекту й варіантах, текст картки без роду, `{cell}` і `{term.*}` лише в називному. Рядок ефекту й `ui.card.*` спільні (розділ 5.6). ✎ v1.1 — нові рядки R8-4 M5, M6, M15, L9, L13.
+
+| Де | Було | Стає UK | Becomes EN |
+| --- | --- | --- | --- |
+| §2, клітинка 16 | один рівень на 25% дешевше | Свіжі дошки: один рівень −{rules.fairDiscount}. | Fresh timber: one level −{rules.fairDiscount}. |
+| #1 | Твоя риба перемогла на конкурсі | Рибний ринок забрав увесь твій улов. · +{amount} | The fish market bought your whole catch. · +{amount} |
+| #3 ✎ | Ти продав бурштин, знайдений на пляжі | Бурштин з пляжу знайшов покупця. · +{amount} | Amber from the beach found a buyer. · +{amount} |
+| #8 | на 25% дешевше | Сусіди прийшли з молотками. · Наступне покращення −{rules.tolokaDiscount} · бейдж «Допомога» ✎ | Neighbours turn up with hammers. · Next upgrade −{rules.tolokaDiscount} · badge "Helping Hands" |
+| #9 | на 8 клітинок уперед | Дельфіни штовхають твій човен. · {n, plural, one {+# клітинка} few {+# клітинки} many {+# клітинок} other {+# клітинки}} | A pod of dolphins pushes your boat. · {n, plural, one {+# space} other {+# spaces}} |
+| #10 ✎ | Тебе кличуть на {cell}. Рушай просто зараз. | Тебе запрошують у гості просто зараз. · Рух: {cell} | You're invited over right now. · Move to: {cell} |
+| #11 ✎ | «Повертайся на {cell}!» · «Плисти на {cell}» / «Лишитися і взяти {amount}» | «Повертайся додому!» · «Додому: {cell}» / «Лишитися: +{amount}» | "Come back home!" · "Home: {cell}" / "Stay: +{amount}" |
+| #13 ✎ | Куля підхопила тебе: кинь ще один кубик і рушай. | Повітряна куля підхопила тебе. · Кубик вітру: {n} · {n, plural, one {+# клітинка} few {+# клітинки} many {+# клітинок} other {+# клітинки}} | A balloon picks you up. · Wind die: {n} · {n, plural, one {+# space} other {+# spaces}} |
+| #14 ✎ | Ти впіймав попутний вітер. · «Зберегти: вийти зі Штилю без плати» / «Продати мапу вітрів за {amount}» | Вітер дме тобі в спину. · «Зберегти: {term.pass}» / «Продати мапу вітрів: {amount}» | The wind is at your back. · "Keep: {term.pass}" / "Sell the wind map: {amount}" |
+| G1 | ×2 | Острів повний гостей. · Рента інфраструктури ×{rules.g1Mult} | The island is packed. · Infrastructure rent ×{rules.g1Mult} |
+| G2 | −25% | Будматеріали подешевшали. · Покращення −{rules.g2Discount} | Building supplies are cheap. · Upgrades −{rules.g2Discount} |
+| G3 | 3% | Усі скидаються на дамбу. · Кожен платить {rules.g3Pct} готівки, не більше {amount} | Everyone chips in for the sea wall. · Everyone pays {rules.g3Pct} of cash, up to {amount} |
+| G4 | ×1,25 | Усі гуляють і витрачають. · Рента об'єктів ×{rules.g4Mult} | Everyone's out spending. · Property rent ×{rules.g4Mult} |
+| G5 | ×0,75 | Усі сидять удома. · Рента об'єктів ×{rules.g5Mult} | Everyone stays home. · Property rent ×{rules.g5Mult} |
+
+Варіант #14 «Зберегти вітер на потім (Попутний вітер)» з v1 прибрано (L13): назва пропуску стоїть після двокрапки, як у укр-скіні. Бейдж #8 «Молотки» → «Допомога», бо «молоток» уже є в титулі G04 (L9).
+
+Інші правки нейтрального скіна з D216: C2 EN Glassworks → **Glassblowers**; Переговник: Niko the Pilot → **Niko the Harbour Pilot**; значок мушлі не гребінець і не жовто-червоний. Сам файл neutral-skin.md цей документ не змінює: заміни переносить маніфест скіна на кроці 4 плану.
+
+## 7. Єдиний a11y-шаблон клітинки (M5) ✎ v1.1
+
+Один шаблон для шару «План», скрінрідера і live-оголошень; його власник — UX (`ui.a11y.cell`). Маніфест скіна дає лише назву (`cell.N`) і, за бажанням, опис силуету (`cell.N.a11y`), який читається в картці клітинки по Enter. Попередні шаблони neutral-skin §4 і UX v2 §7.1 замінюються цим.
+
+**Шаблон** (R8-4 M10): `{index}. ` + непорожні частини `{name}`, `{kind}`, `{owner}`, `{level}`, `{rent}`, з'єднані «, », + `{here}`. Порожня частина з комою не з'являється, тож хвоста «, » немає. Частини не мають власних ком.
+
+| Частина | UK | EN | Коли |
+| --- | --- | --- | --- |
+| `{name}` | повна назва клітинки, називний відмінок | full space name | завжди |
+| `{kind}` | тип з `ui.a11y.kind.*`, таблиця нижче | type from `ui.a11y.kind.*` | завжди |
+| `{owner}` | «власник {nick}» · «вільно» · «застава, власник {nick}» | "owned by {nick}" · "unowned" · "mortgaged, owned by {nick}" | об'єкт, інфраструктура |
+| `{level}` | «рівень {n}: {stage.n}» | "level {n}: {stage.n}" | рівень ≥1 |
+| `{rent}` | «рента {amount}» з усіма множниками зараз | "rent {amount}" | власність без застави |
+| `{here}` | «; тут: ти, Оля» | "; here: you, Olya" | хтось стоїть |
+
+**Тип для кожної клітинки** (`ui.a11y.kind.*`, власник UX). Тип описує, що клітинка робить, а не повторює назву зі скіна, тому дублю «Чутки з базару, Чутки» немає. Назва групи — `{group.name}` після слова «група», у називному.
+
+| Тип engine | Клітинки | UK | EN |
+| --- | --- | --- | --- |
+| `property` | 1, 3, 4, 9–11, 13–15, 17, 19, 20, 25–27, 29–31 | група {group.name} | {group.name} set |
+| `infra` | 5, 12, 21, 28 | інфраструктура | infrastructure |
+| `start` | 0 | старт, +{amount} за прохід | start, +{amount} each pass |
+| `event` | 2, 7, 18, 23 | картка події | event card |
+| `tax` | 6, 22 | платіж банку | pay the bank |
+| `jail` | 8 | затримка | hold |
+| `fair` | 16 | рівень зі знижкою | discounted level |
+| `goToJail` | 24 | відправка: {term.jail} | sends you to: {term.jail} |
+
+**Приклади на реальних клітинках.**
+
+- Клітинка 12, укр-скін: «12. Морський порт, інфраструктура, власник Гліб, рента 60; тут: ти, Оля» (у Гліба 2 з 4). EN: "12. Seaport, infrastructure, owned by Hlib, rent 60; here: you, Olya".
+- Клітинка 14, укр-скін: «14. Поліський льон, група Полісся, власник Оля, рівень 2: Розквіт, рента 144». EN: "14. Polissia Linen, Polissia set, owned by Olya, level 2: In Bloom, rent 144".
+- Клітинка 14, нейтральний скін: «14. Склодувня, група Ремісничий квартал, вільно». EN: "14. Glassblowers, Craft Quarter set, unowned". Опис силуету по Enter: «Купол печі з трубою» / "Kiln dome with a chimney".
+- Клітинка 2: «2. Чутки з базару, картка події» / «2. Пляшка з запискою, картка події». EN: "2. Market Rumours, event card".
+- Клітинка 0: «0. Роздоріжжя, старт, +240 за прохід». Клітинка 8: «8. Карантин документів, затримка; тут: Оля». Клітинка 24: «24. Виклик до податкової, відправка: Карантин документів».
+- Клітинка 16: «16. Ярмарок, рівень зі знижкою» / «16. Лісопилка, рівень зі знижкою». EN: "16. Fair, discounted level" / "16. Sawmill, discounted level".
+
+Live-оголошення руху бере той самий `{name}`: «Гліб: 4 і 3, клітинка 12, Морський порт». Приклад UX v2 §7.1 і §7.2 «Затишна кав'ярня» замінюється, бо такої клітинки немає, а 12 — інфраструктура.
+
+## 8. Титули і рамки без роду (D182, D172)
+
+Титул — іменник речі чи події, однаково про будь-кого; він стоїть під ніком у кімнаті, підсумках і картці гравця, але не в партії (D182). Титули колекцій C01–C06 не залежать від скіна (D182, замінює M10 мета-гри). Титул «Логістик» прибрано (D216). Умови досягнень не змінюються, змінюються лише назви нагород у meta-game.md §3–§4. 🔵
+
+### 8.1 23 титули досягнень
+
+| Досягнення | Було | Титул UK | Title EN |
+| --- | --- | --- | --- |
+| G01 Перший крок | Гість острова | Перші кроки | First Steps |
+| G02 Перша група | Збирач | Повний комплект | Full Set |
+| G04 Молоток | Покупець | Удар молотка | Hammer Fall |
+| G06 По руках | Партнер | По руках | Handshake |
+| G07 Ділова людина | Ділова людина | Записник угод | Deal Book |
+| G08 Перша перемога | Переможець | Перша перемога | First Victory |
+| G10 Чиста гра | Без боргів | Без боргів | Clean Books |
+| G11 Дві групи | Землевласник | Подвійний комплект | Double Set |
+| G12 Уся інфраструктура | Логістик | Усі шляхи | All Routes |
+| G13 День знижки | Ярмарковець | День знижки | Bargain Day |
+| G15 Старожил | Старожил | Стерті кубики | Worn Dice |
+| S01 Разом веселіше | Компанійський | Разом веселіше | Better Together |
+| S03 Поклич друга | Запрошувач | Відчинені двері | Open Door |
+| S04 Повний стіл | Душа компанії | Повний стіл | Full Table |
+| S05 Коло друзів | Свій | Коло друзів | Inner Circle |
+| S07 Наставник | Наставник | Перший урок | First Lesson |
+| S08 Стара компанія | Вірний друг | Стара компанія | Old Crew |
+| C01 Колекція A | Подолянин | Перший ключ ✎ | First Key |
+| C02 Колекція B | Галичанин | Другий ключ ✎ | Second Key |
+| C03 Колекція C | Поліщук | Третій ключ ✎ | Third Key |
+| C04 Колекція D | Слобожанин | Четвертий ключ ✎ | Fourth Key |
+| C05 Колекція E | Причорноморець | П'ятий ключ ✎ | Fifth Key |
+| C06 Колекція F | Наддніпрянець | Шостий ключ ✎ | Sixth Key |
+
+Ключ показується з іконкою і кольором групи за скіном гравця; текст однаковий у всіх скінах. ✎ v1.1: «Ключ A–F» → «Перший…Шостий ключ» за порядком груп на полі, бо літер груп гравець більше ніде не бачить (R8-4 L6). 🔵
+
+### 8.2 7 рамок досягнень
+
+| Досягнення | Рамка UK | Frame EN |
+| --- | --- | --- |
+| G03 Повна забудова | Риштовання | Scaffolding |
+| G05 Аукціонний зал | Зал торгів ✎ | Saleroom |
+| G09 Десять перемог | Лавр | Laurel |
+| G14 Усі ролі | Шість облич | Six Faces |
+| S02 Ще раз! | Реванш | Rematch |
+| S06 Господар | Гостинний дім (було «Господар острова») | Open House |
+| C07 Увесь острів | Мапа острова | Island Map |
+
+✎ v1.1: рамка G05 «Молоток» → «Зал торгів», щоб не було трьох «молотків» поруч з титулом G04 «Удар молотка» і бейджем #8 нейтрального скіна (R8-4 L9). 🔵
+
+### 8.3 Нагороди рівнів: титули і рамки
+
+| Рівень | Було | UK | EN |
+| --- | --- | --- | --- |
+| 2, рамка | «Перший берег» | Перший берег | First Shore |
+| 4, титул | Новосел | Новосілля | Housewarming |
+| 7, рамка | «Мотузка» | Мотузка | Rope |
+| 8, титул | Торговець | Вдала угода | Good Deal |
+| 12, рамка | «Прибій» | Прибій | Surf |
+| 14, титул | Майстер угод | Золота угода | Golden Deal |
+| 22, рамка | «Орнамент» | Орнамент | Ornament |
+| 24, титул | Острів'янин | Острівний час | Island Time |
+| 30 ★, рамка | «Магнат» | Корона острова | Island Crown |
+| 30 ★, титул | Магнат | Ключі від острова | Keys to the Island |
+
+Разом у грі 28 титулів (23 + 5) і 12 рамок (7 + 5). Слово «Магнат» / "Tycoon" більше не вживається, тож з питань юристу його можна прибрати (D216). 🔵
+
+**Кольори фішок** (D182: назви не збігаються з акцентами груп). Три назви перетиналися з акцентами нейтрального скіна (A «морська бірюза», C «теракота», E «сутінковий індиго»), тому: рівень 3 «Морська хвиля» → «М'ята» / Mint; рівень 6 «Теракота» → «Мох» / Moss; рівень 9 «Сутінки» → «Графіт» / Graphite. «Бурштин» / Amber і «Срібло» / Silver без змін. 🔵
+
+## 9. Власник рядків (D203) і виправлення UX v2
+
+Правило одне: назву місця, картки, ролі чи стадії дає скін; формат речення дає UX; нагороди, цілі й лігу дає мета-гра. UX-рядок ніколи не пише назву зі скіна словом, лише ключем.
+
+### 9.1 Хто чим володіє ✎ v1.1
+
+| Ключі | Власник | Поле `SkinManifest` (engine-draft §8, D247) | Що всередині | Приклад UK / EN |
+| --- | --- | --- | --- | --- |
+| `cell.0–31`, `cell.N.short`, `cell.N.a11y` | Скін | `cells[N].name`, `.shortName`, `.a11y` | Назви клітинок, короткі назви, опис силуету | Під брамою / Gateway Café |
+| `group.A–F`, `group.*.badge` | Скін | `groups[G].name` (+ бейдж міста в `locales`) | Назви груп, бейдж міста | Галичина / Halychyna |
+| `term.start`, `term.jail`, `term.fair`, `term.goToJail` | Скін | `corners.*` (CI: `terms` має ті самі значення) | Назви кутів у реченнях UX | Карантин документів / Red Tape Hold |
+| `term.event`, `term.deck`, `term.pass`, `term.tax`, `term.property`, `term.islandEvent` | Скін | `terms` | Назви типів у реченнях UX і глосарії | Довідка / Clearance Slip |
+| `card.1–14`, `card.G1–G6`: `.title`, `.text`, `.opt1`, `.opt2`, `.badge` | Скін | `cards[id].title`, `.text`, `.opt1`, `.opt2`, `.badge` | Тексти колоди, підписи варіантів, бейдж тривалої дії | Не зараз / Not now |
+| `role.*.character`, `role.*.line`, `role.traveler.desc`, `role.traveler.hint` | Скін | `roles[R].characterName`, `.toastLine`; рядки мандрівника в `locales` | Персонаж, репліка, рядки з «на {cell.0}» (розділи 3, 4.10) | Василь, далекобійник |
+| `stage.1–3` | Скін (спільні значення D204) | `stageNames` | Назви стадій | Розквіт / In Bloom |
+| `currency` | Скін | `currency?` | Назва валюти: нейтральний «мушлі», укр без назви (T1) | — |
+| `role.*.name`, `role.*.desc`, `role.*.example`, `ui.role.simple` | UX | — | Назва ролі, опис з прикладом у грошах, бейдж «Проста» (розділ 4.10) | Логіст / Logistician |
+| `ui.*`, `ui.card.*`, `ui.toast.*`, `ui.a11y.*`, `hint.L01–L16`, `onb.*`, `gloss.1–20`, `qp.*` | UX | — | Кнопки, банери, тости, рядки ефекту карток, a11y, підказки, онбординг, глосарій, швидкі фрази | Останній раунд · обміни закриті |
+| `meta.title.*`, `meta.frame.*`, `meta.ach.*`, `meta.goal.*`, `meta.color.*` | Мета | — (у маніфесті скіна титулів немає, D247, T9) | Титули, рамки, досягнення, цілі, кольори фішок | Ключі від острова |
+| `rules.*` | Ядро | — (`RulesetConfig`) | Числа правил (розділ 6.1) | 25% |
+| `room.*`, `{limit}` | Кімната | — (`RoomSettings`) | Таймери й ліміт (розділ 6.2) | 45 |
+
+**Значення `terms` для обох скінів.**
+
+| Ключ | Україна UK / EN | Острів UK / EN |
+| --- | --- | --- |
+| `term.start` | Роздоріжжя / Crossroads | Причал / The Pier |
+| `term.jail` | Карантин документів / Red Tape Hold | Штиль / Becalmed |
+| `term.fair` | Ярмарок / Fair | Лісопилка / Sawmill |
+| `term.goToJail` | Виклик до податкової / Tax Office Summons | Зворотна течія / Riptide |
+| `term.event` | Чутки з базару / Market Rumours | Пляшка з запискою / Message in a Bottle |
+| `term.deck` | Чутки / Rumours | Записки / Notes |
+| `term.pass` | Довідка / Clearance Slip | Попутний вітер / Tailwind |
+| `term.tax` | Платіж / Charge | Збір / Levy |
+| `term.property` | Об'єкт / Property | Об'єкт / Property |
+| `term.islandEvent` | Подія острова / Island event | Подія острова / Island event |
+
+`term.tax` укр-скіна раніше не мав значення (R8-4 M9): дві клітинки — «Комуналка» і «Плата за вивіску», тож тип — «Платіж». `term.property` і `term.islandEvent` однакові в обох скінах, але скін може їх змінити. 🔵
+
+**Ключі `{term.toloka}` і `{term.market}`** з D203 і neutral-skin більше не вживаються: це назви карток, тож `{card.8.badge}` і `{card.7.title}` (R8-4 M9). Рядки зі старими ключами переносимо разом з маніфестом.
+
+**CI маніфесту** (доповнює engine-draft §8): кожен ключ `cards` має `title` і `text`; картки з вибором (2, 5, 7, 11, 14) мають `opt1` і `opt2`; тривалі (8, G1, G2, G4, G5) мають `badge`; `terms` має рівно 10 ключів вище; `card.N.text` укр-скіна дорівнює event-deck; поля `titles` немає.
+
+Назви ролей лишаються спільними для всіх скінів, бо це назви правил ядра; скін дає лише персонажа: Будівельник / Builder, Переговник / Negotiator, Аукціоніст / Auctioneer, Логіст / Logistician, Фінансист / Financier, Мандрівник / Traveller. 🔵
+
+### 9.2 Рядки UX v2 з назвами скіна: як стає
+
+| UX v2 | Було | Стає UK | Becomes EN |
+| --- | --- | --- | --- |
+| §6.4 | Три дублі: на Затримку | Три дублі: {term.jail} | Three doubles: {term.jail} |
+| §6.5 | «Торги на площі» (заголовок) | {card.7.title} | {card.7.title} |
+| §6.5 | Виставити власність / Нічого | {card.7.opt1} / {card.7.opt2} (обидва скіни: «Не зараз» / "Not now") | as UK |
+| §6.5 | Закрито в Останньому раунді | Закрито: останній раунд | Closed: final round |
+| §6.5 | Стеля 283 · Власник не ставить | Стеля {amount} · Власник не ставить | Cap {amount} · Owner can't bid |
+| §6.6 | «Затримка» (заголовок) | {term.jail} | {term.jail} |
+| §6.6 | Сплатити 40 · Пропуск | Сплатити {rules.jailFine} · {term.pass} | Pay {rules.jailFine} · {term.pass} |
+| §6.6 | Якщо не дубль: штраф 40 і рух | Якщо не дубль: штраф {rules.jailFine} і рух | No double: {rules.jailFine} fine and move |
+| §6.6 | Рівень зі знижкою 25% | {term.fair}: рівень −{rules.fairDiscount} | {term.fair}: level −{rules.fairDiscount} |
+| §6.6 | Ярмарок: знижка лише для повної групи | {term.fair}: знижка лише для повної групи | {term.fair}: full sets only |
+| §6.6 | Логіст: +12 | {role.name}: +{amount}; для знижок ролі «{role.name}: −{amount}» ✎ v1.1 | {role.name}: +{amount} / −{amount} |
+| §6.8 | Толока −25% · Ярмарок −25% | {card.8.badge} −{rules.tolokaDiscount} · {term.fair} −{rules.fairDiscount} | as UK |
+| §6.9 | Продано 2 рівні, заставлено Кав'ярню | Продано рівнів: {n} · Заставлено: {cell} | Levels sold: {n} · Mortgaged: {cell} |
+| §6.10, D5 | Ти 2-й, −180 | Місце {place} · −{amount} | Place {place} · −{amount} |
+| §6.10 | Роль дала +N | Роль: +{amount} | Role: +{amount} |
+| §6.3 | Роль зайнята, твоя: Логіст | Роль зайнята. Твоя роль: {role.name} | Role taken. Yours: {role.name} |
+| §6.7 | Гліб відхилив | Відхилено: {nick} | Declined: {nick} |
+| §7.1, §7.2 | Затишна кав'ярня | шаблон розділу 7 | template, section 7 |
+
+Бейдж картки #8 для кошика: Толока / Work Day (укр-скін), Допомога / Helping Hands (нейтральний) ✎ v1.1. «Ти 2-й» і «Роль дала» мали рід, тому їх замінено. 🔵
+
+### 9.3 Рядки нейтрального скіна в документах UX
+
+У нейтральному скіні ті самі ключі дають: `term.fair` = Лісопилка / Sawmill, `card.8.title` = Сусіди з молотками / Helping Hands, `card.7.title` = Торги на молу / Jetty Auction, `term.jail` = Штиль / Becalmed, `term.pass` = Попутний вітер / Tailwind. Розбіжність #7 закрито: обидва скіни дають «Не зараз» / "Not now", UX-варіант «Нічого» прибрано.
+
+## 10. Події аналітики (D74, D186, D187, D244) ✎ v1.1
+
+**До кроку «вік» — лише локальний буфер** (D244, R8-4 H1). Порядок онбордингу мова → вік → нік (D129), тож `app_open` і `onboarding_step` (lang, age) стаються, коли клієнт ще не знає віку. До завершення кроку «вік» події пишуться лише в локальний буфер на пристрої, нічого не йде на сервер.
+
+- Вік <13: буфер стирається; сервер отримує лише знеособлений лічильник `age_gate_blocked` (+1) без `user_pid`, `session_id`, `locale` і будь-якого id пристрою. Більше від цього пристрою аналітика не йде.
+- 13+: буфер чекає на згоду (нижче) і надсилається лише після неї; без згоди стирається.
+
+**Згода всюди до юриста** (D244, замінює T13 «ЄС/UK», R8-4 M13). Аналітика вимкнена, доки гравець не погодиться на екрані згоди, в будь-якій країні й будь-якого віку 13+; для 13–17 — як у дефолтах D191. Відмовитися можна будь-коли в Налаштуваннях. Без згоди пишеться лише серверний журнал партії, потрібний для гри, XP і ліги. Після висновку юриста (крок 8) можемо ввімкнути дефолт «за замовчуванням» для 18+ там, де це дозволено. Чи можна рахувати знеособлені агрегати без згоди — теж питання юристу. Тексти екрана згоди пише юрист. 🔵
+
+**Спільні поля кожної події (після згоди):** `ts` (UTC), `user_pid` (псевдонімний id, не нік і не email), `session_id`, `platform` (web, pwa, ios, android, discord), `app_version`, `locale`, `account_week` (ISO-тиждень з понеділка за поясом акаунта з D184, той самий, що в лізі й цілях; R8-4 L10). Вік, нік, email, IP і текст не надсилаються ніколи. Для подій з буфера `ts` = час події, а не надсилання.
+
+| Подія | Коли | Поля | Метрика |
+| --- | --- | --- | --- |
+| `app_open` | Запуск або повернення після ≥30 хв | `is_new`, `days_since_last`, `entry` (direct, invite, push, discord) | D1 ≥25%, D7 ≥8%; D30 міряємо з першого дня, ціль ставимо за 8 тижнів даних (D74) ✎ |
+| `onboarding_step` | Показ і завершення кроку онбордингу | `step` (lang, age, nick, fork, first_offer), `action` (shown, done, skip), `fork_answer` | Воронка FTUE |
+| `age_gate_blocked` | Показ «Гра для 13+» | **без спільних полів**: лише серверний лічильник за день і `platform` ✎ | Втрати на віковому екрані |
+| `game_start` | Старт партії | `match_id`, `mode` (first_game, solo, room), `humans`, `bots`, `newbies` (людей зі станом «Новий» за столом), `limit_min`, `tempo` (normal, learning, calm, no_timers), `skin_id`, `is_host`, `via_invite`, `is_first_match` (перша партія цього акаунта в будь-якому режимі), `is_newbie` (сам гравець у стані «Новий», D118) ✎ | Партій з ≥2 людьми ≥30% |
+| `game_end` | Екран підсумків | `match_id`, `place`, `players`, `reason` (clock, last_standing, no_humans), `emergency_time` (чи спрацювала межа 2,5 × ліміт, D220; кінець і так за годинником), `real_min`, `clock_min`, `rounds`, `xp`, `league_counted` (D175, D243), `own_moves_share` (D176, D243), `is_first_match`, `is_newbie` ✎ | Дограна перша партія ≥60% (`is_first_match`, будь-який `mode`); новачки в кімнатах дограють ≥70% (`is_newbie` і `mode = room`), інакше дефолт ліміту 20 хв (крок 2); медіана реального часу на 40 хв ліміту 54–66 хв, у «Навчальному» на 20 хв 47–51 хв (D254) ✎ v1.2 |
+| `game_leave` | «Здатися» або «Вийти» | `match_id`, `kind` (surrender, leave), `round` | Причини недограних партій |
+| `hint_shown` / `hint_action` | Підказка ledger показана / кнопку натиснуто | `concept` (L01–L16), `has_button`, `mode`, для L04 `target` (bot, human) і `draft` (cash, swap) ✎ | Ініціація L04 і L06 ≥50% (spec §13) |
+| `trade_result` ✎ | Обмін закрито | `match_id`, `source` (hint_L04, manual, debt), `counterparty` (bot, human), `result` (accepted, declined, expired, countered, cancelled) | Для L04: частка прийнятих серед надісланих з кнопки (D245) |
+| `rules_card_view` | Картка онбордингу | `card` (room_1–4, goal, diff, remind_1–3, situation_1–3, why, whats_new), `action` (view, skip) | Що читають новачки |
+| `glossary_open` | «?» або довге натискання | `source` (menu, settings, longpress), `term` (1–20) | Незрозумілі терміни |
+| `rematch` | Лічильник реваншу закрито | `match_id`, `ready`, `of`, `started` | Реванш після партії з людьми ≥35% |
+| `invite_created` | Посилання, код кімнати, «Покликати друга» | `kind` (link, code, call_friend), `invite_id` | Воронка запрошення (D186) |
+| `invite_opened` | Відкрито посилання | `invite_id`, `in_app_browser`, `new_user` | Воронка запрошення |
+| `invite_first_roll` | Перший кидок запрошеного | `invite_id`, `inviter_pid` | ≥1,5 запрошених з першим кидком на хоста |
+| `friend_request` / `friend_added` | Запит / взаємне підтвердження (D183) | `source` (after_game, code, link) | Соціальність |
+| `block` / `report` | Блокування / скарга (D183) | `target` (nick, request, invite) | Безпека 13+ |
+| `account_linked` | Прив'язка входу | `method` (google, apple, email, discord), `merged_guest` | Конверсія гостя |
+| `push_permission` | Відповідь на запит | `result` (granted, denied, dismissed) | Охоплення push |
+| `level_up`, `achievement`, `weekly_goal_done` | Після партії, з журналу | `level` / `ach_id` / `goal_id` | Темп прогресу (D206) |
+| `cosmetic_equip` | «Обрати» в «Профіль → Вигляд» (D182) | `slot` (frame, title, color, dice), `item_id` | Чи користуються нагородами |
+| `showcase_view` / `showcase_try` / `showcase_want` | Вітрина скіна хоста | `skin_id` | Попит на скіни (D71) |
+| `store_view` / `purchase` / `refund` | Магазин за feature flag (D210) | `sku`, `store`, `price_tier` | Монетизація; для 13–17 пропозицій покупки в підсумках немає (D191) |
+| `discord_activity_start` | Старт у Discord Activity | `guild_size_bucket` | Канал першої тисячі (D186) |
+
+**Правило 8 тижнів (D187).** Якщо D7 <4% і партій з ≥2 людьми <15%, нові фічі стоп. Обидва числа рахуються з `app_open` і `game_end` (humans ≥2). Інструмент обираємо на кроці 5: хостинг у ЄС, згода до збору всюди і локальний буфер до кроку «вік» (D187, D244). Бо згода всюди, частка тих, хто погодився, сама стає метрикою: подія `consent` (`result`: granted, declined, later) — єдина, що йде одразу після екрана згоди, і лише з `platform`, без `user_pid`. ✎
+
+## 11. Рішення, прийняті за дорученням Pasha, і відкрите
+
+Кожне рішення нижче — рекомендований варіант, прийнятий Claude за дорученням Pasha (16.12, 14:44); у тексті документа воно позначене 🔵. Spec не змінювалась; що треба перенести, перенесе наступне зведення. Вердикти R8-4: T1–T5, T9, T10, T12 підтримано; T6, T7, T8 доробити; T11, T13 оскаржено — у v1.1 закрито так, як нижче.
+
+| № | Рішення | Розділ |
+| --- | --- | --- |
+| T1 | Укр-скін без назви валюти: число і нейтральний значок монети, без ₴ | 5.1 |
+| T2 | Клітинка «Подія» укр-скіна: Чутки з базару / Market Rumours; колода «Чутки»; пропуск «Довідка» / Clearance Slip | 5.2 |
+| T3 | Короткі назви UK і EN ≤14 для всіх 32 клітинок укр-скіна; EN назви груп E і F за змістом | 5.2, 5.3 |
+| T4 | 6 персонажів укр-скіна; тост називає роль, а не персонажа | 5.5 |
+| T5 | Варіанти карток з вибором дає скін; #7 в обох скінах «Не зараз» / "Not now" | 5.6, 9.2 |
+| T6 ✎ | Одне джерело UK-текстів колоди = event-deck v7.1 (#3 там тепер без роду); texts дає назву, EN, варіанти, бейдж; нейтральні #1, #3, #14 без роду (D246) | 5.6, 6.3 |
+| T7 ✎ | Числа правил = `{rules.*}` з таблицею полів `RulesetConfig`, таймери = `{room.*}`; значення — голе число, знак дає рядок (без «××2») | 6 |
+| T8 ✎ | Єдиний a11y-шаблон клітинки, власник UX; тип для кожної клітинки з `ui.a11y.kind.*`; частини з'єднуються без хвоста «, » | 7 |
+| T9 | Усі титули без роду: 23 титули досягнень, 5 титулів рівнів; C01–C06 = «Ключ A–F»; «Магнат» → «Ключі від острова» і рамка «Корона острова» | 8 |
+| T10 | Кольори фішок М'ята, Мох, Графіт замість назв, що збігалися з акцентами груп | 8 |
+| T11 ✎ | Кнопка L04: людині номінал, боту мінімальна сума його політики, у дуелі «об'єкт на об'єкт», без варіанта — без кнопки (D245); L08 сума = застава найдешевшого об'єкта | 3 |
+| T12 | «Ти 2-й, −180» і «Роль дала +N» → «Місце 2 · −180», «Роль: +N» (рід) | 9.2 |
+| T13 ✎ | До кроку «вік» події лише в локальному буфері; <13 — буфер стирається, `age_gate_blocked` без id; згода всюди до юриста (D244) | 10 |
+| T14 | L14 за роллю: назва ролі як підмет, «−» для знижок; рядки з «на {cell.0}» дає скін | 3 |
+| T15 | Описи 6 ролей з прикладом, бейдж «Проста», 12 швидких фраз, 10 тостів тайм-ауту і системних дій | 4.10–4.12 |
+| T16 | `{limit}` з `RoomSettings`; поза партією 20 для «Першої гри», інакше дефолт кімнати | 4 |
+| T17 | Значення `terms` для обох скінів; `term.tax` укр = «Платіж»; `{term.toloka}`, `{term.market}` → `card.*` | 9.1 |
+| T18 | Події `trade_result`, `consent`; `is_first_match`, `is_newbie`, `newbies` у `game_start`/`game_end`; D30 без порогу до 8 тижнів | 10 |
+| T19 | EN «Spare time» замість «Time bank»; Lorry Driver; Street Work Day; Fishing Boat Diner; коротка «Хутір» | 2, 5 |
+| T20 | «Ключ A–F» → «Перший…Шостий ключ»; рамка G05 «Зал торгів»; нейтральний бейдж #8 «Допомога» | 8, 6.3 |
+| T21 ✎ v1.2 | Тост аварійної межі «Партія затяглася: {sec} с на хід» однаковий для всіх, без «вимкнено» і «кінець»; банер «Партія затяглася · {sec} с на хід» лишається до кінця партії (замість «“Запас” вимкнено») (D220, D250) | 4.9, 4.12 |
+| T22 ✎ v1.2 | Тривалість обіцяємо в реальних хвилинах словом «близько» для кожного темпу, `{room.realMin}` = ліміт × коефіцієнт темпу, округлено до 5 хв; «Навчальна» на 20 хв — близько 50 хв (D254) | 4.13, 6.2 |
+
+**Відкрите (не блокує код).**
+
+- Остаточні назви 18 компаній після перевірки в УКРНОІВІ і ЄДР (D95): переклади EN і короткі назви з розділу 5.2 треба буде оновити разом з ними.
+- «Залізниця» і «Енергомережа» укр-скіна змістом близькі до класичних клітинок; назви прийняв Pasha 15.12, тож лише показати IP-юристу разом зі списком (крок 8).
+- Тексти «Що нового» пишуться до кожного релізу; у MVP картка не показується.
+- Знеособлені агрегати аналітики без згоди і дефолт «увімкнено» для 18+: питання юристу (крок 8); тексти екрана згоди пише юрист.
+- Назви з алкоголем у грі 13+ (Винарня «Лиман», Медоварня «Бортник» / Meadery; нейтральна Сидроварня): у список юристу й анкети сторів (R8-4 L7). Перейменування не робимо до висновку.
+- Поле `trade.maxHoldingsPerSide` і рядки `role.traveler.desc`/`hint` у маніфесті — пропозиція для engine-draft і схеми маніфесту на кроці 4.
+

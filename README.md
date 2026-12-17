@@ -1,10 +1,12 @@
-# Онлайн економічна настільна гра
+# Rollisle
 
-`board-economy-game` це робоча назва папки. Справжню назву гри ще не обрано.
+Онлайн економічна настільна гра. Назву Rollisle обрано 15.12.2026; `board-economy-game` лишається назвою репозиторію.
 
-Стан на 15.12.2026: шість етапів обговорення завершено і зведено в одну специфікацію. Код не починали.
+Стан на 17.12.2026: специфікацію завершено (v9, нормативна), налаштовано AI-driven SDLC. Код не починали.
 
-**Почни звідси: [docs/spec.md](docs/spec.md).** Там усі чинні рішення, зокрема п'ять пунктів, затверджених 15.12.2026, і відкриті питання.
+**Почни звідси: [docs/product/spec.md](docs/product/spec.md)** (spec v9). Правила роботи для агентів: [AGENTS.md](AGENTS.md).
+
+[docs/spec.md](docs/spec.md) і [docs/stages/](docs/stages/) це історичні документи від 15.12.2026 (v1). Їх замінила spec v9; при розбіжності чинна v9.
 
 ## Мета
 
@@ -33,7 +35,12 @@
 
 | Файл | Що всередині |
 | --- | --- |
-| [docs/spec.md](docs/spec.md) | Зведена специфікація, головний документ |
+| [docs/product/spec.md](docs/product/spec.md) | Специфікація v9, головний документ (нормативна) |
+| [docs/product/](docs/product/) | Супутні документи v9: edge-cases, колода подій, engine-draft, мета-гра, нейтральний скін, UX spec v2, тексти, вимоги до моушену |
+| [docs/architecture.md](docs/architecture.md) | Карта архітектури пакетів |
+| [docs/specs/](docs/specs/) | Специфікації фіч для агентів |
+| [tools/reference-engine/](tools/reference-engine/) | Еталонне ядро на Python (R9-2) для golden replays |
+| [docs/spec.md](docs/spec.md) | Зведена специфікація v1 (15.12.2026), історична |
 | [docs/stages/01-mechanics.md](docs/stages/01-mechanics.md) | Механіка, GDD v1 ([оригінал](https://claude.ai/artifact/D73qbFz8hwwETev6uGGhbr)) |
 | [docs/stages/02-online-meta.md](docs/stages/02-online-meta.md) | Онлайн і мета-гра ([оригінал](https://claude.ai/artifact/3cTJju35wtvJn2M13JbLcw)) |
 | [docs/stages/03-ux.md](docs/stages/03-ux.md) | UX-флоу і wireframes ([оригінал](https://claude.ai/artifact/4198A1PCgX76LdVXaArMZg)) |
