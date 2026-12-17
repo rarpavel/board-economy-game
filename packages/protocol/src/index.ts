@@ -1,7 +1,13 @@
 export const PACKAGE_NAME = '@rollisle/protocol';
 
 export { MAX_FRAME_BYTES, PROTOCOL_VERSION } from './version.ts';
-export { BOARD_SIZE, DECK_SIZE, MAX_ID_LENGTH, MAX_TRADE_CELLS_PER_SIDE } from './primitives.ts';
+export {
+  BOARD_SIZE,
+  ClientActionId,
+  DECK_SIZE,
+  MAX_ID_LENGTH,
+  MAX_TRADE_CELLS_PER_SIDE,
+} from './primitives.ts';
 export { CardEffect, GlobalModifier, RoomSettings, RulesetConfig } from './config.ts';
 export {
   ACTION_MESSAGE,

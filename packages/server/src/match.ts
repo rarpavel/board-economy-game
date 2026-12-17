@@ -1,11 +1,26 @@
 /**
- * One match in memory: engine state plus the append-only journal (spec v9 §16, D12, D82; ADR 0003 §4). Every
- * action goes through the engine reducer; the journal holds the actions exactly as applied (randomness glued in),
- * so replaying it reproduces the state without a seed.
+ * One match in memory: engine state plus the append-only journal (spec v9 §16, D12, D18, D57, D82, D108; ADR 0003
+ * §3–4; engine-draft §0, §3). The room serializes actions: each one is checked by the engine reducer, gets the
+ * room's randomness glued in (dice, spare, deal), and is journaled exactly as applied, so replaying the journal
+ * reproduces the state without a seed.
  */
 import { reduce } from '@rollisle/engine';
-import type { Action, MatchState, SeatId, SystemAction } from '@rollisle/engine';
+import type {
+  Action,
+  Die,
+  DomainEvent,
+  MatchState,
+  RejectCode,
+  RoleId,
+  RulesetConfig,
+  SeatId,
+  Spare,
+  SystemAction,
+} from '@rollisle/engine';
+import { pendingDecisions, toAction, type Chance, type Rng } from '@rollisle/bots';
+import type { ClientIntent } from '@rollisle/protocol';
 import type { StartPayload } from './deal.ts';
+import { shuffle } from './random.ts';
 
 export interface JournalEntry {
   readonly seq: number;
@@ -13,6 +28,17 @@ export interface JournalEntry {
   readonly clientActionId?: string;
   readonly action: Action;
 }
+
+/** What one action did: journaled at `seq` with its domain events, or rejected (state unchanged). */
+export type Outcome =
+  | { readonly ok: true; readonly seq: number; readonly events: readonly DomainEvent[] }
+  | { readonly ok: false; readonly code: RejectCode };
+
+type Payload<A> = A extends SystemAction ? Omit<A, 'seq' | 'by'> : never;
+export type SystemPayload = Payload<SystemAction>;
+
+/** Answers kept per seat for duplicate client action ids (D18, D57); older ids are forgotten first. */
+export const DEDUP_PER_SEAT = 256;
 
 /** Replays a journal through the engine from nothing (engine-draft §6 inv. 6). */
 export function replay(journal: readonly JournalEntry[]): MatchState {
@@ -25,20 +51,47 @@ export function replay(journal: readonly JournalEntry[]): MatchState {
   return state;
 }
 
+function die(rng: Rng): Die {
+  return (rng.int(6) + 1) as Die;
+}
+
+/** D108, D230: 3 spare dice and an order of all 20 cards for a reshuffle in the middle of an action. */
+export function drawSpare(rng: Rng, config: RulesetConfig): Spare {
+  return {
+    dice: [die(rng), die(rng), die(rng)],
+    deckOrder: shuffle(
+      rng,
+      config.deck.map((c) => c.id),
+    ),
+  };
+}
+
 export class Match {
   private current: MatchState;
   private readonly entries: JournalEntry[] = [];
+  private readonly answers = new Map<SeatId, Map<string, Outcome>>();
 
-  private constructor(start: StartPayload) {
-    const action: SystemAction = { ...start, seq: 1, by: 'system' };
-    const r = reduce(null as unknown as MatchState, action);
-    if (!r.ok) throw new Error(`SYS_START rejected: ${r.error}`);
-    this.current = r.state;
-    this.entries.push({ seq: 1, actor: 'system', action });
+  private constructor(
+    private readonly rng: Rng,
+    start: StartPayload,
+  ) {
+    this.current = null as unknown as MatchState;
+    const r = this.applySystem(start);
+    if (!r.ok) throw new Error(`SYS_START rejected: ${r.code}`);
   }
 
-  static start(start: StartPayload): Match {
-    return new Match(start);
+  /** SYS_START with the deal, then the role offers (D44): two different random roles per seat. */
+  static start(start: StartPayload, rng: Rng): Match {
+    const m = new Match(rng, start);
+    const roles = Object.keys(start.config.roles) as RoleId[];
+    const offers: Partial<Record<SeatId, readonly [RoleId, RoleId]>> = {};
+    for (const s of m.current.seats) {
+      const [a, b] = shuffle(rng, roles);
+      offers[s.seat] = [a as RoleId, b as RoleId];
+    }
+    const r = m.applySystem({ type: 'SYS_ROLE_OFFERS', offers });
+    if (!r.ok) throw new Error(`SYS_ROLE_OFFERS rejected: ${r.code}`);
+    return m;
   }
 
   get state(): MatchState {
@@ -47,5 +100,104 @@ export class Match {
 
   get journal(): readonly JournalEntry[] {
     return this.entries;
+  }
+
+  /**
+   * A player intent from `seat` (ADR 0003 §3). A repeat of a client action id gets the first answer and is not
+   * applied again (D18, D57).
+   */
+  submit(seat: SeatId, clientActionId: string, intent: ClientIntent): Outcome {
+    let seen = this.answers.get(seat);
+    if (seen === undefined) {
+      seen = new Map();
+      this.answers.set(seat, seen);
+    }
+    const earlier = seen.get(clientActionId);
+    if (earlier !== undefined) return earlier;
+    const chance: Chance = {
+      dice: [die(this.rng), die(this.rng)],
+      spare: drawSpare(this.rng, this.current.config),
+      // D57: BUILD_BASKET carries the client's own id into the journal.
+      actionId: clientActionId,
+    };
+    const outcome = this.apply(
+      toAction(intent, seat, this.current.seq + 1, chance),
+      clientActionId,
+    );
+    seen.set(clientActionId, outcome);
+    if (seen.size > DEDUP_PER_SEAT) {
+      const oldest = seen.keys().next();
+      if (oldest.done !== true) seen.delete(oldest.value);
+    }
+    return outcome;
+  }
+
+  /**
+   * A system action at the next seq. SYS_TIMEOUT gets dice and spare: the default may roll (turnStep,
+   * jailDecision, D259) or resume a move after a debt and draw a card (debt, cardChoice, D230).
+   */
+  applySystem(payload: SystemPayload): Outcome {
+    const a = { ...payload, seq: (this.current?.seq ?? 0) + 1, by: 'system' } as SystemAction;
+    if (a.type === 'SYS_TIMEOUT' && a.scope !== 'rolePick') {
+      return this.apply({
+        ...a,
+        dice: [die(this.rng), die(this.rng)],
+        spare: drawSpare(this.rng, this.current.config),
+      });
+    }
+    return this.apply(a);
+  }
+
+  /**
+   * System steps that need no decision from anyone (engine-draft §4.1, §4.4, §4.8): role resolve once every seat
+   * picked, the mini-deck reveal at a round start, the close of an auction nobody can still bid in, the default of
+   * a debt whose debtor left. Runs until a seat must act or the match is over; returns what it applied.
+   */
+  advance(): Outcome[] {
+    const out: Outcome[] = [];
+    for (let guard = 0; guard < 1000; guard++) {
+      const step = this.nextAutomatic();
+      if (step === null) return out;
+      const r = this.applySystem(step);
+      out.push(r);
+      if (!r.ok) throw new Error(`room step ${step.type} rejected: ${r.code}`);
+    }
+    throw new Error('room steps did not settle');
+  }
+
+  private nextAutomatic(): SystemPayload | null {
+    const s = this.current;
+    if (s.status === 'finished') return null;
+    // An open trade offer blocks nothing (engine-draft §4.6): its reply is not a reason to wait.
+    if (pendingDecisions(s).some((p) => p.decision.kind !== 'tradeReply')) return null;
+    if (s.status === 'rolePick') {
+      return {
+        type: 'SYS_ROLE_RESOLVE',
+        randomPicks: {},
+        freeOrder: shuffle(this.rng, Object.keys(s.config.roles) as RoleId[]),
+      };
+    }
+    if (s.roundStart) {
+      return { type: 'SYS_GLOBAL_DRAW', order: shuffle(this.rng, s.config.globalMiniDeck) };
+    }
+    const top = s.interrupts[s.interrupts.length - 1];
+    if (top?.kind === 'auction') return { type: 'SYS_AUCTION_CLOSE' };
+    if (top?.kind === 'debt') {
+      return { type: 'SYS_TIMEOUT', scope: 'debt', turnId: s.turn?.turnId ?? -1 };
+    }
+    return null;
+  }
+
+  private apply(action: Action, clientActionId?: string): Outcome {
+    const r = reduce(this.current, action);
+    if (!r.ok) return { ok: false, code: r.error };
+    this.current = r.state;
+    this.entries.push({
+      seq: action.seq,
+      actor: action.by,
+      ...(clientActionId === undefined ? {} : { clientActionId }),
+      action,
+    });
+    return { ok: true, seq: action.seq, events: r.events };
   }
 }
