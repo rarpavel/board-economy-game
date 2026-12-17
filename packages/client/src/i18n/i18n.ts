@@ -1,0 +1,63 @@
+/**
+ * i18n (#47, spec §12 «Мови»): typed keys, ICU MessageFormat through `intl-messageformat` (texts-v1 §1: plurals only
+ * via ICU), UK first, EN second, a missing EN string falls back to UK.
+ *
+ * texts-v1 §6 placeholders carry dots (`{rules.fairDiscount}`, `{room.realMin}`, `{term.jail}`), which ICU argument
+ * names do not allow, so dots in argument names become `__` when a message is compiled and in the values passed in.
+ */
+import { IntlMessageFormat } from 'intl-messageformat';
+import { en } from './en.ts';
+import { uk, type MessageKey } from './uk.ts';
+
+export type Locale = 'uk' | 'en';
+export const LOCALES: readonly Locale[] = ['uk', 'en'];
+export type { MessageKey };
+export type MessageValues = Readonly<Record<string, string | number>>;
+
+const CATALOGUES: Readonly<Record<Locale, Partial<Record<MessageKey, string>>>> = { uk, en };
+
+/** D129: the system language is chosen first; anything but Ukrainian gets English. */
+export function detectLocale(languages: readonly string[]): Locale {
+  for (const lang of languages) {
+    const base = lang.toLowerCase().split('-')[0];
+    if (base === 'uk') return 'uk';
+    if (base === 'en') return 'en';
+  }
+  return languages.length === 0 ? 'uk' : 'en';
+}
+
+const DOTTED_ARG = /\{(\s*)([A-Za-z_][\w]*(?:\.[\w]+)+)/g;
+
+export function icuSource(message: string): string {
+  return message.replace(DOTTED_ARG, (_m, space: string, name: string) => {
+    return `{${space}${name.replaceAll('.', '__')}`;
+  });
+}
+
+function icuValues(values: MessageValues): Record<string, string | number> {
+  return Object.fromEntries(Object.entries(values).map(([k, v]) => [k.replaceAll('.', '__'), v]));
+}
+
+export type Translate = (key: MessageKey, values?: MessageValues) => string;
+
+export function createTranslator(locale: Locale): Translate {
+  const cache = new Map<MessageKey, IntlMessageFormat>();
+  return (key, values = {}) => {
+    let compiled = cache.get(key);
+    if (compiled === undefined) {
+      const fromLocale = CATALOGUES[locale][key];
+      const source = fromLocale ?? uk[key];
+      compiled = new IntlMessageFormat(icuSource(source), fromLocale === undefined ? 'uk' : locale);
+      cache.set(key, compiled);
+    }
+    const out = compiled.format(icuValues(values));
+    return typeof out === 'string' ? out : String(out);
+  };
+}
+
+/** Money: a plain integer by locale, no currency (design system «Голос»: «1 940», «+64»). */
+export function formatAmount(locale: Locale, amount: number, signed = false): string {
+  const text = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(Math.abs(amount));
+  if (!signed || amount === 0) return amount < 0 ? `−${text}` : text;
+  return amount > 0 ? `+${text}` : `−${text}`;
+}

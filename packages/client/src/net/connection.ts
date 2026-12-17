@@ -122,6 +122,7 @@ export class RoomConnection {
   private readonly room: Room;
   private readonly storage: Storage;
 
+  // No parameter properties: the repo builds with erasableSyntaxOnly (plain Node 22 type stripping).
   private constructor(room: Room, storage: Storage) {
     this.room = room;
     this.storage = storage;
