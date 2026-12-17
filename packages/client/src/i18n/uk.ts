@@ -225,6 +225,7 @@ export const uk = {
   'ui.card.choose': 'вибери',
   'ui.trade.incoming': '{nick} пропонує обмін',
   'ui.trade.sent': 'Надіслано: {nick}',
+  'ui.loading.board': 'Готуємо поле…',
   'ui.dice.sum': '{a} + {b} = {sum}',
   'ui.dice.double': '{a} + {b} = {sum} · Дубль!',
   'ui.turn.roll': 'Кинути',
