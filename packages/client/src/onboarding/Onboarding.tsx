@@ -1,7 +1,8 @@
 /**
  * First launch (#94, UX v2 §6.1, mockups M14, M14b): an in-app browser hint (D131), language, month and year of birth,
  * then the nick. Nothing reaches the server before the age step passes (decision 1): the guest sign-in of #69 is the
- * first request. Under 13 the player sees «Гра для 13+» and the device keeps only a «retry after» mark.
+ * first request. The one exception is a session moved from another browser (decision 6): its code, sent instead of
+ * the age answer, is the first request, and only the code is sent. Under 13 the player sees «Гра для 13+» and the device keeps only a «retry after» mark.
  */
 import { useCallback, useState, type FormEvent } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
@@ -9,6 +10,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { localeStore } from '../i18n/localeSettings.ts';
 import { signInAfterAgeStep } from '../net/guest.ts';
 import { changeNick, type NickResult } from '../net/profile.ts';
+import { claimSession, normalizeTransferCode } from '../net/sessionTransfer.ts';
 import { deviceStorage } from '../app/storage.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { Button, ContextButton } from '../ui/index.ts';
@@ -18,6 +20,7 @@ import { externalBrowserUrl, isInAppBrowser } from './webview.ts';
 type Step =
   | { readonly kind: 'webview' }
   | { readonly kind: 'lang' }
+  | { readonly kind: 'claim' }
   | { readonly kind: 'age' }
   | { readonly kind: 'blocked'; readonly until: number }
   | { readonly kind: 'nick'; readonly nick: string | null };
@@ -60,6 +63,8 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
   const [copied, setCopied] = useState<boolean | null>(null);
   const [custom, setCustom] = useState('');
   const [nickError, setNickError] = useState<MessageKey | null>(null);
+  const [code, setCode] = useState('');
+  const [claimError, setClaimError] = useState<MessageKey | null>(null);
   // Each new step moves focus to its heading, so a screen reader announces the new screen (UX v2 §6.1).
   const focusHeading = useCallback((el: HTMLHeadingElement | null) => el?.focus(), [step.kind]);
 
@@ -104,6 +109,34 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
       setStep({ kind: 'nick', nick: result.nick });
       setCustom('');
     } else setNickError(NICK_ERROR[result.error]);
+  };
+
+  // A guest moved here from another browser (D131) passed the age step there: the claim stands in for this
+  // device's age answer and is its first request (decision 6).
+  const submitClaim = async (e?: FormEvent): Promise<void> => {
+    e?.preventDefault();
+    if (busy || code.trim() === '') return;
+    const normalized = normalizeTransferCode(code);
+    if (normalized === null) {
+      setClaimError('onb.claim.notFound');
+      return;
+    }
+    setBusy(true);
+    setClaimError(null);
+    const result = await claimSession(ENDPOINT, normalized);
+    setBusy(false);
+    if (result.ok) {
+      await TOKENS.set(result.token);
+      onDone();
+      return;
+    }
+    setClaimError(
+      result.error === 'notFound'
+        ? 'onb.claim.notFound'
+        : result.error === 'rate'
+          ? 'onb.claim.rate'
+          : 'ui.hub.noConnection',
+    );
   };
 
   return (
@@ -161,6 +194,47 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
             ))}
           </div>
         </section>
+      )}
+
+      {step.kind === 'claim' && (
+        <form
+          className="rl-card onb-step"
+          aria-labelledby="onb-claim"
+          onSubmit={(e) => void submitClaim(e)}
+        >
+          <h1 id="onb-claim" tabIndex={-1} ref={focusHeading}>
+            {t('onb.claim.title')}
+          </h1>
+          <label>
+            {t('onb.claim.code')}
+            <input
+              data-testid="transfer-input"
+              value={code}
+              maxLength={16}
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              aria-invalid={claimError !== null}
+              aria-describedby={claimError !== null ? 'claim-error' : undefined}
+              onChange={(e) => setCode(e.target.value)}
+            />
+          </label>
+          {claimError !== null && (
+            <p role="alert" className="notice" id="claim-error" data-testid="claim-error">
+              {t(claimError)}
+            </p>
+          )}
+          <ContextButton
+            onClick={() => void submitClaim()}
+            busy={busy}
+            aria-disabled={code.trim() === '' || busy}
+          >
+            {t('onb.claim.submit')}
+          </ContextButton>
+          <Button variant="text" onClick={() => setStep({ kind: 'age' })}>
+            {t('ui.room.back')}
+          </Button>
+        </form>
       )}
 
       {step.kind === 'age' && (
@@ -228,6 +302,9 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
           >
             {t('onb.next')}
           </ContextButton>
+          <Button variant="text" onClick={() => setStep({ kind: 'claim' })}>
+            {t('onb.claim.open')}
+          </Button>
         </form>
       )}
 

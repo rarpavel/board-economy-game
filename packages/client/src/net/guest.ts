@@ -5,7 +5,7 @@
 import type { TokenStore } from './token-store.ts';
 
 /** The token of Better Auth's anonymous sign-in answer: printable ASCII, bounded; anything else is a failure. */
-function tokenOf(body: unknown): string | null {
+export function tokenOf(body: unknown): string | null {
   const token = (body as { token?: unknown } | null)?.token;
   return typeof token === 'string' && /^[\x21-\x7e]{1,512}$/.test(token) ? token : null;
 }
