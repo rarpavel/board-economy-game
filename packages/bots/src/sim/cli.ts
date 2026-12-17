@@ -73,8 +73,11 @@ export function simulate(
   for (let m = 0; m < o.matches; m++) {
     const shift = o.rotate ? m % o.players : 0;
     const mix = o.bots.map((_, i) => o.bots[(i + o.players - shift) % o.players] as BotKind);
-    // The newbie stands in for a human newcomer (К6): the room tells the bots, and in «Перша гра» it is the Builder.
+    // Benchmark players stand in for humans; the newbie is a newcomer (К6) and the Builder in «Перша гра».
     const newcomers = mix.flatMap((k, i) => (k === 'newbie' ? [i as SeatId] : []));
+    const humans = mix.flatMap((k, i) =>
+      k === 'newbie' || k === 'exploiter' ? [i as SeatId] : [],
+    );
     const roles =
       o.roles ??
       (o.tempo === 'firstGame' && newcomers.length > 0
@@ -87,7 +90,7 @@ export function simulate(
         bots: mix.map(createBot),
         decisionSec: o.thinkSec,
         tempo: o.tempo,
-        table: { humans: newcomers, newcomers },
+        table: { humans, newcomers },
         ...(roles === null ? {} : { roles }),
       },
       rng,
