@@ -77,6 +77,8 @@ jobs:
           --health-retries 20
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/rollisle_test
+      # A server with a database needs a stable guest-token secret (#69); this one signs only throwaway CI guests.
+      BETTER_AUTH_SECRET: ci-only-not-a-secret-0123456789abcdef
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6

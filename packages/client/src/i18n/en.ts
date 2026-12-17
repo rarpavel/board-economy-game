@@ -168,5 +168,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.jail.last': 'No double: {rules.jailFine} fine and move',
   'ui.fair.discount': '{term.fair}: level −{rules.fairDiscount}',
   'ui.fair.fullSetsOnly': '{term.fair}: full sets only',
+  'ui.dice.sum': '{a} + {b} = {sum}',
+  'ui.dice.double': '{a} + {b} = {sum} · Double!',
   'ui.turn.roll': 'Roll',
 };

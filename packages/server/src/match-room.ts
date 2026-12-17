@@ -52,7 +52,7 @@ import {
   type EventsMessage,
   type Outgoing,
 } from './outbound.ts';
-import { cryptoRng } from './random.ts';
+import { cryptoRng, type RoomRng } from './random.ts';
 import {
   BOT_DELAY_MS,
   botSeats,
@@ -162,6 +162,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static now: () => number = () => Date.now();
   /** D133: a bot acts this long after a decision reaches it; tests shorten it. */
   static botDelayMs = BOT_DELAY_MS;
+  /** Randomness of matches: the OS CSPRNG; only the e2e entry point (`e2e-main.ts`) swaps in a scripted one. */
+  static rng: RoomRng = cryptoRng;
   /** Where matches are saved (#63); null = in memory only (local dev without DATABASE_URL, unit tests). */
   static persistence: { readonly store: MatchStore; readonly health: StorageHealth } | null = null;
   /**
@@ -498,7 +500,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       fresh = [];
       if (now < this.timersRetryAt) break;
       // A passed deadline goes first (D85); then a bot whose moment has come.
-      const p = timers.due(match.state, now, cryptoRng);
+      const p = timers.due(match.state, now, MatchRoom.rng);
       if (p !== null) {
         const before = match.state;
         const r = match.applySystem(p);
@@ -511,7 +513,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         const n = timers.lastDueSilent ? null : timeoutNotice(before, p, match.state.seq);
         if (n !== null) notices.push(n);
       } else {
-        const move = bots.due(match.state, now, cryptoRng);
+        const move = bots.due(match.state, now, MatchRoom.rng);
         if (move === null) break;
         // A rejected move is logged; that decision waits its delay again (then the safe default, BOT_MAX_REPEAT).
         if (!this.botAct(match, move)) continue;
@@ -713,7 +715,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   }
 
   private start(client: Client, by: number): void {
-    const table = this.lobby.start(by, cryptoRng);
+    const table = this.lobby.start(by, MatchRoom.rng);
     if (typeof table === 'string') {
       send(client, { type: 'rejected', clientActionId: null, code: table });
       return;
@@ -729,7 +731,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.expiry = null;
     // The match outlives its sockets (ADR 0006 §5).
     this.autoDispose = false;
-    this.match = Match.start(dealStart(this.setup, table.seatOrder, cryptoRng), cryptoRng);
+    this.match = Match.start(dealStart(this.setup, table.seatOrder, MatchRoom.rng), MatchRoom.rng);
     this.timers = new RoomTimers(this.setup.settings, MatchRoom.now(), this.setup.timing);
     // D120: bots at the weakest human's ladder level; no ladder yet, so every human counts as easy.
     const botSeatList = botSeats(table.participants);
@@ -772,7 +774,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.roomId = rec.match.id;
     this.maxClients = settings.seats * 2 + MAX_SPECTATORS;
     this.setup = matchSetup(settings.seats, settings);
-    const match = Match.restore(rec.journal, rec.snapshot, cryptoRng);
+    const match = Match.restore(rec.journal, rec.snapshot, MatchRoom.rng);
     const first = rec.journal[0]?.action;
     if (first?.type !== 'SYS_START') throw new Error(`match ${rec.match.id}: no SYS_START`);
     const tokens = new Map<number, string>();
