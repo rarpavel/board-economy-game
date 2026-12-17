@@ -506,11 +506,13 @@ export async function finishMatch(
     }
     if (status === 'finished') {
       // #111: the meta step runs after this transaction; it needs each player's count before the increment below.
+      // Locked: two matches of one user finishing at once must not both see 0 (the first-match 150 XP).
       const before = await tx
         .select({ seat: matchSeats.seat, finished: users.finishedMatches })
         .from(matchSeats)
         .innerJoin(users, eq(users.id, matchSeats.userId))
-        .where(eq(matchSeats.matchId, matchId));
+        .where(eq(matchSeats.matchId, matchId))
+        .for('update', { of: users });
       const context: MetaJobContext = {
         finishedBefore: Object.fromEntries(before.map((b) => [String(b.seat), b.finished])),
       };

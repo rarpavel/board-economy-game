@@ -7,7 +7,9 @@
  *
  * Inputs not built yet read as their safe default: friendships (#110) → no friend bonus; time zones (#109) → UTC;
  * «Перша гра» (#95) and «Покликати друга» (#99) → off; device hashes (#111 part 3) → unknown, so no league;
- * seats that left the room are not persisted yet, so a leaver counts by their own-turn share.
+ * seats that left the room are not persisted yet, so a leaver counts by their own-turn share. The match clock and
+ * limit come from the final snapshot (`room.clockMs`, `state.settings`) instead of new `matches` columns
+ * (decision 1): the job runs right after the finish, long before #122 deletes snapshots.
  */
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { MatchState } from '@rollisle/engine';
@@ -45,13 +47,17 @@ export type OnLevelUp = (up: LevelUp) => void;
 
 const backoffMs = (attempts: number): number => Math.min(60 * 60_000, 5_000 * 2 ** attempts);
 
-/** Bots-only finished matches of `userId` on the UTC day of `at`, this one excluded (D75; time zones arrive with #109). */
+/**
+ * Bots-only matches of `userId` finished earlier on the UTC day of `at` (D75; time zones arrive with #109). Ordered
+ * by finish time, not by processing order, so a retried job keeps its ordinal.
+ */
 async function botsOnlyBefore(tx: Tx, userId: string, matchId: string, at: Date): Promise<number> {
   const day = dayKey(at, null);
   const r = await tx.execute<{ n: number }>(sql`
     select count(*)::int as n
     from match_results r join matches m on m.id = r.match_id
     where r.user_id = ${userId} and r.match_id <> ${matchId}
+      and (m.finished_at < ${at} or (m.finished_at = ${at} and m.id < ${matchId}))
       and to_char(m.finished_at at time zone 'UTC', 'YYYY-MM-DD') = ${day}
       and (select count(*) from match_seats s where s.match_id = m.id and s.user_id is not null) = 1`);
   return r.rows[0]?.n ?? 0;
@@ -138,6 +144,8 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
       .returning({ seat: matchResults.seat });
     // Written before (a rerun after a crash): its XP is already in user_progress.
     if (inserted.length === 0 || human?.userId == null || r === undefined || r.xp === 0) continue;
+    // The row exists before it is locked: two jobs of a new user on two machines must not both start from 0.
+    await tx.insert(userProgress).values({ userId: human.userId }).onConflictDoNothing();
     const [prev] = await tx
       .select()
       .from(userProgress)
@@ -146,12 +154,9 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
     const total = (prev?.xpTotal ?? 0) + r.xp;
     const next = levelOf(total);
     await tx
-      .insert(userProgress)
-      .values({ userId: human.userId, xpTotal: total, level: next.level, stars: next.stars })
-      .onConflictDoUpdate({
-        target: userProgress.userId,
-        set: { xpTotal: total, level: next.level, stars: next.stars, updatedAt: sql`now()` },
-      });
+      .update(userProgress)
+      .set({ xpTotal: total, level: next.level, stars: next.stars, updatedAt: sql`now()` })
+      .where(eq(userProgress.userId, human.userId));
     const from = prev?.level ?? 1;
     if (next.level > from) ups.push({ userId: human.userId, from, to: next.level });
   }
@@ -167,9 +172,13 @@ export async function runNextMetaJob(
   now: Date = new Date(),
   onLevelUp: OnLevelUp = () => undefined,
 ): Promise<string | null> {
-  let claimed: { matchId: string; attempts: number } | null = null;
+  // Set inside the transaction callback; a box keeps TypeScript from narrowing it to null.
+  const box: { claimed: { readonly matchId: string; readonly attempts: number } | null } = {
+    claimed: null,
+  };
+  let ups: LevelUp[] | null;
   try {
-    const ups = await db.transaction(async (tx) => {
+    ups = await db.transaction(async (tx) => {
       const [job] = await tx
         .select()
         .from(metaJobs)
@@ -178,7 +187,7 @@ export async function runNextMetaJob(
         .limit(1)
         .for('update', { skipLocked: true });
       if (job === undefined) return null;
-      claimed = { matchId: job.matchId, attempts: job.attempts };
+      box.claimed = { matchId: job.matchId, attempts: job.attempts };
       const levelUps = await runJob(tx, job.matchId, job.context);
       await tx
         .update(metaJobs)
@@ -186,27 +195,40 @@ export async function runNextMetaJob(
         .where(eq(metaJobs.matchId, job.matchId));
       return levelUps;
     });
-    if (ups === null) return null;
-    for (const up of ups) onLevelUp(up);
-    return (claimed as { matchId: string } | null)?.matchId ?? null;
   } catch (e) {
-    const job = claimed as { matchId: string; attempts: number } | null;
+    const job = box.claimed;
     if (job === null) throw e;
     const attempts = job.attempts + 1;
     const failed = attempts >= META_MAX_ATTEMPTS;
     const message = (e as Error).message.slice(0, 500);
-    await db
-      .update(metaJobs)
-      .set({
-        attempts,
-        lastError: message,
-        status: failed ? 'failed' : 'pending',
-        runAfter: new Date(now.getTime() + backoffMs(attempts)),
-      })
-      .where(eq(metaJobs.matchId, job.matchId));
+    try {
+      await db
+        .update(metaJobs)
+        .set({
+          attempts,
+          lastError: message,
+          status: failed ? 'failed' : 'pending',
+          runAfter: new Date(now.getTime() + backoffMs(attempts)),
+        })
+        .where(eq(metaJobs.matchId, job.matchId));
+    } catch (e2) {
+      // The database is likely down: stop draining; the next poll tries again.
+      console.error(`meta job ${job.matchId}: recording the failure failed`, (e2 as Error).message);
+      return null;
+    }
     if (failed) console.error(`meta job ${job.matchId} failed ${attempts} times: ${message}`);
     return job.matchId;
   }
+  if (ups === null) return null;
+  // Committed: a failing hook must not send the job back to pending.
+  for (const up of ups) {
+    try {
+      onLevelUp(up);
+    } catch (e) {
+      console.error('onLevelUp failed', (e as Error).message);
+    }
+  }
+  return box.claimed?.matchId ?? null;
 }
 
 /** Polls for due jobs every META_POLL_MS and drains them; returns a stop function. */
