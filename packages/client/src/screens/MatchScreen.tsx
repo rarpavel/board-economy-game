@@ -8,6 +8,7 @@ import type { Application } from 'pixi.js';
 import type { ClientIntent, WireEvent } from '@rollisle/protocol';
 import { BoardCanvas } from '../board/BoardCanvas.tsx';
 import { BoardView } from '../board/boardView.ts';
+import { DEV_SKIN_URL, loadSkin } from '../skin/loadSkin.ts';
 import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from '../board/model.ts';
 import type { PlayedEvent } from '../events/eventQueue.ts';
 import { formatAmount } from '../i18n/i18n.ts';
@@ -22,9 +23,17 @@ import { TradePanel } from '../match/TradePanel.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
 import { zapasBanner, zapasBySeat } from '../match/zapas.ts';
 import { cardOptionLabel, noticeText, rejectionText } from '../match/toasts.ts';
+import { botPlaysForMe, newTakeovers, presenceBySeat } from '../match/presence.ts';
 import type { RoomSession } from '../net/session.ts';
 import { MotionQueue } from '../motion/queue.ts';
 import { cameraCue } from '../motion/cues.ts';
+import { useMotionSettings } from '../motion/settings.ts';
+import { MotionSettings } from '../settings/MotionSettings.tsx';
+import { SoundSettings } from '../settings/SoundSettings.tsx';
+import { audio } from '../audio/engine.ts';
+import { STATE_CUES, type SfxId } from '../audio/ids.ts';
+import { sfxFor, type CueContext } from '../audio/cues.ts';
+import { useSoundSettings } from '../audio/settings.ts';
 import { OTHERS_FACTOR } from '../motion/timing.ts';
 
 /** Feed of `events` messages from the room connection. */
@@ -36,6 +45,8 @@ export interface MatchScreenProps {
   readonly session: RoomSession;
   readonly feed: EventFeed;
   readonly send: (action: ClientIntent) => void;
+  /** «Я тут» (#67): take the seat back from the substitute. */
+  readonly onImBack: () => void;
   readonly onLeave: () => void;
 }
 
@@ -44,7 +55,7 @@ const TOAST_MS = 3000;
 /** How long a drawn event card stays up. */
 const CARD_MS = 5000;
 
-export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) {
+export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScreenProps) {
   const { t, locale } = useI18n();
   const [board, setBoard] = useState<{
     app: Application;
@@ -77,7 +88,45 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
   );
   useEffect(() => () => view?.destroy(), [view]);
 
+  // #79: the diorama layer from a verified skin pack (dev server only until a signed release pack exists).
+  useEffect(() => {
+    const publicKey = __SKIN_DEV_KEY__;
+    if (view === null || publicKey === null) return;
+    let cancelled = false;
+    let unload: (() => void) | null = null;
+    void loadSkin({ baseUrl: DEV_SKIN_URL, publicKey, allowDraft: import.meta.env.DEV })
+      .then(async (skin) => {
+        if (skin === null) return;
+        unload = skin.unload;
+        if (cancelled) {
+          skin.unload();
+          return;
+        }
+        view.attachSkin(skin.manifest, skin.texture);
+        await skin.rest;
+        if (!cancelled) view.attachSkin(skin.manifest, skin.texture);
+      })
+      .catch((e: unknown) => console.error('skin failed to load', e));
+    return () => {
+      cancelled = true;
+      unload?.();
+    };
+  }, [view]);
+
   const queue = useRef<MotionQueue | null>(null);
+  /** Set while a skip flushes the queue: the last state cue among the flushed events (#91 decision 2). */
+  const skipping = useRef<{ cue: SfxId | null } | null>(null);
+  const skipRef = useRef<(() => void) | null>(null);
+  const motion = useMotionSettings();
+  const sound = useSoundSettings();
+  useEffect(() => {
+    audio().setSettings(sound);
+  }, [sound]);
+  useEffect(() => {
+    audio().setMode(motion.mode);
+  }, [motion.mode]);
+  const motionRef = useRef(motion);
+  motionRef.current = motion;
   /** Test hook: `data-motion` says whether the board is playing (set without a React render). */
   const debug = useRef<HTMLParagraphElement>(null);
   /** Seat whose turn the queue is playing: others' turns play ×0.7 (#88 decision 6). */
@@ -94,7 +143,21 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
       // Settled on someone else's turn (or no turn): the whole board; own turn keeps the zoom while deciding.
       if (s.turn === null || s.turn.seat !== seatRef.current) view.overview();
     };
+    const cues: CueContext = {
+      me: seatRef.current,
+      cashOf: (seat) => latest.current?.seats.find((x) => x.seat === seat)?.cash ?? 0,
+      groupComplete: (seat, cell) => {
+        const def = config.board[cell];
+        const cells = latest.current?.cells;
+        if (def?.kind !== 'property' || cells === undefined) return false;
+        return config.board.every(
+          (d, i) => d.kind !== 'property' || d.group !== def.group || cells[i]?.owner === seat,
+        );
+      },
+    };
     const jump = (): void => {
+      // Skip (#88): sounds fade out in 50 ms with the motion.
+      audio().stopAll();
       settle();
       view.hideDice();
       view.snapCamera();
@@ -104,9 +167,16 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
         turnSeat.current = e.payload.seat;
         view.hideDice();
       }
+      const sfx = sfxFor(e, { ...cues, me: seatRef.current });
+      if (skipping.current === null) for (const id of sfx) audio().play(id);
+      else {
+        // Skip (#91 decision 2): flushed events stay silent, only the last state cue sounds once the queue is done.
+        const last = sfx.filter((id) => STATE_CUES.has(id)).at(-1);
+        if (last !== undefined) skipping.current.cue = last;
+      }
       const cue = cameraCue(e, seatRef.current);
-      if (cue?.kind === 'focus') view.focusToken(playerOfSeat(cue.seat));
-      else if (cue?.kind === 'follow') view.followToken(playerOfSeat(cue.seat));
+      if (cue?.kind === 'focus') view.focusToken(playerOfSeat(cue.seat), cue.zoom);
+      else if (cue?.kind === 'follow') view.followToken(playerOfSeat(cue.seat), cue.zoom);
       else if (cue?.kind === 'overview') view.overview();
       if (e.type === 'DICE_ROLLED') {
         const [a, b] = e.payload.dice;
@@ -115,11 +185,24 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
           e.payload.dice,
           text.current.t(a === b ? 'ui.dice.double' : 'ui.dice.sum', sum),
           durationMs,
+          q.currentMode === 'reduced',
         );
       } else if (e.type === 'MOVED') {
         const player = playerOfSeat(e.payload.seat);
         positions.current.set(player, e.payload.to);
-        view.hop(player, e.payload.from, e.payload.to, durationMs);
+        view.hop(
+          player,
+          e.payload.from,
+          e.payload.to,
+          durationMs,
+          true,
+          q.currentMode,
+          (index, pan) => audio().play('sfx.hop', { index, pan }),
+        );
+      } else if (e.type === 'UPGRADE_BUILT' || e.type === 'UPGRADE_SOLD') {
+        const to = e.payload.level as 0 | 1 | 2 | 3;
+        const from = Math.min(3, Math.max(0, to + (e.type === 'UPGRADE_BUILT' ? -1 : 1)));
+        view.changeLevel(e.payload.cell, from as 0 | 1 | 2 | 3, to, durationMs);
       } else if (e.type === 'JAILED') {
         positions.current.set(playerOfSeat(e.payload.seat), jailCell(config));
         view.placeTokens(positions.current);
@@ -175,12 +258,26 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
         },
       },
       {
+        mode: motionRef.current.mode,
         factor: () =>
           turnSeat.current !== null && turnSeat.current !== seatRef.current ? OTHERS_FACTOR : 1,
         frame: (dt) => view.frame(dt),
       },
     );
     queue.current = q;
+    const skip = (): void => {
+      audio().stopAll();
+      skipping.current = { cue: null };
+      try {
+        q.skip();
+      } finally {
+        const cue = skipping.current.cue;
+        skipping.current = null;
+        if (cue !== null) audio().play(cue);
+      }
+    };
+    skipRef.current = skip;
+    view.setMotion(motionRef.current.mode, motionRef.current.economy);
     jump();
     const unsubscribe = feed((seq, events) => q.push(seq, events));
     // Tap on the board (not a control) or Esc fast-forwards to the final state (#88 decision 5).
@@ -191,7 +288,7 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
         e.target.closest('[role="dialog"], input, select, textarea')
       )
         return;
-      q.skip();
+      skip();
     };
     window.addEventListener('keydown', onKey);
     return () => {
@@ -199,11 +296,18 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
       unsubscribe();
       q.dispose();
       queue.current = null;
+      skipRef.current = null;
       // BoardCanvas may have destroyed the app already (its cleanup runs first): then there is no ticker left.
       app.ticker?.remove(frame);
       app.ticker?.stop();
     };
   }, [board, feed]);
+
+  // #89: a new mode applies from the next event; the camera and the frame cap follow at once.
+  useEffect(() => {
+    queue.current?.setMode(motion.mode);
+    board?.view.setMotion(motion.mode, motion.economy);
+  }, [board, motion.mode, motion.economy]);
 
   // A welcome comes with a full state (join, rejoin, server restore): queued events of before are stale.
   useEffect(() => {
@@ -288,6 +392,19 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
     if (line !== null) setToast(line);
   }, [session.lastRejection]);
 
+  // #67: «Бот-підміна: {nick}» once when the substitute takes another player's seat.
+  const seenPresence = useRef(session.presence);
+  useEffect(() => {
+    const prev = seenPresence.current;
+    seenPresence.current = session.presence;
+    const seats = newTakeovers(prev, session.presence, seatRef.current);
+    const first = seats[0];
+    if (first !== undefined)
+      setToast(
+        text.current.t('ui.toast.botTakeover.others', { nick: String(playerOfSeat(first)) }),
+      );
+  }, [session.presence]);
+
   useEffect(() => {
     if (toast === null) return;
     const id = window.setTimeout(() => setToast(null), TOAST_MS);
@@ -307,8 +424,17 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
           state={state}
           you={session.welcome?.seat ?? null}
           zapas={zapasBySeat(session.timers)}
+          presence={presenceBySeat(session.presence)}
         />
       )}
+      {state?.status === 'playing' &&
+        botPlaysForMe(session.presence, session.welcome?.seat ?? null) && (
+          <p className="banner bot-plays" role="status">
+            <button type="button" data-testid="im-back" onClick={onImBack}>
+              {t('ui.banner.botPlays')}
+            </button>
+          </p>
+        )}
       {state?.status === 'playing' && zapasLine !== null && (
         <p className="banner" role="status" data-testid="zapas-banner">
           {t(zapasLine.key, { sec: zapasLine.sec })}
@@ -321,14 +447,17 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
           you={session.welcome?.seat ?? null}
           onLeave={onLeave}
           wake={wakeMotion}
+          mode={motion.mode}
         />
       )}
-      <BoardCanvas onReady={onReady} onTap={() => queue.current?.skip()} />
+      <BoardCanvas onReady={onReady} onTap={() => skipRef.current?.()} />
       <CardPanel session={session} send={send} drawn={drawn} />
       <AuctionCard session={session} send={send} />
       <ActionBar session={session} send={send} />
       <TradePanel session={session} send={send} />
       <ManagePanel session={session} send={send} onLeave={onLeave} />
+      <MotionSettings />
+      <SoundSettings />
       <p className="toast" role="status" data-testid="toast">
         {toast}
       </p>

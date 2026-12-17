@@ -17,7 +17,9 @@
     "spike:plan": "vite spikes/plan-dom --host",
     "spike:plan:build": "vite build spikes/plan-dom --outDir ../../dist/spike-plan --emptyOutDir --base ./",
     "e2e:smoke": "playwright test -c playwright.smoke.config.ts",
-    "e2e:restart": "playwright test -c playwright.restart.config.ts"
+    "e2e:restart": "playwright test -c playwright.restart.config.ts",
+    "budget": "vite build && node scripts/budget.ts",
+    "bench": "playwright test -c playwright.bench.config.ts"
   },
   "dependencies": {
     "@colyseus/sdk": "0.18.10",

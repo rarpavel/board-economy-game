@@ -4,23 +4,31 @@
  * queue (#50), which never holds the server back (Z23). Token hops are motion timelines (#88); the ticker that steps
  * them belongs to the motion queue, which runs it only while something plays.
  */
-import { Container, Graphics, Text, type Application } from 'pixi.js';
+import { Container, Graphics, Text, type Application, type Texture } from 'pixi.js';
+import type { SkinManifest } from '@rollisle/skins';
 import { Camera } from '../motion/camera.ts';
 import { clearDice, hideDice, rollDice, type DiceRoll } from '../motion/dice.ts';
-import { dropMotionOf, hopAlong, stopMotionOf, type Playing } from '../motion/hop.ts';
-import { ZOOM } from '../motion/timing.ts';
+import {
+  dropMotionOf,
+  fadeIn,
+  hopAlong,
+  stopMotionOf,
+  visibleHops,
+  type Playing,
+} from '../motion/hop.ts';
+import { ECONOMY_FPS, FADE_MS, MIN_HOP_MS, ZOOM, type MotionMode } from '../motion/timing.ts';
 import { colorNumber } from '../design/tokens.ts';
+import { DioramaLayer } from './diorama.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { boardGeometry, forwardPath, type BoardGeometry, type Point } from './path.ts';
+import { DIE_PX, SUM_FONT_PX } from './sizes.ts';
 
 /** Flag ≥ 13 px tall even when the 600 px canvas is shown at 360 px (Z18): 11 × 2 × 0.6. */
 const FLAG_SCALE = 2;
 const TOKEN_R = 9;
-/** Die side in canvas px: ≥ 32 px when the 600 px canvas shows at 360 px (motion-engine-requirements item 4). */
-const DIE = 56;
-/** Sum text: ≥ 14 px at 360 px wide. */
-const SUM_FONT = 24;
+const DIE = DIE_PX;
+const SUM_FONT = SUM_FONT_PX;
 /** Pips of a die face on a 3×3 grid (prototype `PIPS`). */
 const PIPS: Readonly<Record<number, readonly number[]>> = {
   1: [4],
@@ -47,6 +55,9 @@ export class BoardView {
   readonly camera: Camera;
   /** Where each token stands or lands. */
   private readonly spots = new Map<number, Point>();
+  /** Skin-driven buildings over the grey marks (#79); null while no verified pack is loaded. */
+  private diorama: DioramaLayer | null = null;
+  private levels: readonly (0 | 1 | 2 | 3)[] = [];
 
   constructor(app: Application, config: Config) {
     this.app = app;
@@ -105,21 +116,29 @@ export class BoardView {
 
   /** One frame of the camera; true while it still moves. */
   frame(dtMs: number): boolean {
+    this.diorama?.step(dtMs);
     const moving = this.camera.step(dtMs);
     this.applyCamera();
-    return moving;
+    // A growing or shrinking building keeps the motion queue awake, like the camera.
+    return moving || this.diorama?.busy === true;
   }
 
   /** Camera on a token's cell, zoomed in, while the dice roll. */
-  focusToken(player: number): void {
+  focusToken(player: number, zoom: number = ZOOM): void {
     const g = this.tokens.get(player);
-    if (g !== undefined) this.camera.lookAt(g.x, g.y, ZOOM);
+    if (g !== undefined) this.camera.lookAt(g.x, g.y, zoom);
   }
 
   /** Camera follows a (hopping) token, zoomed in. */
-  followToken(player: number): void {
+  followToken(player: number, zoom: number = ZOOM): void {
     const g = this.tokens.get(player);
-    if (g !== undefined) this.camera.track(() => ({ x: g.x, y: g.y }), ZOOM);
+    if (g !== undefined) this.camera.track(() => ({ x: g.x, y: g.y }), zoom);
+  }
+
+  /** Animation mode (#89) and economy (D32: 30 fps). */
+  setMotion(mode: MotionMode, economy: boolean): void {
+    this.camera.setMode(mode);
+    this.app.ticker.maxFPS = economy ? ECONOMY_FPS : 0;
   }
 
   /** Camera back to the whole board. */
@@ -135,10 +154,10 @@ export class BoardView {
   }
 
   /** Dice of a roll in the screen layer: tumble in `durationMs`, then the sum `label`. */
-  roll(faces: readonly [number, number], label: string, durationMs: number): void {
+  roll(faces: readonly [number, number], label: string, durationMs: number, calm = false): void {
     faces.forEach((v, k) => this.drawDie(this.dice.dice[k] as Graphics, v));
     this.sumText.text = label;
-    rollDice(this.dice, durationMs);
+    rollDice(this.dice, durationMs, calm);
     this.redraw();
   }
 
@@ -175,7 +194,29 @@ export class BoardView {
   /** Owners, levels and mortgages of `state`, at once (public state comes from the server, not the queue). */
   render(state: State): void {
     this.marks.clear();
-    for (const c of boardModel(state, this.config)) this.drawMarks(c);
+    const cells = boardModel(state, this.config);
+    for (const c of cells) this.drawMarks(c);
+    this.levels = cells.map((c) => c.level);
+    this.diorama?.setLevels(this.levels);
+    this.redraw();
+  }
+
+  /** Shows the buildings of a verified skin pack (#79) in the world layer, over the same board model. */
+  attachSkin(skin: SkinManifest, texture: (id: string) => Texture | undefined): void {
+    // Textures belong to the loaded pack, not to the layer: destroy the sprites only.
+    this.diorama?.world.destroy({ children: true });
+    this.diorama = new DioramaLayer(this.config, skin, (i) => this.cellCenter(i), texture);
+    this.world.addChildAt(this.diorama.world, this.world.getChildIndex(this.tokenLayer));
+    this.diorama.setLevels(this.levels);
+    this.redraw();
+  }
+
+  /**
+   * UPGRADE_BUILT / UPGRADE_SOLD from the event queue: the building changes `from` → `to` over `durationMs`. The
+   * motion queue keeps ticking while `frame()` reports it busy.
+   */
+  changeLevel(cell: number, from: 0 | 1 | 2 | 3, to: 0 | 1 | 2 | 3, durationMs: number): void {
+    this.diorama?.change(cell, from, to, durationMs);
     this.redraw();
   }
 
@@ -195,6 +236,7 @@ export class BoardView {
     for (const [player, spot] of this.spots) {
       const g = this.token(player);
       g.position.set(spot.x, spot.y);
+      g.alpha = 1;
       g.visible = true;
     }
     for (const [player, g] of this.tokens) if (!this.spots.has(player)) g.visible = false;
@@ -203,11 +245,22 @@ export class BoardView {
 
   /**
    * Hops a token forward from `from` to `to` in `durationMs` (#88), then lands it on `to` with a squash when `landing`
-   * is set. The next placeTokens or hop of the same token cuts it short. The caller's frame source must be running.
+   * is set. «Швидкі» group long moves into fewer hops; «Менше руху» fades the token in on `to` instead (#90). The next
+   * placeTokens or hop of the same token cuts it short. The caller's frame source must be running.
    */
-  hop(player: number, from: number, to: number, durationMs: number, landing = true): Playing {
+  hop(
+    player: number,
+    from: number,
+    to: number,
+    durationMs: number,
+    landing = true,
+    mode: MotionMode = 'normal',
+    onHop?: (index: number, pan: number) => void,
+  ): Playing {
     const g = this.token(player);
     g.visible = true;
+    dropMotionOf(g);
+    g.alpha = 1;
     const path = forwardPath(from, to);
     const land = this.tokenSpot(to, 0, 1);
     const start = this.spots.get(player) ?? this.tokenSpot(from, 0, 1);
@@ -217,7 +270,35 @@ export class BoardView {
       ...path.slice(1, -1).map((c) => this.tokenSpot(c, 0, 1)),
       ...(path.length > 1 ? [land] : []),
     ];
-    const playing = hopAlong(g, points.length > 1 ? points : [land], durationMs, landing);
+    if (mode === 'reduced') {
+      stopMotionOf(g);
+      g.position.set(land.x, land.y);
+      // Never shorter than FADE_MS (item 3), also on others' turns (×0.7) and while the queue catches up.
+      const playing = fadeIn(g, durationMs > 0 ? Math.max(durationMs, FADE_MS) : 0);
+      this.redraw();
+      return playing;
+    }
+    const playing = hopAlong(
+      g,
+      points.length > 1 ? points : [land],
+      durationMs,
+      landing,
+      // «Швидкі»: a visible hop never takes less than MIN_HOP_MS (item 2), so a shorter slot makes fewer hops.
+      mode === 'fast'
+        ? Math.min(
+            visibleHops(path.length - 1, mode),
+            Math.max(1, Math.floor(durationMs / MIN_HOP_MS)),
+          )
+        : path.length - 1,
+      onHop === undefined
+        ? undefined
+        : (index) => {
+            // Screen position (the token sits in the camera-transformed world), clamped to the stereo field.
+            const half = this.app.screen.width / 2;
+            const x = g.getGlobalPosition().x;
+            onHop(index, Math.max(-1, Math.min(1, (x - half) / half)));
+          },
+    );
     this.redraw();
     return playing;
   }

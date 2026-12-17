@@ -4,26 +4,53 @@
  * the Drizzle adapter maps them without config. `nick` and `finishedMatches` are ours: the public name (never the
  * account's real name) and D118's «new player» count.
  */
-import { boolean, index, integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+} from 'drizzle-orm/pg-core';
 
 const at = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 
-export const users = pgTable('users', {
-  id: text('id').primaryKey(),
-  /** Better Auth's display name; for a guest it equals the nick. */
-  name: text('name').notNull(),
-  /** A guest gets a placeholder address that never receives mail (Better Auth's anonymous plugin). */
-  email: text('email').notNull().unique(),
-  emailVerified: boolean('email_verified').notNull().default(false),
-  image: text('image'),
-  createdAt: at('created_at').notNull().defaultNow(),
-  updatedAt: at('updated_at').notNull().defaultNow(),
-  isAnonymous: boolean('is_anonymous').notNull().default(false),
-  /** Public name in rooms and matches (D31, D173: ≤16 characters). */
-  nick: text('nick').notNull(),
-  /** Finished matches (D118, D132: 0 = newcomer). */
-  finishedMatches: integer('finished_matches').notNull().default(0),
-});
+export const users = pgTable(
+  'users',
+  {
+    id: text('id').primaryKey(),
+    /** Better Auth's display name; for a guest it equals the nick. */
+    name: text('name').notNull(),
+    /** A guest gets a placeholder address that never receives mail (Better Auth's anonymous plugin). */
+    email: text('email').notNull().unique(),
+    emailVerified: boolean('email_verified').notNull().default(false),
+    image: text('image'),
+    createdAt: at('created_at').notNull().defaultNow(),
+    updatedAt: at('updated_at').notNull().defaultNow(),
+    isAnonymous: boolean('is_anonymous').notNull().default(false),
+    /** Public name in rooms and matches (D31, D173: ≤16 characters). */
+    nick: text('nick').notNull(),
+    /** Finished matches (D118, D132: 0 = newcomer). */
+    finishedMatches: integer('finished_matches').notNull().default(0),
+    /** Bot ladder (#97, Р4-К4): earned level of the player's solo matches with bots (easy | intermediate | medium). */
+    botLevel: text('bot_level').notNull().default('easy'),
+    /** Level locked in Settings, or null = auto; the ladder keeps updating `botLevel` underneath. */
+    botLevelLock: text('bot_level_lock'),
+    /** Losses in a row since the last win or step. */
+    botLossStreak: smallint('bot_loss_streak').notNull().default(0),
+  },
+  (t) => [
+    check('users_bot_level', sql`${t.botLevel} in ('easy', 'intermediate', 'medium')`),
+    check(
+      'users_bot_level_lock',
+      sql`${t.botLevelLock} is null or ${t.botLevelLock} in ('easy', 'intermediate', 'medium')`,
+    ),
+    check('users_bot_loss_streak', sql`${t.botLossStreak} >= 0`),
+  ],
+);
 
 export const sessions = pgTable(
   'sessions',

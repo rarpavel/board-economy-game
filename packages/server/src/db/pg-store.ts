@@ -1,4 +1,5 @@
 /** `MatchStore` on Postgres through the matches repository (#62, #63). */
+import { BOTS_CONFIG_VERSION } from '@rollisle/bots';
 import { ENGINE_VERSION } from '@rollisle/engine';
 import { PROTOCOL_VERSION } from '@rollisle/protocol';
 import { sql } from 'drizzle-orm';
@@ -57,6 +58,7 @@ export class PgMatchStore implements MatchStore {
       ownerMachine: this.machineId,
       leaseUntil: new Date(now + LEASE_MS),
       engineVersion: ENGINE_VERSION,
+      botsVersion: BOTS_CONFIG_VERSION,
       serverBuild: this.serverBuild,
       protocolVersion: PROTOCOL_VERSION,
     }).catch((e: unknown) => {
@@ -90,8 +92,8 @@ export class PgMatchStore implements MatchStore {
     return writeSnapshot(this.db, matchId, this.machineId, snap);
   }
 
-  async finish(matchId: string, now: Date): Promise<void> {
-    await finishMatch(this.db, matchId, this.machineId, 'finished', now);
+  async finish(...[matchId, now, turns]: Parameters<MatchStore['finish']>): Promise<void> {
+    await finishMatch(this.db, matchId, this.machineId, 'finished', now, turns);
   }
 
   async ping(): Promise<void> {

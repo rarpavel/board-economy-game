@@ -4,7 +4,9 @@
  *
  *   pnpm --filter @rollisle/bots calibrate            # 400 matches per cell
  *   pnpm --filter @rollisle/bots calibrate --matches 100
+ *   pnpm --filter @rollisle/bots calibrate --gate         # #98 bot levels, writes docs/specs/98-bot-calibration-report.md
  */
+import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import type { RoleId, SeatId } from '@rollisle/engine';
 import { createEasyBot } from '../easy.ts';
@@ -14,6 +16,7 @@ import { cryptoRng } from './cli.ts';
 import { createExploiterBot } from './exploiter.ts';
 import { ANIM, ROLE_IDS, runMatch, type AnimTable, type MatchRun, type Tempo } from './match.ts';
 import { createNewbieBot } from './newbie.ts';
+import { formatGateReport, GATE_CELLS, GATE_MATCHES, playCell, REPORT_PATH } from './gate.ts';
 import { summarize } from './report.ts';
 
 /** D4-M6: roll and move overlapped with the camera, ≈5.4 min instead of 10 per 40-min match on 4 players. */
@@ -239,8 +242,26 @@ export function calibrate(n: number, rng: Rng, log: (line: string) => void): voi
 }
 
 if (import.meta.url === `file://${process.argv[1] ?? ''}`) {
-  const { values } = parseArgs({ options: { matches: { type: 'string', default: '400' } } });
-  const n = Number(values.matches);
+  const { values } = parseArgs({
+    options: { matches: { type: 'string' }, gate: { type: 'boolean', default: false } },
+  });
+  const n = Number(values.matches ?? (values.gate ? GATE_MATCHES : 400));
   if (!Number.isInteger(n) || n < 1) throw new Error('--matches: a whole number ≥ 1');
-  calibrate(n, cryptoRng, (line) => process.stdout.write(`${line}\n`));
+  const out = (line: string): void => {
+    process.stdout.write(`${line}\n`);
+  };
+  if (values.gate) {
+    const results = GATE_CELLS.map((cell) => {
+      const r = playCell(cell, n, cryptoRng);
+      out(`${cell.id}: ${r.share.toFixed(1)}% (${r.low.toFixed(1)}–${r.high.toFixed(1)}), N ${n}`);
+      return r;
+    });
+    const report = formatGateReport(results, new Date().toISOString().slice(0, 10));
+    // #98: the committed report is a gate run; a shorter look is printed only.
+    if (n >= GATE_MATCHES) writeFileSync(new URL(REPORT_PATH, import.meta.url), report);
+    out(report);
+    if (results.some((r) => r.pass === false)) process.exitCode = 1;
+  } else {
+    calibrate(n, cryptoRng, out);
+  }
 }

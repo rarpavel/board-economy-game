@@ -38,7 +38,8 @@ export interface MatchStore {
     entries: readonly JournalEntry[],
     snapshot: { seq: number; state: MatchState; room: RoomSnapshot },
   ): Promise<AppendResult>;
-  finish(matchId: string, now: Date): Promise<void>;
+  /** `turns`: per human seat, turns played and turns the substitute played (#67, `match_seats`). */
+  finish(matchId: string, now: Date, turns?: readonly SeatTurns[]): Promise<void>;
   /** A waiting room closed without a start (#62 decision 4). */
   abandon(matchId: string, now: Date): Promise<void>;
   /**
@@ -51,6 +52,13 @@ export interface MatchStore {
   ): Promise<boolean>;
   /** Health check: resolves when the storage answers. */
   ping(): Promise<void>;
+}
+
+/** Turn counters of one human seat at the end (#67; D176, D263). */
+export interface SeatTurns {
+  readonly seat: number;
+  readonly total: number;
+  readonly substituted: number;
 }
 
 /** One room's step: journal entries applied together, the state and room snapshot after the last of them. */
@@ -116,6 +124,7 @@ export class MatchWriter {
   private readonly queue: Queued[] = [];
   private started: boolean;
   private finishing = false;
+  private turns: readonly SeatTurns[] = [];
   private finished = false;
   private inFlight = false;
   private stopped = false;
@@ -184,10 +193,11 @@ export class MatchWriter {
     this.pump();
   }
 
-  /** After the last entry: `matches.status = finished`. */
-  finish(): void {
+  /** After the last entry: `matches.status = finished`, with the seats' turn counters (#67). */
+  finish(turns: readonly SeatTurns[] = []): void {
     if (this.stopped || this.finishing) return;
     this.finishing = true;
+    this.turns = turns;
     this.pump();
   }
 
@@ -258,7 +268,7 @@ export class MatchWriter {
   }
 
   private async writeFinish(): Promise<boolean> {
-    await this.store.finish(this.matchId, new Date(this.host.now()));
+    await this.store.finish(this.matchId, new Date(this.host.now()), this.turns);
     this.finished = true;
     return true;
   }

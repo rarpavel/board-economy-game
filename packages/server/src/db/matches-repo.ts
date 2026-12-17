@@ -8,6 +8,8 @@ import type { MatchState } from '@rollisle/engine';
 import type { JournalEntry } from '../match.ts';
 import type { Db } from './client.ts';
 import { assertIntegerJson, toJournalEntry } from './journal-entry.ts';
+import { BOT_LEVELS, nextLadder } from '@rollisle/bots';
+import { ladderOutcome } from '../bot-ladder.ts';
 import { journal, matchSeats, matches, snapshots, users, type MatchStatus } from './schema.ts';
 
 export interface NewMatch {
@@ -18,6 +20,8 @@ export interface NewMatch {
   readonly ownerMachine: string;
   readonly leaseUntil: Date;
   readonly engineVersion: string;
+  /** BOTS_CONFIG_VERSION (#98); omitted = not recorded. */
+  readonly botsVersion?: string;
   readonly serverBuild: string;
   readonly protocolVersion: number;
 }
@@ -73,6 +77,7 @@ export async function createMatch(db: Db, m: NewMatch): Promise<void> {
     ownerMachine: m.ownerMachine,
     leaseUntil: m.leaseUntil,
     engineVersion: m.engineVersion,
+    botsVersion: m.botsVersion ?? null,
     serverBuild: m.serverBuild,
     protocolVersion: m.protocolVersion,
     seats: m.seats,
@@ -394,6 +399,44 @@ export async function setLiveStatus(
   return r.length === 1;
 }
 
+/**
+ * #97: moves the bot ladder of the human of a solo match with bots, inside the transaction that finishes the match
+ * (the status guard above makes it happen once). The last snapshot is the final state: the writer finishes only
+ * after every journal row is written.
+ */
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+async function updateBotLadder(tx: Tx, matchId: string): Promise<void> {
+  const seats = await tx
+    .select({
+      seat: matchSeats.seat,
+      userId: matchSeats.userId,
+      tokenHash: matchSeats.tokenHash,
+      botLevel: matchSeats.botLevel,
+    })
+    .from(matchSeats)
+    .where(eq(matchSeats.matchId, matchId));
+  const snap = await tx
+    .select({ state: snapshots.state })
+    .from(snapshots)
+    .where(eq(snapshots.matchId, matchId));
+  const outcome = ladderOutcome(seats, (snap[0]?.state as MatchState | undefined) ?? null);
+  if (outcome === null) return;
+  const u = await tx
+    .select({ level: users.botLevel, lossStreak: users.botLossStreak })
+    .from(users)
+    .where(eq(users.id, outcome.userId))
+    .for('update');
+  const row = u[0];
+  if (row === undefined) return;
+  const level = BOT_LEVELS.find((l) => l === row.level) ?? 'easy';
+  const next = nextLadder({ level, lossStreak: row.lossStreak }, outcome.place, outcome.players);
+  await tx
+    .update(users)
+    .set({ botLevel: next.level, botLossStreak: next.lossStreak })
+    .where(eq(users.id, outcome.userId));
+}
+
 /** End of a match (or of a waiting room nobody started): status, time and the per-seat turn counters. */
 export async function finishMatch(
   db: Db,
@@ -416,6 +459,7 @@ export async function finishMatch(
       )
       .returning({ id: matches.id });
     if (r.length !== 1) return false;
+    if (status === 'finished') await updateBotLadder(tx, matchId);
     for (const t of turns) {
       await tx
         .update(matchSeats)

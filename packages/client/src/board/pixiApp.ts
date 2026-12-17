@@ -31,6 +31,27 @@ export interface BoardAppOptions {
   readonly background: number;
 }
 
+/**
+ * #79 decision 3: a weak device (≤ 4 cores and ≤ 2 GB, where the browser tells) starts in low power. The bench and
+ * the board may also switch to it when the first 5 s show a p95 frame over 20 ms.
+ */
+export function isLowPowerDevice(nav: {
+  hardwareConcurrency?: number;
+  deviceMemory?: number;
+}): boolean {
+  return (
+    nav.hardwareConcurrency !== undefined &&
+    nav.hardwareConcurrency <= 4 &&
+    nav.deviceMemory !== undefined &&
+    nav.deviceMemory <= 2
+  );
+}
+
+/** Canvas resolution: the device's pixel ratio capped at 2, at 1.5 in low power (#79 decision 3, DPR ≤ 2). */
+export function boardResolution(devicePixelRatio: number, lowPower: boolean): number {
+  return Math.min(Math.max(1, devicePixelRatio), lowPower ? 1.5 : 2);
+}
+
 export async function createBoardApp(opts: BoardAppOptions): Promise<Application> {
   removePixiAccessibility();
   const app = new Application();
@@ -39,6 +60,12 @@ export async function createBoardApp(opts: BoardAppOptions): Promise<Application
     height: opts.height,
     background: opts.background,
     antialias: true,
+    resolution: boardResolution(
+      window.devicePixelRatio,
+      isLowPowerDevice(navigator as Navigator & { deviceMemory?: number }),
+    ),
+    // The canvas keeps its CSS size; only its backing store follows the resolution.
+    autoDensity: true,
     preference: 'webgl',
     // The board is still most of the time: BoardView renders on change and runs the ticker only while tokens hop,
     // so an idle match does not redraw 60 times a second (battery, and CPU in headless e2e).

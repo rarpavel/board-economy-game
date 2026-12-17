@@ -39,6 +39,8 @@ export const matches = pgTable(
     leaseUntil: at('lease_until').notNull(),
     lastSeq: integer('last_seq').notNull().default(0),
     engineVersion: text('engine_version').notNull(),
+    /** BOTS_CONFIG_VERSION of @rollisle/bots (#98), so a dispute replay knows the bots; null = before #98. */
+    botsVersion: text('bots_version'),
     serverBuild: text('server_build').notNull(),
     protocolVersion: integer('protocol_version').notNull(),
     seats: smallint('seats').notNull(),

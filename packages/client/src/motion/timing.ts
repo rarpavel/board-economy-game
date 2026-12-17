@@ -67,3 +67,17 @@ export const COUNT_UP_MS = 450;
 export const SUM_HOLD_MS = 600;
 /** The second die lands a little after the first (prototype `d + k·70`). */
 export const DIE_STAGGER_MS = 70;
+
+/** Economy mode frame cap (spec D32). */
+export const ECONOMY_FPS = 30;
+
+/** «Швидкі»: from this many cells a visible hop covers several cells (motion-engine-requirements item 2). */
+export const FAST_GROUP_FROM = 8;
+export const FAST_CELLS_PER_HOP = 3;
+/** Shortest visible hop. */
+export const MIN_HOP_MS = 100;
+/** Long moves: the camera zooms less, so the path stays in the frame (item 1). */
+export const LONG_MOVE_FROM = 9;
+export const ZOOM_LONG = 1.3;
+/** «Менше руху»: the token fades in on its arrival cell after the camera is there (item 3). */
+export const FADE_MS = 200;

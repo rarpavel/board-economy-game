@@ -141,6 +141,14 @@ dialog::backdrop {
 .players li[aria-current] {
   box-shadow: 0 0 0 2px var(--honey);
 }
+/* #67: a dropped player is dimmed; the substitute's seat gets a dashed ring (the badge of mockup M13, grey). */
+.players li[data-connected='false'] {
+  opacity: 0.55;
+}
+.players li[data-control='substitute'] {
+  outline: 2px dashed var(--ink-muted);
+  outline-offset: 1px;
+}
 .players .cash {
   font: var(--text-money);
   font-variant-numeric: tabular-nums;
@@ -493,4 +501,39 @@ dialog::backdrop {
   display: flex;
   gap: var(--space-3);
   margin-top: var(--space-4);
+}
+
+/* #89, UX v2 §2: «Менше руху» and «Без анімацій» keep only opacity changes of at most 200 ms, no moving keyframes. */
+:root[data-motion='reduced'] *,
+:root[data-motion='reduced'] *::before,
+:root[data-motion='reduced'] *::after,
+:root[data-motion='none'] *,
+:root[data-motion='none'] *::before,
+:root[data-motion='none'] *::after {
+  transition-property: opacity !important;
+  transition-duration: 0.2s !important;
+  animation: none !important;
+}
+
+.settings-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.settings-group select {
+  min-height: 44px;
+}
+
+.settings-group .volume {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.settings-group .volume button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.settings-group input[type='checkbox'] {
+  min-width: 24px;
+  min-height: 24px;
 }

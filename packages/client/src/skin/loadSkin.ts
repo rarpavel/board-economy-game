@@ -1,0 +1,111 @@
+/**
+ * Loads a built skin pack (#77) for the diorama (#79 decision 4): fetch the manifest, verify its signature, refuse a
+ * draft pack where drafts are not allowed, then fetch the first-frame files, check each against its SHA-256 from the
+ * signed manifest, and turn them into textures. The other files follow in `rest`.
+ */
+import { Assets, Spritesheet, type SpritesheetData, type Texture } from 'pixi.js';
+import type { SkinManifest } from '@rollisle/skins';
+import { verifiedManifest } from './verify.ts';
+
+/** The stage B pack the dev server serves (vite.config.ts skinsDev). */
+export const DEV_SKIN_URL = '/skins/ua/0.1.0/';
+
+export interface LoadedSkin {
+  readonly manifest: SkinManifest;
+  /** Texture of an asset id once its file is loaded. */
+  texture(id: string): Texture | undefined;
+  /** Resolves when every building asset is loaded (the first frame is loaded already). */
+  readonly rest: Promise<void>;
+  /** Frees the pack's textures and drops them from the PixiJS Assets cache. */
+  unload(): void;
+}
+
+export interface LoadSkinOptions {
+  /** URL of the pack directory, ending in `/`. */
+  readonly baseUrl: string;
+  /** Ed25519 public key, base64 of the raw 32 bytes. */
+  readonly publicKey: string;
+  /** #77 decision 3: production builds refuse draft packs. */
+  readonly allowDraft: boolean;
+}
+
+async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
+  const d = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** null when the pack is missing, does not verify, or is a draft where drafts are not allowed. */
+export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null> {
+  const res = await fetch(`${opts.baseUrl}manifest.json`);
+  if (!res.ok) return null;
+  const manifest = await verifiedManifest(await res.text(), opts.publicKey);
+  if (manifest === null || (manifest.draft && !opts.allowDraft)) return null;
+  const output = manifest.output;
+  if (output === undefined) return null;
+
+  /** Verified bytes of an output file. */
+  const fetchFile = async (path: string): Promise<ArrayBuffer> => {
+    const expected = output.files[path];
+    if (expected === undefined) throw new Error(`skin file not in manifest: ${path}`);
+    const r = await fetch(`${opts.baseUrl}${path}`);
+    if (!r.ok) throw new Error(`skin file ${path}: HTTP ${r.status}`);
+    const bytes = await r.arrayBuffer();
+    if ((await sha256Hex(bytes)) !== expected.sha256)
+      throw new Error(`skin file ${path} does not match its hash`);
+    return bytes;
+  };
+  const cacheKeys: string[] = [];
+  const imageTexture = async (path: string): Promise<Texture> => {
+    const svg = path.endsWith('.svg');
+    const blob = new Blob([await fetchFile(path)], { type: svg ? 'image/svg+xml' : 'image/webp' });
+    const url = URL.createObjectURL(blob);
+    cacheKeys.push(url);
+    try {
+      return await Assets.load<Texture>({ src: url, parser: svg ? 'svg' : 'texture' });
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  };
+
+  const textures = new Map<string, Texture>();
+  const loading = new Map<string, Promise<void>>();
+  /** Loads the file behind an asset id once; an atlas sheet fills every frame it holds. */
+  const load = (id: string): Promise<void> => {
+    const place = output.assets[id];
+    if (place === undefined) return Promise.resolve();
+    const key = place.sheet ?? place.file;
+    let p = loading.get(key);
+    if (p === undefined) {
+      p = (async () => {
+        if (place.sheet === undefined) {
+          textures.set(id, await imageTexture(place.file));
+          return;
+        }
+        const data = JSON.parse(
+          new TextDecoder().decode(await fetchFile(place.sheet)),
+        ) as SpritesheetData;
+        const sheet = new Spritesheet({ texture: await imageTexture(place.file), data });
+        await sheet.parse();
+        for (const [frame, tex] of Object.entries(sheet.textures)) textures.set(frame, tex);
+      })();
+      loading.set(key, p);
+    }
+    return p;
+  };
+
+  await Promise.all(manifest.firstFrame.map(load));
+  const others = Object.values(manifest.cells).flatMap((c) => [
+    c.asset,
+    ...(c.upgradeAssets ?? []),
+  ]);
+  const rest = Promise.all(others.map(load)).then(() => undefined);
+  return {
+    manifest,
+    texture: (id) => textures.get(id),
+    rest,
+    unload: () => {
+      textures.clear();
+      void Assets.unload(cacheKeys.splice(0));
+    },
+  };
+}

@@ -63,8 +63,20 @@ export function defaultSettings(matchLimitMin: number): RoomSettings {
   };
 }
 
-export type Tempo = 'normal' | 'calm' | 'training' | 'noTimers' | 'firstGame';
-export const TEMPOS: readonly Tempo[] = ['normal', 'calm', 'training', 'noTimers', 'firstGame'];
+/**
+ * `firstGame` = spec D45 (no turn timer, the clock counts real time). `firstGameRoom` = the room's «Перша гра»
+ * preset (#95, #98): «Без таймерів» timing (D224), so the clock takes at most 12 s of decision time per turn like
+ * every other tempo; bots take 2 s per decision in both.
+ */
+export type Tempo = 'normal' | 'calm' | 'training' | 'noTimers' | 'firstGame' | 'firstGameRoom';
+export const TEMPOS: readonly Tempo[] = [
+  'normal',
+  'calm',
+  'training',
+  'noTimers',
+  'firstGame',
+  'firstGameRoom',
+];
 
 export interface MatchSetup {
   readonly players: number;
@@ -74,7 +86,7 @@ export interface MatchSetup {
   readonly table?: Table;
   /** Forced role per seat (offered first and picked); null = the bot picks from two random offers. */
   readonly roles?: readonly (RoleId | null)[];
-  /** Seconds a bot takes per decision. Default 8 (reference simulations), 2 in «Перша гра» (D133). */
+  /** Seconds a bot takes per decision. Default 8 (reference simulations), 2 in both «Перша гра» tempos (D133). */
   readonly decisionSec?: number;
   /** Per-seat override of `decisionSec` (a slow human, a fast bot). */
   readonly thinkSec?: readonly number[];
@@ -140,9 +152,9 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
   const table: Table = setup.table ?? { humans: [], newcomers: [] };
   const tempo: Tempo = setup.tempo ?? 'normal';
   const firstGame = tempo === 'firstGame';
-  const untimed = tempo === 'noTimers' || firstGame;
+  const untimed = tempo === 'noTimers' || firstGame || tempo === 'firstGameRoom';
   const think = (i: number): number =>
-    setup.thinkSec?.[i] ?? setup.decisionSec ?? (firstGame ? 2 : 8);
+    setup.thinkSec?.[i] ?? setup.decisionSec ?? (firstGame || tempo === 'firstGameRoom' ? 2 : 8);
   /** D45: decision time the clock takes from one turn or debt; «Перша гра» counts real time. */
   const capped = (sec: number): number => (firstGame ? sec : Math.min(sec, DECISION_CAP_SEC));
   /** D219, D178: turn budget once «Запас» is 0. */

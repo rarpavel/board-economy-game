@@ -99,7 +99,7 @@ export function ManagePanel({ session, send, onLeave }: ManagePanelProps) {
           <header>
             <h2 id="debt-title">{t('ui.debt.collect', { amount: amount(ownDebt.amount) })}</h2>
             {debtDeadline !== undefined && (
-              <TimerRing msLeft={debtDeadline.msLeft} receivedAt={timersAt} />
+              <TimerRing msLeft={debtDeadline.msLeft} receivedAt={timersAt} sound="warn" />
             )}
           </header>
           <progress max={ownDebt.amount} value={Math.min(mine.cash, ownDebt.amount)} />

@@ -10,7 +10,9 @@ import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { anonymous, bearer } from 'better-auth/plugins';
+import type { BotLevel } from '@rollisle/bots';
 import type { Db } from '../db/client.ts';
+import { botLevelView } from '../profile.ts';
 import { accounts, sessions, users, verifications } from '../db/auth-schema.ts';
 import { generateNick, nickLocale } from './nick.ts';
 
@@ -85,6 +87,10 @@ export function createAuth(options: AuthOptions) {
           input: false,
           defaultValue: 0,
         },
+        // Bot ladder (#97): the match end moves it, Settings set the lock (profile.ts); never client input here.
+        botLevel: { type: 'string', required: false, input: false, defaultValue: 'easy' },
+        botLevelLock: { type: 'string', required: false, input: false },
+        botLossStreak: { type: 'number', required: false, input: false, defaultValue: 0 },
       },
     },
     session: {
@@ -144,6 +150,20 @@ export async function userOfToken(
   readonly nick: string;
   readonly finishedMatches: number;
 } | null> {
+  const u = await seatUserOfToken(auth, token);
+  return u === null ? null : { id: u.id, nick: u.nick, finishedMatches: u.finishedMatches };
+}
+
+/** `userOfToken` plus the bot level of the user's solo matches (#97: lock, else the earned ladder level). */
+export async function seatUserOfToken(
+  auth: GameAuth,
+  token: string | null | undefined,
+): Promise<{
+  readonly id: string;
+  readonly nick: string;
+  readonly finishedMatches: number;
+  readonly botLevel: BotLevel;
+} | null> {
   if (token === null || token === undefined || token === '') return null;
   const session = await auth.api.getSession({
     headers: new Headers({ authorization: `Bearer ${token}` }),
@@ -153,5 +173,6 @@ export async function userOfToken(
     id: session.user.id,
     nick: session.user.nick,
     finishedMatches: session.user.finishedMatches,
+    botLevel: botLevelView(session.user).effective,
   };
 }
