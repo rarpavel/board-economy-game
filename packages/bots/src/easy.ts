@@ -1,7 +1,8 @@
 /**
  * Easy bot (spec v9 §12 «Легкий бот», К6, D133, D152; tuning variant J of audit v3): never offers trades and never
  * builds; buys selectively, keeping a reserve of 250, so groups still form; bids up to the nominal with the same
- * reserve; accepts a trade that gives it at least 1.2× the nominal of what it hands over.
+ * reserve; accepts a trade that gives it at least 1.2× the nominal of what it hands over. A newcomer gets a given
+ * cell only with a 55% chance, drawn once per cell (calibrated to D133 with `sim/newbie.ts`: newcomer wins ≈40%).
  */
 import {
   bundleNominal,
@@ -14,6 +15,7 @@ import {
   option,
   payDebt,
 } from './tactics.ts';
+import type { CellIndex } from '@rollisle/engine';
 import type { Bot, BotInput, ClientIntent } from './types.ts';
 
 export interface EasyParams {
@@ -21,12 +23,31 @@ export interface EasyParams {
   readonly reserve: number;
   /** Minimum received ÷ given, in basis points, to accept a trade (12 000 = 1.2×). */
   readonly acceptTradeBp: number;
+  /**
+   * Chance, in percent, that it sells a given cell to a newcomer at all; drawn once per cell, so a refused newcomer
+   * does not win it by asking again (D133 target: the newcomer wins 35–45% of «Перша гра»).
+   */
+  readonly newcomerSalePct: number;
 }
 
-export const EASY_DEFAULTS: EasyParams = { reserve: 250, acceptTradeBp: 12000 };
+export const EASY_DEFAULTS: EasyParams = {
+  reserve: 250,
+  acceptTradeBp: 12000,
+  newcomerSalePct: 55,
+};
 
 export function createEasyBot(params: Partial<EasyParams> = {}): Bot {
   const p: EasyParams = { ...EASY_DEFAULTS, ...params };
+  const willSell = new Map<CellIndex, boolean>();
+  const sellsToNewcomer = (input: BotInput, cells: readonly CellIndex[]): boolean =>
+    cells.every((c) => {
+      let w = willSell.get(c);
+      if (w === undefined) {
+        w = input.rng.int(100) < p.newcomerSalePct;
+        willSell.set(c, w);
+      }
+      return w;
+    });
   return {
     level: 'easy',
     decide(input: BotInput): ClientIntent {
@@ -58,7 +79,13 @@ export function createEasyBot(params: Partial<EasyParams> = {}): Bot {
           if (o !== undefined && accept !== null) {
             const give = bundleNominal(input, o.get, false);
             const get = bundleNominal(input, o.give, true);
-            if (get > 0 && 10000 * get >= p.acceptTradeBp * give) return accept;
+            const newcomer = input.table.newcomers.includes(o.from);
+            if (
+              get > 0 &&
+              10000 * get >= p.acceptTradeBp * give &&
+              (!newcomer || sellsToNewcomer(input, o.get.cells))
+            )
+              return accept;
           }
           return option(input, 'TRADE_REJECT') ?? fallback(input);
         }
