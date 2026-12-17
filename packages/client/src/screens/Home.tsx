@@ -1,6 +1,14 @@
 /** Grey hub: «З друзями» = create a room or enter a code (ux-spec-v2 §3), and why the last room ended. */
 import { useState, type FormEvent } from 'react';
-import { MAX_ROOM_SEATS, MIN_ROOM_SEATS, ROOM_CODE_LENGTH } from '@rollisle/protocol';
+import {
+  defaultLimitMin,
+  LIMIT_STEP_MIN,
+  MAX_LIMIT_MIN,
+  MAX_ROOM_SEATS,
+  MIN_LIMIT_MIN,
+  MIN_ROOM_SEATS,
+  ROOM_CODE_LENGTH,
+} from '@rollisle/protocol';
 import type { MessageKey } from '../i18n/i18n.ts';
 import type { RoomEnd } from '../net/connection.ts';
 import { normaliseCode } from '../net/connection.ts';
@@ -20,13 +28,18 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
 export interface HomeProps {
   readonly notice: RoomEnd | null;
   readonly busy: boolean;
-  readonly onCreate: (seats: number) => void;
+  /** `limitMin` is null while the host keeps the room default (D122). */
+  readonly onCreate: (seats: number, limitMin: number | null) => void;
   readonly onJoin: (code: string) => void;
 }
 
 export function Home({ notice, busy, onCreate, onJoin }: HomeProps) {
   const { t } = useI18n();
   const [seats, setSeats] = useState(4);
+  const [limit, setLimit] = useState<number | null>(null);
+  const shownLimit = limit ?? defaultLimitMin(seats);
+  const stepLimit = (d: number): void =>
+    setLimit(Math.min(MAX_LIMIT_MIN, Math.max(MIN_LIMIT_MIN, shownLimit + d)));
   const [code, setCode] = useState('');
   const valid = normaliseCode(code);
 
@@ -68,7 +81,35 @@ export function Home({ notice, busy, onCreate, onJoin }: HomeProps) {
             +
           </button>
         </div>
-        <button type="button" className="primary" disabled={busy} onClick={() => onCreate(seats)}>
+        {/* ux-spec-v2 §6.2: host setting «Ліміт партії» 15–90 min in steps of 5, buttons not a slider. */}
+        <div className="stepper" role="group" aria-label={t('ui.room.limit')}>
+          <span>{t('ui.room.limit')}</span>
+          <button
+            type="button"
+            aria-label={`${t('ui.room.limit')} −`}
+            aria-disabled={shownLimit <= MIN_LIMIT_MIN}
+            onClick={() => stepLimit(-LIMIT_STEP_MIN)}
+          >
+            −
+          </button>
+          <output aria-live="polite" data-testid="limit">
+            {t('ui.room.limitValue', { limit: shownLimit })}
+          </output>
+          <button
+            type="button"
+            aria-label={`${t('ui.room.limit')} +`}
+            aria-disabled={shownLimit >= MAX_LIMIT_MIN}
+            onClick={() => stepLimit(LIMIT_STEP_MIN)}
+          >
+            +
+          </button>
+        </div>
+        <button
+          type="button"
+          className="primary"
+          disabled={busy}
+          onClick={() => onCreate(seats, limit)}
+        >
           {notice === 'expired' ? t('ui.room.createNew') : t('ui.hub.createRoom')}
         </button>
       </section>

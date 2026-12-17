@@ -190,6 +190,9 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
     const n = session.lastNotice;
     if (n === null || n === seenNotice.current || state === null) return;
     seenNotice.current = n;
+    // An auction closed by time always ends in AUCTION_CLOSED, whose «Продано…» / «Ставок немає…» toast says more;
+    // showing «Аукціон закрито» as well would race it and could hide the result.
+    if (n.notice.kind === 'timeout' && n.notice.scope === 'auction') return;
     const option = chosen.current?.seq === n.seq ? chosen.current.label : null;
     const line = noticeText(text.current.t, n.notice, {
       me: seatRef.current,

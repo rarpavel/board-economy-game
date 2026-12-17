@@ -27,12 +27,22 @@ export const LobbySlot = z
   .min(0)
   .max(MAX_ROOM_SEATS - 1);
 
+/** D122 «Ліміт партії»: 15–90 min, set in steps of 5 (ux-spec-v2 §6.2). */
+export const MIN_LIMIT_MIN = 15;
+export const MAX_LIMIT_MIN = 90;
+export const LIMIT_STEP_MIN = 5;
+
+/** D122: the limit a room gets when the host leaves it: 40 min, 25 min on 5 players. */
+export function defaultLimitMin(seats: number): number {
+  return seats === 5 ? 25 : 40;
+}
+
 export const CreateMatchOptions = z.strictObject({
   protocolVersion: z.int().min(1),
   /** Seats at the table, humans and bots together. */
   seats: z.int().min(MIN_ROOM_SEATS).max(MAX_ROOM_SEATS),
-  /** D122 «Ліміт партії»: 15–90 min; default 40, 25 on 5 players. */
-  limitMin: z.int().min(15).max(90).optional(),
+  /** D122 «Ліміт партії»; omitted = `defaultLimitMin(seats)`. */
+  limitMin: z.int().min(MIN_LIMIT_MIN).max(MAX_LIMIT_MIN).optional(),
   /** D122 «Крок ходу»: 15–90 s; default 30. */
   stepSec: z.int().min(15).max(90).optional(),
   /** D122, Р6-К5 «Спокійний темп»: every timer ×2; the match clock and the bank stay. */

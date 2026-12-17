@@ -1,0 +1,36 @@
+name: Smoke
+
+# #57: two people (Playwright) and two bots play a 15-minute match to the results. Too slow for every PR
+# (the match clock runs no faster than real time), so it runs nightly on main and on demand.
+on:
+  schedule:
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full-match:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @rollisle/client exec playwright install --with-deps chromium
+      - run: pnpm --filter @rollisle/client e2e:smoke
+        env:
+          CI: 'true'
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: smoke-test-results
+          path: packages/client/test-results/
+          retention-days: 7
+      - if: failure()
+        run: find packages/client/test-results -name error-context.md -exec sed -n '/# Page snapshot/,/# Test source/p' {} +

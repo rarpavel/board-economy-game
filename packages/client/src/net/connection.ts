@@ -139,12 +139,14 @@ export class RoomConnection {
   static async create(
     endpoint: string,
     seats: number,
+    limitMin: number | null,
     storage: Storage,
     handlers: RoomHandlers,
   ): Promise<RoomConnection> {
     const room = await new Client(endpoint).create(MATCH_ROOM, {
       protocolVersion: PROTOCOL_VERSION,
       seats,
+      ...(limitMin === null ? {} : { limitMin }),
     });
     return RoomConnection.attach(room, storage, handlers);
   }
