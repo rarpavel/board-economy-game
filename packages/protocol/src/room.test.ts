@@ -102,6 +102,7 @@ describe('room settings and timers (D122, D85)', () => {
     ).toBe(false);
   });
 });
+<<<<<<< HEAD
 
 describe('spectate options (#45)', () => {
   it('needs spectate: true and a matchId; no seat token', () => {
@@ -112,3 +113,5 @@ describe('spectate options (#45)', () => {
     expect(SpectateOptions.safeParse({ ...ok, seatToken: 'x' }).success).toBe(false);
   });
 });
+=======
+>>>>>>> origin/main
