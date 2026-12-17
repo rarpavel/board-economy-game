@@ -29,6 +29,7 @@ import { matchMaker } from '@colyseus/core';
 import { createGameServer } from './server.ts';
 import { createExporter, serveMetrics } from './observability/prometheus.ts';
 import { flushSentry, initSentry } from './observability/sentry.ts';
+import { ServerBuild } from '@rollisle/protocol';
 
 /** How often the process checks that the storage answers (D91: no new matches while it does not). */
 const HEALTH_CHECK_MS = 5000;
@@ -53,6 +54,11 @@ const env = (name: string): string | null => {
   const v = process.env[name];
   return v === undefined || v === '' ? null : v;
 };
+// #72: the deploy sets the git SHA; it goes into matches, Sentry releases and the `build` message.
+const serverBuild = env('SERVER_BUILD') ?? 'dev';
+// Clients build `/b/<build>/` from it, so only a git SHA or `dev` goes out; anything else is logged, not fatal.
+if (ServerBuild.safeParse(serverBuild).success) MatchRoom.serverBuild = serverBuild;
+else console.warn('SERVER_BUILD is not a git SHA: clients are told `dev`');
 let secret = env('BETTER_AUTH_SECRET');
 if (secret === null) {
   // Stored guests need a stable secret; in-memory guests die with the process, so a fresh one is enough.
@@ -64,7 +70,7 @@ const sentryDsn = env('SENTRY_DSN');
 if (sentryDsn !== null) {
   initSentry({
     dsn: sentryDsn,
-    release: process.env['SERVER_BUILD'] ?? 'dev',
+    release: serverBuild,
     environment: env('SENTRY_ENVIRONMENT') ?? 'production',
   });
 }
@@ -156,7 +162,7 @@ if (db !== null && onFly) {
 }
 if (db !== null) {
   await migrateDb(db.db);
-  const store = new PgMatchStore(db.db, machineId, process.env['SERVER_BUILD'] ?? 'dev');
+  const store = new PgMatchStore(db.db, machineId, serverBuild);
   const health = new StorageHealth();
   MatchRoom.persistence = { store, health };
   setInterval(() => {

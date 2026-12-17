@@ -54,6 +54,7 @@ export {
   PROTOCOL_REJECT_CODES,
   RejectionCode,
   SEAT_CONTROLS,
+  ServerBuild,
   ServerMessage,
   TIMEOUT_NOTICE_SCOPES,
   WireEvent,

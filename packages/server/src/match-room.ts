@@ -180,10 +180,15 @@ async function createLimit(store: RateLimitStore, userId: string): Promise<void>
   if (!r.allowed) throw tooManyRequests(r.retryAfterMs, 'create');
 }
 
+/** ADR 0003 §6, #72 decision 5: the client asks to update, or finishes its match on the bundle of this build. */
+function versionMismatch(): ServerError {
+  return new ServerError(426, `protocol version; build=${MatchRoom.serverBuild}`);
+}
+
 function parseJoin(options: unknown): JoinRequest {
   const version = (o: { protocolVersion: number }): void => {
     // ADR 0003 §6: a different version is told apart from a malformed request; the client asks to update.
-    if (o.protocolVersion !== PROTOCOL_VERSION) throw new ServerError(426, 'protocol version');
+    if (o.protocolVersion !== PROTOCOL_VERSION) throw versionMismatch();
   };
   const create = CreateMatchOptions.safeParse(options);
   if (create.success) {
@@ -252,6 +257,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static botDelayMs = BOT_DELAY_MS;
   /** Randomness of matches: the OS CSPRNG; only the e2e entry point (`e2e-main.ts`) swaps in a scripted one. */
   static rng: RoomRng = cryptoRng;
+  /** SERVER_BUILD of this process (#72): sent in `build` after `welcome` and in the 426 answer. */
+  static serverBuild = 'dev';
   /** Where matches are saved (#63); null = in memory only (local dev without DATABASE_URL, unit tests). */
   static persistence: { readonly store: MatchStore; readonly health: StorageHealth } | null = null;
   /**
@@ -404,9 +411,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
     const parsed = CreateMatchOptions.safeParse(options);
     if (!parsed.success) throw new ServerError(400, 'invalid create options');
-    if (parsed.data.protocolVersion !== PROTOCOL_VERSION) {
-      throw new ServerError(426, 'protocol version');
-    }
+    if (parsed.data.protocolVersion !== PROTOCOL_VERSION) throw versionMismatch();
     const persistence = MatchRoom.persistence;
     // D91, D123: while saving lags or the storage is down, running matches go on but new ones don't start.
     if (persistence !== null && !persistence.health.canStartMatches(MatchRoom.now())) {
@@ -1786,6 +1791,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       seat: viewer.kind === 'seat' ? viewer.seat : null,
       config: this.setup.config,
     });
+    send(client, { type: 'build', serverBuild: MatchRoom.serverBuild });
   }
 
   private broadcastLobby(): void {

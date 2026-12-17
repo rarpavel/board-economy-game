@@ -13,7 +13,9 @@ Until the accounts and secrets below exist (#71, #58), the same workflow runs as
    2. `pnpm --filter @rollisle/server db:migrate` against Neon. Migrations must work with the release still running:
       add columns nullable or with defaults, drop only in a later release.
    3. Clones one running machine (same services and checks), cordons it, updates it to the new image with
-      `SERVER_BUILD=<sha>`, waits for `/healthz`, uncordons it. New matches now land there.
+      `SERVER_BUILD=<sha>`, waits for `/healthz`, uncordons it. New matches now land there. Each room sends its
+      build to players in a `build` message right after `welcome`, and a 426 answer ends with `build=<sha>`, so a
+      client can finish an old match on the bundle of that build (D164).
    4. Asks every old machine to drain (`fly ssh console … node /app/packages/server/src/deploy/drain-cli.ts`, which
       calls `POST /internal/drain` on localhost with `INTERNAL_TOKEN`).
 3. A draining machine (`packages/server/src/deploy/`):
