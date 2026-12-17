@@ -69,9 +69,11 @@ export class Match {
 
   private readonly rng: Rng;
 
-  private constructor(rng: Rng, start: StartPayload) {
+  /** `start` = SYS_START of a new match; null for a restored one (`Match.restore` fills the state). */
+  private constructor(rng: Rng, start: StartPayload | null) {
     this.rng = rng;
     this.current = null as unknown as MatchState;
+    if (start === null) return;
     const r = this.applySystem(start);
     if (!r.ok) throw new Error(`SYS_START rejected: ${r.code}`);
   }
@@ -87,6 +89,45 @@ export class Match {
     }
     const r = m.applySystem({ type: 'SYS_ROLE_OFFERS', offers });
     if (!r.ok) throw new Error(`SYS_ROLE_OFFERS rejected: ${r.code}`);
+    return m;
+  }
+
+  /**
+   * A match rebuilt after a restart (#64) from its whole journal; `snapshot` (the latest stored state) saves
+   * replaying what it covers. The duplicate-id answers are rebuilt from the journal's client action ids (D18, D57).
+   */
+  static restore(
+    journal: readonly JournalEntry[],
+    snapshot: { seq: number; state: MatchState } | null,
+    rng: Rng,
+  ): Match {
+    const m = new Match(rng, null);
+    m.entries.push(...journal);
+    const last = journal[journal.length - 1]?.seq ?? 0;
+    if (snapshot !== null && snapshot.seq <= last) {
+      let state = snapshot.state;
+      for (const e of journal.slice(snapshot.seq)) {
+        const r = reduce(state, e.action);
+        if (!r.ok) throw new Error(`journal seq ${e.seq} rejected on restore: ${r.error}`);
+        state = r.state;
+      }
+      m.current = state;
+    } else {
+      m.current = replay(journal);
+    }
+    for (const e of journal) {
+      if (e.actor === 'system' || e.clientActionId === undefined) continue;
+      let seen = m.answers.get(e.actor);
+      if (seen === undefined) {
+        seen = new Map();
+        m.answers.set(e.actor, seen);
+      }
+      seen.set(e.clientActionId, { ok: true, seq: e.seq, events: [] });
+      if (seen.size > DEDUP_PER_SEAT) {
+        const oldest = seen.keys().next();
+        if (oldest.done !== true) seen.delete(oldest.value);
+      }
+    }
     return m;
   }
 

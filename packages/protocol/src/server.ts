@@ -189,6 +189,8 @@ export const ServerMessage = z.discriminatedUnion('type', [
       z.strictObject({ kind: z.literal('storagePause') }),
       /** Saving works again: decision timers restarted at full duration (D81). */
       z.strictObject({ kind: z.literal('resumed') }),
+      /** The server is shutting down (deploy, restart): the socket closes with 4104 next; rejoin by matchId (#64). */
+      z.strictObject({ kind: z.literal('serverMoving') }),
     ]),
   }),
   /** The action was journaled at `seq`; a repeat of the same id gets the same answer (D18, D57). */

@@ -50,6 +50,31 @@ export class Lobby {
     this.seats = seats;
   }
 
+  /**
+   * The table of a started match rebuilt after a restart (#64): `seatOrder` from SYS_START, each human seat's token
+   * hash from `match_seats`. Every member starts disconnected until it rejoins.
+   */
+  static restored(
+    seats: number,
+    seatOrder: readonly string[],
+    tokenHashBySeat: ReadonlyMap<number, string>,
+  ): Lobby {
+    const lobby = new Lobby(seats);
+    const participants: Participant[] = seatOrder.map((ref, seat) => {
+      const m = /^(human|bot)-(\d+)$/.exec(ref);
+      if (m === null) throw new Error(`unknown player ref ${ref}`);
+      const n = Number(m[2]);
+      if (m[1] === 'bot') return { kind: 'bot', index: n };
+      const tokenHash = tokenHashBySeat.get(seat);
+      if (tokenHash === undefined) throw new Error(`no seat token for seat ${seat}`);
+      lobby.members.push({ slot: n, tokenHash, connected: false, finishedMatches: null });
+      return { kind: 'human', slot: n };
+    });
+    lobby.members.sort((a, b) => a.slot - b.slot);
+    lobby.table = { participants, seatOrder: [...seatOrder] };
+    return lobby;
+  }
+
   get started(): boolean {
     return this.table !== null;
   }
