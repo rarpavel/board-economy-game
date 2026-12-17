@@ -5,7 +5,7 @@ name: Auto-merge
 # Add every CI workflow name to `workflows:` below so a finished run re-evaluates.
 on:
   workflow_run:
-    workflows: ["Code Review", "CI"]
+    workflows: ["Code Review", "CI", "Skins publish"]
     types: [completed]
   pull_request:
     types: [labeled, unlabeled, ready_for_review]

@@ -45,6 +45,8 @@ if [ "$DRY_RUN" != 1 ]; then
   ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
 fi
 
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
 for pack in $packs; do
   dir="$DIST/$pack"
   local_sha="$(jq -r .integrity.sha256 "$dir/manifest.json")"
@@ -53,8 +55,7 @@ for pack in $packs; do
     (cd "$dir" && find . -type f | sort | sed 's|^\./|  |')
     continue
   fi
-  err="$(mktemp)"
-  trap 'rm -f "$err" "$err.remote"' EXIT
+  err="$tmp/$(echo "$pack" | tr / _)"
   if aws s3 cp "s3://$BUCKET/$pack/manifest.json" "$err.remote" --endpoint-url "$ENDPOINT" --only-show-errors 2>"$err"; then
     remote_sha="$(jq -r .integrity.sha256 "$err.remote")"
     if [ "$remote_sha" = "$local_sha" ]; then

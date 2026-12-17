@@ -11,6 +11,7 @@ import {
   verify,
   type KeyObject,
 } from 'node:crypto';
+import { SkinManifest } from '../manifest.ts';
 
 export function sha256Hex(data: Uint8Array | string): string {
   return createHash('sha256').update(data).digest('hex');
@@ -66,21 +67,21 @@ export function integrityProblems(
   publicKeyB64: string,
   readFile: (path: string) => Uint8Array | null,
 ): string[] {
-  const integrity = manifest['integrity'] as { sha256?: unknown; signature?: unknown } | undefined;
+  // Paths and fields are trusted only after the schema check (OutputPath forbids `..`).
+  const parsed = SkinManifest.safeParse(manifest);
+  if (!parsed.success) return ['manifest does not match the schema'];
+  const { integrity, output } = parsed.data;
   if (integrity === undefined) return ['manifest has no integrity block'];
   const digest = manifestDigest(manifest);
   const problems: string[] = [];
   if (integrity.sha256 !== digest) problems.push('manifest hash does not match its content');
-  const signature = typeof integrity.signature === 'string' ? integrity.signature : '';
   const ok = verify(
     null,
     Buffer.from(digest, 'hex'),
     publicKeyFromBase64(publicKeyB64),
-    Buffer.from(signature, 'base64'),
+    Buffer.from(integrity.signature, 'base64'),
   );
   if (!ok) problems.push('signature does not verify with the public key');
-  const output = manifest['output'] as
-    { files?: Record<string, { sha256: string; bytes: number }> } | undefined;
   for (const [path, f] of Object.entries(output?.files ?? {})) {
     const bytes = readFile(path);
     if (bytes === null) problems.push(`missing file ${path}`);
