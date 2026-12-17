@@ -17,3 +17,5 @@ export {
   MIN_SEATS,
   startCashStepPerSeat,
 } from './config.ts';
+export { project } from './project.ts';
+export type { PileSizes, ProjectedInterrupt, ProjectedState, Viewer } from './project.ts';
