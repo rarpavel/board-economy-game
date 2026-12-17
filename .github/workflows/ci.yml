@@ -47,6 +47,9 @@ jobs:
           name: e2e-test-results
           path: packages/client/test-results/
           retention-days: 7
+      # The same error context in the log, readable without downloading the artifact.
+      - if: failure()
+        run: find packages/client/test-results -name error-context.md -exec sed -n '/# Page snapshot/,/# Test source/p' {} +
   golden:
     # Golden replays (tools/README.md): the committed subset is reproducible from the exporter, and the
     # full corpus (>= 1000 matches) is generated, replayed from journals alone and checked for coverage.
