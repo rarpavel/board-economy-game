@@ -119,10 +119,13 @@ export class RoomConnection {
   /** Set by `leave()`: the close that follows is ours and is not reported. */
   private leaving = false;
 
-  private constructor(
-    private readonly room: Room,
-    private readonly storage: Storage,
-  ) {}
+  private readonly room: Room;
+  private readonly storage: Storage;
+
+  private constructor(room: Room, storage: Storage) {
+    this.room = room;
+    this.storage = storage;
+  }
 
   get matchId(): string {
     return this.room.roomId;
