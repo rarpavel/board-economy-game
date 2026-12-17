@@ -118,3 +118,13 @@ export const KICKED_CLOSE_CODE = 4101;
 export const ROOM_EXPIRED_CLOSE_CODE = 4102;
 /** Close code of an old socket replaced by a newer connection of the same seat (ADR 0006 §2). */
 export const REPLACED_CLOSE_CODE = 4103;
+/**
+ * Close code when the server shuts down for a deploy or restart (D81, #64): the match is saved; the client keeps its
+ * seat, shows `ui.banner.serverRestore` and rejoins by matchId with backoff.
+ */
+export const SERVER_MOVING_CLOSE_CODE = 4104;
+/**
+ * Close code when this server lost the match to another machine (optimistic lock conflict on the journal, D81, #63).
+ * The client keeps its seat and rejoins by matchId.
+ */
+export const MOVED_CLOSE_CODE = 4105;

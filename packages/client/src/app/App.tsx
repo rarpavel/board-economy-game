@@ -15,6 +15,7 @@ import {
   type RoomEnd,
   type RoomHandlers,
 } from '../net/connection.ts';
+import { rejoinWithBackoff } from '../net/rejoin.ts';
 import { applyMessage, emptySession, phaseOf, type RoomSession } from '../net/session.ts';
 import { Home } from '../screens/Home.tsx';
 import { WaitingRoom } from '../screens/WaitingRoom.tsx';
@@ -22,7 +23,13 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 
 type View =
   | { readonly kind: 'home'; readonly notice: RoomEnd | null; readonly busy: boolean }
-  | { readonly kind: 'room'; readonly session: RoomSession; readonly dropped: boolean };
+  | {
+      readonly kind: 'room';
+      readonly session: RoomSession;
+      readonly dropped: boolean;
+      /** The server restarted or handed the match over: rejoining with backoff (#64). */
+      readonly restoring?: boolean;
+    };
 
 // PixiJS loads only with the match screen, so the hub and the waiting room stay light (spike #8: weak phones).
 const MatchScreen = lazy(async () => ({
@@ -72,11 +79,49 @@ export function App() {
     onLeave: (reason) => {
       conn.current = null;
       inRoom.current = false;
+      const seat = loadSeat(sessionStorage);
+      // A match outlives a server restart (#64, D81): keep the screen, show the banner and rejoin.
+      if (reason === 'network' && seat !== null && phaseRef.current === 'match') {
+        setView((v) => (v.kind === 'room' ? { ...v, dropped: false, restoring: true } : v));
+        void restore.current(seat);
+        return;
+      }
       setView({ kind: 'home', notice: reason, busy: false });
     },
   };
   // Handlers read state through setView only, so one stable copy is enough.
   const stable = useRef(handlers).current;
+  /** Phase of the room on screen, for the leave handler. */
+  const phaseRef = useRef<string | null>(null);
+  /** Bumped when the player leaves on purpose, so a running rejoin stops. */
+  const generation = useRef(0);
+  const restore = useRef(async (seat: { matchId: string; seatToken: string }): Promise<void> => {
+    const gen = generation.current;
+    early.current = [];
+    try {
+      const c = await rejoinWithBackoff(
+        () => RoomConnection.rejoin(ENDPOINT, seat, sessionStorage, stable),
+        () => generation.current !== gen,
+      );
+      if (generation.current !== gen) {
+        void c?.leave();
+        return;
+      }
+      if (c === null) {
+        setView({ kind: 'home', notice: 'network', busy: false });
+        return;
+      }
+      conn.current = c;
+      // The welcome and state of the rejoin replace the local match (D167); the screen resets its event queue.
+      const session = early.current.reduce(applyMessage, emptySession(c.matchId));
+      early.current = [];
+      inRoom.current = true;
+      setView({ kind: 'room', session, dropped: false, restoring: false });
+    } catch (e) {
+      saveSeat(sessionStorage, null);
+      setView({ kind: 'home', notice: joinFailure(e), busy: false });
+    }
+  });
 
   const enter = useCallback(async (connect: () => Promise<RoomConnection>): Promise<void> => {
     setView({ kind: 'home', notice: null, busy: true });
@@ -139,12 +184,16 @@ export function App() {
   }
 
   const { session, dropped } = view;
+  const restoring = view.restoring === true;
   const phase = phaseOf(session);
+  phaseRef.current = phase;
   /** Leaves on purpose: in the waiting room the slot frees up; in a match a bot takes the seat (D158). */
   const leaveRoom = (): void => {
     const c = conn.current;
     conn.current = null;
     inRoom.current = false;
+    generation.current += 1;
+    saveSeat(sessionStorage, null);
     setView({ kind: 'home', notice: null, busy: false });
     void c?.leave();
   };
@@ -153,6 +202,11 @@ export function App() {
       {dropped && (
         <p role="status" className="banner">
           {t('ui.banner.reconnecting')}
+        </p>
+      )}
+      {phase === 'match' && (session.storagePaused || restoring) && (
+        <p role="status" className="banner">
+          {t('ui.banner.serverRestore')}
         </p>
       )}
       {phase === 'lobby' && session.lobby !== null && (

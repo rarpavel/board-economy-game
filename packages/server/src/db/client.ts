@@ -21,7 +21,15 @@ export function databaseUrl(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 export function connect(url: string, max = 10): DbHandle {
-  const pool = new pg.Pool({ connectionString: url, max });
+  // A hung query must fail, so the writer retries and a long outage pauses the match (#63) instead of hanging.
+  const pool = new pg.Pool({
+    connectionString: url,
+    max,
+    connectionTimeoutMillis: 5000,
+    query_timeout: 10_000,
+  });
+  // An idle client that loses its connection must not crash the process.
+  pool.on('error', (e) => console.error('postgres pool error', e.message));
   const db = drizzle({ client: pool, schema });
   return { db, close: () => pool.end() };
 }

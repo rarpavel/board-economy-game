@@ -109,6 +109,15 @@ export function animationMs(events: readonly DomainEvent[]): number {
   return sec * 1000;
 }
 
+/** What RoomTimers keeps across a restart (#63, #64): no absolute deadlines. */
+export interface TimersSnapshot {
+  readonly clockMs: number;
+  readonly auctionsSeen: number;
+  /** Trade offers and their time left, ms. */
+  readonly trades: readonly (readonly [OfferId, number])[];
+  readonly turnCharge: { readonly turnId: number; readonly ms: number };
+}
+
 export class RoomTimers {
   private step: StepTimer | null = null;
   /** A turn or card step standing while an interrupt is on the stack (engine-draft §5), with the time it had left. */
@@ -616,6 +625,48 @@ export class RoomTimers {
     for (const o of Object.values(s.trades)) {
       if (!this.trades.has(o.id)) this.trades.set(o.id, o.ttlMs);
     }
+  }
+
+  /** Room-side clock and offer state for the match snapshot (RoomSnapshot, #63). Deadlines are not kept (D81). */
+  snapshot(): TimersSnapshot {
+    return {
+      clockMs: Math.floor(this.clock),
+      auctionsSeen: this.auctionsSeen,
+      trades: [...this.trades].map(([id, ms]) => [id, Math.max(0, Math.floor(ms))] as const),
+      turnCharge: { turnId: this.turnCharge.turnId, ms: Math.floor(this.turnCharge.ms) },
+    };
+  }
+
+  /**
+   * Timers of a match rebuilt after a restart (#64): the clock and the offers continue from the snapshot (no
+   * downtime is charged); decision timers start with their full duration at the next sync (D81).
+   */
+  static restore(
+    settings: RoomSettings,
+    now: number,
+    snap: TimersSnapshot,
+    timing: RoomTiming | null = null,
+  ): RoomTimers {
+    const t = new RoomTimers(settings, now, timing);
+    t.clock = snap.clockMs;
+    t.auctionsSeen = snap.auctionsSeen;
+    for (const [id, ms] of snap.trades) t.trades.set(id, ms);
+    t.turnCharge = { turnId: snap.turnCharge.turnId, ms: snap.turnCharge.ms };
+    return t;
+  }
+
+  /**
+   * After the match stood (storage pause #63, recovery #64): decision timers start again with their full duration
+   * (D81, engine-draft §5) and the time since the last sync is not charged to the match clock or the offers.
+   */
+  restartDecisions(now: number): void {
+    this.last = now;
+    this.step = null;
+    this.paused = null;
+    this.auction = null;
+    this.pausedAuctions.clear();
+    this.animUntil = 0;
+    this.prev = null;
   }
 
   /** D44, D259: a seat that did not pick gets one of its two offers at random. */
