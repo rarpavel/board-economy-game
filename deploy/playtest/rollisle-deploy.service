@@ -1,0 +1,8 @@
+[Unit]
+Description=Start a waiting Rollisle playtest update when nobody is playing
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rollisle-deploy apply
