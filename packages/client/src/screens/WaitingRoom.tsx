@@ -3,6 +3,7 @@
  * player colours and bots for free places, the «Новачок» badge (D132), room settings (#68: host edits, the others
  * read them) and the host's «Старт» at the bottom.
  */
+import { RuleCards } from '../onboarding/RuleCards.tsx';
 import { useRef, useState } from 'react';
 import type { RoomSettingsInput, ServerMessage } from '@rollisle/protocol';
 import { seatRows } from '../net/session.ts';
@@ -196,6 +197,10 @@ export function WaitingRoom({
           </Button>
         </div>
       </section>
+
+      {rows.find((r) => r.isYou)?.member?.newcomer === true && lobby.settings !== undefined && (
+        <RuleCards limit={lobby.settings.limitMin} />
+      )}
 
       <section aria-labelledby="seats-h">
         <h2 id="seats-h">{t('ui.room.seats')}</h2>
