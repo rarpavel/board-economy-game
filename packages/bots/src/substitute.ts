@@ -14,7 +14,7 @@
  */
 import { auction, bidUpTo, fallback, me, option } from './tactics.ts';
 import { nominal } from './board.ts';
-import type { Bot, BotInput, ClientIntent } from './types.ts';
+import type { BotInput, ClientIntent } from './types.ts';
 
 /** What the substitute does with a decision: an intent, nothing (the decision waits), or the room's timeout default. */
 export type SubstituteMove =
@@ -22,7 +22,11 @@ export type SubstituteMove =
   | { readonly kind: 'wait' }
   | { readonly kind: 'timeout' };
 
-export interface SubstituteBot extends Bot {
+/**
+ * Not a `Bot`: `decide` cannot say «leave this decision alone» or «apply the room's default», so the room asks
+ * `plan` instead (same inputs as a bot's `decide`).
+ */
+export interface SubstituteBot {
   readonly restricted: boolean;
   plan(input: BotInput): SubstituteMove;
 }
@@ -65,13 +69,5 @@ export function createSubstituteBot(opts: { readonly restricted: boolean }): Sub
         return { kind: 'wait' };
     }
   };
-  return {
-    level: 'easy',
-    restricted,
-    plan,
-    decide(input: BotInput): ClientIntent {
-      const m = plan(input);
-      return m.kind === 'act' ? m.intent : fallback(input);
-    },
-  };
+  return { restricted, plan };
 }

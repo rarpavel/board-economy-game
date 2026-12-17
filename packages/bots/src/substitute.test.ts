@@ -100,7 +100,8 @@ describe('substitute bot (#67, D97, D163)', () => {
       { type: 'JAIL_USE_PASS' },
       { type: 'JAIL_PAY' },
     ]);
-    expect(full.plan(input)).toEqual({ kind: 'act', intent: { type: 'ROLL' } });
+    for (const bot of [full, restricted])
+      expect(bot.plan(input)).toEqual({ kind: 'act', intent: { type: 'ROLL' } });
   });
 
   it('pays a debt the cash covers; otherwise the room default (full) or waiting (restricted)', () => {
@@ -111,19 +112,32 @@ describe('substitute bot (#67, D97, D163)', () => {
       { type: 'DECLARE_BANKRUPTCY' },
       { type: 'MORTGAGE', cell: 3 },
     ]);
+    const onlySales = withLegal(s, 0, d, [
+      { type: 'MORTGAGE', cell: 3 },
+      { type: 'SELL_UPGRADE', cell: 3 },
+    ]);
+    expect(full.plan(onlySales)).toEqual({ kind: 'timeout' });
+    expect(restricted.plan(onlySales)).toEqual({ kind: 'wait' });
     expect(full.plan(canPay)).toEqual({ kind: 'act', intent: { type: 'DEBT_PAY' } });
     expect(restricted.plan(canPay)).toEqual({ kind: 'act', intent: { type: 'DEBT_PAY' } });
     expect(full.plan(cannot)).toEqual({ kind: 'timeout' });
     expect(restricted.plan(cannot)).toEqual({ kind: 'wait' });
   });
 
-  it('takes the card timeout option (listed first by legalOptions)', () => {
+  it('takes the card timeout option of the real deck (D113), in both modes', () => {
     const d = { kind: 'cardChoice' } as const;
-    const input = withLegal(started(), 0, d, [
-      { type: 'CARD_CHOOSE', option: 1 },
-      { type: 'CARD_CHOOSE', option: 0 },
-    ]);
-    expect(full.plan(input)).toEqual({ kind: 'act', intent: { type: 'CARD_CHOOSE', option: 1 } });
+    // card 2 times out to option 0, card 7 «Торги на площі» to option 1
+    for (const [cardId, pick] of [
+      ['2', 0],
+      ['7', 1],
+    ] as const) {
+      const s: MatchState = { ...started(), cardChoice: { seat: 0, cardId, disabled: [] } };
+      for (const bot of [full, restricted])
+        expect(bot.plan(inputFor(s, 0, d))).toEqual({
+          kind: 'act',
+          intent: { type: 'CARD_CHOOSE', option: pick },
+        });
+    }
   });
 
   it('never answers a trade offer, so it runs out by TTL', () => {
@@ -146,36 +160,10 @@ describe('substitute bot (#67, D97, D163)', () => {
       { type: 'PICK_ROLE', role: 'builder' },
       { type: 'PICK_ROLE', role: 'auctioneer' },
     ];
-    const m = full.plan(withLegal(started(), 0, { kind: 'rolePick' }, roles));
-    expect(m.kind).toBe('act');
-    expect(roles).toContainEqual(m.kind === 'act' ? m.intent : null);
-  });
-
-  it('never returns trade, build, mortgage or redeem intents over random play', () => {
-    const banned = new Set([
-      'TRADE_OFFER',
-      'TRADE_ACCEPT',
-      'TRADE_COUNTER',
-      'BUILD',
-      'BUILD_BASKET',
-      'SELL_UPGRADE',
-      'MORTGAGE',
-      'REDEEM',
-    ]);
-    const s = started();
-    const inputs: BotInput[] = [
-      inputFor(s, 0, { kind: 'turn', phase: 'preRoll' }),
-      inputFor(roll(s, 0, 1, 2), 0, { kind: 'turn', phase: 'awaitBuy' }),
-      inputFor(declined(), 1, { kind: 'auction' }),
-      withLegal(s, 0, { kind: 'debt' }, [
-        { type: 'MORTGAGE', cell: 3 },
-        { type: 'SELL_UPGRADE', cell: 3 },
-      ]),
-    ];
-    for (const bot of [full, restricted])
-      for (const i of inputs) {
-        const m = bot.plan(i);
-        if (m.kind === 'act') expect(banned.has(m.intent.type)).toBe(false);
-      }
+    for (const bot of [full, restricted]) {
+      const m = bot.plan(withLegal(started(), 0, { kind: 'rolePick' }, roles));
+      expect(m.kind).toBe('act');
+      expect(roles).toContainEqual(m.kind === 'act' ? m.intent : null);
+    }
   });
 });
