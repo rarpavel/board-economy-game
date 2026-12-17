@@ -1,0 +1,80 @@
+/**
+ * Room → client messages (ADR 0003 §2–6, spec §16 D18, D83, D84). Every message carries `type`, which is also
+ * its Colyseus message type. State and events are already projected for the receiving viewer (§7, D84).
+ */
+import { REJECT_CODES } from '@rollisle/engine';
+import { z } from 'zod';
+import { RulesetConfig } from './config.ts';
+import { ClientActionId, MatchId, NonNegInt, SeatId } from './primitives.ts';
+import { ProjectedState } from './state.ts';
+
+/** Room-side rejections that happen before the engine sees the action (ADR 0003 §3, D83). */
+export const PROTOCOL_REJECT_CODES = [
+  /** Failed the Zod schema. */
+  'INVALID_MESSAGE',
+  /** Frame above `MAX_FRAME_BYTES`. */
+  'FRAME_TOO_LARGE',
+  /** Token bucket 10/s, burst 20. */
+  'RATE_LIMITED',
+  /** `seatId` in the envelope is not the seat of this socket. */
+  'NOT_YOUR_SEAT',
+  /** The handler caught an error; the action is not applied. */
+  'INTERNAL_ERROR',
+] as const;
+export type ProtocolRejectCode = (typeof PROTOCOL_REJECT_CODES)[number];
+
+export const RejectionCode = z.enum([...REJECT_CODES, ...PROTOCOL_REJECT_CODES]);
+export type RejectionCode = z.infer<typeof RejectionCode>;
+
+/** JSON value with integers only (AGENTS.md: no floats on the wire). */
+export type WireValue =
+  string | number | boolean | null | readonly WireValue[] | { readonly [key: string]: WireValue };
+export const WireValue: z.ZodType<WireValue> = z.lazy(() =>
+  z.union([
+    z.string(),
+    z.int(),
+    z.boolean(),
+    z.null(),
+    z.array(WireValue),
+    z.record(z.string(), WireValue),
+  ]),
+);
+
+/** Engine `DomainEvent` after the viewer projection (D84). */
+export const WireEvent = z.strictObject({
+  type: z.string().min(1).max(64),
+  payload: z.record(z.string(), WireValue).optional(),
+});
+export type WireEvent = z.infer<typeof WireEvent>;
+
+/** Bound per `events` message; one action emits a handful of events. */
+export const MAX_EVENTS_PER_MESSAGE = 64;
+
+export const ServerMessage = z.discriminatedUnion('type', [
+  /** After join: who the viewer is and the match config (sent once, not with every state). */
+  z.strictObject({
+    type: z.literal('welcome'),
+    protocolVersion: z.int().min(1),
+    matchId: MatchId,
+    /** null = spectator. */
+    seat: SeatId.nullable(),
+    config: RulesetConfig,
+  }),
+  /** Full projected state: on join, rejoin and after a restore. */
+  z.strictObject({ type: z.literal('state'), state: ProjectedState }),
+  /** Projected events of the action journaled at `seq`. */
+  z.strictObject({
+    type: z.literal('events'),
+    seq: NonNegInt,
+    events: z.array(WireEvent).max(MAX_EVENTS_PER_MESSAGE),
+  }),
+  /** The action was journaled at `seq`; a repeat of the same id gets the same answer (D18, D57). */
+  z.strictObject({ type: z.literal('accepted'), clientActionId: ClientActionId, seq: NonNegInt }),
+  /** The action was not applied. `clientActionId` is null when the envelope could not be read. */
+  z.strictObject({
+    type: z.literal('rejected'),
+    clientActionId: ClientActionId.nullable(),
+    code: RejectionCode,
+  }),
+]);
+export type ServerMessage = z.infer<typeof ServerMessage>;
