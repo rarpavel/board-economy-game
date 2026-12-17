@@ -84,9 +84,11 @@ describe('reporting (#74 decision 4)', () => {
   }
 
   it('does nothing before init (no SENTRY_DSN)', async () => {
-    reportOps('storage.paused');
-    reportError('action handler', new Error('x'));
-    await flushSentry();
+    expect(() => {
+      reportOps('storage.paused');
+      reportError('action handler', new Error('x'));
+    }).not.toThrow();
+    await expect(flushSentry()).resolves.toBeUndefined();
   });
 
   it('ops events and caught errors are sent, scrubbed', async () => {

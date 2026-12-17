@@ -110,9 +110,17 @@ export function initSentry(config: SentryConfig): void {
       httpHeaders: false,
       httpBodies: [],
       urlQueryParams: false,
+      // Frame locals would carry match state and tokens; off even if local-variable capture is turned on later.
+      stackFrameVariables: false,
     },
     tracesSampleRate: 0,
-    defaultIntegrations: Sentry.getDefaultIntegrationsWithoutPerformance(),
+    // Node 22 crashes on an unhandled rejection (then Fly restarts and #64 restores); the SDK's default 'warn' would
+    // keep a broken process alive whenever SENTRY_DSN is set, so keep the crash: report, then exit.
+    defaultIntegrations: Sentry.getDefaultIntegrationsWithoutPerformance().map((i) =>
+      i.name === 'OnUnhandledRejection'
+        ? Sentry.onUnhandledRejectionIntegration({ mode: 'strict' })
+        : i,
+    ),
     beforeSend: (event) => scrubEvent(event),
     beforeBreadcrumb: (b) => scrubBreadcrumb(b),
   });
