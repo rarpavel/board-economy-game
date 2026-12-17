@@ -175,6 +175,10 @@ jobs:
       - run: pnpm --filter @rollisle/client e2e
         env:
           CI: 'true'
+      # #79: diorama bench with CPU ×4, a regression guard against the committed baseline (not the device verdict).
+      - run: pnpm --filter @rollisle/client bench
+        env:
+          CI: 'true'
       # A failed run keeps Playwright's error context (page snapshot, call log) to find rare e2e failures.
       - uses: actions/upload-artifact@v7
         if: failure()
