@@ -102,6 +102,25 @@ describe('nick (#94 decision 5)', () => {
     expect(checkNick('emoji🙂')).toEqual({ ok: false, error: 'invalid' });
   });
 
+  it('look-alikes, fullwidth forms and invisible fillers do not get around the checks', async () => {
+    const { readDenylist } = await import('./nick.ts');
+    const { NICK_NOUNS_EN, NICK_NOUNS_UK } = await import('./nick-nouns.ts');
+    expect(checkNick('ㅤㅤ')).toEqual({ ok: false, error: 'invalid' });
+    expect(checkNick('Тарас\u3164')).toEqual({ ok: false, error: 'invalid' });
+    expect(checkNick('xуй')).toEqual({ ok: false, error: 'denied' });
+    expect(checkNick('ｘｙй')).toEqual({ ok: false, error: 'denied' });
+    const number = readDenylist().find((e) => /^\d{4}$/.test(e));
+    if (number !== undefined) {
+      const wide = [...number].map((d) => String.fromCodePoint(0xff10 + Number(d))).join('');
+      expect(checkNick(`Кіт ${wide}`)).toEqual({ ok: false, error: 'denied' });
+    }
+    // Decomposed «й» is the same letter after normalisation.
+    expect(checkNick('Гаи\u0306')).toEqual({ ok: true, nick: 'Гай' });
+    // The generated nicks' nouns all pass (no false positives from look-alike folding).
+    for (const noun of [...NICK_NOUNS_UK, ...NICK_NOUNS_EN])
+      expect(checkNick(noun).ok, noun).toBe(true);
+  });
+
   it('every non-numeric denylist entry is refused, also split by spaces or hyphens', async () => {
     const { readDenylist } = await import('./nick.ts');
     const words = readDenylist().filter((e) => !/^\d+$/.test(e) && [...e].length <= 14);
@@ -165,6 +184,27 @@ describe('session transfer (#94 decision 6)', () => {
     expect(old).toBeNull();
 
     expect((await post(SESSION_CLAIM_PATH, { code })).status).toBe(404);
+  });
+
+  it('a new code cancels the previous one; a code of a signed-out session is dead', async () => {
+    const g = await signIn();
+    const first = (
+      (await (await post(SESSION_TRANSFER_PATH, {}, g.token)).json()) as { code: string }
+    ).code;
+    const second = (
+      (await (await post(SESSION_TRANSFER_PATH, {}, g.token)).json()) as { code: string }
+    ).code;
+    expect((await post(SESSION_CLAIM_PATH, { code: first })).status).toBe(404);
+    const g2 = await signIn();
+    const code = (
+      (await (await post(SESSION_TRANSFER_PATH, {}, g2.token)).json()) as { code: string }
+    ).code;
+    await fetch(`${ROOT}${AUTH_BASE_PATH}/sign-out`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${g2.token}`, [IP_HEADER]: freshIp() },
+    });
+    expect((await post(SESSION_CLAIM_PATH, { code })).status).toBe(404);
+    expect((await post(SESSION_CLAIM_PATH, { code: second })).status).toBe(200);
   });
 
   it('an expired, unknown or malformed code is refused; transfer needs a session', async () => {

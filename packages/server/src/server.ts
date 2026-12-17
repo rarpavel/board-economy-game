@@ -82,7 +82,7 @@ function mountAuth(auth: GameAuth, limits: RateLimitStore | null) {
       void handleNick(auth, limits, req, res);
     });
     app.all(new RegExp(`^${SESSION_TRANSFER_PATH}$`), (req, res) => {
-      void handleSessionTransfer(auth, req, res);
+      void handleSessionTransfer(auth, limits, req, res);
     });
     app.all(new RegExp(`^${SESSION_CLAIM_PATH}$`), (req, res) => {
       void handleSessionClaim(auth, limits, req, res);
