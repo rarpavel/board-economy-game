@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./pack": "./src/pack.ts",
-    "./public-key": "./src/public-key.ts"
+    "./public-key": "./src/public-key.ts",
+    "./builder": "./src/builder/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

@@ -5,12 +5,9 @@
  * state, never from the end of a tween (D4 H4).
  */
 import type { WireEvent } from '@rollisle/protocol';
-import {
-  EventQueue,
-  type GameEvent,
-  type MotionMode as QueueMode,
-  type QueueListener,
-} from '../events/eventQueue.ts';
+import { EventQueue, type GameEvent, type QueueListener } from '../events/eventQueue.ts';
+import { durationMs } from './durations.ts';
+import type { MotionMode } from './timing.ts';
 import {
   advanceMotion,
   finishMotion,
@@ -29,23 +26,37 @@ export interface MotionDriver {
 }
 
 export interface MotionQueueOptions {
-  readonly mode?: QueueMode;
+  /** Animation mode (#89); timers never depend on it. */
+  readonly mode?: MotionMode;
   /** Time factor per event, e.g. 0.7 for others' turns. */
   readonly factor?: (e: GameEvent) => number;
+  /** Per-frame systems outside the timelines (the camera); returns true while they still move. */
+  readonly frame?: (dtMs: number) => boolean;
 }
 
 export class MotionQueue {
   private readonly queue: EventQueue;
   private readonly driver: MotionDriver;
+  private readonly frame: (dtMs: number) => boolean;
   private running = false;
+  private mode: MotionMode;
 
   constructor(listener: QueueListener, driver: MotionDriver, options: MotionQueueOptions = {}) {
-    this.queue = new EventQueue(listener, options.mode ?? 'normal', options.factor);
+    this.mode = options.mode ?? 'normal';
+    this.queue = new EventQueue(listener, 'normal', options.factor, (e) =>
+      durationMs(e, this.mode),
+    );
     this.driver = driver;
+    this.frame = options.frame ?? (() => false);
   }
 
-  setMode(mode: QueueMode): void {
-    this.queue.setMode(mode);
+  get currentMode(): MotionMode {
+    return this.mode;
+  }
+
+  /** Takes effect from the next event; what plays now finishes as it started. */
+  setMode(mode: MotionMode): void {
+    this.mode = mode;
   }
 
   /** One `events` message of the room. */
@@ -86,10 +97,11 @@ export class MotionQueue {
   tick(dtMs: number): void {
     advanceMotion(dtMs);
     this.queue.update(motionNow());
-    if (this.isIdle) this.rest();
+    const moving = this.frame(dtMs);
+    if (!moving && this.isIdle) this.rest();
   }
 
-  /** Something started tweening outside the queue (e.g. a hop the board started itself). */
+  /** Something started moving outside the queue (the camera, a count-up): run frames until it rests. */
   wake(): void {
     if (this.running) return;
     this.running = true;

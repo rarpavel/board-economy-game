@@ -33,6 +33,7 @@ import {
   SpectateOptions,
   type RejectionCode,
 } from '@rollisle/protocol';
+import { userOfToken, type GameAuth } from './auth/auth.ts';
 import { dealStart, matchSetup, type MatchSetup } from './deal.ts';
 import { isNewcomer, Lobby, type StartedTable } from './lobby.ts';
 import { RoomSettingsModel } from './room-settings.ts';
@@ -54,7 +55,7 @@ import {
   type EventsMessage,
   type Outgoing,
 } from './outbound.ts';
-import { cryptoRng } from './random.ts';
+import { cryptoRng, type RoomRng } from './random.ts';
 import {
   BOT_DELAY_MS,
   botSeats,
@@ -97,8 +98,25 @@ interface Metadata {
 type JoinRequest =
   | { readonly kind: 'create' }
   | { readonly kind: 'code'; readonly code: string }
-  | { readonly kind: 'rejoin'; readonly matchId: string; readonly seatToken: string }
+  | { readonly kind: 'rejoin'; readonly matchId: string; readonly seatToken: string | null }
   | { readonly kind: 'spectate'; readonly matchId: string };
+
+/** The signed-in user a socket joined with (#69): `client.auth`, set by `MatchRoom.onAuth`. */
+export interface SeatUser {
+  readonly userId: string;
+  /** null = unknown: without storage no finished match is ever counted, so 0 would not mean «new». */
+  readonly finishedMatches: number | null;
+}
+
+function seatUserOf(client: Client): SeatUser | null {
+  const a: unknown = client.auth;
+  if (typeof a !== 'object' || a === null) return null;
+  const { userId, finishedMatches } = a as Partial<SeatUser>;
+  return typeof userId === 'string' &&
+    (typeof finishedMatches === 'number' || finishedMatches === null)
+    ? { userId, finishedMatches }
+    : null;
+}
 
 function parseJoin(options: unknown): JoinRequest {
   const version = (o: { protocolVersion: number }): void => {
@@ -121,9 +139,14 @@ function parseJoin(options: unknown): JoinRequest {
     return { kind: 'spectate', matchId: spectate.data.matchId };
   }
   const rejoin = JoinOptions.safeParse(options);
-  if (rejoin.success && rejoin.data.seatToken !== undefined) {
+  if (rejoin.success) {
     version(rejoin.data);
-    return { kind: 'rejoin', matchId: rejoin.data.matchId, seatToken: rejoin.data.seatToken };
+    // Without a seat token the session names the seat (#69); onJoin refuses it when there is none.
+    return {
+      kind: 'rejoin',
+      matchId: rejoin.data.matchId,
+      seatToken: rejoin.data.seatToken ?? null,
+    };
   }
   throw new ServerError(400, 'invalid join options');
 }
@@ -165,6 +188,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static now: () => number = () => Date.now();
   /** D133: a bot acts this long after a decision reaches it; tests shorten it. */
   static botDelayMs = BOT_DELAY_MS;
+  /** Randomness of matches: the OS CSPRNG; only the e2e entry point (`e2e-main.ts`) swaps in a scripted one. */
+  static rng: RoomRng = cryptoRng;
   /** Where matches are saved (#63); null = in memory only (local dev without DATABASE_URL, unit tests). */
   static persistence: { readonly store: MatchStore; readonly health: StorageHealth } | null = null;
   /**
@@ -172,6 +197,40 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
    * are scheduled scaled down, so timers fire sooner; what is journaled does not change. 1 in production.
    */
   static timeScale = 1;
+  /**
+   * Guest identity (#69); null = none (unit tests and stage A: seats are bound by seat tokens only). With it, taking
+   * a seat needs a session, and the seat belongs to that user (D87).
+   */
+  static auth: GameAuth | null = null;
+
+  /**
+   * Runs at matchmaking, before a seat is reserved (spec #69 §5): the session token arrives as the Colyseus auth
+   * token. A bad token is 401. Without a token only a spectator or a seat-token rejoin may come in.
+   */
+  static override async onAuth(
+    token: string | undefined,
+    options: unknown,
+  ): Promise<SeatUser | true> {
+    const auth = MatchRoom.auth;
+    if (auth === null) return true;
+    if (token !== undefined && token !== '') {
+      let user: Awaited<ReturnType<typeof userOfToken>>;
+      try {
+        user = await userOfToken(auth, token);
+      } catch (e) {
+        console.error('session check failed', (e as Error).message);
+        throw new ServerError(503, 'auth unavailable');
+      }
+      if (user === null) throw new ServerError(401, 'invalid session');
+      // Matches are counted only where they are stored (#63); in memory the count says nothing (D132).
+      const counted = MatchRoom.persistence !== null;
+      return { userId: user.id, finishedMatches: counted ? user.finishedMatches : null };
+    }
+    if (SpectateOptions.safeParse(options).success) return true;
+    const rejoin = JoinOptions.safeParse(options);
+    if (rejoin.success && rejoin.data.seatToken !== undefined) return true;
+    throw new ServerError(401, 'session required');
+  }
   /** SIGTERM (#64): no new rooms or code joins; running matches are saved and closed with 4104. */
   static draining = false;
   /** Rooms of this process, for the shutdown. */
@@ -281,10 +340,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       }
       return;
     }
+    const user = seatUserOf(client);
     if (req.kind === 'rejoin') {
       if (req.matchId !== this.roomId) throw new ServerError(400, 'wrong match');
-      const slot = this.lobby.slotOfToken(req.seatToken);
-      if (slot === null) throw new ServerError(403, 'unknown seat token');
+      const slot = this.rejoinSlot(user, req.seatToken);
       this.bind(client, slot);
       this.sync(client);
       if (!this.lobby.started) this.broadcastLobby();
@@ -303,7 +362,19 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     ) {
       throw new ServerError(503, 'storage unavailable');
     }
-    const seat = this.lobby.join();
+    const mine = user === null ? null : this.lobby.slotOfUser(user.userId);
+    if (mine !== null) {
+      // The same user from another socket (a second tab): one seat per user, the newest socket wins (ADR 0006 §2).
+      const seatToken = this.lobby.reissue(mine);
+      if (seatToken === null) throw new ServerError(500, 'lost seat');
+      this.bind(client, mine);
+      send(client, { type: 'joined', matchId: this.roomId, slot: mine, seatToken });
+      this.sync(client);
+      return;
+    }
+    const seat = this.lobby.join(
+      user === null ? null : { id: user.userId, finishedMatches: user.finishedMatches },
+    );
     if (seat === null) throw new ServerError(403, 'room is full');
     this.slotBySession.set(client.sessionId, seat.slot);
     send(client, {
@@ -608,7 +679,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       const p =
         presence !== null && match.state.status !== 'finished' && presence.noHumansDue(now)
           ? ({ type: 'SYS_NO_HUMANS' } as const)
-          : timers.due(match.state, now, cryptoRng);
+          : timers.due(match.state, now, MatchRoom.rng);
       if (p !== null) {
         const before = match.state;
         const r = match.applySystem(p);
@@ -621,7 +692,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         const n = timers.lastDueSilent ? null : timeoutNotice(before, p, match.state.seq);
         if (n !== null) notices.push(n);
       } else {
-        const move = bots.next(match.state, now, cryptoRng);
+        const move = bots.next(match.state, now, MatchRoom.rng);
         if (move === null) break;
         if ('debtDefault' in move) {
           // #67: the full substitute cannot pay; the debt default at once, told like a timed-out debt.
@@ -847,7 +918,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   }
 
   private start(client: Client, by: number): void {
-    const table = this.lobby.start(by, cryptoRng);
+    const table = this.lobby.start(by, MatchRoom.rng);
     if (typeof table === 'string') {
       send(client, { type: 'rejected', clientActionId: null, code: table });
       return;
@@ -863,7 +934,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.expiry = null;
     // The match outlives its sockets (ADR 0006 §5).
     this.autoDispose = false;
-    this.match = Match.start(dealStart(this.setup, table.seatOrder, cryptoRng), cryptoRng);
+    this.match = Match.start(dealStart(this.setup, table.seatOrder, MatchRoom.rng), MatchRoom.rng);
     this.timers = new RoomTimers(this.setup.settings, MatchRoom.now(), this.setup.timing);
     // D120: bots at the weakest human's ladder level; no ladder yet, so every human counts as easy.
     const botSeatList = botSeats(table.participants);
@@ -913,12 +984,16 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.roomId = rec.match.id;
     this.maxClients = settings.seats * 2 + MAX_SPECTATORS;
     this.setup = matchSetup(settings.seats, settings);
-    const match = Match.restore(rec.journal, rec.snapshot, cryptoRng);
+    const match = Match.restore(rec.journal, rec.snapshot, MatchRoom.rng);
     const first = rec.journal[0]?.action;
     if (first?.type !== 'SYS_START') throw new Error(`match ${rec.match.id}: no SYS_START`);
     const tokens = new Map<number, string>();
-    for (const s of rec.seats) if (s.tokenHash !== null) tokens.set(s.seat, s.tokenHash);
-    this.lobby = Lobby.restored(settings.seats, first.seatOrder, tokens);
+    const users = new Map<number, string>();
+    for (const s of rec.seats) {
+      if (s.tokenHash !== null) tokens.set(s.seat, s.tokenHash);
+      if (s.userId !== null) users.set(s.seat, s.userId);
+    }
+    this.lobby = Lobby.restored(settings.seats, first.seatOrder, tokens, users);
     this.code = null;
     void this.setMetadata({ code: null });
     this.creatorJoined = true;
@@ -1011,13 +1086,32 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private seatRows(participants: StartedTable['participants'], botLevel: string): SeatRow[] {
     return participants.map((p, seat) => {
       if (p.kind === 'bot') return { seat, userId: null, tokenHash: null, botLevel };
+      const m = this.lobby.member(p.slot);
       return {
         seat,
-        userId: null,
-        tokenHash: this.lobby.member(p.slot)?.tokenHash ?? null,
+        userId: m?.userId ?? null,
+        tokenHash: m?.tokenHash ?? null,
         botLevel: null,
       };
     });
+  }
+
+  /**
+   * The seat a rejoin takes: the session's own seat, else the seat token's (the fallback for tests and «Покликати
+   * друга», D19). A seat that belongs to another user is 403, so is a session with no seat here.
+   */
+  private rejoinSlot(user: SeatUser | null, seatToken: string | null): number {
+    if (user !== null) {
+      const own = this.lobby.slotOfUser(user.userId);
+      if (own !== null) return own;
+    }
+    const slot = seatToken === null ? null : this.lobby.slotOfToken(seatToken);
+    if (slot === null) throw new ServerError(403, user === null ? 'unknown seat token' : 'no seat');
+    const owner = this.lobby.member(slot)?.userId ?? null;
+    if (user !== null && owner !== null && owner !== user.userId) {
+      throw new ServerError(403, 'seat of another user');
+    }
+    return slot;
   }
 
   /** Newest connection of a seat wins: older sockets of the same slot are closed (ADR 0006 §2). */
