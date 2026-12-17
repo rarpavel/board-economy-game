@@ -1,1 +1,22 @@
 export const PACKAGE_NAME = '@rollisle/protocol';
+
+export { MAX_FRAME_BYTES, PROTOCOL_VERSION } from './version.ts';
+export { BOARD_SIZE, DECK_SIZE, MAX_ID_LENGTH, MAX_TRADE_CELLS_PER_SIDE } from './primitives.ts';
+export { CardEffect, GlobalModifier, RoomSettings, RulesetConfig } from './config.ts';
+export {
+  ACTION_MESSAGE,
+  ActionEnvelope,
+  ClientIntent,
+  JoinOptions,
+  TradeBundle,
+} from './client.ts';
+export { MAX_INTERRUPTS, MAX_VISIBLE_TRADES, ProjectedState } from './state.ts';
+export {
+  MAX_EVENTS_PER_MESSAGE,
+  PROTOCOL_REJECT_CODES,
+  RejectionCode,
+  ServerMessage,
+  WireEvent,
+  WireValue,
+  type ProtocolRejectCode,
+} from './server.ts';
