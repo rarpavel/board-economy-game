@@ -15,7 +15,7 @@ import {
   option,
   payDebt,
 } from './tactics.ts';
-import type { CellIndex } from '@rollisle/engine';
+import type { CellIndex, TradeOffer } from '@rollisle/engine';
 import { BOTS_CONFIG } from './config.ts';
 import type { Bot, BotInput, ClientIntent } from './types.ts';
 
@@ -75,14 +75,8 @@ export function createEasyBot(params: Partial<EasyParams> = {}): Bot {
           const o = input.view.trades[d.offerId];
           const accept = option(input, 'TRADE_ACCEPT');
           if (o !== undefined && accept !== null) {
-            const give = bundleNominal(input, o.get, false);
-            const get = bundleNominal(input, o.give, true);
             const newcomer = input.table.newcomers.includes(o.from);
-            if (
-              get > 0 &&
-              10000 * get >= p.acceptTradeBp * give &&
-              (!newcomer || sellsToNewcomer(input, o.get.cells))
-            )
+            if (easyAccepts(input, o, p) && (!newcomer || sellsToNewcomer(input, o.get.cells)))
               return accept;
           }
           return option(input, 'TRADE_REJECT') ?? fallback(input);
@@ -90,4 +84,14 @@ export function createEasyBot(params: Partial<EasyParams> = {}): Bot {
       }
     },
   };
+}
+
+/**
+ * The easy bot's price rule: it gets at least `acceptTradeBp` of what it hands over, at nominal (#96 quotes it for
+ * the L04 button). The newcomer draw (D133) is separate: `sellsToNewcomer` in the bot's own memory.
+ */
+export function easyAccepts(input: BotInput, o: TradeOffer, p: EasyParams): boolean {
+  const give = bundleNominal(input, o.get, false);
+  const get = bundleNominal(input, o.give, true);
+  return get > 0 && 10000 * get >= p.acceptTradeBp * give;
 }

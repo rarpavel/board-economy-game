@@ -122,5 +122,10 @@ export const JoinOptions = z.strictObject({
     .regex(/^[\x21-\x7e]+$/)
     .max(128)
     .optional(),
+  /**
+   * #96 «Підказки» (ux-spec-v2 §4.4), sent again on rejoin so a restarted or rematch room keeps the choice. Additive:
+   * a server before #96 rejects it, so clients send it only once the server is deployed.
+   */
+  hints: z.boolean().optional(),
 });
 export type JoinOptions = z.infer<typeof JoinOptions>;

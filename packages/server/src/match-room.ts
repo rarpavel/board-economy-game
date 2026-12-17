@@ -16,7 +16,7 @@ import {
   type Deferred,
   type Delayed,
 } from '@colyseus/core';
-import type { MatchState, SeatId, Viewer } from '@rollisle/engine';
+import type { DomainEvent, MatchState, SeatId, Viewer } from '@rollisle/engine';
 import {
   ACTION_MESSAGE,
   ActionEnvelope,
@@ -41,6 +41,7 @@ import {
   SeatCommand,
   SERVER_MOVING_CLOSE_CODE,
   SpectateOptions,
+  type HintMessage,
   type RejectionCode,
 } from '@rollisle/protocol';
 import { seatUserOfToken, type GameAuth } from './auth/auth.ts';
@@ -78,6 +79,9 @@ import {
 } from './room-bots.ts';
 import { SoloPause, type PauseChange } from './solo-pause.ts';
 import { SeatPresence } from './substitutes.ts';
+import { offerButton } from './ledger/offer.ts';
+import { RoomHints } from './ledger/room-hints.ts';
+import type { LedgerStore } from './ledger/store.ts';
 import {
   CLIENT_IP_HEADER,
   isLoopback,
@@ -139,9 +143,14 @@ interface Metadata {
 }
 
 type JoinRequest =
-  | { readonly kind: 'create' }
-  | { readonly kind: 'code'; readonly code: string }
-  | { readonly kind: 'rejoin'; readonly matchId: string; readonly seatToken: string | null }
+  | { readonly kind: 'create'; readonly hints: boolean }
+  | { readonly kind: 'code'; readonly code: string; readonly hints: boolean }
+  | {
+      readonly kind: 'rejoin';
+      readonly matchId: string;
+      readonly seatToken: string | null;
+      readonly hints: boolean | null;
+    }
   | { readonly kind: 'spectate'; readonly matchId: string };
 
 /** The signed-in user a socket joined with (#69): `client.auth`, set by `MatchRoom.onAuth`. */
@@ -193,12 +202,12 @@ function parseJoin(options: unknown): JoinRequest {
   const create = CreateMatchOptions.safeParse(options);
   if (create.success) {
     version(create.data);
-    return { kind: 'create' };
+    return { kind: 'create', hints: create.data.hints ?? true };
   }
   const code = JoinByCodeOptions.safeParse(options);
   if (code.success) {
     version(code.data);
-    return { kind: 'code', code: code.data.code };
+    return { kind: 'code', code: code.data.code, hints: code.data.hints ?? true };
   }
   const spectate = SpectateOptions.safeParse(options);
   if (spectate.success) {
@@ -213,6 +222,7 @@ function parseJoin(options: unknown): JoinRequest {
       kind: 'rejoin',
       matchId: rejoin.data.matchId,
       seatToken: rejoin.data.seatToken ?? null,
+      hints: rejoin.data.hints ?? null,
     };
   }
   throw new ServerError(400, 'invalid join options');
@@ -261,6 +271,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static serverBuild = 'dev';
   /** Where matches are saved (#63); null = in memory only (local dev without DATABASE_URL, unit tests). */
   static persistence: { readonly store: MatchStore; readonly health: StorageHealth } | null = null;
+  /** #96: the people's ledgers; null = in memory for the match only (tests, no DB). */
+  static ledger: LedgerStore | null = null;
   /**
    * Test knob (#65, ROOM_TIME_SCALE): real ms per room ms. `MatchRoom.now` runs 1/scale times faster and room wake-ups
    * are scheduled scaled down, so timers fire sooner; what is journaled does not change. 1 in production.
@@ -373,6 +385,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private playOnSeat: SeatId | null = null;
   /** Seats whose member left the match on purpose (consented leave) after the start (D243). */
   private readonly leftSeats = new Set<SeatId>();
+  /** #96: ledger hints of the match, the state they last saw, the people's «Підказки» by lobby slot. */
+  private hints: RoomHints | null = null;
+  private hintsSeen: MatchState | null = null;
+  private readonly hintPrefs = new Map<number, boolean>();
+  private hintBots: { readonly level: BotLevel; readonly seats: ReadonlySet<SeatId> } | null = null;
   /** Journal entries up to this seq are queued for writing. */
   private queuedSeq = 0;
   private wake: Delayed | null = null;
@@ -541,6 +558,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (req.kind === 'rejoin') {
       if (req.matchId !== this.roomId) throw new ServerError(400, 'wrong match');
       const slot = this.rejoinSlot(user, req.seatToken);
+      if (req.hints !== null) this.setHintPref(slot, req.hints);
       this.bind(client, slot);
       metrics.reconnects.inc('rejoin');
       this.sync(client);
@@ -565,6 +583,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       // The same user from another socket (a second tab): one seat per user, the newest socket wins (ADR 0006 §2).
       const seatToken = this.lobby.reissue(mine);
       if (seatToken === null) throw new ServerError(500, 'lost seat');
+      this.hintPrefs.set(mine, req.hints);
       this.bind(client, mine);
       send(client, { type: 'joined', matchId: this.roomId, slot: mine, seatToken });
       this.sync(client);
@@ -580,6 +599,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
           },
     );
     if (seat === null) throw new ServerError(403, 'room is full');
+    this.hintPrefs.set(seat.slot, req.hints);
     this.slotBySession.set(client.sessionId, seat.slot);
     send(client, {
       type: 'joined',
@@ -644,11 +664,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (this.code !== null) roomCodes.release(this.code);
     this.code = null;
     const writer = this.writer;
+    const ledger = this.hints?.flush() ?? Promise.resolve();
     if (writer !== null) {
       // Give the queue a moment to land (a graceful shutdown); a storage outage does not hold the process.
       let timer: NodeJS.Timeout | undefined;
       await Promise.race([
-        writer.flush(),
+        Promise.all([writer.flush(), ledger]),
         new Promise((r) => {
           timer = setTimeout(r, 5000);
         }),
@@ -1027,10 +1048,16 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const match = this.match;
     const timers = this.timers;
     if (match === null || timers === null) return;
+    // Hints see every change since the last call (bot and timer actions too); the timers only the unsynced events.
+    const hinted = this.observeHints(
+      match.state,
+      batches.flatMap((b) => b.events),
+    );
     timers.sync(
       match.state,
       MatchRoom.now(),
       unsynced.flatMap((b) => b.events),
+      hinted.budgetMs,
     );
     this.refreeze();
     this.bots?.sync(match.state, MatchRoom.now(), timers.animationEndsAt);
@@ -1038,6 +1065,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.persist();
     this.scheduleWake();
     this.push(batches, [...notices, ...emergencyNotices(batches)]);
+    this.sendHints(hinted.sends);
     // #64: a finished match no longer needs to outlive its sockets; the room goes once the last player leaves
     // (onDispose flushes the writer first).
     if (match.state.status === 'finished') {
@@ -1350,6 +1378,19 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         { protocolVersion: PROTOCOL_VERSION, seats: this.lobby.seats, ...host },
       );
     }
+    this.startHints(
+      humans.map((seat) => {
+        const p = table.participants[seat];
+        const slot = p?.kind === 'human' ? p.slot : null;
+        return {
+          seat,
+          userId: slot === null ? null : (this.lobby.member(slot)?.userId ?? null),
+          hints: slot === null ? true : (this.hintPrefs.get(slot) ?? true),
+        };
+      }),
+      level,
+      botSeatList,
+    );
     for (const c of this.clients) this.sendWelcome(c);
     this.afterChange(this.match.drainEvents());
     const solo = humans[0];
@@ -1427,6 +1468,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     );
     this.match = match;
     this.queuedSeq = match.state.seq;
+    // #96: the «Підказки» choice is not stored; after a restart hints are on, the ledger comes from the DB.
+    this.startHints(
+      humans.map((seat) => ({ seat, userId: users.get(seat) ?? null, hints: true })),
+      level,
+      botSeatList,
+    );
     this.writer = new MatchWriter(
       persistence.store,
       this.roomId,
@@ -1440,6 +1487,85 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.refreeze();
     this.afterChange(match.drainEvents());
     this.soloChanged(this.solo?.set('disconnected', true, MatchRoom.now()) ?? null);
+  }
+
+  /** #96: hints for the people of a started or restored match; the ledgers load in the background. */
+  private startHints(
+    seats: readonly { seat: SeatId; userId: string | null; hints: boolean }[],
+    level: BotLevel,
+    botSeatList: readonly SeatId[],
+  ): void {
+    this.hintBots = { level, seats: new Set(botSeatList) };
+    this.hints = new RoomHints(seats, {
+      // «Перша гра» (#95) makes them mandatory.
+      mandatory: false,
+      store: MatchRoom.ledger,
+      tradeCooldownMs: this.setup.settings.tradeCooldownSec * 1000,
+      onError: (e) => {
+        console.error('ledger', (e as Error).message);
+        reportError('ledger', e);
+      },
+    });
+    this.hintsSeen = this.match?.state ?? null;
+    void this.hints.load();
+  }
+
+  /** Hints due after the actions since the last call; never throws out (a bug costs the hint, not the match). */
+  private observeHints(
+    state: MatchState,
+    events: readonly DomainEvent[],
+  ): { sends: ReadonlyMap<SeatId, readonly HintMessage[]>; budgetMs: number } {
+    const before = this.hintsSeen;
+    this.hintsSeen = state;
+    const hints = this.hints;
+    const none = { sends: new Map<SeatId, readonly HintMessage[]>(), budgetMs: 0 };
+    if (hints === null || before === null || events.length === 0) return none;
+    try {
+      return hints.observe(
+        before,
+        state,
+        events,
+        MatchRoom.now(),
+        (buyer, target, cell) => {
+          const bots = this.hintBots;
+          const bot =
+            bots !== null && bots.seats.has(target)
+              ? { level: bots.level, table: { humans: this.humanSeats(), newcomers: [] } }
+              : null;
+          try {
+            return offerButton(state, buyer, target, cell, bot);
+          } catch (e) {
+            reportError('ledger offer', e);
+            return null;
+          }
+        },
+        // Only people at the table see a hint: not a dropped seat its substitute plays, not one that left (D243).
+        (seat) => !this.leftSeats.has(seat) && this.seatPresence?.connected(seat) !== false,
+      );
+    } catch (e) {
+      console.error('ledger hints failed', e);
+      reportError('ledger hints', e);
+      return none;
+    }
+  }
+
+  /** #96: the «Підказки» choice of a lobby slot, also for the seat it holds in a running match. */
+  private setHintPref(slot: number, on: boolean): void {
+    this.hintPrefs.set(slot, on);
+    const seat = this.lobby.startedTable?.participants.findIndex(
+      (p) => p.kind === 'human' && p.slot === slot,
+    );
+    if (seat !== undefined && seat >= 0) this.hints?.setHints(seat as SeatId, on);
+  }
+
+  /** Each hint only to its own seat's sockets: never to spectators or other seats. */
+  private sendHints(sends: ReadonlyMap<SeatId, readonly HintMessage[]>): void {
+    if (sends.size === 0) return;
+    for (const c of this.clients) {
+      const viewer = this.viewerOf(c);
+      if (viewer?.kind !== 'seat') continue;
+      for (const h of sends.get(viewer.seat) ?? []) send(c, h);
+    }
   }
 
   /** #72 drain: when this match is handed over at the latest; null while the room waits (it expires, D86). */

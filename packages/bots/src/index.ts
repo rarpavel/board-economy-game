@@ -35,3 +35,4 @@ export {
 } from './sim/match.ts';
 export type { MatchRun, MatchSetup, SeatTime, Tempo } from './sim/match.ts';
 export { createSubstituteBot, type SubstituteBot, type SubstituteMove } from './substitute.ts';
+export { cashQuote, swapQuote, type QuoteInput } from './quote.ts';

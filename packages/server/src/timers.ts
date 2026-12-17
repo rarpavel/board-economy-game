@@ -225,10 +225,11 @@ export class RoomTimers {
   /**
    * Call after every change of the match (and on every timer wake) with the new state. `events` are the domain
    * events of the actions applied since the last call; they start the server-side animation window (D154).
+   * `holdMs`: the hint budget (#96, D154), added to that window so the next decision timer starts after it.
    */
-  sync(state: MatchState, now: number, events: readonly DomainEvent[] = []): void {
+  sync(state: MatchState, now: number, events: readonly DomainEvent[] = [], holdMs = 0): void {
     this.accrue(now);
-    const anim = animationMs(events);
+    const anim = animationMs(events) + holdMs;
     if (anim > 0) this.animUntil = Math.max(this.animUntil, now) + anim;
     const start = Math.max(now, this.animUntil);
     this.syncZapas(state);
