@@ -44,8 +44,17 @@ const LANDING = [
   { x: 1, y: 1 },
 ] as const;
 
+/** The running hop of each target: it tweens its own progress, so killing the target's tweens alone would miss it. */
+const hopsOf = new WeakMap<object, gsap.core.Timeline>();
+
+function killHopOf(target: object): void {
+  hopsOf.get(target)?.kill();
+  hopsOf.delete(target);
+}
+
 /** Stops any motion of `target` where it is (the caller then puts it where it belongs). */
 export function stopMotionOf(target: Movable): void {
+  killHopOf(target);
   gsap.killTweensOf(target);
   gsap.killTweensOf(target.scale);
   target.scale.x = 1;
@@ -54,6 +63,7 @@ export function stopMotionOf(target: Movable): void {
 
 /** Stops any motion of `target` without touching it (it may be destroyed). */
 export function dropMotionOf(target: object): void {
+  killHopOf(target);
   gsap.killTweensOf(target);
 }
 
@@ -96,23 +106,30 @@ export function hopAlong(
     return DONE;
   }
   const count = Math.max(1, Math.min(legs, Math.round(hops)));
-  const at = (u: number): Point => {
-    const k = Math.min(legs, Math.max(0, u * legs));
+  // Every hop lands on a cell: `legs` split into `count` whole runs, the longer ones first (8 → 3 + 3 + 2).
+  const ends: number[] = [0];
+  for (let h = 0; h < count; h++) {
+    const base = Math.floor(legs / count);
+    ends.push((ends[h] as number) + base + (h < legs % count ? 1 : 0));
+  }
+  const at = (h: number, f: number): Point => {
+    const from = ends[h] as number;
+    const k = Math.min(legs, Math.max(0, from + ((ends[h + 1] as number) - from) * f));
     const i = Math.min(legs - 1, Math.floor(k));
     const a = points[i] as Point;
     const b = points[i + 1] as Point;
-    const f = k - i;
-    return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+    const r = k - i;
+    return { x: a.x + (b.x - a.x) * r, y: a.y + (b.y - a.y) * r };
   };
   const progress = { u: 0 };
   const draw = (): void => {
     const h = Math.min(count - 1, Math.floor(progress.u * count));
     const f = progress.u >= 1 ? 1 : progress.u * count - h;
-    const lift = (h === count - 1 ? HOP_LIFT_LAST : HOP_LIFT) * arc(f);
-    const p = at(progress.u);
+    const s = arc(f);
+    const lift = (h === count - 1 ? HOP_LIFT_LAST : HOP_LIFT) * s;
+    const p = at(h, f);
     target.x = p.x;
     target.y = p.y - lift;
-    const s = lift / HOP_LIFT_LAST;
     target.scale.x = 1 + (STRETCH.x - 1) * s;
     target.scale.y = 1 + (STRETCH.y - 1) * s;
   };
@@ -126,6 +143,7 @@ export function hopAlong(
       tl.to(target.scale, { ...k, duration: step, ease: 'back.out(1.6)' }, sec + i * step),
     );
   }
+  hopsOf.set(target, tl);
   // A new timeline wakes GSAP's own frame loop; the board ticker drives it instead (clock.ts).
   sleepMotion();
   return {

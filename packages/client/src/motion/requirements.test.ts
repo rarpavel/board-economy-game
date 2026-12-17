@@ -10,9 +10,10 @@ import { advanceMotion, finishMotion, liveTweens } from './clock.ts';
 import { Camera } from './camera.ts';
 import { countUp } from './countUp.ts';
 import { cameraCue, zoomFor } from './cues.ts';
-import { fadeIn, hopAlong, visibleHops, type Movable } from './hop.ts';
+import { fadeIn, hopAlong, stopMotionOf, visibleHops, type Movable } from './hop.ts';
 import {
   COUNT_UP_MS,
+  FADE_MS,
   MIN_HOP_MS,
   OTHERS_FACTOR,
   TIMING,
@@ -64,11 +65,12 @@ describe('item 1: the camera follows the path, not the chord', () => {
         for (let ms = 0; ms < hopTotal(n, 'normal') + 400; ms += 16) {
           advanceMotion(16);
           cam.step(16);
+          // Token against the camera's look point, in screen px. Near the board's edge the frame is clamped to the
+          // board (no empty space shown), which moves the picture, not the camera's aim.
           const { x, y, zoom } = cam.look;
-          const dx = Math.abs(t.x - x) * zoom;
-          const dy = Math.abs(t.y - y) * zoom;
-          // The camera is clamped to the board near its edges, so measure against each axis' half viewport.
-          worst = Math.max(worst, dx / (W / 2), dy / (H / 2));
+          const dx = (t.x - x) * zoom;
+          const dy = (t.y - y) * zoom;
+          worst = Math.max(worst, Math.hypot(dx, dy) / (W / 2));
         }
         finishMotion();
       }
@@ -105,6 +107,35 @@ describe('item 2: «Швидкі» group hops from 8 cells', () => {
     expect(t.x).toBe(120);
     expect(t.y).toBe(0);
   });
+
+  it('grouped hops touch down on cells: 8 cells = 3 + 3 + 2', () => {
+    const path = Array.from({ length: 9 }, (_, k) => ({ x: 10 * k, y: 0 }));
+    const t = token();
+    const ms = 300;
+    hopAlong(t, path, ms, false, visibleHops(8, 'fast'));
+    const downs = new Set<number>();
+    for (let at = 0; at <= ms + 1; at += 1) {
+      // On the ground (between hops) the token is on a cell.
+      if (t.y > -0.2 && t.x > 0) {
+        expect(Math.abs(t.x - 10 * Math.round(t.x / 10))).toBeLessThan(0.5);
+        downs.add(10 * Math.round(t.x / 10));
+      }
+      advanceMotion(1);
+    }
+    expect([...downs]).toEqual([30, 60, 80]);
+  });
+
+  it('placing the token stops a running hop (catch-up jump)', () => {
+    const path = Array.from({ length: 6 }, (_, k) => ({ x: 10 * k, y: 0 }));
+    const t = token();
+    hopAlong(t, path, 600, true);
+    run(100);
+    stopMotionOf(t);
+    t.x = 500;
+    run(700);
+    expect(t.x).toBe(500);
+    expect(liveTweens()).toBe(0);
+  });
 });
 
 describe('item 3: «Менше руху» fades the token in on its arrival cell', () => {
@@ -116,7 +147,7 @@ describe('item 3: «Менше руху» fades the token in on its arrival cell
     cam.track(() => t, ZOOM);
     cam.step(16);
     const camAtStart = cam.look;
-    fadeIn(t, TIMING.reduced.dice);
+    fadeIn(t, FADE_MS);
     expect(t.alpha).toBe(0);
     advanceMotion(100);
     expect(t.alpha).toBeGreaterThan(0);

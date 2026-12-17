@@ -15,7 +15,7 @@ import {
   visibleHops,
   type Playing,
 } from '../motion/hop.ts';
-import { ECONOMY_FPS, ZOOM, type MotionMode } from '../motion/timing.ts';
+import { ECONOMY_FPS, FADE_MS, MIN_HOP_MS, ZOOM, type MotionMode } from '../motion/timing.ts';
 import { colorNumber } from '../design/tokens.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
@@ -243,7 +243,8 @@ export class BoardView {
     if (mode === 'reduced') {
       stopMotionOf(g);
       g.position.set(land.x, land.y);
-      const playing = fadeIn(g, durationMs);
+      // Never shorter than FADE_MS (item 3), also on others' turns (×0.7) and while the queue catches up.
+      const playing = fadeIn(g, durationMs > 0 ? Math.max(durationMs, FADE_MS) : 0);
       this.redraw();
       return playing;
     }
@@ -252,7 +253,13 @@ export class BoardView {
       points.length > 1 ? points : [land],
       durationMs,
       landing,
-      visibleHops(path.length - 1, mode),
+      // «Швидкі»: a visible hop never takes less than MIN_HOP_MS (item 2), so a shorter slot makes fewer hops.
+      mode === 'fast'
+        ? Math.min(
+            visibleHops(path.length - 1, mode),
+            Math.max(1, Math.floor(durationMs / MIN_HOP_MS)),
+          )
+        : path.length - 1,
     );
     this.redraw();
     return playing;
