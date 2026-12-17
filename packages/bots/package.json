@@ -9,7 +9,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "simulate": "node --experimental-transform-types --no-warnings=ExperimentalWarning src/sim/cli.ts"
+    "simulate": "node --experimental-transform-types --no-warnings=ExperimentalWarning src/sim/cli.ts",
+    "calibrate": "node --experimental-transform-types --no-warnings=ExperimentalWarning src/sim/calibrate.ts"
   },
   "dependencies": {
     "@rollisle/engine": "workspace:*",
