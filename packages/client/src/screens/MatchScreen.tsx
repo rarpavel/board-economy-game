@@ -9,6 +9,7 @@ import type { ClientIntent, WireEvent } from '@rollisle/protocol';
 import { BoardCanvas } from '../board/BoardCanvas.tsx';
 import { BoardView } from '../board/boardView.ts';
 import { DEV_SKIN_URL, loadSkin } from '../skin/loadSkin.ts';
+import { LoadingBoard } from '../match/LoadingBoard.tsx';
 import type { SkinManifest } from '@rollisle/skins';
 import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from '../board/model.ts';
 import type { PlayedEvent } from '../events/eventQueue.ts';
@@ -454,6 +455,7 @@ export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScr
           mode={motion.mode}
         />
       )}
+      {board === null && <LoadingBoard />}
       <BoardCanvas onReady={onReady} onTap={() => skipRef.current?.()} />
       <CardPanel session={session} send={send} drawn={drawn} skin={skin} />
       <AuctionCard session={session} send={send} skin={skin} />

@@ -138,6 +138,38 @@ dialog {
 dialog::backdrop {
   background: var(--scrim);
 }
+/* C23: the board's place while it loads (600×390 board). */
+.loading-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  aspect-ratio: 600 / 390;
+  background: var(--surface-2);
+  border-radius: var(--radius-lg);
+  color: var(--ink-muted);
+}
+.loading-board .wordmark {
+  font: 700 28px/1 var(--font-display);
+  color: var(--ink);
+}
+.loading-bar {
+  width: 50%;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--honey-ink) 0 40%, var(--line) 40% 100%);
+  background-size: 250% 100%;
+  animation: loading-slide 1.2s ease-in-out infinite;
+}
+@keyframes loading-slide {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
 .board-slot canvas {
   max-width: 100%;
   height: auto;
