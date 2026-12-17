@@ -97,6 +97,11 @@ jobs:
           else
             echo "No playtest deploy: the PR changes only docs or workflows."
           fi
+          # Production deploy (#72): same rule as the playtest; it is a dry run until the Fly/Cloudflare secrets exist.
+          if grep -qvE '^(docs/|\.github/)|\.md$' "$files" || grep -qx '.github/workflows/deploy.yml' "$files"; then
+            gh workflow run deploy.yml --repo "$REPO" --ref main \
+              || echo "::warning::Could not start the deploy"
+          fi
           # Same for skin packs (#77), only when the PR can change a pack or how it is built.
           if grep -qE '^(packages/skins/|scripts/publish-skins\.sh$|\.github/workflows/skins-publish\.yml$|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.npmrc$|\.nvmrc$)|^ANY$' "$files"; then
             gh workflow run skins-publish.yml --repo "$REPO" --ref main \
