@@ -841,7 +841,9 @@ dialog::backdrop {
   gap: var(--space-1);
   font: var(--text-label);
 }
-.onb-step select {
+.onb-step select,
+.onb-step input {
+  box-sizing: border-box;
   width: 100%;
   min-height: 48px;
   font: var(--text-body);

@@ -699,6 +699,23 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `onb.nick.denied` | Цей нік не можна, спробуй інший | That nick isn't allowed, try another |
 | `onb.nick.rate` | Забагато змін ніку, спробуй пізніше | Too many nick changes, try again later |
 
+### 4.30 Перенесення сесії кодом ✎ v1.4
+
+Чернетка за дорученням Pasha (17.12, issue #94, D131). Код (6 символів, 10 хв, один раз) бере гравець у Налаштуваннях на старому пристрої; на новому вводить його на кроці віку замість відповіді (сесія вже пройшла вік). Стара сесія після переносу завершується.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.settings.transfer` | Перенести сесію | Move session |
+| `ui.settings.transfer.why` | Код переносить тебе в інший браузер чи на інший пристрій. Тут сесія завершиться. | The code moves you to another browser or device. This session will end here. |
+| `ui.settings.transfer.code` | Код: {code}. Діє до {time}, один раз. | Code: {code}. Valid until {time}, once. |
+| `ui.settings.transfer.rate` | Забагато кодів, спробуй за 10 хв | Too many codes, try again in 10 min |
+| `onb.claim.open` | Маю код переносу | I have a transfer code |
+| `onb.claim.title` | Код з іншого браузера | Code from another browser |
+| `onb.claim.code` | Код переносу | Transfer code |
+| `onb.claim.submit` | Перенести сюди | Move here |
+| `onb.claim.notFound` | Код не підходить або вже не діє | That code is wrong or has expired |
+| `onb.claim.rate` | Забагато спроб, спробуй за 10 хв | Too many tries, wait 10 min |
+
 ## 5. Дані укр-скіна «Україна»
 
 Чинні назви — spec v8 §15 (робочі, рішення Pasha 15.12); перевірка 18 назв у базах УКРНОІВІ і ЄДР ще попереду (D95), тож при перейменуванні міняємо лише рядки цієї таблиці. Тон: гумор, побут, традиції, без воєнної тематики.

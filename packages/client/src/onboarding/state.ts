@@ -14,6 +14,18 @@ export function needsOnboarding(storage: Pick<Storage, 'getItem'>): boolean {
   }
 }
 
+/**
+ * The guest of this device is gone (its session moved to another browser, #94 decision 6): the next launch runs the
+ * steps again, age included, instead of quietly making a new guest.
+ */
+export function forgetOnboarded(storage: Pick<Storage, 'removeItem'>): void {
+  try {
+    storage.removeItem(ONBOARDED_KEY);
+  } catch {
+    // Storage blocked: nothing was kept.
+  }
+}
+
 export function markOnboarded(storage: Pick<Storage, 'setItem'>): void {
   try {
     storage.setItem(ONBOARDED_KEY, '1');
