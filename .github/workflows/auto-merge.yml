@@ -1,0 +1,68 @@
+name: Auto-merge
+# Squash-merges a PR labelled `auto-merge` once every check on its head commit
+# is green (including "AI review"). No human step: every area is eligible.
+# Runs from the default branch (workflow_run), so a PR cannot change this gate.
+# Add every CI workflow name to `workflows:` below so a finished run re-evaluates.
+on:
+  workflow_run:
+    workflows: ["Code Review", "CI"]
+    types: [completed]
+  pull_request:
+    types: [labeled, unlabeled, ready_for_review]
+concurrency:
+  group: auto-merge-${{ github.event.pull_request.number || github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+permissions:
+  contents: write
+  pull-requests: write
+  issues: read
+  checks: read
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR_FROM_EVENT: ${{ github.event.pull_request.number }}
+      RUN_PRS: ${{ toJSON(github.event.workflow_run.pull_requests) }}
+    steps:
+      - name: Evaluate and merge
+        run: |
+          set -euo pipefail
+          pr="${PR_FROM_EVENT:-}"
+          if [ -z "$pr" ]; then pr=$(printf '%s' "$RUN_PRS" | jq -r '.[0].number // empty'); fi
+          if [ -z "$pr" ]; then echo "No PR for this event."; exit 0; fi
+
+          info=$(gh api "repos/$REPO/pulls/$pr")
+          state=$(jq -r .state <<<"$info"); draft=$(jq -r .draft <<<"$info")
+          sha=$(jq -r .head.sha <<<"$info"); base=$(jq -r .base.ref <<<"$info")
+          labels=$(jq -r '[.labels[].name] | join(",")' <<<"$info")
+          echo "PR #$pr state=$state draft=$draft base=$base sha=$sha labels=$labels"
+
+          skip() { echo "Not merging: $1"; echo "Auto-merge skipped for #$pr: $1" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+          [ "$state" = open ] || skip "PR is $state"
+          [ "$draft" = false ] || skip "PR is a draft"
+          [ "$base" = main ] || skip "base is $base"
+          case ",$labels," in *,auto-merge,*) ;; *) skip "no auto-merge label" ;; esac
+
+          # Every check on the head commit must be finished and green, and AI review must be among them.
+          runs=$(gh api "repos/$REPO/commits/$sha/check-runs?per_page=100" \
+            --jq '[.check_runs[] | select(.name != "merge")]')
+          jq -e 'any(.[]; .name == "AI review" and .conclusion == "success")' <<<"$runs" > /dev/null \
+            || skip "AI review has not passed on $sha"
+          pending=$(jq -r '[.[] | select(.status != "completed") | .name] | join(", ")' <<<"$runs")
+          [ -z "$pending" ] || skip "checks still running: $pending"
+          bad=$(jq -r '[.[] | select(.conclusion | IN("success","skipped","neutral") | not) | "\(.name)=\(.conclusion)"] | join(", ")' <<<"$runs")
+          [ -z "$bad" ] || skip "checks not green: $bad"
+          legacy=$(gh api "repos/$REPO/commits/$sha/status" --jq .state)
+          [ "$legacy" = success ] || [ "$(gh api "repos/$REPO/commits/$sha/status" --jq '.total_count')" = 0 ] \
+            || skip "commit status is $legacy"
+
+          # sha pins the merge to the reviewed commit; a newer push makes GitHub refuse it.
+          gh api -X PUT "repos/$REPO/pulls/$pr/merge" -f merge_method=squash -f sha="$sha" > /dev/null
+          echo "Merged #$pr at $sha" | tee -a "$GITHUB_STEP_SUMMARY"
