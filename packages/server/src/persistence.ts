@@ -1,0 +1,329 @@
+/**
+ * Write-behind persistence of a match (spec #63; spec v9 §16 D81, D82, D91, D123, D167). The room answers and
+ * broadcasts at once; each journaled step goes into this match's `MatchWriter`, which writes the journal rows and
+ * the snapshot of the last of them in one transaction, strictly in seq order, one transaction at a time. A storage
+ * outage is buffered; after STORAGE_PAUSE_MS the match pauses until the queue drains.
+ */
+import type { MatchState } from '@rollisle/engine';
+import type { JournalEntry } from './match.ts';
+import { metrics } from './metrics.ts';
+import type { RoomSnapshot } from './room-snapshot.ts';
+import type { AppendResult, SeatRow } from './db/matches-repo.ts';
+
+/** D91, D123: unwritten entries older than this pause the match. */
+export const STORAGE_PAUSE_MS = 5 * 60_000;
+/** Unwritten entries older than this make the process «degraded»: no new matches (D91, #63 decision 6). */
+export const STORAGE_DEGRADED_MS = 10_000;
+/** Retry delays after a failed write, ms (cap 8 s). */
+export const WRITE_BACKOFF_MS = [500, 1000, 2000, 4000, 8000] as const;
+
+/** The storage a room writes to. Production: `PgMatchStore`; tests use fakes. */
+export interface MatchStore {
+  readonly machineId: string;
+  /** Routing row of a new waiting room (#62 decision 4). */
+  createWaiting(m: {
+    id: string;
+    code: string | null;
+    seats: number;
+    settings: unknown;
+  }): Promise<void>;
+  /**
+   * `matches` → playing and `match_seats`, before the first journal row. Safe to repeat. `settings` = the effective
+   * room settings at the start (#68 changes them in the waiting room); the restore (#64) rebuilds the setup from them.
+   */
+  start(matchId: string, seats: readonly SeatRow[], now: Date, settings?: unknown): Promise<void>;
+  append(
+    matchId: string,
+    expectedSeq: number,
+    entries: readonly JournalEntry[],
+    snapshot: { seq: number; state: MatchState; room: RoomSnapshot },
+  ): Promise<AppendResult>;
+  finish(matchId: string, now: Date): Promise<void>;
+  /** A waiting room closed without a start (#62 decision 4). */
+  abandon(matchId: string, now: Date): Promise<void>;
+  /**
+   * A fresh snapshot at the stored last seq, no journal row (shutdown, #64); false if not owner or not at `seq`.
+   * Optional: a store without it keeps the snapshot of the last action.
+   */
+  snapshot?(
+    matchId: string,
+    snapshot: { seq: number; state: MatchState; room: RoomSnapshot },
+  ): Promise<boolean>;
+  /** Health check: resolves when the storage answers. */
+  ping(): Promise<void>;
+}
+
+/** One room's step: journal entries applied together, the state and room snapshot after the last of them. */
+export interface WriteGroup {
+  readonly entries: readonly JournalEntry[];
+  readonly state: MatchState;
+  readonly room: RoomSnapshot;
+}
+
+export interface WriterHost {
+  now(): number;
+  setTimer(fn: () => void, ms: number): { clear(): void };
+  /** Another machine owns the match now (D81): stop everything. */
+  onConflict(): void;
+  /** Unwritten entries are STORAGE_PAUSE_MS old: the match must stand. */
+  onPause(): void;
+  /** The queue drained after a pause. */
+  onResume(): void;
+}
+
+interface Queued extends WriteGroup {
+  readonly at: number;
+}
+
+/** Process-wide view of storage health: may a new match start (D91, #63 decision 6)? */
+export class StorageHealth {
+  private readonly writers = new Set<MatchWriter>();
+  /** Result of the last health check (`MatchStore.ping`). */
+  healthy = true;
+
+  register(w: MatchWriter): void {
+    this.writers.add(w);
+  }
+
+  unregister(w: MatchWriter): void {
+    this.writers.delete(w);
+    this.refresh(Date.now());
+  }
+
+  canStartMatches(now: number): boolean {
+    if (!this.healthy) return false;
+    for (const w of this.writers) if (w.oldestAgeMs(now) > STORAGE_DEGRADED_MS) return false;
+    return true;
+  }
+
+  /** Updates the queue gauges over every writer of this process. */
+  refresh(now: number): void {
+    let depth = 0;
+    let oldest = 0;
+    let paused = 0;
+    for (const w of this.writers) {
+      depth += w.depth;
+      oldest = Math.max(oldest, w.oldestAgeMs(now));
+      if (w.paused) paused += 1;
+    }
+    metrics.journalQueueDepth.set(depth);
+    metrics.journalOldestUnwrittenMs.set(oldest);
+    metrics.storagePausedMatches.set(paused);
+  }
+}
+
+export class MatchWriter {
+  private readonly queue: Queued[] = [];
+  private started: boolean;
+  private finishing = false;
+  private finished = false;
+  private inFlight = false;
+  private stopped = false;
+  private failures = 0;
+  private retry: { clear(): void } | null = null;
+  private watchdog: { clear(): void } | null = null;
+  private idle: (() => void)[] = [];
+  private written: number;
+  private isPaused = false;
+
+  private readonly store: MatchStore;
+  private readonly matchId: string;
+  private readonly seats: readonly SeatRow[];
+  private readonly host: WriterHost;
+  private readonly health: StorageHealth;
+
+  /**
+   * `seats`: written by `MatchStore.start` before the first entry; `writtenSeq` is the seq already in storage
+   * (0 for a new match, `matches.last_seq` after a recovery, where `start` is not repeated).
+   */
+  private readonly startSettings: unknown;
+
+  constructor(
+    store: MatchStore,
+    matchId: string,
+    seats: readonly SeatRow[] | null,
+    writtenSeq: number,
+    host: WriterHost,
+    health: StorageHealth,
+    startSettings?: unknown,
+  ) {
+    this.startSettings = startSettings;
+    this.store = store;
+    this.matchId = matchId;
+    this.seats = seats ?? [];
+    this.started = seats === null;
+    this.written = writtenSeq;
+    this.host = host;
+    this.health = health;
+    health.register(this);
+  }
+
+  get paused(): boolean {
+    return this.isPaused;
+  }
+
+  get depth(): number {
+    return this.queue.reduce((n, g) => n + g.entries.length, 0);
+  }
+
+  /** Last seq known to be in storage. */
+  get writtenSeq(): number {
+    return this.written;
+  }
+
+  oldestAgeMs(now: number): number {
+    const first = this.queue[0];
+    return first === undefined ? 0 : Math.max(0, now - first.at);
+  }
+
+  enqueue(group: WriteGroup): void {
+    if (this.stopped || group.entries.length === 0) return;
+    this.queue.push({ ...group, at: this.host.now() });
+    if (this.queue.length === 1) this.armWatchdog();
+    this.health.refresh(this.host.now());
+    this.pump();
+  }
+
+  /** After the last entry: `matches.status = finished`. */
+  finish(): void {
+    if (this.stopped || this.finishing) return;
+    this.finishing = true;
+    this.pump();
+  }
+
+  /** Resolves once everything queued so far is written (or the writer stopped). */
+  flush(): Promise<void> {
+    if (this.isIdle()) return Promise.resolve();
+    return new Promise((r) => this.idle.push(r));
+  }
+
+  /** Stops writing for good (room disposed or match moved); queued entries are dropped. */
+  stop(): void {
+    this.stopped = true;
+    this.retry?.clear();
+    this.watchdog?.clear();
+    this.retry = null;
+    this.watchdog = null;
+    this.queue.length = 0;
+    this.health.unregister(this);
+    this.settle();
+  }
+
+  private isIdle(): boolean {
+    return (
+      this.stopped ||
+      (!this.inFlight && this.queue.length === 0 && (!this.finishing || this.finished))
+    );
+  }
+
+  private settle(): void {
+    if (!this.isIdle()) return;
+    const waiting = this.idle;
+    this.idle = [];
+    for (const r of waiting) r();
+  }
+
+  private pump(): void {
+    if (this.stopped || this.inFlight || this.retry !== null) return;
+    if (!this.started) return void this.run(() => this.writeStart());
+    if (this.queue.length > 0) return void this.run(() => this.writeBatch());
+    if (this.finishing && !this.finished) return void this.run(() => this.writeFinish());
+    this.settle();
+  }
+
+  private async run(step: () => Promise<boolean>): Promise<void> {
+    this.inFlight = true;
+    let ok = false;
+    try {
+      ok = await step();
+    } catch (e) {
+      metrics.journalWriteErrors.inc();
+      console.error(`match ${this.matchId}: storage write failed`, (e as Error).message);
+    }
+    this.inFlight = false;
+    if (this.stopped) return;
+    if (ok) {
+      this.failures = 0;
+      this.afterSuccess();
+      this.pump();
+    } else {
+      this.scheduleRetry();
+    }
+  }
+
+  private async writeStart(): Promise<boolean> {
+    await this.store.start(this.matchId, this.seats, new Date(this.host.now()), this.startSettings);
+    this.started = true;
+    return true;
+  }
+
+  private async writeFinish(): Promise<boolean> {
+    await this.store.finish(this.matchId, new Date(this.host.now()));
+    this.finished = true;
+    return true;
+  }
+
+  private async writeBatch(): Promise<boolean> {
+    const batch = [...this.queue];
+    const entries = batch.flatMap((g) => g.entries);
+    const last = batch[batch.length - 1];
+    const lastEntry = entries[entries.length - 1];
+    if (last === undefined || lastEntry === undefined) return true;
+    const t0 = performance.now();
+    const r = await this.store.append(this.matchId, this.written, entries, {
+      seq: lastEntry.seq,
+      state: last.state,
+      room: last.room,
+    });
+    if (!r.ok) {
+      metrics.journalConflicts.inc();
+      console.error(`match ${this.matchId}: journal conflict at seq ${this.written + 1}`);
+      this.stop();
+      this.host.onConflict();
+      return false;
+    }
+    metrics.journalWriteMs.observe(performance.now() - t0);
+    metrics.journalWrites.inc();
+    this.queue.splice(0, batch.length);
+    this.written = lastEntry.seq;
+    return true;
+  }
+
+  private afterSuccess(): void {
+    const now = this.host.now();
+    this.health.refresh(now);
+    this.armWatchdog();
+    if (this.isPaused && this.queue.length === 0) {
+      this.isPaused = false;
+      this.health.refresh(now);
+      this.host.onResume();
+    }
+  }
+
+  private scheduleRetry(): void {
+    if (this.stopped) return;
+    const delay = WRITE_BACKOFF_MS[Math.min(this.failures, WRITE_BACKOFF_MS.length - 1)] ?? 8000;
+    this.failures += 1;
+    this.retry = this.host.setTimer(() => {
+      this.retry = null;
+      this.pump();
+    }, delay);
+  }
+
+  /** Pauses the match when its oldest unwritten entry reaches STORAGE_PAUSE_MS, whatever the writes do. */
+  private armWatchdog(): void {
+    this.watchdog?.clear();
+    this.watchdog = null;
+    const first = this.queue[0];
+    if (first === undefined || this.isPaused) return;
+    const left = Math.max(0, first.at + STORAGE_PAUSE_MS - this.host.now());
+    this.watchdog = this.host.setTimer(() => {
+      this.watchdog = null;
+      if (this.stopped || this.isPaused || this.queue.length === 0) return;
+      if (this.oldestAgeMs(this.host.now()) < STORAGE_PAUSE_MS) return this.armWatchdog();
+      this.isPaused = true;
+      this.health.refresh(this.host.now());
+      this.host.onPause();
+    }, left);
+  }
+}

@@ -10,6 +10,8 @@ import {
   HOST_MESSAGE,
   HostCommand,
   KICKED_CLOSE_CODE,
+  MOVED_CLOSE_CODE,
+  SERVER_MOVING_CLOSE_CODE,
   PROTOCOL_VERSION,
   REPLACED_CLOSE_CODE,
   ROOM_EXPIRED_CLOSE_CODE,
@@ -81,6 +83,11 @@ export function leaveReason(code: number): RoomEnd {
       return 'expired';
     case REPLACED_CLOSE_CODE:
       return 'replaced';
+    // The match moved to another server (#63) or the server is restarting (#64): the match is saved, the seat is
+    // kept and the client rejoins with backoff.
+    case MOVED_CLOSE_CODE:
+    case SERVER_MOVING_CLOSE_CODE:
+      return 'network';
     default:
       return 'network';
   }

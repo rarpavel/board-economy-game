@@ -1,0 +1,100 @@
+/** `MatchStore` on Postgres through the matches repository (#62, #63). */
+import { ENGINE_VERSION } from '@rollisle/engine';
+import { PROTOCOL_VERSION } from '@rollisle/protocol';
+import { sql } from 'drizzle-orm';
+import type { MatchStore } from '../persistence.ts';
+import type { Db } from './client.ts';
+import {
+  abandonStaleWaiting,
+  abandonWaiting,
+  appendActions,
+  createMatch,
+  finishMatch,
+  startMatch,
+  writeSnapshot,
+} from './matches-repo.ts';
+
+/** Lease of a match row before #64 renews it (D81: 10 s). */
+export const LEASE_MS = 10_000;
+
+const UNIQUE_VIOLATION = '23505';
+
+/** SQLSTATE of a node-postgres error, also when drizzle wraps it in `cause`. */
+function pgCode(e: unknown): string | undefined {
+  const err = e as { code?: unknown; cause?: { code?: unknown } } | null;
+  const code = err?.code ?? err?.cause?.code;
+  return typeof code === 'string' ? code : undefined;
+}
+
+export class PgMatchStore implements MatchStore {
+  readonly machineId: string;
+  private readonly db: Db;
+  private readonly serverBuild: string;
+  private readonly now: () => number;
+  /** Rooms of this process whose row is still `waiting` in the DB (their code may already be free in memory). */
+  private readonly waiting = new Set<string>();
+
+  constructor(db: Db, machineId: string, serverBuild: string, now: () => number = Date.now) {
+    this.db = db;
+    this.machineId = machineId;
+    this.serverBuild = serverBuild;
+    this.now = now;
+  }
+
+  async createWaiting(m: {
+    id: string;
+    code: string | null;
+    seats: number;
+    settings: unknown;
+  }): Promise<void> {
+    const now = this.now();
+    if (m.code !== null) {
+      await abandonStaleWaiting(this.db, this.machineId, m.code, [...this.waiting], new Date(now));
+    }
+    this.waiting.add(m.id);
+    await createMatch(this.db, {
+      ...m,
+      ownerMachine: this.machineId,
+      leaseUntil: new Date(now + LEASE_MS),
+      engineVersion: ENGINE_VERSION,
+      serverBuild: this.serverBuild,
+      protocolVersion: PROTOCOL_VERSION,
+    }).catch((e: unknown) => {
+      this.waiting.delete(m.id);
+      throw e;
+    });
+  }
+
+  async start(...[matchId, seats, now, settings]: Parameters<MatchStore['start']>): Promise<void> {
+    await startMatch(this.db, matchId, seats, now, settings);
+    this.waiting.delete(matchId);
+  }
+
+  async abandon(matchId: string, now: Date): Promise<void> {
+    await abandonWaiting(this.db, matchId, this.machineId, now);
+    this.waiting.delete(matchId);
+  }
+
+  async append(...args: Parameters<MatchStore['append']>): ReturnType<MatchStore['append']> {
+    const [matchId, expectedSeq, entries, snapshot] = args;
+    try {
+      return await appendActions(this.db, matchId, this.machineId, expectedSeq, entries, snapshot);
+    } catch (e) {
+      // The journal primary key is the second guard of the optimistic lock (#63 decision 3).
+      if (pgCode(e) === UNIQUE_VIOLATION) return { ok: false, reason: 'conflict' };
+      throw e;
+    }
+  }
+
+  snapshot(...[matchId, snap]: Parameters<NonNullable<MatchStore['snapshot']>>): Promise<boolean> {
+    return writeSnapshot(this.db, matchId, this.machineId, snap);
+  }
+
+  async finish(matchId: string, now: Date): Promise<void> {
+    await finishMatch(this.db, matchId, this.machineId, 'finished', now);
+  }
+
+  async ping(): Promise<void> {
+    await this.db.execute(sql`select 1`);
+  }
+}

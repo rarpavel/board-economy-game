@@ -59,6 +59,8 @@ export const REJECTION_TOASTS: Readonly<Record<RejectionCode, MessageKey | null>
   NOT_YOUR_SEAT: 'ui.reject.generic',
   INTERNAL_ERROR: 'ui.reject.serverError',
   NOT_HOST: 'ui.reject.notHost',
+  // The match stands while the server cannot save it (#63); same line as the banner.
+  STORAGE_PAUSED: 'ui.banner.serverRestore',
 };
 
 export function rejectionText(t: Translate, code: RejectionCode): string | null {
@@ -103,6 +105,8 @@ export interface NoticeContext {
  */
 export function noticeText(t: Translate, n: Notice, ctx: NoticeContext): string | null {
   if (n.kind === 'emergency') return t('ui.toast.emergency', { sec: n.sec });
+  // A storage pause is a banner for as long as it lasts (#63), not a toast.
+  if (n.kind === 'storagePause' || n.kind === 'resumed' || n.kind === 'serverMoving') return null;
   const mine = n.seat !== null && n.seat === ctx.me;
   const nick = n.seat === null ? '' : String(playerOfSeat(n.seat));
   switch (n.scope) {

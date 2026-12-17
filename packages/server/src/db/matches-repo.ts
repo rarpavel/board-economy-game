@@ -3,7 +3,7 @@
  * that moves a match forward is guarded by the optimistic lock of D81: `last_seq` must be where the writer thinks
  * it is and `owner_machine` must still be this machine.
  */
-import { and, asc, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, lt, notInArray, or, sql } from 'drizzle-orm';
 import type { MatchState } from '@rollisle/engine';
 import type { JournalEntry } from '../match.ts';
 import type { Db } from './client.ts';
@@ -80,24 +80,87 @@ export async function createMatch(db: Db, m: NewMatch): Promise<void> {
   });
 }
 
-/** The room started: seats are written once, before the first journal row. */
+/**
+ * The room started: status `playing` and the seats, written once before the first journal row. Safe to repeat
+ * after a lost answer (still at seq 0): the seats are not written twice.
+ */
 export async function startMatch(
   db: Db,
   matchId: string,
   seats: readonly SeatRow[],
   now: Date,
+  settings?: unknown,
 ): Promise<void> {
   await db.transaction(async (tx) => {
     const r = await tx
       .update(matches)
-      .set({ status: 'playing', startedAt: now })
-      .where(and(eq(matches.id, matchId), eq(matches.status, 'waiting')))
+      .set({
+        status: 'playing',
+        startedAt: sql`coalesce(${matches.startedAt}, ${now})`,
+        ...(settings === undefined ? {} : { settings }),
+      })
+      .where(
+        and(
+          eq(matches.id, matchId),
+          or(
+            eq(matches.status, 'waiting'),
+            and(eq(matches.status, 'playing'), eq(matches.lastSeq, 0)),
+          ),
+        ),
+      )
       .returning({ id: matches.id });
     if (r.length !== 1) throw new Error(`match ${matchId} is not waiting`);
     if (seats.length > 0) {
-      await tx.insert(matchSeats).values(seats.map((s) => ({ matchId, ...s })));
+      await tx
+        .insert(matchSeats)
+        .values(seats.map((s) => ({ matchId, ...s })))
+        .onConflictDoNothing();
     }
   });
+}
+
+/**
+ * A waiting row of this machine that still holds `code` but is not one of `live` (rooms of this process whose start
+ * is not written yet) is left over from before a restart (waiting rooms are not recovered, #62 decision 4): it is
+ * abandoned so the code can be used again.
+ */
+export async function abandonStaleWaiting(
+  db: Db,
+  machineId: string,
+  code: string,
+  live: readonly string[],
+  now: Date,
+): Promise<void> {
+  await db
+    .update(matches)
+    .set({ status: 'abandoned', finishedAt: now })
+    .where(
+      and(
+        eq(matches.code, code),
+        eq(matches.status, 'waiting'),
+        eq(matches.ownerMachine, machineId),
+        live.length > 0 ? notInArray(matches.id, [...live]) : undefined,
+      ),
+    );
+}
+
+/** A waiting room that closed without a start (expired, everyone left). */
+export async function abandonWaiting(
+  db: Db,
+  matchId: string,
+  machineId: string,
+  now: Date,
+): Promise<void> {
+  await db
+    .update(matches)
+    .set({ status: 'abandoned', finishedAt: now })
+    .where(
+      and(
+        eq(matches.id, matchId),
+        eq(matches.ownerMachine, machineId),
+        eq(matches.status, 'waiting'),
+      ),
+    );
 }
 
 /**
@@ -258,6 +321,54 @@ export async function renewLeases(db: Db, machineId: string, leaseUntil: Date): 
     .update(matches)
     .set({ leaseUntil })
     .where(and(eq(matches.ownerMachine, machineId), inArray(matches.status, ['waiting', ...LIVE])))
+    .returning({ id: matches.id });
+  return r.length;
+}
+
+/** A fresh snapshot without a new journal row (shutdown, #64): only at the stored `last_seq`, only by the owner. */
+export async function writeSnapshot(
+  db: Db,
+  matchId: string,
+  machineId: string,
+  snapshot: Snapshot,
+): Promise<boolean> {
+  assertIntegerJson(snapshot.state);
+  assertIntegerJson(snapshot.room);
+  return db.transaction(async (tx) => {
+    const owned = await tx
+      .select({ id: matches.id })
+      .from(matches)
+      .where(
+        and(
+          eq(matches.id, matchId),
+          eq(matches.ownerMachine, machineId),
+          eq(matches.lastSeq, snapshot.seq),
+        ),
+      )
+      .for('update');
+    if (owned.length !== 1) return false;
+    await tx
+      .insert(snapshots)
+      .values({ matchId, seq: snapshot.seq, state: snapshot.state, room: snapshot.room })
+      .onConflictDoUpdate({
+        target: snapshots.matchId,
+        set: {
+          seq: snapshot.seq,
+          state: snapshot.state,
+          room: snapshot.room,
+          writtenAt: sql`now()`,
+        },
+      });
+    return true;
+  });
+}
+
+/** Shutdown (#64): this machine's live matches may be claimed at once by the next machine. */
+export async function releaseLeases(db: Db, machineId: string, now: Date): Promise<number> {
+  const r = await db
+    .update(matches)
+    .set({ leaseUntil: now })
+    .where(and(eq(matches.ownerMachine, machineId), inArray(matches.status, LIVE)))
     .returning({ id: matches.id });
   return r.length;
 }

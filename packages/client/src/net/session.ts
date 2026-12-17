@@ -17,6 +17,8 @@ export interface RoomSession {
   readonly lastRejection: Msg<'rejected'> | null;
   /** The newest room notice (texts-v1 §4.12 toasts, issue 174). */
   readonly lastNotice: Msg<'notice'> | null;
+  /** The server could not save the match: it stands until `resumed` (D91, D123, #63). */
+  readonly storagePaused: boolean;
 }
 
 export function emptySession(matchId: string): RoomSession {
@@ -29,6 +31,7 @@ export function emptySession(matchId: string): RoomSession {
     timers: null,
     lastRejection: null,
     lastNotice: null,
+    storagePaused: false,
   };
 }
 
@@ -40,7 +43,10 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
     case 'lobby':
       return { ...s, slot: msg.you, lobby: msg };
     case 'welcome':
-      return msg.matchId === s.matchId ? { ...s, welcome: msg, lobby: null } : s;
+      // A new welcome (rejoin) starts from the room's current picture; a pause is sent again if it still holds.
+      return msg.matchId === s.matchId
+        ? { ...s, welcome: msg, lobby: null, storagePaused: false }
+        : s;
     case 'state':
       // A state can only be older than the one held after a restore; the room always sends the newest.
       return { ...s, state: msg.state };
@@ -49,7 +55,9 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
     case 'rejected':
       return { ...s, lastRejection: msg };
     case 'notice':
-      // §4.12 toasts (issue 174).
+      // §4.12 toasts (issue 174); a storage pause holds until `resumed` (#63).
+      if (msg.notice.kind === 'storagePause') return { ...s, lastNotice: msg, storagePaused: true };
+      if (msg.notice.kind === 'resumed') return { ...s, lastNotice: msg, storagePaused: false };
       return { ...s, lastNotice: msg };
     case 'events':
     case 'accepted':
