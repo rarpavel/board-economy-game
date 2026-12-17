@@ -24,6 +24,13 @@ export type Offer =
   | { readonly kind: 'pickRole'; readonly roles: readonly [RoleId, RoleId] }
   | { readonly kind: 'waitRoles' }
   | { readonly kind: 'roll'; readonly again: boolean }
+  | {
+      readonly kind: 'jail';
+      readonly attempt: number;
+      readonly max: number;
+      readonly canPay: boolean;
+      readonly hasPass: boolean;
+    }
   | { readonly kind: 'buy'; readonly cell: number; readonly price: number; readonly short: number }
   | { readonly kind: 'end' }
   | { readonly kind: 'otherTurn'; readonly seat: number }
@@ -43,6 +50,17 @@ export function offerFor(state: State, config: Config, me: number | null): Offer
   if (turn.seat !== me) return { kind: 'otherTurn', seat: turn.seat };
   // Auctions, debts and liquidation have their own cards (#52, #54).
   if (state.interrupts.length > 0 || state.cardChoice !== null) return { kind: 'none' };
+  const mine = state.seats.find((s) => s.seat === me);
+  // «Затримка» (ux-spec-v2 §6.6): roll for a double, pay, or use a pass; after paying a plain roll.
+  if (turn.phase === 'preRoll' && (mine?.jail ?? null) !== null) {
+    return {
+      kind: 'jail',
+      attempt: (mine?.jail?.turnsServed ?? 0) + 1,
+      max: config.jailMaxTurns,
+      canPay: (mine?.cash ?? 0) >= config.jailFine,
+      hasPass: mine?.jailPasses === 1,
+    };
+  }
   if (turn.phase === 'preRoll') return { kind: 'roll', again: turn.rollsThisTurn > 0 };
   if (turn.phase === 'awaitBuy') {
     const cell = state.seats.find((s) => s.seat === me)?.position ?? 0;
@@ -119,6 +137,46 @@ export function ActionBar({ session, send }: ActionBarProps) {
         >
           {offer.again ? t('ui.turn.rollAgain') : t('ui.turn.roll')}
         </button>
+      )}
+      {offer.kind === 'jail' && (
+        <>
+          <p className="status">
+            <strong>{t('ui.jail.title', { 'term.jail': t('term.jail') })}</strong> ·{' '}
+            {t('ui.jail.attempt', { n: String(offer.attempt), max: String(offer.max) })}
+          </p>
+          <button
+            type="button"
+            className="chip"
+            aria-disabled={busy || !offer.canPay}
+            onClick={() => offer.canPay && act({ type: 'JAIL_PAY' })}
+          >
+            {t('ui.jail.pay', { 'rules.jailFine': formatAmount(locale, config.jailFine) })}
+          </button>
+          {offer.hasPass && (
+            <button
+              type="button"
+              className="chip"
+              aria-disabled={busy}
+              onClick={() => act({ type: 'JAIL_USE_PASS' })}
+            >
+              {t('term.pass')}
+            </button>
+          )}
+          <button
+            type="button"
+            className="primary"
+            aria-disabled={busy}
+            aria-describedby={offer.attempt >= offer.max ? 'jail-last' : undefined}
+            onClick={() => act({ type: 'ROLL' })}
+          >
+            {t('ui.jail.roll')}
+          </button>
+          {offer.attempt >= offer.max && (
+            <span id="jail-last" className="hint">
+              {t('ui.jail.last', { 'rules.jailFine': formatAmount(locale, config.jailFine) })}
+            </span>
+          )}
+        </>
       )}
       {offer.kind === 'buy' && (
         <>

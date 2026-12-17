@@ -20,6 +20,7 @@ import {
   manageMode,
   type BuildBlock,
 } from './manage.ts';
+import { bpPercent } from './roleText.ts';
 import { TimerRing } from './TimerRing.tsx';
 
 type Seat = State['seats'][number]['seat'];
@@ -135,6 +136,16 @@ export function ManagePanel({ session, send, onLeave }: ManagePanelProps) {
         </div>
       )}
 
+      {mine.fairDiscountThisTurn && (
+        <p className="hint" data-testid="fair">
+          {groups.length > 0
+            ? `${t('ui.fair.discount', {
+                'term.fair': t('term.fair'),
+                'rules.fairDiscount': bpPercent(locale, config.fairUpgradeDiscountBp),
+              })} · ${t('ui.fair.expires')}`
+            : t('ui.fair.fullSetsOnly', { 'term.fair': t('term.fair') })}
+        </p>
+      )}
       <div className="manage-buttons">
         <button
           type="button"
