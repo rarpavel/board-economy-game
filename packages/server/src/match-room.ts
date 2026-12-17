@@ -342,8 +342,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** #93: the results screen after the end, with the rematch vote; null while the match runs. */
   private rematch: RematchVote | null = null;
   private rematchWake: Delayed | null = null;
-  /** C14, D243: the «play on against the bot» offer goes once per match. */
+  /** The rematch room being created: the results room waits for it before it closes. */
+  private rematchStarting: Promise<void> | null = null;
+  /** C14, D243: the «play on against the bot» offer goes once per match; its seat gets it again on a rejoin. */
   private playOnOffered = false;
+  private playOnSeat: SeatId | null = null;
   /** Seats whose member left the match on purpose (consented leave) after the start (D243). */
   private readonly leftSeats = new Set<SeatId>();
   /** Journal entries up to this seq are queued for writing. */
@@ -437,6 +440,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
    * their session), the host first; free seats go to bots; the match starts at once with the same settings.
    */
   private async createRematch(pending: PendingRematch): Promise<void> {
+    const health = MatchRoom.persistence?.health;
+    // D91, D123: as for any new match, none starts while saving lags or the storage is down.
+    if (health !== undefined && !health.canStartMatches(MatchRoom.now())) {
+      throw new ServerError(503, 'storage unavailable');
+    }
     this.roomId = randomUUID();
     this.maxClients = pending.seats * 2 + MAX_SPECTATORS;
     this.lobby = new Lobby(pending.seats);
@@ -1431,7 +1439,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (!vote.done) {
       const outcome = vote.decide(now, this.connectedSeats());
       if (outcome.kind === 'start') {
-        this.startRematch(outcome.ready).catch((e: unknown) =>
+        this.rematchStarting = this.startRematch(outcome.ready).catch((e: unknown) =>
           console.error('rematch failed', (e as Error).message),
         );
       }
@@ -1439,7 +1447,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.rematchWake?.clear();
     this.rematchWake = null;
     if (vote.done && now >= vote.closeAt) {
-      void this.disconnect();
+      // The ready members must get `rematchRoom` before their sockets close.
+      void (this.rematchStarting ?? Promise.resolve()).then(() => this.disconnect());
       return;
     }
     const next = vote.done ? vote.closeAt : (vote.deadlineAt ?? vote.closeAt);
@@ -1558,6 +1567,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const p = this.lobby.startedTable?.participants[player];
     if (p?.kind !== 'human') return;
     this.playOnOffered = true;
+    this.playOnSeat = player;
     for (const c of this.clients) {
       if (this.slotBySession.get(c.sessionId) === p.slot)
         send(c, { type: 'playOnOffer', seq: match.state.seq });
@@ -1651,6 +1661,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private bind(client: Client, slot: number): void {
     this.unbindSlot(slot, client.sessionId, REPLACED_CLOSE_CODE);
     this.slotBySession.set(client.sessionId, slot);
+    // D243: a member who left and came back is in the match again.
+    const seat = this.lobby.started ? this.lobby.seatOf(slot) : null;
+    if (seat !== null) this.leftSeats.delete(seat);
     this.setConnected(slot, true);
   }
 
@@ -1714,6 +1727,16 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
     if (this.solo?.paused === true) {
       send(client, { type: 'notice', seq: this.match.state.seq, notice: { kind: 'soloPause' } });
+    }
+    // D243: an offer that came while the player was away is shown on its return, while the match runs.
+    const slot = this.slotBySession.get(client.sessionId);
+    if (
+      this.playOnSeat !== null &&
+      this.match.state.status !== 'finished' &&
+      slot !== undefined &&
+      this.lobby.seatOf(slot) === this.playOnSeat
+    ) {
+      send(client, { type: 'playOnOffer', seq: this.match.state.seq });
     }
   }
 

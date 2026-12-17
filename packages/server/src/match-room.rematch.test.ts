@@ -244,6 +244,22 @@ describe('rematch (#93 decision 4)', () => {
     for (const p of [a, b, c, c2]) await p.room.leave();
   });
 
+  it('a vote late in the results window: the room waits for the new room before it closes', async () => {
+    MatchRoom.resultsWindowMs = 300;
+    MatchRoom.rematchWindowMs = 400;
+    const { players, seats } = await startedMatch(2, 2);
+    const [a, b] = players as [Player, Player];
+    await surrender(b, at(seats, 1));
+    await until(() => (last(a, 'state')?.state.status === 'finished' ? true : undefined), 'end');
+    await new Promise((r) => setTimeout(r, 150));
+    a.room.send('rematch', { type: 'rematch' });
+    // The window ends after the 300 ms with only A ready: A still gets the new room before the close.
+    const room = await until(() => last(a, 'rematchRoom'), 'rematchRoom A');
+    expect(room.roomId).not.toBe(a.room.roomId);
+    expect(await a.closed).toBeGreaterThan(0);
+    expect(last(b, 'rematchRoom')).toBeUndefined();
+  });
+
   it('a disconnected human is not counted: the connected ready ones start at once', async () => {
     MatchRoom.resultsWindowMs = 5_000;
     MatchRoom.rematchWindowMs = 3_000;
