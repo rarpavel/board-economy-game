@@ -15,7 +15,7 @@ concurrency:
 permissions:
   contents: write
   pull-requests: write
-  issues: read
+  issues: write
   checks: read
   statuses: read
 jobs:
@@ -67,3 +67,10 @@ jobs:
           # sha pins the merge to the reviewed commit; a newer push makes GitHub refuse it.
           gh api -X PUT "repos/$REPO/pulls/$pr/merge" -f merge_method=squash -f sha="$sha" > /dev/null
           echo "Merged #$pr at $sha" | tee -a "$GITHUB_STEP_SUMMARY"
+
+          # GITHUB_TOKEN merges do not auto-close linked issues, so close them here.
+          for issue in $(jq -r '.body // ""' <<<"$info" | grep -oiE '(close[sd]?|fix(e[sd])?|resolve[sd]?) #[0-9]+' | grep -oE '[0-9]+' | sort -u || true); do
+            gh api -X PATCH "repos/$REPO/issues/$issue" -f state=closed -f state_reason=completed > /dev/null \
+              && echo "Closed #$issue" | tee -a "$GITHUB_STEP_SUMMARY" \
+              || echo "::warning::Could not close #$issue"
+          done
