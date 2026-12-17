@@ -1,0 +1,36 @@
+/**
+ * Substitute and connection marks (#67): who plays each seat, from the room's `presence` message. Pure, so the
+ * banner, the toast and the seat badges are unit-tested.
+ */
+import type { ServerMessage } from '@rollisle/protocol';
+
+type Presence = Extract<ServerMessage, { type: 'presence' }>;
+export type SeatPresence = Presence['seats'][number];
+
+export function presenceBySeat(p: Presence | null): ReadonlyMap<number, SeatPresence> {
+  return new Map((p?.seats ?? []).map((s) => [s.seat, s]));
+}
+
+/** The substitute plays this viewer's seat: `ui.banner.botPlays` with «Я тут». */
+export function botPlaysForMe(p: Presence | null, me: number | null): boolean {
+  if (me === null) return false;
+  return presenceBySeat(p).get(me)?.control === 'substitute';
+}
+
+/**
+ * Other seats the substitute took between two presence messages: `ui.toast.botTakeover.others` once each. Nothing
+ * on the first message (a join or rejoin shows the badges, not a toast).
+ */
+export function newTakeovers(
+  prev: Presence | null,
+  next: Presence | null,
+  me: number | null,
+): number[] {
+  if (prev === null || next === null) return [];
+  const before = presenceBySeat(prev);
+  return next.seats
+    .filter(
+      (s) => s.seat !== me && s.control === 'substitute' && before.get(s.seat)?.control === 'human',
+    )
+    .map((s) => s.seat);
+}

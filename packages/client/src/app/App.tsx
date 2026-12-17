@@ -257,6 +257,7 @@ export function App() {
               const seat = session.welcome?.seat;
               if (seat !== null && seat !== undefined) conn.current?.sendAction(seat, action);
             }}
+            onImBack={() => conn.current?.sendSeat({ type: 'imBack' })}
             onLeave={leaveRoom}
           />
         </Suspense>

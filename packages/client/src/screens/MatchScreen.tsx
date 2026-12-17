@@ -23,6 +23,7 @@ import { TradePanel } from '../match/TradePanel.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
 import { zapasBanner, zapasBySeat } from '../match/zapas.ts';
 import { cardOptionLabel, noticeText, rejectionText } from '../match/toasts.ts';
+import { botPlaysForMe, newTakeovers, presenceBySeat } from '../match/presence.ts';
 import type { RoomSession } from '../net/session.ts';
 import { MotionQueue } from '../motion/queue.ts';
 import { cameraCue } from '../motion/cues.ts';
@@ -39,6 +40,8 @@ export interface MatchScreenProps {
   readonly session: RoomSession;
   readonly feed: EventFeed;
   readonly send: (action: ClientIntent) => void;
+  /** «Я тут» (#67): take the seat back from the substitute. */
+  readonly onImBack: () => void;
   readonly onLeave: () => void;
 }
 
@@ -47,7 +50,7 @@ const TOAST_MS = 3000;
 /** How long a drawn event card stays up. */
 const CARD_MS = 5000;
 
-export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) {
+export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScreenProps) {
   const { t, locale } = useI18n();
   const [board, setBoard] = useState<{
     app: Application;
@@ -332,6 +335,19 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
     if (line !== null) setToast(line);
   }, [session.lastRejection]);
 
+  // #67: «Бот-підміна: {nick}» once when the substitute takes another player's seat.
+  const seenPresence = useRef(session.presence);
+  useEffect(() => {
+    const prev = seenPresence.current;
+    seenPresence.current = session.presence;
+    const seats = newTakeovers(prev, session.presence, seatRef.current);
+    const first = seats[0];
+    if (first !== undefined)
+      setToast(
+        text.current.t('ui.toast.botTakeover.others', { nick: String(playerOfSeat(first)) }),
+      );
+  }, [session.presence]);
+
   useEffect(() => {
     if (toast === null) return;
     const id = window.setTimeout(() => setToast(null), TOAST_MS);
@@ -351,8 +367,17 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
           state={state}
           you={session.welcome?.seat ?? null}
           zapas={zapasBySeat(session.timers)}
+          presence={presenceBySeat(session.presence)}
         />
       )}
+      {state?.status === 'playing' &&
+        botPlaysForMe(session.presence, session.welcome?.seat ?? null) && (
+          <p className="banner bot-plays" role="status">
+            <button type="button" data-testid="im-back" onClick={onImBack}>
+              {t('ui.banner.botPlays')}
+            </button>
+          </p>
+        )}
       {state?.status === 'playing' && zapasLine !== null && (
         <p className="banner" role="status" data-testid="zapas-banner">
           {t(zapasLine.key, { sec: zapasLine.sec })}
