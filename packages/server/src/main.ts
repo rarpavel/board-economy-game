@@ -7,6 +7,7 @@
  * Deploys (#72): `/healthz` for the Fly check; `POST /internal/drain` (INTERNAL_TOKEN) makes this machine refuse new
  * matches and exit once its matches end; on Fly (FLY_MACHINE_ID) requests for a match of another machine are replayed.
  * Metrics (#74): with METRICS_PORT set, Prometheus metrics on that port at /metrics (internal, not routed publicly).
+ * Errors (#74): with SENTRY_DSN set, caught errors and the ops events go to Sentry, scrubbed of personal data.
  */
 import { randomBytes } from 'node:crypto';
 import { createAuth } from './auth/auth.ts';
@@ -27,6 +28,7 @@ import { installRouting, type ClaimOutcome } from './deploy/routing.ts';
 import { matchMaker } from '@colyseus/core';
 import { createGameServer } from './server.ts';
 import { createExporter, serveMetrics } from './observability/prometheus.ts';
+import { flushSentry, initSentry } from './observability/sentry.ts';
 
 /** How often the process checks that the storage answers (D91: no new matches while it does not). */
 const HEALTH_CHECK_MS = 5000;
@@ -58,6 +60,14 @@ if (secret === null) {
   console.warn('BETTER_AUTH_SECRET is not set: guests last until this process stops');
   secret = randomBytes(32).toString('base64url');
 }
+const sentryDsn = env('SENTRY_DSN');
+if (sentryDsn !== null) {
+  initSentry({
+    dsn: sentryDsn,
+    release: process.env['SERVER_BUILD'] ?? 'dev',
+    environment: env('SENTRY_ENVIRONMENT') ?? 'production',
+  });
+}
 const db: ReturnType<typeof connect> | null = hasDatabase ? connect(databaseUrl) : null;
 const webOrigin = env('WEB_ORIGIN');
 // #70: limits shared through the database; one process without it keeps them in memory.
@@ -88,6 +98,10 @@ const stop = (): Promise<void> =>
     db: db?.db ?? null,
     machineId,
     ...(stopLeases === undefined ? {} : { stopLeases }),
+    // Queued Sentry events go before the process does (at most 2 s).
+    exit: (code) => {
+      void flushSentry().finally(() => process.exit(code));
+    },
   });
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.on(signal, () => {

@@ -89,6 +89,7 @@ import { tooManyRequests } from './http-guard.ts';
 import { RoomTimers } from './timers.ts';
 import { RoomCodes } from './room-code.ts';
 import { metrics } from './metrics.ts';
+import { reportError } from './observability/sentry.ts';
 
 /** D86: the waiting room lives 30 minutes. */
 export const WAITING_ROOM_TTL_MS = 30 * 60 * 1000;
@@ -685,6 +686,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.start(client, slot);
     } catch (e) {
       console.error('start failed', e);
+      reportError('start', e);
       send(client, { type: 'rejected', clientActionId: null, code: 'INTERNAL_ERROR' });
     }
   }
@@ -749,6 +751,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       metrics.actionLatencyMs.observe(performance.now() - receivedAt);
     } catch (e) {
       console.error('action handler failed', e);
+      reportError('action handler', e);
       reject('INTERNAL_ERROR');
     }
   }
@@ -801,6 +804,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.presenceChanged();
     } catch (e) {
       console.error('seat handler failed', e);
+      reportError('seat handler', e);
       reject('INTERNAL_ERROR');
     }
   }
@@ -863,6 +867,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.match?.advance();
     } catch (e) {
       console.error('room step failed', e);
+      reportError('room step', e);
     }
   }
 
@@ -1221,6 +1226,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         for (const b of batches) for (const m of eventMessages(b, match.state, viewer)) send(c, m);
       } catch (e) {
         console.error('events projection failed', e);
+        reportError('events projection', e);
       }
       try {
         send(c, stateMessage(match.state, viewer));
@@ -1230,6 +1236,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         for (const m of noticeMessages(notices, viewer)) send(c, m);
       } catch (e) {
         console.error('state projection failed', e);
+        reportError('state projection', e);
       }
     }
   }
@@ -1523,6 +1530,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.rematchStep();
     } catch (e) {
       console.error('rematch handler failed', e);
+      reportError('rematch handler', e);
       reject('INTERNAL_ERROR');
     }
   }

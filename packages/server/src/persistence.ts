@@ -4,6 +4,7 @@
  * the snapshot of the last of them in one transaction, strictly in seq order, one transaction at a time. A storage
  * outage is buffered; after STORAGE_PAUSE_MS the match pauses until the queue drains.
  */
+import { reportOps } from './observability/sentry.ts';
 import type { MatchState } from '@rollisle/engine';
 import type { JournalEntry } from './match.ts';
 import { metrics } from './metrics.ts';
@@ -292,6 +293,7 @@ export class MatchWriter {
     });
     if (!r.ok) {
       metrics.journalConflicts.inc();
+      reportOps('journal.conflict');
       console.error(`match ${this.matchId}: journal conflict at seq ${this.written + 1}`);
       this.stop();
       this.host.onConflict();
@@ -337,6 +339,7 @@ export class MatchWriter {
       if (this.stopped || this.isPaused || this.queue.length === 0) return;
       if (this.oldestAgeMs(this.host.now()) < STORAGE_PAUSE_MS) return this.armWatchdog();
       this.isPaused = true;
+      reportOps('storage.paused');
       this.health.refresh(this.host.now());
       this.host.onPause();
     }, left);
