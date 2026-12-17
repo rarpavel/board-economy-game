@@ -54,3 +54,16 @@ export const SKIP_WITHIN_MS = 600;
 
 /** Longest frame the motion clock takes in one step, so a stalled tab does not jump every timeline to its end. */
 export const MAX_FRAME_MS = 100;
+
+/** Camera zoom of an own turn: in once, out once (prototype `camTo(…, 1.6)`, spec §13 «Камера», D28). */
+export const ZOOM = 1.6;
+/** Camera lag behind its target: a critically damped spring settling within this time (D4 «Для рушія»). */
+export const CAMERA_LAG_MS = 120;
+
+/** One capital component counting up on the results screen (prototype `roll`: at least 450 ms). */
+export const COUNT_UP_MS = 450;
+
+/** The dice sum stays readable at least this long from its appearance (motion-engine-requirements item 5). */
+export const SUM_HOLD_MS = 600;
+/** The second die lands a little after the first (prototype `d + k·70`). */
+export const DIE_STAGGER_MS = 70;

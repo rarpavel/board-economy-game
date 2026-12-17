@@ -15,7 +15,9 @@ import {
   type RoomEnd,
   type RoomHandlers,
 } from '../net/connection.ts';
+import { withGuest } from '../net/guest.ts';
 import { rejoinWithBackoff } from '../net/rejoin.ts';
+import { WebTokenStore } from '../net/token-store.ts';
 import { applyMessage, emptySession, phaseOf, type RoomSession } from '../net/session.ts';
 import { Home } from '../screens/Home.tsx';
 import { WaitingRoom } from '../screens/WaitingRoom.tsx';
@@ -37,6 +39,8 @@ const MatchScreen = lazy(async () => ({
 }));
 
 const ENDPOINT = serverEndpoint(import.meta.env['VITE_SERVER_URL'] as string | undefined, location);
+/** The guest of this browser profile (#69, D87): one token in localStorage, shared by the tabs. */
+const TOKENS = new WebTokenStore(localStorage);
 
 /** Drops `?room=` from the address bar once used, so a reload does not join again. */
 function clearInviteFromUrl(): void {
@@ -100,7 +104,10 @@ export function App() {
     early.current = [];
     try {
       const c = await rejoinWithBackoff(
-        () => RoomConnection.rejoin(ENDPOINT, seat, sessionStorage, stable),
+        () =>
+          withGuest(ENDPOINT, TOKENS, (token) =>
+            RoomConnection.rejoin(ENDPOINT, seat, sessionStorage, stable, token),
+          ),
         () => generation.current !== gen,
       );
       if (generation.current !== gen) {
@@ -149,20 +156,28 @@ export function App() {
     if (seat !== null) {
       void enter(async () => {
         try {
-          return await RoomConnection.rejoin(ENDPOINT, seat, sessionStorage, stable);
+          return await withGuest(ENDPOINT, TOKENS, (token) =>
+            RoomConnection.rejoin(ENDPOINT, seat, sessionStorage, stable, token),
+          );
         } catch (e) {
           // A seat the room no longer knows is dropped, and an invite link opened in this tab still works.
           if (joinFailure(e) !== 'network') {
             saveSeat(sessionStorage, null);
             if (code !== null) {
-              return RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable);
+              return withGuest(ENDPOINT, TOKENS, (token) =>
+                RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable, token),
+              );
             }
           }
           throw e;
         }
       });
     } else if (code !== null) {
-      void enter(() => RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable));
+      void enter(() =>
+        withGuest(ENDPOINT, TOKENS, (token) =>
+          RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable, token),
+        ),
+      );
     } else {
       setView({ kind: 'home', notice: null, busy: false });
     }
@@ -174,10 +189,18 @@ export function App() {
         notice={view.notice}
         busy={view.busy}
         onCreate={(seats, limitMin) =>
-          void enter(() => RoomConnection.create(ENDPOINT, seats, limitMin, sessionStorage, stable))
+          void enter(() =>
+            withGuest(ENDPOINT, TOKENS, (token) =>
+              RoomConnection.create(ENDPOINT, seats, limitMin, sessionStorage, stable, token),
+            ),
+          )
         }
         onJoin={(code) =>
-          void enter(() => RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable))
+          void enter(() =>
+            withGuest(ENDPOINT, TOKENS, (token) =>
+              RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable, token),
+            ),
+          )
         }
       />
     );

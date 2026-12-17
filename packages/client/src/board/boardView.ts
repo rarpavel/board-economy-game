@@ -5,7 +5,10 @@
  * them belongs to the motion queue, which runs it only while something plays.
  */
 import { Container, Graphics, Text, type Application } from 'pixi.js';
+import { Camera } from '../motion/camera.ts';
+import { clearDice, hideDice, rollDice, type DiceRoll } from '../motion/dice.ts';
 import { dropMotionOf, hopAlong, stopMotionOf, type Playing } from '../motion/hop.ts';
+import { ZOOM } from '../motion/timing.ts';
 import { colorNumber } from '../design/tokens.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
@@ -14,6 +17,19 @@ import { boardGeometry, forwardPath, type BoardGeometry, type Point } from './pa
 /** Flag ≥ 13 px tall even when the 600 px canvas is shown at 360 px (Z18): 11 × 2 × 0.6. */
 const FLAG_SCALE = 2;
 const TOKEN_R = 9;
+/** Die side in canvas px: ≥ 32 px when the 600 px canvas shows at 360 px (motion-engine-requirements item 4). */
+const DIE = 56;
+/** Sum text: ≥ 14 px at 360 px wide. */
+const SUM_FONT = 24;
+/** Pips of a die face on a 3×3 grid (prototype `PIPS`). */
+const PIPS: Readonly<Record<number, readonly number[]>> = {
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8],
+};
 
 export class BoardView {
   private readonly app: Application;
@@ -22,16 +38,51 @@ export class BoardView {
   private readonly marks = new Graphics();
   private readonly tokens = new Map<number, Graphics>();
   private readonly tokenLayer = new Container();
+  /** Board space: everything the camera moves and zooms (D4 «Для рушія»: world and screen apart). */
+  private readonly world = new Container();
+  /** Screen space: dice and their sum, never zoomed. */
+  private readonly screen = new Container();
+  private readonly dice: DiceRoll;
+  private readonly sumText: Text;
+  readonly camera: Camera;
   /** Where each token stands or lands. */
   private readonly spots = new Map<number, Point>();
 
   constructor(app: Application, config: Config) {
     this.app = app;
     this.config = config;
-    this.geo = boardGeometry(app.screen.width, app.screen.height, 40);
+    const { width, height } = app.screen;
+    this.geo = boardGeometry(width, height, 40);
+    this.camera = new Camera({ width, height });
     const base = new Graphics();
     this.drawBase(base);
-    app.stage.addChild(base, this.marks, this.tokenLayer);
+    this.world.addChild(base, this.marks, this.tokenLayer);
+    app.stage.addChild(this.world, this.screen);
+    this.sumText = new Text({
+      text: '',
+      style: {
+        fontSize: SUM_FONT,
+        fontWeight: '700',
+        fill: colorNumber('ink'),
+        fontFamily: 'system-ui',
+        stroke: { color: colorNumber('card'), width: 4 },
+      },
+    });
+    this.sumText.anchor.set(0.5);
+    this.sumText.position.set(width / 2, height - DIE - 30);
+    const dieA = new Graphics();
+    const dieB = new Graphics();
+    this.screen.addChild(dieA, dieB, this.sumText);
+    this.dice = {
+      dice: [dieA, dieB],
+      sum: this.sumText,
+      rest: [
+        { x: width / 2 - DIE * 0.65, y: height - DIE / 2 - 10 },
+        { x: width / 2 + DIE * 0.65, y: height - DIE / 2 - 4 },
+      ],
+      drop: DIE * 3,
+    };
+    clearDice(this.dice);
     for (let i = 0; i < this.geo.cells.length; i++) {
       const p = this.cellCenter(i);
       const label = new Text({
@@ -40,15 +91,80 @@ export class BoardView {
       });
       label.anchor.set(0.5);
       label.position.set(p.x, p.y + 16);
-      app.stage.addChild(label);
+      this.world.addChild(label);
     }
     // The app does not auto-start its ticker (pixiApp.ts): draw now, then on change or while motion plays.
     app.render();
   }
 
-  /** Drops the tokens' motion; safe after the app was destroyed. */
+  /** Drops the tokens' and dice motion; safe after the app was destroyed. */
   destroy(): void {
     for (const g of this.tokens.values()) dropMotionOf(g);
+    for (const s of [...this.dice.dice, this.dice.sum]) dropMotionOf(s);
+  }
+
+  /** One frame of the camera; true while it still moves. */
+  frame(dtMs: number): boolean {
+    const moving = this.camera.step(dtMs);
+    this.applyCamera();
+    return moving;
+  }
+
+  /** Camera on a token's cell, zoomed in, while the dice roll. */
+  focusToken(player: number): void {
+    const g = this.tokens.get(player);
+    if (g !== undefined) this.camera.lookAt(g.x, g.y, ZOOM);
+  }
+
+  /** Camera follows a (hopping) token, zoomed in. */
+  followToken(player: number): void {
+    const g = this.tokens.get(player);
+    if (g !== undefined) this.camera.track(() => ({ x: g.x, y: g.y }), ZOOM);
+  }
+
+  /** Camera back to the whole board. */
+  overview(): void {
+    this.camera.overview();
+  }
+
+  /** Camera at its target now (a full state, rejoin). */
+  snapCamera(): void {
+    this.camera.snap();
+    this.applyCamera();
+    this.redraw();
+  }
+
+  /** Dice of a roll in the screen layer: tumble in `durationMs`, then the sum `label`. */
+  roll(faces: readonly [number, number], label: string, durationMs: number): void {
+    faces.forEach((v, k) => this.drawDie(this.dice.dice[k] as Graphics, v));
+    this.sumText.text = label;
+    rollDice(this.dice, durationMs);
+    this.redraw();
+  }
+
+  /** Dice and sum go away (after the sum's minimum hold). */
+  hideDice(): void {
+    hideDice(this.dice);
+  }
+
+  private applyCamera(): void {
+    const t = this.camera.transform();
+    this.world.scale.set(t.scale);
+    this.world.position.set(t.x, t.y);
+  }
+
+  private drawDie(g: Graphics, value: number): void {
+    const half = DIE / 2;
+    const cell = DIE / 4;
+    g.clear()
+      .roundRect(-half, -half, DIE, DIE, DIE / 6)
+      .fill({ color: colorNumber('card') })
+      .stroke({ width: 3, color: colorNumber('ink') });
+    for (const i of PIPS[value] ?? []) {
+      g.circle(((i % 3) - 1) * cell, (Math.floor(i / 3) - 1) * cell, DIE / 12).fill({
+        color: colorNumber('ink'),
+      });
+    }
   }
 
   /** Draws the current stage once, unless the running ticker draws the next frame anyway. */

@@ -10,9 +10,11 @@ import { shuffle } from './random.ts';
 
 export interface Member {
   readonly slot: number;
-  readonly tokenHash: string;
+  tokenHash: string;
+  /** Better Auth user of this seat (#69, D87: seat = userId); null without auth (tests, stage A). */
+  readonly userId: string | null;
   connected: boolean;
-  /** Finished matches of the player; null = unknown (no identity before #69), which counts as not new. */
+  /** Finished matches of the player; null = unknown (no signed-in user), which counts as not new. */
   finishedMatches: number | null;
 }
 
@@ -52,12 +54,13 @@ export class Lobby {
 
   /**
    * The table of a started match rebuilt after a restart (#64): `seatOrder` from SYS_START, each human seat's token
-   * hash from `match_seats`. Every member starts disconnected until it rejoins.
+   * hash and user (#69) from `match_seats`. Every member starts disconnected until it rejoins.
    */
   static restored(
     seats: number,
     seatOrder: readonly string[],
     tokenHashBySeat: ReadonlyMap<number, string>,
+    userIdBySeat: ReadonlyMap<number, string> = new Map(),
   ): Lobby {
     const lobby = new Lobby(seats);
     const participants: Participant[] = seatOrder.map((ref, seat) => {
@@ -67,7 +70,13 @@ export class Lobby {
       if (m[1] === 'bot') return { kind: 'bot', index: n };
       const tokenHash = tokenHashBySeat.get(seat);
       if (tokenHash === undefined) throw new Error(`no seat token for seat ${seat}`);
-      lobby.members.push({ slot: n, tokenHash, connected: false, finishedMatches: null });
+      lobby.members.push({
+        slot: n,
+        tokenHash,
+        userId: userIdBySeat.get(seat) ?? null,
+        connected: false,
+        finishedMatches: null,
+      });
       return { kind: 'human', slot: n };
     });
     lobby.members.sort((a, b) => a.slot - b.slot);
@@ -101,19 +110,40 @@ export class Lobby {
     return this.members.find((m) => m.slot === slot);
   }
 
-  /** A new member in the lowest free slot, or null when the waiting room is full or already started. */
-  join(): { slot: number; seatToken: string } | null {
+  /**
+   * A new member in the lowest free slot, or null when the waiting room is full or already started. A user holds at
+   * most one seat: callers look up `slotOfUser` first.
+   */
+  join(
+    user: { readonly id: string; readonly finishedMatches: number | null } | null = null,
+  ): { slot: number; seatToken: string } | null {
     if (this.started || this.members.length >= this.seats) return null;
+    if (user !== null && this.slotOfUser(user.id) !== null) return null;
     let slot = 0;
     while (this.members.some((m) => m.slot === slot)) slot++;
     const seatToken = randomBytes(32).toString('base64url');
     this.members.push({
       slot,
       tokenHash: hashToken(seatToken),
+      userId: user?.id ?? null,
       connected: true,
-      finishedMatches: null,
+      finishedMatches: user?.finishedMatches ?? null,
     });
     return { slot, seatToken };
+  }
+
+  /** A fresh seat token for a member (its user joined again by code): the old token stops working. */
+  reissue(slot: number): string | null {
+    const m = this.member(slot);
+    if (m === undefined) return null;
+    const seatToken = randomBytes(32).toString('base64url');
+    m.tokenHash = hashToken(seatToken);
+    return seatToken;
+  }
+
+  /** Slot of this user's seat, or null. */
+  slotOfUser(userId: string): number | null {
+    return this.members.find((m) => m.userId === userId)?.slot ?? null;
   }
 
   /** Slot of the member holding this token, or null. */

@@ -1,5 +1,6 @@
 /**
- * Connection to the match room (ADR 0006): create, join by code, rejoin with the stored seat token. Every server
+ * Connection to the match room (ADR 0006): create, join by code, rejoin with the stored seat token. Every join
+ * carries the guest's session token (#69) as the Colyseus auth token; the room binds the seat to that user. Every server
  * message passes the protocol schema before the UI sees it (AGENTS.md: Zod for every room message).
  */
 import { Client, type Room } from '@colyseus/sdk';
@@ -18,6 +19,13 @@ import {
   RoomCode,
   ServerMessage,
 } from '@rollisle/protocol';
+
+/** A Colyseus client that sends the guest session token with matchmaking and the socket (#69). */
+function roomClient(endpoint: string, sessionToken: string | null): Client {
+  const client = new Client(endpoint);
+  if (sessionToken !== null) client.auth.token = sessionToken;
+  return client;
+}
 
 /** Colyseus room name (server `MATCH_ROOM`). */
 export const MATCH_ROOM = 'match';
@@ -150,8 +158,9 @@ export class RoomConnection {
     limitMin: number | null,
     storage: Storage,
     handlers: RoomHandlers,
+    sessionToken: string | null = null,
   ): Promise<RoomConnection> {
-    const room = await new Client(endpoint).create(MATCH_ROOM, {
+    const room = await roomClient(endpoint, sessionToken).create(MATCH_ROOM, {
       protocolVersion: PROTOCOL_VERSION,
       seats,
       ...(limitMin === null ? {} : { limitMin }),
@@ -164,8 +173,9 @@ export class RoomConnection {
     code: string,
     storage: Storage,
     handlers: RoomHandlers,
+    sessionToken: string | null = null,
   ): Promise<RoomConnection> {
-    const room = await new Client(endpoint).join(MATCH_ROOM, {
+    const room = await roomClient(endpoint, sessionToken).join(MATCH_ROOM, {
       protocolVersion: PROTOCOL_VERSION,
       code,
     });
@@ -177,8 +187,9 @@ export class RoomConnection {
     seat: StoredSeat,
     storage: Storage,
     handlers: RoomHandlers,
+    sessionToken: string | null = null,
   ): Promise<RoomConnection> {
-    const room = await new Client(endpoint).joinById(seat.matchId, {
+    const room = await roomClient(endpoint, sessionToken).joinById(seat.matchId, {
       protocolVersion: PROTOCOL_VERSION,
       matchId: seat.matchId,
       seatToken: seat.seatToken,

@@ -24,6 +24,7 @@ import { zapasBanner, zapasBySeat } from '../match/zapas.ts';
 import { cardOptionLabel, noticeText, rejectionText } from '../match/toasts.ts';
 import type { RoomSession } from '../net/session.ts';
 import { MotionQueue } from '../motion/queue.ts';
+import { cameraCue } from '../motion/cues.ts';
 import { OTHERS_FACTOR } from '../motion/timing.ts';
 
 /** Feed of `events` messages from the room connection. */
@@ -77,6 +78,8 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
   useEffect(() => () => view?.destroy(), [view]);
 
   const queue = useRef<MotionQueue | null>(null);
+  /** Test hook: `data-motion` says whether the board is playing (set without a React render). */
+  const debug = useRef<HTMLParagraphElement>(null);
   /** Seat whose turn the queue is playing: others' turns play ×0.7 (#88 decision 6). */
   const turnSeat = useRef<number | null>(state?.turn?.seat ?? null);
   useEffect(() => {
@@ -88,10 +91,32 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
       positions.current = tokenPositions(s);
       view.placeTokens(positions.current);
       turnSeat.current = s.turn?.seat ?? null;
+      // Settled on someone else's turn (or no turn): the whole board; own turn keeps the zoom while deciding.
+      if (s.turn === null || s.turn.seat !== seatRef.current) view.overview();
+    };
+    const jump = (): void => {
+      settle();
+      view.hideDice();
+      view.snapCamera();
     };
     const play = ({ event: e, durationMs }: PlayedEvent): void => {
-      if (e.type === 'TURN_STARTED') turnSeat.current = e.payload.seat;
-      if (e.type === 'MOVED') {
+      if (e.type === 'TURN_STARTED') {
+        turnSeat.current = e.payload.seat;
+        view.hideDice();
+      }
+      const cue = cameraCue(e, seatRef.current);
+      if (cue?.kind === 'focus') view.focusToken(playerOfSeat(cue.seat));
+      else if (cue?.kind === 'follow') view.followToken(playerOfSeat(cue.seat));
+      else if (cue?.kind === 'overview') view.overview();
+      if (e.type === 'DICE_ROLLED') {
+        const [a, b] = e.payload.dice;
+        const sum = { a: String(a), b: String(b), sum: String(a + b) };
+        view.roll(
+          e.payload.dice,
+          text.current.t(a === b ? 'ui.dice.double' : 'ui.dice.sum', sum),
+          durationMs,
+        );
+      } else if (e.type === 'MOVED') {
         const player = playerOfSeat(e.payload.seat);
         positions.current.set(player, e.payload.to);
         view.hop(player, e.payload.from, e.payload.to, durationMs);
@@ -137,21 +162,26 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
     const frame = (t: { deltaMS: number }): void => queue.current?.tick(t.deltaMS);
     app.ticker.add(frame);
     const q = new MotionQueue(
-      { onPlay: play, onJump: settle, onIdle: settle },
+      { onPlay: play, onJump: jump, onIdle: settle },
       {
-        start: () => app.ticker.start(),
+        start: () => {
+          app.ticker.start();
+          debug.current?.setAttribute('data-motion', 'busy');
+        },
         stop: () => {
           app.ticker.stop();
           app.render();
+          debug.current?.setAttribute('data-motion', 'idle');
         },
       },
       {
         factor: () =>
           turnSeat.current !== null && turnSeat.current !== seatRef.current ? OTHERS_FACTOR : 1,
+        frame: (dt) => view.frame(dt),
       },
     );
     queue.current = q;
-    settle();
+    jump();
     const unsubscribe = feed((seq, events) => q.push(seq, events));
     // Tap on the board (not a control) or Esc fast-forwards to the final state (#88 decision 5).
     const onKey = (e: KeyboardEvent): void => {
@@ -178,7 +208,15 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
   // A welcome comes with a full state (join, rejoin, server restore): queued events of before are stale.
   useEffect(() => {
     queue.current?.reset();
-    turnSeat.current = latest.current?.turn?.seat ?? null;
+    const s = latest.current;
+    turnSeat.current = s?.turn?.seat ?? null;
+    const v = board?.view;
+    if (v !== undefined) {
+      v.hideDice();
+      // A full state: the camera jumps to where that state puts it (overview unless it is this seat's turn).
+      if (s?.turn?.seat !== seatRef.current) v.overview();
+      v.snapCamera();
+    }
   }, [session.welcome]);
 
   useEffect(() => {
@@ -256,6 +294,10 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
     return () => window.clearTimeout(id);
   }, [toast]);
 
+  const wakeMotion = useCallback((): boolean => {
+    queue.current?.wake();
+    return queue.current !== null;
+  }, []);
   const zapasLine = zapasBanner(session.timers, session.welcome?.seat ?? null);
   return (
     <main className="screen match">
@@ -278,6 +320,7 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
           config={config}
           you={session.welcome?.seat ?? null}
           onLeave={onLeave}
+          wake={wakeMotion}
         />
       )}
       <BoardCanvas onReady={onReady} onTap={() => queue.current?.skip()} />
@@ -290,7 +333,9 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
         {toast}
       </p>
       <p
+        ref={debug}
         className="debug"
+        data-motion="idle"
         data-testid="match"
         data-seat={session.welcome?.seat ?? 'spectator'}
         data-seq={state?.seq ?? ''}
