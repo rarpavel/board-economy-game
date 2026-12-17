@@ -532,6 +532,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.persist();
     this.scheduleWake();
     this.push(batches, [...notices, ...emergencyNotices(batches)]);
+    // #64: a finished match no longer needs to outlive its sockets; the room goes once the last player leaves
+    // (onDispose flushes the writer first).
+    if (match.state.status === 'finished') this.autoDispose = true;
   }
 
   /** Queues the journal entries applied since the last call, with the state and room snapshot after them (#63). */

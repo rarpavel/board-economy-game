@@ -21,6 +21,16 @@ const databaseUrl = process.env['DATABASE_URL'];
 const server = createGameServer();
 let db: ReturnType<typeof connect> | null = null;
 let stopLeases: (() => void) | undefined;
+// Installed before the restore, so a signal during boot still hands over what was claimed.
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.on(signal, () => {
+    void shutdown(server, {
+      db: db?.db ?? null,
+      machineId,
+      ...(stopLeases === undefined ? {} : { stopLeases }),
+    });
+  });
+}
 if (databaseUrl !== undefined && databaseUrl !== '') {
   db = connect(databaseUrl);
   await migrateDb(db.db);
@@ -38,6 +48,8 @@ if (databaseUrl !== undefined && databaseUrl !== '') {
       },
     );
   }, HEALTH_CHECK_MS).unref();
+  // Renewal starts before the restore: a long boot must not let the first claimed leases run out.
+  stopLeases = startLeaseRenewal(db.db, machineId);
   // ADR 0006 §4: rebuild before taking traffic, so a rejoin never finds «room not found».
   const report = await restoreMatches(db.db, machineId);
   console.log(
@@ -45,18 +57,8 @@ if (databaseUrl !== undefined && databaseUrl !== '') {
       (report.abandoned.length > 0 ? `, abandoned ${report.abandoned.length}` : '') +
       (report.failed.length > 0 ? `, failed ${report.failed.length}` : ''),
   );
-  stopLeases = startLeaseRenewal(db.db, machineId);
 } else {
   console.warn('DATABASE_URL is not set: matches are kept in memory only');
-}
-for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-  process.on(signal, () => {
-    void shutdown(server, {
-      db: db?.db ?? null,
-      machineId,
-      ...(stopLeases === undefined ? {} : { stopLeases }),
-    });
-  });
 }
 await server.listen(port);
 console.log(`rollisle server listening on ${port}`);

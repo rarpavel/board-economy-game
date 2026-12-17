@@ -91,9 +91,14 @@ export class EventQueue {
     }
   }
 
-  /** A full state replaced everything (join, rejoin, restore): nothing queued is worth playing. */
+  /**
+   * A full state replaced everything (join, rejoin, restore): nothing queued is worth playing. After a server restore
+   * the match may stand at a lower seq than the events already seen (D167 rollback), so the repeat guard starts over:
+   * the room never resends events on rejoin, every later message is new.
+   */
   reset(): void {
     this.items.length = 0;
+    this.lastSeq = -1;
     this.busyUntil = 0;
     this.idle = true;
   }

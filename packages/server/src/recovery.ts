@@ -66,6 +66,10 @@ export async function restoreMatches(
       pendingRestores.delete(id);
       console.error(`match ${id}: restore failed`, e);
       report.failed.push(id);
+      // Without a room the lease would be renewed forever and nobody could take the match: end it instead.
+      await finishMatch(db, id, machineId, 'abandoned', new Date(now())).catch((err: unknown) =>
+        console.error(`match ${id}: abandon after failed restore failed`, (err as Error).message),
+      );
     }
   }
   return { ...report, ms: Math.round(performance.now() - t0) };
@@ -104,9 +108,10 @@ export function shutdown(
   if (shuttingDown !== null) return shuttingDown;
   shuttingDown = (async () => {
     MatchRoom.draining = true;
-    opts.stopLeases?.();
     const t0 = performance.now();
+    // Leases are renewed while the rooms flush (up to SHUTDOWN_FLUSH_MS), so nobody claims a match still being written.
     await Promise.all([...MatchRoom.live].map((r) => r.prepareShutdown()));
+    opts.stopLeases?.();
     if (opts.db !== null) {
       await releaseLeases(opts.db, opts.machineId, new Date()).catch((e: unknown) =>
         console.error('releasing leases failed', (e as Error).message),
