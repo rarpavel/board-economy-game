@@ -11,5 +11,8 @@
     "test": "vitest run",
     "conformance:full": "vitest run conformance --testTimeout=0",
     "conformance:update": "CONFORMANCE_UPDATE=1 vitest run conformance --testTimeout=0"
+  },
+  "devDependencies": {
+    "fast-check": "5.0.1"
   }
 }
