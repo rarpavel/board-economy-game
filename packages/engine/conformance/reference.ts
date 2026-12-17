@@ -305,10 +305,7 @@ export function fromReference(s: RefState, config: RulesetConfig): Comparable {
         ? null
         : {
             cardId: ge.id,
-            mod:
-              geCard?.effect.type === 'globalLasting'
-                ? geCard.effect.mod
-                : { kind: 'propertyRentMult', multBp: 10000 },
+            mod: lastingMod(geCard, ge.id),
             drawnBy: ge.drawnBy,
             expiresAtEndOfRound: ge.expires,
           },
