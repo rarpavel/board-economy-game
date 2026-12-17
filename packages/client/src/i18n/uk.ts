@@ -98,6 +98,8 @@ export const uk = {
   // ux-spec-v2 §6.2 Кімната очікування (D86); «Вийти» з меню партії (§3), «Назад» як у картках texts-v1 §4.3
   'ui.room.code': 'Код кімнати',
   'ui.room.seats': 'Місця',
+  'ui.room.limit': 'Ліміт партії',
+  'ui.room.limitValue': '{limit} хв',
   'ui.room.bot': 'Бот',
   'ui.room.share': 'Поділитися',
   'ui.room.copy': 'Копіювати',

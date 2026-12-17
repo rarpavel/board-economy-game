@@ -5,5 +5,13 @@
     "jsx": "react-jsx",
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "spikes", "e2e", "vite.config.ts", "playwright.config.ts"]
+  "include": [
+    "src",
+    "spikes",
+    "e2e",
+    "e2e-smoke",
+    "vite.config.ts",
+    "playwright.config.ts",
+    "playwright.smoke.config.ts"
+  ]
 }

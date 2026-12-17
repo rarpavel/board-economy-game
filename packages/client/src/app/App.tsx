@@ -128,8 +128,8 @@ export function App() {
       <Home
         notice={view.notice}
         busy={view.busy}
-        onCreate={(seats) =>
-          void enter(() => RoomConnection.create(ENDPOINT, seats, sessionStorage, stable))
+        onCreate={(seats, limitMin) =>
+          void enter(() => RoomConnection.create(ENDPOINT, seats, limitMin, sessionStorage, stable))
         }
         onJoin={(code) =>
           void enter(() => RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable))
