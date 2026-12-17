@@ -39,6 +39,14 @@ import {
   type Outgoing,
 } from './outbound.ts';
 import { cryptoRng } from './random.ts';
+import {
+  BOT_DELAY_MS,
+  botSeats,
+  createBot,
+  RoomBots,
+  roomBotLevel,
+  type BotMove,
+} from './room-bots.ts';
 import { TokenBucket } from './rate-limit.ts';
 import { RoomTimers } from './timers.ts';
 import { RoomCodes } from './room-code.ts';
@@ -114,6 +122,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static reconnectWindowSec = RECONNECT_WINDOW_SEC;
   /** Wall time of match timers, ms (tests move it). */
   static now: () => number = () => Date.now();
+  /** D133: a bot acts this long after a decision reaches it; tests shorten it. */
+  static botDelayMs = BOT_DELAY_MS;
 
   // Members can hold one half-open socket each while they rejoin (ADR 0006 §2); seat limits live in the lobby.
   override maxClients = 10;
@@ -125,6 +135,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private expiry: Delayed | null = null;
   private match: Match | null = null;
   private timers: RoomTimers | null = null;
+  private bots: RoomBots | null = null;
   private wake: Delayed | null = null;
   /** After a timer action the engine refused (a room bug): no timer fires again before this. */
   private timersRetryAt = 0;
@@ -340,7 +351,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private fireDue(): void {
     const match = this.match;
     const timers = this.timers;
-    if (match === null || timers === null) return;
+    const bots = this.bots;
+    if (match === null || timers === null || bots === null) return;
     const batches: EventBatch[] = [];
     let fresh: EventBatch[] = [];
     for (let guard = 0; guard < 100; guard++) {
@@ -350,16 +362,26 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         now,
         fresh.flatMap((b) => b.events),
       );
+      bots.sync(match.state, now);
       // Synced: afterChange must not add their animation window again.
       fresh = [];
       if (now < this.timersRetryAt) break;
+      // A passed deadline goes first (D85); then a bot whose moment has come.
       const p = timers.due(match.state, now, cryptoRng);
-      if (p === null) break;
-      const r = match.applySystem(p);
-      if (!r.ok) {
-        console.error(`timer action ${p.type} rejected: ${r.code}`);
-        this.timersRetryAt = now + 1000;
-        break;
+      if (p !== null) {
+        const r = match.applySystem(p);
+        if (!r.ok) {
+          console.error(`timer action ${p.type} rejected: ${r.code}`);
+          this.timersRetryAt = now + 1000;
+          break;
+        }
+      } else {
+        const move = bots.due(match.state, now, cryptoRng);
+        if (move === null) break;
+        if (!this.botAct(match, move)) {
+          this.timersRetryAt = now + 1000;
+          break;
+        }
       }
       this.roomSteps();
       fresh = match.drainEvents();
@@ -367,6 +389,23 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
     if (batches.length > 0) this.afterChange(batches, fresh);
     else this.scheduleWake();
+  }
+
+  /** A bot's intent through the same pipeline as a client's: envelope schema, then `Match.submit`. */
+  private botAct(match: Match, move: BotMove): boolean {
+    const env = ActionEnvelope.safeParse({
+      clientActionId: randomUUID(),
+      seatId: move.seat,
+      action: move.intent,
+    });
+    if (!env.success) {
+      console.error(`bot of seat ${move.seat}: invalid intent`, env.error.message);
+      return false;
+    }
+    const r = match.submit(env.data.seatId, env.data.clientActionId, env.data.action);
+    if (!r.ok)
+      console.error(`bot of seat ${move.seat}: ${env.data.action.type} rejected: ${r.code}`);
+    return r.ok;
   }
 
   /**
@@ -385,6 +424,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       MatchRoom.now(),
       unsynced.flatMap((b) => b.events),
     );
+    this.bots?.sync(match.state, MatchRoom.now());
     this.scheduleWake();
     this.push(batches);
   }
@@ -397,7 +437,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (match === null || timers === null || match.state.status === 'finished') return;
     const now = MatchRoom.now();
     const at = Math.max(
-      timers.nextWake(match.state, now) ?? Number.POSITIVE_INFINITY,
+      Math.min(
+        timers.nextWake(match.state, now) ?? Number.POSITIVE_INFINITY,
+        this.bots?.nextWake() ?? Number.POSITIVE_INFINITY,
+      ),
       this.timersRetryAt,
     );
     if (Number.isFinite(at)) {
@@ -470,6 +513,17 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.autoDispose = false;
     this.match = Match.start(dealStart(this.setup, table.seatOrder, cryptoRng), cryptoRng);
     this.timers = new RoomTimers(this.setup.settings, MatchRoom.now());
+    // D120: bots at the weakest human's ladder level; no ladder yet, so every human counts as easy.
+    const botSeatList = botSeats(this.match.state);
+    const humans = this.match.state.seats
+      .map((x) => x.seat)
+      .filter((x) => !botSeatList.includes(x));
+    const level = roomBotLevel(humans.map(() => null));
+    this.bots = new RoomBots(
+      new Map(botSeatList.map((x) => [x, createBot(level)])),
+      humans,
+      MatchRoom.botDelayMs,
+    );
     for (const c of this.clients) this.sendWelcome(c);
     this.afterChange(this.match.drainEvents());
   }
