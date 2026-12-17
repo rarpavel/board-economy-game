@@ -8,7 +8,7 @@ import { Container, Graphics, Text, type Application } from 'pixi.js';
 import { Camera } from '../motion/camera.ts';
 import { clearDice, hideDice, rollDice, type DiceRoll } from '../motion/dice.ts';
 import { dropMotionOf, hopAlong, stopMotionOf, type Playing } from '../motion/hop.ts';
-import { ZOOM } from '../motion/timing.ts';
+import { ECONOMY_FPS, ZOOM, type MotionMode } from '../motion/timing.ts';
 import { colorNumber } from '../design/tokens.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
@@ -122,6 +122,12 @@ export class BoardView {
     if (g !== undefined) this.camera.track(() => ({ x: g.x, y: g.y }), ZOOM);
   }
 
+  /** Animation mode (#89) and economy (D32: 30 fps). */
+  setMotion(mode: MotionMode, economy: boolean): void {
+    this.camera.setMode(mode);
+    this.app.ticker.maxFPS = economy ? ECONOMY_FPS : 0;
+  }
+
   /** Camera back to the whole board. */
   overview(): void {
     this.camera.overview();
@@ -135,10 +141,10 @@ export class BoardView {
   }
 
   /** Dice of a roll in the screen layer: tumble in `durationMs`, then the sum `label`. */
-  roll(faces: readonly [number, number], label: string, durationMs: number): void {
+  roll(faces: readonly [number, number], label: string, durationMs: number, calm = false): void {
     faces.forEach((v, k) => this.drawDie(this.dice.dice[k] as Graphics, v));
     this.sumText.text = label;
-    rollDice(this.dice, durationMs);
+    rollDice(this.dice, durationMs, calm);
     this.redraw();
   }
 
