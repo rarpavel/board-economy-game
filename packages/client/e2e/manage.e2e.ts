@@ -5,7 +5,8 @@
 import { expect, test } from '@playwright/test';
 
 test('mortgage and redeem from «Моє майно», then leave the match', async ({ browser }) => {
-  test.setTimeout(150_000);
+  // A turn with «Запас» can run past two minutes before the host owns something (dice are the server's).
+  test.setTimeout(270_000);
   const errors: string[] = [];
   const page = await (await browser.newContext()).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
@@ -21,8 +22,12 @@ test('mortgage and redeem from «Моє майно», then leave the match', asy
   const pass = page.getByTestId('auction').getByRole('button', { name: 'Пас' });
   const property = page.getByTestId('property');
   const mortgage = property.getByRole('button', { name: /^Заставити · \+/ });
+  // An event card with a choice («Взяти 50» / «Тягнути ще картку») holds the turn until an option is taken.
+  const choice = page
+    .getByTestId('choice-card')
+    .locator('.choice-options button:not([aria-disabled=true])');
 
-  const deadline = Date.now() + 120_000;
+  const deadline = Date.now() + 240_000;
   while (Date.now() < deadline) {
     if ((await buy.isVisible()) && (await buy.getAttribute('aria-disabled')) !== 'true') {
       await buy.click();
@@ -32,6 +37,11 @@ test('mortgage and redeem from «Моє майно», then leave the match', asy
         await page.getByRole('button', { name: 'Моє майно' }).click();
       }
       if (await mortgage.first().isVisible()) break;
+    } else if (await choice.first().isVisible()) {
+      await choice
+        .first()
+        .click({ timeout: 1000 })
+        .catch(() => undefined);
     } else if (await pass.isVisible()) {
       await pass.click();
     } else if (await turnButton.first().isVisible()) {
