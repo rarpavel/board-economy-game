@@ -27,9 +27,12 @@ export const DECLINE_COOLDOWN_MS = 14 * DAY;
 export const REQUESTS_PER_DAY = 20;
 /** Spec 110 decision 3: an after-game request within 7 days of the match end. */
 export const AFTER_GAME_MS = 7 * DAY;
-/** Decision 6: «у мережі» = activity in the last 2 minutes; `last_seen_at` written at most every 5. */
+/**
+ * Decision 6: «у мережі» = activity in the last 2 minutes, or a seat in a live room of this server. `last_seen_at`
+ * is written at most once a minute (not every 5: a 5-minute step would show an active player offline 3 of 5 minutes).
+ */
 export const ONLINE_MS = 2 * MIN;
-export const TOUCH_EVERY_MS = 5 * MIN;
+export const TOUCH_EVERY_MS = MIN;
 /** Decision 8: recent players come from this many last finished matches. */
 export const RECENT_MATCHES = 10;
 
@@ -88,7 +91,11 @@ export async function areFriends(db: Db, a: string, b: string): Promise<boolean>
 }
 
 /** A block between the two, in either direction. */
-export async function blockedEither(db: Db, a: string, b: string): Promise<boolean> {
+export async function blockedEither(
+  db: Pick<Db, 'select'>,
+  a: string,
+  b: string,
+): Promise<boolean> {
   const rows = await db
     .select({ x: blocks.blocker })
     .from(blocks)
@@ -179,91 +186,103 @@ export async function sendRequest(
     return { refused: input.source === 'after_game' ? 'notShared' : 'notFound' };
   if (await areFriends(db, fromId, toId)) return { refused: 'alreadyFriends' };
 
-  return db.transaction(async (tx) => {
-    // Requests past their 14 days are closed here, so the open-pair index lets a new one in.
-    await tx
-      .update(friendRequests)
-      .set({ decidedAt: now, result: 'expired' })
-      .where(
-        and(
-          isNull(friendRequests.decidedAt),
-          lt(friendRequests.expiresAt, now),
-          or(
-            and(eq(friendRequests.fromUser, fromId), eq(friendRequests.toUser, toId)),
-            and(eq(friendRequests.fromUser, toId), eq(friendRequests.toUser, fromId)),
-          ),
-        ),
-      );
-    const open = await tx
-      .select({ id: friendRequests.id, fromUser: friendRequests.fromUser })
-      .from(friendRequests)
-      .where(
-        and(
-          isNull(friendRequests.decidedAt),
-          or(
-            and(eq(friendRequests.fromUser, fromId), eq(friendRequests.toUser, toId)),
-            and(eq(friendRequests.fromUser, toId), eq(friendRequests.toUser, fromId)),
-          ),
-        ),
-      );
-    if (open.some((r) => r.fromUser === fromId)) return { refused: 'requestOpen' as const };
-    const sentToday = await tx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(friendRequests)
-      .where(
-        and(
-          eq(friendRequests.fromUser, fromId),
-          gt(friendRequests.createdAt, new Date(now.getTime() - DAY)),
-        ),
-      );
-    if ((sentToday[0]?.n ?? 0) >= REQUESTS_PER_DAY) return { refused: 'limit' as const };
-
-    const crossing = open.find((r) => r.fromUser === toId);
-    if (crossing !== undefined) {
+  try {
+    return await db.transaction(async (tx) => {
+      // Requests past their 14 days are closed here, so the open-pair index lets a new one in.
       await tx
         .update(friendRequests)
-        .set({ decidedAt: now, result: 'accepted' })
-        .where(eq(friendRequests.id, crossing.id));
+        .set({ decidedAt: now, result: 'expired' })
+        .where(
+          and(
+            isNull(friendRequests.decidedAt),
+            lt(friendRequests.expiresAt, now),
+            or(
+              and(eq(friendRequests.fromUser, fromId), eq(friendRequests.toUser, toId)),
+              and(eq(friendRequests.fromUser, toId), eq(friendRequests.toUser, fromId)),
+            ),
+          ),
+        );
+      const open = await tx
+        .select({ id: friendRequests.id, fromUser: friendRequests.fromUser })
+        .from(friendRequests)
+        .where(
+          and(
+            isNull(friendRequests.decidedAt),
+            or(
+              and(eq(friendRequests.fromUser, fromId), eq(friendRequests.toUser, toId)),
+              and(eq(friendRequests.fromUser, toId), eq(friendRequests.toUser, fromId)),
+            ),
+          ),
+        );
+      if (open.some((r) => r.fromUser === fromId)) return { refused: 'requestOpen' as const };
+      const crossing = open.find((r) => r.fromUser === toId);
+      const sentToday = await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(friendRequests)
+        .where(
+          and(
+            eq(friendRequests.fromUser, fromId),
+            gt(friendRequests.createdAt, new Date(now.getTime() - DAY)),
+          ),
+        );
+      // Answering a crossing request accepts it, so the daily limit does not apply to it.
+      if (crossing === undefined && (sentToday[0]?.n ?? 0) >= REQUESTS_PER_DAY)
+        return { refused: 'limit' as const };
+
+      if (crossing !== undefined) {
+        await tx
+          .update(friendRequests)
+          .set({ decidedAt: now, result: 'accepted' })
+          .where(eq(friendRequests.id, crossing.id));
+        await tx.insert(friendRequests).values({
+          fromUser: fromId,
+          toUser: toId,
+          source: input.source,
+          matchId: input.source === 'after_game' ? input.matchId : null,
+          createdAt: now,
+          expiresAt: now,
+          decidedAt: now,
+          result: 'accepted',
+        });
+        await tx
+          .insert(friendships)
+          .values({ ...pair(fromId, toId), since: now })
+          .onConflictDoNothing();
+        return { ok: 'accepted' as const };
+      }
+
+      const declined = await tx
+        .select({ x: friendRequests.id })
+        .from(friendRequests)
+        .where(
+          and(
+            eq(friendRequests.fromUser, fromId),
+            eq(friendRequests.toUser, toId),
+            eq(friendRequests.result, 'declined'),
+            gt(friendRequests.decidedAt, new Date(now.getTime() - DECLINE_COOLDOWN_MS)),
+            // Requests swallowed during the cooldown are stored already expired; they do not restart it.
+            gt(friendRequests.expiresAt, friendRequests.createdAt),
+          ),
+        );
+      const silent = declined.length > 0;
       await tx.insert(friendRequests).values({
         fromUser: fromId,
         toUser: toId,
         source: input.source,
         matchId: input.source === 'after_game' ? input.matchId : null,
         createdAt: now,
-        expiresAt: now,
-        decidedAt: now,
-        result: 'accepted',
+        ...(silent
+          ? { expiresAt: now, decidedAt: now, result: 'declined' }
+          : { expiresAt: new Date(now.getTime() + REQUEST_TTL_MS) }),
       });
-      await tx
-        .insert(friendships)
-        .values({ ...pair(fromId, toId), since: now })
-        .onConflictDoNothing();
-      return { ok: 'accepted' as const };
-    }
-
-    const declined = await tx
-      .select({ x: friendRequests.id })
-      .from(friendRequests)
-      .where(
-        and(
-          eq(friendRequests.fromUser, fromId),
-          eq(friendRequests.toUser, toId),
-          eq(friendRequests.result, 'declined'),
-          gt(friendRequests.decidedAt, new Date(now.getTime() - DECLINE_COOLDOWN_MS)),
-        ),
-      );
-    const silent = declined.length > 0;
-    await tx.insert(friendRequests).values({
-      fromUser: fromId,
-      toUser: toId,
-      source: input.source,
-      matchId: input.source === 'after_game' ? input.matchId : null,
-      createdAt: now,
-      expiresAt: new Date(now.getTime() + REQUEST_TTL_MS),
-      ...(silent ? { decidedAt: now, result: 'declined' } : {}),
+      return { ok: 'sent' as const };
     });
-    return { ok: 'sent' as const };
-  });
+  } catch (e) {
+    // Two identical requests at once: the open-pair index lets one in, the other is the same request.
+    if ((e as { cause?: { code?: string } }).cause?.code === '23505')
+      return { refused: 'requestOpen' };
+    throw e;
+  }
 }
 
 /** Accepts or declines an open request addressed to `userId`; false when there is none. */
@@ -288,6 +307,13 @@ export async function decide(
       )
       .returning({ fromUser: friendRequests.fromUser });
     if (r === undefined) return false;
+    if (accept && (await blockedEither(tx, userId, r.fromUser))) {
+      await tx
+        .update(friendRequests)
+        .set({ result: 'cancelled' })
+        .where(eq(friendRequests.id, requestId));
+      return false;
+    }
     if (accept) {
       await tx
         .insert(friendships)
@@ -398,17 +424,27 @@ export interface IncomingRequest {
 
 /** Status of one user as their friend sees it (decision 6). */
 export function statusOf(
-  u: { showOnline: boolean; lastSeenAt: Date | null },
+  u: {
+    showOnline: boolean;
+    lastSeenAt: Date | null;
+    /** D191: a 13–17 player's status is off, whatever the setting says. */
+    minorUntil?: Date | null;
+    /** Holds a seat in a live room (a socket), decision 6. */
+    connected?: boolean;
+  },
   playingSince: Date | null,
   now: Date,
 ): FriendStatus {
-  if (!u.showOnline) return { kind: 'hidden' };
+  if (!u.showOnline || (u.minorUntil != null && u.minorUntil > now)) return { kind: 'hidden' };
   if (playingSince !== null)
     return {
       kind: 'inMatch',
       minutes: Math.max(0, Math.floor((now.getTime() - playingSince.getTime()) / MIN)),
     };
-  if (u.lastSeenAt !== null && now.getTime() - u.lastSeenAt.getTime() <= ONLINE_MS)
+  if (
+    u.connected === true ||
+    (u.lastSeenAt !== null && now.getTime() - u.lastSeenAt.getTime() <= ONLINE_MS)
+  )
     return { kind: 'online' };
   if (u.lastSeenAt === null) return { kind: 'hidden' };
   return { kind: 'lastSeen', days: Math.floor((now.getTime() - u.lastSeenAt.getTime()) / DAY) };
@@ -431,7 +467,12 @@ async function playingSince(db: Db, ids: readonly string[]): Promise<Map<string,
   return out;
 }
 
-export async function friendsOf(db: Db, userId: string, now: Date): Promise<FriendRow[]> {
+export async function friendsOf(
+  db: Db,
+  userId: string,
+  now: Date,
+  connected: (id: string) => boolean = () => false,
+): Promise<FriendRow[]> {
   const rows = await db
     .select({
       userId: users.id,
@@ -439,6 +480,7 @@ export async function friendsOf(db: Db, userId: string, now: Date): Promise<Frie
       tag: users.tag,
       showOnline: users.showOnline,
       lastSeenAt: users.lastSeenAt,
+      minorUntil: users.minorUntil,
       since: friendships.since,
     })
     .from(friendships)
@@ -456,7 +498,7 @@ export async function friendsOf(db: Db, userId: string, now: Date): Promise<Frie
     nick: r.nick,
     tag: r.tag,
     since: r.since.toISOString(),
-    status: statusOf(r, playing.get(r.userId) ?? null, now),
+    status: statusOf({ ...r, connected: connected(r.userId) }, playing.get(r.userId) ?? null, now),
   }));
 }
 

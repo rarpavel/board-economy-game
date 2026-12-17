@@ -73,11 +73,18 @@ async function json<T>(req: IncomingMessage, schema: z.ZodType<T>): Promise<T | 
   }
 }
 
+/** D191: under 18 until `minorUntil` (set at sign-in, kept by the merge). */
+function isMinor(u: { minorUntil?: Date | string | null | undefined }, now: Date): boolean {
+  return u.minorUntil != null && new Date(u.minorUntil) > now;
+}
+
 export interface FriendsDeps {
   readonly auth: GameAuth;
   readonly db: Db;
   readonly limits: RateLimitStore | null;
   readonly now?: () => Date;
+  /** Holds a seat in a live room of this server (decision 6: a socket counts as «у мережі»). */
+  readonly connected?: (userId: string) => boolean;
 }
 
 /** Routes every friends, blocks, reports and show-online request; answers 404 for an unknown path. */
@@ -102,7 +109,7 @@ export async function handleFriends(
       return send(res, 200, {
         code,
         tag,
-        friends: await friendsOf(db, me, now),
+        friends: await friendsOf(db, me, now, deps.connected),
         incoming: await incomingOf(db, me, now),
       });
     }
@@ -127,19 +134,33 @@ export async function handleFriends(
       const result = await sendRequest(db, me, body, now);
       return 'ok' in result ? send(res, 200, result) : send(res, 409, result);
     }
-    const decision = /^\/api\/friends\/requests\/([0-9a-f-]{36})\/(accept|decline)$/.exec(path);
+    const decision =
+      /^\/api\/friends\/requests\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(accept|decline)$/.exec(
+        path,
+      );
     if (decision !== null && method === 'POST') {
       const ok = await decide(db, me, decision[1] ?? '', decision[2] === 'accept', now);
       return send(res, ok ? 200 : 404);
     }
     const friend = /^\/api\/friends\/([^/]{1,64})$/.exec(path);
     if (friend !== null && method === 'DELETE') {
-      await removeFriend(db, me, decodeURIComponent(friend[1] ?? ''));
+      let other: string;
+      try {
+        other = decodeURIComponent(friend[1] ?? '');
+      } catch {
+        return send(res, 400, { error: 'invalid' });
+      }
+      await removeFriend(db, me, other);
       return send(res, 200);
     }
     if (path === BLOCKS_PATH && method === 'POST') {
       const body = await json(req, UserBody);
       if (body === null || body.userId === me) return send(res, 400, { error: 'invalid' });
+      const [target] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.id, body.userId));
+      if (target === undefined) return send(res, 404);
       await block(db, me, body.userId, now);
       return send(res, 200);
     }
@@ -152,6 +173,8 @@ export async function handleFriends(
     if (path === SHOW_ONLINE_PATH && method === 'PUT') {
       const body = await json(req, ShowBody);
       if (body === null) return send(res, 400, { error: 'invalid' });
+      // D191: a 13–17 player's status stays off (#121 owns the rest of the minor defaults).
+      if (body.show && isMinor(user, now)) return send(res, 409, { error: 'minor' });
       await db.update(users).set({ showOnline: body.show }).where(eq(users.id, me));
       return send(res, 200, { show: body.show });
     }

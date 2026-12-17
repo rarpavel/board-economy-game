@@ -146,7 +146,11 @@ function mountAuth(
     // #110: friends, blocks, reports, «show online»; they need the database.
     if (db !== null) {
       const friends = (req: IncomingMessage, res: ServerResponse): void => {
-        void handleFriends({ auth, db, limits }, req, res);
+        void handleFriends(
+          { auth, db, limits, connected: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)) },
+          req,
+          res,
+        );
       };
       app.all(FRIENDS_PATH, friends);
       app.all(new RegExp(`^(?:${BLOCKS_PATH}|${REPORTS_PATH}|${SHOW_ONLINE_PATH})$`), friends);

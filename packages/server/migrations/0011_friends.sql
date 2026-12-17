@@ -47,6 +47,8 @@ CREATE TABLE "reports" (
 ALTER TABLE "users" ADD COLUMN "friend_code" text;--> statement-breakpoint
 ALTER TABLE "users" ADD COLUMN "tag" smallint;--> statement-breakpoint
 ALTER TABLE "users" ADD COLUMN "show_online" boolean DEFAULT true NOT NULL;--> statement-breakpoint
+-- D191: players who are 13–17 today start with their status off.
+UPDATE "users" SET "show_online" = false WHERE "minor_until" > now();--> statement-breakpoint
 ALTER TABLE "users" ADD COLUMN "last_seen_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "blocks" ADD CONSTRAINT "blocks_blocker_users_id_fk" FOREIGN KEY ("blocker") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "blocks" ADD CONSTRAINT "blocks_blocked_users_id_fk" FOREIGN KEY ("blocked") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

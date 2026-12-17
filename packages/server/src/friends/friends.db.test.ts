@@ -233,12 +233,15 @@ describe('status (decision 6)', () => {
     expect(await status(at(MIN))).toEqual({ kind: 'hidden' });
   });
 
-  it('touch writes at most every 5 minutes', async () => {
+  it('touch writes at most once a minute, so an active player stays online', async () => {
     const a = await user();
     await touch(h.db, a, T0);
-    await touch(h.db, a, at(4 * MIN));
-    const [u] = await h.db.select().from(users).where(eq(users.id, a));
-    expect(u?.lastSeenAt?.getTime()).toBe(T0.getTime());
+    await touch(h.db, a, at(MIN / 2));
+    const seen = async () =>
+      (await h.db.select().from(users).where(eq(users.id, a)))[0]?.lastSeenAt?.getTime();
+    expect(await seen()).toBe(T0.getTime());
+    await touch(h.db, a, at(MIN + 1));
+    expect(await seen()).toBe(T0.getTime() + MIN + 1);
     expect(statusOf({ showOnline: true, lastSeenAt: null }, null, T0)).toEqual({ kind: 'hidden' });
   });
 });
@@ -325,5 +328,96 @@ describe('retention', () => {
     // 2028 is a leap year: T0 + 366 days is exactly 12 months later, still kept.
     await reportRule.deleteBatch(h.db, at(367 * DAY), 10_000);
     expect(await h.db.select().from(reports).where(eq(reports.reporter, a))).toEqual([]);
+  });
+});
+
+describe('review fixes', () => {
+  it('a seat in a live room counts as online; a minor is hidden whatever the setting', async () => {
+    const a = await user();
+    const b = await user();
+    await byCode(a, b);
+    await byCode(b, a);
+    await touch(h.db, b, T0);
+    const far = at(3 * DAY);
+    expect((await friendsOf(h.db, a, far, (id) => id === b))[0]?.status).toEqual({
+      kind: 'online',
+    });
+    await h.db
+      .update(users)
+      .set({ minorUntil: at(365 * DAY) })
+      .where(eq(users.id, b));
+    expect((await friendsOf(h.db, a, far, (id) => id === b))[0]?.status).toEqual({
+      kind: 'hidden',
+    });
+  });
+
+  it('retries during the 14 days do not restart them', async () => {
+    const a = await user();
+    const b = await user();
+    await byCode(a, b);
+    await decide(h.db, b, await openId(a, b), false, T0);
+    expect(await byCode(a, b, at(13 * DAY))).toEqual({ ok: 'sent' });
+    expect(await byCode(a, b, at(15 * DAY))).toEqual({ ok: 'sent' });
+    expect(await incomingOf(h.db, b, at(15 * DAY))).toHaveLength(1);
+  });
+
+  it('at the daily limit a crossing request still accepts', async () => {
+    const a = await user();
+    const b = await user();
+    for (let i = 0; i < 20; i++) await byCode(a, await user(), at(i * MIN));
+    await byCode(b, a, at(21 * MIN));
+    expect(await byCode(a, b, at(22 * MIN))).toEqual({ ok: 'accepted' });
+  });
+
+  it('accepting a request across a block makes no friendship', async () => {
+    const a = await user();
+    const b = await user();
+    await byCode(a, b);
+    const id = await openId(a, b);
+    await h.db.insert(blocks).values({ blocker: b, blocked: a, createdAt: T0 });
+    expect(await decide(h.db, b, id, true, T0)).toBe(false);
+    expect(await areFriends(h.db, a, b)).toBe(false);
+  });
+
+  it('merge: requests across a block are cancelled, reports follow, a minor guest turns status off', async () => {
+    const account = await user();
+    const guest = await user({ anonymous: true });
+    const x = await user();
+    await block(h.db, x, account, T0);
+    await byCode(guest, x);
+    await report(h.db, x, guest, 'nick', null, T0);
+    await h.db
+      .update(users)
+      .set({ minorUntil: new Date(Date.now() + 365 * DAY) })
+      .where(eq(users.id, guest));
+    expect(await mergeGuestInto(h.db, guest, account)).toBe('merged');
+    expect(await incomingOf(h.db, x, T0)).toEqual([]);
+    const [r] = await h.db.select().from(reports).where(eq(reports.reporter, x));
+    expect(r?.targetUser).toBe(account);
+    const [u] = await h.db.select().from(users).where(eq(users.id, account));
+    expect(u?.showOnline).toBe(false);
+  });
+
+  it('merge: two open requests in opposite directions keep the older one', async () => {
+    const account = await user();
+    const guest = await user({ anonymous: true });
+    const x = await user();
+    await byCode(x, account, T0);
+    await byCode(guest, x, at(MIN));
+    expect(await mergeGuestInto(h.db, guest, account)).toBe('merged');
+    expect((await incomingOf(h.db, account, at(2 * MIN))).map((i) => i.fromUserId)).toEqual([x]);
+    expect(await incomingOf(h.db, x, at(2 * MIN))).toEqual([]);
+  });
+
+  it('two identical requests at once: one goes, the other is «already open»', async () => {
+    const a = await user();
+    const b = await user();
+    const code = (await codeOf(h.db, b)).code;
+    const both = await Promise.all([
+      sendRequest(h.db, a, { source: 'code', code }, T0),
+      sendRequest(h.db, a, { source: 'code', code }, T0),
+    ]);
+    expect(both).toEqual(expect.arrayContaining([{ ok: 'sent' }]));
+    expect(await incomingOf(h.db, b, T0)).toHaveLength(1);
   });
 });

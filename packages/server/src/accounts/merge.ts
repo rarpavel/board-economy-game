@@ -13,6 +13,7 @@ import {
   friendships,
   matchResults,
   matchSeats,
+  reports,
   userLedger,
   userProgress,
   users,
@@ -130,6 +131,22 @@ export const MERGE_STEPS: readonly MergeStep[] = [
         .set({ fromUser: to.id })
         .where(eq(friendRequests.fromUser, from));
       await tx.update(friendRequests).set({ toUser: to.id }).where(eq(friendRequests.toUser, from));
+      // After the move: no open request may cross a block or a friendship of the account, and of two open requests
+      // between the account and one person (guest→X, X→account) the older one stays.
+      await tx.execute(sql`
+        update ${friendRequests} r set decided_at = now(), result = 'cancelled'
+        where r.decided_at is null and (r.from_user = ${to.id} or r.to_user = ${to.id})
+          and (exists (select 1 from ${blocks} b
+                 where (b.blocker = r.from_user and b.blocked = r.to_user)
+                    or (b.blocker = r.to_user and b.blocked = r.from_user))
+            or exists (select 1 from ${friendships} f
+                 where f.user_lo = least(r.from_user, r.to_user) and f.user_hi = greatest(r.from_user, r.to_user))
+            or exists (select 1 from ${friendRequests} o
+                 where o.decided_at is null and o.from_user = r.to_user and o.to_user = r.from_user
+                   and (o.created_at, o.id) < (r.created_at, r.id)))`);
+      // Reports by and about the guest stay with the person (moderation can still reach the account).
+      await tx.update(reports).set({ reporter: to.id }).where(eq(reports.reporter, from));
+      await tx.update(reports).set({ targetUser: to.id }).where(eq(reports.targetUser, from));
     },
   },
   {
@@ -138,7 +155,11 @@ export const MERGE_STEPS: readonly MergeStep[] = [
     name: 'users',
     run: async (tx, from, to) => {
       const [guest] = await tx
-        .select({ finished: users.finishedMatches, minorUntil: users.minorUntil })
+        .select({
+          finished: users.finishedMatches,
+          minorUntil: users.minorUntil,
+          showOnline: users.showOnline,
+        })
         .from(users)
         .where(eq(users.id, from));
       if (guest === undefined) return;
@@ -150,6 +171,8 @@ export const MERGE_STEPS: readonly MergeStep[] = [
             guest.minorUntil === null
               ? sql`${users.minorUntil}`
               : sql`greatest(${users.minorUntil}, ${guest.minorUntil})`,
+          // #110: the stricter «show online» wins, and a minor's status stays off (D191).
+          showOnline: sql`${users.showOnline} and ${guest.showOnline} and not coalesce(greatest(${users.minorUntil}, ${guest.minorUntil}::timestamptz) > now(), false)`,
           guestMerges: sql`${users.guestMerges} + 1`,
           updatedAt: new Date(),
         })
