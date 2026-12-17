@@ -743,10 +743,13 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 ### 4.33 Підказки ledger: ключі ✎ v1.4
 
-Ключі каталогу для підказок розділу 3 (issue #96): той самий текст, L03 розділено на платника й отримувача, кнопки окремими ключами. «Будувати» (L06, L11) і «Моє майно» (L08) — кнопки дії; EN «Моє майно» = "My holdings". Для мандрівника `{cell.0}` — назва «Старту» скіна (рід дієслова в UK за назвою скіна дає `role.traveler.hint`, коли скін його має). L01, L02, L09 стоять на картках і тут не повторюються.
+Ключі каталогу для підказок розділу 3 (issue #96): той самий текст, L03 розділено на платника й отримувача, кнопки окремими ключами. «Будувати» (L06, L11) і «Моє майно» (L08) — кнопки дії; EN «Моє майно» = "My holdings". Для мандрівника `{cell.0}` — назва «Старту» скіна (рід дієслова в UK за назвою скіна дає `role.traveler.hint`, коли скін його має). L01, L02, L09 стоять рядком на самій картці (купівлі, аукціону, власного боргу) при її першій появі, тим самим текстом розділу 3.
 
 | Ключ | UK | EN |
 | --- | --- | --- |
+| `hint.L01` | Купи, і рента з інших піде тобі | Buy it and others pay you rent |
+| `hint.L02` | Став більше або пасуй: пас остаточний | Bid higher or pass: passing is final |
+| `hint.L09` | Збери суму: застав, продай рівні або міняйся | Raise it: mortgage, sell levels or trade |
 | `hint.L03.payer` | Плати ренту, коли стаєш на чужий об'єкт | Pay rent when you land on another's property |
 | `hint.L03.receiver` | Отримуй ренту, коли стають на твій об'єкт | Collect rent when others land on your property |
 | `hint.L04` | Збери групу: рента ×{rules.groupRentMult} і можна будувати | Complete the set: rent ×{rules.groupRentMult}, then build |
