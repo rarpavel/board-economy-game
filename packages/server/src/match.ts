@@ -67,10 +67,10 @@ export class Match {
   private readonly answers = new Map<SeatId, Map<string, Outcome>>();
   private outbox: { seq: number; events: readonly DomainEvent[] }[] = [];
 
-  private constructor(
-    private readonly rng: Rng,
-    start: StartPayload,
-  ) {
+  private readonly rng: Rng;
+
+  private constructor(rng: Rng, start: StartPayload) {
+    this.rng = rng;
     this.current = null as unknown as MatchState;
     const r = this.applySystem(start);
     if (!r.ok) throw new Error(`SYS_START rejected: ${r.code}`);

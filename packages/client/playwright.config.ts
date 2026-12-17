@@ -24,9 +24,7 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
-      // `pnpm --filter @rollisle/server start` runs strip-only Node, which the server's parameter properties need
-      // transforms for; reported to the server owner. Until then the server runs with transform-types.
-      command: 'node --experimental-transform-types --no-warnings ../server/src/main.ts',
+      command: 'pnpm --filter @rollisle/server start',
       env: { PORT: String(SERVER_PORT) },
       port: SERVER_PORT,
       reuseExistingServer: false,
