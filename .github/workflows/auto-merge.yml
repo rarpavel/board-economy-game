@@ -3,10 +3,12 @@ name: Auto-merge
 # is green (including "AI review"). No human step: every area is eligible.
 # Runs from the default branch (workflow_run), so a PR cannot change this gate.
 # Add every CI workflow name to `workflows:` below so a finished run re-evaluates.
+# Runs on main (nightly CI, the post-merge skin publish) are not pull requests: ignoring them avoids an empty run each.
 on:
   workflow_run:
     workflows: ["Code Review", "CI", "Skins publish"]
     types: [completed]
+    branches-ignore: [main]
   pull_request:
     types: [labeled, unlabeled, ready_for_review]
 concurrency:
@@ -66,15 +68,39 @@ jobs:
             || skip "commit status is $legacy"
 
           # sha pins the merge to the reviewed commit; a newer push makes GitHub refuse it.
-          gh api -X PUT "repos/$REPO/pulls/$pr/merge" -f merge_method=squash -f sha="$sha" > /dev/null
+          # A conflict with main is the branch owner's to fix (merge main in); report it without a red run.
+          if ! out=$(gh api -X PUT "repos/$REPO/pulls/$pr/merge" -f merge_method=squash -f sha="$sha" 2>&1); then
+            case "$out" in
+              *"merge conflicts"*|*"not mergeable"*) echo "::warning::$out"; skip "cannot merge: $out" ;;
+              *) echo "$out"; exit 1 ;;
+            esac
+          fi
           echo "Merged #$pr at $sha" | tee -a "$GITHUB_STEP_SUMMARY"
 
+          # Files of the merged PR decide which post-merge runs it needs. If the list cannot be read, start both.
+          files=$(mktemp)
+          for page in $(seq 1 30); do
+            batch=$(gh api "repos/$REPO/pulls/$pr/files?per_page=100&page=$page" --jq '.[].filename') \
+              || { echo "::warning::Could not list the PR files"; echo ANY >> "$files"; break; }
+            [ -n "$batch" ] || break
+            printf '%s\n' "$batch" >> "$files"
+          done
+
           # GITHUB_TOKEN merges do not emit a `push` run, so start the playtest deploy here.
-          gh workflow run deploy-playtest.yml --repo "$REPO" --ref main \
-            || echo "::warning::Could not start the playtest deploy"
-          # Same for skin packs (#77): an unchanged pack is skipped, so every merge may start it.
-          gh workflow run skins-publish.yml --repo "$REPO" --ref main \
-            || echo "::warning::Could not start the skin publish"
+          # Documentation and workflow files (other than the deploy's own) are not in the images.
+          if grep -vE '^(docs/|\.github/)|\.md$' "$files" | grep -q . || grep -qx '.github/workflows/deploy-playtest.yml' "$files"; then
+            gh workflow run deploy-playtest.yml --repo "$REPO" --ref main \
+              || echo "::warning::Could not start the playtest deploy"
+          else
+            echo "No playtest deploy: the PR changes only docs or workflows."
+          fi
+          # Same for skin packs (#77), only when the PR can change a pack or how it is built.
+          if grep -qE '^(packages/skins/|scripts/publish-skins\.sh$|\.github/workflows/skins-publish\.yml$|package\.json$|pnpm-lock\.yaml$|\.nvmrc$)|^ANY$' "$files"; then
+            gh workflow run skins-publish.yml --repo "$REPO" --ref main \
+              || echo "::warning::Could not start the skin publish"
+          else
+            echo "No skin publish: the PR does not touch skin packs."
+          fi
 
           # GITHUB_TOKEN merges do not auto-close linked issues, so close them here.
           for issue in $(jq -r '.body // ""' <<<"$info" | grep -oiE '(close[sd]?|fix(e[sd])?|resolve[sd]?) #[0-9]+' | grep -oE '[0-9]+' | sort -u || true); do
