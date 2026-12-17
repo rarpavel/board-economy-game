@@ -11,6 +11,7 @@ import { BoardView } from '../board/boardView.ts';
 import { BOARD_COVER_SELECTOR, coveredBottom } from '../board/inset.ts';
 import { DEV_SKIN_URL, loadSkin } from '../skin/loadSkin.ts';
 import { LoadingBoard } from '../match/LoadingBoard.tsx';
+import { HowToPlay } from '../glossary/HowToPlay.tsx';
 import type { SkinManifest } from '@rollisle/skins';
 import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from '../board/model.ts';
 import type { PlayedEvent } from '../events/eventQueue.ts';
@@ -542,6 +543,7 @@ export function MatchScreen({
         <ManagePanel session={session} send={send} onLeave={onLeave} skin={skin} />
         <MotionSettings />
         <SoundSettings />
+        <HowToPlay config={config} />
       </MatchSheet>
       <p className="toast" role="status" data-testid="toast">
         {toast}

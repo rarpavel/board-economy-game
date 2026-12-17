@@ -1,7 +1,7 @@
 /**
  * Settings from the hub (#93 decision 1, UX v2 §4.4): language, sound (#91) and animations (#89). The sound and
  * animation groups are the same components as in the match menu, so both read one store. Rows that need features
- * still to come (hints #96, bot level #97, auto end of turn D40, «Як грати» glossary) land with those features.
+ * still to come (hints #96, bot level #97, auto end of turn D40) land with those features. «Як грати» is the glossary (#96).
  * «Назад» and Esc go back to the hub (decision 6).
  */
 import { useEffect } from 'react';
@@ -16,6 +16,7 @@ import {
 import { MotionSettings } from '../settings/MotionSettings.tsx';
 import { SoundSettings } from '../settings/SoundSettings.tsx';
 import { TransferSession } from '../settings/TransferSession.tsx';
+import { HowToPlay } from '../glossary/HowToPlay.tsx';
 import { Button } from '../ui/index.ts';
 
 export function Settings({ onBack }: { readonly onBack: () => void }) {
@@ -54,6 +55,7 @@ export function Settings({ onBack }: { readonly onBack: () => void }) {
       </div>
       <SoundSettings />
       <MotionSettings />
+      <HowToPlay />
       <TransferSession />
     </main>
   );
