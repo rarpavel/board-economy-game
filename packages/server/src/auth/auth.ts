@@ -85,6 +85,10 @@ export function createAuth(options: AuthOptions) {
           input: false,
           defaultValue: 0,
         },
+        // Bot ladder (#97): the match end moves it, Settings set the lock (profile.ts); never client input here.
+        botLevel: { type: 'string', required: false, input: false, defaultValue: 'easy' },
+        botLevelLock: { type: 'string', required: false, input: false },
+        botLossStreak: { type: 'number', required: false, input: false, defaultValue: 0 },
       },
     },
     session: {

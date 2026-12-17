@@ -6,6 +6,7 @@ import { MAX_FRAME_BYTES } from '@rollisle/protocol';
 import { toNodeHandler } from 'better-auth/node';
 import { AUTH_BASE_PATH, type GameAuth } from './auth/auth.ts';
 import { MatchRoom } from './match-room.ts';
+import { handleBotLevel, PROFILE_BOT_LEVEL_PATH } from './profile.ts';
 
 /** Colyseus room name clients use in `create` and `join`. */
 export const MATCH_ROOM = 'match';
@@ -40,7 +41,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
   return server;
 }
 
-/** Routes `/api/auth/*` to Better Auth (spec #69 §3). A path route, so `/` stays Colyseus's (the healthcheck). */
+/** Routes `/api/auth/*` to Better Auth (spec #69 §3) and the profile API that uses its sessions (#97). A path route, so `/` stays Colyseus's (the healthcheck). */
 function mountAuth(auth: GameAuth) {
   const handler = toNodeHandler(auth);
   const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
@@ -53,6 +54,10 @@ function mountAuth(auth: GameAuth) {
         if (!res.headersSent) res.writeHead(500);
         res.end();
       });
+    });
+    // #97: the bot level of the player's solo matches (Settings), same bearer session.
+    app.all(new RegExp(`^${PROFILE_BOT_LEVEL_PATH}$`), (req, res) => {
+      void handleBotLevel(auth, req, res);
     });
   };
 }
