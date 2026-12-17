@@ -151,6 +151,9 @@ importers:
       drizzle-kit:
         specifier: 0.31.11
         version: 0.31.11
+      fast-check:
+        specifier: 5.0.1
+        version: 5.0.1
 
   packages/skins: {}
 

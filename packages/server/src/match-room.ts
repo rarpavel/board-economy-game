@@ -352,7 +352,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
    * Applies every system action whose deadline has passed (engine-draft §5), then schedules the next wake-up. A
    * wake may come early (the Colyseus clock ticks every 50 ms) or find nothing due: it always reschedules.
    */
-  private fireDue(): void {
+  private fireDue(fromWake = false): void {
     const match = this.match;
     const timers = this.timers;
     const bots = this.bots;
@@ -381,7 +381,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
           this.timersRetryAt = now + 1000;
           break;
         }
-        const n = timeoutNotice(before, p, match.state.seq);
+        // D114: the 2 s auto-end after the roll is no timeout and gets no notice.
+        const n = timers.lastDueSilent ? null : timeoutNotice(before, p, match.state.seq);
         if (n !== null) notices.push(n);
       } else {
         const move = bots.due(match.state, now, cryptoRng);
@@ -394,7 +395,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       batches.push(...fresh);
     }
     if (batches.length > 0) this.afterChange(batches, fresh, notices);
-    else this.scheduleWake();
+    else {
+      this.scheduleWake();
+      if (!fromWake) return;
+      // #66: a step's 30 s or «Запас» crossed a mark the clients show (ring, «Запас», banners).
+      for (const c of this.clients) if (this.viewerOf(c) !== null) this.sendTimers(c);
+    }
   }
 
   /** A bot's intent through the same pipeline as a client's: envelope schema, then `Match.submit`. */
@@ -451,7 +457,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.timersRetryAt,
     );
     if (Number.isFinite(at)) {
-      this.wake = this.clock.setTimeout(() => this.fireDue(), Math.max(0, at - now));
+      this.wake = this.clock.setTimeout(() => this.fireDue(true), Math.max(0, at - now));
     }
   }
 
@@ -502,6 +508,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         seat: d.seat,
         msLeft: Math.max(0, Math.floor(d.at - now)),
       })),
+      zapas: timers.zapasLeft(),
+      turnBudgetMs: timers.turnBudgetMs,
+      turnBudgetMsLeft:
+        timers.turnBudgetMsLeft === null ? null : Math.floor(timers.turnBudgetMsLeft),
     });
   }
 
@@ -520,7 +530,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // The match outlives its sockets (ADR 0006 §5).
     this.autoDispose = false;
     this.match = Match.start(dealStart(this.setup, table.seatOrder, cryptoRng), cryptoRng);
-    this.timers = new RoomTimers(this.setup.settings, MatchRoom.now());
+    this.timers = new RoomTimers(this.setup.settings, MatchRoom.now(), this.setup.timing);
     // D120: bots at the weakest human's ladder level; no ladder yet, so every human counts as easy.
     const botSeatList = botSeats(table.participants);
     const humans = this.match.state.seats

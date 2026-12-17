@@ -20,6 +20,7 @@ import { Results } from '../match/Results.tsx';
 import { ManagePanel } from '../match/ManagePanel.tsx';
 import { TradePanel } from '../match/TradePanel.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
+import { zapasBanner, zapasBySeat } from '../match/zapas.ts';
 import { cardOptionLabel, noticeText, rejectionText } from '../match/toasts.ts';
 import type { RoomSession } from '../net/session.ts';
 
@@ -217,10 +218,22 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
     return () => window.clearTimeout(id);
   }, [toast]);
 
+  const zapasLine = zapasBanner(session.timers, session.welcome?.seat ?? null);
   return (
     <main className="screen match">
       {state !== null && <ClockBar session={session} state={state} />}
-      {state !== null && <PlayerPanel state={state} you={session.welcome?.seat ?? null} />}
+      {state !== null && (
+        <PlayerPanel
+          state={state}
+          you={session.welcome?.seat ?? null}
+          zapas={zapasBySeat(session.timers)}
+        />
+      )}
+      {state?.status === 'playing' && zapasLine !== null && (
+        <p className="banner" role="status" data-testid="zapas-banner">
+          {t(zapasLine.key, { sec: zapasLine.sec })}
+        </p>
+      )}
       {state?.status === 'finished' && config !== null && (
         <Results
           state={state}

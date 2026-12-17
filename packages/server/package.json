@@ -30,6 +30,7 @@
   "devDependencies": {
     "@colyseus/sdk": "0.18.10",
     "@types/pg": "8.23.1",
-    "drizzle-kit": "0.31.11"
+    "drizzle-kit": "0.31.11",
+    "fast-check": "5.0.1"
   }
 }

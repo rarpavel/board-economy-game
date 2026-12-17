@@ -1,13 +1,23 @@
 /**
  * Players (#49): avatar = player color + own flag shape, seat number in place of a nick (nicks come with accounts,
- * D31), cash (public, К5) and role. The player whose turn it is gets `aria-current`.
+ * D31), cash (public, К5), role and «Запас» (m:ss, D179, #66). The player whose turn it is gets `aria-current`.
  */
 import { flagSvgPath } from '../board/flags.ts';
 import { playerOfSeat, type State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { zapasText } from './zapas.ts';
 
-export function PlayerPanel({ state, you }: { state: State; you: number | null }) {
+export function PlayerPanel({
+  state,
+  you,
+  zapas = new Map(),
+}: {
+  state: State;
+  you: number | null;
+  /** «Запас» per seat, ms; empty without timers. */
+  zapas?: ReadonlyMap<number, number>;
+}) {
   const { t, locale } = useI18n();
   return (
     <ol className="players" data-testid="players">
@@ -31,6 +41,11 @@ export function PlayerPanel({ state, you }: { state: State; you: number | null }
               {formatAmount(locale, s.cash)}
             </span>
             {s.role !== null && <span className="role">{t(`role.${s.role}.name`)}</span>}
+            {zapas.has(s.seat) && (
+              <span className="zapas" data-testid="zapas">
+                {zapasText(zapas.get(s.seat) ?? 0)}
+              </span>
+            )}
           </li>
         );
       })}

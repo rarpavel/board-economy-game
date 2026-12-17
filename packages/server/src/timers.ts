@@ -4,11 +4,18 @@
  * has run out and journals the system action. Pure model with an injected `now` (ms), so tests drive it without
  * real time; the Colyseus room calls `sync` after every change and `due` when a deadline passes.
  *
- * Stage A scope: step 30 s, auction 10 s (+3 s per bid up to base + 10 s, the first auction of a match at least
- * `firstAuctionSec`), debt 45 s, role pick 10 s, trade TTL, and the match clock. «Запас», time bank, emergency time
- * and the 2 s auto-end come in stage B (issue #42 notes).
+ * Stage A: step 30 s, auction 10 s (+3 s per bid up to base + 10 s, the first auction of a match at least
+ * `firstAuctionSec`), debt 45 s, role pick 10 s, trade TTL, and the match clock.
+ *
+ * Stage B (#66) with a `RoomTiming`: «Запас» = reserve + bank per seat (D179, D261); the first 12 s of decision time
+ * in a turn are free, the rest comes from «Запас» (D221, D252), so a step that ran out goes on while «Запас» lasts;
+ * once it is 0 the rest of the turn has `postZapasMs` (D219, D253), then every step of that turn times out at once;
+ * debt, auctions, role pick and trades never spend it (D222). The 2 s auto-end after the roll (D114, D155), the
+ * emergency limit at 2.5 × the match limit in real time (D220, D250), «Без таймерів» (Р6-К5) and the disconnect
+ * freeze hook for #67. Without a `RoomTiming` the room keeps the stage A model (a step times out when it runs out).
  */
 import { ANIM, DECISION_CAP_SEC, pendingDecisions, type Rng } from '@rollisle/bots';
+import { reduce } from '@rollisle/engine';
 import type {
   DomainEvent,
   MatchState,
@@ -28,6 +35,44 @@ export const AUCTION_CAP_EXTRA_MS = 10_000;
 
 export type TimerScope = TimeoutScope | 'auction';
 
+/** D219, D250: the turn budget once «Запас» is 0; 24 s in «Навчальний» and «Спокійний темп» (D178). */
+export const POST_ZAPAS_MS = 12_000;
+/** D114, D40: the turn ends by itself this long after the roll's animation when the player has nothing to do. */
+export const AUTO_END_MS = 2_000;
+/** «Запас» below this gets the `ui.banner.bankLow` banner (#66); the room re-sends the timers when it crosses. */
+export const ZAPAS_LOW_MS = 60_000;
+/** D220: the emergency limit, in match limits of real time. */
+export const EMERGENCY_LIMITS = 2.5;
+
+/**
+ * Room-only timing values (#66), built by `matchSetup` from the host settings. They are not part of
+ * `SYS_START.settings`, so golden replays stay as they are.
+ */
+export interface RoomTiming {
+  /** Host «резерв», 0–180 s (D27); 120 s in «Навчальний темп» (Р4-К3). */
+  readonly reserveMs: number;
+  /** floor(limit ÷ (2 × players)), ×2 in «Навчальний» or «Спокійний темп» (D178, D179). */
+  readonly bankMs: number;
+  /** Turn budget once «Запас» is 0 (D219, D253); 12 s in every tempo after the emergency limit (D250). */
+  readonly postZapasMs: number;
+  readonly learning: boolean;
+  readonly calm: boolean;
+  /** «Без таймерів» (Р6-К5, D224): no step, «Запас», debt, card or jail timeouts, no emergency limit. */
+  readonly noTimers: boolean;
+  /** D224 personal ×2 (#106): these seats get a double step and a double reserve. Empty until #106. */
+  readonly personalSlow: readonly SeatId[];
+}
+
+/** Time per turn of the seat whose turn it is (D221, D219, D253). */
+interface TurnZapas {
+  readonly turnId: number;
+  readonly seat: SeatId;
+  /** What is left of the free 12 s. */
+  freeLeft: number;
+  /** What is left of the turn budget once «Запас» ran out; null while «Запас» lasts. */
+  budgetLeft: number | null;
+}
+
 /** A running decision timer; `at` is absolute room time in ms. */
 export interface Deadline {
   readonly scope: TimerScope;
@@ -40,7 +85,11 @@ interface StepTimer {
   scope: TimerScope;
   seat: SeatId | null;
   at: number;
+  /** D114: the 2 s auto-end after the roll; `at` is when it ends the turn. */
+  auto?: boolean;
 }
+
+const TURN_SCOPES: readonly TimerScope[] = ['turnStep', 'jailDecision', 'awaitBuy', 'cardChoice'];
 
 interface AuctionTimer {
   key: string;
@@ -77,10 +126,57 @@ export class RoomTimers {
   private prev: MatchState | null = null;
 
   private readonly settings: RoomSettings;
+  private readonly timing: RoomTiming | null;
+  /** «Запас» per seat, ms; filled at the first sync with seats. */
+  private zapas: number[] = [];
+  private turnZapas: TurnZapas | null = null;
+  /** Seats whose «Запас» and debt timer stand while their disconnect budget lasts (#67). */
+  private readonly frozen = new Set<SeatId>();
+  /** Real time since the start, without pauses (D220). */
+  private realMs = 0;
+  private emergencySeen = false;
+  private silent = false;
+  private noActionsAt: { seq: number; value: boolean } | null = null;
 
-  constructor(settings: RoomSettings, now: number) {
+  /** `timing` null = the stage A model without «Запас» (tools and stage A tests). */
+  constructor(settings: RoomSettings, now: number, timing: RoomTiming | null = null) {
     this.settings = settings;
+    this.timing = timing;
     this.last = now;
+  }
+
+  /** «Запас» left per seat, ms (D179), for the `timers` message; empty without a `RoomTiming`. */
+  zapasLeft(): { seat: SeatId; msLeft: number }[] {
+    return this.zapas.map((ms, seat) => ({ seat: seat as SeatId, msLeft: Math.floor(ms) }));
+  }
+
+  /** The turn budget after «Запас» (D219), ms; null while «Запас» lasts or outside a turn. */
+  get turnBudgetMsLeft(): number | null {
+    return this.turnZapas?.budgetLeft ?? null;
+  }
+
+  /** The full turn budget after «Запас» now (D219, D250); null without a `RoomTiming`. */
+  get turnBudgetMs(): number | null {
+    return this.timing === null ? null : this.postMs();
+  }
+
+  /** Real time of the match without pauses, ms (D220). */
+  get realTimeMs(): number {
+    return this.realMs;
+  }
+
+  /**
+   * True when the last action `due` returned was the 2 s auto-end (D114): no timeout notice, and it does not count
+   * as a turn timeout for bot substitution (#67) or XP (D263).
+   */
+  get lastDueSilent(): boolean {
+    return this.silent;
+  }
+
+  /** #67 hook: a dropped seat's «Запас» and debt timer stand while its disconnect budget lasts. */
+  freezeZapas(seat: SeatId, on: boolean): void {
+    if (on) this.frozen.add(seat);
+    else this.frozen.delete(seat);
   }
 
   /** When the server-side animation window ends, ms (D154); 0 before any. */
@@ -102,6 +198,7 @@ export class RoomTimers {
     const anim = animationMs(events);
     if (anim > 0) this.animUntil = Math.max(this.animUntil, now) + anim;
     const start = Math.max(now, this.animUntil);
+    this.syncZapas(state);
     this.syncStep(state, now, start);
     this.syncAuction(state, now);
     this.syncTrades(state);
@@ -111,8 +208,23 @@ export class RoomTimers {
   /** The running decision timers, for clients (they end theirs ~300 ms earlier, D85). */
   deadlines(): Deadline[] {
     const out: Deadline[] = [];
-    if (this.step !== null)
-      out.push({ scope: this.step.scope, seat: this.step.seat, at: this.step.at });
+    if (this.step !== null) {
+      const st = this.step;
+      // With «Запас» a turn step shows its own 30 s while they last and fit, then when the turn really runs out.
+      const at =
+        this.timing === null || st.auto === true || !TURN_SCOPES.includes(st.scope)
+          ? st.at
+          : this.exhaustAt(this.last);
+      const timed = this.timing !== null && st.auto !== true && TURN_SCOPES.includes(st.scope);
+      // A frozen seat (#67) has no deadline that could fire.
+      if (!timed || at !== null) {
+        out.push({
+          scope: st.scope,
+          seat: st.seat,
+          at: at === null ? st.at : st.at > this.last && st.at <= at ? st.at : at,
+        });
+      }
+    }
     if (this.auction !== null) out.push({ scope: 'auction', seat: null, at: this.auction.at });
     return out;
   }
@@ -120,7 +232,19 @@ export class RoomTimers {
   /** Earliest time something may fall due, for the room's wake-up; null = nothing runs. */
   nextWake(state: MatchState, now: number): number | null {
     let t = Number.POSITIVE_INFINITY;
-    if (this.step !== null) t = Math.min(t, this.step.at);
+    if (this.step !== null) {
+      const turnStep =
+        this.timing !== null && this.step.auto !== true && TURN_SCOPES.includes(this.step.scope);
+      // A turn step with «Запас» falls due when the turn runs out, not when its 30 s do.
+      if (!turnStep) t = Math.min(t, this.step.at);
+      else {
+        t = Math.min(t, this.exhaustAt(now) ?? Number.POSITIVE_INFINITY);
+        for (const m of this.milestones(now)) t = Math.min(t, m);
+      }
+    }
+    if (this.emergencyApplies(state)) {
+      t = Math.min(t, now + Math.max(0, this.emergencyMs() - this.realMs));
+    }
     if (this.auction !== null) t = Math.min(t, this.auction.at);
     for (const left of this.trades.values()) t = Math.min(t, now + Math.max(0, left));
     if (this.limitApplies(state)) {
@@ -135,13 +259,22 @@ export class RoomTimers {
    * applies it, syncs again and asks again.
    */
   due(state: MatchState, now: number, rng: Rng): SystemPayload | null {
+    this.silent = false;
     if (state.status === 'finished') return null;
     const step = this.step;
-    if (step !== null && now >= step.at) {
-      if (step.scope === 'rolePick') return this.resolveRoles(state, rng);
-      if (step.scope !== 'auction') {
-        return { type: 'SYS_TIMEOUT', scope: step.scope, turnId: state.turn?.turnId ?? -1 };
+    const turnId = state.turn?.turnId ?? -1;
+    if (step !== null && this.timing !== null && TURN_SCOPES.includes(step.scope)) {
+      if (step.auto === true && now >= step.at) {
+        this.silent = true;
+        return { type: 'SYS_TIMEOUT', scope: 'turnStep', turnId };
       }
+      const out = this.exhaustAt(now);
+      if (step.auto !== true && out !== null && now >= out) {
+        return { type: 'SYS_TIMEOUT', scope: step.scope as TimeoutScope, turnId };
+      }
+    } else if (step !== null && now >= step.at) {
+      if (step.scope === 'rolePick') return this.resolveRoles(state, rng);
+      if (step.scope !== 'auction') return { type: 'SYS_TIMEOUT', scope: step.scope, turnId };
     }
     if (this.auction !== null && now >= this.auction.at) return { type: 'SYS_AUCTION_CLOSE' };
     for (const [offerId, left] of this.trades) {
@@ -150,7 +283,140 @@ export class RoomTimers {
     if (this.limitApplies(state) && this.clock >= this.limitMs()) {
       return { type: 'SYS_TIME_LIMIT_REACHED' };
     }
+    if (this.emergencyApplies(state) && this.realMs >= this.emergencyMs()) {
+      return { type: 'SYS_EMERGENCY_TIME' };
+    }
     return null;
+  }
+
+  /**
+   * Moments clients must hear about though nothing falls due (#66): the step's own 30 s end (the ring switches to the
+   * turn's real end), «Запас» under a minute (`ui.banner.bankLow`) and at 0 (`ui.banner.spareOut`). The room wakes
+   * then and sends the timers again.
+   */
+  private milestones(now: number): number[] {
+    const z = this.turnZapas;
+    const out: number[] = [];
+    if (this.step !== null && this.step.at > now) out.push(this.step.at);
+    if (this.exhaustAt(now) === null || z === null || z.budgetLeft !== null) return out;
+    const start = Math.max(now, this.animUntil) + z.freeLeft;
+    const pool = this.zapas[z.seat] ?? 0;
+    if (pool > ZAPAS_LOW_MS) out.push(start + pool - ZAPAS_LOW_MS);
+    out.push(start + pool);
+    return out.filter((m) => m > now);
+  }
+
+  /** D220: once, in a timed match that is still playing. */
+  private emergencyApplies(s: MatchState): boolean {
+    return this.timing !== null && !this.timing.noTimers && s.status === 'playing' && !s.emergency;
+  }
+
+  private emergencyMs(): number {
+    return EMERGENCY_LIMITS * this.limitMs();
+  }
+
+  /** D219, D250: the turn budget once «Запас» is 0. */
+  private postMs(): number {
+    const t = this.timing;
+    if (t === null) return POST_ZAPAS_MS;
+    return this.emergencySeen ? POST_ZAPAS_MS : t.postZapasMs;
+  }
+
+  /** The seat whose turn decision the match waits for now (D252), or null (interrupts, reveal, auto-end). */
+  private deciding(s: MatchState): SeatId | null {
+    const z = this.turnZapas;
+    const t = s.turn;
+    if (z === null || t === null || t.turnId !== z.turnId || t.phase === 'ended') return null;
+    if (s.status !== 'playing' || s.roundStart || s.interrupts.length > 0) return null;
+    if (this.step?.auto === true) return null;
+    const seat = s.cardChoice?.seat ?? t.seat;
+    return seat === z.seat ? seat : null;
+  }
+
+  /**
+   * When the current turn runs out of time (D221, D219, D253): the free 12 s, then «Запас», then the turn budget,
+   * all counted as decision time after the animation window. null = nothing to run out (interrupt, no timers, frozen).
+   */
+  private exhaustAt(now: number): number | null {
+    const s = this.prev;
+    const z = this.turnZapas;
+    if (this.timing === null || this.timing.noTimers || s === null || z === null) return null;
+    if (this.deciding(s) === null || this.frozen.has(z.seat)) return null;
+    const rest = z.freeLeft + (z.budgetLeft ?? (this.zapas[z.seat] ?? 0) + this.postMs());
+    return Math.max(now, this.animUntil) + rest;
+  }
+
+  /** Decision time of the turn seat: free 12 s first, then «Запас», then the turn budget (D221, D253). */
+  private charge(ms: number): void {
+    const z = this.turnZapas;
+    if (z === null || ms <= 0) return;
+    let rest = ms;
+    const free = Math.min(rest, z.freeLeft);
+    z.freeLeft -= free;
+    rest -= free;
+    if (z.budgetLeft === null) {
+      const pool = this.zapas[z.seat] ?? 0;
+      const used = Math.min(rest, pool);
+      this.zapas[z.seat] = pool - used;
+      rest -= used;
+      if (pool - used <= 0 && rest > 0) z.budgetLeft = this.postMs();
+    }
+    if (z.budgetLeft !== null) z.budgetLeft = Math.max(0, z.budgetLeft - rest);
+  }
+
+  /** Pools at the start, a new turn's free 12 s or budget, and the emergency limit (D219, D220, D261). */
+  private syncZapas(s: MatchState): void {
+    const timing = this.timing;
+    if (timing === null || timing.noTimers) return;
+    if (this.zapas.length === 0 && s.seats.length > 0) {
+      this.zapas = s.seats.map(
+        (x) => timing.reserveMs * (timing.personalSlow.includes(x.seat) ? 2 : 1) + timing.bankMs,
+      );
+    }
+    if (s.emergency && !this.emergencySeen) {
+      this.emergencySeen = true;
+      this.zapas.fill(0);
+      // D253, D250: the running turn gets at most 12 s from this moment, also from a 24 s budget.
+      const z = this.turnZapas;
+      if (z !== null) {
+        z.freeLeft = 0;
+        z.budgetLeft = Math.min(z.budgetLeft ?? POST_ZAPAS_MS, POST_ZAPAS_MS);
+      }
+    }
+    const t = s.turn;
+    if (t !== null && t.turnId !== this.turnZapas?.turnId) {
+      // D219: a turn that starts with «Запас» = 0 has the turn budget for all of it, the free 12 s included.
+      const empty = (this.zapas[t.seat] ?? 0) <= 0;
+      this.turnZapas = {
+        turnId: t.turnId,
+        seat: t.seat,
+        freeLeft: empty ? 0 : DECISION_CAP_SEC * 1000,
+        budgetLeft: empty ? this.postMs() : null,
+      };
+    }
+  }
+
+  /**
+   * D114, D155: after the roll, a player who can neither build nor redeem and has no «Ярмарок» discount has no
+   * actions; the room ends the turn 2 s after the animation.
+   */
+  private noActions(s: MatchState): boolean {
+    const t = s.turn;
+    if (t === null || t.phase !== 'postRoll' || t.pendingExtraRoll || s.cardChoice !== null)
+      return false;
+    const seat = s.seats[t.seat];
+    if (seat === undefined || seat.fairDiscountThisTurn) return false;
+    if (this.noActionsAt?.seq === s.seq) return this.noActionsAt.value;
+    const by = t.seat;
+    const seq = s.seq + 1;
+    const value = !s.cells.some(
+      (c) =>
+        c.owner === by &&
+        (reduce(s, { type: 'BUILD', cell: c.index, seq, by }).ok ||
+          reduce(s, { type: 'REDEEM', cell: c.index, seq, by }).ok),
+    );
+    this.noActionsAt = { seq: s.seq, value };
+    return value;
   }
 
   private limitMs(): number {
@@ -173,6 +439,17 @@ export class RoomTimers {
     const trades = this.trades;
     const s = this.prev;
     if (s === null || dt === 0) return;
+    if (s.status !== 'finished') this.realMs += dt;
+    // #67: a frozen debtor's debt timer stands.
+    if (this.step?.scope === 'debt' && this.step.seat !== null && this.frozen.has(this.step.seat)) {
+      this.step.at += dt;
+    }
+    if (this.timing !== null && !this.timing.noTimers) {
+      const seat = this.deciding(s);
+      if (seat !== null && !this.frozen.has(seat)) {
+        this.charge(dt - Math.max(0, Math.min(dt, this.animUntil - (now - dt))));
+      }
+    }
     // engine-draft §5: trade offers pause during interrupts, except the debtor's own offer during its debt
     // (its 15 s offer exists to settle that debt).
     const top = s.interrupts[s.interrupts.length - 1];
@@ -227,17 +504,24 @@ export class RoomTimers {
     if (s.interrupts.length === 0) this.paused = null;
     const at = (next.scope === 'rolePick' || next.scope === 'debt' ? now : start) + next.ms;
     this.step = { key: next.key, scope: next.scope, seat: next.seat, at };
+    if (next.auto === true) this.step.auto = true;
   }
 
-  private stepFor(
-    s: MatchState,
-  ): { key: string; scope: TimerScope; seat: SeatId | null; ms: number } | null {
+  private stepFor(s: MatchState): {
+    key: string;
+    scope: TimerScope;
+    seat: SeatId | null;
+    ms: number;
+    auto?: boolean;
+  } | null {
     const st = this.settings;
     if (s.status === 'rolePick')
       return { key: 'rolePick', scope: 'rolePick', seat: null, ms: st.rolePickSec * 1000 };
     if (s.status !== 'playing' || s.roundStart) return null;
     const top = s.interrupts[s.interrupts.length - 1];
+    const noTimers = this.timing?.noTimers === true;
     if (top?.kind === 'debt') {
+      if (noTimers) return null;
       return {
         key: `debt:${s.interrupts.length}:${top.debtor}:${top.cause}`,
         scope: 'debt',
@@ -249,8 +533,10 @@ export class RoomTimers {
     if (top !== undefined) return null;
     const t = s.turn;
     if (t === null || t.phase === 'ended') return null;
-    const stepMs = st.turnTimerSec * 1000;
+    const slow = this.timing?.personalSlow.includes(t.seat) === true ? 2 : 1;
+    const stepMs = st.turnTimerSec * 1000 * slow;
     if (s.cardChoice !== null) {
+      if (noTimers) return null;
       return {
         key: `card:${t.turnId}:${s.cardChoice.cardId}:${t.rollsThisTurn}`,
         scope: 'cardChoice',
@@ -267,6 +553,11 @@ export class RoomTimers {
         : t.phase === 'preRoll' && jailed
           ? 'jailDecision'
           : 'turnStep';
+    // D114: nothing to do after the roll → the turn ends 2 s after the animation (not while the turn is out of time).
+    if (this.timing !== null && this.turnZapas?.budgetLeft !== 0 && this.noActions(s)) {
+      return { key: `${key}:auto`, scope, seat: t.seat, ms: AUTO_END_MS, auto: true };
+    }
+    if (noTimers) return null;
     return { key, scope, seat: t.seat, ms: stepMs };
   }
 
