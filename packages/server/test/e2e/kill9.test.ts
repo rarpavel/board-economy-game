@@ -8,14 +8,7 @@ import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { Client, type Room } from '@colyseus/sdk';
 import { legalOptions, pendingDecisions, type ClientIntent } from '@rollisle/bots';
-import {
-  project,
-  reduce,
-  reduceTraced,
-  type Action,
-  type MatchState,
-  type SeatId,
-} from '@rollisle/engine';
+import { project, reduce, type Action, type MatchState, type SeatId } from '@rollisle/engine';
 import { PROTOCOL_VERSION, ServerMessage } from '@rollisle/protocol';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { connect, databaseUrl, type DbHandle } from '../../src/db/client.ts';
@@ -166,12 +159,20 @@ function legalNow(s: MatchState, seat: SeatId, intent: ClientIntent): boolean {
   return reduce(s, { ...intent, seq: s.seq + 1, by: seat } as unknown as Action).ok;
 }
 
-async function dbState(
-  fx: Fixture,
-): Promise<{ state: MatchState; lastSeq: number; journalLen: number }> {
+async function dbState(fx: Fixture): Promise<{
+  state: MatchState;
+  lastSeq: number;
+  journalLen: number;
+  actionIdAt: (seq: number) => string | undefined;
+}> {
   const rec = await loadForRecovery(h.db, fx.matchId);
   if (rec === null) throw new Error('match gone');
-  return { state: replay(rec.journal), lastSeq: rec.match.lastSeq, journalLen: rec.journal.length };
+  return {
+    state: replay(rec.journal),
+    lastSeq: rec.match.lastSeq,
+    journalLen: rec.journal.length,
+    actionIdAt: (seq) => rec.journal[seq - 1]?.clientActionId,
+  };
 }
 
 /** The live action of a scenario (spec #65 decision 3). */
@@ -221,9 +222,9 @@ async function continueMatch(kind: Scenario, fx: Fixture, ps: Player[]): Promise
         .filter((p) => p.decision.kind === 'auction' && p.seat !== top.high?.seat)
         .map((p) => ({ p, bid: legalOptions(s, p.seat, p.decision).find((i) => i.type === 'BID') }))
         .find((x) => x.bid !== undefined);
-      if (next?.bid !== undefined) {
-        expect((await act(seatOf(next.p.seat), next.bid)).type).toBe('accepted');
-      }
+      // Spec #65: another bid is accepted after the restart (the fixture leaves a second open bidder).
+      if (next?.bid === undefined) throw new Error('no second bidder after the restart');
+      expect((await act(seatOf(next.p.seat), next.bid)).type).toBe('accepted');
     }
     // The auction closes by its timer.
     await until(async () => {
@@ -260,7 +261,10 @@ async function continueMatch(kind: Scenario, fx: Fixture, ps: Player[]): Promise
   }, 'trade completed');
 }
 
-/** Journal integrity: seq without gaps or repeats; money invariant 1 and cash >= 0 at every step. */
+/**
+ * Journal integrity: seq without gaps or repeats; cash >= 0 at every step; money invariant 1 (engine-draft §6): the
+ * sum of cash changes only by what the bank paid out or took in, as the MONEY events of that step show.
+ */
 async function checkJournal(fx: Fixture): Promise<void> {
   const rec = await loadForRecovery(h.db, fx.matchId);
   if (rec === null) throw new Error('match gone');
@@ -268,10 +272,17 @@ async function checkJournal(fx: Fixture): Promise<void> {
   let state = null as unknown as MatchState;
   const sum = (s: MatchState): number => s.seats.reduce((n, p) => n + p.cash, 0);
   for (const e of rec.journal) {
-    const { result, bankPaidOut } = reduceTraced(state, e.action);
+    const result = reduce(state, e.action);
     if (!result.ok) throw new Error(`seq ${e.seq} rejected on replay`);
-    if (state !== null)
-      expect(sum(result.state) - sum(state), `money at seq ${e.seq}`).toBe(bankPaidOut);
+    if (state !== null) {
+      let bank = 0;
+      for (const ev of result.events) {
+        if (ev.type !== 'MONEY') continue;
+        if (ev.payload.from === null && ev.payload.to !== null) bank += ev.payload.amount;
+        if (ev.payload.from !== null && ev.payload.to === null) bank -= ev.payload.amount;
+      }
+      expect(sum(result.state) - sum(state), `money at seq ${e.seq}`).toBe(bank);
+    }
     for (const p of result.state.seats) expect(p.cash).toBeGreaterThanOrEqual(0);
     state = result.state;
   }
@@ -293,6 +304,7 @@ describe.each(['auction', 'debt', 'trade'] as const)('kill -9 during %s (#65)', 
       const answer = await act(ps[live.seat] as Player, live.intent);
       expect(answer.type).toBe('accepted');
       const n = answer.type === 'accepted' ? answer.seq : -1;
+      const liveId = answer.clientActionId;
       if (point === 'after persist') {
         await until(async () => ((await dbState(fx)).lastSeq >= n ? true : undefined), 'persisted');
       }
@@ -302,8 +314,14 @@ describe.each(['auction', 'debt', 'trade'] as const)('kill -9 during %s (#65)', 
       endpoint = await startServer();
       ps = await Promise.all(seats.map((s) => join(endpoint, fx, s)));
       const db = await dbState(fx);
-      if (point === 'after persist') expect(db.lastSeq).toBeGreaterThanOrEqual(n);
-      else expect(db.lastSeq).toBeGreaterThanOrEqual(n - 1);
+      // The DB holds a journal prefix: the live action at seq N, or (immediate kill only) lost with nothing after
+      // it. A room timer may have journaled a system action after N before the kill.
+      if (point === 'after persist' || db.lastSeq >= n) {
+        expect(db.lastSeq).toBeGreaterThanOrEqual(n);
+        expect(db.actionIdAt(n)).toBe(liveId);
+      } else {
+        expect(db.lastSeq).toBe(n - 1);
+      }
       expect(db.journalLen).toBe(db.lastSeq);
       for (const p of ps) {
         const st = await until(() => lastState(p), `state of seat ${p.seat}`);
@@ -314,4 +332,33 @@ describe.each(['auction', 'debt', 'trade'] as const)('kill -9 during %s (#65)', 
       await checkJournal(fx);
     },
   );
+});
+
+describe('trade TTL after a restart (#65)', () => {
+  it('an open offer keeps counting from the snapshot, not from its full TTL', async () => {
+    await h.db.execute(
+      `update matches set status = 'abandoned' where status in ('playing', 'paused')`,
+    );
+    const m = findScenario('trade');
+    const offer = Object.values(m.state.trades).find((o) => o.from === 0 && o.to === 1);
+    if (offer === undefined) throw new Error('no offer');
+    const leftMs = 2_000;
+    expect(offer.ttlMs).toBeGreaterThanOrEqual(10 * leftMs);
+    const fx = await writeFixture(h.db, MACHINE, m, { tradeLeftMs: leftMs });
+    const t0 = Date.now();
+    await startServer();
+    const expired = await until(
+      async () => {
+        const rec = await loadForRecovery(h.db, fx.matchId);
+        return rec?.journal.find(
+          (e) => e.action.type === 'SYS_TRADE_EXPIRE' && e.action.offerId === offer.id,
+        );
+      },
+      'offer expired',
+      offer.ttlMs * Number(TIME_SCALE) + 10_000,
+    );
+    expect(expired.seq).toBe(fx.state.seq + 1);
+    // Room time runs 1/TIME_SCALE faster: 2 s of TTL take 0.4 s; the full TTL would take ttl·scale.
+    expect(Date.now() - t0).toBeLessThan((offer.ttlMs * Number(TIME_SCALE)) / 2);
+  });
 });

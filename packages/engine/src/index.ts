@@ -9,7 +9,7 @@ export type * from './types/events.ts';
 export { PLAYER_ACTION_TYPES, SYSTEM_ACTION_TYPES } from './types/actions.ts';
 export { REJECT_CODES } from './types/result.ts';
 export { isBalance, isMoney } from './money.ts';
-export { reduce, reduceTraced, reject } from './reduce.ts';
+export { reduce, reject } from './reduce.ts';
 export {
   CORE_CONFIG_VERSION,
   createRulesetConfig,

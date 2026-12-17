@@ -153,8 +153,16 @@ export function findScenario(kind: Scenario): Match {
   throw new Error(`no seed reaches ${kind}`);
 }
 
-/** Writes the match as a live match of `machineId` with an expired lease. */
-export async function writeFixture(db: Db, machineId: string, m: Match): Promise<Fixture> {
+/**
+ * Writes the match as a live match of `machineId` with an expired lease. Open offers keep `tradeLeftMs` of their TTL
+ * in the room snapshot (default: their full TTL).
+ */
+export async function writeFixture(
+  db: Db,
+  machineId: string,
+  m: Match,
+  opts: { readonly tradeLeftMs?: number } = {},
+): Promise<Fixture> {
   const matchId = randomUUID();
   const tokens = Array.from({ length: SEATS }, () => randomBytes(32).toString('base64url'));
   await createMatch(db, {
@@ -180,7 +188,9 @@ export async function writeFixture(db: Db, machineId: string, m: Match): Promise
     room: roomSnapshot({
       clockMs: 0,
       auctionsSeen: 1,
-      trades: [],
+      trades: Object.values(m.state.trades).map(
+        (o) => [o.id, opts.tradeLeftMs ?? o.ttlMs] as const,
+      ),
       turnCharge: { turnId: -1, ms: 0 },
     }),
   });
