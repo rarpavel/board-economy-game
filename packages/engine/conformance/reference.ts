@@ -3,13 +3,18 @@
  *
  * `fromReference` is the one documented mapping from a reference state (golden `state`) to the engine's
  * `MatchState`. The reference does not know some engine fields (config, settings, room-owned values, transient
- * UI data), so both sides are compared through `comparable`, which keeps exactly the fields the reference has.
+ * UI data), so both sides are compared through `comparable`, which keeps the fields both have.
+ *
+ * Reference fields not compared: `bank` (the engine has no bank field; money conservation is an engine invariant
+ * test), `finished` and `limit` (duplicates of `status` and `config.limitMin`), auction `step` (always
+ * ceil(nominal / 20), derived from config).
  */
 import { createRulesetConfig } from '../src/config.ts';
 import type { Action } from '../src/types/actions.ts';
 import type {
   CellIndex,
   GlobalCardId,
+  GlobalModifier,
   RoleId,
   RulesetConfig,
   SeatId,
@@ -333,6 +338,23 @@ export function fromReference(s: RefState, config: RulesetConfig): Comparable {
   };
 }
 
+function lastingMod(card: RulesetConfig['deck'][number] | undefined, id: string): GlobalModifier {
+  if (card?.effect.type !== 'globalLasting')
+    throw new Error(`global event ${id} is not a lasting card`);
+  return card.effect.mod;
+}
+
+/** Seats that have not picked are absent on the reference side; drop null picks so both sides agree. */
+function normalizeRolePick(r: MatchState['rolePick']): MatchState['rolePick'] {
+  if (r === null) return null;
+  return {
+    offers: r.offers,
+    picks: Object.fromEntries(
+      Object.entries(r.picks).filter(([, v]) => v !== null && v !== undefined),
+    ),
+  };
+}
+
 /** The engine's state reduced to the same fields as `fromReference`. */
 export function comparable(state: MatchState): Comparable {
   const trades: Comparable['trades'] = {};
@@ -342,6 +364,7 @@ export function comparable(state: MatchState): Comparable {
     ...omit(state, ['config', 'settings', 'seats', 'turn', 'trades']),
     seats: state.seats.map((p) => omit(p, ['playerRef', 'zapasLeftMs'])),
     turn: state.turn === null ? null : omit(state.turn, ['lastRoll']),
+    rolePick: normalizeRolePick(state.rolePick),
     trades,
   };
 }

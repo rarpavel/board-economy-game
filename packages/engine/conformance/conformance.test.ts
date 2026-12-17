@@ -31,6 +31,8 @@ const FULL = process.env['GOLDEN_DIR'];
 const DIR = FULL ?? join(HERE, '..', '..', '..', 'golden');
 const KNOWN_FILE = join(HERE, 'known-failures.json');
 const UPDATE = process.env['CONFORMANCE_UPDATE'] === '1';
+if (UPDATE && FULL)
+  throw new Error('conformance:update rewrites the list for golden/ only; unset GOLDEN_DIR');
 
 interface Mismatch {
   journal: string;
