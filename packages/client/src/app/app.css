@@ -145,6 +145,11 @@ dialog::backdrop {
   font: var(--text-money);
   font-variant-numeric: tabular-nums;
 }
+.players .zapas {
+  font: var(--text-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+}
 .players .role {
   font: var(--text-label);
   color: var(--ink-muted);

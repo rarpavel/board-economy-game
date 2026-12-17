@@ -139,6 +139,18 @@ export const ServerMessage = z.discriminatedUnion('type', [
         }),
       )
       .max(2),
+    /**
+     * «Запас» = reserve + bank of every seat, ms (D179, D261, #66); everyone sees everyone's, spectators too (D172).
+     * Absent or empty in a match without timers.
+     */
+    zapas: z
+      .array(z.strictObject({ seat: SeatId, msLeft: NonNegInt }))
+      .max(MAX_ROOM_SEATS)
+      .optional(),
+    /** The turn budget once «Запас» is 0: 12 s, 24 s in the slow tempos, 12 s after the emergency limit (D219, D250). */
+    turnBudgetMs: NonNegInt.nullable().optional(),
+    /** What is left of the turn budget of the running turn; null while «Запас» lasts (D219, D253). */
+    turnBudgetMsLeft: NonNegInt.nullable().optional(),
   }),
   /**
    * A room decision the events alone don't show (texts-v1 §4.12, issue #174): the action journaled at `seq` was a
