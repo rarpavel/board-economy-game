@@ -191,6 +191,8 @@ export const uk = {
 
   // ux-spec-v2 §6.3–6.4: вибір ролі і контекстна кнопка ходу; «Кинути» = texts-v1 §4.2
   'ui.role.waiting': 'Чекаємо інших',
+  'ui.dice.sum': '{a} + {b} = {sum}',
+  'ui.dice.double': '{a} + {b} = {sum} · Дубль!',
   'ui.turn.roll': 'Кинути',
   'ui.turn.rollAgain': 'Кинути ще',
   'ui.turn.buy': 'Купити за {amount}',
