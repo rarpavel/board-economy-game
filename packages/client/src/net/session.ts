@@ -29,6 +29,8 @@ export interface RoomSession {
   readonly rematch: Msg<'rematch'> | null;
   /** C14 / D243: the other human left early; the card «Грати далі» shows until the player closes it. */
   readonly playOn: Msg<'playOnOffer'> | null;
+  /** The waiting room had a newcomer (D132): the role pick marks the «Проста» roles (Р6-К7). Not known after a rejoin. */
+  readonly newcomerRoom: boolean;
 }
 
 export function emptySession(matchId: string): RoomSession {
@@ -47,6 +49,7 @@ export function emptySession(matchId: string): RoomSession {
     stillThere: false,
     rematch: null,
     playOn: null,
+    newcomerRoom: false,
   };
 }
 
@@ -56,7 +59,12 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
     case 'joined':
       return msg.matchId === s.matchId ? { ...s, slot: msg.slot } : s;
     case 'lobby':
-      return { ...s, slot: msg.you, lobby: msg };
+      return {
+        ...s,
+        slot: msg.you,
+        lobby: msg,
+        newcomerRoom: msg.members.some((m) => m.newcomer === true),
+      };
     case 'welcome':
       // A new welcome (rejoin) starts from the room's current picture; a pause is sent again if it still holds.
       return msg.matchId === s.matchId
