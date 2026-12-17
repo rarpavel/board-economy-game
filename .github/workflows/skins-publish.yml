@@ -1,0 +1,46 @@
+name: Skins publish
+# Builds, signs and uploads skin packs to R2 (#77, scripts/publish-skins.sh).
+# Pull requests run a DRY_RUN (throwaway key, no secrets). auto-merge.yml starts the live run after each merge:
+# a merge made with GITHUB_TOKEN does not emit a `push` run.
+on:
+  pull_request:
+    paths:
+      - 'packages/skins/**'
+      - 'scripts/publish-skins.sh'
+      - '.github/workflows/skins-publish.yml'
+  workflow_dispatch:
+concurrency:
+  group: skins-publish-${{ github.ref }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Dry run
+        if: github.event_name == 'pull_request'
+        run: DRY_RUN=1 bash scripts/publish-skins.sh
+      - name: Publish to R2
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          SKIN_SIGNING_KEY: ${{ secrets.SKIN_SIGNING_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          # Until the Cloudflare account (#71/#72) and the signing key exist, build and verify only.
+          if [ -z "$SKIN_SIGNING_KEY" ] || [ -z "$R2_ACCOUNT_ID" ]; then
+            echo "::notice::Skin publish secrets are not set; running a dry run instead"
+            DRY_RUN=1 bash scripts/publish-skins.sh
+            exit 0
+          fi
+          bash scripts/publish-skins.sh

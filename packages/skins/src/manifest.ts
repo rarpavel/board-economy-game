@@ -114,6 +114,27 @@ const LocaleTable = z.record(z.string(), Text).superRefine((table, ctx) => {
   }
 });
 
+const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
+/** A path under `dist/<skinId>/<version>/`, with the content hash in the name. */
+const OutputPath = z
+  .string()
+  .regex(/^[a-z0-9][a-z0-9/_.-]*\.(webp|svg|json)$/)
+  .refine((s) => !s.includes('..') && !s.includes('//'), 'output path: no .. or empty segments');
+const Frame = z.strictObject({
+  x: z.int().nonnegative(),
+  y: z.int().nonnegative(),
+  w: z.int().positive(),
+  h: z.int().positive(),
+});
+const BuildOutput = z.strictObject({
+  /** Every output file but manifest.json: SHA-256 and size (D92). */
+  files: z.record(OutputPath, z.strictObject({ sha256: Sha256, bytes: z.int().nonnegative() })),
+  /** Asset id → output file; atlas members also name their sheet JSON and frame. */
+  assets: z.record(
+    AssetId,
+    z.strictObject({ file: OutputPath, sheet: OutputPath.optional(), frame: Frame.optional() }),
+  ),
+});
 export const SkinManifest = z
   .strictObject({
     id: z.string().regex(/^[a-z][a-z0-9-]{1,31}$/),
@@ -139,8 +160,15 @@ export const SkinManifest = z
     ),
     /** T1: the Ukrainian skin has none (a coin mark only). */
     currency: z.strictObject({ name: Text, symbol: z.string().min(1).max(4) }).optional(),
+    /** Written by the build (#77 decision 4): hashed output files and where each asset ended up. */
+    output: BuildOutput.optional(),
     /** D92: written by the build (#77 decision 6); absent in the source pack. */
-    integrity: z.strictObject({ sha256: z.string(), signature: z.string() }).optional(),
+    integrity: z
+      .strictObject({
+        sha256: Sha256,
+        signature: z.string().min(1),
+      })
+      .optional(),
     legal: z.strictObject({
       /** Origin per asset (human edit log for AI art). */
       sources: z.array(z.string().min(1)),
