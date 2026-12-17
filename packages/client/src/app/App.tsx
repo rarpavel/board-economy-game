@@ -26,6 +26,7 @@ import {
   type RoomSession,
 } from '../net/session.ts';
 import { Home } from '../screens/Home.tsx';
+import type { SoloOptions } from '../screens/playChoice.ts';
 import { WaitingRoom } from '../screens/WaitingRoom.tsx';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
@@ -70,6 +71,8 @@ export function App() {
   /** Messages that arrive before the connection resolves (Colyseus sends `joined` during the join). */
   const early = useRef<ServerMessage[]>([]);
   const inRoom = useRef(false);
+  /** Options of a «Проти ботів» start, waiting for the solo room's lobby (#93). */
+  const pendingSolo = useRef<SoloOptions | null>(null);
   /** StrictMode runs the first-load effect twice in dev; a second rejoin would replace the first socket. */
   const started = useRef(false);
   /** Listeners of `events` messages (the match screen's event queue). */
@@ -212,6 +215,21 @@ export function App() {
     return () => document.removeEventListener('visibilitychange', report);
   }, [welcome]);
 
+  // #93 «Проти ботів»: once the solo room's lobby arrives, the host sends the chosen options and starts at once.
+  const soloLobby = view.kind === 'room' ? view.session.lobby : null;
+  useEffect(() => {
+    const options = pendingSolo.current;
+    if (options === null || soloLobby === null || soloLobby.host !== soloLobby.you) return;
+    pendingSolo.current = null;
+    if (options.noTimers || options.calmPace) {
+      conn.current?.sendHost({
+        type: 'settings',
+        settings: { noTimers: options.noTimers, calmPace: options.calmPace },
+      });
+    }
+    conn.current?.sendHost({ type: 'start' });
+  }, [soloLobby]);
+
   if (view.kind === 'home') {
     return (
       <Home
@@ -224,6 +242,14 @@ export function App() {
             ),
           )
         }
+        onSolo={(seats, options) => {
+          pendingSolo.current = options;
+          void enter(() =>
+            withGuest(ENDPOINT, TOKENS, (token) =>
+              RoomConnection.create(ENDPOINT, seats, null, sessionStorage, stable, token),
+            ),
+          );
+        }}
         onJoin={(code) =>
           void enter(() =>
             withGuest(ENDPOINT, TOKENS, (token) =>

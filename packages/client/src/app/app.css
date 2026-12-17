@@ -667,3 +667,19 @@ dialog::backdrop {
   margin: 0;
   align-self: flex-start;
 }
+
+/* #93 hub (M01, M02): brand mark, then the two ways to play as cards. */
+.home .wordmark {
+  margin: 0;
+  font: 700 32px/1 var(--font-display);
+  color: var(--ink);
+}
+.play-option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.play-option h2,
+.play-option .meta {
+  margin: 0;
+}

@@ -1,4 +1,9 @@
-/** Grey hub: «З друзями» = create a room or enter a code (ux-spec-v2 §3), and why the last room ended. */
+/**
+ * Hub with the «Грати» sheet (#93, mockups M01, M02): the brand mark, then «Як граємо?» with «Проти ботів» first
+ * (a solo room started at once, decision 2) and «З друзями» (create a room or enter a code). The last choice is
+ * remembered and marked. The sheet is open on the hub, so both ways to play are one tap away; why the last room
+ * ended shows on top.
+ */
 import { useState, type FormEvent } from 'react';
 import {
   defaultLimitMin,
@@ -13,6 +18,19 @@ import type { MessageKey } from '../i18n/i18n.ts';
 import type { RoomEnd } from '../net/connection.ts';
 import { normaliseCode } from '../net/connection.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { Badge, ContextButton } from '../ui/index.ts';
+import {
+  DEFAULT_BOTS,
+  loadPlayChoice,
+  MAX_BOTS,
+  MIN_BOTS,
+  savePlayChoice,
+  type PlayChoice,
+  type SoloOptions,
+} from './playChoice.ts';
+
+/** The game's name is the brand mark (no logo asset yet); it is not translated. */
+const BRAND = 'Rollisle';
 
 const NOTICE: Record<RoomEnd, MessageKey> = {
   kicked: 'ui.room.kicked',
@@ -33,10 +51,20 @@ export interface HomeProps {
   /** `limitMin` is null while the host keeps the room default (D122). */
   readonly onCreate: (seats: number, limitMin: number | null) => void;
   readonly onJoin: (code: string) => void;
+  /** «Проти ботів»: a room of `seats` with this player alone, started at once with these options. */
+  readonly onSolo?: (seats: number, options: SoloOptions) => void;
 }
 
-export function Home({ notice, busy, onCreate, onJoin }: HomeProps) {
+export function Home({ notice, busy, onCreate, onJoin, onSolo }: HomeProps) {
   const { t } = useI18n();
+  const [last, setLast] = useState<PlayChoice | null>(() => loadPlayChoice(localStorage));
+  const choose = (c: PlayChoice): void => {
+    savePlayChoice(localStorage, c);
+    setLast(c);
+  };
+  const [bots, setBots] = useState(DEFAULT_BOTS);
+  const [noTimers, setNoTimers] = useState(false);
+  const [calmPace, setCalmPace] = useState(false);
   const [seats, setSeats] = useState(4);
   const [limit, setLimit] = useState<number | null>(null);
   const shownLimit = limit ?? defaultLimitMin(seats);
@@ -47,17 +75,88 @@ export function Home({ notice, busy, onCreate, onJoin }: HomeProps) {
 
   const submit = (e: FormEvent): void => {
     e.preventDefault();
-    if (valid !== null && !busy) onJoin(valid);
+    if (valid === null || busy) return;
+    choose('friends');
+    onJoin(valid);
   };
 
   return (
     <main className="screen home">
-      <h1>{t('ui.hub.withFriends')}</h1>
+      <p className="wordmark" aria-hidden="true">
+        {BRAND}
+      </p>
       {notice !== null && (
         <p role="alert" className="notice" data-testid="notice">
           {t(NOTICE[notice])}
         </p>
       )}
+      <h1>{t('ui.hub.howPlay')}</h1>
+
+      {onSolo !== undefined && (
+        <section aria-labelledby="bots-h" className="rl-card play-option" data-testid="play-bots">
+          <h2 id="bots-h">
+            {t('ui.hub.vsBots')} {last === 'bots' && <Badge>{t('ui.hub.lastChoice')}</Badge>}
+          </h2>
+          <p className="meta">{t('ui.hub.vsBotsDesc')}</p>
+          <div className="stepper" role="group" aria-label={t('ui.hub.bots')}>
+            <span>{t('ui.hub.bots')}</span>
+            <button
+              type="button"
+              aria-label={`${t('ui.hub.bots')} −`}
+              aria-disabled={bots <= MIN_BOTS}
+              onClick={() => setBots((n) => Math.max(MIN_BOTS, n - 1))}
+            >
+              −
+            </button>
+            <output aria-live="polite" data-testid="bots">
+              {bots}
+            </output>
+            <button
+              type="button"
+              aria-label={`${t('ui.hub.bots')} +`}
+              aria-disabled={bots >= MAX_BOTS}
+              onClick={() => setBots((n) => Math.min(MAX_BOTS, n + 1))}
+            >
+              +
+            </button>
+          </div>
+          <label className="tempo">
+            <input
+              type="checkbox"
+              data-testid="solo-notimers"
+              checked={noTimers}
+              onChange={(e) => setNoTimers(e.target.checked)}
+            />
+            <span>{t('ui.tempo.notimers.desc')}</span>
+          </label>
+          <label className="tempo">
+            <input
+              type="checkbox"
+              data-testid="solo-calm"
+              checked={calmPace}
+              disabled={noTimers}
+              onChange={(e) => setCalmPace(e.target.checked)}
+            />
+            <span>{t('ui.tempo.calm.name')}</span>
+          </label>
+          <ContextButton
+            disabled={busy}
+            onClick={() => {
+              choose('bots');
+              onSolo(bots + 1, { noTimers, calmPace: calmPace && !noTimers });
+            }}
+          >
+            {t('ui.hub.startBots')}
+          </ContextButton>
+        </section>
+      )}
+
+      <section aria-labelledby="friends-h" className="rl-card play-option">
+        <h2 id="friends-h">
+          {t('ui.hub.withFriends')} {last === 'friends' && <Badge>{t('ui.hub.lastChoice')}</Badge>}
+        </h2>
+        <p className="meta">{t('ui.hub.withFriendsDesc')}</p>
+      </section>
 
       <section aria-labelledby="create-h">
         <h2 id="create-h">{t('ui.hub.createRoom')}</h2>
@@ -110,7 +209,10 @@ export function Home({ notice, busy, onCreate, onJoin }: HomeProps) {
           type="button"
           className="primary"
           disabled={busy}
-          onClick={() => onCreate(seats, limit)}
+          onClick={() => {
+            choose('friends');
+            onCreate(seats, limit);
+          }}
         >
           {notice === 'expired' ? t('ui.room.createNew') : t('ui.hub.createRoom')}
         </button>
@@ -133,6 +235,7 @@ export function Home({ notice, busy, onCreate, onJoin }: HomeProps) {
           </button>
         </form>
       </section>
+      <p className="note">{t('ui.hub.quickLater')}</p>
     </main>
   );
 }
