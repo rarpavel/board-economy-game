@@ -1,6 +1,7 @@
 /** Substitute, disconnect budget and «Я тут» in a live room (#67), over a real Colyseus server. */
 import { matchMaker, type Server } from '@colyseus/core';
 import { Client, type Room } from '@colyseus/sdk';
+import type { MatchState } from '@rollisle/engine';
 import { PROTOCOL_VERSION, ServerMessage } from '@rollisle/protocol';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { MatchRoom } from './match-room.ts';
@@ -94,6 +95,7 @@ function seatOf(
 async function startTwoHumans(): Promise<{
   a: Player;
   b: Player;
+  seatA: number;
   seatB: number;
   tokenB: string;
   matchId: string;
@@ -109,8 +111,16 @@ async function startTwoHumans(): Promise<{
   await until(() => (last(a, 'lobby')?.members.length === 2 ? true : undefined), 'lobby of 2');
   a.room.send('host', { type: 'start' });
   const wb = await until(() => last(b, 'welcome'), 'welcome B');
-  if (wb.seat === null) throw new Error('no seat');
-  return { a, b, seatB: wb.seat, tokenB: joined.seatToken, matchId: joined.matchId };
+  const wa = await until(() => last(a, 'welcome'), 'welcome A');
+  if (wb.seat === null || wa.seat === null) throw new Error('no seat');
+  return {
+    a,
+    b,
+    seatA: wa.seat,
+    seatB: wb.seat,
+    tokenB: joined.seatToken,
+    matchId: joined.matchId,
+  };
 }
 
 describe('substitute in the room (#67)', () => {
@@ -169,5 +179,74 @@ describe('substitute in the room (#67)', () => {
     await until(() => (room.match?.state.status === 'finished' ? true : undefined), 'finished');
     const j = (room.match as unknown as { journal: { action: { type: string } }[] }).journal;
     expect(j.some((e) => e.action.type === 'SYS_NO_HUMANS')).toBe(true);
+  });
+
+  /** Room internals a test may read (no protocol message tells the frozen «Запас» at an arbitrary moment). */
+  interface Internals {
+    match: { state: MatchState; journal: { action: { type: string } }[] } | null;
+    timers: {
+      sync(s: MatchState, now: number): void;
+      zapasLeft(): { seat: number; msLeft: number }[];
+    };
+  }
+  const internals = (id: string): Internals =>
+    matchMaker.getLocalRoomById(id) as unknown as Internals;
+
+  it("while the budget lasts a dropped turn seat's «Запас» does not burn (D177)", async () => {
+    const { a, b, seatA, seatB, matchId } = await startTwoHumans();
+    const room = internals(matchId);
+    shift(matchId, 11_000); // roles by the timer
+    const turn = await until(
+      () => (room.match?.state.status === 'playing' ? room.match.state.turn : undefined),
+      'first turn',
+    );
+    const dropper = turn?.seat === seatA ? a : b;
+    const seat = turn?.seat === seatA ? seatA : seatB;
+    const zapas = (): number | undefined => {
+      const m = room.match;
+      if (m === null) return undefined;
+      room.timers.sync(m.state, MatchRoom.now());
+      return room.timers.zapasLeft().find((z) => z.seat === seat)?.msLeft;
+    };
+    const before = zapas();
+    await dropper.room.leave();
+    const other = dropper === a ? b : a;
+    await until(() => (seatOf(other, seat)?.connected === false ? true : undefined), 'dropped');
+    shift(matchId, 25_000); // past the free 12 s: «Запас» would burn 13 s
+    await new Promise((r) => setTimeout(r, 100));
+    expect(room.match?.state.turn?.seat).toBe(seat);
+    expect(zapas()).toBe(before);
+    await other.room.leave();
+  });
+
+  it('two idle turns → substitute; «Я тут» hands the seat back', async () => {
+    const { a, b, seatB, matchId } = await startTwoHumans();
+    // Nobody acts: turns run out by the timers until B's seat is taken for idling.
+    for (let i = 0; i < 80 && seatOf(a, seatB)?.control !== 'substitute'; i++) {
+      shift(matchId, 30_000);
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    expect(seatOf(a, seatB)).toEqual({ seat: seatB, control: 'substitute', connected: true });
+    b.room.send('seat', { type: 'imBack' });
+    await until(() => (seatOf(a, seatB)?.control === 'human' ? true : undefined), 'B back');
+    await a.room.leave();
+    await b.room.leave();
+  });
+
+  it('a solo match does not end when its player drops (Пауза в соло is #68)', async () => {
+    const a = track(
+      await new Client(ENDPOINT).create(MATCH_ROOM, {
+        protocolVersion: PROTOCOL_VERSION,
+        seats: 2,
+      }),
+    );
+    const matchId = (await until(() => last(a, 'joined'), 'joined')).matchId;
+    a.room.send('host', { type: 'start' });
+    await until(() => last(a, 'presence'), 'presence');
+    await a.room.leave();
+    const room = internals(matchId);
+    shift(matchId, 3 * 60_000);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(room.match?.journal.some((e) => e.action.type === 'SYS_NO_HUMANS')).toBe(false);
   });
 });

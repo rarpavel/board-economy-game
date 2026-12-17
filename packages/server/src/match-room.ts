@@ -61,7 +61,7 @@ import {
   createBot,
   RoomBots,
   roomBotLevel,
-  type RoomBotMove,
+  type BotMove,
 } from './room-bots.ts';
 import { SeatPresence } from './substitutes.ts';
 import { TokenBucket } from './rate-limit.ts';
@@ -473,29 +473,36 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   /** #67: «Я тут» hands the seat back from the substitute at once; the next decision waits for the player. */
   private onSeat(client: Client, raw: unknown): void {
-    const slot = this.slotBySession.get(client.sessionId);
-    const parsed = SeatCommand.safeParse(raw);
-    if (slot === undefined || !parsed.success) {
-      send(client, { type: 'rejected', clientActionId: null, code: 'INVALID_MESSAGE' });
-      return;
+    const reject = (code: RejectionCode): void =>
+      send(client, { type: 'rejected', clientActionId: null, code });
+    try {
+      const slot = this.slotBySession.get(client.sessionId);
+      // Spectators and unbound sockets hold no seat; a bucket per session only keeps them from flooding rejections.
+      const key = slot === undefined ? null : slot;
+      let bucket =
+        key === null ? this.spectatorBuckets.get(client.sessionId) : this.buckets.get(key);
+      if (bucket === undefined) {
+        bucket = new TokenBucket(MatchRoom.now());
+        if (key === null) this.spectatorBuckets.set(client.sessionId, bucket);
+        else this.buckets.set(key, bucket);
+      }
+      if (!bucket.take(MatchRoom.now())) return key === null ? undefined : reject('RATE_LIMITED');
+      if (jsonBytes(raw) > MAX_FRAME_BYTES) return reject('FRAME_TOO_LARGE');
+      const parsed = SeatCommand.safeParse(raw);
+      if (!parsed.success) return reject('INVALID_MESSAGE');
+      if (slot === undefined || this.spectators.has(client.sessionId))
+        return reject('NOT_YOUR_SEAT');
+      const seat = this.lobby.seatOf(slot);
+      if (this.match === null || this.seatPresence === null || seat === null)
+        return reject('WRONG_PHASE');
+      if (this.writer?.paused === true || this.shuttingDown) return reject('STORAGE_PAUSED');
+      if (this.seatPresence.control(seat) !== 'substitute') return;
+      this.seatPresence.playerBack(seat);
+      this.presenceChanged();
+    } catch (e) {
+      console.error('seat handler failed', e);
+      reject('INTERNAL_ERROR');
     }
-    let bucket = this.buckets.get(slot);
-    if (bucket === undefined) {
-      bucket = new TokenBucket(MatchRoom.now());
-      this.buckets.set(slot, bucket);
-    }
-    if (!bucket.take(MatchRoom.now())) {
-      send(client, { type: 'rejected', clientActionId: null, code: 'RATE_LIMITED' });
-      return;
-    }
-    const seat = this.lobby.seatOf(slot);
-    if (this.match === null || this.seatPresence === null || seat === null) {
-      send(client, { type: 'rejected', clientActionId: null, code: 'WRONG_PHASE' });
-      return;
-    }
-    if (this.seatPresence.control(seat) !== 'substitute') return;
-    this.seatPresence.playerBack(seat);
-    this.presenceChanged();
   }
 
   /** The substitute of a human seat now, restricted while its disconnect budget lasts (#67); null = the player. */
@@ -585,11 +592,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       // Synced: afterChange must not add their animation window again.
       fresh = [];
       if (now < this.timersRetryAt) break;
-      // #67: budgets spent and drops of 30 s change who plays and which timers stand.
-      if (presence !== null && presence.tick(now).length > 0) {
-        presenceMoved = true;
+      // #67: budgets spent and drops of 30 s change who plays and which timers stand. Refrozen on every pass: a
+      // budget may also run out inside an `observe` or a reconnect.
+      if (presence !== null) {
+        presenceMoved = presence.tick(now).length > 0 || presenceMoved;
         this.refreeze();
-        timers.sync(match.state, now);
         bots.sync(match.state, now, timers.animationEndsAt);
       }
       // D157, D223: no active human left, or all humans of a multi-human room gone for 2 min.
@@ -611,8 +618,26 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       } else {
         const move = bots.next(match.state, now, cryptoRng);
         if (move === null) break;
-        // A rejected move is logged; that decision waits its delay again (then the safe default, BOT_MAX_REPEAT).
-        if (!this.botAct(match, move)) continue;
+        if ('debtDefault' in move) {
+          // #67: the full substitute cannot pay; the debt default at once, told like a timed-out debt.
+          const before = match.state;
+          const d = {
+            type: 'SYS_TIMEOUT',
+            scope: 'debt',
+            turnId: before.turn?.turnId ?? -1,
+          } as const;
+          const r = match.applySystem(d);
+          if (!r.ok) {
+            console.error(`debt default of seat ${move.seat} rejected: ${r.code}`);
+            this.timersRetryAt = now + 1000;
+            break;
+          }
+          const n = timeoutNotice(before, d, match.state.seq);
+          if (n !== null) notices.push(n);
+        } else if (!this.botAct(match, move)) {
+          // A rejected move is logged; that decision waits its delay again (then the safe default, BOT_MAX_REPEAT).
+          continue;
+        }
       }
       this.roomSteps();
       presence?.observe(match.state, now);
@@ -629,20 +654,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
   }
 
-  /**
-   * A bot's intent through the same pipeline as a client's: envelope schema, then `Match.submit`. A substitute that
-   * cannot pay a debt asks for the room's debt default at once (#67 rule 3, auto-liquidation).
-   */
-  private botAct(match: Match, move: RoomBotMove): boolean {
-    if ('debtDefault' in move) {
-      const r = match.applySystem({
-        type: 'SYS_TIMEOUT',
-        scope: 'debt',
-        turnId: match.state.turn?.turnId ?? -1,
-      });
-      if (!r.ok) console.error(`debt default of seat ${move.seat} rejected: ${r.code}`);
-      return r.ok;
-    }
+  /** A bot's intent through the same pipeline as a client's: envelope schema, then `Match.submit`. */
+  private botAct(match: Match, move: BotMove): boolean {
     const env = ActionEnvelope.safeParse({
       clientActionId: randomUUID(),
       seatId: move.seat,
@@ -675,6 +688,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       MatchRoom.now(),
       unsynced.flatMap((b) => b.events),
     );
+    this.refreeze();
     this.bots?.sync(match.state, MatchRoom.now(), timers.animationEndsAt);
     this.persist();
     this.scheduleWake();
@@ -850,6 +864,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       .filter((x) => !botSeatList.includes(x));
     const level = roomBotLevel(humans.map(() => null));
     this.seatPresence = new SeatPresence(humans, MatchRoom.now());
+    // A member still in its reconnection window at the start is disconnected from the first second.
+    table.participants.forEach((x, seat) => {
+      if (x.kind === 'human' && this.lobby.member(x.slot)?.connected === false)
+        this.seatPresence?.setConnected(seat as SeatId, false, MatchRoom.now());
+    });
     this.bots = new RoomBots(
       new Map(botSeatList.map((x) => [x, createBot(level)])),
       humans,

@@ -199,3 +199,30 @@ describe('SeatPresence: no humans left (#67 rule 5, D157, D223)', () => {
     expect(p.noHumansDue(T0 + ALL_GONE_MS)).toBe(true);
   });
 });
+
+describe('SeatPresence: restore (#67 Risks)', () => {
+  it('a seat taken for a drop waits the 30 s again; an idle seat stays substituted', () => {
+    const p = new SeatPresence([0, 1], T0, [
+      {
+        seat: 0,
+        budgetMs: 0,
+        idleTurns: 0,
+        turnsTotal: 0,
+        turnsSubstituted: 0,
+        substituted: 'disconnect',
+      },
+      {
+        seat: 1,
+        budgetMs: 0,
+        idleTurns: 2,
+        turnsTotal: 0,
+        turnsSubstituted: 0,
+        substituted: 'inactive',
+      },
+    ]);
+    expect(p.control(0)).toBe('human');
+    expect(p.control(1)).toBe('substitute');
+    p.tick(T0 + SUBSTITUTE_AFTER_MS);
+    expect(p.control(0)).toBe('substitute');
+  });
+});

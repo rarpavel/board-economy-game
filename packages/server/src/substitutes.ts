@@ -79,7 +79,8 @@ export class SeatPresence {
         connected: restored === null,
         downSince: restored === null ? null : now,
         budgetMs: r?.budgetMs ?? 0,
-        substituted: r?.substituted ?? null,
+        // After a restore everyone is disconnected: a seat taken for a drop waits the 30 s again (spec 67 Risks).
+        substituted: r?.substituted === 'inactive' ? 'inactive' : null,
         idleTurns: r?.idleTurns ?? 0,
         turnsTotal: r?.turnsTotal ?? 0,
         turnsSubstituted: r?.turnsSubstituted ?? 0,
