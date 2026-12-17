@@ -83,6 +83,8 @@ export type CardEffect =
   /** #13: move by spare.dice of the current action (D141, D230), no double. */
   | { readonly type: 'extraDie' }
   | { readonly type: 'jailPass' }
+  /** #2 option "draw one more card"; not listed in §1.2, needed by §4.7. The drawn card goes first, #2 to the discard. */
+  | { readonly type: 'drawAnother' }
   /** #7 "Torhy na ploshchi" (Р5-К1, D101): bonus = floor(bonusBp × min(bid, nominal)), maxBid = floor(maxBidBp × nominal). */
   | {
       readonly type: 'auctionOwnWithBonus';
