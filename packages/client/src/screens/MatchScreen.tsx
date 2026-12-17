@@ -20,6 +20,7 @@ import { Results } from '../match/Results.tsx';
 import { ManagePanel } from '../match/ManagePanel.tsx';
 import { TradePanel } from '../match/TradePanel.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
+import { cardOptionLabel, noticeText, rejectionText } from '../match/toasts.ts';
 import type { RoomSession } from '../net/session.ts';
 
 /** Feed of `events` messages from the room connection. */
@@ -157,6 +158,55 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
     const id = window.setTimeout(() => setDrawn(null), CARD_MS);
     return () => window.clearTimeout(id);
   }, [drawn]);
+
+  // §4.12 and §4.14 toasts (issue 174). What a notice needs from before it: whether this seat picked a role, and the
+  // option the room chose on a card timeout (the step's CARD_RESOLVED arrives just before the notice).
+  const pickedRole = useRef(false);
+  if (state?.status === 'rolePick' && seatRef.current !== null) {
+    const pick = state.rolePick?.picks[seatRef.current as 0 | 1 | 2 | 3 | 4];
+    pickedRole.current = pick !== undefined && pick !== null;
+  }
+  const chosen = useRef<{ readonly seq: number; readonly label: string } | null>(null);
+  useEffect(() => {
+    if (config === null) return;
+    return feed((seq, events) => {
+      for (const e of events) {
+        const p = e.payload;
+        if (e.type !== 'CARD_RESOLVED' || p === undefined || p['seat'] !== seatRef.current)
+          continue;
+        const option = p['option'];
+        const card = p['card'];
+        if ((option !== 0 && option !== 1) || typeof card !== 'string') continue;
+        const { t: tr, locale: loc } = text.current;
+        const round = latest.current?.round ?? 1;
+        const label = cardOptionLabel(tr, loc, config, round, card, option);
+        chosen.current = label === null ? null : { seq, label };
+      }
+    });
+  }, [config, feed]);
+  // Only messages that come while this screen is up: one held from before (the lobby) is not shown again.
+  const seenNotice = useRef(session.lastNotice);
+  useEffect(() => {
+    const n = session.lastNotice;
+    if (n === null || n === seenNotice.current || state === null) return;
+    seenNotice.current = n;
+    const option = chosen.current?.seq === n.seq ? chosen.current.label : null;
+    const line = noticeText(text.current.t, n.notice, {
+      me: seatRef.current,
+      state,
+      pickedRole: pickedRole.current,
+      cardOption: option,
+    });
+    if (line !== null) setToast(line);
+  }, [session.lastNotice, state]);
+  const seenRejection = useRef(session.lastRejection);
+  useEffect(() => {
+    const r = session.lastRejection;
+    if (r === null || r === seenRejection.current) return;
+    seenRejection.current = r;
+    const line = rejectionText(text.current.t, r.code);
+    if (line !== null) setToast(line);
+  }, [session.lastRejection]);
 
   useEffect(() => {
     if (toast === null) return;

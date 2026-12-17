@@ -34,13 +34,13 @@ export interface DrawnCard {
 }
 
 /** Catalogue key of a card string (`card.N.title|text|opt1|opt2`). */
-function cardKey(id: string, part: 'title' | 'text' | 'opt1' | 'opt2'): MessageKey {
+export function cardKey(id: string, part: 'title' | 'text' | 'opt1' | 'opt2'): MessageKey {
   const key = `card.${id}.${part}`;
   if (!(key in uk)) throw new Error(`no copy for ${key}`);
   return key as MessageKey;
 }
 
-function cellName(t: Translate, cell: number): string {
+export function cellName(t: Translate, cell: number): string {
   return cell === 0 ? t('term.start') : String(cell);
 }
 

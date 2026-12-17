@@ -1,0 +1,141 @@
+/**
+ * Toasts for room notices (texts-v1 §4.12) and rejected actions (texts-v1 §4.14), issue 174. Pure: the screen passes
+ * the translator, the state at the notice and what it remembers (the card option the room chose, whether this seat
+ * picked a role), so every row is unit-tested.
+ */
+import type { RejectionCode, ServerMessage } from '@rollisle/protocol';
+import { playerOfSeat, type Config, type State } from '../board/model.ts';
+import { formatAmount, type Locale, type MessageKey, type Translate } from '../i18n/i18n.ts';
+import { cardKey, cellName } from './CardPanel.tsx';
+import { cardDef, optionValues } from './cards.ts';
+
+type Notice = Extract<ServerMessage, { type: 'notice' }>['notice'];
+
+/**
+ * Key of the toast for each rejection code; null where the screen already says it in place (a late bid has
+ * «Ставка не встигла» on the auction card, §6.5).
+ */
+export const REJECTION_TOASTS: Readonly<Record<RejectionCode, MessageKey | null>> = {
+  NOT_YOUR_TURN: 'ui.reject.notYourTurn',
+  WRONG_PHASE: 'ui.reject.wrongPhase',
+  BLOCKED_BY_INTERRUPT: 'ui.reject.interrupt',
+  INSUFFICIENT_CASH: 'ui.reject.noCash',
+  NOT_OWNER: 'ui.reject.notOwner',
+  GROUP_INCOMPLETE: 'ui.reject.groupIncomplete',
+  GROUP_HAS_MORTGAGE: 'ui.reject.groupMortgage',
+  MAX_LEVEL: 'ui.reject.maxLevel',
+  LEVEL_COOLDOWN: 'ui.reject.levelCooldown',
+  HAS_UPGRADES: 'ui.reject.hasLevels',
+  NOT_MORTGAGED: 'ui.reject.notMortgaged',
+  ALREADY_MORTGAGED: 'ui.reject.mortgaged',
+  BID_TOO_LOW: null,
+  STALE_HIGH: null,
+  ALREADY_HIGH_BIDDER: 'ui.reject.topBid',
+  PASSED: 'ui.reject.passed',
+  NOT_ELIGIBLE: 'ui.reject.notEligible',
+  BID_ABOVE_CAP: 'ui.reject.aboveCap',
+  TRADE_LAST_ROUND: 'ui.reject.tradeLastRound',
+  TRADE_REVERSE_BLOCKED: 'ui.reject.tradeReverse',
+  TRADE_LIMIT: 'ui.reject.tradeLimit',
+  TRADE_COOLDOWN: 'ui.reject.tradeCooldown',
+  TRADE_STALE: 'ui.reject.tradeStale',
+  TRADE_UNFAIR: 'ui.reject.tradeUnfair',
+  TRADE_ITEM_UNAVAILABLE: 'ui.reject.tradeItem',
+  TRADE_GROUP_UPGRADED: 'ui.reject.tradeLevels',
+  JAIL_PASS_LIMIT: 'ui.reject.passLimit',
+  DEBT_NOT_COVERED: 'ui.reject.debtOpen',
+  BANKRUPTCY_NOT_ALLOWED: 'ui.reject.noBankruptcy',
+  DEBT_ACTION_NOT_ALLOWED: 'ui.reject.debtAction',
+  DEBTOR_CASH_DECREASE: 'ui.reject.debtCash',
+  CASH_RESERVE_10PCT: 'ui.reject.reserve',
+  OFFER_CHANGED: 'ui.reject.offerChanged',
+  CHOICE_DISABLED: 'ui.reject.choiceOff',
+  ROLE_TAKEN: 'ui.reject.roleTaken',
+  ROLE_NOT_OFFERED: 'ui.reject.roleNotOffered',
+  MATCH_FINISHED: 'ui.reject.finished',
+  INVALID_MESSAGE: 'ui.reject.generic',
+  FRAME_TOO_LARGE: 'ui.reject.generic',
+  RATE_LIMITED: 'ui.reject.rateLimited',
+  NOT_YOUR_SEAT: 'ui.reject.generic',
+  INTERNAL_ERROR: 'ui.reject.serverError',
+  NOT_HOST: 'ui.reject.notHost',
+};
+
+export function rejectionText(t: Translate, code: RejectionCode): string | null {
+  const key = REJECTION_TOASTS[code];
+  return key === null ? null : t(key, { 'term.pass': t('term.pass') });
+}
+
+/** Label of a card option the room chose (`card.N.opt1|2` with its amount and cell). */
+export function cardOptionLabel(
+  t: Translate,
+  locale: Locale,
+  config: Config,
+  round: number,
+  card: string,
+  option: 0 | 1,
+): string | null {
+  const def = cardDef(config, card);
+  if (def === null || def.effect.type !== 'choice') return null;
+  const effect = def.effect.options[option];
+  const v = optionValues(effect, round);
+  return t(cardKey(card, option === 0 ? 'opt1' : 'opt2'), {
+    amount: v.amount === undefined ? '' : formatAmount(locale, v.amount),
+    cell: v.cell === undefined ? '' : cellName(t, v.cell),
+    'term.pass': t('term.pass'),
+  });
+}
+
+export interface NoticeContext {
+  /** This client's seat; null for a spectator. */
+  readonly me: number | null;
+  /** The state at the notice (the room sends it just before). */
+  readonly state: State;
+  /** Whether this seat picked its role before the role pick timed out. */
+  readonly pickedRole: boolean;
+  /** Label of the option the room chose on a card timeout, from that step's CARD_RESOLVED. */
+  readonly cardOption: string | null;
+}
+
+/**
+ * Toast of a room notice, or null when §4.12 shows nothing to this viewer. An expired offer is left to the
+ * TRADE_EXPIRED event, which already shows `ui.toast.timeout.offer` to its sender.
+ */
+export function noticeText(t: Translate, n: Notice, ctx: NoticeContext): string | null {
+  if (n.kind === 'emergency') return t('ui.toast.emergency', { sec: n.sec });
+  const mine = n.seat !== null && n.seat === ctx.me;
+  const nick = n.seat === null ? '' : String(playerOfSeat(n.seat));
+  switch (n.scope) {
+    case 'rolePick': {
+      if (ctx.me === null || ctx.pickedRole) return null;
+      const role = ctx.state.seats.find((s) => s.seat === ctx.me)?.role ?? null;
+      return role === null
+        ? null
+        : t('ui.toast.timeout.rolePick', { 'role.name': t(`role.${role}.name`) });
+    }
+    case 'roll':
+      return mine ? t('ui.toast.timeout.roll') : null;
+    case 'end':
+      return mine ? t('ui.toast.timeout.end') : null;
+    case 'jail':
+      return mine ? t('ui.toast.timeout.jail') : null;
+    case 'card':
+      return mine && ctx.cardOption !== null
+        ? t('ui.toast.timeout.card', { option: ctx.cardOption })
+        : null;
+    case 'buy': {
+      const cell = ctx.state.seats.find((s) => s.seat === n.seat)?.position;
+      if (cell === undefined) return null;
+      const name = cellName(t, cell);
+      return mine
+        ? t('ui.toast.timeout.buy', { cell: name })
+        : t('ui.toast.timeout.buy.others', { cell: name });
+    }
+    case 'debt':
+      return mine ? t('ui.toast.timeout.debt') : t('ui.toast.timeout.debt.others', { nick });
+    case 'auction':
+      return t(ctx.me === null ? 'ui.toast.timeout.auction.others' : 'ui.toast.timeout.auction');
+    case 'offer':
+      return null;
+  }
+}

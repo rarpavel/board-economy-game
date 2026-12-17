@@ -276,6 +276,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.toast.botTakeover` | Бот-підміна після 2 тайм-аутів ходу | Бот грає за тебе · Я тут | A bot is playing for you · I'm back | Бот-підміна: {nick} | Bot stand-in: {nick} |
 | `ui.toast.emergency` ✎ v1.2 | Аварійна межа 2,5 × ліміт (SYS_EMERGENCY_TIME, D220, D250) | Партія затяглася: {sec} с на хід | Game running long: {sec} s a turn | Партія затяглася: {sec} с на хід | Game running long: {sec} s a turn |
 | `ui.toast.threeDoubles` | Третій дубль поспіль | Три дублі: {term.jail} | Three doubles: {term.jail} | Три дублі: {nick} · {term.jail} | Three doubles: {nick} · {term.jail} |
+| `ui.toast.timeout.rolePick` ✎ v1.3 | Тайм-аут вибору ролі | Роль обрано випадково: {role.name} | Role picked at random: {role.name} | — | — |
 
 `{option}` = підпис варіанта тайм-ауту з картки (`card.N.opt1` або `opt2`, spec §8). «Хід завершено» після дії не є тайм-аутом ходу (D114), тому без «Час вийшов». Іншим «Бот-підміна: {nick}», а не «Бот грає за {nick}», бо нік не відмінюється. Тост аварійної межі однаковий для всіх, бо стосується всіх; «12» тут = `{sec}` з ядра, після межі завжди 12 (D250), тож у рядку стоїть плейсхолдер `{sec}`, а не цифра. Слово «вимкнено» не пишемо, бо «Запас» не вимикається гравцем, і не пишемо «кінець», бо межа партію не закінчує. 🔵
 
@@ -295,6 +296,52 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.tempo.realNote` | Годинник не рахує довгих роздумів, тому гра довша за ліміт | The clock skips long thinking, so play runs past the limit |
 
 Приклади для стандартних налаштувань (D254, сим R9-1): звичайний темп, 40 хв — «близько 60 хв гри» (стіл 20–30 с: 54–66 хв); «Навчальний», 20 хв — «близько 50 хв гри» (стіл 45 с: 47–51 хв, макс 53); «Спокійний», 40 хв — «близько 90 хв гри» (89–96 хв, макс 99). Слово «близько» обов'язкове: межу не обіцяємо, бо аварійна межа 2,5 × партію не закінчує (D220), а найдовші партії в симі 2,7–2,9 ×. Для «Навчального темпу» обіцяємо саме реальні хвилини, бо новачок інакше прочитає «20 хв» як тривалість і піде на 20-й хвилині. 🔵
+
+### 4.14 Відхилені дії ✎ v1.3
+
+Чернетка, прийнято за дорученням Pasha (17.12, issue #174): у v1.2 не було копі для відмов кімнати. Тост ≤40 символів, 3 с, без звинувачення. Показується лише тому, чию дію відхилено; ключ обирає клієнт за кодом відмови (engine REJECT_CODES і PROTOCOL_REJECT_CODES). Ставки, що не встигли (STALE_HIGH, BID_TOO_LOW), мають свій рядок на картці аукціону, тож тосту для них немає. INVALID_MESSAGE, FRAME_TOO_LARGE і NOT_YOUR_SEAT показують `ui.reject.generic`. `ui.toast.timeout.rolePick` у 4.12 дає ключ рядку з 4.10. 🔵
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.reject.notYourTurn` | Зараз не твій хід | It's not your turn |
+| `ui.reject.wrongPhase` | Зараз цього зробити не можна | You can't do that right now |
+| `ui.reject.interrupt` | Спершу аукціон або борг | Auction or debt comes first |
+| `ui.reject.noCash` | Не вистачає готівки | Not enough cash |
+| `ui.reject.notOwner` | Це не твоя власність | That property isn't yours |
+| `ui.reject.groupIncomplete` | Потрібна вся група | You need the whole group |
+| `ui.reject.groupMortgage` | У групі є застава | The group has a mortgage |
+| `ui.reject.maxLevel` | Це вже найвищий рівень | Already at the top level |
+| `ui.reject.levelCooldown` | Наступний рівень пізніше | Next level comes later |
+| `ui.reject.hasLevels` | Спершу продай рівні | Sell the levels first |
+| `ui.reject.notMortgaged` | Ця власність не в заставі | That property isn't mortgaged |
+| `ui.reject.mortgaged` | Ця власність уже в заставі | That property is already mortgaged |
+| `ui.reject.topBid` | Твоя ставка вже найвища | Yours is already the top bid |
+| `ui.reject.passed` | Пас уже сказано | You've already passed |
+| `ui.reject.notEligible` | Цей аукціон без твоєї участі | You're not in this auction |
+| `ui.reject.aboveCap` | Ставка вища за стелю | The bid is above the cap |
+| `ui.reject.tradeLastRound` | Останній раунд · обміни закриті | Final round · trades closed |
+| `ui.reject.tradeReverse` | Цю власність щойно обміняли | That property was just traded |
+| `ui.reject.tradeLimit` | Ліміт обмінів з цим гравцем | Trade limit with this player |
+| `ui.reject.tradeCooldown` | Нова пропозиція трохи згодом | New offer in a moment |
+| `ui.reject.tradeStale` | Пропозиція вже не діє | The offer is no longer valid |
+| `ui.reject.tradeUnfair` | Обмін нерівний | The trade isn't fair |
+| `ui.reject.tradeItem` | Цього вже немає для обміну | That is no longer available |
+| `ui.reject.tradeLevels` | У групі є рівні | The group has levels |
+| `ui.reject.passLimit` | {term.pass}: лише одна в гравця | {term.pass}: one per player |
+| `ui.reject.debtOpen` | Борг ще не покрито | The debt isn't covered yet |
+| `ui.reject.noBankruptcy` | Банкрутство поки недоступне | Bankruptcy isn't available yet |
+| `ui.reject.debtAction` | Під час боргу так не можна | Not allowed while in debt |
+| `ui.reject.debtCash` | Під час боргу готівка не зменшується | Cash can't go down while in debt |
+| `ui.reject.reserve` | Лиши готівку на внесок за заставу | Keep cash for the mortgage fee |
+| `ui.reject.offerChanged` | Пропозицію змінено, перевір | The offer changed, check it |
+| `ui.reject.choiceOff` | Цей варіант недоступний | That option isn't available |
+| `ui.reject.roleTaken` | Цю роль уже взято | That role is taken |
+| `ui.reject.roleNotOffered` | Цієї ролі немає серед твоїх | That role wasn't offered to you |
+| `ui.reject.finished` | Партію завершено | The game is over |
+| `ui.reject.rateLimited` | Забагато дій, зачекай мить | Too many actions, wait a moment |
+| `ui.reject.serverError` | Помилка сервера, спробуй ще | Server error, try again |
+| `ui.reject.notHost` | Це може лише хост | Only the host can do that |
+| `ui.reject.generic` | Дію не прийнято | Action not accepted |
 
 ## 5. Дані укр-скіна «Україна»
 
