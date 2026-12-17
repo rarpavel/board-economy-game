@@ -13,7 +13,7 @@ describe('build message', () => {
   });
 
   it('refuses anything that is not a label', () => {
-    for (const serverBuild of ['', 'a b', '../x', 'x'.repeat(65), 7]) {
+    for (const serverBuild of ['', 'a b', '..', '../x', 'abc', 'A1B2C3D4', 'f'.repeat(41), 7]) {
       expect(ServerMessage.safeParse({ type: 'build', serverBuild }).success).toBe(false);
     }
     expect(ServerMessage.safeParse({ type: 'build', serverBuild: 'dev', x: 1 }).success).toBe(

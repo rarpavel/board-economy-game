@@ -79,12 +79,8 @@ const SeatToken = z
   .regex(/^[\x21-\x7e]+$/)
   .max(128);
 
-/** A deploy label: the git SHA, or `dev`. */
-export const ServerBuild = z
-  .string()
-  .min(1)
-  .max(64)
-  .regex(/^[0-9A-Za-z._-]+$/);
+/** A deploy label: the git SHA (7–40 hex digits), or `dev` locally. It becomes the path `/b/<build>/`. */
+export const ServerBuild = z.string().regex(/^(dev|[0-9a-f]{7,40})$/);
 
 export const ServerMessage = z.discriminatedUnion('type', [
   /**

@@ -257,9 +257,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static botDelayMs = BOT_DELAY_MS;
   /** Randomness of matches: the OS CSPRNG; only the e2e entry point (`e2e-main.ts`) swaps in a scripted one. */
   static rng: RoomRng = cryptoRng;
-  /** Where matches are saved (#63); null = in memory only (local dev without DATABASE_URL, unit tests). */
   /** SERVER_BUILD of this process (#72): sent in `build` after `welcome` and in the 426 answer. */
   static serverBuild = 'dev';
+  /** Where matches are saved (#63); null = in memory only (local dev without DATABASE_URL, unit tests). */
   static persistence: { readonly store: MatchStore; readonly health: StorageHealth } | null = null;
   /**
    * Test knob (#65, ROOM_TIME_SCALE): real ms per room ms. `MatchRoom.now` runs 1/scale times faster and room wake-ups
