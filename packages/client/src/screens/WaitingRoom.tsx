@@ -1,11 +1,13 @@
 /**
- * Grey waiting room (ux-spec-v2 §6.2, D86): code with share, seats with bots for free places, host start and kick,
- * room settings (#68: host edits, the others read them) and the «Новачок» badge (D132).
+ * Waiting room (ux-spec-v2 §6.2, D86; final look #93 decision 3, mockup R01): the code card with share, seats with
+ * player colours and bots for free places, the «Новачок» badge (D132), room settings (#68: host edits, the others
+ * read them) and the host's «Старт» at the bottom.
  */
 import { useRef, useState } from 'react';
 import type { RoomSettingsInput, ServerMessage } from '@rollisle/protocol';
 import { seatRows } from '../net/session.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { Avatar, Badge, Button, ContextButton } from '../ui/index.ts';
 import {
   LIMIT_CHOICES,
   realMin,
@@ -83,7 +85,11 @@ function SettingsPanel({
     </label>
   );
   return (
-    <section aria-labelledby="settings-h" data-testid="room-settings">
+    <section
+      aria-labelledby="settings-h"
+      data-testid="room-settings"
+      className="rl-card room-settings"
+    >
       <h2 id="settings-h">{t('ui.room.settings')}</h2>
       {lobby.learningAuto === true && (
         <p className="banner" role="status" data-testid="learn-auto">
@@ -176,17 +182,19 @@ export function WaitingRoom({
 
   return (
     <main className="screen waiting-room">
-      <section aria-labelledby="code-h">
-        <h2 id="code-h">{t('ui.room.code')}</h2>
-        <p className="room-code" data-testid="room-code" lang="en">
-          {lobby.code}
-        </p>
-        <button type="button" onClick={() => void navigator.clipboard?.writeText(link)}>
-          {t('ui.room.copy')}
-        </button>
-        <button type="button" onClick={() => void share()}>
-          {t('ui.room.share')}
-        </button>
+      <section aria-labelledby="code-h" className="rl-card room-code-card">
+        <div>
+          <h2 id="code-h">{t('ui.room.code')}</h2>
+          <p className="room-code" data-testid="room-code" lang="en">
+            {lobby.code}
+          </p>
+        </div>
+        <div className="room-code-actions">
+          <Button onClick={() => void share()}>{t('ui.room.share')}</Button>
+          <Button variant="text" onClick={() => void navigator.clipboard?.writeText(link)}>
+            {t('ui.room.copy')}
+          </Button>
+        </div>
       </section>
 
       <section aria-labelledby="seats-h">
@@ -200,26 +208,33 @@ export function WaitingRoom({
               data-host={row.isHost || undefined}
               aria-current={row.isYou || undefined}
             >
-              <span>{row.member === null ? t('ui.room.bot') : `${row.index + 1}`}</span>
+              <Avatar
+                player={row.index + 1}
+                initials={row.member === null ? t('ui.room.bot').slice(0, 1) : `${row.index + 1}`}
+                bot={row.member === null}
+              />
+              <span className="seat-name">
+                {row.member === null ? t('ui.room.bot') : `${row.index + 1}`}
+              </span>
               {row.member?.newcomer === true && (
-                <span className="badge" data-testid="newcomer">
-                  {' '}
-                  · {t('ui.room.newcomer')}
+                <span data-testid="newcomer">
+                  <Badge>{t('ui.room.newcomer')}</Badge>
                 </span>
               )}
               {row.member !== null && !row.member.connected && (
                 <span className="dropped"> · {t('ui.banner.reconnecting')}</span>
               )}
               {amHost && row.member !== null && !row.isYou && (
-                <button
-                  type="button"
+                <Button
+                  variant="text"
+                  className="kick"
                   onClick={() => {
                     setKickSlot(row.member?.slot ?? null);
                     confirm.current?.showModal();
                   }}
                 >
                   {t('ui.room.kick')}
-                </button>
+                </Button>
               )}
             </li>
           ))}
@@ -235,15 +250,11 @@ export function WaitingRoom({
         />
       )}
 
-      <div className="actions">
-        {amHost && (
-          <button type="button" className="primary" onClick={onStart}>
-            {t('ui.room.start')}
-          </button>
-        )}
-        <button type="button" onClick={onLeave}>
+      <div className="actions room-actions">
+        {amHost && <ContextButton onClick={onStart}>{t('ui.room.start')}</ContextButton>}
+        <Button variant="text" onClick={onLeave}>
           {t('ui.room.leave')}
-        </button>
+        </Button>
       </div>
 
       <dialog ref={confirm} aria-label={t('ui.room.kick')} onClose={() => setKickSlot(null)}>
