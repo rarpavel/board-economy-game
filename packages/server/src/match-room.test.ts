@@ -18,7 +18,16 @@ import { createGameServer, MATCH_ROOM } from './server.ts';
 type Msg = ServerMessage;
 const PORT = 26_000 + (process.pid % 1000);
 const ENDPOINT = `http://127.0.0.1:${PORT}`;
-const MESSAGE_TYPES = ['joined', 'lobby', 'welcome', 'state', 'events', 'accepted', 'rejected'];
+const MESSAGE_TYPES = [
+  'joined',
+  'lobby',
+  'welcome',
+  'state',
+  'timers',
+  'events',
+  'accepted',
+  'rejected',
+];
 
 let server: Server;
 
@@ -354,6 +363,82 @@ describe('match room lifecycle (D86, D87, D122)', () => {
           : undefined,
       'rate limit',
     );
+    await a.room.leave();
+  });
+
+  /** Moves room time `ms` ahead: match timers and the Colyseus clock that wakes them (#42). */
+  function shiftTime(roomId: string, ms: number): () => void {
+    const room = matchMaker.getLocalRoomById(roomId);
+    if (room === undefined) throw new Error('room not in this process');
+    const clock = room.clock as unknown as { now: () => number };
+    const clockNow = clock.now;
+    clock.now = () => clockNow() + ms;
+    MatchRoom.now = () => Date.now() + ms;
+    return () => {
+      clock.now = clockNow;
+      MatchRoom.now = () => Date.now();
+    };
+  }
+
+  async function startSolo(): Promise<{ a: Player; seat: number; role: string }> {
+    const a = await create(2);
+    await codeOf(a);
+    a.room.send('host', { type: 'start' });
+    const seat = (await until(() => last(a, 'welcome'), 'welcome')).seat;
+    const st = (await until(() => last(a, 'state'), 'state')).state;
+    const role = seat === null ? undefined : st.rolePick?.offers[seat]?.[0];
+    if (seat === null || role === undefined) throw new Error('no seat');
+    const timers = await until(() => last(a, 'timers'), 'timers');
+    expect(timers.deadlines).toEqual([
+      { scope: 'rolePick', seat: null, msLeft: expect.any(Number) },
+    ]);
+    expect(timers.deadlines[0]?.msLeft).toBeGreaterThan(9_000);
+    return { a, seat, role };
+  }
+
+  it('timers: the role pick runs out by itself and the match goes on (#42)', async () => {
+    const { a, seat, role } = await startSolo();
+    a.room.send('action', {
+      clientActionId: '6f1c2a7e-0000-4000-8000-000000000011',
+      seatId: seat,
+      action: { type: 'PICK_ROLE', role },
+    });
+    await until(() => last(a, 'accepted'), 'accepted');
+    // The bot seat never picks: the room's own wake-up resolves the roles after 10 s.
+    const restore = shiftTime(a.room.roomId, 11_000);
+    try {
+      const st = await until(
+        () => (last(a, 'state')?.state.status === 'playing' ? last(a, 'state') : undefined),
+        'roles resolved by the timer',
+      );
+      expect(st.state.seats.every((x) => x.role !== null)).toBe(true);
+      const t = await until(
+        () =>
+          last(a, 'timers')?.deadlines[0]?.scope === 'turnStep' ? last(a, 'timers') : undefined,
+        'turn step timer',
+      );
+      expect(t.deadlines[0]?.msLeft).toBeGreaterThan(30_000);
+    } finally {
+      restore();
+    }
+    await a.room.leave();
+  });
+
+  it('timers: an action after its deadline finds the default applied (D85)', async () => {
+    const { a, seat, role } = await startSolo();
+    // Only match time moves: the deadline passed, but no wake-up ran yet.
+    MatchRoom.now = () => Date.now() + 11_000;
+    try {
+      a.room.send('action', {
+        clientActionId: '6f1c2a7e-0000-4000-8000-000000000012',
+        seatId: seat,
+        action: { type: 'PICK_ROLE', role },
+      });
+      expect((await until(() => last(a, 'rejected'), 'late action')).code).toBe('WRONG_PHASE');
+      expect(last(a, 'state')?.state.status).toBe('playing');
+    } finally {
+      MatchRoom.now = () => Date.now();
+    }
     await a.room.leave();
   });
 });

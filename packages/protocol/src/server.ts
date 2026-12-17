@@ -99,6 +99,33 @@ export const ServerMessage = z.discriminatedUnion('type', [
     seq: NonNegInt,
     events: z.array(WireEvent).max(MAX_EVENTS_PER_MESSAGE),
   }),
+  /**
+   * Running decision timers after the action at `seq` (engine-draft §5, D85). `msLeft` is relative, so clock skew
+   * does not matter; a client ends its own countdown ~300 ms earlier. `clockMs` is the match clock (К8, D45).
+   */
+  z.strictObject({
+    type: z.literal('timers'),
+    seq: NonNegInt,
+    clockMs: NonNegInt,
+    limitMs: NonNegInt,
+    deadlines: z
+      .array(
+        z.strictObject({
+          scope: z.enum([
+            'rolePick',
+            'turnStep',
+            'jailDecision',
+            'awaitBuy',
+            'debt',
+            'cardChoice',
+            'auction',
+          ]),
+          seat: SeatId.nullable(),
+          msLeft: NonNegInt,
+        }),
+      )
+      .max(2),
+  }),
   /** The action was journaled at `seq`; a repeat of the same id gets the same answer (D18, D57). */
   z.strictObject({ type: z.literal('accepted'), clientActionId: ClientActionId, seq: NonNegInt }),
   /** The action was not applied. `clientActionId` is null when the envelope could not be read. */
