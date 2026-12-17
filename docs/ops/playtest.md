@@ -30,8 +30,16 @@ sudo docker compose -p rollisle ps                          # state
 sudo docker compose -p rollisle logs -f --tail 100 server   # log
 ```
 
+A waiting update that fails later does not show in GitHub: the run was already green. To see what runs and why, read `/var/lib/rollisle/current` and `sudo journalctl -u rollisle-deploy.service`.
+
+A rollback also waits for an empty server. To switch at once and end the open matches:
+
+```bash
+sudo MAX_WAIT_SEC=0 rollisle-deploy apply
+```
+
 ## GitHub settings
-Secret `PLAYTEST_DEPLOY_KEY`; variables `PLAYTEST_HOST` (`<ip>.sslip.io`), `PLAYTEST_SSH_PORT`, `PLAYTEST_KNOWN_HOSTS`.
+Secret `PLAYTEST_DEPLOY_KEY`; variables `PLAYTEST_HOST` (`<ip>.sslip.io`), `PLAYTEST_SSH_PORT`, `PLAYTEST_KNOWN_HOSTS` (the server's host key line, `[<host>]:<port> ssh-ed25519 …`).
 
 ## First setup
 `deploy/playtest/install.sh <ssh host> <site host> <deploy public key file>` from a machine with admin SSH access. It can be run again. It installs Docker from the Ubuntu packages, opens ports 80 and 443 in ufw, creates `rollisle-deploy` and adds it to the SSH `AllowUsers` in a separate file.

@@ -19,6 +19,7 @@ function apply(next: string): string {
   writeFileSync(`${STATE_DIR}/pending-since`, `${Math.floor(Date.now() / 1000)}\n`);
   const out = execFileSync('bash', ['deploy/playtest/rollisle-deploy', 'apply'], {
     encoding: 'utf8',
+    env: { ...process.env, IDLE_SEC: '3' },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   console.log(out.trim());
@@ -67,5 +68,15 @@ assert.match(apply(next), /^deferred: [1-9]/m);
 ws.close();
 await new Promise((resolve) => setTimeout(resolve, 2000));
 assert.match(apply(next), /^running: .*-next$/m);
+
+// A version that cannot start: the script fails and the previous one answers again.
+for (const name of ['server', 'web']) {
+  execFileSync('docker', ['build', '-q', '-t', `ghcr.io/rarpavel/rollisle-${name}:broken`, '-'], {
+    input: `FROM ghcr.io/rarpavel/rollisle-${name}:${tag}\nENTRYPOINT ["false"]\n`,
+  });
+}
+assert.throws(() => apply('broken'));
+assert.equal((await fetch(`${BASE}/`)).status, 200);
+(await openRoom()).close();
 console.log('playtest smoke: ok');
 process.exit(0);

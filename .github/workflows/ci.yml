@@ -59,7 +59,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - run: shellcheck deploy/playtest/rollisle-deploy deploy/playtest/rollisle-deploy-ssh
+      - run: shellcheck deploy/playtest/install.sh deploy/playtest/rollisle-deploy deploy/playtest/rollisle-deploy-ssh
       - run: |
           for target in server web; do
             docker build -f deploy/playtest/Dockerfile --target "$target" -t "ghcr.io/rarpavel/rollisle-$target:ci" .

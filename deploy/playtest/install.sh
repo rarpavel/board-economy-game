@@ -15,11 +15,16 @@ set -euo pipefail
 tmp=$1 site=$2 key=$3
 cd "$tmp"
 
+if ss -ltnH '( sport = :80 or sport = :443 )' | grep -q . && [ ! -f /opt/rollisle/compose.yml ]; then
+  echo 'ports 80/443 are in use by another service; nothing was changed' >&2
+  exit 1
+fi
+
 # Ubuntu's own packages: unattended-upgrades keeps them patched.
 if ! command -v docker > /dev/null; then
-  apt-get update -q
+  apt-get update -q < /dev/null
   # needrestart would restart other services (cloudalert) after an install; only list them.
-  DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get install -y -q --no-install-recommends docker.io docker-compose-v2
+  DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get install -y -q --no-install-recommends docker.io docker-compose-v2 < /dev/null
 fi
 systemctl enable --now docker
 
@@ -35,7 +40,9 @@ systemctl enable --now rollisle-deploy.timer
 
 id rollisle-deploy > /dev/null 2>&1 || useradd --system --create-home --shell /bin/sh rollisle-deploy
 home=$(getent passwd rollisle-deploy | cut -d: -f6)
-# Root owns the key file, so the deploy user cannot change its own restrictions.
+# Root owns the home directory and the key file, so the deploy user cannot change its own restrictions.
+chown root:root "$home"
+chmod 755 "$home"
 install -d -m 755 -o root -g root "$home/.ssh"
 echo "restrict,command=\"/usr/local/bin/rollisle-deploy-ssh\" $key" > "$home/.ssh/authorized_keys"
 chmod 644 "$home/.ssh/authorized_keys"

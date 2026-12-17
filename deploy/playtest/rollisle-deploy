@@ -9,6 +9,7 @@ umask 077
 APP_DIR=${APP_DIR:-/opt/rollisle}
 STATE_DIR=${STATE_DIR:-/var/lib/rollisle}
 MAX_WAIT_SEC=${MAX_WAIT_SEC:-21600}
+IDLE_SEC=${IDLE_SEC:-30}
 IMAGES=(ghcr.io/rarpavel/rollisle-server ghcr.io/rarpavel/rollisle-web)
 
 mkdir -p "$STATE_DIR"
@@ -22,25 +23,37 @@ compose() { # compose <tag> <args...>
 read_state() { cat "$STATE_DIR/$1" 2>/dev/null || true; }
 
 # Open sockets to the game port 2567 (hex 0A07), without the health check from inside the container.
-players() {
-  local id
-  id=$(docker ps -q --filter label=com.docker.compose.project=rollisle --filter label=com.docker.compose.service=server)
-  [ -n "$id" ] || { echo 0; return; }
-  docker exec "$id" cat /proc/net/tcp /proc/net/tcp6 |
+open_sockets() {
+  docker exec "$1" cat /proc/net/tcp /proc/net/tcp6 |
     awk '$2 ~ /:0A07$/ && $4 == "01" && $3 !~ /0100007F:/ { n++ } END { print n + 0 }'
 }
 
+# True when nobody plays. The room keeps a seat for 20 s after a drop (RECONNECT_WINDOW_SEC), so the server must
+# have no sockets during all of IDLE_SEC; a running server that cannot be asked counts as busy.
+idle() {
+  local id n end
+  id=$(docker ps -q --filter label=com.docker.compose.project=rollisle \
+    --filter label=com.docker.compose.service=server --filter status=running)
+  [ -n "$id" ] || return 0
+  end=$(($(date +%s) + IDLE_SEC))
+  while :; do
+    n=$(open_sockets "$id") || { echo 'cannot read the sockets of the game server'; return 1; }
+    [ "$n" -eq 0 ] || { echo "$n open game connections"; return 1; }
+    [ "$(date +%s)" -lt "$end" ] || return 0
+    sleep 3
+  done
+}
+
 apply() {
-  local tag current since waited n
+  local tag current since waited why
   tag=$(read_state pending)
   [ -n "$tag" ] || return 0
   current=$(read_state current)
   if [ "$tag" != "$current" ]; then
-    n=$(players) || n=0 # a server that cannot answer has no players
     since=$(read_state pending-since)
     waited=$(($(date +%s) - ${since:-0}))
-    if [ "$n" -gt 0 ] && [ "$waited" -lt "$MAX_WAIT_SEC" ]; then
-      echo "deferred: $n open game connections; $tag starts when the server is empty"
+    if [ "$waited" -lt "$MAX_WAIT_SEC" ] && ! why=$(idle); then
+      echo "deferred: $why; $tag starts when the server is empty"
       return 0
     fi
   fi
