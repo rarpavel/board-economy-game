@@ -1,6 +1,9 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { CrashBoundary } from './app/CrashBoundary.tsx';
 import { Gate } from './app/Gate.tsx';
+import { OldBrowserBanner } from './app/OldBrowserBanner.tsx';
+import { startClientSentry } from './app/sentry.ts';
 import { I18nProvider } from './i18n/I18nProvider.tsx';
 import { resolveLocale, useLocaleChoice } from './i18n/localeSettings.ts';
 import '@fontsource-variable/manrope';
@@ -13,8 +16,20 @@ function Root() {
   const choice = useLocaleChoice();
   return (
     <I18nProvider locale={resolveLocale(choice, navigator.languages)}>
-      <Gate />
+      <OldBrowserBanner />
+      <CrashBoundary>
+        <Gate />
+      </CrashBoundary>
     </I18nProvider>
+  );
+}
+
+// issue 74: off unless the build has a DSN (a build-time constant: without it the SDK chunk is not even emitted).
+if (import.meta.env.VITE_SENTRY_DSN) {
+  startClientSentry(
+    import.meta.env.VITE_SENTRY_DSN,
+    import.meta.env.VITE_RELEASE,
+    () => import('./app/sentry-sdk.ts'),
   );
 }
 

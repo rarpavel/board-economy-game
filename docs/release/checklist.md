@@ -8,7 +8,7 @@ Owner: **agent** = done and checked by an agent, **Pasha** = needs Pasha's accou
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Error budget, 2 weeks in a row (decision 1) | agent | auto | two consecutive «Error budget: week of …» issues (label `ops:report`) pass every row | | | pending |
 | 2 | Load test at the target, 100 matches (#127) | agent + Pasha (staging accounts) | manual run | `docs/ops/release-capacity.md` passes every phase | | | pending |
-| 3 | Browsers (decision 4): Playwright release smoke on chromium, firefox, webkit, Pixel 7, iPhone 13 | agent | auto | nightly run on main green | | | pending |
+| 3 | Browsers (decision 4): Playwright release smoke (`packages/client/e2e/release.e2e.ts`, `@release`) on chromium, firefox, webkit, Pixel 7, iPhone 13 | agent | auto | nightly run on main green | | | pending |
 | 4 | Browsers on real devices: #7 Android in Chrome; #7 iPhone in Safari and as installed PWA (push arrives, Wake Lock holds) | Pasha | manual | all three pass | | | pending |
 | 5 | Minimum device (decision 5), full Ukrainian and neutral skins: ≥ 55 fps, p95 frame ≤ 20 ms, 0 frames > 50 ms in `normal`; first board frame ≤ 8 s cold / ≤ 2 s warm on «Fast 4G»; 40-min match without a crash, heap at end ≤ 1.5× minute 5; 360×640 without horizontal scroll | Pasha (devices), agent (Remote Control) | manual | every number within its limit; device model, OS, browser version recorded | | | pending |
 | 6 | WCAG report passed (#108) | agent | auto | report has no open failure | | | pending |

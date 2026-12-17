@@ -141,6 +141,19 @@ export class BoardView {
     this.app.ticker.maxFPS = economy ? ECONOMY_FPS : 0;
   }
 
+  /** A decision card covers the bottom `px` of the board, in board px (Z1); the camera eases to keep its look above it. */
+  setInset(px: number): void {
+    this.camera.setInset(px);
+  }
+
+  /** A token's place on the board canvas, in board px after the camera (null without that token). */
+  tokenOnBoard(player: number): { x: number; y: number } | null {
+    const g = this.tokens.get(player);
+    if (g === undefined) return null;
+    const p = g.getGlobalPosition();
+    return { x: p.x, y: p.y };
+  }
+
   /** Camera back to the whole board. */
   overview(): void {
     this.camera.overview();

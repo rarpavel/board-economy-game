@@ -3,6 +3,8 @@ import { join, normalize, sep } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { buildPack, throwawayKeys } from '@rollisle/skins/builder';
 import { listPacks } from '@rollisle/skins/pack';
+// #128 decision 3: one list of browser floors for the build and the old-browser banner.
+import { BUILD_TARGET } from './src/app/browser-support.ts';
 
 const SKINS = join(import.meta.dirname, '..', 'skins');
 const DEV_DIST = join(SKINS, 'dist', 'dev');
@@ -58,6 +60,7 @@ export default defineConfig({
   plugins: [skinsDev()],
   // Replaced by skinsDev() on the dev server; null elsewhere (no skin pack).
   define: { __SKIN_DEV_KEY__: 'null' },
+  build: { target: [...BUILD_TARGET] },
   server: { port: 5173, strictPort: true },
   preview: { port: 4173, strictPort: true },
 });
