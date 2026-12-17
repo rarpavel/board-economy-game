@@ -15,4 +15,3 @@ export {
 export { drawChance } from './sim/chance.ts';
 export { ANIM, DECISION_CAP_SEC, defaultSettings, ROLE_IDS, runMatch } from './sim/match.ts';
 export type { MatchRun, MatchSetup } from './sim/match.ts';
-export { seededRng, shuffle } from './sim/rng.ts';

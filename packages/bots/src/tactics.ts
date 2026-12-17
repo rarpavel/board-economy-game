@@ -4,7 +4,9 @@
  */
 import type { CellIndex, Money, SeatId } from '@rollisle/engine';
 import {
+  bpCeil,
   bpFloor,
+  cellValue,
   cash,
   countInGroup,
   groupCells,
@@ -169,16 +171,21 @@ export function chooseCard(input: BotInput, reserve: Money): ClientIntent {
   return fallback(input);
 }
 
-/** Money value of a trade bundle at nominal (cash, cell values, a jail pass at the fine). */
+/**
+ * Money value of a trade bundle at nominal: cash, cell values (nominal minus the redeem cost when mortgaged), a jail
+ * pass at the fine. `received`: the receiver of a mortgaged cell also pays the 10% fee (D50, D232).
+ */
 export function bundleNominal(
   input: BotInput,
   b: { readonly cash: Money; readonly cells: readonly CellIndex[]; readonly jailPass: 0 | 1 },
+  received: boolean,
 ): Money {
-  let v = b.cash + b.jailPass * input.config.jailFine;
+  const { view, config } = input;
+  let v = b.cash + b.jailPass * config.jailFine;
   for (const c of b.cells) {
-    const x = input.view.cells[c];
-    const red = x?.mortgage ? x.mortgage.principal : 0;
-    v += nominal(input.config, c) - red;
+    v += cellValue(view, config, c);
+    if (received && view.cells[c]?.mortgage)
+      v -= bpCeil(nominal(config, c), config.mortgagedTakeFeeBp);
   }
   return v;
 }

@@ -124,7 +124,10 @@ export function pendingDecisions(state: MatchState): Pending[] {
   return out;
 }
 
-/** Minimum legal raise in the top auction (§4.4, D235), or null when there is no auction. */
+/**
+ * Minimum raise in the top auction (§4.4, D235), or null when there is no auction. Mirrors the engine's step only to
+ * build the candidate; `legalOptions` still checks it with `reduce`, and legal.test.ts pins the numbers.
+ */
 export function minBid(state: MatchState): { amount: number; expectedHigh: number | null } | null {
   const au = state.interrupts[state.interrupts.length - 1];
   if (au === undefined || au.kind !== 'auction') return null;

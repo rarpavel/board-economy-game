@@ -49,6 +49,22 @@ describe('easy bot decisions', () => {
     expect(reply(offer(83))).toBe('TRADE_REJECT');
     expect(reply(offer(84))).toBe('TRADE_ACCEPT');
   });
+
+  it('rounds the 1.2× threshold up (giving 71 worth needs 85.2)', () => {
+    let s = roll(started(), 0, 1, 2);
+    s = apply(s, { type: 'BUY', by: 0 } as Omit<Action, 'seq'>);
+    s = apply(s, {
+      type: 'TRADE_OFFER',
+      by: 1,
+      to: 0,
+      give: { cash: 85, cells: [], jailPass: 0 },
+      get: { cash: 1, cells: [3], jailPass: 0 },
+    } as Omit<Action, 'seq'>);
+    const id = Number(Object.keys(s.trades)[0]);
+    expect(easy.decide(inputFor(s, 0, { kind: 'tradeReply', offerId: id })).type).toBe(
+      'TRADE_REJECT',
+    );
+  });
 });
 
 describe('easy bot matches', () => {

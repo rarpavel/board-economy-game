@@ -15,7 +15,6 @@ import {
   payDebt,
 } from './tactics.ts';
 import type { Bot, BotInput, ClientIntent } from './types.ts';
-import { bpFloor } from './board.ts';
 
 export interface EasyParams {
   /** Cash kept after a purchase, a bid or the jail fine. */
@@ -57,9 +56,9 @@ export function createEasyBot(params: Partial<EasyParams> = {}): Bot {
           const o = input.view.trades[d.offerId];
           const accept = option(input, 'TRADE_ACCEPT');
           if (o !== undefined && accept !== null) {
-            const give = bundleNominal(input, o.get);
-            const get = bundleNominal(input, o.give);
-            if (get >= bpFloor(give, p.acceptTradeBp) && get > 0) return accept;
+            const give = bundleNominal(input, o.get, false);
+            const get = bundleNominal(input, o.give, true);
+            if (get > 0 && 10000 * get >= p.acceptTradeBp * give) return accept;
           }
           return option(input, 'TRADE_REJECT') ?? fallback(input);
         }
