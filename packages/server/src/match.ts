@@ -7,7 +7,6 @@
 import { reduce } from '@rollisle/engine';
 import type {
   Action,
-  Die,
   DomainEvent,
   MatchState,
   RejectCode,
@@ -20,7 +19,7 @@ import type {
 import { pendingDecisions, toAction, type Chance, type Rng } from '@rollisle/bots';
 import type { ClientIntent } from '@rollisle/protocol';
 import type { StartPayload } from './deal.ts';
-import { shuffle } from './random.ts';
+import { rollDie as die, shuffle } from './random.ts';
 
 export interface JournalEntry {
   readonly seq: number;
@@ -49,10 +48,6 @@ export function replay(journal: readonly JournalEntry[]): MatchState {
     state = r.state;
   }
   return state;
-}
-
-function die(rng: Rng): Die {
-  return (rng.int(6) + 1) as Die;
 }
 
 /** D108, D230: 3 spare dice and an order of all 20 cards for a reshuffle in the middle of an action. */
