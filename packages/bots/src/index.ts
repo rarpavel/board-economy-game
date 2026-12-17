@@ -1,6 +1,8 @@
 export const PACKAGE_NAME = '@rollisle/bots';
 
 export type { Bot, BotInput, BotLevel, ClientIntent, Decision, Rng, Table } from './types.ts';
+export { BOT_LEVELS, BOTS_CONFIG, BOTS_CONFIG_VERSION, type BotsConfig } from './config.ts';
+export { createBot } from './create.ts';
 export {
   effectiveBotLevel,
   LADDER_LOSSES_DOWN,
