@@ -40,6 +40,13 @@ jobs:
       - run: pnpm --filter @rollisle/client e2e
         env:
           CI: 'true'
+      # A failed run keeps Playwright's error context (page snapshot, call log) to find rare e2e failures.
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-test-results
+          path: packages/client/test-results/
+          retention-days: 7
   golden:
     # Golden replays (tools/README.md): the committed subset is reproducible from the exporter, and the
     # full corpus (>= 1000 matches) is generated, replayed from journals alone and checked for coverage.
