@@ -34,3 +34,6 @@ coverage/
 CLAUDE.local.md
 .project-init-backup/
 # project-init: end
+
+# Python
+__pycache__/
