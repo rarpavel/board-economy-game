@@ -24,6 +24,22 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+  e2e:
+    # Client end to end (#46): Playwright drives the grey client against a real game server.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @rollisle/client exec playwright install --with-deps chromium
+      - run: pnpm --filter @rollisle/client e2e
+        env:
+          CI: 'true'
   golden:
     # Golden replays (tools/README.md): the committed subset is reproducible from the exporter, and the
     # full corpus (>= 1000 matches) is generated, replayed from journals alone and checked for coverage.

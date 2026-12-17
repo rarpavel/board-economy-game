@@ -1,0 +1,45 @@
+/* Grey build: layout only. Colors, type and focus ring move to design tokens in #48. */
+body {
+  margin: 0;
+  font:
+    16px/1.4 system-ui,
+    sans-serif;
+}
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+button {
+  min-height: 44px;
+  min-width: 44px;
+  font: inherit;
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.room-code {
+  font-size: 32px;
+  letter-spacing: 0.2em;
+  margin: 0;
+}
+.seats li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+}
+.banner {
+  margin: 0;
+  padding: 8px 16px;
+  text-align: center;
+}
+.board-slot canvas {
+  max-width: 100%;
+  height: auto;
+}
