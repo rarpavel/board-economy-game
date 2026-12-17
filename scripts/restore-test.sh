@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Monthly restore test (#75 decision 4, docs/ops/backups.md): the newest dump is downloaded, decrypted with the age
+# private key, restored into an empty database, and checked by packages/server/scripts/verify-restore.ts
+# (migrations are a no-op, tables present, replay(journal) = snapshot for 5 random finished matches).
+#
+# Env: RESTORE_DATABASE_URL (an empty scratch database, never production), AGE_IDENTITY_FILE (private key file),
+# PG_MAJOR (default 17). Live: R2_ACCOUNT_ID, R2_BUCKET, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY.
+# DRY_RUN=1: the newest dump is taken from $BACKUP_DIR (default /tmp/rollisle-backups) instead of R2.
+set -euo pipefail
+
+DRY_RUN="${DRY_RUN:-}"
+PG_MAJOR="${PG_MAJOR:-17}"
+BACKUP_DIR="${BACKUP_DIR:-/tmp/rollisle-backups}"
+: "${RESTORE_DATABASE_URL:?RESTORE_DATABASE_URL is not set}"
+: "${AGE_IDENTITY_FILE:?AGE_IDENTITY_FILE is not set}"
+if [ -x "/usr/lib/postgresql/$PG_MAJOR/bin/pg_restore" ]; then PATH="/usr/lib/postgresql/$PG_MAJOR/bin:$PATH"; fi
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+if [ -n "$DRY_RUN" ]; then
+  key=$(cd "$BACKUP_DIR" && find backups -type f -name '*.dump.age' | sort | tail -n 1)
+  [ -n "$key" ] || { echo "error: no dump in $BACKUP_DIR" >&2; exit 1; }
+  cp "$BACKUP_DIR/$key" "$work/db.dump.age"
+else
+  : "${R2_ACCOUNT_ID:?}" "${R2_BUCKET:?}"
+  endpoint="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
+  export AWS_DEFAULT_REGION=auto
+  # Keys sort by date and time (backups/YYYY/MM/DD/rollisle-<utc>), so the last one is the newest.
+  key=$(aws s3api list-objects-v2 --endpoint-url "$endpoint" --bucket "$R2_BUCKET" --prefix backups/ \
+    --query 'Contents[].Key' --output text | tr '\t' '\n' | grep '\.dump\.age$' | sort | tail -n 1 || true)
+  [ -n "$key" ] || { echo "error: no dump in s3://$R2_BUCKET/backups/" >&2; exit 1; }
+  aws s3 cp --only-show-errors --endpoint-url "$endpoint" "s3://$R2_BUCKET/$key" "$work/db.dump.age"
+fi
+echo "restore test: $key"
+
+dump_day=$(printf '%s\n' "$key" | sed -nE 's#^backups/([0-9]{4})/([0-9]{2})/([0-9]{2})/.*#\1-\2-\3#p')
+if [ -n "$dump_day" ] && [ $(( ($(date -u +%s) - $(date -u -d "$dump_day" +%s)) / 86400 )) -gt 2 ]; then
+  echo "error: the newest dump is from $dump_day: the daily backup is not running" >&2
+  exit 1
+fi
+
+age --decrypt --identity "$AGE_IDENTITY_FILE" --output "$work/db.dump" "$work/db.dump.age"
+pg_restore --no-owner --no-privileges --exit-on-error --dbname="$RESTORE_DATABASE_URL" "$work/db.dump"
+DATABASE_URL="$RESTORE_DATABASE_URL" node packages/server/scripts/verify-restore.ts
