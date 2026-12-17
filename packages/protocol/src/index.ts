@@ -24,6 +24,7 @@ export {
   JoinByCodeOptions,
   KICKED_CLOSE_CODE,
   LobbySlot,
+  MAX_SPECTATORS,
   MAX_ROOM_SEATS,
   MIN_ROOM_SEATS,
   REPLACED_CLOSE_CODE,
@@ -31,6 +32,7 @@ export {
   ROOM_CODE_LENGTH,
   ROOM_EXPIRED_CLOSE_CODE,
   RoomCode,
+  SpectateOptions,
 } from './room.ts';
 export { MAX_INTERRUPTS, MAX_VISIBLE_TRADES, ProjectedState } from './state.ts';
 export {

@@ -46,6 +46,24 @@ export const JoinByCodeOptions = z.strictObject({
 });
 export type JoinByCodeOptions = z.infer<typeof JoinByCodeOptions>;
 
+/**
+ * Watch a started match (`joinById(matchId, SpectateOptions)`): the spectator projection only (engine-draft §7,
+ * D84). The matchId is a random UUID known to the members, so it works as the invitation.
+ */
+export const SpectateOptions = z.strictObject({
+  protocolVersion: z.int().min(1),
+  matchId: z
+    .string()
+    .regex(/^[\x21-\x7e]+$/)
+    .min(1)
+    .max(64),
+  spectate: z.literal(true),
+});
+export type SpectateOptions = z.infer<typeof SpectateOptions>;
+
+/** Spectators per match. */
+export const MAX_SPECTATORS = 5;
+
 /** Colyseus message type of host commands. */
 export const HOST_MESSAGE = 'host';
 
