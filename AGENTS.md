@@ -7,7 +7,7 @@ Node 22 (.nvmrc), pnpm 10 (packageManager; `corepack enable`).
 - `pnpm install` – install workspace
 - `pnpm lint` – ESLint (import direction between packages, engine purity, no Math.random)
 - `pnpm typecheck` – tsc per package (strict, noUncheckedIndexedAccess)
-- `pnpm test` – Vitest in every package (`pnpm --filter @rollisle/engine test` for one)
+- `pnpm test` – Vitest in every package (`pnpm --filter @rollisle/engine test` for one) + lint-rule fixtures in test/lint
 - `pnpm format` / `pnpm format:check` – Prettier
 CI (.github/workflows/ci.yml) runs format:check, lint, typecheck, test on every PR.
 
