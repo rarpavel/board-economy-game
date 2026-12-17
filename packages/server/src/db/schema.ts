@@ -110,3 +110,13 @@ export const snapshots = pgTable('snapshots', {
   room: jsonb('room').notNull(),
   writtenAt: at('written_at').notNull().defaultNow(),
 });
+
+/**
+ * Rate-limit counters shared by every server process (#70, D88): one fixed window per key. Keys hold an IP (or its
+ * IPv6 /64) or a user id and never anything else; rows older than a day are pruned.
+ */
+export const rateLimits = pgTable('rate_limits', {
+  key: text('key').primaryKey(),
+  count: integer('count').notNull(),
+  windowStart: at('window_start').notNull(),
+});

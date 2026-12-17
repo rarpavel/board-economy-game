@@ -1,11 +1,13 @@
 /** Game server: one Colyseus process with the match room (ADR 0006). */
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { matchMaker, Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { MAX_FRAME_BYTES } from '@rollisle/protocol';
 import { toNodeHandler } from 'better-auth/node';
 import { AUTH_BASE_PATH, type GameAuth } from './auth/auth.ts';
+import { guardHttpServer, guardMatchmaking } from './http-guard.ts';
 import { MatchRoom } from './match-room.ts';
+import type { IpPolicy, RateLimitStore } from './rate-limit.ts';
 import { handleBotLevel, PROFILE_BOT_LEVEL_PATH } from './profile.ts';
 
 /** Colyseus room name clients use in `create` and `join`. */
@@ -16,6 +18,10 @@ export interface GameServerOptions {
   readonly auth?: GameAuth | null;
   /** WEB_ORIGIN: when set, browsers may call the HTTP API from this origin only (CORS); null = any origin. */
   readonly webOrigin?: string | null;
+  /** #70: where the client IP comes from (default: the socket address). */
+  readonly ipPolicy?: IpPolicy;
+  /** #70: shared counters of the matchmaking limits; null = no matchmaking limits (unit tests). */
+  readonly limits?: RateLimitStore | null;
 }
 
 export function createGameServer(options: GameServerOptions = {}): Server {
@@ -31,8 +37,13 @@ export function createGameServer(options: GameServerOptions = {}): Server {
   // D83: a frame above 16 KB closes the socket at the WebSocket layer (Colyseus's default is 4 KB). The action
   // handler also rejects a decoded message whose JSON is above 16 KB (msgpack is more compact than JSON).
   // Our own SIGTERM handling saves and hands over every match (#64, recovery.ts), so Colyseus's is off.
+  // #70: every request and upgrade carries the trusted client IP; open sockets per IP are capped.
+  const http = createServer();
+  guardHttpServer(http, options.ipPolicy ?? { header: null });
+  if (options.limits != null) guardMatchmaking(options.limits);
+  MatchRoom.limits = options.limits ?? null;
   const server = new Server({
-    transport: new WebSocketTransport({ maxPayload: MAX_FRAME_BYTES }),
+    transport: new WebSocketTransport({ maxPayload: MAX_FRAME_BYTES, server: http }),
     gracefullyShutdown: false,
     ...(auth === null ? {} : { express: mountAuth(auth) }),
   });
