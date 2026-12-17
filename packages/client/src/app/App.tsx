@@ -3,7 +3,7 @@
  * parsed server messages through the session reducer.
  */
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import type { ServerMessage } from '@rollisle/protocol';
+import type { ServerMessage, WireEvent } from '@rollisle/protocol';
 import {
   RoomConnection,
   codeFromUrl,
@@ -47,9 +47,20 @@ export function App() {
   const inRoom = useRef(false);
   /** StrictMode runs the first-load effect twice in dev; a second rejoin would replace the first socket. */
   const started = useRef(false);
+  /** Listeners of `events` messages (the match screen's event queue). */
+  const eventListeners = useRef(new Set<(seq: number, events: readonly WireEvent[]) => void>());
+  const feed = useCallback((listener: (seq: number, events: readonly WireEvent[]) => void) => {
+    eventListeners.current.add(listener);
+    return () => {
+      eventListeners.current.delete(listener);
+    };
+  }, []);
 
   const handlers: RoomHandlers = {
     onMessage: (msg) => {
+      if (msg.type === 'events') {
+        for (const l of eventListeners.current) l(msg.seq, msg.events);
+      }
       if (!inRoom.current) {
         early.current.push(msg);
         return;
@@ -153,7 +164,7 @@ export function App() {
       )}
       {phase === 'match' && (
         <Suspense fallback={<p role="status" className="banner" />}>
-          <MatchScreen session={session} />
+          <MatchScreen session={session} feed={feed} />
         </Suspense>
       )}
       {phase === 'connecting' && <p role="status" className="banner" />}

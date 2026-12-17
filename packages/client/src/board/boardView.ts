@@ -1,10 +1,10 @@
 /**
  * Grey PixiJS board (#49): the closed path, 32 cells with group borders, owner flags, level marks, mortgage stroke and
- * player tokens, all colors from design tokens. No art. The view only shows the newest server state; a hop animates a
- * token on top of it and is cut short by the next state, so the server never waits (Z23).
+ * player tokens, all colors from design tokens. No art. Marks follow the server state at once; tokens follow the event
+ * queue (#50), which never holds the server back (Z23).
  */
 import { Container, Graphics, Text, type Application, type Ticker } from 'pixi.js';
-import { colorNumber, timing } from '../design/tokens.ts';
+import { colorNumber } from '../design/tokens.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { boardGeometry, forwardPath, type BoardGeometry, type Point } from './path.ts';
@@ -13,16 +13,9 @@ import { boardGeometry, forwardPath, type BoardGeometry, type Point } from './pa
 const FLAG_SCALE = 2;
 const TOKEN_R = 9;
 
-function parseMs(token: string | undefined, fallback: number): number {
-  const n = Number.parseInt(token ?? '', 10);
-  return Number.isFinite(n) ? n : fallback;
-}
-
-/** Design system motion: 150 ms per cell in the normal mode. */
-export const HOP_MS_PER_CELL = parseMs(timing['dur-hop'], 150);
-
 interface Hop {
   readonly path: readonly number[];
+  readonly msPerCell: number;
   elapsed: number;
 }
 
@@ -62,31 +55,49 @@ export class BoardView {
     this.app.ticker.remove(this.tick);
   }
 
-  /** Shows `state` at once; running hops are cut to their end. */
+  /** Owners, levels and mortgages of `state`, at once (public state comes from the server, not the queue). */
   render(state: State): void {
-    this.hops.clear();
-    const cells = boardModel(state, this.config);
     this.marks.clear();
-    for (const c of cells) this.drawMarks(c);
-    const seen = new Set<number>();
-    for (const c of cells) {
-      c.tokens.forEach((player, k) => {
-        seen.add(player);
-        const g = this.token(player);
-        const p = this.tokenSpot(c.index, k, c.tokens.length);
-        g.position.set(p.x, p.y);
-        this.spots.set(player, p);
-        g.visible = true;
-      });
-    }
-    for (const [player, g] of this.tokens) if (!seen.has(player)) g.visible = false;
+    for (const c of boardModel(state, this.config)) this.drawMarks(c);
   }
 
-  /** Animates a token forward from `from` to `to`; its final spot is the one `render` gave it. */
-  hop(player: number, from: number, to: number): void {
+  /** Puts every token on its cell (players not in the map leave the board); running hops are cut short. */
+  placeTokens(positions: ReadonlyMap<number, number>): void {
+    this.hops.clear();
+    this.spots.clear();
+    const byCell = new Map<number, number[]>();
+    for (const [player, cell] of [...positions].sort((a, b) => a[0] - b[0])) {
+      byCell.set(cell, [...(byCell.get(cell) ?? []), player]);
+    }
+    for (const [cell, players] of byCell) {
+      players.forEach((player, k) =>
+        this.spots.set(player, this.tokenSpot(cell, k, players.length)),
+      );
+    }
+    for (const [player, spot] of this.spots) {
+      const g = this.token(player);
+      g.position.set(spot.x, spot.y);
+      g.visible = true;
+    }
+    for (const [player, g] of this.tokens) if (!this.spots.has(player)) g.visible = false;
+  }
+
+  /**
+   * Animates a token forward from `from` to `to` over `durationMs`, then lands it on `to`. The next placeTokens or
+   * hop of the same token cuts it short.
+   */
+  hop(player: number, from: number, to: number, durationMs: number): void {
+    const g = this.token(player);
+    g.visible = true;
     const path = forwardPath(from, to);
-    if (path.length < 2 || !this.tokens.has(player)) return;
-    this.hops.set(player, { path, elapsed: 0 });
+    const land = this.tokenSpot(to, 0, 1);
+    this.spots.set(player, land);
+    if (path.length < 2 || durationMs <= 0) {
+      this.hops.delete(player);
+      g.position.set(land.x, land.y);
+      return;
+    }
+    this.hops.set(player, { path, elapsed: 0, msPerCell: durationMs / (path.length - 1) });
     this.step(0);
   }
 
@@ -96,10 +107,9 @@ export class BoardView {
       if (g === undefined) continue;
       hop.elapsed += dt;
       const legs = hop.path.length - 1;
-      const k = Math.min(legs, hop.elapsed / HOP_MS_PER_CELL);
+      const k = Math.min(legs, hop.elapsed / hop.msPerCell);
       if (k >= legs) {
         this.hops.delete(player);
-        // The spot render() chose (other tokens may share the cell).
         const spot = this.spots.get(player);
         if (spot !== undefined) g.position.set(spot.x, spot.y);
         continue;

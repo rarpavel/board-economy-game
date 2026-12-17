@@ -63,3 +63,15 @@ export function moves(
     return [{ player: playerOfSeat(s.seat), from: before.position, to: s.position }];
   });
 }
+
+/** Token cells of active players, by player number: what the board shows when the queue is idle. */
+export function tokenPositions(state: State): Map<number, number> {
+  return new Map(
+    state.seats.filter((s) => s.status === 'active').map((s) => [playerOfSeat(s.seat), s.position]),
+  );
+}
+
+/** Cell of «Затримка» (the token goes there directly on JAILED). */
+export function jailCell(config: Config): number {
+  return config.board.findIndex((c) => c.kind === 'jail');
+}
