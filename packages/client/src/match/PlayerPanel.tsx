@@ -1,12 +1,12 @@
 /**
- * Players (#49): avatar = player color + own flag shape, seat number in place of a nick (nicks come with accounts,
+ * Players (#49; design system PlayerBar, issue 92 part b): avatar = player color + own flag shape, seat number in place of a nick (nicks come with accounts,
  * D31), cash (public, К5), role and «Запас» (m:ss, D179, #66). The player whose turn it is gets `aria-current`.
  */
-import { flagSvgPath } from '../board/flags.ts';
 import { playerOfSeat, type State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { SeatPresence } from './presence.ts';
+import { Avatar } from '../ui/index.ts';
 import { zapasText } from './zapas.ts';
 
 export function PlayerPanel({
@@ -44,10 +44,7 @@ export function PlayerPanel({
             aria-current={state.turn?.seat === s.seat ? 'step' : undefined}
             className={s.seat === you ? 'you' : undefined}
           >
-            <svg className="avatar" viewBox="-1 -1 13 14" width="28" height="28" aria-hidden="true">
-              <path d="M1 0V12" className="pole" />
-              <path d={flagSvgPath(n)} style={{ fill: `var(--player-${n})` }} className="flag" />
-            </svg>
+            <Avatar player={n} initials={String(n)} />
             <span className="nick">{n}</span>
             <span className="cash" data-testid="cash">
               {formatAmount(locale, s.cash)}

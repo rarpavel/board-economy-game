@@ -22,7 +22,7 @@ export function ClockBar({ session, state }: { session: RoomSession; state: Stat
   if (state.status !== 'playing') return null;
   if (state.lastRound) {
     return (
-      <p className="banner" role="status" data-testid="last-round">
+      <p className="rl-banner" role="status" data-testid="last-round">
         {t('ui.banner.lastRound')}
       </p>
     );
@@ -30,7 +30,7 @@ export function ClockBar({ session, state }: { session: RoomSession; state: Stat
   if (timers === null) return null;
   const clock = Math.min(timers.limitMs, timers.clockMs + Math.max(0, now - receivedAt));
   return (
-    <p className="clock" data-testid="clock">
+    <p className="rl-chip num clock" data-testid="clock">
       {t('ui.match.clock', {
         clock: clockText(clock),
         limit: String(Math.round(timers.limitMs / 60000)),
