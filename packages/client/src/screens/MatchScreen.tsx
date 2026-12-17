@@ -15,6 +15,8 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { ActionBar } from '../match/ActionBar.tsx';
 import { AuctionCard } from '../match/AuctionCard.tsx';
 import { CardPanel, type DrawnCard } from '../match/CardPanel.tsx';
+import { ClockBar } from '../match/ClockBar.tsx';
+import { Results } from '../match/Results.tsx';
 import { ManagePanel } from '../match/ManagePanel.tsx';
 import { TradePanel } from '../match/TradePanel.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
@@ -164,7 +166,16 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
 
   return (
     <main className="screen match">
+      {state !== null && <ClockBar session={session} state={state} />}
       {state !== null && <PlayerPanel state={state} you={session.welcome?.seat ?? null} />}
+      {state?.status === 'finished' && config !== null && (
+        <Results
+          state={state}
+          config={config}
+          you={session.welcome?.seat ?? null}
+          onLeave={onLeave}
+        />
+      )}
       <BoardCanvas onReady={onReady} />
       <CardPanel session={session} send={send} drawn={drawn} />
       <AuctionCard session={session} send={send} />
