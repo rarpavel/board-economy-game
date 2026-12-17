@@ -4,7 +4,7 @@
  * timeout shares. `--record DIR` writes each journal; `--replay FILE` re-runs one on the engine alone.
  *
  *   pnpm --filter @rollisle/bots simulate --players 4 --limit 40 --bots medium --matches 500
- *   pnpm --filter @rollisle/bots simulate --players 4 --bots easy,easy,easy,intermediate --tempo firstGame --think 2
+ *   pnpm --filter @rollisle/bots simulate --players 4 --bots easy,easy,easy,intermediate --tempo firstGame
  *   pnpm --filter @rollisle/bots simulate --replay sim-out/match-0001.json
  */
 import { randomInt } from 'node:crypto';
@@ -108,7 +108,7 @@ export function parseOptions(
       players: { type: 'string', default: '4' },
       limit: { type: 'string', default: '40' },
       tempo: { type: 'string', default: 'normal' },
-      think: { type: 'string', default: '8' },
+      think: { type: 'string' },
       bots: { type: 'string', default: 'medium' },
       roles: { type: 'string' },
       'no-rotate': { type: 'boolean', default: false },
@@ -127,12 +127,21 @@ export function parseOptions(
       : list(values.roles, [...ROLE_IDS, '-'] as const, players, 'roles').map((r) =>
           r === '-' ? null : r,
         );
+  const matches = Number(values.matches);
+  if (!Number.isInteger(matches) || matches < 1) throw new Error('--matches: a whole number ≥ 1');
+  // Room settings (engine-draft §2): the match limit is 15–90 min in whole minutes.
+  const limitMin = Number(values.limit);
+  if (!Number.isInteger(limitMin) || limitMin < 15 || limitMin > 90)
+    throw new Error('--limit 15–90 (whole minutes)');
+  // D133: bots take 2 s per decision in «Перша гра»; 8 s elsewhere (reference simulations).
+  const thinkSec = Number(values.think ?? (tempo === 'firstGame' ? 2 : 8));
+  if (!Number.isFinite(thinkSec) || thinkSec < 0) throw new Error('--think: seconds ≥ 0');
   return {
-    matches: Number(values.matches),
+    matches,
     players,
-    limitMin: Number(values.limit),
+    limitMin,
     tempo,
-    thinkSec: Number(values.think),
+    thinkSec,
     bots: list(values.bots, BOT_KINDS, players, 'bots'),
     roles,
     rotate: !values['no-rotate'],

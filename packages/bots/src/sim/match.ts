@@ -6,10 +6,12 @@
  * - Match clock (К8, D45, D236): per turn at most 12 s of decision time plus animations (roll 4 s, card 3 s, end of
  *   turn 1 s, camera 1 s); auctions 6 s + 2 s per bid + 1 s per pass, at most 20 s, lots of surrender and
  *   bankruptcy outside the clock (D237); a debt counts as the debtor's decision time, at most 12 s.
- * - «Запас» (D179, D221): reserve + bank in one pool; the first 12 s of decisions in a turn are free. When a timed
- *   decision (roll, buy, card) does not fit, the pool goes to 0 and the room finishes the turn with SYS_TIMEOUT
+ * - «Запас» (D179, D221): reserve + bank in one pool; the first 12 s of decisions in a turn are free. When «Запас»
+ *   is 0, the whole turn gets 12 s (24 s in calm and training tempo), counted from the moment it ran out (D219,
+ *   D253). When a timed decision (roll, buy, card) does not fit, the room finishes the turn with SYS_TIMEOUT
  *   defaults (D219, D249). A timeout before the first roll is a «тайм-аут ходу» (D54, D114).
  * - Emergency (D220): at 2.5 × limit of real time every pool goes to 0 (SYS_EMERGENCY_TIME); not without timers.
+ * - «Перша гра» (К6, D45, D133): no turn timer, bots take 2 s per decision, the match clock counts real time.
  */
 import { createRulesetConfig, project, reduce } from '@rollisle/engine';
 import type {
@@ -72,7 +74,7 @@ export interface MatchSetup {
   readonly table?: Table;
   /** Forced role per seat (offered first and picked); null = the bot picks from two random offers. */
   readonly roles?: readonly (RoleId | null)[];
-  /** Seconds a bot takes per decision. Default 8 (reference simulations); D133: 2 in «Перша гра». */
+  /** Seconds a bot takes per decision. Default 8 (reference simulations), 2 in «Перша гра» (D133). */
   readonly decisionSec?: number;
   /** Per-seat override of `decisionSec` (a slow human, a fast bot). */
   readonly thinkSec?: readonly number[];
@@ -123,7 +125,14 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
   const config = createRulesetConfig(setup.limitMin, n);
   const table: Table = setup.table ?? { humans: [], newcomers: [] };
   const tempo: Tempo = setup.tempo ?? 'normal';
-  const think = (i: number): number => setup.thinkSec?.[i] ?? setup.decisionSec ?? 8;
+  const firstGame = tempo === 'firstGame';
+  const untimed = tempo === 'noTimers' || firstGame;
+  const think = (i: number): number =>
+    setup.thinkSec?.[i] ?? setup.decisionSec ?? (firstGame ? 2 : 8);
+  /** D45: decision time the clock takes from one turn or debt; «Перша гра» counts real time. */
+  const capped = (sec: number): number => (firstGame ? sec : Math.min(sec, DECISION_CAP_SEC));
+  /** D219, D178: turn budget once «Запас» is 0. */
+  const graceSec = tempo === 'calm' || tempo === 'training' ? 24 : DECISION_CAP_SEC;
   const limitSec = setup.limitMin * 60;
   const journal: Action[] = [];
   const botErrors: string[] = [];
@@ -133,7 +142,7 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
   // ---- time ----
   const bankSec = (limitSec / (2 * n)) * (tempo === 'calm' || tempo === 'training' ? 2 : 1);
   const zapas: number[] = Array.from({ length: n }, () =>
-    tempo === 'noTimers' ? Infinity : defaultSettings(setup.limitMin).reserveSec + bankSec,
+    untimed ? Infinity : defaultSettings(setup.limitMin).reserveSec + bankSec,
   );
   const turns = Array.from({ length: n }, () => 0);
   const defaultTurns = Array.from({ length: n }, () => 0);
@@ -142,12 +151,14 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
   let real = 0;
   let turnDecision = 0;
   let turnDefault = false;
+  /** D219, D253: seconds left of the turn budget after «Запас» ran out; null while «Запас» lasts. */
+  let grace: number | null = null;
   let turnId: number | null = null;
   let turnSeat = 0;
   let timedKey = '';
   let auctionCost = 0;
   let debtCost = 0;
-  let emergency = tempo === 'noTimers';
+  let emergency = untimed;
   let limitRound: number | null = null;
   let repeat = 0;
   let lastKey = '';
@@ -162,24 +173,40 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
     journal.push(a);
     return true;
   };
-  const sys = (a: SystemPayload): boolean => {
+  /** The room only sends legal system actions: a rejected one is a harness bug, not a statistic. */
+  const sys = (a: SystemPayload): void => {
     const s: MatchState | null = state;
-    return apply({ ...a, seq: (s?.seq ?? 0) + 1, by: 'system' } as SystemAction);
+    if (!apply({ ...a, seq: (s?.seq ?? 0) + 1, by: 'system' } as SystemAction))
+      throw new Error(`room action rejected: ${rejections[rejections.length - 1] ?? a.type}`);
   };
 
-  /** D221: can the seat take this decision itself? Charges «Запас» beyond the free 12 s of the turn. */
+  /**
+   * D221, D219, D253: can the seat take this decision itself? The first 12 s of a turn are free, then «Запас»;
+   * once it is 0 the rest of the turn has `graceSec` from that moment.
+   */
   const decide = (i: SeatId): boolean => {
     if (turnDefault) return false;
     const want = think(i);
-    const free = Math.max(0, DECISION_CAP_SEC - turnDecision);
-    const avail = free + (zapas[i] as number);
-    if (want <= avail) {
-      zapas[i] = (zapas[i] as number) - Math.max(0, want - free);
+    let free = Math.max(0, DECISION_CAP_SEC - turnDecision);
+    if (grace === null) {
+      const pool = free + (zapas[i] as number);
+      if (want <= pool) {
+        zapas[i] = (zapas[i] as number) - Math.max(0, want - free);
+        turnDecision += want;
+        return true;
+      }
+      // «Запас» runs out during this decision: the turn budget starts now (D253).
+      zapas[i] = 0;
+      free = pool;
+      grace = graceSec;
+    }
+    if (want <= free + grace) {
+      grace -= Math.max(0, want - free);
       turnDecision += want;
       return true;
     }
-    turnDecision += avail;
-    zapas[i] = 0;
+    turnDecision += free + grace;
+    grace = 0;
     turnDefault = true;
     defaultTurns[i] = (defaultTurns[i] as number) + 1;
     return false;
@@ -256,10 +283,36 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
   const closeTurn = (): void => {
     if (turnId === null) return;
     turns[turnSeat] = (turns[turnSeat] as number) + 1;
-    clock += Math.min(turnDecision, DECISION_CAP_SEC) + ANIM.endTurn + ANIM.camera;
+    clock += capped(turnDecision) + ANIM.endTurn + ANIM.camera;
     real += turnDecision + ANIM.endTurn + ANIM.camera;
     turnDecision = 0;
     turnDefault = false;
+    grace = null;
+  };
+
+  /** Time of an auction or a debt that just ended, by a seat's answer or closed by the room. */
+  const settle = (before: MatchState, after: MatchState): void => {
+    const au = before.interrupts[before.interrupts.length - 1];
+    const next = after.interrupts[after.interrupts.length - 1];
+    const same = after.interrupts.length === before.interrupts.length;
+    if (au?.kind === 'auction') {
+      const sameAuction = same && next?.kind === 'auction' && next.cell === au.cell;
+      if (!sameAuction && after.interrupts.length <= before.interrupts.length) {
+        const cost = Math.min(20, Math.max(6, auctionCost));
+        // D237: auctions of surrender and bankruptcy lots are outside the clock.
+        if (au.reason !== 'liquidation') clock += cost;
+        real += cost;
+        auctionCost = 0;
+      }
+    }
+    if (au?.kind === 'debt') {
+      const sameDebt = same && next?.kind === 'debt' && next.debtor === au.debtor;
+      if (!sameDebt) {
+        clock += capped(debtCost);
+        real += debtCost;
+        debtCost = 0;
+      }
+    }
   };
 
   /** The timed decision a turn-seat decision point stands for (reference room: roll, buy, card). */
@@ -273,18 +326,12 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
     return null;
   };
 
-  /** Room default for a decision the seat did not take in time (SYS_TIMEOUT, D113, D219, D249). */
-  const timeout = (s: MatchState, p: Pending): void => {
-    const t = s.turn as NonNullable<MatchState['turn']>;
-    const c = drawChance(rng, config);
-    if (p.decision.kind === 'cardChoice') {
-      sys({ type: 'SYS_TIMEOUT', scope: 'cardChoice', turnId: t.turnId });
-      return;
-    }
-    if (p.decision.kind === 'turn' && p.decision.phase === 'awaitBuy') {
-      sys({ type: 'SYS_TIMEOUT', scope: 'awaitBuy', turnId: t.turnId });
-      return;
-    }
+  /** SYS_TIMEOUT of a turn step: the room rolls for the seat (D54, D114). */
+  const timeoutStep = (
+    s: MatchState,
+    t: NonNullable<MatchState['turn']>,
+    c: ReturnType<typeof drawChance>,
+  ): void => {
     const jailed = s.seats[t.seat]?.jail !== null;
     const scope = jailed && t.phase === 'preRoll' ? 'jailDecision' : 'turnStep';
     if (t.phase === 'preRoll' || t.pendingExtraRoll) {
@@ -295,6 +342,25 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
       real += ANIM.roll;
     }
     sys({ type: 'SYS_TIMEOUT', scope, turnId: t.turnId, dice: c.dice, spare: c.spare });
+  };
+
+  /** Room default for a decision the seat did not take in time (SYS_TIMEOUT, D113, D219, D249). */
+  const timeout = (s: MatchState, p: Pending): void => {
+    const t = s.turn as NonNullable<MatchState['turn']>;
+    const c = drawChance(rng, config);
+    if (p.decision.kind === 'cardChoice') {
+      sys({ type: 'SYS_TIMEOUT', scope: 'cardChoice', turnId: t.turnId });
+    } else if (p.decision.kind === 'turn' && p.decision.phase === 'awaitBuy') {
+      sys({ type: 'SYS_TIMEOUT', scope: 'awaitBuy', turnId: t.turnId });
+    } else {
+      timeoutStep(s, t, c);
+    }
+    const after = state as MatchState;
+    if (after.deck.drawPile.length !== s.deck.drawPile.length) {
+      clock += ANIM.card;
+      real += ANIM.card;
+    }
+    settle(s, after);
   };
 
   const maxSteps = setup.maxSteps ?? 200_000;
@@ -319,7 +385,7 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
       continue;
     }
     // К8, D45: the clock ends the match; the room never sends the limit during the reveal (D261).
-    if (!s.lastRound && clock + Math.min(turnDecision, DECISION_CAP_SEC) >= limitSec) {
+    if (!s.lastRound && clock + capped(turnDecision) >= limitSec) {
       sys({ type: 'SYS_TIME_LIMIT_REACHED' });
       limitRound = s.round;
       continue;
@@ -335,16 +401,20 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
       closeTurn();
       turnId = t.turnId;
       turnSeat = t.seat;
+      // D219: a turn that starts with «Запас» = 0 has the whole budget, the free 12 s included.
+      if (zapas[t.seat] === 0) grace = Math.max(0, graceSec - DECISION_CAP_SEC);
     }
     const pending = pendingDecisions(s);
     const top = s.interrupts[s.interrupts.length - 1];
     if (pending.length === 0) {
       if (top?.kind === 'auction') {
         sys({ type: 'SYS_AUCTION_CLOSE' });
+        settle(s, state as MatchState);
         continue;
       }
       if (top?.kind === 'debt') {
         sys({ type: 'SYS_TIMEOUT', scope: 'debt', turnId: t?.turnId ?? -1 });
+        settle(s, state as MatchState);
         continue;
       }
       throw new Error(`stuck at seq ${s.seq}: nobody to act`);
@@ -369,7 +439,8 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
         continue;
       }
       const kind = timedKind(s, p);
-      const key = `${t.turnId}:${t.rollsThisTurn}:${t.phase}:${p.decision.kind}`;
+      // A card choice is charged per card: the draw pile shrinks with every drawn card.
+      const key = `${t.turnId}:${t.rollsThisTurn}:${t.phase}:${p.decision.kind}:${s.deck.drawPile.length}`;
       if (kind !== null && key !== timedKey) {
         timedKey = key;
         if (!decide(p.seat)) {
@@ -398,34 +469,7 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
       clock += ANIM.card;
       real += ANIM.card;
     }
-    const au = before.interrupts[before.interrupts.length - 1];
-    const next = after.interrupts[after.interrupts.length - 1];
-    const sameAuction =
-      next?.kind === 'auction' &&
-      au?.kind === 'auction' &&
-      next.cell === au.cell &&
-      after.interrupts.length === before.interrupts.length;
-    if (
-      au?.kind === 'auction' &&
-      !sameAuction &&
-      after.interrupts.length <= before.interrupts.length
-    ) {
-      const cost = Math.min(20, auctionCost);
-      // D237: auctions of surrender and bankruptcy lots are outside the clock.
-      if (au.reason !== 'liquidation') clock += cost;
-      real += cost;
-      auctionCost = 0;
-    }
-    const sameDebt =
-      next?.kind === 'debt' &&
-      au?.kind === 'debt' &&
-      next.debtor === au.debtor &&
-      after.interrupts.length === before.interrupts.length;
-    if (au?.kind === 'debt' && !sameDebt) {
-      clock += Math.min(DECISION_CAP_SEC, debtCost);
-      real += debtCost;
-      debtCost = 0;
-    }
+    settle(before, after);
   }
   closeTurn();
   return {
