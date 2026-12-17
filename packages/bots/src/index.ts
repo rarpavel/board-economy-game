@@ -2,6 +2,7 @@ export const PACKAGE_NAME = '@rollisle/bots';
 
 export type { Bot, BotInput, BotLevel, ClientIntent, Decision, Rng, Table } from './types.ts';
 export { createEasyBot, EASY_DEFAULTS, type EasyParams } from './easy.ts';
+export { createMediumBot, MEDIUM_DEFAULTS, type MediumParams } from './medium.ts';
 export {
   isLegal,
   legalOptions,
