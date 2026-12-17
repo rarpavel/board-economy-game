@@ -91,6 +91,27 @@ async function guestLimit(store: RateLimitStore, ip: string): Promise<void> {
   }
 }
 
+/**
+ * #94 decision 3: `minorUntil` of the anonymous sign-in body, `YYYY-MM-01`, the first day of the month after the
+ * 18th birthday month. The youngest allowed player (13 since this month, D148) gets this month 5 years on; one
+ * month of slack covers the client's local date. A later date is refused, and so is a past one. Absent = adult (null); anything else = 'invalid'.
+ */
+export function minorUntilOf(body: unknown, now: Date = new Date()): Date | null | 'invalid' {
+  if (typeof body !== 'object' || body === null || !('minorUntil' in body)) return null;
+  const v = (body as { minorUntil: unknown }).minorUntil;
+  if (v === undefined || v === null) return null;
+  if (typeof v !== 'string') return 'invalid';
+  const m = /^(\d{4})-(\d{2})-01$/.exec(v);
+  if (m === null) return 'invalid';
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  if (month < 1 || month > 12) return 'invalid';
+  const d = new Date(Date.UTC(year, month - 1, 1));
+  const latest = Date.UTC(now.getUTCFullYear() + 5, now.getUTCMonth() + 1, 1);
+  if (d.getTime() <= now.getTime() || d.getTime() > latest) return 'invalid';
+  return d;
+}
+
 export function createAuth(options: AuthOptions) {
   const limits = options.rateLimit === false ? null : (options.limits ?? null);
   const database =
@@ -120,6 +141,8 @@ export function createAuth(options: AuthOptions) {
         botLevel: { type: 'string', required: false, input: false, defaultValue: 'easy' },
         botLevelLock: { type: 'string', required: false, input: false },
         botLossStreak: { type: 'number', required: false, input: false, defaultValue: 0 },
+        // #94: set from the sign-in body by the create hook below, after validation; never other client input.
+        minorUntil: { type: 'date', required: false, input: false },
       },
     },
     session: {
@@ -149,6 +172,9 @@ export function createAuth(options: AuthOptions) {
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         if (!OPEN_AUTH_PATHS.has(ctx.path)) throw new APIError('NOT_FOUND');
+        if (ctx.path === '/sign-in/anonymous' && minorUntilOf(ctx.body) === 'invalid') {
+          throw new APIError('BAD_REQUEST', { message: 'minorUntil' });
+        }
         const ip = ctx.headers?.get(CLIENT_IP_HEADER) ?? 'unknown';
         if (limits !== null && ctx.path === '/sign-in/anonymous' && !isLoopback(ip)) {
           await guestLimit(limits, ip);
@@ -159,9 +185,12 @@ export function createAuth(options: AuthOptions) {
       user: {
         create: {
           // The nick is drawn once with the name: a guest's display name is its nick (D31).
-          before: async (user) => {
+          before: async (user, ctx) => {
             const nick = typeof user['nick'] === 'string' ? user['nick'] : user.name;
-            return { data: { ...user, nick } };
+            const minor = ctx?.path === '/sign-in/anonymous' ? minorUntilOf(ctx.body) : null;
+            return {
+              data: { ...user, nick, ...(minor instanceof Date ? { minorUntil: minor } : {}) },
+            };
           },
         },
       },

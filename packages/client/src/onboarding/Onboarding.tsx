@@ -1,0 +1,281 @@
+/**
+ * First launch (#94, UX v2 §6.1, mockups M14, M14b): an in-app browser hint (D131), language, month and year of birth,
+ * then the nick. Nothing reaches the server before the age step passes (decision 1): the guest sign-in of #69 is the
+ * first request. Under 13 the player sees «Гра для 13+» and the device keeps only a «retry after» mark.
+ */
+import { useCallback, useState, type FormEvent } from 'react';
+import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
+import { localeStore } from '../i18n/localeSettings.ts';
+import { signInAfterAgeStep } from '../net/guest.ts';
+import { changeNick, type NickResult } from '../net/profile.ts';
+import { deviceStorage } from '../app/storage.ts';
+import type { MessageKey } from '../i18n/i18n.ts';
+import { Button, ContextButton } from '../ui/index.ts';
+import { ageAllowed, markBlocked, minorUntil, yearChoices, type BirthMonth } from './age.ts';
+import { externalBrowserUrl, isInAppBrowser } from './webview.ts';
+
+type Step =
+  | { readonly kind: 'webview' }
+  | { readonly kind: 'lang' }
+  | { readonly kind: 'age' }
+  | { readonly kind: 'blocked'; readonly until: number }
+  | { readonly kind: 'nick'; readonly nick: string | null };
+
+const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
+
+const NICK_ERROR: Record<Exclude<NickResult, { ok: true }>['error'], MessageKey> = {
+  invalid: 'onb.nick.invalid',
+  denied: 'onb.nick.denied',
+  rate: 'onb.nick.rate',
+  failed: 'ui.hub.noConnection',
+};
+
+/** «Гра для 13+» (M14b): no buttons; the app opens here until the mark passes. */
+export function AgeBlocked({ until }: { readonly until: number }) {
+  const { t, locale } = useI18n();
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' }).format(
+    until,
+  );
+  return (
+    <main className="screen onboarding" data-testid="age-blocked">
+      <p role="alert" className="notice">
+        {t('onb.age.blocked', { date })}
+      </p>
+    </main>
+  );
+}
+
+export function Onboarding({ onDone }: { readonly onDone: () => void }) {
+  const { t, locale } = useI18n();
+  const [step, setStep] = useState<Step>(() =>
+    isInAppBrowser(navigator.userAgent) ? { kind: 'webview' } : { kind: 'lang' },
+  );
+  const [birth, setBirth] = useState<{ month: number | null; year: number | null }>({
+    month: null,
+    year: null,
+  });
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const [custom, setCustom] = useState('');
+  const [nickError, setNickError] = useState<MessageKey | null>(null);
+  // Each new step moves focus to its heading, so a screen reader announces the new screen (UX v2 §6.1).
+  const focusHeading = useCallback((el: HTMLHeadingElement | null) => el?.focus(), [step.kind]);
+
+  if (step.kind === 'blocked') return <AgeBlocked until={step.until} />;
+
+  const monthName = (m: number): string =>
+    new Intl.DateTimeFormat(locale, { month: 'long' }).format(new Date(2000, m - 1, 1));
+
+  const submitAge = async (e?: FormEvent): Promise<void> => {
+    e?.preventDefault();
+    if (birth.month === null || birth.year === null || busy) return;
+    const answer: BirthMonth = { year: birth.year, month: birth.month };
+    const today = new Date();
+    if (!ageAllowed(answer, today)) {
+      setStep({ kind: 'blocked', until: markBlocked(deviceStorage(), Date.now()) });
+      return;
+    }
+    setBusy(true);
+    setFailed(false);
+    try {
+      // Only the month the player turns 18 leaves the device, never the birth month (decision 3).
+      const nick = await signInAfterAgeStep(ENDPOINT, TOKENS, {
+        locale,
+        minorUntil: minorUntil(answer, today),
+      });
+      setStep({ kind: 'nick', nick });
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const editNick = async (request: { reroll: true } | { nick: string }): Promise<void> => {
+    const token = await TOKENS.get();
+    if (token === null || busy) return;
+    setBusy(true);
+    setNickError(null);
+    const result = await changeNick(ENDPOINT, token, request, locale);
+    setBusy(false);
+    if (result.ok) {
+      setStep({ kind: 'nick', nick: result.nick });
+      setCustom('');
+    } else setNickError(NICK_ERROR[result.error]);
+  };
+
+  return (
+    <main className="screen onboarding" data-testid="onboarding">
+      {step.kind === 'webview' && (
+        <section className="rl-card onb-step" aria-labelledby="onb-webview">
+          <h1 id="onb-webview" tabIndex={-1} ref={focusHeading}>
+            {t('onb.webview.title')}
+          </h1>
+          <p className="meta">{t('onb.webview.why')}</p>
+          <ContextButton
+            onClick={() => {
+              const intent = externalBrowserUrl(navigator.userAgent, location.href);
+              if (intent !== null) {
+                location.href = intent;
+                return;
+              }
+              const write = navigator.clipboard?.writeText(location.href);
+              if (write === undefined) setCopied(false);
+              else
+                void write.then(
+                  () => setCopied(true),
+                  () => setCopied(false),
+                );
+            }}
+          >
+            {t('onb.webview.open')}
+          </ContextButton>
+          {copied !== null && (
+            <p role="status">{copied ? t('onb.webview.copied') : location.href}</p>
+          )}
+          <Button variant="text" onClick={() => setStep({ kind: 'lang' })}>
+            {t('onb.webview.stay')}
+          </Button>
+        </section>
+      )}
+
+      {step.kind === 'lang' && (
+        <section className="rl-card onb-step" aria-labelledby="onb-lang">
+          <h1 id="onb-lang" tabIndex={-1} ref={focusHeading}>
+            {t('onb.lang.title')}
+          </h1>
+          <div className="onb-langs">
+            {(['uk', 'en'] as const).map((l) => (
+              <Button
+                key={l}
+                aria-pressed={locale === l}
+                onClick={() => {
+                  localeStore().set(l);
+                  setStep({ kind: 'age' });
+                }}
+              >
+                {t(`ui.settings.language.${l}`)}
+              </Button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {step.kind === 'age' && (
+        <form
+          className="rl-card onb-step"
+          aria-labelledby="onb-age"
+          onSubmit={(e) => void submitAge(e)}
+        >
+          <h1 id="onb-age" tabIndex={-1} ref={focusHeading}>
+            {t('onb.age.title')}
+          </h1>
+          <label>
+            {t('onb.age.month')}
+            <select
+              data-testid="birth-month"
+              value={birth.month ?? ''}
+              onChange={(e) =>
+                setBirth((b) => ({
+                  ...b,
+                  month: e.target.value === '' ? null : Number(e.target.value),
+                }))
+              }
+            >
+              <option value="" disabled>
+                {t('onb.age.month')}
+              </option>
+              {MONTHS.map((m) => (
+                <option key={m} value={m}>
+                  {monthName(m)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t('onb.age.year')}
+            <select
+              data-testid="birth-year"
+              value={birth.year ?? ''}
+              onChange={(e) =>
+                setBirth((b) => ({
+                  ...b,
+                  year: e.target.value === '' ? null : Number(e.target.value),
+                }))
+              }
+            >
+              <option value="" disabled>
+                {t('onb.age.year')}
+              </option>
+              {yearChoices(new Date()).map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </label>
+          {failed && (
+            <p role="alert" className="notice">
+              {t('ui.hub.noConnection')}
+            </p>
+          )}
+          <ContextButton
+            onClick={() => void submitAge()}
+            busy={busy}
+            aria-disabled={birth.month === null || birth.year === null || busy}
+          >
+            {t('onb.next')}
+          </ContextButton>
+        </form>
+      )}
+
+      {step.kind === 'nick' && (
+        <section className="rl-card onb-step" aria-labelledby="onb-nick">
+          <h1 id="onb-nick" tabIndex={-1} ref={focusHeading}>
+            {t('onb.nick.title')}
+          </h1>
+          {step.nick !== null && (
+            <p className="onb-nick" data-testid="nick" aria-live="polite">
+              {step.nick}
+            </p>
+          )}
+          <Button disabled={busy} onClick={() => void editNick({ reroll: true })}>
+            {t('onb.nick.reroll')}
+          </Button>
+          <form
+            className="onb-custom"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (custom.trim() !== '') void editNick({ nick: custom });
+            }}
+          >
+            <label>
+              {t('onb.nick.custom')}
+              <input
+                data-testid="nick-input"
+                value={custom}
+                maxLength={32}
+                autoComplete="off"
+                onChange={(e) => setCustom(e.target.value)}
+              />
+            </label>
+            <Button
+              disabled={busy || custom.trim() === ''}
+              onClick={() => void editNick({ nick: custom })}
+            >
+              {t('onb.nick.save')}
+            </Button>
+          </form>
+          {nickError !== null && (
+            <p role="alert" className="notice" data-testid="nick-error">
+              {t(nickError)}
+            </p>
+          )}
+          <ContextButton onClick={onDone}>{t('onb.next')}</ContextButton>
+        </section>
+      )}
+    </main>
+  );
+}

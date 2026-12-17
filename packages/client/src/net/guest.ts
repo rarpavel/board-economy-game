@@ -43,12 +43,66 @@ async function signInGuest(
   store: TokenStore,
   fetchFn: typeof fetch,
 ): Promise<string> {
-  const res = await fetchFn(`${endpoint}/api/auth/sign-in/anonymous`, { method: 'POST' });
+  return (await signIn(endpoint, store, fetchFn)).token;
+}
+
+/** The generated nick of the sign-in answer (D31), when it is a plain bounded string. */
+function nickOf(body: unknown): string | null {
+  const nick = (body as { user?: { nick?: unknown } } | null)?.user?.nick;
+  return typeof nick === 'string' && nick.length > 0 && nick.length <= 64 ? nick : null;
+}
+
+/** What the onboarding sign-in sends (#94): the nick language, and for 13–17 the month the player turns 18. */
+export interface SignInOptions {
+  readonly locale?: string;
+  /** `YYYY-MM-01`; absent for adults (decision 3). */
+  readonly minorUntil?: string | null;
+}
+
+async function signIn(
+  endpoint: string,
+  store: TokenStore,
+  fetchFn: typeof fetch,
+  options: SignInOptions = {},
+): Promise<{ token: string; nick: string | null }> {
+  const headers: Record<string, string> = {};
+  if (options.locale !== undefined) headers['Accept-Language'] = options.locale;
+  const init: RequestInit = { method: 'POST', headers };
+  if (options.minorUntil != null) {
+    headers['Content-Type'] = 'application/json';
+    init.body = JSON.stringify({ minorUntil: options.minorUntil });
+  }
+  const res = await fetchFn(`${endpoint}/api/auth/sign-in/anonymous`, init);
   if (!res.ok) throw new AuthError(res.status);
-  const token = tokenOf(await res.json());
+  const body: unknown = await res.json();
+  const token = tokenOf(body);
   if (token === null) throw new AuthError(502);
   await store.set(token);
-  return token;
+  return { token, nick: nickOf(body) };
+}
+
+/**
+ * Onboarding (#94 decision 1): the first sign-in happens only after the age step passes. Returns the guest's
+ * generated nick for the nick step; null when the server sent none or another tab already made the guest.
+ */
+export async function signInAfterAgeStep(
+  endpoint: string,
+  store: TokenStore,
+  options: SignInOptions,
+  fetchFn: typeof fetch = fetch,
+): Promise<string | null> {
+  // One guest per profile: a tab that onboarded first already made it (the second sign-in would replace it).
+  if ((await store.get()) !== null || signingIn.has(store)) return null;
+  const running = signIn(endpoint, store, fetchFn, options);
+  const token = running.then((r) => r.token);
+  // Only a join that waits on it reports a failure; this branch just keeps the rejection handled.
+  token.catch(() => undefined);
+  signingIn.set(store, token);
+  try {
+    return (await running).nick;
+  } finally {
+    signingIn.delete(store);
+  }
 }
 
 /**

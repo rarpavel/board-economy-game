@@ -23,6 +23,14 @@ export default defineConfig({
     trace: 'off',
     // UK is the default language (spec §12); the tests read UK labels and UK number format.
     locale: 'uk-UA',
+    // #94: the tests start past the first-launch steps; e2e/onboarding.e2e.ts opens a clean context for them.
+    storageState: {
+      cookies: [],
+      origins: [WEB_PORT, SCRIPTED_WEB_PORT].map((port) => ({
+        origin: `http://127.0.0.1:${port}`,
+        localStorage: [{ name: 'rl.onboarded', value: '1' }],
+      })),
+    },
   },
   projects: [
     { name: 'chromium', testDir: 'e2e', use: { ...devices['Desktop Chrome'] } },

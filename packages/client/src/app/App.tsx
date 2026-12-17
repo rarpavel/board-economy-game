@@ -11,14 +11,12 @@ import {
   joinFailure,
   loadSeat,
   saveSeat,
-  serverEndpoint,
   type RoomEnd,
   type RoomHandlers,
   type StoredSeat,
 } from '../net/connection.ts';
 import { withGuest } from '../net/guest.ts';
 import { rejoinWithBackoff } from '../net/rejoin.ts';
-import { WebTokenStore } from '../net/token-store.ts';
 import {
   answeredStillThere,
   applyMessage,
@@ -33,6 +31,7 @@ import { WaitingRoom } from '../screens/WaitingRoom.tsx';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
 import { installAudio } from '../audio/engine.ts';
+import { ENDPOINT, TOKENS } from './endpoint.ts';
 
 type View =
   | { readonly kind: 'home'; readonly notice: RoomEnd | null; readonly busy: boolean }
@@ -50,10 +49,6 @@ type View =
 const MatchScreen = lazy(async () => ({
   default: (await import('../screens/MatchScreen.tsx')).MatchScreen,
 }));
-
-const ENDPOINT = serverEndpoint(import.meta.env['VITE_SERVER_URL'] as string | undefined, location);
-/** The guest of this browser profile (#69, D87): one token in localStorage, shared by the tabs. */
-const TOKENS = new WebTokenStore(localStorage);
 
 /** Drops `?room=` from the address bar once used, so a reload does not join again. */
 function clearInviteFromUrl(): void {

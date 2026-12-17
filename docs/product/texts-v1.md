@@ -658,6 +658,47 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.role.simple` | Проста | Simple |
 | `ui.role.simpleTip` | Працює сама, без рішень | Works on its own, no decisions |
 
+### 4.27 Перший запуск: кнопки й вбудований браузер ✎ v1.4
+
+Чернетка, прийнято за дорученням Pasha (17.12, issue #94, D131, C3): кнопка кроків онбордингу, підписи двох списків віку (UX v2 §6.1) і екран для вбудованого браузера месенджера. На Android «Відкрити в браузері» відкриває ту саму сторінку, на iOS копіює посилання. Перенос сесії кодом — з серверною частиною #94. 🔵
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `onb.next` | Далі | Next |
+| `onb.age.month` | Місяць | Month |
+| `onb.age.year` | Рік | Year |
+| `onb.webview.title` | Краще грати в браузері | Better to play in your browser |
+| `onb.webview.why` | Вбудований браузер месенджера може закритися разом з партією. | A messenger’s built-in browser can close and take your game with it. |
+| `onb.webview.open` | Відкрити в браузері | Open in browser |
+| `onb.webview.copied` | Посилання скопійовано: встав його в браузер | Link copied: paste it into your browser |
+| `onb.webview.stay` | Продовжити тут | Continue here |
+
+### 4.28 «Нагадаємо»: ключі ✎ v1.4
+
+Ключі каталогу для карток розділу 4.5 (issue #94, C20): той самий текст, заголовок і рядок окремо. Кнопки «Далі» (`onb.next`) і «Пропустити».
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `onb.remind.1.title` | Час і мета | Time and goal |
+| `onb.remind.1.text` | Партія триває {limit} хв за годинником, далі «Останній раунд». Перемагає капітал. | A game runs {limit} min on the clock, then a final round. Net worth wins. |
+| `onb.remind.2.title` | Групи й рівні | Sets and levels |
+| `onb.remind.2.text` | Повна група подвоює ренту. Рівень на об'єкт — раз за коло. | A full set doubles rent. One level per property per round. |
+| `onb.remind.3.title` | Обміни й аукціони | Trades and auctions |
+| `onb.remind.3.text` | Не купуєш — аукціон для всіх. Обмін: не більше 1 власності з кожного боку. | Don't buy and it goes to auction. Trades: at most one holding each way. |
+| `onb.remind.skip` | Пропустити | Skip |
+
+### 4.29 Нік: свій і «Інший» ✎ v1.4
+
+Чернетка за дорученням Pasha (17.12, issue #94). На кроці ніку (4.1) гравець бере інший згенерований нік (`onb.nick.reroll`, вже в 4.1) або вписує свій. Правило ніку — D173: 1–16 символів; що не пройшло фільтр, сервер відхиляє.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `onb.nick.custom` | Або впиши свій | Or type your own |
+| `onb.nick.save` | Зберегти | Save |
+| `onb.nick.invalid` | 1–16 символів: літери, цифри, пробіл, дефіс, апостроф | 1–16 characters: letters, digits, space, hyphen, apostrophe |
+| `onb.nick.denied` | Цей нік не можна, спробуй інший | That nick isn't allowed, try another |
+| `onb.nick.rate` | Забагато змін ніку, спробуй пізніше | Too many nick changes, try again later |
+
 ## 5. Дані укр-скіна «Україна»
 
 Чинні назви — spec v8 §15 (робочі, рішення Pasha 15.12); перевірка 18 назв у базах УКРНОІВІ і ЄДР ще попереду (D95), тож при перейменуванні міняємо лише рядки цієї таблиці. Тон: гумор, побут, традиції, без воєнної тематики.
