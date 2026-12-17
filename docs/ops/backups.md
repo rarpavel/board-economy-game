@@ -14,7 +14,11 @@ failure, lost account).
 | Pull requests that touch the backup path | on the PR | `scripts/backup-roundtrip.sh`: seeds a scratch Postgres with finished sample matches, backs up with a throwaway key into a local folder, restores and verifies |
 
 A failed scheduled run opens (or comments on) a GitHub issue labelled `ops:alert`: «Daily backup failed» or
-«Monthly restore test failed». Until the secrets below exist, both scheduled jobs run the dry round trip.
+«Monthly restore test failed». Until the setup below is done, both scheduled jobs run the dry round trip; once
+`ops/backup-recipient.txt` is committed, a missing secret fails the job (and alerts) instead.
+
+The restore test replays only finished matches of the current `ENGINE_VERSION` (an older engine's journal need not
+replay on the new rules, D164); with no such match it reports 0 replays and still checks tables and migrations.
 
 Logs carry no secret: the scripts never use `set -x`, connection strings come only from secrets (GitHub masks them),
 and the key file is written with `umask 077` and removed.

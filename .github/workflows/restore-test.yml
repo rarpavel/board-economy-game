@@ -59,12 +59,16 @@ jobs:
           set -euo pipefail
           if [ -n "$AGE_IDENTITY" ] && [ -n "$R2_ACCOUNT_ID" ] && [ -n "$R2_BUCKET" ] && [ -n "$AWS_ACCESS_KEY_ID" ]; then
             umask 077
+            trap 'rm -f "$RUNNER_TEMP/age-key.txt"' EXIT
             printf '%s\n' "$AGE_IDENTITY" > "$RUNNER_TEMP/age-key.txt"
             AGE_IDENTITY_FILE="$RUNNER_TEMP/age-key.txt" \
               RESTORE_DATABASE_URL=postgres://postgres:postgres@localhost:5432/rollisle_restore \
               bash scripts/restore-test.sh
-            rm -f "$RUNNER_TEMP/age-key.txt"
           else
+            # Once the setup is done (the public key is committed), a missing secret is an outage, not a dry run.
+            if [ -s ops/backup-recipient.txt ]; then
+              echo "::error::backup secrets are missing (docs/ops/backups.md, one-time setup)"; exit 1
+            fi
             echo "::notice::Backup secrets are not set (#71): dry round trip only"
             PGPASSWORD=postgres psql -h localhost -U postgres -XAtc 'create database rollisle_source'
             SOURCE_DATABASE_URL=postgres://postgres:postgres@localhost:5432/rollisle_source \

@@ -27,8 +27,9 @@ else
   endpoint="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
   export AWS_DEFAULT_REGION=auto
   # Keys sort by date and time (backups/YYYY/MM/DD/rollisle-<utc>), so the last one is the newest.
-  key=$(aws s3api list-objects-v2 --endpoint-url "$endpoint" --bucket "$R2_BUCKET" --prefix backups/ \
-    --query 'Contents[].Key' --output text | tr '\t' '\n' | grep '\.dump\.age$' | sort | tail -n 1 || true)
+  raw=$(aws s3api list-objects-v2 --endpoint-url "$endpoint" --bucket "$R2_BUCKET" --prefix backups/ \
+    --query 'Contents[].Key' --output text)
+  key=$(printf '%s\n' "$raw" | tr '\t' '\n' | { grep '\.dump\.age$' || true; } | sort | tail -n 1)
   [ -n "$key" ] || { echo "error: no dump in s3://$R2_BUCKET/backups/" >&2; exit 1; }
   aws s3 cp --only-show-errors --endpoint-url "$endpoint" "s3://$R2_BUCKET/$key" "$work/db.dump.age"
 fi

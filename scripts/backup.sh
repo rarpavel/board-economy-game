@@ -54,10 +54,14 @@ else
   aws s3 cp --only-show-errors --endpoint-url "$endpoint" "$work/db.dump.age" "s3://$R2_BUCKET/$key"
   [ -z "$monthly" ] || aws s3 cp --only-show-errors --endpoint-url "$endpoint" "$work/db.dump.age" "s3://$R2_BUCKET/$monthly"
   echo "backup: s3://$R2_BUCKET/$key, $size bytes"
-  listing=$(for prefix in backups/ monthly/; do
-    aws s3api list-objects-v2 --endpoint-url "$endpoint" --bucket "$R2_BUCKET" --prefix "$prefix" \
-      --query 'Contents[].Key' --output text | tr '\t' '\n'
-  done | grep -v '^None$' | sort || true)
+  # A failed listing must fail the job, not look like an empty bucket.
+  raw=""
+  for prefix in backups/ monthly/; do
+    raw+=$(aws s3api list-objects-v2 --endpoint-url "$endpoint" --bucket "$R2_BUCKET" --prefix "$prefix" \
+      --query 'Contents[].Key' --output text)
+    raw+=$'\n'
+  done
+  listing=$(printf '%s' "$raw" | tr '\t' '\n' | { grep -v -e '^None$' -e '^$' || true; } | sort)
 fi
 
 # Decision 3: backups/ live 35 days, monthly/ 12 months. Two days of slack for the lifecycle rules, which R2 runs

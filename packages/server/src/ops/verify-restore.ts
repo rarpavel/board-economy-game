@@ -4,7 +4,7 @@
  * journal through the engine gives exactly the stored snapshot. Read-only: it never writes.
  */
 import { isDeepStrictEqual } from 'node:util';
-import type { MatchState } from '@rollisle/engine';
+import { ENGINE_VERSION, type MatchState } from '@rollisle/engine';
 import { sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import { toJournalEntry } from '../db/journal-entry.ts';
@@ -69,12 +69,14 @@ export async function verifyRestore(db: Db, sample = 5): Promise<RestoreReport> 
   if (finished > 0 && journalRows === 0)
     problems.push('finished matches exist but journal is empty');
 
-  // Finished matches whose full journal is still kept (#122 reduces old ones to a summary) and has a snapshot.
+  // Finished matches of this engine version (D164: an older engine's journal need not replay on the current one)
+  // whose full journal is still kept (#122 reduces old ones to a summary) and has a snapshot.
   // Postgres random() picks the sample; the server's own randomness rules (crypto only) concern game state.
   const picked = await db.execute<{ id: string; seq: number; state: unknown }>(sql`
     select m.id, s.seq, s.state
     from matches m join snapshots s on s.match_id = m.id
     where m.status = 'finished'
+      and m.engine_version = ${ENGINE_VERSION}
       and exists (select 1 from journal j where j.match_id = m.id and j.seq = 1)
     order by random()
     limit ${sample}`);

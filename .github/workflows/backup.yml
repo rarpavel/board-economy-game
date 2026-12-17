@@ -73,7 +73,13 @@ jobs:
             && [ -n "$R2_BUCKET" ] && [ -n "$AWS_ACCESS_KEY_ID" ]; then
             bash scripts/backup.sh
           else
-            [ "$EVENT" = "pull_request" ] || echo "::notice::Neon/R2 backup secrets are not set (#71): dry run only"
+            if [ "$EVENT" != "pull_request" ]; then
+              # Once the setup is done (the public key is committed), a missing secret is an outage, not a dry run.
+              if [ -s ops/backup-recipient.txt ]; then
+                echo "::error::backup secrets are missing (docs/ops/backups.md, one-time setup)"; exit 1
+              fi
+              echo "::notice::Neon/R2 backup secrets are not set (#71): dry run only"
+            fi
             PGPASSWORD=postgres psql -h localhost -U postgres -XAtc 'create database rollisle_restore'
             SOURCE_DATABASE_URL=postgres://postgres:postgres@localhost:5432/rollisle_test \
               RESTORE_DATABASE_URL=postgres://postgres:postgres@localhost:5432/rollisle_restore \
