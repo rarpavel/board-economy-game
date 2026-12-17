@@ -7,9 +7,9 @@ import { brotliCompressSync, constants } from 'node:zlib';
 export const FIRST_FRAME_BUDGET_BYTES = 5 * 1024 * 1024;
 export const FILE_SOFT_LIMIT_BYTES = 512 * 1024;
 
-/** What a CDN sends: WebP as is, text (SVG, JSON) brotli-compressed. */
+/** What a CDN sends: already-compressed formats (WebP, WOFF2, PNG) as is, text (SVG, JSON, JS, CSS) brotli. */
 export function transferSize(path: string, bytes: Uint8Array): number {
-  if (path.endsWith('.webp')) return bytes.length;
+  if (/\.(webp|woff2|png|jpe?g)$/.test(path)) return bytes.length;
   return brotliCompressSync(bytes, {
     params: { [constants.BROTLI_PARAM_QUALITY]: 11 },
   }).length;
