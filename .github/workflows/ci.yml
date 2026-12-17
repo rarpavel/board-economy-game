@@ -24,3 +24,20 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+  golden:
+    # Golden replays (tools/README.md): the committed subset is reproducible from the exporter, and the
+    # full corpus (>= 1000 matches) is generated, replayed from journals alone and checked for coverage.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python3 tools/golden-export/export.py committed --out "$RUNNER_TEMP/golden"
+      - run: python3 tools/golden-export/export.py diff golden "$RUNNER_TEMP/golden"
+      - run: python3 tools/golden-export/export.py verify golden
+      - run: python3 tools/golden-export/export.py coverage golden
+      - run: python3 tools/golden-export/export.py full --out "$RUNNER_TEMP/golden-full"
+      - run: python3 tools/golden-export/export.py verify "$RUNNER_TEMP/golden-full"
+      - run: python3 tools/golden-export/export.py coverage "$RUNNER_TEMP/golden-full"
