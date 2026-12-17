@@ -75,7 +75,12 @@ export default tseslint.config(
   {
     // AGENTS.md MUST: engine is pure — no I/O, clock, timers or randomness.
     files: ['packages/engine/**/*.ts'],
-    ignores: ['packages/engine/**/*.test.ts'],
+    // Test tooling (vitest config, setup files) runs in Node, not in the engine.
+    ignores: [
+      'packages/engine/**/*.test.ts',
+      'packages/engine/**/*.setup.ts',
+      'packages/engine/vitest.config.ts',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
