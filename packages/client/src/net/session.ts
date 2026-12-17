@@ -47,7 +47,9 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       return { ...s, lastRejection: msg };
     case 'events':
     case 'accepted':
-      // Events feed the animation queue (#50); acceptance matters to the action sender (#51+).
+    case 'notice':
+      // Events feed the animation queue (#50); acceptance matters to the action sender (#51+); notices become
+      // §4.12 toasts (#174).
       return s;
   }
 }

@@ -25,6 +25,7 @@ const MESSAGE_TYPES: Record<ServerMessage['type'], true> = {
   state: true,
   events: true,
   timers: true,
+  notice: true,
   accepted: true,
   rejected: true,
 };
