@@ -27,8 +27,11 @@ export interface MatchStore {
     seats: number;
     settings: unknown;
   }): Promise<void>;
-  /** `matches` → playing and `match_seats`, before the first journal row. Safe to repeat. */
-  start(matchId: string, seats: readonly SeatRow[], now: Date): Promise<void>;
+  /**
+   * `matches` → playing and `match_seats`, before the first journal row. Safe to repeat. `settings` = the effective
+   * room settings at the start (#68 changes them in the waiting room); the restore (#64) rebuilds the setup from them.
+   */
+  start(matchId: string, seats: readonly SeatRow[], now: Date, settings?: unknown): Promise<void>;
   append(
     matchId: string,
     expectedSeq: number,
@@ -125,6 +128,8 @@ export class MatchWriter {
    * `seats`: written by `MatchStore.start` before the first entry; `writtenSeq` is the seq already in storage
    * (0 for a new match, `matches.last_seq` after a recovery, where `start` is not repeated).
    */
+  private readonly startSettings: unknown;
+
   constructor(
     store: MatchStore,
     matchId: string,
@@ -132,7 +137,9 @@ export class MatchWriter {
     writtenSeq: number,
     host: WriterHost,
     health: StorageHealth,
+    startSettings?: unknown,
   ) {
+    this.startSettings = startSettings;
     this.store = store;
     this.matchId = matchId;
     this.seats = seats ?? [];
@@ -237,7 +244,7 @@ export class MatchWriter {
   }
 
   private async writeStart(): Promise<boolean> {
-    await this.store.start(this.matchId, this.seats, new Date(this.host.now()));
+    await this.store.start(this.matchId, this.seats, new Date(this.host.now()), this.startSettings);
     this.started = true;
     return true;
   }

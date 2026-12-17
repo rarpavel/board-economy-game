@@ -77,7 +77,7 @@ export function phaseOf(s: RoomSession): SessionPhase {
 /** One row of the waiting room: a member's slot, or a free seat a bot will take (spec §12). */
 export interface SeatRow {
   readonly index: number;
-  readonly member: { readonly slot: number; readonly connected: boolean } | null;
+  readonly member: Msg<'lobby'>['members'][number] | null;
   readonly isHost: boolean;
   readonly isYou: boolean;
 }

@@ -1,8 +1,18 @@
-/** Grey waiting room (ux-spec-v2 §6.2, D86): code with share, seats with bots for free places, host start and kick. */
+/**
+ * Grey waiting room (ux-spec-v2 §6.2, D86): code with share, seats with bots for free places, host start and kick,
+ * room settings (#68: host edits, the others read them) and the «Новачок» badge (D132).
+ */
 import { useRef, useState } from 'react';
-import type { ServerMessage } from '@rollisle/protocol';
+import type { RoomSettingsInput, ServerMessage } from '@rollisle/protocol';
 import { seatRows } from '../net/session.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import {
+  LIMIT_CHOICES,
+  realMin,
+  RESERVE_CHOICES,
+  STEP_CHOICES,
+  withValue,
+} from './roomSettings.ts';
 
 type Lobby = Extract<ServerMessage, { type: 'lobby' }>;
 
@@ -12,9 +22,140 @@ export interface WaitingRoomProps {
   readonly onStart: () => void;
   readonly onKick: (slot: number) => void;
   readonly onLeave: () => void;
+  readonly onSettings?: (patch: Partial<RoomSettingsInput>) => void;
 }
 
-export function WaitingRoom({ lobby, link, onStart, onKick, onLeave }: WaitingRoomProps) {
+function SettingsPanel({
+  lobby,
+  settings,
+  editable,
+  onSettings,
+}: {
+  lobby: Lobby;
+  settings: RoomSettingsInput;
+  editable: boolean;
+  onSettings: (patch: Partial<RoomSettingsInput>) => void;
+}) {
+  const { t } = useI18n();
+  const real = realMin(settings);
+  const select = (
+    id: string,
+    label: string,
+    value: number,
+    choices: readonly number[],
+    text: (v: number) => string,
+    key: 'limitMin' | 'stepSec' | 'reserveSec',
+  ) => (
+    <label htmlFor={id}>
+      {label}{' '}
+      <select
+        id={id}
+        data-testid={id}
+        value={value}
+        disabled={!editable}
+        onChange={(e) => onSettings({ [key]: Number(e.target.value) })}
+      >
+        {withValue(choices, value).map((v) => (
+          <option key={v} value={v}>
+            {text(v)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const check = (
+    id: string,
+    label: string,
+    desc: string,
+    value: boolean,
+    key: 'calmPace' | 'learningPace' | 'noTimers',
+  ) => (
+    <label htmlFor={id} className="tempo">
+      <input
+        id={id}
+        data-testid={id}
+        type="checkbox"
+        checked={value}
+        disabled={!editable}
+        onChange={(e) => onSettings({ [key]: e.target.checked })}
+      />
+      <strong>{label}</strong> <span>{desc}</span>
+    </label>
+  );
+  return (
+    <section aria-labelledby="settings-h" data-testid="room-settings">
+      <h2 id="settings-h">{t('ui.room.settings')}</h2>
+      {lobby.learningAuto === true && (
+        <p className="banner" role="status" data-testid="learn-auto">
+          {t('ui.banner.learnTempo')}{' '}
+          {editable && (
+            <button type="button" onClick={() => onSettings({ learningPace: false })}>
+              {t('ui.room.learnOff')}
+            </button>
+          )}
+        </p>
+      )}
+      {select(
+        'set-limit',
+        t('ui.room.limit'),
+        settings.limitMin,
+        LIMIT_CHOICES,
+        (v) => t('ui.room.limitValue', { limit: v }),
+        'limitMin',
+      )}
+      {select(
+        'set-step',
+        t('ui.room.step'),
+        settings.stepSec,
+        STEP_CHOICES,
+        (v) => t('ui.room.secValue', { sec: v }),
+        'stepSec',
+      )}
+      {select(
+        'set-reserve',
+        t('ui.room.reserve'),
+        settings.reserveSec,
+        RESERVE_CHOICES,
+        (v) => t('ui.room.secValue', { sec: v }),
+        'reserveSec',
+      )}
+      {settings.noTimers ? (
+        <p data-testid="tempo-desc">{t('ui.tempo.notimers.desc')}</p>
+      ) : (
+        <p data-testid="tempo-desc">
+          {t('ui.tempo.normal.desc', { limit: settings.limitMin, 'room.realMin': real })}
+        </p>
+      )}
+      {check(
+        'set-learning',
+        t('ui.tempo.learn.name'),
+        t('ui.tempo.learn.desc', { 'room.realMin': real }),
+        settings.learningPace,
+        'learningPace',
+      )}
+      {check(
+        'set-calm',
+        t('ui.tempo.calm.name'),
+        t('ui.tempo.calm.desc', { 'room.realMin': real }),
+        settings.calmPace,
+        'calmPace',
+      )}
+      {/* Р6-К5: only a solo room (one person, the rest bots) can play without timers. */}
+      {lobby.members.length === 1 &&
+        check('set-notimers', t('ui.tempo.notimers.desc'), '', settings.noTimers, 'noTimers')}
+      <p className="note">{t('ui.tempo.realNote')}</p>
+    </section>
+  );
+}
+
+export function WaitingRoom({
+  lobby,
+  link,
+  onStart,
+  onKick,
+  onLeave,
+  onSettings = () => undefined,
+}: WaitingRoomProps) {
   const { t } = useI18n();
   const amHost = lobby.host === lobby.you;
   const rows = seatRows(lobby);
@@ -60,6 +201,12 @@ export function WaitingRoom({ lobby, link, onStart, onKick, onLeave }: WaitingRo
               aria-current={row.isYou || undefined}
             >
               <span>{row.member === null ? t('ui.room.bot') : `${row.index + 1}`}</span>
+              {row.member?.newcomer === true && (
+                <span className="badge" data-testid="newcomer">
+                  {' '}
+                  · {t('ui.room.newcomer')}
+                </span>
+              )}
               {row.member !== null && !row.member.connected && (
                 <span className="dropped"> · {t('ui.banner.reconnecting')}</span>
               )}
@@ -78,6 +225,15 @@ export function WaitingRoom({ lobby, link, onStart, onKick, onLeave }: WaitingRo
           ))}
         </ol>
       </section>
+
+      {lobby.settings !== undefined && (
+        <SettingsPanel
+          lobby={lobby}
+          settings={lobby.settings}
+          editable={amHost}
+          onSettings={onSettings}
+        />
+      )}
 
       <div className="actions">
         {amHost && (

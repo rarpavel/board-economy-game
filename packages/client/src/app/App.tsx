@@ -166,6 +166,7 @@ export function App() {
           link={inviteLink(location, session.lobby.code)}
           onStart={() => conn.current?.sendHost({ type: 'start' })}
           onKick={(slot) => conn.current?.sendHost({ type: 'kick', slot })}
+          onSettings={(settings) => conn.current?.sendHost({ type: 'settings', settings })}
           onLeave={leaveRoom}
         />
       )}
