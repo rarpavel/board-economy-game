@@ -31,6 +31,7 @@ import { useMotionSettings } from '../motion/settings.ts';
 import { MotionSettings } from '../settings/MotionSettings.tsx';
 import { SoundSettings } from '../settings/SoundSettings.tsx';
 import { audio } from '../audio/engine.ts';
+import { STATE_CUES, type SfxId } from '../audio/ids.ts';
 import { sfxFor, type CueContext } from '../audio/cues.ts';
 import { useSoundSettings } from '../audio/settings.ts';
 import { OTHERS_FACTOR } from '../motion/timing.ts';
@@ -113,6 +114,9 @@ export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScr
   }, [view]);
 
   const queue = useRef<MotionQueue | null>(null);
+  /** Set while a skip flushes the queue: the last state cue among the flushed events (#91 decision 2). */
+  const skipping = useRef<{ cue: SfxId | null } | null>(null);
+  const skipRef = useRef<(() => void) | null>(null);
   const motion = useMotionSettings();
   const sound = useSoundSettings();
   useEffect(() => {
@@ -163,7 +167,13 @@ export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScr
         turnSeat.current = e.payload.seat;
         view.hideDice();
       }
-      for (const id of sfxFor(e, { ...cues, me: seatRef.current })) audio().play(id);
+      const sfx = sfxFor(e, { ...cues, me: seatRef.current });
+      if (skipping.current === null) for (const id of sfx) audio().play(id);
+      else {
+        // Skip (#91 decision 2): flushed events stay silent, only the last state cue sounds once the queue is done.
+        const last = sfx.filter((id) => STATE_CUES.has(id)).at(-1);
+        if (last !== undefined) skipping.current.cue = last;
+      }
       const cue = cameraCue(e, seatRef.current);
       if (cue?.kind === 'focus') view.focusToken(playerOfSeat(cue.seat), cue.zoom);
       else if (cue?.kind === 'follow') view.followToken(playerOfSeat(cue.seat), cue.zoom);
@@ -255,6 +265,18 @@ export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScr
       },
     );
     queue.current = q;
+    const skip = (): void => {
+      audio().stopAll();
+      skipping.current = { cue: null };
+      try {
+        q.skip();
+      } finally {
+        const cue = skipping.current.cue;
+        skipping.current = null;
+        if (cue !== null) audio().play(cue);
+      }
+    };
+    skipRef.current = skip;
     view.setMotion(motionRef.current.mode, motionRef.current.economy);
     jump();
     const unsubscribe = feed((seq, events) => q.push(seq, events));
@@ -266,7 +288,7 @@ export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScr
         e.target.closest('[role="dialog"], input, select, textarea')
       )
         return;
-      q.skip();
+      skip();
     };
     window.addEventListener('keydown', onKey);
     return () => {
@@ -274,6 +296,7 @@ export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScr
       unsubscribe();
       q.dispose();
       queue.current = null;
+      skipRef.current = null;
       // BoardCanvas may have destroyed the app already (its cleanup runs first): then there is no ticker left.
       app.ticker?.remove(frame);
       app.ticker?.stop();
@@ -427,7 +450,7 @@ export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScr
           mode={motion.mode}
         />
       )}
-      <BoardCanvas onReady={onReady} onTap={() => queue.current?.skip()} />
+      <BoardCanvas onReady={onReady} onTap={() => skipRef.current?.()} />
       <CardPanel session={session} send={send} drawn={drawn} />
       <AuctionCard session={session} send={send} />
       <ActionBar session={session} send={send} />

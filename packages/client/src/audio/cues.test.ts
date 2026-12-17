@@ -9,7 +9,7 @@ import { advanceMotion, finishMotion } from '../motion/clock.ts';
 import { hopAlong, type Movable } from '../motion/hop.ts';
 import { MotionQueue } from '../motion/queue.ts';
 import { timerSound } from '../match/countdown.ts';
-import { BIG_COINS, sfxFor, type CueContext } from './cues.ts';
+import { BIG_COINS, resultCue, sfxFor, type CueContext } from './cues.ts';
 import { SFX_IDS, type SfxId } from './ids.ts';
 
 afterEach(() => finishMotion());
@@ -96,7 +96,8 @@ describe('effects from the journal (#91 acceptance)', () => {
   });
 
   it('coins are big from a quarter of the payer’s cash too', () => {
-    const poor: CueContext = { ...ctx, cashOf: () => 100 };
+    // The client's newest state already holds the payment: 75 left means 100 before a rent of 25.
+    const poor: CueContext = { ...ctx, cashOf: () => 75 };
     const rent = (amount: number) =>
       sfxFor({ type: 'MONEY', payload: { from: 1, to: 0, amount, cause: 'rent' } }, poor);
     expect(rent(24)).toEqual(['sfx.coins.small']);
@@ -114,8 +115,15 @@ describe('effects from the journal (#91 acceptance)', () => {
       'sfx.auction.tick',
       'sfx.auction.tick',
     ]);
-    // Results (win / lose) and the main button (ui.tap) are wired in Results.tsx and installAudio (engine.test.ts).
-    const all = new Set<SfxId>([...play(JOURNAL), ...fromUi, 'sfx.win', 'sfx.lose', 'sfx.ui.tap']);
+    const results = [1, 2, 4, null].map(resultCue);
+    expect(results).toEqual(['sfx.win', 'sfx.lose', 'sfx.lose', null]);
+    // The main button (ui.tap) sounds from installAudio (install.test.ts).
+    const all = new Set<SfxId>([
+      ...play(JOURNAL),
+      ...fromUi,
+      ...results.filter((id): id is SfxId => id !== null),
+      'sfx.ui.tap',
+    ]);
     expect([...all].sort()).toEqual([...SFX_IDS].sort());
   });
 

@@ -12,7 +12,7 @@ export const BIG_COINS_SHARE_BP = 2500;
 export interface CueContext {
   /** The viewer's seat, or null for a spectator. */
   readonly me: number | null;
-  /** Cash of a seat before the event (the last state the client saw). */
+  /** Cash of a seat in the newest state the client holds (after the event's batch). */
   readonly cashOf: (seat: number) => number;
   /** True when `seat` owns every cell of the group of `cell` (after the event). */
   readonly groupComplete: (seat: number, cell: number) => boolean;
@@ -29,7 +29,8 @@ export function sfxFor(e: GameEvent, c: CueContext): SfxId[] {
     case 'MONEY': {
       const { from, to, amount } = e.payload;
       if (from === null || to === null) return [];
-      const share = (amount * 10_000) / Math.max(1, c.cashOf(from));
+      // The newest state already holds this payment: the payer had that cash plus the amount before it.
+      const share = (amount * 10_000) / Math.max(1, c.cashOf(from) + amount);
       return [
         amount >= BIG_COINS || share >= BIG_COINS_SHARE_BP ? 'sfx.coins.big' : 'sfx.coins.small',
       ];
@@ -62,4 +63,10 @@ export function sfxFor(e: GameEvent, c: CueContext): SfxId[] {
     default:
       return [];
   }
+}
+
+/** The results screen: first place wins, any other place loses; a spectator (no place) hears nothing. */
+export function resultCue(place: number | null): SfxId | null {
+  if (place === null) return null;
+  return place === 1 ? 'sfx.win' : 'sfx.lose';
 }

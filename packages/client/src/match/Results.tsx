@@ -8,6 +8,7 @@ import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useEffect } from 'react';
 import { audio } from '../audio/engine.ts';
+import { resultCue } from '../audio/cues.ts';
 import { useCountUp } from '../motion/countUp.ts';
 import type { MotionMode } from '../motion/timing.ts';
 import { resultRows } from './results.ts';
@@ -38,7 +39,8 @@ export function Results({
   const place = rows.find((r) => r.seat === you)?.place ?? null;
   useEffect(() => {
     // Once per results screen: first place wins, any other place loses; spectators hear nothing.
-    if (place !== null) audio().play(place === 1 ? 'sfx.win' : 'sfx.lose');
+    const cue = resultCue(place);
+    if (cue !== null) audio().play(cue);
   }, [place]);
   const shown = useCountUp(
     rows.map((r) => [r.capital.cash, r.capital.holdings, r.capital.levels, r.capital.pass]),

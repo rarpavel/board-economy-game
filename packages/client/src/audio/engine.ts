@@ -60,7 +60,12 @@ export class AudioEngine {
   /** On a user gesture or back in the foreground: creates the context once and resumes it. */
   unlock(): void {
     if (this.ctx === null) {
-      this.ctx = this.make();
+      try {
+        this.ctx = this.make();
+      } catch {
+        // A browser at its context limit (or with audio disabled) throws: stay silent, retry on the next gesture.
+        this.ctx = null;
+      }
       if (this.ctx === null) return;
       const ctx = this.ctx;
       const limiter = ctx.createDynamicsCompressor();
@@ -76,7 +81,8 @@ export class AudioEngine {
       this.effects.connect(limiter);
       this.applyVolumes();
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    // Safari can refuse to resume outside a gesture; the next gesture retries.
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => undefined);
   }
 
   setSettings(s: SoundSettings): void {

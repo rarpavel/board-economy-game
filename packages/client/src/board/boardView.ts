@@ -292,7 +292,12 @@ export class BoardView {
         : path.length - 1,
       onHop === undefined
         ? undefined
-        : (index) => onHop(index, (g.x - this.app.screen.width / 2) / (this.app.screen.width / 2)),
+        : (index) => {
+            // Screen position (the token sits in the camera-transformed world), clamped to the stereo field.
+            const half = this.app.screen.width / 2;
+            const x = g.getGlobalPosition().x;
+            onHop(index, Math.max(-1, Math.min(1, (x - half) / half)));
+          },
     );
     this.redraw();
     return playing;

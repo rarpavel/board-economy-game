@@ -131,6 +131,17 @@ describe('context and buses', () => {
     expect(ctx.resume).toHaveBeenCalledTimes(2);
   });
 
+  it('a refused resume (Safari outside a gesture) is swallowed and retried on the next unlock', async () => {
+    const { ctx, e } = setup();
+    ctx.resume.mockImplementationOnce(() => Promise.reject(new Error('not allowed')));
+    e.unlock();
+    await Promise.resolve();
+    expect(ctx.state).toBe('suspended');
+    e.unlock();
+    await Promise.resolve();
+    expect(ctx.state).toBe('running');
+  });
+
   it('volumes: effects 80 and music 50 by default, sound off silences both', async () => {
     const { ctx, e } = await running();
     const [music, effects] = ctx.gains;
