@@ -6,11 +6,12 @@ export class TokenBucket {
   private tokens: number;
   private at: number;
 
-  constructor(
-    now: number,
-    private readonly ratePerSec = RATE_PER_SEC,
-    private readonly burst = BURST,
-  ) {
+  private readonly ratePerSec: number;
+  private readonly burst: number;
+
+  constructor(now: number, ratePerSec = RATE_PER_SEC, burst = BURST) {
+    this.ratePerSec = ratePerSec;
+    this.burst = burst;
     this.tokens = burst;
     this.at = now;
   }

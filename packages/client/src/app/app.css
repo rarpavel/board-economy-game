@@ -1,0 +1,160 @@
+/* Grey build: layout plus design tokens (tokens.css). No raw colors here: test no-raw-colors. */
+body {
+  margin: 0;
+  font: var(--text-body);
+  background: var(--surface-0);
+  color: var(--ink);
+}
+h1 {
+  font: var(--text-display);
+  margin: 0;
+}
+h2 {
+  font: var(--text-title);
+  margin: 0;
+}
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  max-width: 720px;
+  margin: 0 auto;
+}
+section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+button {
+  white-space: nowrap;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--space-4);
+  font: var(--text-body-strong);
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+}
+button.primary {
+  color: var(--ink-inverse);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+button.primary:active {
+  background: var(--primary-pressed);
+}
+button:disabled,
+button[aria-disabled='true'] {
+  color: var(--ink-muted);
+}
+input {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  font: var(--text-body);
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+/* Design system: focus = double ring, focus 3 px outside and focus-inner 2 px inside. */
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--focus-inner);
+}
+form,
+.stepper,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.stepper output {
+  font: var(--text-money);
+  font-variant-numeric: tabular-nums;
+  min-width: 2ch;
+  text-align: center;
+}
+.notice {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--honey-soft);
+  border-radius: var(--radius-md);
+}
+.room-code {
+  font: var(--text-money-xl);
+  font-family: var(--font-display);
+  letter-spacing: 0.2em;
+  margin: 0;
+}
+.seats {
+  margin: 0;
+  padding-left: var(--space-6);
+}
+.seats li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 44px;
+}
+.seats .dropped {
+  color: var(--ink-muted);
+}
+.banner {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  text-align: center;
+  background: var(--surface-1);
+}
+dialog {
+  background: var(--card);
+  color: var(--ink);
+  border: none;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+dialog::backdrop {
+  background: var(--scrim);
+}
+.board-slot canvas {
+  max-width: 100%;
+  height: auto;
+}
+.players {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.players li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  background: var(--surface-1);
+  border-radius: var(--radius-pill);
+}
+.players li[aria-current] {
+  box-shadow: 0 0 0 2px var(--honey);
+}
+.players .cash {
+  font: var(--text-money);
+  font-variant-numeric: tabular-nums;
+}
+.players .role {
+  font: var(--text-label);
+  color: var(--ink-muted);
+}
+.avatar .pole {
+  stroke: var(--ink);
+  stroke-width: 1.2;
+}
+.avatar .flag {
+  stroke: var(--ink);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}

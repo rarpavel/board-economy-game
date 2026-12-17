@@ -1,0 +1,162 @@
+/**
+ * App shell (#46): hub → waiting room → match. Holds one room connection; everything the screens show comes from
+ * parsed server messages through the session reducer.
+ */
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import type { ServerMessage } from '@rollisle/protocol';
+import {
+  RoomConnection,
+  codeFromUrl,
+  inviteLink,
+  joinFailure,
+  loadSeat,
+  saveSeat,
+  serverEndpoint,
+  type RoomEnd,
+  type RoomHandlers,
+} from '../net/connection.ts';
+import { applyMessage, emptySession, phaseOf, type RoomSession } from '../net/session.ts';
+import { Home } from '../screens/Home.tsx';
+import { WaitingRoom } from '../screens/WaitingRoom.tsx';
+import { useI18n } from '../i18n/I18nProvider.tsx';
+
+type View =
+  | { readonly kind: 'home'; readonly notice: RoomEnd | null; readonly busy: boolean }
+  | { readonly kind: 'room'; readonly session: RoomSession; readonly dropped: boolean };
+
+// PixiJS loads only with the match screen, so the hub and the waiting room stay light (spike #8: weak phones).
+const MatchScreen = lazy(async () => ({
+  default: (await import('../screens/MatchScreen.tsx')).MatchScreen,
+}));
+
+const ENDPOINT = serverEndpoint(import.meta.env['VITE_SERVER_URL'] as string | undefined, location);
+
+/** Drops `?room=` from the address bar once used, so a reload does not join again. */
+function clearInviteFromUrl(): void {
+  if (new URLSearchParams(location.search).has('room')) {
+    history.replaceState(null, '', location.pathname);
+  }
+}
+
+export function App() {
+  const { t } = useI18n();
+  const [view, setView] = useState<View>({ kind: 'home', notice: null, busy: true });
+  const conn = useRef<RoomConnection | null>(null);
+  /** Messages that arrive before the connection resolves (Colyseus sends `joined` during the join). */
+  const early = useRef<ServerMessage[]>([]);
+  const inRoom = useRef(false);
+  /** StrictMode runs the first-load effect twice in dev; a second rejoin would replace the first socket. */
+  const started = useRef(false);
+
+  const handlers: RoomHandlers = {
+    onMessage: (msg) => {
+      if (!inRoom.current) {
+        early.current.push(msg);
+        return;
+      }
+      setView((v) => (v.kind === 'room' ? { ...v, session: applyMessage(v.session, msg) } : v));
+    },
+    onDrop: () => setView((v) => (v.kind === 'room' ? { ...v, dropped: true } : v)),
+    onReconnect: () => setView((v) => (v.kind === 'room' ? { ...v, dropped: false } : v)),
+    onLeave: (reason) => {
+      conn.current = null;
+      inRoom.current = false;
+      setView({ kind: 'home', notice: reason, busy: false });
+    },
+  };
+  // Handlers read state through setView only, so one stable copy is enough.
+  const stable = useRef(handlers).current;
+
+  const enter = useCallback(async (connect: () => Promise<RoomConnection>): Promise<void> => {
+    setView({ kind: 'home', notice: null, busy: true });
+    early.current = [];
+    inRoom.current = false;
+    try {
+      const c = await connect();
+      conn.current = c;
+      const session = early.current.reduce(applyMessage, emptySession(c.matchId));
+      early.current = [];
+      inRoom.current = true;
+      setView({ kind: 'room', session, dropped: false });
+    } catch (e) {
+      setView({ kind: 'home', notice: joinFailure(e), busy: false });
+    }
+  }, []);
+
+  // First load: rejoin the seat of this tab, else follow an invite link, else the hub.
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    const seat = loadSeat(sessionStorage);
+    const code = codeFromUrl(location.search);
+    clearInviteFromUrl();
+    if (seat !== null) {
+      void enter(async () => {
+        try {
+          return await RoomConnection.rejoin(ENDPOINT, seat, sessionStorage, stable);
+        } catch (e) {
+          // A seat the room no longer knows is dropped, and an invite link opened in this tab still works.
+          if (joinFailure(e) !== 'network') {
+            saveSeat(sessionStorage, null);
+            if (code !== null) {
+              return RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable);
+            }
+          }
+          throw e;
+        }
+      });
+    } else if (code !== null) {
+      void enter(() => RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable));
+    } else {
+      setView({ kind: 'home', notice: null, busy: false });
+    }
+  }, [enter, stable]);
+
+  if (view.kind === 'home') {
+    return (
+      <Home
+        notice={view.notice}
+        busy={view.busy}
+        onCreate={(seats) =>
+          void enter(() => RoomConnection.create(ENDPOINT, seats, sessionStorage, stable))
+        }
+        onJoin={(code) =>
+          void enter(() => RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable))
+        }
+      />
+    );
+  }
+
+  const { session, dropped } = view;
+  const phase = phaseOf(session);
+  return (
+    <>
+      {dropped && (
+        <p role="status" className="banner">
+          {t('ui.banner.reconnecting')}
+        </p>
+      )}
+      {phase === 'lobby' && session.lobby !== null && (
+        <WaitingRoom
+          lobby={session.lobby}
+          link={inviteLink(location, session.lobby.code)}
+          onStart={() => conn.current?.sendHost({ type: 'start' })}
+          onKick={(slot) => conn.current?.sendHost({ type: 'kick', slot })}
+          onLeave={() => {
+            const c = conn.current;
+            conn.current = null;
+            inRoom.current = false;
+            setView({ kind: 'home', notice: null, busy: false });
+            void c?.leave();
+          }}
+        />
+      )}
+      {phase === 'match' && (
+        <Suspense fallback={<p role="status" className="banner" />}>
+          <MatchScreen session={session} />
+        </Suspense>
+      )}
+      {phase === 'connecting' && <p role="status" className="banner" />}
+    </>
+  );
+}

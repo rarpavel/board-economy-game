@@ -46,6 +46,24 @@ export const JoinByCodeOptions = z.strictObject({
 });
 export type JoinByCodeOptions = z.infer<typeof JoinByCodeOptions>;
 
+/**
+ * Watch a started match (`joinById(matchId, SpectateOptions)`): the spectator projection only (engine-draft §7,
+ * D84). The matchId is a random UUID known to the members, so it works as the invitation.
+ */
+export const SpectateOptions = z.strictObject({
+  protocolVersion: z.int().min(1),
+  matchId: z
+    .string()
+    .regex(/^[\x21-\x7e]+$/)
+    .min(1)
+    .max(64),
+  spectate: z.literal(true),
+});
+export type SpectateOptions = z.infer<typeof SpectateOptions>;
+
+/** Spectators per match. */
+export const MAX_SPECTATORS = 5;
+
 /** Colyseus message type of host commands. */
 export const HOST_MESSAGE = 'host';
 
@@ -56,9 +74,12 @@ export const HostCommand = z.discriminatedUnion('type', [
 ]);
 export type HostCommand = z.infer<typeof HostCommand>;
 
-/** WebSocket close code of a member the host kicked (4000–4999 are application codes). */
-export const KICKED_CLOSE_CODE = 4001;
+/**
+ * WebSocket close code of a member the host kicked. Colyseus reserves 4000–4010 (CloseCode: CONSENTED,
+ * SERVER_SHUTDOWN, WITH_ERROR, FAILED_TO_RECONNECT, MAY_TRY_RECONNECT), so the room's own codes start at 4100.
+ */
+export const KICKED_CLOSE_CODE = 4101;
 /** Close code when the waiting room expires before the start (D86: 30 min). */
-export const ROOM_EXPIRED_CLOSE_CODE = 4002;
+export const ROOM_EXPIRED_CLOSE_CODE = 4102;
 /** Close code of an old socket replaced by a newer connection of the same seat (ADR 0006 §2). */
-export const REPLACED_CLOSE_CODE = 4003;
+export const REPLACED_CLOSE_CODE = 4103;

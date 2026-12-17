@@ -11,8 +11,11 @@ import {
   ROOM_EXPIRED_CLOSE_CODE,
   ServerMessage,
 } from '@rollisle/protocol';
+import { legalOptions, pendingDecisions } from '@rollisle/bots';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MatchRoom, RECONNECT_WINDOW_SEC, WAITING_ROOM_TTL_MS } from './match-room.ts';
+import { replay, type Match } from './match.ts';
+import { BOT_DELAY_MS } from './room-bots.ts';
 import { createGameServer, MATCH_ROOM } from './server.ts';
 
 type Msg = ServerMessage;
@@ -441,4 +444,130 @@ describe('match room lifecycle (D86, D87, D122)', () => {
     }
     await a.room.leave();
   });
+
+  it('spectators and per-seat events (#45)', async () => {
+    const spectate = (matchId: string): Promise<Room> =>
+      new Client(ENDPOINT).joinById(matchId, {
+        protocolVersion: PROTOCOL_VERSION,
+        matchId,
+        spectate: true,
+      });
+    const a = await create(2);
+    await codeOf(a);
+    // Nothing to watch before the start.
+    expect(await refused(spectate(a.room.roomId))).not.toBe('joined');
+    const { seat, role } = await (async () => {
+      a.room.send('host', { type: 'start' });
+      const s = (await until(() => last(a, 'welcome'), 'welcome')).seat;
+      const st = (await until(() => last(a, 'state'), 'state')).state;
+      const r = s === null ? undefined : st.rolePick?.offers[s]?.[0];
+      if (s === null || r === undefined) throw new Error('no seat');
+      return { seat: s, role: r };
+    })();
+    // The seat got its own role offer as an event, and no one else's.
+    const offered = await until(() => last(a, 'events'), 'events');
+    expect(offered.seq).toBe(2);
+    expect(offered.events).toEqual([
+      { type: 'ROLE_OFFERED', payload: { seat, roles: expect.any(Array) } },
+    ]);
+
+    const v = track(await spectate(a.room.roomId));
+    expect((await until(() => last(v, 'welcome'), 'spectator welcome')).seat).toBeNull();
+    const vs = (await until(() => last(v, 'state'), 'spectator state')).state;
+    expect(vs.rolePick).toEqual({ offers: {}, picks: {} });
+    expect(vs.trades).toEqual({});
+
+    // A spectator cannot act.
+    v.room.send('action', {
+      clientActionId: '6f1c2a7e-0000-4000-8000-000000000045',
+      seatId: seat,
+      action: { type: 'PICK_ROLE', role },
+    });
+    expect((await until(() => last(v, 'rejected'), 'spectator rejected')).code).toBe(
+      'NOT_YOUR_SEAT',
+    );
+
+    // The seat picks: its own ROLE_PICKED reaches it, the spectator sees a new state but not the pick.
+    a.room.send('action', {
+      clientActionId: '6f1c2a7e-0000-4000-8000-000000000046',
+      seatId: seat,
+      action: { type: 'PICK_ROLE', role },
+    });
+    const accepted = await until(() => last(a, 'accepted'), 'accepted');
+    await until(
+      () => (last(a, 'events')?.seq === accepted.seq ? true : undefined),
+      'own pick event',
+    );
+    expect(last(a, 'events')?.events).toEqual([{ type: 'ROLE_PICKED', payload: { seat, role } }]);
+    await until(
+      () => (last(v, 'state')?.state.seq === accepted.seq ? true : undefined),
+      'spectator state after the pick',
+    );
+    expect(v.inbox.filter((m) => m.type === 'events')).toEqual([]);
+    expect(last(v, 'state')?.state.rolePick).toEqual({ offers: {}, picks: {} });
+    await v.room.leave();
+    await a.room.leave();
+  });
+
+  it('1 human + 4 bots play to the end; bots act through the action pipeline (#43)', async () => {
+    MatchRoom.botDelayMs = 0;
+    const a = track(
+      await new Client(ENDPOINT).create(MATCH_ROOM, {
+        protocolVersion: PROTOCOL_VERSION,
+        seats: 5,
+        limitMin: 15,
+      }),
+    );
+    await codeOf(a);
+    const room = matchMaker.getLocalRoomById(a.room.roomId);
+    if (room === undefined) throw new Error('room not in this process');
+    const clock = room.clock as unknown as { now: () => number };
+    const clockNow = clock.now;
+    let offset = 0;
+    clock.now = () => clockNow() + offset;
+    MatchRoom.now = () => Date.now() + offset;
+    try {
+      a.room.send('host', { type: 'start' });
+      const seat = (await until(() => last(a, 'welcome'), 'welcome')).seat;
+      if (seat === null) throw new Error('no seat');
+      const inner = room as unknown as { match: Match };
+      let id = 0;
+      for (let tick = 0; tick < 3000 && inner.match.state.status !== 'finished'; tick++) {
+        const s = inner.match.state;
+        // The human plays the safe default of each decision it is asked, as a client would.
+        const p = pendingDecisions(s).find((x) => x.seat === seat);
+        const intent = p === undefined ? undefined : legalOptions(s, seat, p.decision)[0];
+        if (intent !== undefined) {
+          a.room.send('action', {
+            clientActionId: `6f1c2a7e-0000-4000-8000-${(++id).toString(16).padStart(12, '0')}`,
+            seatId: seat,
+            action: intent,
+          });
+        }
+        // Room time runs fast, so the 15 min match clock reaches its limit.
+        offset += 3000;
+        await new Promise((r) => setTimeout(r, 5));
+      }
+      const st = await until(
+        () => (last(a, 'state')?.state.status === 'finished' ? last(a, 'state') : undefined),
+        'finished state',
+      );
+      expect(st.state.result).not.toBeNull();
+      const journal = inner.match.journal;
+      const botSeats = st.state.seats.filter((x) => x.seat !== seat).map((x) => x.seat);
+      expect(botSeats).toHaveLength(4);
+      // Every bot seat acted, journaled like a client's action with its own id.
+      for (const b of botSeats) {
+        const own = journal.filter((e) => e.actor === b);
+        expect(own.length).toBeGreaterThan(0);
+        expect(own.every((e) => e.clientActionId !== undefined)).toBe(true);
+      }
+      expect(replay(journal)).toEqual(inner.match.state);
+    } finally {
+      clock.now = clockNow;
+      MatchRoom.now = () => Date.now();
+      MatchRoom.botDelayMs = BOT_DELAY_MS;
+    }
+    await a.room.leave();
+  }, 60_000);
 });
