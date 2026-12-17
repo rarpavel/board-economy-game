@@ -11,7 +11,16 @@ import type { RouteRow } from '../deploy/routing.ts';
 import { assertIntegerJson, toJournalEntry } from './journal-entry.ts';
 import { BOT_LEVELS, nextLadder } from '@rollisle/bots';
 import { ladderOutcome } from '../bot-ladder.ts';
-import { journal, matchSeats, matches, snapshots, users, type MatchStatus } from './schema.ts';
+import {
+  journal,
+  matchSeats,
+  matches,
+  metaJobs,
+  snapshots,
+  users,
+  type MatchStatus,
+  type MetaJobContext,
+} from './schema.ts';
 
 export interface NewMatch {
   readonly id: string;
@@ -496,6 +505,16 @@ export async function finishMatch(
         .where(and(eq(matchSeats.matchId, matchId), eq(matchSeats.seat, t.seat)));
     }
     if (status === 'finished') {
+      // #111: the meta step runs after this transaction; it needs each player's count before the increment below.
+      const before = await tx
+        .select({ seat: matchSeats.seat, finished: users.finishedMatches })
+        .from(matchSeats)
+        .innerJoin(users, eq(users.id, matchSeats.userId))
+        .where(eq(matchSeats.matchId, matchId));
+      const context: MetaJobContext = {
+        finishedBefore: Object.fromEntries(before.map((b) => [String(b.seat), b.finished])),
+      };
+      await tx.insert(metaJobs).values({ matchId, context }).onConflictDoNothing();
       // D118, D132: a finished match makes its players no longer new (#69).
       await tx
         .update(users)
