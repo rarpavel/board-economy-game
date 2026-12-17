@@ -4,7 +4,15 @@ import { MAX_EVENTS_PER_MESSAGE, MAX_FRAME_BYTES, ServerMessage } from '@rollisl
 import { describe, expect, it } from 'vitest';
 import { dealStart, matchSetup } from './deal.ts';
 import { Match } from './match.ts';
-import { eventMessages, frameBytes, stateMessage, type EventBatch } from './outbound.ts';
+import {
+  emergencyNotices,
+  eventMessages,
+  frameBytes,
+  noticeMessages,
+  stateMessage,
+  timeoutNotice,
+  type EventBatch,
+} from './outbound.ts';
 import { seededRng } from './rng.test-util.ts';
 
 const uuid = (n: number): string => `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
@@ -164,5 +172,71 @@ describe('outbound projection (#45)', () => {
   it('no events, no message', () => {
     const { m } = recordMatch(2, 32);
     expect(eventMessages({ seq: 1, events: [] }, m.state, { kind: 'spectator' })).toEqual([]);
+  });
+});
+
+describe('notices (#174)', () => {
+  const start = (seed: number): Match => {
+    const rng = seededRng(seed);
+    return Match.start(dealStart(matchSetup(2), ['p0', 'p1'], rng), rng);
+  };
+
+  it('role pick, roll and end timeouts map to their toast scope and seat', () => {
+    const m = start(41);
+    let before = m.state;
+    const resolve = { type: 'SYS_ROLE_RESOLVE', randomPicks: {}, freeOrder: [] } as const;
+    expect(timeoutNotice(before, resolve, 3)).toEqual({
+      seq: 3,
+      notice: { kind: 'timeout', scope: 'rolePick', seat: null },
+      to: 'all',
+    });
+    for (const seat of [0, 1] as SeatId[]) {
+      const role = m.state.rolePick?.offers[seat]?.[0];
+      if (role === undefined) throw new Error('no offer');
+      m.submit(seat, uuid(seat + 1), { type: 'PICK_ROLE', role });
+    }
+    m.advance();
+    before = m.state;
+    const seat = before.turn?.seat ?? null;
+    expect(before.turn?.phase).toBe('preRoll');
+    const roll = { type: 'SYS_TIMEOUT', scope: 'turnStep', turnId: 0 } as const;
+    expect(timeoutNotice(before, roll, 5)?.notice).toEqual({
+      kind: 'timeout',
+      scope: 'roll',
+      seat,
+    });
+    expect(
+      timeoutNotice(
+        { ...before, turn: before.turn && { ...before.turn, phase: 'postRoll' } },
+        roll,
+        5,
+      )?.notice,
+    ).toEqual({ kind: 'timeout', scope: 'end', seat });
+    const buy = { type: 'SYS_TIMEOUT', scope: 'awaitBuy', turnId: 0 } as const;
+    expect(timeoutNotice(before, buy, 5)?.notice).toMatchObject({ scope: 'buy', seat });
+    expect(timeoutNotice(before, { type: 'SYS_AUCTION_CLOSE' }, 6)?.notice).toEqual({
+      kind: 'timeout',
+      scope: 'auction',
+      seat: null,
+    });
+    expect(timeoutNotice(before, { type: 'SYS_TIME_LIMIT_REACHED' }, 7)).toBeNull();
+  });
+
+  it("an offer's expiry reaches only its two sides; emergency reaches everyone with 12 s", () => {
+    const notices = [
+      { seq: 4, notice: { kind: 'timeout', scope: 'offer', seat: 0 }, to: [0, 2] },
+      ...emergencyNotices([{ seq: 5, events: [{ type: 'EMERGENCY_TIME', payload: {} }] }]),
+    ] as const;
+    const kinds = (v: Viewer): string[] => noticeMessages(notices, v).map((x) => x.notice.kind);
+    expect(kinds({ kind: 'seat', seat: 0 })).toEqual(['timeout', 'emergency']);
+    expect(kinds({ kind: 'seat', seat: 2 })).toEqual(['timeout', 'emergency']);
+    expect(kinds({ kind: 'seat', seat: 1 })).toEqual(['emergency']);
+    expect(kinds({ kind: 'spectator' })).toEqual(['emergency']);
+    for (const msg of noticeMessages(notices, { kind: 'seat', seat: 0 }))
+      expect(ServerMessage.safeParse(msg).success).toBe(true);
+    expect(noticeMessages(notices, { kind: 'spectator' })[0]?.notice).toEqual({
+      kind: 'emergency',
+      sec: 12,
+    });
   });
 });

@@ -570,4 +570,23 @@ describe('match room lifecycle (D86, D87, D122)', () => {
     }
     await a.room.leave();
   }, 60_000);
+
+  it('a timer-fired action is followed by its notice (#174)', async () => {
+    MatchRoom.botDelayMs = 60_000;
+    const a = await create(2);
+    const notices: unknown[] = [];
+    a.room.onMessage('notice', (m: unknown) => notices.push(ServerMessage.parse(m)));
+    await codeOf(a);
+    a.room.send('host', { type: 'start' });
+    await until(() => last(a, 'state'), 'state');
+    const restore = shiftTime(a.room.roomId, 11_000);
+    try {
+      const n = await until(() => notices[0], 'notice');
+      expect(n).toMatchObject({ type: 'notice', notice: { kind: 'timeout', scope: 'rolePick' } });
+    } finally {
+      restore();
+      MatchRoom.botDelayMs = BOT_DELAY_MS;
+    }
+    await a.room.leave();
+  });
 });
