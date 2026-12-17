@@ -110,7 +110,9 @@ export function ActionBar({ session, send }: ActionBarProps) {
         deadline.scope !== 'auction' &&
         offer.kind !== 'otherTurn' &&
         offer.kind !== 'waitRoles' &&
-        offer.kind !== 'none' && <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} />}
+        offer.kind !== 'none' && (
+          <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="warn" />
+        )}
       {offer.kind === 'pickRole' &&
         offer.roles.map((role) => (
           <button

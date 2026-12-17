@@ -23,6 +23,7 @@ import { Home } from '../screens/Home.tsx';
 import { WaitingRoom } from '../screens/WaitingRoom.tsx';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
+import { installAudio } from '../audio/engine.ts';
 
 type View =
   | { readonly kind: 'home'; readonly notice: RoomEnd | null; readonly busy: boolean }
@@ -56,6 +57,7 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset['motion'] = motion.mode;
   }, [motion.mode]);
+  useEffect(() => installAudio(document), []);
   const { t } = useI18n();
   const [view, setView] = useState<View>({ kind: 'home', notice: null, busy: true });
   const conn = useRef<RoomConnection | null>(null);

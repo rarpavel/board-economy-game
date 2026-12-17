@@ -6,6 +6,9 @@
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { useEffect } from 'react';
+import { audio } from '../audio/engine.ts';
+import { resultCue } from '../audio/cues.ts';
 import { useCountUp } from '../motion/countUp.ts';
 import type { MotionMode } from '../motion/timing.ts';
 import { resultRows } from './results.ts';
@@ -33,6 +36,12 @@ export function Results({
   const { t, locale } = useI18n();
   const amount = (n: number): string => formatAmount(locale, n);
   const rows = resultRows(state, config);
+  const place = rows.find((r) => r.seat === you)?.place ?? null;
+  useEffect(() => {
+    // Once per results screen: first place wins, any other place loses; spectators hear nothing.
+    const cue = resultCue(place);
+    if (cue !== null) audio().play(cue);
+  }, [place]);
   const shown = useCountUp(
     rows.map((r) => [r.capital.cash, r.capital.holdings, r.capital.levels, r.capital.pass]),
     mode,

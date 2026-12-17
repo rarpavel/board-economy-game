@@ -255,6 +255,7 @@ export class BoardView {
     durationMs: number,
     landing = true,
     mode: MotionMode = 'normal',
+    onHop?: (index: number, pan: number) => void,
   ): Playing {
     const g = this.token(player);
     g.visible = true;
@@ -289,6 +290,14 @@ export class BoardView {
             Math.max(1, Math.floor(durationMs / MIN_HOP_MS)),
           )
         : path.length - 1,
+      onHop === undefined
+        ? undefined
+        : (index) => {
+            // Screen position (the token sits in the camera-transformed world), clamped to the stereo field.
+            const half = this.app.screen.width / 2;
+            const x = g.getGlobalPosition().x;
+            onHop(index, Math.max(-1, Math.min(1, (x - half) / half)));
+          },
     );
     this.redraw();
     return playing;
