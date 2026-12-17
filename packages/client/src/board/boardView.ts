@@ -83,7 +83,8 @@ export class BoardView {
 
   /** Shows the buildings of a verified skin pack (#79) over the same board model; the grey marks stay. */
   attachSkin(skin: SkinManifest, texture: (id: string) => Texture | undefined): void {
-    if (this.diorama !== null) this.app.stage.removeChild(this.diorama.world);
+    // Textures belong to the loaded pack, not to the layer: destroy the sprites only.
+    this.diorama?.world.destroy({ children: true });
     this.diorama = new DioramaLayer(this.config, skin, (i) => this.cellCenter(i), texture);
     this.app.stage.addChildAt(this.diorama.world, this.app.stage.getChildIndex(this.tokenLayer));
     this.diorama.setLevels(this.levels);
@@ -91,9 +92,9 @@ export class BoardView {
   }
 
   /** UPGRADE_BUILT / UPGRADE_SOLD from the event queue: the building grows or shrinks over `durationMs`. */
-  changeLevel(cell: number, level: 0 | 1 | 2 | 3, durationMs: number): void {
+  changeLevel(cell: number, from: 0 | 1 | 2 | 3, to: 0 | 1 | 2 | 3, durationMs: number): void {
     if (this.diorama === null) return;
-    this.diorama.change(cell, level, durationMs);
+    this.diorama.change(cell, from, to, durationMs);
     if (this.diorama.busy) this.app.ticker.start();
     else this.redraw();
   }

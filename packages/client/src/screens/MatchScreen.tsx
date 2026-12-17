@@ -75,9 +75,15 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
     const publicKey = __SKIN_DEV_KEY__;
     if (view === null || publicKey === null) return;
     let cancelled = false;
+    let unload: (() => void) | null = null;
     void loadSkin({ baseUrl: DEV_SKIN_URL, publicKey, allowDraft: import.meta.env.DEV })
       .then(async (skin) => {
-        if (skin === null || cancelled) return;
+        if (skin === null) return;
+        unload = skin.unload;
+        if (cancelled) {
+          skin.unload();
+          return;
+        }
         view.attachSkin(skin.manifest, skin.texture);
         await skin.rest;
         if (!cancelled) view.attachSkin(skin.manifest, skin.texture);
@@ -85,6 +91,7 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
       .catch((e: unknown) => console.error('skin failed to load', e));
     return () => {
       cancelled = true;
+      unload?.();
     };
   }, [view]);
 
@@ -103,7 +110,9 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
         positions.current.set(player, e.payload.to);
         view.hop(player, e.payload.from, e.payload.to, durationMs);
       } else if (e.type === 'UPGRADE_BUILT' || e.type === 'UPGRADE_SOLD') {
-        view.changeLevel(e.payload.cell, e.payload.level as 0 | 1 | 2 | 3, durationMs);
+        const to = e.payload.level as 0 | 1 | 2 | 3;
+        const from = Math.min(3, Math.max(0, to + (e.type === 'UPGRADE_BUILT' ? -1 : 1)));
+        view.changeLevel(e.payload.cell, from as 0 | 1 | 2 | 3, to, durationMs);
       } else if (e.type === 'JAILED') {
         positions.current.set(playerOfSeat(e.payload.seat), jailCell(config));
         view.placeTokens(positions.current);

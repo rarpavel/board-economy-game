@@ -16,6 +16,8 @@ export interface LoadedSkin {
   texture(id: string): Texture | undefined;
   /** Resolves when every building asset is loaded (the first frame is loaded already). */
   readonly rest: Promise<void>;
+  /** Frees the pack's textures and drops them from the PixiJS Assets cache. */
+  unload(): void;
 }
 
 export interface LoadSkinOptions {
@@ -52,10 +54,12 @@ export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null
       throw new Error(`skin file ${path} does not match its hash`);
     return bytes;
   };
+  const cacheKeys: string[] = [];
   const imageTexture = async (path: string): Promise<Texture> => {
     const svg = path.endsWith('.svg');
     const blob = new Blob([await fetchFile(path)], { type: svg ? 'image/svg+xml' : 'image/webp' });
     const url = URL.createObjectURL(blob);
+    cacheKeys.push(url);
     try {
       return await Assets.load<Texture>({ src: url, parser: svg ? 'svg' : 'texture' });
     } finally {
@@ -95,5 +99,13 @@ export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null
     ...(c.upgradeAssets ?? []),
   ]);
   const rest = Promise.all(others.map(load)).then(() => undefined);
-  return { manifest, texture: (id) => textures.get(id), rest };
+  return {
+    manifest,
+    texture: (id) => textures.get(id),
+    rest,
+    unload: () => {
+      textures.clear();
+      void Assets.unload(cacheKeys.splice(0));
+    },
+  };
 }

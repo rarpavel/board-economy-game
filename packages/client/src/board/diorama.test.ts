@@ -17,6 +17,10 @@ const skin = SkinManifest.parse(packJson);
 const config = createRulesetConfig(40, 4) as unknown as Config;
 const propertyCell = config.board.findIndex((c) => c.kind === 'property');
 
+function levelsWith(level: 0 | 1 | 2 | 3): (0 | 1 | 2 | 3)[] {
+  return config.board.map((_, i) => (i === propertyCell ? level : 0));
+}
+
 function layer(): DioramaLayer {
   const tex = new Map<string, Texture>();
   const texture = (id: string): Texture => {
@@ -50,7 +54,8 @@ describe('diorama (#79)', () => {
   it('is busy only while a change plays; the star shows on level 3 once grown', () => {
     const d = layer();
     expect(d.busy).toBe(false);
-    d.change(propertyCell, 3, 600);
+    d.setLevels(levelsWith(3));
+    d.change(propertyCell, 2, 3, 600);
     expect(d.busy).toBe(true);
     d.step(300);
     expect(d.busy).toBe(true);
@@ -59,9 +64,21 @@ describe('diorama (#79)', () => {
     const stars = (): unknown[] =>
       d.world.children.filter((c) => c instanceof Graphics && c.visible);
     expect(stars()).toHaveLength(1);
-    d.change(propertyCell, 0, 0);
+    d.setLevels(levelsWith(0));
+    d.change(propertyCell, 1, 0, 0);
     expect(d.busy).toBe(false);
     expect(stars()).toEqual([]);
+  });
+
+  it('plays from the event level even when the state already has the new one, then lands on the state', () => {
+    const d = layer();
+    d.setLevels(levelsWith(2));
+    d.change(propertyCell, 1, 2, 600);
+    expect(d.busy).toBe(true);
+    d.setLevels(levelsWith(3));
+    d.step(600);
+    expect(d.busy).toBe(false);
+    expect(d.world.children.filter((c) => c instanceof Graphics && c.visible)).toHaveLength(1);
   });
 
   it('sorts buildings by y and scales them to the building width', () => {

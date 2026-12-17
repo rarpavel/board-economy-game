@@ -60,6 +60,8 @@ export class DioramaLayer {
   readonly world = new Container({ sortableChildren: true });
   private readonly buildings = new Map<number, Building>();
   private readonly texture: (id: string) => Texture | undefined;
+  /** Latest levels from the state; a finished animation lands on these. */
+  private levels: readonly Level[] = [];
 
   constructor(
     config: Config,
@@ -96,6 +98,7 @@ export class DioramaLayer {
 
   /** Levels of every cell from the state, at once; a running animation keeps playing towards its target. */
   setLevels(levels: readonly Level[]): void {
+    this.levels = levels;
     for (const [i, b] of this.buildings) {
       const level = levels[i] ?? 0;
       if (b.anim !== null) continue;
@@ -103,11 +106,13 @@ export class DioramaLayer {
     }
   }
 
-  /** UPGRADE_BUILT / UPGRADE_SOLD: the cell changes to `to` over `durationMs` (0 = at once). */
-  change(cell: number, to: Level, durationMs: number): void {
+  /**
+   * UPGRADE_BUILT / UPGRADE_SOLD: the cell changes `from` → `to` over `durationMs` (0 = at once). `from` comes from the
+   * event, because the state that carries the new level usually arrives before the queue plays the event.
+   */
+  change(cell: number, from: Level, to: Level, durationMs: number): void {
     const b = this.buildings.get(cell);
     if (b === undefined) return;
-    const from = b.anim?.to ?? b.level;
     if (durationMs <= 0 || from === to) {
       b.anim = null;
       this.show(b, to, 1);
@@ -126,9 +131,15 @@ export class DioramaLayer {
       this.show(b, f.level, f.scale);
       if (a.elapsed >= a.durationMs) {
         b.anim = null;
-        this.show(b, a.to, 1);
+        // The state may have moved on meanwhile (queue jump, more builds): land on its level.
+        this.show(b, this.levels[this.indexOf(b)] ?? a.to, 1);
       }
     }
+  }
+
+  private indexOf(b: Building): number {
+    for (const [i, x] of this.buildings) if (x === b) return i;
+    return -1;
   }
 
   private show(b: Building, level: Level, scale: number): void {

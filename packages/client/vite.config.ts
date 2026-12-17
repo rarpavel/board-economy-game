@@ -30,9 +30,14 @@ function skinsDev(): Plugin {
     },
     configureServer(server) {
       server.middlewares.use('/skins/', (req, res, next) => {
-        const path = normalize(
-          join(DEV_DIST, decodeURIComponent((req.url ?? '').split('?')[0] ?? '')),
-        );
+        let rel: string;
+        try {
+          rel = decodeURIComponent((req.url ?? '').split('?')[0] ?? '');
+        } catch {
+          next();
+          return;
+        }
+        const path = normalize(join(DEV_DIST, rel));
         if (!path.startsWith(DEV_DIST + sep) || !existsSync(path) || !statSync(path).isFile()) {
           next();
           return;
