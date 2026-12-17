@@ -14,7 +14,15 @@ const TRADE_PRIVATE = new Set<DomainEventType>([
   'TRADE_REJECTED',
   'TRADE_CANCELLED',
   'TRADE_EXPIRED',
+  'TRADE_CLOSED',
 ]);
+
+/** Payload keys that only a side of the offer may see (offer ids count every offer, §7). */
+function hasOfferId(x: unknown): boolean {
+  if (Array.isArray(x)) return x.some(hasOfferId);
+  if (typeof x !== 'object' || x === null) return false;
+  return Object.entries(x).some(([k, v]) => k === 'offerId' || k === 'replaces' || hasOfferId(v));
+}
 
 function fail(rule: string, detail: string): never {
   throw new Error(`event rule ${rule}: ${detail}`);
@@ -73,6 +81,10 @@ export function checkEventProjection(
     if (TRADE_PRIVATE.has(e.type)) {
       const p = e.payload as { from: number; to: number };
       if (p.from !== me && p.to !== me) fail('trade-hidden', JSON.stringify(e));
+    } else if (hasOfferId(e.payload)) fail('offer-id-public', JSON.stringify(e));
+    // No public payload names deck contents beyond the one card drawn.
+    if (Object.keys(e.payload).some((k) => /deck|order|pile|passed|picks|offers/i.test(k))) {
+      fail('hidden-key', JSON.stringify(e));
     }
   }
   // Nothing public is dropped: the projection removes only the private kinds.

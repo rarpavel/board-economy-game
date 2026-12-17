@@ -3,8 +3,8 @@
  * projection (`project`) would show the same fact. Hidden, as in `project`:
  * - AUCTION_PASSED: only the passing seat and the auctioneer (`auction.passed`).
  * - ROLE_OFFERED, ROLE_PICKED: only the seat itself (`rolePick`).
- * - TRADE_OFFERED / COUNTERED / REJECTED / CANCELLED / EXPIRED: only the two sides (`trades`). An accepted trade is
- *   public: the cells and cash it moves are in everyone's state.
+ * - TRADE_OFFERED / COUNTERED / REJECTED / CANCELLED / EXPIRED / CLOSED: only the two sides (`trades`). An
+ *   accepted trade is public without its offer id: the cells and cash it moves are in everyone's state.
  * Events never carry the deck order or a reshuffle, so there is nothing to reduce for the deck.
  */
 import type { Viewer } from './project.ts';
@@ -31,6 +31,7 @@ export function projectEvents(
       case 'TRADE_REJECTED':
       case 'TRADE_CANCELLED':
       case 'TRADE_EXPIRED':
+      case 'TRADE_CLOSED':
         return me !== null && (e.payload.from === me || e.payload.to === me);
       default:
         return true;

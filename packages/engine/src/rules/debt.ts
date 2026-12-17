@@ -120,7 +120,7 @@ export function bankrupt(s: DraftState, i: SeatId, creditor: SeatId | null, owed
   if (p.status !== 'surrendered') p.status = 'bankrupt';
   if (!s.eliminated.includes(i)) s.eliminated.push(i);
   emit(s, { type: 'BANKRUPT', payload: { seat: i, creditor: creditorOk ? creditor : null } });
-  closeOffers(s, (o) => o.from === i || o.to === i);
+  closeOffers(s, (o) => o.from === i || o.to === i, 'seatLeft');
   for (const x of s.interrupts) {
     if (x.kind === 'debt' && x.creditor.kind === 'player' && x.creditor.seat === i) {
       x.creditor = { kind: 'bank' };

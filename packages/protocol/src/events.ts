@@ -1,8 +1,12 @@
 /**
  * Typed domain events after the viewer projection (#151; engine-draft v9 §0, §7; spec v9 D84). Mirrors the engine
  * `DomainEvent` union (drift test in events.test.ts). The `events` wire message keeps the generic `WireEvent`, so a
- * client built before a new event kind still reads the message and skips the kind it does not know; the room
- * validates each event with `ProjectedEvent` before sending.
+ * client built before a new event kind still reads the message and skips the kind it does not know. Payloads are
+ * strict: adding or changing a field of an existing kind bumps PROTOCOL_VERSION.
+ *
+ * Server duties (room, not wired yet): send only `projectEvents(...)` output, check each event with
+ * `ProjectedEvent`, and split an action's events into several `events` messages with the same `seq` when they pass
+ * MAX_EVENTS_PER_MESSAGE (a late bankruptcy sells every upgrade level: two events per level).
  */
 import { z } from 'zod';
 import { Amount, CardId, CellIndex, NonNegInt, OfferId, RoleId, SeatId } from './primitives.ts';
@@ -72,7 +76,8 @@ export const ProjectedEvent = z.discriminatedUnion('type', [
   Ev('TRADE_REJECTED', Trade),
   Ev('TRADE_CANCELLED', Trade),
   Ev('TRADE_EXPIRED', Trade),
-  Ev('TRADE_ACCEPTED', Trade),
+  Ev('TRADE_CLOSED', { ...Trade, reason: z.enum(['conflict', 'seatLeft']) }),
+  Ev('TRADE_ACCEPTED', { from: SeatId, to: SeatId }),
   Ev('LAST_ROUND', { endsAfterRound: NonNegInt }),
   Ev('EMERGENCY_TIME', {}),
   Ev('MATCH_ENDED', { reason: z.enum(['time', 'lastStanding', 'noHumans']) }),

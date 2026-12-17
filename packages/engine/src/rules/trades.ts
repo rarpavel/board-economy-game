@@ -205,7 +205,7 @@ export function tradeAccept(ctx: Ctx, a: Of<'TRADE_ACCEPT'>): void {
   const f = o.from;
   const t = o.to;
   const net = o.give.cash - o.get.cash;
-  emit(s, { type: 'TRADE_ACCEPTED', payload: { offerId: o.id, from: f, to: t } });
+  emit(s, { type: 'TRADE_ACCEPTED', payload: { from: f, to: t } });
   if (net > 0) pay(s, f, t, net, 'trade');
   else if (net < 0) pay(s, t, f, -net, 'trade');
   const sides: [SeatId, SeatId, Draft<TradeBundle>][] = [
@@ -231,10 +231,8 @@ export function tradeAccept(ctx: Ctx, a: Of<'TRADE_ACCEPT'>): void {
   const key = pairKey(f, t);
   s.pairTrades[key] = (s.pairTrades[key] ?? 0) + 1;
   const moved = new Set([...o.give.cells, ...o.get.cells]);
-  closeOffers(
-    s,
-    (x) => x.id === o.id || [...x.give.cells, ...x.get.cells].some((c) => moved.has(c)),
-  );
+  closeOffers(s, (x) => x.id === o.id);
+  closeOffers(s, (x) => [...x.give.cells, ...x.get.cells].some((c) => moved.has(c)), 'conflict');
 }
 
 export function tradeReject(ctx: Ctx, a: Of<'TRADE_REJECT'>): void {

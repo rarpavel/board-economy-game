@@ -49,6 +49,7 @@ describe('domain events (D84)', () => {
         'TRADE_REJECTED',
         'TRADE_CANCELLED',
         'TRADE_EXPIRED',
+        'TRADE_CLOSED',
         'SURRENDERED',
         'ROLE_OFFERED',
         'ROLE_PICKED',

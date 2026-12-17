@@ -3,6 +3,11 @@
  * happen inside one action, for the journal, animations and the match log. Every payload is integer-only JSON.
  * Events never carry the deck order or a reshuffle; a drawn card is public once it is drawn. What a viewer may
  * see is decided by `projectEvents` (src/events.ts), the same way `project` reduces the state.
+ *
+ * Order: an action's events follow the rules as they run (a move, then what the landing costs). Bookkeeping with
+ * no animation has no event of its own and is read from the state: lots returned to the bank at the end or on the
+ * last bankruptcy, the jail pass returning to the deck or changing hands in a trade, a lasting global expiring, a
+ * pending card discarded on FORFEIT, start objects of SYS_START.
  */
 import type { CardId, CellIndex, Money, RoleId, SeatId } from './config.ts';
 import type { AuctionInterrupt, DebtInterrupt, MatchResult, OfferId } from './state.ts';
@@ -39,6 +44,7 @@ export type DomainEvent =
   | Ev<'TURN_SKIPPED', { seat: SeatId }>
   | Ev<'DICE_ROLLED', { seat: SeatId; dice: readonly [number, number] }>
   | Ev<'MOVED', { seat: SeatId; from: CellIndex; to: CellIndex; steps: number }>
+  /** The token goes straight to «Затримка» (no MOVED: it is not a walk along the board). */
   | Ev<'JAILED', { seat: SeatId }>
   | Ev<'RELEASED', { seat: SeatId; how: 'double' | 'fine' | 'pay' | 'pass' }>
   // ---- money and property ----
@@ -84,7 +90,13 @@ export type DomainEvent =
   | Ev<'TRADE_REJECTED', { offerId: OfferId; from: SeatId; to: SeatId }>
   | Ev<'TRADE_CANCELLED', { offerId: OfferId; from: SeatId; to: SeatId }>
   | Ev<'TRADE_EXPIRED', { offerId: OfferId; from: SeatId; to: SeatId }>
-  | Ev<'TRADE_ACCEPTED', { offerId: OfferId; from: SeatId; to: SeatId }>
+  /** Closed as a side effect: a cell it names moved in another trade, or a side left the match. */
+  | Ev<
+      'TRADE_CLOSED',
+      { offerId: OfferId; from: SeatId; to: SeatId; reason: 'conflict' | 'seatLeft' }
+    >
+  /** Public without the offer id: ids count all offers, and only the sides may see that count (§7). */
+  | Ev<'TRADE_ACCEPTED', { from: SeatId; to: SeatId }>
   // ---- match clock and end ----
   | Ev<'LAST_ROUND', { endsAfterRound: number }>
   | Ev<'EMERGENCY_TIME', Record<string, never>>

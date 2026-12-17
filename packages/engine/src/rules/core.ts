@@ -361,9 +361,21 @@ export function roleDef<R extends RoleId>(s: DraftState, id: R): Extract<RoleDef
 }
 
 /** Removes every offer the predicate matches (trades are a record keyed by offer id). */
+/**
+ * Removes the offers `drop` selects. With `reason`, each removed offer also gets a TRADE_CLOSED event (offers that
+ * close as a side effect); offers closed by their own action emit that action's event instead.
+ */
 export function closeOffers(
   s: DraftState,
   drop: (o: DraftState['trades'][number]) => boolean,
+  reason?: 'conflict' | 'seatLeft',
 ): void {
-  s.trades = Object.fromEntries(Object.entries(s.trades).filter(([, o]) => !drop(o)));
+  const keep: DraftState['trades'] = {};
+  for (const [k, o] of Object.entries(s.trades)) {
+    if (!drop(o)) keep[Number(k)] = o;
+    else if (reason !== undefined) {
+      emit(s, { type: 'TRADE_CLOSED', payload: { offerId: o.id, from: o.from, to: o.to, reason } });
+    }
+  }
+  s.trades = keep;
 }

@@ -33,7 +33,7 @@ function surrenderNow(s: DraftState, i: SeatId): void {
       x.creditor = { kind: 'bank' };
     }
   }
-  closeOffers(s, (o) => o.from === i || o.to === i);
+  closeOffers(s, (o) => o.from === i || o.to === i, 'seatLeft');
   if (live(s).length <= 1) finishMatch(s, 'lastStanding');
 }
 

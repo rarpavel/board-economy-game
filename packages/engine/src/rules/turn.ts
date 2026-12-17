@@ -111,12 +111,12 @@ export function move(ctx: Ctx, i: SeatId, steps: number): void {
   const p = seat(s, i);
   const old = p.position;
   const next = (old + steps) % BOARD_SIZE;
+  p.position = next;
+  emit(s, { type: 'MOVED', payload: { seat: i, from: old, to: next, steps } });
   if (next < old) {
     const extra = p.role === 'traveler' ? roleDef(s, 'traveler').passStartExtra : 0;
     bankPays(s, i, s.config.passStartBonus + extra, 'passStart');
   }
-  p.position = next;
-  emit(s, { type: 'MOVED', payload: { seat: i, from: old, to: next, steps } });
   land(ctx, i);
 }
 
