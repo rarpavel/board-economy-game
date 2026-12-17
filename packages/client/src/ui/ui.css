@@ -1,0 +1,388 @@
+/*
+ * Design system v1 shell components (#92 part a): the `rl-*` classes of components/bundle.css, values only from tokens.
+ * Screens compose these and add layout only.
+ */
+.rl {
+  font-family: var(--font-ui);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+.rl *,
+.rl-cta,
+.rl-btn2,
+.rl-btn-text {
+  box-sizing: border-box;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.rl :focus-visible,
+.rl-cta:focus-visible,
+.rl-btn2:focus-visible,
+.rl-btn-text:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--focus-inner);
+}
+
+/* Context button: one per screen, 64 pt. */
+.rl-cta {
+  appearance: none;
+  border: 0;
+  min-height: 64px;
+  padding: 0 24px;
+  border-radius: var(--radius-md);
+  background: var(--primary);
+  color: var(--ink-inverse);
+  font: 800 18px/1 var(--font-ui);
+  box-shadow: var(--shadow-button);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  position: relative;
+  transition: transform var(--dur-tap) var(--ease-out);
+}
+.rl-cta:active {
+  transform: translateY(2px);
+  background: var(--primary-pressed);
+  box-shadow: none;
+}
+.rl-cta .sub {
+  font-weight: 600;
+  font-size: 13px;
+}
+.rl-cta[aria-busy='true'] .spin {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--ink-inverse) 35%, transparent);
+  border-top-color: var(--ink-inverse);
+  animation: rl-spin 0.8s linear infinite;
+}
+.rl-cta.critical {
+  outline: 3px solid var(--danger);
+  outline-offset: 3px;
+}
+/* Disabled: grey, not transparent (contrast ≥ 4.5, design round 2). */
+.rl-cta:disabled,
+.rl-cta[aria-disabled='true'] {
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  box-shadow: none;
+  cursor: default;
+}
+
+.rl-btn2 {
+  appearance: none;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--ink);
+  border: 1.5px solid var(--line-strong);
+  font: 700 16px/1 var(--font-ui);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.rl-btn2:disabled,
+.rl-btn2[aria-disabled='true'] {
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  border-color: var(--line);
+  cursor: default;
+}
+.rl-btn-text {
+  appearance: none;
+  background: none;
+  border: 0;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 8px;
+  color: var(--ink-muted);
+  font: 700 14px/1 var(--font-ui);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.rl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  font: 700 14px/1 var(--font-ui);
+  color: var(--ink);
+}
+.rl-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--honey);
+  color: var(--ink);
+  font: 800 12px/16px var(--font-ui);
+}
+
+/* Avatar and player chip. */
+.rl-av {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+.rl-av svg.ring {
+  position: absolute;
+  inset: 0;
+}
+.rl-av .face {
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 800 14px/1 var(--font-ui);
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+.rl-av.bot .face {
+  opacity: 0.55;
+}
+.rl-av .bot-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  background: var(--ink);
+  color: var(--ink-inverse);
+  border-radius: var(--radius-pill);
+  font: 800 12px/1 var(--font-ui);
+  padding: 2px 4px;
+}
+.rl-flagbadge {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ink-inverse);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+.rl-pl {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 60px;
+}
+.rl-pl .cash {
+  font: 800 16px/18px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.rl-pl .nick {
+  font: 700 12px/16px var(--font-ui);
+  color: var(--ink-muted);
+  max-width: 60px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rl-pl.active .nick {
+  color: var(--ink);
+}
+.rl-crit {
+  color: var(--danger);
+  font: 800 12px/1 var(--font-ui);
+}
+
+/* Cards: decision card over the bottom of the board (Z1). */
+.rl-card {
+  background: var(--card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: 16px;
+  border: 2px solid transparent;
+}
+.rl-card h3 {
+  margin: 0;
+  font: 800 20px/26px var(--font-ui);
+}
+.rl-card .meta {
+  color: var(--ink-muted);
+  font: 600 14px/20px var(--font-ui);
+}
+.rl-grp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  color: var(--ink-inverse);
+  font: 800 12px/16px var(--font-ui);
+}
+
+/* Banners and toasts. */
+.rl-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  background: var(--ink);
+  color: var(--ink-inverse);
+  font: 700 14px/18px var(--font-ui);
+}
+.rl-banner.hint {
+  background: var(--honey-soft);
+  color: var(--ink);
+}
+.rl-banner.warn {
+  background: var(--danger-soft);
+  color: var(--ink);
+}
+.rl-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  font: 700 14px/18px var(--font-ui);
+}
+.rl-plus {
+  color: var(--success);
+  font-weight: 800;
+}
+.rl-minus {
+  color: var(--danger);
+  font-weight: 800;
+}
+
+/* Sheet: handle button 44 pt, three tab buttons 44 pt, safe area (Z12). */
+.rl-sheet {
+  background: var(--surface-1);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  box-shadow: var(--shadow-sheet);
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+.rl-handle {
+  height: 44px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 0;
+  background: none;
+  padding: 0 12px;
+  font: 700 14px/1 var(--font-ui);
+  color: var(--ink);
+  cursor: pointer;
+}
+.rl-handle i {
+  display: block;
+  width: 40px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--line-strong);
+}
+.rl-sheettabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 12px;
+}
+.rl-sheettabs button {
+  flex: 1;
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font: 700 14px/1 var(--font-ui);
+  color: var(--ink);
+  cursor: pointer;
+}
+.rl-sheettabs button[aria-selected='true'] {
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+}
+
+/* Stepper «−  value  +». */
+.rl-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.rl-stepper button {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--line-strong);
+  background: var(--card);
+  color: var(--ink);
+  font: 800 20px/1 var(--font-ui);
+  cursor: pointer;
+}
+.rl-stepper button:disabled {
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  border-color: var(--line);
+  cursor: default;
+}
+.rl-stepper output {
+  min-width: 56px;
+  text-align: center;
+  font: 800 16px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+/* List row. */
+.rl-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.rl-row .grow {
+  flex: 1;
+}
+
+@keyframes rl-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ui-kit.html layout only. */
+.kit {
+  background: var(--surface-0);
+  padding: 12px;
+  width: 360px;
+}
+.kit-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+}
+.kit-block > [role='list'],
+.kit-block > .rl-sheet {
+  align-self: stretch;
+}
+.kit-row {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+}
