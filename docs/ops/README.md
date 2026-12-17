@@ -34,6 +34,9 @@ All go to Pasha's email (the only owner).
 ## Metrics
 `GET /metrics` on `METRICS_PORT` (9091 in production), internal only: Fly scrapes it through the `[metrics]` section of `fly.toml` (`port = 9091`, `path = "/metrics"`) into its managed Prometheus; Grafana at fly-metrics.net. Labels are fixed words, never ids. Series: `rooms_active{phase}`, `matches_active`, `clients_connected`, `action_latency_seconds`, `journal_write_seconds`, `journal_queue_depth`, `journal_oldest_unwritten_seconds`, `storage_paused_matches`, `journal_write_errors_total`, `journal_conflicts_total`, `reconnects_total{kind}`, `substitutions_total{reason}`, `rate_limited_total{what}`, `matches_finished_total{how}`, plus Node process metrics (`nodejs_eventloop_lag_p99_seconds`, `process_resident_memory_bytes`, CPU).
 
+## Error budget (#128)
+Four weekly SLOs (Monday–Sunday, Europe/Kyiv): lost matches ≤ 0.5% (≤ 1 in a week under 200 matches), availability ≥ 99.5%, action p95 ≤ 100 ms with «Slow actions» firing at most once, client crashes ≤ 1 per 100 matches. `.github/workflows/slo-weekly.yml` runs `pnpm --filter @rollisle/server slo-report --weeks 2` every Monday 07:00 UTC and writes the issue «Error budget: week of …» (label `ops:report`). A row without data does not pass; the release needs two full weeks in a row that pass every row (`docs/release/checklist.md`).
+
 ## Server environment
 | Variable | Meaning |
 | --- | --- |
@@ -49,4 +52,5 @@ What Sentry never receives: the user, request headers, cookies, query strings, I
 2. Sentry alerts: three issue alerts «event message is `match.abandoned` / `storage.paused` / `journal.conflict`» → email; one issue alert «> 20 events in 5 min or a new issue» → email.
 3. Sentry uptime monitor: `https://<app>.fly.dev/healthz`, every minute, alert after 2 failures.
 4. Grafana (fly-metrics.net): import `ops/grafana/game-server.json`, choose the Prometheus on Fly data source; add the «Slow actions» alert from the table above.
-5. Write the date of each step here when done.
+5. Error budget report (#128): a read-only Fly token (`fly tokens create readonly`) as repo secret `FLY_METRICS_TOKEN`; a Sentry auth token with `org:read` as `SENTRY_READ_TOKEN`; repo variables `FLY_ORG`, `FLY_APP`, `SENTRY_ORG`, `SENTRY_UPTIME_MONITOR_ID` (the id of the monitor of step 3) and, once the client reports to Sentry, `SENTRY_CLIENT_PROJECT`. Planned drain deploys go into the variable `SLO_PLANNED_WINDOWS` as `[{"from":"ISO","to":"ISO"}]`.
+6. Write the date of each step here when done.

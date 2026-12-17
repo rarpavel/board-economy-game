@@ -17,7 +17,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node src/db/migrate.ts",
     "load:smoke": "node load/run.ts smoke",
-    "load:steps": "node load/run.ts steps"
+    "load:steps": "node load/run.ts steps",
+    "slo-report": "node scripts/slo-report.ts"
   },
   "dependencies": {
     "@colyseus/core": "0.18.30",
