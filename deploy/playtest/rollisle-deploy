@@ -2,7 +2,8 @@
 # Updates the playtest containers. Installed root-owned as /usr/local/sbin/rollisle-deploy.
 #   rollisle-deploy deploy <commit sha>   pull the images of a commit (registry token on stdin), then apply
 #   rollisle-deploy apply                 start the pulled images if nobody is playing (timer, every 2 min)
-# A restart ends every match (no recovery in stage A), so an update waits for an empty server, at most MAX_WAIT_SEC.
+# Matches are saved in Postgres and come back after a restart (#64), but a restart still drops every player for a few
+# seconds, so an update waits for an empty server, at most MAX_WAIT_SEC.
 set -euo pipefail
 umask 077
 
@@ -14,10 +15,10 @@ IMAGES=(ghcr.io/rarpavel/rollisle-server ghcr.io/rarpavel/rollisle-web)
 
 mkdir -p "$STATE_DIR"
 
-compose() { # compose <tag> <args...>
+compose() { # compose <tag> <args...>; COMPOSE_FILE_NAME picks compose.yml.prev for a failed reconfigure
   local tag=$1
   shift
-  IMAGE_TAG=$tag docker compose --env-file "$APP_DIR/env" -f "$APP_DIR/compose.yml" "$@"
+  IMAGE_TAG=$tag docker compose --env-file "$APP_DIR/env" -f "$APP_DIR/${COMPOSE_FILE_NAME:-compose.yml}" "$@"
 }
 
 read_state() { cat "$STATE_DIR/$1" 2>/dev/null || true; }
@@ -49,7 +50,8 @@ apply() {
   tag=$(read_state pending)
   [ -n "$tag" ] || return 0
   current=$(read_state current)
-  if [ "$tag" != "$current" ]; then
+  # install.sh marks a changed compose file with `reconfigure`: the same version restarts too.
+  if [ "$tag" != "$current" ] || [ -f "$STATE_DIR/reconfigure" ]; then
     since=$(read_state pending-since)
     waited=$(($(date +%s) - ${since:-0}))
     if [ "$waited" -lt "$MAX_WAIT_SEC" ] && ! why=$(idle); then
@@ -59,16 +61,21 @@ apply() {
   fi
   if compose "$tag" up -d --wait --wait-timeout 90; then
     echo "$tag" > "$STATE_DIR/current"
-    rm -f "$STATE_DIR/pending" "$STATE_DIR/pending-since"
+    rm -f "$STATE_DIR/pending" "$STATE_DIR/pending-since" "$STATE_DIR/reconfigure" "$APP_DIR/compose.yml.prev"
     echo "running: $tag"
-    remove_old_images "$tag" "$current"
+    # A reconfigure (same version) keeps the images of the version before it, for a rollback.
+    [ "$tag" = "$current" ] || remove_old_images "$tag" "$current"
     return 0
   fi
   echo "failed to start $tag" >&2
-  rm -f "$STATE_DIR/pending" "$STATE_DIR/pending-since"
+  rm -f "$STATE_DIR/pending" "$STATE_DIR/pending-since" "$STATE_DIR/reconfigure"
   if [ -n "$current" ] && [ "$current" != "$tag" ]; then
     echo "going back to $current" >&2
     compose "$current" up -d --wait --wait-timeout 90 >&2
+  elif [ -f "$APP_DIR/compose.yml.prev" ]; then
+    # A changed compose file (install.sh) did not start: the previous one runs until install.sh is fixed and run again.
+    echo "the new compose.yml did not start; going back to compose.yml.prev, run install.sh again after a fix" >&2
+    COMPOSE_FILE_NAME=compose.yml.prev compose "$current" up -d --wait --wait-timeout 90 >&2
   fi
   return 1
 }
