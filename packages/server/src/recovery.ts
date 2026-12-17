@@ -39,40 +39,58 @@ export async function restoreMatches(
   // The matchmaker gets its process id asynchronously after the server is constructed.
   await matchMaker.onReady;
   for (const { id } of await listRecoverable(db, machineId, new Date(now()))) {
-    try {
-      const claimed = await claimMatch(
-        db,
-        id,
-        machineId,
-        new Date(now()),
-        new Date(now() + LEASE_MS),
-      );
-      if (claimed === null) continue;
-      const rec = await loadForRecovery(db, id);
-      if (rec === null) continue;
-      if (rec.match.engineVersion !== ENGINE_VERSION) {
-        // D164: no snapshot migration between engine versions in MVP; #72 keeps this from happening in deploys.
-        console.error(
-          `match ${id}: engine ${rec.match.engineVersion}, server runs ${ENGINE_VERSION}: abandoned`,
-        );
-        await finishMatch(db, id, machineId, 'abandoned', new Date(now()));
-        report.abandoned.push(id);
-        continue;
-      }
-      pendingRestores.set(id, rec);
-      await matchMaker.createRoom(MATCH_ROOM, { restore: id });
-      report.restored.push(id);
-    } catch (e) {
-      pendingRestores.delete(id);
-      console.error(`match ${id}: restore failed`, e);
-      report.failed.push(id);
-      // Without a room the lease would be renewed forever and nobody could take the match: end it instead.
-      await finishMatch(db, id, machineId, 'abandoned', new Date(now())).catch((err: unknown) =>
-        console.error(`match ${id}: abandon after failed restore failed`, (err as Error).message),
-      );
-    }
+    const r = await restoreMatch(db, id, machineId, now);
+    if (r === 'restored') report.restored.push(id);
+    else if (r === 'abandoned') report.abandoned.push(id);
+    else if (r === 'failed') report.failed.push(id);
   }
   return { ...report, ms: Math.round(performance.now() - t0) };
+}
+
+export type RestoreOutcome = 'restored' | 'abandoned' | 'failed' | 'taken';
+
+/**
+ * Claims one live match and rebuilds it as a room (#64 claim path): at boot for every recoverable match, and by the
+ * deploy routing (#72) when a request names a match whose owner let the lease run out. `taken` = another machine
+ * holds a valid lease, or the match is gone.
+ */
+export async function restoreMatch(
+  db: Db,
+  id: string,
+  machineId: string,
+  now: () => number = Date.now,
+): Promise<RestoreOutcome> {
+  try {
+    const claimed = await claimMatch(
+      db,
+      id,
+      machineId,
+      new Date(now()),
+      new Date(now() + LEASE_MS),
+    );
+    if (claimed === null) return 'taken';
+    const rec = await loadForRecovery(db, id);
+    if (rec === null) return 'taken';
+    if (rec.match.engineVersion !== ENGINE_VERSION) {
+      // D164: no snapshot migration between engine versions in MVP; #72 keeps this from happening in deploys.
+      console.error(
+        `match ${id}: engine ${rec.match.engineVersion}, server runs ${ENGINE_VERSION}: abandoned`,
+      );
+      await finishMatch(db, id, machineId, 'abandoned', new Date(now()));
+      return 'abandoned';
+    }
+    pendingRestores.set(id, rec);
+    await matchMaker.createRoom(MATCH_ROOM, { restore: id });
+    return 'restored';
+  } catch (e) {
+    pendingRestores.delete(id);
+    console.error(`match ${id}: restore failed`, e);
+    // Without a room the lease would be renewed forever and nobody could take the match: end it instead.
+    await finishMatch(db, id, machineId, 'abandoned', new Date(now())).catch((err: unknown) =>
+      console.error(`match ${id}: abandon after failed restore failed`, (err as Error).message),
+    );
+    return 'failed';
+  }
 }
 
 /** Renews this machine's leases every LEASE_RENEW_MS; returns a stop function. */
