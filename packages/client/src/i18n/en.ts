@@ -370,6 +370,19 @@ export const en: Partial<Record<MessageKey, string>> = {
   'onb.claim.rate': 'Too many tries, wait 10 min',
   'ui.settings.howToPlay': 'How to play',
   'ui.glossary.title': 'Glossary',
+  'onb.rules.1.title': 'Goal',
+  'onb.rules.1.text':
+    'The game runs {limit} min on the clock. Highest net worth wins: cash plus property.',
+  'onb.rules.2.title': 'Sets',
+  'onb.rules.2.text':
+    'Own all 3 properties of a colour: rent doubles and you can build up to 3 levels.',
+  'onb.rules.3.title': 'Auction',
+  'onb.rules.3.text':
+    "Don't buy at full price and everyone bids, from half the price. Passing is final.",
+  'onb.rules.4.title': 'Trade',
+  'onb.rules.4.text':
+    'Offer anyone, any time: at most one holding each way, plus cash. The deal must be fair to both.',
+  'onb.rules.done': 'Done',
   'gloss.1.term': 'Property',
   'gloss.1.text': 'A space in a set that you buy and collect rent on: the cheapest costs 70.',
   'gloss.2.term': 'Set',

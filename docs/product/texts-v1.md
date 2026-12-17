@@ -725,6 +725,22 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.settings.howToPlay` | Як грати | How to play |
 | `ui.glossary.title` | Глосарій | Glossary |
 
+### 4.32 Картки правил у кімнаті очікування: ключі ✎ v1.4
+
+Ключі каталогу для карток розділу 4.3 (issue #95, рішення 6): той самий текст, заголовок без крапки окремо. Кнопки «Назад» (`ui.room.back`), «Далі» (`onb.next`), на останній «Готово».
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `onb.rules.1.title` | Мета | Goal |
+| `onb.rules.1.text` | Партія йде {limit} хв за годинником. Перемагає найбільший капітал: готівка плюс майно. | The game runs {limit} min on the clock. Highest net worth wins: cash plus property. |
+| `onb.rules.2.title` | Група | Sets |
+| `onb.rules.2.text` | Збери всі 3 об'єкти одного кольору: рента подвоїться, і можна будувати до 3 рівнів. | Own all 3 properties of a colour: rent doubles and you can build up to 3 levels. |
+| `onb.rules.3.title` | Аукціон | Auction |
+| `onb.rules.3.text` | Не купуєш за номінал — торгуються всі, від половини ціни. Пас остаточний. | Don't buy at full price and everyone bids, from half the price. Passing is final. |
+| `onb.rules.4.title` | Обмін | Trade |
+| `onb.rules.4.text` | Пропонуй будь-кому і будь-коли: не більше 1 власності з кожного боку плюс гроші. Угода має бути чесною для обох. | Offer anyone, any time: at most one holding each way, plus cash. The deal must be fair to both. |
+| `onb.rules.done` | Готово | Done |
+
 ### 4.31 Старий браузер і збій екрана ✎ v1.4
 
 Чернетка 🔵 за дорученням Pasha (17.12): банер — #128 рішення 3; екран збою — #128 рішення 1 (рядок «Збої клієнта» рахує перехоплені збої, тож гравцеві потрібен вихід замість порожньої сторінки), тексти чекають підтвердження Pasha разом з іншими 🔵. Банер показується лише нижче мінімальної версії збірки (Chrome/Edge 111, Firefox 114, Safari і iOS 16.4, Samsung Internet 22, Android 10), закривається і ніколи не заважає грі. Екран збою з'являється, коли інтерфейс впав; партія живе на сервері, тож перезавантаження повертає в неї.
