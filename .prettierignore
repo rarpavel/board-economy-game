@@ -4,3 +4,5 @@ tools/reference-engine/
 .claude/
 *.md
 .github/
+packages/client/src/design/tokens.css
+packages/client/src/design/tokens.json

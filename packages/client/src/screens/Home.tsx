@@ -66,7 +66,7 @@ export function Home({ notice, busy, onCreate, onJoin }: HomeProps) {
             +
           </button>
         </div>
-        <button type="button" disabled={busy} onClick={() => onCreate(seats)}>
+        <button type="button" className="primary" disabled={busy} onClick={() => onCreate(seats)}>
           {notice === 'expired' ? strings.createNew : strings.createRoom}
         </button>
       </section>

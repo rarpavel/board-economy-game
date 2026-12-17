@@ -12,12 +12,15 @@
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
+    "tokens": "UPDATE_TOKENS=1 vitest run src/design/tokens.test.ts",
     "e2e": "playwright test",
     "spike:plan": "vite spikes/plan-dom --host",
     "spike:plan:build": "vite build spikes/plan-dom --outDir ../../dist/spike-plan --emptyOutDir --base ./"
   },
   "dependencies": {
     "@colyseus/sdk": "0.18.10",
+    "@fontsource-variable/manrope": "5.3.2",
+    "@fontsource-variable/unbounded": "5.3.1",
     "@rollisle/engine": "workspace:*",
     "@rollisle/protocol": "workspace:*",
     "@rollisle/skins": "workspace:*",

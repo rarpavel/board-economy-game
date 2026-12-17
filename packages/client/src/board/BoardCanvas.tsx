@@ -4,11 +4,10 @@
  */
 import { useEffect, useRef } from 'react';
 import type { Application } from 'pixi.js';
+import { colorNumber } from '../design/tokens.ts';
 import { createBoardApp } from './pixiApp.ts';
 
 const SIZE = 540;
-/** Grey placeholder until the design tokens (#48) give the board background. */
-const GREY = 0xe0e0e0;
 
 export function BoardCanvas({ onReady }: { onReady?: (app: Application) => void }) {
   const host = useRef<HTMLDivElement>(null);
@@ -16,7 +15,7 @@ export function BoardCanvas({ onReady }: { onReady?: (app: Application) => void 
   useEffect(() => {
     let app: Application | null = null;
     let cancelled = false;
-    void createBoardApp({ width: SIZE, height: SIZE, background: GREY }).then(
+    void createBoardApp({ width: SIZE, height: SIZE, background: colorNumber('surface-2') }).then(
       (created) => {
         if (cancelled) {
           created.destroy(true);
