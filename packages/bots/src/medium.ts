@@ -8,6 +8,7 @@ import type { CellIndex, GroupId, Money, SeatId } from '@rollisle/engine';
 import {
   bpCeil,
   bpFloor,
+  capital,
   cellValue,
   countInGroup,
   fullGroup,
@@ -55,8 +56,16 @@ export interface MediumParams {
   readonly bidNoiseBp: number;
   /** The ceiling never goes above the nominal (intermediate bot). */
   readonly capAtNominal: boolean;
-  /** Price of a group piece, both to buy and to sell (Р4-К1: 1.45×). */
+  /** Price it offers for the missing piece of its group (Р4-К1: 1.45×). */
   readonly piecePriceBp: number;
+  /** Least price it sells a group piece for, × value (a sale that completes someone's group). */
+  readonly sellPriceBp: number;
+  /**
+   * Extra sell guards of the reference (r5_v5.py `bot_guard` «L», «G»), off by default because spec §6 promises the
+   * 1.45× sale to any buyer with the other two pieces: no sale to the capital leader, or to a seat with a full group.
+   */
+  readonly noSaleToLeader: boolean;
+  readonly noSaleToGroupOwner: boolean;
   /** Offers trades to human seats first (the intermediate bot does not). */
   readonly offersToHumans: boolean;
   /** Pays the jail fine up to this round when the buy reserve stays. */
@@ -75,6 +84,9 @@ export const MEDIUM_DEFAULTS: MediumParams = {
   bidNoiseBp: 1000,
   capAtNominal: false,
   piecePriceBp: 14500,
+  sellPriceBp: 14500,
+  noSaleToLeader: false,
+  noSaleToGroupOwner: false,
   offersToHumans: true,
   jailPayUntilRound: 10,
   cardReserve: 300,
@@ -191,9 +203,9 @@ function swapPiece(input: BotInput, q: SeatId, skip: GroupId): CellIndex | null 
 }
 
 /**
- * Only trades that pay: never gives a piece of a group it holds two of; sells a group piece at 1.45× only to the
- * seat it completes and not in a duel; for infrastructure asks more the bigger the receiver's set (D4); values
- * what it gets group-aware.
+ * Only trades that pay (spec §6, Р4-К1, D96, D242): never gives a piece of a group it holds two of; sells a group
+ * piece for at least 1.45× only to the seat that holds the other two, in a duel only for another object; sells
+ * infrastructure only to a seat without any; values what it gets group-aware (D4).
  */
 export function tradeIsProfitable(input: BotInput, offerId: number, p: MediumParams): boolean {
   const o = input.view.trades[offerId];
@@ -205,22 +217,39 @@ export function tradeIsProfitable(input: BotInput, offerId: number, p: MediumPar
   for (const c of o.get.cells) {
     const g = groupOf(config, c);
     const v = cellValue(view, config, c);
-    if (g === null) required += bpCeil(v, 12000 + 1500 * infraCount(view, config, other));
-    else {
+    if (g === null) {
+      // D242, D262: no infrastructure to a seat that already holds some.
+      if (infraCount(view, config, other) > 0) return false;
+      required += bpCeil(v, p.sellPriceBp);
+    } else {
       if (countInGroup(view, config, g, seat) >= 2) return false;
-      // Guards «TD» of the v5 reference (r5_v5.py V5): a group piece goes only to a buyer it completes, never in a
-      // duel, so an exploiter cannot assemble groups from the bots' single pieces.
-      if (countInGroup(view, config, g, other) !== 2 || activeSeats <= 2) return false;
-      required += bpCeil(v, p.piecePriceBp);
+      // D96: a group piece goes only to a buyer that holds the other two; in a duel only object for object.
+      const swap = o.give.cells.length > 0;
+      if (countInGroup(view, config, g, other) !== 2 || (activeSeats <= 2 && !swap)) return false;
+      if (p.noSaleToLeader && isLeader(input, other)) return false;
+      if (p.noSaleToGroupOwner && GROUP_IDS.some((x) => fullGroup(view, config, x, other)))
+        return false;
+      required += bpCeil(v, p.sellPriceBp);
     }
   }
   let received = bundleNominal(input, { ...o.give, cells: [] }, true);
   for (const c of o.give.cells) {
     // A mortgaged cell costs its redeem amount and the 10% fee on top of what it is worth to us (D50, D232).
-    received += valueFor(input, seat, c) - redeemCost(view, config, c);
-    if (view.cells[c]?.mortgage) received -= bpCeil(nominal(config, c), config.mortgagedTakeFeeBp);
+    // The transfer marks the redeem fee as paid (D103), so the cost is the principal plus the take fee.
+    const m = view.cells[c]?.mortgage;
+    received += valueFor(input, seat, c);
+    if (m) received -= m.principal + bpCeil(nominal(config, c), config.mortgagedTakeFeeBp);
   }
   return received > 0 && received >= required;
+}
+
+/** The seat has the highest capital among active seats (spec §10 capital). */
+function isLeader(input: BotInput, who: SeatId): boolean {
+  const { view, config } = input;
+  const mine = capital(view, config, who);
+  return view.seats.every(
+    (x) => x.seat === who || x.status !== 'active' || capital(view, config, x.seat) <= mine,
+  );
 }
 
 export function createMediumLikeBot(level: BotLevel, params: MediumParams): Bot {
