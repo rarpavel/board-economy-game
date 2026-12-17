@@ -1,0 +1,428 @@
+/**
+ * Grey trades (ux-spec-v2 §6.7, #53): a draft with «Даєш» / «Отримуєш», at most one holding a side plus cash, the
+ * «віддаєш · отримуєш (%)» line, the 67% rule, the price cap and the pair limit; one outgoing offer with «Скасувати»;
+ * incoming offers with «Прийняти / Відхилити / Змінити», and a second tap when the trade completes or breaks a group
+ * (M06b). Holdings show as their cell number until skin names land.
+ */
+import { useEffect, useState } from 'react';
+import type { ClientIntent } from '@rollisle/protocol';
+import { playerOfSeat, type Config, type State } from '../board/model.ts';
+import { formatAmount, type Locale } from '../i18n/i18n.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
+import type { RoomSession } from '../net/session.ts';
+import { bpPercent } from './roleText.ts';
+import {
+  EMPTY_BUNDLE,
+  acceptWait,
+  bundleValue,
+  checkDraft,
+  groupChanges,
+  nominalOf,
+  pairLimit,
+  priceCap,
+  tradableCells,
+  type Bundle,
+  type Draft,
+  type Offer,
+  type Seat,
+} from './trade.ts';
+
+export interface TradePanelProps {
+  readonly session: RoomSession;
+  readonly send: (action: ClientIntent) => void;
+}
+
+interface Editing {
+  readonly draft: Draft;
+  /** Set when the draft answers an incoming offer (TRADE_COUNTER). */
+  readonly counter: Offer | null;
+}
+
+export function TradePanel({ session, send }: TradePanelProps) {
+  const { t } = useI18n();
+  const state = session.state;
+  const config = session.welcome?.config ?? null;
+  const me = (session.welcome?.seat ?? null) as Seat | null;
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [confirm, setConfirm] = useState<number | null>(null);
+  const [sentAt, setSentAt] = useState<number | null>(null);
+
+  useEffect(() => setSentAt(null), [state?.seq, session.lastRejection]);
+
+  if (state === null || config === null || me === null || state.status !== 'playing') return null;
+  const mine = state.seats.find((s) => s.seat === me);
+  if (mine === undefined || mine.status !== 'active') return null;
+
+  const busy = sentAt !== null && sentAt === state.seq;
+  const act = (action: ClientIntent): void => {
+    if (busy) return;
+    setSentAt(state.seq);
+    send(action);
+  };
+  const offers = Object.values(state.trades);
+  const outgoing = offers.filter((o) => o.from === me);
+  const incoming = offers.filter((o) => o.to === me);
+  const others = state.seats.filter((s) => s.seat !== me && s.status === 'active');
+
+  const startDraft = (to: Seat): void =>
+    setEditing({ draft: { from: me, to, give: EMPTY_BUNDLE, get: EMPTY_BUNDLE }, counter: null });
+  const first = others[0];
+
+  return (
+    <section className="trade-panel" data-testid="trades">
+      {incoming.map((o) => (
+        <Incoming
+          key={o.id}
+          offer={o}
+          state={state}
+          config={config}
+          busy={busy}
+          confirming={confirm === o.id}
+          onAccept={() => {
+            if (groupChanges(state, config, o).length > 0 && confirm !== o.id) {
+              setConfirm(o.id);
+              return;
+            }
+            setConfirm(null);
+            act({ type: 'TRADE_ACCEPT', offerId: o.id, expectedVersion: o.version });
+          }}
+          onReject={() => act({ type: 'TRADE_REJECT', offerId: o.id })}
+          onCounter={() =>
+            setEditing({
+              draft: { from: me, to: o.from, give: o.get, get: o.give },
+              counter: o,
+            })
+          }
+        />
+      ))}
+      {outgoing.map((o) => (
+        <div key={o.id} className="trade-card" data-testid="trade-outgoing">
+          <OfferTerms offer={o} viewer={me} state={state} config={config} />
+          <p className="status">
+            {t('ui.trade.waiting')} ·{' '}
+            <button
+              type="button"
+              className="link"
+              aria-disabled={busy}
+              onClick={() => act({ type: 'TRADE_CANCEL', offerId: o.id })}
+            >
+              {t('ui.trade.cancel')}
+            </button>
+          </p>
+        </div>
+      ))}
+      {editing === null && outgoing.length === 0 && first !== undefined && (
+        <p className="trade-open">
+          <button
+            type="button"
+            aria-disabled={state.lastRound}
+            aria-describedby={state.lastRound ? 'trades-closed' : undefined}
+            onClick={() => !state.lastRound && startDraft(first.seat)}
+          >
+            {t('ui.trade.open')}
+          </button>
+          {state.lastRound && (
+            <span id="trades-closed" className="hint">
+              {t('ui.trade.closed')}
+            </span>
+          )}
+        </p>
+      )}
+      {editing !== null && (
+        <DraftCard
+          editing={editing}
+          state={state}
+          config={config}
+          busy={busy}
+          recipients={editing.counter === null ? others.map((s) => s.seat) : [editing.draft.to]}
+          onChange={(draft) => setEditing({ ...editing, draft })}
+          onClose={() => setEditing(null)}
+          onSend={() => {
+            const { draft, counter } = editing;
+            const give = { ...draft.give, cells: [...draft.give.cells] };
+            const get = { ...draft.get, cells: [...draft.get.cells] };
+            setEditing(null);
+            act(
+              counter === null
+                ? { type: 'TRADE_OFFER', to: draft.to, give, get }
+                : {
+                    type: 'TRADE_COUNTER',
+                    offerId: counter.id,
+                    expectedVersion: counter.version,
+                    give,
+                    get,
+                  },
+            );
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function holdingLabel(config: Config, locale: Locale, cell: number): string {
+  return `${cell} · ${formatAmount(locale, nominalOf(config, cell) ?? 0)}`;
+}
+
+function BundleText({ b, config }: { b: Bundle; config: Config }) {
+  const { locale } = useI18n();
+  const parts = [...b.cells.map((c) => holdingLabel(config, locale, c))];
+  if (b.cash > 0) parts.push(formatAmount(locale, b.cash));
+  return <span>{parts.join(' + ')}</span>;
+}
+
+function OfferTerms({
+  offer,
+  viewer,
+  state,
+  config,
+}: {
+  offer: Offer;
+  viewer: Seat;
+  state: State;
+  config: Config;
+}) {
+  const { t, locale } = useI18n();
+  // Terms are written from the sender's side; the receiver reads them mirrored.
+  const give = offer.from === viewer ? offer.give : offer.get;
+  const get = offer.from === viewer ? offer.get : offer.give;
+  const gv = bundleValue(state, config, give);
+  const tv = bundleValue(state, config, get);
+  return (
+    <div className="trade-terms">
+      <p>
+        <strong>{t('ui.trade.give')}</strong> <BundleText b={give} config={config} />
+      </p>
+      <p>
+        <strong>{t('ui.trade.get')}</strong> <BundleText b={get} config={config} />
+      </p>
+      <p className="hint">
+        {t('ui.trade.values', {
+          give: formatAmount(locale, gv),
+          get: formatAmount(locale, tv),
+          pct: gv === 0 ? '—' : bpPercent(locale, Math.floor((10000 * tv) / gv)),
+        })}
+      </p>
+    </div>
+  );
+}
+
+interface IncomingProps {
+  readonly offer: Offer;
+  readonly state: State;
+  readonly config: Config;
+  readonly busy: boolean;
+  readonly confirming: boolean;
+  readonly onAccept: () => void;
+  readonly onReject: () => void;
+  readonly onCounter: () => void;
+}
+
+function Incoming({
+  offer,
+  state,
+  config,
+  busy,
+  confirming,
+  onAccept,
+  onReject,
+  onCounter,
+}: IncomingProps) {
+  const { t } = useI18n();
+  const wait = acceptWait(state, offer);
+  const check = checkDraft(state, config, offer, true);
+  const blocked = wait !== null || check.problems.length > 0;
+  const groups = groupChanges(state, config, offer);
+  return (
+    <div className="trade-card" data-testid="trade-incoming" role="group">
+      {offer.version > 1 && <p className="hint">{t('ui.trade.changed')}</p>}
+      <OfferTerms offer={offer} viewer={offer.to} state={state} config={config} />
+      {groups.map((s) => (
+        <p key={s} className="hint">
+          {t('ui.trade.groupWarn', { nick: String(playerOfSeat(s)) })}
+        </p>
+      ))}
+      {wait?.kind === 'auction' && <p className="hint">{t('ui.trade.afterAuction')}</p>}
+      {wait?.kind === 'debt' && (
+        <p className="hint">
+          {t('ui.trade.debtWait', { nick: String(playerOfSeat(wait.debtor)) })}
+        </p>
+      )}
+      <div className="trade-actions">
+        <button
+          type="button"
+          className="primary"
+          aria-disabled={busy || blocked}
+          onClick={() => !blocked && onAccept()}
+        >
+          {confirming ? t('ui.trade.confirm') : t('ui.trade.accept')}
+        </button>
+        <button type="button" aria-disabled={busy || state.lastRound} onClick={onCounter}>
+          {t('ui.trade.counter')}
+        </button>
+        <button type="button" className="secondary far" aria-disabled={busy} onClick={onReject}>
+          {t('ui.trade.reject')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+interface DraftProps {
+  readonly editing: Editing;
+  readonly state: State;
+  readonly config: Config;
+  readonly busy: boolean;
+  readonly recipients: readonly Seat[];
+  readonly onChange: (draft: Draft) => void;
+  readonly onClose: () => void;
+  readonly onSend: () => void;
+}
+
+function DraftCard({
+  editing,
+  state,
+  config,
+  busy,
+  recipients,
+  onChange,
+  onClose,
+  onSend,
+}: DraftProps) {
+  const { t, locale } = useI18n();
+  const { draft } = editing;
+  const check = checkDraft(state, config, draft);
+  const pair = pairLimit(state, config, draft.from, draft.to);
+  const minPct = bpPercent(locale, config.trade.minReceiveBp);
+  const mult = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
+    Math.floor((10000 * 100) / config.trade.minReceiveBp) / 100,
+  );
+  const cash = (s: Seat): number => state.seats.find((x) => x.seat === s)?.cash ?? 0;
+  const side = (key: 'give' | 'get', owner: Seat, other: Seat) => {
+    const b = draft[key];
+    const cells = tradableCells(state, config, owner, other);
+    const set = (next: Bundle): void => onChange({ ...draft, [key]: next });
+    const id = `trade-${key}`;
+    return (
+      <fieldset className="trade-side">
+        <legend id={id}>{t(key === 'give' ? 'ui.trade.give' : 'ui.trade.get')}</legend>
+        <div className="trade-cells">
+          {cells.map((c) => {
+            const picked = b.cells.includes(c);
+            const locked = !picked && b.cells.length >= 1;
+            return (
+              <button
+                key={c}
+                type="button"
+                aria-pressed={picked}
+                aria-disabled={locked}
+                aria-describedby={locked ? `${id}-one` : undefined}
+                data-cell={c}
+                onClick={() => {
+                  if (locked) return;
+                  set({ ...b, cells: picked ? [] : [c] });
+                }}
+              >
+                {holdingLabel(config, locale, c)}
+              </button>
+            );
+          })}
+        </div>
+        {b.cells.length >= 1 && cells.length > 1 && (
+          <span id={`${id}-one`} className="hint">
+            {t('ui.trade.oneHolding')}
+          </span>
+        )}
+        <input
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={cash(owner)}
+          step={1}
+          aria-labelledby={id}
+          data-testid={`${id}-cash`}
+          value={b.cash}
+          onChange={(e) => {
+            const n = Math.max(0, Math.min(cash(owner), Math.trunc(Number(e.target.value) || 0)));
+            set({ ...b, cash: n });
+          }}
+        />
+      </fieldset>
+    );
+  };
+  const holding = [...draft.give.cells, ...draft.get.cells][0];
+  const holdingValue =
+    holding === undefined
+      ? null
+      : bundleValue(state, config, { ...EMPTY_BUNDLE, cells: [holding] });
+  const blocked = check.problems.length > 0;
+
+  return (
+    <div className="trade-card trade-draft" data-testid="trade-draft">
+      {recipients.length > 1 && (
+        <div className="trade-to" role="radiogroup">
+          {recipients.map((s) => (
+            <button
+              key={s}
+              type="button"
+              role="radio"
+              aria-checked={s === draft.to}
+              onClick={() =>
+                onChange({ from: draft.from, to: s, give: EMPTY_BUNDLE, get: EMPTY_BUNDLE })
+              }
+            >
+              {playerOfSeat(s)}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="trade-sides">
+        {side('give', draft.from, draft.to)}
+        {side('get', draft.to, draft.from)}
+      </div>
+      <p className="hint" data-testid="trade-values">
+        {t('ui.trade.values', {
+          give: formatAmount(locale, check.giveValue),
+          get: formatAmount(locale, check.getValue),
+          pct: check.percent === null ? '—' : `${check.percent}%`,
+        })}
+      </p>
+      {holdingValue !== null && (
+        <p className="hint">
+          {t('ui.trade.cap', {
+            mult,
+            amount: formatAmount(locale, priceCap(config, holdingValue)),
+          })}
+        </p>
+      )}
+      {check.problems.some((p) => p.kind === 'unfair') && (
+        <p className="hint" data-testid="trade-unfair">
+          {t('ui.trade.unfair', { pct: minPct })}
+        </p>
+      )}
+      {pair.used >= pair.limit && (
+        <p className="hint">
+          {t('ui.trade.pairLimit', {
+            nick: String(playerOfSeat(draft.to)),
+            used: String(pair.used),
+            limit: String(pair.limit),
+          })}
+        </p>
+      )}
+      {state.lastRound && <p className="hint">{t('ui.trade.closed')}</p>}
+      <div className="trade-actions">
+        <button
+          type="button"
+          className="primary"
+          aria-disabled={busy || blocked}
+          onClick={() => !blocked && !busy && onSend()}
+        >
+          {t('ui.trade.send')}
+        </button>
+        <button type="button" className="secondary far" onClick={onClose}>
+          {t('ui.trade.cancel')}
+        </button>
+      </div>
+    </div>
+  );
+}
