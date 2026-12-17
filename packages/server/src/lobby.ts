@@ -115,7 +115,7 @@ export class Lobby {
    * most one seat: callers look up `slotOfUser` first.
    */
   join(
-    user: { readonly id: string; readonly finishedMatches: number } | null = null,
+    user: { readonly id: string; readonly finishedMatches: number | null } | null = null,
   ): { slot: number; seatToken: string } | null {
     if (this.started || this.members.length >= this.seats) return null;
     if (user !== null && this.slotOfUser(user.id) !== null) return null;

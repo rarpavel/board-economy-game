@@ -79,6 +79,8 @@ it('seats carry the user ids; journal, snapshots and the match row carry no id o
   const inboxA = inboxOf(roomA);
   const lobby = await until(() => inboxA.find((m) => m.type === 'lobby'), 'lobby');
   if (lobby.type !== 'lobby') throw new Error('lobby');
+  // A fresh guest with stored matches counted is a newcomer (D132).
+  expect(lobby.members).toEqual([{ slot: 0, connected: true, newcomer: true }]);
   const cb = new Client(ENDPOINT);
   cb.auth.token = b.token;
   const roomB = await cb.join(MATCH_ROOM, { protocolVersion: PROTOCOL_VERSION, code: lobby.code });

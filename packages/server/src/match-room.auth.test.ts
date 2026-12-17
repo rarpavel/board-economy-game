@@ -116,10 +116,10 @@ describe('room join with a guest session', () => {
     expect(await refusal(joinCode(await guest(), c))).toBe('joined');
   });
 
-  it('a fresh guest counts as a newcomer in the waiting room (D132)', async () => {
+  it('without storage a guest is not counted as a newcomer: its finished matches are unknown', async () => {
     const host = await create(await guest());
     const lobby = await until(() => last(host, 'lobby'), 'lobby');
-    expect(lobby.members).toEqual([{ slot: 0, connected: true, newcomer: true }]);
+    expect(lobby.members).toEqual([{ slot: 0, connected: true, newcomer: false }]);
   });
 
   it('rejoin by matchId with the same session takes the same seat; another user gets 403', async () => {

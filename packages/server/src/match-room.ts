@@ -101,14 +101,16 @@ type JoinRequest =
 /** The signed-in user a socket joined with (#69): `client.auth`, set by `MatchRoom.onAuth`. */
 export interface SeatUser {
   readonly userId: string;
-  readonly finishedMatches: number;
+  /** null = unknown: without storage no finished match is ever counted, so 0 would not mean «new». */
+  readonly finishedMatches: number | null;
 }
 
 function seatUserOf(client: Client): SeatUser | null {
   const a: unknown = client.auth;
   if (typeof a !== 'object' || a === null) return null;
   const { userId, finishedMatches } = a as Partial<SeatUser>;
-  return typeof userId === 'string' && typeof finishedMatches === 'number'
+  return typeof userId === 'string' &&
+    (typeof finishedMatches === 'number' || finishedMatches === null)
     ? { userId, finishedMatches }
     : null;
 }
@@ -210,7 +212,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         throw new ServerError(503, 'auth unavailable');
       }
       if (user === null) throw new ServerError(401, 'invalid session');
-      return { userId: user.id, finishedMatches: user.finishedMatches };
+      // Matches are counted only where they are stored (#63); in memory the count says nothing (D132).
+      const counted = MatchRoom.persistence !== null;
+      return { userId: user.id, finishedMatches: counted ? user.finishedMatches : null };
     }
     if (SpectateOptions.safeParse(options).success) return true;
     const rejoin = JoinOptions.safeParse(options);
