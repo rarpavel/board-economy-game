@@ -1,6 +1,6 @@
 # Architecture
 
-Source of truth: docs/product/spec.md §16 (v9) and the ADR (https://claude.ai/artifact/BE4J9hT4JXLw2qCWSDzcRp). This page is a map; on conflict the spec wins.
+Source of truth: docs/product/spec.md §16 (v9) and the ADRs in [docs/adr/](adr/README.md). This page is a map; on conflict the spec wins.
 
 ## Packages
 | Package | Role | May import |
@@ -30,5 +30,6 @@ Python reference engine (tools/reference-engine, R9-2) exports golden replays (a
 ## Hosting
 Colyseus in Docker on Fly.io (one machine, EU region), web on Cloudflare Pages, skins on R2 + CDN, Neon in the same region, Upstash Redis for presence. Cost caps per spec §16 (D80).
 
-## Open (ADR)
-Tauri vs Electron (spec chose Electron for Steam), payments, animation library, exact versions of Colyseus/PixiJS/Better Auth (spike, MVP step 1).
+## Decisions (ADR)
+See [docs/adr/](adr/README.md): stack and hosting (0001), Electron for Steam (0002), action protocol and journal (0003), GSAP animation (0004), payments (0005).
+Still open: exact versions of Colyseus/PixiJS/Better Auth (spike, MVP step 1), web merchant of record (Pasha, before the shop), regions and multi-machine switch (after load test).
