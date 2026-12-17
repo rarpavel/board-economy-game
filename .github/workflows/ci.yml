@@ -82,7 +82,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 13
     services:
       postgres:
         image: postgres:17
@@ -115,6 +115,12 @@ jobs:
       # Stage B gate (#65) without browsers: the real server is killed mid-auction, mid-debt and mid-trade, then
       # restores. The browser half (two tabs across a restart) is in `recovery`.
       - run: pnpm --filter @rollisle/server test:kill9
+        env:
+          BETTER_AUTH_SECRET: ci-only-not-a-secret-0123456789abcdef
+      # #76: 5 matches of load clients against the real server and Postgres for 90 s, so the load tooling does not rot;
+      # fails on any non-game reject (INTERNAL_ERROR, RATE_LIMITED, INVALID_MESSAGE…), a dropped socket or no actions.
+      - run: pnpm --filter @rollisle/server load:smoke --seconds 90
+        timeout-minutes: 3
         env:
           BETTER_AUTH_SECRET: ci-only-not-a-secret-0123456789abcdef
   recovery:
