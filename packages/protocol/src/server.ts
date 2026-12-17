@@ -23,6 +23,10 @@ export const TIMEOUT_NOTICE_SCOPES = [
 ] as const;
 export type TimeoutNoticeScope = (typeof TIMEOUT_NOTICE_SCOPES)[number];
 
+/** Who decides for a seat (#67). */
+export const SEAT_CONTROLS = ['human', 'substitute', 'bot'] as const;
+export type SeatControl = (typeof SEAT_CONTROLS)[number];
+
 /** Room-side rejections that happen before the engine sees the action (ADR 0003 §3, D83). */
 export const PROTOCOL_REJECT_CODES = [
   /** Failed the Zod schema. */
@@ -120,6 +124,24 @@ export const ServerMessage = z.discriminatedUnion('type', [
   }),
   /** Full projected state: on join, rejoin and after a restore. */
   z.strictObject({ type: z.literal('state'), state: ProjectedState }),
+  /**
+   * Who plays each seat and whether its member is connected (#67, D97, D161): sent on join and whenever it changes.
+   * `substitute` = the substitute bot plays a human's seat (`ui.banner.botPlays` for that player, «Бот-підміна» for
+   * the others); `bot` = a bot from the lobby. Room facts, not hidden state: spectators get them too.
+   */
+  z.strictObject({
+    type: z.literal('presence'),
+    seq: NonNegInt,
+    seats: z
+      .array(
+        z.strictObject({
+          seat: SeatId,
+          control: z.enum(SEAT_CONTROLS),
+          connected: z.boolean(),
+        }),
+      )
+      .max(MAX_ROOM_SEATS),
+  }),
   /** Projected events of the action journaled at `seq`. */
   z.strictObject({
     type: z.literal('events'),

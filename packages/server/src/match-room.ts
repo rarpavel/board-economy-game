@@ -8,7 +8,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { Room, ServerError, type Client, type Deferred, type Delayed } from '@colyseus/core';
-import type { Viewer } from '@rollisle/engine';
+import type { SeatId, Viewer } from '@rollisle/engine';
 import {
   ACTION_MESSAGE,
   ActionEnvelope,
@@ -27,6 +27,8 @@ import {
   PROTOCOL_VERSION,
   REPLACED_CLOSE_CODE,
   ROOM_EXPIRED_CLOSE_CODE,
+  SEAT_MESSAGE,
+  SeatCommand,
   SERVER_MOVING_CLOSE_CODE,
   SpectateOptions,
   type RejectionCode,
@@ -62,6 +64,7 @@ import {
   roomBotLevel,
   type BotMove,
 } from './room-bots.ts';
+import { SeatPresence } from './substitutes.ts';
 import { TokenBucket } from './rate-limit.ts';
 import { RoomTimers } from './timers.ts';
 import { RoomCodes } from './room-code.ts';
@@ -251,6 +254,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private match: Match | null = null;
   private timers: RoomTimers | null = null;
   private bots: RoomBots | null = null;
+  /** Who plays each human seat, disconnect budgets and turn counters (#67). */
+  private seatPresence: SeatPresence | null = null;
   private writer: MatchWriter | null = null;
   private shuttingDown = false;
   /** Journal entries up to this seq are queued for writing. */
@@ -278,6 +283,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       MatchRoom.live.add(this);
       this.onMessage(HOST_MESSAGE, (client: Client, raw: unknown) => this.onHost(client, raw));
       this.onMessage(ACTION_MESSAGE, (client: Client, raw: unknown) => this.onAction(client, raw));
+      this.onMessage(SEAT_MESSAGE, (client: Client, raw: unknown) => this.onSeat(client, raw));
       return;
     }
     if (MatchRoom.draining) throw new ServerError(503, 'server shutting down');
@@ -321,6 +327,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
     this.onMessage(HOST_MESSAGE, (client: Client, raw: unknown) => this.onHost(client, raw));
     this.onMessage(ACTION_MESSAGE, (client: Client, raw: unknown) => this.onAction(client, raw));
+    this.onMessage(SEAT_MESSAGE, (client: Client, raw: unknown) => this.onSeat(client, raw));
   }
 
   override onJoin(client: Client, options: unknown): void {
@@ -425,6 +432,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.slotBySession.delete(client.sessionId);
     // A replaced or kicked socket was unbound before it closed.
     if (slot === undefined) return;
+    // A closed tab after the start: the seat is disconnected for the substitute and the budget (#67).
+    if (this.lobby.started) this.setConnected(slot, false);
     this.lobby.leave(slot);
     if (!this.lobby.started) this.broadcastLobby();
   }
@@ -532,12 +541,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       if (!parsed.success) return reject('INVALID_MESSAGE');
       const env = parsed.data;
       if (this.lobby.seatOf(slot) !== env.seatId) return reject('NOT_YOUR_SEAT');
-      const seqBefore = this.match.state.seq;
+      const before = this.match.state;
       const outcome = this.match.submit(env.seatId, env.clientActionId, env.action);
       if (!outcome.ok) return reject(outcome.code);
       // A repeated id answers again without a new state.
-      if (outcome.seq > seqBefore) {
+      if (outcome.seq > before.seq) {
+        // #67 rule 4: any valid action of the player takes the seat back from the substitute.
+        this.seatPresence?.playerActed(env.seatId, before);
         this.roomSteps();
+        this.seatPresence?.observe(this.match.state, MatchRoom.now());
         this.afterChange(this.match.drainEvents());
       }
       send(client, { type: 'accepted', clientActionId: env.clientActionId, seq: outcome.seq });
@@ -545,6 +557,92 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       console.error('action handler failed', e);
       reject('INTERNAL_ERROR');
     }
+  }
+
+  /** #67: «Я тут» hands the seat back from the substitute at once; the next decision waits for the player. */
+  private onSeat(client: Client, raw: unknown): void {
+    const reject = (code: RejectionCode): void =>
+      send(client, { type: 'rejected', clientActionId: null, code });
+    try {
+      const slot = this.slotBySession.get(client.sessionId);
+      // Spectators and unbound sockets hold no seat; a bucket per session only keeps them from flooding rejections.
+      const key = slot === undefined ? null : slot;
+      let bucket =
+        key === null ? this.spectatorBuckets.get(client.sessionId) : this.buckets.get(key);
+      if (bucket === undefined) {
+        bucket = new TokenBucket(MatchRoom.now());
+        if (key === null) this.spectatorBuckets.set(client.sessionId, bucket);
+        else this.buckets.set(key, bucket);
+      }
+      if (!bucket.take(MatchRoom.now())) return key === null ? undefined : reject('RATE_LIMITED');
+      if (jsonBytes(raw) > MAX_FRAME_BYTES) return reject('FRAME_TOO_LARGE');
+      const parsed = SeatCommand.safeParse(raw);
+      if (!parsed.success) return reject('INVALID_MESSAGE');
+      if (slot === undefined || this.spectators.has(client.sessionId))
+        return reject('NOT_YOUR_SEAT');
+      const seat = this.lobby.seatOf(slot);
+      if (this.match === null || this.seatPresence === null || seat === null)
+        return reject('WRONG_PHASE');
+      if (this.writer?.paused === true || this.shuttingDown) return reject('STORAGE_PAUSED');
+      if (this.seatPresence.control(seat) !== 'substitute') return;
+      this.seatPresence.playerBack(seat);
+      this.presenceChanged();
+    } catch (e) {
+      console.error('seat handler failed', e);
+      reject('INTERNAL_ERROR');
+    }
+  }
+
+  /** The substitute of a human seat now, restricted while its disconnect budget lasts (#67); null = the player. */
+  private substituteOf(seat: SeatId): { restricted: boolean } | null {
+    const p = this.seatPresence;
+    if (p === null || p.control(seat) !== 'substitute') return null;
+    return { restricted: p.restricted(seat) };
+  }
+
+  /** «Запас» and the debt timer stand for a dropped seat while its budget lasts (#67, D177). Timers synced first. */
+  private refreeze(): void {
+    const p = this.seatPresence;
+    const timers = this.timers;
+    if (p === null || timers === null) return;
+    for (const seat of this.match?.state.seats.map((x) => x.seat) ?? [])
+      if (p.isHuman(seat)) timers.freezeZapas(seat, p.frozen(seat));
+  }
+
+  /**
+   * A seat's connection or control changed outside an action: timers are charged up to now under the old freeze,
+   * refrozen, due steps run, and everyone gets the new presence and timers.
+   */
+  private presenceChanged(): void {
+    const match = this.match;
+    const timers = this.timers;
+    if (match === null || timers === null) return;
+    timers.sync(match.state, MatchRoom.now());
+    this.refreeze();
+    this.fireDue();
+    this.broadcastPresence();
+    for (const c of this.clients) if (this.viewerOf(c) !== null) this.sendTimers(c);
+  }
+
+  private presenceMessage(): Outgoing | null {
+    const match = this.match;
+    const p = this.seatPresence;
+    if (match === null || p === null) return null;
+    return {
+      type: 'presence',
+      seq: match.state.seq,
+      seats: match.state.seats.map((x) => ({
+        seat: x.seat,
+        control: p.control(x.seat),
+        connected: p.connected(x.seat),
+      })),
+    };
+  }
+
+  private broadcastPresence(): void {
+    const msg = this.presenceMessage();
+    if (msg === null) return;
+    for (const c of this.clients) if (this.viewerOf(c) !== null) send(c, msg);
   }
 
   /** Room steps after an action; a failure is a room bug, logged, and the action itself stays journaled. */
@@ -564,11 +662,13 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const match = this.match;
     const timers = this.timers;
     const bots = this.bots;
+    const presence = this.seatPresence;
     if (match === null || timers === null || bots === null) return;
     if (this.writer?.paused === true || this.shuttingDown) return;
     const batches: EventBatch[] = [];
     const notices: Notice[] = [];
     let fresh: EventBatch[] = [];
+    let presenceMoved = false;
     for (let guard = 0; guard < 100; guard++) {
       const now = MatchRoom.now();
       timers.sync(
@@ -580,8 +680,18 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       // Synced: afterChange must not add their animation window again.
       fresh = [];
       if (now < this.timersRetryAt) break;
-      // A passed deadline goes first (D85); then a bot whose moment has come.
-      const p = timers.due(match.state, now, MatchRoom.rng);
+      // #67: budgets spent and drops of 30 s change who plays and which timers stand. Refrozen on every pass: a
+      // budget may also run out inside an `observe` or a reconnect.
+      if (presence !== null) {
+        presenceMoved = presence.tick(now).length > 0 || presenceMoved;
+        this.refreeze();
+        bots.sync(match.state, now, timers.animationEndsAt);
+      }
+      // D157, D223: no active human left, or all humans of a multi-human room gone for 2 min.
+      const p =
+        presence !== null && match.state.status !== 'finished' && presence.noHumansDue(now)
+          ? ({ type: 'SYS_NO_HUMANS' } as const)
+          : timers.due(match.state, now, MatchRoom.rng);
       if (p !== null) {
         const before = match.state;
         const r = match.applySystem(p);
@@ -594,17 +704,37 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         const n = timers.lastDueSilent ? null : timeoutNotice(before, p, match.state.seq);
         if (n !== null) notices.push(n);
       } else {
-        const move = bots.due(match.state, now, MatchRoom.rng);
+        const move = bots.next(match.state, now, MatchRoom.rng);
         if (move === null) break;
-        // A rejected move is logged; that decision waits its delay again (then the safe default, BOT_MAX_REPEAT).
-        if (!this.botAct(match, move)) continue;
+        if ('debtDefault' in move) {
+          // #67: the full substitute cannot pay; the debt default at once, told like a timed-out debt.
+          const before = match.state;
+          const d = {
+            type: 'SYS_TIMEOUT',
+            scope: 'debt',
+            turnId: before.turn?.turnId ?? -1,
+          } as const;
+          const r = match.applySystem(d);
+          if (!r.ok) {
+            console.error(`debt default of seat ${move.seat} rejected: ${r.code}`);
+            this.timersRetryAt = now + 1000;
+            break;
+          }
+          const n = timeoutNotice(before, d, match.state.seq);
+          if (n !== null) notices.push(n);
+        } else if (!this.botAct(match, move)) {
+          // A rejected move is logged; that decision waits its delay again (then the safe default, BOT_MAX_REPEAT).
+          continue;
+        }
       }
       this.roomSteps();
+      presence?.observe(match.state, now);
       fresh = match.drainEvents();
       batches.push(...fresh);
     }
     if (batches.length > 0) this.afterChange(batches, fresh, notices);
     else {
+      if (presenceMoved) this.broadcastPresence();
       this.scheduleWake();
       if (!fromWake) return;
       // #66: a step's 30 s or «Запас» crossed a mark the clients show (ring, «Запас», banners).
@@ -646,6 +776,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       MatchRoom.now(),
       unsynced.flatMap((b) => b.events),
     );
+    this.refreeze();
     this.bots?.sync(match.state, MatchRoom.now(), timers.animationEndsAt);
     this.persist();
     this.scheduleWake();
@@ -667,10 +798,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       writer.enqueue({
         entries: fresh,
         state: match.state,
-        room: roomSnapshot(timers.snapshot()),
+        room: roomSnapshot(timers.snapshot(), this.seatPresence?.snapshot()),
       });
     }
-    if (match.state.status === 'finished') writer.finish();
+    if (match.state.status === 'finished') writer.finish(this.seatPresence?.turns());
   }
 
   /** The writer's view of this room (#63). */
@@ -730,6 +861,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       Math.min(
         timers.nextWake(match.state, now) ?? Number.POSITIVE_INFINITY,
         this.bots?.nextWake() ?? Number.POSITIVE_INFINITY,
+        this.seatPresence?.nextWake(now) ?? Number.POSITIVE_INFINITY,
       ),
       this.timersRetryAt,
     );
@@ -756,6 +888,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       }
       try {
         send(c, stateMessage(match.state, viewer));
+        const presence = this.presenceMessage();
+        if (presence !== null) send(c, presence);
         this.sendTimers(c);
         for (const m of noticeMessages(notices, viewer)) send(c, m);
       } catch (e) {
@@ -824,10 +958,17 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         p.kind === 'human' ? [this.lobby.member(p.slot)?.botLevel ?? null] : [],
       ),
     );
+    this.seatPresence = new SeatPresence(humans, MatchRoom.now());
+    // A member still in its reconnection window at the start is disconnected from the first second.
+    table.participants.forEach((x, seat) => {
+      if (x.kind === 'human' && this.lobby.member(x.slot)?.connected === false)
+        this.seatPresence?.setConnected(seat as SeatId, false, MatchRoom.now());
+    });
     this.bots = new RoomBots(
       new Map(botSeatList.map((x) => [x, createBot(level)])),
       humans,
       MatchRoom.botDelayMs,
+      (seat) => this.substituteOf(seat),
     );
     const persistence = MatchRoom.persistence;
     if (persistence !== null) {
@@ -886,10 +1027,13 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const humans = match.state.seats.map((x) => x.seat).filter((x) => !botSeatList.includes(x));
     const stored = rec.seats.find((s) => s.botLevel !== null)?.botLevel;
     const level = BOT_LEVELS.find((l) => l === stored) ?? roomBotLevel(humans.map(() => null));
+    // #67: budgets and counters carry over; everyone is disconnected and the first 30 s spend no budget.
+    this.seatPresence = new SeatPresence(humans, MatchRoom.now(), snap.presence);
     this.bots = new RoomBots(
       new Map(botSeatList.map((x) => [x, createBot(level)])),
       humans,
       MatchRoom.botDelayMs,
+      (seat) => this.substituteOf(seat),
     );
     this.match = match;
     this.queuedSeq = match.state.seq;
@@ -902,6 +1046,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       persistence.health,
     );
     this.roomSteps();
+    this.seatPresence.observe(match.state, MatchRoom.now());
+    this.refreeze();
     this.afterChange(match.drainEvents());
   }
 
@@ -937,7 +1083,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
           .snapshot(this.roomId, {
             seq: match.state.seq,
             state: match.state,
-            room: roomSnapshot(timers.snapshot()),
+            room: roomSnapshot(timers.snapshot(), this.seatPresence?.snapshot()),
           })
           .catch((e: unknown) => {
             console.error('shutdown snapshot failed', (e as Error).message);
@@ -1008,7 +1154,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const m = this.lobby.member(slot);
     if (m === undefined || m.connected === connected) return;
     m.connected = connected;
-    if (!this.lobby.started) this.broadcastLobby();
+    if (!this.lobby.started) {
+      this.broadcastLobby();
+      return;
+    }
+    // #67: a drop starts the 30 s and the disconnect budget; a reconnect returns a seat taken for the drop.
+    const seat = this.lobby.seatOf(slot);
+    if (this.seatPresence === null || seat === null) return;
+    this.seatPresence.setConnected(seat, connected, MatchRoom.now());
+    this.presenceChanged();
   }
 
   /** Full picture for one client: the waiting room, or the welcome and its projected state. */
@@ -1022,6 +1176,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
     this.sendWelcome(client);
     send(client, stateMessage(this.match.state, viewer));
+    const presence = this.presenceMessage();
+    if (presence !== null) send(client, presence);
     this.sendTimers(client);
     if (this.writer?.paused === true) {
       send(client, { type: 'notice', seq: this.match.state.seq, notice: { kind: 'storagePause' } });
