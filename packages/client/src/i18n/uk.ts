@@ -357,6 +357,12 @@ export const uk = {
   'ui.results.holdings': 'Власність',
   'ui.results.levels': 'Рівні',
   'ui.results.rematch': 'Реванш',
+  'ui.results.rematchCount': '{ready} з {of} готові · 0:{sec}',
+  'ui.playOn.text': 'Суперник вийшов: дограй проти бота, щоб партія зарахувалась',
+  'ui.playOn.continue': 'Грати далі',
+  'ui.role.pick': 'Обери роль',
+  'ui.role.simple': 'Проста',
+  'ui.role.simpleTip': 'Працює сама, без рішень',
 
   // texts-v1 §4.10 Ролі: назва
   'role.builder.name': 'Будівельник',

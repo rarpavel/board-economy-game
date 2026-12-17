@@ -88,6 +88,7 @@ import {
 import { tooManyRequests } from './http-guard.ts';
 import { RoomTimers } from './timers.ts';
 import { RoomCodes } from './room-code.ts';
+import { metrics } from './metrics.ts';
 
 /** D86: the waiting room lives 30 minutes. */
 export const WAITING_ROOM_TTL_MS = 30 * 60 * 1000;
@@ -175,7 +176,7 @@ async function createLimit(store: RateLimitStore, userId: string): Promise<void>
     console.error('rate limit store failed', (e as Error).message);
     return;
   }
-  if (!r.allowed) throw tooManyRequests(r.retryAfterMs);
+  if (!r.allowed) throw tooManyRequests(r.retryAfterMs, 'create');
 }
 
 function parseJoin(options: unknown): JoinRequest {
@@ -326,6 +327,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private creatorJoined = false;
   private expiry: Delayed | null = null;
   private match: Match | null = null;
+
+  /** #74: `rooms_active{phase}`: waiting room, match in play (or paused), or finished and waiting for its results. */
+  get phase(): 'waiting' | 'playing' | 'finished' {
+    if (this.match === null) return 'waiting';
+    return this.match.state.status === 'finished' ? 'finished' : 'playing';
+  }
   private timers: RoomTimers | null = null;
   private bots: RoomBots | null = null;
   /** Who plays each human seat, disconnect budgets and turn counters (#67). */
@@ -363,6 +370,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** Per member slot, so a reconnect does not refill it. */
   private readonly buckets = new Map<number, TokenBucket>();
   private readonly spectatorBuckets = new Map<string, TokenBucket>();
+  /** #74: how the match ended, counted once in `matches_finished_total`. */
+  private endedBy: 'normal' | 'no_humans' = 'normal';
+  private finishCounted = false;
 
   override async onCreate(options: unknown): Promise<void> {
     const restore = RestoreOptions.safeParse(options);
@@ -517,6 +527,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       if (req.matchId !== this.roomId) throw new ServerError(400, 'wrong match');
       const slot = this.rejoinSlot(user, req.seatToken);
       this.bind(client, slot);
+      metrics.reconnects.inc('rejoin');
       this.sync(client);
       if (!this.lobby.started) this.broadcastLobby();
       return;
@@ -588,6 +599,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       return;
     }
     this.setConnected(slot, true);
+    metrics.reconnects.inc('sdk');
     this.sync(client);
   }
 
@@ -682,6 +694,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
    * journal. Never throws out: any error is a rejection and the action is not applied.
    */
   private onAction(client: Client, raw: unknown): void {
+    const receivedAt = performance.now();
     const id = ClientActionId.safeParse(
       (raw as { clientActionId?: unknown } | null)?.clientActionId,
     );
@@ -712,7 +725,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         bucket = new TokenBucket(MatchRoom.now());
         this.buckets.set(slot, bucket);
       }
-      if (!bucket.take(MatchRoom.now())) return reject('RATE_LIMITED');
+      if (!bucket.take(MatchRoom.now())) {
+        metrics.rateLimited.inc('room');
+        return reject('RATE_LIMITED');
+      }
       if (jsonBytes(raw) > MAX_FRAME_BYTES) return reject('FRAME_TOO_LARGE');
       const parsed = ActionEnvelope.safeParse(raw);
       if (!parsed.success) return reject('INVALID_MESSAGE');
@@ -730,6 +746,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         this.afterChange(this.match.drainEvents());
       }
       send(client, { type: 'accepted', clientActionId: env.clientActionId, seq: outcome.seq });
+      metrics.actionLatencyMs.observe(performance.now() - receivedAt);
     } catch (e) {
       console.error('action handler failed', e);
       reject('INTERNAL_ERROR');
@@ -751,7 +768,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         if (key === null) this.spectatorBuckets.set(client.sessionId, bucket);
         else this.buckets.set(key, bucket);
       }
-      if (!bucket.take(MatchRoom.now())) return key === null ? undefined : reject('RATE_LIMITED');
+      if (!bucket.take(MatchRoom.now())) {
+        if (key === null) return;
+        metrics.rateLimited.inc('room');
+        return reject('RATE_LIMITED');
+      }
       if (jsonBytes(raw) > MAX_FRAME_BYTES) return reject('FRAME_TOO_LARGE');
       const parsed = SeatCommand.safeParse(raw);
       if (!parsed.success) return reject('INVALID_MESSAGE');
@@ -910,6 +931,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       if (p !== null) {
         const before = match.state;
         const r = match.applySystem(p);
+        if (r.ok && p.type === 'SYS_NO_HUMANS') this.endedBy = 'no_humans';
         if (!r.ok) {
           console.error(`timer action ${p.type} rejected: ${r.code}`);
           this.timersRetryAt = now + 1000;
@@ -1001,6 +1023,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // (onDispose flushes the writer first).
     if (match.state.status === 'finished') {
       this.autoDispose = true;
+      if (!this.finishCounted) {
+        this.finishCounted = true;
+        metrics.matchesFinished.inc(this.endedBy);
+      }
       this.openResults();
     } else this.maybeOfferPlayOn();
   }
@@ -1332,6 +1358,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       noTimers: settings.noTimers,
     };
     const match = Match.restore(rec.journal, rec.snapshot, MatchRoom.rng);
+    // #74: a match that already ended before the restart was counted by the machine that ran it.
+    this.finishCounted = match.state.status === 'finished';
     this.startedAtMs = rec.match.startedAt?.getTime() ?? MatchRoom.now();
     const first = rec.journal[0]?.action;
     if (first?.type !== 'SYS_START') throw new Error(`match ${rec.match.id}: no SYS_START`);

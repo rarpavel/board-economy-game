@@ -10,8 +10,9 @@ import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { RoomSession } from '../net/session.ts';
-import { roleValues, type RoleId } from './roleText.ts';
+import type { RoleId } from './roleText.ts';
 import { TimerRing } from './TimerRing.tsx';
+import { RolePick } from './RolePick.tsx';
 import { BuyCard } from './BuyCard.tsx';
 import { DecisionCard } from '../ui/index.ts';
 import { buyCardModel, type BuyCardModel } from './buyCard.ts';
@@ -120,23 +121,24 @@ export function ActionBar({ session, send, skin = null }: ActionBarProps) {
       {deadline !== undefined &&
         deadline.scope !== 'auction' &&
         offer.kind !== 'otherTurn' &&
+        offer.kind !== 'pickRole' &&
         offer.kind !== 'waitRoles' &&
         offer.kind !== 'none' && (
           <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="warn" />
         )}
-      {offer.kind === 'pickRole' &&
-        offer.roles.map((role) => (
-          <button
-            key={role}
-            type="button"
-            className="role-card"
-            aria-disabled={busy}
-            onClick={() => act({ type: 'PICK_ROLE', role })}
-          >
-            <strong>{t(`role.${role}.name`)}</strong>
-            <span>{t(`role.${role}.desc`, roleValues(config, role, locale, t))}</span>
-          </button>
-        ))}
+      {offer.kind === 'pickRole' && (
+        <RolePick
+          roles={offer.roles}
+          config={config}
+          busy={busy}
+          newcomerRoom={session.newcomerRoom}
+          skin={skin}
+          deadline={
+            deadline === undefined ? null : { msLeft: deadline.msLeft, receivedAt: timersAt }
+          }
+          onPick={(role) => act({ type: 'PICK_ROLE', role })}
+        />
+      )}
       {offer.kind === 'waitRoles' && <p className="status">{t('ui.role.waiting')}</p>}
       {offer.kind === 'otherTurn' && (
         <p className="status">{t('ui.turn.other', { nick: String(playerOfSeat(offer.seat)) })}</p>

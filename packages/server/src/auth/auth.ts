@@ -5,6 +5,7 @@
  * Authorization header). Email, password and social sign-in stay off until #109; account linking keeps Better
  * Auth's safe default (no implicit linking by email).
  */
+import { metrics } from '../metrics.ts';
 import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
@@ -83,7 +84,10 @@ async function guestLimit(store: RateLimitStore, ip: string): Promise<void> {
     } catch (e) {
       console.error('rate limit store failed', (e as Error).message);
     }
-    if (!allowed) throw new APIError('TOO_MANY_REQUESTS');
+    if (!allowed) {
+      metrics.rateLimited.inc('signup');
+      throw new APIError('TOO_MANY_REQUESTS');
+    }
   }
 }
 
