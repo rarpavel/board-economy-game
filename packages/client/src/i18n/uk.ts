@@ -308,6 +308,7 @@ export const uk = {
   'ui.debt.collect': 'Збери {amount}',
   'ui.debt.progress': 'Зібрано {cash} з {amount}',
   'ui.debt.pay': 'Сплатити',
+  'ui.debt.recommended': 'Радимо',
   'ui.debt.hint': 'Збери суму: застав, продай рівні або міняйся',
   'ui.debt.other': '{nick} збирає {amount}',
   'ui.debt.bankrupt': 'Оголосити банкрутство',

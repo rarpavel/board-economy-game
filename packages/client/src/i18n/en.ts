@@ -303,6 +303,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.debt.collect': 'Raise {amount}',
   'ui.debt.progress': 'Raised {cash} of {amount}',
   'ui.debt.pay': 'Pay',
+  'ui.debt.recommended': 'Recommended',
   'ui.debt.hint': 'Raise the sum: mortgage, sell levels or trade',
   'ui.debt.other': '{nick} is raising {amount}',
   'ui.debt.bankrupt': 'Declare bankruptcy',
