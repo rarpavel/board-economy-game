@@ -3,8 +3,10 @@
  * player tokens, all colors from design tokens. No art. Marks follow the server state at once; tokens follow the event
  * queue (#50), which never holds the server back (Z23).
  */
-import { Container, Graphics, Text, type Application, type Ticker } from 'pixi.js';
+import { Container, Graphics, Text, type Application, type Texture, type Ticker } from 'pixi.js';
+import type { SkinManifest } from '@rollisle/skins';
 import { colorNumber } from '../design/tokens.ts';
+import { DioramaLayer } from './diorama.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { boardGeometry, forwardPath, type BoardGeometry, type Point } from './path.ts';
@@ -29,6 +31,9 @@ export class BoardView {
   private readonly hops = new Map<number, Hop>();
   /** Where render() put each token; a finished hop lands there. */
   private readonly spots = new Map<number, Point>();
+  /** Skin-driven buildings over the grey marks (#79); null while no verified pack is loaded. */
+  private diorama: DioramaLayer | null = null;
+  private levels: readonly (0 | 1 | 2 | 3)[] = [];
   private readonly tick = (t: Ticker): void => {
     this.step(t.deltaMS);
     this.stopWhenIdle();
@@ -69,8 +74,28 @@ export class BoardView {
   /** Owners, levels and mortgages of `state`, at once (public state comes from the server, not the queue). */
   render(state: State): void {
     this.marks.clear();
-    for (const c of boardModel(state, this.config)) this.drawMarks(c);
+    const cells = boardModel(state, this.config);
+    for (const c of cells) this.drawMarks(c);
+    this.levels = cells.map((c) => c.level);
+    this.diorama?.setLevels(this.levels);
     this.redraw();
+  }
+
+  /** Shows the buildings of a verified skin pack (#79) over the same board model; the grey marks stay. */
+  attachSkin(skin: SkinManifest, texture: (id: string) => Texture | undefined): void {
+    if (this.diorama !== null) this.app.stage.removeChild(this.diorama.world);
+    this.diorama = new DioramaLayer(this.config, skin, (i) => this.cellCenter(i), texture);
+    this.app.stage.addChildAt(this.diorama.world, this.app.stage.getChildIndex(this.tokenLayer));
+    this.diorama.setLevels(this.levels);
+    this.redraw();
+  }
+
+  /** UPGRADE_BUILT / UPGRADE_SOLD from the event queue: the building grows or shrinks over `durationMs`. */
+  changeLevel(cell: number, level: 0 | 1 | 2 | 3, durationMs: number): void {
+    if (this.diorama === null) return;
+    this.diorama.change(cell, level, durationMs);
+    if (this.diorama.busy) this.app.ticker.start();
+    else this.redraw();
   }
 
   /** Puts every token on its cell (players not in the map leave the board); running hops are cut short. */
@@ -119,13 +144,14 @@ export class BoardView {
 
   /** With no token hopping the ticker stops; the frame being drawn still shows where the tokens landed. */
   private stopWhenIdle(): void {
-    if (this.hops.size === 0 && this.app.ticker.started) {
+    if (this.hops.size === 0 && this.diorama?.busy !== true && this.app.ticker.started) {
       this.app.ticker.stop();
       this.app.render();
     }
   }
 
   private step(dt: number): void {
+    this.diorama?.step(dt);
     for (const [player, hop] of this.hops) {
       const g = this.tokens.get(player);
       if (g === undefined) continue;

@@ -8,6 +8,7 @@ import type { Application } from 'pixi.js';
 import type { ClientIntent, WireEvent } from '@rollisle/protocol';
 import { BoardCanvas } from '../board/BoardCanvas.tsx';
 import { BoardView } from '../board/boardView.ts';
+import { DEV_SKIN_URL, loadSkin } from '../skin/loadSkin.ts';
 import { jailCell, playerOfSeat, tokenPositions, type State } from '../board/model.ts';
 import { EventQueue, type PlayedEvent } from '../events/eventQueue.ts';
 import { formatAmount } from '../i18n/i18n.ts';
@@ -69,6 +70,24 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
   );
   useEffect(() => () => view?.destroy(), [view]);
 
+  // #79: the diorama layer from a verified skin pack (dev server only until a signed release pack exists).
+  useEffect(() => {
+    const publicKey = __SKIN_DEV_KEY__;
+    if (view === null || publicKey === null) return;
+    let cancelled = false;
+    void loadSkin({ baseUrl: DEV_SKIN_URL, publicKey, allowDraft: import.meta.env.DEV })
+      .then(async (skin) => {
+        if (skin === null || cancelled) return;
+        view.attachSkin(skin.manifest, skin.texture);
+        await skin.rest;
+        if (!cancelled) view.attachSkin(skin.manifest, skin.texture);
+      })
+      .catch((e: unknown) => console.error('skin failed to load', e));
+    return () => {
+      cancelled = true;
+    };
+  }, [view]);
+
   const queue = useRef<EventQueue | null>(null);
   useEffect(() => {
     if (view === null || config === null) return;
@@ -83,6 +102,8 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
         const player = playerOfSeat(e.payload.seat);
         positions.current.set(player, e.payload.to);
         view.hop(player, e.payload.from, e.payload.to, durationMs);
+      } else if (e.type === 'UPGRADE_BUILT' || e.type === 'UPGRADE_SOLD') {
+        view.changeLevel(e.payload.cell, e.payload.level as 0 | 1 | 2 | 3, durationMs);
       } else if (e.type === 'JAILED') {
         positions.current.set(playerOfSeat(e.payload.seat), jailCell(config));
         view.placeTokens(positions.current);
