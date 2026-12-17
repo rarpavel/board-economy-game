@@ -76,10 +76,11 @@ function AuctionView({ session, state, config, auction, send }: ViewProps) {
   useEffect(() => setTimersAt(performance.now()), [session.timers]);
 
   const busy = sentAt !== null && sentAt === state.seq;
-  const act = (action: ClientIntent): void => {
-    if (busy) return;
+  const act = (action: ClientIntent): boolean => {
+    if (busy) return false;
     setSentAt(state.seq);
     send(action);
+    return true;
   };
   const deadline = session.timers?.deadlines.find((d) => d.scope === 'auction');
   const amount = (n: number): string => formatAmount(locale, n);
@@ -131,10 +132,12 @@ function AuctionView({ session, state, config, auction, send }: ViewProps) {
                 aria-disabled={busy || !b.enabled}
                 aria-describedby={b.noCash ? 'auction-no-cash' : undefined}
                 data-amount={b.amount}
-                onClick={() =>
-                  b.enabled &&
-                  act({ type: 'BID', amount: b.amount, expectedHigh: high?.bid ?? null })
-                }
+                onClick={() => {
+                  if (!b.enabled) return;
+                  if (act({ type: 'BID', amount: b.amount, expectedHigh: high?.bid ?? null })) {
+                    setLastBid(b.amount);
+                  }
+                }}
               >
                 {b.step === null
                   ? t('ui.auction.start', { amount: amount(b.amount) })
