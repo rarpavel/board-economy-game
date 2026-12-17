@@ -14,6 +14,7 @@ import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { ActionBar } from '../match/ActionBar.tsx';
 import { AuctionCard } from '../match/AuctionCard.tsx';
+import { CardPanel, type DrawnCard } from '../match/CardPanel.tsx';
 import { ManagePanel } from '../match/ManagePanel.tsx';
 import { TradePanel } from '../match/TradePanel.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
@@ -33,11 +34,14 @@ export interface MatchScreenProps {
 
 /** How long a result toast stays up. */
 const TOAST_MS = 3000;
+/** How long a drawn event card stays up. */
+const CARD_MS = 5000;
 
 export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) {
   const { t, locale } = useI18n();
   const [view, setView] = useState<BoardView | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [drawn, setDrawn] = useState<DrawnCard | null>(null);
   /** Translator for queue callbacks, which live longer than one render. */
   const text = useRef({ t, locale });
   text.current = { t, locale };
@@ -78,6 +82,12 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
       } else if (e.type === 'JAILED') {
         positions.current.set(playerOfSeat(e.payload.seat), jailCell(config));
         view.placeTokens(positions.current);
+      } else if (e.type === 'CARD_DRAWN' || e.type === 'GLOBAL_DRAWN') {
+        setDrawn({
+          card: e.payload.card,
+          seat: e.type === 'CARD_DRAWN' ? e.payload.seat : null,
+          round: latest.current?.round ?? 1,
+        });
       } else if (e.type === 'MONEY' && e.payload.cause === 'auctionBonus') {
         // «Торги на площі»: the bank bonus to the seller comes just before AUCTION_CLOSED.
         bonus.current = e.payload.to === seatRef.current ? e.payload.amount : null;
@@ -139,6 +149,13 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
     }
   }, [view, state]);
 
+  // A drawn card stays ≥ 5 s (ux-spec-v2 §6.6, D16).
+  useEffect(() => {
+    if (drawn === null) return;
+    const id = window.setTimeout(() => setDrawn(null), CARD_MS);
+    return () => window.clearTimeout(id);
+  }, [drawn]);
+
   useEffect(() => {
     if (toast === null) return;
     const id = window.setTimeout(() => setToast(null), TOAST_MS);
@@ -149,6 +166,7 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
     <main className="screen match">
       {state !== null && <PlayerPanel state={state} you={session.welcome?.seat ?? null} />}
       <BoardCanvas onReady={onReady} />
+      <CardPanel session={session} send={send} drawn={drawn} />
       <AuctionCard session={session} send={send} />
       <ActionBar session={session} send={send} />
       <TradePanel session={session} send={send} />
