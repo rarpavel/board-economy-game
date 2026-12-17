@@ -23,6 +23,7 @@ import {
   type DraftState,
   roleDef,
   closeOffers,
+  emit,
 } from './core.ts';
 import { needSeat } from './seat-guards.ts';
 
@@ -167,6 +168,7 @@ export function tradeOffer(ctx: Ctx, a: Of<'TRADE_OFFER'>): void {
   need(outgoing(s, i) < outgoingLimit(s, i), 'TRADE_LIMIT');
   tradeCheck(s, terms, false);
   open(s, a.seq, terms);
+  emit(s, { type: 'TRADE_OFFERED', payload: { offerId: s.lastOfferId, from: i, to: a.to } });
 }
 
 /** D161: the old offer closes and a new one from the receiver opens. */
@@ -187,6 +189,10 @@ export function tradeCounter(ctx: Ctx, a: Of<'TRADE_COUNTER'>): void {
   tradeCheck(s, terms, false);
   closeOffers(s, (x) => x.id === a.offerId);
   open(s, a.seq, terms);
+  emit(s, {
+    type: 'TRADE_COUNTERED',
+    payload: { offerId: s.lastOfferId, replaces: a.offerId, from: i, to: o.from },
+  });
 }
 
 export function tradeAccept(ctx: Ctx, a: Of<'TRADE_ACCEPT'>): void {
@@ -199,8 +205,9 @@ export function tradeAccept(ctx: Ctx, a: Of<'TRADE_ACCEPT'>): void {
   const f = o.from;
   const t = o.to;
   const net = o.give.cash - o.get.cash;
-  if (net > 0) pay(s, f, t, net);
-  else if (net < 0) pay(s, t, f, -net);
+  emit(s, { type: 'TRADE_ACCEPTED', payload: { from: f, to: t } });
+  if (net > 0) pay(s, f, t, net, 'trade');
+  else if (net < 0) pay(s, t, f, -net, 'trade');
   const sides: [SeatId, SeatId, Draft<TradeBundle>][] = [
     [f, t, o.give],
     [t, f, o.get],
@@ -211,7 +218,7 @@ export function tradeAccept(ctx: Ctx, a: Of<'TRADE_ACCEPT'>): void {
       x.owner = other;
       s.tradeMoves[c] = { from: who, to: other, round: s.round };
       if (x.mortgage !== null) {
-        pay(s, other, null, mortgageFee(s, c));
+        pay(s, other, null, mortgageFee(s, c), 'mortgageFee');
         x.mortgage.feePaid = true;
       }
     }
@@ -224,27 +231,29 @@ export function tradeAccept(ctx: Ctx, a: Of<'TRADE_ACCEPT'>): void {
   const key = pairKey(f, t);
   s.pairTrades[key] = (s.pairTrades[key] ?? 0) + 1;
   const moved = new Set([...o.give.cells, ...o.get.cells]);
-  closeOffers(
-    s,
-    (x) => x.id === o.id || [...x.give.cells, ...x.get.cells].some((c) => moved.has(c)),
-  );
+  closeOffers(s, (x) => x.id === o.id);
+  closeOffers(s, (x) => [...x.give.cells, ...x.get.cells].some((c) => moved.has(c)), 'conflict');
 }
 
 export function tradeReject(ctx: Ctx, a: Of<'TRADE_REJECT'>): void {
   const o = ctx.s.trades[a.offerId];
   need(o !== undefined && o.to === a.by, 'TRADE_STALE');
   closeOffers(ctx.s, (x) => x.id === a.offerId);
+  emit(ctx.s, { type: 'TRADE_REJECTED', payload: { offerId: o.id, from: o.from, to: o.to } });
 }
 
 export function tradeCancel(ctx: Ctx, a: Of<'TRADE_CANCEL'>): void {
   const o = ctx.s.trades[a.offerId];
   need(o !== undefined && o.from === a.by, 'TRADE_STALE');
   closeOffers(ctx.s, (x) => x.id === a.offerId);
+  emit(ctx.s, { type: 'TRADE_CANCELLED', payload: { offerId: o.id, from: o.from, to: o.to } });
 }
 
 export function tradeExpire(ctx: Ctx, a: Of<'SYS_TRADE_EXPIRE'>): void {
-  need(ctx.s.trades[a.offerId] !== undefined, 'TRADE_STALE');
+  const o = ctx.s.trades[a.offerId];
+  need(o !== undefined, 'TRADE_STALE');
   closeOffers(ctx.s, (x) => x.id === a.offerId);
+  emit(ctx.s, { type: 'TRADE_EXPIRED', payload: { offerId: o.id, from: o.from, to: o.to } });
 }
 
 /** What an offer depends on: its cells (owner, mortgage, upgrades in the group) and whether each side can pay. */

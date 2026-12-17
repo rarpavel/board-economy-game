@@ -17,6 +17,7 @@ import {
   type Ctx,
   type DraftState,
   bankPays,
+  emit,
 } from './core.ts';
 import { startNextTurn } from './turn.ts';
 
@@ -29,7 +30,7 @@ export function applyGlobal(s: DraftState, c: CardId, by: SeatId | null): void {
   const e = cardById(s, c).effect;
   if (e.type === 'globalInstant') {
     for (const j of live(s)) {
-      if (e.op === 'eachReceives') bankPays(s, j, e.amount);
+      if (e.op === 'eachReceives') bankPays(s, j, e.amount, 'globalReceive');
       else {
         const due = Math.min(e.cap, ceilF(mul(frac(seat(s, j).cash), bp(e.pctBp))));
         // A share of one's own cash never exceeds it: no debt is possible.
@@ -56,6 +57,7 @@ export function globalDraw(ctx: Ctx, a: Of<'SYS_GLOBAL_DRAW'>): void {
   }
   const c = m.drawPile.shift() as CardId;
   m.discard.push(c);
+  emit(s, { type: 'GLOBAL_DRAWN', payload: { card: c } });
   applyGlobal(s, c, null);
   s.roundStart = false;
   startNextTurn(s, -1);

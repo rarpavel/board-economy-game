@@ -21,6 +21,7 @@ import {
   seat,
   type Ctx,
   bankPays,
+  emit,
 } from './core.ts';
 import { applyGlobal } from './globals.ts';
 import { needSeat } from './seat-guards.ts';
@@ -87,6 +88,7 @@ export function playCard(ctx: Ctx, i: SeatId, c: CardId): void {
   const { s } = ctx;
   const def = cardById(s, c);
   const e = def.effect;
+  emit(s, { type: 'CARD_DRAWN', payload: { seat: i, card: c } });
   if (e.type === 'choice') {
     const disabled = choiceDisabled(ctx, i, e.options);
     const only = disabled[0];
@@ -103,6 +105,7 @@ export function playCard(ctx: Ctx, i: SeatId, c: CardId): void {
     throw new Error(`card ${c}: ${e.type} exists only as an option`);
   }
   s.deck.discard.push(c);
+  emit(s, { type: 'CARD_RESOLVED', payload: { seat: i, card: c, option: null } });
   applyEffect(ctx, i, c, e, false);
 }
 
@@ -118,7 +121,7 @@ function applyEffect(
   const p = seat(s, i);
   switch (e.type) {
     case 'bankPays':
-      bankPays(s, i, e.scaleByRound ? scaled(ctx, e.amount).down : e.amount);
+      bankPays(s, i, e.scaleByRound ? scaled(ctx, e.amount).down : e.amount, 'card');
       return;
     case 'payBank':
       charge(s, i, null, e.scaleByRound ? scaled(ctx, e.amount).up : e.amount, 'card', {
@@ -168,6 +171,7 @@ function applyOption(
 ): void {
   const { s } = ctx;
   const o = options[k];
+  emit(s, { type: 'CARD_RESOLVED', payload: { seat: i, card: c, option: k } });
   if (o.type === 'jailPass') {
     seat(s, i).jailPasses = 1;
     return;

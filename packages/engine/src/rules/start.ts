@@ -4,7 +4,7 @@
 import type { Action } from '../types/actions.ts';
 import type { RoleId, SeatId } from '../types/config.ts';
 import type { MatchState } from '../types/state.ts';
-import { need, nominal, Rejection, seat, type Ctx, type DraftState } from './core.ts';
+import { emit, need, nominal, Rejection, seat, type Ctx, type DraftState } from './core.ts';
 import { startNextTurn } from './turn.ts';
 
 type Of<T extends Action['type']> = Extract<Action, { type: T }>;
@@ -84,7 +84,11 @@ export function roleOffers(ctx: Ctx, a: Of<'SYS_ROLE_OFFERS'>): void {
   const { s } = ctx;
   need(s.status === 'rolePick' && s.rolePick !== null, 'WRONG_PHASE');
   const offers: typeof s.rolePick.offers = {};
-  for (const [k, v] of Object.entries(a.offers)) offers[Number(k) as SeatId] = [...v];
+  for (const [k, v] of Object.entries(a.offers)) {
+    const seatId = Number(k) as SeatId;
+    offers[seatId] = [...v];
+    emit(s, { type: 'ROLE_OFFERED', payload: { seat: seatId, roles: [v[0], v[1]] } });
+  }
   s.rolePick.offers = offers;
 }
 
@@ -97,6 +101,7 @@ export function pickRole(ctx: Ctx, a: Of<'PICK_ROLE'>): void {
   need(offer !== undefined && offer.includes(a.role), 'ROLE_NOT_OFFERED');
   need(rp.picks[a.by] === undefined || rp.picks[a.by] === null, 'WRONG_PHASE');
   rp.picks[a.by] = a.role;
+  emit(s, { type: 'ROLE_PICKED', payload: { seat: a.by, role: a.role } });
 }
 
 /**
@@ -137,5 +142,6 @@ export function resolveRoles(ctx: Ctx, a: Of<'SYS_ROLE_RESOLVE'>): void {
   }
   s.status = 'playing';
   s.rolePick = null;
+  emit(s, { type: 'ROLES_RESOLVED', payload: { roles: s.seats.map((p) => p.role) } });
   startNextTurn(s, -1);
 }

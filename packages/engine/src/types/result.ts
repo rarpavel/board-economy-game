@@ -1,5 +1,6 @@
 /** Reducer result and reject codes (engine-draft v9 §0, §3.1). */
 import type { Action } from './actions.ts';
+import type { DomainEvent } from './events.ts';
 import type { MatchState } from './state.ts';
 
 /** §3.1, including the v9 codes BID_ABOVE_CAP, TRADE_LAST_ROUND, TRADE_REVERSE_BLOCKED (D261). */
@@ -44,15 +45,6 @@ export const REJECT_CODES = [
 ] as const;
 
 export type RejectCode = (typeof REJECT_CODES)[number];
-
-/**
- * Domain events go to the journal, animations and the match log. The engine modules that emit them define the
- * concrete kinds; until then an event is a typed tag with a plain payload.
- */
-export interface DomainEvent {
-  readonly type: string;
-  readonly payload?: Readonly<Record<string, unknown>>;
-}
 
 /** A rejection never changes the state (§0). */
 export type Result =

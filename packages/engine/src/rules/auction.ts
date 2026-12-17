@@ -27,6 +27,7 @@ import {
   type DraftState,
   roleDef,
   bankPays,
+  emit,
 } from './core.ts';
 import { bankrupt, nextLot } from './debt.ts';
 import { needSeat } from './seat-guards.ts';
@@ -84,6 +85,10 @@ export function pushAuction(
   };
   if (opts.seller !== undefined) au.seller = opts.seller;
   s.interrupts.push(au);
+  emit(s, {
+    type: 'AUCTION_OPENED',
+    payload: { cell: c, reason, minBid: au.minBid, maxBid: au.maxBid },
+  });
   if (eligible.length === 0) closeAuction(s);
 }
 
@@ -119,9 +124,13 @@ export function bid(ctx: Ctx, a: Of<'BID'>): void {
     );
   }
   au.high = { seat: i, bid: a.amount };
+  emit(s, { type: 'BID_PLACED', payload: { seat: i, cell: au.cell, amount: a.amount } });
   // D225: a surrendered leader that was outbid passes automatically.
   for (const j of s.pendingSurrenders) {
-    if (au.eligible.includes(j) && !au.passed.includes(j) && j !== i) au.passed.push(j);
+    if (au.eligible.includes(j) && !au.passed.includes(j) && j !== i) {
+      au.passed.push(j);
+      emit(s, { type: 'AUCTION_PASSED', payload: { seat: j, cell: au.cell } });
+    }
   }
   // D235: a bid exactly at the cap closes «Торги».
   if (au.maxBid !== null && a.amount === au.maxBid) {
@@ -138,6 +147,7 @@ export function auctionPass(ctx: Ctx, a: Of<'AUCTION_PASS'>): void {
   need(au.eligible.includes(i) && !au.passed.includes(i), 'PASSED');
   need(au.high === null || au.high.seat !== i, 'ALREADY_HIGH_BIDDER');
   au.passed.push(i);
+  emit(s, { type: 'AUCTION_PASSED', payload: { seat: i, cell: au.cell } });
   autoClose(s);
 }
 
@@ -183,33 +193,38 @@ export function closeAuction(s: DraftState): void {
     const amount = ceilF(mul(frac(h.bid), bp(10000 - discount)));
     if (au.proceedsTo.kind === 'seller') {
       const seller = au.proceedsTo.seat;
-      pay(s, w, seller, amount);
+      pay(s, w, seller, amount, 'auction');
       bankPays(
         s,
         seller,
         floorF(mul(frac(Math.min(h.bid, au.nominal)), bp(torgyEffect(s).bonusBp))),
+        'auctionBonus',
       );
     } else if (liq !== null) {
       const cr = liq.creditor.kind === 'player' ? liq.creditor.seat : null;
       const toCreditor =
         cr !== null && holdsAssets(s, cr) ? Math.min(amount, liq.owedRemaining) : 0;
       if (cr !== null && toCreditor > 0) {
-        pay(s, w, cr, toCreditor);
+        pay(s, w, cr, toCreditor, 'liquidation');
         liq.owedRemaining -= toCreditor;
       }
-      pay(s, w, null, amount - toCreditor);
+      pay(s, w, null, amount - toCreditor, 'auction');
     } else {
-      pay(s, w, null, amount);
+      pay(s, w, null, amount, 'auction');
     }
     x.owner = w;
     if (x.mortgage !== null) {
-      pay(s, w, null, ceilDiv(au.nominal * s.config.mortgagedTakeFeeBp, 10000));
+      pay(s, w, null, ceilDiv(au.nominal * s.config.mortgagedTakeFeeBp, 10000), 'mortgageFee');
       x.mortgage.feePaid = true;
     }
-  } else if (au.reason !== 'cardTrade') {
-    x.owner = null;
-    x.mortgage = null;
-    x.builtAtGlobalTurn = null;
+    emit(s, { type: 'AUCTION_CLOSED', payload: { cell: au.cell, winner: w, amount } });
+  } else {
+    if (au.reason !== 'cardTrade') {
+      x.owner = null;
+      x.mortgage = null;
+      x.builtAtGlobalTurn = null;
+    }
+    emit(s, { type: 'AUCTION_CLOSED', payload: { cell: au.cell, winner: null, amount: 0 } });
   }
   if (liq !== null) nextLot(s, liq);
   else settle(s);

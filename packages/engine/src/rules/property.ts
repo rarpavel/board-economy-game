@@ -19,6 +19,7 @@ import {
   type DraftState,
   type Frac,
   roleDef,
+  emit,
 } from './core.ts';
 import { needTurn } from './seat-guards.ts';
 
@@ -56,8 +57,10 @@ export function buy(ctx: Ctx, a: Of<'BUY'>): void {
   const t = needTurn(s, a.by, ['awaitBuy']);
   const c = seat(s, a.by).position;
   need(seat(s, a.by).cash >= nominal(s, c), 'INSUFFICIENT_CASH');
-  pay(s, a.by, null, nominal(s, c));
+  const price = nominal(s, c);
+  pay(s, a.by, null, price, 'purchase');
   cell(s, c).owner = a.by;
+  emit(s, { type: 'PROPERTY_BOUGHT', payload: { seat: a.by, cell: c, price } });
   t.phase = 'postRoll';
 }
 

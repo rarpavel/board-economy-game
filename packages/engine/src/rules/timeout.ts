@@ -4,7 +4,7 @@
 import type { Action } from '../types/actions.ts';
 import { pushAuction } from './auction.ts';
 import { timeoutCard } from './cards.ts';
-import { cell, need, nominal, pay, seat, type Ctx } from './core.ts';
+import { cell, emit, need, nominal, pay, seat, type Ctx } from './core.ts';
 import { timeoutDebt } from './debt.ts';
 import { endTurn, roll } from './turn.ts';
 
@@ -32,8 +32,10 @@ export function sysTimeout(ctx: Ctx, a: Of<'SYS_TIMEOUT'>): void {
     const c = seat(s, i).position;
     t.phase = 'postRoll';
     if (seat(s, i).cash >= nominal(s, c)) {
-      pay(s, i, null, nominal(s, c));
+      const price = nominal(s, c);
+      pay(s, i, null, price, 'purchase');
       cell(s, c).owner = i;
+      emit(s, { type: 'PROPERTY_BOUGHT', payload: { seat: i, cell: c, price } });
     } else pushAuction(s, c, 'timeout');
     return;
   }

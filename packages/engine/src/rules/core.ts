@@ -17,6 +17,7 @@ import type {
   RulesetConfig,
   SeatId,
 } from '../types/config.ts';
+import type { DomainEvent, MoneyCause } from '../types/events.ts';
 import type { RejectCode } from '../types/result.ts';
 import type { Creditor, Interrupt, MatchState, ResumeToken } from '../types/state.ts';
 
@@ -211,34 +212,50 @@ export function floorDiv(a: number, b: number): number {
 // ---- money (D1: player-to-player keeps the sum; only the bank changes it) ----
 
 /**
- * Net money the bank paid out during one action, per draft; only test harnesses read it (invariant 1, §6). A
- * WeakMap keeps it out of the state.
+ * What one action did besides the new state, per draft: the domain events in order (§0, D84) and the net money the
+ * bank paid out (invariant 1, §6; only test harnesses read it). A WeakMap keeps both out of the state.
  */
-const bankNet = new WeakMap<DraftState, { paidOut: Money }>();
+export interface ActionTrace {
+  paidOut: Money;
+  readonly events: DomainEvent[];
+}
+const traces = new WeakMap<DraftState, ActionTrace>();
 
-export function traceBank(s: DraftState): { paidOut: Money } {
-  const t = { paidOut: 0 };
-  bankNet.set(s, t);
+export function traceAction(s: DraftState): ActionTrace {
+  const t: ActionTrace = { paidOut: 0, events: [] };
+  traces.set(s, t);
   return t;
 }
 
+export function emit(s: DraftState, e: DomainEvent): void {
+  traces.get(s)?.events.push(e);
+}
+
 function bankFlow(s: DraftState, paidOut: Money): void {
-  const t = bankNet.get(s);
+  const t = traces.get(s);
   if (t !== undefined) t.paidOut += paidOut;
 }
 
-export function bankPays(s: DraftState, i: SeatId, amount: Money): void {
+export function bankPays(s: DraftState, i: SeatId, amount: Money, cause: MoneyCause): void {
   seat(s, i).cash += amount;
   bankFlow(s, amount);
+  if (amount > 0) emit(s, { type: 'MONEY', payload: { from: null, to: i, amount, cause } });
 }
 
 /** `to` null = the bank. The payer must have the cash (callers check or open a debt). */
-export function pay(s: DraftState, from: SeatId, to: SeatId | null, amount: Money): void {
+export function pay(
+  s: DraftState,
+  from: SeatId,
+  to: SeatId | null,
+  amount: Money,
+  cause: MoneyCause,
+): void {
   const p = seat(s, from);
   if (p.cash < amount) throw new Error(`invariant: seat ${from} pays ${amount} with ${p.cash}`);
   p.cash -= amount;
   if (to !== null) seat(s, to).cash += amount;
   else bankFlow(s, -amount);
+  if (amount > 0) emit(s, { type: 'MONEY', payload: { from, to, amount, cause } });
 }
 
 export function creditorSeat(c: Draft<Creditor>): SeatId | null {
@@ -262,9 +279,10 @@ export function charge(
   resume: ResumeToken,
 ): boolean {
   if (seat(s, i).cash >= amount) {
-    pay(s, i, creditor, amount);
+    pay(s, i, creditor, amount, cause);
     return true;
   }
+  emit(s, { type: 'DEBT_OPENED', payload: { debtor: i, creditor, amount, cause } });
   s.interrupts.push({
     kind: 'debt',
     debtor: i,
@@ -343,9 +361,21 @@ export function roleDef<R extends RoleId>(s: DraftState, id: R): Extract<RoleDef
 }
 
 /** Removes every offer the predicate matches (trades are a record keyed by offer id). */
+/**
+ * Removes the offers `drop` selects. With `reason`, each removed offer also gets a TRADE_CLOSED event (offers that
+ * close as a side effect); offers closed by their own action emit that action's event instead.
+ */
 export function closeOffers(
   s: DraftState,
   drop: (o: DraftState['trades'][number]) => boolean,
+  reason?: 'conflict' | 'seatLeft',
 ): void {
-  s.trades = Object.fromEntries(Object.entries(s.trades).filter(([, o]) => !drop(o)));
+  const keep: DraftState['trades'] = {};
+  for (const [k, o] of Object.entries(s.trades)) {
+    if (!drop(o)) keep[Number(k)] = o;
+    else if (reason !== undefined) {
+      emit(s, { type: 'TRADE_CLOSED', payload: { offerId: o.id, from: o.from, to: o.to, reason } });
+    }
+  }
+  s.trades = keep;
 }
