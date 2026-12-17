@@ -7,7 +7,15 @@
  * its viewer, so hidden state never reaches a socket (spec §16, D84).
  */
 import { randomUUID } from 'node:crypto';
-import { Room, ServerError, type Client, type Deferred, type Delayed } from '@colyseus/core';
+import {
+  CloseCode,
+  matchMaker,
+  Room,
+  ServerError,
+  type Client,
+  type Deferred,
+  type Delayed,
+} from '@colyseus/core';
 import type { MatchState, SeatId, Viewer } from '@rollisle/engine';
 import {
   ACTION_MESSAGE,
@@ -25,6 +33,8 @@ import {
   MOVED_CLOSE_CODE,
   MAX_SPECTATORS,
   PROTOCOL_VERSION,
+  REMATCH_MESSAGE,
+  RematchCommand,
   REPLACED_CLOSE_CODE,
   ROOM_EXPIRED_CLOSE_CODE,
   SEAT_MESSAGE,
@@ -34,7 +44,8 @@ import {
   type RejectionCode,
 } from '@rollisle/protocol';
 import { seatUserOfToken, type GameAuth } from './auth/auth.ts';
-import { dealStart, matchSetup, type MatchSetup } from './deal.ts';
+import { dealStart, matchSetup, type HostSettings, type MatchSetup } from './deal.ts';
+import { REMATCH_WINDOW_MS, RESULTS_WINDOW_MS, RematchVote } from './rematch.ts';
 import { isNewcomer, Lobby, type StartedTable } from './lobby.ts';
 import { RoomSettingsModel } from './room-settings.ts';
 import { Match } from './match.ts';
@@ -94,6 +105,27 @@ export const roomCodes = new RoomCodes(cryptoRng);
 export const pendingRestores = new Map<string, Recovery>();
 
 const RestoreOptions = z.strictObject({ restore: z.uuid() });
+
+/** A rematch the results room asked for (#93 decision 4): the ready members, host first, and the settings. */
+export interface PendingRematch {
+  readonly seats: number;
+  readonly settings: HostSettings;
+  readonly members: readonly {
+    readonly userId: string;
+    readonly finishedMatches: number | null;
+    readonly botLevel: BotLevel | null;
+  }[];
+}
+
+/** `matchMaker.createRoom('match', { rematch: key })` is honoured only for a key in here (random, used once). */
+const pendingRematches = new Map<string, PendingRematch>();
+
+const RematchOptions = z.strictObject({ rematch: z.uuid() });
+
+/** C14, D243: XP and league count only from max(25% of the limit, 10 min) of the match clock (D175). */
+export function xpThresholdMs(limitMin: number): number {
+  return Math.max(Math.floor((limitMin * 60_000) / 4), 10 * 60_000);
+}
 
 /** How long a shutting-down room waits for its queued writes (#64; Fly's kill_timeout is 60 s, #72). */
 export const SHUTDOWN_FLUSH_MS = 20_000;
@@ -279,6 +311,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static draining = false;
   /** Deploy drain (#72): no new rooms here (routing sends them elsewhere); own waiting rooms and matches go on. */
   static deployDraining = false;
+  /** #93: results room after the end and the rematch vote window (tests shorten them). */
+  static resultsWindowMs = RESULTS_WINDOW_MS;
+  static rematchWindowMs = REMATCH_WINDOW_MS;
   /** Rooms of this process, for the shutdown. */
   static readonly live = new Set<MatchRoom>();
 
@@ -309,6 +344,18 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private shuttingDown = false;
   /** Epoch ms of the match start (stored `started_at` after a restore), for the deploy drain deadline (#72). */
   private startedAtMs = 0;
+  /** Host settings the match started with: a rematch starts with the same (#93 decision 4). */
+  private startSettings: HostSettings = {};
+  /** #93: the results screen after the end, with the rematch vote; null while the match runs. */
+  private rematch: RematchVote | null = null;
+  private rematchWake: Delayed | null = null;
+  /** The rematch room being created: the results room waits for it before it closes. */
+  private rematchStarting: Promise<void> | null = null;
+  /** C14, D243: the «play on against the bot» offer goes once per match; its seat gets it again on a rejoin. */
+  private playOnOffered = false;
+  private playOnSeat: SeatId | null = null;
+  /** Seats whose member left the match on purpose (consented leave) after the start (D243). */
+  private readonly leftSeats = new Set<SeatId>();
   /** Journal entries up to this seq are queued for writing. */
   private queuedSeq = 0;
   private wake: Delayed | null = null;
@@ -338,10 +385,21 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.onMessage(HOST_MESSAGE, (client: Client, raw: unknown) => this.onHost(client, raw));
       this.onMessage(ACTION_MESSAGE, (client: Client, raw: unknown) => this.onAction(client, raw));
       this.onMessage(SEAT_MESSAGE, (client: Client, raw: unknown) => this.onSeat(client, raw));
+      this.onMessage(REMATCH_MESSAGE, (client: Client, raw: unknown) =>
+        this.onRematch(client, raw),
+      );
       return;
     }
     if (MatchRoom.draining || MatchRoom.deployDraining) {
       throw new ServerError(503, 'server shutting down');
+    }
+    const rematch = RematchOptions.safeParse(options);
+    if (rematch.success) {
+      const pending = pendingRematches.get(rematch.data.rematch);
+      if (pending === undefined) throw new ServerError(400, 'invalid create options');
+      pendingRematches.delete(rematch.data.rematch);
+      await this.createRematch(pending);
+      return;
     }
     const parsed = CreateMatchOptions.safeParse(options);
     if (!parsed.success) throw new ServerError(400, 'invalid create options');
@@ -384,6 +442,68 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.onMessage(HOST_MESSAGE, (client: Client, raw: unknown) => this.onHost(client, raw));
     this.onMessage(ACTION_MESSAGE, (client: Client, raw: unknown) => this.onAction(client, raw));
     this.onMessage(SEAT_MESSAGE, (client: Client, raw: unknown) => this.onSeat(client, raw));
+    this.onMessage(REMATCH_MESSAGE, (client: Client, raw: unknown) => this.onRematch(client, raw));
+  }
+
+  /**
+   * The rematch room (#93 decision 4): the ready members hold their seats by user (they join with `joinById` and
+   * their session), the host first; free seats go to bots; the match starts at once with the same settings.
+   */
+  private async createRematch(pending: PendingRematch): Promise<void> {
+    const health = MatchRoom.persistence?.health;
+    // D91, D123: as for any new match, none starts while saving lags or the storage is down.
+    if (health !== undefined && !health.canStartMatches(MatchRoom.now())) {
+      throw new ServerError(503, 'storage unavailable');
+    }
+    this.roomId = randomUUID();
+    this.maxClients = pending.seats * 2 + MAX_SPECTATORS;
+    this.lobby = new Lobby(pending.seats);
+    const { learningPace, noTimers, ...rest } = pending.settings;
+    this.settings = new RoomSettingsModel(pending.seats, rest);
+    const people = pending.members.length;
+    this.settings.apply(
+      {
+        ...(learningPace === undefined ? {} : { learningPace }),
+        ...(noTimers === true && people === 1 ? { noTimers } : {}),
+      },
+      people,
+    );
+    this.setup = matchSetup(pending.seats, this.settings.host(false, people));
+    for (const m of pending.members) {
+      const seat = this.lobby.join({
+        id: m.userId,
+        finishedMatches: m.finishedMatches,
+        botLevel: m.botLevel,
+      });
+      const member = seat === null ? undefined : this.lobby.member(seat.slot);
+      // Away until its socket joins: the start treats it as dropped (#67 30 s, #68 solo pause) until then.
+      if (member !== undefined) member.connected = false;
+    }
+    const persistence = MatchRoom.persistence;
+    if (persistence !== null) {
+      try {
+        await persistence.store.createWaiting({
+          id: this.roomId,
+          code: null,
+          seats: pending.seats,
+          settings: { seats: pending.seats, ...pending.settings },
+        });
+      } catch (e) {
+        console.error('storing the rematch room failed', (e as Error).message);
+        throw new ServerError(503, 'storage unavailable');
+      }
+    }
+    void this.setMetadata({ code: null });
+    MatchRoom.live.add(this);
+    this.creatorJoined = true;
+    this.onMessage(HOST_MESSAGE, (client: Client, raw: unknown) => this.onHost(client, raw));
+    this.onMessage(ACTION_MESSAGE, (client: Client, raw: unknown) => this.onAction(client, raw));
+    this.onMessage(SEAT_MESSAGE, (client: Client, raw: unknown) => this.onSeat(client, raw));
+    this.onMessage(REMATCH_MESSAGE, (client: Client, raw: unknown) => this.onRematch(client, raw));
+    const host = this.lobby.host;
+    const table = host === null ? 'WRONG_PHASE' : this.lobby.start(host, MatchRoom.rng);
+    if (typeof table === 'string') throw new ServerError(500, 'rematch without players');
+    this.begin(table);
   }
 
   override onJoin(client: Client, options: unknown): void {
@@ -483,21 +603,29 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.sync(client);
   }
 
-  override onLeave(client: Client): void {
+  override onLeave(client: Client, code?: number): void {
     this.spectators.delete(client.sessionId);
     this.spectatorBuckets.delete(client.sessionId);
     const slot = this.slotBySession.get(client.sessionId);
     this.slotBySession.delete(client.sessionId);
     // A replaced or kicked socket was unbound before it closed.
     if (slot === undefined) return;
+    // D243: «Вийти» closes the socket on purpose (Colyseus CONSENTED); a dropped one went through onDrop.
+    const seat = this.lobby.started ? this.lobby.seatOf(slot) : null;
+    if (code === CloseCode.CONSENTED && seat !== null && this.match?.state.status !== 'finished') {
+      this.leftSeats.add(seat);
+    }
     // A closed tab after the start: the seat is disconnected for the substitute and the budget (#67).
     if (this.lobby.started) this.setConnected(slot, false);
     this.lobby.leave(slot);
+    if (seat !== null && this.leftSeats.has(seat)) this.maybeOfferPlayOn();
     if (!this.lobby.started) this.broadcastLobby();
   }
 
   override async onDispose(): Promise<void> {
     MatchRoom.live.delete(this);
+    this.rematchWake?.clear();
+    this.rematchWake = null;
     if (this.code !== null) roomCodes.release(this.code);
     this.code = null;
     const writer = this.writer;
@@ -899,7 +1027,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         this.finishCounted = true;
         metrics.matchesFinished.inc(this.endedBy);
       }
-    }
+      this.openResults();
+    } else this.maybeOfferPlayOn();
   }
 
   /** Queues the journal entries applied since the last call, with the state and room snapshot after them (#63). */
@@ -1142,9 +1271,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       send(client, { type: 'rejected', clientActionId: null, code: table });
       return;
     }
+    this.begin(table);
+  }
+
+  /** The match starts on a drawn table (host start, or a rematch room at once). */
+  private begin(table: StartedTable): void {
     // #68: the effective settings of the waiting room (learning values while a newcomer is in it, D143).
     const host = this.settings.host(this.lobby.hasNewcomer, this.lobby.list().length);
     this.setup = matchSetup(this.lobby.seats, host);
+    this.startSettings = host;
     // The code is free again and nobody can find the room by it; rejoin stays by matchId.
     if (this.code !== null) roomCodes.release(this.code);
     this.code = null;
@@ -1214,6 +1349,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.roomId = rec.match.id;
     this.maxClients = settings.seats * 2 + MAX_SPECTATORS;
     this.setup = matchSetup(settings.seats, settings);
+    this.startSettings = {
+      limitMin: settings.limitMin,
+      stepSec: settings.stepSec,
+      reserveSec: settings.reserveSec,
+      calmPace: settings.calmPace,
+      learningPace: settings.learningPace,
+      noTimers: settings.noTimers,
+    };
     const match = Match.restore(rec.journal, rec.snapshot, MatchRoom.rng);
     // #74: a match that already ended before the restart was counted by the machine that ran it.
     this.finishCounted = match.state.status === 'finished';
@@ -1285,6 +1428,178 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // A finished match only waits for its results screen: it must not hold a draining machine.
     if (match.state.status === 'finished') return 0;
     return drainDeadline(this.startedAtMs, match.state.settings.matchLimitMin);
+  }
+
+  /** Human seats of the started match (bots never vote or count). */
+  private humanSeats(): SeatId[] {
+    const table = this.lobby.startedTable;
+    if (table === null) return [];
+    return table.participants.flatMap((p, seat) => (p.kind === 'human' ? [seat as SeatId] : []));
+  }
+
+  private connectedSeats(): Set<SeatId> {
+    const out = new Set<SeatId>();
+    const table = this.lobby.startedTable;
+    for (const seat of this.humanSeats()) {
+      const p = table?.participants[seat];
+      if (p?.kind === 'human' && this.lobby.member(p.slot)?.connected === true) out.add(seat);
+    }
+    return out;
+  }
+
+  /** #93: the match ended; the room stays for the results and the rematch vote (60 s, longer while a vote runs). */
+  private openResults(): void {
+    if (this.rematch !== null) return;
+    this.rematch = new RematchVote(
+      this.humanSeats(),
+      MatchRoom.now(),
+      MatchRoom.resultsWindowMs,
+      MatchRoom.rematchWindowMs,
+    );
+    this.rematchStep();
+  }
+
+  /** Decides when it is time, then wakes at the next moment that matters; closes the room at the end. */
+  private rematchStep(): void {
+    const vote = this.rematch;
+    if (vote === null || this.shuttingDown) return;
+    const now = MatchRoom.now();
+    if (!vote.done) {
+      const outcome = vote.decide(now, this.connectedSeats());
+      if (outcome.kind === 'start') {
+        this.rematchStarting = this.startRematch(outcome.ready).catch((e: unknown) =>
+          console.error('rematch failed', (e as Error).message),
+        );
+      }
+    }
+    this.rematchWake?.clear();
+    this.rematchWake = null;
+    if (vote.done && now >= vote.closeAt) {
+      // The ready members must get `rematchRoom` before their sockets close.
+      void (this.rematchStarting ?? Promise.resolve()).then(() => this.disconnect());
+      return;
+    }
+    const next = vote.done ? vote.closeAt : (vote.deadlineAt ?? vote.closeAt);
+    this.rematchWake = this.clock.setTimeout(
+      () => this.rematchStep(),
+      Math.max(1, (next - now) * MatchRoom.timeScale),
+    );
+  }
+
+  private broadcastRematch(): void {
+    const vote = this.rematch;
+    if (vote === null || vote.deadlineAt === null) return;
+    const connected = this.connectedSeats();
+    const msg: Outgoing = {
+      type: 'rematch',
+      ready: vote.readyOf(connected),
+      of: vote.of(connected),
+      msLeft: Math.max(0, Math.floor(vote.deadlineAt - MatchRoom.now())),
+    };
+    for (const c of this.clients) if (this.slotBySession.has(c.sessionId)) send(c, msg);
+  }
+
+  /** «Реванш» (#93 decision 4): a member's vote on the results screen. */
+  private onRematch(client: Client, raw: unknown): void {
+    const reject = (code: RejectionCode): void =>
+      send(client, { type: 'rejected', clientActionId: null, code });
+    try {
+      const slot = this.slotBySession.get(client.sessionId);
+      if (slot === undefined || this.spectators.has(client.sessionId))
+        return reject('NOT_YOUR_SEAT');
+      let bucket = this.buckets.get(slot);
+      if (bucket === undefined) {
+        bucket = new TokenBucket(MatchRoom.now());
+        this.buckets.set(slot, bucket);
+      }
+      if (!bucket.take(MatchRoom.now())) return reject('RATE_LIMITED');
+      if (jsonBytes(raw) > MAX_FRAME_BYTES) return reject('FRAME_TOO_LARGE');
+      if (!RematchCommand.safeParse(raw).success) return reject('INVALID_MESSAGE');
+      const seat = this.lobby.started ? this.lobby.seatOf(slot) : null;
+      const vote = this.rematch;
+      if (vote === null || seat === null || this.shuttingDown) return reject('WRONG_PHASE');
+      if (!vote.vote(seat, MatchRoom.now())) return reject('WRONG_PHASE');
+      this.broadcastRematch();
+      this.rematchStep();
+    } catch (e) {
+      console.error('rematch handler failed', e);
+      reject('INTERNAL_ERROR');
+    }
+  }
+
+  /** A new room with the ready members, the same settings and bots; each ready member is told where it is. */
+  private async startRematch(ready: readonly SeatId[]): Promise<void> {
+    const table = this.lobby.startedTable;
+    if (table === null) return;
+    const slots = ready.flatMap((seat) => {
+      const p = table.participants[seat];
+      return p?.kind === 'human' ? [p.slot] : [];
+    });
+    // The previous host first when ready, otherwise the first ready member (#93 decision 4).
+    const host = this.lobby.host;
+    slots.sort((a, b) => (a === host ? -1 : b === host ? 1 : 0));
+    const members = slots.flatMap((slot) => {
+      const m = this.lobby.member(slot);
+      // A seat is found again by its session (#69); a member without one cannot follow.
+      if (m === undefined || m.userId === null) return [];
+      return [
+        {
+          slot,
+          userId: m.userId,
+          finishedMatches: m.finishedMatches,
+          botLevel: m.botLevel ?? null,
+        },
+      ];
+    });
+    if (members.length === 0) return;
+    const key = randomUUID();
+    pendingRematches.set(key, {
+      seats: this.lobby.seats,
+      settings: this.startSettings,
+      members: members.map(({ userId, finishedMatches, botLevel }) => ({
+        userId,
+        finishedMatches,
+        botLevel,
+      })),
+    });
+    let roomId: string;
+    try {
+      roomId = (await matchMaker.createRoom('match', { rematch: key })).roomId;
+    } finally {
+      pendingRematches.delete(key);
+    }
+    const going = new Set(members.map((m) => m.slot));
+    for (const c of this.clients) {
+      const slot = this.slotBySession.get(c.sessionId);
+      if (slot !== undefined && going.has(slot)) send(c, { type: 'rematchRoom', roomId });
+    }
+  }
+
+  /**
+   * C14, D243: in a match of two people, the other one surrendered or left before the XP threshold: the remaining
+   * player is offered to play on against the substitute bot so the match counts. Once per match.
+   */
+  private maybeOfferPlayOn(): void {
+    const match = this.match;
+    const timers = this.timers;
+    if (this.playOnOffered || match === null || timers === null) return;
+    const humans = this.humanSeats();
+    if (humans.length !== 2) return;
+    const status = (seat: SeatId): string | undefined =>
+      match.state.seats.find((x) => x.seat === seat)?.status;
+    const gone = humans.filter((x) => status(x) === 'surrendered' || this.leftSeats.has(x));
+    const stays = humans.filter((x) => status(x) === 'active' && !this.leftSeats.has(x));
+    const player = stays[0];
+    if (gone.length !== 1 || player === undefined || stays.length !== 1) return;
+    if (timers.clockMs >= xpThresholdMs(match.state.settings.matchLimitMin)) return;
+    const p = this.lobby.startedTable?.participants[player];
+    if (p?.kind !== 'human') return;
+    this.playOnOffered = true;
+    this.playOnSeat = player;
+    for (const c of this.clients) {
+      if (this.slotBySession.get(c.sessionId) === p.slot)
+        send(c, { type: 'playOnOffer', seq: match.state.seq });
+    }
   }
 
   /**
@@ -1374,6 +1689,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private bind(client: Client, slot: number): void {
     this.unbindSlot(slot, client.sessionId, REPLACED_CLOSE_CODE);
     this.slotBySession.set(client.sessionId, slot);
+    // D243: a member who left and came back is in the match again.
+    const seat = this.lobby.started ? this.lobby.seatOf(slot) : null;
+    if (seat !== null) this.leftSeats.delete(seat);
     this.setConnected(slot, true);
   }
 
@@ -1412,6 +1730,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
     this.seatPresence.setConnected(seat, connected, MatchRoom.now());
     this.presenceChanged();
+    if (this.rematch !== null && !this.rematch.done) {
+      this.broadcastRematch();
+      this.rematchStep();
+    }
   }
 
   /** Full picture for one client: the waiting room, or the welcome and its projected state. */
@@ -1433,6 +1755,16 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
     if (this.solo?.paused === true) {
       send(client, { type: 'notice', seq: this.match.state.seq, notice: { kind: 'soloPause' } });
+    }
+    // D243: an offer that came while the player was away is shown on its return, while the match runs.
+    const slot = this.slotBySession.get(client.sessionId);
+    if (
+      this.playOnSeat !== null &&
+      this.match.state.status !== 'finished' &&
+      slot !== undefined &&
+      this.lobby.seatOf(slot) === this.playOnSeat
+    ) {
+      send(client, { type: 'playOnOffer', seq: this.match.state.seq });
     }
   }
 

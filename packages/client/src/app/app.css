@@ -667,3 +667,51 @@ dialog::backdrop {
   margin: 0;
   align-self: flex-start;
 }
+
+/* #93 hub (M01, M02): brand mark, then the two ways to play as cards. */
+.home .wordmark {
+  margin: 0;
+  font: 700 32px/1 var(--font-display);
+  color: var(--ink);
+}
+.play-option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.play-option h2,
+.play-option .meta {
+  margin: 0;
+}
+
+/* #93 hub header and Settings (UX v2 §4.4): rows of 56 px, «Назад» on the left. */
+.hub-head,
+.settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.settings-head {
+  justify-content: flex-start;
+}
+.settings-head h1 {
+  margin: 0;
+}
+.settings .settings-group {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.settings .settings-group > label,
+.settings .settings-group > .volume {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.play-option .tempo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+}
