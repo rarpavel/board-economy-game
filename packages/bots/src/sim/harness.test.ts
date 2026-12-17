@@ -46,6 +46,13 @@ describe('simulation harness', () => {
     });
     expect(() => parseOptions(['--bots', 'genius'])).toThrow(/unknown bots/);
     expect(() => parseOptions(['--players', '6'])).toThrow();
+    expect(() => parseOptions(['--limit', '10'])).toThrow(/--limit/);
+    expect(() => parseOptions(['--limit', '40.5'])).toThrow(/--limit/);
+    expect(() => parseOptions(['--matches', '0'])).toThrow(/--matches/);
+    expect(() => parseOptions(['--matches', 'x'])).toThrow(/--matches/);
+    expect(() => parseOptions(['--think', '-1'])).toThrow(/--think/);
+    expect(parseOptions([]).thinkSec).toBe(8);
+    expect(parseOptions(['--tempo', 'firstGame']).thinkSec).toBe(2);
   });
 
   it('runs matches with crypto.randomInt and reports seats, roles, bots, rounds and timeouts', () => {
@@ -85,6 +92,42 @@ describe('simulation harness', () => {
     );
     expect(calm.seats.every((s) => s.timeoutTurns === 0 && s.defaultTurns === 0)).toBe(true);
     expect(calm.journal.some((a) => a.type === 'SYS_EMERGENCY_TIME')).toBe(false);
+  });
+
+  it('after «Запас» a turn has 12 s, 24 s in calm tempo (D219, D253)', () => {
+    const bots = () => [createMediumBot(), createMediumBot()];
+    // 20 s per decision: once «Запас» is gone the roll misses 12 s but fits 24 s.
+    const normal = runMatch(
+      { players: 2, limitMin: 20, bots: bots(), thinkSec: [20, 8] },
+      seededRng(5),
+    );
+    const calm = runMatch(
+      { players: 2, limitMin: 20, bots: bots(), thinkSec: [20, 8], tempo: 'calm' },
+      seededRng(5),
+    );
+    expect(normal.rejections).toEqual([]);
+    expect(calm.rejections).toEqual([]);
+    expect(normal.seats[0]?.timeoutTurns).toBeGreaterThan(0);
+    expect(calm.seats[0]?.zapasLeftSec).toBe(0);
+    expect(calm.seats[0]?.timeoutTurns).toBe(0);
+  });
+
+  it('«Перша гра»: no turn timer, bots 2 s per decision, the clock counts real time (D45, D133)', () => {
+    const bots = () => [createMediumBot(), createMediumBot(), createMediumBot()];
+    const run = runMatch(
+      { players: 3, limitMin: 20, bots: bots(), tempo: 'firstGame' },
+      seededRng(9),
+    );
+    expect(run.rejections).toEqual([]);
+    expect(run.seats.every((s) => s.defaultTurns === 0 && s.zapasLeftSec === Infinity)).toBe(true);
+    expect(run.clockSec).toBe(run.realSec);
+    const slow = runMatch(
+      { players: 3, limitMin: 20, bots: bots(), tempo: 'firstGame', decisionSec: 20 },
+      seededRng(9),
+    );
+    expect(slow.seats.every((s) => s.defaultTurns === 0)).toBe(true);
+    expect(slow.clockSec).toBe(slow.realSec);
+    expect(slow.journal.some((a) => a.type === 'SYS_EMERGENCY_TIME')).toBe(false);
   });
 
   it('re-runs a recorded journal deterministically, without seed or bots', () => {
