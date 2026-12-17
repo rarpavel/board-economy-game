@@ -26,12 +26,17 @@ test('draft a trade: one holding a side, the 67% rule, then send', async ({ brow
   let owns = false;
   const deadline = Date.now() + 120_000;
   while (Date.now() < deadline && !owns) {
-    if ((await buy.isVisible()) && (await buy.getAttribute('aria-disabled')) !== 'true') {
-      await buy.click();
+    // Buttons can go away between two checks (the bot acts too), so a click that misses is just retried.
+    const tap = (l: typeof buy): Promise<void> => l.click({ timeout: 1000 }).catch(() => undefined);
+    if (
+      (await buy.isVisible()) &&
+      (await buy.getAttribute('aria-disabled', { timeout: 1000 }).catch(() => 'true')) !== 'true'
+    ) {
+      await tap(buy);
     } else if (await pass.isVisible()) {
-      await pass.click();
+      await tap(pass);
     } else if (await turnButton.first().isVisible()) {
-      await turnButton.first().click();
+      await tap(turnButton.first());
     }
     await page.waitForTimeout(250);
     if (await page.getByRole('button', { name: 'Обмін', exact: true }).isVisible()) {
