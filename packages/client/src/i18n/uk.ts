@@ -103,6 +103,11 @@ export const uk = {
   'ui.hub.withFriendsDesc': 'Створи кімнату або введи код',
   'ui.hub.lastChoice': 'Останній вибір',
   'ui.hub.quickLater': "Швидка гра з'явиться разом з публічним підбором гравців.",
+  'ui.settings.title': 'Налаштування',
+  'ui.settings.language': 'Мова',
+  'ui.settings.language.system': 'Як у системі',
+  'ui.settings.language.uk': 'Українська',
+  'ui.settings.language.en': 'English',
 
   // ux-spec-v2 §6.2 Кімната очікування (D86); «Вийти» з меню партії (§3), «Назад» як у картках texts-v1 §4.3
   'ui.room.code': 'Код кімнати',

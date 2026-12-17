@@ -506,6 +506,138 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.hub.lastChoice` | Останній вибір | Last choice |
 | `ui.hub.quickLater` | Швидка гра з'явиться разом з публічним підбором гравців. | Quick play arrives with public matchmaking. |
 
+### 4.23 Налаштування ✎ v1.4
+
+Чернетка, прийнято за дорученням Pasha (17.12, issue #93, UX v2 §4.4): екран з хабу. Мова за замовчуванням — як у системі (D129); назви мов — кожна своєю мовою. 🔵
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.settings.title` | Налаштування | Settings |
+| `ui.settings.language` | Мова | Language |
+| `ui.settings.language.system` | Як у системі | Same as system |
+| `ui.settings.language.uk` | Українська | Українська |
+| `ui.settings.language.en` | English | English |
+
+### 4.24 EN для рядків сірих екранів ✎ v1.4
+
+Чернетка, прийнято за дорученням Pasha (17.12, issue #93): рядки етапів A і B (UX v2 §3, §6) жили лише в каталозі UK; з перемикачем мови в Налаштуваннях їм потрібна EN. UK — як у каталозі, EN — en-GB у словнику глосарію (Net worth, holding, face value). `ui.room.start` поки без EN: на ньому закомічений тест перевіряє запасний UK. 🔵
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.hub.withFriends` | З друзями | With friends |
+| `ui.hub.createRoom` | Створити кімнату | Create a room |
+| `ui.hub.enterCode` | Ввести код | Enter a code |
+| `ui.hub.noConnection` | Немає зв'язку | No connection |
+| `ui.room.code` | Код кімнати | Room code |
+| `ui.room.seats` | Місця | Seats |
+| `ui.room.limit` | Ліміт партії | Game limit |
+| `ui.room.limitValue` | {limit} хв | {limit} min |
+| `ui.room.settings` | Налаштування кімнати | Room settings |
+| `ui.room.step` | Крок ходу | Turn step |
+| `ui.room.reserve` | Особистий резерв | Personal reserve |
+| `ui.room.secValue` | {sec} с | {sec} s |
+| `ui.room.newcomer` | Новачок | Newcomer |
+| `ui.room.learnOff` | Вимкнути | Turn off |
+| `ui.room.bot` | Бот | Bot |
+| `ui.room.share` | Поділитися | Share |
+| `ui.room.copy` | Копіювати | Copy |
+| `ui.room.kick` | Вигнати | Remove |
+| `ui.room.leave` | Вийти | Leave |
+| `ui.room.back` | Назад | Back |
+| `ui.room.kicked` | Тебе прибрали з кімнати | You were removed from the room |
+| `ui.room.toHub` | На хаб | To the hub |
+| `ui.room.createNew` | Створити нову | Create a new one |
+| `ui.room.codeInvalid` | Код невірний | Wrong code |
+| `ui.room.closed` | Кімната закрилася | The room has closed |
+| `ui.room.full` | Кімната повна | The room is full |
+| `ui.room.tooManyAttempts` | Забагато спроб, спробуй за хвилину | Too many tries, try again in a minute |
+| `ui.role.waiting` | Чекаємо інших | Waiting for the others |
+| `ui.turn.rollAgain` | Кинути ще | Roll again |
+| `ui.turn.buy` | Купити за {amount} | Buy for {amount} |
+| `ui.turn.toAuction` | На аукціон | To auction |
+| `ui.turn.buyShort` | Бракує {amount} · Заставити або продати | {amount} short · Mortgage or sell |
+| `ui.turn.end` | Завершити хід | End turn |
+| `ui.turn.other` | Хід: {nick} | Turn: {nick} |
+| `ui.auction.start` | Почати з {amount} | Open at {amount} |
+| `ui.auction.step` | +{amount} | +{amount} |
+| `ui.auction.pass` | Пас | Pass |
+| `ui.auction.leader` | Ти лідер | You're leading |
+| `ui.auction.high` | Ставка {amount}, {nick} | Bid {amount}, {nick} |
+| `ui.auction.noCash` | Бракує готівки | Not enough cash |
+| `ui.auction.stillIn` | ще в грі | still in |
+| `ui.auction.sold` | Продано: {nick} · {amount} | Sold: {nick} · {amount} |
+| `ui.auction.unsold` | Ставок немає, об'єкт вільний | No bids, the property stays free |
+| `ui.auction.soldBonus` | Продано за {amount} + бонус {bonus} | Sold for {amount} + bonus {bonus} |
+| `ui.auction.late` | Ставка не встигла | Bid too late |
+| `ui.trade.open` | Обмін | Trade |
+| `ui.trade.give` | Даєш | You give |
+| `ui.trade.get` | Отримуєш | You get |
+| `ui.trade.values` | Віддаєш {give} · отримуєш {get} ({pct}) | You give {give} · you get {get} ({pct}) |
+| `ui.trade.oneHolding` | Лише 1 власність з кожного боку | Only 1 holding each way |
+| `ui.trade.unfair` | Обмін нерівний: кожен має отримати ≥ {pct} вартості | Uneven trade: each side must get ≥ {pct} of the value |
+| `ui.trade.cap` | Не дорожче {mult}× номіналу: {amount} | No more than {mult}× face value: {amount} |
+| `ui.trade.pairLimit` | Ліміт обмінів · {nick}: {used} з {limit} | Trade limit · {nick}: {used} of {limit} |
+| `ui.trade.send` | Надіслати | Send |
+| `ui.trade.waiting` | Чекаю відповіді | Waiting for an answer |
+| `ui.trade.cancel` | Скасувати | Cancel |
+| `ui.trade.changed` | Пропозицію змінено | The offer has changed |
+| `ui.trade.accept` | Прийняти | Accept |
+| `ui.trade.reject` | Відхилити | Decline |
+| `ui.trade.counter` | Змінити | Change |
+| `ui.trade.groupWarn` | Обмін дасть: {nick} · повна група | This trade gives {nick} · a full set |
+| `ui.trade.confirm` | Так, прийняти | Yes, accept |
+| `ui.trade.afterAuction` | Прийняти можна після аукціону | You can accept after the auction |
+| `ui.trade.debtWait` | Чекає: {nick} збирає борг | On hold: {nick} is raising a debt |
+| `ui.trade.closed` | Обміни закриті | Trades are closed |
+| `ui.build.open` | Будувати | Build |
+| `ui.build.add` | Додати рівень | Add a level |
+| `ui.build.basket` | {n, plural, one {# рівень} few {# рівні} many {# рівнів} other {# рівня}} · {amount} | {n, plural, one {# level} other {# levels}} · {amount} |
+| `ui.build.left` | Залишок: {amount} | Left: {amount} |
+| `ui.build.role` | {role.name}: −{amount} | {role.name}: −{amount} |
+| `ui.build.confirm` | Збудувати | Build |
+| `ui.build.changed` | Кошик змінився, перевір | The basket changed, check it |
+| `ui.build.cooldown` | Наступний рівень через {n, plural, one {# хід} few {# ходи} many {# ходів} other {# ходу}} | Next level in {n, plural, one {# turn} other {# turns}} |
+| `ui.build.mortgage` | У групі є застава | A property in the set is mortgaged |
+| `ui.build.noCash` | Не вистачає готівки | Not enough cash |
+| `ui.property.open` | Моє майно | My properties |
+| `ui.property.mortgage` | Заставити · +{amount} | Mortgage · +{amount} |
+| `ui.property.redeem` | Викупити · −{amount} | Redeem · −{amount} |
+| `ui.property.sell` | Продати рівень · +{amount} | Sell a level · +{amount} |
+| `ui.debt.collect` | Збери {amount} | Raise {amount} |
+| `ui.debt.progress` | Зібрано {cash} з {amount} | Raised {cash} of {amount} |
+| `ui.debt.pay` | Сплатити | Pay |
+| `ui.debt.hint` | Збери суму: застав, продай рівні або міняйся | Raise the sum: mortgage, sell levels or trade |
+| `ui.debt.other` | {nick} збирає {amount} | {nick} is raising {amount} |
+| `ui.debt.bankrupt` | Оголосити банкрутство | Declare bankruptcy |
+| `ui.debt.bankruptConfirm` | Так, банкрутство | Yes, go bankrupt |
+| `ui.match.surrender` | Здатися | Surrender |
+| `ui.match.surrenderInfo` | Останнє місце, майно піде на аукціон; XP 0 до 5-го раунду | Last place, your properties go to auction; 0 XP before round 5 |
+| `ui.match.leave` | Вийти | Leave |
+| `ui.match.leaveInfo` | Повернутися не можна, за тебе гратиме бот, місце останнє | You can't come back, a bot plays for you, last place |
+| `ui.match.cancel` | Скасувати | Cancel |
+| `ui.card.skip` | Пропускаєш наступний хід | You skip your next turn |
+| `ui.card.discount` | Наступне покращення −{pct} | Next upgrade −{pct} |
+| `ui.card.squareAuction` | Стеля {amount} · бонус банку {rules.squareBonusPct} | Cap {amount} · bank bonus {rules.squareBonusPct} |
+| `ui.card.globalInfraMult` | Рента інфраструктури ×{mult} | Infrastructure rent ×{mult} |
+| `ui.card.globalPropMult` | Рента об'єктів ×{mult} | Property rent ×{mult} |
+| `ui.card.globalUpgrade` | Покращення −{pct} | Upgrades −{pct} |
+| `ui.card.globalPay` | Кожен платить {pct} готівки, не більше {amount} | Everyone pays {pct} of cash, at most {amount} |
+| `ui.card.globalGet` | Кожен отримує {amount} | Everyone gets {amount} |
+| `ui.card.hasPass` | Пропуск уже є | You already have a pass |
+| `ui.card.lastRoundClosed` | Закрито в Останньому раунді | Closed in the Final round |
+| `ui.card.intoDebt` | Веде в борг | Leads into debt |
+| `ui.jail.roll` | Кинути на дубль | Roll for a double |
+| `ui.jail.attempt` | Спроба {n} з {max} | Try {n} of {max} |
+| `ui.fair.expires` | Знижка згорить наприкінці ходу | The discount expires at the end of the turn |
+| `ui.match.clock` | Годинник {clock} з {limit}:00 | Clock {clock} of {limit}:00 |
+| `ui.results.place` | Місце {place} · −{amount} | Place {place} · −{amount} |
+| `ui.results.leader` | Місце {place} | Place {place} |
+| `ui.results.capital` | Капітал | Net worth |
+| `ui.results.cash` | Готівка | Cash |
+| `ui.results.holdings` | Власність | Holdings |
+| `ui.results.levels` | Рівні | Levels |
+| `ui.results.rematch` | Реванш | Rematch |
+
 ## 5. Дані укр-скіна «Україна»
 
 Чинні назви — spec v8 §15 (робочі, рішення Pasha 15.12); перевірка 18 назв у базах УКРНОІВІ і ЄДР ще попереду (D95), тож при перейменуванні міняємо лише рядки цієї таблиці. Тон: гумор, побут, традиції, без воєнної тематики.
