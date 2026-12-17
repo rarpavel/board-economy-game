@@ -219,6 +219,8 @@ export const uk = {
   'ui.buy.rents': 'Рента',
   'ui.buy.base': 'база',
   'ui.buy.infraCount': '{n} з {total}',
+  'ui.auction.nominal': 'Номінал {amount}',
+  'ui.auction.cash': 'Готівка {amount}',
   'ui.dice.sum': '{a} + {b} = {sum}',
   'ui.dice.double': '{a} + {b} = {sum} · Дубль!',
   'ui.turn.roll': 'Кинути',

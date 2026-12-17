@@ -196,6 +196,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.buy.rents': 'Rent',
   'ui.buy.base': 'base',
   'ui.buy.infraCount': '{n} of {total}',
+  'ui.auction.nominal': 'Face value {amount}',
+  'ui.auction.cash': 'Cash {amount}',
   'ui.dice.sum': '{a} + {b} = {sum}',
   'ui.dice.double': '{a} + {b} = {sum} · Double!',
   'ui.turn.roll': 'Roll',

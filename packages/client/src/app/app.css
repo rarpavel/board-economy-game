@@ -216,6 +216,16 @@ dialog::backdrop {
 .action-bar .far {
   margin-left: auto;
 }
+.action-bar .card-actions {
+  flex-wrap: nowrap;
+}
+.action-bar .card-actions .primary {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.action-bar .card-actions .far {
+  flex: none;
+}
 /* #92 part c: the buy card (M04s) spans the bar; the turn's buttons sit at its bottom. */
 .action-bar .rl-card {
   flex: 1 1 100%;
@@ -276,20 +286,14 @@ dialog::backdrop {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-4);
-  background: var(--card);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
 }
 .auction-card header {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
-.auction-card h2 {
-  font: var(--text-title);
-}
 .auction-card h2,
+.auction-card h3,
 .auction-card p {
   margin: 0;
 }
@@ -316,7 +320,16 @@ dialog::backdrop {
 }
 .auction-bids {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
+}
+/* Z1 (#92 part c): decision cards and the turn's button stay over the bottom of the board, never scrolled away. */
+.auction-card,
+.action-bar,
+.event-card.choice {
+  position: sticky;
+  bottom: var(--space-2);
+  z-index: 2;
 }
 .auction-row .far {
   /* «Пас» ≥48 pt (#52, D172). */

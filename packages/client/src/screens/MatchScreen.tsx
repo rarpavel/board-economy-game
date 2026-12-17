@@ -456,7 +456,7 @@ export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScr
       )}
       <BoardCanvas onReady={onReady} onTap={() => skipRef.current?.()} />
       <CardPanel session={session} send={send} drawn={drawn} />
-      <AuctionCard session={session} send={send} />
+      <AuctionCard session={session} send={send} skin={skin} />
       <ActionBar session={session} send={send} skin={skin} />
       <TradePanel session={session} send={send} />
       <MatchSheet state={state} config={config} me={session.welcome?.seat ?? null}>

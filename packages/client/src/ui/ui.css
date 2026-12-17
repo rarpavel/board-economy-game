@@ -250,6 +250,15 @@
   font: 800 16px/20px var(--font-ui);
   font-variant-numeric: tabular-nums;
 }
+.rl-card > .rl-grp,
+.rl-card > header > .rl-grp {
+  align-self: flex-start;
+}
+.card-actions .primary,
+.card-actions .rl-cta {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 .card-actions {
   display: flex;
   flex-wrap: wrap;
