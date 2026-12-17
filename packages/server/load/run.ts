@@ -40,36 +40,53 @@ interface RunningMatch {
   readonly players: LoadPlayer[];
 }
 
-/** Two load clients (host + one by code) and two room bots; every 10th match gets a spectator. */
+/**
+ * Two load clients (host + one by code) and two room bots; every 10th match (the first of each ten) gets a spectator.
+ * A match that does not reach the table is a start failure; its sockets are closed before the error goes up.
+ */
 async function startMatch(
   endpoint: string,
   n: number,
   stats: PlayerStats,
   thinkMs: readonly [number, number],
 ): Promise<RunningMatch> {
-  const make = async (): Promise<LoadPlayer> =>
-    new LoadPlayer({
+  const players: LoadPlayer[] = [];
+  const make = async (): Promise<LoadPlayer> => {
+    const p = new LoadPlayer({
       endpoint,
       token: await guestToken(endpoint, process.env['LOAD_ORIGIN'] ?? endpoint),
       thinkMs,
       stats,
     });
-  const host = await make();
-  await host.create(SEATS);
-  for (let i = 0; i < 300 && host.code === null; i++) await sleep(10);
-  if (host.code === null) throw new Error('no room code');
-  const guest = await make();
-  await guest.join(host.code);
-  host.start();
-  for (let i = 0; i < 500 && !host.started; i++) await sleep(10);
-  const players = [host, guest];
-  if (n % 10 === 9 && host.matchId !== null) {
-    const watcher = await make();
-    await watcher.spectate(host.matchId);
-    players.push(watcher);
+    players.push(p);
+    return p;
+  };
+  try {
+    const host = await make();
+    await host.create(SEATS);
+    for (let i = 0; i < 300 && host.code === null; i++) await sleep(10);
+    if (host.code === null) throw new Error('no room code');
+    const guest = await make();
+    await guest.join(host.code);
+    host.start();
+    for (let i = 0; i < 500 && !(host.started && guest.started); i++) await sleep(10);
+    if (!host.started || !guest.started || host.matchId === null)
+      throw new Error('match did not start');
+    if (n % 10 === 0) await (await make()).spectate(host.matchId);
+    return { players };
+  } catch (e) {
+    await Promise.all(players.map((p) => p.leave()));
+    throw e;
   }
-  return { players };
 }
+
+/** Gauges that must hold during the whole step, not only at its end (decision 3): sampled, the maximum kept. */
+const PEAK_SERIES = [
+  'journal_oldest_unwritten_seconds',
+  'storage_paused_matches',
+  'nodejs_eventloop_lag_p99_seconds',
+] as const;
+const SAMPLE_MS = 5_000;
 
 export interface StepOptions {
   readonly endpoint: string;
@@ -78,12 +95,28 @@ export interface StepOptions {
   readonly seconds: number;
   readonly thinkMs: readonly [number, number];
   readonly vmMemoryBytes: number | null;
+  /** Staging steps: a server metric that was not measured fails the step instead of passing it. */
+  readonly requireServer: boolean;
 }
 
 export async function runStep(o: StepOptions): Promise<StepResult & { policyErrors: number }> {
   const stats = newStats();
   const before = await scrape(o.metricsUrl);
   const t0 = performance.now();
+  const peak = new Map<string, number>();
+  const keepPeaks = (sc: Scrape): void => {
+    for (const k of PEAK_SERIES) {
+      const v = sc.get(k);
+      if (v !== undefined) peak.set(k, Math.max(peak.get(k) ?? v, v));
+    }
+  };
+  let sampling = o.metricsUrl !== null;
+  const sampler = (async () => {
+    while (sampling) {
+      await sleep(SAMPLE_MS);
+      if (sampling) keepPeaks(await scrape(o.metricsUrl));
+    }
+  })();
   // Staggered over the first minute (or a third of a short step).
   const spread = Math.min(60_000, (o.seconds * 1000) / 3);
   const running: RunningMatch[] = [];
@@ -108,7 +141,10 @@ export async function runStep(o: StepOptions): Promise<StepResult & { policyErro
   await Promise.all(starts);
   const left = o.seconds * 1000 - (performance.now() - t0);
   if (left > 0) await sleep(left);
+  sampling = false;
+  await sampler;
   const after = await scrape(o.metricsUrl);
+  keepPeaks(after);
   const sockets = running.reduce((n, m) => n + m.players.length, 0);
   await Promise.all(running.flatMap((m) => m.players.map((p) => p.leave())));
   const result = judgeStep({
@@ -117,10 +153,13 @@ export async function runStep(o: StepOptions): Promise<StepResult & { policyErro
     seconds: (performance.now() - t0) / 1000,
     clientLatencyMs: stats.latencyMs,
     rejects: stats.rejects,
-    droppedSockets: stats.dropped + startFailures,
+    droppedSockets: stats.dropped,
+    startFailures,
     before,
     after,
+    peak,
     vmMemoryBytes: o.vmMemoryBytes,
+    requireServer: o.requireServer,
   });
   if (stats.firstPolicyError !== null) console.error('first policy error:', stats.firstPolicyError);
   console.log('rejects by code:', JSON.stringify(Object.fromEntries(stats.rejects)));
@@ -172,6 +211,7 @@ async function smoke(seconds: number): Promise<number> {
       seconds,
       thinkMs: [200, 800],
       vmMemoryBytes: null,
+      requireServer: false,
     });
     writeReport(join(import.meta.dirname, 'out', 'smoke'), 'Load smoke', [r]);
     const bad = r.nonGameRejects + r.droppedSockets + r.policyErrors;
@@ -189,15 +229,29 @@ async function smoke(seconds: number): Promise<number> {
   }
 }
 
+/**
+ * Waits until the previous step's matches are gone (left matches play on with bots until everyone is away for
+ * ALL_GONE_MS), so they do not load the next step. Gives up after 5 min and says so.
+ */
+async function drained(metricsUrl: string): Promise<void> {
+  for (let i = 0; i < 60; i++) {
+    const active = (await scrape(metricsUrl)).get('matches_active');
+    if (active === 0) return;
+    await sleep(5_000);
+  }
+  console.error('matches of the previous step still active after 5 min; starting anyway');
+}
+
 async function steps(args: {
   target: string;
-  metrics: string | null;
+  metrics: string;
   max: number;
   seconds: number;
-  vmMb: number | null;
+  vmMb: number;
 }): Promise<number> {
   const results: StepResult[] = [];
   for (const matches of STEPS.filter((s) => s <= args.max)) {
+    await drained(args.metrics);
     console.log(`step: ${matches} matches for ${args.seconds} s`);
     const r = await runStep({
       endpoint: args.target,
@@ -205,7 +259,8 @@ async function steps(args: {
       matches,
       seconds: args.seconds,
       thinkMs: [2000, 8000],
-      vmMemoryBytes: args.vmMb === null ? null : args.vmMb * 1024 * 1024,
+      vmMemoryBytes: args.vmMb * 1024 * 1024,
+      requireServer: true,
     });
     results.push(r);
     if (!r.pass) break;
@@ -232,14 +287,19 @@ if (mode === 'smoke') {
   code = await smoke(Number(values.seconds ?? '90'));
 } else if (mode === 'steps') {
   const target = process.env['LOAD_TARGET'];
+  const metrics = process.env['LOAD_METRICS'];
+  const vmMb = Number(values['vm-mb']);
+  // Decision 3 judges the server too: without its metrics and VM size a step could pass on client numbers alone.
   if (target === undefined || target === '') throw new Error('LOAD_TARGET is not set');
+  if (metrics === undefined || metrics === '') throw new Error('LOAD_METRICS is not set');
+  if (!(vmMb > 0)) throw new Error('--vm-mb <VM memory in MB> is required');
   code = await steps({
     // The SDK takes either form; guest sign-in needs HTTP(S).
     target: target.replace(/^ws(s?):/, 'http$1:'),
-    metrics: process.env['LOAD_METRICS'] ?? null,
+    metrics,
     max: Number(values.max),
     seconds: Number(values.seconds ?? '600'),
-    vmMb: values['vm-mb'] === undefined ? null : Number(values['vm-mb']),
+    vmMb,
   });
 } else {
   console.error('usage: run.ts smoke|steps [--max N] [--seconds S] [--vm-mb MB]');

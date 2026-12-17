@@ -58,6 +58,9 @@ const step = (over: Partial<StepInput> = {}): StepInput => ({
   clientLatencyMs: [10, 20, 30],
   rejects: new Map([['NOT_YOUR_TURN', 4]]),
   droppedSockets: 0,
+  startFailures: 0,
+  peak: new Map(),
+  requireServer: true,
   before: parsePrometheus(
     `${hist('action_latency_seconds', { '0.005': 0, '0.05': 0, '+Inf': 0 })}\nprocess_cpu_seconds_total 10`,
   ),
@@ -111,6 +114,34 @@ describe('judgeStep', () => {
       'no actions',
     ])
       expect(text).toContain(what);
+  });
+});
+
+describe('judgeStep over the whole step', () => {
+  it('a spike seen while sampling fails the step even when the end looks fine', () => {
+    const r = judgeStep(
+      step({
+        peak: new Map([
+          ['journal_oldest_unwritten_seconds', 3],
+          ['storage_paused_matches', 1],
+          ['nodejs_eventloop_lag_p99_seconds', 0.08],
+        ]),
+      }),
+    );
+    expect(r.failures.join('\n')).toMatch(/oldest unwritten[\s\S]*storage paused/);
+    expect(r.eventLoopLagP99Ms).toBe(80);
+  });
+
+  it('staging: an unmeasured server metric fails; the smoke judges what it has', () => {
+    const blind = { before: new Map(), after: new Map(), vmMemoryBytes: null };
+    expect(judgeStep(step({ ...blind })).failures.join()).toContain(
+      'not measured: server latency, event-loop lag, oldest unwritten, CPU, memory',
+    );
+    expect(judgeStep(step({ ...blind, requireServer: false })).pass).toBe(true);
+  });
+
+  it('matches that never started fail the step under their own name', () => {
+    expect(judgeStep(step({ startFailures: 2 })).failures).toEqual(['matches not started 2']);
   });
 });
 

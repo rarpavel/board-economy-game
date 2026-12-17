@@ -77,10 +77,16 @@ export interface StepInput {
   readonly clientLatencyMs: readonly number[];
   readonly rejects: ReadonlyMap<string, number>;
   readonly droppedSockets: number;
+  /** Matches that never reached the table (their sockets are closed, not dropped). */
+  readonly startFailures: number;
   readonly before: Scrape;
   readonly after: Scrape;
+  /** Maxima of gauges sampled during the step (journal lag, storage pause, loop lag); the end value counts too. */
+  readonly peak: Scrape;
   /** VM memory for the 75% rule; null = not checked (local smoke). */
   readonly vmMemoryBytes: number | null;
+  /** A server metric that was not measured fails the step (staging); the smoke judges what it has. */
+  readonly requireServer: boolean;
 }
 
 export interface StepResult {
@@ -97,6 +103,7 @@ export interface StepResult {
   readonly memoryShare: number | null;
   readonly nonGameRejects: number;
   readonly droppedSockets: number;
+  readonly startFailures: number;
   readonly failures: readonly string[];
   readonly pass: boolean;
 }
@@ -117,8 +124,13 @@ export function judgeStep(s: StepInput): StepResult {
     p95: percentile(s.clientLatencyMs, 95),
     p99: percentile(s.clientLatencyMs, 99),
   };
-  const lag = s.after.get('nodejs_eventloop_lag_p99_seconds');
-  const oldest = s.after.get('journal_oldest_unwritten_seconds');
+  const peakOf = (k: string): number | undefined => {
+    const a = s.after.get(k);
+    const p = s.peak.get(k);
+    return a === undefined ? p : p === undefined ? a : Math.max(a, p);
+  };
+  const lag = peakOf('nodejs_eventloop_lag_p99_seconds');
+  const oldest = peakOf('journal_oldest_unwritten_seconds');
   const cpuDelta =
     (s.after.get('process_cpu_seconds_total') ?? NaN) -
     (s.before.get('process_cpu_seconds_total') ?? NaN);
@@ -136,11 +148,12 @@ export function judgeStep(s: StepInput): StepResult {
     journalWriteP95Ms: q('journal_write_seconds', 0.95),
     eventLoopLagP99Ms: lag === undefined ? null : lag * 1000,
     journalOldestUnwrittenS: oldest ?? null,
-    storagePaused: s.after.get('storage_paused_matches') ?? 0,
+    storagePaused: peakOf('storage_paused_matches') ?? 0,
     cpuShare: Number.isFinite(cpuDelta) && s.seconds > 0 ? cpuDelta / s.seconds : null,
     memoryShare: rss === undefined || s.vmMemoryBytes === null ? null : rss / s.vmMemoryBytes,
     nonGameRejects: nonGame,
     droppedSockets: s.droppedSockets,
+    startFailures: s.startFailures,
   };
   const failures: string[] = [];
   const over = (v: number | null, limit: number, what: string): void => {
@@ -156,7 +169,18 @@ export function judgeStep(s: StepInput): StepResult {
   if (r.storagePaused > 0) failures.push(`storage paused matches ${r.storagePaused}`);
   if (nonGame > 0) failures.push(`non-game rejects ${nonGame}`);
   if (s.droppedSockets > 0) failures.push(`dropped sockets ${s.droppedSockets}`);
+  if (s.startFailures > 0) failures.push(`matches not started ${s.startFailures}`);
   if (r.actions === 0) failures.push('no actions accepted');
+  if (s.requireServer) {
+    const missing = [
+      ['server latency', r.server.p95],
+      ['event-loop lag', r.eventLoopLagP99Ms],
+      ['oldest unwritten', r.journalOldestUnwrittenS],
+      ['CPU', r.cpuShare],
+      ['memory', r.memoryShare],
+    ].filter(([, v]) => v === null);
+    if (missing.length > 0) failures.push(`not measured: ${missing.map(([w]) => w).join(', ')}`);
+  }
   return { ...r, failures, pass: failures.length === 0 };
 }
 
@@ -177,6 +201,7 @@ export function markdownReport(title: string, steps: readonly StepResult[]): str
     (s) =>
       `| ${s.matches} | ${s.sockets} | ${s.actions} | ${f(s.server.p50)} / ${f(s.server.p95)} / ${f(s.server.p99)} | ` +
       `${f(s.client.p50)} / ${f(s.client.p95)} / ${f(s.client.p99)} | ${f(s.journalWriteP95Ms)} | ` +
+      `${f(s.journalOldestUnwrittenS, 1)} | ` +
       `${f(s.eventLoopLagP99Ms)} | ${f(s.cpuShare === null ? null : s.cpuShare * 100)} | ` +
       `${f(s.memoryShare === null ? null : s.memoryShare * 100)} | ${s.pass ? 'pass' : `fail: ${s.failures.join('; ')}`} |`,
   );
@@ -184,11 +209,13 @@ export function markdownReport(title: string, steps: readonly StepResult[]): str
   return [
     `# ${title}`,
     '',
-    '| Matches | Sockets | Actions | Server p50/p95/p99 ms | Client p50/p95/p99 ms | Journal write p95 ms | Loop lag p99 ms | CPU % | Memory % | Result |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| Matches | Sockets | Actions | Server p50/p95/p99 ms | Client p50/p95/p99 ms | Journal write p95 ms | Oldest unwritten s | Loop lag p99 ms | CPU % | Memory % | Result |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...rows,
     '',
     `Capacity (largest passing step × 0.7): ${cap === null ? 'none' : `${cap} matches`}`,
+    '',
+    'CPU % is process CPU time per wall-clock second (100 = one full core); the 75% rule reads it against one core.',
     '',
   ].join('\n');
 }
