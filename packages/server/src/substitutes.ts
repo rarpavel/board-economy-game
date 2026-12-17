@@ -11,6 +11,7 @@
  * - No active human left → SYS_NO_HUMANS at once; every active human of a room that had ≥2 humans disconnected for
  *   2 min → SYS_NO_HUMANS (D157, D223). A solo match is #68's «Пауза в соло»: no budget, no drop substitute.
  */
+import { metrics } from './metrics.ts';
 import type { MatchState, SeatId } from '@rollisle/engine';
 
 /** D161: a seat without a socket this long gets the substitute. */
@@ -175,7 +176,10 @@ export class SeatPresence {
       return;
     }
     s.idleTurns = t.acted ? 0 : s.idleTurns + 1;
-    if (s.idleTurns >= IDLE_TURNS) s.substituted = 'inactive';
+    if (s.idleTurns >= IDLE_TURNS) {
+      s.substituted = 'inactive';
+      metrics.substitutions.inc('inactive');
+    }
   }
 
   /**
@@ -192,8 +196,10 @@ export class SeatPresence {
           s.substituted === null &&
           s.downSince !== null &&
           now - s.downSince >= SUBSTITUTE_AFTER_MS
-        )
+        ) {
           s.substituted = 'disconnect';
+          metrics.substitutions.inc('disconnect');
+        }
       }
     }
     return [...this.seats.keys()].filter((k) => before.get(k) !== this.key(k));
