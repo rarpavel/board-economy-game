@@ -12,6 +12,7 @@
     "test": "vitest run",
     "spike:reconnect": "node spike/colyseus-reconnect/run.ts",
     "test:db": "vitest run -c vitest.db.config.ts",
+    "test:kill9": "vitest run -c vitest.kill9.config.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node src/db/migrate.ts"
   },

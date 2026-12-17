@@ -20,6 +20,16 @@ import { createGameServer } from './server.ts';
 const HEALTH_CHECK_MS = 5000;
 
 const port = Number(process.env['PORT'] ?? 2567);
+// #65: the kill -9 test runs room time faster; never in production.
+const scale = Number(process.env['ROOM_TIME_SCALE'] ?? '1');
+if (scale !== 1) {
+  if (process.env['NODE_ENV'] === 'production' || !(scale > 0 && scale <= 1)) {
+    throw new Error('ROOM_TIME_SCALE is a test knob: 0 < scale <= 1, not in production');
+  }
+  const t0 = Date.now();
+  MatchRoom.now = () => t0 + Math.floor((Date.now() - t0) / scale);
+  MatchRoom.timeScale = scale;
+}
 const machineId = process.env['FLY_MACHINE_ID'] ?? 'local';
 const databaseUrl = process.env['DATABASE_URL'];
 const hasDatabase = databaseUrl !== undefined && databaseUrl !== '';
