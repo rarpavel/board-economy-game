@@ -494,3 +494,24 @@ dialog::backdrop {
   gap: var(--space-3);
   margin-top: var(--space-4);
 }
+
+/* #89, UX v2 §2: «Менше руху» and «Без анімацій» keep only opacity changes of at most 200 ms, no moving keyframes. */
+:root[data-motion='reduced'] *,
+:root[data-motion='reduced'] *::before,
+:root[data-motion='reduced'] *::after,
+:root[data-motion='none'] *,
+:root[data-motion='none'] *::before,
+:root[data-motion='none'] *::after {
+  transition-property: opacity !important;
+  transition-duration: 0.2s !important;
+  animation: none !important;
+}
+
+.settings-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.settings-group select {
+  min-height: 44px;
+}

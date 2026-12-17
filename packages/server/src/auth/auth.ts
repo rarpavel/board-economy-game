@@ -52,6 +52,15 @@ export interface AuthOptions {
   readonly rateLimit?: boolean;
 }
 
+/**
+ * Browser origins allowed to call the auth routes besides the server's own: WEB_ORIGIN, or outside production with
+ * no WEB_ORIGIN the local dev and e2e pages (Vite on another port of localhost).
+ */
+export function trustedOrigins(webOrigin: string | null, env = process.env['NODE_ENV']): string[] {
+  if (webOrigin !== null) return [webOrigin];
+  return env === 'production' ? [] : ['http://localhost:*', 'http://127.0.0.1:*'];
+}
+
 export function createAuth(options: AuthOptions) {
   const database =
     options.db === null
@@ -64,7 +73,7 @@ export function createAuth(options: AuthOptions) {
     secret: options.secret,
     basePath: AUTH_BASE_PATH,
     ...(options.baseURL ? { baseURL: options.baseURL } : {}),
-    trustedOrigins: options.webOrigin === null ? [] : [options.webOrigin],
+    trustedOrigins: trustedOrigins(options.webOrigin),
     database,
     user: {
       modelName: 'users',

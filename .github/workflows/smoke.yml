@@ -1,10 +1,10 @@
 name: Smoke
 
 # #57: two people (Playwright) and two bots play a 15-minute match to the results. Too slow for every PR
-# (the match clock runs no faster than real time), so it runs nightly on main and on demand.
+# (the match clock runs no faster than real time), so it runs weekly on main (Actions minutes) and on demand.
 on:
   schedule:
-    - cron: '30 2 * * *'
+    - cron: '30 2 * * 1'
   workflow_dispatch:
 
 permissions:

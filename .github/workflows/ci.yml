@@ -1,15 +1,66 @@
 name: CI
+# Actions minutes are limited, so a pull request runs only what its files can break (job `changes`), and the slow
+# suites (Playwright e2e, kill -9 with two browser tabs, the playtest images when deploy files are untouched) run
+# nightly on main. `gh workflow run ci.yml --ref <branch>` runs everything on a branch; its checks land on the
+# branch head, where auto-merge.yml sees them. Documentation-only pull requests start no CI at all.
 on:
   pull_request:
-  push:
-    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
 jobs:
+  changes:
+    # Which job groups this pull request needs; nightly and manual runs need all of them.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      all: ${{ steps.files.outputs.all }}
+      code: ${{ steps.files.outputs.code }}
+      server: ${{ steps.files.outputs.server }}
+      engine: ${{ steps.files.outputs.engine }}
+      deploy: ${{ steps.files.outputs.deploy }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [ -z "$PR" ]; then
+            for k in all code server engine deploy; do echo "$k=true" >> "$GITHUB_OUTPUT"; done
+            exit 0
+          fi
+          files=$(mktemp)
+          for page in $(seq 1 30); do
+            batch=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100&page=$page" --jq '.[].filename')
+            [ -n "$batch" ] || break
+            printf '%s\n' "$batch" >> "$files"
+          done
+          echo "Changed files:"; cat "$files"
+          has() { grep -qE "$1" "$files" && echo true || echo false; }
+          shared='^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.nvmrc|tsconfig[^/]*\.json|\.github/workflows/ci\.yml)$'
+          {
+            echo "all=false"
+            echo "code=true"
+            echo "server=$(has "^packages/(engine|protocol|bots|skins|server)/|$shared")"
+            echo "engine=$(has "^packages/engine/|^tools/|^golden/|$shared")"
+            echo "deploy=$(has "^deploy/|^packages/server/(src/main\.ts|package\.json)$|$shared")"
+          } >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
   check:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -24,8 +75,12 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      # D190 / #79: client JS, CSS, fonts + skin first frame ≤ 5 MB.
+      - run: pnpm --filter @rollisle/client budget
   db:
     # Match persistence (#62): migrations and repository tests against a real Postgres.
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -57,8 +112,16 @@ jobs:
       - run: test -z "$(git status --porcelain -- packages/server/migrations)"
       - run: pnpm --filter @rollisle/server db:migrate
       - run: pnpm --filter @rollisle/server test:db
+      # Stage B gate (#65) without browsers: the real server is killed mid-auction, mid-debt and mid-trade, then
+      # restores. The browser half (two tabs across a restart) is in `recovery`.
+      - run: pnpm --filter @rollisle/server test:kill9
+        env:
+          BETTER_AUTH_SECRET: ci-only-not-a-secret-0123456789abcdef
   recovery:
-    # Stage B gate (#65, D81): the real server is killed with SIGKILL mid-auction, mid-debt and mid-trade, then restores.
+    # Stage B gate (#65, D81): the real server is killed with SIGKILL mid-auction, mid-debt and mid-trade, then restores;
+    # the grey client keeps playing in two tabs across it. Nightly and on demand (the server half also runs in `db`).
+    needs: changes
+    if: needs.changes.outputs.all == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -95,7 +158,9 @@ jobs:
         env:
           CI: 'true'
   e2e:
-    # Client end to end (#46): Playwright drives the grey client against a real game server.
+    # Client end to end (#46): Playwright drives the grey client against a real game server. Nightly and on demand.
+    needs: changes
+    if: needs.changes.outputs.all == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -122,6 +187,8 @@ jobs:
         run: find packages/client/test-results -name error-context.md -exec sed -n '/# Page snapshot/,/# Test source/p' {} +
   playtest-images:
     # Playtest deploy (#58): both images build, start behind Caddy, and an update waits for an open game.
+    needs: changes
+    if: needs.changes.outputs.all == 'true' || needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -136,17 +203,22 @@ jobs:
           done
       - run: |
           mkdir -p "$APP_DIR" "$STATE_DIR"
-          cp deploy/playtest/compose.yml "$APP_DIR/"
-          echo 'SITE_ADDRESS=http://localhost' > "$APP_DIR/env"
+          # The runner may already listen on 80 or 443: publish the site on high ports and serve any host on :80.
+          sed -e "s/'80:80'/'8080:80'/" -e "s/'443:443'/'8443:443'/" deploy/playtest/compose.yml > "$APP_DIR/compose.yml"
+          grep -q "'8080:80'" "$APP_DIR/compose.yml"
+          echo 'SITE_ADDRESS=:80' > "$APP_DIR/env"
           node deploy/playtest/smoke.ts ci
         env:
           APP_DIR: ${{ runner.temp }}/app
           STATE_DIR: ${{ runner.temp }}/state
+          SMOKE_HOST: localhost:8080
       - if: failure()
         run: docker ps -a; docker logs rollisle-server-1; docker logs rollisle-web-1
   golden:
     # Golden replays (tools/README.md): the committed subset is reproducible from the exporter, and the
     # full corpus (>= 1000 matches) is generated, replayed from journals alone and checked for coverage.
+    needs: changes
+    if: needs.changes.outputs.all == 'true' || needs.changes.outputs.engine == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -173,3 +245,25 @@ jobs:
       - run: pnpm --filter @rollisle/engine conformance:full
         env:
           GOLDEN_DIR: ${{ runner.temp }}/golden-full
+  nightly-report:
+    # A red nightly run opens (or comments on) one issue labelled `ci-nightly`, since nobody watches scheduled runs.
+    needs: [check, db, recovery, e2e, playtest-images, golden]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          body="Nightly CI failed on main: $RUN"
+          issue=$(gh api "repos/$REPO/issues?labels=ci-nightly&state=open&per_page=1" --jq '.[0].number // empty')
+          if [ -n "$issue" ]; then
+            gh api "repos/$REPO/issues/$issue/comments" -f body="$body" > /dev/null
+          else
+            gh api "repos/$REPO/issues" -f title='Nightly CI is red' -f body="$body" -f 'labels[]=ci-nightly' > /dev/null
+          fi

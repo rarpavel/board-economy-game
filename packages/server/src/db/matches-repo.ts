@@ -466,6 +466,21 @@ export async function finishMatch(
         .set({ turnsTotal: t.total, turnsSubstituted: t.substituted })
         .where(and(eq(matchSeats.matchId, matchId), eq(matchSeats.seat, t.seat)));
     }
+    if (status === 'finished') {
+      // D118, D132: a finished match makes its players no longer new (#69).
+      await tx
+        .update(users)
+        .set({ finishedMatches: sql`${users.finishedMatches} + 1` })
+        .where(
+          inArray(
+            users.id,
+            tx
+              .select({ id: sql<string>`${matchSeats.userId}` })
+              .from(matchSeats)
+              .where(eq(matchSeats.matchId, matchId)),
+          ),
+        );
+    }
     return true;
   });
 }

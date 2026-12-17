@@ -8,6 +8,7 @@ import type { Application } from 'pixi.js';
 import type { ClientIntent, WireEvent } from '@rollisle/protocol';
 import { BoardCanvas } from '../board/BoardCanvas.tsx';
 import { BoardView } from '../board/boardView.ts';
+import { DEV_SKIN_URL, loadSkin } from '../skin/loadSkin.ts';
 import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from '../board/model.ts';
 import type { PlayedEvent } from '../events/eventQueue.ts';
 import { formatAmount } from '../i18n/i18n.ts';
@@ -25,6 +26,8 @@ import { cardOptionLabel, noticeText, rejectionText } from '../match/toasts.ts';
 import type { RoomSession } from '../net/session.ts';
 import { MotionQueue } from '../motion/queue.ts';
 import { cameraCue } from '../motion/cues.ts';
+import { useMotionSettings } from '../motion/settings.ts';
+import { MotionSettings } from '../settings/MotionSettings.tsx';
 import { OTHERS_FACTOR } from '../motion/timing.ts';
 
 /** Feed of `events` messages from the room connection. */
@@ -77,7 +80,35 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
   );
   useEffect(() => () => view?.destroy(), [view]);
 
+  // #79: the diorama layer from a verified skin pack (dev server only until a signed release pack exists).
+  useEffect(() => {
+    const publicKey = __SKIN_DEV_KEY__;
+    if (view === null || publicKey === null) return;
+    let cancelled = false;
+    let unload: (() => void) | null = null;
+    void loadSkin({ baseUrl: DEV_SKIN_URL, publicKey, allowDraft: import.meta.env.DEV })
+      .then(async (skin) => {
+        if (skin === null) return;
+        unload = skin.unload;
+        if (cancelled) {
+          skin.unload();
+          return;
+        }
+        view.attachSkin(skin.manifest, skin.texture);
+        await skin.rest;
+        if (!cancelled) view.attachSkin(skin.manifest, skin.texture);
+      })
+      .catch((e: unknown) => console.error('skin failed to load', e));
+    return () => {
+      cancelled = true;
+      unload?.();
+    };
+  }, [view]);
+
   const queue = useRef<MotionQueue | null>(null);
+  const motion = useMotionSettings();
+  const motionRef = useRef(motion);
+  motionRef.current = motion;
   /** Test hook: `data-motion` says whether the board is playing (set without a React render). */
   const debug = useRef<HTMLParagraphElement>(null);
   /** Seat whose turn the queue is playing: others' turns play ×0.7 (#88 decision 6). */
@@ -115,11 +146,16 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
           e.payload.dice,
           text.current.t(a === b ? 'ui.dice.double' : 'ui.dice.sum', sum),
           durationMs,
+          q.currentMode === 'reduced',
         );
       } else if (e.type === 'MOVED') {
         const player = playerOfSeat(e.payload.seat);
         positions.current.set(player, e.payload.to);
         view.hop(player, e.payload.from, e.payload.to, durationMs);
+      } else if (e.type === 'UPGRADE_BUILT' || e.type === 'UPGRADE_SOLD') {
+        const to = e.payload.level as 0 | 1 | 2 | 3;
+        const from = Math.min(3, Math.max(0, to + (e.type === 'UPGRADE_BUILT' ? -1 : 1)));
+        view.changeLevel(e.payload.cell, from as 0 | 1 | 2 | 3, to, durationMs);
       } else if (e.type === 'JAILED') {
         positions.current.set(playerOfSeat(e.payload.seat), jailCell(config));
         view.placeTokens(positions.current);
@@ -175,12 +211,14 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
         },
       },
       {
+        mode: motionRef.current.mode,
         factor: () =>
           turnSeat.current !== null && turnSeat.current !== seatRef.current ? OTHERS_FACTOR : 1,
         frame: (dt) => view.frame(dt),
       },
     );
     queue.current = q;
+    view.setMotion(motionRef.current.mode, motionRef.current.economy);
     jump();
     const unsubscribe = feed((seq, events) => q.push(seq, events));
     // Tap on the board (not a control) or Esc fast-forwards to the final state (#88 decision 5).
@@ -204,6 +242,12 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
       app.ticker?.stop();
     };
   }, [board, feed]);
+
+  // #89: a new mode applies from the next event; the camera and the frame cap follow at once.
+  useEffect(() => {
+    queue.current?.setMode(motion.mode);
+    board?.view.setMotion(motion.mode, motion.economy);
+  }, [board, motion.mode, motion.economy]);
 
   // A welcome comes with a full state (join, rejoin, server restore): queued events of before are stale.
   useEffect(() => {
@@ -321,6 +365,7 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
           you={session.welcome?.seat ?? null}
           onLeave={onLeave}
           wake={wakeMotion}
+          mode={motion.mode}
         />
       )}
       <BoardCanvas onReady={onReady} onTap={() => queue.current?.skip()} />
@@ -329,6 +374,7 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
       <ActionBar session={session} send={send} />
       <TradePanel session={session} send={send} />
       <ManagePanel session={session} send={send} onLeave={onLeave} />
+      <MotionSettings />
       <p className="toast" role="status" data-testid="toast">
         {toast}
       </p>

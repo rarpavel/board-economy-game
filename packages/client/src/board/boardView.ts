@@ -4,12 +4,14 @@
  * queue (#50), which never holds the server back (Z23). Token hops are motion timelines (#88); the ticker that steps
  * them belongs to the motion queue, which runs it only while something plays.
  */
-import { Container, Graphics, Text, type Application } from 'pixi.js';
+import { Container, Graphics, Text, type Application, type Texture } from 'pixi.js';
+import type { SkinManifest } from '@rollisle/skins';
 import { Camera } from '../motion/camera.ts';
 import { clearDice, hideDice, rollDice, type DiceRoll } from '../motion/dice.ts';
 import { dropMotionOf, hopAlong, stopMotionOf, type Playing } from '../motion/hop.ts';
-import { ZOOM } from '../motion/timing.ts';
+import { ECONOMY_FPS, ZOOM, type MotionMode } from '../motion/timing.ts';
 import { colorNumber } from '../design/tokens.ts';
+import { DioramaLayer } from './diorama.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { boardGeometry, forwardPath, type BoardGeometry, type Point } from './path.ts';
@@ -47,6 +49,9 @@ export class BoardView {
   readonly camera: Camera;
   /** Where each token stands or lands. */
   private readonly spots = new Map<number, Point>();
+  /** Skin-driven buildings over the grey marks (#79); null while no verified pack is loaded. */
+  private diorama: DioramaLayer | null = null;
+  private levels: readonly (0 | 1 | 2 | 3)[] = [];
 
   constructor(app: Application, config: Config) {
     this.app = app;
@@ -105,9 +110,11 @@ export class BoardView {
 
   /** One frame of the camera; true while it still moves. */
   frame(dtMs: number): boolean {
+    this.diorama?.step(dtMs);
     const moving = this.camera.step(dtMs);
     this.applyCamera();
-    return moving;
+    // A growing or shrinking building keeps the motion queue awake, like the camera.
+    return moving || this.diorama?.busy === true;
   }
 
   /** Camera on a token's cell, zoomed in, while the dice roll. */
@@ -120,6 +127,12 @@ export class BoardView {
   followToken(player: number): void {
     const g = this.tokens.get(player);
     if (g !== undefined) this.camera.track(() => ({ x: g.x, y: g.y }), ZOOM);
+  }
+
+  /** Animation mode (#89) and economy (D32: 30 fps). */
+  setMotion(mode: MotionMode, economy: boolean): void {
+    this.camera.setMode(mode);
+    this.app.ticker.maxFPS = economy ? ECONOMY_FPS : 0;
   }
 
   /** Camera back to the whole board. */
@@ -135,10 +148,10 @@ export class BoardView {
   }
 
   /** Dice of a roll in the screen layer: tumble in `durationMs`, then the sum `label`. */
-  roll(faces: readonly [number, number], label: string, durationMs: number): void {
+  roll(faces: readonly [number, number], label: string, durationMs: number, calm = false): void {
     faces.forEach((v, k) => this.drawDie(this.dice.dice[k] as Graphics, v));
     this.sumText.text = label;
-    rollDice(this.dice, durationMs);
+    rollDice(this.dice, durationMs, calm);
     this.redraw();
   }
 
@@ -175,7 +188,29 @@ export class BoardView {
   /** Owners, levels and mortgages of `state`, at once (public state comes from the server, not the queue). */
   render(state: State): void {
     this.marks.clear();
-    for (const c of boardModel(state, this.config)) this.drawMarks(c);
+    const cells = boardModel(state, this.config);
+    for (const c of cells) this.drawMarks(c);
+    this.levels = cells.map((c) => c.level);
+    this.diorama?.setLevels(this.levels);
+    this.redraw();
+  }
+
+  /** Shows the buildings of a verified skin pack (#79) in the world layer, over the same board model. */
+  attachSkin(skin: SkinManifest, texture: (id: string) => Texture | undefined): void {
+    // Textures belong to the loaded pack, not to the layer: destroy the sprites only.
+    this.diorama?.world.destroy({ children: true });
+    this.diorama = new DioramaLayer(this.config, skin, (i) => this.cellCenter(i), texture);
+    this.world.addChildAt(this.diorama.world, this.world.getChildIndex(this.tokenLayer));
+    this.diorama.setLevels(this.levels);
+    this.redraw();
+  }
+
+  /**
+   * UPGRADE_BUILT / UPGRADE_SOLD from the event queue: the building changes `from` → `to` over `durationMs`. The
+   * motion queue keeps ticking while `frame()` reports it busy.
+   */
+  changeLevel(cell: number, from: 0 | 1 | 2 | 3, to: 0 | 1 | 2 | 3, durationMs: number): void {
+    this.diorama?.change(cell, from, to, durationMs);
     this.redraw();
   }
 

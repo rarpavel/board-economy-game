@@ -27,6 +27,7 @@ export function baseDurationMs(e: GameEvent): number {
     case 'PROPERTY_BOUGHT':
       return t.buy;
     case 'UPGRADE_BUILT':
+    case 'UPGRADE_SOLD':
       return t.build;
     case 'MONEY':
       return e.payload.from !== null && e.payload.to !== null ? t.rent : 0;
@@ -72,15 +73,19 @@ export class EventQueue {
   private lastSeq = -1;
   /** Time factor per event (others' turns play ×0.7, #88); 1 when not given. */
   private readonly factor: (e: GameEvent) => number;
+  /** Duration of an event in the current mode (the motion table of #89); without it, the base table × mode factor. */
+  private readonly durationOf: ((e: GameEvent) => number) | null;
 
   constructor(
     listener: QueueListener,
     mode: MotionMode = 'normal',
     factor: (e: GameEvent) => number = () => 1,
+    durationOf: ((e: GameEvent) => number) | null = null,
   ) {
     this.listener = listener;
     this.mode = mode;
     this.factor = factor;
+    this.durationOf = durationOf;
   }
 
   setMode(mode: MotionMode): void {
@@ -149,9 +154,11 @@ export class EventQueue {
       const item = this.items.shift() as Item;
       const speed = this.turnsBehind() > FAST_FORWARD_TURNS ? 2 : 1;
       const modeFactor = this.mode === 'off' ? 0 : this.mode === 'fast' ? FAST : 1;
-      const durationMs = Math.round(
-        (baseDurationMs(item.event) * modeFactor * this.factor(item.event)) / speed,
-      );
+      const base =
+        this.durationOf === null
+          ? baseDurationMs(item.event) * modeFactor
+          : this.durationOf(item.event);
+      const durationMs = Math.round((base * this.factor(item.event)) / speed);
       this.idle = false;
       this.busyUntil = Math.max(this.busyUntil, nowMs) + durationMs;
       this.listener.onPlay({ seq: item.seq, event: item.event, durationMs });
