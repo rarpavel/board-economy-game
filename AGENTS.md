@@ -28,6 +28,7 @@ Dependency direction: engine ← protocol ← {bots, server, client}; skins ← 
 - Do not modify committed tests or golden replays unless the task explicitly requires it.
 - If the task cannot be done as specified, stop and explain why. Never fake success (skipped tests, stubs, exit 0).
 - Every step of the MVP plan ends in a playable build; keep main playable.
+- Merging: when CI is green and the reviewer subagent is done, mark the PR ready and add the `auto-merge` label, unless the issue is labelled ask-first or the PR touches ask-first areas (protocol, DB schema/migrations, dependencies, .github/, .claude/, golden replays). `.github/workflows/auto-merge.yml` then squash-merges it once every check, including "AI review", is green; it labels ask-first PRs `needs-human-merge` and leaves them to the human. Never merge yourself (`gh pr merge`, `--admin`) and never remove `needs-human-merge`.
 
 ## Principles
 - MUST: engine has no RNG, clock or timers. Dice, shuffles, turn order, role offers and timeouts arrive as system actions from the room and are journaled (spec §16, D12, D108). Replaying the journal reproduces the match without a seed.

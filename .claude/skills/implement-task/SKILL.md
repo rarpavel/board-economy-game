@@ -14,3 +14,4 @@ Task: $ARGUMENTS
 7. Run the reviewer subagent; for auth, payments, user data, room protocol or CI also run /security-review. Fix findings.
 8. Open a draft PR with .github/pull_request_template.md: issue link, what changed, how verified (commands + output).
 9. At most 2 CI fix rounds; if still red, stop and report.
+10. When CI is green: `gh pr ready`, then `gh pr edit --add-label auto-merge` unless the issue is ask-first or the PR touches ask-first areas (see AGENTS.md, Merging). Do not merge yourself.
