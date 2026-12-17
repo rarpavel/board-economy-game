@@ -20,6 +20,8 @@ import {
   JoinOptions,
   KICKED_CLOSE_CODE,
   MAX_FRAME_BYTES,
+  MAX_ROOM_SEATS,
+  MIN_ROOM_SEATS,
   MOVED_CLOSE_CODE,
   MAX_SPECTATORS,
   PROTOCOL_VERSION,
@@ -122,6 +124,17 @@ function parseJoin(options: unknown): JoinRequest {
   }
   throw new ServerError(400, 'invalid join options');
 }
+
+/** Room settings as the start write stores them (#63): seat count and the host settings the setup was made from. */
+const StoredSettings = z.object({
+  seats: z.int().min(MIN_ROOM_SEATS).max(MAX_ROOM_SEATS),
+  limitMin: z.int().optional(),
+  stepSec: z.int().optional(),
+  reserveSec: z.int().optional(),
+  calmPace: z.boolean().optional(),
+  learningPace: z.boolean().optional(),
+  noTimers: z.boolean().optional(),
+});
 
 /** JSON size of a decoded message; anything JSON cannot hold (BigInt from msgpack int64) counts as too large. */
 function jsonBytes(raw: unknown): number {
@@ -746,10 +759,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private restoreMatch(rec: Recovery): void {
     const persistence = MatchRoom.persistence;
     if (persistence === null) throw new Error('restore without storage');
-    // Host settings as stored at creation (#62); the protocol version they came with does not matter any more.
-    const settings = CreateMatchOptions.partial({ protocolVersion: true }).parse(
-      rec.match.settings,
-    );
+    // The effective room settings stored at the start (#63, #68); the protocol version they came with does not matter.
+    const settings = StoredSettings.parse(rec.match.settings);
     this.roomId = rec.match.id;
     this.maxClients = settings.seats * 2 + MAX_SPECTATORS;
     this.setup = matchSetup(settings.seats, settings);
@@ -769,7 +780,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const snap = room.success
       ? room.data
       : RoomSnapshot.parse({ v: ROOM_SNAPSHOT_VERSION, clockMs: 0 });
-    this.timers = RoomTimers.restore(this.setup.settings, MatchRoom.now(), snap);
+    this.timers = RoomTimers.restore(this.setup.settings, MatchRoom.now(), snap, this.setup.timing);
     const table = this.lobby.startedTable;
     if (table === null) throw new Error('restored lobby has no table');
     const botSeatList = botSeats(table.participants);

@@ -67,7 +67,7 @@ export class Lobby {
       if (m[1] === 'bot') return { kind: 'bot', index: n };
       const tokenHash = tokenHashBySeat.get(seat);
       if (tokenHash === undefined) throw new Error(`no seat token for seat ${seat}`);
-      lobby.members.push({ slot: n, tokenHash, connected: false });
+      lobby.members.push({ slot: n, tokenHash, connected: false, finishedMatches: null });
       return { kind: 'human', slot: n };
     });
     lobby.members.sort((a, b) => a.slot - b.slot);
