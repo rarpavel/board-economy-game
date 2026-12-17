@@ -1,0 +1,148 @@
+/**
+ * Guest identity (spec #69; spec v9 §12 «Акаунт» D31, «Кімната» D86, D87; §16 «Акаунти й клієнти» D88, D90; ADR
+ * 0001). Better Auth runs in the game server's process with only the `anonymous` plugin (a guest at once) and the
+ * `bearer` plugin (the web client is cross-site and the apps have no cookies, so the session token travels in the
+ * Authorization header). Email, password and social sign-in stay off until #109; account linking keeps Better
+ * Auth's safe default (no implicit linking by email).
+ */
+import { betterAuth } from 'better-auth';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { memoryAdapter } from 'better-auth/adapters/memory';
+import { anonymous, bearer } from 'better-auth/plugins';
+import type { Db } from '../db/client.ts';
+import { accounts, sessions, users, verifications } from '../db/auth-schema.ts';
+import { generateNick, nickLocale } from './nick.ts';
+
+/** Where Better Auth's routes live on the game server's HTTP port. */
+export const AUTH_BASE_PATH = '/api/auth';
+
+/** D88: guests created per IP per hour (the daily cap and shared counters come with #70). */
+export const GUEST_SIGNUPS_PER_HOUR = 5;
+
+/**
+ * A guest has no other way back than this device's token (D87), so the session lives long and renews itself each
+ * day it is used.
+ */
+const SESSION_EXPIRES_SEC = 180 * 24 * 60 * 60;
+const SESSION_UPDATE_AGE_SEC = 24 * 60 * 60;
+
+/**
+ * The only routes a client may call. Better Auth turns on more by default (update-user would let a guest set an
+ * unfiltered display name, delete-anonymous-user would leave its seats pointing at nobody); nick editing is #94,
+ * deleting an account and linking are #109.
+ */
+export const OPEN_AUTH_PATHS: ReadonlySet<string> = new Set([
+  '/sign-in/anonymous',
+  '/get-session',
+  '/sign-out',
+  '/ok',
+]);
+
+export interface AuthOptions {
+  /** BETTER_AUTH_SECRET: signs session tokens. */
+  readonly secret: string;
+  /** Postgres (#62); null = in memory (local play and the playtest build without a database). */
+  readonly db: Db | null;
+  /** WEB_ORIGIN: the only browser origin trusted for auth requests; null = none besides the server itself. */
+  readonly webOrigin: string | null;
+  /** Public URL of the server (BETTER_AUTH_URL); null = taken from each request. */
+  readonly baseURL?: string | null;
+  /** Per-IP limits on (tests turn them off). Default true. */
+  readonly rateLimit?: boolean;
+}
+
+export function createAuth(options: AuthOptions) {
+  const database =
+    options.db === null
+      ? memoryAdapter({ users: [], sessions: [], accounts: [], verifications: [] })
+      : drizzleAdapter(options.db, {
+          provider: 'pg',
+          schema: { users, sessions, accounts, verifications },
+        });
+  return betterAuth({
+    secret: options.secret,
+    basePath: AUTH_BASE_PATH,
+    ...(options.baseURL ? { baseURL: options.baseURL } : {}),
+    trustedOrigins: options.webOrigin === null ? [] : [options.webOrigin],
+    database,
+    user: {
+      modelName: 'users',
+      additionalFields: {
+        nick: { type: 'string', required: true, input: false },
+        finishedMatches: {
+          type: 'number',
+          required: true,
+          input: false,
+          defaultValue: 0,
+        },
+      },
+    },
+    session: {
+      modelName: 'sessions',
+      expiresIn: SESSION_EXPIRES_SEC,
+      updateAge: SESSION_UPDATE_AGE_SEC,
+    },
+    account: { modelName: 'accounts' },
+    verification: { modelName: 'verifications' },
+    rateLimit: {
+      enabled: options.rateLimit ?? true,
+      customRules: {
+        // Keyed by the address the proxy forwards (Caddy, Fly). Without one every guest would share a single
+        // bucket, so the limit waits for #70's trusted client IP instead.
+        '/sign-in/anonymous': (request) =>
+          request.headers.get('x-forwarded-for') === null
+            ? false
+            : { window: 60 * 60, max: GUEST_SIGNUPS_PER_HOUR },
+      },
+    },
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (!OPEN_AUTH_PATHS.has(ctx.path)) throw new APIError('NOT_FOUND');
+      }),
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          // The nick is drawn once with the name: a guest's display name is its nick (D31).
+          before: async (user) => {
+            const nick = typeof user['nick'] === 'string' ? user['nick'] : user.name;
+            return { data: { ...user, nick } };
+          },
+        },
+      },
+    },
+    telemetry: { enabled: false },
+    plugins: [
+      anonymous({
+        disableDeleteAnonymousUser: true,
+        generateName: (ctx) =>
+          generateNick(nickLocale(ctx.request?.headers.get('accept-language'))),
+      }),
+      bearer(),
+    ],
+  });
+}
+
+export type GameAuth = ReturnType<typeof createAuth>;
+
+/** The signed-in user of a bearer token, or null when the token is missing, forged or expired. */
+export async function userOfToken(
+  auth: GameAuth,
+  token: string | null | undefined,
+): Promise<{
+  readonly id: string;
+  readonly nick: string;
+  readonly finishedMatches: number;
+} | null> {
+  if (token === null || token === undefined || token === '') return null;
+  const session = await auth.api.getSession({
+    headers: new Headers({ authorization: `Bearer ${token}` }),
+  });
+  if (session === null) return null;
+  return {
+    id: session.user.id,
+    nick: session.user.nick,
+    finishedMatches: session.user.finishedMatches,
+  };
+}
