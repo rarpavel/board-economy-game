@@ -1,0 +1,84 @@
+/**
+ * Client view of one room, built only from parsed server messages (ADR 0003, ADR 0006). Pure: no sockets, no clock,
+ * so every transition is unit-tested.
+ */
+import type { ServerMessage } from '@rollisle/protocol';
+
+type Msg<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
+
+export interface RoomSession {
+  readonly matchId: string;
+  /** Lobby slot from `joined`, or from the stored seat on rejoin. */
+  readonly slot: number | null;
+  readonly lobby: Msg<'lobby'> | null;
+  readonly welcome: Msg<'welcome'> | null;
+  readonly state: Msg<'state'>['state'] | null;
+  readonly timers: Msg<'timers'> | null;
+  readonly lastRejection: Msg<'rejected'> | null;
+}
+
+export function emptySession(matchId: string): RoomSession {
+  return {
+    matchId,
+    slot: null,
+    lobby: null,
+    welcome: null,
+    state: null,
+    timers: null,
+    lastRejection: null,
+  };
+}
+
+/** Applies one server message. Messages of another match are ignored. */
+export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
+  switch (msg.type) {
+    case 'joined':
+      return msg.matchId === s.matchId ? { ...s, slot: msg.slot } : s;
+    case 'lobby':
+      return { ...s, slot: msg.you, lobby: msg };
+    case 'welcome':
+      return msg.matchId === s.matchId ? { ...s, welcome: msg, lobby: null } : s;
+    case 'state':
+      // A state can only be older than the one held after a restore; the room always sends the newest.
+      return { ...s, state: msg.state };
+    case 'timers':
+      return s.timers !== null && msg.seq < s.timers.seq ? s : { ...s, timers: msg };
+    case 'rejected':
+      return { ...s, lastRejection: msg };
+    case 'events':
+    case 'accepted':
+      // Events feed the animation queue (#50); acceptance matters to the action sender (#51+).
+      return s;
+  }
+}
+
+export type SessionPhase = 'connecting' | 'lobby' | 'match';
+
+export function phaseOf(s: RoomSession): SessionPhase {
+  if (s.welcome !== null) return 'match';
+  if (s.lobby !== null) return 'lobby';
+  return 'connecting';
+}
+
+/** One row of the waiting room: a member's slot, or a free seat a bot will take (spec §12). */
+export interface SeatRow {
+  readonly index: number;
+  readonly member: { readonly slot: number; readonly connected: boolean } | null;
+  readonly isHost: boolean;
+  readonly isYou: boolean;
+}
+
+export function seatRows(lobby: Msg<'lobby'>): SeatRow[] {
+  const members = [...lobby.members].sort((a, b) => a.slot - b.slot);
+  const rows: SeatRow[] = [];
+  for (let i = 0; i < lobby.seats; i++) {
+    const member = members[i] ?? null;
+    rows.push({
+      index: i,
+      member,
+      isHost: member !== null && member.slot === lobby.host,
+      isYou: member !== null && member.slot === lobby.you,
+    });
+  }
+  return rows;
+}
