@@ -4,6 +4,7 @@ import {
   boardModel,
   cellColorToken,
   jailCell,
+  moves,
   tokenPositions,
   type Config,
   type State,
@@ -51,6 +52,13 @@ describe('board model (public state only)', () => {
     expect(cells[0]).toMatchObject({ corner: true, colorToken: null });
     expect(cells[5]?.colorToken).toBe('infra');
     expect(cells[1]?.colorToken).toBe('group-a');
+  });
+
+  it('lists tokens that moved', () => {
+    const { state } = fixture();
+    const next = { ...state, seats: [seat(0, 9), seat(1, 1), seat(2, 7, 'bankrupt')] } as State;
+    expect(moves(null, next)).toEqual([]);
+    expect(moves(state, next)).toEqual([{ player: 1, from: 1, to: 9 }]);
   });
 
   it('token positions of active players; the jail cell', () => {
