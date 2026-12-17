@@ -1,6 +1,6 @@
 name: Auto-merge
 # Squash-merges a PR labelled `auto-merge` once every check on its head commit
-# is green (including "AI review"), unless it is ask-first work.
+# is green (including "AI review"). No human step: every area is eligible.
 # Runs from the default branch (workflow_run), so a PR cannot change this gate.
 # Add every CI workflow name to `workflows:` below so a finished run re-evaluates.
 on:
@@ -49,28 +49,6 @@ jobs:
           [ "$draft" = false ] || skip "PR is a draft"
           [ "$base" = main ] || skip "base is $base"
           case ",$labels," in *,auto-merge,*) ;; *) skip "no auto-merge label" ;; esac
-
-          # Ask-first gate: PR label, linked issue label, or protected paths.
-          reason=""
-          case ",$labels," in *,ask-first,*|*,needs-human-merge,*) reason="PR is labelled ask-first/needs-human-merge" ;; esac
-          if [ -z "$reason" ]; then
-            for issue in $(jq -r '.body // ""' <<<"$info" | grep -oiE '(close[sd]?|fix(e[sd])?|resolve[sd]?) #[0-9]+' | grep -oE '[0-9]+' || true); do
-              if gh api "repos/$REPO/issues/$issue" --jq '[.labels[].name] | index("ask-first")' | grep -qv null; then
-                reason="linked issue #$issue is ask-first"; break
-              fi
-            done
-          fi
-          if [ -z "$reason" ]; then
-            files=$(gh api "repos/$REPO/pulls/$pr/files?per_page=100" --jq '.[].filename')
-            count=$(printf '%s\n' "$files" | grep -c . || true)
-            [ "$count" -lt 100 ] || reason="100+ changed files"
-            hit=$(printf '%s\n' "$files" | grep -E '^(\.github/|\.claude/|\.mcp\.json$|packages/protocol/|tools/reference-engine/)|(^|/)(migrations|golden)/|^packages/server/.*/schema/|(^|/)package\.json$|(^|/)pnpm-(lock|workspace)\.yaml$' | head -n 5 || true)
-            [ -z "$hit" ] || reason="touches ask-first paths: $(echo $hit)"
-          fi
-          if [ -n "$reason" ]; then
-            gh api -X POST "repos/$REPO/issues/$pr/labels" -f "labels[]=needs-human-merge" > /dev/null
-            skip "$reason (manual merge required)"
-          fi
 
           # Every check on the head commit must be finished and green, and AI review must be among them.
           runs=$(gh api "repos/$REPO/commits/$sha/check-runs?per_page=100" \

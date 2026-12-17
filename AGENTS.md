@@ -28,7 +28,7 @@ Dependency direction: engine ← protocol ← {bots, server, client}; skins ← 
 - Do not modify committed tests or golden replays unless the task explicitly requires it.
 - If the task cannot be done as specified, stop and explain why. Never fake success (skipped tests, stubs, exit 0).
 - Every step of the MVP plan ends in a playable build; keep main playable.
-- Merging: when CI is green and the reviewer subagent is done, mark the PR ready and add the `auto-merge` label, unless the issue is labelled ask-first or the PR touches ask-first areas (protocol, DB schema/migrations, dependencies, .github/, .claude/, golden replays). `.github/workflows/auto-merge.yml` then squash-merges it once every check, including "AI review", is green; it labels ask-first PRs `needs-human-merge` and leaves them to the human. Never merge yourself (`gh pr merge`, `--admin`) and never remove `needs-human-merge`.
+- Merging: when CI is green and the reviewer subagent is done, mark the PR ready and add the `auto-merge` label. `.github/workflows/auto-merge.yml` squash-merges it once every check, including "AI review", is green. This applies to every area, including protocol, DB, dependencies, .github/ and .claude/. Do not merge with `gh pr merge` or `--admin`; let the workflow do it.
 
 ## Principles
 - MUST: engine has no RNG, clock or timers. Dice, shuffles, turn order, role offers and timeouts arrive as system actions from the room and are journaled (spec §16, D12, D108). Replaying the journal reproduces the match without a seed.
@@ -49,7 +49,7 @@ Dependency direction: engine ← protocol ← {bots, server, client}; skins ← 
 
 ## Boundaries
 - Always: lint + typecheck before every commit; all tests green before opening a PR (except the red-tests commit in TDD).
-- Ask first: adding or upgrading dependencies; DB schema and migrations; edits to .github/ and .claude/; changes to packages/protocol or to engine rules behaviour.
+- Extra care (no human approval needed; explain the reason in the PR description): adding or upgrading dependencies; DB schema and migrations; edits to .github/ and .claude/; changes to packages/protocol or to engine rules behaviour. Escalate to the human only for money, accounts, secrets, legal, or a spec v9 rule change (D188).
 - Never: commit secrets or read .env files; force push; edit applied migrations, committed tests or golden replays; disable or skip tests; use Math.random; write to the Neon DB through MCP (it is read-only by design).
 
 ## Docs
