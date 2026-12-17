@@ -169,21 +169,25 @@ function runMatch(seed: number): boolean {
 }
 
 describe('engine invariants (engine-draft v9 §6)', () => {
-  it(`fuzz: ${SEED ? `seed ${SEED}` : `${MATCHES} matches`} keep every invariant`, () => {
-    if (SEED !== undefined) {
-      runMatch(Number(SEED));
-      return;
-    }
-    let finished = 0;
-    fc.assert(
-      fc.property(fc.integer({ min: 0, max: 2 ** 31 - 1 }), (seed) => {
-        if (runMatch(seed)) finished += 1;
-      }),
-      { numRuns: MATCHES },
-    );
-    // Nearly every fuzzed match reaches the end (time, last standing or no humans).
-    expect(finished).toBeGreaterThanOrEqual(MATCHES * 0.9);
-  }, MATCHES > 1000 ? 0 : 120_000);
+  it(
+    `fuzz: ${SEED ? `seed ${SEED}` : `${MATCHES} matches`} keep every invariant`,
+    () => {
+      if (SEED !== undefined) {
+        runMatch(Number(SEED));
+        return;
+      }
+      let finished = 0;
+      fc.assert(
+        fc.property(fc.integer({ min: 0, max: 2 ** 31 - 1 }), (seed) => {
+          if (runMatch(seed)) finished += 1;
+        }),
+        { numRuns: MATCHES },
+      );
+      // Nearly every fuzzed match reaches the end (time, last standing or no humans).
+      expect(finished).toBeGreaterThanOrEqual(MATCHES * 0.9);
+    },
+    MATCHES > 1000 ? 0 : 120_000,
+  );
 
   it('9. upgradePrice is never below ceil(50% × level price) (D100)', () => {
     const groups: GroupId[] = ['A', 'B', 'C', 'D', 'E', 'F'];
