@@ -7,10 +7,13 @@
   },
   "include": [
     "src",
+    "bench",
     "scripts",
     "spikes",
     "e2e",
     "e2e-smoke",
+    "e2e-bench",
+    "playwright.bench.config.ts",
     "vite.config.ts",
     "playwright.config.ts",
     "playwright.smoke.config.ts",
