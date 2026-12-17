@@ -79,6 +79,13 @@ const SeatToken = z
   .regex(/^[\x21-\x7e]+$/)
   .max(128);
 
+/** A deploy label: the git SHA, or `dev`. */
+export const ServerBuild = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[0-9A-Za-z._-]+$/);
+
 export const ServerMessage = z.discriminatedUnion('type', [
   /**
    * First join only: the member's lobby slot and the seat token for `joinById(matchId, { seatToken })` (ADR 0006).
@@ -122,6 +129,12 @@ export const ServerMessage = z.discriminatedUnion('type', [
     seat: SeatId.nullable(),
     config: RulesetConfig,
   }),
+  /**
+   * The server build serving this room (#72 decision 5, D164): the git SHA set by the deploy, `dev` locally. Sent right
+   * after `welcome` as its own message so clients of an older bundle, which do not listen for it, are unaffected. The
+   * client finishes a match on the bundle of this build (`/b/<build>/`) and reloads to `/` between matches.
+   */
+  z.strictObject({ type: z.literal('build'), serverBuild: ServerBuild }),
   /** Full projected state: on join, rejoin and after a restore. */
   z.strictObject({ type: z.literal('state'), state: ProjectedState }),
   /**
