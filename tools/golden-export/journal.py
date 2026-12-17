@@ -150,11 +150,16 @@ def to_ref(c, state):
 def golden_state(s, seq):
     """Reference state -> golden state: reference JSON shape plus `seq`, minus engine-internal fields.
 
+    D255: seats listed in the overlay's `surrendered` get status 'surrendered' (the list itself is dropped).
     Removed: trades.*.fp (internal fingerprint for D43 versioning), limitPending (always false in v9, the room
     defers the limit). auction.liq (a reference to the liquidation below it on the stack) -> its debtor seat.
     """
     g = copy.deepcopy(s)
     g.pop('limitPending', None)
+    # D255: a seat that surrendered has status 'surrendered' from the moment of FORFEIT. The overlay tracks it in a
+    # list so the reference logic (which branches on 'active' / 'bankrupt') stays untouched.
+    for i in g.pop('surrendered', []):
+        g['seats'][i]['status'] = 'surrendered'
     g['seq'] = seq
     for o in g['trades'].values():
         o.pop('fp', None)

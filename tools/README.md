@@ -34,12 +34,16 @@ The reference engine predates spec v9. `golden-export/v9.py` subclasses it, with
 | -------- | ------------------------------------------------------- | ---------------------------------------------------------------- |
 | D249     | `SYS_TIMEOUT(awaitBuy)` always auctions                 | buys at nominal if cash suffices, else auction `timeout`         |
 | D258     | `cardChoice.disabled` recomputed at choice time         | computed at draw, stored in `cardChoice.disabled`                |
-| D255     | surrendered seat stays `active` while pending           | seat listed in `surrendered` from the moment of `FORFEIT`        |
+| D255     | surrendered seat stays `active` while pending, then `bankrupt` | seat `status: 'surrendered'` from the moment of `FORFEIT`  |
 | D261     | no `emergency` flag; codes `BID_TOO_HIGH`, `TRADE_CLOSED`, `TRADE_REVERSE_LOCK`; engine defers a limit during `roundStart` | `emergency` flag; codes `BID_ABOVE_CAP`, `TRADE_LAST_ROUND`, `TRADE_REVERSE_BLOCKED`; the room defers the limit, the engine rejects it during `roundStart` |
 | D259     | room-specific payloads                                  | canonical payloads of engine-draft v9 §3 (below)                 |
 
 D255 note: every `FORFEIT` marks the seat `surrendered`, also a surrender in the seat's own debt (which is a
-bankruptcy before that creditor, D42).
+bankruptcy before that creditor, D42); a seat that went bankrupt without `FORFEIT` is `bankrupt`.
+
+D258 reading: options are fixed when the card is drawn. If the time limit arrives while #5 waits for a choice,
+"skip a turn" stays available (the card was drawn before the last round; D238 "#5 only payment" applies to a
+card drawn in the last round). Same for #7 "cardTrade".
 
 The room (`RoomV9`) is the reference room plus: debt timeouts go through `SYS_TIMEOUT{scope: 'debt'}`; tempos
 `normal`, `calm`, `training`, `noTimers`, `firstGame` change only the room's time model; in fuzz modes the bots
@@ -93,6 +97,8 @@ Corpus: 2–5 players; limits 15, 20, 25, 40, 60, 90; all five tempos; modes `ba
 actions and surrenders), `forfeit` (surrenders during interrupts, D225); all 6 roles. `corpus.COVERAGE` maps the
 reference scenarios to branch counters; `coverage` fails if any is not hit. S1 is an arithmetic proof with no
 match; `scenarios.py` has S1–S16 (its README mentions S17–S18, which do not exist).
+
+`firstGame` uses the preset's room timing (bots 2 s, no step timer) but ordinary role offers.
 
 Not covered, because the reference has no such path: `FORFEIT` in `rolePick` (D261), `SYS_ROLE_RESOLVE` without
 offers ("Persha hra" auto-Builder), `SYS_TRADE_EXPIRE`, `SYS_NO_HUMANS`. The TS engine needs unit tests there.

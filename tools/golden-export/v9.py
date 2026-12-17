@@ -8,8 +8,8 @@ Differences from the reference (all are spec v9 decisions, none is a new rule):
 - D249: SYS_TIMEOUT(awaitBuy) buys at nominal when cash suffices, otherwise auction(timeout).
 - D258: cardChoice.disabled is computed when the card is drawn and stored; CARD_CHOOSE and the timeout
   default read the stored value (the reference recomputed it at choice time).
-- D255: a surrendered seat gets status 'surrendered' at the moment of FORFEIT (exported as the
-  `surrendered` list; the reference only had pendingSurrenders/eliminated).
+- D255: a surrendered seat gets status 'surrendered' at the moment of FORFEIT (tracked in a `surrendered` list,
+  mapped onto seat status by journal.golden_state; the reference only had pendingSurrenders/eliminated).
 - D261: SYS_EMERGENCY_TIME sets `emergency = true`; reject codes BID_ABOVE_CAP, TRADE_LAST_ROUND,
   TRADE_REVERSE_BLOCKED; a time limit during roundStart is deferred by the room, so the engine rejects
   SYS_TIME_LIMIT_REACHED while roundStart (the reference deferred it inside the engine).
