@@ -83,6 +83,11 @@ export class RoomTimers {
     this.last = now;
   }
 
+  /** When the server-side animation window ends, ms (D154); 0 before any. */
+  get animationEndsAt(): number {
+    return this.animUntil;
+  }
+
   /** Match clock, ms (К8, D45). */
   get clockMs(): number {
     return this.clock;
