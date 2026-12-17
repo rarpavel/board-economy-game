@@ -441,4 +441,68 @@ describe('match room lifecycle (D86, D87, D122)', () => {
     }
     await a.room.leave();
   });
+
+  it('spectators and per-seat events (#45)', async () => {
+    const spectate = (matchId: string): Promise<Room> =>
+      new Client(ENDPOINT).joinById(matchId, {
+        protocolVersion: PROTOCOL_VERSION,
+        matchId,
+        spectate: true,
+      });
+    const a = await create(2);
+    await codeOf(a);
+    // Nothing to watch before the start.
+    expect(await refused(spectate(a.room.roomId))).not.toBe('joined');
+    const { seat, role } = await (async () => {
+      a.room.send('host', { type: 'start' });
+      const s = (await until(() => last(a, 'welcome'), 'welcome')).seat;
+      const st = (await until(() => last(a, 'state'), 'state')).state;
+      const r = s === null ? undefined : st.rolePick?.offers[s]?.[0];
+      if (s === null || r === undefined) throw new Error('no seat');
+      return { seat: s, role: r };
+    })();
+    // The seat got its own role offer as an event, and no one else's.
+    const offered = await until(() => last(a, 'events'), 'events');
+    expect(offered.seq).toBe(2);
+    expect(offered.events).toEqual([
+      { type: 'ROLE_OFFERED', payload: { seat, roles: expect.any(Array) } },
+    ]);
+
+    const v = track(await spectate(a.room.roomId));
+    expect((await until(() => last(v, 'welcome'), 'spectator welcome')).seat).toBeNull();
+    const vs = (await until(() => last(v, 'state'), 'spectator state')).state;
+    expect(vs.rolePick).toEqual({ offers: {}, picks: {} });
+    expect(vs.trades).toEqual({});
+
+    // A spectator cannot act.
+    v.room.send('action', {
+      clientActionId: '6f1c2a7e-0000-4000-8000-000000000045',
+      seatId: seat,
+      action: { type: 'PICK_ROLE', role },
+    });
+    expect((await until(() => last(v, 'rejected'), 'spectator rejected')).code).toBe(
+      'NOT_YOUR_SEAT',
+    );
+
+    // The seat picks: its own ROLE_PICKED reaches it, the spectator sees a new state but not the pick.
+    a.room.send('action', {
+      clientActionId: '6f1c2a7e-0000-4000-8000-000000000046',
+      seatId: seat,
+      action: { type: 'PICK_ROLE', role },
+    });
+    const accepted = await until(() => last(a, 'accepted'), 'accepted');
+    await until(
+      () => (last(a, 'events')?.seq === accepted.seq ? true : undefined),
+      'own pick event',
+    );
+    expect(last(a, 'events')?.events).toEqual([{ type: 'ROLE_PICKED', payload: { seat, role } }]);
+    await until(
+      () => (last(v, 'state')?.state.seq === accepted.seq ? true : undefined),
+      'spectator state after the pick',
+    );
+    expect(v.inbox.filter((m) => m.type === 'events')).toEqual([]);
+    expect(last(v, 'state')?.state.rolePick).toEqual({ offers: {}, picks: {} });
+    await v.room.leave();
+    await a.room.leave();
+  });
 });
