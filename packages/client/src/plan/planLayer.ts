@@ -137,8 +137,11 @@ export function mountPlanLayer(root: HTMLElement, options: PlanLayerOptions): Pl
 
   /** D209: Enter = main action when focus is on no enabled control; Space and Enter on a control stay native. */
   function onDocumentKeyDown(event: KeyboardEvent): void {
-    if (event.code !== 'Enter' && event.code !== 'NumpadEnter') return;
+    // key, not code: some virtual keyboards send an empty code for Enter.
+    if (event.key !== 'Enter') return;
     if (event.defaultPrevented || event.repeat) return;
+    // A modal card owns the keyboard: never roll behind it.
+    if (doc.querySelector('dialog[open]') !== null) return;
     const control = event.target instanceof Element ? event.target.closest(INTERACTIVE) : null;
     // A control under focus keeps native Enter, unless it is disabled: then Enter falls through to the
     // main action, so «Завершити хід» left under focus does not swallow Enter on the next turn.

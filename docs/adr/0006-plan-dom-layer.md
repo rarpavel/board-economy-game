@@ -41,12 +41,12 @@ Code: `packages/client/src/plan/` (`cellLabel.ts`, `planLayer.ts`, tests), demo 
 | No stray PixiJS button on phones | Playwright emulation of iPhone 13 and Pixel 7 | Pass after F2 (fails with `?pixiA11y=1`) |
 | Real screen readers | VoiceOver macOS and iOS, TalkBack Android | **Pending #139** (no devices in the cloud agent) |
 
-Evidence: Playwright script and output in the project files (`spike-plan/check.cjs`, `out.json`, screenshots).
+Playwright rows are reproducible with `packages/client/spikes/plan-dom/check.cjs` (see How to reproduce); it prints the results as JSON and saves screenshots next to the build.
 
 ## Findings
 - **F1 Focus lost on re-render.** Re-appending the action buttons on every state change dropped focus to `<body>` (seen after the bot's turn). Fixed: move nodes only when the order changes; covered by a test. #106 (React) must keep stable `key`s for the same reason.
 - **F2 PixiJS adds its own accessibility UI.** PixiJS 8.23 `AccessibilitySystem` appends a focusable red `<button title="select to enable accessibility for this content">` to `<body>` on phones and tablets, and builds its own overlay on Tab for containers marked accessible. Both would compete with «План». It must be removed, and `extensions.remove(AccessibilitySystem)` alone is a no-op before `app.init()`: the system is registered by a lazy `import('pixi.js/browser')` inside `init`, and the renderer modules that hold the system lists are also loaded lazily. Working recipe: `import 'pixi.js/browser'`, import `WebGLRenderer`, `WebGPURenderer`, `CanvasRenderer`, then `extensions.remove(AccessibilitySystem)`; assert `!('accessibility' in app.renderer)` after `init`.
-- **F3 Enter rule.** D209 "Enter = main action" and ux-spec-v2 §7.1 "Enter on a cell opens its card" conflict if read literally. Resolved inside UX, no rule change: Enter keeps native behaviour on an enabled control and runs the main action elsewhere, including on a disabled control.
+- **F3 Enter rule (open for #106).** D209 "Enter = main action, Space = control under focus" and ux-spec-v2 §7.1 "Enter on a cell opens its card" (§7.3: "Space, Enter: main action or the control under focus") conflict if read literally. The spike uses the reading that satisfies both §7.1 and WCAG 2.1.1: Enter keeps native behaviour on an enabled control and runs the main action elsewhere, including on a disabled control; never while a modal card is open. This is a UX keyboard detail, not a game rule; #106 confirms or changes it.
 - **F4 `disabled` vs `aria-disabled`.** A natively disabled focused button loses focus. Use `aria-disabled`; screen readers still say "disabled".
 - **F5 Double numbering.** Screen readers read the list position ("1 of 32") and the cell index from the template ("0. Роздоріжжя"). The texts-v1 §7 template stays as is (index matches the board); #106 decides whether to drop list semantics for the field.
 - **F6 Section titles.** A CSS `::before` title was read twice (region name + text). Use a visible `<h2>` and `aria-labelledby`; headings also give VoiceOver rotor navigation.
@@ -61,3 +61,5 @@ Evidence: Playwright script and output in the project files (`spike-plan/check.c
 ## How to reproduce
 - `pnpm --filter @rollisle/client test`
 - `pnpm --filter @rollisle/client spike:plan` and open the printed URL (LAN URL for phones). `?pixiA11y=1` keeps PixiJS accessibility to see F2.
+- `pnpm --filter @rollisle/client spike:plan:build`, then `NODE_PATH=$(npm root -g) node packages/client/spikes/plan-dom/check.cjs packages/client/dist/spike-plan` (uses the globally installed Playwright, not a project dependency).
+- Demo journal lines are placeholders, not texts-v1 copy.

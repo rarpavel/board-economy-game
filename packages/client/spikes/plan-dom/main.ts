@@ -1,6 +1,7 @@
 /**
  * Spike #10: PixiJS board + «План» DOM layer side by side. Run: pnpm --filter @rollisle/client spike:plan
  * Findings: docs/adr/0006-plan-dom-layer.md. Not production code: no engine, scripted dice, fixed players.
+ * Journal lines here are placeholders, not texts-v1 copy; do not reuse them.
  */
 // Loads every browser extension now instead of lazily inside app.init(), so they can be removed below.
 import 'pixi.js/browser';

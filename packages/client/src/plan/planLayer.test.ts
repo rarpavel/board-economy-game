@@ -94,6 +94,15 @@ describe('mountPlanLayer', () => {
     expect(onAction).not.toHaveBeenCalled();
   });
 
+  it('Enter does not run the primary action while a modal card is open', () => {
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('open', '');
+    document.body.append(dialog);
+    key(document.body, 'Enter');
+    expect(onAction).not.toHaveBeenCalled();
+    dialog.remove();
+  });
+
   it('Enter on a disabled control falls through to the primary action', () => {
     root.querySelector<HTMLButtonElement>('button[data-action="end"]')?.focus();
     key(document.activeElement as Element, 'Enter');
