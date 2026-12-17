@@ -4,6 +4,7 @@
  * level sale, the own debt card with progress, «Сплатити» and a guarded «Оголосити банкрутство», the line for
  * someone else's debt, and «Здатися» / «Вийти» as text buttons behind a consequence card with «Скасувати».
  */
+import { onHintAction } from './hintAction.ts';
 import { useEffect, useState } from 'react';
 import type { ClientIntent } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
@@ -22,6 +23,7 @@ import {
   type BuildBlock,
 } from './manage.ts';
 import { bpPercent } from './roleText.ts';
+import { CardHint } from './CardHint.tsx';
 import { TimerRing } from './TimerRing.tsx';
 import { skinCellName } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
@@ -50,7 +52,27 @@ export function ManagePanel({ session, send, onLeave, skin = null }: ManagePanel
   const [basketChanged, setBasketChanged] = useState(false);
   const [bankruptArmed, setBankruptArmed] = useState(false);
   const [timersAt, setTimersAt] = useState(() => performance.now());
+  /** L08 (#96 decision 4): the holding the hint names stays marked until the list closes. */
+  const [highlight, setHighlight] = useState<number | null>(null);
+  // #96: «Будувати» of a hint opens the basket with one level on its cell; «Моє майно» opens the holdings.
+  useEffect(
+    () =>
+      onHintAction((a) => {
+        if (a.kind === 'build') {
+          setOpen('build');
+          setBasket([a.cell]);
+          setBasketChanged(true);
+        } else if (a.kind === 'property') {
+          setOpen('property');
+          setHighlight(a.cell);
+        }
+      }),
+    [],
+  );
 
+  useEffect(() => {
+    if (open !== 'property') setHighlight(null);
+  }, [open]);
   useEffect(() => setSent(null), [state?.seq]);
   useEffect(() => {
     if (session.lastRejection !== null && sent?.basket === true) setBasketChanged(true);
@@ -125,6 +147,7 @@ export function ManagePanel({ session, send, onLeave, skin = null }: ManagePanel
           <p id="debt-hint" className="hint">
             {t('ui.debt.hint')}
           </p>
+          <CardHint hint={session.hint} concept="L09" cardKey={`debt:${ownDebt.amount}`} />
           <button
             type="button"
             className="primary"
@@ -271,6 +294,7 @@ export function ManagePanel({ session, send, onLeave, skin = null }: ManagePanel
           busy={busy}
           act={act}
           label={label}
+          highlight={highlight}
         />
       )}
 
@@ -317,10 +341,12 @@ interface PropertyListProps {
   readonly busy: boolean;
   readonly act: (action: ClientIntent) => void;
   readonly label: (cell: number, level: number) => string;
+  /** L08: the cell to mark, or null. */
+  readonly highlight: number | null;
 }
 
 /** «Моє майно»: in one's own debt only mortgage and level sale (§4.8). */
-function PropertyList({ state, config, me, mode, busy, act, label }: PropertyListProps) {
+function PropertyList({ state, config, me, mode, busy, act, label, highlight }: PropertyListProps) {
   const { t, locale } = useI18n();
   const cash = state.seats.find((s) => s.seat === me)?.cash ?? 0;
   const amount = (n: number): string => formatAmount(locale, n);
@@ -328,7 +354,12 @@ function PropertyList({ state, config, me, mode, busy, act, label }: PropertyLis
   return (
     <ul className="property-list" data-testid="property">
       {holdings(state, config, me).map((h) => (
-        <li key={h.cell} data-cell={h.cell} className="rl-row">
+        <li
+          key={h.cell}
+          data-cell={h.cell}
+          className={h.cell === highlight ? 'rl-row marked' : 'rl-row'}
+          aria-current={h.cell === highlight ? 'true' : undefined}
+        >
           <span className="grow">{label(h.cell, h.level)}</span>
           {h.mortgage !== null && (
             <button

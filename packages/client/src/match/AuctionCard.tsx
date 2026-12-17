@@ -12,6 +12,7 @@ import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { RoomSession } from '../net/session.ts';
 import { activeAuction, auctionRole, stillIn, type Auction } from './auction.ts';
+import { CardHint } from './CardHint.tsx';
 import { TimerRing } from './TimerRing.tsx';
 import { buyCardModel } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
@@ -134,6 +135,7 @@ function AuctionView({ session, state, config, auction, send, skin = null }: Vie
           })}
         </p>
       )}
+      <CardHint hint={session.hint} concept="L02" cardKey={`auction:${auction.cell}`} />
       {late && <p className="hint">{t('ui.auction.late')}</p>}
       {bidders !== null && (
         <ul className="auction-bidders" data-testid="auction-bidders">

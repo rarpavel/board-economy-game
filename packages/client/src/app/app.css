@@ -900,3 +900,34 @@ dialog::backdrop {
   margin: 0;
   color: var(--ink-muted);
 }
+/* #96: the ledger hint, the lowest card of the queue (UX v2 §6.12), over the board like the others (Z1). */
+.hint-card {
+  position: sticky;
+  bottom: var(--space-2);
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+.hint-card p {
+  margin: 0;
+  flex: 1 1 12em;
+}
+/* #96 (D61): L01, L02, L09 at the first buy, auction or own debt card, one line inside the card. */
+.card-hint {
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--honey-soft);
+  color: var(--honey-ink);
+  border-radius: var(--radius-md);
+}
+/* #96 L08: the holding the hint suggests to mortgage. */
+.property-list .marked {
+  outline: 2px solid var(--honey);
+  outline-offset: -2px;
+}

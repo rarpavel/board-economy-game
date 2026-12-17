@@ -3,6 +3,7 @@
  * follow the server state at once; tokens follow the event queue (#50), which plays domain events within a time
  * budget and never holds the server or the buttons back (Z23).
  */
+import { HintCard } from '../match/HintCard.tsx';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Application } from 'pixi.js';
 import type { ClientIntent, WireEvent } from '@rollisle/protocol';
@@ -539,6 +540,7 @@ export function MatchScreen({
       <AuctionCard session={session} send={send} skin={skin} />
       <ActionBar session={session} send={send} skin={skin} />
       <TradePanel session={session} send={send} skin={skin} />
+      <HintCard session={session} />
       <MatchSheet state={state} config={config} me={session.welcome?.seat ?? null}>
         <ManagePanel session={session} send={send} onLeave={onLeave} skin={skin} />
         <MotionSettings />

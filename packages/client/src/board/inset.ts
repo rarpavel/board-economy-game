@@ -8,7 +8,7 @@
  * wraps above the card, so the bar would claim the whole board.
  */
 export const BOARD_COVER_SELECTOR =
-  '.action-bar > :not(.timer), .auction-card, .event-card.choice, .trade-card.incoming, .debt-card';
+  '.action-bar > :not(.timer), .auction-card, .event-card.choice, .trade-card.incoming, .debt-card, .hint-card';
 
 export interface Span {
   readonly top: number;

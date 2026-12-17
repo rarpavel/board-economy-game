@@ -725,7 +725,57 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.settings.howToPlay` | Як грати | How to play |
 | `ui.glossary.title` | Глосарій | Glossary |
 
-### 4.31 Старий браузер і збій екрана ✎ v1.4
+### 4.32 Картки правил у кімнаті очікування: ключі ✎ v1.4
+
+Ключі каталогу для карток розділу 4.3 (issue #95, рішення 6): той самий текст, заголовок без крапки окремо. Кнопки «Назад» (`ui.room.back`), «Далі» (`onb.next`), на останній «Готово».
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `onb.rules.1.title` | Мета | Goal |
+| `onb.rules.1.text` | Партія йде {limit} хв за годинником. Перемагає найбільший капітал: готівка плюс майно. | The game runs {limit} min on the clock. Highest net worth wins: cash plus property. |
+| `onb.rules.2.title` | Група | Sets |
+| `onb.rules.2.text` | Збери всі 3 об'єкти одного кольору: рента подвоїться, і можна будувати до 3 рівнів. | Own all 3 properties of a colour: rent doubles and you can build up to 3 levels. |
+| `onb.rules.3.title` | Аукціон | Auction |
+| `onb.rules.3.text` | Не купуєш за номінал — торгуються всі, від половини ціни. Пас остаточний. | Don't buy at full price and everyone bids, from half the price. Passing is final. |
+| `onb.rules.4.title` | Обмін | Trade |
+| `onb.rules.4.text` | Пропонуй будь-кому і будь-коли: не більше 1 власності з кожного боку плюс гроші. Угода має бути чесною для обох. | Offer anyone, any time: at most one holding each way, plus cash. The deal must be fair to both. |
+| `onb.rules.done` | Готово | Done |
+
+### 4.33 Підказки ledger: ключі ✎ v1.4
+
+Ключі каталогу для підказок розділу 3 (issue #96): той самий текст, L03 розділено на платника й отримувача, кнопки окремими ключами. «Будувати» (L06, L11) і «Моє майно» (L08) — кнопки дії; EN «Моє майно» = "My holdings". Для мандрівника `{cell.0}` — назва «Старту» скіна (рід дієслова в UK за назвою скіна дає `role.traveler.hint`, коли скін його має). L01, L02, L09 стоять рядком на самій картці (купівлі, аукціону, власного боргу) при її першій появі, тим самим текстом розділу 3.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `hint.L01` | Купи, і рента з інших піде тобі | Buy it and others pay you rent |
+| `hint.L02` | Став більше або пасуй: пас остаточний | Bid higher or pass: passing is final |
+| `hint.L09` | Збери суму: застав, продай рівні або міняйся | Raise it: mortgage, sell levels or trade |
+| `hint.L03.payer` | Плати ренту, коли стаєш на чужий об'єкт | Pay rent when you land on another's property |
+| `hint.L03.receiver` | Отримуй ренту, коли стають на твій об'єкт | Collect rent when others land on your property |
+| `hint.L04` | Збери групу: рента ×{rules.groupRentMult} і можна будувати | Complete the set: rent ×{rules.groupRentMult}, then build |
+| `hint.L04.offer` | Запропонувати: {nick} · {amount} | Offer: {nick} · {amount} |
+| `hint.L04.swap` | Запропонувати: {nick} · обмін | Offer: {nick} · swap |
+| `hint.L05` | Міняйся: до 1 власності з кожного боку плюс гроші | Trade: up to one holding each way, plus cash |
+| `hint.L06` | Будуй рівні: рента зросте до ×{rules.levelRentMult3} | Build levels: rent grows up to ×{rules.levelRentMult3} |
+| `hint.build` | Будувати | Build |
+| `hint.L07` | Чекай {n, plural, one {# хід} few {# ходи} many {# ходів} other {# ходу}}: 1 рівень за коло | Wait {n, plural, one {# turn} other {# turns}}: one level per round |
+| `hint.L08` | Застав об'єкт, щоб отримати {amount} | Mortgage a property to raise {amount} |
+| `hint.L08.manage` | Моє майно | My holdings |
+| `hint.L10` | Вийди дублем, штрафом {rules.jailFine} або карткою-пропуском | Leave with a double, a {rules.jailFine} fine or a pass |
+| `hint.L11` | Купи рівень −{rules.fairDiscount} до кінця ходу | Buy a level at −{rules.fairDiscount} this turn |
+| `hint.L12` | Збирай інфраструктуру: що більше, то вища рента | Collect infrastructure: more means higher rent |
+| `hint.L13` | Глянь бейдж у центрі: подія діє на всіх | Check the centre badge: it affects everyone |
+| `hint.L14.builder` | Глянь: {role.name} · рівень дешевший на {amount} | Look: {role.name} · level {amount} cheaper |
+| `hint.L14.negotiator` | Глянь: {role.name} · пропонуй без паузи | Look: {role.name} · offer again without waiting |
+| `hint.L14.auctioneer` | Глянь: {role.name} · аукціон дешевший на {amount} | Look: {role.name} · auction {amount} cheaper |
+| `hint.L14.logist` | Глянь: {role.name} · рента інфраструктури +{amount} | Look: {role.name} · infrastructure rent +{amount} |
+| `hint.L14.financier` | Глянь: {role.name} · застава дала ще +{amount} | Look: {role.name} · mortgage paid +{amount} extra |
+| `hint.L14.financier.redeem` | Глянь: {role.name} · викуп без +{amount} | Look: {role.name} · redeemed with no {amount} fee |
+| `hint.L14.traveler` | Глянь: {role.name} · {cell.0} дав ще +{amount} | Look: {role.name} · {cell.0} paid +{amount} extra |
+| `hint.L15` | Рахуй капітал: обміни закриті, місця за ним | Count your net worth: trades closed, places follow it |
+| `hint.L16` | Вирішуй швидше: зараз іде твій «Запас» | Decide faster: your spare time is running |
+
+### 4.34 Старий браузер і збій екрана ✎ v1.4
 
 Чернетка 🔵 за дорученням Pasha (17.12): банер — #128 рішення 3; екран збою — #128 рішення 1 (рядок «Збої клієнта» рахує перехоплені збої, тож гравцеві потрібен вихід замість порожньої сторінки), тексти чекають підтвердження Pasha разом з іншими 🔵. Банер показується лише нижче мінімальної версії збірки (Chrome/Edge 111, Firefox 114, Safari і iOS 16.4, Samsung Internet 22, Android 10), закривається і ніколи не заважає грі. Екран збою з'являється, коли інтерфейс впав; партія живе на сервері, тож перезавантаження повертає в неї.
 

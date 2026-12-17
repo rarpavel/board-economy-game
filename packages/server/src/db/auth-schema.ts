@@ -56,6 +56,13 @@ export const users = pgTable(
     timeZoneNextAt: at('time_zone_next_at'),
     /** Last change request: one per 30 days. */
     timeZoneChangedAt: at('time_zone_changed_at'),
+    /**
+     * #109 decision 4 (D165): how many guests were merged into this account; the XP of a guest is added only while
+     * it is 0 («guest XP added once per account»).
+     */
+    guestMerges: smallint('guest_merges').notNull().default(0),
+    /** #109 decision 2: when the guest first linked a login (it became an account with the same id). */
+    linkedAt: at('linked_at'),
   },
   (t) => [
     check('users_bot_level', sql`${t.botLevel} in ('easy', 'intermediate', 'medium')`),
