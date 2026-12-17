@@ -70,6 +70,14 @@ export const uk = {
   'ui.room.closed': 'Кімната закрилася',
   'ui.room.full': 'Кімната повна',
   'ui.room.tooManyAttempts': 'Забагато спроб, спробуй за хвилину',
+
+  // texts-v1 §4.10 Ролі: назва
+  'role.builder.name': 'Будівельник',
+  'role.negotiator.name': 'Переговник',
+  'role.auctioneer.name': 'Аукціоніст',
+  'role.logist.name': 'Логіст',
+  'role.financier.name': 'Фінансист',
+  'role.traveler.name': 'Мандрівник',
 } as const;
 
 export type MessageKey = keyof typeof uk;

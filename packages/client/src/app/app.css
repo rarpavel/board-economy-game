@@ -122,3 +122,39 @@ dialog::backdrop {
   max-width: 100%;
   height: auto;
 }
+.players {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.players li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  background: var(--surface-1);
+  border-radius: var(--radius-pill);
+}
+.players li[aria-current] {
+  box-shadow: 0 0 0 2px var(--honey);
+}
+.players .cash {
+  font: var(--text-money);
+  font-variant-numeric: tabular-nums;
+}
+.players .role {
+  font: var(--text-label);
+  color: var(--ink-muted);
+}
+.avatar .pole {
+  stroke: var(--ink);
+  stroke-width: 1.2;
+}
+.avatar .flag {
+  stroke: var(--ink);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}

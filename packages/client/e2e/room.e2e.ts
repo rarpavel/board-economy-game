@@ -49,6 +49,12 @@ test('two browsers join the same room by link and code, the host starts', async 
   }
   expect(seats.size).toBe(3);
 
+  // #49: the player panel shows every seat (3 people + 1 bot) with public cash.
+  for (const p of [host, guest, third]) {
+    await expect(p.getByTestId('player')).toHaveCount(4);
+    await expect(p.getByTestId('cash').first()).toHaveText(/^\d[\d\s\u00a0\u202f]*$/);
+  }
+
   // A reload rejoins the same seat with the stored token (ADR 0006).
   const before = await guest.getByTestId('match').getAttribute('data-seat');
   await guest.reload();
