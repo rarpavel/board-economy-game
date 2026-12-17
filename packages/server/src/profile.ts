@@ -53,6 +53,8 @@ function readBody(req: IncomingMessage): Promise<string | null> {
       resolve(size > MAX_BODY_BYTES ? null : Buffer.concat(chunks).toString('utf8')),
     );
     req.on('error', reject);
+    // A cut flood ends with 'close' only.
+    req.on('close', () => resolve(null));
   });
 }
 
