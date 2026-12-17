@@ -31,7 +31,7 @@ import {
   SpectateOptions,
   type RejectionCode,
 } from '@rollisle/protocol';
-import { userOfToken, type GameAuth } from './auth/auth.ts';
+import { seatUserOfToken, type GameAuth } from './auth/auth.ts';
 import { dealStart, matchSetup, type MatchSetup } from './deal.ts';
 import { isNewcomer, Lobby, type StartedTable } from './lobby.ts';
 import { RoomSettingsModel } from './room-settings.ts';
@@ -103,15 +103,17 @@ export interface SeatUser {
   readonly userId: string;
   /** null = unknown: without storage no finished match is ever counted, so 0 would not mean «new». */
   readonly finishedMatches: number | null;
+  /** #97: lock or earned ladder level; null = unknown. */
+  readonly botLevel?: BotLevel | null;
 }
 
 function seatUserOf(client: Client): SeatUser | null {
   const a: unknown = client.auth;
   if (typeof a !== 'object' || a === null) return null;
-  const { userId, finishedMatches } = a as Partial<SeatUser>;
+  const { userId, finishedMatches, botLevel } = a as Partial<SeatUser>;
   return typeof userId === 'string' &&
     (typeof finishedMatches === 'number' || finishedMatches === null)
-    ? { userId, finishedMatches }
+    ? { userId, finishedMatches, botLevel: BOT_LEVELS.find((l) => l === botLevel) ?? null }
     : null;
 }
 
@@ -211,9 +213,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const auth = MatchRoom.auth;
     if (auth === null) return true;
     if (token !== undefined && token !== '') {
-      let user: Awaited<ReturnType<typeof userOfToken>>;
+      let user: Awaited<ReturnType<typeof seatUserOfToken>>;
       try {
-        user = await userOfToken(auth, token);
+        user = await seatUserOfToken(auth, token);
       } catch (e) {
         console.error('session check failed', (e as Error).message);
         throw new ServerError(503, 'auth unavailable');
@@ -221,7 +223,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       if (user === null) throw new ServerError(401, 'invalid session');
       // Matches are counted only where they are stored (#63); in memory the count says nothing (D132).
       const counted = MatchRoom.persistence !== null;
-      return { userId: user.id, finishedMatches: counted ? user.finishedMatches : null };
+      return {
+        userId: user.id,
+        finishedMatches: counted ? user.finishedMatches : null,
+        botLevel: user.botLevel,
+      };
     }
     if (SpectateOptions.safeParse(options).success) return true;
     const rejoin = JoinOptions.safeParse(options);
@@ -366,7 +372,13 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       return;
     }
     const seat = this.lobby.join(
-      user === null ? null : { id: user.userId, finishedMatches: user.finishedMatches },
+      user === null
+        ? null
+        : {
+            id: user.userId,
+            finishedMatches: user.finishedMatches,
+            botLevel: user.botLevel ?? null,
+          },
     );
     if (seat === null) throw new ServerError(403, 'room is full');
     this.slotBySession.set(client.sessionId, seat.slot);
@@ -802,12 +814,16 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.autoDispose = false;
     this.match = Match.start(dealStart(this.setup, table.seatOrder, MatchRoom.rng), MatchRoom.rng);
     this.timers = new RoomTimers(this.setup.settings, MatchRoom.now(), this.setup.timing);
-    // D120: bots at the weakest human's ladder level; no ladder yet, so every human counts as easy.
+    // D120, #97: bots at the weakest human's level (lock, else ladder); solo = that human's level.
     const botSeatList = botSeats(table.participants);
     const humans = this.match.state.seats
       .map((x) => x.seat)
       .filter((x) => !botSeatList.includes(x));
-    const level = roomBotLevel(humans.map(() => null));
+    const level = roomBotLevel(
+      table.participants.flatMap((p) =>
+        p.kind === 'human' ? [this.lobby.member(p.slot)?.botLevel ?? null] : [],
+      ),
+    );
     this.bots = new RoomBots(
       new Map(botSeatList.map((x) => [x, createBot(level)])),
       humans,

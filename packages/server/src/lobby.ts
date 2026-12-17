@@ -5,7 +5,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import type { SeatId } from '@rollisle/engine';
-import type { Rng } from '@rollisle/bots';
+import type { BotLevel, Rng } from '@rollisle/bots';
 import { shuffle } from './random.ts';
 
 export interface Member {
@@ -16,6 +16,8 @@ export interface Member {
   connected: boolean;
   /** Finished matches of the player; null = unknown (no signed-in user), which counts as not new. */
   finishedMatches: number | null;
+  /** #97: bot level of the player's solo matches when they joined; null = unknown (counts as easy, D120). */
+  botLevel?: BotLevel | null;
 }
 
 /** D132, Р4-К3: a player with no finished match. */
@@ -115,7 +117,11 @@ export class Lobby {
    * most one seat: callers look up `slotOfUser` first.
    */
   join(
-    user: { readonly id: string; readonly finishedMatches: number | null } | null = null,
+    user: {
+      readonly id: string;
+      readonly finishedMatches: number | null;
+      readonly botLevel?: BotLevel | null;
+    } | null = null,
   ): { slot: number; seatToken: string } | null {
     if (this.started || this.members.length >= this.seats) return null;
     if (user !== null && this.slotOfUser(user.id) !== null) return null;
@@ -128,6 +134,7 @@ export class Lobby {
       userId: user?.id ?? null,
       connected: true,
       finishedMatches: user?.finishedMatches ?? null,
+      botLevel: user?.botLevel ?? null,
     });
     return { slot, seatToken };
   }
