@@ -7,7 +7,9 @@ import type { Application } from 'pixi.js';
 import { colorNumber } from '../design/tokens.ts';
 import { createBoardApp } from './pixiApp.ts';
 
-const SIZE = 540;
+/** The isometric path is about 1.6 times wider than tall. */
+const WIDTH = 600;
+const HEIGHT = 390;
 
 export function BoardCanvas({ onReady }: { onReady?: (app: Application) => void }) {
   const host = useRef<HTMLDivElement>(null);
@@ -15,7 +17,11 @@ export function BoardCanvas({ onReady }: { onReady?: (app: Application) => void 
   useEffect(() => {
     let app: Application | null = null;
     let cancelled = false;
-    void createBoardApp({ width: SIZE, height: SIZE, background: colorNumber('surface-2') }).then(
+    void createBoardApp({
+      width: WIDTH,
+      height: HEIGHT,
+      background: colorNumber('surface-2'),
+    }).then(
       (created) => {
         if (cancelled) {
           created.destroy(true);

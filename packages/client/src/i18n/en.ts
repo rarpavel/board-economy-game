@@ -43,4 +43,11 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.tempo.calm.desc': 'All timers ×2 · about {room.realMin} min of play',
   'ui.tempo.notimers.desc': 'No timers · the game takes as long as it takes',
   'ui.tempo.realNote': 'The clock skips long thinking, so play runs past the limit',
+
+  'role.builder.name': 'Builder',
+  'role.negotiator.name': 'Negotiator',
+  'role.auctioneer.name': 'Auctioneer',
+  'role.logist.name': 'Logistician',
+  'role.financier.name': 'Financier',
+  'role.traveler.name': 'Traveller',
 };
