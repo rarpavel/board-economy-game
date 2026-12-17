@@ -18,7 +18,8 @@ import type { MessageKey } from '../i18n/i18n.ts';
 import type { RoomEnd } from '../net/connection.ts';
 import { normaliseCode } from '../net/connection.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import { Badge, ContextButton } from '../ui/index.ts';
+import { Badge, Button, ContextButton } from '../ui/index.ts';
+import { Settings } from './Settings.tsx';
 import {
   DEFAULT_BOTS,
   loadPlayChoice,
@@ -72,6 +73,7 @@ export function Home({ notice, busy, onCreate, onJoin, onSolo }: HomeProps) {
     setLimit(Math.min(MAX_LIMIT_MIN, Math.max(MIN_LIMIT_MIN, shownLimit + d)));
   const [code, setCode] = useState('');
   const valid = normaliseCode(code);
+  const [settings, setSettings] = useState(false);
 
   const submit = (e: FormEvent): void => {
     e.preventDefault();
@@ -80,11 +82,18 @@ export function Home({ notice, busy, onCreate, onJoin, onSolo }: HomeProps) {
     onJoin(valid);
   };
 
+  if (settings) return <Settings onBack={() => setSettings(false)} />;
+
   return (
     <main className="screen home">
-      <p className="wordmark" aria-hidden="true">
-        {BRAND}
-      </p>
+      <header className="hub-head">
+        <p className="wordmark" aria-hidden="true">
+          {BRAND}
+        </p>
+        <Button variant="text" data-testid="open-settings" onClick={() => setSettings(true)}>
+          {t('ui.settings.title')}
+        </Button>
+      </header>
       {notice !== null && (
         <p role="alert" className="notice" data-testid="notice">
           {t(NOTICE[notice])}
