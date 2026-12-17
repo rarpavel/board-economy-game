@@ -1,0 +1,75 @@
+/**
+ * UK catalogue (spec §12 «Мови»: українська за замовчуванням). Keys and strings with a texts-v1 key are copied from
+ * docs/product/texts-v1.md verbatim (a test compares them). `ui.room.*` and `ui.hub.*` have no texts-v1 key yet: their
+ * strings are the labels ux-spec-v2 §3 and §6.2 name for these screens, and texts-v1 §9 owners give them keys later.
+ * ICU MessageFormat; placeholders follow texts-v1 §6 (`{rules.*}`, `{room.*}`, `{limit}`, `{sec}`, `{n}`).
+ */
+export const uk = {
+  // texts-v1 §4.9 Банери і плашки
+  'ui.banner.lastRound': 'Останній раунд · обміни закриті',
+  'ui.banner.lastRoundMore': 'Ще один останній раунд',
+  'ui.banner.reconnecting': "Відновлюємо зв'язок…",
+  'ui.banner.serverRestore': 'Сервер оновлюється, годинник стоїть',
+  'ui.banner.botPlays': 'Бот грає за тебе · Я тут',
+  'ui.banner.calmTempo': 'Спокійний темп: усі таймери ×2',
+  'ui.banner.learnTempo': 'Увімкнено Навчальний темп',
+  'ui.banner.bankLow': '«Запас» спливає: далі {sec} с на хід',
+  'ui.banner.spareOut': '«Запас» скінчився: {sec} с на хід',
+  'ui.banner.emergency': 'Партія затяглася · {sec} с на хід',
+  'ui.chip.doubles': 'Дублів поспіль: {n}',
+
+  // texts-v1 §4.12 Тости тайм-ауту і системних дій (`.others` = що бачать інші)
+  'ui.toast.timeout.roll': 'Час вийшов: кубики кинуто',
+  'ui.toast.timeout.buy': 'Час вийшов: {cell} на аукціоні',
+  'ui.toast.timeout.buy.others': 'Аукціон: {cell}',
+  'ui.toast.timeout.card': 'Час вийшов: обрано «{option}»',
+  'ui.toast.timeout.jail': 'Час вийшов: кидок на дубль',
+  'ui.toast.timeout.end': 'Хід завершено',
+  'ui.toast.timeout.debt': 'Борг закрито автоматично',
+  'ui.toast.timeout.debt.others': 'Борг закрито: {nick}',
+  'ui.toast.timeout.auction': 'Аукціон закрито',
+  'ui.toast.timeout.auction.others': 'Аукціон закрито',
+  'ui.toast.timeout.offer': 'Пропозиція сплила: {nick}',
+  'ui.toast.botTakeover': 'Бот грає за тебе · Я тут',
+  'ui.toast.botTakeover.others': 'Бот-підміна: {nick}',
+  'ui.toast.emergency': 'Партія затяглася: {sec} с на хід',
+  'ui.toast.emergency.others': 'Партія затяглася: {sec} с на хід',
+  'ui.toast.threeDoubles': 'Три дублі: {term.jail}',
+  'ui.toast.threeDoubles.others': 'Три дублі: {nick} · {term.jail}',
+
+  // texts-v1 §4.13 Темпи
+  'ui.tempo.normal.name': 'Звичайний темп',
+  'ui.tempo.normal.desc': '{limit} хв за годинником · близько {room.realMin} хв гри',
+  'ui.tempo.learn.name': 'Навчальний темп',
+  'ui.tempo.learn.desc': 'Більше часу на хід · близько {room.realMin} хв гри',
+  'ui.tempo.calm.name': 'Спокійний темп',
+  'ui.tempo.calm.desc': 'Усі таймери ×2 · близько {room.realMin} хв гри',
+  'ui.tempo.notimers.desc': 'Без таймерів · гра триває, скільки треба',
+  'ui.tempo.realNote': 'Годинник не рахує довгих роздумів, тому гра довша за ліміт',
+
+  // ux-spec-v2 §3: шторка «Грати» → «З друзями» (створити кімнату, ввести код); банер «Немає зв'язку»
+  'ui.hub.withFriends': 'З друзями',
+  'ui.hub.createRoom': 'Створити кімнату',
+  'ui.hub.enterCode': 'Ввести код',
+  'ui.hub.noConnection': "Немає зв'язку",
+
+  // ux-spec-v2 §6.2 Кімната очікування (D86); «Вийти» з меню партії (§3), «Назад» як у картках texts-v1 §4.3
+  'ui.room.code': 'Код кімнати',
+  'ui.room.seats': 'Місця',
+  'ui.room.bot': 'Бот',
+  'ui.room.share': 'Поділитися',
+  'ui.room.copy': 'Копіювати',
+  'ui.room.start': 'Старт',
+  'ui.room.kick': 'Вигнати',
+  'ui.room.leave': 'Вийти',
+  'ui.room.back': 'Назад',
+  'ui.room.kicked': 'Тебе прибрали з кімнати',
+  'ui.room.toHub': 'На хаб',
+  'ui.room.createNew': 'Створити нову',
+  'ui.room.codeInvalid': 'Код невірний',
+  'ui.room.closed': 'Кімната закрилася',
+  'ui.room.full': 'Кімната повна',
+  'ui.room.tooManyAttempts': 'Забагато спроб, спробуй за хвилину',
+} as const;
+
+export type MessageKey = keyof typeof uk;

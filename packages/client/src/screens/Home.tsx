@@ -1,19 +1,20 @@
 /** Grey hub: «З друзями» = create a room or enter a code (ux-spec-v2 §3), and why the last room ended. */
 import { useState, type FormEvent } from 'react';
 import { MAX_ROOM_SEATS, MIN_ROOM_SEATS, ROOM_CODE_LENGTH } from '@rollisle/protocol';
+import type { MessageKey } from '../i18n/i18n.ts';
 import type { RoomEnd } from '../net/connection.ts';
 import { normaliseCode } from '../net/connection.ts';
-import { strings } from '../text/strings.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
 
-const NOTICE: Record<RoomEnd, string> = {
-  kicked: strings.kicked,
-  expired: strings.roomClosed,
-  replaced: strings.roomClosed,
-  roomGone: strings.roomClosed,
-  codeInvalid: strings.codeInvalid,
-  roomFull: strings.roomFull,
-  versionMismatch: strings.noConnection,
-  network: strings.noConnection,
+const NOTICE: Record<RoomEnd, MessageKey> = {
+  kicked: 'ui.room.kicked',
+  expired: 'ui.room.closed',
+  replaced: 'ui.room.closed',
+  roomGone: 'ui.room.closed',
+  codeInvalid: 'ui.room.codeInvalid',
+  roomFull: 'ui.room.full',
+  versionMismatch: 'ui.hub.noConnection',
+  network: 'ui.hub.noConnection',
 };
 
 export interface HomeProps {
@@ -24,6 +25,7 @@ export interface HomeProps {
 }
 
 export function Home({ notice, busy, onCreate, onJoin }: HomeProps) {
+  const { t } = useI18n();
   const [seats, setSeats] = useState(4);
   const [code, setCode] = useState('');
   const valid = normaliseCode(code);
@@ -35,20 +37,20 @@ export function Home({ notice, busy, onCreate, onJoin }: HomeProps) {
 
   return (
     <main className="screen home">
-      <h1>{strings.withFriends}</h1>
+      <h1>{t('ui.hub.withFriends')}</h1>
       {notice !== null && (
         <p role="alert" className="notice" data-testid="notice">
-          {NOTICE[notice]}
+          {t(NOTICE[notice])}
         </p>
       )}
 
       <section aria-labelledby="create-h">
-        <h2 id="create-h">{strings.createRoom}</h2>
-        <div className="stepper" role="group" aria-label={strings.seats}>
-          <span>{strings.seats}</span>
+        <h2 id="create-h">{t('ui.hub.createRoom')}</h2>
+        <div className="stepper" role="group" aria-label={t('ui.room.seats')}>
+          <span>{t('ui.room.seats')}</span>
           <button
             type="button"
-            aria-label={`${strings.seats} −`}
+            aria-label={`${t('ui.room.seats')} −`}
             aria-disabled={seats <= MIN_ROOM_SEATS}
             onClick={() => setSeats((n) => Math.max(MIN_ROOM_SEATS, n - 1))}
           >
@@ -59,7 +61,7 @@ export function Home({ notice, busy, onCreate, onJoin }: HomeProps) {
           </output>
           <button
             type="button"
-            aria-label={`${strings.seats} +`}
+            aria-label={`${t('ui.room.seats')} +`}
             aria-disabled={seats >= MAX_ROOM_SEATS}
             onClick={() => setSeats((n) => Math.min(MAX_ROOM_SEATS, n + 1))}
           >
@@ -67,15 +69,15 @@ export function Home({ notice, busy, onCreate, onJoin }: HomeProps) {
           </button>
         </div>
         <button type="button" className="primary" disabled={busy} onClick={() => onCreate(seats)}>
-          {notice === 'expired' ? strings.createNew : strings.createRoom}
+          {notice === 'expired' ? t('ui.room.createNew') : t('ui.hub.createRoom')}
         </button>
       </section>
 
       <section aria-labelledby="join-h">
-        <h2 id="join-h">{strings.enterCode}</h2>
+        <h2 id="join-h">{t('ui.hub.enterCode')}</h2>
         <form onSubmit={submit}>
           <input
-            aria-label={strings.roomCode}
+            aria-label={t('ui.room.code')}
             value={code}
             maxLength={ROOM_CODE_LENGTH + 2}
             autoCapitalize="characters"
@@ -84,7 +86,7 @@ export function Home({ notice, busy, onCreate, onJoin }: HomeProps) {
             onChange={(e) => setCode(e.target.value)}
           />
           <button type="submit" disabled={busy || valid === null}>
-            {strings.enterCode}
+            {t('ui.hub.enterCode')}
           </button>
         </form>
       </section>

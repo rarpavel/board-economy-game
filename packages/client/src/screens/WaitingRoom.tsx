@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import type { ServerMessage } from '@rollisle/protocol';
 import { seatRows } from '../net/session.ts';
-import { strings } from '../text/strings.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
 
 type Lobby = Extract<ServerMessage, { type: 'lobby' }>;
 
@@ -15,6 +15,7 @@ export interface WaitingRoomProps {
 }
 
 export function WaitingRoom({ lobby, link, onStart, onKick, onLeave }: WaitingRoomProps) {
+  const { t } = useI18n();
   const amHost = lobby.host === lobby.you;
   const rows = seatRows(lobby);
   const confirm = useRef<HTMLDialogElement>(null);
@@ -35,20 +36,20 @@ export function WaitingRoom({ lobby, link, onStart, onKick, onLeave }: WaitingRo
   return (
     <main className="screen waiting-room">
       <section aria-labelledby="code-h">
-        <h2 id="code-h">{strings.roomCode}</h2>
+        <h2 id="code-h">{t('ui.room.code')}</h2>
         <p className="room-code" data-testid="room-code" lang="en">
           {lobby.code}
         </p>
         <button type="button" onClick={() => void navigator.clipboard?.writeText(link)}>
-          {strings.copy}
+          {t('ui.room.copy')}
         </button>
         <button type="button" onClick={() => void share()}>
-          {strings.share}
+          {t('ui.room.share')}
         </button>
       </section>
 
       <section aria-labelledby="seats-h">
-        <h2 id="seats-h">{strings.seats}</h2>
+        <h2 id="seats-h">{t('ui.room.seats')}</h2>
         <ol className="seats" data-testid="seats-list">
           {rows.map((row) => (
             <li
@@ -58,9 +59,9 @@ export function WaitingRoom({ lobby, link, onStart, onKick, onLeave }: WaitingRo
               data-host={row.isHost || undefined}
               aria-current={row.isYou || undefined}
             >
-              <span>{row.member === null ? strings.bot : `${row.index + 1}`}</span>
+              <span>{row.member === null ? t('ui.room.bot') : `${row.index + 1}`}</span>
               {row.member !== null && !row.member.connected && (
-                <span className="dropped"> · {strings.reconnecting}</span>
+                <span className="dropped"> · {t('ui.banner.reconnecting')}</span>
               )}
               {amHost && row.member !== null && !row.isYou && (
                 <button
@@ -70,7 +71,7 @@ export function WaitingRoom({ lobby, link, onStart, onKick, onLeave }: WaitingRo
                     confirm.current?.showModal();
                   }}
                 >
-                  {strings.kick}
+                  {t('ui.room.kick')}
                 </button>
               )}
             </li>
@@ -81,15 +82,15 @@ export function WaitingRoom({ lobby, link, onStart, onKick, onLeave }: WaitingRo
       <div className="actions">
         {amHost && (
           <button type="button" className="primary" onClick={onStart}>
-            {strings.start}
+            {t('ui.room.start')}
           </button>
         )}
         <button type="button" onClick={onLeave}>
-          {strings.leave}
+          {t('ui.room.leave')}
         </button>
       </div>
 
-      <dialog ref={confirm} aria-label={strings.kick} onClose={() => setKickSlot(null)}>
+      <dialog ref={confirm} aria-label={t('ui.room.kick')} onClose={() => setKickSlot(null)}>
         <button
           type="button"
           data-testid="kick-confirm"
@@ -98,10 +99,10 @@ export function WaitingRoom({ lobby, link, onStart, onKick, onLeave }: WaitingRo
             confirm.current?.close();
           }}
         >
-          {strings.kick}
+          {t('ui.room.kick')}
         </button>
         <button type="button" onClick={() => confirm.current?.close()}>
-          {strings.back}
+          {t('ui.room.back')}
         </button>
       </dialog>
     </main>
