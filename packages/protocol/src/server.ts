@@ -37,6 +37,8 @@ export const PROTOCOL_REJECT_CODES = [
   'INTERNAL_ERROR',
   /** A host command (kick, start) from a member who is not the host (D86). */
   'NOT_HOST',
+  /** The match is paused: the server could not save it for 5 min (D91, D123, #63). */
+  'STORAGE_PAUSED',
 ] as const;
 export type ProtocolRejectCode = (typeof PROTOCOL_REJECT_CODES)[number];
 
@@ -169,6 +171,13 @@ export const ServerMessage = z.discriminatedUnion('type', [
       }),
       /** `sec` = the time per turn after the limit (12 s, also in the tempos, D250). */
       z.strictObject({ kind: z.literal('emergency'), sec: z.int().min(1).max(60) }),
+      /**
+       * D91, D123 (#63): the server could not save the match for 5 min; the match and its clock stand and actions
+       * are rejected with STORAGE_PAUSED until `resumed` (texts-v1 `ui.banner.serverRestore`).
+       */
+      z.strictObject({ kind: z.literal('storagePause') }),
+      /** Saving works again: decision timers restarted at full duration (D81). */
+      z.strictObject({ kind: z.literal('resumed') }),
     ]),
   }),
   /** The action was journaled at `seq`; a repeat of the same id gets the same answer (D18, D57). */

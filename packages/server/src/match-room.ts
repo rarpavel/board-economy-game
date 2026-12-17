@@ -20,6 +20,7 @@ import {
   JoinOptions,
   KICKED_CLOSE_CODE,
   MAX_FRAME_BYTES,
+  MOVED_CLOSE_CODE,
   MAX_SPECTATORS,
   PROTOCOL_VERSION,
   REPLACED_CLOSE_CODE,
@@ -28,8 +29,11 @@ import {
   type RejectionCode,
 } from '@rollisle/protocol';
 import { dealStart, matchSetup, type MatchSetup } from './deal.ts';
-import { Lobby } from './lobby.ts';
+import { Lobby, type StartedTable } from './lobby.ts';
 import { Match } from './match.ts';
+import { MatchWriter, type MatchStore, type StorageHealth } from './persistence.ts';
+import { roomSnapshot } from './room-snapshot.ts';
+import type { SeatRow } from './db/matches-repo.ts';
 import {
   emergencyNotices,
   eventMessages,
@@ -128,6 +132,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static now: () => number = () => Date.now();
   /** D133: a bot acts this long after a decision reaches it; tests shorten it. */
   static botDelayMs = BOT_DELAY_MS;
+  /** Where matches are saved (#63); null = in memory only (local dev without DATABASE_URL, unit tests). */
+  static persistence: { readonly store: MatchStore; readonly health: StorageHealth } | null = null;
 
   // Members can hold one half-open socket each while they rejoin (ADR 0006 §2); seat limits live in the lobby.
   override maxClients = 10;
@@ -140,6 +146,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private match: Match | null = null;
   private timers: RoomTimers | null = null;
   private bots: RoomBots | null = null;
+  private writer: MatchWriter | null = null;
+  /** Journal entries up to this seq are queued for writing. */
+  private queuedSeq = 0;
   private wake: Delayed | null = null;
   /** After a timer action the engine refused (a room bug): no timer fires again before this. */
   private timersRetryAt = 0;
@@ -153,11 +162,16 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private readonly buckets = new Map<number, TokenBucket>();
   private readonly spectatorBuckets = new Map<string, TokenBucket>();
 
-  override onCreate(options: unknown): void {
+  override async onCreate(options: unknown): Promise<void> {
     const parsed = CreateMatchOptions.safeParse(options);
     if (!parsed.success) throw new ServerError(400, 'invalid create options');
     if (parsed.data.protocolVersion !== PROTOCOL_VERSION) {
       throw new ServerError(426, 'protocol version');
+    }
+    const persistence = MatchRoom.persistence;
+    // D91, D123: while saving lags or the storage is down, running matches go on but new ones don't start.
+    if (persistence !== null && !persistence.health.canStartMatches(MatchRoom.now())) {
+      throw new ServerError(503, 'storage unavailable');
     }
     // roomId = matchId (ADR 0006 §1): clients find the match again with joinById.
     this.roomId = randomUUID();
@@ -165,6 +179,21 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.lobby = new Lobby(parsed.data.seats);
     this.setup = matchSetup(parsed.data.seats, parsed.data);
     this.code = roomCodes.claim();
+    if (persistence !== null) {
+      try {
+        await persistence.store.createWaiting({
+          id: this.roomId,
+          code: this.code,
+          seats: parsed.data.seats,
+          settings: parsed.data,
+        });
+      } catch (e) {
+        console.error('storing the new room failed', (e as Error).message);
+        roomCodes.release(this.code);
+        this.code = null;
+        throw new ServerError(503, 'storage unavailable');
+      }
+    }
     void this.setMetadata({ code: this.code });
     this.expiry = this.clock.setTimeout(() => {
       void this.disconnect(ROOM_EXPIRED_CLOSE_CODE);
@@ -205,6 +234,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.creatorJoined = true;
     } else if (this.lobby.started || req.code !== this.code) {
       throw new ServerError(404, 'no room with this code');
+    } else if (
+      MatchRoom.persistence !== null &&
+      !MatchRoom.persistence.health.canStartMatches(MatchRoom.now())
+    ) {
+      throw new ServerError(503, 'storage unavailable');
     }
     const seat = this.lobby.join();
     if (seat === null) throw new ServerError(403, 'room is full');
@@ -256,9 +290,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (!this.lobby.started) this.broadcastLobby();
   }
 
-  override onDispose(): void {
+  override async onDispose(): Promise<void> {
     if (this.code !== null) roomCodes.release(this.code);
     this.code = null;
+    const writer = this.writer;
+    if (writer !== null) {
+      // Give the queue a moment to land (a graceful shutdown); a storage outage does not hold the process.
+      await Promise.race([writer.flush(), new Promise((r) => setTimeout(r, 5000))]);
+      writer.stop();
+    }
   }
 
   private onHost(client: Client, raw: unknown): void {
@@ -311,6 +351,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       }
       const slot = this.slotBySession.get(client.sessionId);
       if (this.match === null || slot === undefined) return reject('WRONG_PHASE');
+      // D91, D123: the match stands while it cannot be saved.
+      if (this.writer?.paused === true) return reject('STORAGE_PAUSED');
       // D85: an action counts only if it came before the deadline; a passed deadline is applied first.
       this.fireDue();
       let bucket = this.buckets.get(slot);
@@ -357,6 +399,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const timers = this.timers;
     const bots = this.bots;
     if (match === null || timers === null || bots === null) return;
+    if (this.writer?.paused === true) return;
     const batches: EventBatch[] = [];
     const notices: Notice[] = [];
     let fresh: EventBatch[] = [];
@@ -438,8 +481,70 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       unsynced.flatMap((b) => b.events),
     );
     this.bots?.sync(match.state, MatchRoom.now(), timers.animationEndsAt);
+    this.persist();
     this.scheduleWake();
     this.push(batches, [...notices, ...emergencyNotices(batches)]);
+  }
+
+  /** Queues the journal entries applied since the last call, with the state and room snapshot after them (#63). */
+  private persist(): void {
+    const match = this.match;
+    const timers = this.timers;
+    const writer = this.writer;
+    if (match === null || timers === null || writer === null) return;
+    const fresh = match.journal.slice(this.queuedSeq);
+    if (fresh.length > 0) {
+      this.queuedSeq = match.state.seq;
+      writer.enqueue({
+        entries: fresh,
+        state: match.state,
+        room: roomSnapshot(timers.snapshot()),
+      });
+    }
+    if (match.state.status === 'finished') writer.finish();
+  }
+
+  /** The writer's view of this room (#63). */
+  private writerHost(): ConstructorParameters<typeof MatchWriter>[4] {
+    return {
+      now: () => MatchRoom.now(),
+      setTimer: (fn, ms) => this.clock.setTimeout(fn, ms),
+      onConflict: () => {
+        // D81: another machine owns the match now. Stop everything here; clients rejoin and find the owner.
+        console.error(`match ${this.roomId}: lost to another machine, closing`);
+        this.wake?.clear();
+        this.wake = null;
+        this.writer = null;
+        void this.disconnect(MOVED_CLOSE_CODE);
+      },
+      onPause: () => {
+        console.error(`match ${this.roomId}: storage unavailable, match paused`);
+        this.wake?.clear();
+        this.wake = null;
+        this.notifyAll({ kind: 'storagePause' });
+      },
+      onResume: () => {
+        const match = this.match;
+        const timers = this.timers;
+        if (match === null || timers === null) return;
+        // D81: decision timers start again with their full duration; the paused time is not charged.
+        const now = MatchRoom.now();
+        timers.restartDecisions(now);
+        timers.sync(match.state, now);
+        this.bots?.sync(match.state, now, timers.animationEndsAt);
+        this.scheduleWake();
+        this.notifyAll({ kind: 'resumed' });
+        for (const c of this.clients) this.sendTimers(c);
+      },
+    };
+  }
+
+  private notifyAll(notice: Notice['notice']): void {
+    const seq = this.match?.state.seq ?? 0;
+    for (const c of this.clients) {
+      if (this.viewerOf(c) === null) continue;
+      send(c, { type: 'notice', seq, notice });
+    }
   }
 
   private scheduleWake(): void {
@@ -448,6 +553,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.wake?.clear();
     this.wake = null;
     if (match === null || timers === null || match.state.status === 'finished') return;
+    if (this.writer?.paused === true) return;
     const now = MatchRoom.now();
     const at = Math.max(
       Math.min(
@@ -542,8 +648,32 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       humans,
       MatchRoom.botDelayMs,
     );
+    const persistence = MatchRoom.persistence;
+    if (persistence !== null) {
+      this.writer = new MatchWriter(
+        persistence.store,
+        this.roomId,
+        this.seatRows(table.participants, level),
+        0,
+        this.writerHost(),
+        persistence.health,
+      );
+    }
     for (const c of this.clients) this.sendWelcome(c);
     this.afterChange(this.match.drainEvents());
+  }
+
+  /** `match_seats` rows: a human seat's token hash, a bot seat's level (#62); no account ids before #69. */
+  private seatRows(participants: StartedTable['participants'], botLevel: string): SeatRow[] {
+    return participants.map((p, seat) => {
+      if (p.kind === 'bot') return { seat, userId: null, tokenHash: null, botLevel };
+      return {
+        seat,
+        userId: null,
+        tokenHash: this.lobby.member(p.slot)?.tokenHash ?? null,
+        botLevel: null,
+      };
+    });
   }
 
   /** Newest connection of a seat wins: older sockets of the same slot are closed (ADR 0006 §2). */
