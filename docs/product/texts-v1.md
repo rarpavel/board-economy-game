@@ -345,6 +345,15 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.reject.notHost` | Це може лише хост | Only the host can do that |
 | `ui.reject.generic` | Дію не прийнято | Action not accepted |
 
+### 4.15 Сума кубиків ✎ v1.4
+
+Чернетка, прийнято за дорученням Pasha (17.12, issue #88): сума кубиків в екранному шарі над полем, як у моушен-прототипі v3.1 («3 + 4 = 7 · Дубль!»). Видима ≥600 мс (motion-engine-requirements п. 5). 🔵
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.dice.sum` | {a} + {b} = {sum} | {a} + {b} = {sum} |
+| `ui.dice.double` | {a} + {b} = {sum} · Дубль! | {a} + {b} = {sum} · Double! |
+
 ## 5. Дані укр-скіна «Україна»
 
 Чинні назви — spec v8 §15 (робочі, рішення Pasha 15.12); перевірка 18 назв у базах УКРНОІВІ і ЄДР ще попереду (D95), тож при перейменуванні міняємо лише рядки цієї таблиці. Тон: гумор, побут, традиції, без воєнної тематики.
