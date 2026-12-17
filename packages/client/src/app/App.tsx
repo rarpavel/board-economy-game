@@ -140,6 +140,14 @@ export function App() {
 
   const { session, dropped } = view;
   const phase = phaseOf(session);
+  /** Leaves on purpose: in the waiting room the slot frees up; in a match a bot takes the seat (D158). */
+  const leaveRoom = (): void => {
+    const c = conn.current;
+    conn.current = null;
+    inRoom.current = false;
+    setView({ kind: 'home', notice: null, busy: false });
+    void c?.leave();
+  };
   return (
     <>
       {dropped && (
@@ -153,13 +161,7 @@ export function App() {
           link={inviteLink(location, session.lobby.code)}
           onStart={() => conn.current?.sendHost({ type: 'start' })}
           onKick={(slot) => conn.current?.sendHost({ type: 'kick', slot })}
-          onLeave={() => {
-            const c = conn.current;
-            conn.current = null;
-            inRoom.current = false;
-            setView({ kind: 'home', notice: null, busy: false });
-            void c?.leave();
-          }}
+          onLeave={leaveRoom}
         />
       )}
       {phase === 'match' && (
@@ -171,6 +173,7 @@ export function App() {
               const seat = session.welcome?.seat;
               if (seat !== null && seat !== undefined) conn.current?.sendAction(seat, action);
             }}
+            onLeave={leaveRoom}
           />
         </Suspense>
       )}

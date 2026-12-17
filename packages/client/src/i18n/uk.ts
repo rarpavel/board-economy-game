@@ -133,6 +133,36 @@ export const uk = {
   'ui.trade.debtWait': 'Чекає: {nick} збирає борг',
   'ui.trade.closed': 'Обміни закриті',
 
+  // ux-spec-v2 §6.8 будівництво, §3 «Моє майно», §6.9 борг/банкрутство/здача/вихід; роль = texts-v1 §6.6; L09 = texts-v1 §4.4
+  'ui.build.open': 'Будувати',
+  'ui.build.add': 'Додати рівень',
+  'ui.build.basket':
+    '{n, plural, one {# рівень} few {# рівні} many {# рівнів} other {# рівня}} · {amount}',
+  'ui.build.left': 'Залишок: {amount}',
+  'ui.build.role': '{role.name}: −{amount}',
+  'ui.build.confirm': 'Збудувати',
+  'ui.build.changed': 'Кошик змінився, перевір',
+  'ui.build.cooldown':
+    'Наступний рівень через {n, plural, one {# хід} few {# ходи} many {# ходів} other {# ходу}}',
+  'ui.build.mortgage': 'У групі є застава',
+  'ui.build.noCash': 'Не вистачає готівки',
+  'ui.property.open': 'Моє майно',
+  'ui.property.mortgage': 'Заставити · +{amount}',
+  'ui.property.redeem': 'Викупити · −{amount}',
+  'ui.property.sell': 'Продати рівень · +{amount}',
+  'ui.debt.collect': 'Збери {amount}',
+  'ui.debt.progress': 'Зібрано {cash} з {amount}',
+  'ui.debt.pay': 'Сплатити',
+  'ui.debt.hint': 'Збери суму: застав, продай рівні або міняйся',
+  'ui.debt.other': '{nick} збирає {amount}',
+  'ui.debt.bankrupt': 'Оголосити банкрутство',
+  'ui.debt.bankruptConfirm': 'Так, банкрутство',
+  'ui.match.surrender': 'Здатися',
+  'ui.match.surrenderInfo': 'Останнє місце, майно піде на аукціон; XP 0 до 5-го раунду',
+  'ui.match.leave': 'Вийти',
+  'ui.match.leaveInfo': 'Повернутися не можна, за тебе гратиме бот, місце останнє',
+  'ui.match.cancel': 'Скасувати',
+
   // texts-v1 §4.10 Ролі: назва
   'role.builder.name': 'Будівельник',
   'role.negotiator.name': 'Переговник',
