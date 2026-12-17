@@ -5,6 +5,7 @@
  * are not stored: after a restart decision timers start with their full duration (D81).
  */
 import { z } from 'zod';
+import type { SoloPauseSnapshot } from './solo-pause.ts';
 import type { SeatPresenceSnapshot } from './substitutes.ts';
 import type { TimersSnapshot } from './timers.ts';
 
@@ -44,12 +45,16 @@ export const RoomSnapshot = z.object({
       }),
     )
     .default([]),
+  /** #68 «Пауза в соло»: finished pauses, ms, and the start of a running one (room time, ms). */
+  pauseMsTotal: NonNegInt.default(0),
+  pauseStartedAt: NonNegInt.nullable().default(null),
 });
 export type RoomSnapshot = z.infer<typeof RoomSnapshot>;
 
 export function roomSnapshot(
   timers: TimersSnapshot,
   presence: readonly SeatPresenceSnapshot[] = [],
+  solo: SoloPauseSnapshot | null = null,
 ): RoomSnapshot {
   return {
     v: ROOM_SNAPSHOT_VERSION,
@@ -63,5 +68,7 @@ export function roomSnapshot(
     realMs: timers.realMs ?? 0,
     emergencySeen: timers.emergencySeen ?? false,
     presence: presence.map((p) => ({ ...p })),
+    pauseMsTotal: solo?.pauseMsTotal ?? 0,
+    pauseStartedAt: solo?.pauseStartedAt ?? null,
   };
 }

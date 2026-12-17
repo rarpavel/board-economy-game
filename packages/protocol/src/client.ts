@@ -79,15 +79,21 @@ export const ActionEnvelope = z.strictObject({
 });
 export type ActionEnvelope = z.infer<typeof ActionEnvelope>;
 
-/** Colyseus message type of seat commands (#67; #68 adds its own). */
+/** Colyseus message type of seat commands (#67, #68). */
 export const SEAT_MESSAGE = 'seat';
 
 /**
- * A member's word about its own seat, not a game action (#67): `imBack` = «Я тут», the substitute hands the seat back
- * at once (spec 67 rule 4).
+ * A member's word about its own seat, not a game action (#67, #68):
+ * - `imBack` = «Я тут», the substitute hands the seat back at once (spec 67 rule 4);
+ * - `presence` = the tab went to the background or came back (`visibilitychange`); in a match without other people
+ *   the background pauses it (spec 68 rule 3, Р6-К4, D194); rooms with other people ignore it;
+ * - `continue` = the answer to «Продовжити?» in «Без таймерів» (spec 68 rule 2): the idle count starts again and a
+ *   match paused for inactivity goes on.
  */
 export const SeatCommand = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('imBack') }),
+  z.strictObject({ type: z.literal('presence'), state: z.enum(['background', 'foreground']) }),
+  z.strictObject({ type: z.literal('continue') }),
 ]);
 export type SeatCommand = z.infer<typeof SeatCommand>;
 

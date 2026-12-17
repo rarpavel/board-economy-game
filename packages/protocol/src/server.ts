@@ -209,10 +209,21 @@ export const ServerMessage = z.discriminatedUnion('type', [
        * are rejected with STORAGE_PAUSED until `resumed` (texts-v1 `ui.banner.serverRestore`).
        */
       z.strictObject({ kind: z.literal('storagePause') }),
-      /** Saving works again: decision timers restarted at full duration (D81). */
+      /** Saving works again, or a solo pause ended (#68): decision timers restarted at full duration (D81). */
       z.strictObject({ kind: z.literal('resumed') }),
       /** The server is shutting down (deploy, restart): the socket closes with 4104 next; rejoin by matchId (#64). */
       z.strictObject({ kind: z.literal('serverMoving') }),
+      /**
+       * «Без таймерів» (#68 rule 2, D144): 3 min without an action of the player; the client asks «Продовжити?» and
+       * answers with the seat command `continue`. Only to the player's own seat.
+       */
+      z.strictObject({ kind: z.literal('stillThere') }),
+      /**
+       * «Пауза в соло» (#68 rule 3, Р6-К4, D194): a match without other people stands (background, a dropped socket
+       * or 10 min idle in «Без таймерів»): no timers, bots or clock. `resumed` ends it, with decision timers at full
+       * duration. A pause over 30 min, or 60 min of pauses in all, ends the match (SYS_NO_HUMANS).
+       */
+      z.strictObject({ kind: z.literal('soloPause') }),
     ]),
   }),
   /** The action was journaled at `seq`; a repeat of the same id gets the same answer (D18, D57). */

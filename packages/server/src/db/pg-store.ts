@@ -11,6 +11,7 @@ import {
   appendActions,
   createMatch,
   finishMatch,
+  setLiveStatus,
   startMatch,
   writeSnapshot,
 } from './matches-repo.ts';
@@ -90,6 +91,12 @@ export class PgMatchStore implements MatchStore {
 
   snapshot(...[matchId, snap]: Parameters<NonNullable<MatchStore['snapshot']>>): Promise<boolean> {
     return writeSnapshot(this.db, matchId, this.machineId, snap);
+  }
+
+  setStatus(
+    ...[matchId, status]: Parameters<NonNullable<MatchStore['setStatus']>>
+  ): Promise<boolean> {
+    return setLiveStatus(this.db, matchId, this.machineId, status);
   }
 
   async finish(...[matchId, now, turns]: Parameters<MatchStore['finish']>): Promise<void> {

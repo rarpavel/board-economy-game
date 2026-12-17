@@ -105,8 +105,9 @@ export interface NoticeContext {
  */
 export function noticeText(t: Translate, n: Notice, ctx: NoticeContext): string | null {
   if (n.kind === 'emergency') return t('ui.toast.emergency', { sec: n.sec });
-  // A storage pause is a banner for as long as it lasts (#63), not a toast.
-  if (n.kind === 'storagePause' || n.kind === 'resumed' || n.kind === 'serverMoving') return null;
+  // A storage pause is a banner for as long as it lasts (#63), not a toast; so are the solo pause and
+  // «Продовжити?» (#68).
+  if (n.kind !== 'timeout') return null;
   const mine = n.seat !== null && n.seat === ctx.me;
   const nick = n.seat === null ? '' : String(playerOfSeat(n.seat));
   switch (n.scope) {
