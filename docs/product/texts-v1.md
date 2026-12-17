@@ -775,6 +775,27 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `hint.L15` | Рахуй капітал: обміни закриті, місця за ним | Count your net worth: trades closed, places follow it |
 | `hint.L16` | Вирішуй швидше: зараз іде твій «Запас» | Decide faster: your spare time is running |
 
+### 4.35 Розвилка після онбордингу і «3 відмінності»: ключі ✎ v1.4
+
+Ключі каталогу для розділів 4.1 (розвилка, пропозиція першої гри) і 4.4 (issue #95, рішення 4): той самий текст, заголовок пункту без крапки окремо. `{limit}` поза партією = 20 (правило розділу 4).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `onb.fork.q` | Є досвід у настільних іграх про купівлю вулиць? | Played property-trading board games before? |
+| `onb.fork.yes` | Так, покажи різницю | Yes, show me what's different |
+| `onb.fork.no` | Ні, навчи мене | No, teach me |
+| `onb.first.cta` | Зіграти першу гру | Play your first game |
+| `onb.first.skip` | Пропустити | Skip |
+| `onb.diff.title` | Що тут інакше | What's different here |
+| `onb.diff.1.title` | Гра на час | Timed games |
+| `onb.diff.1.text` | {limit} хв за годинником, потім «Останній раунд»; перемагає капітал, а не лише банкрутство суперників. | {limit} min on the clock, then a final round; net worth wins, not only bankrupting everyone. |
+| `onb.diff.2.title` | Будуєш вільно, але по рівню | Build freely, one level at a time |
+| `onb.diff.2.text` | До 3 рівнів на об'єкт без рівномірності по групі, проте не більше 1 рівня на об'єкт за коло. | Up to 3 levels per property with no even-building rule, but one level per property per round. |
+| `onb.diff.3.title` | Чесні обміни | Fair trades |
+| `onb.diff.3.text` | Кожна сторона отримує ≥{rules.tradeMinShare} вартості, не більше 1 власності з кожного боку. | Each side gets ≥{rules.tradeMinShare} of the value, at most one holding each way. |
+| `onb.diff.more` | А ще ролі й події острова — побачиш у грі. | Plus roles and island events: you'll see them in play. |
+| `onb.diff.play` | Грати | Play |
+
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 
 Чернетка 🔵 за дорученням Pasha (17.12): банер — #128 рішення 3; екран збою — #128 рішення 1 (рядок «Збої клієнта» рахує перехоплені збої, тож гравцеві потрібен вихід замість порожньої сторінки), тексти чекають підтвердження Pasha разом з іншими 🔵. Банер показується лише нижче мінімальної версії збірки (Chrome/Edge 111, Firefox 114, Safari і iOS 16.4, Samsung Internet 22, Android 10), закривається і ніколи не заважає грі. Екран збою з'являється, коли інтерфейс впав; партія живе на сервері, тож перезавантаження повертає в неї.
