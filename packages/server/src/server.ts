@@ -29,8 +29,10 @@ export function createGameServer(options: GameServerOptions = {}): Server {
   }
   // D83: a frame above 16 KB closes the socket at the WebSocket layer (Colyseus's default is 4 KB). The action
   // handler also rejects a decoded message whose JSON is above 16 KB (msgpack is more compact than JSON).
+  // Our own SIGTERM handling saves and hands over every match (#64, recovery.ts), so Colyseus's is off.
   const server = new Server({
     transport: new WebSocketTransport({ maxPayload: MAX_FRAME_BYTES }),
+    gracefullyShutdown: false,
     ...(auth === null ? {} : { express: mountAuth(auth) }),
   });
   // `join('match', { code })` finds the waiting room whose metadata holds this code (D86).

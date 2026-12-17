@@ -41,6 +41,14 @@ export interface MatchStore {
   finish(matchId: string, now: Date): Promise<void>;
   /** A waiting room closed without a start (#62 decision 4). */
   abandon(matchId: string, now: Date): Promise<void>;
+  /**
+   * A fresh snapshot at the stored last seq, no journal row (shutdown, #64); false if not owner or not at `seq`.
+   * Optional: a store without it keeps the snapshot of the last action.
+   */
+  snapshot?(
+    matchId: string,
+    snapshot: { seq: number; state: MatchState; room: RoomSnapshot },
+  ): Promise<boolean>;
   /** Health check: resolves when the storage answers. */
   ping(): Promise<void>;
 }

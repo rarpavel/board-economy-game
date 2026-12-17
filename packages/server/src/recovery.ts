@@ -1,0 +1,131 @@
+/**
+ * Match recovery after a restart (spec #64, D81; ADR 0006 §4): before the server listens, every live match this
+ * machine owns (or whose owner let the lease run out) is claimed, loaded and rebuilt as a room under its own id.
+ * While running, the machine renews its leases; on SIGTERM it saves and hands over every match, then exits.
+ */
+import { matchMaker, type Server } from '@colyseus/core';
+import { ENGINE_VERSION } from '@rollisle/engine';
+import type { Db } from './db/client.ts';
+import {
+  claimMatch,
+  finishMatch,
+  listRecoverable,
+  loadForRecovery,
+  releaseLeases,
+  renewLeases,
+} from './db/matches-repo.ts';
+import { MatchRoom, pendingRestores } from './match-room.ts';
+import { MATCH_ROOM } from './server.ts';
+
+/** D81: a lease lasts 10 s and is renewed every 3 s. */
+export const LEASE_MS = 10_000;
+export const LEASE_RENEW_MS = 3_000;
+
+export interface RestoreReport {
+  readonly restored: string[];
+  readonly abandoned: string[];
+  readonly failed: string[];
+  readonly ms: number;
+}
+
+/** Rebuilds the recoverable matches as rooms. Call after `createGameServer()` and before `listen()`. */
+export async function restoreMatches(
+  db: Db,
+  machineId: string,
+  now: () => number = Date.now,
+): Promise<RestoreReport> {
+  const t0 = performance.now();
+  const report: RestoreReport = { restored: [], abandoned: [], failed: [], ms: 0 };
+  // The matchmaker gets its process id asynchronously after the server is constructed.
+  await matchMaker.onReady;
+  for (const { id } of await listRecoverable(db, machineId, new Date(now()))) {
+    try {
+      const claimed = await claimMatch(
+        db,
+        id,
+        machineId,
+        new Date(now()),
+        new Date(now() + LEASE_MS),
+      );
+      if (claimed === null) continue;
+      const rec = await loadForRecovery(db, id);
+      if (rec === null) continue;
+      if (rec.match.engineVersion !== ENGINE_VERSION) {
+        // D164: no snapshot migration between engine versions in MVP; #72 keeps this from happening in deploys.
+        console.error(
+          `match ${id}: engine ${rec.match.engineVersion}, server runs ${ENGINE_VERSION}: abandoned`,
+        );
+        await finishMatch(db, id, machineId, 'abandoned', new Date(now()));
+        report.abandoned.push(id);
+        continue;
+      }
+      pendingRestores.set(id, rec);
+      await matchMaker.createRoom(MATCH_ROOM, { restore: id });
+      report.restored.push(id);
+    } catch (e) {
+      pendingRestores.delete(id);
+      console.error(`match ${id}: restore failed`, e);
+      report.failed.push(id);
+      // Without a room the lease would be renewed forever and nobody could take the match: end it instead.
+      await finishMatch(db, id, machineId, 'abandoned', new Date(now())).catch((err: unknown) =>
+        console.error(`match ${id}: abandon after failed restore failed`, (err as Error).message),
+      );
+    }
+  }
+  return { ...report, ms: Math.round(performance.now() - t0) };
+}
+
+/** Renews this machine's leases every LEASE_RENEW_MS; returns a stop function. */
+export function startLeaseRenewal(
+  db: Db,
+  machineId: string,
+  now: () => number = Date.now,
+): () => void {
+  const timer = setInterval(() => {
+    renewLeases(db, machineId, new Date(now() + LEASE_MS)).catch((e: unknown) =>
+      console.error('lease renewal failed', (e as Error).message),
+    );
+  }, LEASE_RENEW_MS);
+  timer.unref();
+  return () => clearInterval(timer);
+}
+
+let shuttingDown: Promise<void> | null = null;
+
+/**
+ * SIGTERM (D81, #64): no new rooms; every match is saved and closed with 4104; leases are released so the next
+ * process can claim at once; then `exit(0)`. Repeated signals get the same shutdown.
+ */
+export function shutdown(
+  server: Server,
+  opts: {
+    readonly db: Db | null;
+    readonly machineId: string;
+    readonly stopLeases?: () => void;
+    readonly exit?: (code: number) => void;
+  },
+): Promise<void> {
+  if (shuttingDown !== null) return shuttingDown;
+  shuttingDown = (async () => {
+    MatchRoom.draining = true;
+    const t0 = performance.now();
+    // Leases are renewed while the rooms flush (up to SHUTDOWN_FLUSH_MS), so nobody claims a match still being written.
+    await Promise.all([...MatchRoom.live].map((r) => r.prepareShutdown()));
+    opts.stopLeases?.();
+    if (opts.db !== null) {
+      await releaseLeases(opts.db, opts.machineId, new Date()).catch((e: unknown) =>
+        console.error('releasing leases failed', (e as Error).message),
+      );
+    }
+    console.log(`shutdown: matches handed over in ${Math.round(performance.now() - t0)} ms`);
+    await server.gracefullyShutdown(false).catch(() => undefined);
+    (opts.exit ?? process.exit)(0);
+  })();
+  return shuttingDown;
+}
+
+/** Tests only: lets a second shutdown run in the same process. */
+export function resetShutdownForTests(): void {
+  shuttingDown = null;
+  MatchRoom.draining = false;
+}

@@ -8,8 +8,8 @@ import type { Application } from 'pixi.js';
 import type { ClientIntent, WireEvent } from '@rollisle/protocol';
 import { BoardCanvas } from '../board/BoardCanvas.tsx';
 import { BoardView } from '../board/boardView.ts';
-import { jailCell, playerOfSeat, tokenPositions, type State } from '../board/model.ts';
-import { EventQueue, type PlayedEvent } from '../events/eventQueue.ts';
+import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from '../board/model.ts';
+import type { PlayedEvent } from '../events/eventQueue.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { ActionBar } from '../match/ActionBar.tsx';
@@ -23,6 +23,8 @@ import { PlayerPanel } from '../match/PlayerPanel.tsx';
 import { zapasBanner, zapasBySeat } from '../match/zapas.ts';
 import { cardOptionLabel, noticeText, rejectionText } from '../match/toasts.ts';
 import type { RoomSession } from '../net/session.ts';
+import { MotionQueue } from '../motion/queue.ts';
+import { OTHERS_FACTOR } from '../motion/timing.ts';
 
 /** Feed of `events` messages from the room connection. */
 export type EventFeed = (
@@ -43,7 +45,12 @@ const CARD_MS = 5000;
 
 export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) {
   const { t, locale } = useI18n();
-  const [view, setView] = useState<BoardView | null>(null);
+  const [board, setBoard] = useState<{
+    app: Application;
+    view: BoardView;
+    config: Config;
+  } | null>(null);
+  const view = board?.view ?? null;
   const [toast, setToast] = useState<string | null>(null);
   const [drawn, setDrawn] = useState<DrawnCard | null>(null);
   /** Translator for queue callbacks, which live longer than one render. */
@@ -63,22 +70,27 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
 
   const onReady = useCallback(
     (app: Application) => {
-      if (config !== null) setView(new BoardView(app, config));
+      if (config !== null) setBoard({ app, view: new BoardView(app, config), config });
     },
     [config],
   );
   useEffect(() => () => view?.destroy(), [view]);
 
-  const queue = useRef<EventQueue | null>(null);
+  const queue = useRef<MotionQueue | null>(null);
+  /** Seat whose turn the queue is playing: others' turns play ×0.7 (#88 decision 6). */
+  const turnSeat = useRef<number | null>(state?.turn?.seat ?? null);
   useEffect(() => {
-    if (view === null || config === null) return;
+    if (board === null) return;
+    const { app, view, config } = board;
     const settle = (): void => {
       const s = latest.current;
       if (s === null) return;
       positions.current = tokenPositions(s);
       view.placeTokens(positions.current);
+      turnSeat.current = s.turn?.seat ?? null;
     };
     const play = ({ event: e, durationMs }: PlayedEvent): void => {
+      if (e.type === 'TURN_STARTED') turnSeat.current = e.payload.seat;
       if (e.type === 'MOVED') {
         const player = playerOfSeat(e.payload.seat);
         positions.current.set(player, e.payload.to);
@@ -121,26 +133,52 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
         );
       }
     };
-    const q = new EventQueue({ onPlay: play, onJump: settle, onIdle: settle });
+    // The PixiJS ticker is the one frame source (ADR 0004): it runs only while the motion queue has something to play.
+    const frame = (t: { deltaMS: number }): void => queue.current?.tick(t.deltaMS);
+    app.ticker.add(frame);
+    const q = new MotionQueue(
+      { onPlay: play, onJump: settle, onIdle: settle },
+      {
+        start: () => app.ticker.start(),
+        stop: () => {
+          app.ticker.stop();
+          app.render();
+        },
+      },
+      {
+        factor: () =>
+          turnSeat.current !== null && turnSeat.current !== seatRef.current ? OTHERS_FACTOR : 1,
+      },
+    );
     queue.current = q;
     settle();
     const unsubscribe = feed((seq, events) => q.push(seq, events));
-    let frame = 0;
-    const loop = (now: number): void => {
-      q.update(now);
-      frame = requestAnimationFrame(loop);
+    // Tap on the board (not a control) or Esc fast-forwards to the final state (#88 decision 5).
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (
+        e.target instanceof Element &&
+        e.target.closest('[role="dialog"], input, select, textarea')
+      )
+        return;
+      q.skip();
     };
-    frame = requestAnimationFrame(loop);
+    window.addEventListener('keydown', onKey);
     return () => {
-      cancelAnimationFrame(frame);
+      window.removeEventListener('keydown', onKey);
       unsubscribe();
+      q.dispose();
       queue.current = null;
+      // BoardCanvas may have destroyed the app already (its cleanup runs first): then there is no ticker left.
+      app.ticker?.remove(frame);
+      app.ticker?.stop();
     };
-  }, [view, config, feed]);
+  }, [board, feed]);
 
   // A welcome comes with a full state (join, rejoin, server restore): queued events of before are stale.
   useEffect(() => {
     queue.current?.reset();
+    turnSeat.current = latest.current?.turn?.seat ?? null;
   }, [session.welcome]);
 
   useEffect(() => {
@@ -242,7 +280,7 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
           onLeave={onLeave}
         />
       )}
-      <BoardCanvas onReady={onReady} />
+      <BoardCanvas onReady={onReady} onTap={() => queue.current?.skip()} />
       <CardPanel session={session} send={send} drawn={drawn} />
       <AuctionCard session={session} send={send} />
       <ActionBar session={session} send={send} />

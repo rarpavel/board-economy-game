@@ -11,6 +11,7 @@ import {
   createMatch,
   finishMatch,
   startMatch,
+  writeSnapshot,
 } from './matches-repo.ts';
 
 /** Lease of a match row before #64 renews it (D81: 10 s). */
@@ -83,6 +84,10 @@ export class PgMatchStore implements MatchStore {
       if (pgCode(e) === UNIQUE_VIOLATION) return { ok: false, reason: 'conflict' };
       throw e;
     }
+  }
+
+  snapshot(...[matchId, snap]: Parameters<NonNullable<MatchStore['snapshot']>>): Promise<boolean> {
+    return writeSnapshot(this.db, matchId, this.machineId, snap);
   }
 
   async finish(matchId: string, now: Date): Promise<void> {
