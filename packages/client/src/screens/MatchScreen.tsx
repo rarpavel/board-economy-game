@@ -19,6 +19,7 @@ import { CardPanel, type DrawnCard } from '../match/CardPanel.tsx';
 import { ClockBar } from '../match/ClockBar.tsx';
 import { Results } from '../match/Results.tsx';
 import { ManagePanel } from '../match/ManagePanel.tsx';
+import { MatchSheet } from '../match/MatchSheet.tsx';
 import { TradePanel } from '../match/TradePanel.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
 import { zapasBanner, zapasBySeat } from '../match/zapas.ts';
@@ -455,9 +456,11 @@ export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScr
       <AuctionCard session={session} send={send} />
       <ActionBar session={session} send={send} />
       <TradePanel session={session} send={send} />
-      <ManagePanel session={session} send={send} onLeave={onLeave} />
-      <MotionSettings />
-      <SoundSettings />
+      <MatchSheet state={state} config={config} me={session.welcome?.seat ?? null}>
+        <ManagePanel session={session} send={send} onLeave={onLeave} />
+        <MotionSettings />
+        <SoundSettings />
+      </MatchSheet>
       <p className="toast" role="status" data-testid="toast">
         {toast}
       </p>
