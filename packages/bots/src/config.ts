@@ -43,7 +43,7 @@ export const BOTS_CONFIG: BotsConfig = Object.freeze({
   intermediate: Object.freeze({
     ...MEDIUM,
     buyReserve: 200,
-    // #98 calibration (I1 26% → 27.6%): builds only with 300 left, bids up to 0.8 of its value (still never above
+    // #98 calibration (I1 ≈26% → 27.6–29.6%): builds only with 300 left, bids up to 0.8 of its value (still never above
     // the nominal), never pays to leave «Затримка» (a pass is still used).
     buildReserve: 300,
     bidReserve: 200,
