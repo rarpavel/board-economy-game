@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rollisle · спайк «План» (#10)</title>
+    <meta
+      name="claude:search"
+      content="Test page for the accessible text layer of a board game: a drawn board of 32 cells next to a list of the same cells, actions and a move log. A keyboard or screen reader user moves through the list, opens a cell card and hears moves announced."
+    />
+    <style>
+      body {
+        margin: 0;
+        font:
+          16px/1.4 system-ui,
+          sans-serif;
+        background: #faf6ec;
+        color: #1b1b1b;
+      }
+      .layout {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        padding: 16px;
+      }
+      #board canvas {
+        max-width: 100%;
+        height: auto;
+        display: block;
+      }
+      #plan {
+        flex: 1 1 320px;
+        max-height: 90vh;
+        overflow: auto;
+        padding: 6px;
+      }
+      #plan section {
+        margin-bottom: 12px;
+      }
+      #plan h2 {
+        font-size: 1rem;
+        margin: 0 0 4px;
+      }
+      #plan ol {
+        margin: 0;
+        padding-left: 0;
+        list-style: none;
+      }
+      #plan button {
+        display: block;
+        width: 100%;
+        min-height: 44px;
+        text-align: left;
+        font: inherit;
+        padding: 6px 10px;
+        margin: 6px 0;
+        border: 1px solid #5a5a5a;
+        border-radius: 6px;
+        background: #fff;
+        color: inherit;
+      }
+      #plan button[aria-disabled='true'] {
+        color: #5c5c5c;
+        background: #eee;
+      }
+      /* Visible focus on every platform: 2 pt outline, 3:1 against both neighbours (ux-spec-v2 §2). */
+      :focus-visible {
+        outline: 3px solid #1b1b1b;
+        outline-offset: 2px;
+        box-shadow: 0 0 0 5px #fff;
+      }
+      dialog {
+        max-width: 28rem;
+        border: 2px solid #1b1b1b;
+        border-radius: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <div id="board" aria-hidden="true"></div>
+      <main id="plan" aria-label="План"></main>
+    </div>
+    <dialog id="cell-card" aria-labelledby="cell-card-title">
+      <p id="cell-card-title"></p>
+      <form method="dialog"><button>Закрити</button></form>
+    </dialog>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

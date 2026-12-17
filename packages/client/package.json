@@ -8,11 +8,19 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "spike:plan": "vite spikes/plan-dom --host",
+    "spike:plan:build": "vite build spikes/plan-dom --outDir ../../dist/spike-plan --emptyOutDir --base ./"
   },
   "dependencies": {
     "@rollisle/engine": "workspace:*",
     "@rollisle/protocol": "workspace:*",
-    "@rollisle/skins": "workspace:*"
+    "@rollisle/skins": "workspace:*",
+    "pixi.js": "8.23.0"
+  },
+  "devDependencies": {
+    "@guidepup/virtual-screen-reader": "0.33.0",
+    "jsdom": "31.3.0",
+    "vite": "8.4.4"
   }
 }
