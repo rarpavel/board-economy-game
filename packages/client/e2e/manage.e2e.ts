@@ -1,0 +1,69 @@
+/**
+ * #54: «Моє майно» mortgages and redeems a bought holding; «Вийти» sits behind a consequence card with «Скасувати».
+ * Dice are the server's, so the host plays turns until it owns something.
+ */
+import { expect, test } from '@playwright/test';
+
+test('mortgage and redeem from «Моє майно», then leave the match', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const errors: string[] = [];
+  const page = await (await browser.newContext()).newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Місця −' }).click();
+  await page.getByRole('button', { name: 'Місця −' }).click();
+  await page.getByRole('button', { name: 'Створити кімнату' }).click();
+  await page.getByRole('button', { name: 'Старт' }).click();
+  await page.locator('.role-card').first().click();
+
+  const buy = page.getByRole('button', { name: /^Купити за / });
+  const turnButton = page.getByRole('button', { name: /^(Кинути|Кинути ще|Завершити хід)$/ });
+  const pass = page.getByTestId('auction').getByRole('button', { name: 'Пас' });
+  const property = page.getByTestId('property');
+  const mortgage = property.getByRole('button', { name: /^Заставити · \+/ });
+
+  const deadline = Date.now() + 120_000;
+  while (Date.now() < deadline) {
+    if ((await buy.isVisible()) && (await buy.getAttribute('aria-disabled')) !== 'true') {
+      await buy.click();
+      await expect(buy).toHaveCount(0);
+      // Mortgage on one's own turn, outside any interrupt.
+      if (!(await property.isVisible())) {
+        await page.getByRole('button', { name: 'Моє майно' }).click();
+      }
+      if (await mortgage.first().isVisible()) break;
+    } else if (await pass.isVisible()) {
+      await pass.click();
+    } else if (await turnButton.first().isVisible()) {
+      await turnButton.first().click();
+    }
+    await page.waitForTimeout(250);
+  }
+  await expect(mortgage.first()).toBeVisible();
+  const row = property
+    .locator('li')
+    .filter({ has: page.getByRole('button', { name: /^Заставити · \+/ }) })
+    .first();
+  const cell = await row.getAttribute('data-cell');
+  await mortgage.first().click();
+  const redeem = property
+    .locator(`li[data-cell="${cell}"]`)
+    .getByRole('button', { name: /^Викупити · −/ });
+  await expect(redeem).toBeVisible();
+  await redeem.click();
+  await expect(
+    property.locator(`li[data-cell="${cell}"]`).getByRole('button', { name: /^Заставити · \+/ }),
+  ).toBeVisible();
+
+  // «Вийти» asks first; «Скасувати» keeps the match.
+  await page.getByRole('button', { name: 'Вийти', exact: true }).click();
+  await expect(
+    page.getByText('Повернутися не можна, за тебе гратиме бот, місце останнє'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Скасувати', exact: true }).click();
+  await expect(page.getByTestId('match')).toBeAttached();
+  await page.getByRole('button', { name: 'Вийти', exact: true }).click();
+  await page.locator('.consequence').getByRole('button', { name: 'Вийти' }).click();
+  await expect(page.getByRole('button', { name: 'Створити кімнату' })).toBeVisible();
+  expect(errors).toEqual([]);
+});

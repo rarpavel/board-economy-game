@@ -1,0 +1,333 @@
+/**
+ * Property management and debt (ux-spec-v2 §6.8–6.9, #54): the build basket (one «+» per cell, «N рівні · сума»,
+ * «Залишок», the Builder discount line, one «Збудувати» for all or nothing), «Моє майно» with mortgage, redeem and
+ * level sale, the own debt card with progress, «Сплатити» and a guarded «Оголосити банкрутство», the line for
+ * someone else's debt, and «Здатися» / «Вийти» as text buttons behind a consequence card with «Скасувати».
+ */
+import { useEffect, useState } from 'react';
+import type { ClientIntent } from '@rollisle/protocol';
+import { playerOfSeat, type Config, type State } from '../board/model.ts';
+import { formatAmount } from '../i18n/i18n.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
+import type { RoomSession } from '../net/session.ts';
+import {
+  activeDebt,
+  basketTotal,
+  buildGroups,
+  builderSaving,
+  holdings,
+  liquidationValue,
+  manageMode,
+  type BuildBlock,
+} from './manage.ts';
+import { TimerRing } from './TimerRing.tsx';
+
+type Seat = State['seats'][number]['seat'];
+
+export interface ManagePanelProps {
+  readonly session: RoomSession;
+  readonly send: (action: ClientIntent) => void;
+  readonly onLeave: () => void;
+}
+
+type Open = 'none' | 'build' | 'property' | 'surrender' | 'leave';
+
+export function ManagePanel({ session, send, onLeave }: ManagePanelProps) {
+  const { t, locale } = useI18n();
+  const state = session.state;
+  const config = session.welcome?.config ?? null;
+  const me = (session.welcome?.seat ?? null) as Seat | null;
+  const [open, setOpen] = useState<Open>('none');
+  const [basket, setBasket] = useState<readonly number[]>([]);
+  const [sent, setSent] = useState<{ seq: number; basket: boolean } | null>(null);
+  const [basketChanged, setBasketChanged] = useState(false);
+  const [bankruptArmed, setBankruptArmed] = useState(false);
+  const [timersAt, setTimersAt] = useState(() => performance.now());
+
+  useEffect(() => setSent(null), [state?.seq]);
+  useEffect(() => {
+    if (session.lastRejection !== null && sent?.basket === true) setBasketChanged(true);
+    setSent(null);
+    // Only a new rejection counts, so `sent` is read, not watched.
+  }, [session.lastRejection]);
+  useEffect(() => setTimersAt(performance.now()), [session.timers]);
+
+  if (state === null || config === null || me === null || state.status !== 'playing') return null;
+  const mine = state.seats.find((s) => s.seat === me);
+  const amount = (n: number): string => formatAmount(locale, n);
+  const busy = sent !== null && sent.seq === state.seq;
+  const act = (action: ClientIntent, isBasket = false): void => {
+    if (busy) return;
+    setSent({ seq: state.seq, basket: isBasket });
+    send(action);
+  };
+  const debt = activeDebt(state);
+  const mode = manageMode(state, me);
+
+  // Someone else's debt: one line, everything else waits (§6.9).
+  const otherDebt =
+    debt !== null && debt.debtor !== me ? (
+      <p className="status" data-testid="debt-other">
+        {t('ui.debt.other', {
+          nick: String(playerOfSeat(debt.debtor)),
+          amount: amount(debt.amount),
+        })}
+      </p>
+    ) : null;
+  if (mine === undefined || mine.status !== 'active') return otherDebt;
+
+  const groups = buildGroups(state, config, me);
+  const total = basketTotal(state, config, me, basket);
+  const left = mine.cash - total;
+  const saving = builderSaving(state, config, me, basket);
+  const ownDebt = debt !== null && debt.debtor === me ? debt : null;
+  const debtDeadline = session.timers?.deadlines.find((d) => d.scope === 'debt');
+  const canBankrupt = ownDebt !== null && liquidationValue(state, config, me) < ownDebt.amount;
+  const blockText = (b: BuildBlock): string | null =>
+    b.kind === 'mortgage'
+      ? t('ui.build.mortgage')
+      : b.kind === 'cooldown'
+        ? t('ui.build.cooldown', { n: b.turns })
+        : null;
+
+  return (
+    <section className="manage-panel" data-testid="manage">
+      {otherDebt}
+      {ownDebt !== null && (
+        <div className="debt-card" data-testid="debt" role="group" aria-labelledby="debt-title">
+          <header>
+            <h2 id="debt-title">{t('ui.debt.collect', { amount: amount(ownDebt.amount) })}</h2>
+            {debtDeadline !== undefined && (
+              <TimerRing msLeft={debtDeadline.msLeft} receivedAt={timersAt} />
+            )}
+          </header>
+          <progress max={ownDebt.amount} value={Math.min(mine.cash, ownDebt.amount)} />
+          <p>
+            {t('ui.debt.progress', {
+              cash: amount(Math.min(mine.cash, ownDebt.amount)),
+              amount: amount(ownDebt.amount),
+            })}
+          </p>
+          <p id="debt-hint" className="hint">
+            {t('ui.debt.hint')}
+          </p>
+          <button
+            type="button"
+            className="primary"
+            aria-disabled={busy || mine.cash < ownDebt.amount}
+            onClick={() => mine.cash >= ownDebt.amount && act({ type: 'DEBT_PAY' })}
+          >
+            {t('ui.debt.pay')}
+          </button>
+          <button
+            type="button"
+            className="text-button"
+            aria-disabled={busy || !canBankrupt}
+            aria-describedby={canBankrupt ? undefined : 'debt-hint'}
+            onClick={() => {
+              if (!canBankrupt) return;
+              if (!bankruptArmed) setBankruptArmed(true);
+              else act({ type: 'DECLARE_BANKRUPTCY' });
+            }}
+          >
+            {bankruptArmed ? t('ui.debt.bankruptConfirm') : t('ui.debt.bankrupt')}
+          </button>
+        </div>
+      )}
+
+      <div className="manage-buttons">
+        <button
+          type="button"
+          aria-expanded={open === 'build'}
+          aria-disabled={mode !== 'all' || groups.length === 0}
+          onClick={() => {
+            if (mode !== 'all' || groups.length === 0) return;
+            setBasket([]);
+            setBasketChanged(false);
+            setOpen(open === 'build' ? 'none' : 'build');
+          }}
+        >
+          {t('ui.build.open')}
+        </button>
+        <button
+          type="button"
+          aria-expanded={open === 'property' || ownDebt !== null}
+          onClick={() => setOpen(open === 'property' ? 'none' : 'property')}
+        >
+          {t('ui.property.open')}
+        </button>
+      </div>
+
+      {open === 'build' && mode === 'all' && (
+        <div className="basket" data-testid="basket">
+          {groups.map((g) => (
+            <ul key={g.group} className="basket-group" data-group={g.group}>
+              {g.rows.map((r) => {
+                const picked = basket.includes(r.cell);
+                const block = r.block;
+                const text = block === null ? null : blockText(block);
+                return (
+                  <li key={r.cell}>
+                    <span>
+                      {r.cell} · {'●'.repeat(r.level)}
+                      {'○'.repeat(3 - r.level)}
+                    </span>
+                    {block?.kind !== 'max' && (
+                      <button
+                        type="button"
+                        className="stepper"
+                        aria-label={t('ui.build.add')}
+                        aria-pressed={picked}
+                        aria-disabled={block !== null}
+                        aria-describedby={text === null ? undefined : `build-${r.cell}`}
+                        data-cell={r.cell}
+                        onClick={() => {
+                          if (block !== null) return;
+                          setBasketChanged(false);
+                          setBasket(
+                            picked ? basket.filter((c) => c !== r.cell) : [...basket, r.cell],
+                          );
+                        }}
+                      >
+                        +
+                      </button>
+                    )}
+                    {text !== null && (
+                      <span id={`build-${r.cell}`} className="hint">
+                        {text}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ))}
+          <p data-testid="basket-total">
+            {t('ui.build.basket', { n: basket.length, amount: amount(total) })}
+          </p>
+          <p className={left < 0 ? 'hint critical' : 'hint'}>
+            {left < 0 ? t('ui.build.noCash') : t('ui.build.left', { amount: amount(left) })}
+          </p>
+          {saving > 0 && mine.role !== null && (
+            <p className="hint">
+              {t('ui.build.role', {
+                'role.name': t(`role.${mine.role}.name`),
+                amount: amount(saving),
+              })}
+            </p>
+          )}
+          {basketChanged && <p className="hint">{t('ui.build.changed')}</p>}
+          <button
+            type="button"
+            className="primary"
+            aria-disabled={busy || basket.length === 0 || left < 0}
+            onClick={() => {
+              if (basket.length === 0 || left < 0) return;
+              act({ type: 'BUILD_BASKET', cells: [...basket].sort((a, b) => a - b) }, true);
+              setBasket([]);
+            }}
+          >
+            {t('ui.build.confirm')}
+          </button>
+        </div>
+      )}
+
+      {(open === 'property' || ownDebt !== null) && (
+        <PropertyList state={state} config={config} me={me} mode={mode} busy={busy} act={act} />
+      )}
+
+      <div className="match-menu">
+        {open === 'surrender' || open === 'leave' ? (
+          <div className="consequence" role="group">
+            <p>{open === 'surrender' ? t('ui.match.surrenderInfo') : t('ui.match.leaveInfo')}</p>
+            <button type="button" onClick={() => setOpen('none')}>
+              {t('ui.match.cancel')}
+            </button>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => {
+                if (open === 'surrender') {
+                  setOpen('none');
+                  act({ type: 'FORFEIT' });
+                } else onLeave();
+              }}
+            >
+              {open === 'surrender' ? t('ui.match.surrender') : t('ui.match.leave')}
+            </button>
+          </div>
+        ) : (
+          <>
+            <button type="button" className="text-button" onClick={() => setOpen('surrender')}>
+              {t('ui.match.surrender')}
+            </button>
+            <button type="button" className="text-button" onClick={() => setOpen('leave')}>
+              {t('ui.match.leave')}
+            </button>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+interface PropertyListProps {
+  readonly state: State;
+  readonly config: Config;
+  readonly me: Seat;
+  readonly mode: ReturnType<typeof manageMode>;
+  readonly busy: boolean;
+  readonly act: (action: ClientIntent) => void;
+}
+
+/** «Моє майно»: in one's own debt only mortgage and level sale (§4.8). */
+function PropertyList({ state, config, me, mode, busy, act }: PropertyListProps) {
+  const { t, locale } = useI18n();
+  const cash = state.seats.find((s) => s.seat === me)?.cash ?? 0;
+  const amount = (n: number): string => formatAmount(locale, n);
+  const off = mode === 'none' || busy;
+  return (
+    <ul className="property-list" data-testid="property">
+      {holdings(state, config, me).map((h) => (
+        <li key={h.cell} data-cell={h.cell}>
+          <span>
+            {h.cell} · {'●'.repeat(h.level)}
+          </span>
+          {h.mortgage !== null && (
+            <button
+              type="button"
+              aria-disabled={off}
+              onClick={() => !off && act({ type: 'MORTGAGE', cell: h.cell })}
+            >
+              {t('ui.property.mortgage', { amount: amount(h.mortgage) })}
+            </button>
+          )}
+          {h.redeem !== null && (
+            <button
+              type="button"
+              aria-disabled={off || mode === 'debt' || cash < h.redeem}
+              onClick={() =>
+                !off &&
+                mode !== 'debt' &&
+                h.redeem !== null &&
+                cash >= h.redeem &&
+                act({ type: 'REDEEM', cell: h.cell })
+              }
+            >
+              {t('ui.property.redeem', { amount: amount(h.redeem) })}
+            </button>
+          )}
+          {h.sell !== null && (
+            <button
+              type="button"
+              aria-disabled={off}
+              onClick={() => !off && act({ type: 'SELL_UPGRADE', cell: h.cell })}
+            >
+              {t('ui.property.sell', { amount: amount(h.sell) })}
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}

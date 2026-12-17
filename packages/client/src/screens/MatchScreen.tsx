@@ -14,6 +14,7 @@ import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { ActionBar } from '../match/ActionBar.tsx';
 import { AuctionCard } from '../match/AuctionCard.tsx';
+import { ManagePanel } from '../match/ManagePanel.tsx';
 import { TradePanel } from '../match/TradePanel.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
 import type { RoomSession } from '../net/session.ts';
@@ -27,12 +28,13 @@ export interface MatchScreenProps {
   readonly session: RoomSession;
   readonly feed: EventFeed;
   readonly send: (action: ClientIntent) => void;
+  readonly onLeave: () => void;
 }
 
 /** How long a result toast stays up. */
 const TOAST_MS = 3000;
 
-export function MatchScreen({ session, feed, send }: MatchScreenProps) {
+export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) {
   const { t, locale } = useI18n();
   const [view, setView] = useState<BoardView | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -150,6 +152,7 @@ export function MatchScreen({ session, feed, send }: MatchScreenProps) {
       <AuctionCard session={session} send={send} />
       <ActionBar session={session} send={send} />
       <TradePanel session={session} send={send} />
+      <ManagePanel session={session} send={send} onLeave={onLeave} />
       <p className="toast" role="status" data-testid="toast">
         {toast}
       </p>

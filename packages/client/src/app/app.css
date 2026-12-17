@@ -333,3 +333,81 @@ dialog::backdrop {
 .trade-actions .far {
   margin-left: auto;
 }
+.manage-panel,
+.basket,
+.debt-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.debt-card,
+.basket {
+  padding: var(--space-4);
+  background: var(--card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+.debt-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.debt-card h2,
+.manage-panel p {
+  margin: 0;
+}
+.manage-panel .hint,
+.manage-panel .status {
+  color: var(--ink-muted);
+}
+.manage-buttons,
+.match-menu,
+.consequence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.basket-group,
+.property-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.basket-group li,
+.property-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* Z10: steppers 44 pt. */
+.stepper {
+  min-width: 44px;
+  min-height: 44px;
+}
+.stepper[aria-pressed='true'] {
+  outline: 2px solid var(--ink);
+}
+/* Destructive actions are 44 pt text buttons, ≥24 pt from the main action (ux-spec-v2 §2). */
+.text-button {
+  min-height: 44px;
+  background: none;
+  border: none;
+  box-shadow: none;
+  text-decoration: underline;
+}
+.match-menu {
+  margin-top: var(--space-6);
+}
+.link {
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  text-decoration: underline;
+}
