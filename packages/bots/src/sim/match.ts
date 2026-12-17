@@ -80,6 +80,20 @@ export interface MatchSetup {
   readonly thinkSec?: readonly number[];
   readonly tempo?: Tempo;
   readonly maxSteps?: number;
+  /**
+   * Share of the decision time per timed decision (reference room.py `time2`: people roll in 0.4 of it, read a card
+   * in 0.75, decide a purchase in full). Default 1 for every kind.
+   */
+  readonly decisionScale?: Readonly<Partial<Record<TimedKind, number>>>;
+  /** Animation table for the clock, seconds; default D236 (`ANIM`). Calibration compares other tables (D4-M6). */
+  readonly anim?: AnimTable;
+}
+
+export interface AnimTable {
+  readonly roll: number;
+  readonly card: number;
+  readonly endTurn: number;
+  readonly camera: number;
 }
 
 export interface SeatTime {
@@ -117,7 +131,7 @@ type SystemPayload = SystemAction extends infer A
 /** Calls per decision in a row before the room stops a bot that keeps managing instead of moving on. */
 const MAX_REPEAT = 40;
 
-type TimedKind = 'roll' | 'buy' | 'card';
+export type TimedKind = 'roll' | 'buy' | 'card';
 
 export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
   const n = setup.players;
@@ -133,6 +147,7 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
   const capped = (sec: number): number => (firstGame ? sec : Math.min(sec, DECISION_CAP_SEC));
   /** D219, D178: turn budget once «Запас» is 0. */
   const graceSec = tempo === 'calm' || tempo === 'training' ? 24 : DECISION_CAP_SEC;
+  const anim: AnimTable = setup.anim ?? ANIM;
   const limitSec = setup.limitMin * 60;
   const journal: Action[] = [];
   const botErrors: string[] = [];
@@ -184,9 +199,9 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
    * D221, D219, D253: can the seat take this decision itself? The first 12 s of a turn are free, then «Запас»;
    * once it is 0 the rest of the turn has `graceSec` from that moment.
    */
-  const decide = (i: SeatId): boolean => {
+  const decide = (i: SeatId, kind: TimedKind): boolean => {
     if (turnDefault) return false;
-    const want = think(i);
+    const want = think(i) * (setup.decisionScale?.[kind] ?? 1);
     let free = Math.max(0, DECISION_CAP_SEC - turnDecision);
     if (grace === null) {
       const pool = free + (zapas[i] as number);
@@ -283,8 +298,8 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
   const closeTurn = (): void => {
     if (turnId === null) return;
     turns[turnSeat] = (turns[turnSeat] as number) + 1;
-    clock += capped(turnDecision) + ANIM.endTurn + ANIM.camera;
-    real += turnDecision + ANIM.endTurn + ANIM.camera;
+    clock += capped(turnDecision) + anim.endTurn + anim.camera;
+    real += turnDecision + anim.endTurn + anim.camera;
     turnDecision = 0;
     turnDefault = false;
     grace = null;
@@ -338,8 +353,8 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
       if (t.rollsThisTurn === 0 && t.phase === 'preRoll') {
         timeoutTurns[t.seat] = (timeoutTurns[t.seat] as number) + 1;
       }
-      clock += ANIM.roll;
-      real += ANIM.roll;
+      clock += anim.roll;
+      real += anim.roll;
     }
     sys({ type: 'SYS_TIMEOUT', scope, turnId: t.turnId, dice: c.dice, spare: c.spare });
   };
@@ -357,8 +372,8 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
     }
     const after = state as MatchState;
     if (after.deck.drawPile.length !== s.deck.drawPile.length) {
-      clock += ANIM.card;
-      real += ANIM.card;
+      clock += anim.card;
+      real += anim.card;
     }
     settle(s, after);
   };
@@ -380,8 +395,8 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
     }
     if (s.roundStart) {
       sys({ type: 'SYS_GLOBAL_DRAW', order: shuffle(rng, GLOBALS) });
-      clock += ANIM.card;
-      real += ANIM.card;
+      clock += anim.card;
+      real += anim.card;
       continue;
     }
     // К8, D45: the clock ends the match; the room never sends the limit during the reveal (D261).
@@ -443,7 +458,7 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
       const key = `${t.turnId}:${t.rollsThisTurn}:${t.phase}:${p.decision.kind}:${s.deck.drawPile.length}`;
       if (kind !== null && key !== timedKey) {
         timedKey = key;
-        if (!decide(p.seat)) {
+        if (!decide(p.seat, kind)) {
           timeout(s, p);
           continue;
         }
@@ -461,13 +476,13 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
       debtCost += think(p.seat);
     }
     if (intent.type === 'ROLL') {
-      clock += ANIM.roll;
-      real += ANIM.roll;
+      clock += anim.roll;
+      real += anim.roll;
     }
     const after = state as MatchState;
     if (after.deck.drawPile.length !== before.deck.drawPile.length) {
-      clock += ANIM.card;
-      real += ANIM.card;
+      clock += anim.card;
+      real += anim.card;
     }
     settle(before, after);
   }

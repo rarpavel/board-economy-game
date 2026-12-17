@@ -40,7 +40,9 @@ export {
   PROTOCOL_REJECT_CODES,
   RejectionCode,
   ServerMessage,
+  TIMEOUT_NOTICE_SCOPES,
   WireEvent,
   WireValue,
   type ProtocolRejectCode,
+  type TimeoutNoticeScope,
 } from './server.ts';

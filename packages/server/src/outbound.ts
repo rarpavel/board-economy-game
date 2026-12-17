@@ -6,15 +6,18 @@
  * engine state and the journal).
  */
 import { project, projectEvents } from '@rollisle/engine';
-import type { DomainEvent, MatchState, Viewer } from '@rollisle/engine';
+import { DECISION_CAP_SEC } from '@rollisle/bots';
+import type { DomainEvent, MatchState, SeatId, Viewer } from '@rollisle/engine';
 import {
   MAX_EVENTS_PER_MESSAGE,
   MAX_FRAME_BYTES,
   ProjectedEvent,
   ProjectedState,
   type ServerMessage,
+  type TimeoutNoticeScope,
   type WireEvent,
 } from '@rollisle/protocol';
+import type { SystemPayload } from './match.ts';
 
 /** Wire messages built from engine values, which are deeply readonly. */
 type DeepReadonly<T> = T extends (infer E)[]
@@ -81,4 +84,75 @@ export function eventMessages(
   }
   flush();
   return out;
+}
+
+/** A notice and who receives it: every viewer, or only these seats (an offer's two sides). */
+export interface Notice {
+  readonly seq: number;
+  readonly notice: NoticeMessage['notice'];
+  readonly to: 'all' | readonly SeatId[];
+}
+type NoticeMessage = Extract<ServerMessage, { type: 'notice' }>;
+
+/**
+ * The §4.12 toast of a system action the room's timer fired, read from the state before it is applied; null
+ * for one that is no timeout (the time limit). Only timer-fired actions come here: `advance()` also resolves
+ * roles and closes auctions, and those are no timeouts.
+ */
+export function timeoutNotice(before: MatchState, p: SystemPayload, seq: number): Notice | null {
+  const timeout = (
+    scope: TimeoutNoticeScope,
+    seat: SeatId | null,
+    to: Notice['to'] = 'all',
+  ): Notice => ({
+    seq,
+    notice: { kind: 'timeout', scope, seat },
+    to,
+  });
+  const turnSeat = before.turn?.seat ?? null;
+  switch (p.type) {
+    case 'SYS_ROLE_RESOLVE':
+      return timeout('rolePick', null);
+    case 'SYS_AUCTION_CLOSE':
+      return timeout('auction', null);
+    case 'SYS_TRADE_EXPIRE': {
+      const o = before.trades[p.offerId];
+      return o === undefined ? null : timeout('offer', o.from, [o.from, o.to]);
+    }
+    case 'SYS_TIMEOUT':
+      switch (p.scope) {
+        case 'rolePick':
+          return timeout('rolePick', null);
+        case 'turnStep':
+          return timeout(before.turn?.phase === 'preRoll' ? 'roll' : 'end', turnSeat);
+        case 'jailDecision':
+          return timeout('jail', turnSeat);
+        case 'awaitBuy':
+          return timeout('buy', turnSeat);
+        case 'cardChoice':
+          return timeout('card', before.cardChoice?.seat ?? turnSeat);
+        case 'debt': {
+          const top = before.interrupts[before.interrupts.length - 1];
+          return timeout('debt', top?.kind === 'debt' ? top.debtor : turnSeat);
+        }
+      }
+      return null;
+    default:
+      return null;
+  }
+}
+
+/** D220, D250: the emergency limit leaves 12 s a turn for everyone, also in the tempos. */
+export function emergencyNotices(batches: readonly EventBatch[]): Notice[] {
+  return batches
+    .filter((b) => b.events.some((e) => e.type === 'EMERGENCY_TIME'))
+    .map((b) => ({ seq: b.seq, notice: { kind: 'emergency', sec: DECISION_CAP_SEC }, to: 'all' }));
+}
+
+/** The notices a viewer gets: all of them, minus offers between other seats. */
+export function noticeMessages(notices: readonly Notice[], viewer: Viewer): NoticeMessage[] {
+  const me = viewer.kind === 'seat' ? viewer.seat : null;
+  return notices
+    .filter((n) => n.to === 'all' || (me !== null && n.to.includes(me)))
+    .map((n) => ({ type: 'notice', seq: n.seq, notice: n.notice }));
 }
