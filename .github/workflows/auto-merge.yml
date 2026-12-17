@@ -17,6 +17,7 @@ permissions:
   pull-requests: write
   issues: read
   checks: read
+  statuses: read
 jobs:
   merge:
     runs-on: ubuntu-latest
