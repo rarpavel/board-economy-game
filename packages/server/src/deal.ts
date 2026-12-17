@@ -12,14 +12,13 @@ import type {
   SystemAction,
 } from '@rollisle/engine';
 import { defaultSettings, type Rng } from '@rollisle/bots';
+import { defaultLimitMin } from '@rollisle/protocol';
 import { shuffle } from './random.ts';
 
 export type StartPayload = Omit<Extract<SystemAction, { type: 'SYS_START' }>, 'seq' | 'by'>;
 
-/** D122: 40 min, 25 min on 5 players. */
-export function defaultLimitMin(seats: number): number {
-  return seats === 5 ? 25 : 40;
-}
+/** D122 defaults live in the protocol, next to the bounds of the host's limit setting. */
+export { defaultLimitMin };
 
 export interface MatchSetup {
   readonly config: RulesetConfig;
