@@ -6,7 +6,7 @@ name: Auto-merge
 # Runs on main (nightly CI, the post-merge skin publish) are not pull requests: ignoring them avoids an empty run each.
 on:
   workflow_run:
-    workflows: ["Code Review", "CI", "Skins publish"]
+    workflows: ["Code Review", "CI", "Skins publish", "Deploy", "Backup"]
     types: [completed]
     branches-ignore: [main]
   pull_request:
@@ -96,6 +96,11 @@ jobs:
               || echo "::warning::Could not start the playtest deploy"
           else
             echo "No playtest deploy: the PR changes only docs or workflows."
+          fi
+          # Production deploy (#72): same rule as the playtest; it is a dry run until the Fly/Cloudflare secrets exist.
+          if grep -qvE '^(docs/|\.github/)|\.md$' "$files" || grep -qx '.github/workflows/deploy.yml' "$files"; then
+            gh workflow run deploy.yml --repo "$REPO" --ref main \
+              || echo "::warning::Could not start the deploy"
           fi
           # Same for skin packs (#77), only when the PR can change a pack or how it is built.
           if grep -qE '^(packages/skins/|scripts/publish-skins\.sh$|\.github/workflows/skins-publish\.yml$|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.npmrc$|\.nvmrc$)|^ANY$' "$files"; then

@@ -1,0 +1,45 @@
+# Game server on Fly.io (spec #72, D123, D189). One machine at steady state, two only during a drain deploy
+# (scripts/deploy-server.sh). Secrets are set with `fly secrets set` (docs/ops/deploy.md), never here.
+app = 'rollisle-server'
+primary_region = 'fra'
+kill_timeout = 60
+
+[build]
+  # Same server image as the playtest (Node 22 runs the TypeScript sources, production deps only, user `node`).
+  dockerfile = 'deploy/playtest/Dockerfile'
+  build-target = 'server'
+
+[env]
+  NODE_ENV = 'production'
+  PORT = '2567'
+  METRICS_PORT = '9091'
+
+[http_service]
+  internal_port = 2567
+  force_https = true
+  # A match lives in one process (ADR 0006): never stop or start machines by traffic.
+  auto_stop_machines = 'off'
+  auto_start_machines = false
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = 'connections'
+    soft_limit = 400
+    hard_limit = 500
+
+  [[http_service.checks]]
+    # 200 = process up, storage answers, not draining (packages/server/src/deploy/ops-http.ts).
+    grace_period = '20s'
+    interval = '15s'
+    timeout = '5s'
+    method = 'GET'
+    path = '/healthz'
+
+# Fly scrapes Prometheus metrics (#74, docs/ops/README.md) over the private network; not routed publicly.
+[metrics]
+  port = 9091
+  path = '/metrics'
+
+[[vm]]
+  size = 'shared-cpu-2x'
+  memory = '1gb'
