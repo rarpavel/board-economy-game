@@ -14,6 +14,7 @@ import {
   seat,
   type Ctx,
   type DraftState,
+  emit,
 } from './core.ts';
 
 /**
@@ -40,6 +41,7 @@ export function finishMatch(s: DraftState, reason: MatchResult['reason']): void 
       x.level = 0;
     }
   }
+  emit(s, { type: 'MATCH_ENDED', payload: { reason } });
 }
 
 /**
@@ -57,6 +59,7 @@ export function timeLimitReached(ctx: Ctx): void {
   const last = t !== null && rest.every((i) => seat(s, i).skipTurns > 0);
   s.lastRoundEnds = last ? s.round + 1 : s.round;
   for (const o of Object.values(s.trades)) o.openedBeforeLimit = true;
+  emit(s, { type: 'LAST_ROUND', payload: { endsAfterRound: s.lastRoundEnds } });
 }
 
 /** D220, D261: the room ran out of emergency time; the flag survives a restore. */
@@ -65,6 +68,7 @@ export function emergencyTime(ctx: Ctx): void {
   need(s.status === 'playing', 'WRONG_PHASE');
   s.emergency = true;
   for (const p of s.seats) p.zapasLeftMs = 0;
+  emit(s, { type: 'EMERGENCY_TIME', payload: {} });
 }
 
 /** D157: no humans left in the room. */

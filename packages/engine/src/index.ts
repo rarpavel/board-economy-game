@@ -4,6 +4,7 @@ export type * from './types/config.ts';
 export type * from './types/state.ts';
 export type * from './types/actions.ts';
 export type * from './types/result.ts';
+export type * from './types/events.ts';
 export { PLAYER_ACTION_TYPES, SYSTEM_ACTION_TYPES } from './types/actions.ts';
 export { REJECT_CODES } from './types/result.ts';
 export { isBalance, isMoney } from './money.ts';
@@ -19,3 +20,4 @@ export {
 } from './config.ts';
 export { project } from './project.ts';
 export type { PileSizes, ProjectedInterrupt, ProjectedState, Viewer } from './project.ts';
+export { projectEvents } from './events.ts';

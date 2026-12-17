@@ -19,6 +19,7 @@ import {
   type DraftState,
   roleDef,
   bankPays,
+  emit,
 } from './core.ts';
 import { finishMatch } from './finish.ts';
 import { rent } from './property.ts';
@@ -56,6 +57,7 @@ export function startNextTurn(s: DraftState, cur: number): void {
       }
       s.round += 1;
       s.globalsThisRound = [];
+      emit(s, { type: 'ROUND_STARTED', payload: { round: s.round } });
       if (s.round % s.config.globalMiniDeckEveryRounds === 0) {
         s.roundStart = true;
         s.turn = null;
@@ -67,6 +69,7 @@ export function startNextTurn(s: DraftState, cur: number): void {
     s.globalTurn += 1;
     if (nxt.skipTurns > 0) {
       nxt.skipTurns -= 1;
+      emit(s, { type: 'TURN_SKIPPED', payload: { seat: nxt.seat } });
       from = nxt.seat;
       continue;
     }
@@ -78,6 +81,7 @@ export function startNextTurn(s: DraftState, cur: number): void {
       pendingExtraRoll: false,
       turnId: s.globalTurn,
     };
+    emit(s, { type: 'TURN_STARTED', payload: { seat: nxt.seat, turnId: s.globalTurn } });
     return;
   }
 }
@@ -98,6 +102,7 @@ export function sendToJail(s: DraftState, i: SeatId): void {
   p.jail = { turnsServed: 0 };
   p.doublesInTurn = 0;
   if (s.turn !== null) s.turn.pendingExtraRoll = false;
+  emit(s, { type: 'JAILED', payload: { seat: i } });
 }
 
 /** Moves forward; passing or reaching «Старт» from behind pays the bonus (+ traveler, Р6-К8), then lands. */
@@ -108,9 +113,10 @@ export function move(ctx: Ctx, i: SeatId, steps: number): void {
   const next = (old + steps) % BOARD_SIZE;
   if (next < old) {
     const extra = p.role === 'traveler' ? roleDef(s, 'traveler').passStartExtra : 0;
-    bankPays(s, i, s.config.passStartBonus + extra);
+    bankPays(s, i, s.config.passStartBonus + extra, 'passStart');
   }
   p.position = next;
+  emit(s, { type: 'MOVED', payload: { seat: i, from: old, to: next, steps } });
   land(ctx, i);
 }
 
@@ -172,15 +178,18 @@ export function roll(ctx: Ctx, by: SeatId, dice: readonly [Die, Die] | undefined
   t.rollsThisTurn += 1;
   t.pendingExtraRoll = false;
   t.lastRoll = [d1, d2];
+  emit(s, { type: 'DICE_ROLLED', payload: { seat: by, dice: [d1, d2] } });
   if (p.jail !== null) {
     if (d1 === d2) {
       p.jail = null;
+      emit(s, { type: 'RELEASED', payload: { seat: by, how: 'double' } });
       move(ctx, by, d1 + d2);
     } else if (p.jail.turnsServed < s.config.jailMaxTurns - 1) {
       p.jail = { turnsServed: (p.jail.turnsServed + 1) as 1 | 2 };
       endTurn(s);
     } else {
       p.jail = null;
+      emit(s, { type: 'RELEASED', payload: { seat: by, how: 'fine' } });
       t.phase = 'postRoll';
       const resume = { kind: 'move', steps: d1 + d2 } as const;
       if (charge(s, by, null, s.config.jailFine, 'jailFine', resume)) move(ctx, by, d1 + d2);

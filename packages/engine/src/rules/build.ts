@@ -30,6 +30,7 @@ import {
   type DraftState,
   roleDef,
   bankPays,
+  emit,
 } from './core.ts';
 import { needSeat } from './seat-guards.ts';
 
@@ -96,10 +97,11 @@ function buildCheck(s: DraftState, i: SeatId, c: CellIndex): GroupId {
   return g;
 }
 
-function raise(s: DraftState, c: CellIndex): void {
+function raise(s: DraftState, i: SeatId, c: CellIndex): void {
   const x = cell(s, c);
   x.level = (x.level + 1) as 1 | 2 | 3;
   x.builtAtGlobalTurn = s.globalTurn;
+  emit(s, { type: 'UPGRADE_BUILT', payload: { seat: i, cell: c, level: x.level } });
 }
 
 export function build(ctx: Ctx, a: Of<'BUILD'>): void {
@@ -112,10 +114,10 @@ export function build(ctx: Ctx, a: Of<'BUILD'>): void {
   const useToken = !useFair && p.upgradeDiscountToken === 1;
   const price = upgradePrice(s, i, g, useFair, useToken);
   need(p.cash >= price, 'INSUFFICIENT_CASH');
-  pay(s, i, null, price);
+  pay(s, i, null, price, 'build');
   if (useFair) p.fairDiscountThisTurn = false;
   if (useToken) p.upgradeDiscountToken = 0;
-  raise(s, a.cell);
+  raise(s, i, a.cell);
 }
 
 /** D57: all or nothing, cells in index order, discounts applied in that order («Ярмарок» first, D256). */
@@ -137,10 +139,10 @@ export function buildBasket(ctx: Ctx, a: Of<'BUILD_BASKET'>): void {
     else if (useFair) fair = false;
   });
   need(p.cash >= total, 'INSUFFICIENT_CASH');
-  pay(s, i, null, total);
+  pay(s, i, null, total, 'build');
   p.upgradeDiscountToken = token ? 1 : 0;
   p.fairDiscountThisTurn = fair;
-  for (const c of cells) raise(s, c);
+  for (const c of cells) raise(s, i, c);
 }
 
 export function sellUpgrade(s: DraftState, i: SeatId, c: CellIndex): void {
@@ -148,7 +150,8 @@ export function sellUpgrade(s: DraftState, i: SeatId, c: CellIndex): void {
   if (g === null) throw new Error('invariant: upgrade outside a group');
   const x = cell(s, c);
   x.level = (x.level - 1) as 0 | 1 | 2;
-  bankPays(s, i, upgradeSaleValue(s, g));
+  emit(s, { type: 'UPGRADE_SOLD', payload: { seat: i, cell: c, level: x.level } });
+  bankPays(s, i, upgradeSaleValue(s, g), 'sellUpgrade');
 }
 
 export function sellUpgradeAction(ctx: Ctx, a: Of<'SELL_UPGRADE'>): void {
@@ -163,7 +166,8 @@ export function sellUpgradeAction(ctx: Ctx, a: Of<'SELL_UPGRADE'>): void {
 export function mortgageCell(s: DraftState, i: SeatId, c: CellIndex): void {
   const principal = floorF(mul(frac(nominal(s, c)), bp(mortgageBp(s, i))));
   cell(s, c).mortgage = { principal, feePaid: false };
-  bankPays(s, i, principal);
+  emit(s, { type: 'MORTGAGED', payload: { seat: i, cell: c } });
+  bankPays(s, i, principal, 'mortgage');
 }
 
 export function mortgage(ctx: Ctx, a: Of<'MORTGAGE'>): void {
@@ -183,6 +187,7 @@ export function redeem(ctx: Ctx, a: Of<'REDEEM'>): void {
   need(x.mortgage !== null, 'NOT_MORTGAGED');
   const cost = redeemCost(s, a.cell, i);
   need(seat(s, i).cash >= cost, 'INSUFFICIENT_CASH');
-  pay(s, i, null, cost);
+  pay(s, i, null, cost, 'redeem');
   x.mortgage = null;
+  emit(s, { type: 'REDEEMED', payload: { seat: i, cell: a.cell } });
 }

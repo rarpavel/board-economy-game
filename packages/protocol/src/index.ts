@@ -10,6 +10,7 @@ export {
   JoinOptions,
   TradeBundle,
 } from './client.ts';
+export { ProjectedEvent } from './events.ts';
 export { MAX_INTERRUPTS, MAX_VISIBLE_TRADES, ProjectedState } from './state.ts';
 export {
   MAX_EVENTS_PER_MESSAGE,

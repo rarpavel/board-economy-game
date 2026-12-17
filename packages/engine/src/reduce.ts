@@ -1,7 +1,7 @@
 import { auctionPass, bid, sysAuctionClose } from './rules/auction.ts';
 import { buildBasket, build, mortgage, redeem, sellUpgradeAction } from './rules/build.ts';
 import { cardChoose } from './rules/cards.ts';
-import { Rejection, traceBank, type Ctx, type DraftState } from './rules/core.ts';
+import { Rejection, traceAction, type Ctx, type DraftState } from './rules/core.ts';
 import { debtPay, declareBankruptcy } from './rules/debt.ts';
 import { emergencyTime, noHumans, timeLimitReached } from './rules/finish.ts';
 import { forfeit } from './rules/forfeit.ts';
@@ -98,12 +98,12 @@ function run(state: MatchState, action: Action, ledger: { paidOut: number } | nu
     const handler = HANDLERS[action.type] as Handler<typeof action.type> | null | undefined;
     if (handler === null || handler === undefined) return reject('WRONG_PHASE');
     const ctx: Ctx = { s: draftOf(state), spare: spareOf(action), spareDie: 0 };
-    const trace = ledger === null ? null : traceBank(ctx.s);
+    const trace = traceAction(ctx.s);
     handler(ctx, action);
     bumpOfferVersions(state, ctx.s);
     ctx.s.seq = action.seq;
-    if (ledger !== null && trace !== null) ledger.paidOut = trace.paidOut;
-    return { ok: true, state: ctx.s as unknown as MatchState, events: [] };
+    if (ledger !== null) ledger.paidOut = trace.paidOut;
+    return { ok: true, state: ctx.s as unknown as MatchState, events: trace.events };
   } catch (e) {
     if (e instanceof Rejection) return reject(e.code);
     throw e;

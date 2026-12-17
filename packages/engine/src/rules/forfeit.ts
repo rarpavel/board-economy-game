@@ -5,7 +5,16 @@
 import type { Action } from '../types/actions.ts';
 import type { SeatId } from '../types/config.ts';
 import { autoClose, pushAuction } from './auction.ts';
-import { closeOffers, creditorSeat, live, seat, top, type Ctx, type DraftState } from './core.ts';
+import {
+  closeOffers,
+  creditorSeat,
+  emit,
+  live,
+  seat,
+  top,
+  type Ctx,
+  type DraftState,
+} from './core.ts';
 import { bankrupt } from './debt.ts';
 import { finishMatch } from './finish.ts';
 import { needSeat } from './seat-guards.ts';
@@ -33,6 +42,7 @@ export function forfeit(ctx: Ctx, a: Of<'FORFEIT'>): void {
   const i = needSeat(s, a.by);
   // D255: 'surrendered' from the moment of FORFEIT.
   seat(s, i).status = 'surrendered';
+  emit(s, { type: 'SURRENDERED', payload: { seat: i } });
   const x = top(s);
   if (x !== null && x.kind === 'debt' && x.debtor === i) {
     s.interrupts.pop();
@@ -46,6 +56,7 @@ export function forfeit(ctx: Ctx, a: Of<'FORFEIT'>): void {
       const leads = x.high !== null && x.high.seat === i;
       if (x.eligible.includes(i) && !x.passed.includes(i) && !leads) {
         x.passed.push(i);
+        emit(s, { type: 'AUCTION_PASSED', payload: { seat: i, cell: x.cell } });
         autoClose(s);
       } else if (leads) autoClose(s);
     }

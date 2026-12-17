@@ -25,6 +25,7 @@ import {
   type DraftLiquidation,
   type DraftState,
   closeOffers,
+  emit,
 } from './core.ts';
 import { finishMatch } from './finish.ts';
 import { needSeat } from './seat-guards.ts';
@@ -43,7 +44,8 @@ function needOwnDebt(s: DraftState, by: SeatId): DraftDebt {
 export function payDebt(ctx: Ctx, i: SeatId, d: DraftDebt): void {
   const { s } = ctx;
   s.interrupts.pop();
-  pay(s, i, creditorSeat(d.creditor), d.amount);
+  pay(s, i, creditorSeat(d.creditor), d.amount, d.cause);
+  emit(s, { type: 'DEBT_SETTLED', payload: { debtor: i } });
   if (d.resume.kind === 'move') move(ctx, i, d.resume.steps);
   settle(s);
 }
@@ -106,9 +108,9 @@ export function bankrupt(s: DraftState, i: SeatId, creditor: SeatId | null, owed
   for (const c of owned(s, i)) while (cell(s, c).level > 0) sellUpgrade(s, i, c);
   const creditorOk = creditor !== null && holdsAssets(s, creditor);
   const toCreditor_ = creditorOk ? Math.min(p.cash, owedIn) : 0;
-  if (creditorOk && toCreditor_ > 0) pay(s, i, creditor, toCreditor_);
+  if (creditorOk && toCreditor_ > 0) pay(s, i, creditor, toCreditor_, 'bankruptcy');
   const owed = owedIn - toCreditor_;
-  pay(s, i, null, p.cash);
+  pay(s, i, null, p.cash, 'bankruptcy');
   if (p.jailPasses > 0) {
     p.jailPasses = 0;
     s.deck.discard.push(passCardId(s));
@@ -117,6 +119,7 @@ export function bankrupt(s: DraftState, i: SeatId, creditor: SeatId | null, owed
   // D255: a surrendered seat keeps its status.
   if (p.status !== 'surrendered') p.status = 'bankrupt';
   if (!s.eliminated.includes(i)) s.eliminated.push(i);
+  emit(s, { type: 'BANKRUPT', payload: { seat: i, creditor: creditorOk ? creditor : null } });
   closeOffers(s, (o) => o.from === i || o.to === i);
   for (const x of s.interrupts) {
     if (x.kind === 'debt' && x.creditor.kind === 'player' && x.creditor.seat === i) {
@@ -142,6 +145,10 @@ export function bankrupt(s: DraftState, i: SeatId, creditor: SeatId | null, owed
     queue,
   };
   s.interrupts.push(liq);
+  emit(s, {
+    type: 'LIQUIDATION_STARTED',
+    payload: { debtor: i, creditor: creditorOk ? creditor : null },
+  });
   nextLot(s, liq);
 }
 
