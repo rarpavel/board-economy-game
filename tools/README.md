@@ -22,9 +22,9 @@ Python 3.13, standard library only. From the repository root:
 | `python3 tools/golden-export/export.py select DIR`              | propose a committed subset from a full corpus                  |
 
 CI job `golden` regenerates the committed subset and diffs it against `golden/`, then generates the full corpus,
-verifies it and checks coverage. The committed subset runs in `pnpm test` (conformance runner,
-`packages/engine/conformance/`, issue #16); the full corpus runs with
-`GOLDEN_DIR=DIR pnpm --filter @rollisle/engine conformance:full`.
+verifies it, checks coverage and replays all of it through the TS engine (issue #33: at least 1000 journals,
+0 divergences). The committed subset runs in `pnpm test` (conformance runner, `packages/engine/conformance/`,
+issue #16); the full corpus runs locally with `GOLDEN_DIR=DIR pnpm --filter @rollisle/engine conformance:full`.
 
 ### Spec v9 overlay
 

@@ -20,6 +20,7 @@ import {
   roundFactor,
   seat,
   type Ctx,
+  bankPays,
 } from './core.ts';
 import { applyGlobal } from './globals.ts';
 import { needSeat } from './seat-guards.ts';
@@ -117,7 +118,7 @@ function applyEffect(
   const p = seat(s, i);
   switch (e.type) {
     case 'bankPays':
-      p.cash += e.scaleByRound ? scaled(ctx, e.amount).down : e.amount;
+      bankPays(s, i, e.scaleByRound ? scaled(ctx, e.amount).down : e.amount);
       return;
     case 'payBank':
       charge(s, i, null, e.scaleByRound ? scaled(ctx, e.amount).up : e.amount, 'card', {

@@ -29,6 +29,7 @@ import {
   type Ctx,
   type DraftState,
   roleDef,
+  bankPays,
 } from './core.ts';
 import { needSeat } from './seat-guards.ts';
 
@@ -147,7 +148,7 @@ export function sellUpgrade(s: DraftState, i: SeatId, c: CellIndex): void {
   if (g === null) throw new Error('invariant: upgrade outside a group');
   const x = cell(s, c);
   x.level = (x.level - 1) as 0 | 1 | 2;
-  seat(s, i).cash += upgradeSaleValue(s, g);
+  bankPays(s, i, upgradeSaleValue(s, g));
 }
 
 export function sellUpgradeAction(ctx: Ctx, a: Of<'SELL_UPGRADE'>): void {
@@ -162,7 +163,7 @@ export function sellUpgradeAction(ctx: Ctx, a: Of<'SELL_UPGRADE'>): void {
 export function mortgageCell(s: DraftState, i: SeatId, c: CellIndex): void {
   const principal = floorF(mul(frac(nominal(s, c)), bp(mortgageBp(s, i))));
   cell(s, c).mortgage = { principal, feePaid: false };
-  seat(s, i).cash += principal;
+  bankPays(s, i, principal);
 }
 
 export function mortgage(ctx: Ctx, a: Of<'MORTGAGE'>): void {
