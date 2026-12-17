@@ -1,0 +1,93 @@
+/**
+ * Player profile API (#97): the bot level of the player's solo matches. `GET /api/profile/bot-level` answers
+ * `{ level, lock, effective }`; `PUT` with `{ lock: 'easy' | 'intermediate' | 'medium' | null }` locks the level in
+ * Settings or returns it to «авто за результатом» (UX v2 §4.4). The bearer session token of #69 identifies the
+ * player. The ladder keeps moving `level` while a lock holds, so unlocking returns to the earned level.
+ */
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { BOT_LEVELS, effectiveBotLevel, type BotLevel } from '@rollisle/bots';
+import { z } from 'zod';
+import type { GameAuth } from './auth/auth.ts';
+
+export const PROFILE_BOT_LEVEL_PATH = '/api/profile/bot-level';
+/** A body above this is not a bot-level request. */
+const MAX_BODY_BYTES = 256;
+
+const Level = z.enum(BOT_LEVELS as [BotLevel, ...BotLevel[]]);
+export const BotLevelBody = z.object({ lock: Level.nullable() }).strict();
+
+export interface BotLevelView {
+  readonly level: BotLevel;
+  readonly lock: BotLevel | null;
+  readonly effective: BotLevel;
+}
+
+/** Stored values are checked by the DB; anything else reads as the start of the ladder. */
+export function botLevelView(user: Readonly<Record<string, unknown>>): BotLevelView {
+  const level = Level.safeParse(user['botLevel']).data ?? 'easy';
+  const lock = Level.safeParse(user['botLevelLock']).data ?? null;
+  return { level, lock, effective: effectiveBotLevel(level, lock) };
+}
+
+function send(res: ServerResponse, status: number, body?: unknown): void {
+  if (body === undefined) {
+    res.writeHead(status);
+    res.end();
+    return;
+  }
+  res.writeHead(status, { 'content-type': 'application/json' });
+  res.end(JSON.stringify(body));
+}
+
+function readBody(req: IncomingMessage): Promise<string | null> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    // An oversized body is read to its end and dropped, so the answer still reaches the client; a flood is cut.
+    req.on('data', (c: Buffer) => {
+      size += c.length;
+      if (size <= MAX_BODY_BYTES) chunks.push(c);
+      else if (size > 64 * MAX_BODY_BYTES) req.destroy();
+    });
+    req.on('end', () =>
+      resolve(size > MAX_BODY_BYTES ? null : Buffer.concat(chunks).toString('utf8')),
+    );
+    req.on('error', reject);
+  });
+}
+
+/** Handles one request to PROFILE_BOT_LEVEL_PATH. Never throws: errors become 4xx/5xx answers. */
+export async function handleBotLevel(
+  auth: GameAuth,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  try {
+    if (req.method !== 'GET' && req.method !== 'PUT') return send(res, 405);
+    const headers = new Headers();
+    const authorization = req.headers.authorization;
+    if (authorization !== undefined) headers.set('authorization', authorization);
+    const session = await auth.api.getSession({ headers });
+    if (session === null) return send(res, 401);
+    if (req.method === 'GET') return send(res, 200, botLevelView(session.user));
+    const raw = await readBody(req);
+    if (raw === null) return send(res, 413);
+    let json: unknown;
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      return send(res, 400);
+    }
+    const body = BotLevelBody.safeParse(json);
+    if (!body.success) return send(res, 400);
+    const ctx = await auth.$context;
+    const user = await ctx.internalAdapter.updateUser(session.user.id, {
+      botLevelLock: body.data.lock,
+    });
+    return send(res, 200, botLevelView(user));
+  } catch (e) {
+    console.error('profile request failed', (e as Error).message);
+    if (!res.headersSent) send(res, 500);
+    else res.end();
+  }
+}
