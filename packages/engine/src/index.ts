@@ -8,3 +8,12 @@ export { PLAYER_ACTION_TYPES, SYSTEM_ACTION_TYPES } from './types/actions.ts';
 export { REJECT_CODES } from './types/result.ts';
 export { isBalance, isMoney } from './money.ts';
 export { reduce, reject } from './reduce.ts';
+export {
+  CORE_CONFIG_VERSION,
+  createRulesetConfig,
+  MAX_LIMIT_MIN,
+  MAX_SEATS,
+  MIN_LIMIT_MIN,
+  MIN_SEATS,
+  startCashStepPerSeat,
+} from './config.ts';
