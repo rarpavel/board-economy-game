@@ -14,6 +14,8 @@ export {
   ActionEnvelope,
   ClientIntent,
   JoinOptions,
+  SEAT_MESSAGE,
+  SeatCommand,
   TradeBundle,
 } from './client.ts';
 export { ProjectedEvent } from './events.ts';
@@ -49,10 +51,12 @@ export {
   MAX_EVENTS_PER_MESSAGE,
   PROTOCOL_REJECT_CODES,
   RejectionCode,
+  SEAT_CONTROLS,
   ServerMessage,
   TIMEOUT_NOTICE_SCOPES,
   WireEvent,
   WireValue,
   type ProtocolRejectCode,
+  type SeatControl,
   type TimeoutNoticeScope,
 } from './server.ts';

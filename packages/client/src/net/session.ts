@@ -13,6 +13,8 @@ export interface RoomSession {
   readonly lobby: Msg<'lobby'> | null;
   readonly welcome: Msg<'welcome'> | null;
   readonly state: Msg<'state'>['state'] | null;
+  /** Who plays each seat and who is connected (#67): the substitute's banner, toast and seat badges. */
+  readonly presence: Msg<'presence'> | null;
   readonly timers: Msg<'timers'> | null;
   readonly lastRejection: Msg<'rejected'> | null;
   /** The newest room notice (texts-v1 §4.12 toasts, issue 174). */
@@ -28,6 +30,7 @@ export function emptySession(matchId: string): RoomSession {
     lobby: null,
     welcome: null,
     state: null,
+    presence: null,
     timers: null,
     lastRejection: null,
     lastNotice: null,
@@ -50,6 +53,8 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
     case 'state':
       // A state can only be older than the one held after a restore; the room always sends the newest.
       return { ...s, state: msg.state };
+    case 'presence':
+      return s.presence !== null && msg.seq < s.presence.seq ? s : { ...s, presence: msg };
     case 'timers':
       return s.timers !== null && msg.seq < s.timers.seq ? s : { ...s, timers: msg };
     case 'rejected':

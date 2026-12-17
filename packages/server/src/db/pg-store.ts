@@ -90,8 +90,8 @@ export class PgMatchStore implements MatchStore {
     return writeSnapshot(this.db, matchId, this.machineId, snap);
   }
 
-  async finish(matchId: string, now: Date): Promise<void> {
-    await finishMatch(this.db, matchId, this.machineId, 'finished', now);
+  async finish(...[matchId, now, turns]: Parameters<MatchStore['finish']>): Promise<void> {
+    await finishMatch(this.db, matchId, this.machineId, 'finished', now, turns);
   }
 
   async ping(): Promise<void> {

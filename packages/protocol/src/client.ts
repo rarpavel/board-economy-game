@@ -79,6 +79,18 @@ export const ActionEnvelope = z.strictObject({
 });
 export type ActionEnvelope = z.infer<typeof ActionEnvelope>;
 
+/** Colyseus message type of seat commands (#67; #68 adds its own). */
+export const SEAT_MESSAGE = 'seat';
+
+/**
+ * A member's word about its own seat, not a game action (#67): `imBack` = «Я тут», the substitute hands the seat back
+ * at once (spec 67 rule 4).
+ */
+export const SeatCommand = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('imBack') }),
+]);
+export type SeatCommand = z.infer<typeof SeatCommand>;
+
 /**
  * Join options (`joinById(matchId, options)`, ADR 0006). The room refuses a `protocolVersion` other than
  * `PROTOCOL_VERSION`, and the client asks to update between matches (ADR 0003 §6, D164).
