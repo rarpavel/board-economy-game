@@ -3,8 +3,12 @@ import {
   CreateMatchOptions,
   HostCommand,
   JoinByCodeOptions,
+  KICKED_CLOSE_CODE,
+  REPLACED_CLOSE_CODE,
+  ROOM_EXPIRED_CLOSE_CODE,
   ROOM_CODE_ALPHABET,
   ServerMessage,
+  SpectateOptions,
 } from './index.ts';
 
 describe('room code (D86)', () => {
@@ -99,5 +103,26 @@ describe('room settings and timers (D122, D85)', () => {
       ServerMessage.safeParse({ ...msg, deadlines: [{ scope: 'debt', seat: 1, msLeft: 0.5 }] })
         .success,
     ).toBe(false);
+  });
+});
+
+describe('spectate options (#45)', () => {
+  it('needs spectate: true and a matchId; no seat token', () => {
+    const ok = { protocolVersion: 1, matchId: 'a-b-c', spectate: true };
+    expect(SpectateOptions.safeParse(ok).success).toBe(true);
+    expect(SpectateOptions.safeParse({ ...ok, spectate: false }).success).toBe(false);
+    expect(SpectateOptions.safeParse({ ...ok, matchId: '' }).success).toBe(false);
+    expect(SpectateOptions.safeParse({ ...ok, seatToken: 'x' }).success).toBe(false);
+  });
+});
+
+describe('close codes', () => {
+  it('are application codes outside the range Colyseus reserves (4000–4010), all different', () => {
+    const codes = [KICKED_CLOSE_CODE, ROOM_EXPIRED_CLOSE_CODE, REPLACED_CLOSE_CODE];
+    for (const c of codes) {
+      expect(c).toBeGreaterThan(4010);
+      expect(c).toBeLessThan(5000);
+    }
+    expect(new Set(codes).size).toBe(codes.length);
   });
 });

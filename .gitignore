@@ -21,6 +21,8 @@ node_modules/
 dist/
 build/
 coverage/
+test-results/
+playwright-report/
 *.log
 
 # Claude Code local settings

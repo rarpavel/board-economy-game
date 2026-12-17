@@ -65,11 +65,12 @@ export class Match {
   private current: MatchState;
   private readonly entries: JournalEntry[] = [];
   private readonly answers = new Map<SeatId, Map<string, Outcome>>();
+  private outbox: { seq: number; events: readonly DomainEvent[] }[] = [];
 
-  private constructor(
-    private readonly rng: Rng,
-    start: StartPayload,
-  ) {
+  private readonly rng: Rng;
+
+  private constructor(rng: Rng, start: StartPayload) {
+    this.rng = rng;
     this.current = null as unknown as MatchState;
     const r = this.applySystem(start);
     if (!r.ok) throw new Error(`SYS_START rejected: ${r.code}`);
@@ -95,6 +96,13 @@ export class Match {
 
   get journal(): readonly JournalEntry[] {
     return this.entries;
+  }
+
+  /** Domain events of every action applied since the last call, by seq (for the room to send, D84). */
+  drainEvents(): { seq: number; events: readonly DomainEvent[] }[] {
+    const out = this.outbox;
+    this.outbox = [];
+    return out;
   }
 
   /**
@@ -193,6 +201,7 @@ export class Match {
       ...(clientActionId === undefined ? {} : { clientActionId }),
       action,
     });
+    this.outbox.push({ seq: action.seq, events: r.events });
     return { ok: true, seq: action.seq, events: r.events };
   }
 }

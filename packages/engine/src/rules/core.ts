@@ -36,8 +36,10 @@ export type DraftLiquidation = Extract<DraftInterrupt, { kind: 'liquidation' }>;
 
 /** Thrown inside a handler; the reducer turns it into `{ ok: false, error }`. */
 export class Rejection extends Error {
-  constructor(readonly code: RejectCode) {
+  readonly code: RejectCode;
+  constructor(code: RejectCode) {
     super(code);
+    this.code = code;
   }
 }
 

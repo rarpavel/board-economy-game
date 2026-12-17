@@ -1,0 +1,230 @@
+/**
+ * Connection to the match room (ADR 0006): create, join by code, rejoin with the stored seat token. Every server
+ * message passes the protocol schema before the UI sees it (AGENTS.md: Zod for every room message).
+ */
+import { Client, type Room } from '@colyseus/sdk';
+import {
+  HOST_MESSAGE,
+  HostCommand,
+  KICKED_CLOSE_CODE,
+  PROTOCOL_VERSION,
+  REPLACED_CLOSE_CODE,
+  ROOM_EXPIRED_CLOSE_CODE,
+  RoomCode,
+  ServerMessage,
+} from '@rollisle/protocol';
+
+/** Colyseus room name (server `MATCH_ROOM`). */
+export const MATCH_ROOM = 'match';
+
+/** Every server message type; the record makes the compiler flag a type added to the protocol. */
+const MESSAGE_TYPES: Record<ServerMessage['type'], true> = {
+  joined: true,
+  lobby: true,
+  welcome: true,
+  state: true,
+  events: true,
+  timers: true,
+  accepted: true,
+  rejected: true,
+};
+
+/** Why a join or the room ended, mapped to a screen notice. */
+export type RoomEnd =
+  | 'kicked'
+  | 'expired'
+  | 'replaced'
+  | 'codeInvalid'
+  | 'roomFull'
+  | 'roomGone'
+  | 'versionMismatch'
+  | 'network';
+
+export function serverEndpoint(env: string | undefined, location: Location): string {
+  if (env !== undefined && env !== '') return env;
+  const scheme = location.protocol === 'https:' ? 'https' : 'http';
+  return `${scheme}://${location.hostname}:2567`;
+}
+
+/** Join refusals of the match room (packages/server match-room.ts) and Colyseus matchmaking. */
+export function joinFailure(e: unknown): RoomEnd {
+  const code = (e as { code?: unknown } | null)?.code;
+  switch (code) {
+    case 426:
+      return 'versionMismatch';
+    case 403:
+      // «room is full» and «unknown seat token» are both 403; a rejoin with a bad token reads as a gone room.
+      return String((e as { message?: unknown }).message).includes('full')
+        ? 'roomFull'
+        : 'roomGone';
+    case 404:
+    case 521: // MATCHMAKE_INVALID_CRITERIA: no waiting room with this code.
+      return 'codeInvalid';
+    case 400:
+    case 522: // MATCHMAKE_INVALID_ROOM_ID
+    case 524: // MATCHMAKE_EXPIRED
+      return 'roomGone';
+    default:
+      return 'network';
+  }
+}
+
+export function leaveReason(code: number): RoomEnd {
+  switch (code) {
+    case KICKED_CLOSE_CODE:
+      return 'kicked';
+    case ROOM_EXPIRED_CLOSE_CODE:
+      return 'expired';
+    case REPLACED_CLOSE_CODE:
+      return 'replaced';
+    default:
+      return 'network';
+  }
+}
+
+/** Seat of this tab, kept for a reload (ADR 0006 §2). Per tab, so two tabs are two players. */
+export interface StoredSeat {
+  readonly matchId: string;
+  readonly seatToken: string;
+}
+
+const SEAT_KEY = 'rollisle.seat';
+
+export function loadSeat(storage: Storage): StoredSeat | null {
+  try {
+    const raw: unknown = JSON.parse(storage.getItem(SEAT_KEY) ?? 'null');
+    const r = raw as Partial<StoredSeat> | null;
+    if (typeof r?.matchId === 'string' && typeof r.seatToken === 'string') {
+      return { matchId: r.matchId, seatToken: r.seatToken };
+    }
+  } catch {
+    // Corrupt value: treat as none.
+  }
+  return null;
+}
+
+export function saveSeat(storage: Storage, seat: StoredSeat | null): void {
+  if (seat === null) storage.removeItem(SEAT_KEY);
+  else storage.setItem(SEAT_KEY, JSON.stringify(seat));
+}
+
+export interface RoomHandlers {
+  readonly onMessage: (msg: ServerMessage) => void;
+  readonly onLeave: (reason: RoomEnd) => void;
+  readonly onDrop: () => void;
+  readonly onReconnect: () => void;
+}
+
+export class RoomConnection {
+  /** Set by `leave()`: the close that follows is ours and is not reported. */
+  private leaving = false;
+
+  private readonly room: Room;
+  private readonly storage: Storage;
+
+  // No parameter properties: the repo builds with erasableSyntaxOnly (plain Node 22 type stripping).
+  private constructor(room: Room, storage: Storage) {
+    this.room = room;
+    this.storage = storage;
+  }
+
+  get matchId(): string {
+    return this.room.roomId;
+  }
+
+  static async create(
+    endpoint: string,
+    seats: number,
+    storage: Storage,
+    handlers: RoomHandlers,
+  ): Promise<RoomConnection> {
+    const room = await new Client(endpoint).create(MATCH_ROOM, {
+      protocolVersion: PROTOCOL_VERSION,
+      seats,
+    });
+    return RoomConnection.attach(room, storage, handlers);
+  }
+
+  static async joinByCode(
+    endpoint: string,
+    code: string,
+    storage: Storage,
+    handlers: RoomHandlers,
+  ): Promise<RoomConnection> {
+    const room = await new Client(endpoint).join(MATCH_ROOM, {
+      protocolVersion: PROTOCOL_VERSION,
+      code,
+    });
+    return RoomConnection.attach(room, storage, handlers);
+  }
+
+  static async rejoin(
+    endpoint: string,
+    seat: StoredSeat,
+    storage: Storage,
+    handlers: RoomHandlers,
+  ): Promise<RoomConnection> {
+    const room = await new Client(endpoint).joinById(seat.matchId, {
+      protocolVersion: PROTOCOL_VERSION,
+      matchId: seat.matchId,
+      seatToken: seat.seatToken,
+    });
+    return RoomConnection.attach(room, storage, handlers);
+  }
+
+  private static attach(room: Room, storage: Storage, h: RoomHandlers): RoomConnection {
+    const conn = new RoomConnection(room, storage);
+    for (const type of Object.keys(MESSAGE_TYPES)) {
+      room.onMessage(type, (raw: unknown) => {
+        const parsed = ServerMessage.safeParse(raw);
+        if (!parsed.success) {
+          console.warn(`dropped a malformed ${type} message`, parsed.error.issues);
+          return;
+        }
+        const msg = parsed.data;
+        // The token comes once (ADR 0006); keep it for a reload of this tab.
+        if (msg.type === 'joined') {
+          saveSeat(storage, { matchId: msg.matchId, seatToken: msg.seatToken });
+        }
+        h.onMessage(msg);
+      });
+    }
+    room.onDrop(() => h.onDrop());
+    room.onReconnect(() => h.onReconnect());
+    room.onLeave((code: number) => {
+      if (conn.leaving) return;
+      const reason = leaveReason(code);
+      // Only a lost network keeps the seat for a later rejoin.
+      if (reason !== 'network') saveSeat(storage, null);
+      h.onLeave(reason);
+    });
+    return conn;
+  }
+
+  sendHost(cmd: HostCommand): void {
+    this.room.send(HOST_MESSAGE, HostCommand.parse(cmd));
+  }
+
+  /** Leaves on purpose: the seat is given up (D86: a member who leaves before the start frees the slot). */
+  async leave(): Promise<void> {
+    this.leaving = true;
+    saveSeat(this.storage, null);
+    await this.room.leave(true);
+  }
+}
+
+/** Normalises a typed code: upper case, no spaces; null when it cannot be a room code (D86). */
+export function normaliseCode(input: string): string | null {
+  const code = input.replace(/\s+/g, '').toUpperCase();
+  return RoomCode.safeParse(code).success ? code : null;
+}
+
+/** Code from an invite link `?room=CODE`. */
+export function codeFromUrl(search: string): string | null {
+  const raw = new URLSearchParams(search).get('room');
+  return raw === null ? null : normaliseCode(raw);
+}
+
+export function inviteLink(location: Location, code: string): string {
+  return `${location.origin}${location.pathname}?room=${code}`;
+}

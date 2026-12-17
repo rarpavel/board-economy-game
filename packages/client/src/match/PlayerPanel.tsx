@@ -1,0 +1,39 @@
+/**
+ * Players (#49): avatar = player color + own flag shape, seat number in place of a nick (nicks come with accounts,
+ * D31), cash (public, К5) and role. The player whose turn it is gets `aria-current`.
+ */
+import { flagSvgPath } from '../board/flags.ts';
+import { playerOfSeat, type State } from '../board/model.ts';
+import { formatAmount } from '../i18n/i18n.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
+
+export function PlayerPanel({ state, you }: { state: State; you: number | null }) {
+  const { t, locale } = useI18n();
+  return (
+    <ol className="players" data-testid="players">
+      {state.seats.map((s) => {
+        const n = playerOfSeat(s.seat);
+        return (
+          <li
+            key={s.seat}
+            data-testid="player"
+            data-seat={s.seat}
+            data-status={s.status}
+            aria-current={state.turn?.seat === s.seat ? 'step' : undefined}
+            className={s.seat === you ? 'you' : undefined}
+          >
+            <svg className="avatar" viewBox="-1 -1 13 14" width="28" height="28" aria-hidden="true">
+              <path d="M1 0V12" className="pole" />
+              <path d={flagSvgPath(n)} style={{ fill: `var(--player-${n})` }} className="flag" />
+            </svg>
+            <span className="nick">{n}</span>
+            <span className="cash" data-testid="cash">
+              {formatAmount(locale, s.cash)}
+            </span>
+            {s.role !== null && <span className="role">{t(`role.${s.role}.name`)}</span>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
