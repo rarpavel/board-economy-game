@@ -116,6 +116,18 @@ export interface TimersSnapshot {
   /** Trade offers and their time left, ms. */
   readonly trades: readonly (readonly [OfferId, number])[];
   readonly turnCharge: { readonly turnId: number; readonly ms: number };
+  /** «Запас» per seat, ms (#66); empty = not dealt yet (refilled at the next sync). */
+  readonly zapas?: readonly number[];
+  /** The running turn's free time and post-«Запас» budget (#66). */
+  readonly turnZapas?: {
+    readonly turnId: number;
+    readonly seat: number;
+    readonly freeLeft: number;
+    readonly budgetLeft: number | null;
+  } | null;
+  /** Real decision time of the match, ms, for the emergency limit (D261). */
+  readonly realMs?: number;
+  readonly emergencySeen?: boolean;
 }
 
 export class RoomTimers {
@@ -634,6 +646,21 @@ export class RoomTimers {
       auctionsSeen: this.auctionsSeen,
       trades: [...this.trades].map(([id, ms]) => [id, Math.max(0, Math.floor(ms))] as const),
       turnCharge: { turnId: this.turnCharge.turnId, ms: Math.floor(this.turnCharge.ms) },
+      zapas: this.zapas.map((ms) => Math.max(0, Math.floor(ms))),
+      turnZapas:
+        this.turnZapas === null
+          ? null
+          : {
+              turnId: this.turnZapas.turnId,
+              seat: this.turnZapas.seat,
+              freeLeft: Math.max(0, Math.floor(this.turnZapas.freeLeft)),
+              budgetLeft:
+                this.turnZapas.budgetLeft === null
+                  ? null
+                  : Math.max(0, Math.floor(this.turnZapas.budgetLeft)),
+            },
+      realMs: Math.floor(this.realMs),
+      emergencySeen: this.emergencySeen,
     };
   }
 
@@ -652,6 +679,12 @@ export class RoomTimers {
     t.auctionsSeen = snap.auctionsSeen;
     for (const [id, ms] of snap.trades) t.trades.set(id, ms);
     t.turnCharge = { turnId: snap.turnCharge.turnId, ms: snap.turnCharge.ms };
+    // #66: «Запас» continues where it was; an older snapshot without it refills at the next sync.
+    t.zapas = [...(snap.zapas ?? [])];
+    const z = snap.turnZapas ?? null;
+    t.turnZapas = z === null ? null : { ...z, seat: z.seat as SeatId };
+    t.realMs = snap.realMs ?? 0;
+    t.emergencySeen = snap.emergencySeen ?? false;
     return t;
   }
 
