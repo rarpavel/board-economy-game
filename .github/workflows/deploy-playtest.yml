@@ -1,0 +1,78 @@
+name: Deploy playtest
+# Builds the game images and updates the playtest VPS (docs/ops/playtest.md).
+# auto-merge.yml starts it after each merge: a merge made with GITHUB_TOKEN does not emit a `push` run.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      image_sha:
+        description: Full commit sha of an earlier build to run again (rollback). Empty = build this ref.
+        required: false
+        type: string
+concurrency:
+  group: deploy-playtest
+  cancel-in-progress: false
+permissions: {}
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && !inputs.image_sha
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        target: [server, web]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/playtest/Dockerfile
+          target: ${{ matrix.target }}
+          push: true
+          provenance: false
+          tags: ghcr.io/rarpavel/rollisle-${{ matrix.target }}:${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.target }}
+  deploy:
+    needs: build
+    # Without PLAYTEST_HOST the server is not set up yet: build only.
+    if: >-
+      vars.PLAYTEST_HOST != '' && github.ref == 'refs/heads/main' && !cancelled() &&
+      (needs.build.result == 'success' || inputs.image_sha)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      packages: read
+    env:
+      HOST: ${{ vars.PLAYTEST_HOST }}
+      PORT: ${{ vars.PLAYTEST_SSH_PORT }}
+      KNOWN_HOSTS: ${{ vars.PLAYTEST_KNOWN_HOSTS }}
+      IMAGE_SHA: ${{ inputs.image_sha || github.sha }}
+    steps:
+      - name: Update the server
+        env:
+          SSH_KEY: ${{ secrets.PLAYTEST_DEPLOY_KEY }}
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy; printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts)
+          # The key can run only this command on the server; the token goes through stdin and is not stored there.
+          printf '%s\n' "$REGISTRY_TOKEN" |
+            ssh -i ~/.ssh/deploy -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+              "rollisle-deploy@$HOST" "deploy $IMAGE_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Check the site
+        run: |
+          curl -fsS --retry 10 --retry-delay 6 --retry-all-errors -o /dev/null "https://$HOST/"
+          echo "https://$HOST/ answers" | tee -a "$GITHUB_STEP_SUMMARY"

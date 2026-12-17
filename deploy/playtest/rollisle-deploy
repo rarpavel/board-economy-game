@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Updates the playtest containers. Installed root-owned as /usr/local/sbin/rollisle-deploy.
+#   rollisle-deploy deploy <commit sha>   pull the images of a commit (registry token on stdin), then apply
+#   rollisle-deploy apply                 start the pulled images if nobody is playing (timer, every 2 min)
+# A restart ends every match (no recovery in stage A), so an update waits for an empty server, at most MAX_WAIT_SEC.
+set -euo pipefail
+umask 077
+
+APP_DIR=${APP_DIR:-/opt/rollisle}
+STATE_DIR=${STATE_DIR:-/var/lib/rollisle}
+MAX_WAIT_SEC=${MAX_WAIT_SEC:-21600}
+IMAGES=(ghcr.io/rarpavel/rollisle-server ghcr.io/rarpavel/rollisle-web)
+
+mkdir -p "$STATE_DIR"
+
+compose() { # compose <tag> <args...>
+  local tag=$1
+  shift
+  IMAGE_TAG=$tag docker compose --env-file "$APP_DIR/env" -f "$APP_DIR/compose.yml" "$@"
+}
+
+read_state() { cat "$STATE_DIR/$1" 2>/dev/null || true; }
+
+# Open sockets to the game port 2567 (hex 0A07), without the health check from inside the container.
+players() {
+  local id
+  id=$(docker ps -q --filter label=com.docker.compose.project=rollisle --filter label=com.docker.compose.service=server)
+  [ -n "$id" ] || { echo 0; return; }
+  docker exec "$id" cat /proc/net/tcp /proc/net/tcp6 |
+    awk '$2 ~ /:0A07$/ && $4 == "01" && $3 !~ /0100007F:/ { n++ } END { print n + 0 }'
+}
+
+apply() {
+  local tag current since waited n
+  tag=$(read_state pending)
+  [ -n "$tag" ] || return 0
+  current=$(read_state current)
+  if [ "$tag" != "$current" ]; then
+    n=$(players) || n=0 # a server that cannot answer has no players
+    since=$(read_state pending-since)
+    waited=$(($(date +%s) - ${since:-0}))
+    if [ "$n" -gt 0 ] && [ "$waited" -lt "$MAX_WAIT_SEC" ]; then
+      echo "deferred: $n open game connections; $tag starts when the server is empty"
+      return 0
+    fi
+  fi
+  if compose "$tag" up -d --wait --wait-timeout 90; then
+    echo "$tag" > "$STATE_DIR/current"
+    rm -f "$STATE_DIR/pending" "$STATE_DIR/pending-since"
+    echo "running: $tag"
+    remove_old_images "$tag" "$current"
+    return 0
+  fi
+  echo "failed to start $tag" >&2
+  rm -f "$STATE_DIR/pending" "$STATE_DIR/pending-since"
+  if [ -n "$current" ] && [ "$current" != "$tag" ]; then
+    echo "going back to $current" >&2
+    compose "$current" up -d --wait --wait-timeout 90 >&2
+  fi
+  return 1
+}
+
+# Keeps the running images and the previous ones; touches only rollisle images.
+remove_old_images() {
+  local image ref
+  for image in "${IMAGES[@]}"; do
+    docker images --format '{{.Repository}}:{{.Tag}}' "$image" | while read -r ref; do
+      case "$ref" in "$image:$1" | "$image:${2:-none}") ;; *) docker rmi "$ref" > /dev/null || true ;; esac
+    done
+  done
+}
+
+pull() {
+  local tag=$1 token image
+  # The token lives for one workflow run and is never stored on the machine.
+  IFS= read -r token || true
+  DOCKER_CONFIG=$(mktemp -d)
+  export DOCKER_CONFIG
+  trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+  # Keep the compose plugin visible: a custom DOCKER_CONFIG hides only per-user plugins.
+  printf '%s' "$token" | docker login ghcr.io -u github-actions --password-stdin > /dev/null 2>&1 ||
+    { echo 'registry login failed' >&2; exit 1; }
+  for image in "${IMAGES[@]}"; do docker pull -q "$image:$tag"; done
+}
+
+exec 9> "$STATE_DIR/lock"
+flock -w 300 9
+
+case "${1:-}" in
+  deploy)
+    [[ "${2:-}" =~ ^[0-9a-f]{40}$ ]] || { echo 'usage: deploy <commit sha>' >&2; exit 2; }
+    pull "$2"
+    echo "$2" > "$STATE_DIR/pending"
+    [ -f "$STATE_DIR/pending-since" ] || date +%s > "$STATE_DIR/pending-since"
+    apply
+    ;;
+  apply) apply ;;
+  *) echo 'usage: rollisle-deploy deploy <commit sha> | apply' >&2; exit 2 ;;
+esac

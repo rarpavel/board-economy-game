@@ -1,0 +1,71 @@
+/**
+ * CI check of the playtest images and the deploy script (#58), run with both images built locally:
+ *   node deploy/playtest/smoke.ts <image tag>
+ * Covers: containers get healthy, the page and matchmaking answer through Caddy, the room socket opens, and an
+ * update waits while a socket is open.
+ */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { PROTOCOL_VERSION } from '../../packages/protocol/src/version.ts';
+
+const BASE = 'http://localhost';
+const { APP_DIR, STATE_DIR } = process.env;
+const tag = process.argv[2];
+assert(APP_DIR !== undefined && STATE_DIR !== undefined && tag !== undefined);
+
+function apply(next: string): string {
+  writeFileSync(`${STATE_DIR}/pending`, `${next}\n`);
+  writeFileSync(`${STATE_DIR}/pending-since`, `${Math.floor(Date.now() / 1000)}\n`);
+  const out = execFileSync('bash', ['deploy/playtest/rollisle-deploy', 'apply'], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  console.log(out.trim());
+  return out;
+}
+
+interface Seat {
+  readonly processId: string;
+  readonly roomId: string;
+  readonly sessionId: string;
+}
+
+async function openRoom(): Promise<WebSocket> {
+  const res = await fetch(`${BASE}/game/matchmake/create/match`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ protocolVersion: PROTOCOL_VERSION, seats: 4 }),
+  });
+  const body = await res.text();
+  assert.equal(res.status, 200, body);
+  console.log('matchmaking:', body);
+  const raw = JSON.parse(body) as Partial<Seat> & { room?: Partial<Seat> };
+  const processId = raw.processId ?? raw.room?.processId;
+  const roomId = raw.roomId ?? raw.room?.roomId;
+  const ws = new WebSocket(`ws://localhost/game/${processId}/${roomId}?sessionId=${raw.sessionId}`);
+  await new Promise((resolve, reject) => {
+    ws.addEventListener('message', resolve, { once: true });
+    ws.addEventListener('error', reject, { once: true });
+  });
+  return ws;
+}
+
+assert.match(apply(tag), /^running: /m);
+
+const page = await fetch(`${BASE}/`);
+assert.equal(page.status, 200);
+assert.match(await page.text(), /<div id="root">/);
+
+const ws = await openRoom();
+const next = `${tag}-next`;
+for (const name of ['server', 'web']) {
+  const image = `ghcr.io/rarpavel/rollisle-${name}`;
+  execFileSync('docker', ['tag', `${image}:${tag}`, `${image}:${next}`]);
+}
+assert.match(apply(next), /^deferred: [1-9]/m);
+ws.close();
+await new Promise((resolve) => setTimeout(resolve, 2000));
+assert.match(apply(next), /^running: .*-next$/m);
+console.log('playtest smoke: ok');
+process.exit(0);
