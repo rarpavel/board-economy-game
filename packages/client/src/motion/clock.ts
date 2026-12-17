@@ -42,9 +42,18 @@ export function finishMotion(): void {
   gsap.ticker.sleep();
 }
 
-/** Drops every timeline without touching its targets (they may be destroyed: the board is going away). */
+/** Marks a timeline whose targets outlive the board (the results count-up): `killMotion` finishes it instead. */
+export const KEEP = 'rl-keep';
+
+/**
+ * Drops every timeline without touching its targets (they may be destroyed: the board is going away). Timelines marked
+ * `KEEP` only update React state, so they jump to their end instead of freezing half way.
+ */
 export function killMotion(): void {
-  gsap.globalTimeline.clear();
+  for (const child of gsap.globalTimeline.getChildren(false, true, true)) {
+    if (child.data === KEEP) child.progress(1);
+    child.kill();
+  }
   gsap.ticker.sleep();
 }
 
