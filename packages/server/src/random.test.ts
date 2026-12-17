@@ -1,19 +1,23 @@
 /**
  * χ² tests of room randomness (spec v9 §16 D85: dice and shuffles only through crypto.randomInt, χ² test in CI).
- * Each statistic is checked at p > 0.001: a correct generator fails one of them about once in a thousand runs.
+ * Each statistic is checked at p > 1e-6, so a correct generator (real crypto.randomInt, no seed) fails one of the
+ * five about once in 200 000 CI runs. At p > 0.001 they failed about one run in 200, on unrelated PRs (PR 180).
  */
 import { describe, expect, it } from 'vitest';
 import { matchSetup } from './deal.ts';
 import { drawSpare } from './match.ts';
 import { cryptoRng, rollDie, shuffle } from './random.ts';
 
-/** z for an upper tail of 0.001. */
-const Z_999 = 3.090232;
+/** z for an upper tail of 1e-6. */
+const Z_TAIL = 4.753424;
 
-/** Upper 0.001 critical value of χ² with `df` degrees of freedom (Wilson–Hilferty, accurate to <0.5% here). */
+/**
+ * Upper 1e-6 critical value of χ² with `df` degrees of freedom (Wilson–Hilferty). In this tail it errs a little
+ * high (≤5% at 5 df), which only makes a false failure rarer.
+ */
 function critical(df: number): number {
   const a = 2 / (9 * df);
-  return df * (1 - a + Z_999 * Math.sqrt(a)) ** 3;
+  return df * (1 - a + Z_TAIL * Math.sqrt(a)) ** 3;
 }
 
 function bump(counts: number[], i: number): void {
@@ -25,17 +29,24 @@ function chi2(counts: readonly number[], expected: number): number {
 }
 
 describe('χ² of room randomness (D85)', () => {
-  it('critical values match the χ² table', () => {
-    expect(critical(5)).toBeCloseTo(20.515, 0);
-    expect(critical(23)).toBeCloseTo(49.728, 0);
-    expect(critical(380)).toBeCloseTo(470.2, -1);
+  it('critical values are at or slightly above the exact χ² quantiles', () => {
+    // Exact upper 1e-6 quantiles of χ² for 5, 23 and 380 df.
+    for (const [df, exact] of [
+      [5, 35.888],
+      [23, 70.55],
+      [380, 525.72],
+    ] as const) {
+      expect(critical(df)).toBeGreaterThanOrEqual(exact);
+      expect(critical(df)).toBeLessThan(exact * 1.05);
+    }
   });
 
-  it('has the power to catch a die that shows 1 one time in a hundred too often', () => {
+  it('has the power to catch a die that shows 1 one time in fifty too often', () => {
     const n = 120_000;
     const counts = [0, 0, 0, 0, 0, 0];
     let i = 0;
-    const biased = { int: (m: number) => (++i % 100 === 0 ? 0 : cryptoRng.int(m)) };
+    // Expected χ² ≈ 240 against a critical value of 37.5, so this check does not flake either.
+    const biased = { int: (m: number) => (++i % 50 === 0 ? 0 : cryptoRng.int(m)) };
     for (let k = 0; k < n; k++) bump(counts, rollDie(biased) - 1);
     expect(chi2(counts, n / 6)).toBeGreaterThan(critical(5));
   });

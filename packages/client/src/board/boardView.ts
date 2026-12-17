@@ -29,7 +29,10 @@ export class BoardView {
   private readonly hops = new Map<number, Hop>();
   /** Where render() put each token; a finished hop lands there. */
   private readonly spots = new Map<number, Point>();
-  private readonly tick = (t: Ticker): void => this.step(t.deltaMS);
+  private readonly tick = (t: Ticker): void => {
+    this.step(t.deltaMS);
+    this.stopWhenIdle();
+  };
 
   constructor(app: Application, config: Config) {
     this.app = app;
@@ -48,17 +51,26 @@ export class BoardView {
       label.position.set(p.x, p.y + 16);
       app.stage.addChild(label);
     }
+    // The app does not auto-start its ticker (pixiApp.ts): draw now, then on change or while tokens hop.
     app.ticker.add(this.tick);
+    app.render();
   }
 
   destroy(): void {
     this.app.ticker.remove(this.tick);
+    this.app.ticker.stop();
+  }
+
+  /** Draws the current stage once, unless the running ticker draws the next frame anyway. */
+  private redraw(): void {
+    if (!this.app.ticker.started) this.app.render();
   }
 
   /** Owners, levels and mortgages of `state`, at once (public state comes from the server, not the queue). */
   render(state: State): void {
     this.marks.clear();
     for (const c of boardModel(state, this.config)) this.drawMarks(c);
+    this.redraw();
   }
 
   /** Puts every token on its cell (players not in the map leave the board); running hops are cut short. */
@@ -80,6 +92,8 @@ export class BoardView {
       g.visible = true;
     }
     for (const [player, g] of this.tokens) if (!this.spots.has(player)) g.visible = false;
+    this.stopWhenIdle();
+    this.redraw();
   }
 
   /**
@@ -95,10 +109,20 @@ export class BoardView {
     if (path.length < 2 || durationMs <= 0) {
       this.hops.delete(player);
       g.position.set(land.x, land.y);
+      this.redraw();
       return;
     }
     this.hops.set(player, { path, elapsed: 0, msPerCell: durationMs / (path.length - 1) });
     this.step(0);
+    this.app.ticker.start();
+  }
+
+  /** With no token hopping the ticker stops; the frame being drawn still shows where the tokens landed. */
+  private stopWhenIdle(): void {
+    if (this.hops.size === 0 && this.app.ticker.started) {
+      this.app.ticker.stop();
+      this.app.render();
+    }
   }
 
   private step(dt: number): void {
