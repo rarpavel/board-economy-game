@@ -151,12 +151,16 @@ export class RoomTimers {
   /** «Запас» per seat, ms; filled at the first sync with seats. */
   private zapas: number[] = [];
   private turnZapas: TurnZapas | null = null;
+  /** «Без таймерів»: the people's seats; time waiting only for them is not on the match clock (Р6-К5, #68). */
+  private people = new Set<SeatId>();
   /** Seats whose «Запас» and debt timer stand while their disconnect budget lasts (#67). */
   private readonly frozen = new Set<SeatId>();
   /** Real time since the start, without pauses (D220). */
   private realMs = 0;
   private emergencySeen = false;
   private silent = false;
+  /** #68 «Пауза в соло»: the match stands, nothing is charged. */
+  private standing = false;
   private noActionsAt: { seq: number; value: boolean } | null = null;
 
   /** `timing` null = the stage A model without «Запас» (tools and stage A tests). */
@@ -200,6 +204,14 @@ export class RoomTimers {
     else this.frozen.delete(seat);
   }
 
+  /**
+   * «Без таймерів» (Р6-К5, D224, #68 rule 2): the clock counts only bot turns and animations, so time waiting only for
+   * these seats adds nothing. No effect with timers on.
+   */
+  setPeople(seats: readonly SeatId[]): void {
+    this.people = new Set(seats);
+  }
+
   /** When the server-side animation window ends, ms (D154); 0 before any. */
   get animationEndsAt(): number {
     return this.animUntil;
@@ -229,6 +241,7 @@ export class RoomTimers {
   /** The running decision timers, for clients (they end theirs ~300 ms earlier, D85). */
   deadlines(): Deadline[] {
     const out: Deadline[] = [];
+    if (this.standing) return out;
     if (this.step !== null) {
       const st = this.step;
       // With «Запас» a turn step shows its own 30 s while they last and fit, then when the turn really runs out.
@@ -252,6 +265,7 @@ export class RoomTimers {
 
   /** Earliest time something may fall due, for the room's wake-up; null = nothing runs. */
   nextWake(state: MatchState, now: number): number | null {
+    if (this.standing) return null;
     let t = Number.POSITIVE_INFINITY;
     if (this.step !== null) {
       const turnStep =
@@ -281,7 +295,7 @@ export class RoomTimers {
    */
   due(state: MatchState, now: number, rng: Rng): SystemPayload | null {
     this.silent = false;
-    if (state.status === 'finished') return null;
+    if (state.status === 'finished' || this.standing) return null;
     const step = this.step;
     const turnId = state.turn?.turnId ?? -1;
     if (step !== null && this.timing !== null && TURN_SCOPES.includes(step.scope)) {
@@ -457,6 +471,7 @@ export class RoomTimers {
   private accrue(now: number): void {
     const dt = Math.max(0, now - this.last);
     this.last = now;
+    if (this.standing) return;
     const trades = this.trades;
     const s = this.prev;
     if (s === null || dt === 0) return;
@@ -484,14 +499,15 @@ export class RoomTimers {
       if (top.reason !== 'liquidation') this.clock += dt;
       return;
     }
-    const waiting = pendingDecisions(s).some((p) => p.decision.kind !== 'tradeReply');
-    if (!waiting) {
+    const waitingFor = pendingDecisions(s).filter((p) => p.decision.kind !== 'tradeReply');
+    if (waitingFor.length === 0) {
       this.clock += dt;
       return;
     }
     // Animation part of the interval counts fully; the rest is decision time, capped per turn.
     const animPart = Math.max(0, Math.min(dt, this.animUntil - (now - dt)));
     this.clock += animPart;
+    if (this.timing?.noTimers === true && waitingFor.every((p) => this.people.has(p.seat))) return;
     const turnId = s.turn?.turnId ?? -1;
     if (this.turnCharge.turnId !== turnId) this.turnCharge = { turnId, ms: 0 };
     const cap = DECISION_CAP_SEC * 1000;
@@ -686,6 +702,25 @@ export class RoomTimers {
     t.realMs = snap.realMs ?? 0;
     t.emergencySeen = snap.emergencySeen ?? false;
     return t;
+  }
+
+  /**
+   * «Пауза в соло» (#68 rule 3): while the match stands no time is charged (clock, «Запас», real time, offers) and no
+   * deadline runs; when it goes on, decision timers start with their full duration (`restartDecisions`).
+   */
+  stand(on: boolean, now: number): void {
+    if (on === this.standing) return;
+    if (on) {
+      this.accrue(now);
+      this.standing = true;
+      return;
+    }
+    this.standing = false;
+    this.restartDecisions(now);
+  }
+
+  get standingStill(): boolean {
+    return this.standing;
   }
 
   /**

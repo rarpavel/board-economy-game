@@ -50,6 +50,11 @@ export interface MatchStore {
     matchId: string,
     snapshot: { seq: number; state: MatchState; room: RoomSnapshot },
   ): Promise<boolean>;
+  /**
+   * `matches.status` playing ⇄ paused by the owner (#68 «Пауза в соло»); false if not the owner or not live.
+   * Optional: a store without it keeps `playing`.
+   */
+  setStatus?(matchId: string, status: 'playing' | 'paused'): Promise<boolean>;
   /** Health check: resolves when the storage answers. */
   ping(): Promise<void>;
 }
