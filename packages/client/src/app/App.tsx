@@ -18,7 +18,7 @@ import {
 import { applyMessage, emptySession, phaseOf, type RoomSession } from '../net/session.ts';
 import { Home } from '../screens/Home.tsx';
 import { WaitingRoom } from '../screens/WaitingRoom.tsx';
-import { strings } from '../text/strings.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
 
 type View =
   | { readonly kind: 'home'; readonly notice: RoomEnd | null; readonly busy: boolean }
@@ -39,6 +39,7 @@ function clearInviteFromUrl(): void {
 }
 
 export function App() {
+  const { t } = useI18n();
   const [view, setView] = useState<View>({ kind: 'home', notice: null, busy: true });
   const conn = useRef<RoomConnection | null>(null);
   /** Messages that arrive before the connection resolves (Colyseus sends `joined` during the join). */
@@ -132,7 +133,7 @@ export function App() {
     <>
       {dropped && (
         <p role="status" className="banner">
-          {strings.reconnecting}
+          {t('ui.banner.reconnecting')}
         </p>
       )}
       {phase === 'lobby' && session.lobby !== null && (
