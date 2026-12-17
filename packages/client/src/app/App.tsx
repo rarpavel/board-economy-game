@@ -155,6 +155,11 @@ export function App() {
           {t('ui.banner.reconnecting')}
         </p>
       )}
+      {phase === 'match' && session.storagePaused && (
+        <p role="status" className="banner">
+          {t('ui.banner.serverRestore')}
+        </p>
+      )}
       {phase === 'lobby' && session.lobby !== null && (
         <WaitingRoom
           lobby={session.lobby}

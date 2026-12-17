@@ -23,6 +23,7 @@ export {
   HostCommand,
   JoinByCodeOptions,
   KICKED_CLOSE_CODE,
+  MOVED_CLOSE_CODE,
   LIMIT_STEP_MIN,
   LobbySlot,
   MAX_LIMIT_MIN,
