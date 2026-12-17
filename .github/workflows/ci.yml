@@ -41,3 +41,15 @@ jobs:
       - run: python3 tools/golden-export/export.py full --out "$RUNNER_TEMP/golden-full"
       - run: python3 tools/golden-export/export.py verify "$RUNNER_TEMP/golden-full"
       - run: python3 tools/golden-export/export.py coverage "$RUNNER_TEMP/golden-full"
+      # Stage A criterion (#33): the TS engine reproduces the whole generated corpus (>= 1000 journals), 0 divergences.
+      # A divergence that looks like a spec ambiguity goes to the human; the replay is never "fixed" (AGENTS.md).
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: test "$(ls "$RUNNER_TEMP/golden-full" | grep -c '\.jsonl\.gz$')" -ge 1000
+      - run: pnpm --filter @rollisle/engine conformance:full
+        env:
+          GOLDEN_DIR: ${{ runner.temp }}/golden-full
