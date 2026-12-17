@@ -6,29 +6,41 @@ import { flagSvgPath } from '../board/flags.ts';
 import { playerOfSeat, type State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import type { SeatPresence } from './presence.ts';
 import { zapasText } from './zapas.ts';
 
 export function PlayerPanel({
   state,
   you,
   zapas = new Map(),
+  presence = new Map(),
 }: {
   state: State;
   you: number | null;
   /** «Запас» per seat, ms; empty without timers. */
   zapas?: ReadonlyMap<number, number>;
+  /** Who plays each seat and who is connected (#67); empty before the first `presence`. */
+  presence?: ReadonlyMap<number, SeatPresence>;
 }) {
   const { t, locale } = useI18n();
   return (
     <ol className="players" data-testid="players">
       {state.seats.map((s) => {
         const n = playerOfSeat(s.seat);
+        const p = presence.get(s.seat);
         return (
           <li
             key={s.seat}
             data-testid="player"
             data-seat={s.seat}
             data-status={s.status}
+            data-control={p?.control}
+            data-connected={p === undefined ? undefined : String(p.connected)}
+            title={
+              p?.control === 'substitute'
+                ? t('ui.toast.botTakeover.others', { nick: String(n) })
+                : undefined
+            }
             aria-current={state.turn?.seat === s.seat ? 'step' : undefined}
             className={s.seat === you ? 'you' : undefined}
           >

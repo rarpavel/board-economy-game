@@ -141,6 +141,14 @@ dialog::backdrop {
 .players li[aria-current] {
   box-shadow: 0 0 0 2px var(--honey);
 }
+/* #67: a dropped player is dimmed; the substitute's seat gets a dashed ring (the badge of mockup M13, grey). */
+.players li[data-connected='false'] {
+  opacity: 0.55;
+}
+.players li[data-control='substitute'] {
+  outline: 2px dashed var(--ink-muted);
+  outline-offset: 1px;
+}
 .players .cash {
   font: var(--text-money);
   font-variant-numeric: tabular-nums;
