@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Prepares the playtest VPS (docs/ops/playtest.md). Safe to run again; does not touch cloudalert.
+# Usage: deploy/playtest/install.sh <ssh host> <site host> <deploy public key file>
+set -euo pipefail
+ssh_host=$1 site=$2 key=$(cat "$3")
+[[ "$site" =~ ^[a-z0-9.-]+$ ]] || { echo 'bad site host' >&2; exit 2; }
+[[ "$key" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+(\ [A-Za-z0-9._@-]+)?$ ]] || { echo 'bad public key' >&2; exit 2; }
+cd "$(dirname "$0")"
+
+tmp=$(ssh "$ssh_host" mktemp -d)
+scp -q compose.yml rollisle-deploy rollisle-deploy-ssh rollisle-deploy.service rollisle-deploy.timer "$ssh_host:$tmp/"
+# shellcheck disable=SC2029 # expanded here on purpose; all three values are checked above
+ssh "$ssh_host" "sudo bash -s -- '$tmp' '$site' '$key'" <<'REMOTE'
+set -euo pipefail
+tmp=$1 site=$2 key=$3
+cd "$tmp"
+
+if ss -ltnH '( sport = :80 or sport = :443 )' | grep -q . && [ ! -f /opt/rollisle/compose.yml ]; then
+  echo 'ports 80/443 are in use by another service; nothing was changed' >&2
+  exit 1
+fi
+
+# Ubuntu's own packages: unattended-upgrades keeps them patched.
+if ! command -v docker > /dev/null; then
+  apt-get update -q < /dev/null
+  # needrestart would restart other services (cloudalert) after an install; only list them.
+  DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get install -y -q --no-install-recommends docker.io docker-compose-v2 < /dev/null
+fi
+systemctl enable --now docker
+
+install -d -m 755 /opt/rollisle
+install -d -m 700 /var/lib/rollisle
+install -m 644 compose.yml /opt/rollisle/compose.yml
+echo "SITE_ADDRESS=$site" > /opt/rollisle/env
+install -m 755 rollisle-deploy /usr/local/sbin/rollisle-deploy
+install -m 755 rollisle-deploy-ssh /usr/local/bin/rollisle-deploy-ssh
+install -m 644 rollisle-deploy.service rollisle-deploy.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now rollisle-deploy.timer
+
+id rollisle-deploy > /dev/null 2>&1 || useradd --system --create-home --shell /bin/sh rollisle-deploy
+home=$(getent passwd rollisle-deploy | cut -d: -f6)
+# Root owns the home directory and the key file, so the deploy user cannot change its own restrictions.
+chown root:root "$home"
+chmod 755 "$home"
+install -d -m 755 -o root -g root "$home/.ssh"
+echo "restrict,command=\"/usr/local/bin/rollisle-deploy-ssh\" $key" > "$home/.ssh/authorized_keys"
+chmod 644 "$home/.ssh/authorized_keys"
+
+sudoers=$(mktemp)
+echo 'rollisle-deploy ALL=(root) NOPASSWD: /usr/local/sbin/rollisle-deploy deploy *' > "$sudoers"
+visudo -cqf "$sudoers"
+install -m 440 "$sudoers" /etc/sudoers.d/rollisle-deploy
+
+# AllowUsers lines of all files add up; the existing files stay as they are.
+conf=/etc/ssh/sshd_config.d/30-rollisle.conf
+echo 'AllowUsers rollisle-deploy' > "$conf"
+if ! sshd -t || [ "$(sshd -T | grep -c '^allowusers ')" -lt 2 ]; then
+  rm -f "$conf"
+  echo 'sshd config check failed; SSH left as it was' >&2
+  exit 1
+fi
+systemctl reload ssh
+
+ufw allow 80/tcp comment 'rollisle http'
+ufw allow 443/tcp comment 'rollisle https'
+rm -rf "$tmp" "$sudoers"
+REMOTE
