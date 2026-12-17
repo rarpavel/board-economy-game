@@ -19,6 +19,8 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
+export * from './auth-schema.ts';
+
 export const MATCH_STATUSES = ['waiting', 'playing', 'paused', 'finished', 'abandoned'] as const;
 export type MatchStatus = (typeof MATCH_STATUSES)[number];
 export const matchStatus = pgEnum('match_status', MATCH_STATUSES);
@@ -62,7 +64,11 @@ export const matchSeats = pgTable(
       .notNull()
       .references(() => matches.id, { onDelete: 'cascade' }),
     seat: smallint('seat').notNull(),
-    /** Better Auth user id once #69 lands (fk, on delete set null, D90); plain column until then. */
+    /**
+     * Better Auth user id (`users.id`, #69). No foreign key: the #62 tests store seats of made-up users. Whoever
+     * deletes an account (#109) empties its seat links in the same transaction (D90); the guest cleanup keeps every
+     * guest that has a seat.
+     */
     userId: text('user_id'),
     /** sha256 of the seat token (ADR 0006); the token itself is never stored. */
     tokenHash: text('token_hash'),
