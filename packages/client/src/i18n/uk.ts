@@ -248,6 +248,16 @@ export const uk = {
   'ui.fair.expires': 'Знижка згорить наприкінці ходу',
   'ui.fair.fullSetsOnly': '{term.fair}: знижка лише для повної групи',
 
+  // ux-spec-v2 §6.10 підсумки; годинник = texts-v1 §4.6, «Місце · −» = texts-v1 §9.2, частини капіталу = глосарій 18
+  'ui.match.clock': 'Годинник {clock} з {limit}:00',
+  'ui.results.place': 'Місце {place} · −{amount}',
+  'ui.results.leader': 'Місце {place}',
+  'ui.results.capital': 'Капітал',
+  'ui.results.cash': 'Готівка',
+  'ui.results.holdings': 'Власність',
+  'ui.results.levels': 'Рівні',
+  'ui.results.rematch': 'Реванш',
+
   // texts-v1 §4.10 Ролі: назва
   'role.builder.name': 'Будівельник',
   'role.negotiator.name': 'Переговник',

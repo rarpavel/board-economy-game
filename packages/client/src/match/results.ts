@@ -1,0 +1,66 @@
+/**
+ * Match end for the grey client (ux-spec-v2 §6.10, #56): capital by its parts (glossary 18: cash, holdings at value,
+ * 50% of levels, the pass card) and the gap to the leader. Same sums as the engine's `capital`, which decides places.
+ */
+import type { Config, State } from '../board/model.ts';
+import { groupOf, upgradeSaleValue } from './manage.ts';
+import { cellValue } from './trade.ts';
+
+type Seat = State['seats'][number]['seat'];
+
+export interface Capital {
+  readonly cash: number;
+  /** Holdings at value: nominal, mortgaged ones minus their redemption. */
+  readonly holdings: number;
+  /** Levels at their sale value. */
+  readonly levels: number;
+  readonly pass: number;
+  readonly total: number;
+}
+
+export function capitalOf(state: State, config: Config, seat: Seat): Capital {
+  const p = state.seats.find((s) => s.seat === seat);
+  const cash = p?.cash ?? 0;
+  const pass = (p?.jailPasses ?? 0) * config.jailFine;
+  let holdings = 0;
+  let levels = 0;
+  for (const x of state.cells) {
+    if (x.owner !== seat) continue;
+    holdings += cellValue(state, config, x.index);
+    const g = groupOf(config, x.index);
+    if (g !== null) levels += x.level * upgradeSaleValue(config, g);
+  }
+  return { cash, holdings, levels, pass, total: cash + holdings + levels + pass };
+}
+
+export interface ResultRow {
+  readonly place: number;
+  readonly seat: Seat;
+  readonly capital: Capital;
+  /** Behind the leader; 0 for the leader. */
+  readonly gap: number;
+  readonly out: boolean;
+}
+
+/** Rows in the server's ranking order (the engine ranks; the client only explains). */
+export function resultRows(state: State, config: Config): ResultRow[] {
+  const ranking = state.result?.ranking ?? [];
+  const lead = ranking[0] === undefined ? 0 : capitalOf(state, config, ranking[0]).total;
+  return ranking.map((seat, i) => {
+    const capital = capitalOf(state, config, seat);
+    const status = state.seats.find((s) => s.seat === seat)?.status;
+    return {
+      place: i + 1,
+      seat,
+      capital,
+      gap: Math.max(0, lead - capital.total),
+      out: status !== 'active',
+    };
+  });
+}
+
+/** «m:ss» of the match clock. */
+export function clockText(ms: number): string {
+  const total = Math.floor(ms / 1000);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}

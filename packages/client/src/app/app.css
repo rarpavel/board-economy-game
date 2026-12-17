@@ -411,3 +411,81 @@ dialog::backdrop {
   box-shadow: none;
   text-decoration: underline;
 }
+.clock,
+.banner {
+  margin: 0;
+}
+.global-banner,
+.event-card {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+.event-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.event-card header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.event-card h2,
+.event-card p {
+  margin: 0;
+}
+.event-card.small {
+  font: var(--text-label);
+}
+.event-card .hint {
+  color: var(--ink-muted);
+}
+.choice-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+.choice-option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.choice-option button {
+  min-height: 48px;
+}
+.square-cells {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chip {
+  min-height: 44px;
+  border-radius: var(--radius-pill);
+}
+.results table {
+  border-collapse: collapse;
+}
+.results th,
+.results td {
+  padding: var(--space-2) var(--space-3);
+  text-align: right;
+  border-bottom: 1px solid var(--line-strong);
+}
+.results th[scope='row'] {
+  text-align: left;
+}
+.results tr[aria-current='true'] {
+  font: var(--text-body-strong);
+}
+.results-actions {
+  display: flex;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
