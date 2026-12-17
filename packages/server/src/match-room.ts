@@ -253,6 +253,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private seatPresence: SeatPresence | null = null;
   /** #68 «Пауза в соло» and «Без таймерів» idle prompt: only in a match with one person. */
   private solo: SoloPause | null = null;
+  private soloSaves: Promise<void> = Promise.resolve();
   private writer: MatchWriter | null = null;
   private shuttingDown = false;
   /** Journal entries up to this seq are queued for writing. */
@@ -577,23 +578,24 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       const seat = this.lobby.seatOf(slot);
       if (this.match === null || this.seatPresence === null || seat === null)
         return reject('WRONG_PHASE');
-      if (this.writer?.paused === true || this.shuttingDown) return reject('STORAGE_PAUSED');
       const cmd = parsed.data;
-      if (cmd.type === 'imBack') {
-        if (this.seatPresence.control(seat) !== 'substitute') return;
-        this.seatPresence.playerBack(seat);
-        this.presenceChanged();
+      if (cmd.type !== 'imBack') {
+        // #68: a room with other people ignores the tab state and «Продовжити» (D157, #67 apply there). Pure
+        // state, so it is kept during a storage pause too: the match must not run on with the tab hidden after it.
+        const solo = this.solo;
+        if (solo === null || this.shuttingDown) return;
+        const now = MatchRoom.now();
+        this.soloChanged(
+          cmd.type === 'continue' || cmd.state === 'foreground'
+            ? solo.activity(now)
+            : solo.set('background', true, now),
+        );
         return;
       }
-      // #68: a room with other people ignores the tab state and «Продовжити» (D157, #67 apply there).
-      const solo = this.solo;
-      if (solo === null) return;
-      const now = MatchRoom.now();
-      this.soloChanged(
-        cmd.type === 'continue'
-          ? solo.activity(now)
-          : solo.set('background', cmd.state === 'background', now),
-      );
+      if (this.writer?.paused === true || this.shuttingDown) return reject('STORAGE_PAUSED');
+      if (this.seatPresence.control(seat) !== 'substitute') return;
+      this.seatPresence.playerBack(seat);
+      this.presenceChanged();
     } catch (e) {
       console.error('seat handler failed', e);
       reject('INTERNAL_ERROR');
@@ -685,6 +687,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         // if it stood in one (its timer runs again).
         solo.end(now);
         timers.stand(false, now);
+        this.saveSolo(false);
       } else if (!solo.ended) {
         const t = solo.tick(now);
         if (t.stillThere) this.notifyPeople({ kind: 'stillThere' });
@@ -867,6 +870,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         this.bots?.sync(match.state, now, timers.animationEndsAt);
         this.scheduleWake();
         this.notifyAll({ kind: 'resumed' });
+        // #68: a solo pause that began or holds during the outage still stands.
+        if (this.solo?.paused === true) this.notifyAll({ kind: 'soloPause' });
         for (const c of this.clients) this.sendTimers(c);
       },
     };
@@ -908,6 +913,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const match = this.match;
     const timers = this.timers;
     if (change === null || match === null || timers === null) return;
+    if (match.state.status === 'finished') return;
     const now = MatchRoom.now();
     const paused = change === 'paused';
     if (paused) this.wake?.clear();
@@ -919,8 +925,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.solo?.observe(this.waitsForPerson(match.state), now);
     }
     this.saveSolo(paused);
-    this.notifyAll({ kind: paused ? 'soloPause' : 'resumed' });
-    for (const c of this.clients) if (this.viewerOf(c) !== null) this.sendTimers(c);
+    // During a storage pause the match stands anyway; its own `resumed` tells the clients (and re-sends this pause).
+    if (this.writer?.paused !== true) {
+      this.notifyAll({ kind: paused ? 'soloPause' : 'resumed' });
+      for (const c of this.clients) if (this.viewerOf(c) !== null) this.sendTimers(c);
+    }
     this.scheduleWake();
   }
 
@@ -936,15 +945,25 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       console.error(`match ${id}: ${what} failed`, (e as Error).message);
       return false;
     };
-    void store.setStatus?.(id, paused ? 'paused' : 'playing').catch(log('pause status'));
-    if (writer.writtenSeq !== match.state.seq || store.snapshot === undefined) return;
-    void store
-      .snapshot(id, {
-        seq: match.state.seq,
-        state: match.state,
-        room: roomSnapshot(timers.snapshot(), this.seatPresence?.snapshot(), this.solo?.snapshot()),
-      })
-      .catch(log('pause snapshot'));
+    const snap =
+      writer.writtenSeq === match.state.seq && store.snapshot !== undefined
+        ? {
+            seq: match.state.seq,
+            state: match.state,
+            room: roomSnapshot(
+              timers.snapshot(),
+              this.seatPresence?.snapshot(),
+              this.solo?.snapshot(),
+            ),
+          }
+        : null;
+    // One write after another, so a quick background/foreground lands in order.
+    this.soloSaves = this.soloSaves
+      .then(() => store.setStatus?.(id, paused ? 'paused' : 'playing'))
+      .catch(log('pause status'))
+      .then(() => (snap === null ? false : store.snapshot?.(id, snap)))
+      .catch(log('pause snapshot'))
+      .then(() => undefined);
   }
 
   private scheduleWake(): void {
@@ -963,7 +982,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         : Math.min(
             timers.nextWake(match.state, now) ?? Number.POSITIVE_INFINITY,
             this.bots?.nextWake() ?? Number.POSITIVE_INFINITY,
-            this.seatPresence?.nextWake(now) ?? Number.POSITIVE_INFINITY,
+            // SYS_NO_HUMANS waits for `playing` (the engine refuses it in the role pick): no hot loop meanwhile.
+            match.state.status === 'playing'
+              ? (this.seatPresence?.nextWake(now) ?? Number.POSITIVE_INFINITY)
+              : Math.max(now + 1000, this.seatPresence?.nextWake(now) ?? Number.POSITIVE_INFINITY),
             solo,
           ),
       this.timersRetryAt,
@@ -1284,9 +1306,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const solo = this.solo;
     if (solo !== null) {
       const now = MatchRoom.now();
-      const bg = connected ? solo.set('background', false, now) : null;
+      // A rejoin resumes (spec 68 rule 3), also a pause for inactivity.
+      const back = connected ? solo.activity(now) : null;
       const drop = solo.set('disconnected', !connected, now);
-      this.soloChanged(bg ?? drop);
+      this.soloChanged(back ?? drop);
     }
     this.seatPresence.setConnected(seat, connected, MatchRoom.now());
     this.presenceChanged();

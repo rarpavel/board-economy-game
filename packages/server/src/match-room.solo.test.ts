@@ -173,7 +173,9 @@ describe('«Пауза в соло» (#68 rule 3)', () => {
 
     p.room.send('seat', { type: 'presence', state: 'foreground' });
     await until(() => (notices(p, 'resumed') === 1 ? true : undefined), 'resumed');
-    expect((last(p, 'timers')?.deadlines.length ?? 0) > 0).toBe(true);
+    // It stood in the role pick: after 5 min of pause its timer starts again in full.
+    const pick = last(p, 'timers')?.deadlines.find((d) => d.scope === 'rolePick');
+    expect(pick?.msLeft).toBeGreaterThan(matchOf(id).state.settings.rolePickSec * 1000 - 1000);
 
     p.room.send('seat', { type: 'presence', state: 'background' });
     await until(() => (notices(p, 'soloPause') === 2 ? true : undefined), 'paused again');
