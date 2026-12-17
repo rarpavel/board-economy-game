@@ -13,6 +13,7 @@
     "test": "vitest run",
     "spike:reconnect": "node spike/colyseus-reconnect/run.ts",
     "test:db": "vitest run -c vitest.db.config.ts",
+    "test:kill9": "vitest run -c vitest.kill9.config.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node src/db/migrate.ts"
   },
@@ -24,6 +25,7 @@
     "@rollisle/engine": "workspace:*",
     "@rollisle/protocol": "workspace:*",
     "@rollisle/skins": "workspace:*",
+    "better-auth": "1.7.30",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1",
     "zod": "4.6.7"

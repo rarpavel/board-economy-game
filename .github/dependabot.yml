@@ -1,0 +1,11 @@
+# D88: Better Auth security updates within 48 hours, so its updates are checked daily (spec #69).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: daily
+    allow:
+      - dependency-name: better-auth
+      - dependency-name: '@better-auth/*'
+    open-pull-requests-limit: 5
