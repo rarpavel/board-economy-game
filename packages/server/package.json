@@ -8,6 +8,7 @@
   },
   "scripts": {
     "start": "node src/main.ts",
+    "start:e2e": "node src/e2e-main.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "spike:reconnect": "node spike/colyseus-reconnect/run.ts",
