@@ -14,6 +14,7 @@ import type { RoleId } from './roleText.ts';
 import { TimerRing } from './TimerRing.tsx';
 import { RolePick } from './RolePick.tsx';
 import { BuyCard } from './BuyCard.tsx';
+import { CardHint } from './CardHint.tsx';
 import { DecisionCard } from '../ui/index.ts';
 import { buyCardModel, type BuyCardModel } from './buyCard.ts';
 
@@ -87,8 +88,25 @@ export interface ActionBarProps {
 }
 
 /** The buy buttons sit inside the buy card (#92 part c); a cell without a card model keeps them bare. */
-function BuyFrame({ model, children }: { model: BuyCardModel | null; children: ReactNode }) {
-  return model === null ? <>{children}</> : <BuyCard model={model}>{children}</BuyCard>;
+function BuyFrame({
+  model,
+  note,
+  children,
+}: {
+  model: BuyCardModel | null;
+  note: ReactNode;
+  children: ReactNode;
+}) {
+  return model === null ? (
+    <>
+      {note}
+      {children}
+    </>
+  ) : (
+    <BuyCard model={model} note={note}>
+      {children}
+    </BuyCard>
+  );
 }
 
 export function ActionBar({ session, send, skin = null }: ActionBarProps) {
@@ -196,7 +214,10 @@ export function ActionBar({ session, send, skin = null }: ActionBarProps) {
         </DecisionCard>
       )}
       {offer.kind === 'buy' && (
-        <BuyFrame model={buyCardModel(config, offer.cell, skin, locale)}>
+        <BuyFrame
+          model={buyCardModel(config, offer.cell, skin, locale)}
+          note={<CardHint hint={session.hint} concept="L01" cardKey={`buy:${offer.cell}`} />}
+        >
           <button
             type="button"
             className="primary"
