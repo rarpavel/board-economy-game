@@ -7,6 +7,7 @@ import { AgeBlocked, Onboarding } from '../onboarding/Onboarding.tsx';
 import { blockedUntil } from '../onboarding/age.ts';
 import { markOnboarded, needsOnboarding } from '../onboarding/state.ts';
 import { markReminded, shouldRemind } from '../onboarding/remind.ts';
+import { markForkPending } from '../onboarding/Fork.tsx';
 import { Remind } from '../onboarding/Remind.tsx';
 import { App } from './App.tsx';
 import { deviceStorage } from './storage.ts';
@@ -39,6 +40,8 @@ export function Gate() {
       <Onboarding
         onDone={() => {
           markOnboarded(deviceStorage());
+          // D129: an invite link goes to its room; the solo fork waits on the hub for the others (#95).
+          if (!new URLSearchParams(location.search).has('room')) markForkPending(deviceStorage());
           setPhase({ kind: 'app' });
         }}
       />

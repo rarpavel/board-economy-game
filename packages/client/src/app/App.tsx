@@ -32,6 +32,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
 import { installAudio } from '../audio/engine.ts';
 import { ENDPOINT, TOKENS } from './endpoint.ts';
+import { FIRST_GAME_LIMIT_MIN, FIRST_GAME_SEATS } from '../onboarding/Fork.tsx';
 import { followMatchBuild, onBuildCopy } from '../net/bundle.ts';
 
 type View =
@@ -177,6 +178,8 @@ export function App() {
       inRoom.current = true;
       setView({ kind: 'room', session, dropped: false });
     } catch (e) {
+      // A failed solo start must not start the next room the player creates (PR 242 review).
+      pendingSolo.current = null;
       setView({ kind: 'home', notice: joinFailure(e), busy: false });
     }
   }, []);
@@ -273,13 +276,14 @@ export function App() {
       <Home
         notice={view.notice}
         busy={view.busy}
-        onCreate={(seats, limitMin) =>
+        onCreate={(seats, limitMin) => {
+          pendingSolo.current = null;
           void enter(() =>
             withGuest(ENDPOINT, TOKENS, (token) =>
               RoomConnection.create(ENDPOINT, seats, limitMin, sessionStorage, stable, token),
             ),
-          )
-        }
+          );
+        }}
         onSolo={(seats, options) => {
           pendingSolo.current = options;
           void enter(() =>
@@ -288,13 +292,31 @@ export function App() {
             ),
           );
         }}
-        onJoin={(code) =>
+        onFirstGame={() => {
+          // #95 decision 4: the first game's shape the client can ask for today (4 seats, 20 min, no timers);
+          // the server's `preset: 'firstGame'` (auto-Builder, goal card) replaces this once the protocol has it.
+          pendingSolo.current = { noTimers: true, calmPace: false };
+          void enter(() =>
+            withGuest(ENDPOINT, TOKENS, (token) =>
+              RoomConnection.create(
+                ENDPOINT,
+                FIRST_GAME_SEATS,
+                FIRST_GAME_LIMIT_MIN,
+                sessionStorage,
+                stable,
+                token,
+              ),
+            ),
+          );
+        }}
+        onJoin={(code) => {
+          pendingSolo.current = null;
           void enter(() =>
             withGuest(ENDPOINT, TOKENS, (token) =>
               RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable, token),
             ),
-          )
-        }
+          );
+        }}
       />
     );
   }

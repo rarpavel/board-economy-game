@@ -382,6 +382,23 @@ export const en: Partial<Record<MessageKey, string>> = {
   'onb.rules.4.title': 'Trade',
   'onb.rules.4.text':
     'Offer anyone, any time: at most one holding each way, plus cash. The deal must be fair to both.',
+  'onb.fork.q': 'Played property-trading board games before?',
+  'onb.fork.yes': "Yes, show me what's different",
+  'onb.fork.no': 'No, teach me',
+  'onb.first.cta': 'Play your first game',
+  'onb.first.skip': 'Skip',
+  'onb.diff.title': "What's different here",
+  'onb.diff.1.title': 'Timed games',
+  'onb.diff.1.text':
+    '{limit} min on the clock, then a final round; net worth wins, not only bankrupting everyone.',
+  'onb.diff.2.title': 'Build freely, one level at a time',
+  'onb.diff.2.text':
+    'Up to 3 levels per property with no even-building rule, but one level per property per round.',
+  'onb.diff.3.title': 'Fair trades',
+  'onb.diff.3.text':
+    'Each side gets ≥{rules.tradeMinShare} of the value, at most one holding each way.',
+  'onb.diff.more': "Plus roles and island events: you'll see them in play.",
+  'onb.diff.play': 'Play',
   'onb.rules.done': 'Done',
   'hint.L01': 'Buy it and others pay you rent',
   'hint.L02': 'Bid higher or pass: passing is final',
