@@ -86,11 +86,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @rollisle/server db:migrate
-      # Flakiness guard (#65): three runs in a row in the PR that adds the job.
-      - run: for i in 1 2 3; do pnpm --filter @rollisle/server test:kill9 || exit 1; done
+      - run: pnpm --filter @rollisle/server test:kill9
       # #64: the grey client in two tabs across a kill -9 of the server.
       - run: pnpm --filter @rollisle/client exec playwright install --with-deps chromium
-      - run: for i in 1 2 3; do pnpm --filter @rollisle/client e2e:restart || exit 1; done
+      - run: pnpm --filter @rollisle/client e2e:restart
         env:
           CI: 'true'
   e2e:
