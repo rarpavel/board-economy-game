@@ -17,6 +17,8 @@ import type { Db } from '../db/client.ts';
 import { botLevelView } from '../profile.ts';
 import { accounts, sessions, users, verifications } from '../db/auth-schema.ts';
 import { generateNick, nickLocale } from './nick.ts';
+import { isDeleting } from '../accounts/deleting.ts';
+import { DEFAULT_TIME_ZONE, validTimeZone } from '../accounts/time-zone.ts';
 
 /** Where Better Auth's routes live on the game server's HTTP port. */
 export const AUTH_BASE_PATH = '/api/auth';
@@ -112,6 +114,12 @@ export function minorUntilOf(body: unknown, now: Date = new Date()): Date | null
   return d;
 }
 
+function timeZoneOf(body: unknown): unknown {
+  return typeof body === 'object' && body !== null && 'timeZone' in body
+    ? (body as { timeZone: unknown }).timeZone
+    : null;
+}
+
 export function createAuth(options: AuthOptions) {
   const limits = options.rateLimit === false ? null : (options.limits ?? null);
   const database =
@@ -143,6 +151,17 @@ export function createAuth(options: AuthOptions) {
         botLossStreak: { type: 'number', required: false, input: false, defaultValue: 0 },
         // #94: set from the sign-in body by the create hook below, after validation; never other client input.
         minorUntil: { type: 'date', required: false, input: false },
+        // #109: account deletion and the weekly-meta time zone; set only by the server (accounts/).
+        deletionAt: { type: 'date', required: false, input: false },
+        timeZone: {
+          type: 'string',
+          required: false,
+          input: false,
+          defaultValue: DEFAULT_TIME_ZONE,
+        },
+        timeZoneNext: { type: 'string', required: false, input: false },
+        timeZoneNextAt: { type: 'date', required: false, input: false },
+        timeZoneChangedAt: { type: 'date', required: false, input: false },
       },
     },
     session: {
@@ -187,9 +206,17 @@ export function createAuth(options: AuthOptions) {
           // The nick is drawn once with the name: a guest's display name is its nick (D31).
           before: async (user, ctx) => {
             const nick = typeof user['nick'] === 'string' ? user['nick'] : user.name;
-            const minor = ctx?.path === '/sign-in/anonymous' ? minorUntilOf(ctx.body) : null;
+            const signIn = ctx?.path === '/sign-in/anonymous';
+            const minor = signIn ? minorUntilOf(ctx.body) : null;
+            // #109 decision 6: the client's zone if it is a known IANA name, else the default.
+            const zone = signIn ? validTimeZone(timeZoneOf(ctx.body)) : null;
             return {
-              data: { ...user, nick, ...(minor instanceof Date ? { minorUntil: minor } : {}) },
+              data: {
+                ...user,
+                nick,
+                ...(minor instanceof Date ? { minorUntil: minor } : {}),
+                timeZone: zone ?? DEFAULT_TIME_ZONE,
+              },
             };
           },
         },
@@ -236,7 +263,8 @@ export async function seatUserOfToken(
   const session = await auth.api.getSession({
     headers: new Headers({ authorization: `Bearer ${token}` }),
   });
-  if (session === null) return null;
+  // #109: an account waiting for its deletion cannot play until it cancels.
+  if (session === null || isDeleting(session.user)) return null;
   return {
     id: session.user.id,
     nick: session.user.nick,

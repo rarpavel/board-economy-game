@@ -5,6 +5,7 @@
  * 'denied' }`, `401`, `429 { retryAfterMs }`. 20 requests per hour per user, valid or not (#70 storage).
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isDeleting } from '../accounts/deleting.ts';
 import { z } from 'zod';
 import { metrics } from '../metrics.ts';
 import { readBody, send } from '../profile.ts';
@@ -93,6 +94,7 @@ export async function handleNick(
       headers.set('authorization', req.headers.authorization);
     const session = await auth.api.getSession({ headers });
     if (session === null) return send(res, 401);
+    if (isDeleting(session.user)) return send(res, 403, { error: 'deleting' });
     // Counted before validation, so the denylist cannot be probed without limit.
     if (limits !== null) {
       const r = await limits.hit(

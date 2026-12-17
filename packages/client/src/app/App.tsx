@@ -32,6 +32,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
 import { installAudio } from '../audio/engine.ts';
 import { ENDPOINT, TOKENS } from './endpoint.ts';
+import { followMatchBuild, onBuildCopy } from '../net/bundle.ts';
 
 type View =
   | { readonly kind: 'home'; readonly notice: RoomEnd | null; readonly busy: boolean }
@@ -66,6 +67,11 @@ export function App() {
   useEffect(() => installAudio(document), []);
   const { t } = useI18n();
   const [view, setView] = useState<View>({ kind: 'home', notice: null, busy: true });
+  // #72: a tab on an old build's copy (/b/<build>/) goes back to the current client once no match holds it there.
+  const backToCurrent = view.kind === 'home' && !view.busy && onBuildCopy(import.meta.env.BASE_URL);
+  useEffect(() => {
+    if (backToCurrent) location.replace(`${location.origin}/${location.search}`);
+  }, [backToCurrent]);
   /** #93 rematch: the new room to follow, set by `rematchRoom`. */
   const [rematchTo, setRematchTo] = useState<string | null>(null);
   const conn = useRef<RoomConnection | null>(null);
@@ -152,6 +158,8 @@ export function App() {
       inRoom.current = true;
       setView({ kind: 'room', session, dropped: false, restoring: false });
     } catch (e) {
+      // #72: the match runs on an older server build; its client copy takes the tab, the seat stays stored.
+      if (joinFailure(e) === 'versionMismatch' && (await followMatchBuild(e))) return;
       saveSeat(sessionStorage, null);
       setView({ kind: 'home', notice: joinFailure(e), busy: false });
     }
@@ -187,6 +195,10 @@ export function App() {
             RoomConnection.rejoin(ENDPOINT, seat, sessionStorage, stable, token),
           );
         } catch (e) {
+          // #72: the match runs on an older server build; its client copy takes the tab, the seat stays stored.
+          if (joinFailure(e) === 'versionMismatch' && (await followMatchBuild(e))) {
+            return new Promise<never>(() => {});
+          }
           // A seat the room no longer knows is dropped, and an invite link opened in this tab still works.
           if (joinFailure(e) !== 'network') {
             saveSeat(sessionStorage, null);

@@ -4,12 +4,12 @@
  * privacy policy in docs/privacy/retention.md; changing a term is a one-line edit here and there.
  *
  * Tables of features not built yet (analytics #100, invites #99, friend requests and reports #110, push #120,
- * account deletion #109) get their rule with their feature. `rate_limits` keeps its own hourly prune (#70,
+ * account linking #109) get their rule with their feature. `rate_limits` keeps its own hourly prune (#70,
  * db/rate-limit-store.ts): its rows go a day after their window ends.
  */
-import { inArray, sql, type SQL } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
-import { matchResults, matchSeats, userProgress, users } from '../db/schema.ts';
+import { deleteUsersIn } from '../accounts/delete.ts';
 import { GUEST_TTL_MS } from '../auth/guest-cleanup.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -29,6 +29,7 @@ export const RETENTION_RULES = [
   'expiredVerifications',
   'guestsWithoutMatches',
   'inactiveGuests',
+  'deletedAccounts',
 ] as const;
 export type RetentionRuleName = (typeof RETENTION_RULES)[number];
 
@@ -124,6 +125,11 @@ const inactiveGuests = (now: Date, limit: number | null): SQL =>
     order by u.created_at
     ${limit === null ? sql`` : sql`limit ${limit}`}`;
 
+/** #109: accounts whose «Видалити акаунт» undo window has passed. */
+const deletedAccounts = (now: Date, limit: number | null): SQL =>
+  sql`select id from users where deletion_at is not null and deletion_at <= ${now}
+    ${limit === null ? sql`` : sql`limit ${limit}`}`;
+
 export const RULES: readonly RetentionRule[] = [
   {
     name: 'snapshots',
@@ -179,19 +185,25 @@ export const RULES: readonly RetentionRule[] = [
         const r = await tx.execute<{ id: string }>(
           sql`${inactiveGuests(now, limit)} for update of u skip locked`,
         );
-        const ids = r.rows.map((row) => row.id);
-        if (ids.length === 0) return 0;
-        await tx.update(matchSeats).set({ userId: null }).where(inArray(matchSeats.userId, ids));
-        await tx
-          .update(matchResults)
-          .set({ userId: null })
-          .where(inArray(matchResults.userId, ids));
-        await tx.delete(userProgress).where(inArray(userProgress.userId, ids));
-        const gone = await tx
-          .delete(users)
-          .where(inArray(users.id, ids))
-          .returning({ id: users.id });
-        return gone.length;
+        return deleteUsersIn(
+          tx,
+          r.rows.map((row) => row.id),
+        );
+      }),
+  },
+  {
+    // #109 decision 5: an account whose 7-day undo window passed is deleted for good.
+    name: 'deletedAccounts',
+    count: (db, now) => countOf(db, deletedAccounts(now, null)),
+    deleteBatch: (db, now, limit) =>
+      db.transaction(async (tx) => {
+        const r = await tx.execute<{ id: string }>(
+          sql`${deletedAccounts(now, limit)} for update skip locked`,
+        );
+        return deleteUsersIn(
+          tx,
+          r.rows.map((row) => row.id),
+        );
       }),
   },
 ];

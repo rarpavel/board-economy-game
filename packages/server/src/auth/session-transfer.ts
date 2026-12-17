@@ -9,6 +9,7 @@
  *   200 failed claims in 10 minutes.
  * Codes live in Better Auth's `verifications` table and are consumed atomically (`consumeVerificationValue`).
  */
+import { isDeleting } from '../accounts/deleting.ts';
 import { randomInt } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ROOM_CODE_ALPHABET } from '@rollisle/protocol';
@@ -62,6 +63,7 @@ export async function handleSessionTransfer(
     if (req.method !== 'POST') return send(res, 405);
     const session = await auth.api.getSession({ headers: bearer(req) });
     if (session === null) return send(res, 401);
+    if (isDeleting(session.user)) return send(res, 403, { error: 'deleting' });
     const userId = session.user.id;
     if (limits !== null) {
       const r = await limits.hit(
@@ -174,6 +176,8 @@ export async function handleSessionClaim(
       return miss();
     }
     const session = await ctx.internalAdapter.createSession(stored.data.userId);
+    // #109: a moved session keeps the age of the sign-in it came from, so a transfer never counts as a fresh login.
+    await ctx.internalAdapter.updateSession(session.token, { createdAt: old.session.createdAt });
     // D87: one device per guest; the old device's token stops working.
     await ctx.internalAdapter.deleteSession(stored.data.token);
     return send(res, 200, { token: session.token });

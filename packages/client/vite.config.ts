@@ -61,6 +61,8 @@ export default defineConfig({
   // Replaced by skinsDev() on the dev server; null elsewhere (no skin pack).
   define: { __SKIN_DEV_KEY__: 'null' },
   build: { target: [...BUILD_TARGET] },
+  // #72: deploys build the client twice, for `/` and for its own copy at `/b/<build>/` (VITE_BASE).
+  base: process.env['VITE_BASE'] ?? '/',
   server: { port: 5173, strictPort: true },
   preview: { port: 4173, strictPort: true },
 });

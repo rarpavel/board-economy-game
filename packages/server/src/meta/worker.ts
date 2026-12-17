@@ -82,7 +82,7 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
   const state = snap?.state as MatchState | undefined;
   const clockMs = (snap?.room as { clockMs?: number } | undefined)?.clockMs ?? 0;
   const settings = (m.settings ?? {}) as { learningPace?: boolean };
-  const seats = await tx
+  const seatRows = await tx
     .select({
       seat: matchSeats.seat,
       userId: matchSeats.userId,
@@ -92,6 +92,8 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
     .from(matchSeats)
     .leftJoin(users, eq(users.id, matchSeats.userId))
     .where(eq(matchSeats.matchId, matchId));
+  // #109: a user deleted since the match (no `users` row) gets no result link and no XP, like a bot seat.
+  const seats = seatRows.map((s) => (s.isAnonymous === null ? { ...s, userId: null } : s));
   const humans = seats.filter((s) => s.userId !== null);
   const botsOnly = humans.length === 1;
   const ctx: HumanContext[] = [];
