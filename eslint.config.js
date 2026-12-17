@@ -78,12 +78,7 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': [
         'error',
-        {
-          patterns: [
-            ...importRestrictions(pkg),
-            ...(pkg === 'client' ? [GSAP_ONLY_IN_MOTION] : []),
-          ],
-        },
+        { patterns: [...importRestrictions(pkg), GSAP_ONLY_IN_MOTION] },
       ],
     },
   })),

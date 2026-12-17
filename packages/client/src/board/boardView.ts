@@ -5,7 +5,7 @@
  * them belongs to the motion queue, which runs it only while something plays.
  */
 import { Container, Graphics, Text, type Application } from 'pixi.js';
-import { hopAlong, stopMotionOf, type Playing } from '../motion/hop.ts';
+import { dropMotionOf, hopAlong, stopMotionOf, type Playing } from '../motion/hop.ts';
 import { colorNumber } from '../design/tokens.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
@@ -46,8 +46,9 @@ export class BoardView {
     app.render();
   }
 
+  /** Drops the tokens' motion; safe after the app was destroyed. */
   destroy(): void {
-    for (const g of this.tokens.values()) stopMotionOf(g);
+    for (const g of this.tokens.values()) dropMotionOf(g);
   }
 
   /** Draws the current stage once, unless the running ticker draws the next frame anyway. */

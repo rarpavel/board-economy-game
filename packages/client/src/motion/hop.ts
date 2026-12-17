@@ -4,6 +4,7 @@
  * with a position and a scale, so the PixiJS token and a test double both fit.
  */
 import { gsap } from 'gsap';
+import { sleepMotion } from './clock.ts';
 import { HOP_LIFT, HOP_LIFT_LAST, HOP_RISE, LANDING_MS } from './timing.ts';
 
 export interface Point {
@@ -43,6 +44,11 @@ export function stopMotionOf(target: Movable): void {
   target.scale.y = 1;
 }
 
+/** Stops any motion of `target` without touching it (it may be destroyed). */
+export function dropMotionOf(target: object): void {
+  gsap.killTweensOf(target);
+}
+
 /**
  * Hops `target` through `points` (the start spot first, the landing spot last) in `durationMs`, then squashes it on
  * landing when `landing` is set. A zero duration or a path without legs puts it on the landing spot at once.
@@ -80,6 +86,8 @@ export function hopAlong(
       .to(target.scale, { ...STRETCH, duration: rise, ease: 'power2.out' }, at)
       .to(target.scale, { x: 1, y: 1, duration: fall, ease: 'power2.in' }, at + rise);
   }
+  // A new timeline wakes GSAP's own frame loop; the board ticker drives it instead (clock.ts).
+  sleepMotion();
   if (landing) {
     const step = LANDING_MS / 1000 / LANDING.length;
     LANDING.forEach((k, i) =>

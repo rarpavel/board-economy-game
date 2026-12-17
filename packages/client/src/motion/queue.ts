@@ -11,7 +11,14 @@ import {
   type MotionMode as QueueMode,
   type QueueListener,
 } from '../events/eventQueue.ts';
-import { advanceMotion, finishMotion, motionBusy, motionNow, sleepMotion } from './clock.ts';
+import {
+  advanceMotion,
+  finishMotion,
+  killMotion,
+  motionBusy,
+  motionNow,
+  sleepMotion,
+} from './clock.ts';
 
 /** Frame source of the board: the PixiJS ticker in the app, a fake in tests. */
 export interface MotionDriver {
@@ -51,6 +58,13 @@ export class MotionQueue {
   reset(): void {
     this.queue.reset();
     finishMotion();
+  }
+
+  /** The board is going away: drop everything without touching its (maybe destroyed) objects. */
+  dispose(): void {
+    this.queue.reset();
+    killMotion();
+    this.running = false;
   }
 
   /** Nothing queued, nothing tweening. */

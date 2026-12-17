@@ -52,7 +52,7 @@ export function BoardCanvas({ onReady, onTap }: BoardCanvasProps) {
       className="board-slot"
       aria-hidden="true"
       data-testid="board-slot"
-      onPointerDown={onTap}
+      onClick={onTap}
     />
   );
 }

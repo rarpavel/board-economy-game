@@ -8,7 +8,7 @@ import type { Application } from 'pixi.js';
 import type { ClientIntent, WireEvent } from '@rollisle/protocol';
 import { BoardCanvas } from '../board/BoardCanvas.tsx';
 import { BoardView } from '../board/boardView.ts';
-import { jailCell, playerOfSeat, tokenPositions, type State } from '../board/model.ts';
+import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from '../board/model.ts';
 import type { PlayedEvent } from '../events/eventQueue.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -45,7 +45,11 @@ const CARD_MS = 5000;
 
 export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) {
   const { t, locale } = useI18n();
-  const [board, setBoard] = useState<{ app: Application; view: BoardView } | null>(null);
+  const [board, setBoard] = useState<{
+    app: Application;
+    view: BoardView;
+    config: Config;
+  } | null>(null);
   const view = board?.view ?? null;
   const [toast, setToast] = useState<string | null>(null);
   const [drawn, setDrawn] = useState<DrawnCard | null>(null);
@@ -66,7 +70,7 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
 
   const onReady = useCallback(
     (app: Application) => {
-      if (config !== null) setBoard({ app, view: new BoardView(app, config) });
+      if (config !== null) setBoard({ app, view: new BoardView(app, config), config });
     },
     [config],
   );
@@ -76,13 +80,14 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
   /** Seat whose turn the queue is playing: others' turns play ×0.7 (#88 decision 6). */
   const turnSeat = useRef<number | null>(state?.turn?.seat ?? null);
   useEffect(() => {
-    if (board === null || config === null) return;
-    const { app, view } = board;
+    if (board === null) return;
+    const { app, view, config } = board;
     const settle = (): void => {
       const s = latest.current;
       if (s === null) return;
       positions.current = tokenPositions(s);
       view.placeTokens(positions.current);
+      turnSeat.current = s.turn?.seat ?? null;
     };
     const play = ({ event: e, durationMs }: PlayedEvent): void => {
       if (e.type === 'TURN_STARTED') turnSeat.current = e.payload.seat;
@@ -162,16 +167,18 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
     return () => {
       window.removeEventListener('keydown', onKey);
       unsubscribe();
-      app.ticker.remove(frame);
-      q.reset();
-      app.ticker.stop();
+      q.dispose();
       queue.current = null;
+      // BoardCanvas may have destroyed the app already (its cleanup runs first): then there is no ticker left.
+      app.ticker?.remove(frame);
+      app.ticker?.stop();
     };
-  }, [board, config, feed]);
+  }, [board, feed]);
 
   // A welcome comes with a full state (join, rejoin, server restore): queued events of before are stale.
   useEffect(() => {
     queue.current?.reset();
+    turnSeat.current = latest.current?.turn?.seat ?? null;
   }, [session.welcome]);
 
   useEffect(() => {

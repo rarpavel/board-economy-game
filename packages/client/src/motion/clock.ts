@@ -39,6 +39,13 @@ export function finishMotion(): void {
     child.progress(1);
     child.kill();
   }
+  gsap.ticker.sleep();
+}
+
+/** Drops every timeline without touching its targets (they may be destroyed: the board is going away). */
+export function killMotion(): void {
+  gsap.globalTimeline.clear();
+  gsap.ticker.sleep();
 }
 
 /** Nothing to play: GSAP's own ticker, woken by any new tween, goes back to sleep (no idle frame loop). */

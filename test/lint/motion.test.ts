@@ -18,6 +18,8 @@ describe('gsap only inside packages/client/src/motion', () => {
     'packages/client/src/board/fixture.ts',
     'packages/client/src/match/Fixture.tsx',
     'packages/client/src/screens/fixture.ts',
+    'packages/server/src/fixture.ts',
+    'packages/skins/src/fixture.ts',
   ])('%s may not import gsap', async (file) => {
     expect(await ruleIds(file, GSAP)).toEqual(['no-restricted-imports']);
   });
