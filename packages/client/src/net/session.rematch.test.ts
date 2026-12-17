@@ -1,5 +1,6 @@
 /** #93: the rematch count and the C14 offer in the room session. */
 import { describe, expect, it } from 'vitest';
+import type { ServerMessage } from '@rollisle/protocol';
 import { applyMessage, dismissedPlayOn, emptySession } from './session.ts';
 
 describe('session: rematch and «Грати далі»', () => {
@@ -21,5 +22,26 @@ describe('session: rematch and «Грати далі»', () => {
     s = dismissedPlayOn(s);
     expect(s.playOn).toBeNull();
     expect(dismissedPlayOn(s)).toBe(s);
+  });
+});
+
+describe('session: newcomer room (Р6-К7)', () => {
+  const lobby = (newcomer: boolean): Extract<ServerMessage, { type: 'lobby' }> => ({
+    type: 'lobby',
+    code: 'ABC234',
+    host: 0,
+    you: 0,
+    seats: 3,
+    members: [
+      { slot: 0, connected: true },
+      { slot: 1, connected: true, newcomer },
+    ],
+  });
+
+  it('remembers a newcomer in the waiting room through the start', () => {
+    let s = applyMessage(emptySession('m1'), lobby(true));
+    expect(s.newcomerRoom).toBe(true);
+    s = applyMessage(s, lobby(false));
+    expect(s.newcomerRoom).toBe(false);
   });
 });
