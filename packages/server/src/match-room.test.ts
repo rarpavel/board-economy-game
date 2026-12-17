@@ -1,0 +1,293 @@
+/**
+ * Room lifecycle end to end (#40): a real Colyseus server in this process and @colyseus/sdk clients over
+ * WebSocket, the "equivalent" of @colyseus/testing.
+ */
+import { matchMaker, type Server } from '@colyseus/core';
+import { Client, type Room } from '@colyseus/sdk';
+import {
+  KICKED_CLOSE_CODE,
+  PROTOCOL_VERSION,
+  REPLACED_CLOSE_CODE,
+  ROOM_EXPIRED_CLOSE_CODE,
+  ServerMessage,
+} from '@rollisle/protocol';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { MatchRoom, RECONNECT_WINDOW_SEC, WAITING_ROOM_TTL_MS } from './match-room.ts';
+import { createGameServer, MATCH_ROOM } from './server.ts';
+
+type Msg = ServerMessage;
+const PORT = 26_000 + (process.pid % 1000);
+const ENDPOINT = `http://127.0.0.1:${PORT}`;
+const MESSAGE_TYPES = ['joined', 'lobby', 'welcome', 'state', 'events', 'accepted', 'rejected'];
+
+let server: Server;
+
+beforeAll(async () => {
+  server = createGameServer();
+  await server.listen(PORT);
+});
+
+afterAll(async () => {
+  await server.gracefullyShutdown(false);
+});
+
+interface Player {
+  readonly room: Room;
+  readonly inbox: Msg[];
+  readonly closed: Promise<number>;
+}
+
+function track(room: Room): Player {
+  const inbox: Msg[] = [];
+  for (const t of MESSAGE_TYPES) {
+    room.onMessage(t, (m: unknown) => {
+      // Every message the room sends must pass the protocol schema.
+      inbox.push(ServerMessage.parse(m));
+    });
+  }
+  room.reconnection.enabled = false;
+  const closed = new Promise<number>((r) => room.onLeave.once((code: number) => r(code)));
+  return { room, inbox, closed };
+}
+
+async function until<T>(get: () => T | undefined, what: string): Promise<T> {
+  for (let i = 0; i < 300; i++) {
+    const v = get();
+    if (v !== undefined) return v;
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  throw new Error(`timed out waiting for ${what}`);
+}
+
+function last<T extends Msg['type']>(p: Player, type: T): Extract<Msg, { type: T }> | undefined {
+  for (let i = p.inbox.length - 1; i >= 0; i--) {
+    const m = p.inbox[i];
+    if (m?.type === type) return m as Extract<Msg, { type: T }>;
+  }
+  return undefined;
+}
+
+async function create(seats: number): Promise<Player> {
+  return track(
+    await new Client(ENDPOINT).create(MATCH_ROOM, { protocolVersion: PROTOCOL_VERSION, seats }),
+  );
+}
+
+async function joinCode(code: string): Promise<Player> {
+  return track(
+    await new Client(ENDPOINT).join(MATCH_ROOM, { protocolVersion: PROTOCOL_VERSION, code }),
+  );
+}
+
+async function codeOf(p: Player): Promise<string> {
+  return (await until(() => last(p, 'lobby'), 'lobby')).code;
+}
+
+const refused = (p: Promise<unknown>): Promise<string> =>
+  p.then(
+    () => 'joined',
+    (e: unknown) => String(e),
+  );
+
+describe('match room lifecycle (D86, D87, D122)', () => {
+  // Short reconnection windows, so the tests can wait them out.
+  beforeAll(() => {
+    MatchRoom.reconnectWindowSec = 1;
+  });
+  afterAll(() => {
+    MatchRoom.reconnectWindowSec = RECONNECT_WINDOW_SEC;
+  });
+
+  it('2 clients join by code, the host starts, both receive the started match', async () => {
+    const a = await create(4);
+    const code = await codeOf(a);
+    expect(code).toMatch(/^[A-Z0-9]{6}$/);
+    const joinedA = await until(() => last(a, 'joined'), 'joined A');
+    expect(joinedA.slot).toBe(0);
+    expect(joinedA.matchId).toBe(a.room.roomId);
+
+    const b = await joinCode(code);
+    expect(b.room.roomId).toBe(a.room.roomId);
+    await until(() => (last(a, 'lobby')?.members.length === 2 ? true : undefined), 'lobby of 2');
+    expect(last(b, 'lobby')?.host).toBe(0);
+    expect(last(b, 'lobby')?.you).toBe(1);
+
+    // Only the host starts.
+    b.room.send('host', { type: 'start' });
+    const r = await until(() => last(b, 'rejected'), 'rejection');
+    expect(r.code).toBe('NOT_HOST');
+
+    a.room.send('host', { type: 'start' });
+    const [wa, wb] = await Promise.all([
+      until(() => last(a, 'welcome'), 'welcome A'),
+      until(() => last(b, 'welcome'), 'welcome B'),
+    ]);
+    expect(wa.seat).not.toBeNull();
+    expect(wb.seat).not.toBeNull();
+    expect(wa.seat).not.toBe(wb.seat);
+    expect(wa.config.board).toHaveLength(32);
+
+    // SYS_START applied: 4 seats (2 humans, 2 bots), role pick, seq 1.
+    const sa = await until(() => last(a, 'state'), 'state A');
+    expect(sa.state.seq).toBe(1);
+    expect(sa.state.status).toBe('rolePick');
+    expect(sa.state.seats).toHaveLength(4);
+    expect(sa.state.seats.filter((s) => s.playerRef.startsWith('bot-'))).toHaveLength(2);
+    expect(JSON.stringify(sa.state)).not.toContain('drawPile":[');
+
+    // The code is released: nobody joins the started match by it.
+    expect(await refused(joinCode(code))).not.toBe('joined');
+    await a.room.leave();
+    await b.room.leave();
+  });
+
+  it('a join without a code or with a wrong code is refused', async () => {
+    const a = await create(2);
+    await codeOf(a);
+    expect(
+      await refused(new Client(ENDPOINT).join(MATCH_ROOM, { protocolVersion: PROTOCOL_VERSION })),
+    ).not.toBe('joined');
+    expect(await refused(joinCode('AAAAAA'))).not.toBe('joined');
+    await a.room.leave();
+  });
+
+  it('refuses a different protocol version', async () => {
+    expect(
+      await refused(
+        new Client(ENDPOINT).create(MATCH_ROOM, {
+          protocolVersion: PROTOCOL_VERSION + 1,
+          seats: 2,
+        }),
+      ),
+    ).toContain('protocol version');
+  });
+
+  it('a full waiting room refuses one more member', async () => {
+    const a = await create(2);
+    const code = await codeOf(a);
+    const b = await joinCode(code);
+    expect(await refused(joinCode(code))).not.toBe('joined');
+    await a.room.leave();
+    await b.room.leave();
+  });
+
+  it('the host kicks before the start; the kicked socket closes', async () => {
+    const a = await create(3);
+    const code = await codeOf(a);
+    const b = await joinCode(code);
+    a.room.send('host', { type: 'kick', slot: 1 });
+    expect(await b.closed).toBe(KICKED_CLOSE_CODE);
+    await until(() => (last(a, 'lobby')?.members.length === 1 ? true : undefined), 'lobby of 1');
+    await a.room.leave();
+  });
+
+  it('when the host leaves, the next member becomes host', async () => {
+    const a = await create(3);
+    const code = await codeOf(a);
+    const b = await joinCode(code);
+    await until(() => (last(b, 'lobby')?.members.length === 2 ? true : undefined), 'lobby of 2');
+    await a.room.leave();
+    const lobby = await until(
+      () => (last(b, 'lobby')?.members.length === 1 ? last(b, 'lobby') : undefined),
+      'host change',
+    );
+    expect(lobby.host).toBe(1);
+    await b.room.leave();
+  });
+
+  it('rejoin by matchId and seat token: same seat, old socket replaced', async () => {
+    const a = await create(2);
+    const code = await codeOf(a);
+    const token = (await until(() => last(a, 'joined'), 'joined')).seatToken;
+    const b = await joinCode(code);
+    a.room.send('host', { type: 'start' });
+    const seat = (await until(() => last(a, 'welcome'), 'welcome')).seat;
+
+    const a2 = track(
+      await new Client(ENDPOINT).joinById(a.room.roomId, {
+        protocolVersion: PROTOCOL_VERSION,
+        matchId: a.room.roomId,
+        seatToken: token,
+      }),
+    );
+    expect(await a.closed).toBe(REPLACED_CLOSE_CODE);
+    expect((await until(() => last(a2, 'welcome'), 'welcome again')).seat).toBe(seat);
+    expect((await until(() => last(a2, 'state'), 'state again')).state.seq).toBe(1);
+
+    expect(
+      await refused(
+        new Client(ENDPOINT).joinById(a.room.roomId, {
+          protocolVersion: PROTOCOL_VERSION,
+          matchId: a.room.roomId,
+          seatToken: 'forged',
+        }),
+      ),
+    ).toContain('unknown seat token');
+    await a2.room.leave();
+    await b.room.leave();
+  });
+
+  it('the waiting room closes after 30 minutes without a start', async () => {
+    const a = await create(2);
+    await codeOf(a);
+    const room = matchMaker.getLocalRoomById(a.room.roomId);
+    if (room === undefined) throw new Error('room not in this process');
+    // Move the room clock's time source: the room ticks it on its own interval.
+    const t0 = room.clock.currentTime;
+    const clock = room.clock as unknown as { now: () => number };
+    clock.now = () => t0 + WAITING_ROOM_TTL_MS - 60_000;
+    await new Promise((r) => setTimeout(r, 150));
+    expect(a.room.connection.isOpen).toBe(true);
+    clock.now = () => t0 + WAITING_ROOM_TTL_MS + 1;
+    expect(await a.closed).toBe(ROOM_EXPIRED_CLOSE_CODE);
+  });
+
+  it('rejoin while the old socket is in its reconnection window keeps the member and its slot', async () => {
+    const a = await create(3);
+    const code = await codeOf(a);
+    const token = (await until(() => last(a, 'joined'), 'joined')).seatToken;
+    const b = await joinCode(code);
+    await until(() => (last(b, 'lobby')?.members.length === 2 ? true : undefined), 'lobby of 2');
+    // Not consented: the room opens a reconnection window for this socket (1 s here).
+    await a.room.leave(false);
+    const a2 = track(
+      await new Client(ENDPOINT).joinById(a.room.roomId, {
+        protocolVersion: PROTOCOL_VERSION,
+        matchId: a.room.roomId,
+        seatToken: token,
+      }),
+    );
+    await until(() => last(a2, 'lobby'), 'lobby after rejoin');
+    // Past the old socket's window: its expiry must not evict the member.
+    await new Promise((r) => setTimeout(r, 1300));
+    const c = await joinCode(code);
+    expect((await until(() => last(c, 'joined'), 'joined C')).slot).toBe(2);
+    const lobby = await until(
+      () => (last(b, 'lobby')?.members.length === 3 ? last(b, 'lobby') : undefined),
+      'lobby of 3',
+    );
+    expect(lobby.host).toBe(0);
+    expect(lobby.members.every((m) => m.connected)).toBe(true);
+    for (const p of [a2, b, c]) await p.room.leave();
+  });
+
+  it('kicking a dropped member ends its window: a newcomer in that slot stays', async () => {
+    const a = await create(3);
+    const code = await codeOf(a);
+    const b = await joinCode(code);
+    await until(() => (last(a, 'lobby')?.members.length === 2 ? true : undefined), 'lobby of 2');
+    await b.room.leave(false);
+    await until(
+      () => (last(a, 'lobby')?.members.some((m) => !m.connected) === true ? true : undefined),
+      'b shown as disconnected',
+    );
+    a.room.send('host', { type: 'kick', slot: 1 });
+    await until(() => (last(a, 'lobby')?.members.length === 1 ? true : undefined), 'lobby of 1');
+    const c = await joinCode(code);
+    expect((await until(() => last(c, 'joined'), 'joined C')).slot).toBe(1);
+    // Past the kicked socket's window: its expiry must not evict the newcomer.
+    await new Promise((r) => setTimeout(r, 1300));
+    expect(last(a, 'lobby')?.members.map((m) => m.slot)).toEqual([0, 1]);
+    for (const p of [a, c]) await p.room.leave();
+  });
+});

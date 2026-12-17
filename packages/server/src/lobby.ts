@@ -1,0 +1,123 @@
+/**
+ * Waiting room (spec v9 §12 «Кімната», D86, D87; ADR 0006 §2). Pure model: the Colyseus room owns sockets and
+ * timers and calls this. Members sit in lobby slots; the earliest member still in the room is the host. A seat
+ * token is issued once per member and only its sha256 is kept.
+ */
+import { createHash, randomBytes } from 'node:crypto';
+import type { SeatId } from '@rollisle/engine';
+import type { Rng } from '@rollisle/bots';
+import { shuffle } from './random.ts';
+
+export interface Member {
+  readonly slot: number;
+  readonly tokenHash: string;
+  connected: boolean;
+}
+
+export type LobbyRefusal = 'NOT_HOST' | 'WRONG_PHASE' | 'NO_SUCH_MEMBER';
+
+/** One entry of the turn order drawn at the start. */
+export type Participant =
+  | { readonly kind: 'human'; readonly slot: number }
+  | { readonly kind: 'bot'; readonly index: number };
+
+export interface StartedTable {
+  /** Engine seat i = participants[i] (turn order). */
+  readonly participants: readonly Participant[];
+  /** playerRef per engine seat for SYS_START: opaque, no account ids in the journal (engine-draft §6 inv. 8, D90). */
+  readonly seatOrder: readonly string[];
+}
+
+export function hashToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+export class Lobby {
+  /** In join order: members[0] is the host. */
+  private readonly members: Member[] = [];
+  private table: StartedTable | null = null;
+
+  constructor(readonly seats: number) {}
+
+  get started(): boolean {
+    return this.table !== null;
+  }
+
+  get startedTable(): StartedTable | null {
+    return this.table;
+  }
+
+  /** Host slot, or null when the room is empty. */
+  get host(): number | null {
+    return this.members[0]?.slot ?? null;
+  }
+
+  list(): readonly Readonly<Member>[] {
+    return this.members;
+  }
+
+  member(slot: number): Member | undefined {
+    return this.members.find((m) => m.slot === slot);
+  }
+
+  /** A new member in the lowest free slot, or null when the waiting room is full or already started. */
+  join(): { slot: number; seatToken: string } | null {
+    if (this.started || this.members.length >= this.seats) return null;
+    let slot = 0;
+    while (this.members.some((m) => m.slot === slot)) slot++;
+    const seatToken = randomBytes(32).toString('base64url');
+    this.members.push({ slot, tokenHash: hashToken(seatToken), connected: true });
+    return { slot, seatToken };
+  }
+
+  /** Slot of the member holding this token, or null. */
+  slotOfToken(seatToken: string): number | null {
+    const h = hashToken(seatToken);
+    return this.members.find((m) => m.tokenHash === h)?.slot ?? null;
+  }
+
+  /**
+   * A member left the waiting room for good: the slot is freed and the next member becomes host (D86). After the
+   * start the seat stays in the match; only the connection flag changes.
+   */
+  leave(slot: number): void {
+    if (this.started) {
+      const m = this.member(slot);
+      if (m !== undefined) m.connected = false;
+      return;
+    }
+    const i = this.members.findIndex((m) => m.slot === slot);
+    if (i !== -1) this.members.splice(i, 1);
+  }
+
+  kick(by: number, slot: number): LobbyRefusal | null {
+    if (this.started) return 'WRONG_PHASE';
+    if (by !== this.host) return 'NOT_HOST';
+    if (slot === by || this.member(slot) === undefined) return 'NO_SUCH_MEMBER';
+    this.leave(slot);
+    return null;
+  }
+
+  /** D86, §12: the host starts; free seats go to bots; the turn order is drawn with the room's randomness. */
+  start(by: number, rng: Rng): StartedTable | 'NOT_HOST' | 'WRONG_PHASE' {
+    if (this.started) return 'WRONG_PHASE';
+    if (by !== this.host) return 'NOT_HOST';
+    const people: Participant[] = this.members.map((m) => ({ kind: 'human', slot: m.slot }));
+    const bots: Participant[] = Array.from({ length: this.seats - people.length }, (_, index) => ({
+      kind: 'bot',
+      index,
+    }));
+    const participants = shuffle(rng, [...people, ...bots]);
+    const seatOrder = participants.map((p) =>
+      p.kind === 'human' ? `human-${p.slot}` : `bot-${p.index}`,
+    );
+    this.table = { participants, seatOrder };
+    return this.table;
+  }
+
+  /** Engine seat of a member after the start. */
+  seatOf(slot: number): SeatId | null {
+    const i = this.table?.participants.findIndex((p) => p.kind === 'human' && p.slot === slot);
+    return i === undefined || i === -1 ? null : (i as SeatId);
+  }
+}

@@ -1,0 +1,58 @@
+/**
+ * Room lifecycle messages (spec v9 §12 «Кімната», D86, D87, D122; ADR 0006). Before the start a room is a waiting
+ * room: members sit in lobby slots, the first one is the host. At the start the room draws the turn order, so a
+ * member's engine seat is known only from the `welcome` message.
+ *
+ * Three ways in, each with its own options object:
+ * - `create('match', CreateMatchOptions)`: a new room; the creator is the host.
+ * - `join('match', JoinByCodeOptions)`: a free slot in a waiting room found by its code.
+ * - `joinById(matchId, JoinOptions)`: rejoin with the seat token from `joined` (ADR 0006 §2).
+ */
+import { z } from 'zod';
+
+/** D86: 6 characters without look-alikes (no 0, O, 1, I, L, 2, Z, 5, S, 8, V; B and U stay). Codes are upper case. */
+export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRTUWXY34679';
+export const ROOM_CODE_LENGTH = 6;
+export const RoomCode = z
+  .string()
+  .length(ROOM_CODE_LENGTH)
+  .regex(new RegExp(`^[${ROOM_CODE_ALPHABET}]+$`));
+
+/** Spec §12 «Кількість гравців і боти»: 2–5 seats; free seats are taken by bots. */
+export const MIN_ROOM_SEATS = 2;
+export const MAX_ROOM_SEATS = 5;
+/** Lobby slot of a member, 0-based; not the engine seat. */
+export const LobbySlot = z
+  .int()
+  .min(0)
+  .max(MAX_ROOM_SEATS - 1);
+
+export const CreateMatchOptions = z.strictObject({
+  protocolVersion: z.int().min(1),
+  /** Seats at the table, humans and bots together. */
+  seats: z.int().min(MIN_ROOM_SEATS).max(MAX_ROOM_SEATS),
+});
+export type CreateMatchOptions = z.infer<typeof CreateMatchOptions>;
+
+export const JoinByCodeOptions = z.strictObject({
+  protocolVersion: z.int().min(1),
+  code: RoomCode,
+});
+export type JoinByCodeOptions = z.infer<typeof JoinByCodeOptions>;
+
+/** Colyseus message type of host commands. */
+export const HOST_MESSAGE = 'host';
+
+/** D86: only the host, only before the start. */
+export const HostCommand = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('kick'), slot: LobbySlot }),
+  z.strictObject({ type: z.literal('start') }),
+]);
+export type HostCommand = z.infer<typeof HostCommand>;
+
+/** WebSocket close code of a member the host kicked (4000–4999 are application codes). */
+export const KICKED_CLOSE_CODE = 4001;
+/** Close code when the waiting room expires before the start (D86: 30 min). */
+export const ROOM_EXPIRED_CLOSE_CODE = 4002;
+/** Close code of an old socket replaced by a newer connection of the same seat (ADR 0006 §2). */
+export const REPLACED_CLOSE_CODE = 4003;
