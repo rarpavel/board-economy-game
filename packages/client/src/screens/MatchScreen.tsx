@@ -139,8 +139,8 @@ export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScr
         view.hideDice();
       }
       const cue = cameraCue(e, seatRef.current);
-      if (cue?.kind === 'focus') view.focusToken(playerOfSeat(cue.seat));
-      else if (cue?.kind === 'follow') view.followToken(playerOfSeat(cue.seat));
+      if (cue?.kind === 'focus') view.focusToken(playerOfSeat(cue.seat), cue.zoom);
+      else if (cue?.kind === 'follow') view.followToken(playerOfSeat(cue.seat), cue.zoom);
       else if (cue?.kind === 'overview') view.overview();
       if (e.type === 'DICE_ROLLED') {
         const [a, b] = e.payload.dice;
@@ -154,7 +154,7 @@ export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScr
       } else if (e.type === 'MOVED') {
         const player = playerOfSeat(e.payload.seat);
         positions.current.set(player, e.payload.to);
-        view.hop(player, e.payload.from, e.payload.to, durationMs);
+        view.hop(player, e.payload.from, e.payload.to, durationMs, true, q.currentMode);
       } else if (e.type === 'UPGRADE_BUILT' || e.type === 'UPGRADE_SOLD') {
         const to = e.payload.level as 0 | 1 | 2 | 3;
         const from = Math.min(3, Math.max(0, to + (e.type === 'UPGRADE_BUILT' ? -1 : 1)));
