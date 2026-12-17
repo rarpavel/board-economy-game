@@ -141,7 +141,6 @@ function largestState(): unknown {
     },
     result: { reason: 'lastStanding', ranking: [...seats] },
     globalTurn: BIG,
-    lastOfferId: BIG,
     pairTrades: Object.fromEntries(seats.flatMap((a) => seats.map((b) => [`${a}-${b}`, BIG]))),
     tradeMoves: Object.fromEntries(allCells.map((c) => [c, { from: 4, to: 3, round: BIG }])),
     eliminated: [...seats],
@@ -173,6 +172,15 @@ describe('ProjectedState (engine-draft §7, D84)', () => {
     );
   });
 
+  it('ids are printable ASCII, so the frame bound holds in bytes', () => {
+    const base = largestState() as Record<string, unknown>;
+    const seatList = base['seats'] as Record<string, unknown>[];
+    const wide = seatList.map((s) => ({ ...s, playerRef: '\u0001'.repeat(MAX_ID_LENGTH) }));
+    expect(ProjectedState.safeParse({ ...base, seats: wide }).success).toBe(false);
+    const emoji = seatList.map((s) => ({ ...s, playerRef: '\u{1d54f}'.repeat(10) }));
+    expect(ProjectedState.safeParse({ ...base, seats: emoji }).success).toBe(false);
+  });
+
   it('never carries hidden state: deck order or unknown keys are rejected', () => {
     const base = largestState() as Record<string, unknown>;
     expect(
@@ -186,6 +194,7 @@ describe('ProjectedState (engine-draft §7, D84)', () => {
       false,
     );
     expect(ProjectedState.safeParse({ ...base, rng: 1 }).success).toBe(false);
+    expect(ProjectedState.safeParse({ ...base, lastOfferId: 3 }).success).toBe(false);
   });
 
   it('rejects floats anywhere in the state (AGENTS.md)', () => {

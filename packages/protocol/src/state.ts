@@ -5,12 +5,15 @@
  * - `config` is not repeated in every state; it goes once in `welcome`.
  * - `deck` and `globalMiniDeck` carry pile sizes only, never card order.
  * - `auction.passed` is optional: only the auctioneer gets it.
+ * - `lastOfferId` is dropped: it would tell everyone how many offers others opened (§7, ADR 0003 §5).
  * - `trades` holds only offers where the viewer is `from` or `to`; `rolePick` holds only the viewer's own offers
  *   and pick. Those keep the engine shape; filtering them is the projection's job (#31), not the schema's.
+ * - `interrupts` keeps the stack shape; whether entries below the top are shown is also decided in #31.
  */
 import { z } from 'zod';
 import { GlobalModifier, RoomSettings } from './config.ts';
 import {
+  AsciiId,
   BOARD_SIZE,
   CardId,
   CellIndex,
@@ -18,7 +21,6 @@ import {
   DECK_SIZE,
   GlobalCardId,
   Int,
-  MAX_ID_LENGTH,
   Money,
   NonNegInt,
   OfferId,
@@ -40,7 +42,7 @@ const SeatList = z.array(SeatId).max(MAX_SEATS);
 
 const SeatState = z.strictObject({
   seat: SeatId,
-  playerRef: z.string().max(MAX_ID_LENGTH),
+  playerRef: AsciiId,
   role: RoleId.nullable(),
   cash: Money,
   position: CellIndex,
@@ -199,7 +201,6 @@ export const ProjectedState = z.strictObject({
     })
     .nullable(),
   globalTurn: NonNegInt,
-  lastOfferId: NonNegInt,
   /** Key "min-max" of a seat pair (D58). */
   pairTrades: z.record(z.string().regex(/^[0-4]-[0-4]$/), NonNegInt),
   tradeMoves: z.partialRecord(

@@ -88,6 +88,10 @@ export const JoinOptions = z.strictObject({
   protocolVersion: z.int().min(1),
   matchId: MatchId,
   /** Our seat token for rejoin (ADR 0006 §2); absent on the first join. */
-  seatToken: z.string().min(1).max(128).optional(),
+  seatToken: z
+    .string()
+    .regex(/^[\x21-\x7e]+$/)
+    .max(128)
+    .optional(),
 });
 export type JoinOptions = z.infer<typeof JoinOptions>;

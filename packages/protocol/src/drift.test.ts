@@ -34,7 +34,10 @@ type PileSizes = { readonly drawPile: number; readonly discard: number };
 type WireInterrupt =
   | Exclude<Interrupt, AuctionInterrupt>
   | (Omit<AuctionInterrupt, 'passed'> & { readonly passed?: readonly SeatId[] });
-type EngineProjection = Omit<MatchState, 'config' | 'deck' | 'globalMiniDeck' | 'interrupts'> & {
+type EngineProjection = Omit<
+  MatchState,
+  'config' | 'deck' | 'globalMiniDeck' | 'interrupts' | 'lastOfferId'
+> & {
   readonly deck: PileSizes;
   readonly globalMiniDeck: PileSizes;
   readonly interrupts: readonly WireInterrupt[];

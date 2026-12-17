@@ -40,7 +40,12 @@ export const CardId = z.string().regex(/^(?:[1-9]|1[0-4]|G[1-6])$/);
 
 /** Client action id (D18, D57, ADR 0003): a UUID. */
 export const ClientActionId = z.uuid();
-export const MatchId = z.string().min(1).max(MAX_ID_LENGTH);
+/** Printable ASCII, so a length bound is also a byte bound for the frame limit (D83). */
+export const AsciiId = z
+  .string()
+  .regex(/^[\x21-\x7e]*$/)
+  .max(MAX_ID_LENGTH);
+export const MatchId = AsciiId.min(1);
 
 /** Cells of one request or one trade side: unique and at most the whole board. */
 export const CellList = z
