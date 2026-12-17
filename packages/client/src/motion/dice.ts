@@ -67,14 +67,22 @@ export function clearDice(roll: DiceRoll): void {
 
 /**
  * Plays a roll in `durationMs` (the queue's slot). The sum appears when the dice land and hides `SUM_HOLD_MS` later at
- * the earliest; with no time (skip, «Без анімацій») everything shows at once and the sum still holds.
+ * the earliest; with no time (skip, «Без анімацій») everything shows at once and the sum still holds. `calm` («Менше
+ * руху») fades instead of moving.
  */
-export function rollDice(roll: DiceRoll, durationMs: number): void {
+export function rollDice(roll: DiceRoll, durationMs: number, calm = false): void {
   clearDice(roll);
   const [a, b] = roll.dice;
   const sec = durationMs / 1000;
   const tl = gsap.timeline();
-  if (sec > 0) {
+  if (sec > 0 && calm) {
+    // «Менше руху» (#89): no tumble, the dice fade in on their spots.
+    [a, b].forEach((die, k) => {
+      settle(die, roll.rest[k] as { x: number; y: number });
+      die.alpha = 0;
+      tl.to(die, { alpha: 1, duration: sec }, 0);
+    });
+  } else if (sec > 0) {
     const stagger = Math.min(DIE_STAGGER_MS / 1000, sec / 4);
     [a, b].forEach((die, k) => {
       const at = roll.rest[k] as { x: number; y: number };
