@@ -9,7 +9,7 @@ Node 22 (.nvmrc), pnpm 10 (packageManager; `corepack enable`).
 - `pnpm typecheck` – tsc per package (strict, noUncheckedIndexedAccess)
 - `pnpm test` – Vitest in every package (`pnpm --filter @rollisle/engine test` for one) + lint-rule fixtures in test/lint
 - `pnpm format` / `pnpm format:check` – Prettier
-CI (.github/workflows/ci.yml) runs format:check, lint, typecheck, test on every PR.
+CI (.github/workflows/ci.yml) runs format:check, lint, typecheck, test on every PR that changes code, plus the DB/kill -9, golden and playtest-image jobs when their files change. Playwright e2e and the two-tab restart run nightly on main: for client or room changes run `pnpm --filter @rollisle/client e2e` locally, or the full CI on the branch (`gh api -X POST repos/{owner}/{repo}/actions/workflows/ci.yml/dispatches -f ref=<branch>`).
 
 ## Layout (planned, MVP plan)
 - packages/engine – pure rules: (state, action) → state. Shared by server, client and bots.
