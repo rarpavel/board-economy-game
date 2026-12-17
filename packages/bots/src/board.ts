@@ -177,3 +177,16 @@ export function scaleByRound(view: ProjectedState, amount: Money): Money {
   const tenths = Math.min(20, 10 + view.round - 1);
   return Math.ceil((amount * tenths) / 10);
 }
+
+/** Capital (spec §10): cash, a jail pass at the fine, cell values and upgrades at their sale value. */
+export function capital(view: ProjectedState, config: RulesetConfig, seat: SeatId): Money {
+  const p = view.seats[seat];
+  let v = (p?.cash ?? 0) + (p?.jailPasses ?? 0) * config.jailFine;
+  for (const c of owned(view, config, seat)) {
+    v += cellValue(view, config, c);
+    const g = groupOf(config, c);
+    if (g !== null)
+      v += (view.cells[c]?.level ?? 0) * bpFloor(config.groups[g].levelPrice, config.upgradeSaleBp);
+  }
+  return v;
+}

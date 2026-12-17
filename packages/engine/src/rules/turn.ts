@@ -18,6 +18,7 @@ import {
   type Ctx,
   type DraftState,
   roleDef,
+  bankPays,
 } from './core.ts';
 import { finishMatch } from './finish.ts';
 import { rent } from './property.ts';
@@ -107,7 +108,7 @@ export function move(ctx: Ctx, i: SeatId, steps: number): void {
   const next = (old + steps) % BOARD_SIZE;
   if (next < old) {
     const extra = p.role === 'traveler' ? roleDef(s, 'traveler').passStartExtra : 0;
-    p.cash += s.config.passStartBonus + extra;
+    bankPays(s, i, s.config.passStartBonus + extra);
   }
   p.position = next;
   land(ctx, i);

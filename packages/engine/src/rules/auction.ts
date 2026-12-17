@@ -26,6 +26,7 @@ import {
   type DraftLiquidation,
   type DraftState,
   roleDef,
+  bankPays,
 } from './core.ts';
 import { bankrupt, nextLot } from './debt.ts';
 import { needSeat } from './seat-guards.ts';
@@ -183,8 +184,10 @@ export function closeAuction(s: DraftState): void {
     if (au.proceedsTo.kind === 'seller') {
       const seller = au.proceedsTo.seat;
       pay(s, w, seller, amount);
-      seat(s, seller).cash += floorF(
-        mul(frac(Math.min(h.bid, au.nominal)), bp(torgyEffect(s).bonusBp)),
+      bankPays(
+        s,
+        seller,
+        floorF(mul(frac(Math.min(h.bid, au.nominal)), bp(torgyEffect(s).bonusBp))),
       );
     } else if (liq !== null) {
       const cr = liq.creditor.kind === 'player' ? liq.creditor.seat : null;

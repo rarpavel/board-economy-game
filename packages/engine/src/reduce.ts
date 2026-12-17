@@ -1,7 +1,7 @@
 import { auctionPass, bid, sysAuctionClose } from './rules/auction.ts';
 import { buildBasket, build, mortgage, redeem, sellUpgradeAction } from './rules/build.ts';
 import { cardChoose } from './rules/cards.ts';
-import { Rejection, type Ctx, type DraftState } from './rules/core.ts';
+import { Rejection, traceBank, type Ctx, type DraftState } from './rules/core.ts';
 import { debtPay, declareBankruptcy } from './rules/debt.ts';
 import { emergencyTime, noHumans, timeLimitReached } from './rules/finish.ts';
 import { forfeit } from './rules/forfeit.ts';
@@ -83,11 +83,7 @@ function spareOf(a: Action): Spare | null {
   return 'spare' in a && a.spare !== undefined ? a.spare : null;
 }
 
-/**
- * The reducer (engine-draft v9 §0): pure, synchronous; a rejection leaves the state untouched. `state` is ignored
- * for SYS_START, which creates the match; before it any other action is rejected.
- */
-export const reduce: Reducer = (state, action) => {
+function run(state: MatchState, action: Action, ledger: { paidOut: number } | null): Result {
   try {
     if (action.type === 'SYS_START') {
       if (state !== null && state !== undefined) return reject('WRONG_PHASE');
@@ -102,12 +98,33 @@ export const reduce: Reducer = (state, action) => {
     const handler = HANDLERS[action.type] as Handler<typeof action.type> | null | undefined;
     if (handler === null || handler === undefined) return reject('WRONG_PHASE');
     const ctx: Ctx = { s: draftOf(state), spare: spareOf(action), spareDie: 0 };
+    const trace = ledger === null ? null : traceBank(ctx.s);
     handler(ctx, action);
     bumpOfferVersions(state, ctx.s);
     ctx.s.seq = action.seq;
+    if (ledger !== null && trace !== null) ledger.paidOut = trace.paidOut;
     return { ok: true, state: ctx.s as unknown as MatchState, events: [] };
   } catch (e) {
     if (e instanceof Rejection) return reject(e.code);
     throw e;
   }
-};
+}
+
+/**
+ * The reducer (engine-draft v9 §0): pure, synchronous; a rejection leaves the state untouched. `state` is ignored
+ * for SYS_START, which creates the match; before it any other action is rejected.
+ */
+export const reduce: Reducer = (state, action) => run(state, action, null);
+
+/**
+ * `reduce` plus the net amount the bank paid out during the action (money invariant 1, engine-draft §6). For tests
+ * and the fuzz harness; SYS_START reports the start objects as 0 (they are paid from the start cash).
+ */
+export function reduceTraced(
+  state: MatchState,
+  action: Action,
+): { result: Result; bankPaidOut: number } {
+  const ledger = { paidOut: 0 };
+  const result = run(state, action, ledger);
+  return { result, bankPaidOut: ledger.paidOut };
+}
