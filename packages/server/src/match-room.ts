@@ -20,6 +20,8 @@ import {
   JoinOptions,
   KICKED_CLOSE_CODE,
   MAX_FRAME_BYTES,
+  MAX_ROOM_SEATS,
+  MIN_ROOM_SEATS,
   MOVED_CLOSE_CODE,
   MAX_SPECTATORS,
   PROTOCOL_VERSION,
@@ -30,7 +32,8 @@ import {
   type RejectionCode,
 } from '@rollisle/protocol';
 import { dealStart, matchSetup, type MatchSetup } from './deal.ts';
-import { Lobby, type StartedTable } from './lobby.ts';
+import { isNewcomer, Lobby, type StartedTable } from './lobby.ts';
+import { RoomSettingsModel } from './room-settings.ts';
 import { Match } from './match.ts';
 import { MatchWriter, type MatchStore, type StorageHealth } from './persistence.ts';
 import { RoomSnapshot, roomSnapshot, ROOM_SNAPSHOT_VERSION } from './room-snapshot.ts';
@@ -122,6 +125,17 @@ function parseJoin(options: unknown): JoinRequest {
   throw new ServerError(400, 'invalid join options');
 }
 
+/** Room settings as the start write stores them (#63): seat count and the host settings the setup was made from. */
+const StoredSettings = z.object({
+  seats: z.int().min(MIN_ROOM_SEATS).max(MAX_ROOM_SEATS),
+  limitMin: z.int().optional(),
+  stepSec: z.int().optional(),
+  reserveSec: z.int().optional(),
+  calmPace: z.boolean().optional(),
+  learningPace: z.boolean().optional(),
+  noTimers: z.boolean().optional(),
+});
+
 /** JSON size of a decoded message; anything JSON cannot hold (BigInt from msgpack int64) counts as too large. */
 function jsonBytes(raw: unknown): number {
   try {
@@ -165,6 +179,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   private lobby!: Lobby;
   private setup!: MatchSetup;
+  private settings!: RoomSettingsModel;
   private code: string | null = null;
   private creatorJoined = false;
   private expiry: Delayed | null = null;
@@ -215,6 +230,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.roomId = randomUUID();
     this.maxClients = parsed.data.seats * 2 + MAX_SPECTATORS;
     this.lobby = new Lobby(parsed.data.seats);
+    this.settings = new RoomSettingsModel(parsed.data.seats, parsed.data);
     this.setup = matchSetup(parsed.data.seats, parsed.data);
     this.code = roomCodes.claim();
     if (persistence !== null) {
@@ -359,6 +375,20 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const parsed = HostCommand.safeParse(raw);
     if (slot === undefined || !parsed.success) {
       send(client, { type: 'rejected', clientActionId: null, code: 'INVALID_MESSAGE' });
+      return;
+    }
+    if (parsed.data.type === 'settings') {
+      // D86, #68: only the host, only before the start; bounds were checked by the schema.
+      const refusal = this.lobby.started
+        ? 'WRONG_PHASE'
+        : slot !== this.lobby.host
+          ? 'NOT_HOST'
+          : this.settings.apply(parsed.data.settings, this.lobby.list().length);
+      if (refusal !== null) {
+        send(client, { type: 'rejected', clientActionId: null, code: refusal });
+        return;
+      }
+      this.broadcastLobby();
       return;
     }
     if (parsed.data.type === 'kick') {
@@ -688,6 +718,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       send(client, { type: 'rejected', clientActionId: null, code: table });
       return;
     }
+    // #68: the effective settings of the waiting room (learning values while a newcomer is in it, D143).
+    const host = this.settings.host(this.lobby.hasNewcomer, this.lobby.list().length);
+    this.setup = matchSetup(this.lobby.seats, host);
     // The code is free again and nobody can find the room by it; rejoin stays by matchId.
     if (this.code !== null) roomCodes.release(this.code);
     this.code = null;
@@ -718,6 +751,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         0,
         this.writerHost(),
         persistence.health,
+        // What the restore (#64) rebuilds the setup from.
+        { protocolVersion: PROTOCOL_VERSION, seats: this.lobby.seats, ...host },
       );
     }
     for (const c of this.clients) this.sendWelcome(c);
@@ -732,10 +767,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private restoreMatch(rec: Recovery): void {
     const persistence = MatchRoom.persistence;
     if (persistence === null) throw new Error('restore without storage');
-    // Host settings as stored at creation (#62); the protocol version they came with does not matter any more.
-    const settings = CreateMatchOptions.partial({ protocolVersion: true }).parse(
-      rec.match.settings,
-    );
+    // The effective room settings stored at the start (#63, #68); the protocol version they came with does not matter.
+    const settings = StoredSettings.parse(rec.match.settings);
     this.roomId = rec.match.id;
     this.maxClients = settings.seats * 2 + MAX_SPECTATORS;
     this.setup = matchSetup(settings.seats, settings);
@@ -755,7 +788,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const snap = room.success
       ? room.data
       : RoomSnapshot.parse({ v: ROOM_SNAPSHOT_VERSION, clockMs: 0 });
-    this.timers = RoomTimers.restore(this.setup.settings, MatchRoom.now(), snap);
+    this.timers = RoomTimers.restore(this.setup.settings, MatchRoom.now(), snap, this.setup.timing);
     const table = this.lobby.startedTable;
     if (table === null) throw new Error('restored lobby has no table');
     const botSeatList = botSeats(table.participants);
@@ -913,7 +946,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       seats: this.lobby.seats,
       host,
       you: slot,
-      members: this.lobby.list().map((m) => ({ slot: m.slot, connected: m.connected })),
+      members: this.lobby
+        .list()
+        .map((m) => ({ slot: m.slot, connected: m.connected, newcomer: isNewcomer(m) })),
+      settings: this.settings.effective(this.lobby.hasNewcomer, this.lobby.list().length),
+      learningAuto: this.settings.learningAuto(this.lobby.hasNewcomer),
     });
   }
 }

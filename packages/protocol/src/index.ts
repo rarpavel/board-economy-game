@@ -27,10 +27,13 @@ export {
   LIMIT_STEP_MIN,
   LobbySlot,
   MAX_LIMIT_MIN,
+  MAX_RESERVE_SEC,
   MAX_SPECTATORS,
+  MAX_STEP_SEC,
   MAX_ROOM_SEATS,
   MIN_LIMIT_MIN,
   MIN_ROOM_SEATS,
+  MIN_STEP_SEC,
   defaultLimitMin,
   REPLACED_CLOSE_CODE,
   SERVER_MOVING_CLOSE_CODE,
@@ -38,6 +41,7 @@ export {
   ROOM_CODE_LENGTH,
   ROOM_EXPIRED_CLOSE_CODE,
   RoomCode,
+  RoomSettingsInput,
   SpectateOptions,
 } from './room.ts';
 export { MAX_INTERRUPTS, MAX_VISIBLE_TRADES, ProjectedState } from './state.ts';

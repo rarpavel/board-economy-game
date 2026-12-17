@@ -50,6 +50,29 @@ export const CreateMatchOptions = z.strictObject({
 });
 export type CreateMatchOptions = z.infer<typeof CreateMatchOptions>;
 
+/** D122 «Крок ходу» and D27 «Особистий резерв» bounds, seconds. */
+export const MIN_STEP_SEC = 15;
+export const MAX_STEP_SEC = 90;
+export const MAX_RESERVE_SEC = 180;
+
+/**
+ * Host settings of a waiting room (spec §12 «Налаштування кімнати», D122, D143; #68). The `lobby` message carries
+ * the effective values; the host sends any subset with `{ type: 'settings' }`. Calm ×2 and the learning values are
+ * applied by the room on top of these at the start (#66).
+ */
+export const RoomSettingsInput = z.strictObject({
+  limitMin: z.int().min(MIN_LIMIT_MIN).max(MAX_LIMIT_MIN),
+  stepSec: z.int().min(MIN_STEP_SEC).max(MAX_STEP_SEC),
+  reserveSec: z.int().min(0).max(MAX_RESERVE_SEC),
+  /** Р6-К5 «Спокійний темп». */
+  calmPace: z.boolean(),
+  /** Р4-К3 «Навчальний темп»: on by itself while a new player is in the room; the host may switch it (D143). */
+  learningPace: z.boolean(),
+  /** Р6-К5 «Без таймерів»: only with exactly one person in the room (solo with bots). */
+  noTimers: z.boolean(),
+});
+export type RoomSettingsInput = z.infer<typeof RoomSettingsInput>;
+
 export const JoinByCodeOptions = z.strictObject({
   protocolVersion: z.int().min(1),
   code: RoomCode,
@@ -77,10 +100,12 @@ export const MAX_SPECTATORS = 5;
 /** Colyseus message type of host commands. */
 export const HOST_MESSAGE = 'host';
 
-/** D86: only the host, only before the start. */
+/** D86: only the host, only before the start (kick, start, settings). */
 export const HostCommand = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('kick'), slot: LobbySlot }),
   z.strictObject({ type: z.literal('start') }),
+  /** #68: any subset of the settings; the rest keep their values. */
+  z.strictObject({ type: z.literal('settings'), settings: RoomSettingsInput.partial() }),
 ]);
 export type HostCommand = z.infer<typeof HostCommand>;
 
