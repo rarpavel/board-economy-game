@@ -137,12 +137,15 @@ jobs:
           done
       - run: |
           mkdir -p "$APP_DIR" "$STATE_DIR"
-          cp deploy/playtest/compose.yml "$APP_DIR/"
-          printf 'SITE_ADDRESS=http://localhost\nDB_PASSWORD=ci\nAUTH_SECRET=ci-only-not-a-secret-0123456789abcdef\n' > "$APP_DIR/env"
+          # The runner may already listen on 80 or 443: publish the site on high ports and serve any host on :80.
+          sed -e "s/'80:80'/'8080:80'/" -e "s/'443:443'/'8443:443'/" deploy/playtest/compose.yml > "$APP_DIR/compose.yml"
+          grep -q "'8080:80'" "$APP_DIR/compose.yml"
+          printf 'SITE_ADDRESS=:80\nDB_PASSWORD=ci\nAUTH_SECRET=ci-only-not-a-secret-0123456789abcdef\n' > "$APP_DIR/env"
           node deploy/playtest/smoke.ts ci
         env:
           APP_DIR: ${{ runner.temp }}/app
           STATE_DIR: ${{ runner.temp }}/state
+          SMOKE_HOST: localhost:8080
       - if: failure()
         run: docker ps -a; docker logs rollisle-server-1; docker logs rollisle-web-1; docker logs rollisle-db-1
   golden:
