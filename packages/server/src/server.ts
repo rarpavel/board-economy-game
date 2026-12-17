@@ -102,7 +102,13 @@ function mountAuth(auth: GameAuth, limits: RateLimitStore | null, db: Db | null)
     });
     // #109: delete the account (a guest at once, an account after 7 days), cancel, and the weekly-meta time zone.
     app.all(new RegExp(`^${ACCOUNT_DELETE_PATH}$`), (req, res) => {
-      void handleAccountDelete(auth, db, req, res);
+      void handleAccountDelete(
+        auth,
+        db,
+        (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)),
+        req,
+        res,
+      );
     });
     app.all(new RegExp(`^${ACCOUNT_DELETE_CANCEL_PATH}$`), (req, res) => {
       void handleAccountDeleteCancel(auth, req, res);

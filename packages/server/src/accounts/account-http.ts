@@ -49,6 +49,7 @@ function failed(res: ServerResponse, what: string, e: unknown): void {
 export async function handleAccountDelete(
   auth: GameAuth,
   db: Db | null,
+  holdsSeat: (userId: string) => boolean,
   req: IncomingMessage,
   res: ServerResponse,
   now: () => Date = () => new Date(),
@@ -59,6 +60,8 @@ export async function handleAccountDelete(
     if (session === null) return send(res, 401);
     const user = session.user;
     if (isDeleting(user)) return send(res, 403, { error: 'deleting' });
+    // A seat in a waiting room or a running match would outlive the user: leave the room first (UX shows why).
+    if (holdsSeat(user.id)) return send(res, 409, { error: 'inMatch' });
     const ctx = await auth.$context;
     if (user.isAnonymous === true) {
       if (db === null) {
@@ -86,12 +89,15 @@ export async function handleAccountDeleteCancel(
   auth: GameAuth,
   req: IncomingMessage,
   res: ServerResponse,
+  now: () => Date = () => new Date(),
 ): Promise<void> {
   try {
     if (req.method !== 'POST') return send(res, 405);
     const session = await sessionOf(auth, req);
     if (session === null) return send(res, 401);
-    if (isDeleting(session.user)) {
+    const at = (session.user as { deletionAt?: Date | string | null }).deletionAt ?? null;
+    // Only within the 7 days: once the time has passed the daily run deletes the account whatever happens.
+    if (at !== null && new Date(at).getTime() > now().getTime()) {
       const ctx = await auth.$context;
       await ctx.internalAdapter.updateUser(session.user.id, { deletionAt: null });
     }
@@ -135,14 +141,24 @@ export async function handleTimeZone(
       },
       t,
     );
-    if (zone === current) return send(res, 200, { timeZone: current, next: null, from: null });
+    const ctx = await auth.$context;
+    if (zone === current) {
+      // Asking for the zone that counts drops a pending change; it is not a change of its own.
+      if ((user.timeZoneNext ?? null) !== null) {
+        await ctx.internalAdapter.updateUser(user.id, {
+          timeZone: current,
+          timeZoneNext: null,
+          timeZoneNextAt: null,
+        });
+      }
+      return send(res, 200, { timeZone: current, next: null, from: null });
+    }
     const last = user.timeZoneChangedAt ?? null;
     if (last !== null) {
       const wait = new Date(last).getTime() + TIME_ZONE_CHANGE_EVERY_MS - t.getTime();
       if (wait > 0) return send(res, 429, { retryAfterMs: wait });
     }
     const from = nextLocalMonday(t, current);
-    const ctx = await auth.$context;
     await ctx.internalAdapter.updateUser(user.id, {
       timeZone: current,
       timeZoneNext: zone,

@@ -176,6 +176,8 @@ export async function handleSessionClaim(
       return miss();
     }
     const session = await ctx.internalAdapter.createSession(stored.data.userId);
+    // #109: a moved session keeps the age of the sign-in it came from, so a transfer never counts as a fresh login.
+    await ctx.internalAdapter.updateSession(session.token, { createdAt: old.session.createdAt });
     // D87: one device per guest; the old device's token stops working.
     await ctx.internalAdapter.deleteSession(stored.data.token);
     return send(res, 200, { token: session.token });

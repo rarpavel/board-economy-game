@@ -16,8 +16,9 @@ const IANA_NAME = /^[A-Za-z][A-Za-z_]*(?:\/[A-Za-z0-9_+-]+){0,2}$/;
 export function validTimeZone(v: unknown): string | null {
   if (typeof v !== 'string' || v.length > 64 || !IANA_NAME.test(v)) return null;
   try {
-    new Intl.DateTimeFormat('en-US', { timeZone: v });
-    return v;
+    // Stored by its canonical name, so one zone is never two; ICU's old `Europe/Kiev` is stored as today's name.
+    const zone = new Intl.DateTimeFormat('en-US', { timeZone: v }).resolvedOptions().timeZone;
+    return zone === 'Europe/Kiev' ? 'Europe/Kyiv' : zone;
   } catch {
     return null;
   }
@@ -80,7 +81,10 @@ export interface TimeZoneRow {
   readonly timeZoneNextAt: Date | null;
 }
 
-/** The zone that counts at `now`: the pending one once its Monday has come. */
+/**
+ * The zone that counts at `now`: the pending one once its Monday has come. `users.time_zone` is brought up to date
+ * only by the next change, so the weekly meta (#111, #114, #115) must read the zone through this function.
+ */
 export function effectiveTimeZone(row: TimeZoneRow, now: Date): string {
   if (row.timeZoneNext !== null && row.timeZoneNextAt !== null && now >= row.timeZoneNextAt) {
     return row.timeZoneNext;

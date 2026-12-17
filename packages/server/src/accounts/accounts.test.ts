@@ -1,11 +1,14 @@
 /** #109 part 1: delete account (guest at once, account after 7 days, cancel), refusals while deleting, time zone. */
 import { matchMaker, type Server } from '@colyseus/core';
+import { Client } from '@colyseus/sdk';
+import { PROTOCOL_VERSION } from '@rollisle/protocol';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AUTH_BASE_PATH, createAuth, seatUserOfToken, type GameAuth } from '../auth/auth.ts';
 import { PROFILE_NICK_PATH } from '../auth/nick-edit.ts';
 import { PROFILE_BOT_LEVEL_PATH } from '../profile.ts';
 import { MemoryRateLimitStore } from '../rate-limit.ts';
-import { createGameServer } from '../server.ts';
+import { MatchRoom } from '../match-room.ts';
+import { createGameServer, MATCH_ROOM } from '../server.ts';
 import {
   ACCOUNT_DELETE_CANCEL_PATH,
   ACCOUNT_DELETE_PATH,
@@ -56,10 +59,12 @@ async function account(): Promise<{ token: string; userId: string }> {
 beforeAll(async () => {
   const limits = new MemoryRateLimitStore();
   auth = createAuth({ secret: SECRET, db: null, webOrigin: null, limits });
+  MatchRoom.auth = auth;
   server = createGameServer({ auth, webOrigin: null, ipPolicy: { header: IP_HEADER }, limits });
   await server.listen(PORT);
 });
 afterAll(async () => {
+  MatchRoom.auth = null;
   await server.gracefullyShutdown(false);
   await matchMaker.disconnectAll?.();
 });
@@ -118,6 +123,26 @@ describe('delete account (#109 decision 5)', () => {
     expect((await user(a.userId))?.['deletionAt'] ?? null).toBeNull();
   });
 
+  it('a player in a waiting room is told to leave it first (409)', async () => {
+    const g = await signIn();
+    const c = new Client(ROOT);
+    c.auth.token = g.token;
+    const room = await c.create(MATCH_ROOM, { protocolVersion: PROTOCOL_VERSION, seats: 2 });
+    const r = await call('POST', ACCOUNT_DELETE_PATH, g.token);
+    expect(r.status).toBe(409);
+    expect(await r.json()).toEqual({ error: 'inMatch' });
+    expect(await user(g.userId)).not.toBeNull();
+    await room.leave();
+    for (
+      let i = 0;
+      i < 100 && (await call('POST', ACCOUNT_DELETE_PATH, g.token)).status === 409;
+      i++
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(await user(g.userId)).toBeNull();
+  });
+
   it('needs a session and POST', async () => {
     expect((await call('POST', ACCOUNT_DELETE_PATH, 'nope')).status).toBe(401);
     const g = await signIn();
@@ -154,10 +179,10 @@ describe('time zone (#109 decision 6, D184)', () => {
     expect(
       (await call('PUT', PROFILE_TIME_ZONE_PATH, g.token, { timeZone: 'Nowhere/X' })).status,
     ).toBe(400);
-    // Asking for the zone that already counts changes nothing.
-    expect(
-      (await call('PUT', PROFILE_TIME_ZONE_PATH, g.token, { timeZone: 'Europe/Kyiv' })).status,
-    ).toBe(200);
+    // Asking for the zone that already counts drops the pending change.
+    const back = await call('PUT', PROFILE_TIME_ZONE_PATH, g.token, { timeZone: 'Europe/Kyiv' });
+    expect(back.status).toBe(200);
+    expect((await user(g.userId))?.['timeZoneNext'] ?? null).toBeNull();
   });
 
   it('next local Monday 00:00, across DST and from a Monday', () => {
@@ -185,6 +210,7 @@ describe('time zone (#109 decision 6, D184)', () => {
     expect(effectiveTimeZone(row, at)).toBe('Asia/Tokyo');
     expect(validTimeZone('UTC')).toBe('UTC');
     expect(validTimeZone('Europe/Kyiv')).toBe('Europe/Kyiv');
+    expect(validTimeZone('europe/kyiv')).toBe('Europe/Kyiv');
     for (const bad of [5, '+02:00', 'Mars/Olympus', '../etc', ''])
       expect(validTimeZone(bad)).toBeNull();
   });
