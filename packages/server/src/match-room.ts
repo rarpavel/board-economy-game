@@ -7,7 +7,7 @@
  * its viewer, so hidden state never reaches a socket (spec §16, D84).
  */
 import { randomUUID } from 'node:crypto';
-import { Room, ServerError, type Client, type Delayed } from '@colyseus/core';
+import { Room, ServerError, type Client, type Deferred, type Delayed } from '@colyseus/core';
 import { project } from '@rollisle/engine';
 import {
   CreateMatchOptions,
@@ -81,6 +81,9 @@ function send(client: Client, msg: Outgoing): void {
 }
 
 export class MatchRoom extends Room<{ metadata: Metadata }> {
+  /** Seconds a dropped socket may come back (tests shorten it). */
+  static reconnectWindowSec = RECONNECT_WINDOW_SEC;
+
   // Members can hold one half-open socket each while they rejoin (ADR 0006 §2); seat limits live in the lobby.
   override maxClients = 10;
 
@@ -90,7 +93,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private creatorJoined = false;
   private expiry: Delayed | null = null;
   private match: Match | null = null;
+  /** Every session bound to a member, dropped ones in their reconnection window included. */
   private readonly slotBySession = new Map<string, number>();
+  /** Reconnection windows of dropped sessions, so a superseded one can be ended at once. */
+  private readonly reconnections = new Map<string, Deferred<Client>>();
 
   override onCreate(options: unknown): void {
     const parsed = CreateMatchOptions.safeParse(options);
@@ -146,16 +152,25 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const slot = this.slotBySession.get(client.sessionId);
     if (slot === undefined) return;
     this.setConnected(slot, false);
+    const window = this.allowReconnection(client, MatchRoom.reconnectWindowSec);
+    this.reconnections.set(client.sessionId, window);
     try {
-      await this.allowReconnection(client, RECONNECT_WINDOW_SEC);
+      await window;
     } catch {
-      // Window passed: onLeave follows.
+      // Window passed or superseded: onLeave follows.
+    } finally {
+      this.reconnections.delete(client.sessionId);
     }
   }
 
   override onReconnect(client: Client): void {
     const slot = this.slotBySession.get(client.sessionId);
-    if (slot === undefined) return;
+    // Superseded or kicked while it was away.
+    if (slot === undefined || this.lobby.member(slot) === undefined) {
+      this.slotBySession.delete(client.sessionId);
+      client.leave(REPLACED_CLOSE_CODE);
+      return;
+    }
     this.setConnected(slot, true);
     this.sync(client);
   }
@@ -189,10 +204,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         send(client, { type: 'rejected', clientActionId: null, code });
         return;
       }
-      for (const c of this.clientsOf(target)) {
-        this.slotBySession.delete(c.sessionId);
-        c.leave(KICKED_CLOSE_CODE);
-      }
+      this.unbindSlot(target, null, KICKED_CLOSE_CODE);
       this.broadcastLobby();
       return;
     }
@@ -219,17 +231,22 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   /** Newest connection of a seat wins: older sockets of the same slot are closed (ADR 0006 §2). */
   private bind(client: Client, slot: number): void {
-    for (const c of this.clientsOf(slot)) {
-      if (c.sessionId === client.sessionId) continue;
-      this.slotBySession.delete(c.sessionId);
-      c.leave(REPLACED_CLOSE_CODE);
-    }
+    this.unbindSlot(slot, client.sessionId, REPLACED_CLOSE_CODE);
     this.slotBySession.set(client.sessionId, slot);
     this.setConnected(slot, true);
   }
 
-  private clientsOf(slot: number): Client[] {
-    return this.clients.filter((c) => this.slotBySession.get(c.sessionId) === slot);
+  /**
+   * Unbinds every session of a slot but `keep`: open sockets are closed with `closeCode`, dropped ones lose their
+   * reconnection window (its seat reservation is freed, and the later onLeave finds no slot).
+   */
+  private unbindSlot(slot: number, keep: string | null, closeCode: number): void {
+    for (const [sessionId, s] of [...this.slotBySession]) {
+      if (s !== slot || sessionId === keep) continue;
+      this.slotBySession.delete(sessionId);
+      this.clients.getById(sessionId)?.leave(closeCode);
+      this.reconnections.get(sessionId)?.reject(new Error('superseded'));
+    }
   }
 
   private setConnected(slot: number, connected: boolean): void {

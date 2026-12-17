@@ -12,7 +12,7 @@ import {
   ServerMessage,
 } from '@rollisle/protocol';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { WAITING_ROOM_TTL_MS } from './match-room.ts';
+import { MatchRoom, RECONNECT_WINDOW_SEC, WAITING_ROOM_TTL_MS } from './match-room.ts';
 import { createGameServer, MATCH_ROOM } from './server.ts';
 
 type Msg = ServerMessage;
@@ -90,6 +90,14 @@ const refused = (p: Promise<unknown>): Promise<string> =>
   );
 
 describe('match room lifecycle (D86, D87, D122)', () => {
+  // Short reconnection windows, so the tests can wait them out.
+  beforeAll(() => {
+    MatchRoom.reconnectWindowSec = 1;
+  });
+  afterAll(() => {
+    MatchRoom.reconnectWindowSec = RECONNECT_WINDOW_SEC;
+  });
+
   it('2 clients join by code, the host starts, both receive the started match', async () => {
     const a = await create(4);
     const code = await codeOf(a);
@@ -232,5 +240,54 @@ describe('match room lifecycle (D86, D87, D122)', () => {
     expect(a.room.connection.isOpen).toBe(true);
     clock.now = () => t0 + WAITING_ROOM_TTL_MS + 1;
     expect(await a.closed).toBe(ROOM_EXPIRED_CLOSE_CODE);
+  });
+
+  it('rejoin while the old socket is in its reconnection window keeps the member and its slot', async () => {
+    const a = await create(3);
+    const code = await codeOf(a);
+    const token = (await until(() => last(a, 'joined'), 'joined')).seatToken;
+    const b = await joinCode(code);
+    await until(() => (last(b, 'lobby')?.members.length === 2 ? true : undefined), 'lobby of 2');
+    // Not consented: the room opens a reconnection window for this socket (1 s here).
+    await a.room.leave(false);
+    const a2 = track(
+      await new Client(ENDPOINT).joinById(a.room.roomId, {
+        protocolVersion: PROTOCOL_VERSION,
+        matchId: a.room.roomId,
+        seatToken: token,
+      }),
+    );
+    await until(() => last(a2, 'lobby'), 'lobby after rejoin');
+    // Past the old socket's window: its expiry must not evict the member.
+    await new Promise((r) => setTimeout(r, 1300));
+    const c = await joinCode(code);
+    expect((await until(() => last(c, 'joined'), 'joined C')).slot).toBe(2);
+    const lobby = await until(
+      () => (last(b, 'lobby')?.members.length === 3 ? last(b, 'lobby') : undefined),
+      'lobby of 3',
+    );
+    expect(lobby.host).toBe(0);
+    expect(lobby.members.every((m) => m.connected)).toBe(true);
+    for (const p of [a2, b, c]) await p.room.leave();
+  });
+
+  it('kicking a dropped member ends its window: a newcomer in that slot stays', async () => {
+    const a = await create(3);
+    const code = await codeOf(a);
+    const b = await joinCode(code);
+    await until(() => (last(a, 'lobby')?.members.length === 2 ? true : undefined), 'lobby of 2');
+    await b.room.leave(false);
+    await until(
+      () => (last(a, 'lobby')?.members.some((m) => !m.connected) === true ? true : undefined),
+      'b shown as disconnected',
+    );
+    a.room.send('host', { type: 'kick', slot: 1 });
+    await until(() => (last(a, 'lobby')?.members.length === 1 ? true : undefined), 'lobby of 1');
+    const c = await joinCode(code);
+    expect((await until(() => last(c, 'joined'), 'joined C')).slot).toBe(1);
+    // Past the kicked socket's window: its expiry must not evict the newcomer.
+    await new Promise((r) => setTimeout(r, 1300));
+    expect(last(a, 'lobby')?.members.map((m) => m.slot)).toEqual([0, 1]);
+    for (const p of [a, c]) await p.room.leave();
   });
 });
