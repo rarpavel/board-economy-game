@@ -35,10 +35,14 @@ docker pull -q postgres:17.12-alpine > /dev/null # no download in the middle of 
 # The same lock as rollisle-deploy: its timer must not start containers while the files change.
 exec 9> /var/lib/rollisle/lock
 flock -w 300 9
-# The database password is made here once and never leaves the machine; the data volume keeps the first one.
-db_password=$(sed -n 's/^DB_PASSWORD=//p' /opt/rollisle/env 2>/dev/null || true)
+# The database password and the guest session secret (#69) are made here once and never leave the machine; the data
+# volume keeps the first password, and a new secret would sign every guest out.
+keep() { sed -n "s/^$1=//p" /opt/rollisle/env 2>/dev/null || true; }
+db_password=$(keep DB_PASSWORD)
 [ -n "$db_password" ] || db_password=$(openssl rand -hex 32)
-(umask 077; printf 'SITE_ADDRESS=%s\nDB_PASSWORD=%s\n' "$site" "$db_password" > /opt/rollisle/env.new)
+auth_secret=$(keep AUTH_SECRET)
+[ -n "$auth_secret" ] || auth_secret=$(openssl rand -hex 32)
+(umask 077; printf 'SITE_ADDRESS=%s\nDB_PASSWORD=%s\nAUTH_SECRET=%s\n' "$site" "$db_password" "$auth_secret" > /opt/rollisle/env.new)
 mv /opt/rollisle/env.new /opt/rollisle/env
 # A changed compose file restarts the game, so it waits for an empty server like an update (rollisle-deploy apply),
 # which goes back to compose.yml.prev if the new file does not start.

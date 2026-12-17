@@ -22,13 +22,13 @@ Start by hand: Actions → Deploy playtest → Run workflow. **Rollback:** the s
 | Retry timer | `rollisle-deploy.timer` |
 | HTTPS certificate (Caddy renews it) | Docker volume `rollisle_caddy-data` |
 | Database (Postgres 17.12) | container `rollisle-db-1`, Docker volume `rollisle_pg-data` |
-| Database password | `DB_PASSWORD` in `/opt/rollisle/env` (root only) |
+| Database password, guest session secret (#69) | `DB_PASSWORD`, `AUTH_SECRET` in `/opt/rollisle/env` (root only) |
 | Nightly dumps, last 7 days | `/var/backups/rollisle/` (`rollisle-backup.timer`, 03:30 UTC) |
 
 These files are copies of `deploy/playtest/`. The workflow updates only the images, so after a change to `compose.yml`, the scripts or the units, run `deploy/playtest/install.sh` again. A changed `compose.yml` restarts the game like an update: it waits for an empty server.
 
 ## Database
-The database has no published port and sits on an internal Docker network that only the game server joins. `install.sh` makes the password once (`openssl rand`) and keeps it on later runs; it never goes to GitHub. The data volume keeps the password it was created with, so do not change `DB_PASSWORD` by hand. The game server applies the migrations (`packages/server/migrations/`) when it starts, before it takes players. An update recreates only the game containers; the database container and its volume stay.
+The database has no published port and sits on an internal Docker network that only the game server joins. `install.sh` makes the password and the guest session secret once (`openssl rand`) and keeps them on later runs; they never go to GitHub. A new `AUTH_SECRET` would sign every guest out. The data volume keeps the password it was created with, so do not change `DB_PASSWORD` by hand. The game server applies the migrations (`packages/server/migrations/`) when it starts, before it takes players. An update recreates only the game containers; the database container and its volume stay.
 
 ```bash
 sudo rollisle-backup                                         # dump now

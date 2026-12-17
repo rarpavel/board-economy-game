@@ -10,6 +10,8 @@ services:
     environment:
       # Matches are saved and come back after a restart (#62–#65); the server applies migrations on boot.
       DATABASE_URL: postgres://rollisle:${DB_PASSWORD:?}@db:5432/rollisle
+      # Signs guest sessions (#69); required with a database.
+      BETTER_AUTH_SECRET: ${AUTH_SECRET:?}
       SERVER_BUILD: ${IMAGE_TAG}
     networks: [default, db]
     read_only: true
