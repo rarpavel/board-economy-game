@@ -31,9 +31,13 @@ import { dealStart, matchSetup, type MatchSetup } from './deal.ts';
 import { Lobby } from './lobby.ts';
 import { Match } from './match.ts';
 import {
+  emergencyNotices,
   eventMessages,
   frameBytes,
+  noticeMessages,
   stateMessage,
+  timeoutNotice,
+  type Notice,
   type EventBatch,
   type EventsMessage,
   type Outgoing,
@@ -354,6 +358,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const bots = this.bots;
     if (match === null || timers === null || bots === null) return;
     const batches: EventBatch[] = [];
+    const notices: Notice[] = [];
     let fresh: EventBatch[] = [];
     for (let guard = 0; guard < 100; guard++) {
       const now = MatchRoom.now();
@@ -369,12 +374,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       // A passed deadline goes first (D85); then a bot whose moment has come.
       const p = timers.due(match.state, now, cryptoRng);
       if (p !== null) {
+        const before = match.state;
         const r = match.applySystem(p);
         if (!r.ok) {
           console.error(`timer action ${p.type} rejected: ${r.code}`);
           this.timersRetryAt = now + 1000;
           break;
         }
+        const n = timeoutNotice(before, p, match.state.seq);
+        if (n !== null) notices.push(n);
       } else {
         const move = bots.due(match.state, now, cryptoRng);
         if (move === null) break;
@@ -385,7 +393,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       fresh = match.drainEvents();
       batches.push(...fresh);
     }
-    if (batches.length > 0) this.afterChange(batches, fresh);
+    if (batches.length > 0) this.afterChange(batches, fresh, notices);
     else this.scheduleWake();
   }
 
@@ -413,6 +421,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private afterChange(
     batches: readonly EventBatch[],
     unsynced: readonly EventBatch[] = batches,
+    notices: readonly Notice[] = [],
   ): void {
     const match = this.match;
     const timers = this.timers;
@@ -424,7 +433,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     );
     this.bots?.sync(match.state, MatchRoom.now(), timers.animationEndsAt);
     this.scheduleWake();
-    this.push(batches);
+    this.push(batches, [...notices, ...emergencyNotices(batches)]);
   }
 
   private scheduleWake(): void {
@@ -447,7 +456,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   }
 
   /** Every client gets the new events and state projected for its own viewer (engine-draft §7), and the timers. */
-  private push(batches: readonly EventBatch[]): void {
+  private push(batches: readonly EventBatch[], notices: readonly Notice[]): void {
     const match = this.match;
     if (match === null) return;
     for (const c of this.clients) {
@@ -462,6 +471,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       try {
         send(c, stateMessage(match.state, viewer));
         this.sendTimers(c);
+        for (const m of noticeMessages(notices, viewer)) send(c, m);
       } catch (e) {
         console.error('state projection failed', e);
       }
