@@ -34,9 +34,7 @@ export function buyCardModel(
   locale: Locale,
 ): BuyCardModel | null {
   const def = config.board[cell];
-  const c = skin?.cells[String(cell)];
-  const name =
-    skin === null || c === undefined ? null : skinText(skin, locale, `cell.${cell}`, c.name);
+  const name = skinCellName(skin, cell, locale);
   if (def?.kind === 'property') {
     const g = config.groups[def.group];
     return {
@@ -69,4 +67,14 @@ export function buyCardModel(
     };
   }
   return null;
+}
+
+/** A cell's skin name in the viewer's locale, or null before a pack is loaded. */
+export function skinCellName(
+  skin: SkinManifest | null,
+  cell: number,
+  locale: Locale,
+): string | null {
+  const c = skin?.cells[String(cell)];
+  return skin === null || c === undefined ? null : skinText(skin, locale, `cell.${cell}`, c.name);
 }

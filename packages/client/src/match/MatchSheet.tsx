@@ -2,9 +2,9 @@
  * Bottom sheet of the match (issue 92 part b, design system BottomSheet, Z12): collapsed it is one 44 pt row with the
  * place by capital («Місце 2 · −180», D5); open it holds property management and the settings. Open by default when
  * the screen is at least 700 px high (design: the sheet shows its content there), collapsed on shorter phones so the
- * board keeps the room. Own debt opens it, since the debt card lives inside.
+ * board keeps the room. Own debt opens it, since the debt card lives inside; the fair's discount opens it once.
  */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Config, State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -40,6 +40,14 @@ export function MatchSheet({
 }) {
   const { t, locale } = useI18n();
   const [open, setOpen] = useState(() => window.innerHeight >= SHEET_OPEN_FROM);
+  // The fair's discount (E05) is a card inside: the sheet opens once when it arrives, and can be closed again.
+  const fair =
+    state !== null && me !== null
+      ? state.seats.find((s) => s.seat === me)?.fairDiscountThisTurn === true
+      : false;
+  useEffect(() => {
+    if (fair) setOpen(true);
+  }, [fair]);
   // Own debt is a decision card (Z1, D130): the sheet that holds it never stays collapsed over it.
   const mustOpen = state !== null && me !== null && activeDebt(state)?.debtor === me;
   const at = state !== null && config !== null && me !== null ? placeOf(state, config, me) : null;

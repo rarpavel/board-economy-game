@@ -460,7 +460,7 @@ export function MatchScreen({ session, feed, send, onImBack, onLeave }: MatchScr
       <ActionBar session={session} send={send} skin={skin} />
       <TradePanel session={session} send={send} />
       <MatchSheet state={state} config={config} me={session.welcome?.seat ?? null}>
-        <ManagePanel session={session} send={send} onLeave={onLeave} />
+        <ManagePanel session={session} send={send} onLeave={onLeave} skin={skin} />
         <MotionSettings />
         <SoundSettings />
       </MatchSheet>
