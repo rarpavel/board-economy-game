@@ -10,21 +10,27 @@ import { randomUUID } from 'node:crypto';
 import { Room, ServerError, type Client, type Deferred, type Delayed } from '@colyseus/core';
 import { project } from '@rollisle/engine';
 import {
+  ACTION_MESSAGE,
+  ActionEnvelope,
+  ClientActionId,
   CreateMatchOptions,
   HOST_MESSAGE,
   HostCommand,
   JoinByCodeOptions,
   JoinOptions,
   KICKED_CLOSE_CODE,
+  MAX_FRAME_BYTES,
   PROTOCOL_VERSION,
   REPLACED_CLOSE_CODE,
   ROOM_EXPIRED_CLOSE_CODE,
+  type RejectionCode,
   type ServerMessage,
 } from '@rollisle/protocol';
 import { dealStart, matchSetup, type MatchSetup } from './deal.ts';
 import { Lobby } from './lobby.ts';
 import { Match } from './match.ts';
 import { cryptoRng } from './random.ts';
+import { TokenBucket } from './rate-limit.ts';
 import { RoomCodes } from './room-code.ts';
 
 /** D86: the waiting room lives 30 minutes. */
@@ -97,6 +103,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private readonly slotBySession = new Map<string, number>();
   /** Reconnection windows of dropped sessions, so a superseded one can be ended at once. */
   private readonly reconnections = new Map<string, Deferred<Client>>();
+  private readonly buckets = new Map<string, TokenBucket>();
 
   override onCreate(options: unknown): void {
     const parsed = CreateMatchOptions.safeParse(options);
@@ -116,6 +123,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }, WAITING_ROOM_TTL_MS);
 
     this.onMessage(HOST_MESSAGE, (client: Client, raw: unknown) => this.onHost(client, raw));
+    this.onMessage(ACTION_MESSAGE, (client: Client, raw: unknown) => this.onAction(client, raw));
   }
 
   override onJoin(client: Client, options: unknown): void {
@@ -178,6 +186,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   override onLeave(client: Client): void {
     const slot = this.slotBySession.get(client.sessionId);
     this.slotBySession.delete(client.sessionId);
+    this.buckets.delete(client.sessionId);
     // A replaced or kicked socket was unbound before it closed.
     if (slot === undefined) return;
     this.lobby.leave(slot);
@@ -211,6 +220,61 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.start(client, slot);
   }
 
+  /**
+   * ADR 0003 §3, spec §16 D83: token bucket → frame size → Zod → seat → engine (with the room's randomness) →
+   * journal. Never throws out: any error is a rejection and the action is not applied.
+   */
+  private onAction(client: Client, raw: unknown): void {
+    const id = ClientActionId.safeParse(
+      (raw as { clientActionId?: unknown } | null)?.clientActionId,
+    );
+    const clientActionId = id.success ? id.data : null;
+    const reject = (code: RejectionCode): void =>
+      send(client, { type: 'rejected', clientActionId, code });
+    try {
+      let bucket = this.buckets.get(client.sessionId);
+      if (bucket === undefined) {
+        bucket = new TokenBucket(Date.now());
+        this.buckets.set(client.sessionId, bucket);
+      }
+      if (!bucket.take(Date.now())) return reject('RATE_LIMITED');
+      if (Buffer.byteLength(JSON.stringify(raw) ?? '') > MAX_FRAME_BYTES) {
+        return reject('FRAME_TOO_LARGE');
+      }
+      const parsed = ActionEnvelope.safeParse(raw);
+      if (!parsed.success) return reject('INVALID_MESSAGE');
+      const env = parsed.data;
+      const slot = this.slotBySession.get(client.sessionId);
+      if (this.match === null || slot === undefined) return reject('WRONG_PHASE');
+      if (this.lobby.seatOf(slot) !== env.seatId) return reject('NOT_YOUR_SEAT');
+      const seqBefore = this.match.state.seq;
+      const outcome = this.match.submit(env.seatId, env.clientActionId, env.action);
+      if (!outcome.ok) return reject(outcome.code);
+      send(client, { type: 'accepted', clientActionId: env.clientActionId, seq: outcome.seq });
+      // A repeated id answers again without a new state.
+      if (outcome.seq <= seqBefore) return;
+      this.match.advance();
+      this.pushState();
+    } catch (e) {
+      console.error('action handler failed', e);
+      reject('INTERNAL_ERROR');
+    }
+  }
+
+  /** Every client gets the new state projected for its own viewer (engine-draft §7). */
+  private pushState(): void {
+    const match = this.match;
+    if (match === null) return;
+    for (const c of this.clients) {
+      const slot = this.slotBySession.get(c.sessionId);
+      if (slot === undefined) continue;
+      const seat = this.lobby.seatOf(slot);
+      const viewer =
+        seat === null ? { kind: 'spectator' as const } : { kind: 'seat' as const, seat };
+      send(c, { type: 'state', state: project(match.state, viewer) });
+    }
+  }
+
   private start(client: Client, by: number): void {
     const table = this.lobby.start(by, cryptoRng);
     if (typeof table === 'string') {
@@ -225,7 +289,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.expiry = null;
     // The match outlives its sockets (ADR 0006 §5).
     this.autoDispose = false;
-    this.match = Match.start(dealStart(this.setup, table.seatOrder, cryptoRng));
+    this.match = Match.start(dealStart(this.setup, table.seatOrder, cryptoRng), cryptoRng);
     for (const c of this.clients) this.sync(c);
   }
 

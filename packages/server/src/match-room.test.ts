@@ -127,9 +127,10 @@ describe('match room lifecycle (D86, D87, D122)', () => {
     expect(wa.seat).not.toBe(wb.seat);
     expect(wa.config.board).toHaveLength(32);
 
-    // SYS_START applied: 4 seats (2 humans, 2 bots), role pick, seq 1.
+    // Started: 4 seats (2 humans, 2 bots), role pick, seq 1.
     const sa = await until(() => last(a, 'state'), 'state A');
-    expect(sa.state.seq).toBe(1);
+    // SYS_START and SYS_ROLE_OFFERS (#41).
+    expect(sa.state.seq).toBe(2);
     expect(sa.state.status).toBe('rolePick');
     expect(sa.state.seats).toHaveLength(4);
     expect(sa.state.seats.filter((s) => s.playerRef.startsWith('bot-'))).toHaveLength(2);
@@ -212,7 +213,7 @@ describe('match room lifecycle (D86, D87, D122)', () => {
     );
     expect(await a.closed).toBe(REPLACED_CLOSE_CODE);
     expect((await until(() => last(a2, 'welcome'), 'welcome again')).seat).toBe(seat);
-    expect((await until(() => last(a2, 'state'), 'state again')).state.seq).toBe(1);
+    expect((await until(() => last(a2, 'state'), 'state again')).state.seq).toBe(2);
 
     expect(
       await refused(
@@ -289,5 +290,70 @@ describe('match room lifecycle (D86, D87, D122)', () => {
     await new Promise((r) => setTimeout(r, 1300));
     expect(last(a, 'lobby')?.members.map((m) => m.slot)).toEqual([0, 1]);
     for (const p of [a, c]) await p.room.leave();
+  });
+
+  it('actions: accepted with seq, repeat answered alike, bad envelopes rejected (#41)', async () => {
+    const a = await create(2);
+    await codeOf(a);
+    a.room.send('host', { type: 'start' });
+    const seat = (await until(() => last(a, 'welcome'), 'welcome')).seat;
+    const st = (await until(() => last(a, 'state'), 'state')).state;
+    if (seat === null) throw new Error('no seat');
+    const role = st.rolePick?.offers[seat]?.[0];
+    if (role === undefined) throw new Error('no offer');
+    const id = '6f1c2a7e-0000-4000-8000-000000000001';
+    const envelope = { clientActionId: id, seatId: seat, action: { type: 'PICK_ROLE', role } };
+
+    a.room.send('action', envelope);
+    const ok = await until(() => last(a, 'accepted'), 'accepted');
+    expect(ok).toEqual({ type: 'accepted', clientActionId: id, seq: 3 });
+    await until(() => (last(a, 'state')?.state.seq === 3 ? true : undefined), 'state seq 3');
+
+    const before = a.inbox.length;
+    a.room.send('action', envelope);
+    await until(() => (a.inbox.length > before ? true : undefined), 'repeat answer');
+    expect(a.inbox.slice(before)).toEqual([{ type: 'accepted', clientActionId: id, seq: 3 }]);
+
+    const rejections = async (msg: unknown): Promise<string> => {
+      const n = a.inbox.filter((m) => m.type === 'rejected').length;
+      a.room.send('action', msg);
+      return (
+        await until(
+          () =>
+            a.inbox.filter((m) => m.type === 'rejected').length > n
+              ? last(a, 'rejected')
+              : undefined,
+          'rejection',
+        )
+      ).code;
+    };
+    const id2 = '6f1c2a7e-0000-4000-8000-000000000002';
+    expect(
+      await rejections({ ...envelope, clientActionId: id2, action: { type: 'SYS_START' } }),
+    ).toBe('INVALID_MESSAGE');
+    expect(await rejections({ ...envelope, clientActionId: id2, seatId: (seat + 1) % 2 })).toBe(
+      'NOT_YOUR_SEAT',
+    );
+    expect(await rejections({ ...envelope, clientActionId: id2, action: { type: 'ROLL' } })).toBe(
+      'WRONG_PHASE',
+    );
+    expect(
+      await rejections({
+        ...envelope,
+        clientActionId: id2,
+        pad: Array.from({ length: 9000 }, () => 1),
+      }),
+    ).toBe('FRAME_TOO_LARGE');
+    // Token bucket: a burst of 30 gets at least one RATE_LIMITED.
+    const n = a.inbox.length;
+    for (let i = 0; i < 30; i++) a.room.send('action', envelope);
+    await until(
+      () =>
+        a.inbox.slice(n).some((m) => m.type === 'rejected' && m.code === 'RATE_LIMITED')
+          ? true
+          : undefined,
+      'rate limit',
+    );
+    await a.room.leave();
   });
 });
