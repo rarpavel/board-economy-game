@@ -78,14 +78,26 @@ export class Match {
     if (!r.ok) throw new Error(`SYS_START rejected: ${r.code}`);
   }
 
-  /** SYS_START with the deal, then the role offers (D44): two different random roles per seat. */
-  static start(start: StartPayload, rng: Rng): Match {
+  /**
+   * SYS_START with the deal, then the role offers (D44): two different random roles per seat. `builderFor` (#95
+   * decision 2, «Перша гра»): that seat is offered the Builder and a random other role, the other seats never the
+   * Builder; the room then picks it for that seat. Without it, the draws are exactly as before.
+   */
+  static start(start: StartPayload, rng: Rng, builderFor: SeatId | null = null): Match {
     const m = new Match(rng, start);
     const roles = Object.keys(start.config.roles) as RoleId[];
+    const others = roles.filter((r) => r !== 'builder');
     const offers: Partial<Record<SeatId, readonly [RoleId, RoleId]>> = {};
     for (const s of m.current.seats) {
-      const [a, b] = shuffle(rng, roles);
-      offers[s.seat] = [a as RoleId, b as RoleId];
+      if (builderFor === null) {
+        const [a, b] = shuffle(rng, roles);
+        offers[s.seat] = [a as RoleId, b as RoleId];
+      } else if (s.seat === builderFor) {
+        offers[s.seat] = ['builder', shuffle(rng, others)[0] as RoleId];
+      } else {
+        const [a, b] = shuffle(rng, others);
+        offers[s.seat] = [a as RoleId, b as RoleId];
+      }
     }
     const r = m.applySystem({ type: 'SYS_ROLE_OFFERS', offers });
     if (!r.ok) throw new Error(`SYS_ROLE_OFFERS rejected: ${r.code}`);

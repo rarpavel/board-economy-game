@@ -78,6 +78,13 @@
       "when": 1797550077148,
       "tag": "0010_account_link",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797551413074,
+      "tag": "0011_first_game",
+      "breakpoints": true
     }
   ]
 }

@@ -63,6 +63,8 @@ export const users = pgTable(
     guestMerges: smallint('guest_merges').notNull().default(0),
     /** #109 decision 2: when the guest first linked a login (it became an account with the same id). */
     linkedAt: at('linked_at'),
+    /** #95 decision 1, D176: when the «Перша гра» preset started for this account (one per account); null = not yet. */
+    firstGameAt: at('first_game_at'),
   },
   (t) => [
     check('users_bot_level', sql`${t.botLevel} in ('easy', 'intermediate', 'medium')`),

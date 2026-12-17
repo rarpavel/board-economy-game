@@ -86,11 +86,16 @@ export const MERGE_STEPS: readonly MergeStep[] = [
   },
   {
     // The account keeps its nick, time zone, bot ladder and consents. Finished matches follow the repointed seats
-    // (D118 «new player»); the stricter minor date wins (D191). The counter feeds D165's «once per account».
+    // (D118 «new player»); the stricter minor date wins (D191). The counter feeds D165's «once per account». A first
+    // game of either uses it up for the account (#95, D176).
     name: 'users',
     run: async (tx, from, to) => {
       const [guest] = await tx
-        .select({ finished: users.finishedMatches, minorUntil: users.minorUntil })
+        .select({
+          finished: users.finishedMatches,
+          minorUntil: users.minorUntil,
+          firstGameAt: users.firstGameAt,
+        })
         .from(users)
         .where(eq(users.id, from));
       if (guest === undefined) return;
@@ -103,6 +108,10 @@ export const MERGE_STEPS: readonly MergeStep[] = [
               ? sql`${users.minorUntil}`
               : sql`greatest(${users.minorUntil}, ${guest.minorUntil})`,
           guestMerges: sql`${users.guestMerges} + 1`,
+          firstGameAt:
+            guest.firstGameAt === null
+              ? sql`${users.firstGameAt}`
+              : sql`coalesce(least(${users.firstGameAt}, ${guest.firstGameAt}), ${guest.firstGameAt})`,
           updatedAt: new Date(),
         })
         .where(eq(users.id, to.id));
