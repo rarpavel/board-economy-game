@@ -80,6 +80,7 @@ class FakeStore implements MatchStore {
   };
 
   ping = (): Promise<void> => Promise.resolve();
+  abandon = (): Promise<void> => Promise.resolve();
 }
 
 function entry(seq: number): JournalEntry {

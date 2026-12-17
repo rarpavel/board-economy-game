@@ -296,8 +296,20 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const writer = this.writer;
     if (writer !== null) {
       // Give the queue a moment to land (a graceful shutdown); a storage outage does not hold the process.
-      await Promise.race([writer.flush(), new Promise((r) => setTimeout(r, 5000))]);
+      let timer: NodeJS.Timeout | undefined;
+      await Promise.race([
+        writer.flush(),
+        new Promise((r) => {
+          timer = setTimeout(r, 5000);
+        }),
+      ]);
+      clearTimeout(timer);
       writer.stop();
+    } else if (this.match === null && MatchRoom.persistence !== null) {
+      // A waiting room that never started: its routing row ends (and frees its code in the DB).
+      await MatchRoom.persistence.store
+        .abandon(this.roomId, new Date(MatchRoom.now()))
+        .catch((e: unknown) => console.error('abandoning the room failed', (e as Error).message));
     }
   }
 
@@ -522,6 +534,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         this.wake?.clear();
         this.wake = null;
         this.notifyAll({ kind: 'storagePause' });
+        // No deadline runs while the match stands: clients stop their countdowns.
+        for (const c of this.clients) this.sendTimers(c);
       },
       onResume: () => {
         const match = this.match;
@@ -609,7 +623,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       seq: match.state.seq,
       clockMs: Math.floor(timers.clockMs),
       limitMs: match.state.settings.matchLimitMin * 60_000,
-      deadlines: timers.deadlines().map((d) => ({
+      deadlines: (this.writer?.paused === true ? [] : timers.deadlines()).map((d) => ({
         scope: d.scope,
         seat: d.seat,
         msLeft: Math.max(0, Math.floor(d.at - now)),
@@ -715,6 +729,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.sendWelcome(client);
     send(client, stateMessage(this.match.state, viewer));
     this.sendTimers(client);
+    if (this.writer?.paused === true) {
+      send(client, { type: 'notice', seq: this.match.state.seq, notice: { kind: 'storagePause' } });
+    }
   }
 
   private sendWelcome(client: Client): void {

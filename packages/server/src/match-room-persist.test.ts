@@ -51,6 +51,7 @@ class FakeStore implements MatchStore {
   };
   finish = (): Promise<void> => Promise.resolve();
   ping = (): Promise<void> => Promise.resolve();
+  abandon = (): Promise<void> => Promise.resolve();
 }
 
 let server: Server;
@@ -188,33 +189,53 @@ describe('match room persistence (#63)', () => {
     );
     expect(n.notice).toEqual({ kind: 'storagePause' });
     const seqAtPause = last(a, 'state')?.state.seq;
+    // No countdown runs while the match stands.
+    await until(
+      () => (last(a, 'timers')?.deadlines.length === 0 ? true : undefined),
+      'timers without deadlines',
+    );
+    // A player who comes back during the pause is told at once.
+    const token = (await until(() => last(a, 'joined'), 'joined')).seatToken;
+    const again = track(
+      await new Client(ENDPOINT).joinById(a.room.roomId, {
+        protocolVersion: PROTOCOL_VERSION,
+        matchId: a.room.roomId,
+        seatToken: token,
+      }),
+    );
+    await until(
+      () => (last(again, 'notice')?.notice.kind === 'storagePause' ? true : undefined),
+      'storagePause on rejoin',
+    );
+    // The old socket was replaced (4103); the test goes on with the new one.
+    const p = again;
 
-    a.room.send('action', pick(seat, role, 2));
+    p.room.send('action', pick(seat, role, 2));
     const r = await until(
-      () => (last(a, 'rejected')?.code === 'STORAGE_PAUSED' ? last(a, 'rejected') : undefined),
+      () => (last(p, 'rejected')?.code === 'STORAGE_PAUSED' ? last(p, 'rejected') : undefined),
       'STORAGE_PAUSED',
     );
     expect(r.clientActionId).toBe(pick(seat, role, 2).clientActionId);
     // Timers stand: an hour later nothing has moved.
-    shiftTime(a.room.roomId, 60 * 60_000);
+    shiftTime(p.room.roomId, 60 * 60_000);
     await new Promise((r) => setTimeout(r, 200));
-    expect(last(a, 'state')?.state.seq).toBe(seqAtPause);
+    expect(last(p, 'state')?.state.seq).toBe(seqAtPause);
 
     store.mode = 'ok';
     await until(
-      () => (last(a, 'notice')?.notice.kind === 'resumed' ? true : undefined),
+      () => (last(p, 'notice')?.notice.kind === 'resumed' ? true : undefined),
       'resumed notice',
     );
     // Everything applied is written, in order, without gaps.
     expect(store.written.map((e) => e.seq)).toEqual(store.written.map((_, i) => i + 1));
     expect(store.written.length).toBe(seqAtPause);
     const t = await until(
-      () => (last(a, 'timers')?.deadlines.length === 1 ? last(a, 'timers') : undefined),
+      () => (last(p, 'timers')?.deadlines.length === 1 ? last(p, 'timers') : undefined),
       'timers after resume',
     );
     // Full duration again (D81): the role pick is over, so this is a turn step of at least 15 s.
     expect(t.deadlines[0]?.msLeft).toBeGreaterThan(14_000);
-    await a.room.leave();
+    await p.room.leave();
   });
 
   it('degraded storage: no new rooms or code joins, but a rejoin by matchId works', async () => {

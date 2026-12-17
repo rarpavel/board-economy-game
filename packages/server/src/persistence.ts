@@ -36,6 +36,8 @@ export interface MatchStore {
     snapshot: { seq: number; state: MatchState; room: RoomSnapshot },
   ): Promise<AppendResult>;
   finish(matchId: string, now: Date): Promise<void>;
+  /** A waiting room closed without a start (#62 decision 4). */
+  abandon(matchId: string, now: Date): Promise<void>;
   /** Health check: resolves when the storage answers. */
   ping(): Promise<void>;
 }

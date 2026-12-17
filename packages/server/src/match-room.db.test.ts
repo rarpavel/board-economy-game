@@ -36,6 +36,7 @@ beforeAll(async () => {
     createWaiting: (m) => pg.createWaiting(m),
     start: (id, seats, now) => pg.start(id, seats, now),
     finish: (id, now) => pg.finish(id, now),
+    abandon: (id, now) => pg.abandon(id, now),
     ping: () => pg.ping(),
     append: async (id, expected, entries, snap) => {
       const r = await pg.append(id, expected, entries, snap);
