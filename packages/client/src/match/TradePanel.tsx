@@ -4,6 +4,7 @@
  * incoming offers with «Прийняти / Відхилити / Змінити», and a second tap when the trade completes or breaks a group
  * (M06b). Holdings show as their cell number until skin names land.
  */
+import { onHintAction } from './hintAction.ts';
 import { useEffect, useState } from 'react';
 import type { ClientIntent } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
@@ -51,6 +52,23 @@ export function TradePanel({ session, send, skin = null }: TradePanelProps) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [confirm, setConfirm] = useState<number | null>(null);
   const [sentAt, setSentAt] = useState<number | null>(null);
+  // #96: L04 «Запропонувати» opens a draft to that player asking for the missing property.
+  useEffect(
+    () =>
+      onHintAction((h) => {
+        if (h.kind !== 'trade' || me === null) return;
+        setEditing({
+          draft: {
+            from: me,
+            to: h.target as Seat,
+            give: { ...EMPTY_BUNDLE, cash: h.cash, cells: h.give === null ? [] : [h.give] },
+            get: { ...EMPTY_BUNDLE, cells: [h.cell] },
+          },
+          counter: null,
+        });
+      }),
+    [me],
+  );
 
   useEffect(() => setSentAt(null), [state?.seq, session.lastRejection]);
 

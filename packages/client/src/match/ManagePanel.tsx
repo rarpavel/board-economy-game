@@ -4,6 +4,7 @@
  * level sale, the own debt card with progress, «Сплатити» and a guarded «Оголосити банкрутство», the line for
  * someone else's debt, and «Здатися» / «Вийти» as text buttons behind a consequence card with «Скасувати».
  */
+import { onHintAction } from './hintAction.ts';
 import { useEffect, useState } from 'react';
 import type { ClientIntent } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
@@ -50,6 +51,18 @@ export function ManagePanel({ session, send, onLeave, skin = null }: ManagePanel
   const [basketChanged, setBasketChanged] = useState(false);
   const [bankruptArmed, setBankruptArmed] = useState(false);
   const [timersAt, setTimersAt] = useState(() => performance.now());
+  // #96: «Будувати» of a hint opens the basket with one level on its cell; «Моє майно» opens the holdings.
+  useEffect(
+    () =>
+      onHintAction((a) => {
+        if (a.kind === 'build') {
+          setOpen('build');
+          setBasket([a.cell]);
+          setBasketChanged(true);
+        } else if (a.kind === 'property') setOpen('property');
+      }),
+    [],
+  );
 
   useEffect(() => setSent(null), [state?.seq]);
   useEffect(() => {

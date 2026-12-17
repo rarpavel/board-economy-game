@@ -4,6 +4,7 @@
  * the screen is at least 700 px high (design: the sheet shows its content there), collapsed on shorter phones so the
  * board keeps the room. Own debt opens it, since the debt card lives inside; the fair's discount opens it once.
  */
+import { onHintAction } from './hintAction.ts';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Config, State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
@@ -48,6 +49,8 @@ export function MatchSheet({
   useEffect(() => {
     if (fair) setOpen(true);
   }, [fair]);
+  // #96: a hint button for the basket or «Моє майно» opens the sheet that holds them.
+  useEffect(() => onHintAction((a) => a.kind !== 'trade' && setOpen(true)), []);
   // Own debt is a decision card (Z1, D130): the sheet that holds it never stays collapsed over it.
   const mustOpen = state !== null && me !== null && activeDebt(state)?.debtor === me;
   const at = state !== null && config !== null && me !== null ? placeOf(state, config, me) : null;
