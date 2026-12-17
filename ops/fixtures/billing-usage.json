@@ -1,0 +1,11 @@
+{
+  "organization": "rollisle",
+  "period_start": "2026-12-01T00:00:00Z",
+  "period_end": "2026-12-31T23:59:59Z",
+  "currency": "USD",
+  "total": "31.25",
+  "items": [
+    { "service": "machines", "app": "rollisle-server", "amount": "29.10" },
+    { "service": "bandwidth", "app": "rollisle-server", "amount": "2.15" }
+  ]
+}

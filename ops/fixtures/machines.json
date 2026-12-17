@@ -1,0 +1,57 @@
+[
+  {
+    "id": "e2865013a10e86",
+    "name": "new-release",
+    "state": "started",
+    "region": "fra",
+    "created_at": "2026-12-17T10:05:00Z",
+    "config": {
+      "image": "registry.fly.io/rollisle-server:bbbbbbb",
+      "env": { "SERVER_BUILD": "bbbbbbb" }
+    }
+  },
+  {
+    "id": "3d8d9016b14e89",
+    "name": "draining-old",
+    "state": "started",
+    "region": "fra",
+    "created_at": "2026-12-10T09:00:00Z",
+    "config": {
+      "image": "registry.fly.io/rollisle-server:aaaaaaa",
+      "env": { "SERVER_BUILD": "aaaaaaa" }
+    }
+  },
+  {
+    "id": "91857d3e7c2d68",
+    "name": "drained-old",
+    "state": "stopped",
+    "region": "fra",
+    "created_at": "2026-12-03T08:00:00Z",
+    "config": {
+      "image": "registry.fly.io/rollisle-server:9999999",
+      "env": { "SERVER_BUILD": "9999999" }
+    }
+  },
+  {
+    "id": "5683d920b74e78",
+    "name": "stopped-current",
+    "state": "stopped",
+    "region": "fra",
+    "created_at": "2026-12-17T10:04:00Z",
+    "config": {
+      "image": "registry.fly.io/rollisle-server:bbbbbbb",
+      "env": { "SERVER_BUILD": "bbbbbbb" }
+    }
+  },
+  {
+    "id": "0e286ee0c41d58",
+    "name": "already-gone",
+    "state": "destroyed",
+    "region": "fra",
+    "created_at": "2026-11-20T08:00:00Z",
+    "config": {
+      "image": "registry.fly.io/rollisle-server:8888888",
+      "env": { "SERVER_BUILD": "8888888" }
+    }
+  }
+]

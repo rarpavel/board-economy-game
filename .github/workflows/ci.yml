@@ -77,6 +77,15 @@ jobs:
       - run: pnpm test
       # D190 / #79: client JS, CSS, fonts + skin first frame ≤ 5 MB.
       - run: pnpm --filter @rollisle/client budget
+      # #73: fly.toml within ops/budget.json caps; the cost check end to end on recorded flyctl output.
+      - run: pnpm --filter @rollisle/server cost:fly-config
+      - run: |
+          pnpm --filter @rollisle/server cost-check --mode daily
+          pnpm --filter @rollisle/server cost-check --mode hourly
+        env:
+          DRY_RUN: '1'
+          FIXTURE: ${{ github.workspace }}/ops/fixtures
+          BUDGET_FILE: ${{ github.workspace }}/ops/fixtures/budget.json
   db:
     # Match persistence (#62): migrations and repository tests against a real Postgres.
     needs: changes
