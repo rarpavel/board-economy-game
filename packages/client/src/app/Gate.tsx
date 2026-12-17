@@ -1,0 +1,58 @@
+/**
+ * Before the app (#94): «Гра для 13+» while the age mark holds, the first-launch steps on a new device, then the app
+ * (hub, or the room of an invite link: App reads `?room=` only once it mounts, so the invitee onboards first, D129).
+ */
+import { useState } from 'react';
+import { AgeBlocked, Onboarding } from '../onboarding/Onboarding.tsx';
+import { blockedUntil } from '../onboarding/age.ts';
+import { markOnboarded, needsOnboarding } from '../onboarding/state.ts';
+import { markReminded, shouldRemind } from '../onboarding/remind.ts';
+import { Remind } from '../onboarding/Remind.tsx';
+import { App } from './App.tsx';
+import { deviceStorage } from './storage.ts';
+
+type Phase =
+  | { readonly kind: 'blocked'; readonly until: number }
+  | { readonly kind: 'onboarding' }
+  | { readonly kind: 'remind' }
+  | { readonly kind: 'app' };
+
+function firstPhase(): Phase {
+  const until = blockedUntil(deviceStorage(), Date.now());
+  if (until !== null) return { kind: 'blocked', until };
+  if (needsOnboarding(deviceStorage())) return { kind: 'onboarding' };
+  // An invite link goes straight to its room (D129): the reminder waits for a plain launch.
+  if (
+    !new URLSearchParams(location.search).has('room') &&
+    shouldRemind(deviceStorage(), Date.now())
+  ) {
+    return { kind: 'remind' };
+  }
+  return { kind: 'app' };
+}
+
+export function Gate() {
+  const [phase, setPhase] = useState<Phase>(firstPhase);
+  if (phase.kind === 'blocked') return <AgeBlocked until={phase.until} />;
+  if (phase.kind === 'onboarding') {
+    return (
+      <Onboarding
+        onDone={() => {
+          markOnboarded(deviceStorage());
+          setPhase({ kind: 'app' });
+        }}
+      />
+    );
+  }
+  if (phase.kind === 'remind') {
+    return (
+      <Remind
+        onDone={() => {
+          markReminded(deviceStorage(), Date.now());
+          setPhase({ kind: 'app' });
+        }}
+      />
+    );
+  }
+  return <App />;
+}
