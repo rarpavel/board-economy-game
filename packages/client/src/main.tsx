@@ -24,11 +24,14 @@ function Root() {
   );
 }
 
-// issue 74: off unless the build has a DSN; the SDK is then loaded lazily.
-startClientSentry(
-  import.meta.env['VITE_SENTRY_DSN'] as string | undefined,
-  import.meta.env['VITE_RELEASE'] as string | undefined,
-);
+// issue 74: off unless the build has a DSN (a build-time constant: without it the SDK chunk is not even emitted).
+if (import.meta.env.VITE_SENTRY_DSN) {
+  startClientSentry(
+    import.meta.env.VITE_SENTRY_DSN,
+    import.meta.env.VITE_RELEASE,
+    () => import('./app/sentry-sdk.ts'),
+  );
+}
 
 const root = document.getElementById('root');
 if (root === null) throw new Error('#root is missing in index.html');

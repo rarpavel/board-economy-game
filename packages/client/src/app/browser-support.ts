@@ -4,7 +4,7 @@
  * and get their own «Відкрити в браузері» path, not this banner.
  *
  * «Last 2» moves every month, so the banner does not chase it: it shows only below the floor the build targets
- * (BUILD_TARGET in vite.config.ts), where features the game relies on may be missing. Versions are major × 100 +
+ * (BUILD_TARGET below), where features the game relies on may be missing. Versions are major × 100 +
  * minor, integers only.
  */
 
@@ -17,15 +17,31 @@ export interface BrowserInfo {
   readonly android: number | null;
 }
 
-/** The oldest version the build is compiled for; below it the banner shows. Keep in step with vite.config.ts. */
+/**
+ * The oldest version the build is compiled for (vite.config.ts takes BUILD_TARGET from here, so the two cannot
+ * drift); below it the banner shows. These are Vite's «baseline widely available» floors; Samsung Internet 22 runs
+ * Chromium 111.
+ */
 export const BROWSER_FLOOR: Readonly<Record<BrowserFamily, number>> = {
   chrome: 11100,
   edge: 11100,
   firefox: 11400,
-  samsung: 2300,
+  samsung: 2200,
   safari: 1604,
   ios: 1604,
 };
+
+const asTarget = (v: number): string =>
+  v % 100 === 0 ? `${v / 100}` : `${Math.floor(v / 100)}.${v % 100}`;
+
+/** Build targets for Vite (`build.target`); Samsung Internet is covered by its Chromium floor. */
+export const BUILD_TARGET: readonly string[] = [
+  `chrome${asTarget(BROWSER_FLOOR.chrome)}`,
+  `edge${asTarget(BROWSER_FLOOR.edge)}`,
+  `firefox${asTarget(BROWSER_FLOOR.firefox)}`,
+  `safari${asTarget(BROWSER_FLOOR.safari)}`,
+  `ios${asTarget(BROWSER_FLOOR.ios)}`,
+];
 export const ANDROID_FLOOR = 10;
 
 const IN_APP = /FBAN|FBAV|Instagram|Line\/|Telegram|WhatsApp|Viber|MicroMessenger|; wv\)/;

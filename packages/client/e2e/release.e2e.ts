@@ -2,9 +2,10 @@
  * #128 decision 4: the release smoke, run on chromium, firefox, webkit and the emulated Pixel 7 and iPhone 13
  * (playwright.config.ts projects, `--grep @release`). A new device goes through onboarding, plays its first turn
  * against bots and leaves, then opens a room that a second browser joins by code; both reach the board.
- * A full match to the end is a device row of docs/release/checklist.md (a 40-min game does not fit a nightly run).
+ * A full match to the end is a device row of docs/release/checklist.md (a 40-min game does not fit a nightly run;
+ * docs/specs/128-release-checklist.md, implementation notes).
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 const seqOf = async (page: Page): Promise<number> =>
   Number(await page.getByTestId('match').getAttribute('data-seq'));
@@ -25,6 +26,7 @@ test('@release new device: onboarding, a turn against bots, then a room by code 
     locale: 'uk-UA',
   });
   const page = await fresh.newPage();
+  let friendContext: BrowserContext | null = null;
   page.on('pageerror', (e) => errors.push(e.message));
   try {
     // Onboarding (#94).
@@ -54,7 +56,7 @@ test('@release new device: onboarding, a turn against bots, then a room by code 
     await page.getByRole('button', { name: 'Створити кімнату' }).click();
     const code = (await page.getByTestId('room-code').textContent())?.trim() ?? '';
     expect(code).toMatch(/^[A-Z0-9]{6}$/);
-    const friendContext = await browser.newContext({ locale: 'uk-UA' });
+    friendContext = await browser.newContext({ locale: 'uk-UA' });
     const friend = await friendContext.newPage();
     friend.on('pageerror', (e) => errors.push(e.message));
     await friend.goto('/');
@@ -69,9 +71,9 @@ test('@release new device: onboarding, a turn against bots, then a room by code 
     }
     await leaveMatch(friend);
     await leaveMatch(page);
-    await friendContext.close();
     expect(errors).toEqual([]);
   } finally {
+    await friendContext?.close();
     await fresh.close();
   }
 });

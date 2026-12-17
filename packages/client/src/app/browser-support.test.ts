@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isOutdated, parseBrowser } from './browser-support.ts';
+import { BUILD_TARGET, isOutdated, parseBrowser } from './browser-support.ts';
 
 const UA = {
   chrome: (n: number) =>
@@ -19,6 +19,10 @@ const UA = {
 };
 
 describe('supported browsers (#128 decision 3)', () => {
+  it('the build targets the same floors the banner uses', () => {
+    expect(BUILD_TARGET).toEqual(['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4']);
+  });
+
   it('reads family and version', () => {
     expect(parseBrowser(UA.edge(130))).toEqual({ family: 'edge', version: 13000, android: null });
     expect(parseBrowser(UA.samsung('23.0'))?.family).toBe('samsung');
@@ -44,8 +48,8 @@ describe('supported browsers (#128 decision 3)', () => {
     expect(isOutdated(UA.safari('16.3'))).toBe(true);
     expect(isOutdated(UA.iphone('16_4'))).toBe(false);
     expect(isOutdated(UA.iphone('16_3'))).toBe(true);
-    expect(isOutdated(UA.samsung('22.0'))).toBe(true);
-    expect(isOutdated(UA.samsung('23.0'))).toBe(false);
+    expect(isOutdated(UA.samsung('21.0'))).toBe(true);
+    expect(isOutdated(UA.samsung('22.0'))).toBe(false);
   });
 
   it('Android below 10 is outdated whatever the Chrome', () => {

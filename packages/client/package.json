@@ -28,8 +28,7 @@
     "last 2 Safari versions",
     "last 2 ChromeAndroid versions",
     "last 2 Samsung versions",
-    "iOS >= 16.4",
-    "Android >= 10"
+    "iOS >= 16.4"
   ],
   "dependencies": {
     "@colyseus/sdk": "0.18.10",

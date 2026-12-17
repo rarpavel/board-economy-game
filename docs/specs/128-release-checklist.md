@@ -34,6 +34,10 @@ One checklist in the repo decides «ready for public web»: every row has eviden
 7. **Beta product numbers**: from `pnpm --filter @rollisle/server metrics` (#100) over the beta weeks: first match finished ≥ 60% and median match 35–60 min (D187; «among consenting players»). If either misses, the gate fails and the result goes to Pasha with the numbers: changing the core (pace, bots, entry) is a product decision, not a fix here.
 8. **Gate**: #128 closes only when every row is «pass» with evidence; no row is waived by an agent.
 
+## Implementation notes (17.12, client PR)
+- Decision 3: one list of floors in `packages/client/src/app/browser-support.ts` feeds both `build.target` and the banner (Vite's «baseline widely available»: Chrome/Edge 111, Firefox 114, Safari/iOS 16.4, Samsung Internet 22). «Last 2 versions» moves monthly, so the banner shows below the build floor, where the game may really break, not below «last 2»; the `browserslist` entry documents the support promise.
+- Decision 4: «Перша гра» (#95) is not built yet and a full match takes 40 min, so the nightly `@release` smoke plays onboarding → a turn against bots → leave → a room by code with a second browser → both on the board → leave. A full match to the end stays a device row (decision 5); when #95 lands, the smoke starts with it.
+
 ## Acceptance criteria
 - [ ] `slo-report` with table tests for the budget math (each SLI at, just above and just below its threshold; empty week; week with a planned drain) and the weekly workflow (extra care: .github).
 - [ ] `browserslist` in the client; build output targets it; the banner shows on a user agent below the list (unit test on the matcher) and never blocks play.

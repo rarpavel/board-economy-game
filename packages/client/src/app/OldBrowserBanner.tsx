@@ -18,8 +18,12 @@ export function OldBrowserBanner({ userAgent = navigator.userAgent }: { userAgen
       <span>{t('ui.oldBrowser.text')}</span>
       <Button
         onClick={() => {
-          deviceStorage().setItem(DISMISSED, '1');
           setShown(false);
+          try {
+            deviceStorage().setItem(DISMISSED, '1');
+          } catch {
+            // A full or blocked storage: dismissed for this visit only.
+          }
         }}
       >
         {t('ui.oldBrowser.dismiss')}
