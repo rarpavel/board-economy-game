@@ -71,6 +71,29 @@ export const uk = {
   'ui.room.full': 'Кімната повна',
   'ui.room.tooManyAttempts': 'Забагато спроб, спробуй за хвилину',
 
+  // texts-v1 §4.10 Ролі: опис (числа з ядра, texts-v1 §6.1)
+  'role.builder.desc': 'Рівні тобі дешевші на {rules.builderDiscount}.',
+  'role.negotiator.desc':
+    'До {rules.negotiatorTradesPerPair} обмінів з кожним, без паузи між пропозиціями, пропозиція живе {rules.negotiatorOfferSec} с.',
+  'role.auctioneer.desc':
+    'Виграні аукціони дешевші на {rules.auctioneerDiscount}; бачиш, хто ще не спасував.',
+  'role.logist.desc': 'Рента твоєї інфраструктури +{rules.logistInfraBonus}.',
+  'role.financier.desc': 'Застава дає {rules.financierMortgagePct} номіналу, викуп без доплати.',
+  'role.traveler.desc': 'Кожен прохід чи зупинка на {cell.0} дає ще +{amount}.',
+
+  // texts-v1 §9.2 скін «Україна»: term.start (до пакета скінів)
+  'term.start': 'Роздоріжжя',
+
+  // ux-spec-v2 §6.3–6.4: вибір ролі і контекстна кнопка ходу; «Кинути» = texts-v1 §4.2
+  'ui.role.waiting': 'Чекаємо інших',
+  'ui.turn.roll': 'Кинути',
+  'ui.turn.rollAgain': 'Кинути ще',
+  'ui.turn.buy': 'Купити за {amount}',
+  'ui.turn.toAuction': 'На аукціон',
+  'ui.turn.buyShort': 'Бракує {amount} · Заставити або продати',
+  'ui.turn.end': 'Завершити хід',
+  'ui.turn.other': 'Хід: {nick}',
+
   // texts-v1 §4.10 Ролі: назва
   'role.builder.name': 'Будівельник',
   'role.negotiator.name': 'Переговник',

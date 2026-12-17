@@ -1,0 +1,37 @@
+/**
+ * Ring around the decision with the server deadline (ux-spec-v2 §6.4 «Кільце»). The number is shown too, so the
+ * timer never rests on the ring alone (design system: critical timer = color + digits).
+ */
+import { useEffect, useState } from 'react';
+import { msRemaining, ringFraction } from './countdown.ts';
+
+const R = 18;
+const C = 2 * Math.PI * R;
+
+export function TimerRing({ msLeft, receivedAt }: { msLeft: number; receivedAt: number }) {
+  const [now, setNow] = useState(() => performance.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(performance.now()), 250);
+    return () => window.clearInterval(id);
+  }, []);
+  const left = msRemaining(msLeft, receivedAt, now);
+  const sec = Math.ceil(left / 1000);
+  const frac = ringFraction(left, msLeft);
+  return (
+    <span className={`timer${sec <= 5 ? ' critical' : ''}`} data-testid="timer">
+      <svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <circle cx="22" cy="22" r={R} className="track" />
+        <circle
+          cx="22"
+          cy="22"
+          r={R}
+          className="fill"
+          strokeDasharray={C}
+          strokeDashoffset={C * (1 - frac)}
+          transform="rotate(-90 22 22)"
+        />
+      </svg>
+      <span className="sec">{sec}</span>
+    </span>
+  );
+}

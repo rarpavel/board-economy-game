@@ -1,0 +1,155 @@
+/**
+ * Context button of the turn (ux-spec-v2 §6.3–6.4, #51): role pick from the two offered roles, roll, buy or auction,
+ * end turn, with the server deadline as a ring. What is enabled comes from the server state only (Z23); a sent
+ * action disables the bar until the state moves on or the room rejects it.
+ */
+import { useEffect, useState } from 'react';
+import type { ClientIntent } from '@rollisle/protocol';
+import { playerOfSeat, type Config, type State } from '../board/model.ts';
+import { formatAmount } from '../i18n/i18n.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
+import type { RoomSession } from '../net/session.ts';
+import { roleValues, type RoleId } from './roleText.ts';
+import { TimerRing } from './TimerRing.tsx';
+
+export function cellPrice(config: Config, cell: number): number | null {
+  const def = config.board[cell];
+  if (def?.kind === 'property') return config.groups[def.group]?.price ?? null;
+  if (def?.kind === 'infra') return config.infra.price;
+  return null;
+}
+
+/** What the bar offers the viewer now. */
+export type Offer =
+  | { readonly kind: 'pickRole'; readonly roles: readonly [RoleId, RoleId] }
+  | { readonly kind: 'waitRoles' }
+  | { readonly kind: 'roll'; readonly again: boolean }
+  | { readonly kind: 'buy'; readonly cell: number; readonly price: number; readonly short: number }
+  | { readonly kind: 'end' }
+  | { readonly kind: 'otherTurn'; readonly seat: number }
+  | { readonly kind: 'none' };
+
+export function offerFor(state: State, config: Config, me: number | null): Offer {
+  if (state.status === 'rolePick') {
+    const seat = me as 0 | 1 | 2 | 3 | 4 | null;
+    const offers = seat === null ? undefined : state.rolePick?.offers[seat];
+    const picked = seat === null ? undefined : state.rolePick?.picks[seat];
+    return offers !== undefined && (picked === undefined || picked === null)
+      ? { kind: 'pickRole', roles: offers }
+      : { kind: 'waitRoles' };
+  }
+  const turn = state.turn;
+  if (state.status !== 'playing' || turn === null) return { kind: 'none' };
+  if (turn.seat !== me) return { kind: 'otherTurn', seat: turn.seat };
+  // Auctions, debts and liquidation have their own cards (#52, #54).
+  if (state.interrupts.length > 0 || state.cardChoice !== null) return { kind: 'none' };
+  if (turn.phase === 'preRoll') return { kind: 'roll', again: turn.rollsThisTurn > 0 };
+  if (turn.phase === 'awaitBuy') {
+    const cell = state.seats.find((s) => s.seat === me)?.position ?? 0;
+    const cash = state.seats.find((s) => s.seat === me)?.cash ?? 0;
+    const price = cellPrice(config, cell) ?? 0;
+    return { kind: 'buy', cell, price, short: Math.max(0, price - cash) };
+  }
+  if (turn.phase === 'postRoll') {
+    return turn.pendingExtraRoll ? { kind: 'roll', again: true } : { kind: 'end' };
+  }
+  return { kind: 'none' };
+}
+
+export interface ActionBarProps {
+  readonly session: RoomSession;
+  readonly send: (action: ClientIntent) => void;
+}
+
+export function ActionBar({ session, send }: ActionBarProps) {
+  const { t, locale } = useI18n();
+  const state = session.state;
+  const config = session.welcome?.config ?? null;
+  const me = session.welcome?.seat ?? null;
+  const [sentAt, setSentAt] = useState<number | null>(null);
+  const [timersAt, setTimersAt] = useState(() => performance.now());
+
+  // A new state or a rejection gives the bar back.
+  useEffect(() => setSentAt(null), [state?.seq, session.lastRejection]);
+  useEffect(() => setTimersAt(performance.now()), [session.timers]);
+
+  if (state === null || config === null) return null;
+  const offer = offerFor(state, config, me);
+  const busy = sentAt !== null && sentAt === state.seq;
+  const act = (action: ClientIntent): void => {
+    if (busy) return;
+    setSentAt(state.seq);
+    send(action);
+  };
+  // A deadline for everyone (role pick) has no seat.
+  const deadline =
+    session.timers?.deadlines.find((d) => d.seat === me) ??
+    session.timers?.deadlines.find((d) => d.seat === null);
+
+  return (
+    <section className="action-bar" aria-live="polite" data-testid="action-bar">
+      {deadline !== undefined && offer.kind !== 'otherTurn' && offer.kind !== 'waitRoles' && (
+        <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} />
+      )}
+      {offer.kind === 'pickRole' &&
+        offer.roles.map((role) => (
+          <button
+            key={role}
+            type="button"
+            className="role-card"
+            aria-disabled={busy}
+            onClick={() => act({ type: 'PICK_ROLE', role })}
+          >
+            <strong>{t(`role.${role}.name`)}</strong>
+            <span>{t(`role.${role}.desc`, roleValues(config, role, locale, t))}</span>
+          </button>
+        ))}
+      {offer.kind === 'waitRoles' && <p className="status">{t('ui.role.waiting')}</p>}
+      {offer.kind === 'otherTurn' && (
+        <p className="status">{t('ui.turn.other', { nick: String(playerOfSeat(offer.seat)) })}</p>
+      )}
+      {offer.kind === 'roll' && (
+        <button
+          type="button"
+          className="primary"
+          aria-disabled={busy}
+          onClick={() => act({ type: 'ROLL' })}
+        >
+          {offer.again ? t('ui.turn.rollAgain') : t('ui.turn.roll')}
+        </button>
+      )}
+      {offer.kind === 'buy' && (
+        <>
+          <button
+            type="button"
+            className="primary"
+            aria-disabled={busy || offer.short > 0}
+            aria-describedby={offer.short > 0 ? 'buy-short' : undefined}
+            onClick={() => offer.short === 0 && act({ type: 'BUY' })}
+          >
+            {t('ui.turn.buy', { amount: formatAmount(locale, offer.price) })}
+          </button>
+          {offer.short > 0 && (
+            <span id="buy-short" className="hint">
+              {t('ui.turn.buyShort', { amount: formatAmount(locale, offer.short) })}
+            </span>
+          )}
+          {/* D2: the smaller auction button sits away from «Купити». */}
+          <button
+            type="button"
+            className="secondary far"
+            aria-disabled={busy}
+            onClick={() => act({ type: 'DECLINE_BUY' })}
+          >
+            {t('ui.turn.toAuction')}
+          </button>
+        </>
+      )}
+      {offer.kind === 'end' && (
+        <button type="button" aria-disabled={busy} onClick={() => act({ type: 'END_TURN' })}>
+          {t('ui.turn.end')}
+        </button>
+      )}
+    </section>
+  );
+}

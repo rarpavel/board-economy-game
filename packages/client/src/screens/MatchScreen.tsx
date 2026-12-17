@@ -5,11 +5,12 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Application } from 'pixi.js';
-import type { WireEvent } from '@rollisle/protocol';
+import type { ClientIntent, WireEvent } from '@rollisle/protocol';
 import { BoardCanvas } from '../board/BoardCanvas.tsx';
 import { BoardView } from '../board/boardView.ts';
 import { jailCell, playerOfSeat, tokenPositions, type State } from '../board/model.ts';
 import { EventQueue, type PlayedEvent } from '../events/eventQueue.ts';
+import { ActionBar } from '../match/ActionBar.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
 import type { RoomSession } from '../net/session.ts';
 
@@ -18,7 +19,13 @@ export type EventFeed = (
   listener: (seq: number, events: readonly WireEvent[]) => void,
 ) => () => void;
 
-export function MatchScreen({ session, feed }: { session: RoomSession; feed: EventFeed }) {
+export interface MatchScreenProps {
+  readonly session: RoomSession;
+  readonly feed: EventFeed;
+  readonly send: (action: ClientIntent) => void;
+}
+
+export function MatchScreen({ session, feed, send }: MatchScreenProps) {
   const [view, setView] = useState<BoardView | null>(null);
   const config = session.welcome?.config ?? null;
   const state = session.state;
@@ -86,6 +93,7 @@ export function MatchScreen({ session, feed }: { session: RoomSession; feed: Eve
     <main className="screen match">
       {state !== null && <PlayerPanel state={state} you={session.welcome?.seat ?? null} />}
       <BoardCanvas onReady={onReady} />
+      <ActionBar session={session} send={send} />
       <p
         className="debug"
         data-testid="match"
