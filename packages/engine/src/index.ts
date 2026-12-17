@@ -1,4 +1,5 @@
 export const PACKAGE_NAME = '@rollisle/engine';
+export { ENGINE_VERSION } from './version.ts';
 
 export type * from './types/config.ts';
 export type * from './types/state.ts';

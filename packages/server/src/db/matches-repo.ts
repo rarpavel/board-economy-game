@@ -1,0 +1,284 @@
+/**
+ * The only module that talks SQL about matches (spec #62; used by #63 persistence and #64 recovery). Every write
+ * that moves a match forward is guarded by the optimistic lock of D81: `last_seq` must be where the writer thinks
+ * it is and `owner_machine` must still be this machine.
+ */
+import { and, asc, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import type { MatchState } from '@rollisle/engine';
+import type { JournalEntry } from '../match.ts';
+import type { Db } from './client.ts';
+import { assertIntegerJson, toJournalEntry } from './journal-entry.ts';
+import { journal, matchSeats, matches, snapshots, type MatchStatus } from './schema.ts';
+
+export interface NewMatch {
+  readonly id: string;
+  readonly code: string | null;
+  readonly seats: number;
+  readonly settings: unknown;
+  readonly ownerMachine: string;
+  readonly leaseUntil: Date;
+  readonly engineVersion: string;
+  readonly serverBuild: string;
+  readonly protocolVersion: number;
+}
+
+export interface SeatRow {
+  readonly seat: number;
+  readonly userId: string | null;
+  readonly tokenHash: string | null;
+  readonly botLevel: string | null;
+}
+
+export interface Snapshot {
+  readonly seq: number;
+  readonly state: MatchState;
+  /** RoomSnapshot (#63); the room validates and upgrades it on load. */
+  readonly room: unknown;
+}
+
+export interface MatchRow {
+  readonly id: string;
+  readonly code: string | null;
+  readonly status: MatchStatus;
+  readonly ownerMachine: string;
+  readonly leaseUntil: Date;
+  readonly lastSeq: number;
+  readonly engineVersion: string;
+  readonly serverBuild: string;
+  readonly protocolVersion: number;
+  readonly seats: number;
+  readonly settings: unknown;
+}
+
+export interface Recovery {
+  readonly match: MatchRow;
+  readonly seats: readonly SeatRow[];
+  readonly journal: readonly JournalEntry[];
+  readonly snapshot: Snapshot | null;
+}
+
+export type AppendResult =
+  { readonly ok: true } | { readonly ok: false; readonly reason: 'conflict' };
+
+/** Statuses of a match that a machine is running and that must survive a restart. */
+const LIVE: MatchStatus[] = ['playing', 'paused'];
+
+/** Routing row of a new room (#62 decision 4): lobby members are not stored. */
+export async function createMatch(db: Db, m: NewMatch): Promise<void> {
+  assertIntegerJson(m.settings);
+  await db.insert(matches).values({
+    id: m.id,
+    code: m.code,
+    status: 'waiting',
+    ownerMachine: m.ownerMachine,
+    leaseUntil: m.leaseUntil,
+    engineVersion: m.engineVersion,
+    serverBuild: m.serverBuild,
+    protocolVersion: m.protocolVersion,
+    seats: m.seats,
+    settings: m.settings,
+  });
+}
+
+/** The room started: seats are written once, before the first journal row. */
+export async function startMatch(
+  db: Db,
+  matchId: string,
+  seats: readonly SeatRow[],
+  now: Date,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const r = await tx
+      .update(matches)
+      .set({ status: 'playing', startedAt: now })
+      .where(and(eq(matches.id, matchId), eq(matches.status, 'waiting')))
+      .returning({ id: matches.id });
+    if (r.length !== 1) throw new Error(`match ${matchId} is not waiting`);
+    if (seats.length > 0) {
+      await tx.insert(matchSeats).values(seats.map((s) => ({ matchId, ...s })));
+    }
+  });
+}
+
+/**
+ * Appends consecutive journal entries and upserts the snapshot taken after the last of them, in one transaction
+ * (#63). `expectedSeq` is `last_seq` before the write; zero updated rows = another machine owns or moved the match.
+ */
+export async function appendActions(
+  db: Db,
+  matchId: string,
+  machineId: string,
+  expectedSeq: number,
+  entries: readonly JournalEntry[],
+  snapshot: Snapshot,
+): Promise<AppendResult> {
+  const last = entries[entries.length - 1];
+  if (last === undefined) throw new Error('appendActions: no entries');
+  entries.forEach((e, i) => {
+    if (e.seq !== expectedSeq + 1 + i) throw new Error(`appendActions: seq ${e.seq} out of order`);
+    assertIntegerJson(e.action);
+  });
+  if (snapshot.seq !== last.seq)
+    throw new Error('appendActions: snapshot is not at the last entry');
+  assertIntegerJson(snapshot.state);
+  assertIntegerJson(snapshot.room);
+  return db.transaction(async (tx) => {
+    const moved = await tx
+      .update(matches)
+      .set({ lastSeq: last.seq })
+      .where(
+        and(
+          eq(matches.id, matchId),
+          eq(matches.lastSeq, expectedSeq),
+          eq(matches.ownerMachine, machineId),
+        ),
+      )
+      .returning({ id: matches.id });
+    if (moved.length !== 1) return { ok: false, reason: 'conflict' } as const;
+    await tx.insert(journal).values(
+      entries.map((e) => ({
+        matchId,
+        seq: e.seq,
+        actor: e.actor === 'system' ? null : e.actor,
+        clientActionId: e.clientActionId ?? null,
+        action: e.action,
+      })),
+    );
+    await tx
+      .insert(snapshots)
+      .values({ matchId, seq: snapshot.seq, state: snapshot.state, room: snapshot.room })
+      .onConflictDoUpdate({
+        target: snapshots.matchId,
+        set: {
+          seq: snapshot.seq,
+          state: snapshot.state,
+          room: snapshot.room,
+          writtenAt: sql`now()`,
+        },
+      });
+    return { ok: true } as const;
+  });
+}
+
+/** Everything #64 needs to rebuild a match: its row, seats, the whole journal in seq order and the snapshot. */
+export async function loadForRecovery(db: Db, matchId: string): Promise<Recovery | null> {
+  const [m] = await db.select().from(matches).where(eq(matches.id, matchId));
+  if (m === undefined) return null;
+  const seats = await db
+    .select({
+      seat: matchSeats.seat,
+      userId: matchSeats.userId,
+      tokenHash: matchSeats.tokenHash,
+      botLevel: matchSeats.botLevel,
+    })
+    .from(matchSeats)
+    .where(eq(matchSeats.matchId, matchId))
+    .orderBy(asc(matchSeats.seat));
+  const rows = await db
+    .select({
+      seq: journal.seq,
+      actor: journal.actor,
+      clientActionId: journal.clientActionId,
+      action: journal.action,
+    })
+    .from(journal)
+    .where(eq(journal.matchId, matchId))
+    .orderBy(asc(journal.seq));
+  const [snap] = await db.select().from(snapshots).where(eq(snapshots.matchId, matchId));
+  return {
+    match: {
+      id: m.id,
+      code: m.code,
+      status: m.status,
+      ownerMachine: m.ownerMachine,
+      leaseUntil: m.leaseUntil,
+      lastSeq: m.lastSeq,
+      engineVersion: m.engineVersion,
+      serverBuild: m.serverBuild,
+      protocolVersion: m.protocolVersion,
+      seats: m.seats,
+      settings: m.settings,
+    },
+    seats,
+    journal: rows.map(toJournalEntry),
+    snapshot:
+      snap === undefined
+        ? null
+        : { seq: snap.seq, state: snap.state as MatchState, room: snap.room },
+  };
+}
+
+/** Live matches this machine owns, or whose owner let the lease run out (D81). */
+export async function listRecoverable(
+  db: Db,
+  machineId: string,
+  now: Date,
+): Promise<{ id: string; ownerMachine: string }[]> {
+  return db
+    .select({ id: matches.id, ownerMachine: matches.ownerMachine })
+    .from(matches)
+    .where(
+      and(
+        inArray(matches.status, LIVE),
+        or(eq(matches.ownerMachine, machineId), lt(matches.leaseUntil, now)),
+      ),
+    )
+    .orderBy(asc(matches.createdAt));
+}
+
+/** Extends the lease of every waiting or live match this machine owns; returns how many. */
+export async function renewLeases(db: Db, machineId: string, leaseUntil: Date): Promise<number> {
+  const r = await db
+    .update(matches)
+    .set({ leaseUntil })
+    .where(and(eq(matches.ownerMachine, machineId), inArray(matches.status, ['waiting', ...LIVE])))
+    .returning({ id: matches.id });
+  return r.length;
+}
+
+/** Live status change (playing ⇄ paused) by the owner. */
+export async function setLiveStatus(
+  db: Db,
+  matchId: string,
+  machineId: string,
+  status: 'playing' | 'paused',
+): Promise<boolean> {
+  const r = await db
+    .update(matches)
+    .set({ status })
+    .where(
+      and(
+        eq(matches.id, matchId),
+        eq(matches.ownerMachine, machineId),
+        inArray(matches.status, LIVE),
+      ),
+    )
+    .returning({ id: matches.id });
+  return r.length === 1;
+}
+
+/** End of a match (or of a waiting room nobody started): status, time and the per-seat turn counters. */
+export async function finishMatch(
+  db: Db,
+  matchId: string,
+  machineId: string,
+  status: 'finished' | 'abandoned',
+  now: Date,
+  turns: readonly { seat: number; total: number; substituted: number }[] = [],
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const r = await tx
+      .update(matches)
+      .set({ status, finishedAt: now })
+      .where(and(eq(matches.id, matchId), eq(matches.ownerMachine, machineId)))
+      .returning({ id: matches.id });
+    if (r.length !== 1) return false;
+    for (const t of turns) {
+      await tx
+        .update(matchSeats)
+        .set({ turnsTotal: t.total, turnsSubstituted: t.substituted })
+        .where(and(eq(matchSeats.matchId, matchId), eq(matchSeats.seat, t.seat)));
+    }
+    return true;
+  });
+}
