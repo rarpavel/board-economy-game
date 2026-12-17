@@ -71,3 +71,14 @@ export {
   OfferButton,
   ON_CARD_CONCEPTS,
 } from './ledger.ts';
+export {
+  afterShown,
+  hintsFor,
+  isLineHint,
+  LEARNED_AFTER_SHOWS,
+  learnedBy,
+  LINE_PRIORITY,
+  type HintInput,
+  type Ledger,
+  type LedgerEntry,
+} from './hints.ts';
