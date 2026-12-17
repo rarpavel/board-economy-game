@@ -362,7 +362,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         now,
         fresh.flatMap((b) => b.events),
       );
-      bots.sync(match.state, now);
+      bots.sync(match.state, now, timers.animationEndsAt);
       // Synced: afterChange must not add their animation window again.
       fresh = [];
       if (now < this.timersRetryAt) break;
@@ -378,10 +378,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       } else {
         const move = bots.due(match.state, now, cryptoRng);
         if (move === null) break;
-        if (!this.botAct(match, move)) {
-          this.timersRetryAt = now + 1000;
-          break;
-        }
+        // A rejected move is logged; that decision waits its delay again (then the safe default, BOT_MAX_REPEAT).
+        if (!this.botAct(match, move)) continue;
       }
       this.roomSteps();
       fresh = match.drainEvents();
@@ -424,7 +422,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       MatchRoom.now(),
       unsynced.flatMap((b) => b.events),
     );
-    this.bots?.sync(match.state, MatchRoom.now());
+    this.bots?.sync(match.state, MatchRoom.now(), timers.animationEndsAt);
     this.scheduleWake();
     this.push(batches);
   }
@@ -514,7 +512,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.match = Match.start(dealStart(this.setup, table.seatOrder, cryptoRng), cryptoRng);
     this.timers = new RoomTimers(this.setup.settings, MatchRoom.now());
     // D120: bots at the weakest human's ladder level; no ladder yet, so every human counts as easy.
-    const botSeatList = botSeats(this.match.state);
+    const botSeatList = botSeats(table.participants);
     const humans = this.match.state.seats
       .map((x) => x.seat)
       .filter((x) => !botSeatList.includes(x));

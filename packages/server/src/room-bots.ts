@@ -18,13 +18,15 @@ import {
   type BotLevel,
   type ClientIntent,
   type Rng,
+  type Decision,
   type Table,
 } from '@rollisle/bots';
 import { project, type MatchState, type SeatId } from '@rollisle/engine';
+import type { Participant } from './lobby.ts';
 
 /** D133: bots act 2 s after the decision reaches them. */
 export const BOT_DELAY_MS = 2000;
-/** The same answer to one decision of one turn this many times means a bot loop: it takes the safe default. */
+/** One decision of one turn answered this many times in a row means a bot loop: it takes the safe default. */
 export const BOT_MAX_REPEAT = 40;
 
 const LEVEL_ORDER: readonly BotLevel[] = ['easy', 'intermediate', 'medium'];
@@ -46,9 +48,13 @@ export function createBot(level: BotLevel): Bot {
   return createEasyBot();
 }
 
-/** Bot seats are the ones the lobby dealt to `bot-<i>` refs. */
-export function botSeats(state: MatchState): SeatId[] {
-  return state.seats.filter((s) => s.playerRef.startsWith('bot-')).map((s) => s.seat);
+/** Engine seat i = participants[i]: the seats the lobby filled with bots. */
+export function botSeats(participants: readonly Participant[]): SeatId[] {
+  const out: SeatId[] = [];
+  participants.forEach((p, i) => {
+    if (p.kind === 'bot') out.push(i as SeatId);
+  });
+  return out;
 }
 
 export interface BotMove {
@@ -56,12 +62,18 @@ export interface BotMove {
   readonly intent: ClientIntent;
 }
 
+interface Waiting {
+  readonly key: string;
+  readonly seat: SeatId;
+  readonly decision: Decision;
+}
+
 export class RoomBots {
   private readonly table: Table;
   /** When each waiting bot decision becomes due, by decision key. */
   private readyAt = new Map<string, number>();
-  private lastKey = '';
-  private repeat = 0;
+  /** Per bot seat: the same decision of one turn answered this many times in a row. */
+  private readonly repeats = new Map<SeatId, { key: string; count: number }>();
 
   constructor(
     private readonly bots: ReadonlyMap<SeatId, Bot>,
@@ -72,21 +84,29 @@ export class RoomBots {
     this.table = { humans, newcomers: [] };
   }
 
-  /** A decision restarts its delay when the match changes, like a person reacting to the new state. */
-  private waiting(state: MatchState): { key: string; seat: SeatId; i: number }[] {
-    const out: { key: string; seat: SeatId; i: number }[] = [];
-    pendingDecisions(state).forEach((p, i) => {
-      if (this.bots.has(p.seat))
-        out.push({ key: `${state.seq}:${p.seat}:${JSON.stringify(p.decision)}`, seat: p.seat, i });
-    });
-    return out;
+  /**
+   * A seat's decision keeps its moment while other seats act; it starts again after the bot's own move (2 s per
+   * action, D133) or when the seat is asked something else.
+   */
+  private waiting(state: MatchState): Waiting[] {
+    const turn = state.turn?.turnId ?? -1;
+    return pendingDecisions(state)
+      .filter((p) => this.bots.has(p.seat))
+      .map((p) => ({
+        key: `${turn}:${p.seat}:${JSON.stringify(p.decision)}`,
+        seat: p.seat,
+        decision: p.decision,
+      }));
   }
 
-  /** Notes the bot decisions the match waits for now; forgets the ones it no longer waits for. */
-  sync(state: MatchState, now: number): void {
+  /**
+   * Notes the bot decisions the match waits for now and forgets the rest. A new one is due `delayMs` after
+   * `startAt`: the end of the server's animation window (D154), or now.
+   */
+  sync(state: MatchState, now: number, startAt = now): void {
     const next = new Map<string, number>();
     for (const w of this.waiting(state))
-      next.set(w.key, this.readyAt.get(w.key) ?? now + this.delayMs);
+      next.set(w.key, this.readyAt.get(w.key) ?? Math.max(now, startAt) + this.delayMs);
     this.readyAt = next;
   }
 
@@ -97,44 +117,44 @@ export class RoomBots {
     return at;
   }
 
-  /** The move of the first bot whose moment has come, in the order the room asks seats; null if none is due. */
+  /**
+   * The move of a bot whose moment has come, or null. Several due at once (an auction) are served in a random
+   * order, so no seat always bids first. The answered decision is forgotten, so its next one waits again.
+   */
   due(state: MatchState, now: number, rng: Rng): BotMove | null {
-    const pending = pendingDecisions(state);
-    for (const w of this.waiting(state)) {
-      const at = this.readyAt.get(w.key);
-      if (at === undefined || at > now) continue;
-      const p = pending[w.i];
-      const bot = this.bots.get(w.seat);
-      if (p === undefined || bot === undefined) continue;
-      const legal = legalOptions(state, p.seat, p.decision);
-      const safe = legal[0];
-      if (safe === undefined) continue;
-      const loopKey = `${state.turn?.turnId ?? -1}:${p.seat}:${JSON.stringify(p.decision)}`;
-      this.repeat = loopKey === this.lastKey ? this.repeat + 1 : 0;
-      this.lastKey = loopKey;
-      if (this.repeat >= BOT_MAX_REPEAT) return { seat: p.seat, intent: safe };
-      let intent: ClientIntent;
-      try {
-        intent = bot.decide({
-          view: project(state, { kind: 'seat', seat: p.seat }),
-          config: state.config,
-          seat: p.seat,
-          decision: p.decision,
-          legal,
-          isLegal: (x) => isLegal(state, p.seat, x),
-          table: this.table,
-          rng,
-        });
-      } catch (e) {
-        console.error(`bot of seat ${p.seat} failed`, e);
-        return { seat: p.seat, intent: safe };
-      }
-      if (!isLegal(state, p.seat, intent)) {
-        console.error(`bot of seat ${p.seat}: illegal ${JSON.stringify(intent)}`);
-        return { seat: p.seat, intent: safe };
-      }
-      return { seat: p.seat, intent };
+    const ready = this.waiting(state).filter((w) => (this.readyAt.get(w.key) ?? now + 1) <= now);
+    if (ready.length === 0) return null;
+    const w = ready[ready.length === 1 ? 0 : rng.int(ready.length)];
+    if (w === undefined) return null;
+    this.readyAt.delete(w.key);
+    const bot = this.bots.get(w.seat);
+    const legal = legalOptions(state, w.seat, w.decision);
+    const safe = legal[0];
+    if (bot === undefined || safe === undefined) return null;
+    const r = this.repeats.get(w.seat);
+    const count = r?.key === w.key ? r.count + 1 : 0;
+    this.repeats.set(w.seat, { key: w.key, count });
+    let intent: ClientIntent;
+    try {
+      intent = bot.decide({
+        view: project(state, { kind: 'seat', seat: w.seat }),
+        config: state.config,
+        seat: w.seat,
+        decision: w.decision,
+        legal,
+        isLegal: (x) => isLegal(state, w.seat, x),
+        table: this.table,
+        rng,
+      });
+    } catch (e) {
+      console.error(`bot of seat ${w.seat} failed`, e);
+      return { seat: w.seat, intent: safe };
     }
-    return null;
+    if (count >= BOT_MAX_REPEAT) return { seat: w.seat, intent: safe };
+    if (!isLegal(state, w.seat, intent)) {
+      console.error(`bot of seat ${w.seat}: illegal ${JSON.stringify(intent)}`);
+      return { seat: w.seat, intent: safe };
+    }
+    return { seat: w.seat, intent };
   }
 }
