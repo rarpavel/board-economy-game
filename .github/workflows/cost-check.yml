@@ -1,0 +1,85 @@
+name: Cost check
+# Fly has no spend limit (#73, D80). Daily at 06:00 UTC: this month's Fly bill against ops/budget.json; at 50/80/100%
+# the monthly «Hosting budget» issue (label ops:alert), at 150% scale down to one machine. Hourly: destroy stopped
+# machines of an old image left by drain deploys (#72). Until FLY_ORG_TOKEN exists (#71) both only note that.
+# Own concurrency group: sharing deploy-live would let a queued cleanup cancel a queued deploy. The hourly run is safe
+# during a drain deploy (the newest machine is the current release and never destroyed; only stopped old ones go).
+# The 150% scale-down may cut a deploy short; that is the D80 rule. The org token runs only from main.
+on:
+  schedule:
+    - cron: '0 6 * * *'
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: daily (bill) or hourly (cleanup)
+        required: true
+        default: daily
+        type: choice
+        options: [daily, hourly]
+concurrency:
+  group: cost-check
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  cost:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Mode and secrets
+        id: mode
+        env:
+          FLY_ORG_TOKEN: ${{ secrets.FLY_ORG_TOKEN }}
+          FLY_ORG: ${{ vars.FLY_ORG }}
+          INPUT: ${{ inputs.mode }}
+          CRON: ${{ github.event.schedule }}
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT" ]; then mode="$INPUT"; elif [ "$CRON" = '0 6 * * *' ]; then mode=daily; else mode=hourly; fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          if [ -z "$FLY_ORG_TOKEN" ] || [ -z "$FLY_ORG" ]; then
+            echo "::notice::FLY_ORG_TOKEN / FLY_ORG are not set yet (#71, docs/ops/costs.md): no cost check"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v6
+        if: steps.mode.outputs.skip == 'false'
+      - uses: pnpm/action-setup@v6
+        if: steps.mode.outputs.skip == 'false'
+      - uses: actions/setup-node@v7
+        if: steps.mode.outputs.skip == 'false'
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: steps.mode.outputs.skip == 'false'
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+        if: steps.mode.outputs.skip == 'false'
+      - name: Cost check
+        if: steps.mode.outputs.skip == 'false'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_ORG_TOKEN }}
+          FLY_ORG: ${{ vars.FLY_ORG }}
+          FLY_APP: ${{ vars.FLY_APP }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          MODE: ${{ steps.mode.outputs.mode }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/labels/ops:alert" >/dev/null 2>&1 \
+            || gh api "repos/$REPO/labels" -f name=ops:alert -f color=d93f0b -f description='Ops alerts' >/dev/null
+          pnpm --filter @rollisle/server cost-check --mode "$MODE"
+      - name: Alert
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          bash scripts/ops-alert.sh "Cost check broken" "The cost check failed, so the Fly bill is not being watched: $RUN (docs/ops/costs.md)."
