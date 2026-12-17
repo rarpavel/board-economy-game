@@ -49,6 +49,13 @@ export const CreateMatchOptions = z.strictObject({
   calmPace: z.boolean().optional(),
   /** #96 decision 5: Settings → «Підказки» of this device; omitted = on. */
   hints: z.boolean().optional(),
+  /**
+   * #95 «Перша гра» (spec §3, D176): the server fixes the room (4 seats: the creator and 3 easy bots, 20 min, no human
+   * timers, Builder given, hints mandatory) and ignores `seats`, `limitMin`, `stepSec`, `calmPace` and `hints`. Only for
+   * an account that has not had its first game; otherwise the join is refused. Additive: a server before #95 rejects
+   * the field, so clients send it only once the server is deployed.
+   */
+  preset: z.literal('firstGame').optional(),
 });
 export type CreateMatchOptions = z.infer<typeof CreateMatchOptions>;
 
