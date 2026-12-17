@@ -245,7 +245,7 @@ export class RoomConnection {
     this.room.send(HOST_MESSAGE, HostCommand.parse(cmd));
   }
 
-  /** A word about the own seat (#67): «Я тут» takes it back from the substitute. */
+  /** A word about one's own seat (#67 «Я тут», #68 tab state and «Продовжити»). */
   sendSeat(cmd: SeatCommand): void {
     this.room.send(SEAT_MESSAGE, SeatCommand.parse(cmd));
   }

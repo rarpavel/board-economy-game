@@ -21,6 +21,10 @@ export interface RoomSession {
   readonly lastNotice: Msg<'notice'> | null;
   /** The server could not save the match: it stands until `resumed` (D91, D123, #63). */
   readonly storagePaused: boolean;
+  /** «Пауза в соло» (#68): the match stands until `resumed`. */
+  readonly soloPaused: boolean;
+  /** «Без таймерів» asked «Продовжити?» (#68); an action, `resumed` or the answer clears it. */
+  readonly stillThere: boolean;
 }
 
 export function emptySession(matchId: string): RoomSession {
@@ -35,6 +39,8 @@ export function emptySession(matchId: string): RoomSession {
     lastRejection: null,
     lastNotice: null,
     storagePaused: false,
+    soloPaused: false,
+    stillThere: false,
   };
 }
 
@@ -48,7 +54,14 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
     case 'welcome':
       // A new welcome (rejoin) starts from the room's current picture; a pause is sent again if it still holds.
       return msg.matchId === s.matchId
-        ? { ...s, welcome: msg, lobby: null, storagePaused: false }
+        ? {
+            ...s,
+            welcome: msg,
+            lobby: null,
+            storagePaused: false,
+            soloPaused: false,
+            stillThere: false,
+          }
         : s;
     case 'state':
       // A state can only be older than the one held after a restore; the room always sends the newest.
@@ -62,13 +75,30 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
     case 'notice':
       // §4.12 toasts (issue 174); a storage pause holds until `resumed` (#63).
       if (msg.notice.kind === 'storagePause') return { ...s, lastNotice: msg, storagePaused: true };
-      if (msg.notice.kind === 'resumed') return { ...s, lastNotice: msg, storagePaused: false };
+      // `resumed` ends a storage pause or a solo pause (#68).
+      if (msg.notice.kind === 'resumed')
+        return {
+          ...s,
+          lastNotice: msg,
+          storagePaused: false,
+          soloPaused: false,
+          stillThere: false,
+        };
+      if (msg.notice.kind === 'soloPause') return { ...s, lastNotice: msg, soloPaused: true };
+      if (msg.notice.kind === 'stillThere') return { ...s, lastNotice: msg, stillThere: true };
       return { ...s, lastNotice: msg };
-    case 'events':
     case 'accepted':
+      // An accepted action answers «Продовжити?» too (#68).
+      return s.stillThere ? { ...s, stillThere: false } : s;
+    case 'events':
       // Events feed the animation queue (#50); acceptance matters to the action sender (#51+).
       return s;
   }
+}
+
+/** The player answered «Продовжити?» (#68): the card goes; a solo pause holds until the room's `resumed`. */
+export function answeredStillThere(s: RoomSession): RoomSession {
+  return s.stillThere ? { ...s, stillThere: false } : s;
 }
 
 export type SessionPhase = 'connecting' | 'lobby' | 'match';
