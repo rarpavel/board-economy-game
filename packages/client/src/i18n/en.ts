@@ -355,6 +355,12 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.settings.transfer.why':
     'The code moves you to another browser or device. This session will end here.',
   'ui.settings.transfer.code': 'Code: {code}. Valid until {time}, once.',
+  'ui.oldBrowser.text':
+    'This browser is out of date, so some things may not work. Update it or open the game in another one.',
+  'ui.oldBrowser.dismiss': 'Got it',
+  'ui.crash.title': 'Something broke',
+  'ui.crash.text': 'Your match is safe on the server. Reload the page to get back to it.',
+  'ui.crash.reload': 'Reload',
   'ui.settings.transfer.rate': 'Too many codes, try again in 10 min',
   'onb.claim.open': 'I have a transfer code',
   'onb.claim.title': 'Code from another browser',

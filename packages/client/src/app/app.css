@@ -860,3 +860,28 @@ dialog::backdrop {
   margin: 0;
   font: var(--text-money);
 }
+
+/* issue 128: old-browser note above the app; it scrolls away with the page and never covers play. */
+.rl-old-browser {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 8px 14px;
+  background: var(--honey-soft);
+  color: var(--ink);
+  font: var(--text-body);
+}
+
+/* issue 74: the screen after a crash of the interface. */
+.rl-crash {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: 24px 16px;
+  color: var(--ink);
+}

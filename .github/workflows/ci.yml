@@ -177,7 +177,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @rollisle/client exec playwright install --with-deps chromium
+      # #128: firefox and webkit run the @release smoke (playwright.config.ts projects).
+      - run: pnpm --filter @rollisle/client exec playwright install --with-deps chromium firefox webkit
       - run: pnpm --filter @rollisle/client e2e
         env:
           CI: 'true'

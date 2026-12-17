@@ -51,6 +51,13 @@ function skinsDev(): Plugin {
 }
 
 /**
+ * #128 decision 3: the oldest browsers the build is compiled for (the `browserslist` of package.json, as build
+ * targets; the same floors as Vite's «baseline widely available»). src/app/browser-support.ts shows the old-browser
+ * banner below exactly these versions: change both together.
+ */
+export const BUILD_TARGET = ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'];
+
+/**
  * Grey client (#46). The game server URL comes from `VITE_SERVER_URL`; without it the client uses port 2567 on the
  * host that served the page (`pnpm --filter @rollisle/server start`).
  */
@@ -58,6 +65,7 @@ export default defineConfig({
   plugins: [skinsDev()],
   // Replaced by skinsDev() on the dev server; null elsewhere (no skin pack).
   define: { __SKIN_DEV_KEY__: 'null' },
+  build: { target: BUILD_TARGET },
   server: { port: 5173, strictPort: true },
   preview: { port: 4173, strictPort: true },
 });

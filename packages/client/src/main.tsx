@@ -1,6 +1,9 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { CrashBoundary } from './app/CrashBoundary.tsx';
 import { Gate } from './app/Gate.tsx';
+import { OldBrowserBanner } from './app/OldBrowserBanner.tsx';
+import { startClientSentry } from './app/sentry.ts';
 import { I18nProvider } from './i18n/I18nProvider.tsx';
 import { resolveLocale, useLocaleChoice } from './i18n/localeSettings.ts';
 import '@fontsource-variable/manrope';
@@ -13,10 +16,19 @@ function Root() {
   const choice = useLocaleChoice();
   return (
     <I18nProvider locale={resolveLocale(choice, navigator.languages)}>
-      <Gate />
+      <OldBrowserBanner />
+      <CrashBoundary>
+        <Gate />
+      </CrashBoundary>
     </I18nProvider>
   );
 }
+
+// issue 74: off unless the build has a DSN; the SDK is then loaded lazily.
+startClientSentry(
+  import.meta.env['VITE_SENTRY_DSN'] as string | undefined,
+  import.meta.env['VITE_RELEASE'] as string | undefined,
+);
 
 const root = document.getElementById('root');
 if (root === null) throw new Error('#root is missing in index.html');

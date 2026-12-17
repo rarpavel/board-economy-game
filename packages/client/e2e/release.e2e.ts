@@ -1,0 +1,77 @@
+/**
+ * #128 decision 4: the release smoke, run on chromium, firefox, webkit and the emulated Pixel 7 and iPhone 13
+ * (playwright.config.ts projects, `--grep @release`). A new device goes through onboarding, plays its first turn
+ * against bots and leaves, then opens a room that a second browser joins by code; both reach the board.
+ * A full match to the end is a device row of docs/release/checklist.md (a 40-min game does not fit a nightly run).
+ */
+import { expect, test, type Page } from '@playwright/test';
+
+const seqOf = async (page: Page): Promise<number> =>
+  Number(await page.getByTestId('match').getAttribute('data-seq'));
+
+async function leaveMatch(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Вийти', exact: true }).click();
+  await page.locator('.consequence').getByRole('button', { name: 'Вийти' }).click();
+  await expect(page.getByRole('heading', { name: 'Як граємо?' })).toBeVisible();
+}
+
+test('@release new device: onboarding, a turn against bots, then a room by code with a second browser', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const errors: string[] = [];
+  const fresh = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+    locale: 'uk-UA',
+  });
+  const page = await fresh.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  try {
+    // Onboarding (#94).
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Українська' }).click();
+    await page.getByTestId('birth-month').selectOption('3');
+    await page.getByTestId('birth-year').selectOption('2000');
+    await page.getByRole('button', { name: 'Далі' }).click();
+    await expect(page.getByRole('heading', { name: 'Як тебе звати в грі?' })).toBeVisible();
+    await page.getByRole('button', { name: 'Далі' }).click();
+    await expect(page.getByRole('heading', { name: 'Як граємо?' })).toBeVisible();
+    await expect(page.getByTestId('old-browser')).toHaveCount(0);
+
+    // Against bots: role, then this seat's turn moves the journal.
+    await page.getByTestId('solo-notimers').check();
+    await page.getByRole('button', { name: 'Почати з ботами' }).click();
+    await page.locator('.role-card').first().click({ timeout: 20_000 });
+    await expect(page.getByTestId('board-slot').locator('canvas')).toHaveCount(1);
+    const roll = page.getByRole('button', { name: 'Кинути', exact: true });
+    await expect(roll).toBeVisible({ timeout: 90_000 });
+    const before = await seqOf(page);
+    await roll.click();
+    await expect.poll(() => seqOf(page)).toBeGreaterThan(before);
+    await leaveMatch(page);
+
+    // A room by code with a second browser.
+    await page.getByRole('button', { name: 'Створити кімнату' }).click();
+    const code = (await page.getByTestId('room-code').textContent())?.trim() ?? '';
+    expect(code).toMatch(/^[A-Z0-9]{6}$/);
+    const friendContext = await browser.newContext({ locale: 'uk-UA' });
+    const friend = await friendContext.newPage();
+    friend.on('pageerror', (e) => errors.push(e.message));
+    await friend.goto('/');
+    await friend.getByRole('textbox', { name: 'Код кімнати' }).fill(code);
+    await friend.getByRole('button', { name: 'Ввести код' }).click();
+    await expect(friend.getByTestId('room-code')).toHaveText(code);
+    await page.getByRole('button', { name: 'Старт' }).click();
+    for (const p of [page, friend]) {
+      await p.locator('.role-card').first().click({ timeout: 20_000 });
+      await expect(p.getByTestId('board-slot').locator('canvas')).toHaveCount(1);
+      await expect(p.getByTestId('player')).toHaveCount(4);
+    }
+    await leaveMatch(friend);
+    await leaveMatch(page);
+    await friendContext.close();
+    expect(errors).toEqual([]);
+  } finally {
+    await fresh.close();
+  }
+});

@@ -50,12 +50,14 @@ Four weekly SLOs (Monday–Sunday, Europe/Kyiv): lost matches ≤ 0.5% (≤ 1 in
 | `SENTRY_DSN`         | Sentry project DSN (a secret: `fly secrets set`); empty = no reporting |
 | `SENTRY_ENVIRONMENT` | `production` by default; `staging` on the staging app                  |
 | `SERVER_BUILD`       | Release name in Sentry (the commit, set by the deploy)                 |
+| `VITE_SENTRY_DSN` | Client build: DSN of the browser project; empty = the client ships without the SDK |
+| `VITE_RELEASE` | Client build: release name in Sentry (the commit) |
 
-What Sentry never receives: the user, request headers, cookies, query strings, IPs, tokens, room codes, game state, snapshots, actions, journal rows, console logs (`packages/server/src/observability/sentry.ts`, tested).
+What Sentry never receives (server and client): the user, request headers, cookies, query strings, IPs, tokens, room codes, game state, snapshots, actions, journal rows, console logs (`packages/server/src/observability/sentry.ts`, `packages/client/src/app/sentry.ts`, tested).
 
 ## One-time setup (Pasha's accounts)
 
-1. Sentry (free tier): create the organisation and a Node project; put its DSN into `fly secrets set SENTRY_DSN=…` on the production and staging apps.
+1. Sentry (free tier): create the organisation and a Node project; put its DSN into `fly secrets set SENTRY_DSN=…` on the production and staging apps. Add a Browser JavaScript project for the client; its DSN goes into the client build as `VITE_SENTRY_DSN` (Cloudflare Pages build variable) and its slug into the repo variable `SENTRY_CLIENT_PROJECT`. Client crashes carry the tag `boundary:react` (the error-budget query).
 2. Sentry alerts: five issue alerts «event message is `match.abandoned` / `storage.paused` / `journal.conflict` / `retention.failed` / `retention.blocked`» → email; one issue alert «> 20 events in 5 min or a new issue» → email.
 3. Sentry uptime monitor: `https://<app>.fly.dev/healthz`, every minute, alert after 2 failures.
 4. Grafana (fly-metrics.net): import `ops/grafana/game-server.json`, choose the Prometheus on Fly data source; add the «Slow actions» alert from the table above.

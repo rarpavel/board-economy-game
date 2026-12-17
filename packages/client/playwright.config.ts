@@ -34,6 +34,16 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', testDir: 'e2e', use: { ...devices['Desktop Chrome'] } },
+    // #128 decision 4: the release smoke on the other supported engines and two phones (Chromium and WebKit
+    // emulation); the rest of the suite stays on chromium.
+    ...(
+      [
+        ['firefox', devices['Desktop Firefox']],
+        ['webkit', devices['Desktop Safari']],
+        ['Pixel 7', devices['Pixel 7']],
+        ['iPhone 13', devices['iPhone 13']],
+      ] as const
+    ).map(([name, device]) => ({ name, testDir: 'e2e', grep: /@release/, use: { ...device } })),
     {
       // Every roll is 1 + 2 and the host moves first (packages/server/src/e2e-main.ts).
       name: 'scripted',

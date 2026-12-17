@@ -21,6 +21,16 @@
     "budget": "vite build && node scripts/budget.ts",
     "bench": "playwright test -c playwright.bench.config.ts"
   },
+  "browserslist": [
+    "last 2 Chrome versions",
+    "last 2 Edge versions",
+    "last 2 Firefox versions",
+    "last 2 Safari versions",
+    "last 2 ChromeAndroid versions",
+    "last 2 Samsung versions",
+    "iOS >= 16.4",
+    "Android >= 10"
+  ],
   "dependencies": {
     "@colyseus/sdk": "0.18.10",
     "@fontsource-variable/manrope": "5.3.2",
@@ -28,6 +38,7 @@
     "@rollisle/engine": "workspace:*",
     "@rollisle/protocol": "workspace:*",
     "@rollisle/skins": "workspace:*",
+    "@sentry/browser": "11.28.0",
     "gsap": "3.15.1",
     "intl-messageformat": "12.2.1",
     "pixi.js": "8.23.0",
