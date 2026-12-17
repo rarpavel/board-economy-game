@@ -1,0 +1,248 @@
+/**
+ * Load runner (spec #76): `steps` drives a target server through concurrency steps and writes a JSON + Markdown
+ * report; `smoke` starts a local server (with DATABASE_URL when set) and plays a few matches, failing on any
+ * non-game rejection, dropped socket or a run without accepted actions. Randomness only via crypto.
+ *
+ *   pnpm --filter @rollisle/server load:smoke
+ *   LOAD_TARGET=https://<staging>.fly.dev LOAD_METRICS=http://<machine>.vm.<app>.internal:9091/metrics \
+ *     pnpm --filter @rollisle/server load:steps --max 800
+ */
+import { spawn, type ChildProcess } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { guestToken, LoadPlayer, newStats, type PlayerStats } from './player.ts';
+import {
+  judgeStep,
+  markdownReport,
+  NON_GAME_REJECTS,
+  parsePrometheus,
+  type Scrape,
+  type StepResult,
+} from './report.ts';
+
+const SEATS = 4;
+const STEPS = [25, 50, 100, 200, 400, 800];
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+async function scrape(url: string | null): Promise<Scrape> {
+  if (url === null) return new Map();
+  try {
+    const res = await fetch(url);
+    return parsePrometheus(await res.text());
+  } catch (e) {
+    console.error(`metrics scrape failed: ${(e as Error).message}`);
+    return new Map();
+  }
+}
+
+interface RunningMatch {
+  readonly players: LoadPlayer[];
+}
+
+/** Two load clients (host + one by code) and two room bots; every 10th match gets a spectator. */
+async function startMatch(
+  endpoint: string,
+  n: number,
+  stats: PlayerStats,
+  thinkMs: readonly [number, number],
+): Promise<RunningMatch> {
+  const make = async (): Promise<LoadPlayer> =>
+    new LoadPlayer({
+      endpoint,
+      token: await guestToken(endpoint, process.env['LOAD_ORIGIN'] ?? endpoint),
+      thinkMs,
+      stats,
+    });
+  const host = await make();
+  await host.create(SEATS);
+  for (let i = 0; i < 300 && host.code === null; i++) await sleep(10);
+  if (host.code === null) throw new Error('no room code');
+  const guest = await make();
+  await guest.join(host.code);
+  host.start();
+  for (let i = 0; i < 500 && !host.started; i++) await sleep(10);
+  const players = [host, guest];
+  if (n % 10 === 9 && host.matchId !== null) {
+    const watcher = await make();
+    await watcher.spectate(host.matchId);
+    players.push(watcher);
+  }
+  return { players };
+}
+
+export interface StepOptions {
+  readonly endpoint: string;
+  readonly metricsUrl: string | null;
+  readonly matches: number;
+  readonly seconds: number;
+  readonly thinkMs: readonly [number, number];
+  readonly vmMemoryBytes: number | null;
+}
+
+export async function runStep(o: StepOptions): Promise<StepResult & { policyErrors: number }> {
+  const stats = newStats();
+  const before = await scrape(o.metricsUrl);
+  const t0 = performance.now();
+  // Staggered over the first minute (or a third of a short step).
+  const spread = Math.min(60_000, (o.seconds * 1000) / 3);
+  const running: RunningMatch[] = [];
+  const starts: Promise<void>[] = [];
+  let startFailures = 0;
+  for (let i = 0; i < o.matches; i++) {
+    const at = (spread * i) / o.matches;
+    starts.push(
+      sleep(at)
+        .then(() => startMatch(o.endpoint, i, stats, o.thinkMs))
+        .then(
+          (m) => {
+            running.push(m);
+          },
+          (e: unknown) => {
+            startFailures += 1;
+            console.error(`match ${i} did not start: ${(e as Error).message}`);
+          },
+        ),
+    );
+  }
+  await Promise.all(starts);
+  const left = o.seconds * 1000 - (performance.now() - t0);
+  if (left > 0) await sleep(left);
+  const after = await scrape(o.metricsUrl);
+  const sockets = running.reduce((n, m) => n + m.players.length, 0);
+  await Promise.all(running.flatMap((m) => m.players.map((p) => p.leave())));
+  const result = judgeStep({
+    matches: o.matches,
+    sockets,
+    seconds: (performance.now() - t0) / 1000,
+    clientLatencyMs: stats.latencyMs,
+    rejects: stats.rejects,
+    droppedSockets: stats.dropped + startFailures,
+    before,
+    after,
+    vmMemoryBytes: o.vmMemoryBytes,
+  });
+  if (stats.firstPolicyError !== null) console.error('first policy error:', stats.firstPolicyError);
+  console.log('rejects by code:', JSON.stringify(Object.fromEntries(stats.rejects)));
+  return { ...result, policyErrors: stats.policyErrors };
+}
+
+function writeReport(dir: string, title: string, steps: readonly StepResult[]): void {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'report.json'), JSON.stringify(steps, null, 2));
+  writeFileSync(join(dir, 'report.md'), markdownReport(title, steps));
+  console.log(markdownReport(title, steps));
+}
+
+async function waitHealthy(endpoint: string, child: ChildProcess): Promise<void> {
+  for (let i = 0; i < 300; i++) {
+    if (child.exitCode !== null) throw new Error(`server exited ${child.exitCode}`);
+    try {
+      if ((await fetch(`${endpoint}/healthz`)).ok) return;
+    } catch {
+      // not up yet
+    }
+    await sleep(100);
+  }
+  throw new Error('server did not become healthy');
+}
+
+/** Smoke: local server, 5 matches, short think times. Fails only on what is never a game answer. */
+async function smoke(seconds: number): Promise<number> {
+  const port = 20_000 + (process.pid % 10_000);
+  const metricsPort = port + 1;
+  const endpoint = `http://127.0.0.1:${port}`;
+  const child = spawn(process.execPath, [join(import.meta.dirname, '..', 'src', 'main.ts')], {
+    env: {
+      ...process.env,
+      PORT: String(port),
+      METRICS_PORT: String(metricsPort),
+      METRICS_HOST: '127.0.0.1',
+      BETTER_AUTH_SECRET:
+        process.env['BETTER_AUTH_SECRET'] ?? 'load-smoke-only-not-a-secret-0123456789',
+    },
+    stdio: ['ignore', 'inherit', 'inherit'],
+  });
+  try {
+    await waitHealthy(endpoint, child);
+    const r = await runStep({
+      endpoint,
+      metricsUrl: `http://127.0.0.1:${metricsPort}/metrics`,
+      matches: 5,
+      seconds,
+      thinkMs: [200, 800],
+      vmMemoryBytes: null,
+    });
+    writeReport(join(import.meta.dirname, 'out', 'smoke'), 'Load smoke', [r]);
+    const bad = r.nonGameRejects + r.droppedSockets + r.policyErrors;
+    if (bad > 0 || r.actions === 0) {
+      console.error(
+        `load smoke failed: non-game rejects ${r.nonGameRejects}, dropped ${r.droppedSockets}, ` +
+          `policy errors ${r.policyErrors}, actions ${r.actions} (non-game codes: ${[...NON_GAME_REJECTS].join(', ')})`,
+      );
+      return 1;
+    }
+    console.log(`load smoke passed: ${r.actions} actions accepted`);
+    return 0;
+  } finally {
+    child.kill('SIGKILL');
+  }
+}
+
+async function steps(args: {
+  target: string;
+  metrics: string | null;
+  max: number;
+  seconds: number;
+  vmMb: number | null;
+}): Promise<number> {
+  const results: StepResult[] = [];
+  for (const matches of STEPS.filter((s) => s <= args.max)) {
+    console.log(`step: ${matches} matches for ${args.seconds} s`);
+    const r = await runStep({
+      endpoint: args.target,
+      metricsUrl: args.metrics,
+      matches,
+      seconds: args.seconds,
+      thinkMs: [2000, 8000],
+      vmMemoryBytes: args.vmMb === null ? null : args.vmMb * 1024 * 1024,
+    });
+    results.push(r);
+    if (!r.pass) break;
+  }
+  writeReport(
+    join(import.meta.dirname, 'out', 'steps'),
+    'Load test: capacity of one machine',
+    results,
+  );
+  return 0;
+}
+
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: {
+    max: { type: 'string', default: '800' },
+    seconds: { type: 'string' },
+    'vm-mb': { type: 'string' },
+  },
+});
+const mode = positionals[0];
+let code: number;
+if (mode === 'smoke') {
+  code = await smoke(Number(values.seconds ?? '90'));
+} else if (mode === 'steps') {
+  const target = process.env['LOAD_TARGET'];
+  if (target === undefined || target === '') throw new Error('LOAD_TARGET is not set');
+  code = await steps({
+    // The SDK takes either form; guest sign-in needs HTTP(S).
+    target: target.replace(/^ws(s?):/, 'http$1:'),
+    metrics: process.env['LOAD_METRICS'] ?? null,
+    max: Number(values.max),
+    seconds: Number(values.seconds ?? '600'),
+    vmMb: values['vm-mb'] === undefined ? null : Number(values['vm-mb']),
+  });
+} else {
+  console.error('usage: run.ts smoke|steps [--max N] [--seconds S] [--vm-mb MB]');
+  code = 2;
+}
+process.exit(code);

@@ -192,6 +192,7 @@ if (metricsPort !== null) {
   const exporter = createExporter(() =>
     [...MatchRoom.live].map((r) => ({ phase: r.phase, clients: r.clients.length })),
   );
-  await serveMetrics(exporter, Number(metricsPort));
+  // '::' also takes IPv4 where the host has IPv6 (Fly private network); METRICS_HOST=0.0.0.0 on IPv4-only hosts.
+  await serveMetrics(exporter, Number(metricsPort), env('METRICS_HOST') ?? '::');
   console.log(`metrics on ${metricsPort}/metrics`);
 }
