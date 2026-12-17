@@ -72,6 +72,19 @@ async function openRoom(): Promise<WebSocket> {
   return ws;
 }
 
+/** The page status. Right after a container is recreated Docker's port proxy can accept and drop a connection, so
+ * a failed connection is tried again for up to 20 s; an HTTP error status is returned at once. */
+async function pageStatus(): Promise<number> {
+  for (let i = 0; ; i++) {
+    try {
+      return (await fetch(`${BASE}/`)).status;
+    } catch (e) {
+      if (i >= 20) throw e;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  }
+}
+
 function dbContainer(): string {
   return execFileSync(
     'docker',
@@ -130,7 +143,7 @@ assert(good.includes(webImage));
 writeFileSync(compose, good.replace(webImage, `${webImage}    entrypoint: ['false']\n`));
 assert.throws(() => apply(`${tag}-next`, true));
 writeFileSync(compose, good);
-assert.equal((await fetch(`${BASE}/`)).status, 200);
+assert.equal(await pageStatus(), 200);
 (await openRoom()).close();
 
 // A version that cannot start: the script fails and the previous one answers again.
@@ -140,7 +153,7 @@ for (const name of ['server', 'web']) {
   });
 }
 assert.throws(() => apply('broken'));
-assert.equal((await fetch(`${BASE}/`)).status, 200);
+assert.equal(await pageStatus(), 200);
 (await openRoom()).close();
 // Updates and the failed one recreated only the game containers: the database is the same container.
 assert.equal(dbContainer(), db);
