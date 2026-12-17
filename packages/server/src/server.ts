@@ -11,6 +11,15 @@ import type { IpPolicy, RateLimitStore } from './rate-limit.ts';
 import { handleBotLevel, PROFILE_BOT_LEVEL_PATH } from './profile.ts';
 import { handleNick, PROFILE_NICK_PATH } from './auth/nick-edit.ts';
 import {
+  ACCOUNT_DELETE_CANCEL_PATH,
+  ACCOUNT_DELETE_PATH,
+  handleAccountDelete,
+  handleAccountDeleteCancel,
+  handleTimeZone,
+  PROFILE_TIME_ZONE_PATH,
+} from './accounts/account-http.ts';
+import type { Db } from './db/client.ts';
+import {
   handleSessionClaim,
   handleSessionTransfer,
   SESSION_CLAIM_PATH,
@@ -29,6 +38,8 @@ export interface GameServerOptions {
   readonly ipPolicy?: IpPolicy;
   /** #70: shared counters of the matchmaking limits; null = no matchmaking limits (unit tests). */
   readonly limits?: RateLimitStore | null;
+  /** #109: the database the account deletion runs its registry on; null = Better Auth in memory only. */
+  readonly db?: Db | null;
 }
 
 export function createGameServer(options: GameServerOptions = {}): Server {
@@ -52,7 +63,9 @@ export function createGameServer(options: GameServerOptions = {}): Server {
   const server = new Server({
     transport: new WebSocketTransport({ maxPayload: MAX_FRAME_BYTES, server: http }),
     gracefullyShutdown: false,
-    ...(auth === null ? {} : { express: mountAuth(auth, options.limits ?? null) }),
+    ...(auth === null
+      ? {}
+      : { express: mountAuth(auth, options.limits ?? null, options.db ?? null) }),
   });
   // `join('match', { code })` finds the waiting room whose metadata holds this code (D86).
   server.define(MATCH_ROOM, MatchRoom).filterBy(['code']);
@@ -60,7 +73,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
 }
 
 /** Routes `/api/auth/*` to Better Auth (spec #69 §3) and the profile API that uses its sessions (#97). A path route, so `/` stays Colyseus's (the healthcheck). */
-function mountAuth(auth: GameAuth, limits: RateLimitStore | null) {
+function mountAuth(auth: GameAuth, limits: RateLimitStore | null, db: Db | null) {
   const handler = toNodeHandler(auth);
   const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
   return (app: {
@@ -86,6 +99,16 @@ function mountAuth(auth: GameAuth, limits: RateLimitStore | null) {
     });
     app.all(new RegExp(`^${SESSION_CLAIM_PATH}$`), (req, res) => {
       void handleSessionClaim(auth, limits, req, res);
+    });
+    // #109: delete the account (a guest at once, an account after 7 days), cancel, and the weekly-meta time zone.
+    app.all(new RegExp(`^${ACCOUNT_DELETE_PATH}$`), (req, res) => {
+      void handleAccountDelete(auth, db, req, res);
+    });
+    app.all(new RegExp(`^${ACCOUNT_DELETE_CANCEL_PATH}$`), (req, res) => {
+      void handleAccountDeleteCancel(auth, req, res);
+    });
+    app.all(new RegExp(`^${PROFILE_TIME_ZONE_PATH}$`), (req, res) => {
+      void handleTimeZone(auth, req, res);
     });
   };
 }

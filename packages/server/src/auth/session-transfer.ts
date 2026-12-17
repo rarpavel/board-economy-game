@@ -9,6 +9,7 @@
  *   200 failed claims in 10 minutes.
  * Codes live in Better Auth's `verifications` table and are consumed atomically (`consumeVerificationValue`).
  */
+import { isDeleting } from '../accounts/deleting.ts';
 import { randomInt } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ROOM_CODE_ALPHABET } from '@rollisle/protocol';
@@ -62,6 +63,7 @@ export async function handleSessionTransfer(
     if (req.method !== 'POST') return send(res, 405);
     const session = await auth.api.getSession({ headers: bearer(req) });
     if (session === null) return send(res, 401);
+    if (isDeleting(session.user)) return send(res, 403, { error: 'deleting' });
     const userId = session.user.id;
     if (limits !== null) {
       const r = await limits.hit(

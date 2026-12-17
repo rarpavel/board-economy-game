@@ -5,6 +5,7 @@
  * player. The ladder keeps moving `level` while a lock holds, so unlocking returns to the earned level.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isDeleting } from './accounts/deleting.ts';
 import { BOT_LEVELS, effectiveBotLevel, type BotLevel } from '@rollisle/bots';
 import { z } from 'zod';
 import type { GameAuth } from './auth/auth.ts';
@@ -72,6 +73,7 @@ export async function handleBotLevel(
     if (authorization !== undefined) headers.set('authorization', authorization);
     const session = await auth.api.getSession({ headers });
     if (session === null) return send(res, 401);
+    if (isDeleting(session.user)) return send(res, 403, { error: 'deleting' });
     if (req.method === 'GET') return send(res, 200, botLevelView(session.user));
     const raw = await readBody(req);
     if (raw === null) return send(res, 413);

@@ -47,6 +47,15 @@ export const users = pgTable(
      * the birth date); null = adult or unknown. #121 reads it for the D191 defaults.
      */
     minorUntil: date('minor_until', { mode: 'date' }),
+    /** #109 decision 5: «Видалити акаунт» of an account; deleted for good at this time unless cancelled. */
+    deletionAt: at('deletion_at'),
+    /** #109 decision 6, D184: IANA zone of the weekly meta; set at creation from the client, Europe/Kyiv by default. */
+    timeZone: text('time_zone').notNull().default('Europe/Kyiv'),
+    /** A requested change, effective from `time_zone_next_at` (the next local Monday 00:00 of the old zone). */
+    timeZoneNext: text('time_zone_next'),
+    timeZoneNextAt: at('time_zone_next_at'),
+    /** Last change request: one per 30 days. */
+    timeZoneChangedAt: at('time_zone_changed_at'),
   },
   (t) => [
     check('users_bot_level', sql`${t.botLevel} in ('easy', 'intermediate', 'medium')`),

@@ -90,7 +90,13 @@ const auth = createAuth({
   limits,
 });
 MatchRoom.auth = auth;
-const server = createGameServer({ auth, webOrigin, ipPolicy: ipPolicy(process.env), limits });
+const server = createGameServer({
+  auth,
+  webOrigin,
+  ipPolicy: ipPolicy(process.env),
+  limits,
+  db: db?.db ?? null,
+});
 let stopLeases: (() => void) | undefined;
 // Installed before the restore, so a signal during boot still hands over what was claimed.
 const stop = (): Promise<void> =>
