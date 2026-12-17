@@ -30,7 +30,8 @@ import {
   type RejectionCode,
 } from '@rollisle/protocol';
 import { dealStart, matchSetup, type MatchSetup } from './deal.ts';
-import { Lobby, type StartedTable } from './lobby.ts';
+import { isNewcomer, Lobby, type StartedTable } from './lobby.ts';
+import { RoomSettingsModel } from './room-settings.ts';
 import { Match } from './match.ts';
 import { MatchWriter, type MatchStore, type StorageHealth } from './persistence.ts';
 import { RoomSnapshot, roomSnapshot, ROOM_SNAPSHOT_VERSION } from './room-snapshot.ts';
@@ -160,6 +161,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   private lobby!: Lobby;
   private setup!: MatchSetup;
+  private settings!: RoomSettingsModel;
   private code: string | null = null;
   private creatorJoined = false;
   private expiry: Delayed | null = null;
@@ -210,6 +212,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.roomId = randomUUID();
     this.maxClients = parsed.data.seats * 2 + MAX_SPECTATORS;
     this.lobby = new Lobby(parsed.data.seats);
+    this.settings = new RoomSettingsModel(parsed.data.seats, parsed.data);
     this.setup = matchSetup(parsed.data.seats, parsed.data);
     this.code = roomCodes.claim();
     if (persistence !== null) {
@@ -354,6 +357,20 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const parsed = HostCommand.safeParse(raw);
     if (slot === undefined || !parsed.success) {
       send(client, { type: 'rejected', clientActionId: null, code: 'INVALID_MESSAGE' });
+      return;
+    }
+    if (parsed.data.type === 'settings') {
+      // D86, #68: only the host, only before the start; bounds were checked by the schema.
+      const refusal = this.lobby.started
+        ? 'WRONG_PHASE'
+        : slot !== this.lobby.host
+          ? 'NOT_HOST'
+          : this.settings.apply(parsed.data.settings, this.lobby.list().length);
+      if (refusal !== null) {
+        send(client, { type: 'rejected', clientActionId: null, code: refusal });
+        return;
+      }
+      this.broadcastLobby();
       return;
     }
     if (parsed.data.type === 'kick') {
@@ -680,6 +697,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       send(client, { type: 'rejected', clientActionId: null, code: table });
       return;
     }
+    // #68: the effective settings of the waiting room (learning values while a newcomer is in it, D143).
+    const host = this.settings.host(this.lobby.hasNewcomer, this.lobby.list().length);
+    this.setup = matchSetup(this.lobby.seats, host);
     // The code is free again and nobody can find the room by it; rejoin stays by matchId.
     if (this.code !== null) roomCodes.release(this.code);
     this.code = null;
@@ -710,6 +730,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         0,
         this.writerHost(),
         persistence.health,
+        // What the restore (#64) rebuilds the setup from.
+        { protocolVersion: PROTOCOL_VERSION, seats: this.lobby.seats, ...host },
       );
     }
     for (const c of this.clients) this.sendWelcome(c);
@@ -905,7 +927,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       seats: this.lobby.seats,
       host,
       you: slot,
-      members: this.lobby.list().map((m) => ({ slot: m.slot, connected: m.connected })),
+      members: this.lobby
+        .list()
+        .map((m) => ({ slot: m.slot, connected: m.connected, newcomer: isNewcomer(m) })),
+      settings: this.settings.effective(this.lobby.hasNewcomer, this.lobby.list().length),
+      learningAuto: this.settings.learningAuto(this.lobby.hasNewcomer),
     });
   }
 }

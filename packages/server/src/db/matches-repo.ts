@@ -89,11 +89,16 @@ export async function startMatch(
   matchId: string,
   seats: readonly SeatRow[],
   now: Date,
+  settings?: unknown,
 ): Promise<void> {
   await db.transaction(async (tx) => {
     const r = await tx
       .update(matches)
-      .set({ status: 'playing', startedAt: sql`coalesce(${matches.startedAt}, ${now})` })
+      .set({
+        status: 'playing',
+        startedAt: sql`coalesce(${matches.startedAt}, ${now})`,
+        ...(settings === undefined ? {} : { settings }),
+      })
       .where(
         and(
           eq(matches.id, matchId),

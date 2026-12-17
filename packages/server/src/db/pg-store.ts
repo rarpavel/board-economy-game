@@ -65,8 +65,8 @@ export class PgMatchStore implements MatchStore {
     });
   }
 
-  async start(...[matchId, seats, now]: Parameters<MatchStore['start']>): Promise<void> {
-    await startMatch(this.db, matchId, seats, now);
+  async start(...[matchId, seats, now, settings]: Parameters<MatchStore['start']>): Promise<void> {
+    await startMatch(this.db, matchId, seats, now, settings);
     this.waiting.delete(matchId);
   }
 
