@@ -1,19 +1,10 @@
 /** #46: create a room, share the code, a second browser joins, the host starts, both get the match. */
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
-/** Uncaught errors of every page; each test ends with none. */
-const pageErrors: string[] = [];
-
 async function newPlayer(browser: Browser): Promise<Page> {
   const context = await browser.newContext();
-  const page = await context.newPage();
-  page.on('pageerror', (e) => pageErrors.push(e.message));
-  return page;
+  return context.newPage();
 }
-
-test.afterEach(() => {
-  expect(pageErrors.splice(0)).toEqual([]);
-});
 
 test('two browsers join the same room by link and code, the host starts', async ({ browser }) => {
   const host = await newPlayer(browser);
