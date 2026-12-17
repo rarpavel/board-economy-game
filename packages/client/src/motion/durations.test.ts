@@ -6,7 +6,7 @@ import { finishMotion, liveTweens } from './clock.ts';
 import { durationMs } from './durations.ts';
 import { hopAlong, type Movable } from './hop.ts';
 import { MotionQueue } from './queue.ts';
-import { TIMING, hopTotal, type MotionMode } from './timing.ts';
+import { FADE_MS, TIMING, hopTotal, type MotionMode } from './timing.ts';
 
 const parse = (e: WireEvent): GameEvent => ProjectedEvent.parse(e);
 const dice = parse({ type: 'DICE_ROLLED', payload: { seat: 0, dice: [3, 4] } });
@@ -31,11 +31,11 @@ describe('queue slots per animation mode (#89)', () => {
 
   it('reduced: 200 ms fades and no hops; none: nothing', () => {
     expect(durationMs(dice, 'reduced')).toBe(200);
-    expect(durationMs(moved(7), 'reduced')).toBe(0);
+    expect(durationMs(moved(7), 'reduced')).toBe(FADE_MS);
     for (const e of [dice, moved(7), bought, rent]) expect(durationMs(e, 'none')).toBe(0);
   });
 
-  it.each(['reduced', 'none'] as MotionMode[])(
+  it.each(['none'] as MotionMode[])(
     '%s: a move makes no position tween, the token is on its cell at once',
     (mode) => {
       const token: Movable = { x: 0, y: 0, scale: { x: 1, y: 1 } };

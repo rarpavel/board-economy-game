@@ -3,12 +3,21 @@
  * timer never rests on the ring alone (design system: critical timer = color + digits).
  */
 import { useEffect, useState } from 'react';
-import { msRemaining, ringFraction } from './countdown.ts';
+import { audio } from '../audio/engine.ts';
+import { msRemaining, ringFraction, timerSound, type TimerSound } from './countdown.ts';
 
 const R = 18;
 const C = 2 * Math.PI * R;
 
-export function TimerRing({ msLeft, receivedAt }: { msLeft: number; receivedAt: number }) {
+export function TimerRing({
+  msLeft,
+  receivedAt,
+  sound,
+}: {
+  msLeft: number;
+  receivedAt: number;
+  sound?: TimerSound;
+}) {
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
     const id = window.setInterval(() => setNow(performance.now()), 250);
@@ -17,6 +26,11 @@ export function TimerRing({ msLeft, receivedAt }: { msLeft: number; receivedAt: 
   const left = msRemaining(msLeft, receivedAt, now);
   const sec = Math.ceil(left / 1000);
   const frac = ringFraction(left, msLeft);
+  useEffect(() => {
+    // Runs once per shown second, so the sound is at most once a second.
+    const id = sound === undefined ? null : timerSound(sound, sec);
+    if (id !== null) audio().play(id);
+  }, [sound, sec]);
   return (
     <span className={`timer${sec <= 5 ? ' critical' : ''}`} data-testid="timer">
       <svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">

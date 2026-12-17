@@ -175,6 +175,10 @@ jobs:
       - run: pnpm --filter @rollisle/client e2e
         env:
           CI: 'true'
+      # #79: diorama bench with CPU ×4, a regression guard against the committed baseline (not the device verdict).
+      - run: pnpm --filter @rollisle/client bench
+        env:
+          CI: 'true'
       # A failed run keeps Playwright's error context (page snapshot, call log) to find rare e2e failures.
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -186,7 +190,8 @@ jobs:
       - if: failure()
         run: find packages/client/test-results -name error-context.md -exec sed -n '/# Page snapshot/,/# Test source/p' {} +
   playtest-images:
-    # Playtest deploy (#58): both images build, start behind Caddy, and an update waits for an open game.
+    # Playtest deploy (#58): both images build, start behind Caddy with Postgres, an update waits for an open game,
+    # and the database and its nightly dump outlive an update.
     needs: changes
     if: needs.changes.outputs.all == 'true' || needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-latest
@@ -196,7 +201,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - run: shellcheck deploy/playtest/install.sh deploy/playtest/rollisle-deploy deploy/playtest/rollisle-deploy-ssh
+      - run: shellcheck deploy/playtest/install.sh deploy/playtest/rollisle-deploy deploy/playtest/rollisle-deploy-ssh deploy/playtest/rollisle-backup
       - run: |
           for target in server web; do
             docker build -f deploy/playtest/Dockerfile --target "$target" -t "ghcr.io/rarpavel/rollisle-$target:ci" .
@@ -206,14 +211,14 @@ jobs:
           # The runner may already listen on 80 or 443: publish the site on high ports and serve any host on :80.
           sed -e "s/'80:80'/'8080:80'/" -e "s/'443:443'/'8443:443'/" deploy/playtest/compose.yml > "$APP_DIR/compose.yml"
           grep -q "'8080:80'" "$APP_DIR/compose.yml"
-          echo 'SITE_ADDRESS=:80' > "$APP_DIR/env"
+          printf 'SITE_ADDRESS=:80\nDB_PASSWORD=ci\nAUTH_SECRET=ci-only-not-a-secret-0123456789abcdef\n' > "$APP_DIR/env"
           node deploy/playtest/smoke.ts ci
         env:
           APP_DIR: ${{ runner.temp }}/app
           STATE_DIR: ${{ runner.temp }}/state
           SMOKE_HOST: localhost:8080
       - if: failure()
-        run: docker ps -a; docker logs rollisle-server-1; docker logs rollisle-web-1
+        run: docker ps -a; docker logs rollisle-server-1; docker logs rollisle-web-1; docker logs rollisle-db-1
   golden:
     # Golden replays (tools/README.md): the committed subset is reproducible from the exporter, and the
     # full corpus (>= 1000 matches) is generated, replayed from journals alone and checked for coverage.

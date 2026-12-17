@@ -95,7 +95,9 @@ function AuctionView({ session, state, config, auction, send }: ViewProps) {
     >
       <header>
         <h2 id="auction-title">{t('ui.auction.title')}</h2>
-        {deadline !== undefined && <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} />}
+        {deadline !== undefined && (
+          <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="tick" />
+        )}
       </header>
       {auction.maxBid !== null && (
         <p className="hint">
