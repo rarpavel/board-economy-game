@@ -61,5 +61,8 @@ export const en: Partial<Record<MessageKey, string>> = {
     'Mortgages pay {rules.financierMortgagePct} of the price; redeem with no fee.',
   'role.traveler.desc': 'Each pass or stop on {cell.0} pays +{amount} more.',
   'term.start': 'Crossroads',
+  'ui.auction.title': 'Auction',
+  'ui.auction.cap': 'Cap {amount}',
+  'ui.auction.ownerOut': "Owner can't bid",
   'ui.turn.roll': 'Roll',
 };

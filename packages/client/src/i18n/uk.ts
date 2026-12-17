@@ -94,6 +94,22 @@ export const uk = {
   'ui.turn.end': 'Завершити хід',
   'ui.turn.other': 'Хід: {nick}',
 
+  // ux-spec-v2 §6.5 і §9 (оголошення ставки): аукціон; стеля і «Власник не ставить» = texts-v1 §9.2 картка #7
+  'ui.auction.title': 'Аукціон',
+  'ui.auction.start': 'Почати з {amount}',
+  'ui.auction.step': '+{amount}',
+  'ui.auction.pass': 'Пас',
+  'ui.auction.leader': 'Ти лідер',
+  'ui.auction.high': 'Ставка {amount}, {nick}',
+  'ui.auction.noCash': 'Бракує готівки',
+  'ui.auction.cap': 'Стеля {amount}',
+  'ui.auction.ownerOut': 'Власник не ставить',
+  'ui.auction.stillIn': 'ще в грі',
+  'ui.auction.sold': 'Продано: {nick} · {amount}',
+  'ui.auction.unsold': "Ставок немає, об'єкт вільний",
+  'ui.auction.soldBonus': 'Продано за {amount} + бонус {bonus}',
+  'ui.auction.late': 'Ставка не встигла',
+
   // texts-v1 §4.10 Ролі: назва
   'role.builder.name': 'Будівельник',
   'role.negotiator.name': 'Переговник',

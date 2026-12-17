@@ -1,0 +1,61 @@
+/**
+ * #52: a declined purchase opens the auction card for every bidder; the host opens the bidding and the result
+ * comes back as a toast. Dice are the server's, so the host plays turns until a free property comes up.
+ */
+import { expect, test } from '@playwright/test';
+
+test('declining a purchase runs an auction to a result', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const errors: string[] = [];
+  const page = await (await browser.newContext()).newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Місця −' }).click();
+  await page.getByRole('button', { name: 'Місця −' }).click();
+  await page.getByRole('button', { name: 'Створити кімнату' }).click();
+  await page.getByRole('button', { name: 'Старт' }).click();
+  await page.locator('.role-card').first().click();
+
+  const card = page.getByTestId('auction');
+  const toast = page.getByTestId('toast');
+  const turnButton = page.getByRole('button', { name: /^(Кинути|Кинути ще|Завершити хід)$/ });
+  const toAuction = page.getByRole('button', { name: 'На аукціон' });
+  let sawCard = false;
+  let bid = false;
+
+  const deadline = Date.now() + 130_000;
+  while (Date.now() < deadline) {
+    const result = (await toast.textContent()) ?? '';
+    if (sawCard && /^(Продано: .+ · .+|Ставок немає, об'єкт вільний)$/.test(result)) break;
+    // The card can close between two checks (a bot may end the auction), so each step tolerates it going away.
+    if (await card.getByRole('heading', { name: 'Аукціон' }).isVisible()) {
+      sawCard = true;
+      const start = card.getByRole('button', { name: /^Почати з / });
+      if (
+        !bid &&
+        (await start.isVisible()) &&
+        (await start.getAttribute('aria-disabled', { timeout: 1000 }).catch(() => 'true')) !==
+          'true'
+      ) {
+        bid = await start
+          .click({ timeout: 1000 })
+          .then(() => true)
+          .catch(() => false);
+        // The high bid shows in large text (or the bot already closed the auction).
+        if (bid) await expect(page.getByText(/^(Ставка .+, \d|Продано: )/)).toBeVisible();
+      }
+    } else if (await toAuction.isVisible()) {
+      await toAuction.click({ timeout: 1000 }).catch(() => undefined);
+    } else if (await turnButton.first().isVisible()) {
+      await turnButton
+        .first()
+        .click({ timeout: 1000 })
+        .catch(() => undefined);
+    }
+    await page.waitForTimeout(250);
+  }
+
+  expect(sawCard).toBe(true);
+  await expect(toast).toHaveText(/^(Продано: .+ · .+|Ставок немає, об'єкт вільний)$/);
+  expect(errors).toEqual([]);
+});

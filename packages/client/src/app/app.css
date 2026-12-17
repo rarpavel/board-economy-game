@@ -220,3 +220,65 @@ dialog::backdrop {
   font: var(--text-money);
   font-variant-numeric: tabular-nums;
 }
+.auction-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+.auction-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.auction-card h2 {
+  font: var(--text-title);
+}
+.auction-card h2,
+.auction-card p {
+  margin: 0;
+}
+.auction-card .hint,
+.auction-card .status,
+.auction-bidders {
+  color: var(--ink-muted);
+}
+.auction-high {
+  font: var(--text-money-xl);
+}
+.auction-bidders {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.auction-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+.auction-bids {
+  display: flex;
+  gap: var(--space-2);
+}
+.auction-row .far {
+  /* «Пас» ≥48 pt (#52, D172). */
+  min-width: 48px;
+  min-height: 48px;
+  margin-left: auto;
+}
+.toast:empty {
+  display: none;
+}
+.toast {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
