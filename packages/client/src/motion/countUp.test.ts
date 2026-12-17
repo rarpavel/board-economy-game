@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { advanceMotion, finishMotion } from './clock.ts';
+import { advanceMotion, finishMotion, killMotion } from './clock.ts';
 import { countUp, type Table } from './countUp.ts';
 import { COUNT_UP_MS } from './timing.ts';
 
@@ -38,6 +38,16 @@ describe('capital count-up on the results screen (#88, C15)', () => {
     let shown: Table = [];
     const stop = countUp(ROWS, 'normal', (s) => (shown = s));
     stop();
+    expect(shown).toEqual(ROWS);
+  });
+});
+
+describe('the board going away', () => {
+  it('killMotion finishes the count-up instead of freezing it', () => {
+    let shown: Table = [];
+    countUp(ROWS, 'normal', (s) => (shown = s));
+    advanceMotion(50);
+    killMotion();
     expect(shown).toEqual(ROWS);
   });
 });

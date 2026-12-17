@@ -5,7 +5,7 @@
  */
 import { gsap } from 'gsap';
 import { useEffect, useState } from 'react';
-import { sleepMotion } from './clock.ts';
+import { KEEP, sleepMotion } from './clock.ts';
 import { COUNT_UP_MS, type MotionMode } from './timing.ts';
 
 /** `rows[r][c]`: component c of row r. */
@@ -29,7 +29,7 @@ export function countUp(
     return () => undefined;
   }
   const step = COUNT_UP_MS / 1000;
-  const tl = gsap.timeline({ onUpdate: emit, onComplete: final });
+  const tl = gsap.timeline({ data: KEEP, onUpdate: emit, onComplete: final });
   for (let c = 0; c < columns; c++) {
     rows.forEach((row, r) => {
       const values = shown[r] as number[];

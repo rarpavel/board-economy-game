@@ -66,3 +66,16 @@ describe('dice in the screen layer (#88)', () => {
     expect(r.sum.visible).toBe(true);
   });
 });
+
+describe('skip and the sum hold', () => {
+  it('ending every timeline (skip) does not cut the 600 ms hold', () => {
+    const r = roll();
+    rollDice(r, 900);
+    run(950);
+    finishMotion();
+    hideDice(r);
+    expect(r.sum.visible).toBe(true);
+    run(SUM_HOLD_MS);
+    expect(r.sum.visible).toBe(false);
+  });
+});

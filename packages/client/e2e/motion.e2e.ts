@@ -33,14 +33,14 @@ test('a button pressed while the turn still plays is sent at once', async ({ bro
       .or(page.getByTestId('choice-card').getByRole('button'))
       .first();
     await next.waitFor({ timeout: 1_000 });
-    expect(await match.getAttribute('data-motion')).toBe('busy');
     const seqRolled = Number(await match.getAttribute('data-seq'));
     expect(seqRolled).toBeGreaterThan(seqBefore);
     await next.click({ timeout: 2_000 });
-    // The server took the action while the board was still playing the roll.
     await expect
-      .poll(async () => Number(await match.getAttribute('data-seq')), { timeout: 1_000 })
+      .poll(async () => Number(await match.getAttribute('data-seq')), { timeout: 5_000 })
       .toBeGreaterThan(seqRolled);
+    // The server took the action while the board was still playing the roll (dice and hops last ≥ 1.4 s).
+    expect(await match.getAttribute('data-motion')).toBe('busy');
     expect(errors).toEqual([]);
   } finally {
     await context.close();

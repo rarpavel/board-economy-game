@@ -208,8 +208,15 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
   // A welcome comes with a full state (join, rejoin, server restore): queued events of before are stale.
   useEffect(() => {
     queue.current?.reset();
-    turnSeat.current = latest.current?.turn?.seat ?? null;
-    board?.view.hideDice();
+    const s = latest.current;
+    turnSeat.current = s?.turn?.seat ?? null;
+    const v = board?.view;
+    if (v !== undefined) {
+      v.hideDice();
+      // A full state: the camera jumps to where that state puts it (overview unless it is this seat's turn).
+      if (s?.turn?.seat !== seatRef.current) v.overview();
+      v.snapCamera();
+    }
   }, [session.welcome]);
 
   useEffect(() => {

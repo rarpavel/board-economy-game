@@ -26,9 +26,20 @@ export interface DiceRoll {
   readonly drop: number;
 }
 
-let hold: gsap.core.Tween | null = null;
-/** Motion time until which the sum must stay. */
-let holdUntil = 0;
+/** Per roll display: motion time until which the sum must stay, and the pending hide. */
+interface Hold {
+  until: number;
+  hide: gsap.core.Tween | null;
+}
+const holds = new WeakMap<DiceRoll, Hold>();
+function holdOf(roll: DiceRoll): Hold {
+  let h = holds.get(roll);
+  if (h === undefined) {
+    h = { until: 0, hide: null };
+    holds.set(roll, h);
+  }
+  return h;
+}
 
 function settle(s: ScreenSprite, at: { x: number; y: number }): void {
   gsap.killTweensOf(s);
@@ -44,8 +55,10 @@ function settle(s: ScreenSprite, at: { x: number; y: number }): void {
 
 /** Hides the dice and the sum now (a full state, or the next turn starts). */
 export function clearDice(roll: DiceRoll): void {
-  hold?.kill();
-  hold = null;
+  const h = holdOf(roll);
+  h.hide?.kill();
+  h.hide = null;
+  h.until = 0;
   for (const s of [...roll.dice, roll.sum]) {
     gsap.killTweensOf(s);
     s.visible = false;
@@ -94,24 +107,20 @@ export function rollDice(roll: DiceRoll, durationMs: number): void {
     roll.sum.visible = true;
     roll.sum.alpha = 1;
   }
-  holdUntil = motionNow() + durationMs + SUM_HOLD_MS;
-  hold = gsap.delayedCall(sec + SUM_HOLD_MS / 1000, () => {
-    hold = null;
-  });
+  holdOf(roll).until = motionNow() + durationMs + SUM_HOLD_MS;
   sleepMotion();
 }
 
 /** Hides the dice and the sum, but not before the sum has been readable for `SUM_HOLD_MS`. */
 export function hideDice(roll: DiceRoll): void {
-  if (hold === null) {
+  const h = holdOf(roll);
+  // Measured on the motion clock, so a skip (which ends every timeline) cannot cut the hold short.
+  const left = h.until - motionNow();
+  if (left <= 0) {
     clearDice(roll);
     return;
   }
-  const left = Math.max(0, holdUntil - motionNow()) / 1000;
-  hold.kill();
-  hold = gsap.delayedCall(left, () => {
-    hold = null;
-    clearDice(roll);
-  });
+  h.hide?.kill();
+  h.hide = gsap.delayedCall(left / 1000, () => clearDice(roll));
   sleepMotion();
 }
