@@ -1,0 +1,31 @@
+import { defineConfig, devices } from '@playwright/test';
+
+/**
+ * #64/#65: the grey client against a game server the test itself kills and starts again (Postgres required,
+ * DATABASE_URL). Run: `pnpm --filter @rollisle/client e2e:restart` (CI job `recovery`).
+ */
+export const RESTART_SERVER_PORT = 2578;
+const WEB_PORT = 5184;
+
+export default defineConfig({
+  testDir: 'e2e-restart',
+  testMatch: '**/*.e2e.ts',
+  timeout: 150_000,
+  fullyParallel: false,
+  forbidOnly: !!process.env['CI'],
+  reporter: process.env['CI'] ? 'line' : 'list',
+  use: {
+    baseURL: `http://127.0.0.1:${WEB_PORT}`,
+    trace: 'off',
+    locale: 'uk-UA',
+  },
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  webServer: [
+    {
+      command: `pnpm exec vite --port ${WEB_PORT} --strictPort --host 127.0.0.1`,
+      env: { VITE_SERVER_URL: `http://127.0.0.1:${RESTART_SERVER_PORT}` },
+      url: `http://127.0.0.1:${WEB_PORT}`,
+      reuseExistingServer: false,
+    },
+  ],
+});
