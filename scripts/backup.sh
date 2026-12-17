@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Daily database dump (#75, D92, docs/ops/backups.md): pg_dump (custom format, compressed) → age-encrypted to the
+# public key in ops/backup-recipient.txt → R2 at backups/YYYY/MM/DD/rollisle-<utc>.dump.age (on the 1st of a month
+# also monthly/YYYY/MM/…), then a check that the R2 lifecycle rules keep the bucket within the retention of
+# decision 3: backups/ 35 days, monthly/ 12 months.
+#
+# Env: DATABASE_URL_BACKUP (read-only role, direct connection), PG_MAJOR (client major = Neon's, default 17).
+# Live: R2_ACCOUNT_ID, R2_BUCKET, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (an R2 API token).
+# DRY_RUN=1: the encrypted dump is copied to $BACKUP_DIR (default /tmp/rollisle-backups) instead of R2.
+# Never `set -x`: the connection string holds a password.
+set -euo pipefail
+
+DRY_RUN="${DRY_RUN:-}"
+PG_MAJOR="${PG_MAJOR:-17}"
+BACKUP_DIR="${BACKUP_DIR:-/tmp/rollisle-backups}"
+RECIPIENT_FILE="${BACKUP_RECIPIENT_FILE:-ops/backup-recipient.txt}"
+: "${DATABASE_URL_BACKUP:?DATABASE_URL_BACKUP is not set}"
+[ -s "$RECIPIENT_FILE" ] || { echo "error: $RECIPIENT_FILE is missing: see docs/ops/backups.md, one-time setup" >&2; exit 1; }
+
+# The Debian/Ubuntu client packages install each major under /usr/lib/postgresql/<major>/bin.
+if [ -x "/usr/lib/postgresql/$PG_MAJOR/bin/pg_dump" ]; then PATH="/usr/lib/postgresql/$PG_MAJOR/bin:$PATH"; fi
+client_major=$(pg_dump --version | sed -E 's/[^0-9]*([0-9]+).*/\1/')
+server_major=$(psql "$DATABASE_URL_BACKUP" -XAtc 'show server_version_num' | cut -c1-2)
+if [ "$client_major" != "$server_major" ]; then
+  echo "error: pg_dump $client_major, server $server_major: set PG_MAJOR=$server_major" >&2
+  exit 1
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+key="backups/$(date -u +%Y/%m/%d)/rollisle-$stamp.dump.age"
+monthly=""
+[ "$(date -u +%d)" = "01" ] && monthly="monthly/$(date -u +%Y/%m)/rollisle-$stamp.dump.age"
+
+pg_dump --format=custom --no-owner --no-privileges --file="$work/db.dump" "$DATABASE_URL_BACKUP"
+age --encrypt --recipients-file "$RECIPIENT_FILE" --output "$work/db.dump.age" "$work/db.dump"
+rm -f "$work/db.dump"
+size=$(wc -c < "$work/db.dump.age" | tr -d ' ')
+
+if [ -n "$DRY_RUN" ]; then
+  mkdir -p "$BACKUP_DIR/$(dirname "$key")"
+  cp "$work/db.dump.age" "$BACKUP_DIR/$key"
+  if [ -n "$monthly" ]; then
+    mkdir -p "$BACKUP_DIR/$(dirname "$monthly")"
+    cp "$work/db.dump.age" "$BACKUP_DIR/$monthly"
+  fi
+  echo "backup (dry run): $BACKUP_DIR/$key, $size bytes"
+  listing=$(cd "$BACKUP_DIR" && find backups monthly -type f -name '*.dump.age' 2> /dev/null | sort || true)
+else
+  : "${R2_ACCOUNT_ID:?}" "${R2_BUCKET:?}"
+  endpoint="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
+  export AWS_DEFAULT_REGION=auto
+  aws s3 cp --only-show-errors --endpoint-url "$endpoint" "$work/db.dump.age" "s3://$R2_BUCKET/$key"
+  [ -z "$monthly" ] || aws s3 cp --only-show-errors --endpoint-url "$endpoint" "$work/db.dump.age" "s3://$R2_BUCKET/$monthly"
+  echo "backup: s3://$R2_BUCKET/$key, $size bytes"
+  # A failed listing must fail the job, not look like an empty bucket.
+  raw=""
+  for prefix in backups/ monthly/; do
+    raw+=$(aws s3api list-objects-v2 --endpoint-url "$endpoint" --bucket "$R2_BUCKET" --prefix "$prefix" \
+      --query 'Contents[].Key' --output text)
+    raw+=$'\n'
+  done
+  listing=$(printf '%s' "$raw" | tr '\t' '\n' | { grep -v -e '^None$' -e '^$' || true; } | sort)
+fi
+
+# Decision 3: backups/ live 35 days, monthly/ 12 months. Two days of slack for the lifecycle rules, which R2 runs
+# about once a day.
+today=$(date -u +%s)
+stale=0
+while IFS= read -r k; do
+  [ -n "$k" ] || continue
+  case "$k" in
+    backups/*)
+      d=$(printf '%s\n' "$k" | sed -nE 's#^backups/([0-9]{4})/([0-9]{2})/([0-9]{2})/.*#\1-\2-\3#p')
+      limit=37
+      ;;
+    monthly/*)
+      d=$(printf '%s\n' "$k" | sed -nE 's#^monthly/([0-9]{4})/([0-9]{2})/.*#\1-\2-01#p')
+      limit=368
+      ;;
+    *) continue ;;
+  esac
+  [ -n "$d" ] || continue
+  age_days=$(( (today - $(date -u -d "$d" +%s)) / 86400 ))
+  if [ "$age_days" -gt "$limit" ]; then
+    echo "retention: $k is $age_days days old (limit $limit)" >&2
+    stale=$((stale + 1))
+  fi
+done <<< "$listing"
+if [ "$stale" -gt 0 ]; then
+  echo "error: $stale backups outlived the retention rule: check the R2 lifecycle rule (docs/ops/backups.md)" >&2
+  exit 1
+fi
+echo "retention: ok ($(printf '%s\n' "$listing" | grep -c . || true) backups)"

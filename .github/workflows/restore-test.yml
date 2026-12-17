@@ -1,0 +1,85 @@
+name: Restore test
+# Monthly proof that the newest backup restores (#75 decision 4, docs/ops/backups.md): download from R2, decrypt,
+# pg_restore into a fresh postgres:17 container, migrations must be a no-op, replay(journal) = snapshot for 5 random
+# finished matches. Without the secrets (#71) it runs the dry round trip. Pull requests are covered by backup.yml.
+on:
+  schedule:
+    - cron: '0 4 2 * *'
+  workflow_dispatch:
+concurrency:
+  group: restore-test
+  cancel-in-progress: false
+permissions:
+  contents: read
+env:
+  PG_MAJOR: '17'
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      issues: write
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: rollisle_restore
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: PostgreSQL client and age
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common age
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq "postgresql-client-$PG_MAJOR"
+      - name: Restore and verify
+        env:
+          AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BACKUP_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -n "$AGE_IDENTITY" ] && [ -n "$R2_ACCOUNT_ID" ] && [ -n "$R2_BUCKET" ] && [ -n "$AWS_ACCESS_KEY_ID" ]; then
+            umask 077
+            trap 'rm -f "$RUNNER_TEMP/age-key.txt"' EXIT
+            printf '%s\n' "$AGE_IDENTITY" > "$RUNNER_TEMP/age-key.txt"
+            AGE_IDENTITY_FILE="$RUNNER_TEMP/age-key.txt" \
+              RESTORE_DATABASE_URL=postgres://postgres:postgres@localhost:5432/rollisle_restore \
+              bash scripts/restore-test.sh
+          else
+            # Once the setup is done (the public key is committed), a missing secret is an outage, not a dry run.
+            if [ -s ops/backup-recipient.txt ]; then
+              echo "::error::backup secrets are missing (docs/ops/backups.md, one-time setup)"; exit 1
+            fi
+            echo "::notice::Backup secrets are not set (#71): dry round trip only"
+            PGPASSWORD=postgres psql -h localhost -U postgres -XAtc 'create database rollisle_source'
+            SOURCE_DATABASE_URL=postgres://postgres:postgres@localhost:5432/rollisle_source \
+              RESTORE_DATABASE_URL=postgres://postgres:postgres@localhost:5432/rollisle_restore \
+              bash scripts/backup-roundtrip.sh
+          fi
+      - name: Alert
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          bash scripts/ops-alert.sh "Monthly restore test failed" "The monthly restore test failed: $RUN (docs/ops/backups.md)."
