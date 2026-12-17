@@ -5,6 +5,7 @@
  * are not stored: after a restart decision timers start with their full duration (D81).
  */
 import { z } from 'zod';
+import type { SeatPresenceSnapshot } from './substitutes.ts';
 import type { TimersSnapshot } from './timers.ts';
 
 export const ROOM_SNAPSHOT_VERSION = 1;
@@ -30,10 +31,26 @@ export const RoomSnapshot = z.object({
     .default(null),
   realMs: NonNegInt.default(0),
   emergencySeen: z.boolean().default(false),
+  /** #67: disconnect budgets, idle turns, turn counters and substitutes of the human seats. */
+  presence: z
+    .array(
+      z.object({
+        seat: NonNegInt,
+        budgetMs: NonNegInt,
+        idleTurns: NonNegInt,
+        turnsTotal: NonNegInt,
+        turnsSubstituted: NonNegInt,
+        substituted: z.enum(['disconnect', 'inactive']).nullable(),
+      }),
+    )
+    .default([]),
 });
 export type RoomSnapshot = z.infer<typeof RoomSnapshot>;
 
-export function roomSnapshot(timers: TimersSnapshot): RoomSnapshot {
+export function roomSnapshot(
+  timers: TimersSnapshot,
+  presence: readonly SeatPresenceSnapshot[] = [],
+): RoomSnapshot {
   return {
     v: ROOM_SNAPSHOT_VERSION,
     clockMs: timers.clockMs,
@@ -45,5 +62,6 @@ export function roomSnapshot(timers: TimersSnapshot): RoomSnapshot {
       timers.turnZapas === undefined || timers.turnZapas === null ? null : { ...timers.turnZapas },
     realMs: timers.realMs ?? 0,
     emergencySeen: timers.emergencySeen ?? false,
+    presence: presence.map((p) => ({ ...p })),
   };
 }

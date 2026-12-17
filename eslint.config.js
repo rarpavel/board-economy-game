@@ -135,6 +135,11 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.browser } },
   },
   {
+    // Build-time scripts of the client run in Node (#79 budget).
+    files: ['packages/client/scripts/**/*.ts'],
+    languageOptions: { globals: { ...globals.node } },
+  },
+  {
     files: ['packages/server/**/*.ts', '*.js', '*.ts'],
     languageOptions: { globals: { ...globals.node } },
   },

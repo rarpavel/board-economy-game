@@ -27,6 +27,7 @@ export function baseDurationMs(e: GameEvent): number {
     case 'PROPERTY_BOUGHT':
       return t.buy;
     case 'UPGRADE_BUILT':
+    case 'UPGRADE_SOLD':
       return t.build;
     case 'MONEY':
       return e.payload.from !== null && e.payload.to !== null ? t.rent : 0;

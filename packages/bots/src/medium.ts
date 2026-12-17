@@ -37,6 +37,7 @@ import {
   payDebt,
   valueFor,
 } from './tactics.ts';
+import { BOTS_CONFIG } from './config.ts';
 import type { Bot, BotInput, BotLevel, ClientIntent } from './types.ts';
 
 export interface MediumParams {
@@ -80,24 +81,8 @@ export interface MediumParams {
   readonly cardReserve: Money;
 }
 
-export const MEDIUM_DEFAULTS: MediumParams = {
-  buyReserve: 100,
-  buildReserve: 150,
-  bidReserve: 60,
-  redeemReserve: 300,
-  tradeReserve: 200,
-  bidCapBp: 9000,
-  bidNoiseBp: 1000,
-  capAtNominal: false,
-  piecePriceBp: 14500,
-  sellPriceBp: 14500,
-  noSaleToLeader: false,
-  noSaleToGroupOwner: false,
-  groupCashSale: 'parityWithHumans',
-  offersToHumans: true,
-  jailPayUntilRound: 10,
-  cardReserve: 300,
-};
+/** Frozen in config.ts (#98). */
+export const MEDIUM_DEFAULTS: MediumParams = BOTS_CONFIG.medium;
 
 interface Memory {
   /** Ceiling per auction (cell + turn), so the noise is drawn once (D41). */

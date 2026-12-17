@@ -16,6 +16,7 @@ import {
   payDebt,
 } from './tactics.ts';
 import type { CellIndex } from '@rollisle/engine';
+import { BOTS_CONFIG } from './config.ts';
 import type { Bot, BotInput, ClientIntent } from './types.ts';
 
 export interface EasyParams {
@@ -30,11 +31,8 @@ export interface EasyParams {
   readonly newcomerSalePct: number;
 }
 
-export const EASY_DEFAULTS: EasyParams = {
-  reserve: 250,
-  acceptTradeBp: 12000,
-  newcomerSalePct: 55,
-};
+/** Frozen in config.ts (#98). */
+export const EASY_DEFAULTS: EasyParams = BOTS_CONFIG.easy;
 
 export function createEasyBot(params: Partial<EasyParams> = {}): Bot {
   const p: EasyParams = { ...EASY_DEFAULTS, ...params };

@@ -21,7 +21,7 @@ A player who lost the connection or stopped acting is replaced by a substitute b
 
 ## Decisions
 - **Substitute in `packages/bots`** (прийнято за дорученням Pasha): `createSubstituteBot({ restricted: boolean }): Bot`, pure, using `legalOptions`; tested like the other bots. The room keeps one instance per human seat and routes decisions to it while the seat is substituted, through the same `RoomBots` path (2 s delay from the end of the animation window, D133; same `ActionEnvelope` → `Match.submit`).
-- **Visibility**: the `state` message gains per seat `control: 'human' | 'substitute' | 'bot'` and `connected: boolean` (protocol change, extra care, bump `PROTOCOL_VERSION`); the substituted player gets `ui.banner.botPlays` with a «Я тут» button, others get `ui.toast.botTakeover.others` once. These are room facts, not hidden state, so the spectator sees them too.
+- **Visibility**: a new `presence` message carries per seat `control: 'human' | 'substitute' | 'bot'` and `connected: boolean`, sent with every state, on join and whenever it changes (a drop changes no game state, so it is not part of `state`); «Я тут» is `{ type: 'imBack' }` on the new `seat` message type (`SEAT_MESSAGE`, `SeatCommand`; #68 adds its own commands there). Protocol change, extra care, `PROTOCOL_VERSION` 7 (implemented 17.12, прийнято за дорученням Pasha); the substituted player gets `ui.banner.botPlays` with a «Я тут» button, others get `ui.toast.botTakeover.others` once. These are room facts, not hidden state, so the spectator sees them too.
 - **No new journal shape**: substitute moves are ordinary player actions with a room-generated `clientActionId`; the journal does not mark who decided (the room snapshot counters do).
 
 ## Acceptance criteria

@@ -75,6 +75,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      # D190 / #79: client JS, CSS, fonts + skin first frame ≤ 5 MB.
+      - run: pnpm --filter @rollisle/client budget
   db:
     # Match persistence (#62): migrations and repository tests against a real Postgres.
     needs: changes

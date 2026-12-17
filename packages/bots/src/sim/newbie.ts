@@ -27,6 +27,17 @@ export const NEWBIE_DEFAULTS: NewbieParams = {
   buildPct: 70,
 };
 
+/**
+ * #98: «player after the first game» stand-in, benchmark only. Follows the trade and build hints more often (80/85%)
+ * and takes a trade from 1.1× the nominal.
+ */
+export const POST_FIRST_GAME: NewbieParams = {
+  ...NEWBIE_DEFAULTS,
+  acceptTradeBp: 11000,
+  offerPct: 80,
+  buildPct: 85,
+};
+
 export function createNewbieBot(params: Partial<NewbieParams> = {}): Bot {
   const p: NewbieParams = { ...NEWBIE_DEFAULTS, ...params };
   const medium: MediumParams = {
