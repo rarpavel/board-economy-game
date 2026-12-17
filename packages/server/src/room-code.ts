@@ -17,7 +17,11 @@ export function generateRoomCode(rng: Rng): string {
 export class RoomCodes {
   private readonly used = new Set<string>();
 
-  constructor(private readonly rng: Rng) {}
+  private readonly rng: Rng;
+
+  constructor(rng: Rng) {
+    this.rng = rng;
+  }
 
   /** A code no waiting room in this process holds. */
   claim(): string {
