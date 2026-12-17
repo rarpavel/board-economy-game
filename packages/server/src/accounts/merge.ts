@@ -43,7 +43,12 @@ export const MERGE_STEPS: readonly MergeStep[] = [
     name: 'userProgress',
     run: async (tx, from, to) => {
       if (to.guestMerges > 0) return;
-      const [guest] = await tx.select().from(userProgress).where(eq(userProgress.userId, from));
+      // Locked: a meta job finishing now waits, then finds the guest gone (its XP goes nowhere, not half-way).
+      const [guest] = await tx
+        .select()
+        .from(userProgress)
+        .where(eq(userProgress.userId, from))
+        .for('update');
       if (guest === undefined || guest.xpTotal === 0) return;
       await tx.insert(userProgress).values({ userId: to.id }).onConflictDoNothing();
       const [account] = await tx
@@ -67,7 +72,9 @@ export const MERGE_STEPS: readonly MergeStep[] = [
       if (rows.length === 0) return;
       await tx
         .insert(userLedger)
-        .values(rows.map((r) => ({ userId: to.id, concept: r.concept, shown: r.shown, done: r.done })))
+        .values(
+          rows.map((r) => ({ userId: to.id, concept: r.concept, shown: r.shown, done: r.done })),
+        )
         .onConflictDoUpdate({
           target: [userLedger.userId, userLedger.concept],
           set: {
@@ -103,12 +110,13 @@ export const MERGE_STEPS: readonly MergeStep[] = [
   },
 ];
 
-export type MergeRefusal = 'same' | 'notGuest' | 'notAccount' | 'missing';
+export type MergeRefusal = 'same' | 'notGuest' | 'notAccount' | 'missing' | 'deleting';
 
 /**
  * Merges the guest `fromId` into the account `toId` and deletes the guest, in one transaction. Refuses (returns the
  * reason, changes nothing) unless `fromId` is a guest and `toId` an account: an account is never merged into
- * anything.
+ * anything. An account waiting for its deletion takes nothing either: the guest stays as it is (its own token
+ * still works) instead of going down with the account in 7 days.
  */
 export async function mergeGuestInto(
   db: Db,
@@ -118,7 +126,12 @@ export async function mergeGuestInto(
   if (fromId === toId) return 'same';
   return db.transaction(async (tx) => {
     const rows = await tx
-      .select({ id: users.id, isAnonymous: users.isAnonymous, guestMerges: users.guestMerges })
+      .select({
+        id: users.id,
+        isAnonymous: users.isAnonymous,
+        guestMerges: users.guestMerges,
+        deletionAt: users.deletionAt,
+      })
       .from(users)
       .where(inArray(users.id, [fromId, toId]))
       .for('update');
@@ -127,6 +140,7 @@ export async function mergeGuestInto(
     if (from === undefined || to === undefined) return 'missing';
     if (!from.isAnonymous) return 'notGuest';
     if (to.isAnonymous) return 'notAccount';
+    if (to.deletionAt !== null) return 'deleting';
     for (const step of MERGE_STEPS) await step.run(tx, fromId, to);
     await deleteUsersIn(tx, [fromId]);
     return 'merged';

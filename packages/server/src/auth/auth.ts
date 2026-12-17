@@ -94,7 +94,16 @@ export interface AuthOptions {
   readonly socialLogins?: SocialLogins;
   /** #109: sends the email codes; null = email login off (its routes answer 404). */
   readonly emailSender?: EmailSender | null;
+  /**
+   * #109: whether the user holds a seat in a waiting room or a running match on this process. A guest in a room is
+   * not merged into an account (409 `inMatch`): the room keeps the guest's id, so the merged player would lose the
+   * seat and the match its user (the same rule as deleting, account-http.ts).
+   */
+  readonly holdsSeat?: (userId: string) => boolean;
 }
+
+/** #109: sign-ins that merge the signed-in guest into an existing account. */
+const MERGING_SIGN_INS: ReadonlySet<string> = new Set(['/sign-in/social', '/sign-in/email-otp']);
 
 /**
  * Browser origins allowed to call the auth routes besides the server's own: WEB_ORIGIN, or outside production with
@@ -278,7 +287,8 @@ export function createAuth(options: AuthOptions) {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        // The server's own calls (auth.api without a request) are not client routes.
+        // The server's own calls (auth.api without a request, accounts/link-email.ts) are not client routes: they
+        // skip this gate and its limits, so each such caller validates its input and applies its own limits.
         if (ctx.request === undefined) return;
         const email = sender !== null && EMAIL_AUTH_PATHS.has(ctx.path);
         if (!OPEN_AUTH_PATHS.has(ctx.path) && !email) throw new APIError('NOT_FOUND');
@@ -297,6 +307,20 @@ export function createAuth(options: AuthOptions) {
         }
         if (limits !== null && ctx.path === '/email-otp/send-verification-otp') {
           await otpLimit(limits, emailOf(ctx.body), ip);
+        }
+        if (options.holdsSeat !== undefined && MERGING_SIGN_INS.has(ctx.path)) {
+          // Plugin hooks (bearer) have not run yet: read the bearer token itself. A refusal only, so the token's
+          // signature is not needed: holding the token is what a guest is.
+          const bearerToken = /^Bearer (\S+)$/i.exec(ctx.headers?.get('authorization') ?? '')?.[1];
+          const token =
+            bearerToken === undefined ? undefined : decodeURIComponent(bearerToken).split('.')[0];
+          const current =
+            token === undefined || token === ''
+              ? null
+              : await ctx.context.internalAdapter.findSession(token);
+          if (current?.user['isAnonymous'] === true && options.holdsSeat(current.user.id)) {
+            throw new APIError('CONFLICT', { message: 'inMatch' });
+          }
         }
       }),
     },

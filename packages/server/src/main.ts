@@ -101,6 +101,7 @@ const auth = createAuth({
   limits,
   socialLogins: socialLoginsFromEnv(process.env),
   emailSender,
+  holdsSeat: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)),
 });
 MatchRoom.auth = auth;
 const server = createGameServer({

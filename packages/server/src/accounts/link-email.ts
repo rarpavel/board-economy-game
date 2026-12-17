@@ -129,6 +129,10 @@ export async function handleLinkEmailVerify(
         headers: headersOf(req),
       });
     } catch (e) {
+      // The address got an account between the two steps: start again (the next code is a sign-in code).
+      if (e instanceof APIError && e.message === 'Email already in use') {
+        return send(res, 409, { error: 'taken' });
+      }
       if (e instanceof APIError && e.status !== 'TOO_MANY_REQUESTS' && e.statusCode < 500) {
         return send(res, 400, { error: 'invalidOtp' });
       }

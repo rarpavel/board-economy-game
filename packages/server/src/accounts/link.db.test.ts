@@ -11,11 +11,21 @@ import type { GoogleProfile } from 'better-auth/social-providers';
 import type { EmailSender, SocialLogins } from '../auth/logins.ts';
 import { connect, databaseUrl, type DbHandle } from '../db/client.ts';
 import { migrateDb } from '../db/migrate.ts';
-import { accounts, matchSeats, matches, sessions, userLedger, userProgress, users } from '../db/schema.ts';
+import {
+  accounts,
+  matchSeats,
+  matches,
+  sessions,
+  userLedger,
+  userProgress,
+  users,
+} from '../db/schema.ts';
 import { mergeGuestInto } from './merge.ts';
 
 let h: DbHandle;
 let auth: GameAuth;
+/** Guests the test puts «in a room» (#109: no merge while a guest holds a seat). */
+const seated = new Set<string>();
 const mail: { to: string; otp: string; kind: string }[] = [];
 
 /** The mocked Google id token is the profile as JSON; any token verifies. */
@@ -52,6 +62,7 @@ beforeAll(async () => {
     rateLimit: false,
     socialLogins,
     emailSender: sender,
+    holdsSeat: (id) => seated.has(id),
   });
 });
 afterAll(async () => {
@@ -200,7 +211,9 @@ describe('guest signs in with a login that has an account (merge, D165)', () => 
     expect(p?.xpTotal).toBe(350);
     const ledger = await h.db.select().from(userLedger).where(eq(userLedger.userId, account.id));
     expect(
-      ledger.map((r) => [r.concept, r.shown, r.done]).sort((x, y) => String(x[0]).localeCompare(String(y[0]))),
+      ledger
+        .map((r) => [r.concept, r.shown, r.done])
+        .sort((x, y) => String(x[0]).localeCompare(String(y[0]))),
     ).toEqual([
       ['L01', 3, true],
       ['L02', 1, true],
@@ -299,5 +312,31 @@ describe('never linked implicitly, never merged from an account', () => {
     expect(await mergeGuestInto(h.db, g1.id, g1.id)).toBe('same');
     expect(await mergeGuestInto(h.db, g1.id, randomUUID())).toBe('missing');
     expect(await row(g1.id)).toBeDefined();
+  });
+
+  it('a guest in a room is not merged (409 inMatch) and stays as it is', async () => {
+    const account = await googleAccount(`${randomUUID()}@gmail.test`);
+    const g = await guest();
+    seated.add(g.id);
+    const res = await post(
+      '/sign-in/social',
+      { provider: 'google', idToken: { token: google(account.sub, 'x@gmail.test') } },
+      g.token,
+    );
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { message: string }).message).toBe('inMatch');
+    expect((await row(g.id))?.isAnonymous).toBe(true);
+    seated.delete(g.id);
+  });
+
+  it('an account waiting for its deletion takes no guest', async () => {
+    const account = await googleAccount(`${randomUUID()}@gmail.test`);
+    await h.db
+      .update(users)
+      .set({ deletionAt: new Date(Date.now() + 86_400_000) })
+      .where(eq(users.id, account.id));
+    const g = await guest();
+    expect(await mergeGuestInto(h.db, g.id, account.id)).toBe('deleting');
+    expect(await row(g.id)).toBeDefined();
   });
 });
