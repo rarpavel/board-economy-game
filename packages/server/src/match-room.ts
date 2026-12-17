@@ -164,6 +164,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static botDelayMs = BOT_DELAY_MS;
   /** Where matches are saved (#63); null = in memory only (local dev without DATABASE_URL, unit tests). */
   static persistence: { readonly store: MatchStore; readonly health: StorageHealth } | null = null;
+  /**
+   * Test knob (#65, ROOM_TIME_SCALE): real ms per room ms. `MatchRoom.now` runs 1/scale times faster and room wake-ups
+   * are scheduled scaled down, so timers fire sooner; what is journaled does not change. 1 in production.
+   */
+  static timeScale = 1;
   /** SIGTERM (#64): no new rooms or code joins; running matches are saved and closed with 4104. */
   static draining = false;
   /** Rooms of this process, for the shutdown. */
@@ -589,7 +594,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private writerHost(): ConstructorParameters<typeof MatchWriter>[4] {
     return {
       now: () => MatchRoom.now(),
-      setTimer: (fn, ms) => this.clock.setTimeout(fn, ms),
+      setTimer: (fn, ms) => this.clock.setTimeout(fn, ms * MatchRoom.timeScale),
       onConflict: () => {
         // D81: another machine owns the match now. Stop everything here; clients rejoin and find the owner.
         console.error(`match ${this.roomId}: lost to another machine, closing`);
@@ -646,7 +651,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.timersRetryAt,
     );
     if (Number.isFinite(at)) {
-      this.wake = this.clock.setTimeout(() => this.fireDue(true), Math.max(0, at - now));
+      this.wake = this.clock.setTimeout(
+        () => this.fireDue(true),
+        Math.max(0, (at - now) * MatchRoom.timeScale),
+      );
     }
   }
 
