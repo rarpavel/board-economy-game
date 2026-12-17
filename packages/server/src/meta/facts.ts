@@ -18,7 +18,7 @@ export interface SeatFacts {
   readonly role: RoleId | null;
   readonly cash: number;
   readonly exit: ExitKind;
-  /** Round in which the seat went bankrupt or surrendered; the last round otherwise. */
+  /** Rounds from joining (round 1, or the round a «Покликати друга» friend took the seat) to going out or the end. */
   readonly roundsPlayed: number;
   /** Turns the seat started (skipped turns are not turns). */
   readonly turnsTotal: number;
@@ -47,9 +47,13 @@ export interface MatchFacts {
   readonly seats: readonly SeatFacts[];
 }
 
-/** What only the room knows: seats whose human left the match, and the seq at which they left. */
+/**
+ * What only the room knows: seats whose human left the match (a substitute plays on, #67) and seats a friend took
+ * over from a bot by «Покликати друга» (M4), each with the seq of the last journal entry before it happened.
+ */
 export interface RoomEnd {
   readonly left: readonly { readonly seat: SeatId; readonly seq: number }[];
+  readonly joined?: readonly { readonly seat: SeatId; readonly seq: number }[];
 }
 
 interface Acc {
@@ -127,6 +131,8 @@ export function extractFacts(entries: readonly JournalEntry[], room: RoomEnd): M
   let turn: { seat: SeatId; turnId: number; active: boolean } | null = null;
   /** Cell of an open auction → seat that declined to buy it. */
   const declined = new Map<CellIndex, SeatId>();
+  /** Round after each seq, for the rounds a late joiner played. */
+  const roundAt = new Map<number, number>();
 
   for (const e of entries) {
     const prev: MatchState | null = state;
@@ -199,6 +205,7 @@ export function extractFacts(entries: readonly JournalEntry[], room: RoomEnd): M
       }
     }
     holdings(next, acc);
+    roundAt.set(e.seq, next.round);
     state = next;
   }
 
@@ -209,6 +216,7 @@ export function extractFacts(entries: readonly JournalEntry[], room: RoomEnd): M
   const result = final.result;
   if (result === null) throw new Error('unreachable');
   const leftAt = new Map(room.left.map((l) => [l.seat, l.seq]));
+  const joinedAt = new Map((room.joined ?? []).map((j) => [j.seat, j.seq]));
   return {
     rounds: final.round,
     reason: result.reason,
@@ -218,17 +226,21 @@ export function extractFacts(entries: readonly JournalEntry[], room: RoomEnd): M
       const left = leftAt.get(seat);
       let exit: ExitKind;
       if (a.out === null) exit = left === undefined ? 'finished' : 'leave';
-      else if (a.out.kind === 'bankrupt')
-        exit = left !== undefined && left > a.out.seq ? 'bankruptLeft' : 'bankrupt';
-      // A surrender caused by leaving the room is a leave (0 XP, D176), a surrender from the menu is not.
-      else exit = left !== undefined && left <= a.out.seq ? 'leave' : 'surrender';
+      // Leaving before (or by) the way out is a leave (0 XP, D176): the substitute's later bankruptcy or the
+      // surrender the leave caused is not the player's. Leaving after a bankruptcy is «bankrupt who left».
+      else if (left !== undefined && left <= a.out.seq) exit = 'leave';
+      else if (a.out.kind === 'bankrupt') exit = left === undefined ? 'bankrupt' : 'bankruptLeft';
+      else exit = 'surrender';
+      const lastRound = a.out === null ? final.round : a.out.round;
+      const joined = joinedAt.get(seat);
+      const fromRound = joined === undefined ? 1 : (roundAt.get(joined) ?? 1);
       return {
         seat,
         place: result.ranking.indexOf(seat) + 1,
         role: s.role,
         cash: s.cash,
         exit,
-        roundsPlayed: a.out === null ? final.round : a.out.round,
+        roundsPlayed: Math.max(1, lastRound - fromRound + 1),
         turnsTotal: a.turnsTotal,
         turnsActive: a.turnsActive,
         propertiesBought: a.propertiesBought,

@@ -86,6 +86,27 @@ describe('extractFacts (#111)', () => {
     if (alive === undefined) return;
     const left = extractFacts(m.journal, { left: [{ seat: alive.seat, seq: 10 }] });
     expect(left.seats[alive.seat]?.exit).toBe('leave');
+    // Left before the surrender the substitute (or the leave itself) made: a leave, 0 XP (D176).
+    const before = extractFacts(m.journal, { left: [{ seat: out, seq: (outSeq ?? 0) - 5 }] });
+    expect(before.seats[out]?.exit).toBe('leave');
+  });
+
+  it('a friend who took a bot seat late played the rounds from that point (M4)', () => {
+    const m = playOut(14);
+    const mid = m.journal[Math.floor(m.journal.length / 2)];
+    if (mid === undefined) throw new Error('empty journal');
+    let s = null as unknown as MatchState;
+    let roundThen = 1;
+    for (const e of m.journal) {
+      const r = reduce(s, e.action);
+      if (!r.ok) throw new Error(r.error);
+      s = r.state;
+      if (e.seq === mid.seq) roundThen = s.round;
+    }
+    const f = extractFacts(m.journal, { left: [], joined: [{ seat: 2, seq: mid.seq }] });
+    expect(roundThen).toBeGreaterThan(1);
+    expect(f.seats[2]?.roundsPlayed).toBe(f.rounds - roundThen + 1);
+    expect(f.seats[3]?.roundsPlayed).toBe(f.rounds);
   });
 
   it('throws on a journal that does not end a match', () => {

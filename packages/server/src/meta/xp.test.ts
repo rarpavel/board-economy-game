@@ -162,6 +162,11 @@ describe('anti-farm (D243, D75, M1; stage D criterion)', () => {
       human({ seat: 1, deviceHash: 'd1' }),
     ]);
     expect(guest.map((r) => r.leagueEligible)).toEqual([false, true]);
+    const unknown = matchXp(two, match(), [
+      human({ deviceHash: null }),
+      human({ seat: 1, deviceHash: null }),
+    ]);
+    expect(unknown.map((r) => r.leagueEligible)).toEqual([false, false]);
     const idle = matchXp(facts(seat({ place: 1 }), seat({ place: 2, turnsActive: 9 })), match(), [
       human(),
       human({ seat: 1, deviceHash: 'd1' }),

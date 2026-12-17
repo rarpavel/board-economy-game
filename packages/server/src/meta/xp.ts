@@ -63,7 +63,11 @@ export interface SeatXp {
   readonly leagueEligible: boolean;
 }
 
-/** D263: own turns = turns with an action of the seat, minus those a substitute played. */
+/**
+ * D263: own turns = turns with an action of the seat, minus those a substitute played. The journal does not say
+ * who acted, so a substituted turn that ended on a timeout (never active) is subtracted too: the share errs low,
+ * against farming with a substitute.
+ */
 export function ownShareBp(f: SeatFacts, turnsSubstituted: number): number {
   if (f.turnsTotal === 0) return 0;
   const own = Math.max(0, f.turnsActive - turnsSubstituted);
@@ -140,7 +144,8 @@ export function matchXp(
 ): SeatXp[] {
   const results = humans.map((h) => seatXp(match, m, h));
   const qualified = humans.filter((h, i) => (results[i]?.ownShareBp ?? 0) >= 5_000);
-  const devices = new Set(qualified.map((h) => h.deviceHash ?? `unknown-${h.seat}`));
+  // An unknown device never counts as a different one (fail closed).
+  const devices = new Set(qualified.flatMap((h) => (h.deviceHash === null ? [] : [h.deviceHash])));
   const leagueMatch = qualified.length >= 2 && devices.size >= 2 && !m.callFriend;
   return results.map((r, i) => ({
     ...r,
