@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test';
 
 test('pick a role, roll, then buy, auction or end the turn', async ({ browser }) => {
+  test.setTimeout(150_000);
   const errors: string[] = [];
   const page = await (await browser.newContext()).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
@@ -17,20 +18,24 @@ test('pick a role, roll, then buy, auction or end the turn', async ({ browser })
   await expect(page.getByTestId('timer')).toBeVisible();
   await roles.first().click();
 
-  // The bot picks too; then whoever starts, the host gets «Кинути» on its turn.
+  // The bot picks too; then whoever starts, the host gets «Кинути» on its turn. A bot turn with doubles and cards
+  // runs well past 20 s (each bot decision waits 2 s plus the animation window), so the wait is long.
   const roll = page.getByRole('button', { name: 'Кинути', exact: true });
-  await expect(roll).toBeVisible({ timeout: 20_000 });
+  await expect(roll).toBeVisible({ timeout: 60_000 });
   const seqBefore = Number(await page.getByTestId('match').getAttribute('data-seq'));
   await roll.click();
   await expect
     .poll(async () => Number(await page.getByTestId('match').getAttribute('data-seq')))
     .toBeGreaterThan(seqBefore);
 
-  // After the roll: buy / auction, roll again after a double, or end the turn.
+  // After the roll: buy / auction, roll again after a double, or end the turn. A card with a choice or an auction
+  // has its own card; where the client has no choice card yet, the room resolves the choice on its timeout (~40 s).
   await expect(
     page
       .getByRole('button', { name: /^(Купити за .+|Кинути ще|Завершити хід)$/ })
-      .or(page.getByText(/^Хід: /)),
-  ).toBeVisible();
+      .or(page.getByText(/^Хід: /))
+      .or(page.getByTestId('auction'))
+      .or(page.getByTestId('choice-card')),
+  ).toBeVisible({ timeout: 45_000 });
   expect(errors).toEqual([]);
 });
