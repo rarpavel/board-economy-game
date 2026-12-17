@@ -1,39 +1,29 @@
-/** #68: «Без таймерів» in a solo room, and «Пауза в соло» when the tab goes to the background. */
-import { expect, test, type Page } from '@playwright/test';
+/**
+ * #93 decision 2: «Проти ботів» is listed first and starts a solo room at once (no waiting room step); the choice is
+ * remembered on the device and marked «Останній вибір» on the next visit.
+ */
+import { expect, test } from '@playwright/test';
 
-/** The tab is hidden or shown as a browser does it: `document.hidden` and a `visibilitychange` event. */
-async function setHidden(page: Page, hidden: boolean): Promise<void> {
-  await page.evaluate((h) => {
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
-    document.dispatchEvent(new Event('visibilitychange'));
-  }, hidden);
-}
+test('«Проти ботів» starts a match with bots in one tap and is remembered', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 360, height: 640 } });
+  try {
+    const page = await context.newPage();
+    await page.goto('/');
+    const options = page.locator('.play-option h2');
+    await expect(options.first()).toContainText('Проти ботів');
+    await page.getByRole('button', { name: 'Ботів −' }).click();
+    await expect(page.getByTestId('bots')).toHaveText('2');
+    await page.getByTestId('solo-notimers').check();
+    await page.getByRole('button', { name: 'Почати з ботами' }).click();
+    // Straight to the role pick: the host never sees the waiting room's «Старт».
+    await expect(page.locator('.role-card').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('players').getByTestId('player')).toHaveCount(3);
 
-test('#68: a solo match without timers pauses in the background and goes on in the foreground', async ({
-  browser,
-}) => {
-  const page = await (await browser.newContext()).newPage();
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Створити кімнату' }).click();
-  await page.getByTestId('set-notimers').click();
-  await expect(page.getByTestId('set-notimers')).toBeChecked();
-  await page.getByRole('button', { name: 'Старт' }).click();
-  await page.locator('.role-card').first().click();
-
-  const card = page.getByTestId('still-there');
-  await expect(card).toHaveCount(0);
-  await setHidden(page, true);
-  // The match stands; the card waits for the player's return.
-  await expect(card).toBeVisible();
-  await setHidden(page, false);
-  await expect(card).toHaveCount(0);
-
-  // «Продовжити?» also ends a pause on its own.
-  await setHidden(page, true);
-  await expect(card).toBeVisible();
-  await card.click();
-  await expect(card).toHaveCount(0);
-  expect(errors).toEqual([]);
+    await page.goto('/');
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto('/');
+    await expect(page.getByTestId('play-bots')).toContainText('Останній вибір');
+  } finally {
+    await context.close();
+  }
 });

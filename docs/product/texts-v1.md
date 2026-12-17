@@ -491,6 +491,21 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | --- | --- | --- |
 | `ui.loading.board` | Готуємо поле… | Setting up the board… |
 
+### 4.22 Хаб і шторка «Грати» ✎ v1.4
+
+Чернетка, прийнято за дорученням Pasha (17.12, issue #93, макети M01, M02): «Як граємо?» — спершу «Проти ботів» (соло, старт одразу, кількість ботів, «Без таймерів», «Спокійний темп»), потім «З друзями». Останній вибір позначено. 🔵
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.hub.howPlay` | Як граємо? | How do we play? |
+| `ui.hub.vsBots` | Проти ботів | Against bots |
+| `ui.hub.vsBotsDesc` | Соло, з ботами · можна без таймерів | Solo, with bots · timers optional |
+| `ui.hub.bots` | Ботів | Bots |
+| `ui.hub.startBots` | Почати з ботами | Start with bots |
+| `ui.hub.withFriendsDesc` | Створи кімнату або введи код | Create a room or enter a code |
+| `ui.hub.lastChoice` | Останній вибір | Last choice |
+| `ui.hub.quickLater` | Швидка гра з'явиться разом з публічним підбором гравців. | Quick play arrives with public matchmaking. |
+
 ## 5. Дані укр-скіна «Україна»
 
 Чинні назви — spec v8 §15 (робочі, рішення Pasha 15.12); перевірка 18 назв у базах УКРНОІВІ і ЄДР ще попереду (D95), тож при перейменуванні міняємо лише рядки цієї таблиці. Тон: гумор, побут, традиції, без воєнної тематики.

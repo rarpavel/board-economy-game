@@ -95,6 +95,14 @@ export const uk = {
   'ui.hub.createRoom': 'Створити кімнату',
   'ui.hub.enterCode': 'Ввести код',
   'ui.hub.noConnection': "Немає зв'язку",
+  'ui.hub.howPlay': 'Як граємо?',
+  'ui.hub.vsBots': 'Проти ботів',
+  'ui.hub.vsBotsDesc': 'Соло, з ботами · можна без таймерів',
+  'ui.hub.bots': 'Ботів',
+  'ui.hub.startBots': 'Почати з ботами',
+  'ui.hub.withFriendsDesc': 'Створи кімнату або введи код',
+  'ui.hub.lastChoice': 'Останній вибір',
+  'ui.hub.quickLater': "Швидка гра з'явиться разом з публічним підбором гравців.",
 
   // ux-spec-v2 §6.2 Кімната очікування (D86); «Вийти» з меню партії (§3), «Назад» як у картках texts-v1 §4.3
   'ui.room.code': 'Код кімнати',
