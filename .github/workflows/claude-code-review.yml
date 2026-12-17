@@ -22,6 +22,8 @@ jobs:
         with:
           fetch-depth: 1
       - id: review
+        # A review that cannot run (token, outage) must not block merges.
+        continue-on-error: true
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -40,12 +42,26 @@ jobs:
           claude_args: |
             --allowedTools "Skill,mcp__github_inline_comment__create_inline_comment"
             --json-schema '{"type":"object","properties":{"blocking":{"type":"boolean"},"findings":{"type":"integer"},"summary":{"type":"string"}},"required":["blocking","findings","summary"]}'
-      # Fails closed: a missing or malformed verdict counts as blocking.
+      # Prints only the run's error fields (no transcript) so a failed review shows why.
+      - name: Explain a failed run
+        if: steps.review.outcome == 'failure'
+        run: |
+          f="$RUNNER_TEMP/claude-execution-output.json"
+          [ -f "$f" ] || { echo "No execution output"; exit 0; }
+          jq -c 'if type == "array" then map(select(.type == "result")) | last else . end
+                 | {result, terminal_reason, api_error_status, api_error_type, num_turns, duration_ms}' "$f" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      # Blocks only on a real verdict with blocking findings; no verdict = warning, not a block.
       - name: Enforce verdict
         env:
           VERDICT: ${{ steps.review.outputs.structured_output }}
         run: |
-          echo "Verdict: ${VERDICT:-<none>}"
           echo "### AI review verdict" >> "$GITHUB_STEP_SUMMARY"
-          echo "\`${VERDICT:-none}\`" >> "$GITHUB_STEP_SUMMARY"
-          printf '%s' "$VERDICT" | jq -e '.blocking == false' > /dev/null
+          if [ -z "$VERDICT" ]; then
+            echo "::warning::AI review did not run; not blocking the merge."
+            echo "No verdict (review did not run)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "Verdict: $VERDICT"
+          echo "\`$VERDICT\`" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s' "$VERDICT" | jq -e '.blocking != true' > /dev/null
