@@ -20,6 +20,8 @@ import { normaliseCode } from '../net/connection.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Badge, Button, ContextButton } from '../ui/index.ts';
 import { Settings } from './Settings.tsx';
+import { deviceStorage } from '../app/storage.ts';
+import { Fork, forkPending } from '../onboarding/Fork.tsx';
 import {
   DEFAULT_BOTS,
   loadPlayChoice,
@@ -54,9 +56,11 @@ export interface HomeProps {
   readonly onJoin: (code: string) => void;
   /** «Проти ботів»: a room of `seats` with this player alone, started at once with these options. */
   readonly onSolo?: (seats: number, options: SoloOptions) => void;
+  /** #95: «Зіграти першу гру» of the solo fork. */
+  readonly onFirstGame?: () => void;
 }
 
-export function Home({ notice, busy, onCreate, onJoin, onSolo }: HomeProps) {
+export function Home({ notice, busy, onCreate, onJoin, onSolo, onFirstGame }: HomeProps) {
   const { t } = useI18n();
   const [last, setLast] = useState<PlayChoice | null>(() => loadPlayChoice(localStorage));
   const choose = (c: PlayChoice): void => {
@@ -74,6 +78,7 @@ export function Home({ notice, busy, onCreate, onJoin, onSolo }: HomeProps) {
   const [code, setCode] = useState('');
   const valid = normaliseCode(code);
   const [settings, setSettings] = useState(false);
+  const [fork, setFork] = useState(() => onFirstGame !== undefined && forkPending(deviceStorage()));
 
   const submit = (e: FormEvent): void => {
     e.preventDefault();
@@ -100,6 +105,15 @@ export function Home({ notice, busy, onCreate, onJoin, onSolo }: HomeProps) {
         </p>
       )}
       <h1>{t('ui.hub.howPlay')}</h1>
+
+      {fork && onFirstGame !== undefined && (
+        <Fork
+          onDone={(next) => {
+            setFork(false);
+            if (next === 'firstGame') onFirstGame();
+          }}
+        />
+      )}
 
       {onSolo !== undefined && (
         <section aria-labelledby="bots-h" className="rl-card play-option" data-testid="play-bots">
