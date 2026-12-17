@@ -226,6 +226,10 @@ dialog::backdrop {
 .action-bar .card-actions .far {
   flex: none;
 }
+/* E04: «Сплатити» and the pass beside the roll; they wrap under it on a narrow phone. */
+.action-bar .jail-actions {
+  flex-wrap: wrap;
+}
 /* #92 part c: the buy card (M04s) spans the bar; the turn's buttons sit at its bottom. */
 .action-bar .rl-card {
   flex: 1 1 100%;
@@ -480,8 +484,7 @@ dialog::backdrop {
 .banner {
   margin: 0;
 }
-.global-banner,
-.event-card {
+.global-banner {
   margin: 0;
   padding: var(--space-3) var(--space-4);
   background: var(--card);
@@ -492,6 +495,12 @@ dialog::backdrop {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  margin: 0;
+}
+/* E01: the effect line is the card's money, large and tabular. */
+.event-card .effect {
+  font: var(--text-money-xl);
+  font-variant-numeric: tabular-nums;
 }
 .event-card header {
   display: flex;
