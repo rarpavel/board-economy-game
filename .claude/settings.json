@@ -1,0 +1,43 @@
+{
+  "permissions": {
+    "allow": [],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(pnpm add *)",
+      "Bash(pnpm update *)",
+      "Bash(pnpm up *)",
+      "Bash(pnpm remove *)",
+      "Edit(**/package.json)",
+      "Edit(/packages/server/**/schema/**)",
+      "Edit(**/migrations/**)",
+      "Bash(pnpm drizzle-kit *)",
+      "Edit(/packages/protocol/**)",
+      "Edit(/.github/**)",
+      "Edit(/.claude/**)",
+      "Edit(/.mcp.json)"
+    ],
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(!.env.example)",
+      "Read(secrets/**)",
+      "Bash(git push --force*)",
+      "Bash(git push * --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * -f*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/protect-committed.mjs" }
+        ]
+      }
+    ]
+  },
+  "sandbox": {
+    "enabled": true
+  }
+}

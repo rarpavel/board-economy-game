@@ -1,0 +1,51 @@
+# Rollisle
+Online economic board game (Monopoly-like mechanics, original name, brand and skins) for web first, then Steam and mobile. Solo developer; AI agents write most of the code.
+Stack (planned, ADR): TypeScript, pnpm monorepo; React (UI) + PixiJS (board); Colyseus (authoritative server); Neon Postgres + Drizzle + Better Auth; Vitest + fast-check; Playwright; Fly.io, Cloudflare Pages + R2.
+
+## Commands
+TBD after scaffold (planned: pnpm workspaces, Vitest, Playwright). Rerun /project-init after scaffold to fill this section, CI and hooks.
+
+## Layout (planned, MVP plan)
+- packages/engine – pure rules: (state, action) → state. Shared by server, client and bots.
+- packages/protocol – Zod schemas of room messages and spectator projection.
+- packages/bots – bot players (3 levels).
+- packages/server – Colyseus rooms, match journal, timers, RNG, auth, DB (Drizzle).
+- packages/client – React UI + PixiJS board diorama.
+- packages/skins – versioned skin packs (JSON manifest + Zod schema + assets).
+- tools/reference-engine – Python reference engine (R9-2) used to export golden replays. Read-only reference, not shipped.
+- docs/product – normative product spec v9 and companions.
+Dependency direction: engine ← protocol ← {bots, server, client}; skins ← {server, client}. engine imports nothing from other packages and no I/O, timers or randomness.
+
+## Workflow
+- One GitHub issue = one branch ({issue-number}-{slug}) = one small PR (reviewable in 15–30 min).
+- Non-trivial work: plan first (plan mode or docs/specs/{id}-{slug}.md), then failing tests (test-writer), then code.
+- Do not modify committed tests or golden replays unless the task explicitly requires it.
+- If the task cannot be done as specified, stop and explain why. Never fake success (skipped tests, stubs, exit 0).
+- Every step of the MVP plan ends in a playable build; keep main playable.
+
+## Principles
+- MUST: engine has no RNG, clock or timers. Dice, shuffles, turn order, role offers and timeouts arrive as system actions from the room and are journaled (spec §16, D12, D108). Replaying the journal reproduces the match without a seed.
+- MUST: all game arithmetic is integer (money as integer, percentages in basis points, rounding per spec D1). No floats in engine or protocol.
+- MUST: randomness only via crypto.randomInt on the server; Math.random is forbidden (lint rule, χ² test in CI).
+- MUST: TS engine matches the Python reference on golden replays (conformance). On a mismatch, read spec v9 first; if the spec is ambiguous, stop and ask, never "fix" the replay.
+- MUST: spectator/opponent projection never leaks hidden state (deck order, RNG, auction passes, others' trade offers).
+- MUST: money invariant holds: player-to-player transfers preserve the sum; only bank payments change it (D1).
+- MUST: every room message has a Zod schema; handlers never throw out (error = rejected action); client action ids are idempotent.
+
+## Gotchas
+- docs/spec.md and docs/stages/ are historical copies (v1, 15.12.2026) kept for context. They are superseded by docs/product/spec.md v9; never implement from them.
+- Spec v9 is normative (D188): rules change only through a change list with an estimate in weeks, approved by the human. Sections 1–16 are current; 19–24 are the decision log.
+- "Object" in the spec = group cell; "property" = object or infrastructure. Purchase, auction, mortgage, trade apply to any property (spec header, D128).
+- Rules details live in companions, not in spec text: edge-cases.md, event-deck.md, engine-draft.md (✎ v9 marks).
+- Motion timings: prototype v3.1 is the reference; engine-side requirements in docs/product/motion-engine-requirements.md.
+- Copy in UI comes from docs/product/texts-v1.md (UK + EN); do not invent player-facing text.
+
+## Boundaries
+- Always: lint + typecheck before every commit; all tests green before opening a PR (except the red-tests commit in TDD).
+- Ask first: adding or upgrading dependencies; DB schema and migrations; edits to .github/ and .claude/; changes to packages/protocol or to engine rules behaviour.
+- Never: commit secrets or read .env files; force push; edit applied migrations, committed tests or golden replays; disable or skip tests; use Math.random; write to the Neon DB through MCP (it is read-only by design).
+
+## Docs
+Product spec: docs/product/spec.md (v9) · Rules companions: docs/product/edge-cases.md, event-deck.md, engine-draft.md · Content: docs/product/meta-game.md, neutral-skin.md, ux-spec-v2.md, texts-v1.md · Architecture: docs/architecture.md · Feature specs: docs/specs/ · Review rules: REVIEW.md
+
+<!-- project-init -->

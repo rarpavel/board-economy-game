@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "context7": { "type": "http", "url": "https://mcp.context7.com/mcp" },
+    "playwright": { "command": "npx", "args": ["@playwright/mcp@0.0.87"] },
+    "neon": { "type": "http", "url": "https://mcp.neon.tech/mcp?readonly=true" }
+  }
+}

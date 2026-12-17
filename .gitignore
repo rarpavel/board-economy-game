@@ -25,3 +25,12 @@ coverage/
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# project-init: start
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+CLAUDE.local.md
+.project-init-backup/
+# project-init: end
