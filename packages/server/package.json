@@ -8,12 +8,20 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "spike:reconnect": "node spike/colyseus-reconnect/run.ts"
   },
   "dependencies": {
+    "@colyseus/core": "0.18.30",
+    "@colyseus/schema": "5.0.53",
+    "@colyseus/ws-transport": "0.18.5",
     "@rollisle/bots": "workspace:*",
     "@rollisle/engine": "workspace:*",
     "@rollisle/protocol": "workspace:*",
-    "@rollisle/skins": "workspace:*"
+    "@rollisle/skins": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@colyseus/sdk": "0.18.10"
   }
 }

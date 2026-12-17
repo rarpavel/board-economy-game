@@ -48,7 +48,7 @@ Filled by the MVP step 1 spike (D189). Until then, use the versions in the lockf
 
 | Package | Version | Spike result |
 | --- | --- | --- |
-| colyseus (server) / @colyseus/sdk (client) | TBD (target 0.18 per D189) | TBD: room recovery by matchId |
+| @colyseus/core, @colyseus/ws-transport, @colyseus/schema (server) / @colyseus/sdk (client) | 0.18.30, 0.18.5, 5.0.53 / 0.18.10 | Yes: match survives `kill -9` and clients rejoin by matchId with our seat token; Colyseus's own reconnection does not survive a restart, see [0006](0006-match-recovery-after-restart.md) |
 | pixi.js | TBD | TBD: diorama on weak Android ≤5 MB, ≥55 fps |
 | better-auth | TBD | TBD |
 | gsap | TBD | see [0004](0004-animation-library.md) |
