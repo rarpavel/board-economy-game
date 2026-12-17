@@ -210,8 +210,26 @@ export function floorDiv(a: number, b: number): number {
 
 // ---- money (D1: player-to-player keeps the sum; only the bank changes it) ----
 
+/**
+ * Net money the bank paid out during one action, per draft; only test harnesses read it (invariant 1, §6). A
+ * WeakMap keeps it out of the state.
+ */
+const bankNet = new WeakMap<DraftState, { paidOut: Money }>();
+
+export function traceBank(s: DraftState): { paidOut: Money } {
+  const t = { paidOut: 0 };
+  bankNet.set(s, t);
+  return t;
+}
+
+function bankFlow(s: DraftState, paidOut: Money): void {
+  const t = bankNet.get(s);
+  if (t !== undefined) t.paidOut += paidOut;
+}
+
 export function bankPays(s: DraftState, i: SeatId, amount: Money): void {
   seat(s, i).cash += amount;
+  bankFlow(s, amount);
 }
 
 /** `to` null = the bank. The payer must have the cash (callers check or open a debt). */
@@ -220,6 +238,7 @@ export function pay(s: DraftState, from: SeatId, to: SeatId | null, amount: Mone
   if (p.cash < amount) throw new Error(`invariant: seat ${from} pays ${amount} with ${p.cash}`);
   p.cash -= amount;
   if (to !== null) seat(s, to).cash += amount;
+  else bankFlow(s, -amount);
 }
 
 export function creditorSeat(c: Draft<Creditor>): SeatId | null {
