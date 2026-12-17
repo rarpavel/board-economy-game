@@ -89,7 +89,8 @@ export class Match {
       const [a, b] = shuffle(rng, roles);
       offers[s.seat] = [a as RoleId, b as RoleId];
     }
-    m.applySystem({ type: 'SYS_ROLE_OFFERS', offers });
+    const r = m.applySystem({ type: 'SYS_ROLE_OFFERS', offers });
+    if (!r.ok) throw new Error(`SYS_ROLE_OFFERS rejected: ${r.code}`);
     return m;
   }
 
@@ -167,7 +168,8 @@ export class Match {
   private nextAutomatic(): SystemPayload | null {
     const s = this.current;
     if (s.status === 'finished') return null;
-    if (pendingDecisions(s).length > 0) return null;
+    // An open trade offer blocks nothing (engine-draft §4.6): its reply is not a reason to wait.
+    if (pendingDecisions(s).some((p) => p.decision.kind !== 'tradeReply')) return null;
     if (s.status === 'rolePick') {
       return {
         type: 'SYS_ROLE_RESOLVE',

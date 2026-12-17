@@ -127,7 +127,7 @@ describe('match room lifecycle (D86, D87, D122)', () => {
     expect(wa.seat).not.toBe(wb.seat);
     expect(wa.config.board).toHaveLength(32);
 
-    // Started: 4 seats (2 humans, 2 bots), role pick, seq 1.
+    // Started: 4 seats (2 humans, 2 bots), role pick, seq 2 (SYS_START + SYS_ROLE_OFFERS).
     const sa = await until(() => last(a, 'state'), 'state A');
     // SYS_START and SYS_ROLE_OFFERS (#41).
     expect(sa.state.seq).toBe(2);

@@ -82,6 +82,15 @@ type DeepReadonly<T> = T extends (infer E)[]
     : T;
 type Outgoing = DeepReadonly<ServerMessage>;
 
+/** JSON size of a decoded message; anything JSON cannot hold (BigInt from msgpack int64) counts as too large. */
+function jsonBytes(raw: unknown): number {
+  try {
+    return Buffer.byteLength(JSON.stringify(raw) ?? '');
+  } catch {
+    return Number.POSITIVE_INFINITY;
+  }
+}
+
 function send(client: Client, msg: Outgoing): void {
   client.send(msg.type, msg);
 }
@@ -103,7 +112,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private readonly slotBySession = new Map<string, number>();
   /** Reconnection windows of dropped sessions, so a superseded one can be ended at once. */
   private readonly reconnections = new Map<string, Deferred<Client>>();
-  private readonly buckets = new Map<string, TokenBucket>();
+  /** Per member slot, so a reconnect does not refill it. */
+  private readonly buckets = new Map<number, TokenBucket>();
 
   override onCreate(options: unknown): void {
     const parsed = CreateMatchOptions.safeParse(options);
@@ -186,7 +196,6 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   override onLeave(client: Client): void {
     const slot = this.slotBySession.get(client.sessionId);
     this.slotBySession.delete(client.sessionId);
-    this.buckets.delete(client.sessionId);
     // A replaced or kicked socket was unbound before it closed.
     if (slot === undefined) return;
     this.lobby.leave(slot);
@@ -232,29 +241,33 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const reject = (code: RejectionCode): void =>
       send(client, { type: 'rejected', clientActionId, code });
     try {
-      let bucket = this.buckets.get(client.sessionId);
+      const slot = this.slotBySession.get(client.sessionId);
+      if (this.match === null || slot === undefined) return reject('WRONG_PHASE');
+      let bucket = this.buckets.get(slot);
       if (bucket === undefined) {
         bucket = new TokenBucket(Date.now());
-        this.buckets.set(client.sessionId, bucket);
+        this.buckets.set(slot, bucket);
       }
       if (!bucket.take(Date.now())) return reject('RATE_LIMITED');
-      if (Buffer.byteLength(JSON.stringify(raw) ?? '') > MAX_FRAME_BYTES) {
-        return reject('FRAME_TOO_LARGE');
-      }
+      if (jsonBytes(raw) > MAX_FRAME_BYTES) return reject('FRAME_TOO_LARGE');
       const parsed = ActionEnvelope.safeParse(raw);
       if (!parsed.success) return reject('INVALID_MESSAGE');
       const env = parsed.data;
-      const slot = this.slotBySession.get(client.sessionId);
-      if (this.match === null || slot === undefined) return reject('WRONG_PHASE');
       if (this.lobby.seatOf(slot) !== env.seatId) return reject('NOT_YOUR_SEAT');
       const seqBefore = this.match.state.seq;
       const outcome = this.match.submit(env.seatId, env.clientActionId, env.action);
       if (!outcome.ok) return reject(outcome.code);
-      send(client, { type: 'accepted', clientActionId: env.clientActionId, seq: outcome.seq });
       // A repeated id answers again without a new state.
-      if (outcome.seq <= seqBefore) return;
-      this.match.advance();
-      this.pushState();
+      if (outcome.seq > seqBefore) {
+        try {
+          this.match.advance();
+        } catch (e) {
+          // The action itself is journaled; a failed room step is a room bug, not the client's rejection.
+          console.error('room step failed', e);
+        }
+        this.pushState();
+      }
+      send(client, { type: 'accepted', clientActionId: env.clientActionId, seq: outcome.seq });
     } catch (e) {
       console.error('action handler failed', e);
       reject('INTERNAL_ERROR');
