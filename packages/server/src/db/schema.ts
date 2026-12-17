@@ -7,6 +7,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -205,3 +206,24 @@ export const retentionState = pgTable('retention_state', {
   lastRunAt: at('last_run_at'),
   leaseUntil: at('lease_until'),
 });
+
+/**
+ * Ledger of 16 concepts per user (#96 decision 1, D62): `shown` = hints sent, `done` = learned by the texts-v1 §3
+ * «Засвоєно» rule. Keyed by user id only, so the guest merge of #109 (union of `done`, max of `shown`) and the
+ * account deletion work by user.
+ */
+export const userLedger = pgTable(
+  'user_ledger',
+  {
+    userId: text('user_id').notNull(),
+    /** L01–L16 (`LEDGER_CONCEPTS` of @rollisle/protocol). */
+    concept: text('concept').notNull(),
+    shown: smallint('shown').notNull().default(0),
+    done: boolean('done').notNull().default(false),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.concept] }),
+    check('user_ledger_concept', sql`${t.concept} ~ '^L(0[1-9]|1[0-6])$'`),
+    check('user_ledger_shown', sql`${t.shown} >= 0`),
+  ],
+);

@@ -78,7 +78,9 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
           }
         : s;
     case 'build':
-      // #72: the bundle-per-build redirect (client part of #72) reads it; the session itself does not change.
+    case 'hint':
+      // #72 build: read by the bundle-per-build redirect; #96 hint: the hint card of the client part of #96.
+      // Neither changes the session.
       return s;
     case 'state':
       // A state can only be older than the one held after a restore; the room always sends the newest.

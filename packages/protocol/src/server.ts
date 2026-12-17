@@ -4,6 +4,7 @@
  */
 import { REJECT_CODES } from '@rollisle/engine';
 import { z } from 'zod';
+import { HintMessage } from './ledger.ts';
 import { RulesetConfig } from './config.ts';
 import { ClientActionId, MatchId, NonNegInt, SeatId } from './primitives.ts';
 import { LobbySlot, MAX_ROOM_SEATS, RoomCode, RoomSettingsInput } from './room.ts';
@@ -131,6 +132,11 @@ export const ServerMessage = z.discriminatedUnion('type', [
    * client finishes a match on the bundle of this build (`/b/<build>/`) and reloads to `/` between matches.
    */
   z.strictObject({ type: z.literal('build'), serverBuild: ServerBuild }),
+  /**
+   * #96: a ledger hint for this seat only (never to spectators or other seats); additive, older bundles ignore it.
+   * The concept's params are in `ledger.ts`.
+   */
+  HintMessage,
   /** Full projected state: on join, rejoin and after a restore. */
   z.strictObject({ type: z.literal('state'), state: ProjectedState }),
   /**
