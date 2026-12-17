@@ -14,6 +14,8 @@ export {
   ActionEnvelope,
   ClientIntent,
   JoinOptions,
+  REMATCH_MESSAGE,
+  RematchCommand,
   SEAT_MESSAGE,
   SeatCommand,
   TradeBundle,

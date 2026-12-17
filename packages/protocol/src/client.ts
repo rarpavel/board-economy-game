@@ -97,6 +97,17 @@ export const SeatCommand = z.discriminatedUnion('type', [
 ]);
 export type SeatCommand = z.infer<typeof SeatCommand>;
 
+/** Colyseus message type of the rematch vote on the results screen (#93 decision 4). */
+export const REMATCH_MESSAGE = 'rematch';
+
+/**
+ * «Реванш» (#93 decision 4): the member is ready to play again with the same settings. The first one opens a 20 s
+ * window; the room answers with `rematch` broadcasts and, when it starts, `rematchRoom` to every ready member. Sent
+ * before the match ended or after the 60 s results window it is rejected with WRONG_PHASE; a repeat is a no-op.
+ */
+export const RematchCommand = z.strictObject({ type: z.literal('rematch') });
+export type RematchCommand = z.infer<typeof RematchCommand>;
+
 /**
  * Join options (`joinById(matchId, options)`, ADR 0006). The room refuses a `protocolVersion` other than
  * `PROTOCOL_VERSION`, and the client asks to update between matches (ADR 0003 §6, D164).

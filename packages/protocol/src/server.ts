@@ -226,6 +226,27 @@ export const ServerMessage = z.discriminatedUnion('type', [
       z.strictObject({ kind: z.literal('soloPause') }),
     ]),
   }),
+  /**
+   * Rematch vote on the results screen (#93 decision 4), broadcast on every change: `ready` = seats of the finished
+   * match whose members pressed «Реванш», `of` = humans still connected (bot seats are not counted), `msLeft` = what
+   * is left of the 20 s window (relative, like `timers`, so clock skew does not matter).
+   */
+  z.strictObject({
+    type: z.literal('rematch'),
+    ready: z.array(SeatId).max(MAX_ROOM_SEATS),
+    of: z.int().min(0).max(MAX_ROOM_SEATS),
+    msLeft: NonNegInt,
+  }),
+  /**
+   * The rematch started (#93 decision 4): only to ready members. The client joins `roomId` with
+   * `joinById(roomId, { protocolVersion, matchId: roomId })` and its session (#69); its seat is already there.
+   */
+  z.strictObject({ type: z.literal('rematchRoom'), roomId: MatchId }),
+  /**
+   * C14, D243: the only other person surrendered or left before the XP threshold; the remaining player is offered to
+   * play on against the substitute bot so the match counts (card «Грати далі»). Only to that player's seat.
+   */
+  z.strictObject({ type: z.literal('playOnOffer'), seq: NonNegInt }),
   /** The action was journaled at `seq`; a repeat of the same id gets the same answer (D18, D57). */
   z.strictObject({ type: z.literal('accepted'), clientActionId: ClientActionId, seq: NonNegInt }),
   /** The action was not applied. `clientActionId` is null when the envelope could not be read. */
