@@ -275,3 +275,117 @@ describe('spare randomness (D230)', () => {
     expect(s.seats[0]?.cash).toBe(1800 + 80);
   });
 });
+
+function edit(
+  s: MatchState,
+  f: (d: { -readonly [K in keyof MatchState]: unknown } & MatchState) => void,
+): MatchState {
+  const { config, ...rest } = s;
+  const d = { ...(JSON.parse(JSON.stringify(rest)) as Omit<MatchState, 'config'>), config };
+  f(d as never);
+  return d;
+}
+
+describe('robustness', () => {
+  it('rejects an unknown action type instead of throwing', () => {
+    const r = reduce(playing(2), { seq: 99, by: 'system', type: 'SYS_NOPE' } as unknown as Action);
+    expect(r).toEqual({ ok: false, error: 'WRONG_PHASE' });
+  });
+
+  it('rejects a start object that is not a free property', () => {
+    seq = 0;
+    const r = reduce(
+      null as unknown as MatchState,
+      sys({
+        type: 'SYS_START',
+        config: createRulesetConfig(40, 5),
+        settings: SETTINGS,
+        seatOrder: ['a', 'b', 'c', 'd', 'e'],
+        deckOrder: ALL,
+        globalMiniOrder: ['G1', 'G2', 'G3', 'G4', 'G5', 'G6'],
+        startObjects: { 0: 2 },
+      }),
+    );
+    expect(r).toEqual({ ok: false, error: 'NOT_OWNER' });
+  });
+});
+
+describe('debt that resumes a move (spec §6, D230)', () => {
+  // Third failed roll in «Затримка» with cash below the fine: DEBT(jailFine, resume move). The move lands on the
+  // event cell 18 with an empty draw pile, so paying needs the room's spare deck order.
+  function jailedDebt(): MatchState {
+    const s = edit(playing(2), (d) => {
+      const p = d.seats[0] as { position: number; jail: unknown; cash: number };
+      p.position = 8;
+      p.jail = { turnsServed: 2 };
+      p.cash = 10;
+      (d as { deck: unknown }).deck = { drawPile: [], discard: ALL };
+    });
+    const r = ok(reduce(s, act(0, { type: 'ROLL', dice: [4, 6], spare: SPARE })));
+    expect(r.interrupts).toEqual([
+      {
+        kind: 'debt',
+        debtor: 0,
+        creditor: { kind: 'bank' },
+        amount: 40,
+        cause: 'jailFine',
+        resume: { kind: 'move', steps: 10 },
+      },
+    ]);
+    return edit(r, (d) => {
+      (d.seats[0] as { cash: number }).cash = 500;
+    });
+  }
+
+  it('DEBT_PAY with spare pays, moves and draws from the refilled deck', () => {
+    const order = ['1', ...ALL.filter((c) => c !== '1')];
+    const r = ok(
+      reduce(jailedDebt(), act(0, { type: 'DEBT_PAY', spare: { ...SPARE, deckOrder: order } })),
+    );
+    expect(r.interrupts).toEqual([]);
+    expect(r.seats[0]?.position).toBe(18);
+    // 500 − 40 fine + 100 (card #1, R = 1).
+    expect(r.seats[0]?.cash).toBe(560);
+  });
+
+  it('DEBT_PAY without spare cannot reshuffle and is rejected without change', () => {
+    expect(reduce(jailedDebt(), act(0, { type: 'DEBT_PAY' }))).toEqual({
+      ok: false,
+      error: 'WRONG_PHASE',
+    });
+  });
+
+  it('the debt timeout takes spare the same way', () => {
+    const s = jailedDebt();
+    const order = ['3', ...ALL.filter((c) => c !== '3')];
+    const r = ok(
+      reduce(
+        s,
+        sys({
+          type: 'SYS_TIMEOUT',
+          scope: 'debt',
+          turnId: s.turn?.turnId ?? 0,
+          spare: { ...SPARE, deckOrder: order },
+        }),
+      ),
+    );
+    expect(r.seats[0]?.cash).toBe(500 - 40 + 80);
+  });
+});
+
+describe('card #13 «Попутка» (D141, D230)', () => {
+  it('moves by the next spare die', () => {
+    const s = edit(playing(2), (d) => {
+      (d as { deck: unknown }).deck = {
+        drawPile: ['13', ...ALL.filter((c) => c !== '13')],
+        discard: [],
+      };
+    });
+    // 0 -> event cell 2, card #13, spare die 4 -> cell 6 (tax).
+    const r = ok(
+      reduce(s, act(0, { type: 'ROLL', dice: [1, 1], spare: { dice: [4, 5, 6], deckOrder: ALL } })),
+    );
+    expect(r.seats[0]?.position).toBe(6);
+    expect(r.seats[0]?.cash).toBe(1800 - 100);
+  });
+});

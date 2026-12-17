@@ -98,8 +98,9 @@ export const reduce: Reducer = (state, action) => {
       return reject('WRONG_PHASE');
     }
     if (state.status === 'finished') return reject('MATCH_FINISHED');
-    const handler = HANDLERS[action.type] as Handler<typeof action.type> | null;
-    if (handler === null) return reject('WRONG_PHASE');
+    // Unknown types are filtered by the protocol's Zod schemas; the reducer still rejects them (never throws).
+    const handler = HANDLERS[action.type] as Handler<typeof action.type> | null | undefined;
+    if (handler === null || handler === undefined) return reject('WRONG_PHASE');
     const ctx: Ctx = { s: draftOf(state), spare: spareOf(action), spareDie: 0 };
     handler(ctx, action);
     bumpOfferVersions(state, ctx.s);

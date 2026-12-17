@@ -71,7 +71,11 @@ type PlayerPayload =
   | { readonly type: 'TRADE_CANCEL'; readonly offerId: OfferId }
   | { readonly type: 'TRADE_ACCEPT'; readonly offerId: OfferId; readonly expectedVersion: number }
   | { readonly type: 'TRADE_REJECT'; readonly offerId: OfferId }
-  | { readonly type: 'DEBT_PAY' }
+  /**
+   * Paying a jail-fine debt resumes the move (spec §6), which can land on an event cell: the room glues spare
+   * randomness for the draw and card #13, like ROLL (D108, D230).
+   */
+  | { readonly type: 'DEBT_PAY'; readonly spare?: Spare }
   | { readonly type: 'DECLARE_BANKRUPTCY' }
   /** "Zdatysia" (D42, D59, D225, D255). */
   | { readonly type: 'FORFEIT' }

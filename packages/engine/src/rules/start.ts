@@ -4,7 +4,7 @@
 import type { Action } from '../types/actions.ts';
 import type { RoleId, SeatId } from '../types/config.ts';
 import type { MatchState } from '../types/state.ts';
-import { need, nominal, seat, type Ctx, type DraftState } from './core.ts';
+import { need, nominal, Rejection, seat, type Ctx, type DraftState } from './core.ts';
 import { startNextTurn } from './turn.ts';
 
 type Of<T extends Action['type']> = Extract<Action, { type: T }>;
@@ -70,7 +70,10 @@ export function startMatch(a: Of<'SYS_START'>): MatchState {
   for (const [k, c] of Object.entries(a.startObjects ?? {})) {
     const i = Number(k) as SeatId;
     const x = draft.cells[c];
-    if (x === undefined) throw new RangeError(`start object ${c} is not a cell`);
+    // К4: start objects are properties; anything else is a room error and the start is rejected.
+    if (x === undefined || draft.config.board[c]?.kind !== 'property' || x.owner !== null) {
+      throw new Rejection('NOT_OWNER');
+    }
     x.owner = i;
     seat(draft, i).cash -= nominal(draft, c);
   }
