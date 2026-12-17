@@ -37,7 +37,11 @@ export class Lobby {
   private readonly members: Member[] = [];
   private table: StartedTable | null = null;
 
-  constructor(readonly seats: number) {}
+  readonly seats: number;
+
+  constructor(seats: number) {
+    this.seats = seats;
+  }
 
   get started(): boolean {
     return this.table !== null;
