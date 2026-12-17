@@ -6,7 +6,7 @@ name: Auto-merge
 # Runs on main (nightly CI, the post-merge skin publish) are not pull requests: ignoring them avoids an empty run each.
 on:
   workflow_run:
-    workflows: ["Code Review", "CI", "Skins publish"]
+    workflows: ["Code Review", "CI", "Skins publish", "Deploy", "Backup"]
     types: [completed]
     branches-ignore: [main]
   pull_request:
