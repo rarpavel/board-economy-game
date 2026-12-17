@@ -9,8 +9,9 @@ import { seededRng } from './rng.test-util.ts';
 
 const uuid = (n: number): string => `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
 
-/** Event kinds only the seat itself (roles) or the two sides (trades) may see. */
+/** Event kinds a spectator never sees: role offers and picks, trades, auction passes. */
 const PRIVATE_EVENTS = new Set([
+  'AUCTION_PASSED',
   'ROLE_OFFERED',
   'ROLE_PICKED',
   'TRADE_OFFERED',

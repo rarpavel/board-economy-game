@@ -166,7 +166,13 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         throw new ServerError(404, 'no match');
       if (this.spectators.size >= MAX_SPECTATORS) throw new ServerError(403, 'too many spectators');
       this.spectators.add(client.sessionId);
-      this.sync(client);
+      try {
+        this.sync(client);
+      } catch (e) {
+        // A failed join gets no onLeave: free the place here.
+        this.spectators.delete(client.sessionId);
+        throw e;
+      }
       return;
     }
     if (req.kind === 'rejoin') {
@@ -259,7 +265,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.broadcastLobby();
       return;
     }
-    this.start(client, slot);
+    try {
+      this.start(client, slot);
+    } catch (e) {
+      console.error('start failed', e);
+      send(client, { type: 'rejected', clientActionId: null, code: 'INTERNAL_ERROR' });
+    }
   }
 
   /**
@@ -339,6 +350,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         now,
         fresh.flatMap((b) => b.events),
       );
+      // Synced: afterChange must not add their animation window again.
+      fresh = [];
       if (now < this.timersRetryAt) break;
       const p = timers.due(match.state, now, cryptoRng);
       if (p === null) break;
@@ -399,9 +412,18 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     for (const c of this.clients) {
       const viewer = this.viewerOf(c);
       if (viewer === null) continue;
-      for (const b of batches) for (const m of eventMessages(b, match.state, viewer)) send(c, m);
-      send(c, stateMessage(match.state, viewer));
-      this.sendTimers(c);
+      // A projection that fails its schema is a bug: logged, and the other clients still get theirs.
+      try {
+        for (const b of batches) for (const m of eventMessages(b, match.state, viewer)) send(c, m);
+      } catch (e) {
+        console.error('events projection failed', e);
+      }
+      try {
+        send(c, stateMessage(match.state, viewer));
+        this.sendTimers(c);
+      } catch (e) {
+        console.error('state projection failed', e);
+      }
     }
   }
 
