@@ -15,6 +15,7 @@ import {
 } from '../i18n/localeSettings.ts';
 import { MotionSettings } from '../settings/MotionSettings.tsx';
 import { SoundSettings } from '../settings/SoundSettings.tsx';
+import { TransferSession } from '../settings/TransferSession.tsx';
 import { Button } from '../ui/index.ts';
 
 export function Settings({ onBack }: { readonly onBack: () => void }) {
@@ -53,6 +54,7 @@ export function Settings({ onBack }: { readonly onBack: () => void }) {
       </div>
       <SoundSettings />
       <MotionSettings />
+      <TransferSession />
     </main>
   );
 }
