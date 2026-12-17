@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './app/App.tsx';
+import { Gate } from './app/Gate.tsx';
 import { I18nProvider } from './i18n/I18nProvider.tsx';
 import { resolveLocale, useLocaleChoice } from './i18n/localeSettings.ts';
 import '@fontsource-variable/manrope';
@@ -13,7 +13,7 @@ function Root() {
   const choice = useLocaleChoice();
   return (
     <I18nProvider locale={resolveLocale(choice, navigator.languages)}>
-      <App />
+      <Gate />
     </I18nProvider>
   );
 }

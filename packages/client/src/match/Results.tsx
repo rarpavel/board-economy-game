@@ -13,6 +13,7 @@ import { resultCue } from '../audio/cues.ts';
 import { useCountUp } from '../motion/countUp.ts';
 import type { MotionMode } from '../motion/timing.ts';
 import { resultRows } from './results.ts';
+import { recordMatchEnd } from '../onboarding/remind.ts';
 
 export interface ResultsProps {
   readonly state: State;
@@ -67,6 +68,8 @@ export function Results({
     // Once per results screen: first place wins, any other place loses; spectators hear nothing.
     const cue = resultCue(place);
     if (cue !== null) audio().play(cue);
+    // #94 «Нагадаємо»: a player's finished match restarts the 14-day count.
+    if (place !== null) recordMatchEnd(localStorage, Date.now());
   }, [place]);
   const [voted, setVoted] = useState(false);
   const counted = you !== null && rematch !== null && rematch.ready.some((seat) => seat === you);
