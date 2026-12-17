@@ -25,6 +25,7 @@
     "@rollisle/engine": "workspace:*",
     "@rollisle/protocol": "workspace:*",
     "@rollisle/skins": "workspace:*",
+    "gsap": "3.15.1",
     "intl-messageformat": "12.2.1",
     "pixi.js": "8.23.0",
     "react": "19.3.1",

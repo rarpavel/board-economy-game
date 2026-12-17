@@ -18,6 +18,13 @@ const ALLOWED_IMPORTS = {
 };
 const PACKAGES = Object.keys(ALLOWED_IMPORTS);
 
+/** ADR 0004: GSAP stays inside the client motion module; other code calls the motion queue (#88). */
+const GSAP_ONLY_IN_MOTION = {
+  regex: '^gsap(/|$)',
+  message:
+    'Only packages/client/src/motion/ imports gsap (ADR 0004); use the motion module instead.',
+};
+
 /** @param {string} pkg */
 function importRestrictions(pkg) {
   const allowed = ALLOWED_IMPORTS[pkg] ?? [];
@@ -69,9 +76,23 @@ export default tseslint.config(
   ...PACKAGES.map((pkg) => ({
     files: [`packages/${pkg}/**/*.{ts,tsx}`],
     rules: {
-      'no-restricted-imports': ['error', { patterns: importRestrictions(pkg) }],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...importRestrictions(pkg),
+            ...(pkg === 'client' ? [GSAP_ONLY_IN_MOTION] : []),
+          ],
+        },
+      ],
     },
   })),
+  {
+    files: ['packages/client/src/motion/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: importRestrictions('client') }],
+    },
+  },
   {
     // AGENTS.md MUST: engine is pure — no I/O, clock, timers or randomness.
     files: ['packages/engine/**/*.ts'],

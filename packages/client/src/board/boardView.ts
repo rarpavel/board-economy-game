@@ -1,9 +1,11 @@
 /**
  * Grey PixiJS board (#49): the closed path, 32 cells with group borders, owner flags, level marks, mortgage stroke and
  * player tokens, all colors from design tokens. No art. Marks follow the server state at once; tokens follow the event
- * queue (#50), which never holds the server back (Z23).
+ * queue (#50), which never holds the server back (Z23). Token hops are motion timelines (#88); the ticker that steps
+ * them belongs to the motion queue, which runs it only while something plays.
  */
-import { Container, Graphics, Text, type Application, type Ticker } from 'pixi.js';
+import { Container, Graphics, Text, type Application } from 'pixi.js';
+import { hopAlong, stopMotionOf, type Playing } from '../motion/hop.ts';
 import { colorNumber } from '../design/tokens.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
@@ -13,12 +15,6 @@ import { boardGeometry, forwardPath, type BoardGeometry, type Point } from './pa
 const FLAG_SCALE = 2;
 const TOKEN_R = 9;
 
-interface Hop {
-  readonly path: readonly number[];
-  readonly msPerCell: number;
-  elapsed: number;
-}
-
 export class BoardView {
   private readonly app: Application;
   private readonly config: Config;
@@ -26,13 +22,8 @@ export class BoardView {
   private readonly marks = new Graphics();
   private readonly tokens = new Map<number, Graphics>();
   private readonly tokenLayer = new Container();
-  private readonly hops = new Map<number, Hop>();
-  /** Where render() put each token; a finished hop lands there. */
+  /** Where each token stands or lands. */
   private readonly spots = new Map<number, Point>();
-  private readonly tick = (t: Ticker): void => {
-    this.step(t.deltaMS);
-    this.stopWhenIdle();
-  };
 
   constructor(app: Application, config: Config) {
     this.app = app;
@@ -51,14 +42,12 @@ export class BoardView {
       label.position.set(p.x, p.y + 16);
       app.stage.addChild(label);
     }
-    // The app does not auto-start its ticker (pixiApp.ts): draw now, then on change or while tokens hop.
-    app.ticker.add(this.tick);
+    // The app does not auto-start its ticker (pixiApp.ts): draw now, then on change or while motion plays.
     app.render();
   }
 
   destroy(): void {
-    this.app.ticker.remove(this.tick);
-    this.app.ticker.stop();
+    for (const g of this.tokens.values()) stopMotionOf(g);
   }
 
   /** Draws the current stage once, unless the running ticker draws the next frame anyway. */
@@ -75,7 +64,7 @@ export class BoardView {
 
   /** Puts every token on its cell (players not in the map leave the board); running hops are cut short. */
   placeTokens(positions: ReadonlyMap<number, number>): void {
-    this.hops.clear();
+    for (const g of this.tokens.values()) stopMotionOf(g);
     this.spots.clear();
     const byCell = new Map<number, number[]>();
     for (const [player, cell] of [...positions].sort((a, b) => a[0] - b[0])) {
@@ -92,59 +81,28 @@ export class BoardView {
       g.visible = true;
     }
     for (const [player, g] of this.tokens) if (!this.spots.has(player)) g.visible = false;
-    this.stopWhenIdle();
     this.redraw();
   }
 
   /**
-   * Animates a token forward from `from` to `to` over `durationMs`, then lands it on `to`. The next placeTokens or
-   * hop of the same token cuts it short.
+   * Hops a token forward from `from` to `to` in `durationMs` (#88), then lands it on `to` with a squash when `landing`
+   * is set. The next placeTokens or hop of the same token cuts it short. The caller's frame source must be running.
    */
-  hop(player: number, from: number, to: number, durationMs: number): void {
+  hop(player: number, from: number, to: number, durationMs: number, landing = true): Playing {
     const g = this.token(player);
     g.visible = true;
     const path = forwardPath(from, to);
     const land = this.tokenSpot(to, 0, 1);
+    const start = this.spots.get(player) ?? this.tokenSpot(from, 0, 1);
     this.spots.set(player, land);
-    if (path.length < 2 || durationMs <= 0) {
-      this.hops.delete(player);
-      g.position.set(land.x, land.y);
-      this.redraw();
-      return;
-    }
-    this.hops.set(player, { path, elapsed: 0, msPerCell: durationMs / (path.length - 1) });
-    this.step(0);
-    this.app.ticker.start();
-  }
-
-  /** With no token hopping the ticker stops; the frame being drawn still shows where the tokens landed. */
-  private stopWhenIdle(): void {
-    if (this.hops.size === 0 && this.app.ticker.started) {
-      this.app.ticker.stop();
-      this.app.render();
-    }
-  }
-
-  private step(dt: number): void {
-    for (const [player, hop] of this.hops) {
-      const g = this.tokens.get(player);
-      if (g === undefined) continue;
-      hop.elapsed += dt;
-      const legs = hop.path.length - 1;
-      const k = Math.min(legs, hop.elapsed / hop.msPerCell);
-      if (k >= legs) {
-        this.hops.delete(player);
-        const spot = this.spots.get(player);
-        if (spot !== undefined) g.position.set(spot.x, spot.y);
-        continue;
-      }
-      const leg = Math.floor(k);
-      const f = k - leg;
-      const a = this.cellCenter(hop.path[leg] ?? 0);
-      const b = this.cellCenter(hop.path[leg + 1] ?? 0);
-      const lift = Math.sin(Math.PI * f) * 10;
-      g.position.set(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f - TOKEN_R - lift);
-    }
+    const points = [
+      start,
+      ...path.slice(1, -1).map((c) => this.tokenSpot(c, 0, 1)),
+      ...(path.length > 1 ? [land] : []),
+    ];
+    const playing = hopAlong(g, points.length > 1 ? points : [land], durationMs, landing);
+    this.redraw();
+    return playing;
   }
 
   private cellCenter(i: number): Point {
