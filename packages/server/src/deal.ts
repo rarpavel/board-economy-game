@@ -26,9 +26,30 @@ export interface MatchSetup {
   readonly settings: RoomSettings;
 }
 
-export function matchSetup(seats: number): MatchSetup {
-  const limitMin = defaultLimitMin(seats);
-  return { config: createRulesetConfig(limitMin, seats), settings: defaultSettings(limitMin) };
+/** Host settings before the start (D122); unset = default. */
+export interface HostSettings {
+  readonly limitMin?: number | undefined;
+  readonly stepSec?: number | undefined;
+  readonly calmPace?: boolean | undefined;
+}
+
+/** D122 first auction: at least 20 s (D61; the player's match history is not known yet, so every match). */
+export const FIRST_AUCTION_SEC = 20;
+
+export function matchSetup(seats: number, host: HostSettings = {}): MatchSetup {
+  const limitMin = host.limitMin ?? defaultLimitMin(seats);
+  const base = defaultSettings(limitMin);
+  const k = host.calmPace === true ? 2 : 1;
+  const settings: RoomSettings = {
+    ...base,
+    turnTimerSec: (host.stepSec ?? base.turnTimerSec) * k,
+    auctionSec: base.auctionSec * k,
+    firstAuctionSec: FIRST_AUCTION_SEC * k,
+    rolePickSec: base.rolePickSec * k,
+    tradeTtlSec: base.tradeTtlSec * k,
+    debtTimerSec: base.debtTimerSec * k,
+  };
+  return { config: createRulesetConfig(limitMin, seats), settings };
 }
 
 /** К4, D53: on 5 players one property per seat, from 5 different groups. */

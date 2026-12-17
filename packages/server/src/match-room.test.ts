@@ -18,7 +18,16 @@ import { createGameServer, MATCH_ROOM } from './server.ts';
 type Msg = ServerMessage;
 const PORT = 26_000 + (process.pid % 1000);
 const ENDPOINT = `http://127.0.0.1:${PORT}`;
-const MESSAGE_TYPES = ['joined', 'lobby', 'welcome', 'state', 'events', 'accepted', 'rejected'];
+const MESSAGE_TYPES = [
+  'joined',
+  'lobby',
+  'welcome',
+  'state',
+  'timers',
+  'events',
+  'accepted',
+  'rejected',
+];
 
 let server: Server;
 

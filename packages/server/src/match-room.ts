@@ -9,6 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import { Room, ServerError, type Client, type Deferred, type Delayed } from '@colyseus/core';
 import { project } from '@rollisle/engine';
+import type { DomainEvent } from '@rollisle/engine';
 import {
   ACTION_MESSAGE,
   ActionEnvelope,
@@ -31,6 +32,7 @@ import { Lobby } from './lobby.ts';
 import { Match } from './match.ts';
 import { cryptoRng } from './random.ts';
 import { TokenBucket } from './rate-limit.ts';
+import { RoomTimers } from './timers.ts';
 import { RoomCodes } from './room-code.ts';
 
 /** D86: the waiting room lives 30 minutes. */
@@ -108,6 +110,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private creatorJoined = false;
   private expiry: Delayed | null = null;
   private match: Match | null = null;
+  private timers: RoomTimers | null = null;
+  private wake: Delayed | null = null;
   /** Every session bound to a member, dropped ones in their reconnection window included. */
   private readonly slotBySession = new Map<string, number>();
   /** Reconnection windows of dropped sessions, so a superseded one can be ended at once. */
@@ -125,7 +129,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.roomId = randomUUID();
     this.maxClients = parsed.data.seats * 2;
     this.lobby = new Lobby(parsed.data.seats);
-    this.setup = matchSetup(parsed.data.seats);
+    this.setup = matchSetup(parsed.data.seats, parsed.data);
     this.code = roomCodes.claim();
     void this.setMetadata({ code: this.code });
     this.expiry = this.clock.setTimeout(() => {
@@ -243,6 +247,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     try {
       const slot = this.slotBySession.get(client.sessionId);
       if (this.match === null || slot === undefined) return reject('WRONG_PHASE');
+      // D85: an action counts only if it came before the deadline; a passed deadline is applied first.
+      this.fireDue();
       let bucket = this.buckets.get(slot);
       if (bucket === undefined) {
         bucket = new TokenBucket(Date.now());
@@ -258,15 +264,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       const outcome = this.match.submit(env.seatId, env.clientActionId, env.action);
       if (!outcome.ok) return reject(outcome.code);
       // A repeated id answers again without a new state.
-      if (outcome.seq > seqBefore) {
-        try {
-          this.match.advance();
-        } catch (e) {
-          // The action itself is journaled; a failed room step is a room bug, not the client's rejection.
-          console.error('room step failed', e);
-        }
-        this.pushState();
-      }
+      if (outcome.seq > seqBefore) this.afterChange([...outcome.events, ...this.roomSteps()]);
       send(client, { type: 'accepted', clientActionId: env.clientActionId, seq: outcome.seq });
     } catch (e) {
       console.error('action handler failed', e);
@@ -274,7 +272,54 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
   }
 
-  /** Every client gets the new state projected for its own viewer (engine-draft §7). */
+  /** Room steps after an action; a failure is a room bug, logged, and the action itself stays journaled. */
+  private roomSteps(): DomainEvent[] {
+    try {
+      return (this.match?.advance() ?? []).flatMap((r) => (r.ok ? r.events : []));
+    } catch (e) {
+      console.error('room step failed', e);
+      return [];
+    }
+  }
+
+  /** Applies every system action whose deadline has passed (engine-draft §5). */
+  private fireDue(): void {
+    const match = this.match;
+    const timers = this.timers;
+    if (match === null || timers === null) return;
+    const events: DomainEvent[] = [];
+    let applied = false;
+    for (let guard = 0; guard < 100; guard++) {
+      const now = Date.now();
+      timers.sync(match.state, now, events.splice(0));
+      const p = timers.due(match.state, now, cryptoRng);
+      if (p === null) break;
+      const r = match.applySystem(p);
+      if (!r.ok) {
+        console.error(`timer action ${p.type} rejected: ${r.code}`);
+        break;
+      }
+      events.push(...r.events, ...this.roomSteps());
+      applied = true;
+    }
+    if (applied) this.afterChange(events);
+  }
+
+  /** After the match changed: timers, the next wake-up, and every client's new state. */
+  private afterChange(events: readonly DomainEvent[]): void {
+    const match = this.match;
+    const timers = this.timers;
+    if (match === null || timers === null) return;
+    const now = Date.now();
+    timers.sync(match.state, now, events);
+    this.wake?.clear();
+    this.wake = null;
+    const at = timers.nextWake(match.state, now);
+    if (at !== null) this.wake = this.clock.setTimeout(() => this.fireDue(), Math.max(0, at - now));
+    this.pushState();
+  }
+
+  /** Every client gets the new state projected for its own viewer (engine-draft §7) and the running timers. */
   private pushState(): void {
     const match = this.match;
     if (match === null) return;
@@ -285,7 +330,26 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       const viewer =
         seat === null ? { kind: 'spectator' as const } : { kind: 'seat' as const, seat };
       send(c, { type: 'state', state: project(match.state, viewer) });
+      this.sendTimers(c);
     }
+  }
+
+  private sendTimers(client: Client): void {
+    const match = this.match;
+    const timers = this.timers;
+    if (match === null || timers === null) return;
+    const now = Date.now();
+    send(client, {
+      type: 'timers',
+      seq: match.state.seq,
+      clockMs: Math.floor(timers.clockMs),
+      limitMs: match.state.settings.matchLimitMin * 60_000,
+      deadlines: timers.deadlines().map((d) => ({
+        scope: d.scope,
+        seat: d.seat,
+        msLeft: Math.max(0, Math.floor(d.at - now)),
+      })),
+    });
   }
 
   private start(client: Client, by: number): void {
@@ -303,7 +367,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // The match outlives its sockets (ADR 0006 §5).
     this.autoDispose = false;
     this.match = Match.start(dealStart(this.setup, table.seatOrder, cryptoRng), cryptoRng);
+    this.timers = new RoomTimers(this.setup.settings, Date.now());
+    this.timers.sync(this.match.state, Date.now());
     for (const c of this.clients) this.sync(c);
+    this.afterChange([]);
   }
 
   /** Newest connection of a seat wins: older sockets of the same slot are closed (ADR 0006 §2). */
@@ -351,6 +418,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     });
     const viewer = seat === null ? { kind: 'spectator' as const } : { kind: 'seat' as const, seat };
     send(client, { type: 'state', state: project(this.match.state, viewer) });
+    this.sendTimers(client);
   }
 
   private broadcastLobby(): void {

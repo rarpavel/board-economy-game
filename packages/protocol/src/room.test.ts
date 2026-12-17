@@ -70,3 +70,34 @@ describe('lobby messages', () => {
     ).toBe(true);
   });
 });
+
+describe('room settings and timers (D122, D85)', () => {
+  it('create takes the host settings within D122 bounds', () => {
+    const ok = (o: Record<string, unknown>): boolean =>
+      CreateMatchOptions.safeParse({ protocolVersion: 1, seats: 4, ...o }).success;
+    expect(ok({ limitMin: 15, stepSec: 90, calmPace: true })).toBe(true);
+    expect(ok({ limitMin: 14 })).toBe(false);
+    expect(ok({ limitMin: 91 })).toBe(false);
+    expect(ok({ stepSec: 14 })).toBe(false);
+    expect(ok({ stepSec: 30.5 })).toBe(false);
+  });
+
+  it('timers carry relative integer deadlines', () => {
+    const msg = {
+      type: 'timers',
+      seq: 7,
+      clockMs: 61_000,
+      limitMs: 2_400_000,
+      deadlines: [{ scope: 'turnStep', seat: 1, msLeft: 29_500 }],
+    };
+    expect(ServerMessage.safeParse(msg).success).toBe(true);
+    expect(
+      ServerMessage.safeParse({ ...msg, deadlines: [{ scope: 'trade', seat: 1, msLeft: 1 }] })
+        .success,
+    ).toBe(false);
+    expect(
+      ServerMessage.safeParse({ ...msg, deadlines: [{ scope: 'debt', seat: 1, msLeft: 0.5 }] })
+        .success,
+    ).toBe(false);
+  });
+});
