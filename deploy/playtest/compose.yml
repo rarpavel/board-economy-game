@@ -12,6 +12,8 @@ services:
       DATABASE_URL: postgres://rollisle:${DB_PASSWORD:?}@db:5432/rollisle
       # Signs guest sessions (#69); required with a database.
       BETTER_AUTH_SECRET: ${AUTH_SECRET:?}
+      # Rate limits key on the client IP (#70): Caddy adds it as the last X-Forwarded-For value.
+      CLIENT_IP_HEADER: x-forwarded-for
       SERVER_BUILD: ${IMAGE_TAG}
     networks: [default, db]
     read_only: true

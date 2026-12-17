@@ -66,7 +66,14 @@ import {
 } from './room-bots.ts';
 import { SoloPause, type PauseChange } from './solo-pause.ts';
 import { SeatPresence } from './substitutes.ts';
-import { TokenBucket } from './rate-limit.ts';
+import {
+  CLIENT_IP_HEADER,
+  isLoopback,
+  LIMITS,
+  TokenBucket,
+  type RateLimitStore,
+} from './rate-limit.ts';
+import { tooManyRequests } from './http-guard.ts';
 import { RoomTimers } from './timers.ts';
 import { RoomCodes } from './room-code.ts';
 
@@ -119,6 +126,23 @@ function seatUserOf(client: Client): SeatUser | null {
     (typeof finishedMatches === 'number' || finishedMatches === null)
     ? { userId, finishedMatches, botLevel: BOT_LEVELS.find((l) => l === botLevel) ?? null }
     : null;
+}
+
+/** #70: room creation per user (5 per 10 min); a storage error lets it through (logged). */
+async function createLimit(store: RateLimitStore, userId: string): Promise<void> {
+  let r: Awaited<ReturnType<RateLimitStore['hit']>>;
+  try {
+    r = await store.hit(
+      `create:user:${userId}`,
+      LIMITS.createUser.windowMs,
+      LIMITS.createUser.max,
+      Date.now(),
+    );
+  } catch (e) {
+    console.error('rate limit store failed', (e as Error).message);
+    return;
+  }
+  if (!r.allowed) throw tooManyRequests(r.retryAfterMs);
 }
 
 function parseJoin(options: unknown): JoinRequest {
@@ -205,6 +229,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
    * a seat needs a session, and the seat belongs to that user (D87).
    */
   static auth: GameAuth | null = null;
+  /** #70: shared counters; the room checks room creation per user (the IP limits run in http-guard). */
+  static limits: RateLimitStore | null = null;
 
   /**
    * Runs at matchmaking, before a seat is reserved (spec #69 §5): the session token arrives as the Colyseus auth
@@ -213,6 +239,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static override async onAuth(
     token: string | undefined,
     options: unknown,
+    context?: { readonly headers?: Headers },
   ): Promise<SeatUser | true> {
     const auth = MatchRoom.auth;
     if (auth === null) return true;
@@ -225,6 +252,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         throw new ServerError(503, 'auth unavailable');
       }
       if (user === null) throw new ServerError(401, 'invalid session');
+      const ip = context?.headers?.get(CLIENT_IP_HEADER) ?? 'unknown';
+      if (
+        MatchRoom.limits !== null &&
+        !isLoopback(ip) &&
+        CreateMatchOptions.safeParse(options).success
+      ) {
+        await createLimit(MatchRoom.limits, user.id);
+      }
       // Matches are counted only where they are stored (#63); in memory the count says nothing (D132).
       const counted = MatchRoom.persistence !== null;
       return {

@@ -10,6 +10,7 @@ import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { anonymous, bearer } from 'better-auth/plugins';
+import { CLIENT_IP_HEADER, isLoopback, LIMITS, type RateLimitStore } from '../rate-limit.ts';
 import type { BotLevel } from '@rollisle/bots';
 import type { Db } from '../db/client.ts';
 import { botLevelView } from '../profile.ts';
@@ -52,6 +53,12 @@ export interface AuthOptions {
   readonly baseURL?: string | null;
   /** Per-IP limits on (tests turn them off). Default true. */
   readonly rateLimit?: boolean;
+  /**
+   * #70: shared counters. With them guest sign-ups are limited per trusted client IP (`CLIENT_IP_HEADER`, set by the
+   * game server) to 5 an hour and 20 a day, and Better Auth keys its own limits by that IP. Without them (unit tests)
+   * the #69 behaviour stays: 5 an hour by `x-forwarded-for`, none without it.
+   */
+  readonly limits?: RateLimitStore | null;
 }
 
 /**
@@ -63,7 +70,25 @@ export function trustedOrigins(webOrigin: string | null, env = process.env['NODE
   return env === 'production' ? [] : ['http://localhost:*', 'http://127.0.0.1:*'];
 }
 
+/** D88, #70: guest sign-ups of one client IP, both windows in the shared store; throws 429 past either. */
+async function guestLimit(store: RateLimitStore, ip: string): Promise<void> {
+  const now = Date.now();
+  for (const [key, limit] of [
+    [`guest-h:${ip}`, LIMITS.guestHour],
+    [`guest-d:${ip}`, LIMITS.guestDay],
+  ] as const) {
+    let allowed = true;
+    try {
+      allowed = (await store.hit(key, limit.windowMs, limit.max, now)).allowed;
+    } catch (e) {
+      console.error('rate limit store failed', (e as Error).message);
+    }
+    if (!allowed) throw new APIError('TOO_MANY_REQUESTS');
+  }
+}
+
 export function createAuth(options: AuthOptions) {
+  const limits = options.rateLimit === false ? null : (options.limits ?? null);
   const database =
     options.db === null
       ? memoryAdapter({ users: [], sessions: [], accounts: [], verifications: [] })
@@ -100,20 +125,30 @@ export function createAuth(options: AuthOptions) {
     },
     account: { modelName: 'accounts' },
     verification: { modelName: 'verifications' },
+    ...(limits === null
+      ? {}
+      : { advanced: { ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } } }),
     rateLimit: {
       enabled: options.rateLimit ?? true,
-      customRules: {
-        // Keyed by the address the proxy forwards (Caddy, Fly). Without one every guest would share a single
-        // bucket, so the limit waits for #70's trusted client IP instead.
-        '/sign-in/anonymous': (request) =>
-          request.headers.get('x-forwarded-for') === null
-            ? false
-            : { window: 60 * 60, max: GUEST_SIGNUPS_PER_HOUR },
-      },
+      customRules:
+        limits !== null
+          ? { '/sign-in/anonymous': false }
+          : {
+              // Keyed by the address the proxy forwards (Caddy, Fly). Without one every guest would share a single
+              // bucket, so the limit waits for #70's trusted client IP instead.
+              '/sign-in/anonymous': (request) =>
+                request.headers.get('x-forwarded-for') === null
+                  ? false
+                  : { window: 60 * 60, max: GUEST_SIGNUPS_PER_HOUR },
+            },
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         if (!OPEN_AUTH_PATHS.has(ctx.path)) throw new APIError('NOT_FOUND');
+        const ip = ctx.headers?.get(CLIENT_IP_HEADER) ?? 'unknown';
+        if (limits !== null && ctx.path === '/sign-in/anonymous' && !isLoopback(ip)) {
+          await guestLimit(limits, ip);
+        }
       }),
     },
     databaseHooks: {

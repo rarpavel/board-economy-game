@@ -22,6 +22,8 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
   codeInvalid: 'ui.room.codeInvalid',
   roomFull: 'ui.room.full',
   versionMismatch: 'ui.hub.noConnection',
+  // #70: no own copy yet; the code stays in the field to retry later.
+  rateLimited: 'ui.reject.serverError',
   network: 'ui.hub.noConnection',
 };
 

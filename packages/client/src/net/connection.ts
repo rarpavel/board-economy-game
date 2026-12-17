@@ -55,6 +55,8 @@ export type RoomEnd =
   | 'roomFull'
   | 'roomGone'
   | 'versionMismatch'
+  /** #70: too many attempts from this address for now (HTTP 429). */
+  | 'rateLimited'
   | 'network';
 
 export function serverEndpoint(env: string | undefined, location: Location): string {
@@ -69,6 +71,8 @@ export function joinFailure(e: unknown): RoomEnd {
   switch (code) {
     case 426:
       return 'versionMismatch';
+    case 429:
+      return 'rateLimited';
     case 403:
       // «room is full» and «unknown seat token» are both 403; a rejoin with a bad token reads as a gone room.
       return String((e as { message?: unknown }).message).includes('full')

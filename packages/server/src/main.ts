@@ -11,6 +11,8 @@ import { startGuestCleanup } from './auth/guest-cleanup.ts';
 import { connect } from './db/client.ts';
 import { migrateDb } from './db/migrate.ts';
 import { PgMatchStore } from './db/pg-store.ts';
+import { PgRateLimitStore, RATE_LIMIT_KEEP_MS } from './db/rate-limit-store.ts';
+import { ipPolicy, MemoryRateLimitStore, type RateLimitStore } from './rate-limit.ts';
 import { MatchRoom } from './match-room.ts';
 import { StorageHealth } from './persistence.ts';
 import { restoreMatches, shutdown, startLeaseRenewal } from './recovery.ts';
@@ -46,9 +48,27 @@ if (secret === null) {
 }
 const db: ReturnType<typeof connect> | null = hasDatabase ? connect(databaseUrl) : null;
 const webOrigin = env('WEB_ORIGIN');
-const auth = createAuth({ secret, db: db?.db ?? null, webOrigin, baseURL: env('BETTER_AUTH_URL') });
+// #70: limits shared through the database; one process without it keeps them in memory.
+const limits: RateLimitStore =
+  db !== null ? new PgRateLimitStore(db.db) : new MemoryRateLimitStore();
+const prune = (): void => {
+  const now = Date.now();
+  if (limits instanceof MemoryRateLimitStore) limits.prune(now, RATE_LIMIT_KEEP_MS);
+  else if (limits instanceof PgRateLimitStore)
+    limits
+      .prune(now)
+      .catch((e: unknown) => console.error('rate limit prune failed', (e as Error).message));
+};
+setInterval(prune, 60 * 60_000).unref();
+const auth = createAuth({
+  secret,
+  db: db?.db ?? null,
+  webOrigin,
+  baseURL: env('BETTER_AUTH_URL'),
+  limits,
+});
 MatchRoom.auth = auth;
-const server = createGameServer({ auth, webOrigin });
+const server = createGameServer({ auth, webOrigin, ipPolicy: ipPolicy(process.env), limits });
 let stopLeases: (() => void) | undefined;
 // Installed before the restore, so a signal during boot still hands over what was claimed.
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
