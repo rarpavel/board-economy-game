@@ -196,10 +196,18 @@ describe('substitute in the room (#67)', () => {
     const { a, b, seatA, seatB, matchId } = await startTwoHumans();
     const room = internals(matchId);
     shift(matchId, 11_000); // roles by the timer
-    const turn = await until(
-      () => (room.match?.state.status === 'playing' ? room.match.state.turn : undefined),
-      'first turn',
-    );
+    // The first human turn (a bot seat may move first: its 2 s pass with the shifted clock).
+    let turn: MatchState['turn'] = null;
+    for (let k = 0; k < 50; k++) {
+      const t = room.match?.state.status === 'playing' ? room.match.state.turn : null;
+      if (t !== null && t !== undefined && (t.seat === seatA || t.seat === seatB)) {
+        turn = t;
+        break;
+      }
+      shift(matchId, 3_000);
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    if (turn === null) throw new Error('no human turn');
     const dropper = turn?.seat === seatA ? a : b;
     const seat = turn?.seat === seatA ? seatA : seatB;
     const zapas = (): number | undefined => {
