@@ -6,7 +6,7 @@
 import { gsap } from 'gsap';
 import { useEffect, useState } from 'react';
 import { KEEP, sleepMotion } from './clock.ts';
-import { COUNT_UP_MS, type MotionMode } from './timing.ts';
+import { COUNT_UP_MS, TIMING, type MotionMode } from './timing.ts';
 
 /** `rows[r][c]`: component c of row r. */
 export type Table = readonly (readonly number[])[];
@@ -28,7 +28,8 @@ export function countUp(
     final();
     return () => undefined;
   }
-  const step = COUNT_UP_MS / 1000;
+  // «Швидкі»: counters shrink with the pause factor k (motion-engine-requirements item 7).
+  const step = (COUNT_UP_MS * TIMING[mode].k) / 1000;
   const tl = gsap.timeline({ data: KEEP, onUpdate: emit, onComplete: final });
   for (let c = 0; c < columns; c++) {
     rows.forEach((row, r) => {

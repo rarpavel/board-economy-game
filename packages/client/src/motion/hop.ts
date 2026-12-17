@@ -5,7 +5,15 @@
  */
 import { gsap } from 'gsap';
 import { sleepMotion } from './clock.ts';
-import { HOP_LIFT, HOP_LIFT_LAST, HOP_RISE, LANDING_MS } from './timing.ts';
+import {
+  FAST_CELLS_PER_HOP,
+  FAST_GROUP_FROM,
+  type MotionMode,
+  HOP_LIFT,
+  HOP_LIFT_LAST,
+  HOP_RISE,
+  LANDING_MS,
+} from './timing.ts';
 
 export interface Point {
   readonly x: number;
@@ -49,15 +57,34 @@ export function dropMotionOf(target: object): void {
   gsap.killTweensOf(target);
 }
 
+/** Number of visible hops for a move of `cells` (motion-engine-requirements item 2: «Швидкі» group from 8 cells). */
+export function visibleHops(cells: number, mode: MotionMode): number {
+  if (mode !== 'fast' || cells < FAST_GROUP_FROM) return cells;
+  return Math.ceil(cells / FAST_CELLS_PER_HOP);
+}
+
+/** 0 → 1 → 0 over one hop: up fast until HOP_RISE, then down onto the cell. */
+function arc(f: number): number {
+  if (f <= HOP_RISE) {
+    const u = 1 - f / HOP_RISE;
+    return 1 - u * u;
+  }
+  const u = (f - HOP_RISE) / (1 - HOP_RISE);
+  return 1 - u * u;
+}
+
 /**
- * Hops `target` through `points` (the start spot first, the landing spot last) in `durationMs`, then squashes it on
- * landing when `landing` is set. A zero duration or a path without legs puts it on the landing spot at once.
+ * Hops `target` through `points` (the start spot first, the landing spot last) in `durationMs` as `hops` visible hops
+ * (one per cell by default; fewer groups cells, each hop then slides over its cells along the path, never the chord),
+ * then squashes it on landing when `landing` is set. A zero duration or a path without legs puts it on the landing
+ * spot at once.
  */
 export function hopAlong(
   target: Movable,
   points: readonly Point[],
   durationMs: number,
   landing: boolean,
+  hops: number = points.length - 1,
 ): Playing {
   stopMotionOf(target);
   const end = points.at(-1);
@@ -68,32 +95,39 @@ export function hopAlong(
     target.y = end.y;
     return DONE;
   }
-  const first = points[0] as Point;
-  target.x = first.x;
-  target.y = first.y;
-  const leg = durationMs / 1000 / legs;
-  const rise = leg * HOP_RISE;
-  const fall = leg - rise;
+  const count = Math.max(1, Math.min(legs, Math.round(hops)));
+  const at = (u: number): Point => {
+    const k = Math.min(legs, Math.max(0, u * legs));
+    const i = Math.min(legs - 1, Math.floor(k));
+    const a = points[i] as Point;
+    const b = points[i + 1] as Point;
+    const f = k - i;
+    return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+  };
+  const progress = { u: 0 };
+  const draw = (): void => {
+    const h = Math.min(count - 1, Math.floor(progress.u * count));
+    const f = progress.u >= 1 ? 1 : progress.u * count - h;
+    const lift = (h === count - 1 ? HOP_LIFT_LAST : HOP_LIFT) * arc(f);
+    const p = at(progress.u);
+    target.x = p.x;
+    target.y = p.y - lift;
+    const s = lift / HOP_LIFT_LAST;
+    target.scale.x = 1 + (STRETCH.x - 1) * s;
+    target.scale.y = 1 + (STRETCH.y - 1) * s;
+  };
+  draw();
+  const sec = durationMs / 1000;
   const tl = gsap.timeline();
-  for (let s = 0; s < legs; s++) {
-    const a = points[s] as Point;
-    const b = points[s + 1] as Point;
-    const at = s * leg;
-    const lift = s === legs - 1 ? HOP_LIFT_LAST : HOP_LIFT;
-    tl.to(target, { x: b.x, duration: leg, ease: 'none' }, at)
-      .to(target, { y: Math.min(a.y, b.y) - lift, duration: rise, ease: 'power2.out' }, at)
-      .to(target, { y: b.y, duration: fall, ease: 'power2.in' }, at + rise)
-      .to(target.scale, { ...STRETCH, duration: rise, ease: 'power2.out' }, at)
-      .to(target.scale, { x: 1, y: 1, duration: fall, ease: 'power2.in' }, at + rise);
-  }
-  // A new timeline wakes GSAP's own frame loop; the board ticker drives it instead (clock.ts).
-  sleepMotion();
+  tl.to(progress, { u: 1, duration: sec, ease: 'none', onUpdate: draw }, 0);
   if (landing) {
     const step = LANDING_MS / 1000 / LANDING.length;
     LANDING.forEach((k, i) =>
-      tl.to(target.scale, { ...k, duration: step, ease: 'back.out(1.6)' }, legs * leg + i * step),
+      tl.to(target.scale, { ...k, duration: step, ease: 'back.out(1.6)' }, sec + i * step),
     );
   }
+  // A new timeline wakes GSAP's own frame loop; the board ticker drives it instead (clock.ts).
+  sleepMotion();
   return {
     finish: () => {
       tl.progress(1);
@@ -101,6 +135,30 @@ export function hopAlong(
     },
     get active() {
       return tl.isActive() || tl.progress() < 1;
+    },
+  };
+}
+
+/**
+ * «Менше руху» (motion-engine-requirements item 3): the token is already on its arrival spot, where the camera is, and
+ * fades in over `durationMs` instead of hopping. A zero duration shows it at once.
+ */
+export function fadeIn(target: { alpha: number }, durationMs: number): Playing {
+  gsap.killTweensOf(target, 'alpha');
+  if (durationMs <= 0) {
+    target.alpha = 1;
+    return DONE;
+  }
+  target.alpha = 0;
+  const tw = gsap.to(target, { alpha: 1, duration: durationMs / 1000, ease: 'none' });
+  sleepMotion();
+  return {
+    finish: () => {
+      tw.progress(1);
+      tw.kill();
+    },
+    get active() {
+      return tw.isActive() || tw.progress() < 1;
     },
   };
 }

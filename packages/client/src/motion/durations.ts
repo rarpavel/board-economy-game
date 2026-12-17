@@ -4,7 +4,7 @@
  * and no hops; «Без анімацій» = the final state at once.
  */
 import type { GameEvent } from '../events/eventQueue.ts';
-import { TIMING, hopTotal, type MotionMode } from './timing.ts';
+import { FADE_MS, TIMING, hopTotal, type MotionMode } from './timing.ts';
 
 export function durationMs(e: GameEvent, mode: MotionMode): number {
   const t = TIMING[mode];
@@ -12,7 +12,8 @@ export function durationMs(e: GameEvent, mode: MotionMode): number {
     case 'DICE_ROLLED':
       return t.dice;
     case 'MOVED':
-      return hopTotal(e.payload.steps, mode);
+      // «Менше руху»: no hops, the token fades in on its arrival cell (motion-engine-requirements item 3).
+      return mode === 'reduced' ? FADE_MS : hopTotal(e.payload.steps, mode);
     case 'PROPERTY_BOUGHT':
       return t.buy;
     case 'UPGRADE_BUILT':

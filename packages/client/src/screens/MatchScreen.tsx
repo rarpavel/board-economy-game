@@ -110,8 +110,8 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
         view.hideDice();
       }
       const cue = cameraCue(e, seatRef.current);
-      if (cue?.kind === 'focus') view.focusToken(playerOfSeat(cue.seat));
-      else if (cue?.kind === 'follow') view.followToken(playerOfSeat(cue.seat));
+      if (cue?.kind === 'focus') view.focusToken(playerOfSeat(cue.seat), cue.zoom);
+      else if (cue?.kind === 'follow') view.followToken(playerOfSeat(cue.seat), cue.zoom);
       else if (cue?.kind === 'overview') view.overview();
       if (e.type === 'DICE_ROLLED') {
         const [a, b] = e.payload.dice;
@@ -125,7 +125,7 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
       } else if (e.type === 'MOVED') {
         const player = playerOfSeat(e.payload.seat);
         positions.current.set(player, e.payload.to);
-        view.hop(player, e.payload.from, e.payload.to, durationMs);
+        view.hop(player, e.payload.from, e.payload.to, durationMs, true, q.currentMode);
       } else if (e.type === 'JAILED') {
         positions.current.set(playerOfSeat(e.payload.seat), jailCell(config));
         view.placeTokens(positions.current);
