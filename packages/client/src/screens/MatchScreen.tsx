@@ -79,6 +79,11 @@ export function MatchScreen({ session, feed, send }: MatchScreenProps) {
     };
   }, [view, config, feed]);
 
+  // A welcome comes with a full state (join, rejoin, server restore): queued events of before are stale.
+  useEffect(() => {
+    queue.current?.reset();
+  }, [session.welcome]);
+
   useEffect(() => {
     if (view === null || state === null) return;
     view.render(state);
