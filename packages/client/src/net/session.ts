@@ -15,6 +15,8 @@ export interface RoomSession {
   readonly state: Msg<'state'>['state'] | null;
   readonly timers: Msg<'timers'> | null;
   readonly lastRejection: Msg<'rejected'> | null;
+  /** The newest room notice (texts-v1 §4.12 toasts, issue 174). */
+  readonly lastNotice: Msg<'notice'> | null;
 }
 
 export function emptySession(matchId: string): RoomSession {
@@ -26,6 +28,7 @@ export function emptySession(matchId: string): RoomSession {
     state: null,
     timers: null,
     lastRejection: null,
+    lastNotice: null,
   };
 }
 
@@ -45,11 +48,12 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       return s.timers !== null && msg.seq < s.timers.seq ? s : { ...s, timers: msg };
     case 'rejected':
       return { ...s, lastRejection: msg };
+    case 'notice':
+      // §4.12 toasts (issue 174).
+      return { ...s, lastNotice: msg };
     case 'events':
     case 'accepted':
-    case 'notice':
-      // Events feed the animation queue (#50); acceptance matters to the action sender (#51+); notices become
-      // §4.12 toasts (issue 174).
+      // Events feed the animation queue (#50); acceptance matters to the action sender (#51+).
       return s;
   }
 }
