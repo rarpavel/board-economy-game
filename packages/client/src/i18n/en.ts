@@ -200,6 +200,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.auction.cash': 'Cash {amount}',
   'ui.card.round': 'round {n}',
   'ui.card.choose': 'choose',
+  'ui.trade.incoming': '{nick} offers a trade',
+  'ui.trade.sent': 'Sent to {nick}',
   'ui.dice.sum': '{a} + {b} = {sum}',
   'ui.dice.double': '{a} + {b} = {sum} · Double!',
   'ui.turn.roll': 'Roll',

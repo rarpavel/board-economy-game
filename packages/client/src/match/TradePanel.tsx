@@ -6,11 +6,14 @@
  */
 import { useEffect, useState } from 'react';
 import type { ClientIntent } from '@rollisle/protocol';
+import type { SkinManifest } from '@rollisle/skins';
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount, type Locale } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { RoomSession } from '../net/session.ts';
 import { bpPercent } from './roleText.ts';
+import { skinCellName } from './buyCard.ts';
+import { cellName } from './CardPanel.tsx';
 import {
   EMPTY_BUNDLE,
   acceptWait,
@@ -30,6 +33,8 @@ import {
 export interface TradePanelProps {
   readonly session: RoomSession;
   readonly send: (action: ClientIntent) => void;
+  /** Skin pack for cell names (#84); null until it loads. */
+  readonly skin?: SkinManifest | null;
 }
 
 interface Editing {
@@ -38,8 +43,8 @@ interface Editing {
   readonly counter: Offer | null;
 }
 
-export function TradePanel({ session, send }: TradePanelProps) {
-  const { t } = useI18n();
+export function TradePanel({ session, send, skin = null }: TradePanelProps) {
+  const { t, locale } = useI18n();
   const state = session.state;
   const config = session.welcome?.config ?? null;
   const me = (session.welcome?.seat ?? null) as Seat | null;
@@ -59,6 +64,7 @@ export function TradePanel({ session, send }: TradePanelProps) {
     setSentAt(state.seq);
     send(action);
   };
+  const name: CellNamer = (cell) => skinCellName(skin, cell, locale) ?? cellName(t, cell);
   const offers = Object.values(state.trades);
   const outgoing = offers.filter((o) => o.from === me);
   const incoming = offers.filter((o) => o.to === me);
@@ -78,6 +84,7 @@ export function TradePanel({ session, send }: TradePanelProps) {
           config={config}
           busy={busy}
           confirming={confirm === o.id}
+          name={name}
           onAccept={() => {
             if (groupChanges(state, config, o).length > 0 && confirm !== o.id) {
               setConfirm(o.id);
@@ -96,8 +103,9 @@ export function TradePanel({ session, send }: TradePanelProps) {
         />
       ))}
       {outgoing.map((o) => (
-        <div key={o.id} className="trade-card" data-testid="trade-outgoing">
-          <OfferTerms offer={o} viewer={me} state={state} config={config} />
+        <div key={o.id} className="rl-card trade-card" data-testid="trade-outgoing">
+          <h3>{t('ui.trade.sent', { nick: String(playerOfSeat(o.to)) })}</h3>
+          <OfferTerms offer={o} viewer={me} state={state} config={config} name={name} />
           <p className="status">
             {t('ui.trade.waiting')} ·{' '}
             <button
@@ -135,6 +143,7 @@ export function TradePanel({ session, send }: TradePanelProps) {
           config={config}
           busy={busy}
           recipients={editing.counter === null ? others.map((s) => s.seat) : [editing.draft.to]}
+          name={name}
           onChange={(draft) => setEditing({ ...editing, draft })}
           onClose={() => setEditing(null)}
           onSend={() => {
@@ -160,13 +169,16 @@ export function TradePanel({ session, send }: TradePanelProps) {
   );
 }
 
-function holdingLabel(config: Config, locale: Locale, cell: number): string {
-  return `${cell} · ${formatAmount(locale, nominalOf(config, cell) ?? 0)}`;
+/** Name of a cell: the skin's, or its number before the pack loads. */
+type CellNamer = (cell: number) => string;
+
+function holdingLabel(config: Config, locale: Locale, name: CellNamer, cell: number): string {
+  return `${name(cell)} · ${formatAmount(locale, nominalOf(config, cell) ?? 0)}`;
 }
 
-function BundleText({ b, config }: { b: Bundle; config: Config }) {
+function BundleText({ b, config, name }: { b: Bundle; config: Config; name: CellNamer }) {
   const { locale } = useI18n();
-  const parts = [...b.cells.map((c) => holdingLabel(config, locale, c))];
+  const parts = [...b.cells.map((c) => holdingLabel(config, locale, name, c))];
   if (b.cash > 0) parts.push(formatAmount(locale, b.cash));
   return <span>{parts.join(' + ')}</span>;
 }
@@ -176,11 +188,13 @@ function OfferTerms({
   viewer,
   state,
   config,
+  name,
 }: {
   offer: Offer;
   viewer: Seat;
   state: State;
   config: Config;
+  name: CellNamer;
 }) {
   const { t, locale } = useI18n();
   // Terms are written from the sender's side; the receiver reads them mirrored.
@@ -190,12 +204,20 @@ function OfferTerms({
   const tv = bundleValue(state, config, get);
   return (
     <div className="trade-terms">
-      <p>
-        <strong>{t('ui.trade.give')}</strong> <BundleText b={give} config={config} />
-      </p>
-      <p>
-        <strong>{t('ui.trade.get')}</strong> <BundleText b={get} config={config} />
-      </p>
+      <dl className="trade-columns">
+        <div>
+          <dt>{t('ui.trade.give')}</dt>
+          <dd>
+            <BundleText b={give} config={config} name={name} />
+          </dd>
+        </div>
+        <div>
+          <dt>{t('ui.trade.get')}</dt>
+          <dd>
+            <BundleText b={get} config={config} name={name} />
+          </dd>
+        </div>
+      </dl>
       <p className="hint">
         {t('ui.trade.values', {
           give: formatAmount(locale, gv),
@@ -216,6 +238,7 @@ interface IncomingProps {
   readonly onAccept: () => void;
   readonly onReject: () => void;
   readonly onCounter: () => void;
+  readonly name: CellNamer;
 }
 
 function Incoming({
@@ -227,6 +250,7 @@ function Incoming({
   onAccept,
   onReject,
   onCounter,
+  name,
 }: IncomingProps) {
   const { t } = useI18n();
   const wait = acceptWait(state, offer);
@@ -234,9 +258,17 @@ function Incoming({
   const blocked = wait !== null || check.problems.length > 0;
   const groups = groupChanges(state, config, offer);
   return (
-    <div className="trade-card" data-testid="trade-incoming" role="group">
+    <div
+      className="rl-card trade-card incoming"
+      data-testid="trade-incoming"
+      role="group"
+      aria-labelledby={`trade-${offer.id}`}
+    >
+      <h3 id={`trade-${offer.id}`}>
+        {t('ui.trade.incoming', { nick: String(playerOfSeat(offer.from)) })}
+      </h3>
       {offer.version > 1 && <p className="hint">{t('ui.trade.changed')}</p>}
-      <OfferTerms offer={offer} viewer={offer.to} state={state} config={config} />
+      <OfferTerms offer={offer} viewer={offer.to} state={state} config={config} name={name} />
       {groups.map((s) => (
         <p key={s} className="hint">
           {t('ui.trade.groupWarn', { nick: String(playerOfSeat(s)) })}
@@ -277,6 +309,7 @@ interface DraftProps {
   readonly onChange: (draft: Draft) => void;
   readonly onClose: () => void;
   readonly onSend: () => void;
+  readonly name: CellNamer;
 }
 
 function DraftCard({
@@ -288,6 +321,7 @@ function DraftCard({
   onChange,
   onClose,
   onSend,
+  name,
 }: DraftProps) {
   const { t, locale } = useI18n();
   const { draft } = editing;
@@ -323,7 +357,7 @@ function DraftCard({
                   set({ ...b, cells: picked ? [] : [c] });
                 }}
               >
-                {holdingLabel(config, locale, c)}
+                {holdingLabel(config, locale, name, c)}
               </button>
             );
           })}
@@ -358,7 +392,7 @@ function DraftCard({
   const blocked = check.problems.length > 0;
 
   return (
-    <div className="trade-card trade-draft" data-testid="trade-draft">
+    <div className="rl-card trade-card trade-draft" data-testid="trade-draft">
       {recipients.length > 1 && (
         <div className="trade-to" role="radiogroup">
           {recipients.map((s) => (
