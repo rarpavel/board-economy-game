@@ -17,7 +17,11 @@ export function BoardCanvas({ onReady }: { onReady?: (app: Application) => void 
   useEffect(() => {
     let app: Application | null = null;
     let cancelled = false;
-    void createBoardApp({ width: WIDTH, height: HEIGHT, background: colorNumber('surface-2') }).then(
+    void createBoardApp({
+      width: WIDTH,
+      height: HEIGHT,
+      background: colorNumber('surface-2'),
+    }).then(
       (created) => {
         if (cancelled) {
           created.destroy(true);
