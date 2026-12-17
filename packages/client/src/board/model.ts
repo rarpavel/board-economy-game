@@ -51,15 +51,14 @@ export function boardModel(state: State, config: Config): CellView[] {
   });
 }
 
-/** Tokens that moved since the previous state: the client animates these, the server never waits (Z23). */
-export function moves(
-  prev: State | null,
-  next: State,
-): { readonly player: number; readonly from: number; readonly to: number }[] {
-  if (prev === null) return [];
-  return next.seats.flatMap((s) => {
-    const before = prev.seats.find((p) => p.seat === s.seat);
-    if (before === undefined || before.position === s.position || s.status !== 'active') return [];
-    return [{ player: playerOfSeat(s.seat), from: before.position, to: s.position }];
-  });
+/** Token cells of active players, by player number: what the board shows when the queue is idle. */
+export function tokenPositions(state: State): Map<number, number> {
+  return new Map(
+    state.seats.filter((s) => s.status === 'active').map((s) => [playerOfSeat(s.seat), s.position]),
+  );
+}
+
+/** Cell of «Затримка» (the token goes there directly on JAILED). */
+export function jailCell(config: Config): number {
+  return config.board.findIndex((c) => c.kind === 'jail');
 }

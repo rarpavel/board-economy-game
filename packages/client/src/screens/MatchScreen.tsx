@@ -1,19 +1,32 @@
 /**
- * Grey match screen: the PixiJS board and the player panel. The board shows the newest server state at once and
- * animates moved tokens on top (#49); game flows come in #51–#56.
+ * Grey match screen: the PixiJS board and the player panel. Public marks (owners, levels, mortgages) and the panel
+ * follow the server state at once; tokens follow the event queue (#50), which plays domain events within a time
+ * budget and never holds the server or the buttons back (Z23).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Application } from 'pixi.js';
+import type { WireEvent } from '@rollisle/protocol';
 import { BoardCanvas } from '../board/BoardCanvas.tsx';
 import { BoardView } from '../board/boardView.ts';
-import { moves, type State } from '../board/model.ts';
+import { jailCell, playerOfSeat, tokenPositions, type State } from '../board/model.ts';
+import { EventQueue, type PlayedEvent } from '../events/eventQueue.ts';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
 import type { RoomSession } from '../net/session.ts';
 
-export function MatchScreen({ session }: { session: RoomSession }) {
+/** Feed of `events` messages from the room connection. */
+export type EventFeed = (
+  listener: (seq: number, events: readonly WireEvent[]) => void,
+) => () => void;
+
+export function MatchScreen({ session, feed }: { session: RoomSession; feed: EventFeed }) {
   const [view, setView] = useState<BoardView | null>(null);
-  const shown = useRef<State | null>(null);
   const config = session.welcome?.config ?? null;
+  const state = session.state;
+  /** Latest server state, read by queue callbacks. */
+  const latest = useRef<State | null>(state);
+  latest.current = state;
+  /** Where the board shows each token while the queue plays. */
+  const positions = useRef(new Map<number, number>());
 
   const onReady = useCallback(
     (app: Application) => {
@@ -23,13 +36,50 @@ export function MatchScreen({ session }: { session: RoomSession }) {
   );
   useEffect(() => () => view?.destroy(), [view]);
 
-  const state = session.state;
+  const queue = useRef<EventQueue | null>(null);
+  useEffect(() => {
+    if (view === null || config === null) return;
+    const settle = (): void => {
+      const s = latest.current;
+      if (s === null) return;
+      positions.current = tokenPositions(s);
+      view.placeTokens(positions.current);
+    };
+    const play = ({ event: e, durationMs }: PlayedEvent): void => {
+      if (e.type === 'MOVED') {
+        const player = playerOfSeat(e.payload.seat);
+        positions.current.set(player, e.payload.to);
+        view.hop(player, e.payload.from, e.payload.to, durationMs);
+      } else if (e.type === 'JAILED') {
+        positions.current.set(playerOfSeat(e.payload.seat), jailCell(config));
+        view.placeTokens(positions.current);
+      }
+    };
+    const q = new EventQueue({ onPlay: play, onJump: settle, onIdle: settle });
+    queue.current = q;
+    settle();
+    const unsubscribe = feed((seq, events) => q.push(seq, events));
+    let frame = 0;
+    const loop = (now: number): void => {
+      q.update(now);
+      frame = requestAnimationFrame(loop);
+    };
+    frame = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(frame);
+      unsubscribe();
+      queue.current = null;
+    };
+  }, [view, config, feed]);
+
   useEffect(() => {
     if (view === null || state === null) return;
-    const prev = shown.current;
     view.render(state);
-    for (const m of moves(prev, state)) view.hop(m.player, m.from, m.to);
-    shown.current = state;
+    // With nothing queued (join, rejoin, a state without events) tokens follow the state directly.
+    if (queue.current === null || queue.current.isIdle) {
+      positions.current = tokenPositions(state);
+      view.placeTokens(positions.current);
+    }
   }, [view, state]);
 
   return (

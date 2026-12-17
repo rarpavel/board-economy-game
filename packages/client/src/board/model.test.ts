@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { flagShape, flagSvgPath } from './flags.ts';
-import { boardModel, cellColorToken, moves, type Config, type State } from './model.ts';
+import {
+  boardModel,
+  cellColorToken,
+  jailCell,
+  tokenPositions,
+  type Config,
+  type State,
+} from './model.ts';
 
 const seat = (s: number, position: number, status = 'active') => ({ seat: s, position, status });
 
@@ -46,11 +53,17 @@ describe('board model (public state only)', () => {
     expect(cells[1]?.colorToken).toBe('group-a');
   });
 
-  it('lists tokens that moved', () => {
-    const { state } = fixture();
-    const next = { ...state, seats: [seat(0, 9), seat(1, 1), seat(2, 7, 'bankrupt')] } as State;
-    expect(moves(null, next)).toEqual([]);
-    expect(moves(state, next)).toEqual([{ player: 1, from: 1, to: 9 }]);
+  it('token positions of active players; the jail cell', () => {
+    const { state, config } = fixture();
+    expect([...tokenPositions(state)]).toEqual([
+      [1, 1],
+      [2, 1],
+    ]);
+    expect(jailCell(config)).toBe(-1);
+    const withJail = {
+      board: [...config.board.slice(0, 8), { kind: 'jail' }, ...config.board.slice(9)],
+    } as unknown as Config;
+    expect(jailCell(withJail)).toBe(8);
   });
 
   it('cell colors come from group and infra tokens', () => {
