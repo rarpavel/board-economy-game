@@ -70,16 +70,16 @@ interface Waiting {
 
 export class RoomBots {
   private readonly table: Table;
+  private readonly bots: ReadonlyMap<SeatId, Bot>;
+  private readonly delayMs: number;
   /** When each waiting bot decision becomes due, by decision key. */
   private readyAt = new Map<string, number>();
   /** Per bot seat: the same decision of one turn answered this many times in a row. */
   private readonly repeats = new Map<SeatId, { key: string; count: number }>();
 
-  constructor(
-    private readonly bots: ReadonlyMap<SeatId, Bot>,
-    humans: readonly SeatId[],
-    private readonly delayMs: number,
-  ) {
+  constructor(bots: ReadonlyMap<SeatId, Bot>, humans: readonly SeatId[], delayMs: number) {
+    this.bots = bots;
+    this.delayMs = delayMs;
     // No accounts yet, so nobody is known as a newcomer (К6 needs the match history).
     this.table = { humans, newcomers: [] };
   }
