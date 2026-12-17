@@ -4,7 +4,7 @@
  */
 import { expect, test } from '@playwright/test';
 
-const BLOCKS = ['buttons', 'players', 'cards', 'banners', 'sheet'] as const;
+const BLOCKS = ['buttons', 'players', 'cards', 'buy', 'banners', 'sheet'] as const;
 
 test('UI kit: every variant matches its baseline, every button ≥44×44', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 360, height: 640 } });
