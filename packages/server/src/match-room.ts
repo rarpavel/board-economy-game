@@ -336,6 +336,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private expiry: Delayed | null = null;
   private match: Match | null = null;
 
+  /**
+   * #109: the user holds a seat in this room before or during its match. Their account is not deleted then, or the
+   * start would write a seat for a user that no longer exists. A restored room has its seats in the database already.
+   */
+  holdsSeat(userId: string): boolean {
+    const lobby = this.lobby as Lobby | undefined;
+    return this.phase !== 'finished' && lobby !== undefined && lobby.slotOfUser(userId) !== null;
+  }
+
   /** #74: `rooms_active{phase}`: waiting room, match in play (or paused), or finished and waiting for its results. */
   get phase(): 'waiting' | 'playing' | 'finished' {
     if (this.match === null) return 'waiting';
