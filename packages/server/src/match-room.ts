@@ -48,6 +48,7 @@ import {
   SpectateOptions,
   type HintMessage,
   type RejectionCode,
+  RoomSkinId,
 } from '@rollisle/protocol';
 import { seatUserOfToken, type GameAuth } from './auth/auth.ts';
 import { dealStart, matchSetup, type HostSettings, type MatchSetup } from './deal.ts';
@@ -105,6 +106,8 @@ import { metrics } from './metrics.ts';
 import { reportError } from './observability/sentry.ts';
 import type { RoomAnalytics } from './analytics/room-events.ts';
 import { ROOM_SKIN } from './invites/invites.ts';
+import { catalogueOf, SHOP_ITEMS } from './shop/catalogue.ts';
+import { roomSkins, type RoomSkinCheck, type RoomSkins } from './shop/room-skins.ts';
 
 /** D86: the waiting room lives 30 minutes. */
 export const WAITING_ROOM_TTL_MS = 30 * 60 * 1000;
@@ -126,6 +129,8 @@ const RestoreOptions = z.strictObject({ restore: z.uuid() });
 export interface PendingRematch {
   readonly seats: number;
   readonly settings: HostSettings;
+  /** #117: the host's own board skin, when the rematch host is the same person (never a trial skin). */
+  readonly skin?: string;
   readonly members: readonly {
     readonly userId: string;
     readonly finishedMatches: number | null;
@@ -315,6 +320,8 @@ const StoredSettings = z.object({
   calmPace: z.boolean().optional(),
   learningPace: z.boolean().optional(),
   noTimers: z.boolean().optional(),
+  /** #117, #119: the room's board skin when it is not the default. */
+  skin: RoomSkinId.optional(),
 });
 
 /** #95 decision 1: «Перша гра» = 4 seats (the person and 3 easy bots), 20 min; human timers off is set on the model. */
@@ -389,6 +396,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static leaguePollMs: readonly number[] = LEAGUE_POLL_MS;
   /** #237 decision 7: web checkouts open now; a member who pays holds the host's start up to 2 min. */
   static checkouts: CheckoutRegistry = CHECKOUTS;
+  /** #117 decision 5, #119 decision 6: which skins a host may give the room; without a DB the base skins only. */
+  static skins: RoomSkins = roomSkins(null, catalogueOf(SHOP_ITEMS));
 
   /**
    * Runs at matchmaking, before a seat is reserved (spec #69 §5): the session token arrives as the Colyseus auth
@@ -526,6 +535,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       taken: lobby.list().length,
       seats: lobby.seats,
     };
+  }
+
+  /** #117: the board skin an invite preview shows. */
+  get roomSkin(): string {
+    return this.skin;
   }
 
   /** #99 decision 3 (D148): tells the host's sockets that someone cannot join; nothing about who. */
@@ -666,6 +680,16 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private startedAtMs = 0;
   /** Host settings the match started with: a rematch starts with the same (#93 decision 4). */
   private startSettings: HostSettings = {};
+  /** #117 decision 5, #119: the board skin the host gave the room (`skin.ua` by default). */
+  private skin: string = ROOM_SKIN;
+  /** #119 decision 6 (D208): a skin the host does not own, for one solo match with bots. */
+  private skinTrial = false;
+  /** The host slot that chose the skin; another host, or a second person with a trial skin, takes it back. */
+  private skinHost: number | null = null;
+  /** The person whose own skin the match plays: a rematch keeps it while they host it. */
+  private skinOwner: string | null = null;
+  /** One ownership check at a time per room: a host cannot flood the DB with skin commands. */
+  private skinChecking = false;
   /** #93: the results screen after the end, with the rematch vote; null while the match runs. */
   private rematch: RematchVote | null = null;
   private rematchWake: Delayed | null = null;
@@ -825,6 +849,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       people,
     );
     this.setup = matchSetup(pending.seats, this.settings.host(false, people));
+    if (pending.skin !== undefined) {
+      // The first member hosts the rematch room (slot 0), the same person whose skin it is.
+      this.skin = pending.skin;
+      this.skinHost = 0;
+    }
     for (const m of pending.members) {
       // #111 decision 5: the match starts before anyone joins here, so the seats take the devices they had.
       this.devices.set(m.userId, m.deviceHash ?? null);
@@ -979,6 +1008,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       seatToken: seat.seatToken,
     });
     this.broadcastLobby();
+    // #117: after the lobby, which may have taken a trial skin back.
+    send(client, { type: 'roomSkin', skin: this.skin });
     // #237: the others learn that a newcomer is in a checkout.
     this.payingChanged();
     // #95: «Перша гра» in one tap: the match starts as soon as its only person is in (guarded like the host start).
@@ -1213,6 +1244,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.broadcastLobby();
       return;
     }
+    if (parsed.data.type === 'skin') {
+      void this.onSkin(client, slot, parsed.data.skin, parsed.data.trial);
+      return;
+    }
     if (parsed.data.type === 'kick') {
       const target = parsed.data.slot;
       const refusal = this.lobby.kick(slot, target);
@@ -1233,6 +1268,62 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       reportError('start', e);
       send(client, { type: 'rejected', clientActionId: null, code: 'INTERNAL_ERROR' });
     }
+  }
+
+  /**
+   * #117 decision 5, #119 decision 6: the host gives the room a board skin they own, or with a trial token one they
+   * do not own while they are alone in the room (solo with bots, D208). Never throws.
+   */
+  private async onSkin(
+    client: Client,
+    slot: number,
+    skin: string,
+    trial: string | undefined,
+  ): Promise<void> {
+    const reject = (code: RejectionCode): void =>
+      send(client, { type: 'rejected', clientActionId: null, code });
+    try {
+      if (this.lobby.started) return reject('WRONG_PHASE');
+      if (slot !== this.lobby.host) return reject('NOT_HOST');
+      // «Перша гра» keeps its fixed room; a trial is for a solo room only.
+      if (this.preset || (trial !== undefined && this.lobby.list().length !== 1))
+        return reject('INVALID_MESSAGE');
+      if (this.skinChecking) return reject('RATE_LIMITED');
+      const userId = this.lobby.member(slot)?.userId ?? null;
+      this.skinChecking = true;
+      let check: RoomSkinCheck;
+      try {
+        check = await MatchRoom.skins.check(userId, skin, trial, new Date(MatchRoom.now()));
+      } finally {
+        this.skinChecking = false;
+      }
+      // The room may have moved on while the DB answered.
+      if (this.lobby.started) return reject('WRONG_PHASE');
+      if (slot !== this.lobby.host || this.slotBySession.get(client.sessionId) !== slot)
+        return reject('NOT_HOST');
+      if (check === 'refused' || (check === 'trial' && this.lobby.list().length !== 1))
+        return reject('INVALID_MESSAGE');
+      this.setSkin(skin, check === 'trial', slot);
+    } catch (e) {
+      console.error('room skin failed', (e as Error).message);
+      reportError('room skin', e);
+      reject('INTERNAL_ERROR');
+    }
+  }
+
+  private setSkin(skin: string, trial: boolean, by: number | null): void {
+    this.skinTrial = trial;
+    this.skinHost = skin === ROOM_SKIN ? null : by;
+    if (skin === this.skin) return;
+    this.skin = skin;
+    for (const c of this.clients) send(c, { type: 'roomSkin', skin });
+  }
+
+  /** The skin was the host's: a new host, or a second person in a trial room, gets the default back. */
+  private skinLapse(): void {
+    if (this.skin === ROOM_SKIN || this.lobby.started) return;
+    if (this.lobby.host !== this.skinHost || (this.skinTrial && this.lobby.list().length !== 1))
+      this.setSkin(ROOM_SKIN, false, null);
   }
 
   /**
@@ -2010,6 +2101,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** The match starts on a drawn table (host start, or a rematch room at once). */
   private begin(table: StartedTable): void {
     this.stopPaying();
+    this.skinLapse();
+    const skinHost = this.skinHost === null ? undefined : this.lobby.member(this.skinHost);
+    this.skinOwner = this.skinTrial ? null : (skinHost?.userId ?? null);
     // #68: the effective settings of the waiting room (learning values while a newcomer is in it, D143).
     const host = this.settings.host(this.lobby.hasNewcomer, this.lobby.list().length);
     this.setup = matchSetup(this.lobby.seats, host);
@@ -2083,6 +2177,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
           seats: this.lobby.seats,
           ...host,
           ...(this.preset ? { preset: 'firstGame' } : {}),
+          ...(this.skin === ROOM_SKIN ? {} : { skin: this.skin }),
           // #113 part 2: read by the meta job (S02 «Реванш», S06 «Господар»); the restore ignores them.
           ...(this.isRematch ? { rematch: true } : {}),
           ...(hostSeat >= 0 ? { hostSeat } : {}),
@@ -2129,6 +2224,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.preset = settings.preset === 'firstGame';
     this.maxClients = settings.seats * 2 + MAX_SPECTATORS;
     this.setup = matchSetup(settings.seats, settings);
+    // #117: the board the match was dealt on; who chose it is not stored, so a rematch after a restart gets the default.
+    this.skin = settings.skin ?? ROOM_SKIN;
     this.startSettings = {
       limitMin: settings.limitMin,
       stepSec: settings.stepSec,
@@ -2347,7 +2444,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         newbies: people.filter((x) => newcomer(x.member)).length,
         limit_min: this.setup.settings.matchLimitMin,
         tempo,
-        skin_id: ROOM_SKIN,
+        skin_id: this.skin,
         is_host: slot === this.lobby.host,
         via_invite: this.viaCode.has(slot),
         is_first_match: first,
@@ -2593,9 +2690,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       .filter((g) => !members.some((m) => m.userId === g.userId))
       .slice(0, Math.max(0, this.lobby.seats - members.length));
     const key = randomUUID();
+    const rematchHost = members[0]?.userId ?? null;
     pendingRematches.set(key, {
       seats: this.lobby.seats,
       settings: this.startSettings,
+      ...(this.skinOwner !== null && rematchHost === this.skinOwner ? { skin: this.skin } : {}),
       members: [
         ...members.map(({ userId, finishedMatches, botLevel }) => ({
           userId,
@@ -2824,6 +2923,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       const slot = this.slotBySession.get(client.sessionId);
       if (slot !== undefined) {
         this.sendLobby(client, slot);
+        send(client, { type: 'roomSkin', skin: this.skin });
         const paying = this.payingMessage();
         if (paying !== null && (paying.slots.length > 0 || paying.startInMs !== null))
           send(client, paying);
@@ -2870,9 +2970,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       config: this.setup.config,
     });
     send(client, { type: 'build', serverBuild: MatchRoom.serverBuild });
+    // #117, #119: the board the match is dealt on (spectators too).
+    send(client, { type: 'roomSkin', skin: this.skin });
   }
 
   private broadcastLobby(): void {
+    this.skinLapse();
     for (const c of this.clients) {
       const slot = this.slotBySession.get(c.sessionId);
       if (slot !== undefined) this.sendLobby(c, slot);

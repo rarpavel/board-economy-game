@@ -53,3 +53,12 @@ pnpm --filter @rollisle/client test && pnpm --filter @rollisle/client e2e
 - Item ids are `skin.<pack id>` (`skin.ua`, `skin.island`, both free). Since #112 the shop reads the one cosmetics catalogue in `packages/skins/src/cosmetics.ts`.
 - The trial token is single use: only its SHA-256 is stored, it lasts 10 minutes, `useTrial` spends it.
 - Part 2: the room accepting a non-owned skin only with a trial token (the room has no skin setting yet, #68 / server thread), the client (flag, «Хочу цей скін» toast, showcase badge and results offer, item card), the analytics events `showcase_*` (#100, with consent), and the #121 policy helper replacing `accounts/minor.ts`.
+
+## Implementation notes (room skin, #117 decision 5 + part 2 «the room accepts a non-owned skin only with a trial token»)
+Decisions taken while building (прийнято за дорученням Pasha):
+- Protocol stays 8, additive only: host command `{ type: 'skin', skin, trial? }` and server message `roomSkin { skin }`. `roomSkin` comes after `lobby` on a join, after `welcome`/`build` in a match (spectators and rejoins too) and on every change. A refusal is the usual `rejected`: `NOT_HOST`, `WRONG_PHASE` after the start, `INVALID_MESSAGE` for a skin the host does not own, an unknown skin, a trial with more than one person, or «Перша гра».
+- The room starts on `skin.ua` for everyone. The default by language (`island` for English, #117) waits for the island pack and the «Для твоїх кімнат» preference (#116); until then the host picks in the waiting room.
+- The skin belongs to the host who chose it: a new host gets the default back. A trial skin lasts while the host is alone; a second person takes it back (D208: solo with bots). The token is spent only when the room accepts it.
+- The match stores a non-default skin in `matches.settings.skin`; a restore deals on it. A rematch keeps it only when the same person hosts the rematch, never a trial skin.
+- The check uses the shop's catalogue (with the fake provider also `skin.test`), so a skin bought in the #237 e2e can host a room. Without a DB only base skins are allowed.
+- Invite previews and `game_start.skin_id` show the room's skin.
