@@ -24,11 +24,16 @@ export default defineConfig({
     // UK is the default language (spec §12); the tests read UK labels and UK number format.
     locale: 'uk-UA',
     // #94: the tests start past the first-launch steps; e2e/onboarding.e2e.ts opens a clean context for them.
+    // #96: and with «Підказки» off, so the screens and baselines made before hints stay as they were;
+    // e2e-scripted/hints.e2e.ts turns them on.
     storageState: {
       cookies: [],
       origins: [WEB_PORT, SCRIPTED_WEB_PORT].map((port) => ({
         origin: `http://127.0.0.1:${port}`,
-        localStorage: [{ name: 'rl.onboarded', value: '1' }],
+        localStorage: [
+          { name: 'rl.onboarded', value: '1' },
+          { name: 'rl.hints', value: '0' },
+        ],
       })),
     },
   },

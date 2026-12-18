@@ -920,8 +920,10 @@ dialog::backdrop {
 }
 /* #96 (D61): L01, L02, L09 at the first buy, auction or own debt card, one line inside the card. */
 .card-hint {
-  margin: var(--space-2) 0;
-  padding: var(--space-2) var(--space-3);
+  /* Compact: on a 360×560 screen the buy card must still leave the landing cell above it (Z1). */
+  margin: 0 0 var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  font: var(--text-caption);
   background: var(--honey-soft);
   color: var(--honey-ink);
   border-radius: var(--radius-md);
