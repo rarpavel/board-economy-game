@@ -30,6 +30,7 @@ import {
 import { achievementSteps } from './achievements.ts';
 import { applyAchievementSteps } from './achievements-store.ts';
 import { extractFacts } from './facts.ts';
+import { applyGoals } from './goals-store.ts';
 import { grantLevelRewards } from '../shop/rewards.ts';
 import { levelOf } from './levels.ts';
 import { dayKey } from './time.ts';
@@ -177,6 +178,27 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
       .returning({ seat: matchResults.seat });
     // Written before (a rerun after a crash): its XP is already in user_progress.
     if (inserted.length === 0 || human?.userId == null || r === undefined || r.xp === 0) continue;
+    const me = human.userId;
+    const inPeople = peopleIds.includes(me) && people.length >= 2;
+    const myFriends = friendPairs.flatMap((p) =>
+      p.lo === me ? [p.hi] : p.hi === me ? [p.lo] : [],
+    );
+    // #114: weekly goals from counted matches (M7); a completed goal adds 60 XP with this match's XP.
+    const goals = r.countedProgress
+      ? await applyGoals(
+          tx,
+          me,
+          {
+            facts: f,
+            players: facts.seats.length,
+            people: inPeople,
+            friendInMatch: myFriends.length > 0,
+            rematch: room.rematch === true,
+            invitedFriendFinished: (room.inviters ?? []).includes(f.seat),
+          },
+          m.finishedAt,
+        )
+      : { xp: 0 };
     // The row exists before it is locked: two jobs of a new user on two machines must not both start from 0.
     await tx.insert(userProgress).values({ userId: human.userId }).onConflictDoNothing();
     const [prev] = await tx
@@ -184,7 +206,7 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
       .from(userProgress)
       .where(eq(userProgress.userId, human.userId))
       .for('update');
-    const total = (prev?.xpTotal ?? 0) + r.xp;
+    const total = (prev?.xpTotal ?? 0) + r.xp + goals.xp;
     const next = levelOf(total);
     await tx
       .update(userProgress)
@@ -198,17 +220,15 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
     }
     // #113: achievements from counted matches only (M7, D175), once per match like the XP above.
     if (r.countedProgress) {
-      const me = human.userId;
-      const inPeople = peopleIds.includes(me);
       await applyAchievementSteps(
         tx,
         me,
         achievementSteps({
           facts: f,
           countedWin: r.countedWin,
-          people: inPeople && people.length >= 2,
+          people: inPeople,
           humans: people.length,
-          friends: friendPairs.flatMap((p) => (p.lo === me ? [p.hi] : p.hi === me ? [p.lo] : [])),
+          friends: myFriends,
           newcomerOther: people.some(
             (h) => h.userId !== me && (context.finishedBefore[String(h.seat)] ?? 1) === 0,
           ),

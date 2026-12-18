@@ -25,6 +25,7 @@ import {
   users,
 } from '../db/schema.ts';
 import { levelOf } from '../meta/levels.ts';
+import { dropGoals } from '../meta/goals-store.ts';
 import { reconcileAchievements } from '../meta/achievements-store.ts';
 import { grantLevelRewards } from '../shop/rewards.ts';
 import { deleteUsersIn, type Tx } from './delete.ts';
@@ -193,6 +194,13 @@ export const MERGE_STEPS: readonly MergeStep[] = [
           value = greatest(${userAchievementSets}.value, excluded.value)`);
       await tx.execute(sql`delete from ${userAchievementSets} where key = ${from}`);
       await reconcileAchievements(tx, to.id, new Date());
+    },
+  },
+  {
+    // #114 decision 5 (M16): the account keeps its weekly goals; the guest's goal XP is already in its XP total.
+    name: 'weeklyGoals',
+    run: async (tx, from) => {
+      await dropGoals(tx, [from]);
     },
   },
   {

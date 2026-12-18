@@ -14,6 +14,7 @@ import { z } from 'zod';
 import type { GameAuth } from '../auth/auth.ts';
 import type { Db } from '../db/client.ts';
 import { isDeleting } from '../accounts/deleting.ts';
+import { goalsOf, replaceGoal } from '../meta/goals-store.ts';
 import { isMinor } from '../accounts/minor.ts';
 import { readBody, send } from '../profile.ts';
 import { APPEARANCE_SLOTS } from '@rollisle/skins';
@@ -37,12 +38,15 @@ export const SHOWCASE_OFFER_PATH = '/api/showcase/offer';
 export const PURCHASES_PATH = '/api/purchases';
 export const APPEARANCE_PATH = '/api/profile/appearance';
 export const ACHIEVEMENTS_PATH = '/api/profile/achievements';
+export const GOALS_PATH = '/api/goals';
+export const GOALS_REPLACE_PATH = '/api/goals/replace';
 
 const ItemId = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/);
 const AppearanceBody = z.strictObject({
   slot: z.enum(APPEARANCE_SLOTS),
   itemId: ItemId.nullable(),
 });
+const ReplaceBody = z.strictObject({ slot: z.int().min(0).max(2) });
 const PurchaseBody = z.strictObject({
   itemId: ItemId,
   platform: z.enum(['web', 'ios', 'android', 'steam']),
@@ -131,6 +135,16 @@ export async function handleShop(
       if ('token' in trial) return send(res, 200, trial);
       if (trial.refused === 'unknown') return send(res, 404);
       return send(res, trial.refused === 'limit' ? 429 : 409, { error: trial.refused });
+    }
+    if (path === GOALS_PATH && method === 'GET') {
+      return send(res, 200, await goalsOf(db, me, now));
+    }
+    if (path === GOALS_REPLACE_PATH && method === 'POST') {
+      const body = await json(req, ReplaceBody);
+      if (body === null) return send(res, 400, { error: 'invalid' });
+      const result = await replaceGoal(db, me, body.slot, now);
+      if (result !== 'ok') return send(res, result === 'notGame' ? 400 : 409, { error: result });
+      return send(res, 200, await goalsOf(db, me, now));
     }
     if (path === ACHIEVEMENTS_PATH && method === 'GET') {
       return send(res, 200, { achievements: await achievementsOf(db, me) });

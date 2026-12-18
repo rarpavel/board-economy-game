@@ -41,3 +41,12 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/rollisle_test pnpm --fi
 
 ## Depends on
 #111, #109.
+
+## Implementation notes (part 1: server)
+- Pool and choice: `server/src/meta/goals.ts` (pure). The stream is HMAC-SHA256(`GOALS_KEY`) of user, week, group and block; unset `GOALS_KEY` uses a fixed development key (still deterministic). Selection skips last week's ids, including a replaced one.
+- W13 «Реванш» and W14 «Друг за твоїм кодом» are in the pool but not offered until the room records rematches and invites for the meta job (#113 part 2). Goals already stored keep counting.
+- Storage: `user_weekly_goals` (one row per slot; `keys` for W07; `replaced_from` marks the week's one replacement). Goals are chosen on the player's first read of the week (decision 3). A match moves only goals already chosen, so the hub must `GET /api/goals` on load and again at `resetsAt` (an acceptance criterion for #116); until then a match in an unread week is lost for goals.
+- Meta job: counted seats only (M7). A goal completes once (the update skips done goals), and its 60 XP lands in `user_progress` with the match XP, so a level-up and its rewards come in the same step.
+- API: `GET /api/goals` → `{ week, goals: [{ slot, id, group, target, progress, done }], canReplace, resetsAt }`; `POST /api/goals/replace { slot }` → the same view, 400 for the «Разом» slot, 409 `used`/`done`/`none`.
+- Merge: the guest's goal rows are dropped; delete removes the rows.
+- Later: the `weekly_goal_done` event (#100) and the screens (#116).
