@@ -1,6 +1,7 @@
 /**
  * #117 decision 3 (neutral-skin.md §7, spec §15): no pack text uses the classic board game's names or their literal
- * Ukrainian translations. Houses and hotels are checked on stage names only: «Chocolate House» is a place, not a stage.
+ * Ukrainian translations («Залізниця» stays: spec §15 names it for the ua pack). Houses and hotels are checked on
+ * stage names only: «Chocolate House» is a place, not a stage.
  */
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -26,16 +27,19 @@ const FORBIDDEN: readonly RegExp[] = [
   /boardwalk/i,
   /park place/i,
   /монопол/i,
-  /в['’]язниц/i,
+  /в['’ʼ]язниц/i,
   /тюрм/i,
   /просто в гостях/i,
-  /безкоштовн[аеі] (стоянк|паркуванн)/i,
-  /\bшанс/i,
+  /безкоштовн[аеі] (стоянк|паркуванн|парковк)/i,
+  /(^|[^\p{L}])шанс/iu,
   /громадськ[аої] скарбниц/i,
   /скарбниц[яі] громади/i,
   /прибутковий податок/i,
+  /податок на прибуток/i,
   /податок на розкіш/i,
   /електрокомпані/i,
+  /електричн[аі] компані/i,
+  /водогін/i,
   /водоканал/i,
 ];
 /** The corner «Go» as a name: the whole text, upper case, or «pass Go» (title-case «Time to Go Home» is ordinary). */
@@ -78,6 +82,8 @@ describe('forbidden words (#117, neutral-skin §7)', () => {
   it('catches a classic name', () => {
     expect(FORBIDDEN.some((re) => re.test('Free Parking'))).toBe(true);
     expect(FORBIDDEN.some((re) => re.test('Просто в гостях'))).toBe(true);
+    expect(FORBIDDEN.some((re) => re.test('Твій шанс'))).toBe(true);
+    expect(FORBIDDEN.some((re) => re.test('Вʼязниця'))).toBe(true);
     expect(GO.test('Go')).toBe(true);
     expect(GO.test('Collect 200 as you pass Go')).toBe(true);
     expect(GO.test('Good deal')).toBe(false);

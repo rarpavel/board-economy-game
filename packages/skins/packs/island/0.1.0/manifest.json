@@ -642,7 +642,7 @@
       "card.6.title": "Leaky Roof",
       "card.6.text": "The rain found every hole in your roof.",
       "card.7.title": "Jetty Auction",
-      "card.7.text": "Buyers gather on the jetty.",
+      "card.7.text": "Buyers gather on the jetty. Put something up for auction?",
       "card.7.opt1": "Auction a property",
       "card.7.opt2": "Not now",
       "card.8.title": "Helping Hands",
@@ -784,7 +784,7 @@
     },
     "7": {
       "title": "Торги на молу",
-      "text": "Покупці зібралися на молу.",
+      "text": "Покупці зібралися на молу. Виставиш щось на торги?",
       "art": "placeholder/placeholder.svg",
       "opt1": "Виставити власність",
       "opt2": "Не зараз"
