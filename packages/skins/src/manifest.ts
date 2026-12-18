@@ -158,6 +158,20 @@ export const SkinManifest = z
       ROLE_IDS,
       z.strictObject({ characterName: Text, portrait: AssetId, toastLine: Text }),
     ),
+    /**
+     * #117 decision 4 (design audit Z19): what makes a skin's board its own beyond the buildings: water around the
+     * island, the shore band along the road, the ground inside it, the centre piece and an ornament in the water.
+     * Without it the board keeps its grey design-token ground.
+     */
+    environment: z
+      .strictObject({
+        water: Colour,
+        shore: Colour,
+        ground: Colour,
+        centre: AssetId,
+        ornament: AssetId,
+      })
+      .optional(),
     /** T1: the Ukrainian skin has none (a coin mark only). */
     currency: z.strictObject({ name: Text, symbol: z.string().min(1).max(4) }).optional(),
     /** Written by the build (#77 decision 4): hashed output files and where each asset ended up. */
@@ -248,6 +262,7 @@ export function referencedAssets(m: SkinManifest): string[] {
   for (const g of Object.values(m.groups)) out.add(g.icon);
   for (const c of Object.values(m.cards)) out.add(c.art);
   for (const r of Object.values(m.roles)) out.add(r.portrait);
+  if (m.environment !== undefined) out.add(m.environment.centre).add(m.environment.ornament);
   return [...out].sort();
 }
 

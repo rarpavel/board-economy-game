@@ -4,21 +4,23 @@
  * budget and never holds the server or the buttons back (Z23).
  */
 import { HintCard } from '../match/HintCard.tsx';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Application } from 'pixi.js';
 import type { ClientIntent, WireEvent } from '@rollisle/protocol';
 import { BoardCanvas } from '../board/BoardCanvas.tsx';
 import { BoardView } from '../board/boardView.ts';
 import { BOARD_COVER_SELECTOR, coveredBottom } from '../board/inset.ts';
 import { loadSkin } from '../skin/loadSkin.ts';
+import { skinGroupVars } from '../skin/palette.ts';
 import { packUrl } from '../skin/roomSkin.ts';
+import { skinTerms, withSkinTerms } from '../skin/terms.ts';
 import { LoadingBoard } from '../match/LoadingBoard.tsx';
 import { HowToPlay } from '../glossary/HowToPlay.tsx';
 import type { SkinManifest } from '@rollisle/skins';
 import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from '../board/model.ts';
 import type { PlayedEvent } from '../events/eventQueue.ts';
 import { formatAmount } from '../i18n/i18n.ts';
-import { useI18n } from '../i18n/I18nProvider.tsx';
+import { TranslateProvider, useI18n } from '../i18n/I18nProvider.tsx';
 import { ActionBar } from '../match/ActionBar.tsx';
 import { AuctionCard } from '../match/AuctionCard.tsx';
 import { CardPanel, type DrawnCard } from '../match/CardPanel.tsx';
@@ -106,7 +108,13 @@ export function MatchScreen({
   onFriends,
   onNewGame,
 }: MatchScreenProps) {
-  const { t, locale } = useI18n();
+  const { t: catalogueT, locale } = useI18n();
+  const [skin, setSkin] = useState<SkinManifest | null>(null);
+  // texts-v1 §9.1: `term.*` come from the room's pack (Штиль, Записки…) once it is loaded.
+  const t = useMemo(
+    () => withSkinTerms(catalogueT, skinTerms(skin, locale)),
+    [catalogueT, skin, locale],
+  );
   const reactions = useReactions(session);
   const people = usePeople(session);
   // #95: the room sends no first game flag; this tab remembers the match it created with the preset.
@@ -197,7 +205,6 @@ export function MatchScreen({
     };
   }, [board]);
 
-  const [skin, setSkin] = useState<SkinManifest | null>(null);
   // Issues 117/119: the pack of the room's skin, the Ukrainian one where this client has none for it.
   const skinUrl = packUrl(session.roomSkin);
   // #79: the diorama layer from a verified skin pack (dev server only until a signed release pack exists).
@@ -223,6 +230,7 @@ export function MatchScreen({
     return () => {
       cancelled = true;
       unload?.();
+      setSkin(null);
     };
   }, [view, skinUrl]);
 
@@ -668,8 +676,9 @@ export function MatchScreen({
       />
     );
   };
-  return (
-    <main className="screen match">
+  // Children read the skin-aware `t` from context (useI18n), like this component.
+  const screen = (
+    <main className="screen match" style={skinGroupVars(skin)}>
       {state !== null && <ClockBar session={session} state={state} />}
       {state !== null && (
         <PlayerPanel
@@ -820,4 +829,5 @@ export function MatchScreen({
       />
     </main>
   );
+  return <TranslateProvider t={t}>{screen}</TranslateProvider>;
 }

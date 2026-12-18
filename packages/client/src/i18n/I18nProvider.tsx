@@ -17,6 +17,13 @@ export function I18nProvider({ locale, children }: { locale: Locale; children: R
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
+/** Children read `t` with the room skin's `term.*` (skin/terms.ts); the match screen wraps itself in it. */
+export function TranslateProvider({ t, children }: { t: Translate; children: ReactNode }) {
+  const { locale } = useContext(I18nContext);
+  const value = useMemo(() => ({ locale, t }), [locale, t]);
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+}
+
 export function useI18n(): I18n {
   return useContext(I18nContext);
 }
