@@ -51,3 +51,7 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/rollisle_test pnpm --fi
 - Merge: counts take the greater value, sets are unioned, other users' S08 keys pointing at the guest move to the account. Delete removes both tables and S08 keys pointing at the user.
 - `GET /api/profile/achievements` returns all 30 with progress.
 - Part 2: the room must fill the meta-job context `hostSeat`, `rematch` and `inviters`; until then S02, S03 and S06 do not progress. The `achievement_unlocked` event (#100) and the screens (#116) come later.
+
+## Implementation notes (part 2: room context)
+- The room stores `hostSeat` (the host's seat at the start) and `rematch: true` (a rematch room) in the match's start settings; the meta job reads them from `matches.settings` (S06, S02). The restore ignores both.
+- Inviters (S03) come from used invites of the match: «Покликати друга» names the seat, a friend invite into the waiting room names the friend (`to_user`). The friend must not have left the match. A plain link or code join does not record whose invite it was, so it does not count yet.

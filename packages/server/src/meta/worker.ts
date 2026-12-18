@@ -11,12 +11,13 @@
  * limit come from the final snapshot (`room.clockMs`, `state.settings`) instead of new `matches` columns
  * (decision 1): the job runs right after the finish, long before #122 deletes snapshots.
  */
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import type { MatchState } from '@rollisle/engine';
 import type { Db } from '../db/client.ts';
 import { toJournalEntry } from '../db/journal-entry.ts';
 import {
   friendships,
+  invites,
   journal,
   matchResults,
   matchSeats,
@@ -29,7 +30,7 @@ import {
 } from '../db/schema.ts';
 import { achievementSteps } from './achievements.ts';
 import { applyAchievementSteps } from './achievements-store.ts';
-import { extractFacts } from './facts.ts';
+import { extractFacts, type MatchFacts } from './facts.ts';
 import { applyGoals } from './goals-store.ts';
 import { leaguePoints } from './league.ts';
 import { grantLevelRewards } from '../shop/rewards.ts';
@@ -96,6 +97,38 @@ async function botsOnlyBefore(tx: Tx, userId: string, matchId: string, at: Date)
 }
 
 /** Runs one job inside `tx`. Returns the level-ups it caused (already written) and the human seats' ends. */
+/**
+ * Seats whose friend joined by their invite and reached the results (S03, W14): «Покликати друга» (the invite names
+ * the seat) and a friend invite into the waiting room (`to_user`). A plain link or code does not record who used it.
+ */
+async function invitersOf(
+  tx: Tx,
+  matchId: string,
+  seats: readonly { readonly seat: number; readonly userId: string | null }[],
+  facts: MatchFacts,
+): Promise<number[]> {
+  const used = await tx
+    .select({ by: invites.createdBy, kind: invites.kind, seat: invites.seat, to: invites.toUser })
+    .from(invites)
+    .where(
+      and(or(eq(invites.matchId, matchId), eq(invites.roomId, matchId)), isNotNull(invites.usedAt)),
+    );
+  const reached = (seat: number | undefined): boolean =>
+    seat !== undefined && (facts.seats[seat]?.exit ?? 'leave') !== 'leave';
+  const out = new Set<number>();
+  for (const u of used) {
+    const inviter = seats.find((s) => s.userId === u.by)?.seat;
+    const friend =
+      u.kind === 'call_friend'
+        ? (u.seat ?? undefined)
+        : u.to === null
+          ? undefined
+          : seats.find((s) => s.userId === u.to)?.seat;
+    if (inviter !== undefined && friend !== inviter && reached(friend)) out.add(inviter);
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
 async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise<JobResult> {
   const [m] = await tx.select().from(matches).where(eq(matches.id, matchId));
   if (m?.status !== 'finished' || m.finishedAt === null) throw new Error('match is not finished');
@@ -132,7 +165,12 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
   const clockMs = roomSnap?.clockMs ?? 0;
   const realMs =
     roomSnap?.realMs ?? (m.startedAt === null ? 0 : m.finishedAt.getTime() - m.startedAt.getTime());
-  const settings = (m.settings ?? {}) as { learningPace?: boolean };
+  const settings = (m.settings ?? {}) as {
+    learningPace?: boolean;
+    /** #113 part 2: written by the room at the start. */
+    rematch?: boolean;
+    hostSeat?: number;
+  };
   // #109: a user deleted since the match (no `users` row) gets no result link and no XP, like a bot seat.
   const seats = seatRows.map((s) => (s.isAnonymous === null ? { ...s, userId: null } : s));
   const humans = seats.filter((s) => s.userId !== null);
@@ -179,12 +217,11 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
           .where(
             and(inArray(friendships.userLo, peopleIds), inArray(friendships.userHi, peopleIds)),
           );
-  // Filled by the room when it records them (#93 rematch, #99 invites, host); absent = false.
-  const room = context as MetaJobContext & {
-    readonly hostSeat?: number;
-    readonly rematch?: boolean;
-    /** Seats whose friend joined by their link, code or «Покликати друга» and reached the results. */
-    readonly inviters?: readonly number[];
+  // #113 part 2: the room's start settings (host, rematch) and the invites used into this match (inviters).
+  const room = {
+    hostSeat: typeof settings.hostSeat === 'number' ? settings.hostSeat : null,
+    rematch: settings.rematch === true,
+    inviters: await invitersOf(tx, matchId, seats, facts),
   };
 
   const ups: LevelUp[] = [];
