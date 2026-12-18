@@ -15,9 +15,6 @@ RUN pnpm install --frozen-lockfile --filter "@rollisle/client..."
 ENV VITE_SERVER_URL=/game
 # Skin packs come from the same origin too (packages/client/src/skin/source.ts).
 ENV VITE_SKINS_URL=/skins/
-# The friends' playtest draws draft packs: the release packs (1.0.0) wait for the name check (D95, #123).
-# A public deploy must not set this (#77 decision 3).
-ENV VITE_SKINS_DRAFT=1
 RUN pnpm --filter @rollisle/client build
 # Release skin packs (#77): built here and signed with the key the deploy workflow passes as a build secret, so the
 # site always has the packs its client asks for. The build fails if they do not verify with the release key

@@ -7,8 +7,8 @@ import { Assets, Spritesheet, type SpritesheetData, type Texture } from 'pixi.js
 import type { SkinManifest } from '@rollisle/skins';
 import { verifiedManifest } from './verify.ts';
 
-/** The Ukrainian pack the dev server serves (vite.config.ts skinsDev); 0.2.0 carries the rendered building art. */
-export const DEV_SKIN_URL = '/skins/ua/0.2.0/';
+/** The Ukrainian pack the dev server serves (vite.config.ts skinsDev): the release pack with the rendered building art. */
+export const DEV_SKIN_URL = '/skins/ua/1.0.0/';
 
 export interface LoadedSkin {
   readonly manifest: SkinManifest;
@@ -25,7 +25,7 @@ export interface LoadSkinOptions {
   readonly baseUrl: string;
   /** Ed25519 public key, base64 of the raw 32 bytes. */
   readonly publicKey: string;
-  /** #77 decision 3: public builds refuse draft packs; the dev server and the friends' playtest draw them. */
+  /** #77 decision 3: production builds refuse draft packs. */
   readonly allowDraft: boolean;
 }
 

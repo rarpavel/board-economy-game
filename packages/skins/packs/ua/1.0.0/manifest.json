@@ -1,0 +1,907 @@
+{
+  "id": "ua",
+  "version": "1.0.0",
+  "coreRuleset": "core-v9",
+  "draft": false,
+  "artDraft": true,
+  "firstFrame": [
+    "buildings/ua-a-l1-tile.webp",
+    "buildings/ua-b-l1-tile.webp",
+    "buildings/ua-c-l1-tile.webp",
+    "buildings/ua-d-l1-tile.webp",
+    "buildings/ua-e-l1-tile.webp",
+    "buildings/ua-f-l1-tile.webp",
+    "buildings/ua-infra-port-tile.webp",
+    "buildings/ua-infra-port.webp",
+    "buildings/ua-infra-power-tile.webp",
+    "buildings/ua-infra-power.webp",
+    "buildings/ua-infra-rail-tile.webp",
+    "buildings/ua-infra-rail.webp",
+    "buildings/ua-infra-tel-tile.webp",
+    "buildings/ua-infra-tel.webp",
+    "placeholder/placeholder.svg"
+  ],
+  "cells": {
+    "0": {
+      "name": "Роздоріжжя",
+      "shortName": "Роздоріжжя",
+      "a11y": "Роздоріжжя",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "placeholder/placeholder.svg",
+      "silhouette": "placeholder/placeholder.svg"
+    },
+    "1": {
+      "name": "Яблуневий хутір",
+      "shortName": "Хутір",
+      "a11y": "Яблуневий хутір",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "buildings/ua-a-l1-tile.webp",
+      "silhouette": "buildings/ua-a-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/ua-a-l1.webp",
+        "buildings/ua-a-l2.webp",
+        "buildings/ua-a-l3.webp"
+      ]
+    },
+    "2": {
+      "name": "Чутки з базару",
+      "shortName": "Чутки",
+      "a11y": "Чутки з базару",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "placeholder/placeholder.svg",
+      "silhouette": "placeholder/placeholder.svg"
+    },
+    "3": {
+      "name": "Цукрова лавка",
+      "shortName": "Цукрова лавка",
+      "a11y": "Цукрова лавка",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "buildings/ua-a-l1-tile.webp",
+      "silhouette": "buildings/ua-a-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/ua-a-l1.webp",
+        "buildings/ua-a-l2.webp",
+        "buildings/ua-a-l3.webp"
+      ]
+    },
+    "4": {
+      "name": "Фонтанна набережна",
+      "shortName": "Набережна",
+      "a11y": "Фонтанна набережна",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "buildings/ua-a-l1-tile.webp",
+      "silhouette": "buildings/ua-a-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/ua-a-l1.webp",
+        "buildings/ua-a-l2.webp",
+        "buildings/ua-a-l3.webp"
+      ]
+    },
+    "5": {
+      "name": "Залізниця",
+      "shortName": "Залізниця",
+      "a11y": "Залізниця",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "buildings/ua-infra-rail.webp",
+      "silhouette": "buildings/ua-infra-rail-tile.webp"
+    },
+    "6": {
+      "name": "Комуналка",
+      "shortName": "Комуналка",
+      "a11y": "Комуналка",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "placeholder/placeholder.svg",
+      "silhouette": "placeholder/placeholder.svg"
+    },
+    "7": {
+      "name": "Чутки з базару",
+      "shortName": "Чутки",
+      "a11y": "Чутки з базару",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "placeholder/placeholder.svg",
+      "silhouette": "placeholder/placeholder.svg"
+    },
+    "8": {
+      "name": "Карантин документів",
+      "shortName": "Карантин",
+      "a11y": "Карантин документів",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "placeholder/placeholder.svg",
+      "silhouette": "placeholder/placeholder.svg"
+    },
+    "9": {
+      "name": "Кав'ярня «Під брамою»",
+      "shortName": "Під брамою",
+      "a11y": "Кав'ярня «Під брамою»",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "buildings/ua-b-l1-tile.webp",
+      "silhouette": "buildings/ua-b-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/ua-b-l1.webp",
+        "buildings/ua-b-l2.webp",
+        "buildings/ua-b-l3.webp"
+      ]
+    },
+    "10": {
+      "name": "Шоколадна кам'яниця",
+      "shortName": "Шоколадня",
+      "a11y": "Шоколадна кам'яниця",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "buildings/ua-b-l1-tile.webp",
+      "silhouette": "buildings/ua-b-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/ua-b-l1.webp",
+        "buildings/ua-b-l2.webp",
+        "buildings/ua-b-l3.webp"
+      ]
+    },
+    "11": {
+      "name": "Карпатська сироварня",
+      "shortName": "Сироварня",
+      "a11y": "Карпатська сироварня",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "spec §15 (D95) notes that a business with this name exists; the owner decided on 18.12.2026 to release the name as it is; the lawyer review stays in #123"
+      },
+      "asset": "buildings/ua-b-l1-tile.webp",
+      "silhouette": "buildings/ua-b-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/ua-b-l1.webp",
+        "buildings/ua-b-l2.webp",
+        "buildings/ua-b-l3.webp"
+      ]
+    },
+    "12": {
+      "name": "Морський порт",
+      "shortName": "Морський порт",
+      "a11y": "Морський порт",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "buildings/ua-infra-port.webp",
+      "silhouette": "buildings/ua-infra-port-tile.webp"
+    },
+    "13": {
+      "name": "Медоварня «Бортник»",
+      "shortName": "Медоварня",
+      "a11y": "Медоварня «Бортник»",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "buildings/ua-c-l1-tile.webp",
+      "silhouette": "buildings/ua-c-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/ua-c-l1.webp",
+        "buildings/ua-c-l2.webp",
+        "buildings/ua-c-l3.webp"
+      ]
+    },
+    "14": {
+      "name": "Поліський льон",
+      "shortName": "Поліський льон",
+      "a11y": "Поліський льон",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "buildings/ua-c-l1-tile.webp",
+      "silhouette": "buildings/ua-c-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/ua-c-l1.webp",
+        "buildings/ua-c-l2.webp",
+        "buildings/ua-c-l3.webp"
+      ]
+    },
+    "15": {
+      "name": "Дубова артіль",
+      "shortName": "Дубова артіль",
+      "a11y": "Дубова артіль",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "buildings/ua-c-l1-tile.webp",
+      "silhouette": "buildings/ua-c-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/ua-c-l1.webp",
+        "buildings/ua-c-l2.webp",
+        "buildings/ua-c-l3.webp"
+      ]
+    },
+    "16": {
+      "name": "Ярмарок",
+      "shortName": "Ярмарок",
+      "a11y": "Ярмарок",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "placeholder/placeholder.svg",
+      "silhouette": "placeholder/placeholder.svg"
+    },
+    "17": {
+      "name": "Слобідська друкарня",
+      "shortName": "Друкарня",
+      "a11y": "Слобідська друкарня",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "buildings/ua-d-l1-tile.webp",
+      "silhouette": "buildings/ua-d-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/ua-d-l1.webp",
+        "buildings/ua-d-l2.webp",
+        "buildings/ua-d-l3.webp"
+      ]
+    },
+    "18": {
+      "name": "Чутки з базару",
+      "shortName": "Чутки",
+      "a11y": "Чутки з базару",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "placeholder/placeholder.svg",
+      "silhouette": "placeholder/placeholder.svg"
+    },
+    "19": {
+      "name": "Сталевий плуг",
+      "shortName": "Сталевий плуг",
+      "a11y": "Сталевий плуг",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "buildings/ua-d-l1-tile.webp",
+      "silhouette": "buildings/ua-d-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/ua-d-l1.webp",
+        "buildings/ua-d-l2.webp",
+        "buildings/ua-d-l3.webp"
+      ]
+    },
+    "20": {
+      "name": "Код-слобода",
+      "shortName": "Код-слобода",
+      "a11y": "Код-слобода",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "buildings/ua-d-l1-tile.webp",
+      "silhouette": "buildings/ua-d-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/ua-d-l1.webp",
+        "buildings/ua-d-l2.webp",
+        "buildings/ua-d-l3.webp"
+      ]
+    },
+    "21": {
+      "name": "Енергомережа",
+      "shortName": "Енергомережа",
+      "a11y": "Енергомережа",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "buildings/ua-infra-power.webp",
+      "silhouette": "buildings/ua-infra-power-tile.webp"
+    },
+    "22": {
+      "name": "Плата за вивіску",
+      "shortName": "За вивіску",
+      "a11y": "Плата за вивіску",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "placeholder/placeholder.svg",
+      "silhouette": "placeholder/placeholder.svg"
+    },
+    "23": {
+      "name": "Чутки з базару",
+      "shortName": "Чутки",
+      "a11y": "Чутки з базару",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "placeholder/placeholder.svg",
+      "silhouette": "placeholder/placeholder.svg"
+    },
+    "24": {
+      "name": "Виклик до податкової",
+      "shortName": "До податкової",
+      "a11y": "Виклик до податкової",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "placeholder/placeholder.svg",
+      "silhouette": "placeholder/placeholder.svg"
+    },
+    "25": {
+      "name": "Рибальня «Шаланда»",
+      "shortName": "Шаланда",
+      "a11y": "Рибальня «Шаланда»",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "buildings/ua-e-l1-tile.webp",
+      "silhouette": "buildings/ua-e-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/ua-e-l1.webp",
+        "buildings/ua-e-l2.webp",
+        "buildings/ua-e-l3.webp"
+      ]
+    },
+    "26": {
+      "name": "Винарня «Лиман»",
+      "shortName": "Винарня Лиман",
+      "a11y": "Винарня «Лиман»",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "buildings/ua-e-l1-tile.webp",
+      "silhouette": "buildings/ua-e-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/ua-e-l1.webp",
+        "buildings/ua-e-l2.webp",
+        "buildings/ua-e-l3.webp"
+      ]
+    },
+    "27": {
+      "name": "Яхт-клуб «Маяк»",
+      "shortName": "Яхт-клуб",
+      "a11y": "Яхт-клуб «Маяк»",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "spec §15 (D95) notes that a business with this name exists; the owner decided on 18.12.2026 to release the name as it is; the lawyer review stays in #123"
+      },
+      "asset": "buildings/ua-e-l1-tile.webp",
+      "silhouette": "buildings/ua-e-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/ua-e-l1.webp",
+        "buildings/ua-e-l2.webp",
+        "buildings/ua-e-l3.webp"
+      ]
+    },
+    "28": {
+      "name": "Зв'язок",
+      "shortName": "Зв'язок",
+      "a11y": "Зв'язок",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "buildings/ua-infra-tel.webp",
+      "silhouette": "buildings/ua-infra-tel-tile.webp"
+    },
+    "29": {
+      "name": "Біолаб на Подолі",
+      "shortName": "Біолаб",
+      "a11y": "Біолаб на Подолі",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "buildings/ua-f-l1-tile.webp",
+      "silhouette": "buildings/ua-f-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/ua-f-l1.webp",
+        "buildings/ua-f-l2.webp",
+        "buildings/ua-f-l3.webp"
+      ]
+    },
+    "30": {
+      "name": "Фінтех «Каштан»",
+      "shortName": "Фінтех Каштан",
+      "a11y": "Фінтех «Каштан»",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "buildings/ua-f-l1-tile.webp",
+      "silhouette": "buildings/ua-f-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/ua-f-l1.webp",
+        "buildings/ua-f-l2.webp",
+        "buildings/ua-f-l3.webp"
+      ]
+    },
+    "31": {
+      "name": "Вежа над Дніпром",
+      "shortName": "Дніпрова вежа",
+      "a11y": "Вежа над Дніпром",
+      "nameCheck": {
+        "source": "owner",
+        "date": "2026-12-18",
+        "result": "the owner confirmed in the project thread that the names are checked; the lawyer review stays in #123"
+      },
+      "asset": "buildings/ua-f-l1-tile.webp",
+      "silhouette": "buildings/ua-f-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/ua-f-l1.webp",
+        "buildings/ua-f-l2.webp",
+        "buildings/ua-f-l3.webp"
+      ]
+    }
+  },
+  "stageNames": ["Оновлення", "Розквіт", "Перлина острова"],
+  "locales": {
+    "uk": {
+      "group.A.badge": "Вінниця",
+      "group.B.badge": "Львів",
+      "group.C.badge": "Чернігів",
+      "group.D.badge": "Харків",
+      "group.E.badge": "Одеса",
+      "group.F.badge": "Київ"
+    },
+    "en": {
+      "cell.0": "Crossroads",
+      "cell.0.short": "Crossroads",
+      "cell.0.a11y": "Crossroads",
+      "cell.1": "Apple Homestead",
+      "cell.1.short": "Apple Farm",
+      "cell.1.a11y": "Apple Homestead",
+      "cell.2": "Market Rumours",
+      "cell.2.short": "Rumours",
+      "cell.2.a11y": "Market Rumours",
+      "cell.3": "Sugar Shop",
+      "cell.3.short": "Sugar Shop",
+      "cell.3.a11y": "Sugar Shop",
+      "cell.4": "Fountain Embankment",
+      "cell.4.short": "Fountain Quay",
+      "cell.4.a11y": "Fountain Embankment",
+      "cell.5": "Railway",
+      "cell.5.short": "Railway",
+      "cell.5.a11y": "Railway",
+      "cell.6": "Household Bills",
+      "cell.6.short": "Bills",
+      "cell.6.a11y": "Household Bills",
+      "cell.7": "Market Rumours",
+      "cell.7.short": "Rumours",
+      "cell.7.a11y": "Market Rumours",
+      "cell.8": "Red Tape Hold",
+      "cell.8.short": "Red Tape",
+      "cell.8.a11y": "Red Tape Hold",
+      "cell.9": "Gateway Café",
+      "cell.9.short": "Gateway Café",
+      "cell.9.a11y": "Gateway Café",
+      "cell.10": "Chocolate House",
+      "cell.10.short": "Chocolatier",
+      "cell.10.a11y": "Chocolate House",
+      "cell.11": "Carpathian Creamery",
+      "cell.11.short": "Creamery",
+      "cell.11.a11y": "Carpathian Creamery",
+      "cell.12": "Seaport",
+      "cell.12.short": "Seaport",
+      "cell.12.a11y": "Seaport",
+      "cell.13": "Wild Hive Meadery",
+      "cell.13.short": "Meadery",
+      "cell.13.a11y": "Wild Hive Meadery",
+      "cell.14": "Polissia Linen",
+      "cell.14.short": "Polissia Linen",
+      "cell.14.a11y": "Polissia Linen",
+      "cell.15": "Oak Guild",
+      "cell.15.short": "Oak Guild",
+      "cell.15.a11y": "Oak Guild",
+      "cell.16": "Fair",
+      "cell.16.short": "Fair",
+      "cell.16.a11y": "Fair",
+      "cell.17": "Sloboda Press",
+      "cell.17.short": "Sloboda Press",
+      "cell.17.a11y": "Sloboda Press",
+      "cell.18": "Market Rumours",
+      "cell.18.short": "Rumours",
+      "cell.18.a11y": "Market Rumours",
+      "cell.19": "Steel Plough",
+      "cell.19.short": "Steel Plough",
+      "cell.19.a11y": "Steel Plough",
+      "cell.20": "Code Sloboda",
+      "cell.20.short": "Code Sloboda",
+      "cell.20.a11y": "Code Sloboda",
+      "cell.21": "Power Grid",
+      "cell.21.short": "Power Grid",
+      "cell.21.a11y": "Power Grid",
+      "cell.22": "Signboard Fee",
+      "cell.22.short": "Signboard Fee",
+      "cell.22.a11y": "Signboard Fee",
+      "cell.23": "Market Rumours",
+      "cell.23.short": "Rumours",
+      "cell.23.a11y": "Market Rumours",
+      "cell.24": "Tax Office Summons",
+      "cell.24.short": "Tax Summons",
+      "cell.24.a11y": "Tax Office Summons",
+      "cell.25": "Fishing Boat Diner",
+      "cell.25.short": "Fish Diner",
+      "cell.25.a11y": "Fishing Boat Diner",
+      "cell.26": "Estuary Winery",
+      "cell.26.short": "Estuary Winery",
+      "cell.26.a11y": "Estuary Winery",
+      "cell.27": "Beacon Yacht Club",
+      "cell.27.short": "Yacht Club",
+      "cell.27.a11y": "Beacon Yacht Club",
+      "cell.28": "Telecom",
+      "cell.28.short": "Telecom",
+      "cell.28.a11y": "Telecom",
+      "cell.29": "Podil Biolab",
+      "cell.29.short": "Podil Biolab",
+      "cell.29.a11y": "Podil Biolab",
+      "cell.30": "Chestnut Fintech",
+      "cell.30.short": "Chestnut Pay",
+      "cell.30.a11y": "Chestnut Fintech",
+      "cell.31": "Dnipro Tower",
+      "cell.31.short": "Dnipro Tower",
+      "cell.31.a11y": "Dnipro Tower",
+      "group.A": "Podillia",
+      "group.A.badge": "Vinnytsia",
+      "group.B": "Halychyna",
+      "group.B.badge": "Lviv",
+      "group.C": "Polissia",
+      "group.C.badge": "Chernihiv",
+      "group.D": "Slobozhanshchyna",
+      "group.D.badge": "Kharkiv",
+      "group.E": "Black Sea Coast",
+      "group.E.badge": "Odesa",
+      "group.F": "Dnipro Uplands",
+      "group.F.badge": "Kyiv",
+      "term.start": "Crossroads",
+      "term.jail": "Red Tape Hold",
+      "term.fair": "Fair",
+      "term.goToJail": "Tax Office Summons",
+      "term.event": "Market Rumours",
+      "term.deck": "Rumours",
+      "term.pass": "Clearance Slip",
+      "term.tax": "Charge",
+      "term.property": "Property",
+      "term.islandEvent": "Island event",
+      "card.1.title": "Guidebook",
+      "card.1.text": "Your kiosk made it into the city guidebook.",
+      "card.2.title": "Varenyky",
+      "card.2.text": "Gran sent dumplings and a little cash.",
+      "card.2.opt1": "Take {amount}",
+      "card.2.opt2": "Draw another card",
+      "card.3.title": "Old Bike",
+      "card.3.text": "Your old bike found a buyer at the flea market.",
+      "card.4.title": "Ladder",
+      "card.4.text": "A neighbour borrowed your ladder and never brought it back.",
+      "card.5.title": "Parking",
+      "card.5.text": "A parking ticket by the market.",
+      "card.5.opt1": "Pay {amount}",
+      "card.5.opt2": "Skip a turn",
+      "card.6.title": "Renovation",
+      "card.6.text": "The renovation went off plan.",
+      "card.7.title": "Square Auction",
+      "card.7.text": "Call the buyers!",
+      "card.7.opt1": "Auction a holding",
+      "card.7.opt2": "Not now",
+      "card.8.title": "Street Work Day",
+      "card.8.text": "Everyone came to help.",
+      "card.8.badge": "Work Day",
+      "card.9.title": "Ferry",
+      "card.9.text": "The ferry across the bay is just leaving.",
+      "card.10.title": "Auntie from Podil",
+      "card.10.text": "Auntie from Podil invites you over.",
+      "card.11.title": "Time to Go Home",
+      "card.11.text": "Time to head home.",
+      "card.11.opt1": "Home: {cell}",
+      "card.11.opt2": "Stay: +{amount}",
+      "card.12.title": "Paperwork",
+      "card.12.text": "The queue at the office is endless.",
+      "card.13.title": "A Lift",
+      "card.13.text": "A lift! A neighbour will drive you.",
+      "card.14.title": "The Lawyer",
+      "card.14.text": "Your lawyer neighbour sorted your paperwork in advance.",
+      "card.14.opt1": "Keep: {term.pass}",
+      "card.14.opt2": "Take {amount}",
+      "card.G1.title": "Holiday Season",
+      "card.G1.text": "Holiday season: everyone's travelling.",
+      "card.G1.badge": "Holidays",
+      "card.G2.title": "Building Boom",
+      "card.G2.text": "A building boom.",
+      "card.G2.badge": "Boom",
+      "card.G3.title": "New Tariffs",
+      "card.G3.text": "New tariffs.",
+      "card.G4.title": "Market Day",
+      "card.G4.text": "Market day.",
+      "card.G4.badge": "Market",
+      "card.G5.title": "Cleaning Day",
+      "card.G5.text": "Cleaning day at the market.",
+      "card.G5.badge": "Cleaning",
+      "card.G6.title": "Town Day",
+      "card.G6.text": "Town day.",
+      "role.builder.character": "Stepan the Mason",
+      "role.builder.line": "One more brick and it stands!",
+      "role.negotiator.character": "Oksana the Shopkeeper",
+      "role.negotiator.line": "Shall we shake on it?",
+      "role.auctioneer.character": "Myron the Auctioneer",
+      "role.auctioneer.line": "Any advance on that?",
+      "role.logist.character": "Vasyl the Lorry Driver",
+      "role.logist.line": "Delivered on time!",
+      "role.financier.character": "Iryna the Bookkeeper",
+      "role.financier.line": "The books balance.",
+      "role.traveler.character": "Marko the Conductor",
+      "role.traveler.line": "Next stop: {cell.0}!",
+      "stage.1": "Refresh",
+      "stage.2": "In Bloom",
+      "stage.3": "Island Gem"
+    }
+  },
+  "terms": {
+    "term.start": "Роздоріжжя",
+    "term.jail": "Карантин документів",
+    "term.fair": "Ярмарок",
+    "term.goToJail": "Виклик до податкової",
+    "term.event": "Чутки з базару",
+    "term.deck": "Чутки",
+    "term.pass": "Довідка",
+    "term.tax": "Платіж",
+    "term.property": "Об'єкт",
+    "term.islandEvent": "Подія острова"
+  },
+  "groups": {
+    "A": {
+      "name": "Поділля",
+      "color": "#c8553d",
+      "icon": "buildings/ua-a-l1-tile.webp"
+    },
+    "B": {
+      "name": "Галичина",
+      "color": "#8a5a9e",
+      "icon": "buildings/ua-b-l1-tile.webp"
+    },
+    "C": {
+      "name": "Полісся",
+      "color": "#3f7d4e",
+      "icon": "buildings/ua-c-l1-tile.webp"
+    },
+    "D": {
+      "name": "Слобожанщина",
+      "color": "#2f6f9f",
+      "icon": "buildings/ua-d-l1-tile.webp"
+    },
+    "E": {
+      "name": "Причорномор'я",
+      "color": "#1f8a8a",
+      "icon": "buildings/ua-e-l1-tile.webp"
+    },
+    "F": {
+      "name": "Наддніпрянщина",
+      "color": "#c99a2e",
+      "icon": "buildings/ua-f-l1-tile.webp"
+    }
+  },
+  "corners": {
+    "start": "Роздоріжжя",
+    "jail": "Карантин документів",
+    "fair": "Ярмарок",
+    "goToJail": "Виклик до податкової"
+  },
+  "cards": {
+    "1": {
+      "title": "Путівник",
+      "text": "Твій кіоск потрапив у міський путівник.",
+      "art": "placeholder/placeholder.svg"
+    },
+    "2": {
+      "title": "Вареники",
+      "text": "Бабуся передала вареники і трохи грошей.",
+      "art": "placeholder/placeholder.svg",
+      "opt1": "Взяти {amount}",
+      "opt2": "Тягнути ще картку"
+    },
+    "3": {
+      "title": "Велосипед",
+      "text": "Старий велосипед знайшов покупця на барахолці.",
+      "art": "placeholder/placeholder.svg"
+    },
+    "4": {
+      "title": "Драбина",
+      "text": "Сусід позичив драбину і не повернув.",
+      "art": "placeholder/placeholder.svg"
+    },
+    "5": {
+      "title": "Паркування",
+      "text": "Штраф за паркування біля ринку.",
+      "art": "placeholder/placeholder.svg",
+      "opt1": "Сплатити {amount}",
+      "opt2": "Пропустити хід"
+    },
+    "6": {
+      "title": "Ремонт",
+      "text": "Ремонт пішов не за планом.",
+      "art": "placeholder/placeholder.svg"
+    },
+    "7": {
+      "title": "Торги на площі",
+      "text": "Гукни покупців!",
+      "art": "placeholder/placeholder.svg",
+      "opt1": "Виставити власність",
+      "opt2": "Не зараз"
+    },
+    "8": {
+      "title": "Сусідська толока",
+      "text": "Усі прийшли допомогти.",
+      "art": "placeholder/placeholder.svg",
+      "badge": "Толока"
+    },
+    "9": {
+      "title": "Пором",
+      "text": "Пором через затоку якраз відходить.",
+      "art": "placeholder/placeholder.svg"
+    },
+    "10": {
+      "title": "Тітка з Подолу",
+      "text": "Тітка з Подолу кличе в гості.",
+      "art": "placeholder/placeholder.svg"
+    },
+    "11": {
+      "title": "Час додому",
+      "text": "Час додому.",
+      "art": "placeholder/placeholder.svg",
+      "opt1": "Додому: {cell}",
+      "opt2": "Лишитися: +{amount}"
+    },
+    "12": {
+      "title": "Канцелярія",
+      "text": "Черга в канцелярії довша за вічність.",
+      "art": "placeholder/placeholder.svg"
+    },
+    "13": {
+      "title": "Попутка",
+      "text": "Попутка! Сусід підвезе.",
+      "art": "placeholder/placeholder.svg"
+    },
+    "14": {
+      "title": "Юристка",
+      "text": "Сусідка-юристка оформила тобі довідку наперед.",
+      "art": "placeholder/placeholder.svg",
+      "opt1": "Зберегти: {term.pass}",
+      "opt2": "Взяти {amount}"
+    },
+    "G1": {
+      "title": "Сезон відпусток",
+      "text": "Сезон відпусток: усі в дорозі.",
+      "art": "placeholder/placeholder.svg",
+      "badge": "Відпустки"
+    },
+    "G2": {
+      "title": "Будівельний бум",
+      "text": "Будівельний бум.",
+      "art": "placeholder/placeholder.svg",
+      "badge": "Бум"
+    },
+    "G3": {
+      "title": "Нові тарифи",
+      "text": "Нові тарифи.",
+      "art": "placeholder/placeholder.svg"
+    },
+    "G4": {
+      "title": "Базарний день",
+      "text": "Базарний день.",
+      "art": "placeholder/placeholder.svg",
+      "badge": "Базар"
+    },
+    "G5": {
+      "title": "Санітарний день",
+      "text": "Санітарний день на ринку.",
+      "art": "placeholder/placeholder.svg",
+      "badge": "Прибирання"
+    },
+    "G6": {
+      "title": "День міста",
+      "text": "День міста.",
+      "art": "placeholder/placeholder.svg"
+    }
+  },
+  "roles": {
+    "builder": {
+      "characterName": "Степан, муляр",
+      "portrait": "placeholder/placeholder.svg",
+      "toastLine": "Ще цеглинка — і стоїть!"
+    },
+    "negotiator": {
+      "characterName": "Оксана, крамарка",
+      "portrait": "placeholder/placeholder.svg",
+      "toastLine": "Ну що, по руках?"
+    },
+    "auctioneer": {
+      "characterName": "Мирон, ведучий торгів",
+      "portrait": "placeholder/placeholder.svg",
+      "toastLine": "Хто дасть більше?"
+    },
+    "logist": {
+      "characterName": "Василь, далекобійник",
+      "portrait": "placeholder/placeholder.svg",
+      "toastLine": "Доставлено вчасно!"
+    },
+    "financier": {
+      "characterName": "Ірина, бухгалтерка",
+      "portrait": "placeholder/placeholder.svg",
+      "toastLine": "Дебет з кредитом зійшлися."
+    },
+    "traveler": {
+      "characterName": "Марко, провідник",
+      "portrait": "placeholder/placeholder.svg",
+      "toastLine": "Наступна зупинка — {cell.0}!"
+    }
+  },
+  "legal": {
+    "sources": [
+      "buildings/*.webp: rendered in Blender (Cycles) by tools/skin-art/render.py from our own massing (design v1, sheet A01), style «Blender: глина» chosen by the owner on 18.12.2026; no image generator, no third-party models or textures",
+      "placeholder/placeholder.svg: drawn for this pack"
+    ],
+    "permissions": []
+  }
+}
