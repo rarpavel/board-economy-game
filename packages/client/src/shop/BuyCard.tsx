@@ -19,6 +19,8 @@ export interface BuyCardProps {
   readonly price: string;
   /** The buyer's country from `/geo`; undefined = not asked yet. Injected in tests. */
   readonly country?: string | null;
+  /** From the prices answer (EU27 + GB, or an unknown country); true when unknown, which errs on the buyer's side. */
+  readonly waiverRequired?: boolean;
   readonly onClose: () => void;
   /** 409 `owned`: the list reloads and shows «Уже твоє». */
   readonly onOwned: () => void;
@@ -38,6 +40,7 @@ export function BuyCard({
   name,
   price,
   country: given,
+  waiverRequired = true,
   onClose,
   onOwned,
   onNotAllowed,
@@ -48,6 +51,8 @@ export function BuyCard({
   const id = useId();
   const [country, setCountry] = useState<string | null | undefined>(given);
   const [accepted, setAccepted] = useState(false);
+  // A 422 asks for the waiver even where the prices said no (the country changed between the two answers).
+  const [ask, setAsk] = useState(waiverRequired);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
   const inApp = isInAppBrowser(navigator.userAgent);
@@ -68,7 +73,7 @@ export function BuyCard({
     if (busy || country === undefined) return;
     setBusy(true);
     setNote(null);
-    const result: PurchaseStart = await api.purchase(itemId, accepted, country, locale);
+    const result: PurchaseStart = await api.purchase(itemId, ask && accepted, country, locale);
     setBusy(false);
     if ('ok' in result) {
       const url = checkoutUrl(ENDPOINT, result.redirectUrl);
@@ -87,6 +92,7 @@ export function BuyCard({
         onNotAllowed();
         return;
       case 'waiverRequired':
+        setAsk(true);
         setAccepted(false);
         return;
       default:
@@ -115,18 +121,19 @@ export function BuyCard({
         </div>
       ) : (
         <>
-          {/* Decision 5: the list of EU states + GB lives on the server, which decides from the country; the card
-              asks every web buyer, which errs on the buyer's side (an unknown country is asked too). */}
-          <label className="waiver" htmlFor={id}>
-            <input
-              id={id}
-              type="checkbox"
-              data-testid="buy-waiver"
-              checked={accepted}
-              onChange={(e) => setAccepted(e.currentTarget.checked)}
-            />{' '}
-            {t('ui.shop.waiver')}
-          </label>
+          {/* Decision 5: the list of EU states + GB lives on the server, which says whether to ask. */}
+          {ask && (
+            <label className="waiver" htmlFor={id}>
+              <input
+                id={id}
+                type="checkbox"
+                data-testid="buy-waiver"
+                checked={accepted}
+                onChange={(e) => setAccepted(e.currentTarget.checked)}
+              />{' '}
+              {t('ui.shop.waiver')}
+            </label>
+          )}
           {note === 'offline' && <p role="alert">{t('ui.hub.noConnection')}</p>}
           {note === 'linked' && (
             <p role="status" data-testid="buy-linked">
@@ -140,7 +147,7 @@ export function BuyCard({
           {!inApp && (
             <ContextButton
               busy={busy}
-              disabled={busy || country === undefined || !accepted}
+              disabled={busy || country === undefined || (ask && !accepted)}
               onClick={() => void pay()}
               data-testid="buy-pay"
             >

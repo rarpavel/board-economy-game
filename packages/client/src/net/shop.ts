@@ -1,8 +1,9 @@
 /**
  * Shop API client (issue 119, issue 237 / spec 129 decisions 4–6; server PR 321):
- * - `GET /api/config` → `{ shopEnabled }` (no session).
+ * - `GET /api/config` → `{ shopEnabled, logins }` (no session; logins = sign-in methods this server offers, issue 109).
  * - `GET /api/items` → `{ owned, wanted }`; `POST /api/items/{id}/want` → «Хочу цей скін» (D71).
- * - `GET /api/shop/prices?country=&locale=` → `{ prices: { [tier]: { amountMinor, currency, taxIncluded } } }`.
+ * - `GET /api/shop/prices?country=&locale=` → `{ prices: { [tier]: { amountMinor, currency, taxIncluded } },
+ *   items: { [itemId]: tier }, waiverRequired }` (the 14-day waiver by the country: EU27 + GB, or unknown).
  * - `POST /api/purchases` `{ itemId, platform: 'web', waiverAccepted, country, locale }` → `{ checkoutId, redirectUrl }`;
  *   403 `needs_account` | `not_allowed`, 409 `owned`, 422 `waiver_required`, 404 off, 503 no provider.
  * - `GET /api/purchases/{checkoutId}` → `{ status: open | paid | failed | cancelled | expired, itemId }`.
@@ -79,20 +80,65 @@ export async function geoCountry(fetchFn: typeof fetch = fetch): Promise<string 
   }
 }
 
+/** Sign-in methods a server may offer (server `auth/logins.ts`), in the order the buttons show. */
+export const LOGINS = ['email', 'google', 'apple', 'discord'] as const;
+export type Login = (typeof LOGINS)[number];
+
+export interface ShopConfig {
+  readonly shopEnabled: boolean;
+  /** Only the methods this server has configured; an older server without the field offers email only. */
+  readonly logins: readonly Login[];
+}
+
+const OFF: ShopConfig = { shopEnabled: false, logins: ['email'] };
+
+export function parseConfig(body: unknown): ShopConfig {
+  const b = (body ?? {}) as { shopEnabled?: unknown; logins?: unknown };
+  const listed = Array.isArray(b.logins) ? new Set(b.logins) : null;
+  return {
+    shopEnabled: b.shopEnabled === true,
+    logins: listed === null ? ['email'] : LOGINS.filter((l) => listed.has(l)),
+  };
+}
+
+export async function shopConfig(
+  endpoint: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<ShopConfig> {
+  try {
+    const res = await fetchFn(`${endpoint}/api/config`);
+    if (!res.ok) return OFF;
+    return parseConfig(await res.json().catch(() => null));
+  } catch {
+    return OFF;
+  }
+}
+
 export async function shopEnabled(
   endpoint: string,
   fetchFn: typeof fetch = fetch,
 ): Promise<boolean> {
-  try {
-    const res = await fetchFn(`${endpoint}/api/config`);
-    if (!res.ok) return false;
-    return (
-      ((await res.json().catch(() => null)) as { shopEnabled?: unknown } | null)?.shopEnabled ===
-      true
-    );
-  } catch {
-    return false;
-  }
+  return (await shopConfig(endpoint, fetchFn)).shopEnabled;
+}
+
+/** The prices answer: tier prices, the tier of every item for sale, and whether the waiver is asked. */
+export interface ShopOffer {
+  readonly prices: ReadonlyMap<string, Price>;
+  /** Item id → tier, also for items this client has no art for (the e2e test skin). */
+  readonly items: ReadonlyMap<string, string>;
+  /** Absent on an older server: ask, which errs on the buyer's side. */
+  readonly waiverRequired: boolean;
+}
+
+export function parseOffer(body: unknown): ShopOffer | null {
+  const prices = parsePrices(body);
+  if (prices === null) return null;
+  const b = body as { items?: unknown; waiverRequired?: unknown };
+  const items = new Map<string, string>();
+  if (typeof b.items === 'object' && b.items !== null)
+    for (const [id, tier] of Object.entries(b.items as Record<string, unknown>))
+      if (typeof tier === 'string' && tier.length > 0) items.set(id, tier);
+  return { prices, items, waiverRequired: b.waiverRequired !== false };
 }
 
 export class ShopApi {
@@ -138,12 +184,12 @@ export class ShopApi {
     return res !== null && res.ok;
   }
 
-  async prices(country: string | null, locale: Locale): Promise<ReadonlyMap<string, Price> | null> {
+  async prices(country: string | null, locale: Locale): Promise<ShopOffer | null> {
     const q = new URLSearchParams({ locale });
     if (country !== null) q.set('country', country);
     const res = await this.call(`/api/shop/prices?${q.toString()}`);
     if (res === null || !res.ok) return null;
-    return parsePrices(await res.json().catch(() => null));
+    return parseOffer(await res.json().catch(() => null));
   }
 
   async purchase(
