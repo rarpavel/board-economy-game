@@ -32,9 +32,11 @@ describe('room skin', () => {
     expect(packUrl('skin.island', PACKS)).toBe('/skins/island/1.0.0/');
     expect(packUrl('skin.test', PACKS)).toBe(DEV_SKIN_URL);
     expect(packUrl('skin.ua')).toBe(DEV_SKIN_URL);
-    expect(packUrl('skin.island')).toBe(DEV_SKIN_URL);
+    expect(packUrl('skin.island')).toBe('/skins/island/0.1.0/');
+    expect(packUrl('skin.test')).toBe(DEV_SKIN_URL);
     expect(drawable('skin.island', PACKS)).toBe(true);
-    expect(drawable('skin.island')).toBe(false);
+    expect(drawable('skin.island')).toBe(true);
+    expect(drawable('skin.test')).toBe(false);
   });
 
   it('keeps the field of the player rooms on the device, only a drawable one', () => {
@@ -43,7 +45,7 @@ describe('room skin', () => {
     setRoomSkinPref('skin.island', storage);
     expect(roomSkinPref(storage, PACKS)).toBe('skin.island');
     // The pack went away (an older bundle): back to the default.
-    expect(roomSkinPref(storage)).toBe(DEFAULT_ROOM_SKIN);
+    expect(roomSkinPref(storage, { 'skin.ua': '/skins/ua/0.1.0/' })).toBe(DEFAULT_ROOM_SKIN);
     const broken = {
       getItem: (): string | null => {
         throw new Error('blocked');
@@ -75,7 +77,7 @@ describe('«Скіни → Поле»', () => {
     localStorage.clear();
   });
 
-  it('marks the field of the player rooms; a field the client cannot draw stays «Відкрито»', async () => {
+  it('marks the field of the player rooms and offers «Обрати» for the island pack', async () => {
     const fetchFn = vi.fn<typeof fetch>(async (url) =>
       String(url).endsWith('/api/items')
         ? Response.json({ owned: [], wanted: [] })
@@ -93,7 +95,11 @@ describe('«Скіни → Поле»', () => {
     expect(row('skin.ua')?.querySelector('[data-testid=skin-for-rooms]')?.textContent).toBe(
       '✓ Для твоїх кімнат',
     );
-    expect(row('skin.island')?.textContent).toContain('Відкрито');
-    expect(row('skin.island')?.querySelector('[data-testid=skin-pick]')).toBeNull();
+    const pick = row('skin.island')?.querySelector<HTMLButtonElement>('[data-testid=skin-pick]');
+    expect(pick?.textContent).toBe('Обрати');
+    act(() => pick?.click());
+    expect(localStorage.getItem('rl.roomSkin')).toBe('skin.island');
+    expect(row('skin.island')?.querySelector('[data-testid=skin-for-rooms]')).not.toBeNull();
+    expect(row('skin.ua')?.querySelector('[data-testid=skin-pick]')).not.toBeNull();
   });
 });

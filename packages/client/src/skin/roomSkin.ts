@@ -12,8 +12,11 @@ import { DEV_SKIN_URL } from './loadSkin.ts';
 /** The room's skin until the host picks another (server PR for issue 117 decision 5). */
 export const DEFAULT_ROOM_SKIN = 'skin.ua';
 
-/** Pack directory by skin id; the island pack joins here when it ships. */
-const PACKS: Readonly<Record<string, string>> = { [DEFAULT_ROOM_SKIN]: DEV_SKIN_URL };
+/** Pack directory by skin id (packages/skins/packs/<id>/<version>). */
+const PACKS: Readonly<Record<string, string>> = {
+  [DEFAULT_ROOM_SKIN]: DEV_SKIN_URL,
+  'skin.island': '/skins/island/0.1.0/',
+};
 
 const KEY = 'rl.roomSkin';
 
