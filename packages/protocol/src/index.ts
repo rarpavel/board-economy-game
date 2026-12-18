@@ -29,6 +29,7 @@ export {
   EVENT_NAMES,
   EVENT_PROPS,
   EventBatch,
+  MAX_EVENT_AGE_MS,
   MAX_EVENTS_PER_BATCH,
   PLATFORMS,
   Platform,

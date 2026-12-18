@@ -108,6 +108,7 @@ describe('analytics (#100 part 1)', () => {
     expect(await read.json()).toEqual({ consent: true });
     // Buffered events keep their own time; one from the future is clamped to now.
     const batch = [
+      event(T0.getTime() - 400 * 86_400_000),
       event(T0.getTime() - 60_000),
       event(T0.getTime() - 1_000),
       event(T0.getTime() + 3_600_000),
@@ -193,8 +194,11 @@ describe('analytics (#100 part 1)', () => {
     expect(
       (await post(null, '/api/counters/age-gate-blocked', { platform: 'ios', age: 11 }, ip)).status,
     ).toBe(400);
-    for (let i = 0; i < 20; i++)
-      await post(null, '/api/counters/consent-later', { platform: 'web' }, ip);
+    // 4 posts counted so far from this IP (a bad body counts, an unknown name is refused first): 16 more reach 20.
+    for (let i = 0; i < 16; i++)
+      expect(
+        (await post(null, '/api/counters/consent-later', { platform: 'web' }, ip)).status,
+      ).toBe(204);
     expect((await post(null, '/api/counters/consent-later', { platform: 'web' }, ip)).status).toBe(
       429,
     );

@@ -4,7 +4,14 @@
  */
 import { createHmac } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
-import type { ClientEvent, CounterName, EventName, EventProps, Platform } from '@rollisle/protocol';
+import {
+  MAX_EVENT_AGE_MS,
+  type ClientEvent,
+  type CounterName,
+  type EventName,
+  type EventProps,
+  type Platform,
+} from '@rollisle/protocol';
 import type { Db } from '../db/client.ts';
 import { analyticsCounters, analyticsEvents, users } from '../db/schema.ts';
 import { dayKey, weekKey } from '../meta/time.ts';
@@ -80,15 +87,18 @@ export class PgAnalytics implements Analytics {
 
   /**
    * A client batch of a user who agreed; false when the user has no consent (nothing written). Buffered events keep
-   * their own time; a time in the future is clamped to now.
+   * their own time; a time in the future is clamped to now, one older than the 24 h buffer is dropped.
    */
   async ingest(userId: string, events: readonly ClientEvent[]): Promise<boolean> {
     const u = await consenting(this.db, userId);
     if (u === null) return false;
     const now = this.now();
     const pid = this.pid(userId);
+    // Older than the device buffer can hold: dropped, so a backdated event cannot skew D1/D7.
+    const fresh = events.filter((e) => e.ts >= now.getTime() - MAX_EVENT_AGE_MS);
+    if (fresh.length === 0) return true;
     await this.db.insert(analyticsEvents).values(
-      events.map((e) => {
+      fresh.map((e) => {
         const ts = new Date(Math.min(e.ts, now.getTime()));
         return {
           ts,

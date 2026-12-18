@@ -12,8 +12,17 @@ export type Platform = z.infer<typeof Platform>;
 
 const Count = z.int().min(0).max(1_000_000);
 const Small = z.int().min(0).max(100);
-/** An id of ours (invite, item, sku, achievement): letters, digits, `.`, `_`, `-`. */
-const Slug = z.string().regex(/^[A-Za-z0-9._-]{1,64}$/);
+/**
+ * Ids of ours, each in its own shape, so no field can hold a nick, an email or a user id: catalogue ids are
+ * namespaced (`skin.ua`, `frame.gold`), invite ids are #99's 10 characters.
+ */
+const ItemId = z.string().regex(/^[a-z][a-z0-9]*(\.[a-z0-9_-]{1,32})+$/);
+const SkinId = z.string().regex(/^skin\.[a-z0-9_-]{1,32}$/);
+const InviteId = z.string().regex(/^[0-9A-Za-z]{10}$/);
+const Store = z.enum(['web', 'app_store', 'google_play', 'steam', 'discord']);
+const PriceTier = z.string().regex(/^t[0-9]{1,2}$/);
+/** Buffered events may wait up to 24 h on the device (decision 4); older ones are refused. */
+export const MAX_EVENT_AGE_MS = 25 * 60 * 60 * 1000;
 const Concept = z.string().regex(/^L(0[1-9]|1[0-6])$/);
 const Mode = z.enum(['first_game', 'solo', 'room']);
 
@@ -27,7 +36,7 @@ export const EVENT_PROPS = {
   onboarding_step: z.strictObject({
     step: z.enum(['lang', 'age', 'nick', 'fork', 'first_offer']),
     action: z.enum(['shown', 'done', 'skip']),
-    fork_answer: Slug.optional(),
+    fork_answer: z.enum(['yes', 'no']).optional(),
   }),
   game_start: z.strictObject({
     match_id: MatchId,
@@ -37,7 +46,7 @@ export const EVENT_PROPS = {
     newbies: Small,
     limit_min: Count,
     tempo: z.enum(['normal', 'learning', 'calm', 'no_timers']),
-    skin_id: Slug,
+    skin_id: SkinId,
     is_host: z.boolean(),
     via_invite: z.boolean(),
     is_first_match: z.boolean(),
@@ -114,15 +123,15 @@ export const EVENT_PROPS = {
   }),
   invite_created: z.strictObject({
     kind: z.enum(['link', 'code', 'call_friend']),
-    invite_id: Slug,
+    invite_id: InviteId,
   }),
   invite_opened: z.strictObject({
-    invite_id: Slug,
+    invite_id: InviteId,
     in_app_browser: z.boolean(),
     new_user: z.boolean(),
   }),
   invite_first_roll: z.strictObject({
-    invite_id: Slug,
+    invite_id: InviteId,
     inviter_pid: z.string().regex(/^[0-9a-f]{64}$/),
   }),
   friend_request: z.strictObject({ source: z.enum(['after_game', 'code', 'link']) }),
@@ -135,18 +144,18 @@ export const EVENT_PROPS = {
   }),
   push_permission: z.strictObject({ result: z.enum(['granted', 'denied', 'dismissed']) }),
   level_up: z.strictObject({ level: Count }),
-  achievement: z.strictObject({ ach_id: Slug }),
-  weekly_goal_done: z.strictObject({ goal_id: Slug }),
+  achievement: z.strictObject({ ach_id: ItemId }),
+  weekly_goal_done: z.strictObject({ goal_id: ItemId }),
   cosmetic_equip: z.strictObject({
     slot: z.enum(['frame', 'title', 'color', 'dice']),
-    item_id: Slug,
+    item_id: ItemId,
   }),
-  showcase_view: z.strictObject({ skin_id: Slug }),
-  showcase_try: z.strictObject({ skin_id: Slug }),
-  showcase_want: z.strictObject({ skin_id: Slug }),
-  store_view: z.strictObject({ sku: Slug, store: Slug, price_tier: Slug }),
-  purchase: z.strictObject({ sku: Slug, store: Slug, price_tier: Slug }),
-  refund: z.strictObject({ sku: Slug, store: Slug, price_tier: Slug }),
+  showcase_view: z.strictObject({ skin_id: SkinId }),
+  showcase_try: z.strictObject({ skin_id: SkinId }),
+  showcase_want: z.strictObject({ skin_id: SkinId }),
+  store_view: z.strictObject({ sku: ItemId, store: Store, price_tier: PriceTier }),
+  purchase: z.strictObject({ sku: ItemId, store: Store, price_tier: PriceTier }),
+  refund: z.strictObject({ sku: ItemId, store: Store, price_tier: PriceTier }),
   discord_activity_start: z.strictObject({
     guild_size_bucket: z.enum(['1', '2-5', '6-20', '21-100', '100+']),
   }),

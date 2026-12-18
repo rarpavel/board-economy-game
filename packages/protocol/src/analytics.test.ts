@@ -14,6 +14,7 @@ import {
 const M = '7f1c9a52-3d4e-4b6a-8c2d-1e2f3a4b5c6d';
 const hint = { concept: 'L04', has_button: true, mode: 'room', target: 'bot', draft: 'cash' };
 const sku = { sku: 'skin.ua', store: 'web', price_tier: 't1' };
+const UUID = '7f1c9a52-3d4e-4b6a-8c2d-1e2f3a4b5c6d';
 
 /** [valid props, invalid props] per event. */
 const FIXTURES: Record<EventName, [unknown, unknown]> = {
@@ -22,7 +23,7 @@ const FIXTURES: Record<EventName, [unknown, unknown]> = {
     { is_new: true, days_since_last: null, entry: 'email' },
   ],
   onboarding_step: [
-    { step: 'age', action: 'done' },
+    { step: 'fork', action: 'done', fork_answer: 'yes' },
     { step: 'age', action: 'done', age: 15 },
   ],
   game_start: [
@@ -104,17 +105,17 @@ const FIXTURES: Record<EventName, [unknown, unknown]> = {
   ],
   push_permission: [{ result: 'granted' }, { result: 'yes' }],
   level_up: [{ level: 5 }, { level: '5' }],
-  achievement: [{ ach_id: 'first_win' }, { ach_id: '' }],
-  weekly_goal_done: [{ goal_id: 'g.trade_3' }, { goal_id: 'g trade' }],
+  achievement: [{ ach_id: 'ach.first_win' }, { ach_id: 'Оля' }],
+  weekly_goal_done: [{ goal_id: 'goal.trade_3' }, { goal_id: 'olya' }],
   cosmetic_equip: [
     { slot: 'frame', item_id: 'frame.gold' },
     { slot: 'hat', item_id: 'frame.gold' },
   ],
   showcase_view: [{ skin_id: 'skin.ua' }, { skin_id: 'skin ua' }],
-  showcase_try: [{ skin_id: 'skin.ua' }, {}],
+  showcase_try: [{ skin_id: 'skin.ua' }, { skin_id: 'olya' }],
   showcase_want: [{ skin_id: 'skin.ua' }, { skin_id: 1 }],
   store_view: [sku, { ...sku, price: 99 }],
-  purchase: [sku, { sku: 'x' }],
+  purchase: [sku, { ...sku, store: 'paypal' }],
   refund: [sku, { ...sku, store: '' }],
   discord_activity_start: [{ guild_size_bucket: '6-20' }, { guild_size_bucket: '7' }],
 };
@@ -157,6 +158,26 @@ describe('analytics events (#100)', () => {
     );
     expect(EventBatch.safeParse({ events: [{ ...ok, name: 'unknown' }] }).success).toBe(false);
     expect(EventBatch.safeParse({ events: [{ ...ok, locale: 'Ukrainian' }] }).success).toBe(false);
+  });
+
+  it('no client field takes a user id, a nick or an email', () => {
+    for (const v of [UUID, 'Olya', 'olya@example.com', 'olya_2009']) {
+      expect(
+        EVENT_PROPS.invite_opened.safeParse({
+          invite_id: v,
+          in_app_browser: false,
+          new_user: false,
+        }).success,
+        v,
+      ).toBe(false);
+      expect(EVENT_PROPS.showcase_view.safeParse({ skin_id: v }).success, v).toBe(false);
+      expect(EVENT_PROPS.store_view.safeParse({ ...sku, sku: v }).success, v).toBe(false);
+      expect(
+        EVENT_PROPS.onboarding_step.safeParse({ step: 'fork', action: 'done', fork_answer: v })
+          .success,
+        v,
+      ).toBe(false);
+    }
   });
 
   it('counters carry the platform only', () => {
