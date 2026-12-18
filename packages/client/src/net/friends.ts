@@ -207,10 +207,15 @@ export class FriendsApi {
     return res?.ok === true;
   }
 
-  async report(userId: string, kind: 'nick' | 'request' | 'invite'): Promise<boolean> {
+  /** `matchId` ties a report from the player card or the results to the match it came from. */
+  async report(
+    userId: string,
+    kind: 'nick' | 'request' | 'invite',
+    matchId: string | null = null,
+  ): Promise<boolean> {
     const res = await this.call('/api/reports', {
       method: 'POST',
-      body: JSON.stringify({ userId, kind }),
+      body: JSON.stringify(matchId === null ? { userId, kind } : { userId, kind, matchId }),
     });
     return res?.ok === true;
   }
