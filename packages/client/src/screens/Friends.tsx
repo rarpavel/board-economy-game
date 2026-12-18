@@ -23,6 +23,8 @@ export interface FriendsProps {
   readonly onBack: () => void;
   /** A `/f/{code}` link fills the friend's code (issue 116 decision 1). */
   readonly code?: string | null;
+  /** Issue 110 decision 7: «Запросити» in a friend row (not while the friend is in a match). */
+  readonly onInvite?: (userId: string) => void;
   readonly fetchFn?: typeof fetch;
 }
 
@@ -40,7 +42,7 @@ const REFUSAL_TEXT: Record<string, MessageKey> = {
 const withTag = (nick: string, tag: number | null): string =>
   tag === null ? nick : `${nick} #${String(tag).padStart(4, '0')}`;
 
-export function Friends({ onBack, code: linked = null, fetchFn = fetch }: FriendsProps) {
+export function Friends({ onBack, code: linked = null, onInvite, fetchFn = fetch }: FriendsProps) {
   const { t } = useI18n();
   const [api, setApi] = useState<FriendsApi | null>(null);
   const [view, setView] = useState<FriendsView | null | 'loading'>('loading');
@@ -287,6 +289,15 @@ export function Friends({ onBack, code: linked = null, fetchFn = fetch }: Friend
                       <strong>{withTag(f.nick, f.tag)}</strong>
                       {s !== null && <span className="meta">{s}</span>}
                     </span>
+                    {onInvite !== undefined && f.status.kind !== 'inMatch' && (
+                      <button
+                        type="button"
+                        data-testid="invite-friend"
+                        onClick={() => onInvite(f.userId)}
+                      >
+                        {t('ui.friends.invite')}
+                      </button>
+                    )}
                     {personMenu(f, true)}
                   </li>
                 );

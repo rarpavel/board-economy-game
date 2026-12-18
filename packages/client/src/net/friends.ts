@@ -49,6 +49,20 @@ export type RequestRefusal =
 export type RequestResult =
   { readonly ok: 'sent' | 'accepted' } | { readonly refused: RequestRefusal };
 
+/** Issue 110 decision 7: a friend's room invite in the hub inbox. `nick` is null for a 13–17 inviter (D191). */
+export interface InboxInvite {
+  readonly id: string;
+  readonly nick: string | null;
+  readonly tag: number | null;
+  readonly expiresAt: string;
+}
+
+export type RoomInviteResult =
+  { readonly ok: true } | { readonly refused: 'notFriends' | 'inMatch' | 'notWaiting' | 'failed' };
+
+/** Same shape as the server's invite id: 10 letters or digits. */
+const INVITE_ID = /^[0-9A-Za-z]{10}$/;
+
 /** A uuid: request ids and match ids. */
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const REFUSALS = new Set<string>([
@@ -99,6 +113,21 @@ export function parseFriends(body: unknown): FriendsView | null {
     incoming.push({ id, nick, tag: tagOf(r['tag']) });
   }
   return { code, tag: tagOf(b['tag']), friends, incoming };
+}
+
+/** The invites of `GET /api/inbox`; null for any other answer. Requests are read on the «Друзі» screen. */
+export function parseInbox(body: unknown): InboxInvite[] | null {
+  const invites = (body as { invites?: unknown } | null)?.invites;
+  if (!Array.isArray(invites)) return null;
+  const out: InboxInvite[] = [];
+  for (const v of invites as unknown[]) {
+    const r = (v ?? {}) as Record<string, unknown>;
+    const id = str(r['id']);
+    const expiresAt = str(r['expiresAt']);
+    if (id === null || !INVITE_ID.test(id) || expiresAt === null) continue;
+    out.push({ id, nick: str(r['nick']), tag: tagOf(r['tag']), expiresAt });
+  }
+  return out;
 }
 
 export function parseRecent(body: unknown): RecentPlayer[] | null {
@@ -225,6 +254,41 @@ export class FriendsApi {
     const res = await this.call(`/api/friends/requests/${id}/${accept ? 'accept' : 'decline'}`, {
       method: 'POST',
     });
+    return res?.ok === true;
+  }
+
+  /** Decision 7: invites a friend to the waiting room this player sits in. */
+  async inviteToRoom(userId: string, roomId: string): Promise<RoomInviteResult> {
+    const res = await this.call(`/api/friends/${encodeURIComponent(userId)}/invite`, {
+      method: 'POST',
+      body: JSON.stringify({ roomId }),
+    });
+    if (res?.ok === true) return { ok: true };
+    if (res?.status !== 409) return { refused: 'failed' };
+    const refused = ((await res.json().catch(() => null)) as { refused?: unknown } | null)?.refused;
+    return refused === 'notFriends' || refused === 'inMatch' || refused === 'notWaiting'
+      ? { refused }
+      : { refused: 'failed' };
+  }
+
+  async inbox(): Promise<InboxInvite[] | null> {
+    const res = await this.call('/api/inbox');
+    if (res === null || !res.ok) return null;
+    return parseInbox(await res.json().catch(() => null));
+  }
+
+  /** «Приєднатися»: the room code to join by, or null (used, expired, gone, refused). */
+  async acceptInvite(id: string): Promise<string | null> {
+    if (!INVITE_ID.test(id)) return null;
+    const res = await this.call(`/api/inbox/invites/${id}/accept`, { method: 'POST' });
+    if (res === null || !res.ok) return null;
+    return str(((await res.json().catch(() => null)) as { code?: unknown } | null)?.code, 16);
+  }
+
+  /** «Не зараз». */
+  async dismissInvite(id: string): Promise<boolean> {
+    if (!INVITE_ID.test(id)) return false;
+    const res = await this.call(`/api/inbox/invites/${id}/dismiss`, { method: 'POST' });
     return res?.ok === true;
   }
 

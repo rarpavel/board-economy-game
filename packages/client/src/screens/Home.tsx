@@ -23,6 +23,7 @@ import { Badge, Button, ContextButton } from '../ui/index.ts';
 import { Settings } from './Settings.tsx';
 import { Profile } from './Profile.tsx';
 import { Friends } from './Friends.tsx';
+import { InboxBanner } from './InboxBanner.tsx';
 import { useWeekStart } from '../profile/useWeekStart.ts';
 import { LeagueSummary } from './LeagueSummary.tsx';
 import { deviceStorage } from '../app/storage.ts';
@@ -60,13 +61,23 @@ export interface HomeProps {
   /** `limitMin` is null while the host keeps the room default (D122). */
   readonly onCreate: (seats: number, limitMin: number | null) => void;
   readonly onJoin: (code: string) => void;
+  /** Issue 110 decision 7: «Запросити» in a friend row; the app opens a waiting room first. */
+  readonly onInviteFriend?: (userId: string) => void;
   /** «Проти ботів»: a room of `seats` with this player alone, started at once with these options. */
   readonly onSolo?: (seats: number, options: SoloOptions) => void;
   /** #95: «Зіграти першу гру» of the solo fork. */
   readonly onFirstGame?: () => void;
 }
 
-export function Home({ notice, busy, onCreate, onJoin, onSolo, onFirstGame }: HomeProps) {
+export function Home({
+  notice,
+  busy,
+  onCreate,
+  onJoin,
+  onSolo,
+  onFirstGame,
+  onInviteFriend,
+}: HomeProps) {
   const { t } = useI18n();
   const [last, setLast] = useState<PlayChoice | null>(() => loadPlayChoice(localStorage));
   const choose = (c: PlayChoice): void => {
@@ -111,6 +122,15 @@ export function Home({ notice, busy, onCreate, onJoin, onSolo, onFirstGame }: Ho
           setLinked(null);
         }}
         code={linked}
+        {...(onInviteFriend === undefined
+          ? {}
+          : {
+              onInvite: (userId: string) => {
+                setFriends(false);
+                choose('friends');
+                onInviteFriend(userId);
+              },
+            })}
       />
     );
 
@@ -132,6 +152,13 @@ export function Home({ notice, busy, onCreate, onJoin, onSolo, onFirstGame }: Ho
           {t(NOTICE[notice])}
         </p>
       )}
+      <InboxBanner
+        onJoin={(c) => {
+          if (busy) return;
+          choose('friends');
+          onJoin(c);
+        }}
+      />
       <h1>{t('ui.hub.howPlay')}</h1>
       <LeagueSummary />
 
