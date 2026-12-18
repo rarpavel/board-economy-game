@@ -1068,6 +1068,22 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.friends.reported` | Скаргу надіслано | Report sent |
 | `ui.friends.cancel` | Скасувати | Cancel |
 
+### 4.49 Live-оголошення «Плану»: ключі ✎ v1.4
+
+Фрази live-регіонів UX v2 §7.2 (issue #106, рішення 4). Приклади UX v2 стали ключами; «на клітинку 12, …» переписано як «клітинка: {cell}» (D216: назва зі скіна лише після двокрапки). Ставка на аукціоні — наявний `ui.auction.high`. Нік не відмінюємо (D172). EN — чернетка цього розділу.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.a11y.say.yourTurn` | Твій хід. {sec, plural, one {# секунда} few {# секунди} many {# секунд} other {# секунди}} | Your turn. {sec, plural, one {# second} other {# seconds}} |
+| `ui.a11y.say.yourTurnFree` | Твій хід | Your turn |
+| `ui.a11y.say.left` | Залишилось {sec, plural, one {# секунда} few {# секунди} many {# секунд} other {# секунди}} | {sec, plural, one {# second} other {# seconds}} left |
+| `ui.a11y.say.move` | {nick}: {a} і {b}, клітинка: {cell} | {nick}: {a} and {b}, square: {cell} |
+| `ui.a11y.say.rent` | Рента → {nick}: {amount} | Rent → {nick}: {amount} |
+| `ui.a11y.say.debt` | Твій борг: {amount} | You owe: {amount} |
+| `ui.a11y.say.auction` | Аукціон: {cell} | Auction: {cell} |
+| `ui.a11y.say.trade` | Пропозиція обміну: {nick} | Trade offer: {nick} |
+| `ui.a11y.say.online` | Зв'язок відновлено | Connection restored |
+
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 
 Чернетка 🔵 за дорученням Pasha (17.12): банер — #128 рішення 3; екран збою — #128 рішення 1 (рядок «Збої клієнта» рахує перехоплені збої, тож гравцеві потрібен вихід замість порожньої сторінки), тексти чекають підтвердження Pasha разом з іншими 🔵. Банер показується лише нижче мінімальної версії збірки (Chrome/Edge 111, Firefox 114, Safari і iOS 16.4, Samsung Internet 22, Android 10), закривається і ніколи не заважає грі. Екран збою з'являється, коли інтерфейс впав; партія живе на сервері, тож перезавантаження повертає в неї.
