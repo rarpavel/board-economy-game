@@ -22,12 +22,31 @@ export function boardHeight(width: number): number {
 
 export interface BoardCanvasProps {
   readonly onReady?: (app: Application) => void;
-  /** A tap on the board itself (not on a control): skips the playing motion (#88). */
-  readonly onTap?: () => void;
+  /**
+   * A tap on the board itself (not on a control), at a point in canvas px (−1, −1 before the canvas is there): skips
+   * the playing motion (#88), or picks a cell.
+   */
+  readonly onTap?: (x: number, y: number) => void;
+  /** CSS px that one canvas px takes, at first and whenever the slot changes size. */
+  readonly onScale?: (cssPerCanvasPx: number) => void;
 }
 
-export function BoardCanvas({ onReady, onTap }: BoardCanvasProps) {
+export function BoardCanvas({ onReady, onTap, onScale }: BoardCanvasProps) {
   const host = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const el = host.current;
+    if (el === null || onScale === undefined || typeof ResizeObserver === 'undefined') return;
+    const measure = (): void => {
+      const w = canvas.current?.getBoundingClientRect().width ?? 0;
+      if (w > 0) onScale(w / WIDTH);
+    };
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    measure();
+    return () => watch.disconnect();
+  }, [onScale]);
 
   useEffect(() => {
     let app: Application | null = null;
@@ -43,6 +62,7 @@ export function BoardCanvas({ onReady, onTap }: BoardCanvasProps) {
           return;
         }
         app = created;
+        canvas.current = created.canvas;
         host.current?.append(created.canvas);
         onReady?.(created);
       },
@@ -50,6 +70,7 @@ export function BoardCanvas({ onReady, onTap }: BoardCanvasProps) {
     );
     return () => {
       cancelled = true;
+      canvas.current = null;
       app?.destroy(true);
       app = null;
     };
@@ -61,7 +82,15 @@ export function BoardCanvas({ onReady, onTap }: BoardCanvasProps) {
       className="board-slot"
       aria-hidden="true"
       data-testid="board-slot"
-      onClick={onTap}
+      onClick={(e) => {
+        const box = canvas.current?.getBoundingClientRect();
+        if (box === undefined || box.width === 0) {
+          onTap?.(-1, -1);
+          return;
+        }
+        const k = WIDTH / box.width;
+        onTap?.((e.clientX - box.left) * k, (e.clientY - box.top) * k);
+      }}
     />
   );
 }

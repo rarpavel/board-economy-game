@@ -5,7 +5,15 @@
  * once; pawns follow the event queue (#50), which never holds the server back (Z23). Pawn hops are motion timelines
  * (#88); the ticker that steps them belongs to the motion queue, which runs it only while something plays.
  */
-import { Container, Graphics, Sprite, Text, type Application, type Texture } from 'pixi.js';
+import {
+  Container,
+  Graphics,
+  RenderTexture,
+  Sprite,
+  Text,
+  type Application,
+  type Texture,
+} from 'pixi.js';
 import type { SkinManifest } from '@rollisle/skins';
 import { Camera } from '../motion/camera.ts';
 import { clearDice, hideDice, rollDice, type DiceRoll } from '../motion/dice.ts';
@@ -18,13 +26,13 @@ import {
   type Playing,
 } from '../motion/hop.ts';
 import { ECONOMY_FPS, FADE_MS, MIN_HOP_MS, ZOOM, type MotionMode } from '../motion/timing.ts';
-import { colorNumber } from '../design/tokens.ts';
+import { colorNumber, fontFamilies } from '../design/tokens.ts';
 import { hexNumber, skinGroups } from '../skin/palette.ts';
 import { DioramaLayer } from './diorama.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { cellIcon, iconSvg } from './icons.ts';
-import { islandGeometry, type IslandGeometry, type Quad } from './island.ts';
+import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry, type Quad } from './island.ts';
 import { forwardPath, type Point } from './path.ts';
 import { DIE_PX, SUM_FONT_PX } from './sizes.ts';
 
@@ -32,8 +40,32 @@ import { DIE_PX, SUM_FONT_PX } from './sizes.ts';
 const FLAG_SCALE = 2;
 /** Pawn size in world units of the design generator (`board.py`: figurine × 1.5). */
 const PAWN = 1.5;
-/** Canvas px left around the island (cliff included). */
+/** Canvas px left around the island (cliff included): little on a phone, room for the names on a wide canvas. */
 const MARGIN = 12;
+const MARGIN_WIDE = 34;
+/** A portrait canvas is at least this tall for its width (`BoardCanvas`). */
+const PORTRAIT_ASPECT = 0.75;
+/** Cell names show once a canvas px is at least this many CSS px (camera zoom included). */
+const LABELS_FROM = 0.95;
+const LABEL_FONT = 11;
+/**
+ * A cell smaller than this on screen gets the magnifier with its selection (UX v2 §2, D169): 44 pt under a finger,
+ * less under a mouse, which a desktop's overview stays above (issue 103: no magnifier there).
+ */
+const TAP_TARGET = 44;
+const CLICK_TARGET = 30;
+/** Names keep this many canvas px between them. */
+const LABEL_GAP = 2;
+/** Magnifier (M15): radius in canvas px and how much it enlarges the canvas. */
+const LENS_R = 108;
+const LENS_ZOOM = 2.3;
+/** Gap between the cell and the magnifier, and the room the cell card takes at an edge, in canvas px. */
+const LENS_OFF = 26;
+const CARD_ROOM = 150;
+/** Resolution of the cached island over the canvas's own (the camera zooms in about twice). */
+const GROUND_SHARPNESS = 1.5;
+/** How far the selected tile rises, in world units. */
+const SELECT_LIFT = 4;
 /** Two pawns on one cell stand this far apart, in world units. */
 const PAWN_GAP = 9;
 
@@ -52,6 +84,11 @@ function mix(a: number, b: number, t: number): number {
   const ch = (shift: number): number =>
     Math.round(((a >> shift) & 255) * t + ((b >> shift) & 255) * (1 - t)) << shift;
   return ch(16) | ch(8) | ch(0);
+}
+
+/** The island of a canvas, as `BoardView` lays it out. */
+export function boardIsland(width: number, height: number): IslandGeometry {
+  return islandGeometry(width, height, height / width >= PORTRAIT_ASPECT ? MARGIN : MARGIN_WIDE);
 }
 
 function flat(points: readonly Point[]): number[] {
@@ -80,7 +117,20 @@ export class BoardView {
   private readonly base = new Graphics();
   /** Cell icons over the tiles; a cell with a building of the pack has none. */
   private readonly icons = new Container();
+  /** `base` and `icons`, cached as one texture. */
+  private readonly ground = new Container();
   private skin: SkinManifest | null = null;
+  /** Cell names along the shore; shown when they are big enough to read, always inside the magnifier. */
+  private readonly labels = new Container();
+  /** The selected cell: its tile raised, in a double outline (graphite and white, like focus). */
+  private readonly selection = new Graphics();
+  private selected: number | null = null;
+  /** CSS px per canvas px: the page scales the canvas to its slot. */
+  private display = 1;
+  /** Magnifier in the screen layer, drawn from the world into a texture. */
+  private readonly lens = new Container();
+  private readonly lensTexture: RenderTexture;
+  private lensAt: Point | null = null;
   private readonly tokens = new Map<number, Graphics>();
   private readonly tokenLayer = new Container();
   /** Board space: everything the camera moves and zooms (D4 «Для рушія»: world and screen apart). */
@@ -100,12 +150,44 @@ export class BoardView {
     this.app = app;
     this.config = config;
     const { width, height } = app.screen;
-    this.geo = islandGeometry(width, height, MARGIN);
+    this.geo = boardIsland(width, height);
     this.camera = new Camera({ width, height });
     this.drawBase(this.base);
     this.drawIcons();
-    this.world.addChild(this.base, this.env, this.icons, this.marks, this.tokenLayer);
+    // The island never changes between frames: one texture instead of some two hundred polygons per frame. Sharper
+    // than the canvas, because the camera zooms into it.
+    this.ground.addChild(this.base, this.icons);
+    this.ground.cacheAsTexture({
+      resolution: Math.min(4, app.renderer.resolution * GROUND_SHARPNESS),
+      antialias: true,
+    });
+    this.world.addChild(
+      this.ground,
+      this.env,
+      this.selection,
+      this.marks,
+      this.tokenLayer,
+      this.labels,
+    );
     app.stage.addChild(this.world, this.screen);
+    this.lensTexture = RenderTexture.create({
+      width: LENS_R * 2,
+      height: LENS_R * 2,
+      resolution: app.renderer.resolution,
+      antialias: true,
+    });
+    const glass = new Sprite(this.lensTexture);
+    glass.anchor.set(0.5);
+    const hole = new Graphics().circle(0, 0, LENS_R).fill({ color: colorNumber('ink') });
+    glass.mask = hole;
+    const rim = new Graphics()
+      .circle(0, 0, LENS_R)
+      .stroke({ width: 5, color: colorNumber('focus-inner') })
+      .circle(0, 0, LENS_R + 2.5)
+      .stroke({ width: 2, color: colorNumber('ink') });
+    this.lens.addChild(hole, glass, rim);
+    this.lens.label = 'lens';
+    this.lens.visible = false;
     this.sumText = new Text({
       text: '',
       style: {
@@ -120,7 +202,7 @@ export class BoardView {
     this.sumText.position.set(width / 2, height - DIE - 30);
     const dieA = new Graphics();
     const dieB = new Graphics();
-    this.screen.addChild(dieA, dieB, this.sumText);
+    this.screen.addChild(this.lens, dieA, dieB, this.sumText);
     this.dice = {
       dice: [dieA, dieB],
       sum: this.sumText,
@@ -137,6 +219,7 @@ export class BoardView {
 
   /** Drops the tokens' and dice motion; safe after the app was destroyed. */
   destroy(): void {
+    this.lensTexture.destroy(true);
     for (const g of this.tokens.values()) dropMotionOf(g);
     for (const s of [...this.dice.dice, this.dice.sum]) dropMotionOf(s);
   }
@@ -146,6 +229,7 @@ export class BoardView {
     this.diorama?.step(dtMs);
     const moving = this.camera.step(dtMs);
     this.applyCamera();
+    this.drawLens();
     // A growing or shrinking building keeps the motion queue awake, like the camera.
     return moving || this.diorama?.busy === true;
   }
@@ -181,6 +265,19 @@ export class BoardView {
     return { x: p.x, y: p.y };
   }
 
+  /** Centre of a cell's tile on the board canvas, in board px after the camera. */
+  cellOnBoard(cell: number): { x: number; y: number } | null {
+    const c = this.geo.cells[cell];
+    if (c === undefined) return null;
+    const k = this.world.scale.x;
+    return { x: c.x * k + this.world.x, y: c.y * k + this.world.y };
+  }
+
+  /** Whether the magnifier is open. */
+  get magnified(): boolean {
+    return this.lensAt !== null;
+  }
+
   /** Camera back to the whole board. */
   overview(): void {
     this.camera.overview();
@@ -210,6 +307,188 @@ export class BoardView {
     const t = this.camera.transform();
     this.world.scale.set(t.scale);
     this.world.position.set(t.x, t.y);
+    this.labels.visible = this.display * t.scale >= LABELS_FROM;
+  }
+
+  /** Short names of the 32 cells (skin pack, viewer's language), drawn outside the shore next to each tile. */
+  setNames(names: readonly string[]): void {
+    for (const c of this.labels.removeChildren()) c.destroy({ children: true });
+    const placed: { x: number; y: number; w: number; h: number }[] = [];
+    const { centre } = this.geo;
+    names.forEach((name, i) => {
+      const at = this.geo.labels[i];
+      if (at === undefined || name === '') return;
+      const text = new Text({
+        text: name,
+        style: {
+          fontSize: LABEL_FONT,
+          fontWeight: '700',
+          fill: colorNumber('ink'),
+          fontFamily: fontFamilies['ui'] ?? 'system-ui',
+        },
+        resolution: 3,
+      });
+      text.anchor.set(0.5);
+      const w = text.width + 10;
+      const h = LABEL_FONT * 1.55;
+      const pill = new Graphics()
+        .roundRect(-w / 2, -h / 2, w, h, h / 2)
+        .fill({ color: colorNumber('card'), alpha: 0.88 });
+      const label = new Container();
+      label.label = `name-${i}`;
+      // Kept inside the canvas: the outermost names would otherwise be cut by its edge.
+      const { width, height } = this.app.screen;
+      const clamp = (p: Point): Point => ({
+        x: Math.min(Math.max(p.x, w / 2 + 1), width - w / 2 - 1),
+        y: Math.min(Math.max(p.y, h / 2 + 1), height - h / 2 - 1),
+      });
+      const hits = (p: Point): boolean =>
+        placed.some(
+          (o) =>
+            Math.abs(o.x - p.x) < (o.w + w) / 2 + LABEL_GAP &&
+            Math.abs(o.y - p.y) < (o.h + h) / 2 + LABEL_GAP,
+        );
+      // A name that would cover a neighbour's moves further out from the island, a few px at a time.
+      const out = Math.hypot(at.x - centre.x, at.y - centre.y) || 1;
+      const ux = (at.x - centre.x) / out;
+      const uy = (at.y - centre.y) / out;
+      const tries: Point[] = [
+        ...Array.from({ length: 9 }, (_, k) => ({ x: at.x + ux * k * 5, y: at.y + uy * k * 5 })),
+        ...[1, -1, 2, -2, 3, -3].map((k) => ({ x: at.x + ux * 10, y: at.y + k * (h + LABEL_GAP) })),
+      ];
+      const spot = tries.map(clamp).find((p) => !hits(p)) ?? clamp(at);
+      placed.push({ ...spot, w, h });
+      label.position.set(spot.x, spot.y);
+      label.addChild(pill, text);
+      this.labels.addChild(label);
+    });
+    this.redraw();
+  }
+
+  /** How many CSS px one canvas px takes on the page (the canvas is scaled to its slot). */
+  setDisplayScale(cssPerCanvasPx: number): void {
+    if (!(cssPerCanvasPx > 0) || cssPerCanvasPx === this.display) return;
+    this.display = cssPerCanvasPx;
+    this.applyCamera();
+    this.redraw();
+  }
+
+  /** Whether a cell is too small on screen to hit with a finger: its selection then comes with the magnifier. */
+  cellsSmall(coarsePointer: boolean): boolean {
+    const size = this.geo.cellLength * this.display * this.world.scale.x;
+    return size < (coarsePointer ? TAP_TARGET : CLICK_TARGET);
+  }
+
+  /**
+   * Whether the card of a picked cell goes over the top edge of the board (else the bottom one): away from the cell
+   * and, with the magnifier open, away from the magnifier, which stands above the cell or, near the top, below it.
+   */
+  cardAtTop(cell: number): boolean {
+    const y = (this.geo.cells[cell]?.y ?? 0) * this.world.scale.y + this.world.y;
+    const { height } = this.app.screen;
+    if (this.lensAt === null) return y > height / 2;
+    const lens = LENS_R * 2 + LENS_OFF;
+    if (y - LENS_OFF - LENS_R >= LENS_R + 4) {
+      // The magnifier stands above the cell: the card over it if it fits there, or if the cell is at the bottom.
+      return y - lens >= CARD_ROOM || y > height - CARD_ROOM;
+    }
+    return y + lens > height - CARD_ROOM;
+  }
+
+  /**
+   * The cell at a canvas point: through the magnifier where it covers the point, else on the board, with a finger's
+   * tolerance around the tiles. Null on water, the plaza or outside.
+   */
+  pick(x: number, y: number): number | null {
+    let p: Point;
+    if (this.lensAt !== null && Math.hypot(x - this.lens.x, y - this.lens.y) <= LENS_R) {
+      p = {
+        x: this.lensAt.x + (x - this.lens.x) / LENS_ZOOM,
+        y: this.lensAt.y + (y - this.lens.y) / LENS_ZOOM,
+      };
+    } else {
+      const k = this.world.scale.x;
+      p = { x: (x - this.world.x) / k, y: (y - this.world.y) / k };
+    }
+    const exact = cellAt(this.geo, p);
+    if (exact !== null) return exact;
+    let best: number | null = null;
+    let bestD = this.geo.cellLength * 0.8;
+    this.geo.cells.forEach((c, i) => {
+      const d = Math.hypot(c.x - p.x, c.y - p.y);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    });
+    return best;
+  }
+
+  /** Selects a cell (null clears): its tile rises in a double outline; `magnify` opens the magnifier over it (M15). */
+  select(cell: number | null, magnify = false): void {
+    this.selected = cell;
+    const g = this.selection.clear();
+    const quad = cell === null ? undefined : this.geo.tiles[cell];
+    if (quad !== undefined) {
+      const up = SELECT_LIFT * this.geo.unit;
+      const top = quad.map((p) => ({ x: p.x, y: p.y - up }));
+      for (let a = 0; a < 4; a++) {
+        const b = (a + 1) % 4;
+        g.poly(
+          flat([top[a] as Point, top[b] as Point, quad[b] as Point, quad[a] as Point]),
+          true,
+        ).fill({
+          color: mix(colorNumber('road-edge'), colorNumber('ink'), 0.8),
+        });
+      }
+      const color = this.cellColor(cell as number, this.groups());
+      g.poly(flat(top), true)
+        .fill({
+          color: color === null ? colorNumber('road') : mix(color, colorNumber('road'), 0.14),
+        })
+        .stroke({ width: 5, color: colorNumber('ink'), join: 'round' })
+        .poly(flat(top), true)
+        .stroke({ width: 2, color: colorNumber('focus-inner'), join: 'round' });
+    }
+    const c = cell === null || !magnify ? undefined : this.geo.cells[cell];
+    this.lensAt = c === undefined ? null : { x: c.x, y: c.y - TILE_LIFT * this.geo.unit };
+    this.lens.visible = this.lensAt !== null;
+    if (this.lensAt !== null) {
+      // Above the cell where there is room, below it otherwise; never off the canvas.
+      const { width, height } = this.app.screen;
+      const k = this.world.scale.x;
+      const sx = this.lensAt.x * k + this.world.x;
+      const sy = this.lensAt.y * k + this.world.y;
+      const above = sy - LENS_R - LENS_OFF;
+      this.lens.position.set(
+        Math.min(Math.max(sx, LENS_R + 4), width - LENS_R - 4),
+        above >= LENS_R + 4 ? above : Math.min(sy + LENS_R + LENS_OFF, height - LENS_R - 4),
+      );
+    }
+    this.redraw();
+  }
+
+  /** The selected cell, or null. */
+  get selectedCell(): number | null {
+    return this.selected;
+  }
+
+  private groups(): SkinManifest['groups'] | undefined {
+    return this.skin === null ? undefined : (skinGroups(this.skin) ?? undefined);
+  }
+
+  /** Redraws the magnifier's picture from the world as it is now, names included. */
+  private drawLens(): void {
+    if (this.lensAt === null) return;
+    const { x, y, scale } = { x: this.world.x, y: this.world.y, scale: this.world.scale.x };
+    const names = this.labels.visible;
+    this.labels.visible = true;
+    this.world.scale.set(LENS_ZOOM);
+    this.world.position.set(LENS_R - this.lensAt.x * LENS_ZOOM, LENS_R - this.lensAt.y * LENS_ZOOM);
+    this.app.renderer.render({ container: this.world, target: this.lensTexture, clear: true });
+    this.world.scale.set(scale);
+    this.world.position.set(x, y);
+    this.labels.visible = names;
   }
 
   private drawDie(g: Graphics, value: number): void {
@@ -228,6 +507,7 @@ export class BoardView {
 
   /** Draws the current stage once, unless the running ticker draws the next frame anyway. */
   private redraw(): void {
+    this.drawLens();
     if (!this.app.ticker.started) this.app.render();
   }
 
@@ -249,9 +529,11 @@ export class BoardView {
     this.world.addChildAt(this.diorama.world, this.world.getChildIndex(this.tokenLayer));
     this.diorama.setLevels(this.levels);
     this.skin = skin;
+    this.select(this.selected, this.lensAt !== null);
     this.base.clear();
     this.drawBase(this.base, skinGroups(skin) ?? undefined, skin.environment);
     this.drawIcons();
+    this.ground.updateCacheTexture();
     this.drawEnvironment(skin.environment, texture);
     this.redraw();
   }
@@ -425,12 +707,17 @@ export class BoardView {
       deep:
         env === undefined ? colorNumber('island-water-deep') : mix(water, colorNumber('ink'), 0.82),
       sand: env === undefined ? colorNumber('island-sand') : hexNumber(env.shore),
-      cliff: colorNumber('island-cliff'),
+      // A pack with its own board has a darker, stony shore face (Z19: the shore differs between skins).
+      cliff:
+        env === undefined
+          ? colorNumber('island-cliff')
+          : mix(hexNumber(env.shore), colorNumber('ink'), 0.5),
       plaza: env === undefined ? colorNumber('road') : hexNumber(env.ground),
       meadow: colorNumber('island-meadow'),
     };
-    // Past the canvas edges too: the zoomed camera never shows the page behind the water.
-    g.rect(-width, -height, width * 3, height * 3).fill({ color: pal.water });
+    // The camera never shows past the canvas edges, so the water is the canvas itself.
+    this.app.renderer.background.color = pal.water;
+    g.rect(0, 0, width, height).fill({ color: pal.water });
     const ripple = mix(colorNumber('card'), pal.water, 0.45);
     for (let k = 0; k < 9; k++) {
       const x = ((k * 137) % width) * 1;

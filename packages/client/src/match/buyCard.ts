@@ -78,3 +78,15 @@ export function skinCellName(
   const c = skin?.cells[String(cell)];
   return skin === null || c === undefined ? null : skinText(skin, locale, `cell.${cell}`, c.name);
 }
+
+/** A cell's short name for the board (≤ 14 characters, texts-v1 §5.2), or null before a pack is loaded. */
+export function skinCellShortName(
+  skin: SkinManifest | null,
+  cell: number,
+  locale: Locale,
+): string | null {
+  const c = skin?.cells[String(cell)];
+  return skin === null || c === undefined
+    ? null
+    : skinText(skin, locale, `cell.${cell}.short`, c.shortName);
+}
