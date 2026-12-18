@@ -35,6 +35,7 @@ import { callFromUrl, createInviteLink, inviteFromUrl, openInvite } from '../net
 import { FIRST_GAME_LIMIT_MIN, FIRST_GAME_SEATS } from '../onboarding/Fork.tsx';
 import { followMatchBuild, onBuildCopy } from '../net/bundle.ts';
 import { RematchWait } from '../screens/RematchWait.tsx';
+import { OnlineSay } from '../plan/OnlineSay.tsx';
 
 type View =
   | { readonly kind: 'home'; readonly notice: RoomEnd | null; readonly busy: boolean }
@@ -440,6 +441,7 @@ export function App() {
   };
   return (
     <>
+      <OnlineSay dropped={dropped} />
       {dropped && (
         <p role="status" className="banner">
           {t('ui.banner.reconnecting')}
