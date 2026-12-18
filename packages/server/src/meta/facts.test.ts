@@ -1,11 +1,15 @@
 /** #111 decision 2: facts of a finished match from its journal. */
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import type { DomainEvent } from '@rollisle/engine';
+import type { DomainEvent, GroupId, SeatId } from '@rollisle/engine';
 import { reduce } from '@rollisle/engine';
 import type { MatchState } from '@rollisle/engine';
 import type { JournalEntry } from '../match.ts';
+import { dealStart, matchSetup } from '../deal.ts';
+import { Match } from '../match.ts';
 import { playOut } from '../play-out.test-util.ts';
+import { seededRng } from '../rng.test-util.ts';
+import { createBot, RoomBots } from '../room-bots.ts';
 import { extractFacts } from './facts.ts';
 
 /** Every event of a journal, replayed independently of extractFacts. */
@@ -19,6 +23,27 @@ function events(journal: readonly JournalEntry[]): DomainEvent[] {
     s = r.state;
   }
   return out;
+}
+
+/** A whole match of four medium bots, which build and trade (playOut's picker does neither). */
+function botMatch(seed: number): Match {
+  const rng = seededRng(seed);
+  const m = Match.start(dealStart(matchSetup(4), ['b0', 'b1', 'b2', 'b3'], rng), rng);
+  const seats: SeatId[] = [0, 1, 2, 3];
+  const bots = new RoomBots(new Map(seats.map((x) => [x, createBot('medium')])), [], 0);
+  for (let step = 0; step < 20_000; step++) {
+    m.advance();
+    if (m.state.status === 'finished') return m;
+    if (step === 3_000 && !m.state.lastRound) {
+      m.applySystem({ type: 'SYS_TIME_LIMIT_REACHED' });
+      continue;
+    }
+    bots.sync(m.state, step);
+    const mv = bots.due(m.state, step, rng);
+    if (mv === null) throw new Error(`stuck at seq ${m.state.seq}`);
+    m.submit(mv.seat, `00000000-0000-4000-8000-${step.toString(16).padStart(12, '0')}`, mv.intent);
+  }
+  throw new Error('match did not finish');
 }
 
 const count = (evs: readonly DomainEvent[], f: (e: DomainEvent) => boolean): number =>
@@ -107,6 +132,49 @@ describe('extractFacts (#111)', () => {
     expect(roundThen).toBeGreaterThan(1);
     expect(f.seats[2]?.roundsPlayed).toBe(f.rounds - roundThen + 1);
     expect(f.seats[3]?.roundsPlayed).toBe(f.rounds);
+  });
+
+  it('#113: maxed groups and groups completed by a trade agree with a replay of the match', () => {
+    let maxed = 0;
+    let traded = 0;
+    for (let seed = 1; seed <= 3; seed++) {
+      const m = botMatch(seed);
+      const f = extractFacts(m.journal, { left: [] });
+      const groups = new Map<GroupId, number[]>();
+      let s = null as unknown as MatchState;
+      const wantMaxed = f.seats.map(() => new Set<GroupId>());
+      const wantTraded = f.seats.map(() => new Set<GroupId>());
+      for (const e of m.journal) {
+        const before = s;
+        const r = reduce(s, e.action);
+        if (!r.ok) throw new Error(r.error);
+        s = r.state;
+        if (groups.size === 0)
+          s.config.board.forEach((c, i) => {
+            if (c.kind === 'property') groups.set(c.group, [...(groups.get(c.group) ?? []), i]);
+          });
+        const tradeSeats = new Set<number>();
+        for (const ev of r.events)
+          if (ev.type === 'TRADE_ACCEPTED') tradeSeats.add(ev.payload.from).add(ev.payload.to);
+        const owns = (st: MatchState | null, seat: number, cells: readonly number[]): boolean =>
+          st !== null && cells.every((i) => st.cells[i]?.owner === seat);
+        for (const [g, cells] of groups)
+          f.seats.forEach((_, seat) => {
+            if (!owns(s, seat, cells)) return;
+            if (cells.every((i) => s.cells[i]?.level === 3)) wantMaxed[seat]?.add(g);
+            if (tradeSeats.has(seat) && !owns(before, seat, cells)) wantTraded[seat]?.add(g);
+          });
+      }
+      for (const seat of f.seats) {
+        expect(seat.maxedGroups).toEqual([...(wantMaxed[seat.seat] ?? [])].sort());
+        expect(seat.tradeCompletedGroups).toEqual([...(wantTraded[seat.seat] ?? [])].sort());
+        maxed += seat.maxedGroups?.length ?? 0;
+        traded += seat.tradeCompletedGroups?.length ?? 0;
+      }
+    }
+    // The medium bots build and trade, so the check is not vacuous.
+    expect(maxed).toBeGreaterThan(0);
+    expect(traded).toBeGreaterThan(0);
   });
 
   it('throws on a journal that does not end a match', () => {

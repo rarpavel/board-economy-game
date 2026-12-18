@@ -135,8 +135,13 @@ describe('S05 «Коло друзів»', () => {
 });
 
 /** A finished 4-seat match (2 humans), as the room writes it. */
-async function finishedMatch(u0: string, u1: string, clockMs: number): Promise<string> {
-  const m = playOut(31);
+async function finishedMatch(
+  u0: string,
+  u1: string,
+  clockMs: number,
+  timeoutSeat?: number,
+): Promise<string> {
+  const m = playOut(31, 4, 400, timeoutSeat);
   const id = randomUUID();
   await createMatch(h.db, {
     id,
@@ -187,6 +192,33 @@ describe('meta job', () => {
     const short = await finishedMatch(c, d, 60_000);
     expect(await runNextMetaJob(h.db)).toBe(short);
     expect(await ach(c, 'G01')).toBeUndefined();
+  });
+});
+
+async function befriend(a: string, b: string): Promise<void> {
+  await sendRequest(h.db, b, { source: 'code', code: (await codeOf(h.db, a)).code }, T0);
+  const [req] = (await incomingOf(h.db, a, T0)).filter((r) => r.fromUserId === b);
+  await decide(h.db, a, req?.id ?? '', true, T0);
+}
+
+describe('«люди» gate (D243)', () => {
+  it('two friends who both played count S01; a friend under 50% own turns does not', async () => {
+    const a = await user();
+    const b = await user();
+    await befriend(a, b);
+    const both = await finishedMatch(a, b, 45 * 60_000);
+    expect(await runNextMetaJob(h.db)).toBe(both);
+    expect((await ach(a, 'S01'))?.unlockedAt).toBeTruthy();
+    expect((await ach(b, 'S01'))?.unlockedAt).toBeTruthy();
+
+    const c = await user();
+    const d = await user();
+    await befriend(c, d);
+    // Seat 0 (c) lets the room time out every turn: under 50% own turns, so d played with no people.
+    const idle = await finishedMatch(c, d, 45 * 60_000, 0);
+    expect(await runNextMetaJob(h.db)).toBe(idle);
+    expect(await ach(d, 'S01')).toBeUndefined();
+    expect((await ach(d, 'G01'))?.count).toBe(1);
   });
 });
 
