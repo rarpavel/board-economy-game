@@ -58,6 +58,8 @@ import { shortcutsOn } from '../settings/shortcuts.ts';
 import { JOURNAL_MAX, PlanLayer, type JournalLine } from '../plan/PlanLayer.tsx';
 import { useWhy } from '../match/useWhy.ts';
 import { usePeople } from '../match/usePeople.ts';
+import { PushAsk } from '../push/PushAsk.tsx';
+import { useYourTurnNotice } from '../push/useYourTurnNotice.ts';
 import { PersonActions, personName } from '../match/PersonActions.tsx';
 import { skinCellName } from '../match/buyCard.ts';
 import { cellName } from '../match/CardPanel.tsx';
@@ -255,6 +257,7 @@ export function MatchScreen({
     const id = window.setTimeout(() => focusMainOnTurn(document), 0);
     return () => window.clearTimeout(id);
   }, [myTurn]);
+  useYourTurnNotice(myTurn, t('ui.a11y.say.yourTurnFree'));
   /** The roll a move belongs to, so «Гліб: 4 і 3, клітинка: 12» is one message. */
   const rolled = useRef<readonly [number, number] | null>(null);
   const timersRef = useRef(session.timers);
@@ -735,6 +738,7 @@ export function MatchScreen({
           rematch={session.rematch}
           {...(onRematch === undefined ? {} : { onRematch })}
           person={(seat) => personCard(seat, true)}
+          aside={<PushAsk withFriend={people.withFriend} />}
           {...(together && onRematch !== undefined
             ? { onRematchTogether: () => void rematchTogether() }
             : {})}

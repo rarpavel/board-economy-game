@@ -45,6 +45,8 @@ export interface ResultsProps {
   readonly person?: (seat: number) => ReactNode;
   /** «Реванш разом» (D19): a link that seats a friend in the rematch; without it there is no button. */
   readonly onRematchTogether?: () => void;
+  /** Issue 120 decision 3: the push card after a match with a friend, under the players. */
+  readonly aside?: ReactNode;
 }
 
 /** Whole seconds left of the rematch window, counted from when the count arrived. */
@@ -80,6 +82,7 @@ export function Results({
   firstGame = null,
   person,
   onRematchTogether,
+  aside,
 }: ResultsProps) {
   const { t, locale } = useI18n();
   const amount = (n: number): string => formatAmount(locale, n);
@@ -160,6 +163,7 @@ export function Results({
           ))}
         </ul>
       )}
+      {aside}
       {firstGame !== null && bankrupt && firstGame.why !== null && (
         <section className="rl-card why" data-testid="why" aria-labelledby="why-title">
           <h2 id="why-title">{t('ui.why.title')}</h2>
