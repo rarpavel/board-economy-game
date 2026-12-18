@@ -421,6 +421,32 @@ export const skinTrialTokens = pgTable(
   (t) => [index('skin_trial_tokens_user').on(t.userId)],
 );
 
+export const INVITE_KINDS = ['link', 'code', 'call_friend'] as const;
+export type InviteKind = (typeof INVITE_KINDS)[number];
+
+/**
+ * #99 decision 1: an invite into a waiting room (`link`, `code`) or to a bot seat of a running match (`call_friend`,
+ * single use). The id is the secret in the link (10 characters from crypto). No invitee data is stored.
+ */
+export const invites = pgTable(
+  'invites',
+  {
+    id: text('id').primaryKey(),
+    kind: text('kind', { enum: INVITE_KINDS }).notNull(),
+    /** Colyseus roomId of the room the invite opens. */
+    roomId: text('room_id').notNull(),
+    /** `call_friend`: the match and the bot seat the friend takes. */
+    matchId: uuid('match_id'),
+    seat: smallint('seat'),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: at('created_at').notNull().defaultNow(),
+    expiresAt: at('expires_at').notNull(),
+    usedAt: at('used_at'),
+  },
+  (t) => [index('invites_created_by').on(t.createdBy), index('invites_expires_at').on(t.expiresAt)],
+);
 /** #112 decision 4 (D182): what the player wears; null = nothing (frame, title) or the base item (colour, dice, pawns). */
 export const userAppearance = pgTable('user_appearance', {
   userId: text('user_id')

@@ -37,6 +37,7 @@ export const RETENTION_RULES = [
   'closedFriendRequests',
   'closedReports',
   'oldSkinTrials',
+  'oldInvites',
 ] as const;
 export type RetentionRuleName = (typeof RETENTION_RULES)[number];
 
@@ -115,6 +116,14 @@ const closedRequests = (now: Date, limit: number | null): SQL =>
 const closedReports = (now: Date, limit: number | null): SQL =>
   sql`select id from reports
     where status <> 'open' and closed_at < ${monthsBefore(now, REPORT_KEEP_MONTHS)}
+    ${limit === null ? sql`` : sql`limit ${limit}`}`;
+
+/** #99: an invite goes a day after it was used or expired. */
+export const INVITE_KEEP_MS = DAY_MS;
+
+const oldInvites = (now: Date, limit: number | null): SQL =>
+  sql`select id from invites
+    where coalesce(used_at, expires_at) < ${before(now, INVITE_KEEP_MS)}
     ${limit === null ? sql`` : sql`limit ${limit}`}`;
 
 /**
@@ -260,5 +269,11 @@ export const RULES: readonly RetentionRule[] = [
         sql`delete from skin_trials where (user_id, item_id, day) in (${oldSkinTrials(now, limit)})`,
       );
     },
+  },
+  {
+    name: 'oldInvites',
+    count: (db, now) => countOf(db, oldInvites(now, null)),
+    deleteBatch: (db, now, limit) =>
+      deleted(db, sql`delete from invites where id in (${oldInvites(now, limit)})`),
   },
 ];
