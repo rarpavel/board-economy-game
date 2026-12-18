@@ -175,6 +175,16 @@ const BOT_LEVELS: readonly BotLevel[] = ['easy', 'intermediate', 'medium'];
 
 /** D19: «Покликати друга» works until the end of this round. */
 export const CALL_FRIEND_LAST_ROUND = 3;
+/**
+ * #115 decision 7: after the end the room asks for the seats' league points this long after the previous try (the
+ * meta job runs about 2 s after the finish); the tries fit in the results window (60 s).
+ */
+export const LEAGUE_POLL_MS = [2_000, 3_000, 5_000, 10_000, 20_000] as const;
+
+/** #115 decision 7: league points per seat of a finished match; null = the meta job has not written them yet. */
+export type LeaguePointsOf = (
+  matchId: string,
+) => Promise<ReadonlyArray<{ readonly seat: number; readonly points: number | null }> | null>;
 
 /** #99: `call_friend` invites as the room needs them (invites/invites.ts on Postgres; fakes in tests). */
 export interface CallFriendInvites {
@@ -366,6 +376,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static analytics: RoomAnalytics | null = null;
   /** #120: a push to a user (fire and forget; the policy may drop it); null = pushes off. */
   static push: ((userId: string, payload: PushPayload) => void) | null = null;
+  /** #115 decision 7: league points of a finished match's seats (meta/league-store.ts); null = off (no DB). */
+  static leaguePoints: LeaguePointsOf | null = null;
+  static leaguePollMs: readonly number[] = LEAGUE_POLL_MS;
   /** #237 decision 7: web checkouts open now; a member who pays holds the host's start up to 2 min. */
   static checkouts: CheckoutRegistry = CHECKOUTS;
 
@@ -645,6 +658,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** #93: the results screen after the end, with the rematch vote; null while the match runs. */
   private rematch: RematchVote | null = null;
   private rematchWake: Delayed | null = null;
+  /** #115 decision 7: league points per seat once the meta job wrote them (seats without points are absent). */
+  private league: ReadonlyMap<SeatId, number> | null = null;
+  private leagueWake: Delayed | null = null;
   /** #237 decision 7 (D208): the host pressed start while members pay; `heldSlots` hold it. */
   private heldStart = false;
   /** The host who pressed the held start, and when the hold ends at the latest (2 min after the press, D208). */
@@ -1135,6 +1151,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.stopPaying();
     this.rematchWake?.clear();
     this.rematchWake = null;
+    this.leagueWake?.clear();
+    this.leagueWake = null;
     if (this.code !== null) roomCodes.release(this.code);
     this.code = null;
     const writer = this.writer;
@@ -2362,6 +2380,40 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       MatchRoom.rematchWindowMs,
     );
     this.rematchStep();
+    this.pollLeague(0);
+  }
+
+  /** #115 decision 7: waits for the meta job's results, then tells each seat its league points («Ліга: +N»). */
+  private pollLeague(attempt: number): void {
+    const pointsOf = MatchRoom.leaguePoints;
+    const delay = MatchRoom.leaguePollMs[attempt];
+    if (pointsOf === null || delay === undefined || this.shuttingDown) return;
+    this.leagueWake = this.clock.setTimeout(() => {
+      this.leagueWake = null;
+      pointsOf(this.roomId).then(
+        (rows) => {
+          if (rows === null) {
+            this.pollLeague(attempt + 1);
+            return;
+          }
+          const league = new Map<SeatId, number>();
+          for (const r of rows) if (r.points !== null) league.set(r.seat as SeatId, r.points);
+          this.league = league;
+          for (const c of this.clients) this.sendLeague(c);
+        },
+        (e: unknown) => {
+          console.error('league points failed', (e as Error).message);
+          this.pollLeague(attempt + 1);
+        },
+      );
+    }, delay * MatchRoom.timeScale);
+  }
+
+  private sendLeague(client: Client): void {
+    const viewer = this.viewerOf(client);
+    if (this.league === null || viewer?.kind !== 'seat') return;
+    const points = this.league.get(viewer.seat);
+    if (points !== undefined) send(client, { type: 'league', points });
   }
 
   /** Decides when it is time, then wakes at the next moment that matters; closes the room at the end. */
@@ -2781,6 +2833,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     ) {
       send(client, { type: 'playOnOffer', seq: this.match.state.seq });
     }
+    this.sendLeague(client);
   }
 
   private sendWelcome(client: Client): void {

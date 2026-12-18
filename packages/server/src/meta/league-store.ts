@@ -217,3 +217,18 @@ export async function summarySeen(
       ),
     );
 }
+
+/**
+ * Decision 7: the league points of each seat of a finished match, for the results line «Ліга: +N»; null while the
+ * meta job has not written the match's results (it writes every seat in one transaction).
+ */
+export async function leaguePointsOfMatch(
+  db: Pick<Db, 'select'>,
+  matchId: string,
+): Promise<{ seat: number; points: number | null }[] | null> {
+  const rows = await db
+    .select({ seat: matchResults.seat, points: matchResults.leaguePoints })
+    .from(matchResults)
+    .where(eq(matchResults.matchId, matchId));
+  return rows.length === 0 ? null : rows;
+}
