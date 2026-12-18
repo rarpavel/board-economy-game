@@ -21,6 +21,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Badge, Button, ContextButton } from '../ui/index.ts';
 import { Settings } from './Settings.tsx';
 import { Profile } from './Profile.tsx';
+import { useWeekStart } from '../profile/useWeekStart.ts';
 import { deviceStorage } from '../app/storage.ts';
 import { Fork, forkPending } from '../onboarding/Fork.tsx';
 import {
@@ -80,6 +81,7 @@ export function Home({ notice, busy, onCreate, onJoin, onSolo, onFirstGame }: Ho
   const valid = normaliseCode(code);
   const [settings, setSettings] = useState(false);
   const [profile, setProfile] = useState(false);
+  useWeekStart();
   const [fork, setFork] = useState(() => onFirstGame !== undefined && forkPending(deviceStorage()));
 
   const submit = (e: FormEvent): void => {
