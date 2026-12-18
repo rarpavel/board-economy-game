@@ -26,7 +26,7 @@ import {
   type RoomSession,
 } from '../net/session.ts';
 import { Home } from '../screens/Home.tsx';
-import type { SoloOptions } from '../screens/playChoice.ts';
+import { savePlayChoice, type SoloOptions } from '../screens/playChoice.ts';
 import { WaitingRoom } from '../screens/WaitingRoom.tsx';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
@@ -271,6 +271,18 @@ export function App() {
     conn.current?.sendHost({ type: 'start' });
   }, [soloLobby]);
 
+  /** A solo match of the first game's shape without the preset (4 seats, 20 min, no timers). */
+  const firstGameShape = (token: string | null): Promise<RoomConnection> => {
+    pendingSolo.current = { noTimers: true, calmPace: false };
+    return RoomConnection.create(
+      ENDPOINT,
+      FIRST_GAME_SEATS,
+      FIRST_GAME_LIMIT_MIN,
+      sessionStorage,
+      stable,
+      token,
+    );
+  };
   if (view.kind === 'home') {
     return (
       <Home
@@ -293,20 +305,24 @@ export function App() {
           );
         }}
         onFirstGame={() => {
-          // #95 decision 4: the first game's shape the client can ask for today (4 seats, 20 min, no timers);
-          // the server's `preset: 'firstGame'` (auto-Builder, goal card) replaces this once the protocol has it.
-          pendingSolo.current = { noTimers: true, calmPace: false };
+          // #95 decision 4: the room's «Перша гра» preset. An account that already had its first game gets a 400;
+          // it then plays a solo match of the same shape (4 seats, 20 min, no timers) without the preset.
+          // The preset room starts itself on join: no host «Старт» to send.
+          pendingSolo.current = null;
           void enter(() =>
-            withGuest(ENDPOINT, TOKENS, (token) =>
-              RoomConnection.create(
-                ENDPOINT,
-                FIRST_GAME_SEATS,
-                FIRST_GAME_LIMIT_MIN,
-                sessionStorage,
-                stable,
-                token,
-              ),
-            ),
+            withGuest(ENDPOINT, TOKENS, async (token) => {
+              try {
+                return await RoomConnection.createFirstGame(
+                  ENDPOINT,
+                  sessionStorage,
+                  stable,
+                  token,
+                );
+              } catch (e) {
+                if ((e as { code?: unknown } | null)?.code !== 400) throw e;
+                return firstGameShape(token);
+              }
+            }),
           );
         }}
         onJoin={(code) => {
@@ -392,6 +408,14 @@ export function App() {
               )
             }
             onLeave={leaveRoom}
+            onFriends={() => {
+              savePlayChoice(localStorage, 'friends');
+              leaveRoom();
+            }}
+            onNewGame={() => {
+              leaveRoom();
+              void enter(() => withGuest(ENDPOINT, TOKENS, firstGameShape));
+            }}
           />
         </Suspense>
       )}

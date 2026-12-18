@@ -11,11 +11,12 @@
  * limit come from the final snapshot (`room.clockMs`, `state.settings`) instead of new `matches` columns
  * (decision 1): the job runs right after the finish, long before #122 deletes snapshots.
  */
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { MatchState } from '@rollisle/engine';
 import type { Db } from '../db/client.ts';
 import { toJournalEntry } from '../db/journal-entry.ts';
 import {
+  friendships,
   journal,
   matchResults,
   matchSeats,
@@ -26,6 +27,8 @@ import {
   users,
   type MetaJobContext,
 } from '../db/schema.ts';
+import { achievementSteps } from './achievements.ts';
+import { applyAchievementSteps } from './achievements-store.ts';
 import { extractFacts } from './facts.ts';
 import { grantLevelRewards } from '../shop/rewards.ts';
 import { levelOf } from './levels.ts';
@@ -125,6 +128,28 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
     ctx,
   );
 
+  // #113: the «люди» gate (D243) and the people context of the achievements.
+  const people = humans.filter(
+    (h) => (xp.find((x) => x.seat === h.seat)?.ownShareBp ?? 0) >= 5_000,
+  );
+  const peopleIds = people.map((h) => h.userId ?? '');
+  const friendPairs =
+    peopleIds.length < 2
+      ? []
+      : await tx
+          .select({ lo: friendships.userLo, hi: friendships.userHi })
+          .from(friendships)
+          .where(
+            and(inArray(friendships.userLo, peopleIds), inArray(friendships.userHi, peopleIds)),
+          );
+  // Filled by the room when it records them (#93 rematch, #99 invites, host); absent = false.
+  const room = context as MetaJobContext & {
+    readonly hostSeat?: number;
+    readonly rematch?: boolean;
+    /** Seats whose friend joined by their link, code or «Покликати друга» and reached the results. */
+    readonly inviters?: readonly number[];
+  };
+
   const ups: LevelUp[] = [];
   for (const f of facts.seats) {
     const human = humans.find((h) => h.seat === f.seat);
@@ -165,6 +190,29 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
       // #112: the rewards land with the level, in the same transaction.
       await grantLevelRewards(tx, human.userId, next.level);
       ups.push({ userId: human.userId, from, to: next.level });
+    }
+    // #113: achievements from counted matches only (M7, D175), once per match like the XP above.
+    if (r.countedProgress) {
+      const me = human.userId;
+      const inPeople = peopleIds.includes(me);
+      await applyAchievementSteps(
+        tx,
+        me,
+        achievementSteps({
+          facts: f,
+          countedWin: r.countedWin,
+          people: inPeople && people.length >= 2,
+          humans: people.length,
+          friends: friendPairs.flatMap((p) => (p.lo === me ? [p.hi] : p.hi === me ? [p.lo] : [])),
+          newcomerOther: people.some(
+            (h) => h.userId !== me && (context.finishedBefore[String(h.seat)] ?? 1) === 0,
+          ),
+          host: room.hostSeat === f.seat,
+          rematch: room.rematch === true,
+          invitedFriendFinished: (room.inviters ?? []).includes(f.seat),
+        }),
+        m.finishedAt,
+      );
     }
   }
   return ups;

@@ -46,6 +46,10 @@ import type { ReactionId } from '@rollisle/protocol';
 import { canReact, reactionText } from '../reactions/reactions.ts';
 import { ReactionPicker } from '../reactions/ReactionPicker.tsx';
 import { useReactions } from '../reactions/useReactions.ts';
+import { isFirstGame } from '../net/connection.ts';
+import { useWhy } from '../match/useWhy.ts';
+import { skinCellName } from '../match/buyCard.ts';
+import { cellName } from '../match/CardPanel.tsx';
 
 /** Feed of `events` messages from the room connection. */
 export type EventFeed = (
@@ -65,6 +69,10 @@ export interface MatchScreenProps {
   readonly onPlayOn?: () => void;
   /** issue 101: send a quick phrase or emoji. */
   readonly onReact?: (id: ReactionId) => void;
+  /** «Перша гра» results (#95 decision 7): «Зіграти з друзями». */
+  readonly onFriends?: () => void;
+  /** «Нова гра» after a bankruptcy in the first game. */
+  readonly onNewGame?: () => void;
 }
 
 /** How long a result toast stays up. */
@@ -81,9 +89,14 @@ export function MatchScreen({
   onRematch,
   onPlayOn,
   onReact,
+  onFriends,
+  onNewGame,
 }: MatchScreenProps) {
   const { t, locale } = useI18n();
   const reactions = useReactions(session);
+  // #95: the room sends no first game flag; this tab remembers the match it created with the preset.
+  const firstGame = isFirstGame(sessionStorage, session.matchId);
+  const why = useWhy(session, feed, firstGame);
   const [board, setBoard] = useState<{
     app: Application;
     view: BoardView;
@@ -543,6 +556,16 @@ export function MatchScreen({
           mode={motion.mode}
           rematch={session.rematch}
           {...(onRematch === undefined ? {} : { onRematch })}
+          firstGame={
+            firstGame && onFriends !== undefined && onNewGame !== undefined
+              ? {
+                  onFriends,
+                  onNewGame,
+                  why,
+                  cellLabel: (cell) => skinCellName(skin, cell, locale) ?? cellName(t, cell),
+                }
+              : null
+          }
         />
       )}
       {state?.status === 'playing' && session.playOn !== null && (
@@ -556,7 +579,7 @@ export function MatchScreen({
       <BoardCanvas onReady={onReady} onTap={() => skipRef.current?.()} />
       <CardPanel session={session} send={send} drawn={drawn} skin={skin} />
       <AuctionCard session={session} send={send} skin={skin} />
-      <ActionBar session={session} send={send} skin={skin} />
+      <ActionBar session={session} send={send} skin={skin} firstGame={firstGame} />
       <TradePanel
         session={session}
         send={send}
@@ -569,7 +592,13 @@ export function MatchScreen({
       />
       <HintCard session={session} />
       <MatchSheet state={state} config={config} me={session.welcome?.seat ?? null}>
-        <ManagePanel session={session} send={send} onLeave={onLeave} skin={skin} />
+        <ManagePanel
+          session={session}
+          send={send}
+          onLeave={onLeave}
+          skin={skin}
+          recommend={firstGame}
+        />
         <MotionSettings />
         <SoundSettings />
         <HowToPlay config={config} />

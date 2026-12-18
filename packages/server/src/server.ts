@@ -27,6 +27,7 @@ import {
   SHOW_ONLINE_PATH,
 } from './friends/http.ts';
 import {
+  ACHIEVEMENTS_PATH,
   APPEARANCE_PATH,
   CONFIG_PATH,
   handleShop,
@@ -219,7 +220,7 @@ function mountAuth(
     };
     app.all(
       new RegExp(
-        `^(?:${CONFIG_PATH}|${SHOWCASE_OFFER_PATH}|${PURCHASES_PATH}|${APPEARANCE_PATH})$`,
+        `^(?:${CONFIG_PATH}|${SHOWCASE_OFFER_PATH}|${PURCHASES_PATH}|${APPEARANCE_PATH}|${ACHIEVEMENTS_PATH})$`,
       ),
       shop,
     );

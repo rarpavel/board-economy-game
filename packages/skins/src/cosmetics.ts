@@ -86,6 +86,47 @@ export const LEVEL_REWARDS: readonly CosmeticItem[] = [
   item('title', 'keys-to-the-island', 'Ключі від острова', 'Keys to the Island', level(30)),
 ];
 
+const ach = (id: string) => ({ kind: 'achievement' as const, id });
+
+/** #113: the reward of each of the 30 achievements, texts-v1 §8.1 (23 titles) and §8.2 (7 frames). */
+export const ACHIEVEMENT_REWARDS: readonly CosmeticItem[] = [
+  item('title', 'first-steps', 'Перші кроки', 'First Steps', ach('G01')),
+  item('title', 'full-set', 'Повний комплект', 'Full Set', ach('G02')),
+  item('frame', 'scaffolding', 'Риштовання', 'Scaffolding', ach('G03')),
+  item('title', 'hammer-fall', 'Удар молотка', 'Hammer Fall', ach('G04')),
+  item('frame', 'saleroom', 'Зал торгів', 'Saleroom', ach('G05')),
+  item('title', 'handshake', 'По руках', 'Handshake', ach('G06')),
+  item('title', 'deal-book', 'Записник угод', 'Deal Book', ach('G07')),
+  item('title', 'first-victory', 'Перша перемога', 'First Victory', ach('G08')),
+  item('frame', 'laurel', 'Лавр', 'Laurel', ach('G09')),
+  item('title', 'clean-books', 'Без боргів', 'Clean Books', ach('G10')),
+  item('title', 'double-set', 'Подвійний комплект', 'Double Set', ach('G11')),
+  item('title', 'all-routes', 'Усі шляхи', 'All Routes', ach('G12')),
+  item('title', 'perfect-fit', 'Вдалий збіг', 'Perfect Fit', ach('G13')),
+  item('frame', 'six-faces', 'Шість облич', 'Six Faces', ach('G14')),
+  item('title', 'worn-dice', 'Стерті кубики', 'Worn Dice', ach('G15')),
+  item('title', 'better-together', 'Разом веселіше', 'Better Together', ach('S01')),
+  item('frame', 'rematch', 'Реванш', 'Rematch', ach('S02')),
+  item('title', 'open-door', 'Відчинені двері', 'Open Door', ach('S03')),
+  item('title', 'full-table', 'Повний стіл', 'Full Table', ach('S04')),
+  item('title', 'inner-circle', 'Коло друзів', 'Inner Circle', ach('S05')),
+  item('frame', 'open-house', 'Гостинний дім', 'Open House', ach('S06')),
+  item('title', 'first-lesson', 'Перший урок', 'First Lesson', ach('S07')),
+  item('title', 'old-crew', 'Стара компанія', 'Old Crew', ach('S08')),
+  item('title', 'first-key', 'Перший ключ', 'First Key', ach('C01')),
+  item('title', 'second-key', 'Другий ключ', 'Second Key', ach('C02')),
+  item('title', 'third-key', 'Третій ключ', 'Third Key', ach('C03')),
+  item('title', 'fourth-key', 'Четвертий ключ', 'Fourth Key', ach('C04')),
+  item('title', 'fifth-key', "П'ятий ключ", 'Fifth Key', ach('C05')),
+  item('title', 'sixth-key', 'Шостий ключ', 'Sixth Key', ach('C06')),
+  item('frame', 'island-map', 'Мапа острова', 'Island Map', ach('C07')),
+];
+
+/** The reward item of an achievement id. */
+export function achievementReward(id: string): CosmeticItem | undefined {
+  return ACHIEVEMENT_REWARDS.find((i) => i.source.kind === 'achievement' && i.source.id === id);
+}
+
 /**
  * Owned by everyone: the base pawns and dice (meta-game §3: not a reward, no name of their own) and the MVP skins
  * (#119 decision 2; a skin's name is in its pack manifest). Achievement rewards (#113) join with
@@ -98,7 +139,11 @@ export const BASE_ITEMS: readonly CosmeticItem[] = [
   item('skin', 'island', null, null, base),
 ];
 
-export const COSMETICS: readonly CosmeticItem[] = [...BASE_ITEMS, ...LEVEL_REWARDS];
+export const COSMETICS: readonly CosmeticItem[] = [
+  ...BASE_ITEMS,
+  ...LEVEL_REWARDS,
+  ...ACHIEVEMENT_REWARDS,
+];
 
 /** Items granted for reaching levels in `(from, to]`. */
 export function levelRewardsBetween(from: number, to: number): CosmeticItem[] {

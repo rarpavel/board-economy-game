@@ -32,6 +32,10 @@ export interface SeatFacts {
   /** Groups the seat owned completely at some moment. */
   readonly groupsCompleted: readonly GroupId[];
   readonly maxFullGroups: number;
+  /** #113 G03: groups the seat owned completely with every object at level 3 at some moment. Absent in older facts. */
+  readonly maxedGroups?: readonly GroupId[];
+  /** #113 G13: groups the seat completed by a trade (the trade gave it the last cell). Absent in older facts. */
+  readonly tradeCompletedGroups?: readonly GroupId[];
   readonly maxInfra: number;
   readonly levelsBuilt: number;
   /** Levels built while standing on «Ярмарок» with its discount (Р4-К8). */
@@ -64,6 +68,10 @@ interface Acc {
   declinedAuctionsWon: number;
   tradesCompleted: number;
   groupsCompleted: Set<GroupId>;
+  maxedGroups: Set<GroupId>;
+  tradeCompletedGroups: Set<GroupId>;
+  /** Groups the seat owns completely now (to see which ones an action completed). */
+  fullNow: Set<GroupId>;
   maxFullGroups: number;
   maxInfra: number;
   levelsBuilt: number;
@@ -86,6 +94,9 @@ const newAcc = (): Acc => ({
   declinedAuctionsWon: 0,
   tradesCompleted: 0,
   groupsCompleted: new Set(),
+  maxedGroups: new Set(),
+  tradeCompletedGroups: new Set(),
+  fullNow: new Set(),
   maxFullGroups: 0,
   maxInfra: 0,
   levelsBuilt: 0,
@@ -101,20 +112,25 @@ function at<T>(xs: readonly T[], i: number): T {
   return x;
 }
 
-/** Full groups and infrastructure count of every seat after an action. */
-function holdings(s: MatchState, acc: readonly Acc[]): void {
+/** Full groups and infrastructure count of every seat after an action; `traded` = seats of a trade in it. */
+function holdings(s: MatchState, acc: readonly Acc[], traded: ReadonlySet<SeatId>): void {
   const groupCells = new Map<GroupId, CellIndex[]>();
   s.config.board.forEach((c, i) => {
     if (c.kind === 'property') groupCells.set(c.group, [...(groupCells.get(c.group) ?? []), i]);
   });
   acc.forEach((a, seat) => {
     let full = 0;
+    const fullNow = new Set<GroupId>();
     for (const [g, cells] of groupCells) {
       if (cells.every((i) => at(s.cells, i).owner === seat)) {
         full++;
+        fullNow.add(g);
         a.groupsCompleted.add(g);
+        if (!a.fullNow.has(g) && traded.has(seat as SeatId)) a.tradeCompletedGroups.add(g);
+        if (cells.every((i) => at(s.cells, i).level === 3)) a.maxedGroups.add(g);
       }
     }
+    a.fullNow = fullNow;
     a.maxFullGroups = Math.max(a.maxFullGroups, full);
     const infra = s.config.board.filter(
       (c, i) => c.kind === 'infra' && at(s.cells, i).owner === seat,
@@ -152,6 +168,7 @@ export function extractFacts(entries: readonly JournalEntry[], room: RoomEnd): M
       at(acc, turn.seat).turnsActive++;
     }
 
+    const traded = new Set<SeatId>();
     for (const ev of r.events) {
       switch (ev.type) {
         case 'TURN_STARTED':
@@ -176,6 +193,8 @@ export function extractFacts(entries: readonly JournalEntry[], room: RoomEnd): M
           break;
         }
         case 'TRADE_ACCEPTED':
+          traded.add(ev.payload.from);
+          traded.add(ev.payload.to);
           at(acc, ev.payload.from).tradesCompleted++;
           at(acc, ev.payload.to).tradesCompleted++;
           break;
@@ -204,7 +223,7 @@ export function extractFacts(entries: readonly JournalEntry[], room: RoomEnd): M
           break;
       }
     }
-    holdings(next, acc);
+    holdings(next, acc, traded);
     roundAt.set(e.seq, next.round);
     state = next;
   }
@@ -249,6 +268,8 @@ export function extractFacts(entries: readonly JournalEntry[], room: RoomEnd): M
         tradesCompleted: a.tradesCompleted,
         groupsCompleted: [...a.groupsCompleted].sort(),
         maxFullGroups: a.maxFullGroups,
+        maxedGroups: [...a.maxedGroups].sort(),
+        tradeCompletedGroups: [...a.tradeCompletedGroups].sort(),
         maxInfra: a.maxInfra,
         levelsBuilt: a.levelsBuilt,
         fairLevelsBuilt: a.fairLevelsBuilt,
