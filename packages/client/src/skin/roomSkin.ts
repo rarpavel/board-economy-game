@@ -15,7 +15,7 @@ export const DEFAULT_ROOM_SKIN = 'skin.ua';
 /** Pack directory by skin id (packages/skins/packs/<id>/<version>). */
 const PACKS: Readonly<Record<string, string>> = {
   [DEFAULT_ROOM_SKIN]: DEV_SKIN_URL,
-  'skin.island': '/skins/island/1.0.0/',
+  'skin.island': '/skins/island/0.3.0/',
 };
 
 const KEY = 'rl.roomSkin';

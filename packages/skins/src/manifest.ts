@@ -143,8 +143,6 @@ export const SkinManifest = z
     coreRuleset: z.string().regex(/^core-v\d+$/),
     /** #77 decision 3: a stage B pack may keep keys as texts and placeholder art; the client refuses it in production. */
     draft: z.boolean(),
-    /** #84 decision 1: texts are final, some art is still a placeholder. Allowed in production until Gate C (#102). */
-    artDraft: z.boolean().optional(),
     /** Asset ids the first frame needs (#77 decision 5: ≤ 5 MB with the client bundle). */
     firstFrame: z.array(AssetId).max(200),
     cells: strictRecord(CELL_KEYS, Cell),
