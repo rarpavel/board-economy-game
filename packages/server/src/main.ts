@@ -14,6 +14,7 @@ import { createAuth } from './auth/auth.ts';
 import { devEmailSender, socialLoginsFromEnv, type EmailSender } from './auth/logins.ts';
 import { shopEnabledFromEnv } from './shop/billing.ts';
 import { PgAnalytics } from './analytics/analytics.ts';
+import { metaEventHooks } from './analytics/meta-events.ts';
 import { startMetaWorker } from './meta/worker.ts';
 import { startRetention } from './retention/runner.ts';
 import { connect } from './db/client.ts';
@@ -222,13 +223,9 @@ if (db !== null) {
   // #122: journal 30 days, guests 7 days, expired sessions and codes; daily, one process at a time.
   startRetention(db.db);
   // #111: XP and levels after each finished match, off the room's hot path.
-  // #100: level_up comes from the meta worker (one event with the reached level per match).
-  startMetaWorker(
-    db.db,
-    analytics === null
-      ? undefined
-      : (up) => void analytics.track(up.userId, 'level_up', { level: up.to }),
-  );
+  // #100: level_up and game_end come from the meta worker (it knows place, XP and the league gate).
+  const hooks = analytics === null ? null : metaEventHooks(analytics);
+  startMetaWorker(db.db, hooks?.onLevelUp, hooks?.onSeatEnd);
 } else {
   console.warn('DATABASE_URL is not set: matches are kept in memory only');
 }

@@ -1071,3 +1071,19 @@ html[data-motion='none'] .reaction-bubble {
 .ach-list [data-open='false'] strong {
   color: var(--ink-muted);
 }
+
+/* issue 110 «Друзі» from the hub, bottom-left near the thumb (UX v2 §4.0). */
+.hub-foot {
+  display: flex;
+  justify-content: flex-start;
+}
+.friend-row .grow {
+  display: flex;
+  flex-direction: column;
+}
+.friends-add .code-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}

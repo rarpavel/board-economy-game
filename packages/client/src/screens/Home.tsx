@@ -21,6 +21,8 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Badge, Button, ContextButton } from '../ui/index.ts';
 import { Settings } from './Settings.tsx';
 import { Profile } from './Profile.tsx';
+import { Friends } from './Friends.tsx';
+import { useWeekStart } from '../profile/useWeekStart.ts';
 import { deviceStorage } from '../app/storage.ts';
 import { Fork, forkPending } from '../onboarding/Fork.tsx';
 import {
@@ -46,6 +48,7 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
   versionMismatch: 'ui.hub.noConnection',
   // #70: no own copy yet; the code stays in the field to retry later.
   rateLimited: 'ui.reject.serverError',
+  inviteGone: 'ui.call.gone',
   network: 'ui.hub.noConnection',
 };
 
@@ -80,6 +83,8 @@ export function Home({ notice, busy, onCreate, onJoin, onSolo, onFirstGame }: Ho
   const valid = normaliseCode(code);
   const [settings, setSettings] = useState(false);
   const [profile, setProfile] = useState(false);
+  const [friends, setFriends] = useState(false);
+  useWeekStart();
   const [fork, setFork] = useState(() => onFirstGame !== undefined && forkPending(deviceStorage()));
 
   const submit = (e: FormEvent): void => {
@@ -91,6 +96,7 @@ export function Home({ notice, busy, onCreate, onJoin, onSolo, onFirstGame }: Ho
 
   if (settings) return <Settings onBack={() => setSettings(false)} />;
   if (profile) return <Profile onBack={() => setProfile(false)} />;
+  if (friends) return <Friends onBack={() => setFriends(false)} />;
 
   return (
     <main className="screen home">
@@ -265,6 +271,11 @@ export function Home({ notice, busy, onCreate, onJoin, onSolo, onFirstGame }: Ho
         </form>
       </section>
       <p className="note">{t('ui.hub.quickLater')}</p>
+      <footer className="hub-foot">
+        <Button variant="text" data-testid="open-friends" onClick={() => setFriends(true)}>
+          {t('ui.friends.title')}
+        </Button>
+      </footer>
     </main>
   );
 }
