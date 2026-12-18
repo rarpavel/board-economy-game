@@ -1059,3 +1059,15 @@ html[data-motion='none'] .reaction-bubble {
   min-height: 44px;
   min-width: 44px;
 }
+.ach-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ach-list .grow {
+  display: flex;
+  flex-direction: column;
+}
+.ach-list [data-open='false'] strong {
+  color: var(--ink-muted);
+}

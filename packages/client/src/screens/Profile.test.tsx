@@ -81,3 +81,36 @@ describe('«Профіль → Вигляд» (issue 116 decision 4, D182)', () 
     expect(onBack).toHaveBeenCalledOnce();
   });
 });
+
+describe('achievements in the profile (issue 113, UX v2 §4.3)', () => {
+  it('«Досягнення · 1 з 2», open with date and reward, locked with progress', async () => {
+    const fetchFn = vi.fn<typeof fetch>(async (url) => {
+      const u = String(url);
+      if (u.endsWith('/api/items')) return Response.json({ owned: [] });
+      if (u.endsWith('/api/profile/achievements'))
+        return Response.json({
+          achievements: [
+            { id: 'G01', count: 1, target: 1, unlockedAt: '2026-12-10T10:00:00.000Z' },
+            { id: 'G05', count: 3, target: 25, unlockedAt: null },
+          ],
+        });
+      return Response.json({ appearance: {} });
+    });
+    act(() =>
+      root.render(
+        <I18nProvider locale="uk">
+          <Profile onBack={() => {}} fetchFn={fetchFn} />
+        </I18nProvider>,
+      ),
+    );
+    await flush();
+    const section = host.querySelector('[data-testid=achievements]');
+    expect(section?.querySelector('h2')?.textContent).toBe('Досягнення · 1 з 2');
+    const [first, second] = [...host.querySelectorAll('[data-testid=achievement]')];
+    expect(first?.textContent).toContain('Перший крок');
+    expect(first?.textContent).toContain('Нагорода: Перші кроки');
+    expect(first?.textContent).toContain('Відкрито');
+    expect(second?.getAttribute('data-open')).toBe('false');
+    expect(second?.textContent).toContain('Ще закрито · 3 / 25');
+  });
+});
