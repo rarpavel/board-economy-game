@@ -838,6 +838,26 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.results.newGame` | Нова гра | Play again |
 | `ui.results.friends` | Зіграти з друзями | Play with friends |
 
+### 4.39 Запрошення: ключі ✎ v1.4
+
+Тост хоста, коли запрошений не пройшов перевірку віку (issue #99, рішення 3, D148): без причини і без імені.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.room.cannotJoin` | Гравець не може приєднатися | A player can't join |
+
+### 4.40 Превʼю посилання-запрошення (OG): ключі ✎ v1.4
+
+Заголовок і опис картки посилання в месенджерах (issue #99, рішення 2, D186). Мова — з мови браузера того, хто відкриває (краулер: заголовок Accept-Language). Хост 13–17 років — без ніка (`invite.og.titleNoNick`, D191). Прострочене чи невідоме запрошення — загальне превʼю (`invite.og.expired`), не сторінка 404. `{skin}` — назва скіна (`invite.og.skin.*`), `{free}` і `{seats}` — вільні й усі місця кімнати.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `invite.og.title` | {nick} кличе грати в Rollisle | {nick} invites you to play Rollisle |
+| `invite.og.titleNoNick` | Тебе кличуть грати в Rollisle | You're invited to play Rollisle |
+| `invite.og.desc` | Скін «{skin}» · вільних місць: {free} з {seats} | Skin "{skin}" · free seats: {free} of {seats} |
+| `invite.og.expired` | Запрошення вже не діє. Створи свою кімнату | This invite has expired. Start your own room |
+| `invite.og.skin.ua` | Україна | Ukraine |
+
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 
 Чернетка 🔵 за дорученням Pasha (17.12): банер — #128 рішення 3; екран збою — #128 рішення 1 (рядок «Збої клієнта» рахує перехоплені збої, тож гравцеві потрібен вихід замість порожньої сторінки), тексти чекають підтвердження Pasha разом з іншими 🔵. Банер показується лише нижче мінімальної версії збірки (Chrome/Edge 111, Firefox 114, Safari і iOS 16.4, Samsung Internet 22, Android 10), закривається і ніколи не заважає грі. Екран збою з'являється, коли інтерфейс впав; партія живе на сервері, тож перезавантаження повертає в неї.

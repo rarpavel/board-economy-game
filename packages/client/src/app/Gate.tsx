@@ -1,6 +1,6 @@
 /**
  * Before the app (#94): «Гра для 13+» while the age mark holds, the first-launch steps on a new device, then the app
- * (hub, or the room of an invite link: App reads `?room=` only once it mounts, so the invitee onboards first, D129).
+ * (hub, or the room of an invite link: App reads `/r/CODE` or `?room=` only once it mounts, so the invitee onboards first, D129).
  */
 import { useState } from 'react';
 import { AgeBlocked, Onboarding } from '../onboarding/Onboarding.tsx';
@@ -10,6 +10,7 @@ import { markReminded, shouldRemind } from '../onboarding/remind.ts';
 import { markForkPending } from '../onboarding/Fork.tsx';
 import { Remind } from '../onboarding/Remind.tsx';
 import { App } from './App.tsx';
+import { inviteFromUrl } from '../net/invite.ts';
 import { deviceStorage } from './storage.ts';
 
 type Phase =
@@ -24,7 +25,7 @@ function firstPhase(): Phase {
   if (needsOnboarding(deviceStorage())) return { kind: 'onboarding' };
   // An invite link goes straight to its room (D129): the reminder waits for a plain launch.
   if (
-    !new URLSearchParams(location.search).has('room') &&
+    inviteFromUrl(location.pathname, location.search) === null &&
     shouldRemind(deviceStorage(), Date.now())
   ) {
     return { kind: 'remind' };
@@ -41,7 +42,9 @@ export function Gate() {
         onDone={() => {
           markOnboarded(deviceStorage());
           // D129: an invite link goes to its room; the solo fork waits on the hub for the others (#95).
-          if (!new URLSearchParams(location.search).has('room')) markForkPending(deviceStorage());
+          if (inviteFromUrl(location.pathname, location.search) === null) {
+            markForkPending(deviceStorage());
+          }
           setPhase({ kind: 'app' });
         }}
       />
