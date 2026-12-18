@@ -13,6 +13,7 @@ import { randomBytes } from 'node:crypto';
 import { createAuth } from './auth/auth.ts';
 import { devEmailSender, socialLoginsFromEnv, type EmailSender } from './auth/logins.ts';
 import { shopEnabledFromEnv } from './shop/billing.ts';
+import { PgAnalytics } from './analytics/analytics.ts';
 import { startMetaWorker } from './meta/worker.ts';
 import { startRetention } from './retention/runner.ts';
 import { connect } from './db/client.ts';
@@ -108,6 +109,11 @@ const auth = createAuth({
   holdsSeat: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)),
 });
 MatchRoom.auth = auth;
+// #100: product analytics need the database and the pid key (a secret); without either nothing is collected.
+const pidKey = process.env['ANALYTICS_PID_KEY'] ?? '';
+const analytics = db !== null && pidKey.length >= 32 ? new PgAnalytics(db.db, pidKey) : null;
+if (analytics === null)
+  console.warn('analytics off: no database or ANALYTICS_PID_KEY (32+ characters)');
 const server = createGameServer({
   auth,
   webOrigin,
@@ -116,6 +122,7 @@ const server = createGameServer({
   db: db?.db ?? null,
   emailLogin: emailSender !== null,
   shopEnabled: shopEnabledFromEnv(process.env),
+  analytics,
 });
 let stopLeases: (() => void) | undefined;
 // Installed before the restore, so a signal during boot still hands over what was claimed.
