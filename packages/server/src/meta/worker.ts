@@ -11,12 +11,13 @@
  * limit come from the final snapshot (`room.clockMs`, `state.settings`) instead of new `matches` columns
  * (decision 1): the job runs right after the finish, long before #122 deletes snapshots.
  */
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import type { MatchState } from '@rollisle/engine';
 import type { Db } from '../db/client.ts';
 import { toJournalEntry } from '../db/journal-entry.ts';
 import {
   friendships,
+  invites,
   journal,
   matchResults,
   matchSeats,
@@ -95,6 +96,41 @@ async function botsOnlyBefore(tx: Tx, userId: string, matchId: string, at: Date)
   return r.rows[0]?.n ?? 0;
 }
 
+/**
+ * Seats whose friend joined by their invite and played the match through (S03, W14): «Покликати друга» (the invite
+ * names the seat) and a friend invite into the waiting room (`to_user`). `played` = the friend's seat counted for
+ * progress (a person sat there, made ≥ 50% of its own turns and did not leave: a leaver's seat is played by a
+ * substitute). A plain link or code join does not record whose invite it was. A dismissed friend invite is also
+ * `used`; a friend who dismissed it and joined the room anyway still counts for the inviter.
+ */
+async function invitersOf(
+  tx: Tx,
+  matchId: string,
+  seats: readonly { readonly seat: number; readonly userId: string | null }[],
+  played: (seat: number) => boolean,
+): Promise<number[]> {
+  const used = await tx
+    .select({ by: invites.createdBy, kind: invites.kind, seat: invites.seat, to: invites.toUser })
+    .from(invites)
+    .where(
+      and(or(eq(invites.matchId, matchId), eq(invites.roomId, matchId)), isNotNull(invites.usedAt)),
+    );
+  const reached = (seat: number | undefined): boolean =>
+    seat !== undefined && seats.some((s) => s.seat === seat && s.userId !== null) && played(seat);
+  const out = new Set<number>();
+  for (const u of used) {
+    const inviter = seats.find((s) => s.userId === u.by)?.seat;
+    const friend =
+      u.kind === 'call_friend'
+        ? (u.seat ?? undefined)
+        : u.kind !== 'friend' || u.to === null
+          ? undefined
+          : seats.find((s) => s.userId === u.to)?.seat;
+    if (inviter !== undefined && friend !== inviter && reached(friend)) out.add(inviter);
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
 /** Runs one job inside `tx`. Returns the level-ups it caused (already written) and the human seats' ends. */
 async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise<JobResult> {
   const [m] = await tx.select().from(matches).where(eq(matches.id, matchId));
@@ -132,7 +168,12 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
   const clockMs = roomSnap?.clockMs ?? 0;
   const realMs =
     roomSnap?.realMs ?? (m.startedAt === null ? 0 : m.finishedAt.getTime() - m.startedAt.getTime());
-  const settings = (m.settings ?? {}) as { learningPace?: boolean };
+  const settings = (m.settings ?? {}) as {
+    learningPace?: boolean;
+    /** #113 part 2: written by the room at the start. */
+    rematch?: boolean;
+    hostSeat?: number;
+  };
   // #109: a user deleted since the match (no `users` row) gets no result link and no XP, like a bot seat.
   const seats = seatRows.map((s) => (s.isAnonymous === null ? { ...s, userId: null } : s));
   const humans = seats.filter((s) => s.userId !== null);
@@ -179,12 +220,16 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
           .where(
             and(inArray(friendships.userLo, peopleIds), inArray(friendships.userHi, peopleIds)),
           );
-  // Filled by the room when it records them (#93 rematch, #99 invites, host); absent = false.
-  const room = context as MetaJobContext & {
-    readonly hostSeat?: number;
-    readonly rematch?: boolean;
-    /** Seats whose friend joined by their link, code or «Покликати друга» and reached the results. */
-    readonly inviters?: readonly number[];
+  // #113 part 2: the room's start settings (host, rematch) and the invites used into this match (inviters).
+  const room = {
+    hostSeat: typeof settings.hostSeat === 'number' ? settings.hostSeat : null,
+    rematch: settings.rematch === true,
+    inviters: await invitersOf(
+      tx,
+      matchId,
+      seats,
+      (seat) => xp.find((x) => x.seat === seat)?.countedProgress === true,
+    ),
   };
 
   const ups: LevelUp[] = [];

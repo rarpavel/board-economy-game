@@ -92,3 +92,9 @@ Decisions taken while building (прийнято за дорученням Pasha
 - If the host leaves during the wait, the hold is dropped: the new host has not pressed start.
 - The rematch room and «Перша гра» start at once, without the hold.
 - Client: `paying` is accepted by the connection and ignored by the session until the lobby screen shows «в оплаті» (client thread).
+
+## Implementation notes (e2e helpers for the client)
+- With the fake provider only, the server catalogue adds a paid test skin `skin.test` at tier `t1` (no art).
+- `GET /api/shop/prices` also answers `items: { [itemId]: tier }` (what is for sale) and `waiverRequired` for the `/geo` country (unknown = true).
+- `GET /api/config` also answers `logins: ('email' | 'google' | 'apple' | 'discord')[]`: email when a sender exists, a provider when its keys are set.
+- `GET /dev/last-email-code?email=` → `{ code }` for e2e sign-in with an account. Guarded twice: the store exists only with `DEV_EMAIL_CODES=1` (boot fails with it in production), and the route answers 404 whenever `NODE_ENV=production`.

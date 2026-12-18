@@ -34,8 +34,9 @@ export interface GoalDef {
   /** «Разом» goals count only with people (D243). */
   readonly gain: (i: GoalInput) => GoalGain;
   /**
-   * Not offered yet: the room does not record rematches and invites for the meta job (#113 part 2). Goals already
-   * stored keep counting; only the choice skips these.
+   * Not offered yet; goals already stored keep counting, only the choice skips these. W13: the room records rematches
+   * since #113 part 2, but offering it changes the pool of every week (its own small PR). W14: a plain link or code
+   * join does not record whose invite it was, so most such goals could not complete.
    */
   readonly offered: boolean;
 }

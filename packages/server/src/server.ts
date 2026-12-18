@@ -53,7 +53,14 @@ import {
   SHOWCASE_OFFER_PATH,
 } from './shop/http.ts';
 import type { WebBillingProvider } from './shop/billing.ts';
-import { catalogueOf, SHOP_ITEMS } from './shop/catalogue.ts';
+import { catalogueOf, SHOP_ITEMS, type ShopItem } from './shop/catalogue.ts';
+import { FakeBillingProvider } from './shop/fake-billing.ts';
+import {
+  DEV_EMAIL_CODE_PATH,
+  handleDevEmailCode,
+  type DevEmailCodes,
+  type Login,
+} from './auth/logins.ts';
 import type { PgAnalytics } from './analytics/analytics.ts';
 import { COUNTERS_PATH, CONSENT_PATH, EVENTS_PATH, handleAnalytics } from './analytics/http.ts';
 import { handleInvites, INVITES_PATH, ROOM_PREVIEW_PATH } from './invites/http.ts';
@@ -77,6 +84,14 @@ import {
 export const MATCH_ROOM = 'match';
 
 const SHOP_CATALOGUE = catalogueOf(SHOP_ITEMS);
+/** #237 e2e: with the fake provider only, one paid test skin is for sale (no art; the client shows it by id). */
+export const FAKE_TEST_ITEM: ShopItem = {
+  id: 'skin.test',
+  class: 'skin',
+  free: false,
+  price: { tier: 't1' },
+};
+const FAKE_SHOP_CATALOGUE = catalogueOf([...SHOP_ITEMS, FAKE_TEST_ITEM]);
 
 export interface GameServerOptions {
   /** Better Auth (#69): its routes are served under /api/auth on the same port; null = no auth routes. */
@@ -101,6 +116,10 @@ export interface GameServerOptions {
   readonly pushTransport?: PushTransport | null;
   /** #237: the web merchant of record (the fake one with BILLING_FAKE=1 until #129); null = web checkout answers 503. */
   readonly webBilling?: WebBillingProvider | null;
+  /** Sign-in methods the client may offer (`/api/config`). */
+  readonly logins?: readonly Login[];
+  /** e2e only (DEV_EMAIL_CODES=1, never production): serves `/dev/last-email-code`. */
+  readonly devEmailCodes?: DevEmailCodes | null;
 }
 
 export function createGameServer(options: GameServerOptions = {}): Server {
@@ -138,6 +157,8 @@ export function createGameServer(options: GameServerOptions = {}): Server {
             options.pushTransport ?? null,
             options.webBilling ?? null,
             webOrigin ?? '',
+            options.logins ?? [],
+            options.devEmailCodes ?? null,
           ),
         }),
   });
@@ -158,6 +179,8 @@ function mountAuth(
   pushTransport: PushTransport | null,
   webBilling: WebBillingProvider | null,
   webOrigin: string,
+  logins: readonly Login[],
+  devEmailCodes: DevEmailCodes | null,
 ) {
   const handler = toNodeHandler(auth);
   const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
@@ -270,8 +293,10 @@ function mountAuth(
         {
           auth,
           db,
-          catalogue: SHOP_CATALOGUE,
+          catalogue:
+            webBilling instanceof FakeBillingProvider ? FAKE_SHOP_CATALOGUE : SHOP_CATALOGUE,
           shopEnabled,
+          logins,
           providers: [],
           web: webBilling,
           webOrigin,
@@ -288,6 +313,11 @@ function mountAuth(
       shop,
     );
     app.all(ITEMS_PATH, shop);
+    // e2e (#237): the last email code of an address, so a test signs in with an account. Twice guarded: the store
+    // exists only with DEV_EMAIL_CODES=1 outside production, and every request checks NODE_ENV again.
+    app.all(new RegExp(`^${DEV_EMAIL_CODE_PATH}$`), (req, res) => {
+      handleDevEmailCode(devEmailCodes, process.env['NODE_ENV'], req, res);
+    });
     app.all(PURCHASE_PATH, shop);
     app.all(new RegExp(`^${PRICES_PATH}$`), shop);
     app.all(WEBHOOK_PATH, shop);
