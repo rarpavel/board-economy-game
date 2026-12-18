@@ -101,6 +101,7 @@ import {
 } from './rate-limit.ts';
 import { tooManyRequests } from './http-guard.ts';
 import { FRIEND_DOUBLE_TURNS, RoomTimers } from './timers.ts';
+import { TradeGate } from './trade-gate.ts';
 import { RoomCodes } from './room-code.ts';
 import { metrics } from './metrics.ts';
 import { reportError } from './observability/sentry.ts';
@@ -721,6 +722,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** #96: ledger hints of the match, the state they last saw, the people's «Підказки» by lobby slot. */
   private hints: RoomHints | null = null;
   private hintsSeen: MatchState | null = null;
+  /** D231: the trade cooldown and the «same offer» block, checked here because the engine knows no time. */
+  private tradeGate: TradeGate | null = null;
   private readonly hintPrefs = new Map<number, boolean>();
   private hintBots: { readonly level: BotLevel; readonly seats: ReadonlySet<SeatId> } | null = null;
   /** Journal entries up to this seq are queued for writing. */
@@ -1372,6 +1375,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       const env = parsed.data;
       if (this.lobby.seatOf(slot) !== env.seatId) return reject('NOT_YOUR_SEAT');
       const before = this.match.state;
+      if (
+        !this.match.answered(env.seatId, env.clientActionId) &&
+        this.tradeGate?.refuses(before, env.seatId, env.action, MatchRoom.now()) === true
+      )
+        return reject('TRADE_COOLDOWN');
       const outcome = this.match.submit(env.seatId, env.clientActionId, env.action);
       if (!outcome.ok) return reject(outcome.code);
       // A repeated id answers again without a new state.
@@ -1665,6 +1673,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       console.error(`bot of seat ${move.seat}: invalid intent`, env.error.message);
       return false;
     }
+    // D231: the cooldown holds for bots too; a refused offer is no error, the bot decides again after its delay.
+    if (this.tradeGate?.refuses(match.state, env.data.seatId, env.data.action, MatchRoom.now()))
+      return false;
     const r = match.submit(env.data.seatId, env.data.clientActionId, env.data.action);
     if (!r.ok)
       console.error(`bot of seat ${move.seat}: ${env.data.action.type} rejected: ${r.code}`);
@@ -1687,6 +1698,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const hinted = this.observeHints(
       match.state,
       batches.flatMap((b) => b.events),
+    );
+    this.tradeGate?.observe(
+      match.state,
+      batches.flatMap((b) => b.events),
+      MatchRoom.now(),
     );
     timers.sync(
       match.state,
@@ -2136,6 +2152,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
     this.startedAtMs = MatchRoom.now();
     this.timers = new RoomTimers(this.setup.settings, MatchRoom.now(), this.setup.timing);
+    this.tradeGate = new TradeGate(this.setup.settings.tradeCooldownSec * 1000, this.match.state);
     // D120, #97: bots at the weakest human's level (lock, else ladder); solo = that human's level. A first game
     // always plays the easy bots (D133).
     const level: BotLevel = this.preset
@@ -2258,6 +2275,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       ? room.data
       : RoomSnapshot.parse({ v: ROOM_SNAPSHOT_VERSION, clockMs: 0 });
     this.timers = RoomTimers.restore(this.setup.settings, MatchRoom.now(), snap, this.setup.timing);
+    this.tradeGate = new TradeGate(
+      this.setup.settings.tradeCooldownSec * 1000,
+      this.match?.state ?? null,
+    );
     const table = this.lobby.startedTable;
     if (table === null) throw new Error('restored lobby has no table');
     const botSeatList = botSeats(table.participants);
