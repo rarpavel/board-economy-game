@@ -4,7 +4,7 @@
  * queue (#50), which never holds the server back (Z23). Token hops are motion timelines (#88); the ticker that steps
  * them belongs to the motion queue, which runs it only while something plays.
  */
-import { Container, Graphics, Text, type Application, type Texture } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, type Application, type Texture } from 'pixi.js';
 import type { SkinManifest } from '@rollisle/skins';
 import { Camera } from '../motion/camera.ts';
 import { clearDice, hideDice, rollDice, type DiceRoll } from '../motion/dice.ts';
@@ -18,6 +18,7 @@ import {
 } from '../motion/hop.ts';
 import { ECONOMY_FPS, FADE_MS, MIN_HOP_MS, ZOOM, type MotionMode } from '../motion/timing.ts';
 import { colorNumber } from '../design/tokens.ts';
+import { hexNumber } from '../skin/palette.ts';
 import { DioramaLayer } from './diorama.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
@@ -44,6 +45,10 @@ export class BoardView {
   private readonly config: Config;
   private readonly geo: BoardGeometry;
   private readonly marks = new Graphics();
+  /** The skin's water, ground, shore, centre and ornaments under everything (issue 117, Z19); empty without them. */
+  private readonly env = new Container();
+  /** Road and cell rings; redrawn in the skin's group colours when a pack attaches (issue 117). */
+  private readonly base = new Graphics();
   private readonly tokens = new Map<number, Graphics>();
   private readonly tokenLayer = new Container();
   /** Board space: everything the camera moves and zooms (D4 «Для рушія»: world and screen apart). */
@@ -65,9 +70,8 @@ export class BoardView {
     const { width, height } = app.screen;
     this.geo = boardGeometry(width, height, 40);
     this.camera = new Camera({ width, height });
-    const base = new Graphics();
-    this.drawBase(base);
-    this.world.addChild(base, this.marks, this.tokenLayer);
+    this.drawBase(this.base);
+    this.world.addChild(this.env, this.base, this.marks, this.tokenLayer);
     app.stage.addChild(this.world, this.screen);
     this.sumText = new Text({
       text: '',
@@ -221,6 +225,9 @@ export class BoardView {
     this.diorama = new DioramaLayer(this.config, skin, (i) => this.cellCenter(i), texture);
     this.world.addChildAt(this.diorama.world, this.world.getChildIndex(this.tokenLayer));
     this.diorama.setLevels(this.levels);
+    this.base.clear();
+    this.drawBase(this.base, skin.groups);
+    this.drawEnvironment(skin.environment, texture);
     this.redraw();
   }
 
@@ -326,7 +333,58 @@ export class BoardView {
     return { x: p.x + spread, y: p.y - TOKEN_R };
   }
 
-  private drawBase(g: Graphics): void {
+  /** Water to the canvas edges (and past them for the zoomed camera), ground inside the road, a shore band on it. */
+  private drawEnvironment(
+    env: SkinManifest['environment'],
+    texture: (id: string) => Texture | undefined,
+  ): void {
+    for (const c of this.env.removeChildren()) c.destroy();
+    if (env === undefined) return;
+    const { width, height } = this.app.screen;
+    const flat = this.geo.road.flatMap((p) => [p.x, p.y]);
+    const g = new Graphics()
+      .rect(-width, -height, width * 3, height * 3)
+      .fill({ color: hexNumber(env.water) })
+      .poly(flat, true)
+      .fill({ color: hexNumber(env.ground) })
+      .poly(flat, true)
+      .stroke({ width: 64, color: hexNumber(env.shore), join: 'round' });
+    this.env.addChild(g);
+    const xs = this.geo.road.map((p) => p.x);
+    const ys = this.geo.road.map((p) => p.y);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const centre = texture(env.centre);
+    if (centre !== undefined) {
+      const s = new Sprite(centre);
+      s.label = 'env-centre';
+      s.anchor.set(0.5, 0.75);
+      s.width = (x1 - x0) * 0.32;
+      s.scale.y = s.scale.x;
+      s.position.set((x0 + x1) / 2, (y0 + y1) / 2 + (y1 - y0) * 0.08);
+      this.env.addChild(s);
+    }
+    const ornament = texture(env.ornament);
+    if (ornament !== undefined) {
+      const spots: readonly (readonly [number, number])[] = [
+        [0.07, 0.08],
+        [0.9, 0.1],
+        [0.06, 0.9],
+        [0.92, 0.9],
+      ];
+      for (const [fx, fy] of spots) {
+        const o = new Sprite(ornament);
+        o.label = 'env-ornament';
+        o.anchor.set(0.5);
+        o.width = width * 0.07;
+        o.scale.y = o.scale.x;
+        o.position.set(width * fx, height * fy);
+        this.env.addChild(o);
+      }
+    }
+  }
+
+  /** Road and cells; property rings take the skin's group colour when one is given, the design token otherwise. */
+  private drawBase(g: Graphics, groups?: SkinManifest['groups']): void {
     const road = this.geo.road;
     const flat = road.flatMap((p) => [p.x, p.y]);
     g.poly(flat, true).stroke({ width: 26, color: colorNumber('road-edge'), join: 'round' });
@@ -340,7 +398,9 @@ export class BoardView {
       const r = corner ? 13 : 10;
       const border =
         def.kind === 'property'
-          ? colorNumber(`group-${def.group.toLowerCase()}`)
+          ? groups !== undefined
+            ? hexNumber(groups[def.group as keyof SkinManifest['groups']].color)
+            : colorNumber(`group-${def.group.toLowerCase()}`)
           : def.kind === 'infra'
             ? colorNumber('infra')
             : colorNumber('line-strong');

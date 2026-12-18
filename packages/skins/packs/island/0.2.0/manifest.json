@@ -1,6 +1,6 @@
 {
   "id": "island",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "coreRuleset": "core-v9",
   "draft": true,
   "firstFrame": [
@@ -18,6 +18,8 @@
     "buildings/island-infra-pigeon.svg",
     "buildings/island-infra-wind-tile.svg",
     "buildings/island-infra-wind.svg",
+    "environment/ornament.svg",
+    "environment/volcano.svg",
     "placeholder/placeholder.svg"
   ],
   "cells": {
@@ -896,6 +898,13 @@
       "toastLine": "Знову в дорогу!"
     }
   },
+  "environment": {
+    "water": "#5f9ea6",
+    "shore": "#ecd6a8",
+    "ground": "#b9c98e",
+    "centre": "environment/volcano.svg",
+    "ornament": "environment/ornament.svg"
+  },
   "currency": {
     "name": "мушлі",
     "symbol": "🐚"
@@ -903,6 +912,7 @@
   "legal": {
     "sources": [
       "buildings/*.svg: island vector placeholders generated in the design v1 style (design-v1/generator/island.py, Claude, 18.12.2026), replaced by the #210 art",
+      "environment/*.svg: volcano centre and wave ornament drawn for this pack (Claude, 18.12.2026), replaced by the #210 art",
       "placeholder/placeholder.svg: copied from the ua pack"
     ],
     "permissions": []
