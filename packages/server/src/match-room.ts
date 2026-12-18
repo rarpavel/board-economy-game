@@ -98,6 +98,8 @@ import { FRIEND_DOUBLE_TURNS, RoomTimers } from './timers.ts';
 import { RoomCodes } from './room-code.ts';
 import { metrics } from './metrics.ts';
 import { reportError } from './observability/sentry.ts';
+import type { RoomAnalytics } from './analytics/room-events.ts';
+import { ROOM_SKIN } from './invites/http.ts';
 
 /** D86: the waiting room lives 30 minutes. */
 export const WAITING_ROOM_TTL_MS = 30 * 60 * 1000;
@@ -321,6 +323,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   } | null = null;
   /** #99 «Покликати друга»; null = off (no DB): an invite join is refused. */
   static invites: CallFriendInvites | null = null;
+  /** #100: product events (game_start, rematch, invite_first_roll); null = off (no DB or no pid key, tests). */
+  static analytics: RoomAnalytics | null = null;
 
   /**
    * Runs at matchmaking, before a seat is reserved (spec #69 §5): the session token arrives as the Colyseus auth
@@ -396,6 +400,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private creatorJoined = false;
   /** #110 decision 5: code joins wait for each other's block check, so two blocked people cannot slip in at once. */
   private codeJoins: Promise<void> = Promise.resolve();
+  /** #100 `via_invite`: waiting-room slots taken by the room code or its link (not the creator, not a rematch). */
+  private readonly viaCode = new Set<number>();
+  /** #100: «Покликати друга» seats whose friend has not rolled yet, with the user and the invite they came by. */
+  private readonly friendFirstRolls = new Map<SeatId, { userId: string; inviteId: string }>();
   private expiry: Delayed | null = null;
   private match: Match | null = null;
 
@@ -764,6 +772,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
           },
     );
     if (seat === null) throw new ServerError(403, 'room is full');
+    if (req.kind === 'code') this.viaCode.add(seat.slot);
+    else this.viaCode.delete(seat.slot);
     this.hintPrefs.set(seat.slot, req.hints);
     this.slotBySession.set(client.sessionId, seat.slot);
     send(client, {
@@ -829,6 +839,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       throw new ServerError(403, 'invite unavailable');
     if (!this.canCallFriend(seat)) throw new ServerError(403, 'invite unavailable');
     this.takeFriendSeat(client, seat as SeatId, user, req.hints ?? true);
+    if (user !== null) this.friendFirstRolls.set(seat as SeatId, { userId: user.userId, inviteId });
   }
 
   /** The friend plays `seat` from now: the bot goes quiet, the seat is a person's (#67 rules), the step ×2 (D65). */
@@ -1358,6 +1369,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.scheduleWake();
     this.push(batches, [...notices, ...emergencyNotices(batches)]);
     this.sendHints(hinted.sends);
+    if (this.friendFirstRolls.size > 0) this.reportFirstRolls(batches);
     // #64: a finished match no longer needs to outlive its sockets; the room goes once the last player leaves
     // (onDispose flushes the writer first).
     if (match.state.status === 'finished') {
@@ -1705,6 +1717,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       botSeatList,
     );
     for (const c of this.clients) this.sendWelcome(c);
+    this.reportStart(table, humans, botSeatList.length, host);
     this.afterChange(this.match.drainEvents());
     const solo = humans[0];
     if (this.solo !== null && solo !== undefined && !this.seatPresence.connected(solo))
@@ -1908,6 +1921,76 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     return out;
   }
 
+  /** #100 `game_start` for every person at the table (texts-v1 §10). */
+  private reportStart(
+    table: StartedTable,
+    humans: readonly SeatId[],
+    bots: number,
+    host: HostSettings,
+  ): void {
+    const analytics = MatchRoom.analytics;
+    if (analytics === null) return;
+    const people = humans.flatMap((seat) => {
+      const p = table.participants[seat];
+      const member = p?.kind === 'human' ? this.lobby.member(p.slot) : undefined;
+      return p?.kind === 'human' && member !== undefined ? [{ slot: p.slot, member }] : [];
+    });
+    const tempo = host.noTimers
+      ? 'no_timers'
+      : host.learningPace
+        ? 'learning'
+        : host.calmPace
+          ? 'calm'
+          : 'normal';
+    for (const { slot, member } of people) {
+      if (member.userId === null) continue;
+      const first = member.finishedMatches === 0;
+      void analytics.track(member.userId, 'game_start', {
+        match_id: this.roomId,
+        mode: this.preset ? 'first_game' : humans.length === 1 ? 'solo' : 'room',
+        humans: humans.length,
+        bots,
+        newbies: people.filter((x) => isNewcomer(x.member)).length,
+        limit_min: this.setup.settings.matchLimitMin,
+        tempo,
+        skin_id: ROOM_SKIN,
+        is_host: slot === this.lobby.host,
+        via_invite: this.viaCode.has(slot),
+        is_first_match: first,
+        is_newbie: first,
+      });
+    }
+  }
+
+  /** #100 `invite_first_roll`: the first roll of a friend who took a seat by «Покликати друга». */
+  private reportFirstRolls(batches: readonly EventBatch[]): void {
+    for (const b of batches)
+      for (const e of b.events) {
+        if (e.type !== 'DICE_ROLLED') continue;
+        const friend = this.friendFirstRolls.get(e.payload.seat);
+        if (friend === undefined) continue;
+        this.friendFirstRolls.delete(e.payload.seat);
+        MatchRoom.analytics?.inviteFirstRoll(friend.userId, friend.inviteId);
+      }
+  }
+
+  /** #100 `rematch`: the vote closed (started or not), for every person of the match. */
+  private reportRematch(vote: RematchVote, connected: ReadonlySet<SeatId>, started: boolean): void {
+    const analytics = MatchRoom.analytics;
+    if (analytics === null) return;
+    const props = {
+      match_id: this.roomId,
+      ready: vote.readyOf(connected).length,
+      of: vote.of(connected),
+      started,
+    };
+    for (const seat of this.humanSeats()) {
+      const p = this.lobby.startedTable?.participants[seat];
+      const userId = p?.kind === 'human' ? (this.lobby.member(p.slot)?.userId ?? null) : null;
+      if (userId !== null) void analytics.track(userId, 'rematch', props);
+    }
+  }
+
   /** #93: the match ended; the room stays for the results and the rematch vote (60 s, longer while a vote runs). */
   private openResults(): void {
     if (this.rematch !== null) return;
@@ -1926,7 +2009,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (vote === null || this.shuttingDown) return;
     const now = MatchRoom.now();
     if (!vote.done) {
-      const outcome = vote.decide(now, this.connectedSeats());
+      const connected = this.connectedSeats();
+      const outcome = vote.decide(now, connected);
+      if (outcome.kind !== 'wait') this.reportRematch(vote, connected, outcome.kind === 'start');
       if (outcome.kind === 'start') {
         this.rematchStarting = this.startRematch(outcome.ready).catch((e: unknown) =>
           console.error('rematch failed', (e as Error).message),
