@@ -31,7 +31,7 @@ describe('isMinor and minorPolicy (D191)', () => {
       nudges: false,
       breakReminderMin: 90,
     });
-    expect(ADULT_POLICY).toMatchObject({
+    expect(ADULT_POLICY).toEqual({
       pushAutoAsk: true,
       analyticsDefault: 'off',
       purchaseOfferInResults: true,
