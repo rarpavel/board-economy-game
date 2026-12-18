@@ -71,8 +71,10 @@ export const users = pgTable(
     tag: smallint('tag'),
     /** #110 (D183): «Показувати, що я в мережі»; #121 sets false for 13–17. */
     showOnline: boolean('show_online').notNull().default(true),
-    /** #110: last authenticated activity, written at most once per 5 minutes («був N днів тому»). */
+    /** #110: last authenticated activity, written at most once a minute («був N днів тому»). */
     lastSeenAt: at('last_seen_at'),
+    /** #119 decision 5 (D76): the last showcase offer on the results screen; at most one a week. */
+    showcaseOfferAt: at('showcase_offer_at'),
   },
   (t) => [
     check('users_bot_level', sql`${t.botLevel} in ('easy', 'intermediate', 'medium')`),

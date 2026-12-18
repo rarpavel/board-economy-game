@@ -5,6 +5,7 @@
 import { REJECT_CODES } from '@rollisle/engine';
 import { z } from 'zod';
 import { HintMessage } from './ledger.ts';
+import { ReactionId } from './reactions.ts';
 import { RulesetConfig } from './config.ts';
 import { ClientActionId, MatchId, NonNegInt, SeatId } from './primitives.ts';
 import { LobbySlot, MAX_ROOM_SEATS, RoomCode, RoomSettingsInput } from './room.ts';
@@ -262,6 +263,11 @@ export const ServerMessage = z.discriminatedUnion('type', [
    * play on against the substitute bot so the match counts (card «Грати далі»). Only to that player's seat.
    */
   z.strictObject({ type: z.literal('playOnOffer'), seq: NonNegInt }),
+  /**
+   * #101 decision 1: a reaction of `seat`, broadcast to every member and spectator. `at` = server clock (epoch ms) when
+   * the room accepted it, for ordering only; the client shows it on receipt. Not journaled.
+   */
+  z.strictObject({ type: z.literal('reaction'), seat: SeatId, id: ReactionId, at: NonNegInt }),
   /** The action was journaled at `seq`; a repeat of the same id gets the same answer (D18, D57). */
   z.strictObject({ type: z.literal('accepted'), clientActionId: ClientActionId, seq: NonNegInt }),
   /** The action was not applied. `clientActionId` is null when the envelope could not be read. */
