@@ -12,7 +12,8 @@
 import { randomBytes } from 'node:crypto';
 import { createAuth } from './auth/auth.ts';
 import { devEmailSender, socialLoginsFromEnv, type EmailSender } from './auth/logins.ts';
-import { shopEnabledFromEnv } from './shop/billing.ts';
+import { billingFakeFromEnv, shopEnabledFromEnv } from './shop/billing.ts';
+import { FakeBillingProvider } from './shop/fake-billing.ts';
 import { PgAnalytics } from './analytics/analytics.ts';
 import { metaEventHooks } from './analytics/meta-events.ts';
 import { roomAnalytics } from './analytics/room-events.ts';
@@ -135,6 +136,8 @@ const server = createGameServer({
   analytics,
   pushPublicKey: db === null ? null : (vapid?.publicKey ?? null),
   pushTransport,
+  // #237 decision 2: the fake provider for development and e2e; billingFakeFromEnv throws in production.
+  webBilling: billingFakeFromEnv(process.env) ? new FakeBillingProvider() : null,
 });
 // #120: the «Реванш разом» push from the results room.
 MatchRoom.push = db === null || pushTransport === null ? null : pushSender(db.db, pushTransport);

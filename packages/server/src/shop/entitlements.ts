@@ -5,6 +5,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
+import type { Tx } from '../accounts/delete.ts';
 import { entitlements, skinTrialTokens, skinTrials, skinWants, users } from '../db/schema.ts';
 import { dayKey } from '../meta/time.ts';
 import type { Catalogue } from './catalogue.ts';
@@ -33,7 +34,7 @@ export interface GrantInput {
 
 /** Grants an item; `owned` when the user already has it active, `duplicate` for a store transaction seen before. */
 export async function grant(
-  db: Db,
+  db: Db | Tx,
   input: GrantInput,
   now: Date,
 ): Promise<'granted' | 'owned' | 'duplicate'> {
@@ -62,7 +63,7 @@ export async function grant(
 
 /** D72: a refund or chargeback confirmed by the store revokes the grant of that transaction; the row stays. */
 export async function revoke(
-  db: Db,
+  db: Db | Tx,
   platform: EntitlementPlatform,
   transactionId: string,
   reason: string,

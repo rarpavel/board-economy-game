@@ -40,10 +40,19 @@ export function send(res: ServerResponse, status: number, body?: unknown): void 
   res.end(JSON.stringify(body));
 }
 
-export function readBody(
+export async function readBody(
   req: IncomingMessage,
   maxBytes: number = MAX_BODY_BYTES,
 ): Promise<string | null> {
+  const raw = await readRawBody(req, maxBytes);
+  return raw === null ? null : raw.toString('utf8');
+}
+
+/** The body's exact bytes (a webhook signature covers them, #237); null when above `maxBytes`. */
+export function readRawBody(
+  req: IncomingMessage,
+  maxBytes: number = MAX_BODY_BYTES,
+): Promise<Buffer | null> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
@@ -53,7 +62,7 @@ export function readBody(
       if (size <= maxBytes) chunks.push(c);
       else if (size > 64 * maxBytes) req.destroy();
     });
-    req.on('end', () => resolve(size > maxBytes ? null : Buffer.concat(chunks).toString('utf8')));
+    req.on('end', () => resolve(size > maxBytes ? null : Buffer.concat(chunks)));
     req.on('error', reject);
     // A cut flood ends with 'close' only.
     req.on('close', () => resolve(null));
