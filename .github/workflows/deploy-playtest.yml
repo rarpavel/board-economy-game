@@ -40,6 +40,8 @@ jobs:
           target: ${{ matrix.target }}
           push: true
           provenance: false
+          # The web image carries the signed skin packs (deploy/playtest/Dockerfile); the server image gets no key.
+          secrets: ${{ matrix.target == 'web' && secrets.SKIN_SIGNING_KEY != '' && format('skin_signing_key={0}', secrets.SKIN_SIGNING_KEY) || '' }}
           tags: ghcr.io/rarpavel/rollisle-${{ matrix.target }}:${{ github.sha }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha,scope=${{ matrix.target }}

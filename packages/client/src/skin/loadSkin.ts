@@ -25,7 +25,7 @@ export interface LoadSkinOptions {
   readonly baseUrl: string;
   /** Ed25519 public key, base64 of the raw 32 bytes. */
   readonly publicKey: string;
-  /** #77 decision 3: production builds refuse draft packs. */
+  /** #77 decision 3: public builds refuse draft packs; the dev server and the friends' playtest draw them. */
   readonly allowDraft: boolean;
 }
 

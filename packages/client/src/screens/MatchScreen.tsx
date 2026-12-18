@@ -13,6 +13,7 @@ import { BOARD_COVER_SELECTOR, coveredBottom } from '../board/inset.ts';
 import { loadSkin } from '../skin/loadSkin.ts';
 import { skinGroupVars } from '../skin/palette.ts';
 import { packUrl } from '../skin/roomSkin.ts';
+import { skinSource } from '../skin/source.ts';
 import { skinTerms, withSkinTerms } from '../skin/terms.ts';
 import { LoadingBoard } from '../match/LoadingBoard.tsx';
 import { HowToPlay } from '../glossary/HowToPlay.tsx';
@@ -207,13 +208,15 @@ export function MatchScreen({
 
   // Issues 117/119: the pack of the room's skin, the Ukrainian one where this client has none for it.
   const skinUrl = packUrl(session.roomSkin);
-  // #79: the diorama layer from a verified skin pack (dev server only until a signed release pack exists).
+  // #79: the diorama layer from a verified skin pack (skin/source.ts: the dev server's own, or a published one).
   useEffect(() => {
-    const publicKey = __SKIN_DEV_KEY__;
-    if (view === null || publicKey === null) return;
+    const source = skinSource(skinUrl, __SKIN_DEV_KEY__, import.meta.env.VITE_SKINS_URL);
+    if (view === null || source === null) return;
     let cancelled = false;
     let unload: (() => void) | null = null;
-    void loadSkin({ baseUrl: skinUrl, publicKey, allowDraft: import.meta.env.DEV })
+    // #77 decision 3: a public build refuses draft packs; the dev server and the friends' playtest draw them.
+    const allowDraft = import.meta.env.DEV || import.meta.env.VITE_SKINS_DRAFT === '1';
+    void loadSkin({ ...source, allowDraft })
       .then(async (skin) => {
         if (skin === null) return;
         unload = skin.unload;
