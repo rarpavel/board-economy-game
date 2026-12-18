@@ -5,7 +5,7 @@
  * so a screen reader does not add «1 of 32» to a name that starts with the cell index. Hidden until a control inside
  * takes focus; then it shows as a panel for sighted keyboard players.
  */
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { SkinManifest } from '@rollisle/skins';
 import type { Config, State } from '../board/model.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -52,6 +52,14 @@ export function PlanLayer({ state, config, you, timers, zapas, skin, journal }: 
   const [active, setActive] = useState(0);
   const field = useRef<HTMLDivElement | null>(null);
   const place = you === null ? null : placeOf(state, config, you);
+  // The room sends the clock now and then; between messages it runs on from when the last one came (as ClockBar).
+  const timersAt = useRef({ timers, at: performance.now() });
+  if (timersAt.current.timers !== timers) timersAt.current = { timers, at: performance.now() };
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => tick((n) => n + 1), 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const move = (to: number): void => {
     const next = (to + cells.length) % cells.length;
@@ -80,7 +88,12 @@ export function PlanLayer({ state, config, you, timers, zapas, skin, journal }: 
           {timers !== null && (
             <li>
               {t('ui.match.clock', {
-                clock: clockText(timers.clockMs),
+                clock: clockText(
+                  Math.min(
+                    timers.limitMs,
+                    timers.clockMs + (performance.now() - timersAt.current.at),
+                  ),
+                ),
                 limit: String(Math.round(timers.limitMs / 60000)),
               })}
             </li>
