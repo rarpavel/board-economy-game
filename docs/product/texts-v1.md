@@ -521,7 +521,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 ### 4.24 EN для рядків сірих екранів ✎ v1.4
 
-Чернетка, прийнято за дорученням Pasha (17.12, issue #93): рядки етапів A і B (UX v2 §3, §6) жили лише в каталозі UK; з перемикачем мови в Налаштуваннях їм потрібна EN. UK — як у каталозі, EN — en-GB у словнику глосарію (Net worth, holding, face value). `ui.room.start` поки без EN: на ньому закомічений тест перевіряє запасний UK. 🔵
+Чернетка, прийнято за дорученням Pasha (17.12, issue #93): рядки етапів A і B (UX v2 §3, §6) жили лише в каталозі UK; з перемикачем мови в Налаштуваннях їм потрібна EN. UK — як у каталозі, EN — en-GB у словнику глосарію (Net worth, holding, face value). EN для `ui.room.start` додано 18.12 з дозволу Pasha; запасний UK тест перевіряє на штучному каталозі. 🔵
 
 | Ключ | UK | EN |
 | --- | --- | --- |
@@ -544,6 +544,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.copy` | Копіювати | Copy |
 | `ui.room.kick` | Вигнати | Remove |
 | `ui.room.leave` | Вийти | Leave |
+| `ui.room.start` | Старт | Start |
 | `ui.room.back` | Назад | Back |
 | `ui.room.kicked` | Тебе прибрали з кімнати | You were removed from the room |
 | `ui.room.toHub` | На хаб | To the hub |
