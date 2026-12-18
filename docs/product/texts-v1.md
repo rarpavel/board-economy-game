@@ -978,6 +978,37 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `meta.goal.W13` | Зіграй «Реванш» | Play a rematch |
 | `meta.goal.W14` | Друг зайшов за твоїм кодом або посиланням | A friend joins via your code or link |
 
+### 4.44 Друзі: ключі ✎ v1.4
+
+Екран «Друзі» і «Додати» (UX v2 §4.1; issue #110, рішення 3–6, 11; issue #116, рішення 2). Рядки UX v2 §4.1 (порожній стан, помилки коду, «Мій код», «Код друга»); EN — чернетка цього розділу. Статус без роду (D172): «востаннє 3 дні тому» замість «був 3 дні тому». Нік показуємо з тегом `#1234` (D183). `ui.friends.err.requestOpen` і `ui.friends.err.limit` — відмови сервера, яких UX v2 не назвав.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.friends.title` | Друзі | Friends |
+| `ui.friends.incoming` | Запити в друзі | Friend requests |
+| `ui.friends.accept` | Прийняти | Accept |
+| `ui.friends.decline` | Відхилити | Decline |
+| `ui.friends.remove` | Видалити з друзів | Remove friend |
+| `ui.friends.empty` | Тут будуть друзі. Зіграй разом і додай після партії | Your friends will appear here. Play together and add them after the game |
+| `ui.friends.add` | Додати | Add |
+| `ui.friends.myCode` | Мій код | My code |
+| `ui.friends.copy` | Копіювати | Copy |
+| `ui.friends.copied` | Скопійовано | Copied |
+| `ui.friends.share` | Поділитися | Share |
+| `ui.friends.friendCode` | Код друга | Friend's code |
+| `ui.friends.sent` | Запит надіслано | Request sent |
+| `ui.friends.added` | Тепер ви друзі | You're friends now |
+| `ui.friends.err.notFound` | Такого коду немає | No such code |
+| `ui.friends.err.ownCode` | Це твій код | That's your code |
+| `ui.friends.err.alreadyFriends` | Ви вже друзі | You're already friends |
+| `ui.friends.err.requestOpen` | Запит уже надіслано | Request already sent |
+| `ui.friends.err.limit` | Забагато запитів за добу | Too many requests today |
+| `ui.friends.err.rate` | Забагато спроб, спробуй за хвилину | Too many tries, try again in a minute |
+| `ui.friends.status.online` | у мережі | online |
+| `ui.friends.status.inMatch` | у партії · {n} хв | in a game · {n} min |
+| `ui.friends.status.today` | востаннє сьогодні | last seen today |
+| `ui.friends.status.lastSeen` | востаннє {n, plural, one {# день тому} few {# дні тому} many {# днів тому} other {# дня тому}} | last seen {n, plural, one {# day ago} other {# days ago}} |
+
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 
 Чернетка 🔵 за дорученням Pasha (17.12): банер — #128 рішення 3; екран збою — #128 рішення 1 (рядок «Збої клієнта» рахує перехоплені збої, тож гравцеві потрібен вихід замість порожньої сторінки), тексти чекають підтвердження Pasha разом з іншими 🔵. Банер показується лише нижче мінімальної версії збірки (Chrome/Edge 111, Firefox 114, Safari і iOS 16.4, Samsung Internet 22, Android 10), закривається і ніколи не заважає грі. Екран збою з'являється, коли інтерфейс впав; партія живе на сервері, тож перезавантаження повертає в неї.
