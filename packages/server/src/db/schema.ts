@@ -6,7 +6,9 @@
  */
 import { sql } from 'drizzle-orm';
 import {
+  bigserial,
   boolean,
+  date,
   check,
   index,
   integer,
@@ -459,6 +461,43 @@ export const userAppearance = pgTable('user_appearance', {
   pawnSetId: text('pawn_set_id'),
   updatedAt: at('updated_at').notNull().defaultNow(),
 });
+
+/**
+ * #100 decision 2: product events of players who agreed (texts-v1 §10). `user_pid` = HMAC-SHA256 of the user id with
+ * ANALYTICS_PID_KEY, so the table cannot be joined back to `users`; no nick, email, age, IP or free text. Server
+ * events have no session, platform, version or locale.
+ */
+export const analyticsEvents = pgTable(
+  'analytics_events',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    ts: at('ts').notNull(),
+    name: text('name').notNull(),
+    userPid: text('user_pid'),
+    sessionId: text('session_id'),
+    platform: text('platform'),
+    appVersion: text('app_version'),
+    locale: text('locale'),
+    accountWeek: text('account_week'),
+    props: jsonb('props').notNull(),
+  },
+  (t) => [
+    index('analytics_events_ts').on(t.ts),
+    index('analytics_events_name_ts').on(t.name, t.ts),
+  ],
+);
+
+/** #100 (D244): anonymous day counters (`age_gate_blocked`, consent answers): no ids at all. */
+export const analyticsCounters = pgTable(
+  'analytics_counters',
+  {
+    day: date('day', { mode: 'string' }).notNull(),
+    name: text('name').notNull(),
+    platform: text('platform').notNull(),
+    n: integer('n').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.name, t.platform] })],
+);
 
 /** #113 decision 5: progress of each achievement; `unlocked_at` once `count` reached the target. */
 export const userAchievements = pgTable(
