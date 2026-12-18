@@ -13,6 +13,7 @@ import {
   blocks,
   friendRequests,
   friendships,
+  invites,
   matchSeats,
   matches,
   reports,
@@ -330,12 +331,32 @@ export async function decide(
   });
 }
 
-/** Silent removal (decision 4). */
-export async function removeFriend(db: Db, userId: string, otherId: string): Promise<void> {
+/** Silent removal (decision 4); open room invites between them go too (decision 7). */
+export async function removeFriend(
+  db: Db,
+  userId: string,
+  otherId: string,
+  now: Date = new Date(),
+): Promise<void> {
   const p = pair(userId, otherId);
-  await db
-    .delete(friendships)
-    .where(and(eq(friendships.userLo, p.userLo), eq(friendships.userHi, p.userHi)));
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(friendships)
+      .where(and(eq(friendships.userLo, p.userLo), eq(friendships.userHi, p.userHi)));
+    await tx
+      .update(invites)
+      .set({ usedAt: now })
+      .where(
+        and(
+          eq(invites.kind, 'friend'),
+          isNull(invites.usedAt),
+          or(
+            and(eq(invites.createdBy, userId), eq(invites.toUser, otherId)),
+            and(eq(invites.createdBy, otherId), eq(invites.toUser, userId)),
+          ),
+        ),
+      );
+  });
 }
 
 /** Decision 5: block = no friendship, no open requests either way, no status, no invites, no shared waiting room. */
@@ -361,6 +382,20 @@ export async function block(db: Db, userId: string, otherId: string, now: Date):
           or(
             and(eq(friendRequests.fromUser, userId), eq(friendRequests.toUser, otherId)),
             and(eq(friendRequests.fromUser, otherId), eq(friendRequests.toUser, userId)),
+          ),
+        ),
+      );
+    // #110 decision 7: open room invites between them go too.
+    await tx
+      .update(invites)
+      .set({ usedAt: now })
+      .where(
+        and(
+          eq(invites.kind, 'friend'),
+          isNull(invites.usedAt),
+          or(
+            and(eq(invites.createdBy, userId), eq(invites.toUser, otherId)),
+            and(eq(invites.createdBy, otherId), eq(invites.toUser, userId)),
           ),
         ),
       );

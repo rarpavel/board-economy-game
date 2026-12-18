@@ -51,4 +51,4 @@ pnpm --filter @rollisle/client test && pnpm --filter @rollisle/client e2e
 - Only endpoints of the browsers' push services are accepted (FCM, Mozilla, Windows, Apple; https, no port), so the server never posts to an arbitrary URL.
 - The day's push is claimed in a transaction that locks the user's `push_prefs` row before sending; a send that no browser accepts gives the day back.
 - Without `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (secrets on the server, generated once with `npx web-push generate-vapid-keys`) the push routes answer 404.
-- Part 2 sends the three kinds: a friend's room invite (#110), a friend's rematch offer (#93) and the Monday summary (#115, with its wait until 09:00).
+- Part 2: the friend room invite push is sent from #110 decision 7 (its PR). Still to wire: a friend's rematch offer (#93, needs a source) and the Monday summary (#115, with its wait until 09:00).

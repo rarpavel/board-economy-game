@@ -23,6 +23,7 @@ import {
   BLOCKS_PATH,
   FRIENDS_PATH,
   handleFriends,
+  INBOX_PATH,
   REPORTS_PATH,
   SHOW_ONLINE_PATH,
 } from './friends/http.ts';
@@ -42,6 +43,8 @@ import type { PgAnalytics } from './analytics/analytics.ts';
 import { COUNTERS_PATH, CONSENT_PATH, EVENTS_PATH, handleAnalytics } from './analytics/http.ts';
 import { handleInvites, INVITES_PATH, ROOM_PREVIEW_PATH } from './invites/http.ts';
 import { handlePush, PUSH_PATH } from './push/http.ts';
+import { sendPush, type PushPayload } from './push/push.ts';
+import type { PushTransport } from './push/transport.ts';
 import {
   handleLinkEmail,
   handleLinkEmailVerify,
@@ -79,6 +82,8 @@ export interface GameServerOptions {
   readonly analytics?: PgAnalytics | null;
   /** #120: the VAPID public key; null = web push is off (its routes answer 404). */
   readonly pushPublicKey?: string | null;
+  /** #120: sends pushes (VAPID); null = no pushes are sent. */
+  readonly pushTransport?: PushTransport | null;
 }
 
 export function createGameServer(options: GameServerOptions = {}): Server {
@@ -113,6 +118,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
             options.shopEnabled ?? false,
             options.analytics ?? null,
             options.pushPublicKey ?? null,
+            options.pushTransport ?? null,
           ),
         }),
   });
@@ -130,6 +136,7 @@ function mountAuth(
   shopEnabled: boolean,
   analytics: PgAnalytics | null,
   pushPublicKey: string | null,
+  pushTransport: PushTransport | null,
 ) {
   const handler = toNodeHandler(auth);
   const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
@@ -175,6 +182,15 @@ function mountAuth(
     });
     // #110: friends, blocks, reports, «show online»; they need the database.
     if (db !== null) {
+      // #120: a push goes in the background; the policy may drop it, a failure is only logged.
+      const push =
+        pushTransport === null
+          ? undefined
+          : (userId: string, payload: PushPayload): void => {
+              sendPush(db, pushTransport, userId, payload, new Date()).catch((e: unknown) =>
+                console.error('push failed', (e as Error).message),
+              );
+            };
       const friends = (req: IncomingMessage, res: ServerResponse): void => {
         void handleFriends(
           {
@@ -182,13 +198,16 @@ function mountAuth(
             db,
             limits,
             connected: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)),
+            rooms: { byId: (id) => [...MatchRoom.live].find((r) => r.roomId === id) ?? null },
             ...(analytics === null ? {} : { analytics }),
+            ...(push === undefined ? {} : { push }),
           },
           req,
           res,
         );
       };
       app.all(FRIENDS_PATH, friends);
+      app.all(INBOX_PATH, friends);
       app.all(new RegExp(`^(?:${BLOCKS_PATH}|${REPORTS_PATH}|${SHOW_ONLINE_PATH})$`), friends);
       // #100: product events with consent, the consent itself and the anonymous counters.
       const events = (req: IncomingMessage, res: ServerResponse): void => {

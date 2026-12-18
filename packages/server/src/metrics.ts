@@ -113,4 +113,5 @@ export type RateLimitedWhat =
   | 'friendCode'
   | 'invite'
   | 'analytics'
-  | 'push';
+  | 'push'
+  | 'friendInvite';

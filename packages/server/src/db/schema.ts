@@ -427,7 +427,7 @@ export const skinTrialTokens = pgTable(
   (t) => [index('skin_trial_tokens_user').on(t.userId)],
 );
 
-export const INVITE_KINDS = ['link', 'code', 'call_friend', 'rematch'] as const;
+export const INVITE_KINDS = ['link', 'code', 'call_friend', 'rematch', 'friend'] as const;
 export type InviteKind = (typeof INVITE_KINDS)[number];
 
 /**
@@ -450,8 +450,14 @@ export const invites = pgTable(
     createdAt: at('created_at').notNull().defaultNow(),
     expiresAt: at('expires_at').notNull(),
     usedAt: at('used_at'),
+    /** #110 decision 7: `friend`: the friend invited to the room (their hub inbox shows it, 10 min). */
+    toUser: text('to_user').references(() => users.id, { onDelete: 'cascade' }),
   },
-  (t) => [index('invites_created_by').on(t.createdBy), index('invites_expires_at').on(t.expiresAt)],
+  (t) => [
+    index('invites_created_by').on(t.createdBy),
+    index('invites_expires_at').on(t.expiresAt),
+    index('invites_to_user').on(t.toUser),
+  ],
 );
 /** #112 decision 4 (D182): what the player wears; null = nothing (frame, title) or the base item (colour, dice, pawns). */
 export const userAppearance = pgTable('user_appearance', {

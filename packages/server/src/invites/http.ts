@@ -259,7 +259,7 @@ export async function handleInvites(
         const invite = INVITE_ID.test(id) ? await liveInvite(deps.db, id, now) : null;
         const room = invite === null ? null : deps.rooms.byId(invite.roomId);
         const p =
-          invite === null
+          invite === null || invite.kind === 'friend'
             ? null
             : invite.kind === 'call_friend'
               ? await callFriendPreview(deps.db, room, invite, now)
@@ -274,6 +274,7 @@ export async function handleInvites(
         // The same answer whatever happened: the invitee's device learns nothing about the room.
         if (
           invite !== null &&
+          invite.kind !== 'friend' &&
           (await allowed(deps.limits, `invite-blocked:${invite.id}`, BLOCKED_PER_INVITE, now))
         )
           deps.rooms.byId(invite.roomId)?.notifyHostCannotJoin();
@@ -320,7 +321,8 @@ export async function handleInvites(
       const id = open[1] ?? '';
       const invite = INVITE_ID.test(id) ? await liveInvite(deps.db, id, now) : null;
       const room = invite === null ? null : deps.rooms.byId(invite.roomId);
-      if (invite === null || room === null) return send(res, 404);
+      // #110 friend invites open only through the invitee's inbox.
+      if (invite === null || room === null || invite.kind === 'friend') return send(res, 404);
       if (invite.kind === 'call_friend') {
         if (invite.seat === null || room.canCallFriend?.(invite.seat) !== true)
           return send(res, 404);
