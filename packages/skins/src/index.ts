@@ -17,6 +17,8 @@ export {
   textKeys,
 } from './manifest.ts';
 export {
+  ACHIEVEMENT_REWARDS,
+  achievementReward,
   APPEARANCE_SLOTS,
   BASE_ITEMS,
   COSMETIC_CLASSES,
