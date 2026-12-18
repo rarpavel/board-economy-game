@@ -22,6 +22,9 @@ import {
   SEAT_MESSAGE,
   SeatCommand,
   ServerMessage,
+  REACT_MESSAGE,
+  ReactCommand,
+  type ReactionId,
 } from '@rollisle/protocol';
 import { hintsOn } from '../settings/hints.ts';
 
@@ -142,6 +145,28 @@ export function loadSeat(storage: Storage): StoredSeat | null {
   return null;
 }
 
+const FIRST_GAME_KEY = 'rl.firstGameMatch';
+
+/**
+ * The room sends no first game flag (#95): the tab keeps which match was created with the preset, so the role card,
+ * the goal card, the debt tip and the first game results survive a reload.
+ */
+export function markFirstGame(storage: Pick<Storage, 'setItem'>, matchId: string): void {
+  try {
+    storage.setItem(FIRST_GAME_KEY, matchId);
+  } catch {
+    // Storage blocked: the first game cards stay until a reload.
+  }
+}
+
+export function isFirstGame(storage: Pick<Storage, 'getItem'>, matchId: string): boolean {
+  try {
+    return storage.getItem(FIRST_GAME_KEY) === matchId;
+  } catch {
+    return false;
+  }
+}
+
 export function saveSeat(storage: Storage, seat: StoredSeat | null): void {
   if (seat === null) storage.removeItem(SEAT_KEY);
   else storage.setItem(SEAT_KEY, JSON.stringify(seat));
@@ -185,6 +210,25 @@ export class RoomConnection {
       ...(limitMin === null ? {} : { limitMin }),
       hints: hintsOn(),
     });
+    return RoomConnection.attach(room, storage, handlers);
+  }
+
+  /**
+   * «Перша гра» (#95 decision 1): the room fixes 4 seats, 20 min, no timers, mandatory hints and the Builder; `seats`
+   * is required by the schema and ignored. A 400 means this account already had its first game.
+   */
+  static async createFirstGame(
+    endpoint: string,
+    storage: Storage,
+    handlers: RoomHandlers,
+    sessionToken: string | null = null,
+  ): Promise<RoomConnection> {
+    const room = await roomClient(endpoint, sessionToken).create(MATCH_ROOM, {
+      protocolVersion: PROTOCOL_VERSION,
+      seats: 4,
+      preset: 'firstGame',
+    });
+    markFirstGame(storage, room.roomId);
     return RoomConnection.attach(room, storage, handlers);
   }
 
@@ -294,6 +338,11 @@ export class RoomConnection {
   }
 
   /** «Реванш» on the results screen (#93 decision 4). */
+  /** issue 101: a quick phrase or emoji; the room drops one sent within 2 s of the last, with no answer. */
+  sendReact(id: ReactionId): void {
+    this.room.send(REACT_MESSAGE, ReactCommand.parse({ type: 'react', id }));
+  }
+
   sendRematch(): void {
     this.room.send(REMATCH_MESSAGE, RematchCommand.parse({ type: 'rematch' }));
   }

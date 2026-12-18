@@ -5,7 +5,7 @@
  * (M06b). Holdings show as their cell number until skin names land.
  */
 import { onHintAction } from './hintAction.ts';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { ClientIntent } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
@@ -36,6 +36,8 @@ export interface TradePanelProps {
   readonly send: (action: ClientIntent) => void;
   /** Skin pack for cell names (#84); null until it loads. */
   readonly skin?: SkinManifest | null;
+  /** Issue 101: the reactions button, on the «Обмін» row when it shows, else on its own row. */
+  readonly beside?: ReactNode;
 }
 
 interface Editing {
@@ -44,7 +46,7 @@ interface Editing {
   readonly counter: Offer | null;
 }
 
-export function TradePanel({ session, send, skin = null }: TradePanelProps) {
+export function TradePanel({ session, send, skin = null, beside = null }: TradePanelProps) {
   const { t, locale } = useI18n();
   const state = session.state;
   const config = session.welcome?.config ?? null;
@@ -72,9 +74,13 @@ export function TradePanel({ session, send, skin = null }: TradePanelProps) {
 
   useEffect(() => setSentAt(null), [state?.seq, session.lastRejection]);
 
-  if (state === null || config === null || me === null || state.status !== 'playing') return null;
+  if (state === null || config === null || me === null || state.status !== 'playing') {
+    return beside === null ? null : <div className="trade-open">{beside}</div>;
+  }
   const mine = state.seats.find((s) => s.seat === me);
-  if (mine === undefined || mine.status !== 'active') return null;
+  if (mine === undefined || mine.status !== 'active') {
+    return beside === null ? null : <div className="trade-open">{beside}</div>;
+  }
 
   const busy = sentAt !== null && sentAt === state.seq;
   const act = (action: ClientIntent): void => {
@@ -137,8 +143,8 @@ export function TradePanel({ session, send, skin = null }: TradePanelProps) {
           </p>
         </div>
       ))}
-      {editing === null && outgoing.length === 0 && first !== undefined && (
-        <p className="trade-open">
+      {editing === null && outgoing.length === 0 && first !== undefined ? (
+        <div className="trade-open">
           <button
             type="button"
             aria-disabled={state.lastRound}
@@ -152,7 +158,10 @@ export function TradePanel({ session, send, skin = null }: TradePanelProps) {
               {t('ui.trade.closed')}
             </span>
           )}
-        </p>
+          {beside}
+        </div>
+      ) : (
+        beside !== null && <div className="trade-open">{beside}</div>
       )}
       {editing !== null && (
         <DraftCard

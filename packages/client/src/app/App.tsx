@@ -6,7 +6,6 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import type { ServerMessage, WireEvent } from '@rollisle/protocol';
 import {
   RoomConnection,
-  codeFromUrl,
   inviteLink,
   joinFailure,
   loadSeat,
@@ -26,12 +25,13 @@ import {
   type RoomSession,
 } from '../net/session.ts';
 import { Home } from '../screens/Home.tsx';
-import type { SoloOptions } from '../screens/playChoice.ts';
+import { savePlayChoice, type SoloOptions } from '../screens/playChoice.ts';
 import { WaitingRoom } from '../screens/WaitingRoom.tsx';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
 import { installAudio } from '../audio/engine.ts';
 import { ENDPOINT, TOKENS } from './endpoint.ts';
+import { createInviteLink, inviteFromUrl } from '../net/invite.ts';
 import { FIRST_GAME_LIMIT_MIN, FIRST_GAME_SEATS } from '../onboarding/Fork.tsx';
 import { followMatchBuild, onBuildCopy } from '../net/bundle.ts';
 
@@ -52,10 +52,13 @@ const MatchScreen = lazy(async () => ({
   default: (await import('../screens/MatchScreen.tsx')).MatchScreen,
 }));
 
-/** Drops `?room=` from the address bar once used, so a reload does not join again. */
+/** Drops the invite (`/r/CODE?i=…` or `?room=`) from the address bar once used, so a reload does not join again. */
+/** How long «Гравець не може приєднатися» stays up. */
+const CANNOT_JOIN_MS = 4000;
+
 function clearInviteFromUrl(): void {
-  if (new URLSearchParams(location.search).has('room')) {
-    history.replaceState(null, '', location.pathname);
+  if (inviteFromUrl(location.pathname, location.search) !== null) {
+    history.replaceState(null, '', location.pathname.startsWith('/r/') ? '/' : location.pathname);
   }
 }
 
@@ -189,7 +192,7 @@ export function App() {
     if (started.current) return;
     started.current = true;
     const seat = loadSeat(sessionStorage);
-    const code = codeFromUrl(location.search);
+    const code = inviteFromUrl(location.pathname, location.search)?.code ?? null;
     clearInviteFromUrl();
     if (seat !== null) {
       void enter(async () => {
@@ -271,6 +274,47 @@ export function App() {
     conn.current?.sendHost({ type: 'start' });
   }, [soloLobby]);
 
+  // #99: the waiting room's link comes from the invites API; until it answers (or if it fails) the bare code link.
+  const lobbyCode = view.kind === 'room' ? (view.session.lobby?.code ?? null) : null;
+  const roomId = view.kind === 'room' ? view.session.matchId : null;
+  const [apiLink, setApiLink] = useState<{ readonly code: string; readonly link: string } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (lobbyCode === null || roomId === null) return;
+    let live = true;
+    void TOKENS.get()
+      .then((token) => createInviteLink(ENDPOINT, token, roomId, location.origin))
+      .then((link) => {
+        if (live && link !== null) setApiLink({ code: lobbyCode, link });
+      });
+    return () => {
+      live = false;
+    };
+  }, [lobbyCode, roomId]);
+
+  // D148: an invitee refused by the age gate; the host learns only that someone cannot join.
+  const notice = view.kind === 'room' ? view.session.lastNotice : null;
+  const [cannotJoin, setCannotJoin] = useState(false);
+  useEffect(() => {
+    if (notice?.notice.kind !== 'cannotJoin') return;
+    setCannotJoin(true);
+    const id = window.setTimeout(() => setCannotJoin(false), CANNOT_JOIN_MS);
+    return () => window.clearTimeout(id);
+  }, [notice]);
+
+  /** A solo match of the first game's shape without the preset (4 seats, 20 min, no timers). */
+  const firstGameShape = (token: string | null): Promise<RoomConnection> => {
+    pendingSolo.current = { noTimers: true, calmPace: false };
+    return RoomConnection.create(
+      ENDPOINT,
+      FIRST_GAME_SEATS,
+      FIRST_GAME_LIMIT_MIN,
+      sessionStorage,
+      stable,
+      token,
+    );
+  };
   if (view.kind === 'home') {
     return (
       <Home
@@ -293,20 +337,24 @@ export function App() {
           );
         }}
         onFirstGame={() => {
-          // #95 decision 4: the first game's shape the client can ask for today (4 seats, 20 min, no timers);
-          // the server's `preset: 'firstGame'` (auto-Builder, goal card) replaces this once the protocol has it.
-          pendingSolo.current = { noTimers: true, calmPace: false };
+          // #95 decision 4: the room's «Перша гра» preset. An account that already had its first game gets a 400;
+          // it then plays a solo match of the same shape (4 seats, 20 min, no timers) without the preset.
+          // The preset room starts itself on join: no host «Старт» to send.
+          pendingSolo.current = null;
           void enter(() =>
-            withGuest(ENDPOINT, TOKENS, (token) =>
-              RoomConnection.create(
-                ENDPOINT,
-                FIRST_GAME_SEATS,
-                FIRST_GAME_LIMIT_MIN,
-                sessionStorage,
-                stable,
-                token,
-              ),
-            ),
+            withGuest(ENDPOINT, TOKENS, async (token) => {
+              try {
+                return await RoomConnection.createFirstGame(
+                  ENDPOINT,
+                  sessionStorage,
+                  stable,
+                  token,
+                );
+              } catch (e) {
+                if ((e as { code?: unknown } | null)?.code !== 400) throw e;
+                return firstGameShape(token);
+              }
+            }),
           );
         }}
         onJoin={(code) => {
@@ -364,10 +412,19 @@ export function App() {
           </button>
         </div>
       )}
+      {phase === 'lobby' && (
+        <p className="toast" role="status" data-testid="cannot-join">
+          {cannotJoin ? t('ui.room.cannotJoin') : ''}
+        </p>
+      )}
       {phase === 'lobby' && session.lobby !== null && (
         <WaitingRoom
           lobby={session.lobby}
-          link={inviteLink(location, session.lobby.code)}
+          link={
+            apiLink?.code === session.lobby.code
+              ? apiLink.link
+              : inviteLink(location, session.lobby.code)
+          }
           onStart={() => conn.current?.sendHost({ type: 'start' })}
           onKick={(slot) => conn.current?.sendHost({ type: 'kick', slot })}
           onSettings={(settings) => conn.current?.sendHost({ type: 'settings', settings })}
@@ -384,6 +441,7 @@ export function App() {
               if (seat !== null && seat !== undefined) conn.current?.sendAction(seat, action);
             }}
             onImBack={() => conn.current?.sendSeat({ type: 'imBack' })}
+            onReact={(id) => conn.current?.sendReact(id)}
             {...(view.ended === true ? {} : { onRematch: () => conn.current?.sendRematch() })}
             onPlayOn={() =>
               setView((v) =>
@@ -391,6 +449,14 @@ export function App() {
               )
             }
             onLeave={leaveRoom}
+            onFriends={() => {
+              savePlayChoice(localStorage, 'friends');
+              leaveRoom();
+            }}
+            onNewGame={() => {
+              leaveRoom();
+              void enter(() => withGuest(ENDPOINT, TOKENS, firstGameShape));
+            }}
           />
         </Suspense>
       )}

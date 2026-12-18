@@ -42,3 +42,12 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/rollisle_test pnpm --fi
 
 ## Depends on
 #111, #112, #110 (S05, S08), #99 (S03).
+
+## Implementation notes (part 1: server)
+- Rewards live in `@rollisle/skins` `ACHIEVEMENT_REWARDS` (23 titles, 7 frames, names from texts-v1 §8). G13 is «Вдалий обмін» with the title «Вдалий збіг» / Perfect Fit (D206); texts-v1 and meta-game.md are updated.
+- Definitions: `server/src/meta/achievements.ts` (pure, 30 entries: count, set, per-key). Storage: `user_achievements` and `user_achievement_sets` (migration 0016). Unlocking grants the reward as an entitlement with source `achievement`.
+- Progress runs in the meta job once per match, only when the match counts for progress; human-only achievements need a match with people (humans who played at least 50% of their own turns). S05 updates when a friendship is accepted.
+- New facts `maxedGroups` (G03) and `tradeCompletedGroups` (G13) are optional, so stored facts stay readable.
+- Merge: counts take the greater value, sets are unioned, other users' S08 keys pointing at the guest move to the account. Delete removes both tables and S08 keys pointing at the user.
+- `GET /api/profile/achievements` returns all 30 with progress.
+- Part 2: the room must fill the meta-job context `hostSeat`, `rematch` and `inviters`; until then S02, S03 and S06 do not progress. The `achievement_unlocked` event (#100) and the screens (#116) come later.
