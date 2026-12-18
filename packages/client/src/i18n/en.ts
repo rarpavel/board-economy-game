@@ -424,6 +424,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.account.link': 'Link',
   'ui.account.guestBanner': "You're a guest · Link a login",
   'ui.account.signInTitle': 'Sign in to your account',
+  'ui.results.league': 'League: +{points}',
   'ui.friends.title': 'Friends',
   'ui.friends.incoming': 'Friend requests',
   'ui.friends.accept': 'Accept',

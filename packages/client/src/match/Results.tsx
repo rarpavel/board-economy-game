@@ -47,6 +47,8 @@ export interface ResultsProps {
   readonly onRematchTogether?: () => void;
   /** Issue 120 decision 3: the push card after a match with a friend, under the players. */
   readonly aside?: ReactNode;
+  /** Issue 115 decision 7: this seat's league points («Ліга: +N»); null or absent = no line. */
+  readonly league?: number | null;
 }
 
 /** Whole seconds left of the rematch window, counted from when the count arrived. */
@@ -83,6 +85,7 @@ export function Results({
   person,
   onRematchTogether,
   aside,
+  league = null,
 }: ResultsProps) {
   const { t, locale } = useI18n();
   const amount = (n: number): string => formatAmount(locale, n);
@@ -156,6 +159,11 @@ export function Results({
           })}
         </tbody>
       </table>
+      {league !== null && (
+        <p role="status" className="results-league" data-testid="results-league">
+          {t('ui.results.league', { points: String(league) })}
+        </p>
+      )}
       {cards.length > 0 && (
         <ul className="results-people" data-testid="results-people">
           {cards.map(({ seat, card }) => (

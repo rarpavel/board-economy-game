@@ -283,6 +283,7 @@ export const uk = {
   'ui.account.link': "Прив'язати",
   'ui.account.guestBanner': "Ти гість · Прив'язати вхід",
   'ui.account.signInTitle': 'Вхід в акаунт',
+  'ui.results.league': 'Ліга: +{points}',
   'ui.friends.title': 'Друзі',
   'ui.friends.incoming': 'Запити в друзі',
   'ui.friends.accept': 'Прийняти',
