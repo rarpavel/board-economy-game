@@ -1,4 +1,4 @@
--- #100: analytics tables and users.analytics_consent_at (new tables, nullable column; safe with the release running).
+-- #100: product analytics (new tables and a nullable column, safe with the release still running).
 CREATE TABLE "analytics_counters" (
 	"day" date NOT NULL,
 	"name" text NOT NULL,

@@ -10,7 +10,7 @@ import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { RoomSession } from '../net/session.ts';
-import type { RoleId } from './roleText.ts';
+import { roleValues, type RoleId } from './roleText.ts';
 import { TimerRing } from './TimerRing.tsx';
 import { RolePick } from './RolePick.tsx';
 import { BuyCard } from './BuyCard.tsx';
@@ -85,6 +85,20 @@ export interface ActionBarProps {
   readonly send: (action: ClientIntent) => void;
   /** Skin pack for cell and group names (#84); null until it loads. */
   readonly skin?: SkinManifest | null;
+  /** «Перша гра» (#95 decisions 2 and 5): the role card instead of the role pick, the goal card on the first roll. */
+  readonly firstGame?: boolean;
+}
+
+/** The first game's own card over the main button, if any. */
+export function firstGameCard(
+  state: State,
+  offer: Offer,
+  firstGame: boolean,
+): 'role' | 'goal' | null {
+  if (!firstGame) return null;
+  if (offer.kind === 'pickRole' || offer.kind === 'waitRoles') return 'role';
+  if (offer.kind === 'roll' && !offer.again && state.round === 1) return 'goal';
+  return null;
 }
 
 /** The buy buttons sit inside the buy card (#92 part c); a cell without a card model keeps them bare. */
@@ -109,7 +123,7 @@ function BuyFrame({
   );
 }
 
-export function ActionBar({ session, send, skin = null }: ActionBarProps) {
+export function ActionBar({ session, send, skin = null, firstGame = false }: ActionBarProps) {
   const { t, locale } = useI18n();
   const state = session.state;
   const config = session.welcome?.config ?? null;
@@ -123,6 +137,7 @@ export function ActionBar({ session, send, skin = null }: ActionBarProps) {
 
   if (state === null || config === null) return null;
   const offer = offerFor(state, config, me);
+  const own = firstGameCard(state, offer, firstGame);
   const busy = sentAt !== null && sentAt === state.seq;
   const act = (action: ClientIntent): void => {
     if (busy) return;
@@ -141,10 +156,31 @@ export function ActionBar({ session, send, skin = null }: ActionBarProps) {
         offer.kind !== 'otherTurn' &&
         offer.kind !== 'pickRole' &&
         offer.kind !== 'waitRoles' &&
-        offer.kind !== 'none' && (
-          <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="warn" />
-        )}
-      {offer.kind === 'pickRole' && (
+        offer.kind !== 'none' &&
+        own === null && <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="warn" />}
+      {own === 'role' && (
+        // The room picks the Builder for the newcomer itself (#95 decision 2): nothing to choose here.
+        <DecisionCard
+          testId="first-role"
+          title={t('onb.first.role', roleValues(config, 'builder', locale, t))}
+        />
+      )}
+      {own === 'goal' && (
+        <DecisionCard testId="goal-card" title={t('ui.goal.title')}>
+          <p>{t('ui.goal.text', { limit: config.limitMin })}</p>
+          <div className="card-actions">
+            <button
+              type="button"
+              className="primary"
+              aria-disabled={busy}
+              onClick={() => act({ type: 'ROLL' })}
+            >
+              {t('ui.goal.roll')}
+            </button>
+          </div>
+        </DecisionCard>
+      )}
+      {own === null && offer.kind === 'pickRole' && (
         <RolePick
           roles={offer.roles}
           config={config}
@@ -157,11 +193,13 @@ export function ActionBar({ session, send, skin = null }: ActionBarProps) {
           onPick={(role) => act({ type: 'PICK_ROLE', role })}
         />
       )}
-      {offer.kind === 'waitRoles' && <p className="status">{t('ui.role.waiting')}</p>}
+      {own === null && offer.kind === 'waitRoles' && (
+        <p className="status">{t('ui.role.waiting')}</p>
+      )}
       {offer.kind === 'otherTurn' && (
         <p className="status">{t('ui.turn.other', { nick: String(playerOfSeat(offer.seat)) })}</p>
       )}
-      {offer.kind === 'roll' && (
+      {own === null && offer.kind === 'roll' && (
         <button
           type="button"
           className="primary"

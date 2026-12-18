@@ -27,7 +27,8 @@ test('«Ні, навчи мене» → «Зіграти першу гру» sta
     await expect(page.getByTestId('onb-fork')).toBeVisible();
     await page.getByRole('button', { name: 'Ні, навчи мене' }).click();
     await page.getByRole('button', { name: 'Зіграти першу гру' }).click();
-    await page.locator('.role-card').first().click({ timeout: 20_000 });
+    // The «Перша гра» preset gives the Builder itself (issue 95 decision 2): its card replaces the role pick.
+    await page.getByTestId('first-role').waitFor({ timeout: 20_000 });
     await expect(page.getByTestId('board-slot').locator('canvas')).toHaveCount(1);
   } finally {
     await close();

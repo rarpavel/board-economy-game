@@ -14,6 +14,19 @@ import { useCountUp } from '../motion/countUp.ts';
 import type { MotionMode } from '../motion/timing.ts';
 import { resultRows } from './results.ts';
 import { recordMatchEnd } from '../onboarding/remind.ts';
+import type { WhyLines } from './why.ts';
+
+/** «Перша гра» results (#95 decision 7, D67, D68). */
+export interface FirstGameResults {
+  /** «Зіграти з друзями»: the hub with «З друзями» as the last choice. */
+  readonly onFriends: () => void;
+  /** «Нова гра» after a bankruptcy: another solo match of the same shape. */
+  readonly onNewGame: () => void;
+  /** «Чому так сталося» lines, shown only to a bankrupt player; null without a debt snapshot (a reload). */
+  readonly why: WhyLines | null;
+  /** A cell's name for the biggest payment line. */
+  readonly cellLabel: (cell: number) => string;
+}
 
 export interface ResultsProps {
   readonly state: State;
@@ -27,6 +40,7 @@ export interface ResultsProps {
   readonly rematch?: Extract<ServerMessage, { type: 'rematch' }> | null;
   /** Sends the vote; without it (spectators, tests) there is no «Реванш». */
   readonly onRematch?: () => void;
+  readonly firstGame?: FirstGameResults | null;
 }
 
 /** Whole seconds left of the rematch window, counted from when the count arrived. */
@@ -59,11 +73,13 @@ export function Results({
   mode = 'normal',
   rematch = null,
   onRematch,
+  firstGame = null,
 }: ResultsProps) {
   const { t, locale } = useI18n();
   const amount = (n: number): string => formatAmount(locale, n);
   const rows = resultRows(state, config);
   const place = rows.find((r) => r.seat === you)?.place ?? null;
+  const bankrupt = state.seats.some((s) => s.seat === you && s.status === 'bankrupt');
   useEffect(() => {
     // Once per results screen: first place wins, any other place loses; spectators hear nothing.
     const cue = resultCue(place);
@@ -127,36 +143,89 @@ export function Results({
           })}
         </tbody>
       </table>
-      <div className="results-actions">
-        {you !== null && onRematch !== undefined && (
-          <button
-            type="button"
-            className="primary"
-            data-testid="rematch"
-            aria-disabled={ready || closed}
-            aria-pressed={ready}
-            onClick={() => {
-              if (ready || closed) return;
-              setVoted(true);
-              onRematch();
-            }}
-          >
-            {t('ui.results.rematch')}
-          </button>
-        )}
-        {rematch !== null && sec !== null && !closed && (
-          <p role="status" data-testid="rematch-count">
-            {t('ui.results.rematchCount', {
-              ready: rematch.ready.length,
-              of: rematch.of,
-              sec: String(sec).padStart(2, '0'),
+      {firstGame !== null && bankrupt && firstGame.why !== null && (
+        <section className="rl-card why" data-testid="why" aria-labelledby="why-title">
+          <h2 id="why-title">{t('ui.why.title')}</h2>
+          {firstGame.why.payment !== null && (
+            <p>
+              {t('ui.why.payment', {
+                amount: amount(firstGame.why.payment.amount),
+                cell: firstGame.cellLabel(firstGame.why.payment.cell),
+                nick: String(playerOfSeat(firstGame.why.payment.owner)),
+              })}
+            </p>
+          )}
+          <p>
+            {t('ui.why.cash', {
+              cash: amount(firstGame.why.cash),
+              assets: amount(firstGame.why.assets),
             })}
           </p>
-        )}
-        <button type="button" onClick={onLeave}>
-          {t('ui.room.toHub')}
-        </button>
-      </div>
+          <p>
+            {t(`ui.why.tip.${firstGame.why.tip}`, {
+              'rules.groupRentMult': config.groupRentMultiplier,
+            })}
+          </p>
+        </section>
+      )}
+      {firstGame !== null ? (
+        <div className="results-actions">
+          {bankrupt && (
+            <button
+              type="button"
+              className="primary"
+              data-testid="new-game"
+              onClick={firstGame.onNewGame}
+            >
+              {t('ui.results.newGame')}
+            </button>
+          )}
+          <button
+            type="button"
+            className={bankrupt ? undefined : 'primary'}
+            data-testid="play-friends"
+            onClick={firstGame.onFriends}
+          >
+            {t('ui.results.friends')}
+          </button>
+          {!bankrupt && (
+            <button type="button" onClick={onLeave}>
+              {t('ui.room.toHub')}
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="results-actions">
+          {you !== null && onRematch !== undefined && (
+            <button
+              type="button"
+              className="primary"
+              data-testid="rematch"
+              aria-disabled={ready || closed}
+              aria-pressed={ready}
+              onClick={() => {
+                if (ready || closed) return;
+                setVoted(true);
+                onRematch();
+              }}
+            >
+              {t('ui.results.rematch')}
+            </button>
+          )}
+          {rematch !== null && sec !== null && !closed && (
+            <p role="status" data-testid="rematch-count">
+              {t('ui.results.rematchCount', {
+                ready: rematch.ready.length,
+                of: rematch.of,
+                sec: String(sec).padStart(2, '0'),
+              })}
+            </p>
+          )}
+          <button type="button" onClick={onLeave}>
+            {t('ui.room.toHub')}
+          </button>
+        </div>
+      )}
     </section>
   );
 }

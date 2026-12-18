@@ -363,6 +363,12 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.levels': 'Levels',
   'ui.results.rematch': 'Rematch',
   'ui.results.rematchCount': '{ready} of {of} ready · 0:{sec}',
+  'ui.goal.title': 'Your goal',
+  'ui.goal.text':
+    'Buy properties, complete sets and build levels. When the clock reaches {limit} min, the highest net worth wins. Be the last player standing to win early.',
+  'ui.goal.roll': 'Roll',
+  'ui.results.newGame': 'Play again',
+  'ui.results.friends': 'Play with friends',
   'ui.playOn.text': 'Your opponent left: play on against a bot so the game counts',
   'ui.playOn.continue': 'Play on',
   'ui.role.pick': 'Pick a role',
@@ -415,6 +421,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'onb.fork.no': 'No, teach me',
   'onb.first.cta': 'Play your first game',
   'onb.first.skip': 'Skip',
+  'onb.first.role': 'Your role: Builder. Levels cost you {rules.builderDiscount} less',
   'onb.diff.title': "What's different here",
   'onb.diff.1.title': 'Timed games',
   'onb.diff.1.text':

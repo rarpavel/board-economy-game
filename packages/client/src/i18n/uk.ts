@@ -386,6 +386,12 @@ export const uk = {
   'ui.results.levels': 'Рівні',
   'ui.results.rematch': 'Реванш',
   'ui.results.rematchCount': '{ready} з {of} готові · 0:{sec}',
+  'ui.goal.title': 'Мета',
+  'ui.goal.text':
+    "Купуй об'єкти, збирай групи й будуй рівні. Коли годинник дійде до {limit} хв, переможе найбільший капітал. Хто лишиться єдиним гравцем, перемагає раніше.",
+  'ui.goal.roll': 'Кинути',
+  'ui.results.newGame': 'Нова гра',
+  'ui.results.friends': 'Зіграти з друзями',
   'ui.playOn.text': 'Суперник вийшов: дограй проти бота, щоб партія зарахувалась',
   'ui.playOn.continue': 'Грати далі',
   'ui.role.pick': 'Обери роль',
@@ -437,6 +443,7 @@ export const uk = {
   'onb.fork.no': 'Ні, навчи мене',
   'onb.first.cta': 'Зіграти першу гру',
   'onb.first.skip': 'Пропустити',
+  'onb.first.role': 'Твоя роль: Будівельник. Рівні для тебе на {rules.builderDiscount} дешевші',
   'onb.diff.title': 'Що тут інакше',
   'onb.diff.1.title': 'Гра на час',
   'onb.diff.1.text':
