@@ -7,8 +7,8 @@ import { Assets, Spritesheet, type SpritesheetData, type Texture } from 'pixi.js
 import type { SkinManifest } from '@rollisle/skins';
 import { verifiedManifest } from './verify.ts';
 
-/** The stage B pack the dev server serves (vite.config.ts skinsDev). */
-export const DEV_SKIN_URL = '/skins/ua/0.1.0/';
+/** The Ukrainian pack the dev server serves (vite.config.ts skinsDev); 0.2.0 carries the rendered building art. */
+export const DEV_SKIN_URL = '/skins/ua/0.2.0/';
 
 export interface LoadedSkin {
   readonly manifest: SkinManifest;
