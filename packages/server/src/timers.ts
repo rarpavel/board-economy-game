@@ -128,7 +128,12 @@ export interface TimersSnapshot {
   /** Real decision time of the match, ms, for the emergency limit (D261). */
   readonly realMs?: number;
   readonly emergencySeen?: boolean;
+  /** #99 D65: seats of «Покликати друга» friends and the turn ids of their doubled turns so far. */
+  readonly friendTurns?: readonly (readonly [number, readonly number[]])[];
 }
+
+/** D65: a «Покликати друга» friend has a double step timer for this many own turns. */
+export const FRIEND_DOUBLE_TURNS = 2;
 
 export class RoomTimers {
   private step: StepTimer | null = null;
@@ -162,6 +167,8 @@ export class RoomTimers {
   /** #68 «Пауза в соло»: the match stands, nothing is charged. */
   private standing = false;
   private noActionsAt: { seq: number; value: boolean } | null = null;
+  /** #99 D65: per friend seat, the own turns counted so far (turn ids); doubled while fewer than 2 or one of them. */
+  private readonly friendTurns = new Map<SeatId, number[]>();
 
   /** `timing` null = the stage A model without «Запас» (tools and stage A tests). */
   constructor(settings: RoomSettings, now: number, timing: RoomTiming | null = null) {
@@ -205,6 +212,44 @@ export class RoomTimers {
   }
 
   /**
+   * #99 D65: a «Покликати друга» friend took `seat`: for its first 2 own turns (the one running now included when it
+   * is the seat's turn) the step timer is doubled and so is the turn's free decision time (12 → 24 s), the time a
+   * step runs before it takes from «Запас». The bank itself does not change (spec §3: «D65 діє в межах кроку»). A step
+   * already running keeps its deadline.
+   */
+  doubleSteps(seat: SeatId): void {
+    if (this.friendTurns.has(seat)) return;
+    this.friendTurns.set(seat, []);
+    // Taken during its own turn: that turn counts as the first, its free time grows by the 12 s now.
+    const z = this.turnZapas;
+    if (z !== null && z.seat === seat && z.budgetLeft === null) {
+      z.freeLeft += DECISION_CAP_SEC * 1000;
+      this.friendTurns.set(seat, [z.turnId]);
+    }
+  }
+
+  /** One of a friend's first 2 own turns (D65). */
+  private friendTurn(seat: SeatId, turnId: number): boolean {
+    return this.friendTurns.get(seat)?.includes(turnId) === true;
+  }
+
+  /** The seat's step is doubled now (D224 personal ×2, or a friend's first 2 turns, D65). */
+  private slowStep(s: MatchState, seat: SeatId): boolean {
+    if (this.timing?.personalSlow.includes(seat) === true) return true;
+    return s.turn?.seat === seat && this.friendTurn(seat, s.turn.turnId);
+  }
+
+  /** Counts a friend's own turn when it starts (D65). */
+  private countFriendTurn(s: MatchState): void {
+    const t = s.turn;
+    if (t === null) return;
+    const turns = this.friendTurns.get(t.seat);
+    if (turns === undefined || turns.includes(t.turnId) || turns.length >= FRIEND_DOUBLE_TURNS)
+      return;
+    turns.push(t.turnId);
+  }
+
+  /**
    * «Без таймерів» (Р6-К5, D224, #68 rule 2): the clock counts only bot turns and animations, so time waiting only for
    * these seats adds nothing. No effect with timers on.
    */
@@ -232,6 +277,7 @@ export class RoomTimers {
     const anim = animationMs(events) + holdMs;
     if (anim > 0) this.animUntil = Math.max(this.animUntil, now) + anim;
     const start = Math.max(now, this.animUntil);
+    this.countFriendTurn(state);
     this.syncZapas(state);
     this.syncStep(state, now, start);
     this.syncAuction(state, now);
@@ -426,7 +472,8 @@ export class RoomTimers {
       this.turnZapas = {
         turnId: t.turnId,
         seat: t.seat,
-        freeLeft: empty ? 0 : DECISION_CAP_SEC * 1000,
+        // D65: a friend's first 2 turns have double free time (the step), the bank is not touched.
+        freeLeft: empty ? 0 : DECISION_CAP_SEC * 1000 * (this.friendTurn(t.seat, t.turnId) ? 2 : 1),
         budgetLeft: empty ? this.postMs() : null,
       };
     }
@@ -571,7 +618,7 @@ export class RoomTimers {
     if (top !== undefined) return null;
     const t = s.turn;
     if (t === null || t.phase === 'ended') return null;
-    const slow = this.timing?.personalSlow.includes(t.seat) === true ? 2 : 1;
+    const slow = this.slowStep(s, t.seat) ? 2 : 1;
     const stepMs = st.turnTimerSec * 1000 * slow;
     if (s.cardChoice !== null) {
       if (noTimers) return null;
@@ -678,6 +725,9 @@ export class RoomTimers {
             },
       realMs: Math.floor(this.realMs),
       emergencySeen: this.emergencySeen,
+      ...(this.friendTurns.size === 0
+        ? {}
+        : { friendTurns: [...this.friendTurns].map(([seat, ids]) => [seat, [...ids]] as const) }),
     };
   }
 
@@ -702,6 +752,7 @@ export class RoomTimers {
     t.turnZapas = z === null ? null : { ...z, seat: z.seat as SeatId };
     t.realMs = snap.realMs ?? 0;
     t.emergencySeen = snap.emergencySeen ?? false;
+    for (const [seat, ids] of snap.friendTurns ?? []) t.friendTurns.set(seat as SeatId, [...ids]);
     return t;
   }
 

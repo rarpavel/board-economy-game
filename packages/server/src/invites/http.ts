@@ -6,7 +6,12 @@
  *   → `{ nick, skin, taken, seats }`, `nick` null for a 13–17 host (D191); 404 for an unknown, expired or started one.
  * - `POST /api/invites/{id}/blocked` (no session, no body; the invitee's age gate refused, D148) → 204; the host's
  *   sockets get the `cannotJoin` notice. Nothing about the invitee is stored.
- * Rate limited per IP (previews, blocked) and per user (create) through the #70 store.
+ * - #99 part 2 «Покликати друга» (decision 4): `POST /api/invites` `{ kind: 'call_friend', roomId, seat }` (a person
+ *   of that running match, `seat` a bot's seat before the end of round 3) → `{ id, path: '/c/{id}' }`; 409
+ *   `notCallable` otherwise. `GET /api/invites/{id}` (bearer session; the invitee after onboarding) →
+ *   `{ kind: 'call_friend', matchId }` or `{ kind: 'link' | 'code', code }`; 404 for an unknown, used or expired one.
+ *   The client then joins with `joinById(matchId, { protocolVersion, matchId, invite: id })`.
+ * Rate limited per IP (previews, blocked, open) and per user (create) through the #70 store.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { eq } from 'drizzle-orm';
@@ -35,13 +40,25 @@ export const BLOCKED_PER_INVITE = { windowMs: 10 * 60_000, max: 3 } as const;
 export const CREATE_LIMIT = { windowMs: 60_000, max: 20 } as const;
 /** A room invite lives as long as a waiting room can (match-room WAITING_ROOM_TTL_MS). */
 export const ROOM_INVITE_TTL_MS = 30 * 60 * 1000;
+/**
+ * A `call_friend` invite's row lives at most this long; the room itself refuses it after round 3 (D19), which comes
+ * much sooner in a timed match.
+ */
+export const CALL_FRIEND_TTL_MS = 90 * 60 * 1000;
 /** The only skin pack until rooms pick one (#119 decision 6). */
 export const ROOM_SKIN = 'skin.ua';
 
-const CreateBody = z.strictObject({
-  kind: z.enum(['link', 'code']),
-  roomId: z.string().min(1).max(64),
-});
+const CreateBody = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.enum(['link', 'code']),
+    roomId: z.string().min(1).max(64),
+  }),
+  z.strictObject({
+    kind: z.literal('call_friend'),
+    roomId: z.string().min(1).max(64),
+    seat: z.int().min(0).max(4),
+  }),
+]);
 
 /** What the API needs from a live room of this process. */
 export interface InviteRoom {
@@ -53,6 +70,10 @@ export interface InviteRoom {
   } | null;
   holdsSeat(userId: string): boolean;
   notifyHostCannotJoin(): void;
+  /** #99 «Покликати друга»: may a friend take the bot of this engine seat now (running match, round ≤ 3)? */
+  canCallFriend?(seat: number): boolean;
+  /** #99: seats taken by people and all seats while some bot seat can still be taken; null otherwise. */
+  readonly callFriendTable?: { readonly taken: number; readonly seats: number } | null;
 }
 
 export interface InvitesDeps {
@@ -99,18 +120,37 @@ function ipOf(req: IncomingMessage): string {
   return typeof ip === 'string' ? ip : 'unknown';
 }
 
+/** The nick a preview may show: none for a 13–17 user (D191) or an unknown one. */
+async function previewNick(db: Db, userId: string | null, now: Date): Promise<string | null> {
+  if (userId === null) return null;
+  const [u] = await db
+    .select({ nick: users.nick, minorUntil: users.minorUntil })
+    .from(users)
+    .where(eq(users.id, userId));
+  return u !== undefined && !isMinor(u, now) ? u.nick : null;
+}
+
 async function preview(db: Db, room: InviteRoom | null, now: Date) {
   const w = room?.waitingRoom ?? null;
   if (w === null) return null;
-  let nick: string | null = null;
-  if (w.hostUserId !== null) {
-    const [host] = await db
-      .select({ nick: users.nick, minorUntil: users.minorUntil })
-      .from(users)
-      .where(eq(users.id, w.hostUserId));
-    if (host !== undefined && !isMinor(host, now)) nick = host.nick;
-  }
+  const nick = await previewNick(db, w.hostUserId, now);
   return { nick, skin: ROOM_SKIN, taken: w.taken, seats: w.seats };
+}
+
+/** #99: the preview of a `call_friend` link: the inviting person's nick and the table while a seat can be taken. */
+async function callFriendPreview(
+  db: Db,
+  room: InviteRoom | null,
+  invite: { readonly createdBy: string; readonly seat: number | null },
+  now: Date,
+) {
+  const t = room?.callFriendTable ?? null;
+  // The invite's own seat must still be free for a friend, not just any bot seat.
+  if (t === null || invite.seat === null || room?.canCallFriend?.(invite.seat) !== true)
+    return null;
+  const createdBy = invite.createdBy;
+  const nick = await previewNick(db, createdBy, now);
+  return { nick, skin: ROOM_SKIN, taken: t.taken, seats: t.seats };
 }
 
 export async function handleInvites(
@@ -165,8 +205,13 @@ export async function handleInvites(
       if (one[2] === 'preview' && method === 'GET') {
         if (!(await byIp('invite-preview', PREVIEW_LIMIT))) return send(res, 429);
         const invite = INVITE_ID.test(id) ? await liveInvite(deps.db, id, now) : null;
+        const room = invite === null ? null : deps.rooms.byId(invite.roomId);
         const p =
-          invite === null ? null : await preview(deps.db, deps.rooms.byId(invite.roomId), now);
+          invite === null
+            ? null
+            : invite.kind === 'call_friend'
+              ? await callFriendPreview(deps.db, room, invite, now)
+              : await preview(deps.db, room, now);
         return p === null ? send(res, 404) : send(res, 200, p);
       }
       if (one[2] === 'blocked' && method === 'POST') {
@@ -181,6 +226,24 @@ export async function handleInvites(
         return send(res, 204);
       }
       return send(res, 404);
+    }
+    const open = /^\/api\/invites\/([^/]+)$/.exec(path);
+    if (open !== null && method === 'GET') {
+      // #99: the invitee after onboarding learns where the link leads; only with a session (no crawler gets it).
+      if (!(await byIp('invite-preview', PREVIEW_LIMIT))) return send(res, 429);
+      const user = await sessionUser(deps.auth, req);
+      if (user === null) return send(res, 401);
+      const id = open[1] ?? '';
+      const invite = INVITE_ID.test(id) ? await liveInvite(deps.db, id, now) : null;
+      const room = invite === null ? null : deps.rooms.byId(invite.roomId);
+      if (invite === null || room === null) return send(res, 404);
+      if (invite.kind === 'call_friend') {
+        if (invite.seat === null || room.canCallFriend?.(invite.seat) !== true)
+          return send(res, 404);
+        return send(res, 200, { kind: 'call_friend', matchId: invite.roomId });
+      }
+      const w = room.waitingRoom;
+      return w === null ? send(res, 404) : send(res, 200, { kind: invite.kind, code: w.code });
     }
     if (path === '/api/invites' && method === 'POST') {
       const user = await sessionUser(deps.auth, req);
@@ -199,6 +262,19 @@ export async function handleInvites(
       if (body === null) return send(res, 400, { error: 'invalid' });
       const room = deps.rooms.byId(body.roomId);
       if (room === null || !room.holdsSeat(user.id)) return send(res, 403, { error: 'notMember' });
+      if (body.kind === 'call_friend') {
+        if (room.canCallFriend?.(body.seat) !== true)
+          return send(res, 409, { error: 'notCallable' });
+        const id = await createInvite(deps.db, {
+          kind: 'call_friend',
+          roomId: body.roomId,
+          matchId: body.roomId,
+          seat: body.seat,
+          createdBy: user.id,
+          expiresAt: new Date(now.getTime() + CALL_FRIEND_TTL_MS),
+        });
+        return send(res, 200, { id, path: `/c/${id}` });
+      }
       const w = room.waitingRoom;
       if (w === null) return send(res, 409, { error: 'notWaiting' });
       const id = await createInvite(deps.db, {

@@ -134,6 +134,13 @@
       "when": 1797561565199,
       "tag": "0018_weekly_goals",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797561989753,
+      "tag": "0019_call_friend",
+      "breakpoints": true
     }
   ]
 }

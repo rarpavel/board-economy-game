@@ -64,3 +64,31 @@ export async function liveInvite(db: Db, id: string, now: Date): Promise<LiveInv
     .where(and(eq(invites.id, id), gt(invites.expiresAt, now), isNull(invites.usedAt)));
   return row ?? null;
 }
+
+/**
+ * #99 decision 4: uses up a live `call_friend` invite of match `matchId` (single use: the update is the check, so
+ * two joins with one link cannot both win) and returns its bot seat; null when unknown, of another match, expired or
+ * used.
+ */
+export async function claimCallFriend(
+  db: Db,
+  id: string,
+  matchId: string,
+  now: Date,
+): Promise<number | null> {
+  if (!INVITE_ID.test(id)) return null;
+  const [row] = await db
+    .update(invites)
+    .set({ usedAt: now })
+    .where(
+      and(
+        eq(invites.id, id),
+        eq(invites.kind, 'call_friend'),
+        eq(invites.roomId, matchId),
+        gt(invites.expiresAt, now),
+        isNull(invites.usedAt),
+      ),
+    )
+    .returning({ seat: invites.seat });
+  return row?.seat ?? null;
+}

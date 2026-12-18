@@ -20,6 +20,7 @@ import { connect } from './db/client.ts';
 import { migrateDb } from './db/migrate.ts';
 import { PgMatchStore } from './db/pg-store.ts';
 import { blockedAmong } from './friends/friends.ts';
+import { claimCallFriend } from './invites/invites.ts';
 import { PgLedgerStore } from './ledger/store.ts';
 import { PgFirstGameStore } from './accounts/first-game.ts';
 import { PgRateLimitStore, RATE_LIMIT_KEEP_MS } from './db/rate-limit-store.ts';
@@ -196,6 +197,8 @@ if (db !== null) {
   MatchRoom.firstGame = new PgFirstGameStore(db.db);
   const gameDb = db.db;
   MatchRoom.blocks = { blockedAmong: (userId, others) => blockedAmong(gameDb, userId, others) };
+  // #99 «Покликати друга»: a friend's join uses its invite up in the DB.
+  MatchRoom.invites = { claim: (id, matchId, now) => claimCallFriend(gameDb, id, matchId, now) };
   setInterval(() => {
     store.ping().then(
       () => {
