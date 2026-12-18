@@ -34,6 +34,7 @@ import {
   SHOWCASE_OFFER_PATH,
 } from './shop/http.ts';
 import { catalogueOf, SHOP_ITEMS } from './shop/catalogue.ts';
+import { handleInvites, INVITES_PATH, ROOM_PREVIEW_PATH } from './invites/http.ts';
 import {
   handleLinkEmail,
   handleLinkEmailVerify,
@@ -168,6 +169,25 @@ function mountAuth(
       };
       app.all(FRIENDS_PATH, friends);
       app.all(new RegExp(`^(?:${BLOCKS_PATH}|${REPORTS_PATH}|${SHOW_ONLINE_PATH})$`), friends);
+      // #99: invites into waiting rooms, their previews and the invitee's age-gate refusal.
+      const live = (): MatchRoom[] => [...MatchRoom.live];
+      const invites = (req: IncomingMessage, res: ServerResponse): void => {
+        void handleInvites(
+          {
+            auth,
+            db,
+            limits,
+            rooms: {
+              byId: (id) => live().find((r) => r.roomId === id) ?? null,
+              byCode: (code) => live().find((r) => r.waitingRoom?.code === code) ?? null,
+            },
+          },
+          req,
+          res,
+        );
+      };
+      app.all(INVITES_PATH, invites);
+      app.all(ROOM_PREVIEW_PATH, invites);
     }
     // #119: config flag, entitlements, «Хочу цей скін», skin trials, showcase offer, purchases (no provider yet).
     const shop = (req: IncomingMessage, res: ServerResponse): void => {
