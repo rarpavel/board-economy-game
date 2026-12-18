@@ -5,6 +5,7 @@
  */
 import type { RejectionCode, ServerMessage } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
+import type { GameEvent } from '../events/eventQueue.ts';
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount, type Locale, type MessageKey, type Translate } from '../i18n/i18n.ts';
 import { cardKey, cellName } from './CardPanel.tsx';
@@ -148,4 +149,25 @@ export function noticeText(t: Translate, n: Notice, ctx: NoticeContext): string 
     case 'offer':
       return null;
   }
+}
+
+/**
+ * «Три дублі» (texts-v1 §4.12): the third double in a row sends the seat to the hold straight from its dice, with
+ * no move in between (the corner and the hold's own rolls come after a MOVED or without a JAILED).
+ */
+export function threeDoublesText(
+  t: Translate,
+  previous: GameEvent | null,
+  e: GameEvent,
+  me: number | null,
+): string | null {
+  if (e.type !== 'JAILED' || previous?.type !== 'DICE_ROLLED') return null;
+  if (previous.payload.seat !== e.payload.seat) return null;
+  const jail = t('term.jail');
+  return e.payload.seat === me
+    ? t('ui.toast.threeDoubles', { 'term.jail': jail })
+    : t('ui.toast.threeDoubles.others', {
+        nick: String(playerOfSeat(e.payload.seat)),
+        'term.jail': jail,
+      });
 }

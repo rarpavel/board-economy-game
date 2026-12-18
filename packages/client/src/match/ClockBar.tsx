@@ -1,14 +1,44 @@
 /**
  * Match clock (texts-v1 §4.6 «Годинник {clock} з {limit}:00»); in the last round the banner takes its place
- * (ux-spec-v2 §6.10, #56). The clock runs from the room's last `timers` message.
+ * (ux-spec-v2 §6.10, #56). The clock runs from the room's last `timers` message. After the emergency limit a banner
+ * stays over the clock (D220), and a chip counts the doubles in a row of the running turn.
  */
 import { useEffect, useState } from 'react';
 import type { State } from '../board/model.ts';
+import type { MessageKey, MessageValues } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { RoomSession } from '../net/session.ts';
 import { clockText } from './results.ts';
 
-export function ClockBar({ session, state }: { session: RoomSession; state: State }) {
+/** The banner over the clock and its values; null while only the clock shows (texts-v1 §4.9). */
+export function clockBanner(
+  state: State,
+  turnBudgetMs: number | null,
+  extraRound: boolean,
+): { readonly key: MessageKey; readonly values?: MessageValues } | null {
+  // ux-spec-v2 §6.10: a last round extended by one more full round (D162) says so in that round.
+  if (state.lastRound)
+    return { key: extraRound ? 'ui.banner.lastRoundMore' : 'ui.banner.lastRound' };
+  // D220: after the emergency limit the banner stays for everyone until the match ends.
+  if (state.emergency && turnBudgetMs !== null)
+    return { key: 'ui.banner.emergency', values: { sec: Math.round(turnBudgetMs / 1000) } };
+  return null;
+}
+
+/** Doubles in a row of the seat whose turn it is, 0 when none (texts-v1 §4.9 `ui.chip.doubles`). */
+export function doublesInRow(state: State): number {
+  const seat = state.turn?.seat;
+  return state.seats.find((s) => s.seat === seat)?.doublesInTurn ?? 0;
+}
+
+export interface ClockBarProps {
+  readonly session: RoomSession;
+  readonly state: State;
+  /** The round after the one in which the last round was called (D162). */
+  readonly extraRound?: boolean;
+}
+
+export function ClockBar({ session, state, extraRound = false }: ClockBarProps) {
   const { t } = useI18n();
   const timers = session.timers;
   const [receivedAt, setReceivedAt] = useState(() => performance.now());
@@ -20,21 +50,39 @@ export function ClockBar({ session, state }: { session: RoomSession; state: Stat
   }, []);
 
   if (state.status !== 'playing') return null;
-  if (state.lastRound) {
+  const banner = clockBanner(state, timers?.turnBudgetMs ?? null, extraRound);
+  const doubles = doublesInRow(state);
+  const chip = doubles > 0 && (
+    <p className="rl-chip num clock" data-testid="doubles">
+      {t('ui.chip.doubles', { n: doubles })}
+    </p>
+  );
+  if (state.lastRound && banner !== null) {
     return (
-      <p className="rl-banner" role="status" data-testid="last-round">
-        {t('ui.banner.lastRound')}
-      </p>
+      <>
+        <p className="rl-banner" role="status" data-testid="last-round">
+          {t(banner.key, banner.values)}
+        </p>
+        {chip}
+      </>
     );
   }
-  if (timers === null) return null;
+  if (timers === null) return chip === false ? null : chip;
   const clock = Math.min(timers.limitMs, timers.clockMs + Math.max(0, now - receivedAt));
   return (
-    <p className="rl-chip num clock" data-testid="clock">
-      {t('ui.match.clock', {
-        clock: clockText(clock),
-        limit: String(Math.round(timers.limitMs / 60000)),
-      })}
-    </p>
+    <>
+      {banner !== null && (
+        <p className="rl-banner warn" role="status" data-testid="emergency">
+          {t(banner.key, banner.values)}
+        </p>
+      )}
+      <p className="rl-chip num clock" data-testid="clock">
+        {t('ui.match.clock', {
+          clock: clockText(clock),
+          limit: String(Math.round(timers.limitMs / 60000)),
+        })}
+      </p>
+      {chip}
+    </>
   );
 }

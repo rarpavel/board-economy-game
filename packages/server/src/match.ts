@@ -162,6 +162,11 @@ export class Match {
    * A player intent from `seat` (ADR 0003 §3). A repeat of a client action id gets the first answer and is not
    * applied again (D18, D57).
    */
+  /** Whether this id of the seat was answered already: a repeat gets its first answer, whatever the room thinks now. */
+  answered(seat: SeatId, clientActionId: string): boolean {
+    return this.answers.get(seat)?.has(clientActionId) === true;
+  }
+
   submit(seat: SeatId, clientActionId: string, intent: ClientIntent): Outcome {
     let seen = this.answers.get(seat);
     if (seen === undefined) {
