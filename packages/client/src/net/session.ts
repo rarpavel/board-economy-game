@@ -41,6 +41,8 @@ export interface RoomSession {
   readonly players: Msg<'players'>['seats'];
   /** Issue 237: waiting-room members paying on the web («в оплаті») and whether the host's start waits for them. */
   readonly paying: Omit<Msg<'paying'>, 'type'>;
+  /** Issue 115 decision 7: this seat's league points in the finished match («Ліга: +N»); null = none (yet). */
+  readonly leaguePoints: number | null;
 }
 
 /** Reactions kept for bubbles: at most one per member per 2 s, so 8 covers a full room. */
@@ -68,6 +70,7 @@ export function emptySession(matchId: string): RoomSession {
     calledIn: false,
     players: [],
     paying: { slots: [], startInMs: null },
+    leaguePoints: null,
   };
 }
 
@@ -148,6 +151,9 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
     case 'paying':
       // Issue 237: «в оплаті» on the member's seat in the waiting room.
       return { ...s, paying: { slots: msg.slots, startInMs: msg.startInMs } };
+    case 'league':
+      // Issue 115 decision 7: the results screen reads it (#116).
+      return { ...s, leaguePoints: msg.points };
   }
 }
 

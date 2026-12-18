@@ -6,7 +6,7 @@
  * not yet seen gets the push. `sendPush` keeps the one-a-day limit: a day already used holds the summary until the
  * next 09:00, and two processes at once send one push (the prefs row is locked).
  */
-import { and, eq, gte, inArray, isNotNull, isNull, or } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import { matchResults, pushLog, pushPrefs, pushSubscriptions } from '../db/schema.ts';
 import { zoneOf } from '../meta/goals-store.ts';
@@ -68,6 +68,21 @@ export async function runWeeklyPush(
         )
         .limit(1);
       if (sent !== undefined) continue;
+      // Own league match in the last finished week: else no card, and the circle is not ranked on every pass.
+      const last = weekWindow(new Date(week.start.getTime() - 86_400_000), zone);
+      const [own] = await db
+        .select({ seat: matchResults.seat })
+        .from(matchResults)
+        .where(
+          and(
+            eq(matchResults.userId, userId),
+            isNotNull(matchResults.leaguePoints),
+            gte(matchResults.finishedAt, last.start),
+            lt(matchResults.finishedAt, last.end),
+          ),
+        )
+        .limit(1);
+      if (own === undefined) continue;
       // Seen in the app already, or a week without league points: no push.
       if ((await summaryOf(db, userId, now)) === null) continue;
       out.set(

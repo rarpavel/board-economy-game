@@ -661,6 +661,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** #115 decision 7: league points per seat once the meta job wrote them (seats without points are absent). */
   private league: ReadonlyMap<SeatId, number> | null = null;
   private leagueWake: Delayed | null = null;
+  /** Set by onDispose: a league read still in flight then asks no more. */
+  private disposed = false;
   /** #237 decision 7 (D208): the host pressed start while members pay; `heldSlots` hold it. */
   private heldStart = false;
   /** The host who pressed the held start, and when the hold ends at the latest (2 min after the press, D208). */
@@ -1151,6 +1153,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.stopPaying();
     this.rematchWake?.clear();
     this.rematchWake = null;
+    this.disposed = true;
     this.leagueWake?.clear();
     this.leagueWake = null;
     if (this.code !== null) roomCodes.release(this.code);
@@ -2387,7 +2390,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private pollLeague(attempt: number): void {
     const pointsOf = MatchRoom.leaguePoints;
     const delay = MatchRoom.leaguePollMs[attempt];
-    if (pointsOf === null || delay === undefined || this.shuttingDown) return;
+    if (pointsOf === null || delay === undefined || this.shuttingDown || this.disposed) return;
     this.leagueWake = this.clock.setTimeout(() => {
       this.leagueWake = null;
       pointsOf(this.roomId).then(
@@ -2666,6 +2669,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   async prepareShutdown(): Promise<void> {
     if (this.shuttingDown) return;
     this.shuttingDown = true;
+    this.leagueWake?.clear();
+    this.leagueWake = null;
     this.wake?.clear();
     this.wake = null;
     const match = this.match;
