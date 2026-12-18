@@ -132,6 +132,8 @@ export interface PendingRematch {
   readonly settings: HostSettings;
   /** #117: the host's own board skin, when the rematch host is the same person (never a trial skin). */
   readonly skin?: string;
+  /** D12: the user of each seat of the finished match in turn order (null = a bot); the rematch moves it by 1. */
+  readonly order?: readonly (string | null)[];
   readonly members: readonly {
     readonly userId: string;
     readonly finishedMatches: number | null;
@@ -892,7 +894,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.onMessage(REMATCH_MESSAGE, (client: Client, raw: unknown) => this.onRematch(client, raw));
     this.onMessage(REACT_MESSAGE, (client: Client, raw: unknown) => this.onReact(client, raw));
     const host = this.lobby.host;
-    const table = host === null ? 'WRONG_PHASE' : this.lobby.start(host, MatchRoom.rng);
+    const table =
+      host === null ? 'WRONG_PHASE' : this.lobby.start(host, MatchRoom.rng, pending.order ?? null);
     if (typeof table === 'string') throw new ServerError(500, 'rematch without players');
     this.begin(table);
   }
@@ -2138,10 +2141,19 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     );
     // #95 decision 2: the person of a first game is offered the Builder, and the room picks it for them below.
     const builderFor = this.preset ? (humans[0] ?? null) : null;
+    // Р6-К7: a person on a first match gets a simple role among its two. Nobody in a rematch is new.
+    const newcomers = this.isRematch
+      ? []
+      : humans.filter((seat) => {
+          const p = table.participants[seat];
+          const member = p?.kind === 'human' ? this.lobby.member(p.slot) : undefined;
+          return member !== undefined && isNewcomer(member);
+        });
     this.match = Match.start(
       dealStart(this.setup, table.seatOrder, MatchRoom.rng),
       MatchRoom.rng,
       builderFor,
+      newcomers,
     );
     if (builderFor !== null) {
       const r = this.match.submit(builderFor, randomUUID(), { type: 'PICK_ROLE', role: 'builder' });
@@ -2713,6 +2725,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       seats: this.lobby.seats,
       settings: this.startSettings,
       ...(this.skinOwner !== null && rematchHost === this.skinOwner ? { skin: this.skin } : {}),
+      order: (this.lobby.startedTable?.participants ?? []).map((p) =>
+        p.kind === 'human' ? (this.lobby.member(p.slot)?.userId ?? null) : null,
+      ),
       members: [
         ...members.map(({ userId, finishedMatches, botLevel }) => ({
           userId,

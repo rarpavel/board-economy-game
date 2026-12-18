@@ -191,8 +191,17 @@ export class Lobby {
     return null;
   }
 
-  /** D86, §12: the host starts; free seats go to bots; the turn order is drawn with the room's randomness. */
-  start(by: number, rng: Rng): StartedTable | 'NOT_HOST' | 'WRONG_PHASE' {
+  /**
+   * D86, §12: the host starts; free seats go to bots; the turn order is drawn with the room's randomness.
+   * `previous` (D12 «Реванш»): the user of each seat of the finished match in turn order (null = a bot); the new
+   * order is that one moved by 1, so the second seat goes first. A place whose person did not come goes to someone
+   * new (an invited friend), then to a bot.
+   */
+  start(
+    by: number,
+    rng: Rng,
+    previous: readonly (string | null)[] | null = null,
+  ): StartedTable | 'NOT_HOST' | 'WRONG_PHASE' {
     if (this.started) return 'WRONG_PHASE';
     if (by !== this.host) return 'NOT_HOST';
     const people: Participant[] = this.members.map((m) => ({ kind: 'human', slot: m.slot }));
@@ -200,12 +209,33 @@ export class Lobby {
       kind: 'bot',
       index,
     }));
-    const participants = shuffle(rng, [...people, ...bots]);
+    const participants =
+      previous === null || previous.length !== this.seats
+        ? shuffle(rng, [...people, ...bots])
+        : this.shifted(previous, people, bots);
     const seatOrder = participants.map((p) =>
       p.kind === 'human' ? `human-${p.slot}` : `bot-${p.index}`,
     );
     this.table = { participants, seatOrder };
     return this.table;
+  }
+
+  private shifted(
+    previous: readonly (string | null)[],
+    people: readonly Participant[],
+    bots: readonly Participant[],
+  ): Participant[] {
+    const order = [...previous.slice(1), ...previous.slice(0, 1)];
+    const slotOf = (userId: string | null): number | null =>
+      userId === null ? null : this.slotOfUser(userId);
+    const kept = new Set(order.map(slotOf).filter((slot) => slot !== null));
+    const rest = [...people.filter((p) => p.kind === 'human' && !kept.has(p.slot)), ...bots];
+    return order.map((userId) => {
+      const slot = slotOf(userId);
+      const next = slot === null ? rest.shift() : ({ kind: 'human', slot } as const);
+      if (next === undefined) throw new Error('rematch order: fewer participants than seats');
+      return next;
+    });
   }
 
   /**
