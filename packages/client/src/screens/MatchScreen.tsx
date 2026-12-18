@@ -19,7 +19,7 @@ import { LoadingBoard } from '../match/LoadingBoard.tsx';
 import { HowToPlay } from '../glossary/HowToPlay.tsx';
 import type { SkinManifest } from '@rollisle/skins';
 import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from '../board/model.ts';
-import type { PlayedEvent } from '../events/eventQueue.ts';
+import type { GameEvent, PlayedEvent } from '../events/eventQueue.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { TranslateProvider, useI18n } from '../i18n/I18nProvider.tsx';
 import { ActionBar } from '../match/ActionBar.tsx';
@@ -33,7 +33,7 @@ import { MatchSheet } from '../match/MatchSheet.tsx';
 import { TradePanel } from '../match/TradePanel.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
 import { zapasBanner, zapasBySeat } from '../match/zapas.ts';
-import { cardOptionLabel, noticeText, rejectionText } from '../match/toasts.ts';
+import { cardOptionLabel, noticeText, rejectionText, threeDoublesText } from '../match/toasts.ts';
 import { botPlaysForMe, newTakeovers, presenceBySeat } from '../match/presence.ts';
 import type { RoomSession } from '../net/session.ts';
 import { MotionQueue } from '../motion/queue.ts';
@@ -336,6 +336,10 @@ export function MatchScreen({
   const debug = useRef<HTMLParagraphElement>(null);
   /** Seat whose turn the queue is playing: others' turns play ×0.7 (#88 decision 6). */
   const turnSeat = useRef<number | null>(state?.turn?.seat ?? null);
+  const previous = useRef<GameEvent | null>(null);
+  const playedRound = useRef<number | null>(null);
+  /** The extra round of an extended last round (D162), from its LAST_ROUND event; null when it was not extended. */
+  const extraRoundFrom = useRef<number | null>(null);
   useEffect(() => {
     if (board === null) return;
     const { app, view, config } = board;
@@ -368,6 +372,16 @@ export function MatchScreen({
       view.snapCamera();
     };
     const play = ({ event: e, durationMs }: PlayedEvent): void => {
+      const three = threeDoublesText(text.current.t, previous.current, e, seatRef.current);
+      if (three !== null) setToast(three);
+      previous.current = e;
+      // D162: the last round may run one more full round; the banner says so once that round starts.
+      if (e.type === 'ROUND_STARTED') playedRound.current = e.payload.round;
+      if (e.type === 'LAST_ROUND') {
+        const called = playedRound.current ?? latest.current?.round ?? e.payload.endsAfterRound;
+        extraRoundFrom.current =
+          e.payload.endsAfterRound > called ? e.payload.endsAfterRound : null;
+      }
       if (e.type === 'TURN_STARTED') {
         turnSeat.current = e.payload.seat;
         view.hideDice();
@@ -737,7 +751,13 @@ export function MatchScreen({
   // Children read the skin-aware `t` from context (useI18n), like this component.
   const screen = (
     <main className="screen match" style={skinGroupVars(skin)}>
-      {state !== null && <ClockBar session={session} state={state} />}
+      {state !== null && (
+        <ClockBar
+          session={session}
+          state={state}
+          extraRound={extraRoundFrom.current !== null && state.round >= extraRoundFrom.current}
+        />
+      )}
       {state !== null && (
         <PlayerPanel
           state={state}
