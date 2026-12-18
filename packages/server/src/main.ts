@@ -47,6 +47,7 @@ import { vapidFromEnv, webPushTransport } from './push/transport.ts';
 import { pushSender } from './push/push.ts';
 import { startWeeklyPush } from './push/weekly.ts';
 import { leaguePointsOfMatch } from './meta/league-store.ts';
+import { deviceKey } from './device.ts';
 import { createExporter, serveMetrics } from './observability/prometheus.ts';
 import { flushSentry, initSentry } from './observability/sentry.ts';
 import { ServerBuild } from '@rollisle/protocol';
@@ -232,6 +233,8 @@ if (db !== null) {
   if (analytics !== null) MatchRoom.analytics = roomAnalytics(gameDb, analytics);
   // #115 decision 7: «Ліга: +N» on the results screen, once the meta job wrote the match's results.
   MatchRoom.leaguePoints = (matchId) => leaguePointsOfMatch(gameDb, matchId);
+  // #111 decision 5: seat device hashes for the league's «different devices» (key from the auth secret).
+  MatchRoom.deviceKey = deviceKey(secret);
   setInterval(() => {
     store.ping().then(
       () => {

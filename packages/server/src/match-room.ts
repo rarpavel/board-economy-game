@@ -61,6 +61,7 @@ import { MatchWriter, type MatchStore, type StorageHealth } from './persistence.
 import { drainDeadline } from './deploy/drain.ts';
 import { RoomSnapshot, roomSnapshot, ROOM_SNAPSHOT_VERSION } from './room-snapshot.ts';
 import type { Recovery, SeatRow } from './db/matches-repo.ts';
+import { deviceHash } from './device.ts';
 import { pendingDecisions, type BotLevel } from '@rollisle/bots';
 import { z } from 'zod';
 import {
@@ -223,12 +224,14 @@ export interface SeatUser {
   /** #110 decision 9: what the other members see on the player card; absent = unknown (no `players` entry). */
   readonly nick?: string | null;
   readonly tag?: number | null;
+  /** #111 decision 5: this socket's device hash (device.ts); null = unknown. */
+  readonly deviceHash?: string | null;
 }
 
 function seatUserOf(client: Client): SeatUser | null {
   const a: unknown = client.auth;
   if (typeof a !== 'object' || a === null) return null;
-  const { userId, finishedMatches, botLevel, nick, tag } = a as Partial<SeatUser>;
+  const { userId, finishedMatches, botLevel, nick, tag, deviceHash } = a as Partial<SeatUser>;
   return typeof userId === 'string' &&
     (typeof finishedMatches === 'number' || finishedMatches === null)
     ? {
@@ -237,6 +240,7 @@ function seatUserOf(client: Client): SeatUser | null {
         botLevel: BOT_LEVELS.find((l) => l === botLevel) ?? null,
         ...(nick === undefined ? {} : { nick: typeof nick === 'string' ? nick : null }),
         ...(tag === undefined ? {} : { tag: typeof tag === 'number' ? tag : null }),
+        deviceHash: typeof deviceHash === 'string' ? deviceHash : null,
       }
     : null;
 }
@@ -376,6 +380,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static analytics: RoomAnalytics | null = null;
   /** #120: a push to a user (fire and forget; the policy may drop it); null = pushes off. */
   static push: ((userId: string, payload: PushPayload) => void) | null = null;
+  /** #111 decision 5: the key of seat device hashes (device.ts); null = no hashes, so no league (fail closed). */
+  static deviceKey: Buffer | null = null;
   /** #115 decision 7: league points of a finished match's seats (meta/league-store.ts); null = off (no DB). */
   static leaguePoints: LeaguePointsOf | null = null;
   static leaguePollMs: readonly number[] = LEAGUE_POLL_MS;
@@ -432,6 +438,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         // D191: a 13–17 player's nick stays hidden from the others.
         nick: user.minor ? null : user.nick,
         tag: user.tag,
+        deviceHash: deviceHash(MatchRoom.deviceKey, context?.headers?.get('user-agent'), ip),
       };
     }
     if (SpectateOptions.safeParse(options).success) return true;
@@ -466,6 +473,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** #100: a rematch room; its people's `finishedMatches` predate the match that just ended. */
   private isRematch = false;
   /** #100: «Покликати друга» seats whose friend has not rolled yet, with the user and the invite they came by. */
+  /** #111 decision 5: device hash of each user's latest socket here (null = unknown). */
+  private readonly devices = new Map<string, string | null>();
   private readonly friendFirstRolls = new Map<SeatId, { userId: string; inviteId: string }>();
   /** #99 «Реванш разом»: friends who accepted a rematch invite, by user, in accept order. */
   private readonly rematchGuests = new Map<string, RematchGuest>();
@@ -1388,7 +1397,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   /** Remembers a joining user's public name; a later join of the same user refreshes it. */
   private notePerson(user: SeatUser | null): void {
-    if (user === null || user.nick === undefined) return;
+    if (user === null) return;
+    // #111 decision 5: the device of the user's latest socket; the start records it per seat.
+    this.devices.set(user.userId, user.deviceHash ?? null);
+    if (user.nick === undefined) return;
     // One bad entry would make the whole message fail the client's schema: an out-of-bounds nick shows as none.
     const nick =
       user.nick !== null && user.nick.length > 0 && user.nick.length <= MAX_PLAYER_NICK
@@ -2725,6 +2737,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         userId: m?.userId ?? null,
         tokenHash: m?.tokenHash ?? null,
         botLevel: null,
+        deviceHash: m?.userId == null ? null : (this.devices.get(m.userId) ?? null),
       };
     });
   }

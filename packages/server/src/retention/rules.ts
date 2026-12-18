@@ -40,6 +40,7 @@ export const RETENTION_RULES = [
   'oldAnalyticsEvents',
   'oldInvites',
   'oldPushLog',
+  'oldDeviceHashes',
 ] as const;
 export type RetentionRuleName = (typeof RETENTION_RULES)[number];
 
@@ -178,6 +179,16 @@ const inactiveGuests = (now: Date, limit: number | null): SQL =>
     order by u.created_at
     ${limit === null ? sql`` : sql`limit ${limit}`}`;
 
+/**
+ * #111 decision 5: the meta job clears a finished match's seat device hashes; one it never ran for (abandoned, or a
+ * job that failed) loses them with the journal, 30 days after the end.
+ */
+const oldDeviceHashes = (now: Date, limit: number | null): SQL =>
+  sql`select ms.match_id, ms.seat from match_seats ms join matches m on m.id = ms.match_id
+    where ms.device_hash is not null and m.status in ('finished', 'abandoned')
+      and m.finished_at < ${before(now, JOURNAL_KEEP_MS)}
+    ${limit === null ? sql`` : sql`limit ${limit}`}`;
+
 /** #109: accounts whose «Видалити акаунт» undo window has passed. */
 const deletedAccounts = (now: Date, limit: number | null): SQL =>
   sql`select id from users where deletion_at is not null and deletion_at <= ${now}
@@ -306,5 +317,16 @@ export const RULES: readonly RetentionRule[] = [
     count: (db, now) => countOf(db, oldPushLog(now, null)),
     deleteBatch: (db, now, limit) =>
       deleted(db, sql`delete from push_log where id in (${oldPushLog(now, limit)})`),
+  },
+  {
+    // Not a row delete: the hash column is emptied.
+    name: 'oldDeviceHashes',
+    count: (db, now) => countOf(db, oldDeviceHashes(now, null)),
+    deleteBatch: (db, now, limit) =>
+      deleted(
+        db,
+        sql`update match_seats set device_hash = null
+          where (match_id, seat) in (${oldDeviceHashes(now, limit)})`,
+      ),
   },
 ];

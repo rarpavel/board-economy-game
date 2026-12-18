@@ -88,6 +88,11 @@ export const matchSeats = pgTable(
     turnsSubstituted: integer('turns_substituted').notNull().default(0),
     /** #99: a «Покликати друга» friend's seat: the last journal seq before the friend took it from the bot. */
     joinedSeq: integer('joined_seq'),
+    /**
+     * #111 decision 5: keyed hash of the seat's user agent and IP at the start (device.ts), for the league's
+     * «different devices»; cleared by the meta job once used.
+     */
+    deviceHash: text('device_hash'),
   },
   (t) => [primaryKey({ columns: [t.matchId, t.seat] })],
 );
