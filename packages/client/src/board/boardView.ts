@@ -18,7 +18,7 @@ import {
 } from '../motion/hop.ts';
 import { ECONOMY_FPS, FADE_MS, MIN_HOP_MS, ZOOM, type MotionMode } from '../motion/timing.ts';
 import { colorNumber } from '../design/tokens.ts';
-import { hexNumber } from '../skin/palette.ts';
+import { hexNumber, skinGroups } from '../skin/palette.ts';
 import { DioramaLayer } from './diorama.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
@@ -47,7 +47,7 @@ export class BoardView {
   private readonly marks = new Graphics();
   /** The skin's water, ground, shore, centre and ornaments under everything (issue 117, Z19); empty without them. */
   private readonly env = new Container();
-  /** Road and cell rings; redrawn in the skin's group colours when a pack attaches (issue 117). */
+  /** Road and cell rings; redrawn in the skin's group colours when a pack with its own board attaches (issue 117). */
   private readonly base = new Graphics();
   private readonly tokens = new Map<number, Graphics>();
   private readonly tokenLayer = new Container();
@@ -226,7 +226,7 @@ export class BoardView {
     this.world.addChildAt(this.diorama.world, this.world.getChildIndex(this.tokenLayer));
     this.diorama.setLevels(this.levels);
     this.base.clear();
-    this.drawBase(this.base, skin.groups);
+    this.drawBase(this.base, skinGroups(skin) ?? undefined);
     this.drawEnvironment(skin.environment, texture);
     this.redraw();
   }
