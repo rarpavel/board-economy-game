@@ -136,14 +136,17 @@ describe('guest signs in with Google that has an account', () => {
     seated.delete(g.id);
   });
 
-  it('an account signing in to another account is not merged', async () => {
+  it("an account signing in with another account's login gets nothing (`otherAccount`), nobody merged", async () => {
     const a = await googleAccount();
     const b = await googleAccount();
     const [sessionOfA] = await db.db.select().from(sessions).where(eq(sessions.userId, a.id));
+    const before = await db.db.select().from(sessions).where(eq(sessions.userId, b.id));
     nextGoogle.sub = b.sub;
     const { done } = await walk(h.base, await ticket(sessionOfA?.token ?? '', 'signIn'));
-    expect(fragment(done?.headers.get('location') ?? null)['social']).toBe('signedIn');
+    expect(fragment(done?.headers.get('location') ?? null)).toEqual({ social: 'otherAccount' });
     expect((await db.db.select().from(users).where(eq(users.id, a.id))).length).toBe(1);
     expect((await db.db.select().from(users).where(eq(users.id, b.id)))[0]?.guestMerges).toBe(0);
+    const after = await db.db.select().from(sessions).where(eq(sessions.userId, b.id));
+    expect(after.length).toBe(before.length);
   });
 });

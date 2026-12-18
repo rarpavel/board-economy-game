@@ -13,9 +13,10 @@
  * - `GET /api/account/social/done?h=` is where Better Auth sends the browser back, on success and on error. For
  *   `signIn` it reads the new session from its cookie, merges the guest, forgets the cookie and hands the token over
  *   through a one-use code. It ends on `{origin}/auth-return.html#social=<result>[&code=][&popup=1]`.
- * - `POST /api/account/social/claim` `{ code }` → `{ token }` (one use, 2 minutes; 404 otherwise).
+ * - `POST /api/account/social/claim` `{ code }` → `{ token }` (one use, 10 minutes; 404 otherwise).
  * Results: `linked`, `signedIn` (with `code`), `exists` (the login has another account: «Цей вхід уже має акаунт…»,
- * then `signIn`), `otherAccount` (the same, for an account, which is never merged), `noAccount` (sign-up is off),
+ * then `signIn`), `otherAccount` (the same for an account, which is never merged; also an account's `signIn` that
+ * reaches another account: an account re-confirms itself, e.g. before «Видалити акаунт», and never switches here), `noAccount` (sign-up is off),
  * `inMatch`, `cancelled`, `failed`.
  */
 import { randomInt } from 'node:crypto';
@@ -361,6 +362,12 @@ export async function handleSocialDone(
         : await deps.auth.api.getSession({ headers: new Headers({ cookie }) });
     if (session === null) return back('failed', cookies);
     const ctx = await deps.auth.$context;
+    if (!h.guest && session.user.id !== h.userId) {
+      // An account signs in only as itself (a fresh session for «Видалити акаунт»): another account's login would
+      // hand this device that account (and its deletion). Switching accounts goes through «Вийти».
+      await ctx.internalAdapter.deleteSession(session.session.token);
+      return back('otherAccount', cookies);
+    }
     if (h.guest && session.user.id !== h.userId && deps.db !== null) {
       if (deps.holdsSeat(h.userId)) {
         await ctx.internalAdapter.deleteSession(session.session.token);

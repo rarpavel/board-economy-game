@@ -1,5 +1,5 @@
 /** Issue 109: the provider flow in the browser (popup, form post, return channel, claim) and the same-window fallback. */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AccountApi } from './account.ts';
 import {
   parseSocialReturn,
@@ -42,15 +42,15 @@ function server(routes: Record<string, Response[]>) {
 function fakeEnv(popupAllowed = true) {
   const popup = { closed: false, close: vi.fn() } as unknown as Window & { closed: boolean };
   const channel = { onmessage: null as ((e: MessageEvent) => void) | null, close: vi.fn() };
-  let tick: (() => void) | null = null;
+  let expire: (() => void) | null = null;
   const env: SocialEnv = {
     open: vi.fn(() => (popupAllowed ? popup : null)),
     post: vi.fn(),
     channel: () => channel,
-    every: (_ms, fn) => {
-      tick = fn;
+    after: (_ms, fn) => {
+      expire = fn;
       return () => {
-        tick = null;
+        expire = null;
       };
     },
   };
@@ -58,14 +58,10 @@ function fakeEnv(popupAllowed = true) {
     env,
     popup,
     channel,
-    tick: () => tick?.(),
+    expire: () => expire?.(),
     send: (fragment: string) => channel.onmessage?.({ data: fragment } as MessageEvent),
   };
 }
-
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 describe('parseSocialReturn', () => {
   it('reads the result and a well-formed code only', () => {
@@ -134,23 +130,21 @@ describe('runSocial', () => {
     expect(b.env.post).not.toHaveBeenCalled();
   });
 
-  it('the player closes the popup: cancelled', async () => {
-    vi.useFakeTimers();
-    const f = server({ '/api/account/social/start': [answer(200, { ticket: 't1' })] });
+  it('a closed-looking popup ends nothing; a new tap or the 10 minutes end the flow as cancelled', async () => {
+    const f = server({
+      '/api/account/social/start': [answer(200, { ticket: 't1' }), answer(200, { ticket: 't2' })],
+    });
+    const api = new AccountApi('http://s', memoryTokens(), f);
     const b = fakeEnv();
-    const done = runSocial(
-      new AccountApi('http://s', memoryTokens(), f),
-      'http://s',
-      'discord',
-      'link',
-      b.env,
-    );
-    await vi.waitFor(() => expect(b.env.post).toHaveBeenCalled());
+    const first = runSocial(api, 'http://s', 'discord', 'link', b.env);
+    await vi.waitFor(() => expect(b.env.post).toHaveBeenCalledTimes(1));
+    // Cross-Origin-Opener-Policy: the provider's page makes the open popup look closed.
     b.popup.closed = true;
-    b.tick();
-    b.tick();
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(await done).toBe('cancelled');
+    const second = runSocial(api, 'http://s', 'google', 'link', b.env);
+    expect(await first).toBe('cancelled');
+    await vi.waitFor(() => expect(b.env.post).toHaveBeenCalledTimes(2));
+    b.expire();
+    expect(await second).toBe('cancelled');
   });
 
   it('popup blocked: this window posts the form itself', async () => {

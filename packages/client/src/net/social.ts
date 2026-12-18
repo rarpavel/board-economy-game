@@ -7,6 +7,9 @@
  *    the provider's cookies stay on the server's site and the browser sends our `Origin`);
  * 4. the server ends on `/auth-return.html#social=…` of this origin, which hands the result back over a
  *    BroadcastChannel and closes itself (the provider's pages cut `window.opener`).
+ * The provider's pages also make `popup.closed` read true while the popup is still open (Cross-Origin-Opener-Policy),
+ * so a closed popup says nothing: a flow ends with its result, with the next tap (a new flow replaces it, as
+ * `cancelled`), or after the server's 10 minutes.
  * A `signedIn` result carries a one-use code: it is claimed here and its token becomes this device's session.
  * Without a popup (blocked) the same flow runs in this window; the return page then keeps the result in
  * sessionStorage and goes back to `/`, where `resumeSocialReturn` claims it.
@@ -30,6 +33,10 @@ export const SOCIAL_CHANNEL = 'rl-social';
 export const SOCIAL_RETURN_KEY = 'rl.socialReturn';
 const POPUP_NAME = 'rl-social';
 const POPUP_FEATURES = 'popup,width=480,height=680';
+/** The server keeps a flow's hand-off this long (accounts/social.ts `SOCIAL_TTL_MS`). */
+export const SOCIAL_FLOW_MS = 10 * 60_000;
+/** Ends the flow still waiting, if any (a new tap replaces it). */
+let current: ((r: SocialResult) => void) | null = null;
 
 export interface SocialReturn {
   readonly result: SocialResult;
@@ -53,7 +60,7 @@ export interface SocialEnv {
   /** Posts `ticket` to `action` in the window called `target`. */
   readonly post: (action: string, target: string, ticket: string) => void;
   readonly channel: () => { onmessage: ((e: MessageEvent) => void) | null; close: () => void };
-  readonly every: (ms: number, fn: () => void) => () => void;
+  readonly after: (ms: number, fn: () => void) => () => void;
 }
 
 const browserEnv: SocialEnv = {
@@ -74,9 +81,9 @@ const browserEnv: SocialEnv = {
     form.remove();
   },
   channel: () => new BroadcastChannel(SOCIAL_CHANNEL),
-  every: (ms, fn) => {
-    const id = setInterval(fn, ms);
-    return () => clearInterval(id);
+  after: (ms, fn) => {
+    const id = setTimeout(fn, ms);
+    return () => clearTimeout(id);
   },
 };
 
@@ -98,6 +105,7 @@ export async function runSocial(
   intent: SocialIntent,
   env: SocialEnv = browserEnv,
 ): Promise<SocialResult> {
+  current?.('cancelled');
   const popup = env.open('about:blank', POPUP_NAME, POPUP_FEATURES);
   const started = await api.startSocial(provider, intent, popup !== null);
   if ('refused' in started) {
@@ -111,27 +119,28 @@ export async function runSocial(
   }
   const channel = env.channel();
   return new Promise<SocialResult>((resolve) => {
-    let stop = (): void => undefined;
     let over = false;
-    let closing = false;
+    let stop = (): void => undefined;
     const finish = (r: SocialResult): void => {
       if (over) return;
       over = true;
+      if (current === finish) current = null;
       stop();
       channel.onmessage = null;
       channel.close();
       resolve(r);
     };
+    current = finish;
     channel.onmessage = (e: MessageEvent) => {
       const r = typeof e.data === 'string' ? parseSocialReturn(e.data) : null;
-      if (r !== null) void settle(api, r).then(finish);
+      if (r === null || over) return;
+      // From here only the claim ends the flow (a code is good once): a new tap no longer replaces it.
+      channel.onmessage = null;
+      if (current === finish) current = null;
+      stop();
+      void settle(api, r).then(finish);
     };
-    // Closed without a result: the player gave up. A result already on its way wins (checked a beat later).
-    stop = env.every(500, () => {
-      if (!popup.closed || closing) return;
-      closing = true;
-      setTimeout(() => finish('cancelled'), 1000);
-    });
+    stop = env.after(SOCIAL_FLOW_MS, () => finish('cancelled'));
     env.post(`${endpoint}/api/account/social/go`, POPUP_NAME, started.ticket);
   });
 }

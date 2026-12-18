@@ -57,7 +57,6 @@ export function AccountSection({
   }, [api, isAccount]);
 
   const linkDone = (r: SocialResult): void => {
-    setBusy(false);
     if (r === 'linked') {
       void api.linkedProviders().then(setLinked);
       return;
@@ -119,10 +118,7 @@ export function AccountSection({
                 providers={providers.filter((p) => !linked.has(p))}
                 intent="link"
                 disabled={busy}
-                onStart={() => {
-                  setBusy(true);
-                  setLine(null);
-                }}
+                onStart={() => setLine(null)}
                 onResult={linkDone}
                 {...(runSocial === undefined ? {} : { run: runSocial })}
               />

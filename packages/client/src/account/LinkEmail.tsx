@@ -52,8 +52,8 @@ export function LinkEmail({
   /** «Цей вхід уже має акаунт» came from this provider (null: from the email code). */
   const [existsVia, setExistsVia] = useState<SocialProvider | null>(null);
 
+  // A provider flow does not lock the steps: the player may close its popup, and a new tap replaces it.
   const socialStart = (): void => {
-    setBusy(true);
     setLine(null);
   };
   const socialDone = (r: SocialResult, p: SocialProvider): void => {
