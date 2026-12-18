@@ -95,6 +95,13 @@ describe('trade cooldown (20 s to the same seat)', () => {
     expect(closedGate().refuses(othersDebt, 0 as SeatId, other, 1000)).toBe(true);
   });
 
+  it('an offer that ran out in the sender`s own debt leaves no cooldown (D48)', () => {
+    const debt = { interrupts: [{ kind: 'debt', debtor: 0 }] };
+    const gate = new TradeGate(20_000, state({ ...debt, trades: { o1: offer } }));
+    gate.observe(state(debt), closedBy('TRADE_EXPIRED'), 1000);
+    expect(gate.refuses(state(), 0 as SeatId, other, 2000)).toBe(false);
+  });
+
   it('a cancelled or accepted offer starts no cooldown; other actions pass', () => {
     const gate = new TradeGate(20_000, state({ trades: { o1: offer } }));
     gate.observe(

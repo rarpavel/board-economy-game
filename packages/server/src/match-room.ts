@@ -2275,10 +2275,6 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       ? room.data
       : RoomSnapshot.parse({ v: ROOM_SNAPSHOT_VERSION, clockMs: 0 });
     this.timers = RoomTimers.restore(this.setup.settings, MatchRoom.now(), snap, this.setup.timing);
-    this.tradeGate = new TradeGate(
-      this.setup.settings.tradeCooldownSec * 1000,
-      this.match?.state ?? null,
-    );
     const table = this.lobby.startedTable;
     if (table === null) throw new Error('restored lobby has no table');
     const botSeatList = botSeats(table.participants);
@@ -2304,6 +2300,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     );
     this.match = match;
     this.queuedSeq = match.state.seq;
+    this.tradeGate = new TradeGate(this.setup.settings.tradeCooldownSec * 1000, match.state);
     // #96: the «Підказки» choice is not stored; after a restart hints are on, the ledger comes from the DB.
     this.startHints(
       humans.map((seat) => ({ seat, userId: users.get(seat) ?? null, hints: true })),

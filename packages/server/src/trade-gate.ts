@@ -88,7 +88,10 @@ export class TradeGate {
       if (e.type !== 'TRADE_REJECTED' && e.type !== 'TRADE_EXPIRED') continue;
       const { from, to, offerId } = e.payload;
       const pair = `${from}>${to}`;
-      this.until.set(pair, now + this.cooldownMs);
+      // D48: an offer of a debtor in its own debt phase leaves no cooldown behind.
+      const debt = before?.interrupts.at(-1);
+      if (!(debt?.kind === 'debt' && debt.debtor === from))
+        this.until.set(pair, now + this.cooldownMs);
       // An offer opened and closed between two calls was never seen; its pair still cools down.
       const o = before?.trades[offerId];
       if (o !== undefined)
