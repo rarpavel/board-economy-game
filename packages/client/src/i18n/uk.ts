@@ -178,6 +178,17 @@ export const uk = {
   'ui.friends.report': 'Поскаржитися на нік',
   'ui.friends.reported': 'Скаргу надіслано',
   'ui.friends.cancel': 'Скасувати',
+  'ui.a11y.say.yourTurn':
+    'Твій хід. {sec, plural, one {# секунда} few {# секунди} many {# секунд} other {# секунди}}',
+  'ui.a11y.say.yourTurnFree': 'Твій хід',
+  'ui.a11y.say.left':
+    'Залишилось {sec, plural, one {# секунда} few {# секунди} many {# секунд} other {# секунди}}',
+  'ui.a11y.say.move': '{nick}: {a} і {b}, клітинка: {cell}',
+  'ui.a11y.say.rent': 'Рента → {nick}: {amount}',
+  'ui.a11y.say.debt': 'Твій борг: {amount}',
+  'ui.a11y.say.auction': 'Аукціон: {cell}',
+  'ui.a11y.say.trade': 'Пропозиція обміну: {nick}',
+  'ui.a11y.say.online': "Зв'язок відновлено",
   'ui.friends.title': 'Друзі',
   'ui.friends.incoming': 'Запити в друзі',
   'ui.friends.accept': 'Прийняти',

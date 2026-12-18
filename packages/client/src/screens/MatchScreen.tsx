@@ -51,6 +51,7 @@ import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { createCallLink } from '../net/invite.ts';
 import { callableSeats } from '../match/callFriend.ts';
 import { Situation } from '../match/Situation.tsx';
+import { Announcer, announcement } from '../plan/announce.ts';
 import { useWhy } from '../match/useWhy.ts';
 import { skinCellName } from '../match/buyCard.ts';
 import { cellName } from '../match/CardPanel.tsx';
@@ -216,6 +217,21 @@ export function MatchScreen({
   const queue = useRef<MotionQueue | null>(null);
   /** Set while a skip flushes the queue: the last state cue among the flushed events (#91 decision 2). */
   const skipping = useRef<{ cue: SfxId | null } | null>(null);
+  /** issue 106: live announcements of UX v2 §7.2, paced by the announcer; a repeat gets a trailing space. */
+  const [said, setSaid] = useState({ polite: '', assertive: '' });
+  const announcer = useRef<Announcer | null>(null);
+  announcer.current ??= new Announcer({
+    now: () => performance.now(),
+    schedule: (fn, ms) => void window.setTimeout(fn, ms),
+    speak: (level, line) =>
+      setSaid((s) => ({ ...s, [level]: s[level] === line ? `${line}\u00a0` : line })),
+  });
+  /** The roll a move belongs to, so «Гліб: 4 і 3, клітинка: 12» is one message. */
+  const rolled = useRef<readonly [number, number] | null>(null);
+  const timersRef = useRef(session.timers);
+  timersRef.current = session.timers;
+  const skinRef = useRef(skin);
+  skinRef.current = skin;
   const skipRef = useRef<(() => void) | null>(null);
   const motion = useMotionSettings();
   const sound = useSoundSettings();
@@ -267,6 +283,22 @@ export function MatchScreen({
         turnSeat.current = e.payload.seat;
         view.hideDice();
       }
+      if (e.type === 'DICE_ROLLED') rolled.current = e.payload.dice;
+      const me = seatRef.current;
+      const step = timersRef.current?.deadlines.find((d) => d.seat !== null && d.seat === me);
+      announcer.current?.push(
+        announcement(e, {
+          me,
+          t: text.current.t,
+          locale: text.current.locale,
+          cellName: (cell) =>
+            skinCellName(skinRef.current, cell, text.current.locale) ??
+            cellName(text.current.t, cell),
+          dice: rolled.current,
+          stepSec: step === undefined ? null : Math.round(step.msLeft / 1000),
+        }),
+      );
+      if (e.type === 'MOVED' || e.type === 'TURN_STARTED') rolled.current = null;
       const sfx = sfxFor(e, { ...cues, me: seatRef.current });
       if (skipping.current === null) for (const id of sfx) audio().play(id);
       else {
@@ -569,6 +601,12 @@ export function MatchScreen({
           onCallFriend={(seat) => void callFriend(seat)}
         />
       )}
+      <p className="visually-hidden" aria-live="polite" data-testid="say-polite">
+        {said.polite}
+      </p>
+      <p className="visually-hidden" aria-live="assertive" data-testid="say-assertive">
+        {said.assertive}
+      </p>
       <p className="visually-hidden" aria-live="polite" data-testid="reaction-live">
         {reactions.latest !== null &&
           t('ui.react.said', {
