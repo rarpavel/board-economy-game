@@ -21,6 +21,14 @@ export interface IncomingRequest {
   readonly tag: number | null;
 }
 
+/** Decision 8: a person from the last 10 matches; `matchId` null after 7 days (only the code adds them then). */
+export interface RecentPlayer {
+  readonly userId: string;
+  readonly nick: string;
+  readonly tag: number | null;
+  readonly matchId: string | null;
+}
+
 export interface FriendsView {
   readonly code: string;
   readonly tag: number | null;
@@ -41,6 +49,7 @@ export type RequestRefusal =
 export type RequestResult =
   { readonly ok: 'sent' | 'accepted' } | { readonly refused: RequestRefusal };
 
+/** A uuid: request ids and match ids. */
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const REFUSALS = new Set<string>([
   'ownCode',
@@ -92,6 +101,26 @@ export function parseFriends(body: unknown): FriendsView | null {
   return { code, tag: tagOf(b['tag']), friends, incoming };
 }
 
+export function parseRecent(body: unknown): RecentPlayer[] | null {
+  const players = ((body ?? null) as { players?: unknown } | null)?.players;
+  if (!Array.isArray(players)) return null;
+  const out: RecentPlayer[] = [];
+  for (const p of players as unknown[]) {
+    const r = (p ?? {}) as Record<string, unknown>;
+    const userId = str(r['userId']);
+    const nick = str(r['nick']);
+    if (userId === null || nick === null) continue;
+    const m = r['matchId'];
+    out.push({
+      userId,
+      nick,
+      tag: tagOf(r['tag']),
+      matchId: typeof m === 'string' && REQUEST_ID.test(m) ? m : null,
+    });
+  }
+  return out;
+}
+
 /** UX v2 §4.1: online first, then the rest (the server keeps its order within each). */
 export function sortFriends(list: readonly Friend[]): Friend[] {
   const rank = (f: Friend): number =>
@@ -136,9 +165,13 @@ export class FriendsApi {
   }
 
   async requestByCode(code: string, source: 'code' | 'link' = 'code'): Promise<RequestResult> {
+    return this.request({ source, code });
+  }
+
+  private async request(payload: Record<string, string>): Promise<RequestResult> {
     const res = await this.call('/api/friends/requests', {
       method: 'POST',
-      body: JSON.stringify({ source, code }),
+      body: JSON.stringify(payload),
     });
     if (res === null) return { refused: 'failed' };
     if (res.status === 429) return { refused: 'rate' };
@@ -152,6 +185,34 @@ export class FriendsApi {
           ? (refused as RequestRefusal)
           : 'failed',
     };
+  }
+
+  async recent(): Promise<RecentPlayer[] | null> {
+    const res = await this.call('/api/friends/recent');
+    if (res === null || !res.ok) return null;
+    return parseRecent(await res.json().catch(() => null));
+  }
+
+  /** One tap after a shared match (decision 3): the other side confirms. */
+  async requestAfterGame(toUserId: string, matchId: string): Promise<RequestResult> {
+    return this.request({ source: 'after_game', toUserId, matchId });
+  }
+
+  /** Decision 5: removes friendship and requests both ways; nobody is told. */
+  async block(userId: string): Promise<boolean> {
+    const res = await this.call('/api/blocks', {
+      method: 'POST',
+      body: JSON.stringify({ userId }),
+    });
+    return res?.ok === true;
+  }
+
+  async report(userId: string, kind: 'nick' | 'request' | 'invite'): Promise<boolean> {
+    const res = await this.call('/api/reports', {
+      method: 'POST',
+      body: JSON.stringify({ userId, kind }),
+    });
+    return res?.ok === true;
   }
 
   async decide(id: string, accept: boolean): Promise<boolean> {

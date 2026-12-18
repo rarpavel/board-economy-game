@@ -1107,3 +1107,13 @@ html[data-motion='none'] .reaction-bubble {
   font-weight: 700;
   background: var(--surface-2);
 }
+.person-menu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  flex-basis: 100%;
+}
+.friend-row {
+  flex-wrap: wrap;
+}
