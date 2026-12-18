@@ -22,6 +22,7 @@ export function PlayerPanel({
   onToggleMute,
   callable = new Set(),
   onCallFriend,
+  onRematchTogether,
   person,
 }: {
   state: State;
@@ -39,6 +40,8 @@ export function PlayerPanel({
   /** issue 99 «Покликати друга»: bot seats whose avatar menu offers a link for a friend. */
   callable?: ReadonlySet<number>;
   onCallFriend?: (seat: number) => void;
+  /** «Реванш разом» (D19): after round 3 every bot seat's menu offers the rematch link instead. */
+  onRematchTogether?: () => void;
   /** Issue 110 decision 9: «Додати в друзі», «Заблокувати», «Поскаржитися» of a seat the room named; null otherwise. */
   person?: (seat: number) => ReactNode;
 }) {
@@ -51,8 +54,10 @@ export function PlayerPanel({
         const p = presence.get(s.seat);
         const bubble = bubbles.get(s.seat);
         const call = onCallFriend !== undefined && callable.has(s.seat);
+        const together = onRematchTogether !== undefined && p?.control === 'bot';
         const card = s.seat !== you ? (person?.(s.seat) ?? null) : null;
-        const hasMenu = s.seat !== you && (onToggleMute !== undefined || call || card !== null);
+        const hasMenu =
+          s.seat !== you && (onToggleMute !== undefined || call || together || card !== null);
         return (
           <li
             key={s.seat}
@@ -105,6 +110,19 @@ export function PlayerPanel({
                 }}
               >
                 {t('ui.call.button')}
+              </button>
+            )}
+            {menu === s.seat && together && (
+              <button
+                type="button"
+                className="rl-btn2 call-friend"
+                data-testid="rematch-together"
+                onClick={() => {
+                  onRematchTogether?.();
+                  setMenu(null);
+                }}
+              >
+                {t('ui.rematchTogether.button')}
               </button>
             )}
             {menu === s.seat && card}

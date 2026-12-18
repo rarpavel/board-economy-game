@@ -326,6 +326,11 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.a11y.say.trade': 'Trade offer: {nick}',
   'ui.a11y.say.online': 'Connection restored',
   'ui.people.addFriend': 'Add friend',
+  'ui.rematchTogether.button': 'Rematch together',
+  'ui.rematchTogether.copied': 'Link copied: your friend joins you in the rematch',
+  'ui.rematchTogether.notInvitable': "There's no seat left for a friend in the rematch",
+  'ui.rematchTogether.waiting':
+    "Your friend's game is still on. You'll join the rematch as soon as it ends",
   'ui.friends.title': 'Friends',
   'ui.friends.incoming': 'Friend requests',
   'ui.friends.accept': 'Accept',

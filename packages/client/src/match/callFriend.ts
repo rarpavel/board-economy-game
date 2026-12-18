@@ -24,3 +24,21 @@ export function callableSeats(
       .map((s) => s.seat),
   );
 }
+
+/**
+ * «Реванш разом» (D19): after round 3, and on the results, the link seats a friend in this match's rematch. Mirrors
+ * the room's check (server match-room.ts): a person of the match, not «Перша гра», a bot seat left at the table. The
+ * server checks again (409 when no seat is left for a guest).
+ */
+export function rematchTogetherOpen(
+  state: State,
+  presence: ReadonlyMap<number, SeatPresence>,
+  you: number | null,
+  firstGame: boolean,
+): boolean {
+  if (you === null || firstGame) return false;
+  const after =
+    state.status === 'finished' ||
+    (state.status === 'playing' && state.round > CALL_FRIEND_LAST_ROUND);
+  return after && state.seats.some((s) => presence.get(s.seat)?.control === 'bot');
+}

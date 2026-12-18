@@ -31,12 +31,15 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
 import { installAudio } from '../audio/engine.ts';
 import { ENDPOINT, TOKENS } from './endpoint.ts';
-import { callFromUrl, createInviteLink, inviteFromUrl, openCall } from '../net/invite.ts';
+import { callFromUrl, createInviteLink, inviteFromUrl, openInvite } from '../net/invite.ts';
 import { FIRST_GAME_LIMIT_MIN, FIRST_GAME_SEATS } from '../onboarding/Fork.tsx';
 import { followMatchBuild, onBuildCopy } from '../net/bundle.ts';
+import { RematchWait } from '../screens/RematchWait.tsx';
 
 type View =
   | { readonly kind: 'home'; readonly notice: RoomEnd | null; readonly busy: boolean }
+  /** «Реванш разом» (D19): the friend's link is accepted; waiting for that match to end. */
+  | { readonly kind: 'rematchWait'; readonly invite: string }
   | {
       readonly kind: 'room';
       readonly session: RoomSession;
@@ -187,6 +190,11 @@ export function App() {
     } catch (e) {
       // A failed solo start must not start the next room the player creates (PR 242 review).
       pendingSolo.current = null;
+      const wait = (e as { rematchWait?: unknown } | null)?.rematchWait;
+      if (typeof wait === 'string') {
+        setView({ kind: 'rematchWait', invite: wait });
+        return;
+      }
       setView({ kind: 'home', notice: joinFailure(e), busy: false });
     }
   }, []);
@@ -223,15 +231,17 @@ export function App() {
         }
       });
     } else if (call !== null) {
-      // issue 99 «Покликати друга»: the link names the match only through the session (no crawler learns it).
+      // issue 99 «Покликати друга» and «Реванш разом»: the link names the match only through the session (no crawler
+      // learns it). A rematch link waits for that match to end; a call link joins the bot's seat now.
       void enter(() =>
         withGuest(ENDPOINT, TOKENS, async (token) => {
-          const matchId = await openCall(ENDPOINT, token, call);
-          if (matchId === null) throw INVITE_GONE;
+          const lead = await openInvite(ENDPOINT, token, call);
+          if (lead === null) throw INVITE_GONE;
+          if (lead.kind === 'rematch') throw { rematchWait: call };
           try {
             return await RoomConnection.joinCalled(
               ENDPOINT,
-              matchId,
+              lead.matchId,
               call,
               sessionStorage,
               stable,
@@ -343,6 +353,22 @@ export function App() {
       token,
     );
   };
+  if (view.kind === 'rematchWait') {
+    return (
+      <RematchWait
+        invite={view.invite}
+        onReady={(roomId) =>
+          void enter(() =>
+            withGuest(ENDPOINT, TOKENS, (token) =>
+              RoomConnection.joinRematch(ENDPOINT, roomId, sessionStorage, stable, token),
+            ),
+          )
+        }
+        onGone={() => setView({ kind: 'home', notice: 'inviteGone', busy: false })}
+        onHub={() => setView({ kind: 'home', notice: null, busy: false })}
+      />
+    );
+  }
   if (view.kind === 'home') {
     return (
       <Home

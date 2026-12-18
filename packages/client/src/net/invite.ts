@@ -105,16 +105,22 @@ export async function createCallLink(
 /** A Colyseus room id, as the server hands it out. */
 const ROOM_ID = /^[\x21-\x7e]{1,64}$/;
 
+/** Where a `/c/{id}` link leads: a bot's seat now (issue 99 «Покликати друга») or the rematch of a match («Реванш разом»). */
+export interface InviteLead {
+  readonly kind: 'call_friend' | 'rematch';
+  readonly matchId: string;
+}
+
 /**
- * The invitee after onboarding asks where a `/c/{id}` link leads (`GET /api/invites/{id}`, with the session): the match
- * id, or null for an unknown, used or expired link and any other answer. A 401 throws `{ code: 401 }` for withGuest.
+ * The invitee after onboarding asks where a `/c/{id}` link leads (`GET /api/invites/{id}`, with the session), or null
+ * for an unknown, used or expired link and any other answer. A 401 throws `{ code: 401 }` for withGuest.
  */
-export async function openCall(
+export async function openInvite(
   endpoint: string,
   token: string,
   id: string,
   fetchFn: typeof fetch = fetch,
-): Promise<string | null> {
+): Promise<InviteLead | null> {
   if (!INVITE_ID.test(id)) return null;
   try {
     const res = await fetchFn(`${endpoint}/api/invites/${id}`, {
@@ -127,13 +133,96 @@ export async function openCall(
       kind?: unknown;
       matchId?: unknown;
     } | null;
-    return body?.kind === 'call_friend' &&
+    return (body?.kind === 'call_friend' || body?.kind === 'rematch') &&
       typeof body.matchId === 'string' &&
       ROOM_ID.test(body.matchId)
-      ? body.matchId
+      ? { kind: body.kind, matchId: body.matchId }
       : null;
   } catch (e) {
     if ((e as { code?: unknown }).code === 401) throw e;
+    return null;
+  }
+}
+
+/** The match id of a «Покликати друга» link only (see openInvite). */
+export async function openCall(
+  endpoint: string,
+  token: string,
+  id: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<string | null> {
+  const lead = await openInvite(endpoint, token, id, fetchFn);
+  return lead?.kind === 'call_friend' ? lead.matchId : null;
+}
+
+export type RematchLink =
+  { readonly link: string } | { readonly refused: 'notInvitable' | 'failed' };
+
+/**
+ * «Реванш разом» (D19, issue 99 decision 4): after round 3 or on the results, a reusable link that seats a friend in
+ * this match's rematch. 409 = no bot seat left for a guest, round 3 not over, or «Перша гра».
+ */
+export async function createRematchLink(
+  endpoint: string,
+  token: string | null,
+  matchId: string,
+  origin: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<RematchLink> {
+  if (token === null) return { refused: 'failed' };
+  try {
+    const res = await fetchFn(`${endpoint}/api/invites`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ kind: 'rematch', roomId: matchId }),
+    });
+    if (res.status === 409) return { refused: 'notInvitable' };
+    if (!res.ok) return { refused: 'failed' };
+    const body = (await res.json().catch(() => null)) as { path?: unknown } | null;
+    const path = body?.path;
+    return typeof path === 'string' && callFromUrl(path) !== null
+      ? { link: `${origin}${path}` }
+      : { refused: 'failed' };
+  } catch {
+    return { refused: 'failed' };
+  }
+}
+
+/** The friend's place in a rematch: waiting for the vote, the new room, or no rematch / no seat (`gone`). */
+export type RematchStatus =
+  | { readonly status: 'waiting' }
+  | { readonly status: 'ready'; readonly roomId: string }
+  | { readonly status: 'gone' };
+
+/**
+ * Accepts a «Реванш разом» link (`accept`: POST) or asks how it stands (GET, every ~2 s). A 403 (no seat, already in
+ * the match, a block) and a gone rematch both read as `gone`; null is a network failure (try again).
+ */
+export async function rematchStatus(
+  endpoint: string,
+  token: string,
+  id: string,
+  accept: boolean,
+  fetchFn: typeof fetch = fetch,
+): Promise<RematchStatus | null> {
+  if (!INVITE_ID.test(id)) return { status: 'gone' };
+  try {
+    const res = await fetchFn(`${endpoint}/api/invites/${id}/rematch`, {
+      method: accept ? 'POST' : 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (res.status === 403 || res.status === 404) return { status: 'gone' };
+    if (!res.ok) return null;
+    const body = (await res.json().catch(() => null)) as {
+      status?: unknown;
+      roomId?: unknown;
+    } | null;
+    if (body?.status === 'waiting') return { status: 'waiting' };
+    if (body?.status === 'ready' && typeof body.roomId === 'string' && ROOM_ID.test(body.roomId)) {
+      return { status: 'ready', roomId: body.roomId };
+    }
+    return body?.status === 'gone' ? { status: 'gone' } : null;
+  } catch {
     return null;
   }
 }
