@@ -73,6 +73,8 @@ export {
   ROOM_EXPIRED_CLOSE_CODE,
   RoomCode,
   RoomSettingsInput,
+  RoomSkinId,
+  SkinTrialToken,
   SpectateOptions,
 } from './room.ts';
 export { MAX_INTERRUPTS, MAX_VISIBLE_TRADES, ProjectedState } from './state.ts';

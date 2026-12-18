@@ -8,7 +8,7 @@ import { HintMessage } from './ledger.ts';
 import { ReactionId } from './reactions.ts';
 import { RulesetConfig } from './config.ts';
 import { AsciiId, ClientActionId, MatchId, NonNegInt, SeatId } from './primitives.ts';
-import { LobbySlot, MAX_ROOM_SEATS, RoomCode, RoomSettingsInput } from './room.ts';
+import { LobbySlot, MAX_ROOM_SEATS, RoomCode, RoomSettingsInput, RoomSkinId } from './room.ts';
 import { ProjectedState } from './state.ts';
 
 /** What ran out, by the toast it gets (texts-v1 §4.12); `rolePick` has no toast but is still told. */
@@ -141,6 +141,11 @@ export const ServerMessage = z.discriminatedUnion('type', [
    * The concept's params are in `ledger.ts`.
    */
   HintMessage,
+  /**
+   * #117 decision 5, #119: the board skin of this room, chosen by the host (`skin.ua` until they pick another). Sent
+   * on join (waiting room, match and spectators) and whenever it changes; additive, older bundles draw `skin.ua`.
+   */
+  z.strictObject({ type: z.literal('roomSkin'), skin: RoomSkinId }),
   /** Full projected state: on join, rejoin and after a restore. */
   z.strictObject({ type: z.literal('state'), state: ProjectedState }),
   /**

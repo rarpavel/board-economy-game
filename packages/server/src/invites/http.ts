@@ -83,6 +83,8 @@ export interface InviteRoom {
   } | null;
   holdsSeat(userId: string): boolean;
   notifyHostCannotJoin(): void;
+  /** #117: the board skin the host gave the room (the default when absent). */
+  readonly roomSkin?: string;
   /** #99 «Покликати друга»: may a friend take the bot of this engine seat now (running match, round ≤ 3)? */
   canCallFriend?(seat: number): boolean;
   /** #99: seats taken by people and all seats while some bot seat can still be taken; null otherwise. */
@@ -166,7 +168,7 @@ async function preview(db: Db, room: InviteRoom | null, now: Date) {
   const w = room?.waitingRoom ?? null;
   if (w === null) return null;
   const nick = await previewNick(db, w.hostUserId, now);
-  return { nick, skin: ROOM_SKIN, taken: w.taken, seats: w.seats };
+  return { nick, skin: room?.roomSkin ?? ROOM_SKIN, taken: w.taken, seats: w.seats };
 }
 
 /** #99: the preview of a `call_friend` link: the inviting person's nick and the table while a seat can be taken. */
@@ -182,7 +184,7 @@ async function callFriendPreview(
     return null;
   const createdBy = invite.createdBy;
   const nick = await previewNick(db, createdBy, now);
-  return { nick, skin: ROOM_SKIN, taken: t.taken, seats: t.seats };
+  return { nick, skin: room?.roomSkin ?? ROOM_SKIN, taken: t.taken, seats: t.seats };
 }
 
 /** #99 «Реванш разом»: the preview while the invite can still be accepted. */
@@ -190,7 +192,7 @@ async function rematchPreview(db: Db, room: InviteRoom | null, createdBy: string
   const t = room?.table ?? null;
   if (t === null || room?.canInviteToRematch?.() !== true) return null;
   const nick = await previewNick(db, createdBy, now);
-  return { nick, skin: ROOM_SKIN, taken: t.taken, seats: t.seats };
+  return { nick, skin: room?.roomSkin ?? ROOM_SKIN, taken: t.taken, seats: t.seats };
 }
 
 type GuestStatus = { status: 'waiting' } | { status: 'ready'; roomId: string } | { status: 'gone' };

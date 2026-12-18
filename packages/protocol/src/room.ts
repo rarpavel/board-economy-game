@@ -111,12 +111,28 @@ export const MAX_SPECTATORS = 5;
 /** Colyseus message type of host commands. */
 export const HOST_MESSAGE = 'host';
 
-/** D86: only the host, only before the start (kick, start, settings). */
+/** A board skin of the cosmetics catalogue (`skin.ua`, `skin.island`; #112, #117). */
+export const RoomSkinId = z.string().regex(/^skin\.[a-z0-9_-]{1,32}$/);
+export type RoomSkinId = z.infer<typeof RoomSkinId>;
+
+/** #119 decision 6: the single-use token of `POST /api/items/{id}/trial` (24 random bytes, base64url). */
+export const SkinTrialToken = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
+
+/** D86: only the host, only before the start (kick, start, settings, skin). */
 export const HostCommand = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('kick'), slot: LobbySlot }),
   z.strictObject({ type: z.literal('start') }),
   /** #68: any subset of the settings; the rest keep their values. */
   z.strictObject({ type: z.literal('settings'), settings: RoomSettingsInput.partial() }),
+  /**
+   * #117 decision 5, #119 decision 6: the room's board skin. One the host owns, or with `trial` one they do not own,
+   * for a solo match with bots only (D76, D208). Additive: the room answers with `roomSkin`.
+   */
+  z.strictObject({
+    type: z.literal('skin'),
+    skin: RoomSkinId,
+    trial: SkinTrialToken.optional(),
+  }),
 ]);
 export type HostCommand = z.infer<typeof HostCommand>;
 

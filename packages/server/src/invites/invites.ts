@@ -27,7 +27,7 @@ export interface NewInvite {
   readonly toUser?: string;
 }
 
-/** The skin rooms play until rooms get a skin setting (#119); shown in invite previews and `game_start`. */
+/** The board skin of a room until its host picks another (#117 decision 5, #119); also the preview's fallback. */
 export const ROOM_SKIN = 'skin.ua';
 
 export async function createInvite(db: Db, input: NewInvite): Promise<string> {

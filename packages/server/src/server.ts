@@ -47,6 +47,7 @@ import {
 } from './shop/http.ts';
 import type { WebBillingProvider } from './shop/billing.ts';
 import { catalogueOf, SHOP_ITEMS, type ShopItem } from './shop/catalogue.ts';
+import { roomSkins } from './shop/room-skins.ts';
 import { FakeBillingProvider } from './shop/fake-billing.ts';
 import {
   DEV_EMAIL_CODE_PATH,
@@ -133,6 +134,11 @@ export function createGameServer(options: GameServerOptions = {}): Server {
   guardHttpServer(http, options.ipPolicy ?? { header: null });
   if (options.limits != null) guardMatchmaking(options.limits);
   MatchRoom.limits = options.limits ?? null;
+  // #117, #119: the host's skin is checked against the same catalogue the shop sells from.
+  MatchRoom.skins = roomSkins(
+    options.db ?? null,
+    options.webBilling instanceof FakeBillingProvider ? FAKE_SHOP_CATALOGUE : SHOP_CATALOGUE,
+  );
   const server = new Server({
     transport: new WebSocketTransport({ maxPayload: MAX_FRAME_BYTES, server: http }),
     gracefullyShutdown: false,
