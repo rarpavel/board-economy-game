@@ -51,6 +51,7 @@ import {
 import { seatUserOfToken, type GameAuth } from './auth/auth.ts';
 import { dealStart, matchSetup, type HostSettings, type MatchSetup } from './deal.ts';
 import { REMATCH_WINDOW_MS, RESULTS_WINDOW_MS, RematchVote } from './rematch.ts';
+import type { PushPayload } from './push/push.ts';
 import { isNewcomer, Lobby, type StartedTable } from './lobby.ts';
 import { RoomSettingsModel } from './room-settings.ts';
 import { Match } from './match.ts';
@@ -150,6 +151,15 @@ export interface RematchGuest {
   readonly finishedMatches: number | null;
   readonly botLevel: BotLevel | null;
 }
+
+/** #120: the invite a «Реванш разом» guest came by and who made it (the `rematch` push links back to it). */
+export interface RematchGuestVia {
+  readonly inviteId: string;
+  readonly invitedBy: string;
+}
+
+/** #120: a guest who asked for their status this recently is on the page and needs no push. */
+export const REMATCH_GUEST_ACTIVE_MS = 10_000;
 
 /** C14, D243: XP and league count only from max(25% of the limit, 10 min) of the match clock (D175). */
 export function xpThresholdMs(limitMin: number): number {
@@ -352,6 +362,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static invites: CallFriendInvites | null = null;
   /** #100: product events (game_start, rematch, invite_first_roll); null = off (no DB or no pid key, tests). */
   static analytics: RoomAnalytics | null = null;
+  /** #120: a push to a user (fire and forget; the policy may drop it); null = pushes off. */
+  static push: ((userId: string, payload: PushPayload) => void) | null = null;
 
   /**
    * Runs at matchmaking, before a seat is reserved (spec #69 §5): the session token arrives as the Colyseus auth
@@ -440,6 +452,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private readonly friendFirstRolls = new Map<SeatId, { userId: string; inviteId: string }>();
   /** #99 «Реванш разом»: friends who accepted a rematch invite, by user, in accept order. */
   private readonly rematchGuests = new Map<string, RematchGuest>();
+  /** #120: when each guest last asked for their status (polling the page). */
+  private readonly guestPolledAt = new Map<string, number>();
+  /** #120: the invite each guest came by. */
+  private readonly guestVia = new Map<string, RematchGuestVia>();
   /** #99 «Реванш разом»: the rematch room is being created (its guests still wait for it). */
   private rematchCreating = false;
   private expiry: Delayed | null = null;
@@ -546,7 +562,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
    * user already plays here, or a block with any person of the match or another guest either way (#110, no reason
    * given). Accepting twice is fine. One check at a time with code and invite joins, as for blocks there.
    */
-  acceptRematchGuest(guest: RematchGuest): Promise<boolean> {
+  acceptRematchGuest(guest: RematchGuest, via?: RematchGuestVia): Promise<boolean> {
     const turn = this.codeJoins.then(async () => {
       if (this.rematchGuests.has(guest.userId)) return true;
       const open = (): boolean =>
@@ -566,6 +582,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       // Checked again after the await: the vote, the seats or the user's own seat may have moved meanwhile.
       if (!open()) return false;
       this.rematchGuests.set(guest.userId, guest);
+      if (via !== undefined) this.guestVia.set(guest.userId, via);
       return true;
     });
     this.codeJoins = turn.then(
@@ -588,6 +605,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
    * rematch room's id, or `gone` (no rematch, not a guest, or no seat was left for them).
    */
   rematchGuestStatus(userId: string): 'waiting' | 'gone' | { readonly roomId: string } {
+    if (this.rematchGuests.has(userId)) this.guestPolledAt.set(userId, MatchRoom.now());
     const went = MatchRoom.rematchGuestRoom(this.roomId, userId);
     if (went !== null) return { roomId: went };
     if (!this.rematchGuests.has(userId) || this.shuttingDown) return 'gone';
@@ -2360,11 +2378,34 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         guests: new Set(guests.map((g) => g.userId)),
         at: now,
       });
+      this.pushRematchGuests(guests, now);
     }
     const going = new Set(members.map((m) => m.slot));
     for (const c of this.clients) {
       const slot = this.slotBySession.get(c.sessionId);
       if (slot !== undefined && going.has(slot)) send(c, { type: 'rematchRoom', roomId });
+    }
+  }
+
+  /**
+   * #120 (decision taken on Pasha's behalf): a «Реванш разом» guest whose rematch room is ready and who is not on the
+   * page (no status poll in the last 10 s) gets the `rematch` push, which opens the invite link again. The nick is the
+   * inviter's as this room knows it (null for 13–17, #110 decision 9).
+   */
+  private pushRematchGuests(guests: readonly RematchGuest[], now: number): void {
+    const push = MatchRoom.push;
+    if (push === null) return;
+    for (const g of guests) {
+      const via = this.guestVia.get(g.userId);
+      if (via === undefined) continue;
+      const polled = this.guestPolledAt.get(g.userId);
+      if (polled !== undefined && now - polled < REMATCH_GUEST_ACTIVE_MS) continue;
+      const nick = this.people.get(via.invitedBy)?.nick ?? null;
+      try {
+        push(g.userId, { kind: 'rematch', nick, url: `/c/${via.inviteId}` });
+      } catch (e) {
+        reportError('rematch push', e);
+      }
     }
   }
 

@@ -35,7 +35,9 @@ import { callFromUrl, createInviteLink, inviteFromUrl, openInvite } from '../net
 import { FIRST_GAME_LIMIT_MIN, FIRST_GAME_SEATS } from '../onboarding/Fork.tsx';
 import { followMatchBuild, onBuildCopy } from '../net/bundle.ts';
 import { RematchWait } from '../screens/RematchWait.tsx';
+import { FriendsApi } from '../net/friends.ts';
 import { OnlineSay } from '../plan/OnlineSay.tsx';
+import type { MessageKey } from '../i18n/i18n.ts';
 
 type View =
   | { readonly kind: 'home'; readonly notice: RoomEnd | null; readonly busy: boolean }
@@ -342,6 +344,38 @@ export function App() {
     return () => window.clearTimeout(id);
   }, [notice]);
 
+  // Issue 110 decision 7: «Запросити» from a friend row opens a waiting room, then invites the friend to it.
+  const pendingFriend = useRef<string | null>(null);
+  const [inviteLine, setInviteLine] = useState<MessageKey | null>(null);
+  useEffect(() => {
+    const friend = pendingFriend.current;
+    if (friend === null || lobbyCode === null || roomId === null) return;
+    pendingFriend.current = null;
+    void TOKENS.get().then(async (token) => {
+      if (token === null) return;
+      const r = await new FriendsApi(ENDPOINT, token).inviteToRoom(friend, roomId);
+      setInviteLine(
+        'ok' in r
+          ? 'ui.friends.invited'
+          : r.refused === 'inMatch'
+            ? 'ui.friends.err.inMatch'
+            : r.refused === 'notFriends'
+              ? 'ui.friends.err.notFriends'
+              : 'ui.hub.noConnection',
+      );
+    });
+  }, [lobbyCode, roomId]);
+  // A room that never opened (refused, offline) must not invite the friend into the next one.
+  const idleHome = view.kind === 'home' && !view.busy;
+  useEffect(() => {
+    if (idleHome) pendingFriend.current = null;
+  }, [idleHome]);
+  useEffect(() => {
+    if (inviteLine === null) return;
+    const id = window.setTimeout(() => setInviteLine(null), CANNOT_JOIN_MS);
+    return () => window.clearTimeout(id);
+  }, [inviteLine]);
+
   /** A solo match of the first game's shape without the preset (4 seats, 20 min, no timers). */
   const firstGameShape = (token: string | null): Promise<RoomConnection> => {
     pendingSolo.current = { noTimers: true, calmPace: false };
@@ -412,6 +446,16 @@ export function App() {
             }),
           );
         }}
+        onInviteFriend={(userId) => {
+          // No waiting room yet: one with the host defaults (4 seats, the default limit), as «Створити кімнату».
+          pendingSolo.current = null;
+          pendingFriend.current = userId;
+          void enter(() =>
+            withGuest(ENDPOINT, TOKENS, (token) =>
+              RoomConnection.create(ENDPOINT, 4, null, sessionStorage, stable, token),
+            ),
+          );
+        }}
         onJoin={(code) => {
           pendingSolo.current = null;
           void enter(() =>
@@ -470,7 +514,7 @@ export function App() {
       )}
       {phase === 'lobby' && (
         <p className="toast" role="status" data-testid="cannot-join">
-          {cannotJoin ? t('ui.room.cannotJoin') : ''}
+          {cannotJoin ? t('ui.room.cannotJoin') : inviteLine !== null ? t(inviteLine) : ''}
         </p>
       )}
       {phase === 'lobby' && session.lobby !== null && (

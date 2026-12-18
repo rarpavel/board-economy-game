@@ -48,7 +48,7 @@ import type { PgAnalytics } from './analytics/analytics.ts';
 import { COUNTERS_PATH, CONSENT_PATH, EVENTS_PATH, handleAnalytics } from './analytics/http.ts';
 import { handleInvites, INVITES_PATH, ROOM_PREVIEW_PATH } from './invites/http.ts';
 import { handlePush, PUSH_PATH } from './push/http.ts';
-import { sendPush, type PushPayload } from './push/push.ts';
+import { pushSender } from './push/push.ts';
 import type { PushTransport } from './push/transport.ts';
 import {
   handleLinkEmail,
@@ -194,14 +194,7 @@ function mountAuth(
     // #110: friends, blocks, reports, «show online»; they need the database.
     if (db !== null) {
       // #120: a push goes in the background; the policy may drop it, a failure is only logged.
-      const push =
-        pushTransport === null
-          ? undefined
-          : (userId: string, payload: PushPayload): void => {
-              sendPush(db, pushTransport, userId, payload, new Date()).catch((e: unknown) =>
-                console.error('push failed', (e as Error).message),
-              );
-            };
+      const push = pushTransport === null ? undefined : pushSender(db, pushTransport);
       const friends = (req: IncomingMessage, res: ServerResponse): void => {
         void handleFriends(
           {

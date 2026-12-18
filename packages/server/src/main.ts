@@ -38,6 +38,7 @@ import { installRouting, type ClaimOutcome } from './deploy/routing.ts';
 import { matchMaker } from '@colyseus/core';
 import { createGameServer } from './server.ts';
 import { vapidFromEnv, webPushTransport } from './push/transport.ts';
+import { pushSender } from './push/push.ts';
 import { createExporter, serveMetrics } from './observability/prometheus.ts';
 import { flushSentry, initSentry } from './observability/sentry.ts';
 import { ServerBuild } from '@rollisle/protocol';
@@ -123,6 +124,7 @@ if (analytics === null)
 const vapid = vapidFromEnv(process.env);
 if (db === null || vapid === null)
   console.warn('web push off: no database or VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY/VAPID_SUBJECT');
+const pushTransport = db === null || vapid === null ? null : webPushTransport(vapid);
 const server = createGameServer({
   auth,
   webOrigin,
@@ -133,10 +135,12 @@ const server = createGameServer({
   shopEnabled: shopEnabledFromEnv(process.env),
   analytics,
   pushPublicKey: db === null ? null : (vapid?.publicKey ?? null),
-  pushTransport: db === null || vapid === null ? null : webPushTransport(vapid),
+  pushTransport,
   // #237 decision 2: the fake provider for development and e2e; billingFakeFromEnv throws in production.
   webBilling: billingFakeFromEnv(process.env) ? new FakeBillingProvider() : null,
 });
+// #120: the «Реванш разом» push from the results room.
+MatchRoom.push = db === null || pushTransport === null ? null : pushSender(db.db, pushTransport);
 let stopLeases: (() => void) | undefined;
 // Installed before the restore, so a signal during boot still hands over what was claimed.
 const stop = (): Promise<void> =>

@@ -1,0 +1,122 @@
+/**
+ * Settings → «Сповіщення» (issue 120 decision 8, UX v2 §4.4): three switches (Твій хід, Друзі, Тижневий підсумок)
+ * and «Вимкнути все» once this browser is subscribed; otherwise «Увімкнути сповіщення». Hidden when the browser has
+ * no push, this browser has no guest yet, or the server has push off (no VAPID key). This is also where a minor and
+ * anyone who said «Не зараз» turn push on (decisions 3, 7).
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
+import { PushApi, pushKey, type PushPrefSwitch, type PushPrefs } from '../net/push.ts';
+import { currentSubscription, disablePush, enablePush, pushSupported } from '../push/worker.ts';
+import { Button } from '../ui/index.ts';
+
+type View =
+  | { readonly kind: 'hidden' }
+  | { readonly kind: 'off'; readonly note: 'blocked' | 'failed' | null }
+  | { readonly kind: 'on'; readonly prefs: PushPrefs };
+
+const SWITCHES: readonly PushPrefSwitch[] = ['yourTurn', 'friends', 'weekly'];
+
+export function NotificationsSetting() {
+  const { t } = useI18n();
+  const [api, setApi] = useState<{ readonly api: PushApi; readonly key: string } | null>(null);
+  const [view, setView] = useState<View>({ kind: 'hidden' });
+  const [busy, setBusy] = useState(false);
+
+  const refresh = useCallback(async (a: PushApi): Promise<View> => {
+    if (Notification.permission === 'denied') return { kind: 'off', note: 'blocked' };
+    if (Notification.permission !== 'granted' || (await currentSubscription()) === null)
+      return { kind: 'off', note: null };
+    const prefs = await a.prefs();
+    return prefs === null || !prefs.subscribed
+      ? { kind: 'off', note: null }
+      : { kind: 'on', prefs };
+  }, []);
+
+  useEffect(() => {
+    if (!pushSupported()) return;
+    let live = true;
+    void (async () => {
+      const token = await TOKENS.get();
+      const key = token === null ? null : await pushKey(ENDPOINT);
+      if (token === null || key === null) return;
+      const a = new PushApi(ENDPOINT, token);
+      const next = await refresh(a);
+      if (!live) return;
+      setApi({ api: a, key });
+      setView(next);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [refresh]);
+
+  if (api === null || view.kind === 'hidden') return null;
+
+  const turnOn = async (): Promise<void> => {
+    if (busy) return;
+    setBusy(true);
+    const result = await enablePush(api.api, api.key);
+    const next = result === 'granted' ? await refresh(api.api) : null;
+    setView(
+      next ?? {
+        kind: 'off',
+        note: result === 'denied' ? 'blocked' : result === 'failed' ? 'failed' : null,
+      },
+    );
+    setBusy(false);
+  };
+
+  const turnOff = async (): Promise<void> => {
+    if (busy) return;
+    setBusy(true);
+    const ok = await disablePush(api.api);
+    if (ok) setView({ kind: 'off', note: null });
+    setBusy(false);
+  };
+
+  const flip = async (name: PushPrefSwitch, on: boolean): Promise<void> => {
+    if (busy) return;
+    setBusy(true);
+    const prefs = await api.api.setPref(name, on);
+    if (prefs !== null) setView({ kind: 'on', prefs });
+    setBusy(false);
+  };
+
+  return (
+    <fieldset className="settings-group" data-testid="push-settings">
+      <legend>{t('ui.settings.push')}</legend>
+      {view.kind === 'on' ? (
+        <>
+          {SWITCHES.map((name) => (
+            <label key={name}>
+              <input
+                type="checkbox"
+                data-testid={`push-${name}`}
+                checked={view.prefs[name]}
+                disabled={busy}
+                onChange={(e) => void flip(name, e.currentTarget.checked)}
+              />{' '}
+              {t(`ui.settings.push.${name}`)}
+            </label>
+          ))}
+          <Button variant="text" disabled={busy} onClick={() => void turnOff()}>
+            {t('ui.settings.push.off')}
+          </Button>
+        </>
+      ) : view.note === 'blocked' ? (
+        <p className="meta" data-testid="push-blocked">
+          {t('ui.settings.push.blocked')}
+        </p>
+      ) : (
+        <>
+          <Button disabled={busy} onClick={() => void turnOn()} data-testid="push-enable">
+            {t('ui.settings.push.enable')}
+          </Button>
+          {view.note === 'failed' && <p role="status">{t('ui.settings.push.failed')}</p>}
+        </>
+      )}
+    </fieldset>
+  );
+}

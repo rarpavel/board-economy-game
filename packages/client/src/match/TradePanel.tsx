@@ -147,6 +147,7 @@ export function TradePanel({ session, send, skin = null, beside = null }: TradeP
         <div className="trade-open">
           <button
             type="button"
+            data-key="trade"
             aria-disabled={state.lastRound}
             aria-describedby={state.lastRound ? 'trades-closed' : undefined}
             onClick={() => !state.lastRound && startDraft(first.seat)}

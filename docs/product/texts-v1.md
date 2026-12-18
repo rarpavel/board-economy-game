@@ -1124,6 +1124,50 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.plan.out` | вибув | out |
 | `ui.plan.you` | ти | you |
 
+### 4.53 Клавіатура: ключі ✎ v1.4
+
+Перемикач односимвольних клавіш у Налаштуваннях (UX v2 §7.3; issue #106, рішення 5; WCAG 2.1.4). B і T — назви клавіш, а не літери розкладки. EN — чернетка цього розділу.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.settings.shortcuts` | Клавіші B («Будувати») і T («Обмін») | Keys B (Build) and T (Trade) |
+
+### 4.54 Запросити друга і вхідні: ключі ✎ v1.4
+
+«Запросити» в рядку друга і банер вхідних запрошень у хабі (issue #110, рішення 7; UX v2 §4.1). «Запросити» створює кімнату очікування з налаштуваннями за замовчуванням, якщо гравець ще не в ній. Друг у партії не має кнопки. `ui.friends.err.notFriends` не каже причини (блок читається так само, рішення 5). Інвайтер 13–17 років — без ніка (D191). EN — чернетка цього розділу.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.friends.invite` | Запросити | Invite |
+| `ui.friends.invited` | Запрошення надіслано | Invite sent |
+| `ui.friends.err.inMatch` | Друг зараз у партії | Your friend is in a game right now |
+| `ui.friends.err.notFriends` | Запросити не вийшло | Couldn't send the invite |
+| `ui.inbox.invite` | {nick} кличе в кімнату | {nick} invites you to a room |
+| `ui.inbox.inviteNoNick` | Тебе кличуть у кімнату | You're invited to a room |
+| `ui.inbox.join` | Приєднатися | Join |
+| `ui.inbox.later` | Не зараз | Not now |
+| `ui.inbox.gone` | Запрошення вже не діє | This invite has expired |
+
+### 4.55 Сповіщення: налаштування і push ✎ v1.4
+
+Група «Сповіщення» в Налаштуваннях (UX v2 §4.4; issue #120, рішення 8) і тексти push, які service worker показує під заголовком «Rollisle» мовою застосунку на цьому пристрої (issue #120, примітка «Payload carries no text»). Push буває лише трьох видів: запрошення друга в кімнату, реванш від друга, тижневий підсумок ліги (D77). Нік 13–17 років не приходить, тоді рядок «…NoNick» (D191). EN — чернетка цього розділу.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.settings.push` | Сповіщення | Notifications |
+| `ui.settings.push.enable` | Увімкнути сповіщення | Turn on notifications |
+| `ui.settings.push.yourTurn` | Твій хід | Your turn |
+| `ui.settings.push.friends` | Друг кличе грати | A friend invites you to play |
+| `ui.settings.push.weekly` | Тижневий підсумок ліги | Weekly league summary |
+| `ui.settings.push.off` | Вимкнути все | Turn all off |
+| `ui.settings.push.blocked` | Сповіщення заборонені в браузері. Дозволь їх у налаштуваннях сайту | Notifications are blocked in the browser. Allow them in the site settings |
+| `ui.settings.push.failed` | Не вдалося увімкнути. Спробуй ще раз | Couldn't turn them on. Try again |
+| `ui.push.friendInvite` | {nick} кличе грати | {nick} invites you to play |
+| `ui.push.friendInviteNoNick` | Друг кличе грати | A friend invites you to play |
+| `ui.push.rematch` | {nick} кличе в реванш | {nick} invites you to a rematch |
+| `ui.push.rematchNoNick` | Друг кличе в реванш | A friend invites you to a rematch |
+| `ui.push.weekly` | Тижневий підсумок ліги готовий | Your weekly league summary is ready |
+
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 
 Чернетка 🔵 за дорученням Pasha (17.12): банер — #128 рішення 3; екран збою — #128 рішення 1 (рядок «Збої клієнта» рахує перехоплені збої, тож гравцеві потрібен вихід замість порожньої сторінки), тексти чекають підтвердження Pasha разом з іншими 🔵. Банер показується лише нижче мінімальної версії збірки (Chrome/Edge 111, Firefox 114, Safari і iOS 16.4, Samsung Internet 22, Android 10), закривається і ніколи не заважає грі. Екран збою з'являється, коли інтерфейс впав; партія живе на сервері, тож перезавантаження повертає в неї.

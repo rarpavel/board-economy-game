@@ -7,7 +7,8 @@
  *   oldest go.
  * - `DELETE /api/push/subscriptions` `{ endpoint }` → 204 (this browser); `{ all: true }` → 204 («Вимкнути все»).
  * - `GET /api/push/prefs` → `{ friends, weekly, yourTurn, subscribed }`; `PUT` with any of the three booleans → the
- *   same. `subscribed` = the user has at least one browser subscribed.
+ *   same. `subscribed` = the user has at least one browser subscribed. `minor: true` is added for 13–17 (D191) so the
+ *   client hides the push offer card; absent = not a minor (the shape for adults stays as it was).
  * Per user 30 requests a minute through the #70 store.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -18,6 +19,7 @@ import type { Db } from '../db/client.ts';
 import { pushPrefs, pushSubscriptions } from '../db/schema.ts';
 import { metrics } from '../metrics.ts';
 import { readBody, send } from '../profile.ts';
+import { isMinor } from '../accounts/minor.ts';
 import type { RateLimitStore } from '../rate-limit.ts';
 import { isPushEndpoint } from './transport.ts';
 
@@ -167,8 +169,12 @@ export async function handlePush(
         );
       return send(res, 204);
     }
+    const prefsView = async () => ({
+      ...(await prefsOf(db, user.id)),
+      ...(isMinor(user, now) ? { minor: true } : {}),
+    });
     if (path === '/api/push/prefs' && method === 'GET') {
-      return send(res, 200, await prefsOf(db, user.id));
+      return send(res, 200, await prefsView());
     }
     if (path === '/api/push/prefs' && method === 'PUT') {
       const body = parse(Prefs, await readBody(req, 1024));
@@ -177,7 +183,7 @@ export async function handlePush(
         .insert(pushPrefs)
         .values({ userId: user.id, ...body })
         .onConflictDoUpdate({ target: pushPrefs.userId, set: body });
-      return send(res, 200, await prefsOf(db, user.id));
+      return send(res, 200, await prefsView());
     }
     return send(res, 404);
   } catch (e) {
