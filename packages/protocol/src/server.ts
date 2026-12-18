@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { HintMessage } from './ledger.ts';
 import { ReactionId } from './reactions.ts';
 import { RulesetConfig } from './config.ts';
-import { ClientActionId, MatchId, NonNegInt, SeatId } from './primitives.ts';
+import { AsciiId, ClientActionId, MatchId, NonNegInt, SeatId } from './primitives.ts';
 import { LobbySlot, MAX_ROOM_SEATS, RoomCode, RoomSettingsInput } from './room.ts';
 import { ProjectedState } from './state.ts';
 
@@ -26,6 +26,9 @@ export const TIMEOUT_NOTICE_SCOPES = [
 export type TimeoutNoticeScope = (typeof TIMEOUT_NOTICE_SCOPES)[number];
 
 /** Who decides for a seat (#67). */
+/** Upper bound of a nick on the wire (the server's nick rules are stricter, #69). */
+export const MAX_PLAYER_NICK = 64;
+
 export const SEAT_CONTROLS = ['human', 'substitute', 'bot'] as const;
 export type SeatControl = (typeof SEAT_CONTROLS)[number];
 
@@ -279,6 +282,25 @@ export const ServerMessage = z.discriminatedUnion('type', [
    * the room accepted it, for ordering only; the client shows it on receipt. Not journaled.
    */
   z.strictObject({ type: z.literal('reaction'), seat: SeatId, id: ReactionId, at: NonNegInt }),
+  /**
+   * #110 decision 9: who sits at each human seat, for «Додати в друзі», «Заблокувати», «Поскаржитися» on the player
+   * card and the results. Only to members with a seat (never to spectators); sent on join and whenever it changes.
+   * Seats whose person is not known yet (no session, or not back after a restart) are absent. `nick` is null for a
+   * 13–17 player (D191); `tag` is null until the user has a friend code (#110 decision 2).
+   */
+  z.strictObject({
+    type: z.literal('players'),
+    seats: z
+      .array(
+        z.strictObject({
+          seat: SeatId,
+          userId: AsciiId.min(1),
+          nick: z.string().min(1).max(MAX_PLAYER_NICK).nullable(),
+          tag: z.int().min(0).max(9999).nullable(),
+        }),
+      )
+      .max(MAX_ROOM_SEATS),
+  }),
   /** The action was journaled at `seq`; a repeat of the same id gets the same answer (D18, D57). */
   z.strictObject({ type: z.literal('accepted'), clientActionId: ClientActionId, seq: NonNegInt }),
   /** The action was not applied. `clientActionId` is null when the envelope could not be read. */

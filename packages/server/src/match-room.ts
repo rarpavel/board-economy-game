@@ -178,15 +178,24 @@ export interface SeatUser {
   readonly finishedMatches: number | null;
   /** #97: lock or earned ladder level; null = unknown. */
   readonly botLevel?: BotLevel | null;
+  /** #110 decision 9: what the other members see on the player card; absent = unknown (no `players` entry). */
+  readonly nick?: string | null;
+  readonly tag?: number | null;
 }
 
 function seatUserOf(client: Client): SeatUser | null {
   const a: unknown = client.auth;
   if (typeof a !== 'object' || a === null) return null;
-  const { userId, finishedMatches, botLevel } = a as Partial<SeatUser>;
+  const { userId, finishedMatches, botLevel, nick, tag } = a as Partial<SeatUser>;
   return typeof userId === 'string' &&
     (typeof finishedMatches === 'number' || finishedMatches === null)
-    ? { userId, finishedMatches, botLevel: BOT_LEVELS.find((l) => l === botLevel) ?? null }
+    ? {
+        userId,
+        finishedMatches,
+        botLevel: BOT_LEVELS.find((l) => l === botLevel) ?? null,
+        ...(nick === undefined ? {} : { nick: typeof nick === 'string' ? nick : null }),
+        ...(tag === undefined ? {} : { tag: typeof tag === 'number' ? tag : null }),
+      }
     : null;
 }
 
@@ -369,6 +378,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         userId: user.id,
         finishedMatches: counted ? user.finishedMatches : null,
         botLevel: user.botLevel,
+        // D191: a 13–17 player's nick stays hidden from the others.
+        nick: user.minor ? null : user.nick,
+        tag: user.tag,
       };
     }
     if (SpectateOptions.safeParse(options).success) return true;
@@ -396,6 +408,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private creatorJoined = false;
   /** #110 decision 5: code joins wait for each other's block check, so two blocked people cannot slip in at once. */
   private codeJoins: Promise<void> = Promise.resolve();
+  /** #110 decision 9: nick and tag of the users who joined this room (on this machine), for `players`. */
+  private readonly people = new Map<string, { nick: string | null; tag: number | null }>();
   private expiry: Delayed | null = null;
   private match: Match | null = null;
 
@@ -663,6 +677,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   }
 
   override onJoin(client: Client, options: unknown): void | Promise<void> {
+    this.notePerson(seatUserOf(client));
     const req = parseJoin(options);
     if (req.kind === 'rejoin' && req.invite !== null) {
       const user = seatUserOf(client);
@@ -1180,6 +1195,33 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         connected: p.connected(x.seat),
       })),
     };
+  }
+
+  /** Remembers a joining user's public name; a later join of the same user refreshes it. */
+  private notePerson(user: SeatUser | null): void {
+    if (user === null || user.nick === undefined) return;
+    this.people.set(user.userId, { nick: user.nick, tag: user.tag ?? null });
+  }
+
+  /** #110 decision 9: the people at the human seats whose user this room knows. */
+  private playersMessage(): Extract<Outgoing, { type: 'players' }> {
+    const table = this.lobby.startedTable;
+    const seats = (table?.participants ?? []).flatMap((p, seat) => {
+      if (p.kind !== 'human') return [];
+      const userId = this.lobby.member(p.slot)?.userId ?? null;
+      const person = userId === null ? undefined : this.people.get(userId);
+      return userId === null || person === undefined
+        ? []
+        : [{ seat: seat as SeatId, userId, nick: person.nick, tag: person.tag }];
+    });
+    return { type: 'players', seats };
+  }
+
+  /** `players` to every member with a seat (spectators never get user ids), except `skip`. */
+  private broadcastPlayers(skip: Client | null = null): void {
+    if (this.match === null) return;
+    const msg = this.playersMessage();
+    for (const c of this.clients) if (c !== skip && this.viewerOf(c)?.kind === 'seat') send(c, msg);
   }
 
   private broadcastPresence(): void {
@@ -1705,6 +1747,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       botSeatList,
     );
     for (const c of this.clients) this.sendWelcome(c);
+    this.broadcastPlayers();
     this.afterChange(this.match.drainEvents());
     const solo = humans[0];
     if (this.solo !== null && solo !== undefined && !this.seatPresence.connected(solo))
@@ -2253,6 +2296,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     send(client, stateMessage(this.match.state, viewer));
     const presence = this.presenceMessage();
     if (presence !== null) send(client, presence);
+    if (viewer.kind === 'seat') {
+      send(client, this.playersMessage());
+      // A member back (or new) during the match: the others learn who sits there.
+      this.broadcastPlayers(client);
+    }
     this.sendTimers(client);
     if (this.writer?.paused === true) {
       send(client, { type: 'notice', seq: this.match.state.seq, notice: { kind: 'storagePause' } });

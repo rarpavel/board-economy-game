@@ -80,6 +80,7 @@ export {
   PROTOCOL_REJECT_CODES,
   RejectionCode,
   SEAT_CONTROLS,
+  MAX_PLAYER_NICK,
   ServerBuild,
   ServerMessage,
   TIMEOUT_NOTICE_SCOPES,
