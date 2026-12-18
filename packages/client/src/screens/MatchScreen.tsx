@@ -739,6 +739,7 @@ export function MatchScreen({
           {...(onRematch === undefined ? {} : { onRematch })}
           person={(seat) => personCard(seat, true)}
           aside={<PushAsk withFriend={people.withFriend} />}
+          league={session.leaguePoints}
           {...(together && onRematch !== undefined
             ? { onRematchTogether: () => void rematchTogether() }
             : {})}
