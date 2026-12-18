@@ -325,6 +325,12 @@ export const ServerMessage = z.discriminatedUnion('type', [
    * ignore it.
    */
   z.strictObject({ type: z.literal('league'), points: z.int().min(1).max(3) }),
+  /**
+   * D9: the money this seat's role gave it over the finished match, for the results line «Роль: +{amount}». Only to
+   * that seat's members, when the match ends and again to a member who rejoins the results. Not sent when the role
+   * gave nothing. Additive message (protocol 8): older clients ignore it.
+   */
+  z.strictObject({ type: z.literal('roleGain'), amount: z.int().min(1) }),
   /** The action was journaled at `seq`; a repeat of the same id gets the same answer (D18, D57). */
   z.strictObject({ type: z.literal('accepted'), clientActionId: ClientActionId, seq: NonNegInt }),
   /** The action was not applied. `clientActionId` is null when the envelope could not be read. */

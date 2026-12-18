@@ -43,6 +43,8 @@ export interface RoomSession {
   readonly paying: Omit<Msg<'paying'>, 'type'>;
   /** Issue 115 decision 7: this seat's league points in the finished match («Ліга: +N»); null = none (yet). */
   readonly leaguePoints: number | null;
+  /** D9: the money this seat's role gave it in the finished match («Роль: +N»); null = nothing (yet). */
+  readonly roleGain: number | null;
   /** Issues 117/119: the board skin the host chose for this room (`roomSkin`); `skin.ua` until the room says. */
   readonly roomSkin: string;
 }
@@ -73,6 +75,7 @@ export function emptySession(matchId: string): RoomSession {
     players: [],
     paying: { slots: [], startInMs: null },
     leaguePoints: null,
+    roleGain: null,
     roomSkin: 'skin.ua',
   };
 }
@@ -160,6 +163,9 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
     case 'league':
       // Issue 115 decision 7: the results screen reads it (issue 116).
       return { ...s, leaguePoints: msg.points };
+    case 'roleGain':
+      // D9: the results line «Роль: +N».
+      return { ...s, roleGain: msg.amount };
   }
 }
 
