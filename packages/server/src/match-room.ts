@@ -82,6 +82,7 @@ import {
 } from './room-bots.ts';
 import { SoloPause, type PauseChange } from './solo-pause.ts';
 import { SeatPresence } from './substitutes.ts';
+import type { FirstGameStore } from './accounts/first-game.ts';
 import { offerButton } from './ledger/offer.ts';
 import { RoomHints } from './ledger/room-hints.ts';
 import type { LedgerStore } from './ledger/store.ts';
@@ -234,6 +235,8 @@ function parseJoin(options: unknown): JoinRequest {
 /** Room settings as the start write stores them (#63): seat count and the host settings the setup was made from. */
 const StoredSettings = z.object({
   seats: z.int().min(MIN_ROOM_SEATS).max(MAX_ROOM_SEATS),
+  /** #95: a «Перша гра» match keeps its preset across a restart. */
+  preset: z.literal('firstGame').optional(),
   limitMin: z.int().optional(),
   stepSec: z.int().optional(),
   reserveSec: z.int().optional(),
@@ -241,6 +244,10 @@ const StoredSettings = z.object({
   learningPace: z.boolean().optional(),
   noTimers: z.boolean().optional(),
 });
+
+/** #95 decision 1: «Перша гра» = 4 seats (the person and 3 easy bots), 20 min; human timers off is set on the model. */
+const FIRST_GAME = { seats: 4, limitMin: 20 } as const;
+const FIRST_GAME_PACE = { noTimers: true, learningPace: true } as const;
 
 /** JSON size of a decoded message; anything JSON cannot hold (BigInt from msgpack int64) counts as too large. */
 function jsonBytes(raw: unknown): number {
@@ -274,6 +281,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static serverBuild = 'dev';
   /** Where matches are saved (#63); null = in memory only (local dev without DATABASE_URL, unit tests). */
   static persistence: { readonly store: MatchStore; readonly health: StorageHealth } | null = null;
+  /** #95: «Перша гра» once per account; null = no accounts stored (tests, no DB): always allowed. */
+  static firstGame: FirstGameStore | null = null;
   /** #96: the people's ledgers; null = in memory for the match only (tests, no DB). */
   static ledger: LedgerStore | null = null;
   /**
@@ -323,6 +332,19 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         CreateMatchOptions.safeParse(options).success
       ) {
         await createLimit(MatchRoom.limits, user.id);
+      }
+      const create = CreateMatchOptions.safeParse(options);
+      if (create.success && create.data.preset === 'firstGame') {
+        // #95 decision 1, D176: one per account, used up here at once (the preset starts on join), so parallel
+        // creates cannot both pass and a crash still counts.
+        let ok: boolean;
+        try {
+          ok = (await MatchRoom.firstGame?.claim(user.id, new Date(MatchRoom.now()))) ?? true;
+        } catch (e) {
+          console.error('first game claim failed', (e as Error).message);
+          throw new ServerError(503, 'storage unavailable');
+        }
+        if (!ok) throw new ServerError(400, 'first game used');
       }
       // Matches are counted only where they are stored (#63); in memory the count says nothing (D132).
       const counted = MatchRoom.persistence !== null;
@@ -397,6 +419,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private playOnSeat: SeatId | null = null;
   /** Seats whose member left the match on purpose (consented leave) after the start (D243). */
   private readonly leftSeats = new Set<SeatId>();
+  /** #95 «Перша гра»: 4 seats with 3 easy bots, 20 min, no human timers, the Builder given, starts on join. */
+  private preset = false;
   /** #96: ledger hints of the match, the state they last saw, the people's «Підказки» by lobby slot. */
   private hints: RoomHints | null = null;
   private hintsSeen: MatchState | null = null;
@@ -460,22 +484,28 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
     // roomId = matchId (ADR 0006 §1): clients find the match again with joinById.
     this.roomId = randomUUID();
-    this.maxClients = parsed.data.seats * 2 + MAX_SPECTATORS;
-    this.lobby = new Lobby(parsed.data.seats);
-    this.settings = new RoomSettingsModel(parsed.data.seats, parsed.data);
-    this.setup = matchSetup(parsed.data.seats, parsed.data);
-    this.code = roomCodes.claim();
+    // #95 decision 1: the preset fixes the room; the client's seats and timing do not count.
+    this.preset = parsed.data.preset === 'firstGame';
+    const room = this.preset ? FIRST_GAME : parsed.data;
+    this.maxClients = room.seats * 2 + MAX_SPECTATORS;
+    this.lobby = new Lobby(room.seats);
+    this.settings = new RoomSettingsModel(room.seats, room);
+    // Fixed whatever the person's history: «Без таймерів» and the learning values (D143).
+    if (this.preset) this.settings.apply({ noTimers: true, learningPace: true }, 1);
+    this.setup = matchSetup(room.seats, this.preset ? { ...room, ...FIRST_GAME_PACE } : room);
+    // A first game is solo: nobody joins it by code.
+    this.code = this.preset ? null : roomCodes.claim();
     if (persistence !== null) {
       try {
         await persistence.store.createWaiting({
           id: this.roomId,
           code: this.code,
-          seats: parsed.data.seats,
-          settings: parsed.data,
+          seats: room.seats,
+          settings: this.preset ? { ...FIRST_GAME, ...FIRST_GAME_PACE, preset: 'firstGame' } : room,
         });
       } catch (e) {
         console.error('storing the new room failed', (e as Error).message);
-        roomCodes.release(this.code);
+        if (this.code !== null) roomCodes.release(this.code);
         this.code = null;
         throw new ServerError(503, 'storage unavailable');
       }
@@ -651,6 +681,16 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       seatToken: seat.seatToken,
     });
     this.broadcastLobby();
+    // #95: «Перша гра» in one tap: the match starts as soon as its only person is in (guarded like the host start).
+    if (this.preset && req.kind === 'create') {
+      try {
+        this.start(client, seat.slot);
+      } catch (e) {
+        console.error('first game start failed', e);
+        reportError('start', e);
+        send(client, { type: 'rejected', clientActionId: null, code: 'INTERNAL_ERROR' });
+      }
+    }
   }
 
   override async onDrop(client: Client): Promise<void> {
@@ -1380,19 +1420,35 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.expiry = null;
     // The match outlives its sockets (ADR 0006 §5).
     this.autoDispose = false;
-    this.match = Match.start(dealStart(this.setup, table.seatOrder, MatchRoom.rng), MatchRoom.rng);
+    const botSeatList = botSeats(table.participants);
+    const humans = table.participants.flatMap((_, seat) =>
+      botSeatList.includes(seat as SeatId) ? [] : [seat as SeatId],
+    );
+    // #95 decision 2: the person of a first game is offered the Builder, and the room picks it for them below.
+    const builderFor = this.preset ? (humans[0] ?? null) : null;
+    this.match = Match.start(
+      dealStart(this.setup, table.seatOrder, MatchRoom.rng),
+      MatchRoom.rng,
+      builderFor,
+    );
+    if (builderFor !== null) {
+      const r = this.match.submit(builderFor, randomUUID(), { type: 'PICK_ROLE', role: 'builder' });
+      if (!r.ok) {
+        console.error(`first game: PICK_ROLE builder rejected: ${r.code}`);
+        reportError('first game builder', new Error(r.code));
+      }
+    }
     this.startedAtMs = MatchRoom.now();
     this.timers = new RoomTimers(this.setup.settings, MatchRoom.now(), this.setup.timing);
-    // D120, #97: bots at the weakest human's level (lock, else ladder); solo = that human's level.
-    const botSeatList = botSeats(table.participants);
-    const humans = this.match.state.seats
-      .map((x) => x.seat)
-      .filter((x) => !botSeatList.includes(x));
-    const level = roomBotLevel(
-      table.participants.flatMap((p) =>
-        p.kind === 'human' ? [this.lobby.member(p.slot)?.botLevel ?? null] : [],
-      ),
-    );
+    // D120, #97: bots at the weakest human's level (lock, else ladder); solo = that human's level. A first game
+    // always plays the easy bots (D133).
+    const level: BotLevel = this.preset
+      ? 'easy'
+      : roomBotLevel(
+          table.participants.flatMap((p) =>
+            p.kind === 'human' ? [this.lobby.member(p.slot)?.botLevel ?? null] : [],
+          ),
+        );
     this.seatPresence = new SeatPresence(humans, MatchRoom.now());
     // #68: a match with one person pauses in the background; «Без таймерів» asks «Продовжити?».
     this.solo = humans.length === 1 ? new SoloPause(this.setup.timing.noTimers) : null;
@@ -1418,7 +1474,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         this.writerHost(),
         persistence.health,
         // What the restore (#64) rebuilds the setup from.
-        { protocolVersion: PROTOCOL_VERSION, seats: this.lobby.seats, ...host },
+        {
+          protocolVersion: PROTOCOL_VERSION,
+          seats: this.lobby.seats,
+          ...host,
+          ...(this.preset ? { preset: 'firstGame' } : {}),
+        },
       );
     }
     this.startHints(
@@ -1452,6 +1513,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // The effective room settings stored at the start (#63, #68); the protocol version they came with does not matter.
     const settings = StoredSettings.parse(rec.match.settings);
     this.roomId = rec.match.id;
+    this.preset = settings.preset === 'firstGame';
     this.maxClients = settings.seats * 2 + MAX_SPECTATORS;
     this.setup = matchSetup(settings.seats, settings);
     this.startSettings = {
@@ -1540,8 +1602,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   ): void {
     this.hintBots = { level, seats: new Set(botSeatList) };
     this.hints = new RoomHints(seats, {
-      // «Перша гра» (#95) makes them mandatory.
-      mandatory: false,
+      // #95 decision 8: mandatory in «Перша гра».
+      mandatory: this.preset,
       store: MatchRoom.ledger,
       tradeCooldownMs: this.setup.settings.tradeCooldownSec * 1000,
       onError: (e) => {
