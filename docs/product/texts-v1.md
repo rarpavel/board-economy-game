@@ -1103,6 +1103,27 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.rematchTogether.notInvitable` | Для друга в реванші вже немає місця | There's no seat left for a friend in the rematch |
 | `ui.rematchTogether.waiting` | Партія друга ще йде. Ти зіграєш у реванші, щойно вона закінчиться | Your friend's game is still on. You'll join the rematch as soon as it ends |
 
+### 4.52 Шар «План»: орієнтири і рядки ✎ v1.4
+
+Назви орієнтирів і рядки шару «План» (UX v2 §7.1; issue #106, рішення 1, 2). Рядок гравця складається з частин через кому, як у прикладі UX v2: «Гліб, Логіст, готівка 1 450, капітал 2 310, запас 4:10, ходить» («банк часу» прикладу = «Запас», D179). «ти» стоїть першим у «тут:» клітинки (§7). Журнал поки містить фрази live-оголошень (§4.49), нові зверху. «Моє майно» — наявний `ui.property.open`. EN — чернетка цього розділу.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.plan.actions` | Дії | Actions |
+| `ui.plan.state` | Стан партії | Game status |
+| `ui.plan.players` | Гравці | Players |
+| `ui.plan.field` | Поле | Board |
+| `ui.plan.journal` | Журнал | Log |
+| `ui.plan.journalEmpty` | Подій ще не було | Nothing has happened yet |
+| `ui.plan.round` | Раунд {round} | Round {round} |
+| `ui.plan.global` | Подія: {title} | Event: {title} |
+| `ui.plan.cash` | готівка {amount} | cash {amount} |
+| `ui.plan.capital` | капітал {amount} | net worth {amount} |
+| `ui.plan.zapas` | запас {time} | spare time {time} |
+| `ui.plan.turn` | ходить | their turn |
+| `ui.plan.out` | вибув | out |
+| `ui.plan.you` | ти | you |
+
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 
 Чернетка 🔵 за дорученням Pasha (17.12): банер — #128 рішення 3; екран збою — #128 рішення 1 (рядок «Збої клієнта» рахує перехоплені збої, тож гравцеві потрібен вихід замість порожньої сторінки), тексти чекають підтвердження Pasha разом з іншими 🔵. Банер показується лише нижче мінімальної версії збірки (Chrome/Edge 111, Firefox 114, Safari і iOS 16.4, Samsung Internet 22, Android 10), закривається і ніколи не заважає грі. Екран збою з'являється, коли інтерфейс впав; партія живе на сервері, тож перезавантаження повертає в неї.

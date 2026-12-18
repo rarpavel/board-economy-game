@@ -53,6 +53,7 @@ import { callableSeats, rematchTogetherOpen } from '../match/callFriend.ts';
 import { Situation } from '../match/Situation.tsx';
 import { Announcer, announcement } from '../plan/announce.ts';
 import { useTimerSay } from '../plan/useTimerSay.ts';
+import { JOURNAL_MAX, PlanLayer, type JournalLine } from '../plan/PlanLayer.tsx';
 import { useWhy } from '../match/useWhy.ts';
 import { usePeople } from '../match/usePeople.ts';
 import { PersonActions, personName } from '../match/PersonActions.tsx';
@@ -223,12 +224,16 @@ export function MatchScreen({
   const skipping = useRef<{ cue: SfxId | null } | null>(null);
   /** issue 106: live announcements of UX v2 §7.2, paced by the announcer; a repeat gets a trailing space. */
   const [said, setSaid] = useState({ polite: '', assertive: '' });
+  /** The «План» Журнал: every spoken line, newest first. */
+  const [journal, setJournal] = useState<readonly JournalLine[]>([]);
   const announcer = useRef<Announcer | null>(null);
   announcer.current ??= new Announcer({
     now: () => performance.now(),
     schedule: (fn, ms) => void window.setTimeout(fn, ms),
-    speak: (level, line) =>
-      setSaid((s) => ({ ...s, [level]: s[level] === line ? `${line}\u00a0` : line })),
+    speak: (level, line) => {
+      setSaid((s) => ({ ...s, [level]: s[level] === line ? `${line}\u00a0` : line }));
+      setJournal((j) => [{ id: (j[0]?.id ?? 0) + 1, text: line }, ...j.slice(0, JOURNAL_MAX - 1)]);
+    },
   });
   useTimerSay(session, t, (say) => announcer.current?.push(say));
   /** The roll a move belongs to, so «Гліб: 4 і 3, клітинка: 12» is one message. */
@@ -661,6 +666,17 @@ export function MatchScreen({
             ? { onRematchTogether: () => void rematchTogether() }
             : {})}
           person={(seat) => personCard(seat, false)}
+        />
+      )}
+      {state !== null && config !== null && (
+        <PlanLayer
+          state={state}
+          config={config}
+          you={session.welcome?.seat ?? null}
+          timers={session.timers}
+          zapas={zapasBySeat(session.timers)}
+          skin={skin}
+          journal={journal}
         />
       )}
       <p className="visually-hidden" aria-live="polite" data-testid="say-polite">
