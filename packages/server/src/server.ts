@@ -11,6 +11,8 @@ import type { IpPolicy, RateLimitStore } from './rate-limit.ts';
 import {
   handleBotLevel,
   handleLocale,
+  handleMe,
+  ME_PATH,
   PROFILE_BOT_LEVEL_PATH,
   PROFILE_LOCALE_PATH,
 } from './profile.ts';
@@ -36,6 +38,9 @@ import {
   ACHIEVEMENTS_PATH,
   GOALS_PATH,
   GOALS_REPLACE_PATH,
+  LEAGUE_PATH,
+  LEAGUE_SEEN_PATH,
+  LEAGUE_SUMMARY_PATH,
   APPEARANCE_PATH,
   CONFIG_PATH,
   handleShop,
@@ -174,6 +179,10 @@ function mountAuth(
     app.all(new RegExp(`^${PROFILE_LOCALE_PATH}$`), (req, res) => {
       void handleLocale(auth, req, res);
     });
+    // #121: the 13–17 policy flags (D191) for the client; no age or date.
+    app.all(new RegExp(`^${ME_PATH}$`), (req, res) => {
+      void handleMe(auth, req, res);
+    });
     // #94: onboarding nick and moving a session out of an in-app browser.
     app.all(new RegExp(`^${PROFILE_NICK_PATH}$`), (req, res) => {
       void handleNick(auth, limits, req, res);
@@ -274,7 +283,7 @@ function mountAuth(
     };
     app.all(
       new RegExp(
-        `^(?:${CONFIG_PATH}|${SHOWCASE_OFFER_PATH}|${PURCHASES_PATH}|${APPEARANCE_PATH}|${ACHIEVEMENTS_PATH}|${GOALS_PATH}|${GOALS_REPLACE_PATH})$`,
+        `^(?:${CONFIG_PATH}|${SHOWCASE_OFFER_PATH}|${PURCHASES_PATH}|${APPEARANCE_PATH}|${ACHIEVEMENTS_PATH}|${GOALS_PATH}|${GOALS_REPLACE_PATH}|${LEAGUE_PATH}|${LEAGUE_SUMMARY_PATH}|${LEAGUE_SEEN_PATH})$`,
       ),
       shop,
     );

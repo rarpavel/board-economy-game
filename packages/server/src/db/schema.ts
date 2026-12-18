@@ -183,6 +183,10 @@ export const matchResults = pgTable(
     countedWin: boolean('counted_win').notNull(),
     countedProgress: boolean('counted_progress').notNull(),
     leagueEligible: boolean('league_eligible').notNull(),
+    /** #115 decision 1: 3/2/1 by place (last 1, duel 3 and 1); null without a league place (D176). */
+    leaguePoints: smallint('league_points'),
+    /** #115: the match's finish, copied so the league reads one table by (user, finish). */
+    finishedAt: at('finished_at'),
     /** MatchFacts seat entry (integers only). */
     facts: jsonb('facts').notNull(),
     createdAt: at('created_at').notNull().defaultNow(),
@@ -190,6 +194,7 @@ export const matchResults = pgTable(
   (t) => [
     primaryKey({ columns: [t.matchId, t.seat] }),
     index('match_results_user').on(t.userId, t.createdAt),
+    index('match_results_user_finished').on(t.userId, t.finishedAt),
   ],
 );
 
@@ -561,6 +566,23 @@ export const userWeeklyGoals = pgTable(
     replacedFrom: text('replaced_from'),
   },
   (t) => [primaryKey({ columns: [t.userId, t.weekKey, t.slot] })],
+);
+
+/** #115 decision 4: a player's league result of a finished week, written on the first read after it (summary card). */
+export const leagueWeekSummaries = pgTable(
+  'league_week_summaries',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    weekKey: text('week_key').notNull(),
+    place: smallint('place').notNull(),
+    points: integer('points').notNull(),
+    matches: integer('matches').notNull(),
+    top3: boolean('top3').notNull(),
+    shownAt: at('shown_at'),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.weekKey] })],
 );
 
 /**

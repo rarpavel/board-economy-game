@@ -112,7 +112,7 @@ export async function blockedEither(
 
 /** Users among `others` that have a block with `userId` in either direction (room joins, #110 decision 5). */
 export async function blockedAmong(
-  db: Db,
+  db: Pick<Db, 'select'>,
   userId: string,
   others: readonly string[],
 ): Promise<string[]> {

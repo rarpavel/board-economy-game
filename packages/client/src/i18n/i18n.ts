@@ -51,12 +51,16 @@ function placeholdersOf(key: MessageKey): Record<string, string> {
   return Object.fromEntries(names.map((n) => [n.replaceAll('.', '__'), `{${n}}`]));
 }
 
-export function createTranslator(locale: Locale): Translate {
+/** `catalogues` only for tests: a catalogue without a key shows the UK fallback. */
+export function createTranslator(
+  locale: Locale,
+  catalogues: Readonly<Record<Locale, Partial<Record<MessageKey, string>>>> = CATALOGUES,
+): Translate {
   const cache = new Map<MessageKey, IntlMessageFormat>();
   return (key, values = {}) => {
     let compiled = cache.get(key);
     if (compiled === undefined) {
-      const fromLocale = CATALOGUES[locale][key];
+      const fromLocale = catalogues[locale][key];
       const source = fromLocale ?? uk[key];
       compiled = new IntlMessageFormat(icuSource(source), fromLocale === undefined ? 'uk' : locale);
       cache.set(key, compiled);

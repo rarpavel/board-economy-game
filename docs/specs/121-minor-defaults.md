@@ -43,3 +43,10 @@ pnpm --filter @rollisle/client test && pnpm --filter @rollisle/client e2e
 
 ## Depends on
 #120, #119.
+
+## Implementation notes (server, прийнято за дорученням Pasha)
+- The helper lives in `packages/server/src/accounts/minor.ts` (where the `isMinor` stub already was and its callers import it), not in a new `policy/` folder. `MinorPolicy` also carries `purchaseAllowed` (spec 129 decision 8).
+- `GET /api/me` (bearer session) → `{ policy }`, flags only. The client fetches it after sign-in and after a session transfer.
+- Server checks now read the policy: purchase 403 `not_allowed` (`purchaseAllowed`), the results showcase offer (`purchaseOfferInResults`), the «Показувати онлайн» switch 409 (`onlineStatus`). Nick hiding (#110 decision 9, #99 OG) and the friend status query stay on `isMinor`: they are not policy flags of decision 1.
+- `minor_until` is a date column compared at midnight UTC: 2029-04-01 means minor until 2029-03-31 24:00 UTC (03:00 on 1 April 2029 in Kyiv, summer time).
+- Client parts (decisions 2–7: no automatic push card, consent focus, no guest banner, `nudge.*` gate, break reminder) belong to the client thread.

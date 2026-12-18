@@ -6,6 +6,7 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isDeleting } from './accounts/deleting.ts';
+import { minorPolicy } from './accounts/minor.ts';
 import { BOT_LEVELS, effectiveBotLevel, type BotLevel } from '@rollisle/bots';
 import { z } from 'zod';
 import type { GameAuth } from './auth/auth.ts';
@@ -101,6 +102,30 @@ export async function handleBotLevel(
     return send(res, 200, botLevelView(user));
   } catch (e) {
     console.error('profile request failed', (e as Error).message);
+    if (!res.headersSent) send(res, 500);
+    else res.end();
+  }
+}
+
+/** Spec 121 decision 1: the player's policy flags; never an age or a date. */
+export const ME_PATH = '/api/me';
+
+/** Handles `GET /api/me` → `{ policy }` (MinorPolicy). Never throws. */
+export async function handleMe(
+  auth: GameAuth,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  try {
+    if (req.method !== 'GET') return send(res, 405);
+    const headers = new Headers();
+    const authorization = req.headers.authorization;
+    if (authorization !== undefined) headers.set('authorization', authorization);
+    const session = await auth.api.getSession({ headers });
+    if (session === null) return send(res, 401);
+    return send(res, 200, { policy: minorPolicy(session.user, new Date()) });
+  } catch (e) {
+    console.error('me request failed', (e as Error).message);
     if (!res.headersSent) send(res, 500);
     else res.end();
   }

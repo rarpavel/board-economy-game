@@ -173,8 +173,15 @@
     {
       "idx": 24,
       "version": "7",
-      "when": 1797571062469,
-      "tag": "0024_user_locale",
+      "when": 1797576263319,
+      "tag": "0024_league",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797577406851,
+      "tag": "0025_user_locale",
       "breakpoints": true
     }
   ]
