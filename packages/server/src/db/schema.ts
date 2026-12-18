@@ -447,3 +447,15 @@ export const invites = pgTable(
   },
   (t) => [index('invites_created_by').on(t.createdBy), index('invites_expires_at').on(t.expiresAt)],
 );
+/** #112 decision 4 (D182): what the player wears; null = nothing (frame, title) or the base item (colour, dice, pawns). */
+export const userAppearance = pgTable('user_appearance', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  frameId: text('frame_id'),
+  titleId: text('title_id'),
+  pawnColorId: text('pawn_color_id'),
+  diceId: text('dice_id'),
+  pawnSetId: text('pawn_set_id'),
+  updatedAt: at('updated_at').notNull().defaultNow(),
+});

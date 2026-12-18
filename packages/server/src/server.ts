@@ -27,6 +27,7 @@ import {
   SHOW_ONLINE_PATH,
 } from './friends/http.ts';
 import {
+  APPEARANCE_PATH,
   CONFIG_PATH,
   handleShop,
   ITEMS_PATH,
@@ -197,7 +198,12 @@ function mountAuth(
         res,
       );
     };
-    app.all(new RegExp(`^(?:${CONFIG_PATH}|${SHOWCASE_OFFER_PATH}|${PURCHASES_PATH})$`), shop);
+    app.all(
+      new RegExp(
+        `^(?:${CONFIG_PATH}|${SHOWCASE_OFFER_PATH}|${PURCHASES_PATH}|${APPEARANCE_PATH})$`,
+      ),
+      shop,
+    );
     app.all(ITEMS_PATH, shop);
     // #109 part 2: link an email address to the guest (or find that it has an account: the merge path).
     app.all(new RegExp(`^${LINK_EMAIL_PATH}$`), (req, res) => {
