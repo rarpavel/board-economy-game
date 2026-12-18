@@ -25,10 +25,10 @@ export const TIMEOUT_NOTICE_SCOPES = [
 ] as const;
 export type TimeoutNoticeScope = (typeof TIMEOUT_NOTICE_SCOPES)[number];
 
-/** Who decides for a seat (#67). */
 /** Upper bound of a nick on the wire (the server's nick rules are stricter, #69). */
 export const MAX_PLAYER_NICK = 64;
 
+/** Who decides for a seat (#67). */
 export const SEAT_CONTROLS = ['human', 'substitute', 'bot'] as const;
 export type SeatControl = (typeof SEAT_CONTROLS)[number];
 

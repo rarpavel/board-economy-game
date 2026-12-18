@@ -37,6 +37,7 @@ import {
   REACTION_INTERVAL_MS,
   ReactCommand,
   REMATCH_MESSAGE,
+  MAX_PLAYER_NICK,
   RematchCommand,
   REPLACED_CLOSE_CODE,
   ROOM_EXPIRED_CLOSE_CODE,
@@ -677,8 +678,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   }
 
   override onJoin(client: Client, options: unknown): void | Promise<void> {
-    this.notePerson(seatUserOf(client));
     const req = parseJoin(options);
+    if (req.kind !== 'spectate') this.notePerson(seatUserOf(client));
     if (req.kind === 'rejoin' && req.invite !== null) {
       const user = seatUserOf(client);
       // A user who already holds a seat here (or an old seat token) rejoins it; the invite stays unused.
@@ -1200,7 +1201,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** Remembers a joining user's public name; a later join of the same user refreshes it. */
   private notePerson(user: SeatUser | null): void {
     if (user === null || user.nick === undefined) return;
-    this.people.set(user.userId, { nick: user.nick, tag: user.tag ?? null });
+    // One bad entry would make the whole message fail the client's schema: an out-of-bounds nick shows as none.
+    const nick =
+      user.nick !== null && user.nick.length > 0 && user.nick.length <= MAX_PLAYER_NICK
+        ? user.nick
+        : null;
+    this.people.set(user.userId, { nick, tag: user.tag ?? null });
   }
 
   /** #110 decision 9: the people at the human seats whose user this room knows. */
