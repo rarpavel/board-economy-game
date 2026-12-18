@@ -31,7 +31,7 @@ describe('roleGains', () => {
     expect(gains[seatOf('logist')]).toBeGreaterThan(0);
   });
 
-  it("counts the financier's bigger mortgage: 60% of the nominal instead of 50%", () => {
+  it("counts the financier's bigger mortgage as a loan: after the redeem only the waived fee stays", () => {
     // Seed 1: seat 3 plays the financier. Find a moment it may mortgage a cell of its own.
     const full = playOut(1, 5, 1500);
     const financier = full.state.seats.find((s) => s.role === 'financier');
@@ -50,7 +50,12 @@ describe('roleGains', () => {
           ? (m.state.config.groups[def.group]?.price ?? 0)
           : m.state.config.infra.price;
       const extra = Math.floor((nominal * 6000) / 10000) - Math.floor((nominal * 5000) / 10000);
-      expect((roleGains(m.journal)[seat] ?? 0) - (roleGains(prefix)[seat] ?? 0)).toBe(extra);
+      const before = roleGains(prefix)[seat] ?? 0;
+      expect((roleGains(m.journal)[seat] ?? 0) - before).toBe(extra);
+      // Redeemed at once: the bigger principal goes back and only the waived 10% fee stays.
+      if (!m.submit(seat, uuid(n + 1), { type: 'REDEEM', cell }).ok) continue;
+      const fee = Math.ceil((nominal * m.state.config.redeemFeeBp) / 10000);
+      expect((roleGains(m.journal)[seat] ?? 0) - before).toBe(fee);
       checked = true;
     }
     expect(checked).toBe(true);

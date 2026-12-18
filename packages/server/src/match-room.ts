@@ -2532,8 +2532,13 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.rematchStep();
     this.pollLeague(0);
     if (this.match !== null) {
-      this.roleGain = roleGains(this.match.journal);
-      for (const c of this.clients) this.sendRoleGain(c);
+      // The line is an extra of the results: a failure here must not touch the finished match.
+      try {
+        this.roleGain = roleGains(this.match.journal);
+        for (const c of this.clients) this.sendRoleGain(c);
+      } catch (e) {
+        reportError('role gain', e);
+      }
     }
   }
 

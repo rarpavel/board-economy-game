@@ -5,8 +5,12 @@
  * seat's cash is the role's share (the traveler's start bonus, the logist's infrastructure rent, the builder's and
  * the auctioneer's discounts, the financier's bigger mortgage and free redeem).
  *
- * Not counted: an action the seat could not have made without its role (the engine rejects it), and a role's
- * share that is paid later through a debt (the debt is already fixed when it is paid).
+ * The financier's bigger mortgage is a loan: its extra part is taken back when the same seat redeems the cell, so
+ * a mortgage and redeem cycle leaves only the waived fee.
+ *
+ * Not counted: an action the seat could not have made without its role (the engine rejects it), a role's share
+ * that is paid later through a debt (the debt is already fixed when it is paid), and a share in an action that
+ * goes another way without the role (the start bonus that covered a rent in the same roll would open a debt).
  */
 import { reduce, type MatchState, type SeatId } from '@rollisle/engine';
 import type { JournalEntry } from './match.ts';
@@ -22,6 +26,8 @@ const cashOf = (state: MatchState, seat: SeatId): number =>
 export function roleGains(journal: readonly JournalEntry[]): readonly number[] {
   let state = null as unknown as MatchState;
   const totals: number[] = [];
+  /** The part of a mortgage that only the role gave, by cell: a loan, taken back when that seat redeems. */
+  const lent = new Map<number, { seat: SeatId; extra: number }>();
   for (const e of journal) {
     const r = reduce(state, e.action);
     if (!r.ok) throw new Error(`journal seq ${e.seq} rejected on replay: ${r.error}`);
@@ -29,13 +35,38 @@ export function roleGains(journal: readonly JournalEntry[]): readonly number[] {
       for (const s of state.seats) {
         const after = cashOf(r.state, s.seat);
         if (s.role === null || after === s.cash) continue;
-        const alt = reduce(withoutRole(state, s.seat), e.action);
-        if (!alt.ok) continue;
-        const share = after - cashOf(alt.state, s.seat);
+        const alt = counterfactual(state, s.seat, e);
+        if (alt === null) continue;
+        const share = after - cashOf(alt, s.seat);
         if (share > 0) totals[s.seat] = (totals[s.seat] ?? 0) + share;
+        r.state.cells.forEach((c, i) => {
+          const was = state.cells[i]?.mortgage ?? null;
+          const base = alt.cells[i]?.mortgage ?? null;
+          if (was !== null || c.mortgage === null || c.owner !== s.seat || base === null) return;
+          const extra = c.mortgage.principal - base.principal;
+          if (extra > 0) lent.set(i, { seat: s.seat, extra });
+        });
       }
+      r.state.cells.forEach((c, i) => {
+        const loan = lent.get(i);
+        if (loan === undefined || c.mortgage !== null) return;
+        lent.delete(i);
+        // Redeemed by the seat that took it: the bigger principal went back, only the waived fee stays.
+        if (c.owner === loan.seat) totals[loan.seat] = (totals[loan.seat] ?? 0) - loan.extra;
+      });
     }
     state = r.state;
   }
-  return Array.from({ length: state?.seats.length ?? 0 }, (_, i) => totals[i] ?? 0);
+  return Array.from({ length: state?.seats.length ?? 0 }, (_, i) => Math.max(0, totals[i] ?? 0));
+}
+
+/** The same action on the same state with the seat playing no role; null when it cannot be applied so. */
+function counterfactual(state: MatchState, seat: SeatId, e: JournalEntry): MatchState | null {
+  try {
+    const alt = reduce(withoutRole(state, seat), e.action);
+    return alt.ok ? alt.state : null;
+  } catch {
+    // A state that never happened in a real match may trip an engine invariant: no share is counted.
+    return null;
+  }
 }

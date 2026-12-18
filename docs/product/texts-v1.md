@@ -1056,6 +1056,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.league.summary.played` | Партій у лізі за тиждень: {n} | League games this week: {n} |
 | `ui.league.summary.ok` | Зрозуміло | Got it |
 | `ui.results.league` | Ліга: +{points} | League: +{points} |
+| `ui.results.role` | Роль: +{amount} | Role: +{amount} |
 
 ### 4.48 Нещодавні гравці, блок і скарга: ключі ✎ v1.4
 
