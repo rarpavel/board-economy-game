@@ -21,6 +21,7 @@ import {
   squareCells,
   type EffectLine,
 } from './cards.ts';
+import { skinCellName } from './buyCard.ts';
 import { bpPercent } from './roleText.ts';
 import { TimerRing } from './TimerRing.tsx';
 import { nominalOf } from './trade.ts';
@@ -41,15 +42,26 @@ export function cardKey(id: string, part: 'title' | 'text' | 'opt1' | 'opt2'): M
   return key as MessageKey;
 }
 
-export function cellName(t: Translate, cell: number): string {
-  return cell === 0 ? t('term.start') : String(cell);
+/** A cell's name from the room's pack; before it loads, the start's term or the cell's number. */
+export function cellName(
+  t: Translate,
+  cell: number,
+  skin: SkinManifest | null = null,
+  locale: Locale = 'uk',
+): string {
+  return skinCellName(skin, cell, locale) ?? (cell === 0 ? t('term.start') : String(cell));
 }
 
 function multText(locale: Locale, bp: number): string {
   return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(bp / 10000);
 }
 
-export function effectText(t: Translate, locale: Locale, line: EffectLine): string {
+export function effectText(
+  t: Translate,
+  locale: Locale,
+  line: EffectLine,
+  skin: SkinManifest | null = null,
+): string {
   switch (line.key) {
     case 'ui.card.gain':
     case 'ui.card.pay':
@@ -57,7 +69,7 @@ export function effectText(t: Translate, locale: Locale, line: EffectLine): stri
     case 'ui.card.shift':
       return t(line.key, { n: line.n });
     case 'ui.card.moveTo':
-      return t(line.key, { cell: cellName(t, line.cell) });
+      return t(line.key, { cell: cellName(t, line.cell, skin, locale) });
     case 'ui.card.skip':
       return t(line.key);
     case 'ui.card.discount':
@@ -140,7 +152,7 @@ export function CardPanel({ session, send, drawn, skin = null }: CardPanelProps)
       {global !== null && (
         <p className="global-banner" data-testid="global-event" role="status">
           <strong>{t(cardKey(global.cardId, 'title'))}</strong>
-          {globalLine !== null && <> · {effectText(t, locale, globalLine)}</>} ·{' '}
+          {globalLine !== null && <> · {effectText(t, locale, globalLine, skin)}</>} ·{' '}
           {t('ui.card.lasting')}
         </p>
       )}
@@ -153,6 +165,7 @@ export function CardPanel({ session, send, drawn, skin = null }: CardPanelProps)
           mine={choice.seat === me}
           send={send}
           deck={deckName(skin, locale, 'personal')}
+          skin={skin}
         />
       ) : (
         drawn !== null && <DrawnView drawn={drawn} config={config} skin={skin} />
@@ -181,7 +194,7 @@ function DrawnView({
         {t('ui.card.round', { n: String(drawn.round) })}
       </DeckBadge>
       <CardFace id={drawn.card}>
-        {line !== null && <p className="effect">{effectText(t, locale, line)}</p>}
+        {line !== null && <p className="effect">{effectText(t, locale, line, skin)}</p>}
         {drawn.seat !== null && <p className="hint">{playerOfSeat(drawn.seat)}</p>}
       </CardFace>
     </section>
@@ -195,9 +208,10 @@ interface ChoiceProps {
   readonly mine: boolean;
   readonly send: (action: ClientIntent) => void;
   readonly deck: string | null;
+  readonly skin: SkinManifest | null;
 }
 
-function ChoiceCard({ session, state, config, mine, send, deck }: ChoiceProps) {
+function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoiceProps) {
   const { t, locale } = useI18n();
   const [sent, setSent] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -241,7 +255,7 @@ function ChoiceCard({ session, state, config, mine, send, deck }: ChoiceProps) {
             return (
               <li key={c}>
                 <button type="button" aria-disabled={sent} onClick={() => choose(0, c)}>
-                  {cellName(t, c)} ·{' '}
+                  {cellName(t, c, skin, locale)} ·{' '}
                   {effectText(t, locale, {
                     key: 'ui.card.squareAuction',
                     amount: cap,
@@ -262,7 +276,7 @@ function ChoiceCard({ session, state, config, mine, send, deck }: ChoiceProps) {
               const v = optionValues(effect, state.round);
               const label = t(cardKey(choice.cardId, k === 0 ? 'opt1' : 'opt2'), {
                 amount: v.amount === undefined ? '' : formatAmount(locale, v.amount),
-                cell: v.cell === undefined ? '' : cellName(t, v.cell),
+                cell: v.cell === undefined ? '' : cellName(t, v.cell, skin, locale),
                 'term.pass': t('term.pass'),
               });
               const intoDebt = effect.type === 'payBank' && (v.amount ?? 0) > cash;

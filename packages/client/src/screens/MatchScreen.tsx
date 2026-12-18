@@ -112,7 +112,7 @@ export function MatchScreen({
 }: MatchScreenProps) {
   const { t: catalogueT, locale } = useI18n();
   const [skin, setSkin] = useState<SkinManifest | null>(null);
-  // texts-v1 §9.1: `term.*` come from the room's pack (Штиль, Записки…) once it is loaded.
+  // texts-v1 §9.1: `term.*` and `card.*` come from the room's pack (Штиль, Записки, «Улов дня»…) once it is loaded.
   const t = useMemo(
     () => withSkinTerms(catalogueT, skinTerms(skin, locale)),
     [catalogueT, skin, locale],
@@ -591,7 +591,7 @@ export function MatchScreen({
         if ((option !== 0 && option !== 1) || typeof card !== 'string') continue;
         const { t: tr, locale: loc } = text.current;
         const round = latest.current?.round ?? 1;
-        const label = cardOptionLabel(tr, loc, config, round, card, option);
+        const label = cardOptionLabel(tr, loc, config, round, card, option, skinRef.current);
         chosen.current = label === null ? null : { seq, label };
       }
     });
@@ -611,6 +611,8 @@ export function MatchScreen({
       state,
       pickedRole: pickedRole.current,
       cardOption: option,
+      skin: skinRef.current,
+      locale: text.current.locale,
     });
     if (line !== null) setToast(line);
   }, [session.lastNotice, state]);

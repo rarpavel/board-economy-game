@@ -1,10 +1,11 @@
 /**
  * Skin terms in UI strings (texts-v1 §9.1, D203): `term.*` belong to the skin, so on the match screen the room's pack
- * names the corners, the deck and the pass («Штиль» on the island, «Карантин документів» in Ukraine). The i18n
- * catalogue keeps the Ukrainian skin's values for screens without a pack.
+ * names the corners, the deck and the pass («Штиль» on the island, «Карантин документів» in Ukraine), and the deck's
+ * `card.N.title|text|opt1|opt2` are the pack's too («Улов дня» instead of «Путівник»). The i18n catalogue keeps the
+ * Ukrainian skin's values for screens without a pack.
  */
 import { TERM_KEYS, type SkinManifest } from '@rollisle/skins';
-import type { Locale, Translate } from '../i18n/i18n.ts';
+import type { Locale, MessageValues, Translate } from '../i18n/i18n.ts';
 
 export type SkinTerms = Readonly<Partial<Record<string, string>>>;
 
@@ -16,12 +17,32 @@ export function skinTerms(skin: SkinManifest | null, locale: Locale): SkinTerms 
     const v = locale === 'uk' ? (skin.locales.uk?.[k] ?? skin.terms[k]) : skin.locales[locale]?.[k];
     if (v !== undefined) out[k] = v;
   }
+  for (const [id, card] of Object.entries(skin.cards)) {
+    for (const part of CARD_PARTS) {
+      const k = `card.${id}.${part}`;
+      const v = locale === 'uk' ? (skin.locales.uk?.[k] ?? card[part]) : skin.locales[locale]?.[k];
+      if (v !== undefined) out[k] = v;
+    }
+  }
   return out;
 }
 
-/** `t` with `term.*` answered by the pack where it has them. */
+const CARD_PARTS = ['title', 'text', 'opt1', 'opt2'] as const;
+const PLACEHOLDER = /\{([\w.]+)\}/g;
+
+/** Pack strings carry only plain `{amount}`, `{cell}`, `{term.pass}` (texts-v1 §5.6): no plurals, no ICU. */
+function fill(source: string, values: MessageValues | undefined): string {
+  return source.replace(PLACEHOLDER, (whole, name: string) => {
+    const v = values?.[name];
+    return v === undefined ? whole : String(v);
+  });
+}
+
+/** `t` with `term.*` and `card.*` answered by the pack where it has them. */
 export function withSkinTerms(t: Translate, terms: SkinTerms | null): Translate {
   if (terms === null) return t;
-  return (key, values) =>
-    key.startsWith('term.') ? (terms[key] ?? t(key, values)) : t(key, values);
+  return (key, values) => {
+    const own = key.startsWith('term.') || key.startsWith('card.') ? terms[key] : undefined;
+    return own === undefined ? t(key, values) : fill(own, values);
+  };
 }

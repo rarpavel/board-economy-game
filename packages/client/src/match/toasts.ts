@@ -4,6 +4,7 @@
  * picked a role), so every row is unit-tested.
  */
 import type { RejectionCode, ServerMessage } from '@rollisle/protocol';
+import type { SkinManifest } from '@rollisle/skins';
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount, type Locale, type MessageKey, type Translate } from '../i18n/i18n.ts';
 import { cardKey, cellName } from './CardPanel.tsx';
@@ -76,6 +77,7 @@ export function cardOptionLabel(
   round: number,
   card: string,
   option: 0 | 1,
+  skin: SkinManifest | null = null,
 ): string | null {
   const def = cardDef(config, card);
   if (def === null || def.effect.type !== 'choice') return null;
@@ -83,7 +85,7 @@ export function cardOptionLabel(
   const v = optionValues(effect, round);
   return t(cardKey(card, option === 0 ? 'opt1' : 'opt2'), {
     amount: v.amount === undefined ? '' : formatAmount(locale, v.amount),
-    cell: v.cell === undefined ? '' : cellName(t, v.cell),
+    cell: v.cell === undefined ? '' : cellName(t, v.cell, skin, locale),
     'term.pass': t('term.pass'),
   });
 }
@@ -97,6 +99,9 @@ export interface NoticeContext {
   readonly pickedRole: boolean;
   /** Label of the option the room chose on a card timeout, from that step's CARD_RESOLVED. */
   readonly cardOption: string | null;
+  /** The room's pack and the viewer's locale for cell names; without them a cell shows as its number. */
+  readonly skin?: SkinManifest | null;
+  readonly locale?: Locale;
 }
 
 /**
@@ -131,7 +136,7 @@ export function noticeText(t: Translate, n: Notice, ctx: NoticeContext): string 
     case 'buy': {
       const cell = ctx.state.seats.find((s) => s.seat === n.seat)?.position;
       if (cell === undefined) return null;
-      const name = cellName(t, cell);
+      const name = cellName(t, cell, ctx.skin ?? null, ctx.locale);
       return mine
         ? t('ui.toast.timeout.buy', { cell: name })
         : t('ui.toast.timeout.buy.others', { cell: name });
