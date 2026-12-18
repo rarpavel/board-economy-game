@@ -50,6 +50,7 @@ import { isFirstGame } from '../net/connection.ts';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { createCallLink } from '../net/invite.ts';
 import { callableSeats } from '../match/callFriend.ts';
+import { Situation } from '../match/Situation.tsx';
 import { useWhy } from '../match/useWhy.ts';
 import { skinCellName } from '../match/buyCard.ts';
 import { cellName } from '../match/CardPanel.tsx';
@@ -633,6 +634,19 @@ export function MatchScreen({
         }
       />
       <HintCard session={session} />
+      {session.calledIn &&
+        state !== null &&
+        config !== null &&
+        session.welcome !== null &&
+        session.welcome.seat !== null && (
+          <Situation
+            state={state}
+            config={config}
+            seat={session.welcome.seat}
+            clockMs={session.timers?.clockMs ?? 0}
+            skin={skin}
+          />
+        )}
       <MatchSheet state={state} config={config} me={session.welcome?.seat ?? null}>
         <ManagePanel
           session={session}

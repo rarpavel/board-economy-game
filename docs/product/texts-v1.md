@@ -1020,6 +1020,21 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.call.notCallable` | Це місце вже не можна віддати другу | This seat can no longer go to a friend |
 | `ui.call.gone` | Запрошення вже недійсне: місце зайняте або партія пішла далі | This invite no longer works: the seat is taken or the game has moved on |
 
+### 4.46 «Твоя ситуація»: ключі ✎ v1.4
+
+Три картки з §4.6 для друга, що зайшов посеред партії (notice `calledIn`, issue #99 рішення 4): жирне речення — заголовок картки, решта — текст. `{seat}` = `ui.situation.seat`. Кнопки — `onb.next`, `ui.room.back`, `onb.rules.done`. «Найближча група» — група, де в тебе найбільше об'єктів, лише коли їх щонайменше 2; інакше `ui.situation.2.none` (речення про подвійний таймер лишається). Місце — за капіталом серед гравців, що ще в грі.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.situation.seat` | Бота {n} | Bot {n} |
+| `ui.situation.1.title` | Ти граєш за {seat}. | You're playing as {seat}. |
+| `ui.situation.1.text` | Роль: {role.name}. Готівка {cash}, {n, plural, one {# об'єкт} few {# об'єкти} many {# об'єктів} other {# об'єкта}}. | Role: {role.name}. Cash {cash}, {n, plural, one {# property} other {# properties}}. |
+| `ui.situation.2.title` | Твоє майно. | Your property. |
+| `ui.situation.2.text` | Найближча група: {group.name}, {k} з 3. Наступні 2 ходи таймер у тебе подвійний. | Closest set: {group.name}, {k} of 3. Your timer is doubled for the next 2 turns. |
+| `ui.situation.2.none` | Повних груп поки немає. Наступні 2 ходи таймер у тебе подвійний. | No full sets yet. Your timer is doubled for the next 2 turns. |
+| `ui.situation.3.title` | Де партія. | Where things stand. |
+| `ui.situation.3.text` | Раунд {round}, годинник {clock} з {limit}:00. Місце {place} з {players}. | Round {round}, clock {clock} of {limit}:00. Place {place} of {players}. |
+
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 
 Чернетка 🔵 за дорученням Pasha (17.12): банер — #128 рішення 3; екран збою — #128 рішення 1 (рядок «Збої клієнта» рахує перехоплені збої, тож гравцеві потрібен вихід замість порожньої сторінки), тексти чекають підтвердження Pasha разом з іншими 🔵. Банер показується лише нижче мінімальної версії збірки (Chrome/Edge 111, Firefox 114, Safari і iOS 16.4, Samsung Internet 22, Android 10), закривається і ніколи не заважає грі. Екран збою з'являється, коли інтерфейс впав; партія живе на сервері, тож перезавантаження повертає в неї.
