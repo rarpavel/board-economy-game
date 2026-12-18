@@ -1,7 +1,7 @@
 /**
  * «Профіль» from the hub (issue 116 decision 4): «Вигляд» (D182, issue 112 decision 4) with the tabs Рамка / Титул /
  * Колір фішки / Кубики, a preview of the avatar with the frame ring and the title under it, and «Обрати»; then the
- * achievements (issue 113). Level, goals, history and account join with their APIs. «Назад» and Esc go to the hub.
+ * weekly goals (issue 114) and the achievements (issue 113). Level, history and account join with their APIs. «Назад» and Esc go to the hub.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
@@ -18,6 +18,8 @@ import {
 import { Avatar, Button } from '../ui/index.ts';
 import { loadAchievements, type AchievementView } from '../net/achievements.ts';
 import { Achievements } from '../profile/Achievements.tsx';
+import { loadGoals, replaceGoal, type GoalsView } from '../net/goals.ts';
+import { Goals } from '../profile/Goals.tsx';
 
 export interface ProfileProps {
   readonly onBack: () => void;
@@ -32,6 +34,7 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [achievements, setAchievements] = useState<AchievementView[] | null>(null);
+  const [goals, setGoals] = useState<GoalsView | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -48,13 +51,15 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
         if (live) setWardrobe(null);
         return;
       }
-      const [w, a] = await Promise.all([
+      const [w, a, g] = await Promise.all([
         loadWardrobe(ENDPOINT, token, fetchFn),
         loadAchievements(ENDPOINT, token, fetchFn),
+        loadGoals(ENDPOINT, token, fetchFn),
       ]);
       if (!live) return;
       setWardrobe(w);
       setAchievements(a);
+      setGoals(g);
     });
     return () => {
       live = false;
@@ -74,6 +79,20 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
       else setFailed(true);
     },
     [busy, wardrobe, tab, fetchFn],
+  );
+
+  const replace = useCallback(
+    async (slot: number): Promise<void> => {
+      const token = await TOKENS.get();
+      if (token === null || busy) return;
+      setBusy(true);
+      setFailed(false);
+      const next = await replaceGoal(ENDPOINT, token, slot, fetchFn);
+      setBusy(false);
+      if (next === null) setFailed(true);
+      else setGoals(next);
+    },
+    [busy, fetchFn],
   );
 
   const worn = wardrobe === null || wardrobe === 'loading' ? {} : wardrobe.appearance;
@@ -166,6 +185,9 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
           </>
         )}
       </section>
+      {goals !== null && (
+        <Goals view={goals} busy={busy} onReplace={(slot) => void replace(slot)} />
+      )}
       {achievements !== null && <Achievements list={achievements} />}
     </main>
   );
