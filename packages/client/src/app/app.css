@@ -1135,3 +1135,37 @@ html[data-motion='none'] .reaction-bubble {
 .person-note {
   font: var(--text-caption);
 }
+
+/* Issue 106: the «План» layer stays in the accessibility tree but out of sight until a control inside takes focus;
+   then it shows as a panel over the board for sighted keyboard players. */
+.plan {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.plan:focus-within {
+  position: fixed;
+  inset: auto var(--space-3) var(--space-3) var(--space-3);
+  width: auto;
+  height: auto;
+  max-height: 50vh;
+  overflow: auto;
+  clip-path: none;
+  white-space: normal;
+  z-index: 30;
+  padding: var(--space-3);
+  background: var(--surface-1);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+.plan [role='group'] {
+  display: grid;
+  gap: var(--space-1);
+}
+.plan [role='group'] button {
+  text-align: left;
+  min-height: 44px;
+}
