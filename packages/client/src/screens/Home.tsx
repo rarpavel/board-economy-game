@@ -30,6 +30,7 @@ import { deviceStorage } from '../app/storage.ts';
 import { Fork, forkPending } from '../onboarding/Fork.tsx';
 import { CheckoutReturn, checkoutFromUrl } from '../shop/CheckoutReturn.tsx';
 import { GuestBanner } from '../account/GuestBanner.tsx';
+import { DeletionBanner } from '../account/DeletionBanner.tsx';
 import { Skins } from './Skins.tsx';
 import {
   DEFAULT_BOTS,
@@ -182,6 +183,7 @@ export function Home({
           onJoin(c);
         }}
       />
+      <DeletionBanner />
       <GuestBanner onOpen={() => setProfile(true)} />
       <h1>{t('ui.hub.howPlay')}</h1>
       <LeagueSummary />

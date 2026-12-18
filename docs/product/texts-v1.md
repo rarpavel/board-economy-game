@@ -1235,7 +1235,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 ### 4.60 Прив'язка входу поштою ✎ v1.4 🔵
 
-UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рішення 2, D131: код, не посилання). Гість вводить пошту, отримує 6-значний код і вводить його; після цього той самий гравець має акаунт (`ui.account.linked`). Якщо за адресою вже є акаунт — `ui.account.exists` з «Продовжити» і «Скасувати» (D165). У покупці шторка стоїть на місці картки підтвердження і після входу повертає на неї. Кнопки Google, Apple, Discord — коли сервер їх увімкне (#209). `exists`, `linked`, `guest`, `guestBanner` і `link` — з UX v2 (§3, §4.3), банер гостя — не частіше разу на 3 дні. На новому пристрої «Вже маєш акаунт? Увійти» (`onb.nick.login`, 4.1) веде на ті самі кроки пошти й коду, і вхід забирає щойно створеного гостя (D165); решта — чернетка цього розділу, EN теж.
+UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рішення 2, D131: код, не посилання). Гість вводить пошту, отримує 6-значний код і вводить його; після цього той самий гравець має акаунт (`ui.account.linked`). Якщо за адресою вже є акаунт — `ui.account.exists` з «Продовжити» і «Скасувати» (D165). У покупці шторка стоїть на місці картки підтвердження і після входу повертає на неї. Кнопки Google, Apple, Discord — коли сервер їх увімкне (#209). `exists`, `linked`, `guest`, `guestBanner` і `link` — з UX v2 (§3, §4.3), банер гостя — не частіше разу на 3 дні. «Видалити акаунт» (UX v2 §4.3, spec §16а): наслідки, прапорець, «Видалити назавжди» (`deleteAgree`, `deleteForever`, `deleteScheduled` — з UX v2); гість — одразу (`deleteAgreeGuest`), акаунт — через 7 днів, після цього пристрій починає з онбордингу. «Вийти» — лише для акаунта. Вхід протягом 7 днів показує на хабі дату видалення, «Скасувати видалення» (`cancelDeletion`, з UX v2) і «Вийти». На новому пристрої «Вже маєш акаунт? Увійти» (`onb.nick.login`, 4.1) веде на ті самі кроки пошти й коду, і вхід забирає щойно створеного гостя (D165); решта — чернетка цього розділу, EN теж.
 
 | Ключ | UK | EN |
 | --- | --- | --- |
@@ -1257,6 +1257,18 @@ UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рі�
 | `ui.account.link` | Прив'язати | Link |
 | `ui.account.guestBanner` | Ти гість · Прив'язати вхід | You're a guest · Link a login |
 | `ui.account.signInTitle` | Вхід в акаунт | Sign in to your account |
+| `ui.account.signOut` | Вийти | Sign out |
+| `ui.account.delete` | Видалити акаунт | Delete account |
+| `ui.account.deleteLose` | Зникнуть прогрес, друзі, історія партій і куплені предмети | Your progress, friends, match history and purchased items will be gone |
+| `ui.account.deleteKeep` | Підсумки партій лишаться, але без імені | Match results stay, without your name |
+| `ui.account.deleteAgree` | Я розумію, що через 7 днів це не скасувати | I understand this can't be undone after 7 days |
+| `ui.account.deleteAgreeGuest` | Я розумію, що це не скасувати | I understand this can't be undone |
+| `ui.account.deleteForever` | Видалити назавжди | Delete forever |
+| `ui.account.deleteScheduled` | Акаунт буде видалено {date} | Your account will be deleted on {date} |
+| `ui.account.deleteReauth` | Щоб видалити акаунт, підтверди вхід кодом з пошти | To delete your account, confirm with a code from your email |
+| `ui.account.deleteInMatch` | Спершу вийди з кімнати чи партії | Leave your room or match first |
+| `ui.account.ok` | Зрозуміло | Got it |
+| `ui.account.cancelDeletion` | Скасувати видалення | Cancel deletion |
 
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 
