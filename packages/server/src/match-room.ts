@@ -671,8 +671,13 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       if (
         own === null &&
         (req.seatToken === null || this.lobby.slotOfToken(req.seatToken) === null)
-      )
-        return this.joinByInvite(client, req, req.invite, user);
+      ) {
+        // One join at a time with code joins (#110): two people who block each other cannot slip in together.
+        const invite = req.invite;
+        const turn = this.codeJoins.then(() => this.joinByInvite(client, req, invite, user));
+        this.codeJoins = turn.catch(() => undefined);
+        return turn;
+      }
     }
     const blocks = MatchRoom.blocks;
     const user = req.kind === 'code' ? seatUserOf(client) : null;

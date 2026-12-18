@@ -167,6 +167,19 @@ describe('«Покликати друга» API (#99 decision 4)', () => {
     const opened = await openInvite(friend, id);
     expect(await opened.json()).toEqual({ kind: 'call_friend', matchId });
     expect((await openInvite(friend, 'Nobody0000')).status).toBe(404);
+    // An invite to a seat that is not free for a friend (taken, bankrupt) neither previews nor opens.
+    const otherSeat = await createInvite(h.db, {
+      kind: 'call_friend',
+      roomId: matchId,
+      matchId,
+      seat: 1,
+      createdBy: host,
+      expiresAt: new Date(T0.getTime() + 60_000),
+    });
+    expect(
+      (await fetch(`${base}/api/invites/${otherSeat}/preview`, { headers: fromIp })).status,
+    ).toBe(404);
+    expect((await openInvite(friend, otherSeat)).status).toBe(404);
 
     const minor = await user('Тарас', new Date('2031-01-01'));
     const minorInvite = await createInvite(h.db, {

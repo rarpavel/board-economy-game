@@ -135,9 +135,17 @@ async function preview(db: Db, room: InviteRoom | null, now: Date) {
 }
 
 /** #99: the preview of a `call_friend` link: the inviting person's nick and the table while a seat can be taken. */
-async function callFriendPreview(db: Db, room: InviteRoom | null, createdBy: string, now: Date) {
+async function callFriendPreview(
+  db: Db,
+  room: InviteRoom | null,
+  invite: { readonly createdBy: string; readonly seat: number | null },
+  now: Date,
+) {
   const t = room?.callFriendTable ?? null;
-  if (t === null) return null;
+  // The invite's own seat must still be free for a friend, not just any bot seat.
+  if (t === null || invite.seat === null || room?.canCallFriend?.(invite.seat) !== true)
+    return null;
+  const createdBy = invite.createdBy;
   const nick = await previewNick(db, createdBy, now);
   return { nick, skin: ROOM_SKIN, taken: t.taken, seats: t.seats };
 }
@@ -199,7 +207,7 @@ export async function handleInvites(
           invite === null
             ? null
             : invite.kind === 'call_friend'
-              ? await callFriendPreview(deps.db, room, invite.createdBy, now)
+              ? await callFriendPreview(deps.db, room, invite, now)
               : await preview(deps.db, room, now);
         return p === null ? send(res, 404) : send(res, 200, p);
       }
@@ -227,7 +235,8 @@ export async function handleInvites(
       const room = invite === null ? null : deps.rooms.byId(invite.roomId);
       if (invite === null || room === null) return send(res, 404);
       if (invite.kind === 'call_friend') {
-        if ((room.callFriendTable ?? null) === null) return send(res, 404);
+        if (invite.seat === null || room.canCallFriend?.(invite.seat) !== true)
+          return send(res, 404);
         return send(res, 200, { kind: 'call_friend', matchId: invite.roomId });
       }
       const w = room.waitingRoom;
