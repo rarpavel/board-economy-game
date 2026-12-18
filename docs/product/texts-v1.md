@@ -858,6 +858,25 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `invite.og.expired` | Запрошення вже не діє. Створи свою кімнату | This invite has expired. Start your own room |
 | `invite.og.skin.ua` | Україна | Ukraine |
 
+### 4.41 Профіль і «Вигляд»: ключі ✎ v1.4
+
+Екран «Профіль → Вигляд» (UX v2.1, D182; issue #116, рішення 4; issue #112, рішення 4): вкладки Рамка / Титул / Колір фішки / Кубики, прев'ю, «Обрати». Стани предмета — таблиця UX v2 §4.2. Назви предметів — розділ 8 (каталог `cosmetic.*`). Перший рядок вкладки — стандартний вигляд без нагороди. Нагорода за досягнення, якого ще нема, позначена `ui.appearance.achievement`.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.profile.title` | Профіль | Profile |
+| `ui.appearance.title` | Вигляд | Appearance |
+| `ui.appearance.tab.frame` | Рамка | Frame |
+| `ui.appearance.tab.title` | Титул | Title |
+| `ui.appearance.tab.pawnColor` | Колір фішки | Pawn colour |
+| `ui.appearance.tab.diceMaterial` | Кубики | Dice |
+| `ui.appearance.default` | Стандартний | Standard |
+| `ui.appearance.choose` | Обрати | Choose |
+| `ui.appearance.chosen` | Обрано | Chosen |
+| `ui.appearance.level` | Рівень {n} | Level {n} |
+| `ui.appearance.levelA11y` | Відкриється на рівні {n} | Unlocks at level {n} |
+| `ui.appearance.achievement` | За досягнення | Achievement reward |
+
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 
 Чернетка 🔵 за дорученням Pasha (17.12): банер — #128 рішення 3; екран збою — #128 рішення 1 (рядок «Збої клієнта» рахує перехоплені збої, тож гравцеві потрібен вихід замість порожньої сторінки), тексти чекають підтвердження Pasha разом з іншими 🔵. Банер показується лише нижче мінімальної версії збірки (Chrome/Edge 111, Firefox 114, Safari і iOS 16.4, Samsung Internet 22, Android 10), закривається і ніколи не заважає грі. Екран збою з'являється, коли інтерфейс впав; партія живе на сервері, тож перезавантаження повертає в неї.

@@ -20,6 +20,7 @@ import { normaliseCode } from '../net/connection.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Badge, Button, ContextButton } from '../ui/index.ts';
 import { Settings } from './Settings.tsx';
+import { Profile } from './Profile.tsx';
 import { deviceStorage } from '../app/storage.ts';
 import { Fork, forkPending } from '../onboarding/Fork.tsx';
 import {
@@ -78,6 +79,7 @@ export function Home({ notice, busy, onCreate, onJoin, onSolo, onFirstGame }: Ho
   const [code, setCode] = useState('');
   const valid = normaliseCode(code);
   const [settings, setSettings] = useState(false);
+  const [profile, setProfile] = useState(false);
   const [fork, setFork] = useState(() => onFirstGame !== undefined && forkPending(deviceStorage()));
 
   const submit = (e: FormEvent): void => {
@@ -88,10 +90,14 @@ export function Home({ notice, busy, onCreate, onJoin, onSolo, onFirstGame }: Ho
   };
 
   if (settings) return <Settings onBack={() => setSettings(false)} />;
+  if (profile) return <Profile onBack={() => setProfile(false)} />;
 
   return (
     <main className="screen home">
       <header className="hub-head">
+        <Button variant="text" data-testid="open-profile" onClick={() => setProfile(true)}>
+          {t('ui.profile.title')}
+        </Button>
         <p className="wordmark" aria-hidden="true">
           {BRAND}
         </p>
