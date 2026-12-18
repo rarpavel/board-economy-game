@@ -99,6 +99,13 @@
       "when": 1797552914118,
       "tag": "0013_first_game",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797559337882,
+      "tag": "0014_appearance",
+      "breakpoints": true
     }
   ]
 }
