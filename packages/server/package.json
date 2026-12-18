@@ -38,11 +38,13 @@
     "better-auth": "1.7.30",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1",
+    "web-push": "3.6.7",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@colyseus/sdk": "0.18.10",
     "@types/pg": "8.23.1",
+    "@types/web-push": "3.6.4",
     "drizzle-kit": "0.31.11",
     "fast-check": "5.0.1"
   }

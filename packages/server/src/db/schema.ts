@@ -555,3 +555,55 @@ export const userWeeklyGoals = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.weekKey, t.slot] })],
 );
+
+/**
+ * #120 decision 2: a browser's Web Push subscription (the endpoint is the push service's URL for that browser). A
+ * 404/410 from the push service or 5 failures in a row delete the row.
+ */
+export const pushSubscriptions = pgTable(
+  'push_subscriptions',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    endpoint: text('endpoint').notNull(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    userAgent: text('user_agent'),
+    createdAt: at('created_at').notNull().defaultNow(),
+    lastOkAt: at('last_ok_at'),
+    failures: smallint('failures').notNull().default(0),
+  },
+  (t) => [
+    uniqueIndex('push_subscriptions_endpoint').on(t.endpoint),
+    index('push_subscriptions_user').on(t.userId),
+  ],
+);
+
+/** #120 decision 8: the switches of Settings → Сповіщення; no row = all on (they matter only with a subscription). */
+export const pushPrefs = pgTable('push_prefs', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  friends: boolean('friends').notNull().default(true),
+  weekly: boolean('weekly').notNull().default(true),
+  yourTurn: boolean('your_turn').notNull().default(true),
+});
+
+export const PUSH_KINDS = ['friendInvite', 'rematch', 'weekly'] as const;
+export type PushKind = (typeof PUSH_KINDS)[number];
+
+/** #120 decision 5: pushes sent, for the one-a-day limit (D77); kept 30 days (retention `oldPushLog`). */
+export const pushLog = pgTable(
+  'push_log',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: PUSH_KINDS }).notNull(),
+    sentAt: at('sent_at').notNull().defaultNow(),
+  },
+  (t) => [index('push_log_user_sent').on(t.userId, t.sentAt)],
+);

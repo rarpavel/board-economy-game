@@ -44,3 +44,11 @@ pnpm --filter @rollisle/client test && pnpm --filter @rollisle/client e2e
 
 ## Depends on
 #110.
+
+## Implementation notes (server part 1)
+- Dependency: `web-push` 3.6.7 (pinned; the 4.0 major came out in November 2026 and has no matching `@types` yet) and `@types/web-push` 3.6.4. Its licence is MPL-2.0, not MIT as decision 1 said. The library is used unmodified on the server only, so the MPL's file-level copyleft asks nothing of our code; noted for the lawyer's licence list (#123).
+- Payload carries no text: `{ kind, nick, url }` (changes decision 5, прийнято за дорученням Pasha: `users.locale` of #118 does not exist yet, and texts stay in one place, the client's texts-v1). The service worker words it in the app's language on that device. Urgent pushes live 1 h at the push service, the weekly summary 24 h. texts-v1 has `invite.og.title` for a friend's invite only; the rematch and weekly-summary notification texts are not written yet (client part).
+- Only endpoints of the browsers' push services are accepted (FCM, Mozilla, Windows, Apple; https, no port), so the server never posts to an arbitrary URL.
+- The day's push is claimed in a transaction that locks the user's `push_prefs` row before sending; a send that no browser accepts gives the day back.
+- Without `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (secrets on the server, generated once with `npx web-push generate-vapid-keys`) the push routes answer 404.
+- Part 2 sends the three kinds: a friend's room invite (#110), a friend's rematch offer (#93) and the Monday summary (#115, with its wait until 09:00).

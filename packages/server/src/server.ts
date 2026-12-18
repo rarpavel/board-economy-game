@@ -41,6 +41,7 @@ import { catalogueOf, SHOP_ITEMS } from './shop/catalogue.ts';
 import type { PgAnalytics } from './analytics/analytics.ts';
 import { COUNTERS_PATH, CONSENT_PATH, EVENTS_PATH, handleAnalytics } from './analytics/http.ts';
 import { handleInvites, INVITES_PATH, ROOM_PREVIEW_PATH } from './invites/http.ts';
+import { handlePush, PUSH_PATH } from './push/http.ts';
 import {
   handleLinkEmail,
   handleLinkEmailVerify,
@@ -76,6 +77,8 @@ export interface GameServerOptions {
   readonly shopEnabled?: boolean;
   /** #100: product events of consenting users (needs `db` and ANALYTICS_PID_KEY); null = events are dropped. */
   readonly analytics?: PgAnalytics | null;
+  /** #120: the VAPID public key; null = web push is off (its routes answer 404). */
+  readonly pushPublicKey?: string | null;
 }
 
 export function createGameServer(options: GameServerOptions = {}): Server {
@@ -109,6 +112,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
             options.emailLogin ?? false,
             options.shopEnabled ?? false,
             options.analytics ?? null,
+            options.pushPublicKey ?? null,
           ),
         }),
   });
@@ -125,6 +129,7 @@ function mountAuth(
   emailLogin: boolean,
   shopEnabled: boolean,
   analytics: PgAnalytics | null,
+  pushPublicKey: string | null,
 ) {
   const handler = toNodeHandler(auth);
   const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
@@ -211,6 +216,10 @@ function mountAuth(
         );
       };
       app.all(INVITES_PATH, invites);
+      // #120: web push subscriptions and the switches of Settings → Сповіщення.
+      app.all(PUSH_PATH, (req, res) => {
+        void handlePush({ auth, db, limits, publicKey: pushPublicKey }, req, res);
+      });
       app.all(ROOM_PREVIEW_PATH, invites);
     }
     // #119: config flag, entitlements, «Хочу цей скін», skin trials, showcase offer, purchases (no provider yet).
