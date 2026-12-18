@@ -30,7 +30,7 @@ import {
 } from '../db/schema.ts';
 import { achievementSteps } from './achievements.ts';
 import { applyAchievementSteps } from './achievements-store.ts';
-import { extractFacts, type MatchFacts } from './facts.ts';
+import { extractFacts } from './facts.ts';
 import { applyGoals } from './goals-store.ts';
 import { leaguePoints } from './league.ts';
 import { grantLevelRewards } from '../shop/rewards.ts';
@@ -96,16 +96,18 @@ async function botsOnlyBefore(tx: Tx, userId: string, matchId: string, at: Date)
   return r.rows[0]?.n ?? 0;
 }
 
-/** Runs one job inside `tx`. Returns the level-ups it caused (already written) and the human seats' ends. */
 /**
- * Seats whose friend joined by their invite and reached the results (S03, W14): «Покликати друга» (the invite names
- * the seat) and a friend invite into the waiting room (`to_user`). A plain link or code does not record who used it.
+ * Seats whose friend joined by their invite and played the match through (S03, W14): «Покликати друга» (the invite
+ * names the seat) and a friend invite into the waiting room (`to_user`). `played` = the friend's seat counted for
+ * progress (a person sat there, made ≥ 50% of its own turns and did not leave: a leaver's seat is played by a
+ * substitute). A plain link or code join does not record whose invite it was. A dismissed friend invite is also
+ * `used`; a friend who dismissed it and joined the room anyway still counts for the inviter.
  */
 async function invitersOf(
   tx: Tx,
   matchId: string,
   seats: readonly { readonly seat: number; readonly userId: string | null }[],
-  facts: MatchFacts,
+  played: (seat: number) => boolean,
 ): Promise<number[]> {
   const used = await tx
     .select({ by: invites.createdBy, kind: invites.kind, seat: invites.seat, to: invites.toUser })
@@ -114,14 +116,14 @@ async function invitersOf(
       and(or(eq(invites.matchId, matchId), eq(invites.roomId, matchId)), isNotNull(invites.usedAt)),
     );
   const reached = (seat: number | undefined): boolean =>
-    seat !== undefined && (facts.seats[seat]?.exit ?? 'leave') !== 'leave';
+    seat !== undefined && seats.some((s) => s.seat === seat && s.userId !== null) && played(seat);
   const out = new Set<number>();
   for (const u of used) {
     const inviter = seats.find((s) => s.userId === u.by)?.seat;
     const friend =
       u.kind === 'call_friend'
         ? (u.seat ?? undefined)
-        : u.to === null
+        : u.kind !== 'friend' || u.to === null
           ? undefined
           : seats.find((s) => s.userId === u.to)?.seat;
     if (inviter !== undefined && friend !== inviter && reached(friend)) out.add(inviter);
@@ -129,6 +131,7 @@ async function invitersOf(
   return [...out].sort((a, b) => a - b);
 }
 
+/** Runs one job inside `tx`. Returns the level-ups it caused (already written) and the human seats' ends. */
 async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise<JobResult> {
   const [m] = await tx.select().from(matches).where(eq(matches.id, matchId));
   if (m?.status !== 'finished' || m.finishedAt === null) throw new Error('match is not finished');
@@ -221,7 +224,12 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
   const room = {
     hostSeat: typeof settings.hostSeat === 'number' ? settings.hostSeat : null,
     rematch: settings.rematch === true,
-    inviters: await invitersOf(tx, matchId, seats, facts),
+    inviters: await invitersOf(
+      tx,
+      matchId,
+      seats,
+      (seat) => xp.find((x) => x.seat === seat)?.countedProgress === true,
+    ),
   };
 
   const ups: LevelUp[] = [];

@@ -54,4 +54,4 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/rollisle_test pnpm --fi
 
 ## Implementation notes (part 2: room context)
 - The room stores `hostSeat` (the host's seat at the start) and `rematch: true` (a rematch room) in the match's start settings; the meta job reads them from `matches.settings` (S06, S02). The restore ignores both.
-- Inviters (S03) come from used invites of the match: «Покликати друга» names the seat, a friend invite into the waiting room names the friend (`to_user`). The friend must not have left the match. A plain link or code join does not record whose invite it was, so it does not count yet.
+- Inviters (S03) come from used invites of the match: «Покликати друга» names the seat, a friend invite into the waiting room names the friend (`to_user`). The friend's seat must have counted for progress (a person sat there, made ≥ 50% of its own turns and did not leave; leaves are not stored, a leaver's seat goes to a substitute). A plain link or code join does not record whose invite it was, so it does not count yet; a dismissed friend invite is also `used`, so a friend who dismissed it and joined anyway still counts.

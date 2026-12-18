@@ -44,8 +44,14 @@ const count = async (userId: string, achId: string) =>
   )[0]?.count ?? 0;
 
 /** A finished 4-seat match of `u0`, `u1` and 2 bots with the room's start settings. */
-async function finished(u0: string, u1: string, settings: object): Promise<string> {
-  const m = playOut(31);
+async function finished(
+  u0: string,
+  u1: string | null,
+  settings: object,
+  idleSeat?: number,
+  u2: string | null = null,
+): Promise<string> {
+  const m = playOut(31, 4, 400, idleSeat);
   const id = randomUUID();
   await createMatch(h.db, {
     id,
@@ -63,8 +69,8 @@ async function finished(u0: string, u1: string, settings: object): Promise<strin
     id,
     [
       { seat: 0, userId: u0, tokenHash: null, botLevel: null },
-      { seat: 1, userId: u1, tokenHash: null, botLevel: null },
-      { seat: 2, userId: null, tokenHash: null, botLevel: 'easy' },
+      { seat: 1, userId: u1, tokenHash: null, botLevel: u1 === null ? 'easy' : null },
+      { seat: 2, userId: u2, tokenHash: null, botLevel: u2 === null ? 'easy' : null },
       { seat: 3, userId: null, tokenHash: null, botLevel: 'easy' },
     ],
     new Date(),
@@ -80,7 +86,7 @@ async function finished(u0: string, u1: string, settings: object): Promise<strin
 async function invite(
   matchId: string,
   by: string,
-  kind: 'link' | 'call_friend',
+  kind: 'friend' | 'call_friend',
   to: { seat?: number; user?: string },
   used: boolean,
 ): Promise<void> {
@@ -95,6 +101,10 @@ async function invite(
     expiresAt: new Date(Date.now() + 60_000),
     usedAt: used ? new Date() : null,
   });
+}
+
+async function finishedWithBot(u0: string, settings: object): Promise<string> {
+  return finished(u0, null, settings);
 }
 
 describe('room context of the meta job', () => {
@@ -114,11 +124,45 @@ describe('room context of the meta job', () => {
     const a = await user();
     const b = await user();
     const id = await finished(a, b, {});
-    await invite(id, b, 'link', { user: a }, true);
-    await invite(id, a, 'link', { user: b }, false);
+    await invite(id, b, 'friend', { user: a }, true);
+    await invite(id, a, 'friend', { user: b }, false);
     await finishMatch(h.db, id, MACHINE, 'finished', new Date());
     expect(await runNextMetaJob(h.db)).toBe(id);
     expect([await count(a, 'S03'), await count(b, 'S03')]).toEqual([0, 1]);
     expect([await count(a, 'S02'), await count(a, 'S06')]).toEqual([0, 0]);
+  });
+
+  it('with people at the table, a friend who did not play through or a seat left to a bot counts nothing', async () => {
+    const a = await user();
+    const b = await user();
+    const idle = await user();
+    // Seats 0 and 1 play (people); seat 2 is the invited friend who let every turn time out.
+    const id = await finished(a, b, {}, 2, idle);
+    await invite(id, a, 'call_friend', { seat: 2 }, true);
+    await invite(id, b, 'call_friend', { seat: 3 }, true); // seat 3 stayed a bot
+    await finishMatch(h.db, id, MACHINE, 'finished', new Date());
+    expect(await runNextMetaJob(h.db)).toBe(id);
+    expect([await count(a, 'S01'), await count(a, 'S03'), await count(b, 'S03')]).toEqual([
+      0, 0, 0,
+    ]);
+    expect(await count(a, 'S04')).toBe(0);
+    // The control: the same table where the friend plays counts S03 for the inviter.
+    const c = await user();
+    const d = await user();
+    const e = await user();
+    const ok = await finished(c, d, {}, undefined, e);
+    await invite(ok, c, 'call_friend', { seat: 2 }, true);
+    await finishMatch(h.db, ok, MACHINE, 'finished', new Date());
+    expect(await runNextMetaJob(h.db)).toBe(ok);
+    expect(await count(c, 'S03')).toBe(1);
+  });
+
+  it('a used «Покликати друга» invite whose seat stayed a bot counts nothing', async () => {
+    const a = await user();
+    const id = await finishedWithBot(a, {});
+    await invite(id, a, 'call_friend', { seat: 1 }, true);
+    await finishMatch(h.db, id, MACHINE, 'finished', new Date());
+    expect(await runNextMetaJob(h.db)).toBe(id);
+    expect(await count(a, 'S03')).toBe(0);
   });
 });
