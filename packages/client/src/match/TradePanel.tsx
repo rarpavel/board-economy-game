@@ -9,7 +9,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { ClientIntent } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
-import { formatAmount, type Locale } from '../i18n/i18n.ts';
+import { formatAmount, type Locale, type Translate } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { RoomSession } from '../net/session.ts';
 import { bpPercent } from './roleText.ts';
@@ -204,9 +204,15 @@ function holdingLabel(config: Config, locale: Locale, name: CellNamer, cell: num
   return `${name(cell)} · ${formatAmount(locale, nominalOf(config, cell) ?? 0)}`;
 }
 
+/** The pass card as a trade item: its skin name and the value it counts for (D34: the fine). */
+function passLabel(t: Translate, config: Config, locale: Locale): string {
+  return `${t('term.pass')} · ${formatAmount(locale, config.jailFine)}`;
+}
+
 function BundleText({ b, config, name }: { b: Bundle; config: Config; name: CellNamer }) {
-  const { locale } = useI18n();
+  const { t, locale } = useI18n();
   const parts = [...b.cells.map((c) => holdingLabel(config, locale, name, c))];
+  if (b.jailPass === 1) parts.push(passLabel(t, config, locale));
   if (b.cash > 0) parts.push(formatAmount(locale, b.cash));
   return <span>{parts.join(' + ')}</span>;
 }
@@ -360,6 +366,7 @@ function DraftCard({
     Math.floor((10000 * 100) / config.trade.minReceiveBp) / 100,
   );
   const cash = (s: Seat): number => state.seats.find((x) => x.seat === s)?.cash ?? 0;
+  const passes = (s: Seat): number => state.seats.find((x) => x.seat === s)?.jailPasses ?? 0;
   const side = (key: 'give' | 'get', owner: Seat, other: Seat) => {
     const b = draft[key];
     const cells = tradableCells(state, config, owner, other);
@@ -389,6 +396,17 @@ function DraftCard({
               </button>
             );
           })}
+          {(b.jailPass === 1 || (passes(owner) === 1 && passes(other) === 0)) && (
+            // D34: the pass card of the hold is an item of a trade, at the fine's value.
+            <button
+              type="button"
+              aria-pressed={b.jailPass === 1}
+              data-testid={`${id}-pass`}
+              onClick={() => set({ ...b, jailPass: b.jailPass === 1 ? 0 : 1 })}
+            >
+              {passLabel(t, config, locale)}
+            </button>
+          )}
         </div>
         {b.cells.length >= 1 && cells.length > 1 && (
           <span id={`${id}-one`} className="hint">

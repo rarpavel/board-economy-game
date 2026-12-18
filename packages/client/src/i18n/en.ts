@@ -613,6 +613,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.build.basket': '{n, plural, one {# level} other {# levels}} · {amount}',
   'ui.build.left': 'Left: {amount}',
   'ui.build.role': '{role.name}: −{amount}',
+  'ui.role.gain': '{role.name}: +{amount}',
   'ui.build.confirm': 'Build',
   'ui.build.changed': 'The basket changed, check it',
   'ui.build.cooldown': 'Next level in {n, plural, one {# turn} other {# turns}}',

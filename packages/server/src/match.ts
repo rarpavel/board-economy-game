@@ -61,6 +61,9 @@ export function drawSpare(rng: Rng, config: RulesetConfig): Spare {
   };
 }
 
+/** Р6-К7: roles that work on their own, without decisions. */
+export const SIMPLE_ROLES: readonly RoleId[] = ['builder', 'logist', 'traveler'];
+
 export class Match {
   private current: MatchState;
   private readonly entries: JournalEntry[] = [];
@@ -81,15 +84,38 @@ export class Match {
   /**
    * SYS_START with the deal, then the role offers (D44): two different random roles per seat. `builderFor` (#95
    * decision 2, «Перша гра»): that seat is offered the Builder and a random other role, the other seats never the
-   * Builder; the room then picks it for that seat. Without it, the draws are exactly as before.
+   * Builder; the room then picks it for that seat. `newcomers` (Р6-К7): each of them gets one simple role among its
+   * two, a different one each; with 4–5 newcomers those left without one get the usual draw. Without either, the
+   * draws are exactly as before.
    */
-  static start(start: StartPayload, rng: Rng, builderFor: SeatId | null = null): Match {
+  static start(
+    start: StartPayload,
+    rng: Rng,
+    builderFor: SeatId | null = null,
+    newcomers: readonly SeatId[] = [],
+  ): Match {
     const m = new Match(rng, start);
     const roles = Object.keys(start.config.roles) as RoleId[];
     const others = roles.filter((r) => r !== 'builder');
+    const simple = new Map<SeatId, RoleId>();
+    if (builderFor === null && newcomers.length > 0) {
+      const deal = shuffle(rng, SIMPLE_ROLES);
+      shuffle(rng, newcomers).forEach((seat, i) => {
+        const role = deal[i];
+        if (role !== undefined) simple.set(seat, role);
+      });
+    }
     const offers: Partial<Record<SeatId, readonly [RoleId, RoleId]>> = {};
     for (const s of m.current.seats) {
-      if (builderFor === null) {
+      const own = simple.get(s.seat);
+      if (own !== undefined) {
+        const second = shuffle(
+          rng,
+          // «Одна з них проста»: the card beside it is never a simple one.
+          roles.filter((r) => !SIMPLE_ROLES.includes(r)),
+        )[0] as RoleId;
+        offers[s.seat] = [own, second];
+      } else if (builderFor === null) {
         const [a, b] = shuffle(rng, roles);
         offers[s.seat] = [a as RoleId, b as RoleId];
       } else if (s.seat === builderFor) {

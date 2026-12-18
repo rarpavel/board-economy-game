@@ -26,6 +26,7 @@ import { ActionBar } from '../match/ActionBar.tsx';
 import { AuctionCard } from '../match/AuctionCard.tsx';
 import { CardPanel, type DrawnCard } from '../match/CardPanel.tsx';
 import { ClockBar } from '../match/ClockBar.tsx';
+import { roleGain } from '../match/roleGain.ts';
 import { Results } from '../match/Results.tsx';
 import { ContextButton, DecisionCard } from '../ui/index.ts';
 import { ManagePanel } from '../match/ManagePanel.tsx';
@@ -374,6 +375,17 @@ export function MatchScreen({
     const play = ({ event: e, durationMs }: PlayedEvent): void => {
       const three = threeDoublesText(text.current.t, previous.current, e, seatRef.current);
       if (three !== null) setToast(three);
+      // D9: a toast each time the viewer's own role earns it something.
+      const earned = latest.current === null ? null : roleGain(e, latest.current, config);
+      if (earned !== null && earned.seat === seatRef.current) {
+        const { t: tr, locale: loc } = text.current;
+        setToast(
+          tr('ui.role.gain', {
+            'role.name': tr(`role.${earned.role}.name`),
+            amount: formatAmount(loc, earned.amount),
+          }),
+        );
+      }
       previous.current = e;
       // D162: the last round may run one more full round; the banner says so once that round starts.
       if (e.type === 'ROUND_STARTED') playedRound.current = e.payload.round;
