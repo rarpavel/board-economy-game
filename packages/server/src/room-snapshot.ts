@@ -53,6 +53,8 @@ export const RoomSnapshot = z.object({
     .array(z.tuple([z.int().min(0).max(4), z.array(z.int()).max(2)]))
     .max(5)
     .default([]),
+  /** #106 D209: seats with personal ×2 timers asked for during the match. */
+  slow: z.array(z.int().min(0).max(4)).max(5).default([]),
 });
 export type RoomSnapshot = z.infer<typeof RoomSnapshot>;
 
@@ -76,5 +78,6 @@ export function roomSnapshot(
     pauseMsTotal: solo?.pauseMsTotal ?? 0,
     pauseStartedAt: solo?.pauseStartedAt ?? null,
     friendTurns: (timers.friendTurns ?? []).map(([seat, ids]) => [seat, [...ids]]),
+    slow: [...(timers.slow ?? [])],
   };
 }

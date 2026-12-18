@@ -33,6 +33,8 @@ export interface PlanLayerProps {
   readonly skin: SkinManifest | null;
   /** Everything the live regions said, newest first; `id` counts up, so a line keeps its node. */
   readonly journal: readonly JournalLine[];
+  /** D209 (issue 106 decision 6): focus came into «План»; the match asks the room for personal ×2 timers. */
+  readonly onOpen?: () => void;
 }
 
 function Landmark({ title, children }: { title: string; children: ReactNode }) {
@@ -45,7 +47,16 @@ function Landmark({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function PlanLayer({ state, config, you, timers, zapas, skin, journal }: PlanLayerProps) {
+export function PlanLayer({
+  state,
+  config,
+  you,
+  timers,
+  zapas,
+  skin,
+  journal,
+  onOpen,
+}: PlanLayerProps) {
   const { t, locale } = useI18n();
   const text = { t, locale, skin };
   const cells = fieldLabels(state, config, you, text);
@@ -82,7 +93,7 @@ export function PlanLayer({ state, config, you, timers, zapas, skin, journal }: 
   };
 
   return (
-    <div className="plan" data-testid="plan">
+    <div className="plan" data-testid="plan" onFocus={onOpen}>
       <Landmark title={t('ui.plan.state')}>
         <ul>
           {timers !== null && (

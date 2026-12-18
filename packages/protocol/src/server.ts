@@ -162,6 +162,8 @@ export const ServerMessage = z.discriminatedUnion('type', [
           seat: SeatId,
           control: z.enum(SEAT_CONTROLS),
           connected: z.boolean(),
+          /** D209: the seat plays with personal ×2 timers (screen reader or «План»); absent = no. */
+          slow: z.literal(true).optional(),
         }),
       )
       .max(MAX_ROOM_SEATS),

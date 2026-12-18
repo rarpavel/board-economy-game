@@ -1434,6 +1434,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       if (this.match === null || this.seatPresence === null || seat === null)
         return reject('WRONG_PHASE');
       const cmd = parsed.data;
+      if (cmd.type === 'a11yTempo') {
+        // D209, D224 (spec 106 decision 6): personal ×2 from the next step, sticky, shown to everyone.
+        if (this.timers === null || this.match.state.status === 'finished') return;
+        if (this.writer?.paused === true || this.shuttingDown) return reject('STORAGE_PAUSED');
+        if (!this.timers.markSlow(seat)) return;
+        this.broadcastPresence();
+        for (const c of this.clients) if (this.viewerOf(c) !== null) this.sendTimers(c);
+        return;
+      }
       if (cmd.type !== 'imBack') {
         // #68: a room with other people ignores the tab state and «Продовжити» (D157, #67 apply there). Pure
         // state, so it is kept during a storage pause too: the match must not run on with the tab hidden after it.
@@ -1500,6 +1509,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         seat: x.seat,
         control: p.control(x.seat),
         connected: p.connected(x.seat),
+        ...(this.timers?.personalSlow(x.seat) === true ? { slow: true as const } : {}),
       })),
     };
   }

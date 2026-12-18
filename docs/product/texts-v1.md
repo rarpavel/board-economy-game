@@ -1135,6 +1135,10 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.settings.shortcuts` | Клавіші B («Будувати») і T («Обмін») | Keys B (Build) and T (Trade) |
+| `ui.settings.screenReader` | Я користуюсь скрінрідером | I use a screen reader |
+| `ui.a11y.slow` | Таймери ×2 | Timers ×2 |
+
+`ui.settings.screenReader` — перемикач у Налаштуваннях (issue #106, рішення 6 і 7): гравець отримує особисті таймери ×2 (D209, D224). `ui.a11y.slow` — значок біля такого гравця, видно всім. Чернетка, прийнято за дорученням Pasha (18.12).
 
 ### 4.54 Запросити друга і вхідні: ключі ✎ v1.4
 

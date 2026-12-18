@@ -209,6 +209,8 @@ export const uk = {
   'ui.plan.out': 'вибув',
   'ui.plan.you': 'ти',
   'ui.settings.shortcuts': 'Клавіші B («Будувати») і T («Обмін»)',
+  'ui.settings.screenReader': 'Я користуюсь скрінрідером',
+  'ui.a11y.slow': 'Таймери ×2',
   'ui.friends.invite': 'Запросити',
   'ui.friends.invited': 'Запрошення надіслано',
   'ui.friends.err.inMatch': 'Друг зараз у партії',
