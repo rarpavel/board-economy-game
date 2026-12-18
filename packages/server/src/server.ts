@@ -8,7 +8,12 @@ import { AUTH_BASE_PATH, type GameAuth } from './auth/auth.ts';
 import { guardHttpServer, guardMatchmaking } from './http-guard.ts';
 import { MatchRoom } from './match-room.ts';
 import type { IpPolicy, RateLimitStore } from './rate-limit.ts';
-import { handleBotLevel, PROFILE_BOT_LEVEL_PATH } from './profile.ts';
+import {
+  handleBotLevel,
+  handleLocale,
+  PROFILE_BOT_LEVEL_PATH,
+  PROFILE_LOCALE_PATH,
+} from './profile.ts';
 import { handleNick, PROFILE_NICK_PATH } from './auth/nick-edit.ts';
 import {
   ACCOUNT_DELETE_CANCEL_PATH,
@@ -164,6 +169,10 @@ function mountAuth(
     // #97: the bot level of the player's solo matches (Settings), same bearer session.
     app.all(new RegExp(`^${PROFILE_BOT_LEVEL_PATH}$`), (req, res) => {
       void handleBotLevel(auth, req, res);
+    });
+    // #118: the account's app language for server texts.
+    app.all(new RegExp(`^${PROFILE_LOCALE_PATH}$`), (req, res) => {
+      void handleLocale(auth, req, res);
     });
     // #94: onboarding nick and moving a session out of an in-app browser.
     app.all(new RegExp(`^${PROFILE_NICK_PATH}$`), (req, res) => {

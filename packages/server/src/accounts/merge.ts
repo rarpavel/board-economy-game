@@ -268,6 +268,7 @@ export const MERGE_STEPS: readonly MergeStep[] = [
           firstGameAt: users.firstGameAt,
           showOnline: users.showOnline,
           showcaseOfferAt: users.showcaseOfferAt,
+          locale: users.locale,
         })
         .from(users)
         .where(eq(users.id, from));
@@ -288,6 +289,8 @@ export const MERGE_STEPS: readonly MergeStep[] = [
               ? sql`${users.showcaseOfferAt}`
               : sql`greatest(${users.showcaseOfferAt}, ${guest.showcaseOfferAt}::timestamptz)`,
           guestMerges: sql`${users.guestMerges} + 1`,
+          // #118: the account keeps its language; one it never set comes from the guest.
+          locale: sql`coalesce(${users.locale}, ${guest.locale})`,
           firstGameAt:
             guest.firstGameAt === null
               ? sql`${users.firstGameAt}`

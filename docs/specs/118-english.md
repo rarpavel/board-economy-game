@@ -44,3 +44,9 @@ pnpm --filter @rollisle/client test && pnpm --filter @rollisle/client e2e
 
 ## Depends on
 #93; texts-v1 EN columns. Server-side parts follow #99, #109, #120 as they land.
+
+## Implementation notes (server, прийнято за дорученням Pasha)
+- `users.locale` (migration 0024): `'uk' | 'en' | null`; null = the client never set it, server texts use Ukrainian (D129 default for this audience). Better Auth field, server-written only.
+- `GET /api/profile/locale` → `{ locale }`; `PUT { locale: 'uk' | 'en' }` sets it. The client calls PUT at sign-in and on Settings → Мова.
+- Guest merge: the account keeps its language; an unset one takes the guest's.
+- Push payloads stay text-free (`{ kind, nick, url }`, #120): the service worker renders the text in the app language on the device. Email texts arrive with the real sender (#209); `localeOf(user)` in `profile.ts` is the reader for both.
