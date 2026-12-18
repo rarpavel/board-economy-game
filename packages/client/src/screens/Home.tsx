@@ -23,6 +23,7 @@ import { Settings } from './Settings.tsx';
 import { Profile } from './Profile.tsx';
 import { Friends } from './Friends.tsx';
 import { useWeekStart } from '../profile/useWeekStart.ts';
+import { LeagueSummary } from './LeagueSummary.tsx';
 import { deviceStorage } from '../app/storage.ts';
 import { Fork, forkPending } from '../onboarding/Fork.tsx';
 import {
@@ -117,6 +118,7 @@ export function Home({ notice, busy, onCreate, onJoin, onSolo, onFirstGame }: Ho
         </p>
       )}
       <h1>{t('ui.hub.howPlay')}</h1>
+      <LeagueSummary />
 
       {fork && onFirstGame !== undefined && (
         <Fork

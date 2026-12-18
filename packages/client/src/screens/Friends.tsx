@@ -11,6 +11,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { FriendsApi, sortFriends, type Friend, type FriendsView } from '../net/friends.ts';
 import { normaliseCode } from '../net/connection.ts';
 import { Button } from '../ui/index.ts';
+import { League } from './League.tsx';
 
 export interface FriendsProps {
   readonly onBack: () => void;
@@ -42,6 +43,7 @@ export function Friends({ onBack, code: linked = null, fetchFn = fetch }: Friend
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [tab, setTab] = useState<'friends' | 'league'>('friends');
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -122,13 +124,28 @@ export function Friends({ onBack, code: linked = null, fetchFn = fetch }: Friend
         </Button>
         <h1>{t('ui.friends.title')}</h1>
       </header>
-      {view === 'loading' && <p role="status" className="meta" />}
-      {view === null && (
+      <div className="rl-sheettabs" role="tablist" aria-label={t('ui.friends.title')}>
+        {(['friends', 'league'] as const).map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={id === tab}
+            data-testid={`tab-${id}`}
+            onClick={() => setTab(id)}
+          >
+            {t(id === 'friends' ? 'ui.league.tab.friends' : 'ui.league.tab.league')}
+          </button>
+        ))}
+      </div>
+      {tab === 'league' && <League fetchFn={fetchFn} />}
+      {tab === 'friends' && view === 'loading' && <p role="status" className="meta" />}
+      {tab === 'friends' && view === null && (
         <p role="alert" className="notice" data-testid="friends-offline">
           {t('ui.hub.noConnection')}
         </p>
       )}
-      {view !== null && view !== 'loading' && (
+      {tab === 'friends' && view !== null && view !== 'loading' && (
         <>
           {view.incoming.length > 0 && (
             <section aria-labelledby="incoming-h" data-testid="incoming">

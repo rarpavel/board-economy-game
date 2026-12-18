@@ -1098,3 +1098,12 @@ html[data-motion='none'] .reaction-bubble {
 .situation-card p {
   margin: 0;
 }
+
+/* issue 115 «Ліга»: place, nick, points; the own row stands out by weight, not only colour. */
+.league-row .place {
+  min-width: 2ch;
+}
+.league-row.me {
+  font-weight: 700;
+  background: var(--surface-2);
+}
