@@ -202,6 +202,7 @@ function mountAuth(
             rooms: {
               byId: (id) => live().find((r) => r.roomId === id) ?? null,
               byCode: (code) => live().find((r) => r.waitingRoom?.code === code) ?? null,
+              rematchGuestRoom: (matchId, userId) => MatchRoom.rematchGuestRoom(matchId, userId),
             },
             ...(analytics === null ? {} : { analytics }),
           },

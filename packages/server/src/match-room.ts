@@ -133,6 +133,23 @@ const pendingRematches = new Map<string, PendingRematch>();
 
 const RematchOptions = z.strictObject({ rematch: z.uuid() });
 
+/**
+ * #99 «Реванш разом»: where the friends invited to a rematch went (finished match id → rematch room and those
+ * guests). Kept a few minutes past the results room, so a guest polling after it closed still finds the room.
+ */
+const rematchGuestRooms = new Map<
+  string,
+  { readonly roomId: string; readonly guests: ReadonlySet<string>; readonly at: number }
+>();
+const REMATCH_GUEST_KEEP_MS = 5 * 60_000;
+
+/** A friend who accepted a «Реванш разом» invite: what the rematch room seats them with. */
+export interface RematchGuest {
+  readonly userId: string;
+  readonly finishedMatches: number | null;
+  readonly botLevel: BotLevel | null;
+}
+
 /** C14, D243: XP and league count only from max(25% of the limit, 10 min) of the match clock (D175). */
 export function xpThresholdMs(limitMin: number): number {
   return Math.max(Math.floor((limitMin * 60_000) / 4), 10 * 60_000);
@@ -406,6 +423,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private isRematch = false;
   /** #100: «Покликати друга» seats whose friend has not rolled yet, with the user and the invite they came by. */
   private readonly friendFirstRolls = new Map<SeatId, { userId: string; inviteId: string }>();
+  /** #99 «Реванш разом»: friends who accepted a rematch invite, by user, in accept order. */
+  private readonly rematchGuests = new Map<string, RematchGuest>();
+  /** #99 «Реванш разом»: the rematch room is being created (its guests still wait for it). */
+  private rematchCreating = false;
   private expiry: Delayed | null = null;
   private match: Match | null = null;
 
@@ -415,7 +436,16 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
    */
   holdsSeat(userId: string): boolean {
     const lobby = this.lobby as Lobby | undefined;
+    // #99 «Реванш разом»: an accepted friend gets a seat in the rematch until the vote is decided.
+    if (this.rematchGuests.has(userId) && this.rematch?.done !== true && !this.shuttingDown)
+      return true;
     return this.phase !== 'finished' && lobby !== undefined && lobby.slotOfUser(userId) !== null;
+  }
+
+  /** #99 «Реванш разом»: a person of this match (results screen included), who may invite a friend to the rematch. */
+  isMatchPerson(userId: string): boolean {
+    const lobby = this.lobby as Lobby | undefined;
+    return lobby?.started === true && lobby.slotOfUser(userId) !== null;
   }
 
   /**
@@ -476,6 +506,85 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       taken: table.participants.filter((p) => p.kind === 'human').length,
       seats: table.participants.length,
     };
+  }
+
+  /**
+   * #99 «Реванш разом» (D19): may a friend be invited to this match's rematch now? After round 3 of a running match
+   * (before it a bot seat is «Покликати друга») or on the results screen before the vote is decided; not in «Перша
+   * гра»; while a seat of the table played by a bot is left for one more guest.
+   */
+  canInviteToRematch(): boolean {
+    const match = this.match;
+    const table = this.lobby?.startedTable ?? null;
+    if (match === null || table === null || this.preset || this.shuttingDown) return false;
+    const st = match.state;
+    if (st.status === 'finished') {
+      if (this.rematch === null || this.rematch.done) return false;
+    } else if (st.status !== 'playing' && st.status !== 'rolePick') return false;
+    else if (st.round <= CALL_FRIEND_LAST_ROUND) return false;
+    const bots = table.participants.filter((p) => p.kind === 'bot').length;
+    return this.rematchGuests.size < bots;
+  }
+
+  /**
+   * #99 «Реванш разом»: a friend accepts a rematch invite of this match. Refused (false) when no seat is left, the
+   * user already plays here, or a block with any person of the match or another guest either way (#110, no reason
+   * given). Accepting twice is fine. One check at a time with code and invite joins, as for blocks there.
+   */
+  acceptRematchGuest(guest: RematchGuest): Promise<boolean> {
+    const turn = this.codeJoins.then(async () => {
+      if (this.rematchGuests.has(guest.userId)) return true;
+      const open = (): boolean =>
+        this.canInviteToRematch() && this.lobby.slotOfUser(guest.userId) === null;
+      if (!open()) return false;
+      const blocks = MatchRoom.blocks;
+      if (blocks !== null) {
+        const others = [
+          ...this.lobby
+            .list()
+            .flatMap((m) => (m.userId === null || m.userId === guest.userId ? [] : [m.userId])),
+          ...this.rematchGuests.keys(),
+        ];
+        if (others.length > 0 && (await blocks.blockedAmong(guest.userId, others)).length > 0)
+          return false;
+      }
+      // Checked again after the await: the vote, the seats or the user's own seat may have moved meanwhile.
+      if (!open()) return false;
+      this.rematchGuests.set(guest.userId, guest);
+      return true;
+    });
+    this.codeJoins = turn.then(
+      () => undefined,
+      () => undefined,
+    );
+    return turn;
+  }
+
+  /** #99 «Реванш разом» preview: seats played by people (and guests already in) and all seats of the started table. */
+  get table(): { readonly taken: number; readonly seats: number } | null {
+    const table = this.lobby?.startedTable ?? null;
+    if (table === null) return null;
+    const people = table.participants.filter((p) => p.kind === 'human').length;
+    return { taken: people + this.rematchGuests.size, seats: table.participants.length };
+  }
+
+  /**
+   * #99 «Реванш разом»: what a guest of this room's rematch waits for: `waiting` until the vote is decided, then the
+   * rematch room's id, or `gone` (no rematch, not a guest, or no seat was left for them).
+   */
+  rematchGuestStatus(userId: string): 'waiting' | 'gone' | { readonly roomId: string } {
+    const went = MatchRoom.rematchGuestRoom(this.roomId, userId);
+    if (went !== null) return { roomId: went };
+    if (!this.rematchGuests.has(userId) || this.shuttingDown) return 'gone';
+    // The vote is decided before the rematch room exists: its guests wait for it.
+    return this.rematch?.done === true && !this.rematchCreating ? 'gone' : 'waiting';
+  }
+
+  /** #99 «Реванш разом»: the rematch room a guest of finished match `matchId` was seated in; null if none. */
+  static rematchGuestRoom(matchId: string, userId: string): string | null {
+    const went = rematchGuestRooms.get(matchId);
+    if (went === undefined || MatchRoom.now() - went.at > REMATCH_GUEST_KEEP_MS) return null;
+    return went.guests.has(userId) ? went.roomId : null;
   }
 
   /** #74: `rooms_active{phase}`: waiting room, match in play (or paused), or finished and waiting for its results. */
@@ -2138,6 +2247,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   /** A new room with the ready members, the same settings and bots; each ready member is told where it is. */
   private async startRematch(ready: readonly SeatId[]): Promise<void> {
+    this.rematchCreating = true;
+    try {
+      await this.createRematchRoom(ready);
+    } finally {
+      this.rematchCreating = false;
+    }
+  }
+
+  private async createRematchRoom(ready: readonly SeatId[]): Promise<void> {
     const table = this.lobby.startedTable;
     if (table === null) return;
     const slots = ready.flatMap((seat) => {
@@ -2161,21 +2279,38 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       ];
     });
     if (members.length === 0) return;
+    // #99 «Реванш разом»: invited friends take the seats left, in the order they accepted; nobody who plays here.
+    const guests = [...this.rematchGuests.values()]
+      .filter((g) => !members.some((m) => m.userId === g.userId))
+      .slice(0, Math.max(0, this.lobby.seats - members.length));
     const key = randomUUID();
     pendingRematches.set(key, {
       seats: this.lobby.seats,
       settings: this.startSettings,
-      members: members.map(({ userId, finishedMatches, botLevel }) => ({
-        userId,
-        finishedMatches,
-        botLevel,
-      })),
+      members: [
+        ...members.map(({ userId, finishedMatches, botLevel }) => ({
+          userId,
+          finishedMatches,
+          botLevel,
+        })),
+        ...guests,
+      ],
     });
     let roomId: string;
     try {
       roomId = (await matchMaker.createRoom('match', { rematch: key })).roomId;
     } finally {
       pendingRematches.delete(key);
+    }
+    if (guests.length > 0) {
+      const now = MatchRoom.now();
+      for (const [id, went] of rematchGuestRooms)
+        if (now - went.at > REMATCH_GUEST_KEEP_MS) rematchGuestRooms.delete(id);
+      rematchGuestRooms.set(this.roomId, {
+        roomId,
+        guests: new Set(guests.map((g) => g.userId)),
+        at: now,
+      });
     }
     const going = new Set(members.map((m) => m.slot));
     for (const c of this.clients) {

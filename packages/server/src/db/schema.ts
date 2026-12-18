@@ -427,7 +427,7 @@ export const skinTrialTokens = pgTable(
   (t) => [index('skin_trial_tokens_user').on(t.userId)],
 );
 
-export const INVITE_KINDS = ['link', 'code', 'call_friend'] as const;
+export const INVITE_KINDS = ['link', 'code', 'call_friend', 'rematch'] as const;
 export type InviteKind = (typeof INVITE_KINDS)[number];
 
 /**
