@@ -475,6 +475,43 @@ async function updateBotLadder(tx: Tx, matchId: string): Promise<void> {
     .where(eq(users.id, outcome.userId));
 }
 
+/**
+ * #99 «Покликати друга»: the bot seat a friend took gets the user and token hash (the restore makes it a human seat),
+ * loses its bot level and remembers `joined_seq`; the match is marked `call_friend`. Only while this machine owns the
+ * live match. Safe to repeat.
+ */
+export async function takeBotSeat(
+  db: Db,
+  matchId: string,
+  machineId: string,
+  seat: { seat: number; userId: string | null; tokenHash: string; joinedSeq: number },
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const r = await tx
+      .update(matches)
+      .set({ callFriend: true })
+      .where(
+        and(
+          eq(matches.id, matchId),
+          eq(matches.ownerMachine, machineId),
+          inArray(matches.status, LIVE),
+        ),
+      )
+      .returning({ id: matches.id });
+    if (r.length !== 1) return false;
+    await tx
+      .update(matchSeats)
+      .set({
+        userId: seat.userId,
+        tokenHash: seat.tokenHash,
+        botLevel: null,
+        joinedSeq: seat.joinedSeq,
+      })
+      .where(and(eq(matchSeats.matchId, matchId), eq(matchSeats.seat, seat.seat)));
+    return true;
+  });
+}
+
 /** End of a match (or of a waiting room nobody started): status, time and the per-seat turn counters. */
 export async function finishMatch(
   db: Db,

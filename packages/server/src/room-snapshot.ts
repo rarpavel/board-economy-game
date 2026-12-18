@@ -48,6 +48,11 @@ export const RoomSnapshot = z.object({
   /** #68 «Пауза в соло»: finished pauses, ms, and the start of a running one (room time, ms). */
   pauseMsTotal: NonNegInt.default(0),
   pauseStartedAt: NonNegInt.nullable().default(null),
+  /** #99 D65: «Покликати друга» seats and the turn ids of their doubled turns so far. */
+  friendTurns: z
+    .array(z.tuple([z.int().min(0).max(4), z.array(z.int()).max(2)]))
+    .max(5)
+    .default([]),
 });
 export type RoomSnapshot = z.infer<typeof RoomSnapshot>;
 
@@ -70,5 +75,6 @@ export function roomSnapshot(
     presence: presence.map((p) => ({ ...p })),
     pauseMsTotal: solo?.pauseMsTotal ?? 0,
     pauseStartedAt: solo?.pauseStartedAt ?? null,
+    friendTurns: (timers.friendTurns ?? []).map(([seat, ids]) => [seat, [...ids]]),
   };
 }
