@@ -858,6 +858,100 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `invite.og.expired` | Запрошення вже не діє. Створи свою кімнату | This invite has expired. Start your own room |
 | `invite.og.skin.ua` | Україна | Ukraine |
 
+### 4.41 Профіль і «Вигляд»: ключі ✎ v1.4
+
+Екран «Профіль → Вигляд» (UX v2.1, D182; issue #116, рішення 4; issue #112, рішення 4): вкладки Рамка / Титул / Колір фішки / Кубики, прев'ю, «Обрати». Стани предмета — таблиця UX v2 §4.2. Назви предметів — розділ 8 (каталог `cosmetic.*`). Перший рядок вкладки — стандартний вигляд без нагороди. Нагорода за досягнення, якого ще нема, позначена `ui.appearance.achievement`.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.profile.title` | Профіль | Profile |
+| `ui.appearance.title` | Вигляд | Appearance |
+| `ui.appearance.tab.frame` | Рамка | Frame |
+| `ui.appearance.tab.title` | Титул | Title |
+| `ui.appearance.tab.pawnColor` | Колір фішки | Pawn colour |
+| `ui.appearance.tab.diceMaterial` | Кубики | Dice |
+| `ui.appearance.default` | Стандартний | Standard |
+| `ui.appearance.choose` | Обрати | Choose |
+| `ui.appearance.chosen` | Обрано | Chosen |
+| `ui.appearance.level` | Рівень {n} | Level {n} |
+| `ui.appearance.levelA11y` | Відкриється на рівні {n} | Unlocks at level {n} |
+| `ui.appearance.achievement` | За досягнення | Achievement reward |
+
+### 4.42 Досягнення в профілі: ключі ✎ v1.4
+
+Блок «Досягнення» профілю (UX v2 §4.3 п. 4; issue #116, рішення 4; issue #113). Назви UK/EN і умови UK — meta-game.md §4 (без позначок «люди» і посилань на рішення); EN умов — чернетка цього розділу. Групи A–F в умовах нейтральні (meta-game §4: назви скіна гравець бачить у грі). Відкрите й закрите різняться текстом, не лише прозорістю. `{date}` — дата відкриття в мові інтерфейсу. Нагорода — назва з розділу 8.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.ach.title` | Досягнення | Achievements |
+| `ui.ach.count` | {n} з {total} | {n} of {total} |
+| `ui.ach.unlocked` | Відкрито {date} | Unlocked {date} |
+| `ui.ach.locked` | Ще закрито · {count} / {target} | Locked · {count} / {target} |
+| `ui.ach.reward` | Нагорода: {name} | Reward: {name} |
+| `ui.ach.group.game` | Гра | Game |
+| `ui.ach.group.social` | Разом | Together |
+| `ui.ach.group.collection` | Колекції | Collections |
+| `meta.ach.G01.name` | Перший крок | First Step |
+| `meta.ach.G01.desc` | Заверши першу партію | Finish your first game |
+| `meta.ach.G02.name` | Перша група | First Set |
+| `meta.ach.G02.desc` | Збери повну групу | Complete a set |
+| `meta.ach.G03.name` | Повна забудова | Fully Built |
+| `meta.ach.G03.desc` | Доведи всі 3 об'єкти однієї групи до рівня 3 в одній партії | Bring all 3 properties of one set to level 3 in one game |
+| `meta.ach.G04.name` | Молоток | Gavel |
+| `meta.ach.G04.desc` | Виграй аукціон, який почав не ти відмовою від купівлі | Win an auction that someone else started by declining to buy |
+| `meta.ach.G05.name` | Аукціонний зал | Auction Hall |
+| `meta.ach.G05.desc` | Виграй 25 таких аукціонів (за весь час) | Win 25 such auctions (all time) |
+| `meta.ach.G06.name` | По руках | Handshake |
+| `meta.ach.G06.desc` | Заверши обмін | Complete a trade |
+| `meta.ach.G07.name` | Ділова людина | Business Person |
+| `meta.ach.G07.desc` | Заверши 25 обмінів (за весь час) | Complete 25 trades (all time) |
+| `meta.ach.G08.name` | Перша перемога | First Win |
+| `meta.ach.G08.desc` | Посядь 1-ше місце | Finish in 1st place |
+| `meta.ach.G09.name` | Десять перемог | Ten Wins |
+| `meta.ach.G09.desc` | 10 перемог (за весь час) | 10 wins (all time) |
+| `meta.ach.G10.name` | Чиста гра | Clean Books |
+| `meta.ach.G10.desc` | Виграй партію, не заставивши жодного об'єкта | Win a game without mortgaging any property |
+| `meta.ach.G11.name` | Дві групи | Double Set |
+| `meta.ach.G11.desc` | Мати 2 повні групи одночасно в одній партії | Own 2 complete sets at once in one game |
+| `meta.ach.G12.name` | Уся інфраструктура | Full Grid |
+| `meta.ach.G12.desc` | Мати всі 4 інфраструктури одночасно в одній партії | Own all 4 infrastructure spaces at once in one game |
+| `meta.ach.G13.name` | Вдалий обмін | Perfect Fit |
+| `meta.ach.G13.desc` | Збери повну групу обміном: обмін дав тобі останню клітинку групи | Complete a set by trading: the trade gave you its last space |
+| `meta.ach.G14.name` | Усі ролі | Every Role |
+| `meta.ach.G14.desc` | Заверши партію кожною з 6 ролей (за весь час) | Finish a game with each of the 6 roles (all time) |
+| `meta.ach.G15.name` | Старожил | Old-Timer |
+| `meta.ach.G15.desc` | Заверши 50 партій (за весь час) | Finish 50 games (all time) |
+| `meta.ach.S01.name` | Разом веселіше | Better Together |
+| `meta.ach.S01.desc` | Заверши партію з другом | Finish a game with a friend |
+| `meta.ach.S02.name` | Ще раз! | One More! |
+| `meta.ach.S02.desc` | Заверши 10 партій, розпочатих кнопкою «Реванш» | Finish 10 games started with "Rematch" |
+| `meta.ach.S03.name` | Поклич друга | Call a Friend |
+| `meta.ach.S03.desc` | Друг зайшов за твоїм посиланням або кодом кімнати і догрався до підсумків | A friend joined by your link or room code and played to the results |
+| `meta.ach.S04.name` | Повний стіл | Full Table |
+| `meta.ach.S04.desc` | Заверши партію, де щонайменше 4 людини | Finish a game with at least 4 people |
+| `meta.ach.S05.name` | Коло друзів | Circle |
+| `meta.ach.S05.desc` | Мати 5 друзів у списку | Have 5 friends on your list |
+| `meta.ach.S06.name` | Господар | Host |
+| `meta.ach.S06.desc` | Будь хостом 10 завершених партій з 2 і більше людьми | Host 10 finished games with 2 or more people |
+| `meta.ach.S07.name` | Наставник | Mentor |
+| `meta.ach.S07.desc` | Заверши партію, де є гравець з бейджем «Новачок», крім тебе | Finish a game with another player who has the "New" badge |
+| `meta.ach.S08.name` | Стара компанія | Old Crew |
+| `meta.ach.S08.desc` | Заверши 10 партій з тим самим другом | Finish 10 games with the same friend |
+| `meta.ach.C01.name` | Колекція A | Set A |
+| `meta.ach.C01.desc` | Збери повну групу A | Complete set A |
+| `meta.ach.C02.name` | Колекція B | Set B |
+| `meta.ach.C02.desc` | Збери повну групу B | Complete set B |
+| `meta.ach.C03.name` | Колекція C | Set C |
+| `meta.ach.C03.desc` | Збери повну групу C | Complete set C |
+| `meta.ach.C04.name` | Колекція D | Set D |
+| `meta.ach.C04.desc` | Збери повну групу D | Complete set D |
+| `meta.ach.C05.name` | Колекція E | Set E |
+| `meta.ach.C05.desc` | Збери повну групу E | Complete set E |
+| `meta.ach.C06.name` | Колекція F | Set F |
+| `meta.ach.C06.desc` | Збери повну групу F | Complete set F |
+| `meta.ach.C07.name` | Увесь острів | Whole Island |
+| `meta.ach.C07.desc` | Збери всі 6 груп (за весь час) | Complete all 6 sets (all time) |
+
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 
 Чернетка 🔵 за дорученням Pasha (17.12): банер — #128 рішення 3; екран збою — #128 рішення 1 (рядок «Збої клієнта» рахує перехоплені збої, тож гравцеві потрібен вихід замість порожньої сторінки), тексти чекають підтвердження Pasha разом з іншими 🔵. Банер показується лише нижче мінімальної версії збірки (Chrome/Edge 111, Firefox 114, Safari і iOS 16.4, Samsung Internet 22, Android 10), закривається і ніколи не заважає грі. Екран збою з'являється, коли інтерфейс впав; партія живе на сервері, тож перезавантаження повертає в неї.

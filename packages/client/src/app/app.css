@@ -1029,3 +1029,45 @@ html[data-motion='none'] .reaction-bubble {
     opacity: 0;
   }
 }
+
+/* issue 116 «Профіль → Вигляд» (D182): the frame is an outer 3 px ring around the avatar, outside the timer ring. */
+.appearance-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.frame-ring {
+  display: inline-flex;
+  border-radius: 50%;
+  padding: 2px;
+  box-shadow: 0 0 0 3px var(--surface-2);
+}
+.frame-ring:not([data-frame='none']) {
+  box-shadow: 0 0 0 3px var(--ink);
+}
+.appearance-title {
+  flex-basis: 100%;
+  font-weight: 700;
+}
+.wardrobe {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+}
+.wardrobe button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.ach-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ach-list .grow {
+  display: flex;
+  flex-direction: column;
+}
+.ach-list [data-open='false'] strong {
+  color: var(--ink-muted);
+}
