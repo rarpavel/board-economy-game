@@ -65,7 +65,8 @@ import { usePeople } from '../match/usePeople.ts';
 import { PushAsk } from '../push/PushAsk.tsx';
 import { useYourTurnNotice } from '../push/useYourTurnNotice.ts';
 import { PersonActions, personName } from '../match/PersonActions.tsx';
-import { skinCellName } from '../match/buyCard.ts';
+import { skinCellName, skinCellShortName } from '../match/buyCard.ts';
+import { CellCard } from '../match/CellCard.tsx';
 import { cellName } from '../match/CardPanel.tsx';
 
 /** Feed of `events` messages from the room connection. */
@@ -128,6 +129,8 @@ export function MatchScreen({
   } | null>(null);
   const view = board?.view ?? null;
   const [toast, setToast] = useState<string | null>(null);
+  /** The cell picked on the board (tap): its card shows under the board, the magnifier over it on a phone (M15). */
+  const [picked, setPicked] = useState<number | null>(null);
   const [drawn, setDrawn] = useState<DrawnCard | null>(null);
   /** Translator for queue callbacks, which live longer than one render. */
   const text = useRef({ t, locale });
@@ -151,6 +154,37 @@ export function MatchScreen({
     [config],
   );
   useEffect(() => () => view?.destroy(), [view]);
+  useEffect(() => setPicked(null), [view]);
+  const onScale = useCallback((k: number) => view?.setDisplayScale(k), [view]);
+  // Cell names along the shore: the pack's short names in the viewer's language.
+  useEffect(() => {
+    if (view === null || config === null) return;
+    view.setNames(config.board.map((_, i) => skinCellShortName(skin, i, locale) ?? ''));
+  }, [view, config, skin, locale]);
+  const pickCell = useCallback(
+    (cell: number | null): void => {
+      if (view === null) return;
+      view.select(
+        cell,
+        cell !== null && view.cellsSmall(window.matchMedia?.('(pointer: coarse)').matches ?? false),
+      );
+      setPicked(cell);
+    },
+    [view],
+  );
+  const onBoardTap = useCallback(
+    (x: number, y: number): void => {
+      // While something plays, a tap fast-forwards it (issue 88 decision 5); on a still board it picks a cell.
+      if (debug.current?.getAttribute('data-motion') === 'busy') {
+        skipRef.current?.();
+        return;
+      }
+      if (view === null) return;
+      const cell = x < 0 ? null : view.pick(x, y);
+      pickCell(cell === view.selectedCell ? null : cell);
+    },
+    [view, pickCell],
+  );
 
   // Z1 (#92): a decision card over the bottom of the board pushes the camera's look into the strip above it.
   const lastInset = useRef(-1);
@@ -186,11 +220,22 @@ export function MatchScreen({
       window.removeEventListener('scroll', onChange, true);
     };
   }, [measureInset]);
-  // Dev server only (e2e): where a seat's token is on the page, to check Z1 against the cards' rects.
+  // Dev server only (e2e): where a seat's token and a cell are on the page, and what the board has picked.
   useEffect(() => {
     if (!import.meta.env.DEV || board === null) return;
     const hooks = window as unknown as { __rollisleBoard?: unknown };
     hooks.__rollisleBoard = {
+      cellOnPage: (cell: number): { x: number; y: number } | null => {
+        const p = board.view.cellOnBoard(cell);
+        if (p === null) return null;
+        const rect = board.app.canvas.getBoundingClientRect();
+        return {
+          x: rect.left + (p.x * rect.width) / board.app.screen.width,
+          y: rect.top + (p.y * rect.height) / board.app.screen.height,
+        };
+      },
+      magnified: (): boolean => board.view.magnified,
+      selectedCell: (): number | null => board.view.selectedCell,
       tokenOnPage: (seat: number): { x: number; y: number } | null => {
         const p = board.view.tokenOnBoard(playerOfSeat(seat));
         if (p === null) return null;
@@ -424,6 +469,11 @@ export function MatchScreen({
       { onPlay: play, onJump: jump, onIdle: settle },
       {
         start: () => {
+          // A picked cell and its magnifier would hang over the move; the tap and Esc now belong to the skip.
+          if (view.selectedCell !== null) {
+            view.select(null);
+            setPicked(null);
+          }
           app.ticker.start();
           debug.current?.setAttribute('data-motion', 'busy');
         },
@@ -464,6 +514,11 @@ export function MatchScreen({
         e.target.closest('[role="dialog"], input, select, textarea')
       )
         return;
+      if (view.selectedCell !== null && debug.current?.getAttribute('data-motion') !== 'busy') {
+        view.select(null);
+        setPicked(null);
+        return;
+      }
       skip();
     };
     window.addEventListener('keydown', onKey);
@@ -776,7 +831,19 @@ export function MatchScreen({
         </DecisionCard>
       )}
       {board === null && <LoadingBoard />}
-      <BoardCanvas onReady={onReady} onTap={() => skipRef.current?.()} />
+      <div className="board-wrap">
+        <BoardCanvas onReady={onReady} onTap={onBoardTap} onScale={onScale} />
+        {picked !== null && state !== null && config !== null && (
+          <CellCard
+            state={state}
+            config={config}
+            cell={picked}
+            skin={skin}
+            you={session.welcome?.seat ?? null}
+            atTop={view?.cardAtTop(picked) ?? false}
+          />
+        )}
+      </div>
       <CardPanel session={session} send={send} drawn={drawn} skin={skin} />
       <AuctionCard session={session} send={send} skin={skin} />
       <ActionBar session={session} send={send} skin={skin} firstGame={firstGame} />

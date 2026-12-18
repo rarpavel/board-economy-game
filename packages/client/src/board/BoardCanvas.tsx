@@ -1,32 +1,60 @@
 /**
  * Slot of the PixiJS board. The canvas is hidden from assistive technology: the «План» DOM layer next to it carries
- * the board for screen readers and the keyboard (ADR 0007). The grey board itself is drawn in #49.
+ * the board for screen readers and the keyboard (ADR 0007). `BoardView` draws the island on it.
  */
 import { useEffect, useRef } from 'react';
 import type { Application } from 'pixi.js';
 import { colorNumber } from '../design/tokens.ts';
 import { createBoardApp } from './pixiApp.ts';
 
-/** The isometric path is about 1.6 times wider than tall. */
+/** Canvas px; CSS scales the canvas to the slot, so the dice and marks keep their share of it (`sizes.ts`). */
 const WIDTH = 600;
+/** The island is about 1.6 times wider than tall: a wide screen takes it as is. */
 const HEIGHT = 390;
+/** A phone in portrait has the height to spare: more water around the island, which a zoomed camera uses. */
+const HEIGHT_PORTRAIT = 500;
+const PORTRAIT_MAX_WIDTH = 519;
+
+/** Canvas height for a viewport `width` CSS px wide. */
+export function boardHeight(width: number): number {
+  return width <= PORTRAIT_MAX_WIDTH ? HEIGHT_PORTRAIT : HEIGHT;
+}
 
 export interface BoardCanvasProps {
   readonly onReady?: (app: Application) => void;
-  /** A tap on the board itself (not on a control): skips the playing motion (#88). */
-  readonly onTap?: () => void;
+  /**
+   * A tap on the board itself (not on a control), at a point in canvas px (−1, −1 before the canvas is there): skips
+   * the playing motion (#88), or picks a cell.
+   */
+  readonly onTap?: (x: number, y: number) => void;
+  /** CSS px that one canvas px takes, at first and whenever the slot changes size. */
+  readonly onScale?: (cssPerCanvasPx: number) => void;
 }
 
-export function BoardCanvas({ onReady, onTap }: BoardCanvasProps) {
+export function BoardCanvas({ onReady, onTap, onScale }: BoardCanvasProps) {
   const host = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const el = host.current;
+    if (el === null || onScale === undefined || typeof ResizeObserver === 'undefined') return;
+    const measure = (): void => {
+      const w = canvas.current?.getBoundingClientRect().width ?? 0;
+      if (w > 0) onScale(w / WIDTH);
+    };
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    measure();
+    return () => watch.disconnect();
+  }, [onScale]);
 
   useEffect(() => {
     let app: Application | null = null;
     let cancelled = false;
     void createBoardApp({
       width: WIDTH,
-      height: HEIGHT,
-      background: colorNumber('surface-2'),
+      height: boardHeight(window.innerWidth),
+      background: colorNumber('island-water'),
     }).then(
       (created) => {
         if (cancelled) {
@@ -34,6 +62,7 @@ export function BoardCanvas({ onReady, onTap }: BoardCanvasProps) {
           return;
         }
         app = created;
+        canvas.current = created.canvas;
         host.current?.append(created.canvas);
         onReady?.(created);
       },
@@ -41,6 +70,7 @@ export function BoardCanvas({ onReady, onTap }: BoardCanvasProps) {
     );
     return () => {
       cancelled = true;
+      canvas.current = null;
       app?.destroy(true);
       app = null;
     };
@@ -52,7 +82,15 @@ export function BoardCanvas({ onReady, onTap }: BoardCanvasProps) {
       className="board-slot"
       aria-hidden="true"
       data-testid="board-slot"
-      onClick={onTap}
+      onClick={(e) => {
+        const box = canvas.current?.getBoundingClientRect();
+        if (box === undefined || box.width === 0) {
+          onTap?.(-1, -1);
+          return;
+        }
+        const k = WIDTH / box.width;
+        onTap?.((e.clientX - box.left) * k, (e.clientY - box.top) * k);
+      }}
     />
   );
 }

@@ -24,14 +24,20 @@ function loopPoint(t: number): Point {
 const COS30 = Math.cos(Math.PI / 6);
 const SIN30 = Math.sin(Math.PI / 6);
 
-function iso(p: Point): Point {
-  return { x: (p.x - p.y) * COS30, y: (p.x + p.y) * SIN30 };
+/** World point to 2.5D screen units; `z` lifts it straight up. */
+export function iso(p: Point, z = 0): Point {
+  return { x: (p.x - p.y) * COS30, y: (p.x + p.y) * SIN30 - z };
 }
 
 const SAMPLES = 3200;
 
 /** World points at equal arc lengths: `count` points, starting at the middle of each of the 32 cells when shifted. */
 function arcSampler(): (d: number) => Point {
+  return loopSampler().at;
+}
+
+/** The loop by arc length: `at(d)` for d ∈ [0, 1) of the way round, and its whole length in world units. */
+export function loopSampler(): { readonly at: (d: number) => Point; readonly total: number } {
   const pts: Point[] = [];
   for (let k = 0; k < SAMPLES; k++) pts.push(loopPoint(k / SAMPLES));
   const len: number[] = [0];
@@ -41,7 +47,7 @@ function arcSampler(): (d: number) => Point {
     len.push((len[k - 1] as number) + Math.hypot(b.x - a.x, b.y - a.y));
   }
   const total = len[SAMPLES] as number;
-  return (d: number): Point => {
+  const at = (d: number): Point => {
     const dd = (((d % 1) + 1) % 1) * total;
     let lo = 0;
     let hi = SAMPLES;
@@ -55,6 +61,7 @@ function arcSampler(): (d: number) => Point {
     const b = pts[(lo + 1) % SAMPLES] as Point;
     return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
   };
+  return { at, total };
 }
 
 export interface BoardGeometry {

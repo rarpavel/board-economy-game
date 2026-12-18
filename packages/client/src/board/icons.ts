@@ -1,0 +1,55 @@
+/**
+ * Cell icons of the board (design system icon set, 24 px stroke icons): what a cell is when no building stands on
+ * it. The base set is the Ukrainian board's; a skin with other symbols for its corners and events overrides by id
+ * until packs carry their own icons.
+ */
+type Kind = 'start' | 'property' | 'event' | 'infra' | 'tax' | 'jail' | 'fair' | 'goToJail';
+
+const PATHS: Readonly<Record<string, string>> = {
+  a: '<path d="M12 7c-3-2-7 0-7 4.5S8 20 10 20c1 0 1.3-.6 2-.6s1 .6 2 .6c2 0 5-4 5-8.5S15 5 12 7z"/><path d="M12 7c0-2 1-3.5 3-4"/>',
+  b: '<path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M9 3c-1 1.5 1 2 0 4M12 3c-1 1.5 1 2 0 4"/>',
+  c: '<path d="M12 3l4 2.3v4.6L12 12l-4-2.1V5.3z"/><path d="M8 12l4 2.2v4.5L8 21l-4-2.3v-4.5z"/><path d="M16 12l4 2.2v4.5L16 21l-4-2.3"/>',
+  d: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  e: '<path d="M3 9c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M3 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/>',
+  f: '<path d="M9 21V9l3-6 3 6v12"/><path d="M6 21h12M9 13h6"/>',
+  rail: '<rect x="6" y="3" width="12" height="13" rx="3"/><path d="M6 11h12M9 20l-2 2M15 20l2 2"/>',
+  port: '<circle cx="12" cy="5" r="2"/><path d="M12 7v14M5 14a7 7 0 0 0 14 0M8 11h8"/>',
+  power: '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>',
+  tel: '<path d="M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 14 0M2 9.5a15 15 0 0 1 20 0"/>',
+  event:
+    '<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 4v-4H6a2 2 0 0 1-2-2z"/><path d="M8 9h8M8 12h5"/>',
+  tax: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+  start: '<path d="M12 21V4"/><path d="M12 6h6l2 2-2 2h-6M12 12H6l-2 2 2 2h6"/>',
+  jail: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  fair: '<path d="M3 10l9-6 9 6"/><path d="M5 10v10h14V10M9 20v-6h6v6"/>',
+  goToJail: '<path d="M12 3v10M8 9l4 4 4-4"/><rect x="4" y="15" width="16" height="6" rx="2"/>',
+  bottle: '<path d="M10 3h4v4l2 3v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10l2-3z"/><path d="M8 14h8"/>',
+  pier: '<path d="M3 14h18M6 14v6M12 14v6M18 14v6"/><path d="M15 14V6l3 2-3 2"/>',
+  boat: '<path d="M3 15h18l-3 5H6z"/><path d="M12 15V4l6 9h-6"/>',
+  saw: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
+  spiral: '<path d="M12 12a2 2 0 1 1 2 2 4 4 0 0 1-4-4 6 6 0 0 1 6-6 8 8 0 0 1 0 16"/>',
+};
+
+const INFRA = ['rail', 'port', 'power', 'tel'] as const;
+
+/** Corner and event symbols of a skin that differ from the base set (neutral-skin.md, artboard B02). */
+const BY_SKIN: Readonly<Record<string, Readonly<Partial<Record<Kind, string>>>>> = {
+  island: { start: 'pier', event: 'bottle', jail: 'boat', fair: 'saw', goToJail: 'spiral' },
+};
+
+/** Icon name of a cell: its kind, the group of an object, or the `nth` infrastructure cell along the road. */
+export function cellIcon(kind: Kind, group: string | null, nth: number, skinId?: string): string {
+  const own = skinId === undefined ? undefined : BY_SKIN[skinId]?.[kind];
+  if (own !== undefined) return own;
+  if (kind === 'property') return (group ?? 'a').toLowerCase();
+  if (kind === 'infra') return INFRA[nth % INFRA.length] ?? 'rail';
+  return kind;
+}
+
+/** A 24 × 24 SVG of the icon, stroked in `color` (0xrrggbb). */
+export function iconSvg(name: string, color: number): string {
+  const body = PATHS[name];
+  if (body === undefined) throw new Error(`no board icon «${name}»`);
+  const stroke = `#${color.toString(16).padStart(6, '0')}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+}

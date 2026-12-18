@@ -32,6 +32,18 @@ export function fieldLabels(
     ...(locale === 'en' ? CELL_A11Y_EN : CELL_A11Y_UK),
     formatAmount: (n: number) => formatAmount(locale, n),
   };
+  return cellInputs(state, config, you, { t, locale, skin }).map((input) =>
+    cellA11yLabel(input, strings),
+  );
+}
+
+/** What the one template of texts-v1 §7 says about each cell, before it is put into words. */
+export function cellInputs(
+  state: State,
+  config: Config,
+  you: number | null,
+  { t, locale, skin }: PlanText,
+): CellA11yInput[] {
   return state.cells.map((cell, index) => {
     const def = config.board[index];
     const model = buyCardModel(config, index, skin, locale);
@@ -70,7 +82,7 @@ export function fieldLabels(
           }
         : {}),
     };
-    return cellA11yLabel(input, strings);
+    return input;
   });
 }
 

@@ -1197,3 +1197,66 @@ html[data-motion='none'] .reaction-bubble {
   min-height: 44px;
   font: inherit;
 }
+/* The canvas is 600×500 on a phone (BoardCanvas): the loading block keeps its place. */
+@media (max-width: 519px) {
+  .loading-board {
+    aspect-ratio: 600 / 500;
+  }
+}
+/* Card of the cell picked on the board (M15): over the board's far edge from the cell, taps go through to the board. */
+.board-wrap {
+  position: relative;
+}
+.cell-card {
+  position: absolute;
+  left: var(--space-2);
+  right: var(--space-2);
+  z-index: 1;
+  max-width: 340px;
+  pointer-events: none;
+}
+.cell-card.at-top {
+  top: var(--space-2);
+}
+.cell-card.at-bottom {
+  bottom: var(--space-2);
+}
+.cell-card .rl-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+}
+.cell-card .rl-card > .rl-grp {
+  align-self: flex-start;
+}
+.cell-card .rl-card h3,
+.cell-card .rl-card .meta {
+  margin: 0;
+}
+/* On a phone the card stays two lines tall, so the magnifier keeps its room; the rents are in the buy card and «План». */
+@media (max-width: 519px) {
+  .cell-card .rents {
+    display: none;
+  }
+  .cell-card .rl-card {
+    flex-flow: row wrap;
+    align-items: center;
+    column-gap: var(--space-2);
+    row-gap: 0;
+  }
+  .cell-card .rl-card h3 {
+    font-size: 16px;
+    line-height: 22px;
+  }
+  .cell-card .rl-card .meta {
+    flex-basis: 100%;
+  }
+}
+/* The «План» line of the cell, starting with a capital. */
+.cell-meta {
+  display: inline-block;
+}
+.cell-meta::first-letter {
+  text-transform: uppercase;
+}

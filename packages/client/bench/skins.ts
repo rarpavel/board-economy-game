@@ -4,9 +4,9 @@
  * `e2e-bench/skins.e2e.ts`. Open `/bench/skins.html?skin=skin.island` on `pnpm --filter @rollisle/client dev` to look.
  */
 import { createRulesetConfig } from '@rollisle/engine';
-import { BoardView } from '../src/board/boardView.ts';
+import { BoardView, boardIsland } from '../src/board/boardView.ts';
 import type { Config, State } from '../src/board/model.ts';
-import { boardGeometry, type Point } from '../src/board/path.ts';
+import type { Point } from '../src/board/path.ts';
 import { createBoardApp } from '../src/board/pixiApp.ts';
 import { colorNumber } from '../src/design/tokens.ts';
 import { loadSkin } from '../src/skin/loadSkin.ts';
@@ -44,20 +44,20 @@ if (key !== null) {
   }
 }
 
-// Sample points from the same geometry as BoardView (margin 40).
-const geo = boardGeometry(width, height, 40);
-const c: Point = {
-  x: geo.road.reduce((s, p) => s + p.x, 0) / geo.road.length,
-  y: geo.road.reduce((s, p) => s + p.y, 0) / geo.road.length,
-};
-const edge = geo.road.reduce((a, p) => (p.x > a.x ? p : a), c);
-const left = geo.road.reduce((a, p) => (p.x < a.x ? p : a), c);
+// Sample points from the same geometry as BoardView.
+const geo = boardIsland(width, height);
+const c: Point = geo.centre;
+/** The nearest point of the shore, and the cliff face under it. */
+const low = geo.shore.reduce((a, p) => (p.y > a.y ? p : a), c);
+const lowCliff = geo.cliff.reduce((a, p) => (p.y > a.y ? p : a), c);
+const edge = geo.plaza.reduce((a, p) => (p.x > a.x ? p : a), c);
 const along = (k: number): Point => ({ x: c.x + (edge.x - c.x) * k, y: c.y + (edge.y - c.y) * k });
 const regions: Record<string, { x: number; y: number; r: number }> = {
   water: { x: Math.round(width * 0.5), y: 4, r: 3 },
-  // Outside the road's left end: past its half width (13), inside the shore band (32).
-  shore: { x: left.x - 22, y: left.y, r: 3 },
-  ground: { ...along(0.62), r: 4 },
+  // The shore's face: half way down the cliff at the island's near side.
+  shore: { x: low.x, y: (low.y + lowCliff.y) / 2, r: 2 },
+  // The plaza, near its edge: clear of the centre piece.
+  ground: { ...along(0.8), r: 3 },
   // The volcano's cone, just under its crater (BoardView: anchor 0.5/0.75, 0.32 of the road's width).
   centre: { x: c.x, y: c.y, r: 3 },
   // The shell of the top-left ornament (ornament.svg: shell at 104,20 of 120×60; sprite 0.07 of the width).
