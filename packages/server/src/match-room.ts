@@ -2029,6 +2029,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       MatchRoom.botDelayMs,
       (seat) => this.substituteOf(seat),
     );
+    const hostSlot = this.lobby.host;
+    const hostSeat = table.participants.findIndex((p) => p.kind === 'human' && p.slot === hostSlot);
     const persistence = MatchRoom.persistence;
     if (persistence !== null) {
       this.writer = new MatchWriter(
@@ -2044,6 +2046,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
           seats: this.lobby.seats,
           ...host,
           ...(this.preset ? { preset: 'firstGame' } : {}),
+          // #113 part 2: read by the meta job (S02 «Реванш», S06 «Господар»); the restore ignores them.
+          ...(this.isRematch ? { rematch: true } : {}),
+          ...(hostSeat >= 0 ? { hostSeat } : {}),
         },
       );
     }
