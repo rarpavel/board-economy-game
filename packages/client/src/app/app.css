@@ -420,6 +420,10 @@ dialog::backdrop {
 .trade-card p,
 .trade-open {
   margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 .trade-card .hint,
 .trade-card .status,
@@ -947,4 +951,81 @@ dialog::backdrop {
 }
 .property-list .recommended .rl-chip {
   margin-inline-start: var(--space-2);
+}
+/* Read by screen readers only (issue 101 live announcement of reactions). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* issue 101: reactions button and picker (44 px targets), bubble at the sender's avatar for 2.5 s. */
+.reactions {
+  position: relative;
+  margin-inline-start: auto;
+}
+.reaction-picker {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-2));
+  z-index: 3;
+  width: min(340px, calc(100vw - 2 * var(--space-3)));
+  display: grid;
+  gap: var(--space-2);
+}
+.reaction-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.reaction-row button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.reaction-row.emoji button {
+  font-size: 22px;
+}
+.players li {
+  position: relative;
+}
+.avatar-menu {
+  /* The 44 px avatar is the target; the button adds nothing to the layout (flex blockifies the avatar span). */
+  display: flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.reaction-bubble {
+  position: absolute;
+  top: calc(-1 * var(--space-2));
+  left: 50%;
+  transform: translate(-50%, -100%);
+  padding: var(--space-1) var(--space-2);
+  background: var(--card);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  font: var(--text-caption);
+  white-space: nowrap;
+  z-index: 2;
+  animation: reaction-pop var(--dur-ui) var(--ease-out);
+}
+@keyframes reaction-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -80%);
+  }
+}
+html[data-motion='reduced'] .reaction-bubble,
+html[data-motion='none'] .reaction-bubble {
+  animation-name: reaction-fade;
+}
+@keyframes reaction-fade {
+  from {
+    opacity: 0;
+  }
 }

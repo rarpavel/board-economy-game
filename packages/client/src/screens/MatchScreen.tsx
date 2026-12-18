@@ -42,6 +42,10 @@ import { STATE_CUES, type SfxId } from '../audio/ids.ts';
 import { sfxFor, type CueContext } from '../audio/cues.ts';
 import { useSoundSettings } from '../audio/settings.ts';
 import { OTHERS_FACTOR } from '../motion/timing.ts';
+import type { ReactionId } from '@rollisle/protocol';
+import { canReact, reactionText } from '../reactions/reactions.ts';
+import { ReactionPicker } from '../reactions/ReactionPicker.tsx';
+import { useReactions } from '../reactions/useReactions.ts';
 
 /** Feed of `events` messages from the room connection. */
 export type EventFeed = (
@@ -59,6 +63,8 @@ export interface MatchScreenProps {
   readonly onRematch?: () => void;
   /** «Грати далі» closes the C14 card (D243). */
   readonly onPlayOn?: () => void;
+  /** issue 101: send a quick phrase or emoji. */
+  readonly onReact?: (id: ReactionId) => void;
 }
 
 /** How long a result toast stays up. */
@@ -74,8 +80,10 @@ export function MatchScreen({
   onLeave,
   onRematch,
   onPlayOn,
+  onReact,
 }: MatchScreenProps) {
   const { t, locale } = useI18n();
+  const reactions = useReactions(session);
   const [board, setBoard] = useState<{
     app: Application;
     view: BoardView;
@@ -500,8 +508,18 @@ export function MatchScreen({
           you={session.welcome?.seat ?? null}
           zapas={zapasBySeat(session.timers)}
           presence={presenceBySeat(session.presence)}
+          bubbles={reactions.bubbles}
+          muted={reactions.muted}
+          onToggleMute={reactions.toggleMute}
         />
       )}
+      <p className="visually-hidden" aria-live="polite" data-testid="reaction-live">
+        {reactions.latest !== null &&
+          t('ui.react.said', {
+            nick: String(playerOfSeat(reactions.latest.seat)),
+            text: reactionText(reactions.latest.id, t),
+          })}
+      </p>
       {state?.status === 'playing' &&
         botPlaysForMe(session.presence, session.welcome?.seat ?? null) && (
           <p className="banner bot-plays" role="status">
@@ -539,7 +557,16 @@ export function MatchScreen({
       <CardPanel session={session} send={send} drawn={drawn} skin={skin} />
       <AuctionCard session={session} send={send} skin={skin} />
       <ActionBar session={session} send={send} skin={skin} />
-      <TradePanel session={session} send={send} skin={skin} />
+      <TradePanel
+        session={session}
+        send={send}
+        skin={skin}
+        beside={
+          onReact !== undefined && canReact(state, session.welcome?.seat ?? null) ? (
+            <ReactionPicker onReact={onReact} />
+          ) : null
+        }
+      />
       <HintCard session={session} />
       <MatchSheet state={state} config={config} me={session.welcome?.seat ?? null}>
         <ManagePanel session={session} send={send} onLeave={onLeave} skin={skin} />
