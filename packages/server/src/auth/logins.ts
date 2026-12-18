@@ -5,6 +5,7 @@
  * login is created only by linking it to a signed-in guest (same user id), and signing in with a login reaches an
  * existing account only.
  */
+import { createPrivateKey, sign } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AppleOptions, DiscordOptions, GoogleOptions } from 'better-auth/social-providers';
 
@@ -29,9 +30,41 @@ const val = (env: Env, k: string): string | null => {
   return v === undefined || v === '' ? null : v;
 };
 
+/** Apple caps a client secret at 6 months; a fresh one is signed at every boot (deploys come far more often). */
+export const APPLE_SECRET_TTL_SEC = 180 * 24 * 60 * 60;
+
+const b64url = (b: Buffer | string): string => Buffer.from(b).toString('base64url');
+
 /**
- * The providers whose keys are set: GOOGLE_CLIENT_ID/SECRET, APPLE_CLIENT_ID/SECRET (the signed client-secret JWT)
- * with optional APPLE_APP_BUNDLE_ID, DISCORD_CLIENT_ID/SECRET. Sign-up stays off for every one.
+ * Sign in with Apple's client secret: an ES256 JWT signed with the «Sign in with Apple» key (.p8) of the team
+ * (Apple, «Creating a client secret»). `privateKey` is the PEM, with real or `\n` line breaks.
+ */
+export function appleClientSecret(
+  o: { teamId: string; keyId: string; clientId: string; privateKey: string },
+  nowSec: number = Math.floor(Date.now() / 1000),
+): string {
+  const header = b64url(JSON.stringify({ alg: 'ES256', kid: o.keyId }));
+  const claims = b64url(
+    JSON.stringify({
+      iss: o.teamId,
+      iat: nowSec,
+      exp: nowSec + APPLE_SECRET_TTL_SEC,
+      aud: 'https://appleid.apple.com',
+      sub: o.clientId,
+    }),
+  );
+  const key = createPrivateKey(o.privateKey.replace(/\\n/g, '\n'));
+  const sig = sign('sha256', Buffer.from(`${header}.${claims}`), {
+    key,
+    dsaEncoding: 'ieee-p1363',
+  });
+  return `${header}.${claims}.${b64url(sig)}`;
+}
+
+/**
+ * The providers whose keys are set: GOOGLE_CLIENT_ID/SECRET, DISCORD_CLIENT_ID/SECRET, and Apple: APPLE_CLIENT_ID
+ * (the Services ID) with either APPLE_TEAM_ID + APPLE_KEY_ID + APPLE_PRIVATE_KEY (the secret is signed here) or a
+ * ready APPLE_CLIENT_SECRET JWT; optional APPLE_APP_BUNDLE_ID. Sign-up stays off for every one.
  */
 export function socialLoginsFromEnv(env: Env): SocialLogins {
   const pair = (prefix: string): { clientId: string; clientSecret: string } | null => {
@@ -40,7 +73,27 @@ export function socialLoginsFromEnv(env: Env): SocialLogins {
     return clientId === null || clientSecret === null ? null : { clientId, clientSecret };
   };
   const google = pair('GOOGLE');
-  const apple = pair('APPLE');
+  const appleId = val(env, 'APPLE_CLIENT_ID');
+  const appleKey = {
+    teamId: val(env, 'APPLE_TEAM_ID'),
+    keyId: val(env, 'APPLE_KEY_ID'),
+    privateKey: val(env, 'APPLE_PRIVATE_KEY'),
+  };
+  const apple =
+    appleId !== null &&
+    appleKey.teamId !== null &&
+    appleKey.keyId !== null &&
+    appleKey.privateKey !== null
+      ? {
+          clientId: appleId,
+          clientSecret: appleClientSecret({
+            teamId: appleKey.teamId,
+            keyId: appleKey.keyId,
+            privateKey: appleKey.privateKey,
+            clientId: appleId,
+          }),
+        }
+      : pair('APPLE');
   const discord = pair('DISCORD');
   const bundle = val(env, 'APPLE_APP_BUNDLE_ID');
   return {

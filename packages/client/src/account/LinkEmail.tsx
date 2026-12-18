@@ -4,10 +4,19 @@
  * (the guest is merged into it, D165) and «Скасувати». The server decides everything; this only walks the steps.
  */
 import { useId, useState, type FormEvent } from 'react';
+import { ENDPOINT } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { MessageKey } from '../i18n/i18n.ts';
-import { OTP_PATTERN, plausibleEmail, type AccountApi } from '../net/account.ts';
+import {
+  OTP_PATTERN,
+  plausibleEmail,
+  type AccountApi,
+  type SocialProvider,
+  type SocialResult,
+} from '../net/account.ts';
+import { runSocial as runSocialFlow } from '../net/social.ts';
 import { ContextButton } from '../ui/index.ts';
+import { SocialButtons, socialLine, useSocialProviders, type RunSocial } from './SocialButtons.tsx';
 
 export interface LinkEmailProps {
   readonly api: AccountApi;
@@ -16,11 +25,22 @@ export interface LinkEmailProps {
   readonly onCancel: () => void;
   /** `signIn`: a fresh device signs in to an existing account (the code goes straight to the sign-in). */
   readonly mode?: 'link' | 'signIn';
+  /** Google, Apple, Discord on offer; default: what the server lists (`/api/config`). */
+  readonly providers?: readonly SocialProvider[];
+  /** Injected in tests: runs one provider flow. */
+  readonly runSocial?: RunSocial;
 }
 
 type Step = 'email' | 'code' | 'exists';
 
-export function LinkEmail({ api, onLinked, onCancel, mode = 'link' }: LinkEmailProps) {
+export function LinkEmail({
+  api,
+  onLinked,
+  onCancel,
+  mode = 'link',
+  providers: given,
+  runSocial,
+}: LinkEmailProps) {
   const { t } = useI18n();
   const id = useId();
   const [step, setStep] = useState<Step>('email');
@@ -28,6 +48,24 @@ export function LinkEmail({ api, onLinked, onCancel, mode = 'link' }: LinkEmailP
   const [otp, setOtp] = useState('');
   const [busy, setBusy] = useState(false);
   const [line, setLine] = useState<MessageKey | null>(null);
+  const providers = useSocialProviders(given);
+  /** «Цей вхід уже має акаунт» came from this provider (null: from the email code). */
+  const [existsVia, setExistsVia] = useState<SocialProvider | null>(null);
+
+  // A provider flow does not lock the steps: the player may close its popup, and a new tap replaces it.
+  const socialStart = (): void => {
+    setLine(null);
+  };
+  const socialDone = (r: SocialResult, p: SocialProvider): void => {
+    setBusy(false);
+    if (r === 'linked' || r === 'signedIn') return onLinked();
+    if (r === 'exists') {
+      setExistsVia(p);
+      setStep('exists');
+      return;
+    }
+    setLine(socialLine(r));
+  };
 
   const send = async (e?: FormEvent): Promise<void> => {
     e?.preventDefault();
@@ -106,7 +144,19 @@ export function LinkEmail({ api, onLinked, onCancel, mode = 'link' }: LinkEmailP
         <p>{t('ui.account.exists')}</p>
         {status}
         <div className="card-actions buy-actions">
-          <ContextButton busy={busy} onClick={() => void merge()} data-testid="link-continue">
+          <ContextButton
+            busy={busy}
+            onClick={() => {
+              if (existsVia === null) return void merge();
+              // The same provider again, as a sign-in: the server merges the guest into its account (D165).
+              const via = existsVia;
+              socialStart();
+              void (runSocial ?? runSocialFlow)(api, ENDPOINT, via, 'signIn').then((r) =>
+                socialDone(r, via),
+              );
+            }}
+            data-testid="link-continue"
+          >
             {t('ui.account.continue')}
           </ContextButton>
           <ContextButton onClick={onCancel} data-testid="link-cancel">
@@ -160,6 +210,16 @@ export function LinkEmail({ api, onLinked, onCancel, mode = 'link' }: LinkEmailP
 
   return (
     <form className="link-email" onSubmit={(e) => void send(e)} data-testid="link-email-step">
+      <SocialButtons
+        api={api}
+        providers={providers}
+        intent={mode === 'signIn' ? 'signIn' : 'link'}
+        disabled={busy}
+        onStart={socialStart}
+        onResult={socialDone}
+        {...(runSocial === undefined ? {} : { run: runSocial })}
+      />
+      {providers.length > 0 && <p className="meta">{t('ui.account.orEmail')}</p>}
       <label>
         {t('ui.account.email')}{' '}
         <input

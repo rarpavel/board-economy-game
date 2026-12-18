@@ -75,6 +75,17 @@ import {
   LINK_EMAIL_VERIFY_PATH,
 } from './accounts/link-email.ts';
 import {
+  handleSocialClaim,
+  handleSocialDone,
+  handleSocialGo,
+  handleSocialStart,
+  SOCIAL_CLAIM_PATH,
+  SOCIAL_DONE_PATH,
+  SOCIAL_GO_PATH,
+  SOCIAL_START_PATH,
+  type SocialDeps,
+} from './accounts/social.ts';
+import {
   handleSessionClaim,
   handleSessionTransfer,
   SESSION_CLAIM_PATH,
@@ -119,6 +130,8 @@ export interface GameServerOptions {
   readonly webBilling?: WebBillingProvider | null;
   /** Sign-in methods the client may offer (`/api/config`). */
   readonly logins?: readonly Login[];
+  /** #109: BETTER_AUTH_URL, this server's public address for the provider flows; null = from each request. */
+  readonly authBaseURL?: string | null;
   /** e2e only (DEV_EMAIL_CODES=1, never production): serves `/dev/last-email-code`. */
   readonly devEmailCodes?: DevEmailCodes | null;
 }
@@ -165,6 +178,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
             webOrigin ?? '',
             options.logins ?? [],
             options.devEmailCodes ?? null,
+            options.authBaseURL ?? null,
           ),
         }),
   });
@@ -187,6 +201,7 @@ function mountAuth(
   webOrigin: string,
   logins: readonly Login[],
   devEmailCodes: DevEmailCodes | null,
+  authBaseURL: string | null,
 ) {
   const handler = toNodeHandler(auth);
   const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
@@ -334,6 +349,27 @@ function mountAuth(
     });
     app.all(new RegExp(`^${LINK_EMAIL_VERIFY_PATH}$`), (req, res) => {
       void handleLinkEmailVerify(auth, emailLogin, req, res);
+    });
+    // #109: Google, Apple and Discord in the browser (start → go → provider → done → claim).
+    const social: SocialDeps = {
+      auth,
+      db,
+      webOrigin: webOrigin === '' ? null : webOrigin,
+      baseURL: authBaseURL,
+      providers: logins.filter((l) => l !== 'email'),
+      holdsSeat: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)),
+    };
+    app.all(new RegExp(`^${SOCIAL_START_PATH}$`), (req, res) => {
+      void handleSocialStart(social, req, res);
+    });
+    app.all(new RegExp(`^${SOCIAL_GO_PATH}$`), (req, res) => {
+      void handleSocialGo(social, req, res);
+    });
+    app.all(new RegExp(`^${SOCIAL_DONE_PATH}(?:\\?|$)`), (req, res) => {
+      void handleSocialDone(social, req, res);
+    });
+    app.all(new RegExp(`^${SOCIAL_CLAIM_PATH}$`), (req, res) => {
+      void handleSocialClaim(social, req, res);
     });
   };
 }

@@ -27,6 +27,24 @@ export function plausibleEmail(value: string): boolean {
 
 export const OTP_PATTERN = /^\d{6}$/;
 
+/** Google, Apple, Discord (server `accounts/social.ts`). */
+export type SocialProvider = 'google' | 'apple' | 'discord';
+export type SocialIntent = 'link' | 'signIn';
+/** Where the provider flow ended (the server's `#social=` result). */
+export const SOCIAL_RESULTS = [
+  'linked',
+  'signedIn',
+  'exists',
+  'otherAccount',
+  'noAccount',
+  'inMatch',
+  'cancelled',
+  'failed',
+] as const;
+export type SocialResult = (typeof SOCIAL_RESULTS)[number];
+export type SocialStart =
+  { readonly ticket: string } | { readonly refused: 'inMatch' | 'unavailable' | 'failed' };
+
 /** `POST /api/account/delete`: a guest goes at once; an account gets 7 days to cancel (UX v2 §4.3, spec §16а). */
 export type DeleteResult =
   | { readonly deleted: 'now' }
@@ -149,6 +167,47 @@ export class AccountApi {
   /** «Вийти» (accounts only): the server drops the session; the caller forgets the token either way. */
   async signOut(): Promise<void> {
     await this.call('/api/auth/sign-out', 'POST');
+  }
+
+  /** A one-use ticket for `POST /api/account/social/go` (the server checks session, provider and seat). */
+  async startSocial(
+    provider: SocialProvider,
+    intent: SocialIntent,
+    popup: boolean,
+  ): Promise<SocialStart> {
+    const res = await this.call('/api/account/social/start', 'POST', { provider, intent, popup });
+    if (res === null) return { refused: 'failed' };
+    if (res.status === 409) return { refused: 'inMatch' };
+    if (res.status === 404) return { refused: 'unavailable' };
+    const b = (await res.json().catch(() => null)) as { ticket?: unknown } | null;
+    if (res.ok && typeof b?.ticket === 'string') return { ticket: b.ticket };
+    return { refused: 'failed' };
+  }
+
+  /** The token of a provider sign-in, by its one-use code; kept as this device's session. */
+  async claimSocial(code: string): Promise<boolean> {
+    const res = await this.call('/api/account/social/claim', 'POST', { code });
+    if (res === null || !res.ok) return false;
+    const token = tokenOf(await res.json().catch(() => null));
+    if (token === null) return false;
+    await this.tokens.set(token);
+    return true;
+  }
+
+  /** The providers linked to this player (`GET /api/auth/list-accounts`); null when unknown. */
+  async linkedProviders(): Promise<ReadonlySet<string> | null> {
+    const res = await this.call('/api/auth/list-accounts', 'GET');
+    if (res === null || !res.ok) return null;
+    const b = (await res.json().catch(() => null)) as unknown;
+    if (!Array.isArray(b)) return null;
+    const ids = b.flatMap((a: unknown) =>
+      typeof a === 'object' &&
+      a !== null &&
+      typeof (a as { providerId?: unknown }).providerId === 'string'
+        ? [(a as { providerId: string }).providerId]
+        : [],
+    );
+    return new Set(ids);
   }
 
   /** «Продовжити» on «Цей вхід уже має акаунт»: the guest's progress goes into the account, whose token we keep. */
