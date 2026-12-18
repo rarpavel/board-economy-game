@@ -253,6 +253,8 @@ export function createAuth(options: AuthOptions) {
         guestMerges: { type: 'number', required: false, input: false, defaultValue: 0 },
         // #110: «Показувати, що я в мережі» (friends/http.ts).
         showOnline: { type: 'boolean', required: false, input: false, defaultValue: true },
+        // #118: the app language for server texts; set through /api/profile/locale.
+        locale: { type: 'string', required: false, input: false },
       },
     },
     session: {

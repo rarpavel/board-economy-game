@@ -130,3 +130,55 @@ export async function handleMe(
     else res.end();
   }
 }
+
+/** #118 decision 5: the account's app language for server texts (push, email, OG preview). */
+export const PROFILE_LOCALE_PATH = '/api/profile/locale';
+export const LOCALES = ['uk', 'en'] as const;
+export type Locale = (typeof LOCALES)[number];
+const LocaleBody = z.strictObject({ locale: z.enum(LOCALES) });
+
+/** The account's language, or null when the client never set it (server texts then use Ukrainian, D129). */
+export function localeOf(user: Readonly<Record<string, unknown>>): Locale | null {
+  const v = user['locale'];
+  return v === 'uk' || v === 'en' ? v : null;
+}
+
+/**
+ * `GET /api/profile/locale` → `{ locale: 'uk' | 'en' | null }`; `PUT { locale }` → the same. The client sets it at
+ * sign-in and on a change in Settings → Мова. Never throws.
+ */
+export async function handleLocale(
+  auth: GameAuth,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  try {
+    if (req.method !== 'GET' && req.method !== 'PUT') return send(res, 405);
+    const headers = new Headers();
+    const authorization = req.headers.authorization;
+    if (authorization !== undefined) headers.set('authorization', authorization);
+    const session = await auth.api.getSession({ headers });
+    if (session === null) return send(res, 401);
+    if (isDeleting(session.user)) return send(res, 403, { error: 'deleting' });
+    if (req.method === 'GET') return send(res, 200, { locale: localeOf(session.user) });
+    const raw = await readBody(req, MAX_BODY_BYTES);
+    if (raw === null) return send(res, 413);
+    let json: unknown;
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      return send(res, 400);
+    }
+    const body = LocaleBody.safeParse(json);
+    if (!body.success) return send(res, 400);
+    const ctx = await auth.$context;
+    const user = await ctx.internalAdapter.updateUser(session.user.id, {
+      locale: body.data.locale,
+    });
+    return send(res, 200, { locale: localeOf(user) });
+  } catch (e) {
+    console.error('locale request failed', (e as Error).message);
+    if (!res.headersSent) send(res, 500);
+    else res.end();
+  }
+}

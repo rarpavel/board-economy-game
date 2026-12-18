@@ -77,6 +77,8 @@ export const users = pgTable(
     showcaseOfferAt: at('showcase_offer_at'),
     /** #100 (D244): when the player agreed to product analytics; null = no consent (nothing is collected). */
     analyticsConsentAt: at('analytics_consent_at'),
+    /** #118 decision 5: the app language of the account for server texts (push, email, OG); null = not set yet. */
+    locale: text('locale'),
   },
   (t) => [
     check('users_bot_level', sql`${t.botLevel} in ('easy', 'intermediate', 'medium')`),
@@ -85,6 +87,7 @@ export const users = pgTable(
       sql`${t.botLevelLock} is null or ${t.botLevelLock} in ('easy', 'intermediate', 'medium')`,
     ),
     check('users_bot_loss_streak', sql`${t.botLossStreak} >= 0`),
+    check('users_locale', sql`${t.locale} is null or ${t.locale} in ('uk', 'en')`),
   ],
 );
 
