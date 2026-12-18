@@ -6,7 +6,6 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import type { ServerMessage, WireEvent } from '@rollisle/protocol';
 import {
   RoomConnection,
-  codeFromUrl,
   inviteLink,
   joinFailure,
   loadSeat,
@@ -32,6 +31,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
 import { installAudio } from '../audio/engine.ts';
 import { ENDPOINT, TOKENS } from './endpoint.ts';
+import { createInviteLink, inviteFromUrl } from '../net/invite.ts';
 import { FIRST_GAME_LIMIT_MIN, FIRST_GAME_SEATS } from '../onboarding/Fork.tsx';
 import { followMatchBuild, onBuildCopy } from '../net/bundle.ts';
 
@@ -52,10 +52,13 @@ const MatchScreen = lazy(async () => ({
   default: (await import('../screens/MatchScreen.tsx')).MatchScreen,
 }));
 
-/** Drops `?room=` from the address bar once used, so a reload does not join again. */
+/** Drops the invite (`/r/CODE?i=…` or `?room=`) from the address bar once used, so a reload does not join again. */
+/** How long «Гравець не може приєднатися» stays up. */
+const CANNOT_JOIN_MS = 4000;
+
 function clearInviteFromUrl(): void {
-  if (new URLSearchParams(location.search).has('room')) {
-    history.replaceState(null, '', location.pathname);
+  if (inviteFromUrl(location.pathname, location.search) !== null) {
+    history.replaceState(null, '', location.pathname.startsWith('/r/') ? '/' : location.pathname);
   }
 }
 
@@ -189,7 +192,7 @@ export function App() {
     if (started.current) return;
     started.current = true;
     const seat = loadSeat(sessionStorage);
-    const code = codeFromUrl(location.search);
+    const code = inviteFromUrl(location.pathname, location.search)?.code ?? null;
     clearInviteFromUrl();
     if (seat !== null) {
       void enter(async () => {
@@ -270,6 +273,35 @@ export function App() {
     }
     conn.current?.sendHost({ type: 'start' });
   }, [soloLobby]);
+
+  // #99: the waiting room's link comes from the invites API; until it answers (or if it fails) the bare code link.
+  const lobbyCode = view.kind === 'room' ? (view.session.lobby?.code ?? null) : null;
+  const roomId = view.kind === 'room' ? view.session.matchId : null;
+  const [apiLink, setApiLink] = useState<{ readonly code: string; readonly link: string } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (lobbyCode === null || roomId === null) return;
+    let live = true;
+    void TOKENS.get()
+      .then((token) => createInviteLink(ENDPOINT, token, roomId, location.origin))
+      .then((link) => {
+        if (live && link !== null) setApiLink({ code: lobbyCode, link });
+      });
+    return () => {
+      live = false;
+    };
+  }, [lobbyCode, roomId]);
+
+  // D148: an invitee refused by the age gate; the host learns only that someone cannot join.
+  const notice = view.kind === 'room' ? view.session.lastNotice : null;
+  const [cannotJoin, setCannotJoin] = useState(false);
+  useEffect(() => {
+    if (notice?.notice.kind !== 'cannotJoin') return;
+    setCannotJoin(true);
+    const id = window.setTimeout(() => setCannotJoin(false), CANNOT_JOIN_MS);
+    return () => window.clearTimeout(id);
+  }, [notice]);
 
   /** A solo match of the first game's shape without the preset (4 seats, 20 min, no timers). */
   const firstGameShape = (token: string | null): Promise<RoomConnection> => {
@@ -380,10 +412,19 @@ export function App() {
           </button>
         </div>
       )}
+      {phase === 'lobby' && (
+        <p className="toast" role="status" data-testid="cannot-join">
+          {cannotJoin ? t('ui.room.cannotJoin') : ''}
+        </p>
+      )}
       {phase === 'lobby' && session.lobby !== null && (
         <WaitingRoom
           lobby={session.lobby}
-          link={inviteLink(location, session.lobby.code)}
+          link={
+            apiLink?.code === session.lobby.code
+              ? apiLink.link
+              : inviteLink(location, session.lobby.code)
+          }
           onStart={() => conn.current?.sendHost({ type: 'start' })}
           onKick={(slot) => conn.current?.sendHost({ type: 'kick', slot })}
           onSettings={(settings) => conn.current?.sendHost({ type: 'settings', settings })}

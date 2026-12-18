@@ -264,6 +264,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.back': 'Back',
   'ui.room.kicked': 'You were removed from the room',
   'ui.room.toHub': 'To the hub',
+  'ui.room.cannotJoin': "A player can't join",
   'ui.room.createNew': 'Create a new one',
   'ui.room.codeInvalid': 'Wrong code',
   'ui.room.closed': 'The room has closed',
