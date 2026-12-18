@@ -14,11 +14,13 @@ export interface LinkEmailProps {
   /** The player has an account now (linked or merged): the caller goes back to what needed it. */
   readonly onLinked: () => void;
   readonly onCancel: () => void;
+  /** `signIn`: a fresh device signs in to an existing account (the code goes straight to the sign-in). */
+  readonly mode?: 'link' | 'signIn';
 }
 
 type Step = 'email' | 'code' | 'exists';
 
-export function LinkEmail({ api, onLinked, onCancel }: LinkEmailProps) {
+export function LinkEmail({ api, onLinked, onCancel, mode = 'link' }: LinkEmailProps) {
   const { t } = useI18n();
   const id = useId();
   const [step, setStep] = useState<Step>('email');
@@ -33,7 +35,7 @@ export function LinkEmail({ api, onLinked, onCancel }: LinkEmailProps) {
     if (busy || !plausibleEmail(address)) return;
     setBusy(true);
     setLine(null);
-    const r = await api.linkEmail(address);
+    const r = mode === 'signIn' ? await api.sendSignInCode(address) : await api.linkEmail(address);
     setBusy(false);
     if (r === 'sent') {
       setEmail(address);
@@ -53,6 +55,7 @@ export function LinkEmail({ api, onLinked, onCancel }: LinkEmailProps) {
   const confirm = async (e?: FormEvent): Promise<void> => {
     e?.preventDefault();
     if (busy || !OTP_PATTERN.test(otp)) return;
+    if (mode === 'signIn') return merge();
     setBusy(true);
     setLine(null);
     const r = await api.verify(email, otp);

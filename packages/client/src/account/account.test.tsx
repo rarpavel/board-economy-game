@@ -396,4 +396,40 @@ describe("«Прив'язка входу» by email", () => {
     expect(auth).toEqual(['Bearer guest-tok', 'Bearer acct-tok']);
     expect(go).toHaveBeenCalledOnce();
   });
+
+  it('a fresh device signs in: a sign-in code, then the sign-in that takes in the new guest', async () => {
+    const tokens = memoryTokens();
+    const f = server({
+      '/api/auth/email-otp/send-verification-otp': [answer(200, { success: true })],
+      '/api/auth/sign-in/email-otp': [answer(401), answer(200, { token: 'acct-tok' })],
+    });
+    const onLinked = vi.fn();
+    act(() =>
+      root.render(
+        <I18nProvider locale="uk">
+          <LinkEmail
+            api={new AccountApi('http://s', tokens, f)}
+            mode="signIn"
+            onLinked={onLinked}
+            onCancel={() => undefined}
+          />
+        </I18nProvider>,
+      ),
+    );
+    type('link-email', 'me@mail.co');
+    act(() => q('link-send')?.click());
+    await flush();
+    expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toEqual({
+      email: 'me@mail.co',
+      type: 'sign-in',
+    });
+    type('link-code', '123456');
+    act(() => q('link-confirm')?.click());
+    await flush();
+    expect(q('link-line')?.textContent).toBe('Код не підходить. Перевір лист і спробуй ще');
+    act(() => q('link-confirm')?.click());
+    await flush();
+    expect(tokens.value).toBe('acct-tok');
+    expect(onLinked).toHaveBeenCalledOnce();
+  });
 });

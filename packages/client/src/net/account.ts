@@ -8,6 +8,8 @@
  *   `invalidOtp`, 409 `taken` (start again).
  * - `accountExists` → «Продовжити» signs in with `POST /api/auth/sign-in/email-otp` `{ email, otp }` while the guest's
  *   token is still sent: the server merges the guest into the account (D165) and answers the account's token.
+ * - A fresh device («Вже маєш акаунт? Увійти»): `POST /api/auth/email-otp/send-verification-otp`
+ *   `{ email, type: 'sign-in' }`, then the same sign-in, which takes in the guest the age step just made.
  * The client never decides who owns what; it only keeps the token the server hands back.
  */
 import { tokenOf } from './guest.ts';
@@ -69,6 +71,19 @@ export class AccountApi {
     if (res.ok) return 'sent';
     if (res.status === 404) return 'unavailable';
     if (res.status === 409) return 'notGuest';
+    if (res.status === 429) return 'rateLimited';
+    return 'failed';
+  }
+
+  /** A sign-in code for an existing account; the server answers alike whether or not the address has one. */
+  async sendSignInCode(email: string): Promise<LinkStart> {
+    const res = await this.call('/api/auth/email-otp/send-verification-otp', 'POST', {
+      email,
+      type: 'sign-in',
+    });
+    if (res === null) return 'failed';
+    if (res.ok) return 'sent';
+    if (res.status === 404) return 'unavailable';
     if (res.status === 429) return 'rateLimited';
     return 'failed';
   }
