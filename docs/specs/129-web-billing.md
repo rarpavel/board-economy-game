@@ -66,3 +66,15 @@ BILLING_FAKE=1 pnpm --filter @rollisle/client e2e --grep @shop
 
 ## Depends on
 #237 ← #119. #129 ← #237, #123 (lawyer, legal entity, MoR).
+
+## Implementation notes (#237 part 1, server)
+Decisions taken while building (прийнято за дорученням Pasha):
+- `POST /api/purchases` keeps #119's body `{ itemId, platform }` and adds `waiverAccepted?`, `country?` (two letters from `/geo`; Cloudflare's `XX` and `T1` count as unknown), `locale?`. The answer is `{ checkoutId, redirectUrl }`. The fake provider's `redirectUrl` is a path on the game server (`/dev/fake-checkout/{sessionId}`); the client opens it against the API origin.
+- The provider sends the buyer back to `{WEB_ORIGIN}/shop/checkout/{checkoutId}`; the client route that polls `GET /api/purchases/{checkoutId}` lives there.
+- `BillingEvent.kind` gains `cancelled` (the buyer left the provider's page): decision 3 has a `cancelled` status, and real providers report it as an expired or cancelled session. `failed` and `cancelled` close only an `open` checkout; a late `paid` after them still grants (the money was taken).
+- Order of checks for the web route: guest 403, flag 404, no provider 503, owned 409, 13–17 403, waiver 422. 13–17 uses `isMinor` until #121's `minorPolicy` lands.
+- The webhook route lives while a provider is registered, also with `SHOP_ENABLED` off, so refunds after switching the shop off still revoke.
+- Idempotency: the event id is recorded in the same transaction as its effect, and the checkout row is locked, so events of one session apply one after another. A second `paid` of a transaction never grants again, even after a refund.
+- `store_view` stays a client event (#100 lists it outside `SERVER_EVENTS`); the server writes `purchase` on a grant and `refund` on a revoke.
+- `billing_events` has no personal data and no retention rule; `checkouts` go with the account (FK cascade), as decision 3 says.
+- Part 2 (next PR): the room start hold (decision 7) through an in-process `CheckoutRegistry`. `PROTOCOL_VERSION` stays 8: `paying` goes out as a new additive message rather than a new key on `LobbySlot` (a committed test pins version 8).

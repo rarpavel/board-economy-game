@@ -12,7 +12,8 @@
 import { randomBytes } from 'node:crypto';
 import { createAuth } from './auth/auth.ts';
 import { devEmailSender, socialLoginsFromEnv, type EmailSender } from './auth/logins.ts';
-import { shopEnabledFromEnv } from './shop/billing.ts';
+import { billingFakeFromEnv, shopEnabledFromEnv } from './shop/billing.ts';
+import { FakeBillingProvider } from './shop/fake-billing.ts';
 import { PgAnalytics } from './analytics/analytics.ts';
 import { metaEventHooks } from './analytics/meta-events.ts';
 import { roomAnalytics } from './analytics/room-events.ts';
@@ -133,6 +134,8 @@ const server = createGameServer({
   analytics,
   pushPublicKey: db === null ? null : (vapid?.publicKey ?? null),
   pushTransport: db === null || vapid === null ? null : webPushTransport(vapid),
+  // #237 decision 2: the fake provider for development and e2e; billingFakeFromEnv throws in production.
+  webBilling: billingFakeFromEnv(process.env) ? new FakeBillingProvider() : null,
 });
 let stopLeases: (() => void) | undefined;
 // Installed before the restore, so a signal during boot still hands over what was claimed.

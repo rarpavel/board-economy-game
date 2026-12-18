@@ -7,6 +7,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigserial,
+  char,
   boolean,
   date,
   check,
@@ -612,4 +613,51 @@ export const pushLog = pgTable(
     sentAt: at('sent_at').notNull().defaultNow(),
   },
   (t) => [index('push_log_user_sent').on(t.userId, t.sentAt)],
+);
+
+export const CHECKOUT_STATUSES = ['open', 'paid', 'failed', 'cancelled', 'expired'] as const;
+export type CheckoutStatus = (typeof CHECKOUT_STATUSES)[number];
+
+/**
+ * #237 decision 3 (spec 129): a web checkout started by `POST /api/purchases`. The waiver columns are the evidence of
+ * D77/D208 (country, whether the checkbox was shown, when it was ticked). A row goes with the account (FK cascade).
+ */
+export const checkouts = pgTable(
+  'checkouts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    itemId: text('item_id').notNull(),
+    provider: text('provider').notNull(),
+    providerSessionId: text('provider_session_id').notNull(),
+    status: text('status', { enum: CHECKOUT_STATUSES }).notNull().default('open'),
+    country: char('country', { length: 2 }),
+    waiverShown: boolean('waiver_shown').notNull(),
+    waiverAcceptedAt: at('waiver_accepted_at'),
+    createdAt: at('created_at').notNull().defaultNow(),
+    closedAt: at('closed_at'),
+  },
+  (t) => [
+    check(
+      'checkouts_status',
+      sql`${t.status} in ('open', 'paid', 'failed', 'cancelled', 'expired')`,
+    ),
+    check('checkouts_closed', sql`(${t.status} = 'open') = (${t.closedAt} is null)`),
+    uniqueIndex('checkouts_provider_session').on(t.provider, t.providerSessionId),
+    index('checkouts_user').on(t.userId, t.createdAt),
+  ],
+);
+
+/** #237 decision 3: webhook events seen, so a retried or replayed event has no second effect. */
+export const billingEvents = pgTable(
+  'billing_events',
+  {
+    provider: text('provider').notNull(),
+    eventId: text('event_id').notNull(),
+    kind: text('kind').notNull(),
+    receivedAt: at('received_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.provider, t.eventId] })],
 );

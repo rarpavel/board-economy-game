@@ -34,10 +34,15 @@ import {
   APPEARANCE_PATH,
   CONFIG_PATH,
   handleShop,
+  FAKE_CHECKOUT_PATH,
   ITEMS_PATH,
+  PRICES_PATH,
+  PURCHASE_PATH,
+  WEBHOOK_PATH,
   PURCHASES_PATH,
   SHOWCASE_OFFER_PATH,
 } from './shop/http.ts';
+import type { WebBillingProvider } from './shop/billing.ts';
 import { catalogueOf, SHOP_ITEMS } from './shop/catalogue.ts';
 import type { PgAnalytics } from './analytics/analytics.ts';
 import { COUNTERS_PATH, CONSENT_PATH, EVENTS_PATH, handleAnalytics } from './analytics/http.ts';
@@ -84,6 +89,8 @@ export interface GameServerOptions {
   readonly pushPublicKey?: string | null;
   /** #120: sends pushes (VAPID); null = no pushes are sent. */
   readonly pushTransport?: PushTransport | null;
+  /** #237: the web merchant of record (the fake one with BILLING_FAKE=1 until #129); null = web checkout answers 503. */
+  readonly webBilling?: WebBillingProvider | null;
 }
 
 export function createGameServer(options: GameServerOptions = {}): Server {
@@ -119,6 +126,8 @@ export function createGameServer(options: GameServerOptions = {}): Server {
             options.analytics ?? null,
             options.pushPublicKey ?? null,
             options.pushTransport ?? null,
+            options.webBilling ?? null,
+            webOrigin ?? '',
           ),
         }),
   });
@@ -137,6 +146,8 @@ function mountAuth(
   analytics: PgAnalytics | null,
   pushPublicKey: string | null,
   pushTransport: PushTransport | null,
+  webBilling: WebBillingProvider | null,
+  webOrigin: string,
 ) {
   const handler = toNodeHandler(auth);
   const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
@@ -241,10 +252,20 @@ function mountAuth(
       });
       app.all(ROOM_PREVIEW_PATH, invites);
     }
-    // #119: config flag, entitlements, «Хочу цей скін», skin trials, showcase offer, purchases (no provider yet).
+    // #119: config flag, entitlements, «Хочу цей скін», skin trials, showcase offer, purchases. #237: web checkout,
+    // prices, the provider's webhook and the fake provider's page.
     const shop = (req: IncomingMessage, res: ServerResponse): void => {
       void handleShop(
-        { auth, db, catalogue: SHOP_CATALOGUE, shopEnabled, providers: [] },
+        {
+          auth,
+          db,
+          catalogue: SHOP_CATALOGUE,
+          shopEnabled,
+          providers: [],
+          web: webBilling,
+          webOrigin,
+          ...(analytics === null ? {} : { analytics }),
+        },
         req,
         res,
       );
@@ -256,6 +277,10 @@ function mountAuth(
       shop,
     );
     app.all(ITEMS_PATH, shop);
+    app.all(PURCHASE_PATH, shop);
+    app.all(new RegExp(`^${PRICES_PATH}$`), shop);
+    app.all(WEBHOOK_PATH, shop);
+    app.all(FAKE_CHECKOUT_PATH, shop);
     // #109 part 2: link an email address to the guest (or find that it has an account: the merge path).
     app.all(new RegExp(`^${LINK_EMAIL_PATH}$`), (req, res) => {
       void handleLinkEmail(auth, limits, emailLogin, req, res);

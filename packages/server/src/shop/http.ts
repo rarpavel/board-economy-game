@@ -6,6 +6,12 @@
  * - `POST /api/items/{id}/trial` → `{ token, left }`, «Спробувати з ботами» (D76, D208)
  * - `POST /api/showcase/offer` → `{ show }`, the results offer at most once a week, never for 13–17 (D76, D191)
  * - `POST /api/purchases` `{ itemId, platform }` → flag off 404; guest 403 `needs_account`; no provider 503
+ *   #237 (spec 129 decision 4), web: `+ { waiverAccepted?, country?, locale? }` → owned 409, 13–17 403 `not_allowed`,
+ *   EU/UK or unknown country without the waiver 422 `waiver_required`, else `{ checkoutId, redirectUrl }`
+ * - `GET /api/purchases/{checkoutId}` → `{ status, itemId }` of the buyer's own checkout (the waiting screen)
+ * - `GET /api/shop/prices?country=&locale=` → `{ prices: { [tier]: { amountMinor, currency, taxIncluded } } }`
+ * - `POST /api/billing/{provider}/webhook` → the provider's signed events (no session; bad signature 400)
+ * - `GET /dev/fake-checkout/{sessionId}`, `POST …/{pay|fail|cancel|refund}` → the fake provider's page (BILLING_FAKE)
  * - `GET /api/profile/achievements` → all 30 with progress and unlock date (#113 decision 7)
  * - `GET|PUT /api/profile/appearance` `{ slot, itemId | null }` → «Профіль → Вигляд» (#112, D182)
  */
@@ -20,7 +26,20 @@ import { readBody, send } from '../profile.ts';
 import { APPEARANCE_SLOTS } from '@rollisle/skins';
 import { achievementsOf } from '../meta/achievements-store.ts';
 import { appearanceOf, equip } from './appearance.ts';
-import type { BillingProvider } from './billing.ts';
+import type { Analytics } from '../analytics/analytics.ts';
+import {
+  waiverRequired,
+  type BillingProvider,
+  type Price,
+  type WebBillingProvider,
+} from './billing.ts';
+import {
+  FAKE_ACTIONS,
+  FakeBillingProvider,
+  fakeCheckoutPage,
+  isFakeSessionId,
+} from './fake-billing.ts';
+import { applyBillingEvent, checkoutOf, startCheckout } from './purchases.ts';
 import { healLevelRewards } from './rewards.ts';
 import type { Catalogue } from './catalogue.ts';
 import {
@@ -36,6 +55,10 @@ export const CONFIG_PATH = '/api/config';
 export const ITEMS_PATH = /^\/api\/items(?:\/[^/]+\/(?:want|trial))?$/;
 export const SHOWCASE_OFFER_PATH = '/api/showcase/offer';
 export const PURCHASES_PATH = '/api/purchases';
+export const PURCHASE_PATH = /^\/api\/purchases\/[^/]+$/;
+export const PRICES_PATH = '/api/shop/prices';
+export const WEBHOOK_PATH = /^\/api\/billing\/[^/]+\/webhook$/;
+export const FAKE_CHECKOUT_PATH = /^\/dev\/fake-checkout\/[^/]+(?:\/[a-z]+)?$/;
 export const APPEARANCE_PATH = '/api/profile/appearance';
 export const ACHIEVEMENTS_PATH = '/api/profile/achievements';
 export const GOALS_PATH = '/api/goals';
@@ -50,7 +73,31 @@ const ReplaceBody = z.strictObject({ slot: z.int().min(0).max(2) });
 const PurchaseBody = z.strictObject({
   itemId: ItemId,
   platform: z.enum(['web', 'ios', 'android', 'steam']),
+  /** #237: the 14-day waiver checkbox of the confirmation card (D77, D208). */
+  waiverAccepted: z.boolean().optional(),
+  /** #237: the buyer's country from the web app's `/geo` (Cloudflare); null or absent = unknown. */
+  country: z
+    .string()
+    .regex(/^[A-Z][A-Z0-9]$/)
+    .nullable()
+    .optional(),
+  locale: z
+    .string()
+    .regex(/^[a-z]{2}(-[A-Z]{2})?$/)
+    .optional(),
 });
+const Country = z.string().regex(/^[A-Z][A-Z0-9]$/);
+const Locale = z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/);
+const Uuid = z.uuid();
+/** Webhook bodies are small JSON; anything bigger is not a provider's event. */
+const MAX_WEBHOOK_BYTES = 64 * 1024;
+/** Decision 4: prices are cached an hour per country and locale. */
+export const PRICES_TTL_MS = 60 * 60_000;
+const MAX_PRICE_ENTRIES = 500;
+
+/** Cloudflare's «unknown» and «Tor» codes are not countries: the waiver is asked (decision 5). */
+const countryOf = (c: string | null | undefined): string | null =>
+  c == null || c === 'XX' || c === 'T1' ? null : c;
 
 export interface ShopDeps {
   readonly auth: GameAuth;
@@ -59,7 +106,67 @@ export interface ShopDeps {
   readonly shopEnabled: boolean;
   /** ADR 0005: one adapter per store; none until the merchant of record is chosen (#129). */
   readonly providers: readonly BillingProvider[];
+  /** #237: the web merchant of record (only the fake one until #129); null = web checkout answers 503. */
+  readonly web?: WebBillingProvider | null;
+  /** #237: the web app's origin for the provider's return link (WEB_ORIGIN); '' = same origin. */
+  readonly webOrigin?: string;
+  /** #100: `purchase` and `refund` of consenting buyers. */
+  readonly analytics?: Analytics;
   readonly now?: () => Date;
+}
+
+const priceCache = new WeakMap<WebBillingProvider, Map<string, { at: number; prices: object }>>();
+
+async function pricesOf(
+  provider: WebBillingProvider,
+  country: string | null,
+  locale: string,
+  now: Date,
+): Promise<object> {
+  let cache = priceCache.get(provider);
+  if (cache === undefined) {
+    cache = new Map();
+    priceCache.set(provider, cache);
+  }
+  const key = `${country ?? ''}|${locale}`;
+  const hit = cache.get(key);
+  if (hit !== undefined && now.getTime() - hit.at < PRICES_TTL_MS) return hit.prices;
+  const map = await provider.getPrices(country, locale);
+  const prices: Record<string, Price> = Object.fromEntries(map);
+  if (cache.size >= MAX_PRICE_ENTRIES) cache.clear();
+  cache.set(key, { at: now.getTime(), prices });
+  return prices;
+}
+
+/** Verifies and applies one webhook; the answer for the provider (it retries anything but 2xx). */
+async function receiveWebhook(
+  deps: ShopDeps,
+  provider: WebBillingProvider,
+  rawBody: Buffer,
+  headers: IncomingMessage['headers'],
+  now: Date,
+): Promise<number> {
+  const event = provider.parseWebhook(rawBody, headers);
+  if (event === null) return 400;
+  if (deps.db === null) return 503;
+  const outcome = await applyBillingEvent(deps.db, provider.name, event, now);
+  if (
+    deps.analytics !== undefined &&
+    (outcome.result === 'granted' || outcome.result === 'revoked')
+  ) {
+    const tier = deps.catalogue.get(outcome.itemId)?.price?.tier;
+    if (tier !== undefined)
+      await deps.analytics.track(
+        outcome.userId,
+        outcome.result === 'granted' ? 'purchase' : 'refund',
+        {
+          sku: outcome.itemId,
+          store: 'web',
+          price_tier: tier,
+        },
+      );
+  }
+  return 200;
 }
 
 async function userOf(auth: GameAuth, req: IncomingMessage) {
@@ -92,10 +199,56 @@ export async function handleShop(
     const method = req.method ?? 'GET';
     if (path === '/api/config' && method === 'GET')
       return send(res, 200, { shopEnabled: deps.shopEnabled });
-    // With the flag off the purchase route does not exist (decision 3).
-    if (path === '/api/purchases' && !deps.shopEnabled) return send(res, 404);
+    // With the flag off the purchase routes do not exist (decision 3).
+    if (
+      (path === PURCHASES_PATH || PURCHASE_PATH.test(path) || path === PRICES_PATH) &&
+      !deps.shopEnabled
+    )
+      return send(res, 404);
 
     const now = (deps.now ?? (() => new Date()))();
+    const web = deps.web ?? null;
+    // #237: provider webhooks carry no session; the signature is the authentication. Refunds still arrive with the
+    // flag off, so the route lives while a provider is registered.
+    const hook = /^\/api\/billing\/([^/]+)\/webhook$/.exec(path);
+    if (hook !== null) {
+      if (web === null || hook[1] !== web.name) return send(res, 404);
+      if (method !== 'POST') return send(res, 405);
+      const raw = await readBody(req, MAX_WEBHOOK_BYTES);
+      if (raw === null) return send(res, 413);
+      return send(res, await receiveWebhook(deps, web, Buffer.from(raw, 'utf8'), req.headers, now));
+    }
+    const fake = /^\/dev\/fake-checkout\/([^/]+)(?:\/([a-z]+))?$/.exec(path);
+    if (fake !== null) {
+      if (!(web instanceof FakeBillingProvider)) return send(res, 404);
+      const sessionId = fake[1] ?? '';
+      const returnUrl = isFakeSessionId(sessionId) ? web.returnUrlOf(sessionId) : null;
+      if (returnUrl === null) return send(res, 404);
+      if (fake[2] === undefined && method === 'GET') {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+        res.end(fakeCheckoutPage(sessionId));
+        return;
+      }
+      const action = FAKE_ACTIONS.find((a) => a === fake[2]);
+      if (action === undefined || method !== 'POST') return send(res, 404);
+      const hookCall = web.webhookFor(sessionId, action);
+      if (hookCall === null) return send(res, 404);
+      const status = await receiveWebhook(deps, web, hookCall.rawBody, hookCall.headers, now);
+      if (status !== 200) return send(res, status);
+      res.writeHead(303, { location: returnUrl });
+      res.end();
+      return;
+    }
+    if (path === PRICES_PATH && method === 'GET') {
+      if (web === null) return send(res, 503, { error: 'no_provider' });
+      const query = new URLSearchParams((req.url ?? '').split('?')[1] ?? '');
+      const c = Country.safeParse(query.get('country'));
+      const l = Locale.safeParse(query.get('locale') ?? 'uk');
+      if (!l.success) return send(res, 400, { error: 'invalid' });
+      const country = countryOf(c.success ? c.data : null);
+      return send(res, 200, { prices: await pricesOf(web, country, l.data, now) });
+    }
+
     const user = await userOf(deps.auth, req);
     if (user === null) return send(res, 401);
     if (isDeleting(user)) return send(res, 403, { error: 'deleting' });
@@ -109,10 +262,42 @@ export async function handleShop(
       if (body === null) return send(res, 400, { error: 'invalid' });
       const item = catalogue.get(body.itemId);
       if (item?.price == null) return send(res, 404);
+      if (body.platform === 'web' && web !== null && db !== null) {
+        if (await owns(db, catalogue, me, item.id)) return send(res, 409, { error: 'owned' });
+        // D191, spec 129 decision 8: no purchases for 13–17 until the lawyer answers (#123).
+        if (isMinor(user, now)) return send(res, 403, { error: 'not_allowed' });
+        const country = countryOf(body.country);
+        const waiverShown = waiverRequired(country);
+        if (waiverShown && body.waiverAccepted !== true)
+          return send(res, 422, { error: 'waiver_required' });
+        const origin = deps.webOrigin ?? '';
+        const started = await startCheckout(
+          db,
+          web,
+          {
+            userId: me,
+            itemId: item.id,
+            priceTier: item.price.tier,
+            country,
+            locale: body.locale ?? 'uk',
+            waiverShown,
+            waiverAccepted: body.waiverAccepted === true,
+            returnUrl: (id) => `${origin}/shop/checkout/${id}`,
+          },
+          now,
+        );
+        return send(res, 200, started);
+      }
       const provider = deps.providers.find((p) => p.platform === body.platform);
       if (provider === undefined || db === null) return send(res, 503, { error: 'no_provider' });
       if (await owns(db, catalogue, me, item.id)) return send(res, 409, { error: 'owned' });
       return send(res, 200, await provider.checkout({ userId: me, item }));
+    }
+    if (PURCHASE_PATH.test(path) && method === 'GET') {
+      const id = Uuid.safeParse(path.slice(PURCHASES_PATH.length + 1));
+      if (!id.success || db === null) return send(res, 404);
+      const checkout = await checkoutOf(db, me, id.data);
+      return checkout === null ? send(res, 404) : send(res, 200, checkout);
     }
     if (db === null) return send(res, 503);
     if ((path === '/api/items' || path === APPEARANCE_PATH) && method !== 'POST')
