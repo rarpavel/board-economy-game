@@ -32,5 +32,7 @@ VITE_SERVER_URL="$SERVER_URL" VITE_RELEASE="$BUILD" VITE_BASE="/b/$BUILD/" \
 VITE_SERVER_URL="$SERVER_URL" VITE_RELEASE="$BUILD" pnpm --filter @rollisle/client build
 mkdir -p "$DIST/b"
 mv "$COPY" "$DIST/b/$BUILD"
-run npx --yes "$WRANGLER" pages deploy packages/client/dist --project-name "$PROJECT" --branch main \
+# Wrangler uploads the `functions` folder of the directory it runs in (#99: OG tags of invite links).
+cd packages/client
+run npx --yes "$WRANGLER" pages deploy dist --project-name "$PROJECT" --branch main \
   --commit-hash "$BUILD"
