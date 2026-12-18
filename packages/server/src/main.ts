@@ -151,6 +151,7 @@ const server = createGameServer({
   // #237 decision 2: the fake provider for development and e2e; billingFakeFromEnv throws in production.
   webBilling: billingFakeFromEnv(process.env) ? new FakeBillingProvider() : null,
   logins: loginsOf(emailSender, socialLogins),
+  authBaseURL: env('BETTER_AUTH_URL'),
   devEmailCodes,
 });
 // #120: the «Реванш разом» push from the results room.
