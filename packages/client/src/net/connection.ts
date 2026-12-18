@@ -23,6 +23,7 @@ import {
   SeatCommand,
   ServerMessage,
 } from '@rollisle/protocol';
+import { hintsOn } from '../settings/hints.ts';
 
 /** A Colyseus client that sends the guest session token with matchmaking and the socket (#69). */
 function roomClient(endpoint: string, sessionToken: string | null): Client {
@@ -182,6 +183,7 @@ export class RoomConnection {
       protocolVersion: PROTOCOL_VERSION,
       seats,
       ...(limitMin === null ? {} : { limitMin }),
+      hints: hintsOn(),
     });
     return RoomConnection.attach(room, storage, handlers);
   }
@@ -196,6 +198,7 @@ export class RoomConnection {
     const room = await roomClient(endpoint, sessionToken).join(MATCH_ROOM, {
       protocolVersion: PROTOCOL_VERSION,
       code,
+      hints: hintsOn(),
     });
     return RoomConnection.attach(room, storage, handlers);
   }
@@ -211,6 +214,7 @@ export class RoomConnection {
       protocolVersion: PROTOCOL_VERSION,
       matchId: seat.matchId,
       ...(seat.seatToken === null ? {} : { seatToken: seat.seatToken }),
+      hints: hintsOn(),
     });
     return RoomConnection.attach(room, storage, handlers);
   }
@@ -229,6 +233,7 @@ export class RoomConnection {
     const room = await roomClient(endpoint, sessionToken).joinById(roomId, {
       protocolVersion: PROTOCOL_VERSION,
       matchId: roomId,
+      hints: hintsOn(),
     });
     // A join by session gets no `joined`: keep the room for a reload or a rejoin by the same session.
     saveSeat(storage, { matchId: roomId, seatToken: null });
