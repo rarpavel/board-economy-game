@@ -11,7 +11,13 @@
  */
 import { randomBytes } from 'node:crypto';
 import { createAuth } from './auth/auth.ts';
-import { devEmailSender, socialLoginsFromEnv, type EmailSender } from './auth/logins.ts';
+import {
+  devEmailCodesFromEnv,
+  devEmailSender,
+  loginsOf,
+  socialLoginsFromEnv,
+  type EmailSender,
+} from './auth/logins.ts';
 import { billingFakeFromEnv, shopEnabledFromEnv } from './shop/billing.ts';
 import { FakeBillingProvider } from './shop/fake-billing.ts';
 import { PgAnalytics } from './analytics/analytics.ts';
@@ -102,15 +108,18 @@ const prune = (): void => {
 setInterval(prune, 60 * 60_000).unref();
 // #109: the providers whose keys are set (#209). Email codes need a sender; until EMAIL_* exists (#209) only local
 // play and e2e get one that writes the code to the log.
+// e2e (#237): DEV_EMAIL_CODES=1 keeps the last code per address for /dev/last-email-code; throws in production.
+const devEmailCodes = devEmailCodesFromEnv(process.env);
 const emailSender: EmailSender | null =
-  process.env['NODE_ENV'] === 'production' ? null : devEmailSender();
+  process.env['NODE_ENV'] === 'production' ? null : devEmailSender(console.log, devEmailCodes);
+const socialLogins = socialLoginsFromEnv(process.env);
 const auth = createAuth({
   secret,
   db: db?.db ?? null,
   webOrigin,
   baseURL: env('BETTER_AUTH_URL'),
   limits,
-  socialLogins: socialLoginsFromEnv(process.env),
+  socialLogins,
   emailSender,
   holdsSeat: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)),
 });
@@ -138,6 +147,8 @@ const server = createGameServer({
   pushTransport,
   // #237 decision 2: the fake provider for development and e2e; billingFakeFromEnv throws in production.
   webBilling: billingFakeFromEnv(process.env) ? new FakeBillingProvider() : null,
+  logins: loginsOf(emailSender, socialLogins),
+  devEmailCodes,
 });
 // #120: the «Реванш разом» push from the results room.
 MatchRoom.push = db === null || pushTransport === null ? null : pushSender(db.db, pushTransport);

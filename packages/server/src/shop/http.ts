@@ -1,6 +1,6 @@
 /**
  * #119 HTTP routes (bearer session like the other profile routes):
- * - `GET  /api/config` → `{ shopEnabled }` (no session needed)
+ * - `GET  /api/config` → `{ shopEnabled, logins }` (no session needed; `logins` = sign-in methods the client may offer)
  * - `GET  /api/items` → `{ owned, wanted }` (button states «Ти вже хочеш» and the showcase badge, on every device)
  * - `POST /api/items/{id}/want` → «Хочу цей скін» (D71)
  * - `POST /api/items/{id}/trial` → `{ token, left }`, «Спробувати з ботами» (D76, D208)
@@ -9,7 +9,8 @@
  *   #237 (spec 129 decision 4), web: `+ { waiverAccepted?, country?, locale? }` → owned 409, 13–17 403 `not_allowed`,
  *   EU/UK or unknown country without the waiver 422 `waiver_required`, else `{ checkoutId, redirectUrl }`
  * - `GET /api/purchases/{checkoutId}` → `{ status, itemId }` of the buyer's own checkout (the waiting screen)
- * - `GET /api/shop/prices?country=&locale=` → `{ prices: { [tier]: { amountMinor, currency, taxIncluded } } }`
+ * - `GET /api/shop/prices?country=&locale=` → `{ prices: { [tier]: { amountMinor, currency, taxIncluded } },
+ *   items: { [itemId]: tier }, waiverRequired }` (waiver by the `/geo` country; unknown = true)
  * - `POST /api/billing/{provider}/webhook` → the provider's signed events (no session; bad signature 400)
  * - `GET /dev/fake-checkout/{sessionId}`, `POST …/{pay|fail|cancel|refund}` → the fake provider's page (BILLING_FAKE)
  * - `GET /api/profile/achievements` → all 30 with progress and unlock date (#113 decision 7)
@@ -18,6 +19,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import type { GameAuth } from '../auth/auth.ts';
+import type { Login } from '../auth/logins.ts';
 import type { Db } from '../db/client.ts';
 import { isDeleting } from '../accounts/deleting.ts';
 import { goalsOf, replaceGoal } from '../meta/goals-store.ts';
@@ -119,6 +121,8 @@ export interface ShopDeps {
   readonly webOrigin?: string;
   /** #100: `purchase` and `refund` of consenting buyers. */
   readonly analytics?: Analytics;
+  /** Sign-in methods for `/api/config` (#109); absent = the field is left out. */
+  readonly logins?: readonly Login[];
   /** #237 decision 7: open checkouts for the rooms' start hold (default: the process's registry). */
   readonly checkouts?: CheckoutRegistry;
   readonly now?: () => Date;
@@ -214,7 +218,10 @@ export async function handleShop(
     const path = (req.url ?? '').split('?')[0] ?? '';
     const method = req.method ?? 'GET';
     if (path === '/api/config' && method === 'GET')
-      return send(res, 200, { shopEnabled: deps.shopEnabled });
+      return send(res, 200, {
+        shopEnabled: deps.shopEnabled,
+        ...(deps.logins === undefined ? {} : { logins: deps.logins }),
+      });
     // With the flag off the purchase routes do not exist (decision 3).
     if (
       (path === PURCHASES_PATH || PURCHASE_PATH.test(path) || path === PRICES_PATH) &&
@@ -262,7 +269,15 @@ export async function handleShop(
       const l = PriceLocale.safeParse(query.get('locale') ?? 'uk');
       if (!l.success) return send(res, 400, { error: 'invalid' });
       const country = countryOf(c.success ? c.data : null);
-      return send(res, 200, { prices: await pricesOf(web, country, l.data, now) });
+      // Items for sale and their tier, so the client prices items it has no art for (the e2e test skin).
+      const items: Record<string, string> = {};
+      for (const item of deps.catalogue.values())
+        if (item.price !== null) items[item.id] = item.price.tier;
+      return send(res, 200, {
+        prices: await pricesOf(web, country, l.data, now),
+        items,
+        waiverRequired: waiverRequired(country),
+      });
     }
 
     const user = await userOf(deps.auth, req);
