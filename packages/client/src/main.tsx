@@ -6,6 +6,7 @@ import { OldBrowserBanner } from './app/OldBrowserBanner.tsx';
 import { startClientSentry } from './app/sentry.ts';
 import { I18nProvider } from './i18n/I18nProvider.tsx';
 import { resolveLocale, useLocaleChoice } from './i18n/localeSettings.ts';
+import { PushWorker } from './push/PushWorker.tsx';
 import '@fontsource-variable/manrope';
 import '@fontsource-variable/unbounded';
 import './design/tokens.css';
@@ -17,6 +18,7 @@ function Root() {
   return (
     <I18nProvider locale={resolveLocale(choice, navigator.languages)}>
       <OldBrowserBanner />
+      <PushWorker />
       <CrashBoundary>
         <Gate />
       </CrashBoundary>
