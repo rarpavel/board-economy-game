@@ -1,0 +1,109 @@
+/**
+ * «Сказати, коли друг кличе грати?» on the results (issue 120 decision 3, UX v2 §4.1): our own card first, the
+ * browser's prompt only after «Так». Shown once per device (`markAsked` when it appears), only after a match with a
+ * friend and when the server has push on; for iPhone Safari outside the installed app it shows the 2 install steps.
+ */
+import { useEffect, useState } from 'react';
+import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { deviceStorage } from '../app/storage.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
+import { PushApi, pushKey } from '../net/push.ts';
+import { Button, ContextButton, DecisionCard } from '../ui/index.ts';
+import { askKind, isStandalone, markAsked, needsInstall } from './ask.ts';
+import { enablePush, pushSupported } from './worker.ts';
+
+type View =
+  | { readonly kind: 'ask'; readonly api: PushApi; readonly key: string }
+  | { readonly kind: 'install' }
+  | { readonly kind: 'line'; readonly text: 'ui.push.ask.done' | 'ui.settings.push.failed' }
+  | null;
+
+export function PushAsk({ withFriend }: { readonly withFriend: boolean }) {
+  const { t } = useI18n();
+  const [view, setView] = useState<View>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!withFriend) return;
+    let live = true;
+    void (async () => {
+      const install = needsInstall(navigator, isStandalone());
+      const supported = pushSupported();
+      if (!install && !supported) return;
+      const token = await TOKENS.get();
+      const key = token === null ? null : await pushKey(ENDPOINT);
+      if (token === null || key === null || !live) return;
+      const api = new PushApi(ENDPOINT, token);
+      const prefs = await api.prefs();
+      if (!live) return;
+      const storage = deviceStorage();
+      const kind = askKind({
+        storage,
+        now: new Date(),
+        supported,
+        install,
+        permission: 'Notification' in window ? Notification.permission : null,
+        withFriend,
+        // The server's answer decides; without one, this device's age step.
+        serverMinor: prefs === null ? null : prefs.minor,
+      });
+      if (kind === null) return;
+      markAsked(storage);
+      setView(kind === 'ask' ? { kind, api, key } : { kind });
+    })();
+    return () => {
+      live = false;
+    };
+  }, [withFriend]);
+
+  if (view === null) return null;
+
+  if (view.kind === 'line')
+    return (
+      <p role="status" data-testid="push-ask-line">
+        {t(view.text)}
+      </p>
+    );
+
+  if (view.kind === 'install')
+    return (
+      <DecisionCard testId="push-ask" title={t('ui.push.ask.title')}>
+        <p className="meta">{t('ui.push.ask.install')}</p>
+        <ol className="push-steps">
+          <li>{t('ui.push.ask.step1')}</li>
+          <li>{t('ui.push.ask.step2')}</li>
+        </ol>
+        <div className="card-actions">
+          <ContextButton onClick={() => setView(null)}>{t('ui.push.ask.ok')}</ContextButton>
+        </div>
+      </DecisionCard>
+    );
+
+  const yes = async (): Promise<void> => {
+    if (busy) return;
+    setBusy(true);
+    const result = await enablePush(view.api, view.key);
+    setBusy(false);
+    if (result === 'granted') setView({ kind: 'line', text: 'ui.push.ask.done' });
+    else if (result === 'failed') setView({ kind: 'line', text: 'ui.settings.push.failed' });
+    else setView(null);
+  };
+
+  return (
+    <DecisionCard testId="push-ask" title={t('ui.push.ask.title')}>
+      <div className="card-actions">
+        <ContextButton
+          busy={busy}
+          disabled={busy}
+          onClick={() => void yes()}
+          data-testid="push-ask-yes"
+        >
+          {t('ui.push.ask.yes')}
+        </ContextButton>
+        <Button disabled={busy} onClick={() => setView(null)}>
+          {t('ui.push.ask.later')}
+        </Button>
+      </div>
+    </DecisionCard>
+  );
+}

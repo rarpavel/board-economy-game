@@ -7,6 +7,8 @@ import { createTranslator } from '../i18n/i18n.ts';
 import { I18nProvider } from '../i18n/I18nProvider.tsx';
 import { PushApi, parsePushPrefs, pushKey } from '../net/push.ts';
 import { NotificationsSetting } from '../settings/NotificationsSetting.tsx';
+import { AGE_KEY, ASKED_KEY } from './ask.ts';
+import { PushAsk } from './PushAsk.tsx';
 import {
   noticeOf,
   parsePushPayload,
@@ -106,8 +108,8 @@ describe('push API', () => {
         : new Response(null, { status: 204 }),
     );
     const api = new PushApi('http://s', 'tok', f);
-    expect(await api.prefs()).toEqual(PREFS);
-    expect(await api.setPref('weekly', false)).toEqual(PREFS);
+    expect(await api.prefs()).toEqual({ ...PREFS, minor: false });
+    expect(await api.setPref('weekly', false)).toEqual({ ...PREFS, minor: false });
     expect(JSON.parse(String(f.mock.calls[1]?.[1]?.body))).toEqual({ weekly: false });
     const sub = { endpoint: 'https://fcm.googleapis.com/x', keys: { p256dh: 'p', auth: 'a' } };
     expect(await api.subscribe({ ...sub, expirationTime: null } as typeof sub)).toBe(true);
@@ -116,6 +118,7 @@ describe('push API', () => {
     expect(JSON.parse(String(f.mock.calls[3]?.[1]?.body))).toEqual({ all: true });
     expect(f.mock.calls[3]?.[1]?.headers).toMatchObject({ Authorization: 'Bearer tok' });
     expect(parsePushPrefs({ ...PREFS, weekly: 'no' })).toBeNull();
+    expect(parsePushPrefs({ ...PREFS, minor: true })?.minor).toBe(true);
   });
 });
 
@@ -226,6 +229,36 @@ describe('Settings → «Сповіщення»', () => {
     await flush();
     expect(sub).toBeNull();
     expect(q('push-enable')).not.toBeNull();
+  });
+
+  it('results card: «Так» turns push on after a match with a friend, once per device', async () => {
+    localStorage.setItem(AGE_KEY, 'adult');
+    const show = async (withFriend: boolean): Promise<void> => {
+      act(() =>
+        root.render(
+          <I18nProvider locale="uk">
+            <PushAsk withFriend={withFriend} />
+          </I18nProvider>,
+        ),
+      );
+      await flush();
+    };
+    await show(false);
+    expect(q('push-ask')).toBeNull();
+    await show(true);
+    expect(q('push-ask')?.textContent).toContain('Сказати, коли друг кличе грати?');
+    expect(localStorage.getItem(ASKED_KEY)).toBe('1');
+    act(() => q('push-ask-yes')?.click());
+    await flush();
+    expect(sub).not.toBeNull();
+    expect(q('push-ask-line')?.textContent).toBe(
+      'Сповіщення увімкнено. Змінити можна в Налаштуваннях',
+    );
+    act(() => root.unmount());
+    root = createRoot(host);
+    permission = 'default';
+    await show(true);
+    expect(q('push-ask')).toBeNull();
   });
 
   it('says the browser blocked it, and hides when the server has push off', async () => {

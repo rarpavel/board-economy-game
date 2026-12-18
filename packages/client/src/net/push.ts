@@ -12,6 +12,8 @@ export interface PushPrefs {
   readonly yourTurn: boolean;
   /** The user has at least one browser subscribed. */
   readonly subscribed: boolean;
+  /** 13–17 (D191; issue 120 decision 7). The server sends `minor: true` only; no field = adult. */
+  readonly minor: boolean;
 }
 
 export type PushPrefSwitch = 'friends' | 'weekly' | 'yourTurn';
@@ -25,7 +27,7 @@ export interface PushSubscriptionBody {
 export function parsePushPrefs(body: unknown): PushPrefs | null {
   if (typeof body !== 'object' || body === null) return null;
   const b = body as Record<string, unknown>;
-  const { friends, weekly, yourTurn, subscribed } = b;
+  const { friends, weekly, yourTurn, subscribed, minor } = b;
   if (
     typeof friends !== 'boolean' ||
     typeof weekly !== 'boolean' ||
@@ -33,7 +35,13 @@ export function parsePushPrefs(body: unknown): PushPrefs | null {
     typeof subscribed !== 'boolean'
   )
     return null;
-  return { friends, weekly, yourTurn, subscribed };
+  return {
+    friends,
+    weekly,
+    yourTurn,
+    subscribed,
+    minor: minor === true,
+  };
 }
 
 /** The VAPID key without a session; null when push is off on the server or the answer is not a key. */

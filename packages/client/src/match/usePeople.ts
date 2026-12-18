@@ -24,6 +24,8 @@ export interface PeopleView {
   readonly bySeat: ReadonlyMap<number, Person>;
   readonly canAdd: (userId: string) => boolean;
   readonly blocked: (userId: string) => boolean;
+  /** A friend (the friends list is mutual) played this match: issue 120 decision 3. */
+  readonly withFriend: boolean;
   /** The answer to the last action on this person, for a status line next to the buttons. */
   readonly note: (userId: string) => MessageKey | null;
   readonly busy: boolean;
@@ -128,6 +130,9 @@ export function usePeople(session: RoomSession, fetchFn: typeof fetch = fetch): 
     canAdd: (userId) =>
       friends !== null && !friends.has(userId) && !blockedIds.has(userId) && !done.has(userId),
     blocked: (userId) => blockedIds.has(userId),
+    withFriend:
+      friends !== null &&
+      [...bySeat.values()].some((p) => friends.has(p.userId) && !blockedIds.has(p.userId)),
     note: (userId) => notes.get(userId) ?? null,
     busy,
     add,
