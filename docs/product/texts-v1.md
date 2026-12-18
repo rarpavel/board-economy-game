@@ -1055,6 +1055,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.league.summary.top` | Ти {place}-й серед друзів, {points, plural, one {# очко} few {# очки} many {# очок} other {# очка}} | You're #{place} among friends, {points, plural, one {# point} other {# points}} |
 | `ui.league.summary.played` | Партій у лізі за тиждень: {n} | League games this week: {n} |
 | `ui.league.summary.ok` | Зрозуміло | Got it |
+| `ui.results.league` | Ліга: +{points} | League: +{points} |
 
 ### 4.48 Нещодавні гравці, блок і скарга: ключі ✎ v1.4
 
@@ -1231,6 +1232,43 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.shop.slowOk` | Зрозуміло | Got it |
 | `ui.shop.success` | Скін твій | The skin is yours |
 | `ui.shop.chooseNow` | Обрати зараз | Choose now |
+
+### 4.60 Прив'язка входу поштою ✎ v1.4 🔵
+
+UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рішення 2, D131: код, не посилання). Гість вводить пошту, отримує 6-значний код і вводить його; після цього той самий гравець має акаунт (`ui.account.linked`). Якщо за адресою вже є акаунт — `ui.account.exists` з «Продовжити» і «Скасувати» (D165). У покупці шторка стоїть на місці картки підтвердження і після входу повертає на неї. Кнопки Google, Apple, Discord — коли сервер їх увімкне (#209). `exists`, `linked`, `guest`, `guestBanner` і `link` — з UX v2 (§3, §4.3), банер гостя — не частіше разу на 3 дні. «Видалити акаунт» (UX v2 §4.3, spec §16а): наслідки, прапорець, «Видалити назавжди» (`deleteAgree`, `deleteForever`, `deleteScheduled` — з UX v2); гість — одразу (`deleteAgreeGuest`), акаунт — через 7 днів, після цього пристрій починає з онбордингу. «Вийти» — лише для акаунта. Вхід протягом 7 днів показує на хабі дату видалення, «Скасувати видалення» (`cancelDeletion`, з UX v2) і «Вийти». На новому пристрої «Вже маєш акаунт? Увійти» (`onb.nick.login`, 4.1) веде на ті самі кроки пошти й коду, і вхід забирає щойно створеного гостя (D165); решта — чернетка цього розділу, EN теж.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.account.email` | Пошта | Email |
+| `ui.account.sendCode` | Надіслати код | Send code |
+| `ui.account.codeSent` | Код надіслано на {email} | We sent a code to {email} |
+| `ui.account.code` | Код з листа | Code from the email |
+| `ui.account.confirm` | Підтвердити | Confirm |
+| `ui.account.otherEmail` | Інша адреса | Use another address |
+| `ui.account.badCode` | Код не підходить. Перевір лист і спробуй ще | That code doesn't match. Check the email and try again |
+| `ui.account.tooMany` | Забагато спроб. Спробуй за годину | Too many tries. Try again in an hour |
+| `ui.account.unavailable` | Вхід поштою поки недоступний | Email sign-in isn't available yet |
+| `ui.account.exists` | Цей вхід уже має акаунт. Твій прогрес гостя додамо в нього | This login already has an account. We'll add your guest progress to it |
+| `ui.account.continue` | Продовжити | Continue |
+| `ui.account.inMatch` | Спершу заверши партію, потім входь | Finish your match first, then sign in |
+| `ui.account.linked` | Вхід прив'язано | Login linked |
+| `ui.account.title` | Акаунт | Account |
+| `ui.account.guest` | Ти граєш як гість. Прив'яжи вхід, щоб не втратити прогрес | You're playing as a guest. Link a login so you don't lose your progress |
+| `ui.account.link` | Прив'язати | Link |
+| `ui.account.guestBanner` | Ти гість · Прив'язати вхід | You're a guest · Link a login |
+| `ui.account.signInTitle` | Вхід в акаунт | Sign in to your account |
+| `ui.account.signOut` | Вийти | Sign out |
+| `ui.account.delete` | Видалити акаунт | Delete account |
+| `ui.account.deleteLose` | Зникнуть прогрес, друзі, історія партій і куплені предмети | Your progress, friends, match history and purchased items will be gone |
+| `ui.account.deleteKeep` | Підсумки партій лишаться, але без імені | Match results stay, without your name |
+| `ui.account.deleteAgree` | Я розумію, що через 7 днів це не скасувати | I understand this can't be undone after 7 days |
+| `ui.account.deleteAgreeGuest` | Я розумію, що це не скасувати | I understand this can't be undone |
+| `ui.account.deleteForever` | Видалити назавжди | Delete forever |
+| `ui.account.deleteScheduled` | Акаунт буде видалено {date} | Your account will be deleted on {date} |
+| `ui.account.deleteReauth` | Щоб видалити акаунт, підтверди вхід кодом з пошти | To delete your account, confirm with a code from your email |
+| `ui.account.deleteInMatch` | Спершу вийди з кімнати чи партії | Leave your room or match first |
+| `ui.account.ok` | Зрозуміло | Got it |
+| `ui.account.cancelDeletion` | Скасувати видалення | Cancel deletion |
 
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 

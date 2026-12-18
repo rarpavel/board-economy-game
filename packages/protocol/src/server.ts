@@ -317,6 +317,14 @@ export const ServerMessage = z.discriminatedUnion('type', [
     slots: z.array(LobbySlot).max(MAX_ROOM_SEATS),
     startInMs: NonNegInt.nullable(),
   }),
+  /**
+   * #115 decision 7: the weekly-league points this seat earned in the finished match, for the results line
+   * «Ліга: +{points}». Only to that seat's members, once the meta job has written the results (a few seconds after
+   * the end, while the results screen is open) and again to a member who rejoins then. Not sent when the seat earned
+   * no points (not league-eligible, or under 50% own turns, D176). Additive message (protocol 8): older clients
+   * ignore it.
+   */
+  z.strictObject({ type: z.literal('league'), points: z.int().min(1).max(3) }),
   /** The action was journaled at `seq`; a repeat of the same id gets the same answer (D18, D57). */
   z.strictObject({ type: z.literal('accepted'), clientActionId: ClientActionId, seq: NonNegInt }),
   /** The action was not applied. `clientActionId` is null when the envelope could not be read. */

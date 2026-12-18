@@ -51,6 +51,6 @@ pnpm --filter @rollisle/client test && pnpm --filter @rollisle/client e2e
 - Only endpoints of the browsers' push services are accepted (FCM, Mozilla, Windows, Apple; https, no port), so the server never posts to an arbitrary URL.
 - The day's push is claimed in a transaction that locks the user's `push_prefs` row before sending; a send that no browser accepts gives the day back.
 - Without `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (secrets on the server, generated once with `npx web-push generate-vapid-keys`) the push routes answer 404.
-- Part 2: the friend room invite push is sent from #110 decision 7 (its PR). Still to wire: a friend's rematch offer (#93, needs a source) and the Monday summary (#115, with its wait until 09:00).
+- Part 2: the friend room invite push is sent from #110 decision 7 (its PR). The Monday summary is `push/weekly.ts` (#115 notes).
 - `rematch` push (decision taken on Pasha's behalf, replacing decision 4b, which had no event to send it): when a «Реванш разом» rematch room is ready, each guest not on the page gets `{kind:'rematch', nick: inviter (null for 13–17), url:'/c/{inviteId}'}`. «Not on the page» means no status poll in the last 10 s. Opening the link polls again and joins. A guest who is polling joins without a push.
 - `GET|PUT /api/push/prefs` add `minor: true` for 13–17 (`isMinor`, D191) so the client hides the push offer card after a session moves to another device; for adults the field is absent, so the committed shape stays (прийнято за дорученням Pasha).

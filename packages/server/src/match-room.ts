@@ -62,6 +62,7 @@ import { MatchWriter, type MatchStore, type StorageHealth } from './persistence.
 import { drainDeadline } from './deploy/drain.ts';
 import { RoomSnapshot, roomSnapshot, ROOM_SNAPSHOT_VERSION } from './room-snapshot.ts';
 import type { Recovery, SeatRow } from './db/matches-repo.ts';
+import { deviceHash } from './device.ts';
 import { pendingDecisions, type BotLevel } from '@rollisle/bots';
 import { z } from 'zod';
 import {
@@ -134,6 +135,8 @@ export interface PendingRematch {
     readonly userId: string;
     readonly finishedMatches: number | null;
     readonly botLevel: BotLevel | null;
+    /** #111 decision 5: the member's device in the finished match; absent = unknown (an invited friend). */
+    readonly deviceHash?: string | null;
   }[];
 }
 
@@ -180,6 +183,16 @@ const BOT_LEVELS: readonly BotLevel[] = ['easy', 'intermediate', 'medium'];
 
 /** D19: «Покликати друга» works until the end of this round. */
 export const CALL_FRIEND_LAST_ROUND = 3;
+/**
+ * #115 decision 7: after the end the room asks for the seats' league points this long after the previous try (the
+ * meta job runs about 2 s after the finish); the tries fit in the results window (60 s).
+ */
+export const LEAGUE_POLL_MS = [2_000, 3_000, 5_000, 10_000, 20_000] as const;
+
+/** #115 decision 7: league points per seat of a finished match; null = the meta job has not written them yet. */
+export type LeaguePointsOf = (
+  matchId: string,
+) => Promise<ReadonlyArray<{ readonly seat: number; readonly points: number | null }> | null>;
 
 /** #99: `call_friend` invites as the room needs them (invites/invites.ts on Postgres; fakes in tests). */
 export interface CallFriendInvites {
@@ -218,12 +231,14 @@ export interface SeatUser {
   /** #110 decision 9: what the other members see on the player card; absent = unknown (no `players` entry). */
   readonly nick?: string | null;
   readonly tag?: number | null;
+  /** #111 decision 5: this socket's device hash (device.ts); null = unknown. */
+  readonly deviceHash?: string | null;
 }
 
 function seatUserOf(client: Client): SeatUser | null {
   const a: unknown = client.auth;
   if (typeof a !== 'object' || a === null) return null;
-  const { userId, finishedMatches, botLevel, nick, tag } = a as Partial<SeatUser>;
+  const { userId, finishedMatches, botLevel, nick, tag, deviceHash } = a as Partial<SeatUser>;
   return typeof userId === 'string' &&
     (typeof finishedMatches === 'number' || finishedMatches === null)
     ? {
@@ -232,6 +247,7 @@ function seatUserOf(client: Client): SeatUser | null {
         botLevel: BOT_LEVELS.find((l) => l === botLevel) ?? null,
         ...(nick === undefined ? {} : { nick: typeof nick === 'string' ? nick : null }),
         ...(tag === undefined ? {} : { tag: typeof tag === 'number' ? tag : null }),
+        deviceHash: typeof deviceHash === 'string' ? deviceHash : null,
       }
     : null;
 }
@@ -373,6 +389,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static analytics: RoomAnalytics | null = null;
   /** #120: a push to a user (fire and forget; the policy may drop it); null = pushes off. */
   static push: ((userId: string, payload: PushPayload) => void) | null = null;
+  /** #111 decision 5: the key of seat device hashes (device.ts); null = no hashes, so no league (fail closed). */
+  static deviceKey: Buffer | null = null;
+  /** #115 decision 7: league points of a finished match's seats (meta/league-store.ts); null = off (no DB). */
+  static leaguePoints: LeaguePointsOf | null = null;
+  static leaguePollMs: readonly number[] = LEAGUE_POLL_MS;
   /** #237 decision 7: web checkouts open now; a member who pays holds the host's start up to 2 min. */
   static checkouts: CheckoutRegistry = CHECKOUTS;
   /** #117 decision 5, #119 decision 6: which skins a host may give the room; without a DB the base skins only. */
@@ -428,6 +449,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         // D191: a 13–17 player's nick stays hidden from the others.
         nick: user.minor ? null : user.nick,
         tag: user.tag,
+        deviceHash: deviceHash(MatchRoom.deviceKey, context?.headers?.get('user-agent'), ip),
       };
     }
     if (SpectateOptions.safeParse(options).success) return true;
@@ -462,6 +484,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** #100: a rematch room; its people's `finishedMatches` predate the match that just ended. */
   private isRematch = false;
   /** #100: «Покликати друга» seats whose friend has not rolled yet, with the user and the invite they came by. */
+  /** #111 decision 5: device hash of each user's latest socket here (null = unknown). */
+  private readonly devices = new Map<string, string | null>();
   private readonly friendFirstRolls = new Map<SeatId, { userId: string; inviteId: string }>();
   /** #99 «Реванш разом»: friends who accepted a rematch invite, by user, in accept order. */
   private readonly rematchGuests = new Map<string, RematchGuest>();
@@ -669,6 +693,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** #93: the results screen after the end, with the rematch vote; null while the match runs. */
   private rematch: RematchVote | null = null;
   private rematchWake: Delayed | null = null;
+  /** #115 decision 7: league points per seat once the meta job wrote them (seats without points are absent). */
+  private league: ReadonlyMap<SeatId, number> | null = null;
+  private leagueWake: Delayed | null = null;
+  /** Set by onDispose: a league read still in flight then asks no more. */
+  private disposed = false;
   /** #237 decision 7 (D208): the host pressed start while members pay; `heldSlots` hold it. */
   private heldStart = false;
   /** The host who pressed the held start, and when the hold ends at the latest (2 min after the press, D208). */
@@ -826,6 +855,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.skinHost = 0;
     }
     for (const m of pending.members) {
+      // #111 decision 5: the match starts before anyone joins here, so the seats take the devices they had.
+      this.devices.set(m.userId, m.deviceHash ?? null);
       const seat = this.lobby.join({
         id: m.userId,
         finishedMatches: m.finishedMatches,
@@ -1166,6 +1197,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.stopPaying();
     this.rematchWake?.clear();
     this.rematchWake = null;
+    this.disposed = true;
+    this.leagueWake?.clear();
+    this.leagueWake = null;
     if (this.code !== null) roomCodes.release(this.code);
     this.code = null;
     const writer = this.writer;
@@ -1458,7 +1492,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   /** Remembers a joining user's public name; a later join of the same user refreshes it. */
   private notePerson(user: SeatUser | null): void {
-    if (user === null || user.nick === undefined) return;
+    if (user === null) return;
+    // #111 decision 5: the device of the user's latest socket; the start records it per seat.
+    this.devices.set(user.userId, user.deviceHash ?? null);
+    if (user.nick === undefined) return;
     // One bad entry would make the whole message fail the client's schema: an out-of-bounds nick shows as none.
     const nick =
       user.nick !== null && user.nick.length > 0 && user.nick.length <= MAX_PLAYER_NICK
@@ -2459,6 +2496,40 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       MatchRoom.rematchWindowMs,
     );
     this.rematchStep();
+    this.pollLeague(0);
+  }
+
+  /** #115 decision 7: waits for the meta job's results, then tells each seat its league points («Ліга: +N»). */
+  private pollLeague(attempt: number): void {
+    const pointsOf = MatchRoom.leaguePoints;
+    const delay = MatchRoom.leaguePollMs[attempt];
+    if (pointsOf === null || delay === undefined || this.shuttingDown || this.disposed) return;
+    this.leagueWake = this.clock.setTimeout(() => {
+      this.leagueWake = null;
+      pointsOf(this.roomId).then(
+        (rows) => {
+          if (rows === null) {
+            this.pollLeague(attempt + 1);
+            return;
+          }
+          const league = new Map<SeatId, number>();
+          for (const r of rows) if (r.points !== null) league.set(r.seat as SeatId, r.points);
+          this.league = league;
+          for (const c of this.clients) this.sendLeague(c);
+        },
+        (e: unknown) => {
+          console.error('league points failed', (e as Error).message);
+          this.pollLeague(attempt + 1);
+        },
+      );
+    }, delay * MatchRoom.timeScale);
+  }
+
+  private sendLeague(client: Client): void {
+    const viewer = this.viewerOf(client);
+    if (this.league === null || viewer?.kind !== 'seat') return;
+    const points = this.league.get(viewer.seat);
+    if (points !== undefined) send(client, { type: 'league', points });
   }
 
   /** Decides when it is time, then wakes at the next moment that matters; closes the room at the end. */
@@ -2629,6 +2700,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
           userId,
           finishedMatches,
           botLevel,
+          deviceHash: this.devices.get(userId) ?? null,
         })),
         ...guests,
       ],
@@ -2713,6 +2785,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   async prepareShutdown(): Promise<void> {
     if (this.shuttingDown) return;
     this.shuttingDown = true;
+    this.leagueWake?.clear();
+    this.leagueWake = null;
     this.wake?.clear();
     this.wake = null;
     const match = this.match;
@@ -2767,6 +2841,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         userId: m?.userId ?? null,
         tokenHash: m?.tokenHash ?? null,
         botLevel: null,
+        deviceHash: m?.userId == null ? null : (this.devices.get(m.userId) ?? null),
       };
     });
   }
@@ -2881,6 +2956,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     ) {
       send(client, { type: 'playOnOffer', seq: this.match.state.seq });
     }
+    this.sendLeague(client);
   }
 
   private sendWelcome(client: Client): void {

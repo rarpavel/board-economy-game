@@ -41,6 +41,8 @@ export interface SeatRow {
   readonly userId: string | null;
   readonly tokenHash: string | null;
   readonly botLevel: string | null;
+  /** #111 decision 5: the seat's device hash at the start (device.ts); null = unknown or a bot. */
+  readonly deviceHash?: string | null;
 }
 
 export interface Snapshot {

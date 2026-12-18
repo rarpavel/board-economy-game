@@ -205,6 +205,53 @@ jobs:
       # The same error context in the log, readable without downloading the artifact.
       - if: failure()
         run: find packages/client/test-results -name error-context.md -exec sed -n '/# Page snapshot/,/# Test source/p' {} +
+  e2e-db:
+    # e2e against a server with Postgres and the development stand-ins (playwright.db.config.ts: BILLING_FAKE=1,
+    # DEV_EMAIL_CODES=1, SHOP_ENABLED=true): purchase with the fake provider and email login (#237, #109).
+    # Nightly and on demand, like `e2e`.
+    needs: changes
+    if: needs.changes.outputs.all == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: rollisle_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/rollisle_test
+      # Signs only throwaway CI guests (#69).
+      BETTER_AUTH_SECRET: ci-only-not-a-secret-0123456789abcdef
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @rollisle/server db:migrate
+      - run: pnpm --filter @rollisle/client exec playwright install --with-deps chromium
+      - run: pnpm --filter @rollisle/client e2e:db
+        env:
+          CI: 'true'
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-db-test-results
+          path: packages/client/test-results/
+          retention-days: 7
+      - if: failure()
+        run: find packages/client/test-results -name error-context.md -exec sed -n '/# Page snapshot/,/# Test source/p' {} +
   playtest-images:
     # Playtest deploy (#58): both images build, start behind Caddy with Postgres, an update waits for an open game,
     # and the database and its nightly dump outlive an update.
@@ -268,7 +315,7 @@ jobs:
           GOLDEN_DIR: ${{ runner.temp }}/golden-full
   nightly-report:
     # A red nightly run opens (or comments on) one issue labelled `ci-nightly`, since nobody watches scheduled runs.
-    needs: [check, db, recovery, e2e, playtest-images, golden]
+    needs: [check, db, recovery, e2e, e2e-db, playtest-images, golden]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5

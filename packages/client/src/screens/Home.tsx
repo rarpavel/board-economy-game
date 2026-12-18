@@ -17,7 +17,7 @@ import {
 import type { MessageKey } from '../i18n/i18n.ts';
 import type { RoomEnd } from '../net/connection.ts';
 import { normaliseCode } from '../net/connection.ts';
-import { friendFromUrl } from '../net/invite.ts';
+import { friendFromUrl, leagueFromUrl } from '../net/invite.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Badge, Button, ContextButton } from '../ui/index.ts';
 import { Settings } from './Settings.tsx';
@@ -29,6 +29,8 @@ import { LeagueSummary } from './LeagueSummary.tsx';
 import { deviceStorage } from '../app/storage.ts';
 import { Fork, forkPending } from '../onboarding/Fork.tsx';
 import { CheckoutReturn, checkoutFromUrl } from '../shop/CheckoutReturn.tsx';
+import { GuestBanner } from '../account/GuestBanner.tsx';
+import { DeletionBanner } from '../account/DeletionBanner.tsx';
 import { Skins } from './Skins.tsx';
 import {
   DEFAULT_BOTS,
@@ -104,9 +106,11 @@ export function Home({
   const [checkout, setCheckout] = useState(() => checkoutFromUrl(location.pathname));
   /** A `/f/{code}` link opens «Друзі» with that code once; the address goes back to `/`. */
   const [linked, setLinked] = useState(() => friendFromUrl(location.pathname));
-  const [friends, setFriends] = useState(linked !== null);
+  const [league, setLeague] = useState(() => leagueFromUrl(location.pathname));
+  const [friends, setFriends] = useState(linked !== null || league);
   useEffect(() => {
-    if (friendFromUrl(location.pathname) !== null) history.replaceState(null, '', '/');
+    if (friendFromUrl(location.pathname) !== null || leagueFromUrl(location.pathname))
+      history.replaceState(null, '', '/');
   }, []);
   useWeekStart();
   const [fork, setFork] = useState(() => onFirstGame !== undefined && forkPending(deviceStorage()));
@@ -138,8 +142,10 @@ export function Home({
         onBack={() => {
           setFriends(false);
           setLinked(null);
+          setLeague(false);
         }}
         code={linked}
+        tab={league ? 'league' : 'friends'}
         {...(onInviteFriend === undefined
           ? {}
           : {
@@ -177,6 +183,8 @@ export function Home({
           onJoin(c);
         }}
       />
+      <DeletionBanner />
+      <GuestBanner onOpen={() => setProfile(true)} />
       <h1>{t('ui.hub.howPlay')}</h1>
       <LeagueSummary />
 

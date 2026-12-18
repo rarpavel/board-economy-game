@@ -45,6 +45,9 @@ import { matchMaker } from '@colyseus/core';
 import { createGameServer } from './server.ts';
 import { vapidFromEnv, webPushTransport } from './push/transport.ts';
 import { pushSender } from './push/push.ts';
+import { startWeeklyPush } from './push/weekly.ts';
+import { leaguePointsOfMatch } from './meta/league-store.ts';
+import { deviceKey } from './device.ts';
 import { createExporter, serveMetrics } from './observability/prometheus.ts';
 import { flushSentry, initSentry } from './observability/sentry.ts';
 import { ServerBuild } from '@rollisle/protocol';
@@ -228,6 +231,10 @@ if (db !== null) {
   MatchRoom.invites = { claim: (id, matchId, now) => claimCallFriend(gameDb, id, matchId, now) };
   // #100: game_start, rematch and invite_first_roll from the rooms.
   if (analytics !== null) MatchRoom.analytics = roomAnalytics(gameDb, analytics);
+  // #115 decision 7: «Ліга: +N» on the results screen, once the meta job wrote the match's results.
+  MatchRoom.leaguePoints = (matchId) => leaguePointsOfMatch(gameDb, matchId);
+  // #111 decision 5: seat device hashes for the league's «different devices» (key from the auth secret).
+  MatchRoom.deviceKey = deviceKey(secret);
   setInterval(() => {
     store.ping().then(
       () => {
@@ -254,6 +261,8 @@ if (db !== null) {
   // #100: level_up and game_end come from the meta worker (it knows place, XP and the league gate).
   const hooks = analytics === null ? null : metaEventHooks(analytics);
   startMetaWorker(db.db, hooks?.onLevelUp, hooks?.onSeatEnd);
+  // #120 + #115: the weekly league summary push, from Monday 09:00 local.
+  if (pushTransport !== null) startWeeklyPush(db.db, pushTransport);
 } else {
   console.warn('DATABASE_URL is not set: matches are kept in memory only');
 }

@@ -136,6 +136,16 @@ export function seatXp(
   };
 }
 
+/**
+ * Decision 5: other user agent AND other IP (/64). A device hash is `<ua part>.<ip part>` (device.ts); a hash with
+ * no dot is one opaque part.
+ */
+export function differentDevices(a: string, b: string): boolean {
+  const [ua1 = '', ip1 = ua1] = a.split('.');
+  const [ua2 = '', ip2 = ua2] = b.split('.');
+  return ua1 !== ua2 && ip1 !== ip2;
+}
+
 /** XP and flags of every human of a match (decision 5: league needs ≥2 humans with ≥50% own turns on different devices). */
 export function matchXp(
   match: MatchFacts,
@@ -145,8 +155,9 @@ export function matchXp(
   const results = humans.map((h) => seatXp(match, m, h));
   const qualified = humans.filter((h, i) => (results[i]?.ownShareBp ?? 0) >= 5_000);
   // An unknown device never counts as a different one (fail closed).
-  const devices = new Set(qualified.flatMap((h) => (h.deviceHash === null ? [] : [h.deviceHash])));
-  const leagueMatch = qualified.length >= 2 && devices.size >= 2 && !m.callFriend;
+  const known = qualified.flatMap((h) => (h.deviceHash === null ? [] : [h.deviceHash]));
+  const twoDevices = known.some((a, i) => known.slice(i + 1).some((b) => differentDevices(a, b)));
+  const leagueMatch = qualified.length >= 2 && twoDevices && !m.callFriend;
   return results.map((r, i) => ({
     ...r,
     leagueEligible: r.countedProgress && leagueMatch && (humans[i]?.linked ?? false),

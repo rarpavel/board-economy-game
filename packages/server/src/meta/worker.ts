@@ -6,7 +6,7 @@
  * (the #74 alert hooks the log).
  *
  * Inputs not built yet read as their safe default: friendships (#110) → no friend bonus; time zones (#109) → UTC;
- * «Перша гра» (#95) → off; device hashes (#111 part 3) → unknown, so no league;
+ * «Перша гра» (#95) → off; device hashes come from the room's start (#111 part 3, cleared here once used);
  * seats that left the room are not persisted yet, so a leaver counts by their own-turn share. The match clock and
  * limit come from the final snapshot (`room.clockMs`, `state.settings`) instead of new `matches` columns
  * (decision 1): the job runs right after the finish, long before #122 deletes snapshots.
@@ -151,6 +151,7 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
       userId: matchSeats.userId,
       turnsSubstituted: matchSeats.turnsSubstituted,
       joinedSeq: matchSeats.joinedSeq,
+      deviceHash: matchSeats.deviceHash,
       isAnonymous: users.isAnonymous,
     })
     .from(matchSeats)
@@ -191,7 +192,7 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
         ? (await botsOnlyBefore(tx, userId, matchId, m.finishedAt)) + 1
         : null,
       linked: s.isAnonymous === false,
-      deviceHash: null,
+      deviceHash: s.deviceHash,
     });
   }
   const xp = matchXp(
@@ -338,6 +339,11 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
       );
     }
   }
+  // #111 decision 5: the device hashes served the league flag; nothing reads them again.
+  await tx
+    .update(matchSeats)
+    .set({ deviceHash: null })
+    .where(and(eq(matchSeats.matchId, matchId), isNotNull(matchSeats.deviceHash)));
   return { ups, ends };
 }
 
