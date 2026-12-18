@@ -1,15 +1,24 @@
 /**
  * Slot of the PixiJS board. The canvas is hidden from assistive technology: the «План» DOM layer next to it carries
- * the board for screen readers and the keyboard (ADR 0007). The grey board itself is drawn in #49.
+ * the board for screen readers and the keyboard (ADR 0007). `BoardView` draws the island on it.
  */
 import { useEffect, useRef } from 'react';
 import type { Application } from 'pixi.js';
 import { colorNumber } from '../design/tokens.ts';
 import { createBoardApp } from './pixiApp.ts';
 
-/** The isometric path is about 1.6 times wider than tall. */
+/** Canvas px; CSS scales the canvas to the slot, so the dice and marks keep their share of it (`sizes.ts`). */
 const WIDTH = 600;
+/** The island is about 1.6 times wider than tall: a wide screen takes it as is. */
 const HEIGHT = 390;
+/** A phone in portrait has the height to spare: more water around the island, which a zoomed camera uses. */
+const HEIGHT_PORTRAIT = 500;
+const PORTRAIT_MAX_WIDTH = 520;
+
+/** Canvas height for a viewport `width` CSS px wide. */
+export function boardHeight(width: number): number {
+  return width <= PORTRAIT_MAX_WIDTH ? HEIGHT_PORTRAIT : HEIGHT;
+}
 
 export interface BoardCanvasProps {
   readonly onReady?: (app: Application) => void;
@@ -25,8 +34,8 @@ export function BoardCanvas({ onReady, onTap }: BoardCanvasProps) {
     let cancelled = false;
     void createBoardApp({
       width: WIDTH,
-      height: HEIGHT,
-      background: colorNumber('surface-2'),
+      height: boardHeight(window.innerWidth),
+      background: colorNumber('island-water'),
     }).then(
       (created) => {
         if (cancelled) {
