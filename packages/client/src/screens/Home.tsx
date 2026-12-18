@@ -28,6 +28,8 @@ import { useWeekStart } from '../profile/useWeekStart.ts';
 import { LeagueSummary } from './LeagueSummary.tsx';
 import { deviceStorage } from '../app/storage.ts';
 import { Fork, forkPending } from '../onboarding/Fork.tsx';
+import { CheckoutReturn, checkoutFromUrl } from '../shop/CheckoutReturn.tsx';
+import { Skins } from './Skins.tsx';
 import {
   DEFAULT_BOTS,
   loadPlayChoice,
@@ -97,6 +99,9 @@ export function Home({
   const valid = normaliseCode(code);
   const [settings, setSettings] = useState(false);
   const [profile, setProfile] = useState(false);
+  const [skins, setSkins] = useState(false);
+  /** Issue 237: the provider sent the buyer back to `/shop/checkout/{id}`. */
+  const [checkout, setCheckout] = useState(() => checkoutFromUrl(location.pathname));
   /** A `/f/{code}` link opens «Друзі» with that code once; the address goes back to `/`. */
   const [linked, setLinked] = useState(() => friendFromUrl(location.pathname));
   const [friends, setFriends] = useState(linked !== null);
@@ -115,6 +120,18 @@ export function Home({
 
   if (settings) return <Settings onBack={() => setSettings(false)} />;
   if (profile) return <Profile onBack={() => setProfile(false)} />;
+  if (checkout !== null)
+    return (
+      <CheckoutReturn
+        checkoutId={checkout}
+        onDone={(to) => {
+          history.replaceState(null, '', '/');
+          setCheckout(null);
+          setSkins(to === 'skins');
+        }}
+      />
+    );
+  if (skins) return <Skins onBack={() => setSkins(false)} />;
   if (friends)
     return (
       <Friends
@@ -319,6 +336,9 @@ export function Home({
       <footer className="hub-foot">
         <Button variant="text" data-testid="open-friends" onClick={() => setFriends(true)}>
           {t('ui.friends.title')}
+        </Button>
+        <Button variant="text" data-testid="open-skins" onClick={() => setSkins(true)}>
+          {t('ui.skins.title')}
         </Button>
       </footer>
     </main>
