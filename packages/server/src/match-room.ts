@@ -99,7 +99,7 @@ import { RoomCodes } from './room-code.ts';
 import { metrics } from './metrics.ts';
 import { reportError } from './observability/sentry.ts';
 import type { RoomAnalytics } from './analytics/room-events.ts';
-import { ROOM_SKIN } from './invites/http.ts';
+import { ROOM_SKIN } from './invites/invites.ts';
 
 /** D86: the waiting room lives 30 minutes. */
 export const WAITING_ROOM_TTL_MS = 30 * 60 * 1000;
@@ -402,6 +402,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private codeJoins: Promise<void> = Promise.resolve();
   /** #100 `via_invite`: waiting-room slots taken by the room code or its link (not the creator, not a rematch). */
   private readonly viaCode = new Set<number>();
+  /** #100: a rematch room; its people's `finishedMatches` predate the match that just ended. */
+  private isRematch = false;
   /** #100: «Покликати друга» seats whose friend has not rolled yet, with the user and the invite they came by. */
   private readonly friendFirstRolls = new Map<SeatId, { userId: string; inviteId: string }>();
   private expiry: Delayed | null = null;
@@ -556,6 +558,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       const pending = pendingRematches.get(rematch.data.rematch);
       if (pending === undefined) throw new ServerError(400, 'invalid create options');
       pendingRematches.delete(rematch.data.rematch);
+      this.isRematch = true;
       await this.createRematch(pending);
       return;
     }
@@ -1717,7 +1720,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       botSeatList,
     );
     for (const c of this.clients) this.sendWelcome(c);
-    this.reportStart(table, humans, botSeatList.length, host);
+    try {
+      this.reportStart(table, humans, botSeatList.length, host);
+    } catch (e) {
+      reportError('analytics game_start', e);
+    }
     this.afterChange(this.match.drainEvents());
     const solo = humans[0];
     if (this.solo !== null && solo !== undefined && !this.seatPresence.connected(solo))
@@ -1942,15 +1949,18 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         : host.calmPace
           ? 'calm'
           : 'normal';
+    // A rematch follows a finished match: nobody in it is on a first match or still «Новий».
+    const newcomer = (m: (typeof people)[number]['member']): boolean =>
+      !this.isRematch && isNewcomer(m);
     for (const { slot, member } of people) {
       if (member.userId === null) continue;
-      const first = member.finishedMatches === 0;
+      const first = newcomer(member);
       void analytics.track(member.userId, 'game_start', {
         match_id: this.roomId,
         mode: this.preset ? 'first_game' : humans.length === 1 ? 'solo' : 'room',
         humans: humans.length,
         bots,
-        newbies: people.filter((x) => isNewcomer(x.member)).length,
+        newbies: people.filter((x) => newcomer(x.member)).length,
         limit_min: this.setup.settings.matchLimitMin,
         tempo,
         skin_id: ROOM_SKIN,
@@ -1969,12 +1979,16 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         if (e.type !== 'DICE_ROLLED') continue;
         const friend = this.friendFirstRolls.get(e.payload.seat);
         if (friend === undefined) continue;
+        // A substitute bot rolling for a dropped friend is not the friend's first roll.
+        const p = this.seatPresence;
+        if (p !== null && (p.control(e.payload.seat) !== 'human' || !p.connected(e.payload.seat)))
+          continue;
         this.friendFirstRolls.delete(e.payload.seat);
         MatchRoom.analytics?.inviteFirstRoll(friend.userId, friend.inviteId);
       }
   }
 
-  /** #100 `rematch`: the vote closed (started or not), for every person of the match. */
+  /** #100 `rematch`: the vote closed (started or not), for every person of the match (only if anyone could vote). */
   private reportRematch(vote: RematchVote, connected: ReadonlySet<SeatId>, started: boolean): void {
     const analytics = MatchRoom.analytics;
     if (analytics === null) return;
@@ -2011,7 +2025,13 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (!vote.done) {
       const connected = this.connectedSeats();
       const outcome = vote.decide(now, connected);
-      if (outcome.kind !== 'wait') this.reportRematch(vote, connected, outcome.kind === 'start');
+      if (outcome.kind !== 'wait' && vote.of(connected) > 0) {
+        try {
+          this.reportRematch(vote, connected, outcome.kind === 'start');
+        } catch (e) {
+          reportError('analytics rematch', e);
+        }
+      }
       if (outcome.kind === 'start') {
         this.rematchStarting = this.startRematch(outcome.ready).catch((e: unknown) =>
           console.error('rematch failed', (e as Error).message),

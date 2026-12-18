@@ -26,7 +26,7 @@ import { metrics } from '../metrics.ts';
 import { readBody, send } from '../profile.ts';
 import { RoomCode } from '@rollisle/protocol';
 import { CLIENT_IP_HEADER, isLoopback, LIMITS, type RateLimitStore } from '../rate-limit.ts';
-import { createInvite, INVITE_ID, liveInvite } from './invites.ts';
+import { createInvite, INVITE_ID, liveInvite, ROOM_SKIN } from './invites.ts';
 
 export const INVITES_PATH = /^\/api\/invites(?:\/.*)?$/;
 export const ROOM_PREVIEW_PATH = /^\/api\/rooms\/[^/]+\/preview$/;
@@ -46,7 +46,6 @@ export const ROOM_INVITE_TTL_MS = 30 * 60 * 1000;
  */
 export const CALL_FRIEND_TTL_MS = 90 * 60 * 1000;
 /** The only skin pack until rooms pick one (#119 decision 6). */
-export const ROOM_SKIN = 'skin.ua';
 
 const CreateBody = z.discriminatedUnion('kind', [
   z.strictObject({
