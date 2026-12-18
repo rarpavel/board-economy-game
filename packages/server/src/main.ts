@@ -12,6 +12,7 @@
 import { randomBytes } from 'node:crypto';
 import { createAuth } from './auth/auth.ts';
 import { devEmailSender, socialLoginsFromEnv, type EmailSender } from './auth/logins.ts';
+import { shopEnabledFromEnv } from './shop/billing.ts';
 import { startMetaWorker } from './meta/worker.ts';
 import { startRetention } from './retention/runner.ts';
 import { connect } from './db/client.ts';
@@ -112,6 +113,7 @@ const server = createGameServer({
   limits,
   db: db?.db ?? null,
   emailLogin: emailSender !== null,
+  shopEnabled: shopEnabledFromEnv(process.env),
 });
 let stopLeases: (() => void) | undefined;
 // Installed before the restore, so a signal during boot still hands over what was claimed.

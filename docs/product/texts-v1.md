@@ -446,6 +446,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.settings.sound` | Звук | Sound |
+| `ui.settings.hints` | Підказки | Hints |
 | `ui.settings.music` | Музика | Music |
 | `ui.settings.effects` | Ефекти | Effects |
 | `ui.settings.volumeDown` | {name}: тихіше | {name}: quieter |

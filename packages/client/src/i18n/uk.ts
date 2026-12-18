@@ -215,6 +215,7 @@ export const uk = {
   'ui.settings.economy.auto': 'Авто',
   'ui.settings.economy.on': 'Увімк',
   'ui.settings.economy.off': 'Вимк',
+  'ui.settings.hints': 'Підказки',
   'ui.settings.sound': 'Звук',
   'ui.settings.music': 'Музика',
   'ui.settings.effects': 'Ефекти',

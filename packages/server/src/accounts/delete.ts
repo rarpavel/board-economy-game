@@ -4,9 +4,22 @@
  * by their foreign keys. Every module that stores per-user data adds its step here with a test (friends #110,
  * entitlements #119, …), and the merge registry of #109 part 2 mirrors it.
  */
-import { inArray } from 'drizzle-orm';
+import { inArray, or } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
-import { matchResults, matchSeats, userProgress, users } from '../db/schema.ts';
+import {
+  blocks,
+  entitlements,
+  friendRequests,
+  friendships,
+  matchResults,
+  matchSeats,
+  reports,
+  skinTrialTokens,
+  skinTrials,
+  skinWants,
+  userProgress,
+  users,
+} from '../db/schema.ts';
 
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -39,6 +52,35 @@ export const DELETE_STEPS: readonly DeleteStep[] = [
     name: 'userProgress',
     run: async (tx, ids) => {
       await tx.delete(userProgress).where(inArray(userProgress.userId, [...ids]));
+    },
+  },
+  {
+    // #110 decision 10: friendships, requests and blocks go; reports stay for moderation without the person.
+    name: 'friends',
+    run: async (tx, ids) => {
+      const list = [...ids];
+      await tx
+        .delete(friendships)
+        .where(or(inArray(friendships.userLo, list), inArray(friendships.userHi, list)));
+      await tx
+        .delete(friendRequests)
+        .where(or(inArray(friendRequests.fromUser, list), inArray(friendRequests.toUser, list)));
+      await tx
+        .delete(blocks)
+        .where(or(inArray(blocks.blocker, list), inArray(blocks.blocked, list)));
+      await tx.update(reports).set({ reporter: null }).where(inArray(reports.reporter, list));
+      await tx.update(reports).set({ targetUser: null }).where(inArray(reports.targetUser, list));
+    },
+  },
+  {
+    // #119 decision 8: entitlements, wants, trials and trial tokens go with the person.
+    name: 'shop',
+    run: async (tx, ids) => {
+      const list = [...ids];
+      await tx.delete(entitlements).where(inArray(entitlements.userId, list));
+      await tx.delete(skinWants).where(inArray(skinWants.userId, list));
+      await tx.delete(skinTrials).where(inArray(skinTrials.userId, list));
+      await tx.delete(skinTrialTokens).where(inArray(skinTrialTokens.userId, list));
     },
   },
 ];

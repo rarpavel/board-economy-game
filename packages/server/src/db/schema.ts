@@ -231,3 +231,192 @@ export const userLedger = pgTable(
     check('user_ledger_shown', sql`${t.shown} >= 0`),
   ],
 );
+
+/**
+ * Friends (#110, D183): mutual only. A friendship is one row per pair, the smaller id first. Requests expire after
+ * 14 days; a decline blocks a new request to the same person for 14 days. Blocks are one-directional rows; every
+ * check reads both directions. Reports stay when the reporter is deleted (`reporter` null).
+ */
+export const friendships = pgTable(
+  'friendships',
+  {
+    userLo: text('user_lo')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    userHi: text('user_hi')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    since: at('since').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userLo, t.userHi] }),
+    check('friendships_order', sql`${t.userLo} < ${t.userHi}`),
+    index('friendships_hi').on(t.userHi),
+  ],
+);
+
+export const FRIEND_REQUEST_SOURCES = ['after_game', 'code', 'link'] as const;
+export const FRIEND_REQUEST_RESULTS = ['accepted', 'declined', 'expired', 'cancelled'] as const;
+
+export const friendRequests = pgTable(
+  'friend_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    fromUser: text('from_user')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    toUser: text('to_user')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    source: text('source').notNull(),
+    matchId: uuid('match_id'),
+    createdAt: at('created_at').notNull().defaultNow(),
+    expiresAt: at('expires_at').notNull(),
+    decidedAt: at('decided_at'),
+    result: text('result'),
+  },
+  (t) => [
+    check('friend_requests_source', sql`${t.source} in ('after_game', 'code', 'link')`),
+    check(
+      'friend_requests_result',
+      sql`${t.result} is null or ${t.result} in ('accepted', 'declined', 'expired', 'cancelled')`,
+    ),
+    check('friend_requests_self', sql`${t.fromUser} <> ${t.toUser}`),
+    // One open request per direction; an expired one is closed before a new one goes in.
+    uniqueIndex('friend_requests_open')
+      .on(t.fromUser, t.toUser)
+      .where(sql`${t.decidedAt} is null`),
+    index('friend_requests_to').on(t.toUser, t.createdAt),
+    index('friend_requests_from').on(t.fromUser, t.createdAt),
+  ],
+);
+
+export const blocks = pgTable(
+  'blocks',
+  {
+    blocker: text('blocker')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    blocked: text('blocked')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: at('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.blocker, t.blocked] }),
+    check('blocks_self', sql`${t.blocker} <> ${t.blocked}`),
+    index('blocks_blocked').on(t.blocked),
+  ],
+);
+
+export const REPORT_KINDS = ['nick', 'request', 'invite'] as const;
+
+export const reports = pgTable(
+  'reports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    reporter: text('reporter').references(() => users.id, { onDelete: 'set null' }),
+    targetUser: text('target_user').references(() => users.id, { onDelete: 'set null' }),
+    /** The reported nick as it was, so a later rename or deletion does not lose the evidence. */
+    targetNick: text('target_nick').notNull(),
+    kind: text('kind').notNull(),
+    matchId: uuid('match_id'),
+    createdAt: at('created_at').notNull().defaultNow(),
+    status: text('status').notNull().default('open'),
+    /** When moderation actioned or dismissed it; the retention term counts from here. */
+    closedAt: at('closed_at'),
+  },
+  (t) => [
+    check('reports_kind', sql`${t.kind} in ('nick', 'request', 'invite')`),
+    check('reports_status', sql`${t.status} in ('open', 'actioned', 'dismissed')`),
+    index('reports_status').on(t.status, t.createdAt),
+  ],
+);
+
+export const ENTITLEMENT_SOURCES = ['base', 'level', 'achievement', 'purchase', 'grant'] as const;
+export const ENTITLEMENT_PLATFORMS = ['server', 'web', 'ios', 'android', 'steam'] as const;
+
+/** #119 decision 1 (D72, ADR 0005): every owned cosmetic, rewards now and purchases later. A row is never deleted on refund. */
+export const entitlements = pgTable(
+  'entitlements',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    itemId: text('item_id').notNull(),
+    source: text('source').notNull(),
+    platform: text('platform').notNull(),
+    transactionId: text('transaction_id'),
+    status: text('status').notNull().default('active'),
+    createdAt: at('created_at').notNull().defaultNow(),
+    revokedAt: at('revoked_at'),
+    revokeReason: text('revoke_reason'),
+  },
+  (t) => [
+    check(
+      'entitlements_source',
+      sql`${t.source} in ('base', 'level', 'achievement', 'purchase', 'grant')`,
+    ),
+    check(
+      'entitlements_platform',
+      sql`${t.platform} in ('server', 'web', 'ios', 'android', 'steam')`,
+    ),
+    check('entitlements_status', sql`${t.status} in ('active', 'revoked')`),
+    check('entitlements_revoked', sql`(${t.status} = 'revoked') = (${t.revokedAt} is not null)`),
+    uniqueIndex('entitlements_active')
+      .on(t.userId, t.itemId)
+      .where(sql`${t.status} = 'active'`),
+    // One grant per store transaction.
+    uniqueIndex('entitlements_transaction')
+      .on(t.platform, t.transactionId)
+      .where(sql`${t.transactionId} is not null`),
+  ],
+);
+
+/** #119 decision 4 (D71): «Хочу цей скін» while the shop is off; product data, kept without analytics consent. */
+export const skinWants = pgTable(
+  'skin_wants',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    itemId: text('item_id').notNull(),
+    createdAt: at('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.itemId] }), index('skin_wants_item').on(t.itemId)],
+);
+
+/** #119 decision 6 (D208): «Спробувати з ботами» per skin per local day (the user's time zone, #109). */
+export const skinTrials = pgTable(
+  'skin_trials',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    itemId: text('item_id').notNull(),
+    /** Local date `YYYY-MM-DD`. */
+    day: text('day').notNull(),
+    count: smallint('count').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.itemId, t.day] })],
+);
+
+/**
+ * #119 decision 6: single-use token for one solo bots match with a skin the host does not own. Only the SHA-256 of
+ * the token is stored; the room consumes it by setting `used_at`.
+ */
+export const skinTrialTokens = pgTable(
+  'skin_trial_tokens',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    itemId: text('item_id').notNull(),
+    createdAt: at('created_at').notNull().defaultNow(),
+    expiresAt: at('expires_at').notNull(),
+    usedAt: at('used_at'),
+  },
+  (t) => [index('skin_trial_tokens_user').on(t.userId)],
+);

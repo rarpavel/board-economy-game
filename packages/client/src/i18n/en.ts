@@ -179,6 +179,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.settings.economy.auto': 'Auto',
   'ui.settings.economy.on': 'On',
   'ui.settings.economy.off': 'Off',
+  'ui.settings.hints': 'Hints',
   'ui.settings.sound': 'Sound',
   'ui.settings.music': 'Music',
   'ui.settings.effects': 'Effects',

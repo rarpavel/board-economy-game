@@ -20,6 +20,21 @@ import {
 } from './accounts/account-http.ts';
 import type { Db } from './db/client.ts';
 import {
+  BLOCKS_PATH,
+  FRIENDS_PATH,
+  handleFriends,
+  REPORTS_PATH,
+  SHOW_ONLINE_PATH,
+} from './friends/http.ts';
+import {
+  CONFIG_PATH,
+  handleShop,
+  ITEMS_PATH,
+  PURCHASES_PATH,
+  SHOWCASE_OFFER_PATH,
+} from './shop/http.ts';
+import { catalogueOf, SHOP_ITEMS } from './shop/catalogue.ts';
+import {
   handleLinkEmail,
   handleLinkEmailVerify,
   LINK_EMAIL_PATH,
@@ -35,6 +50,8 @@ import {
 /** Colyseus room name clients use in `create` and `join`. */
 export const MATCH_ROOM = 'match';
 
+const SHOP_CATALOGUE = catalogueOf(SHOP_ITEMS);
+
 export interface GameServerOptions {
   /** Better Auth (#69): its routes are served under /api/auth on the same port; null = no auth routes. */
   readonly auth?: GameAuth | null;
@@ -48,6 +65,8 @@ export interface GameServerOptions {
   readonly db?: Db | null;
   /** #109: an email sender is configured, so the link-email routes answer (else 404). */
   readonly emailLogin?: boolean;
+  /** #119: `SHOP_ENABLED`; off by default, so purchases answer 404 and «Хочу цей скін» records demand. */
+  readonly shopEnabled?: boolean;
 }
 
 export function createGameServer(options: GameServerOptions = {}): Server {
@@ -79,6 +98,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
             options.limits ?? null,
             options.db ?? null,
             options.emailLogin ?? false,
+            options.shopEnabled ?? false,
           ),
         }),
   });
@@ -93,6 +113,7 @@ function mountAuth(
   limits: RateLimitStore | null,
   db: Db | null,
   emailLogin: boolean,
+  shopEnabled: boolean,
 ) {
   const handler = toNodeHandler(auth);
   const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
@@ -136,6 +157,28 @@ function mountAuth(
     app.all(new RegExp(`^${PROFILE_TIME_ZONE_PATH}$`), (req, res) => {
       void handleTimeZone(auth, req, res);
     });
+    // #110: friends, blocks, reports, «show online»; they need the database.
+    if (db !== null) {
+      const friends = (req: IncomingMessage, res: ServerResponse): void => {
+        void handleFriends(
+          { auth, db, limits, connected: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)) },
+          req,
+          res,
+        );
+      };
+      app.all(FRIENDS_PATH, friends);
+      app.all(new RegExp(`^(?:${BLOCKS_PATH}|${REPORTS_PATH}|${SHOW_ONLINE_PATH})$`), friends);
+    }
+    // #119: config flag, entitlements, «Хочу цей скін», skin trials, showcase offer, purchases (no provider yet).
+    const shop = (req: IncomingMessage, res: ServerResponse): void => {
+      void handleShop(
+        { auth, db, catalogue: SHOP_CATALOGUE, shopEnabled, providers: [] },
+        req,
+        res,
+      );
+    };
+    app.all(new RegExp(`^(?:${CONFIG_PATH}|${SHOWCASE_OFFER_PATH}|${PURCHASES_PATH})$`), shop);
+    app.all(ITEMS_PATH, shop);
     // #109 part 2: link an email address to the guest (or find that it has an account: the merge path).
     app.all(new RegExp(`^${LINK_EMAIL_PATH}$`), (req, res) => {
       void handleLinkEmail(auth, limits, emailLogin, req, res);

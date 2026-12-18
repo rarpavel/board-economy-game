@@ -109,4 +109,5 @@ export type RateLimitedWhat =
   | 'signup'
   | 'nick'
   | 'sessionClaim'
-  | 'otp';
+  | 'otp'
+  | 'friendCode';

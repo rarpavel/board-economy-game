@@ -63,6 +63,16 @@ export const users = pgTable(
     guestMerges: smallint('guest_merges').notNull().default(0),
     /** #109 decision 2: when the guest first linked a login (it became an account with the same id). */
     linkedAt: at('linked_at'),
+    /** #110: personal friend code (6 characters of the room-code alphabet), drawn on first use; null until then. */
+    friendCode: text('friend_code').unique(),
+    /** #110 (D183): the #1234 shown next to the nick in code search; not unique. */
+    tag: smallint('tag'),
+    /** #110 (D183): «Показувати, що я в мережі»; #121 sets false for 13–17. */
+    showOnline: boolean('show_online').notNull().default(true),
+    /** #110: last authenticated activity, written at most once a minute («був N днів тому»). */
+    lastSeenAt: at('last_seen_at'),
+    /** #119 decision 5 (D76): the last showcase offer on the results screen; at most one a week. */
+    showcaseOfferAt: at('showcase_offer_at'),
   },
   (t) => [
     check('users_bot_level', sql`${t.botLevel} in ('easy', 'intermediate', 'medium')`),
