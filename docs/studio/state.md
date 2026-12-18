@@ -14,8 +14,13 @@ None. (Format: gate, metric, new value, reason, date, «decided by Pasha».)
 
 Newest first. One line each: date · gate or topic · decision · who (Pasha, or «прийнято за дорученням Pasha») · link.
 
-The four lines of 18.12.2026 are Pasha's answers on decision cards in the project thread, relayed to the working session by the project assistant.
+Lines marked «Pasha» are his answers on decision cards in the project thread, relayed to the working session by the project assistant; on 18.12.2026 he confirmed in the thread that he answered the cards himself. «On behalf» = recommended option taken on Pasha's behalf by the project assistant, open to his review.
 
+- 18.12.2026 · G2 landing · on ralevio.com, no Rollisle domain for now; accepted risk: the name is public before the domain is held; #124 is not a precondition of the first ad · Pasha · [growth/validation.md](growth/validation.md)
+- 18.12.2026 · G2 lawyer · the first ad runs with conservative default terms; the lawyer stays before the public launch · Pasha
+- 18.12.2026 · G3 legal basis · closed test with adults only and the consent text of the plan's section 11 · Pasha · [03-playtest.md](03-playtest.md)
+- 18.12.2026 · G3 playtest · two hosted rooms plus 3–5 solo sessions; fix the invite-link 404 on the playtest server before the first session (normal repo workflow, not started); analytics stays off there; U4 cut-off 7 days · on behalf
+- 18.12.2026 · G2 validation · Ukraine only, 300 visitors per round, two rounds in total; landing with a closed-beta waitlist; conversion = valid new email with consent; audience 18+ · on behalf
 - 18.12.2026 · G2 validation plan · landing with a closed-beta waitlist, Ukraine, 18+, first-party anonymous counters, no ads before January 2027; plan only, nothing published or spent · прийнято за дорученням Pasha (growth), open for his review · [growth/validation.md](growth/validation.md)
 - 18.12.2026 · G3 playtest plan · adults 18+, invite 10–12 for ≥ 5 sessions, two hosted rooms plus solo «Перша гра» sessions; definitions of «session finished», «would play again unprompted» (U1–U4) and fair-play violations (F1–F5) · прийнято за дорученням Pasha (playtest-qa), open for his review · [03-playtest.md](03-playtest.md)
 - 18.12.2026 · G2 validation · run the landing / fake-door test (≥ 300 paid visitors) in parallel with the stage 3 playtest · Pasha · [pipeline G2](#debts-of-earlier-stages)

@@ -365,13 +365,15 @@ Principle: collect only after consent, no personal data in analytics or in the r
 
 If fewer than 5 people can be reached without payment, a paid recruiting panel is a new expense against the $100 per month budget in [state.md](state.md) and needs Pasha's decision first; no price is assumed here.
 
-## Open questions for Pasha
+## Decisions on the open questions (18.12.2026)
 
-1. Format mix. (a) Two rooms with Pasha as host plus 3–5 solo sessions **(Recommended)**; (b) rooms only; (c) solo only; (d) a participant hosts a room for their own friends without Pasha (closest to real use, needs R2 fixed).
-2. Invite links return 404 on the playtest server (R2). (a) Fix the Caddy fallback through the normal workflow before the first session **(Recommended)**; (b) run with the `?room=CODE` workaround and note it as a deviation.
-3. Analytics on the playtest server. (a) Leave off; use the match tables, observation and the form **(Recommended** for G3: enough for every criterion, no new secret**)**; (b) switch on before the sessions to also get the invite funnel and `game_end`.
-4. Report cut-off for the return signal U4. (a) 7 days after the last session **(Recommended)**; (b) report right after the last session, without U4; (c) 14 days.
-5. Legal basis of a closed test before the privacy policy exists. (a) Adults only with the consent text of section 11 **(Recommended)**; (b) wait for the lawyer's answer in #123.
+No question is open. «Pasha» = his own answer on a decision card in the project thread; «on behalf» = recommended option taken on Pasha's behalf by the project assistant, open to his review.
+
+1. Format mix: (a) two rooms with Pasha as host plus 3–5 solo sessions · on behalf.
+2. Invite links return 404 on the playtest server (R2): (a) fix the Caddy fallback through the normal repo workflow before the first session · on behalf. Not started yet.
+3. Analytics on the playtest server: (a) stays off; match tables, observation and the form are used · on behalf.
+4. Report cut-off for the return signal U4: (a) 7 days after the last session · on behalf.
+5. Legal basis of a closed test before the privacy policy exists: (a) adults only with the consent text of section 11 · Pasha.
 
 # Part 2. Report
 

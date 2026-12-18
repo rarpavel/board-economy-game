@@ -1,6 +1,6 @@
 # Rollisle: G2 validation test plan
 
-18.12.2026 · growth agent · status: **plan, test not run**. No landing, ad account, domain or waitlist exists yet. The results section at the end is an empty structure; nothing in it may be filled without an export or a screenshot from Pasha.
+18.12.2026 · growth agent · status: **plan, test not run**. No landing, ad account or waitlist exists yet; the landing will live on ralevio.com (section 14). The results section at the end is an empty structure; nothing in it may be filled without an export or a screenshot from Pasha.
 
 Playbook: `ralevio-studio` 0.1.1 (`principles.md`, `pipeline.md`). No template exists for this file; `lessons.md` is empty.
 
@@ -256,7 +256,7 @@ Only Pasha can do these; nothing is spent or published before they are done.
 | # | What | Why | Reference |
 | --- | --- | --- | --- |
 | P1 | Decide the open questions of section 14 | They change the build and the budget | |
-| P2 | Buy the Rollisle domain and take the handles, or record that the landing goes on the studio domain first | Р7-П4: domain and handles before the first public mention; an ad is a public mention | spec §16, issue #124, release checklist row 12 |
+| P2 | Recorded 18.12.2026: the landing goes on ralevio.com first, no Rollisle domain for now (section 14, Q5). Was: buy the Rollisle domain and take the handles, or record that the landing goes on the studio domain first | Р7-П4: domain and handles before the first public mention; an ad is a public mention | spec §16, issue #124, release checklist row 12 |
 | P3 | Approve and publish a privacy notice for the waitlist; decide who the data controller is | Emails are personal data; legal text | principles «Escalate to Pasha»; Р7-П3; issue #123 |
 | P4 | Decide whether the lawyer sees the notice and the skin names before the ad, or after | Р7-П3 puts the lawyer at step 8; this test is earlier and public | spec §16 |
 | P5 | Create the ad account (Meta Business), add a payment card with its own limit, set the account spending limit; add a VAT ID if one exists | Accounts and money; 20% VAT applies to accounts without a registered business | section 6 |
@@ -282,39 +282,25 @@ Day 0 is the day Pasha finishes P1–P4. Calendar note: ad prices are highest in
 
 If the cost guard trips, round 1 continues in the next month's budget and every later row moves by a month.
 
-## 14. Open questions for Pasha
+## 14. Decisions on the open questions (18.12.2026)
 
-**Q1. Geography of the test**
-- A. Ukraine only, Ukrainian-language, 300 visitors per round **(Recommended)**: the only variant that fits $100 a month; matches D186.
-- B. English tier-1, stretched over 3–6 months per round.
-- C. Ukraine now at 300, plus a small English sample (about 100 visitors) later as a hint, not as the gate number.
+No question is open. «Pasha» = his own answer on a decision card in the project thread; «on behalf» = recommended option taken on Pasha's behalf by the project assistant, open to his review.
 
-**Q2. Test type**
-- A. Landing with a closed-beta waitlist **(Recommended)**.
-- B. Fake door.
-- C. Playable build as the landing with in-game sign-up; needs a new threshold recorded in `state.md` and the legal texts first.
+- Q1 Geography: A. Ukraine only, Ukrainian-language, 300 visitors per round · on behalf.
+- Q2 Test type: A. landing with a closed-beta waitlist · on behalf.
+- Q3 Conversion: A. a submitted valid, new email with consent; confirmed addresses are reported next to it · on behalf.
+- Q4 «After 2 creative iterations»: A. two rounds in total · on behalf.
+- Q5 Where the landing lives: **C. on ralevio.com, without buying a Rollisle domain now** · Pasha.
+- Q6 Lawyer before the first ad: A. run with conservative defaults; the lawyer stays before the public launch (step 8) · Pasha.
+- Q7 Age of the test audience: A. 18+ in ads and in the form · on behalf.
 
-**Q3. What counts as a conversion**
-- A. A submitted valid, new email with consent **(Recommended)**: this is «waitlist conversion» as G2 is written; confirmed addresses are reported next to it.
-- B. Only addresses confirmed by a link in an email: stricter and cleaner, needs an email sender, and makes the 10% bar harder than the playbook intended.
+**What Q5 = C changes in this plan** (it overrides the earlier sections where they differ):
 
-**Q4. Reading of «after 2 creative iterations»**
-- A. Two rounds in total: the first creative set and one reworked set **(Recommended)**: 2 months of budget at most.
-- B. The first round plus two reworked rounds: 3 months of budget at most.
-
-**Q5. Where the landing lives**
-- A. On the Rollisle domain, bought before the first ad **(Recommended)**: follows Р7-П4; about $10–15 a year (estimate).
-- B. On a page of ralevio.com, with the Rollisle domain bought anyway to hold the name.
-- C. On ralevio.com without buying the domain yet: cheapest, but the name is public without the domain, the risk Р7-П4 warns about.
-
-**Q6. Lawyer before the first ad**
-- A. Run with conservative defaults (18+, minimal data, own privacy notice) and send the notice and names to the lawyer at step 8 as planned **(Recommended)**: fits the budget; the risk is that the lawyer later asks for changes.
-- B. Lawyer first: safest, but the fee is outside $100 a month and needs a separate budget decision.
-
-**Q7. Age of the test audience**
-- A. 18+ in ads and in the form **(Recommended)**.
-- B. 16+ (the highest consent age in the EU).
-- C. 13+ like the game: only after the lawyer answers.
+- The Rollisle domain purchase (#124) is no longer a precondition of the first ad; P2 in section 12 is met by this decision. Handles and the domain stay on the release checklist (row 12) for the public launch.
+- Accepted risk, recorded at Pasha's decision: ads show the name «Rollisle» while the domain is not held, so it may be taken by someone else (the risk Р7-П4 warns about).
+- Budget maths (section 7): the month of the first round has no domain cost, so the whole month's allowance can go to ads and other running costs; the cap of $100 a month stays.
+- The landing, its counters and the waitlist store are built in the studio site, repo `rarpavel/ralevio-site` on Vercel, not in this repo. That work is not started and is outside this plan's reach: it needs its own task in that repo, with a security review of the waitlist (email with consent, EU storage). Section 10's counting rules stay the same wherever the page lives.
+- Footer and privacy notice of the landing follow ralevio.com; the notice for the waitlist is still Pasha's to approve and publish.
 
 ## 15. Results
 
