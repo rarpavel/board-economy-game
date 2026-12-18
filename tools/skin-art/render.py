@@ -6,7 +6,7 @@ shadow kept inside the cell.
     pip install bpy pillow
     python3 render.py <out_dir> <A..F | rail | port | power | tel> [clay|toon] [size=800] [samples=128] [notile]
     python3 render.py <out_dir> island:<A..F | wind | cable | lighthouse | pigeon> ...
-    python3 export_webp.py <png_dir> ../../packages/skins/packs/ua/<version>/assets/buildings
+    python3 export_webp.py <png_dir> ../../packages/skins/packs/<ua|island>/<version>/assets/buildings
 """
 import math
 import os
@@ -25,6 +25,9 @@ SKIN = 'ua'
 if ':' in GROUP:  # `island:A`, `island:wind`
     SKIN, GROUP = GROUP.split(':')
 GB, GCOL = (island_massing.GB, island_massing.GCOL) if SKIN == 'island' else (massing.GB, massing.GCOL)
+KINDS = island_massing.INFRA_KINDS if SKIN == 'island' else ('rail', 'port', 'power', 'tel')
+if SKIN not in ('ua', 'island') or (GROUP not in GB and GROUP not in KINDS):
+    sys.exit(f'unknown skin or kind: {SKIN}:{GROUP}')
 STYLE = sys.argv[3] if len(sys.argv) > 3 else 'clay'
 SIZE = int(sys.argv[4]) if len(sys.argv) > 4 else 800
 SAMPLES = int(sys.argv[5]) if len(sys.argv) > 5 else 128
