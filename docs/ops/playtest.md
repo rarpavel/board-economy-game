@@ -6,7 +6,7 @@ The VPS also runs **cloudalert** (systemd service, its own user, `/opt/cloudaler
 
 ## How an update gets there
 1. `auto-merge.yml` merges a PR and starts `deploy-playtest.yml` (a merge made with `GITHUB_TOKEN` does not emit a `push` run; a merge by hand does).
-2. The workflow builds two images, `rollisle-server` and `rollisle-web` (Caddy + built client), and pushes them to GHCR, tagged with the commit. The web image also carries the skin packs under `/skins/`, built and signed in the image build with the `SKIN_SIGNING_KEY` secret (the same key and the same bytes as the R2 publish); without that secret the site draws the grey board.
+2. The workflow builds two images, `rollisle-server` and `rollisle-web` (Caddy + built client), and pushes them to GHCR, tagged with the commit. The web image also carries the skin packs under `/skins/`, built and signed in the image build with the `SKIN_SIGNING_KEY` secret (the same key and the same bytes as the R2 publish); without that secret the site draws the grey board. The playtest client is built with `VITE_SKINS_DRAFT=1`, so it draws draft packs; a public deploy must not set it.
 3. It connects over SSH as `rollisle-deploy`. The key can run only `deploy <commit sha>`. The registry token goes through stdin, lives for that run and is not stored on the VPS.
 4. The server pulls the images. A restart still drops every player for a few seconds, so if someone has a game open, the update waits (`deferred` in the run summary): a timer tries again every 2 minutes, for at most 6 hours. If the new containers do not get healthy, the previous version starts again.
 

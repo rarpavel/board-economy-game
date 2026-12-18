@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SKIN_PUBLIC_KEY } from '@rollisle/skins/public-key';
 import { skinSource } from './source.ts';
 
-const PACK = '/skins/ua/1.0.0/';
+const PACK = '/skins/ua/0.2.0/';
 
 describe('skinSource', () => {
   it('the dev server serves its own packs, signed with its own key', () => {
@@ -25,7 +25,7 @@ describe('skinSource', () => {
       publicKey: SKIN_PUBLIC_KEY,
     });
     expect(skinSource(PACK, null, 'https://cdn.example/packs', 'release')).toEqual({
-      baseUrl: 'https://cdn.example/packs/ua/1.0.0/',
+      baseUrl: 'https://cdn.example/packs/ua/0.2.0/',
       publicKey: 'release',
     });
   });

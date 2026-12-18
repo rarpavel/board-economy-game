@@ -214,7 +214,9 @@ export function MatchScreen({
     if (view === null || source === null) return;
     let cancelled = false;
     let unload: (() => void) | null = null;
-    void loadSkin({ ...source, allowDraft: import.meta.env.DEV })
+    // #77 decision 3: a public build refuses draft packs; the dev server and the friends' playtest draw them.
+    const allowDraft = import.meta.env.DEV || import.meta.env.VITE_SKINS_DRAFT === '1';
+    void loadSkin({ ...source, allowDraft })
       .then(async (skin) => {
         if (skin === null) return;
         unload = skin.unload;
