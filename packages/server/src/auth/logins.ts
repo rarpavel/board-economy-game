@@ -5,6 +5,7 @@
  * login is created only by linking it to a signed-in guest (same user id), and signing in with a login reaches an
  * existing account only.
  */
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AppleOptions, DiscordOptions, GoogleOptions } from 'better-auth/social-providers';
 
 export type LoginProvider = 'google' | 'apple' | 'discord';
@@ -58,9 +59,75 @@ export function socialLoginsFromEnv(env: Env): SocialLogins {
 }
 
 /** Outside production without a real sender the code goes to the server log (local play and e2e only). */
-export function devEmailSender(log: (line: string) => void = console.log): EmailSender {
+export function devEmailSender(
+  log: (line: string) => void = console.log,
+  codes: DevEmailCodes | null = null,
+): EmailSender {
   return (to, otp, kind) => {
+    codes?.record(to, otp);
     log(`email code for ${to} (${kind}): ${otp}`);
     return Promise.resolve();
   };
+}
+
+/** Sign-in methods the client may offer (`GET /api/config` → `logins`). */
+export type Login = 'email' | 'google' | 'apple' | 'discord';
+
+/** Email when a sender exists, a provider when its keys are set; in that order. */
+export function loginsOf(emailSender: EmailSender | null, social: SocialLogins): Login[] {
+  return [
+    ...(emailSender === null ? [] : ['email' as const]),
+    ...(social.google === undefined ? [] : ['google' as const]),
+    ...(social.apple === undefined ? [] : ['apple' as const]),
+    ...(social.discord === undefined ? [] : ['discord' as const]),
+  ];
+}
+
+/**
+ * e2e only: the last email code per address, read by `GET /dev/last-email-code?email=`. Exists only with
+ * `DEV_EMAIL_CODES=1` outside production (`devEmailCodesFromEnv`); the route also checks NODE_ENV on every request.
+ */
+export class DevEmailCodes {
+  private readonly codes = new Map<string, string>();
+
+  record(to: string, otp: string): void {
+    if (this.codes.size >= 1000) this.codes.clear();
+    this.codes.set(to.toLowerCase(), otp);
+  }
+
+  last(email: string): string | null {
+    return this.codes.get(email.toLowerCase()) ?? null;
+  }
+}
+
+export function devEmailCodesFromEnv(env: Env): DevEmailCodes | null {
+  if (env['DEV_EMAIL_CODES'] !== '1') return null;
+  if (env['NODE_ENV'] === 'production')
+    throw new Error('DEV_EMAIL_CODES=1 is not allowed with NODE_ENV=production');
+  return new DevEmailCodes();
+}
+
+export const DEV_EMAIL_CODE_PATH = '/dev/last-email-code';
+
+/** `GET /dev/last-email-code?email=` → `{ code }` (404 when off, in production, or no code). Never throws. */
+export function handleDevEmailCode(
+  codes: DevEmailCodes | null,
+  nodeEnv: string | undefined,
+  req: IncomingMessage,
+  res: ServerResponse,
+): void {
+  const answer = (status: number, body?: unknown): void => {
+    if (body === undefined) {
+      res.writeHead(status);
+      res.end();
+      return;
+    }
+    res.writeHead(status, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(body));
+  };
+  if (codes === null || nodeEnv === 'production') return answer(404);
+  if (req.method !== 'GET') return answer(405);
+  const email = new URL(req.url ?? '/', 'http://x').searchParams.get('email') ?? '';
+  const code = codes.last(email);
+  return code === null ? answer(404) : answer(200, { code });
 }
