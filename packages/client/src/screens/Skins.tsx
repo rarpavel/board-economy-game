@@ -56,7 +56,7 @@ export function Skins({ onBack, fetchFn = fetch }: SkinsProps) {
   const load = useCallback(async (): Promise<void> => {
     const token = await TOKENS.get();
     if (token === null) return setView(null);
-    const shop = new ShopApi(ENDPOINT, token, fetchFn);
+    const shop = new ShopApi(ENDPOINT, TOKENS, fetchFn);
     const [wardrobe, config] = await Promise.all([
       loadWardrobe(ENDPOINT, token, fetchFn),
       shopConfig(ENDPOINT, fetchFn),

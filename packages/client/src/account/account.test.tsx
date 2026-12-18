@@ -344,4 +344,56 @@ describe("«Прив'язка входу» by email", () => {
     expect(q('guest-banner')).not.toBeNull();
     expect(guestBannerDue({ getItem: () => 'x', setItem: () => undefined }, 5)).toBe(true);
   });
+
+  it('the purchase card after a merge pays with the account token, not the merged guest', async () => {
+    const tokens = memoryTokens();
+    const auth: string[] = [];
+    const answers = [
+      Response.json({ error: 'needs_account' }, { status: 403 }),
+      Response.json({ checkoutId: '0f8fad5b-d9cb-469f-a165-70867728950e', redirectUrl: '/x' }),
+    ];
+    const shop = vi.fn<typeof fetch>(async (_url, init) => {
+      auth.push(String((init?.headers as Record<string, string>)['Authorization']));
+      return answers.shift() ?? Response.error();
+    });
+    const f = server({
+      '/api/account/link-email': [answer(200, { sent: true })],
+      '/api/account/link-email/verify': [answer(200, { result: 'accountExists' })],
+      '/api/auth/sign-in/email-otp': [answer(200, { token: 'acct-tok' })],
+    });
+    const go = vi.fn<(url: string) => void>();
+    act(() =>
+      root.render(
+        <I18nProvider locale="uk">
+          <BuyCard
+            api={new ShopApi('http://s', tokens, shop)}
+            account={new AccountApi('http://s', tokens, f)}
+            itemId="skin.test"
+            name="Тест"
+            price="99,00 ₴"
+            country="PL"
+            onClose={() => undefined}
+            onOwned={() => undefined}
+            onNotAllowed={() => undefined}
+            go={go}
+          />
+        </I18nProvider>,
+      ),
+    );
+    act(() => q('buy-waiver')?.click());
+    act(() => q('buy-pay')?.click());
+    await flush();
+    type('link-email', 'me@mail.co');
+    act(() => q('link-send')?.click());
+    await flush();
+    type('link-code', '123456');
+    act(() => q('link-confirm')?.click());
+    await flush();
+    act(() => q('link-continue')?.click());
+    await flush();
+    act(() => q('buy-pay')?.click());
+    await flush();
+    expect(auth).toEqual(['Bearer guest-tok', 'Bearer acct-tok']);
+    expect(go).toHaveBeenCalledOnce();
+  });
 });

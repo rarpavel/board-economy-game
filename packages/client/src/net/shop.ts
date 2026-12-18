@@ -11,6 +11,7 @@
  * Every answer is checked; anything else reads as «no connection».
  */
 import type { Locale } from '../i18n/i18n.ts';
+import type { TokenStore } from './token-store.ts';
 
 /** Integer minor units (AGENTS.md: no floats for money), with tax (decision 1). */
 export interface Price {
@@ -143,10 +144,15 @@ export function parseOffer(body: unknown): ShopOffer | null {
 
 export class ShopApi {
   private readonly endpoint: string;
-  private readonly token: string;
+  /** A store is read on every call: linking a login may replace the token mid-purchase (the merge, D165). */
+  private readonly token: string | Pick<TokenStore, 'get'>;
   private readonly fetchFn: typeof fetch;
 
-  constructor(endpoint: string, token: string, fetchFn: typeof fetch = fetch) {
+  constructor(
+    endpoint: string,
+    token: string | Pick<TokenStore, 'get'>,
+    fetchFn: typeof fetch = fetch,
+  ) {
     this.endpoint = endpoint;
     this.token = token;
     this.fetchFn = fetchFn;
@@ -156,10 +162,12 @@ export class ShopApi {
     try {
       // A local, so the browser's fetch is not called with this object as `this` (Illegal invocation).
       const fetchFn = this.fetchFn;
+      const token = typeof this.token === 'string' ? this.token : await this.token.get();
+      if (token === null) return null;
       return await fetchFn(`${this.endpoint}${path}`, {
         method,
         headers: {
-          Authorization: `Bearer ${this.token}`,
+          Authorization: `Bearer ${token}`,
           ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
