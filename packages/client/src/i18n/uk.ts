@@ -146,6 +146,16 @@ export const uk = {
   'ui.call.copied': 'Посилання скопійовано: друг займе місце бота {n}',
   'ui.call.notCallable': 'Це місце вже не можна віддати другу',
   'ui.call.gone': 'Запрошення вже недійсне: місце зайняте або партія пішла далі',
+  'ui.situation.seat': 'Бота {n}',
+  'ui.situation.1.title': 'Ти граєш за {seat}.',
+  'ui.situation.1.text':
+    "Роль: {role.name}. Готівка {cash}, {n, plural, one {# об'єкт} few {# об'єкти} many {# об'єктів} other {# об'єкта}}.",
+  'ui.situation.2.title': 'Твоє майно.',
+  'ui.situation.2.text':
+    'Найближча група: {group.name}, {k} з 3. Наступні 2 ходи таймер у тебе подвійний.',
+  'ui.situation.2.none': 'Повних груп поки немає. Наступні 2 ходи таймер у тебе подвійний.',
+  'ui.situation.3.title': 'Де партія.',
+  'ui.situation.3.text': 'Раунд {round}, годинник {clock} з {limit}:00. Місце {place} з {players}.',
   'ui.friends.title': 'Друзі',
   'ui.friends.incoming': 'Запити в друзі',
   'ui.friends.accept': 'Прийняти',

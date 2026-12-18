@@ -1087,3 +1087,14 @@ html[data-motion='none'] .reaction-bubble {
   align-items: center;
   gap: var(--space-2);
 }
+
+/* issue 99 «Твоя ситуація» for a friend who took a bot's seat: above the action bar like the hint card (Z1 inset). */
+.situation-card {
+  position: sticky;
+  bottom: var(--space-2);
+  z-index: 1;
+}
+.situation-card h2,
+.situation-card p {
+  margin: 0;
+}
