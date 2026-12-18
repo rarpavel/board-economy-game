@@ -170,7 +170,13 @@ function mountAuth(
     if (db !== null) {
       const friends = (req: IncomingMessage, res: ServerResponse): void => {
         void handleFriends(
-          { auth, db, limits, connected: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)) },
+          {
+            auth,
+            db,
+            limits,
+            connected: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)),
+            ...(analytics === null ? {} : { analytics }),
+          },
           req,
           res,
         );
@@ -195,6 +201,7 @@ function mountAuth(
               byId: (id) => live().find((r) => r.roomId === id) ?? null,
               byCode: (code) => live().find((r) => r.waitingRoom?.code === code) ?? null,
             },
+            ...(analytics === null ? {} : { analytics }),
           },
           req,
           res,

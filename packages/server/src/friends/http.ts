@@ -12,9 +12,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
+import type { Analytics } from '../analytics/analytics.ts';
 import type { GameAuth } from '../auth/auth.ts';
 import type { Db } from '../db/client.ts';
-import { users } from '../db/schema.ts';
+import { friendRequests, users } from '../db/schema.ts';
 import { readBody, send } from '../profile.ts';
 import { metrics } from '../metrics.ts';
 import type { RateLimitStore } from '../rate-limit.ts';
@@ -42,6 +43,7 @@ export const SHOW_ONLINE_PATH = '/api/profile/show-online';
 export const CODE_LOOKUPS = { windowMs: 60_000, max: 10 } as const;
 
 const Id = z.string().min(1).max(64);
+const FriendSource = z.enum(['after_game', 'code', 'link']);
 const Uuid = z.uuid();
 const RequestBody = z.discriminatedUnion('source', [
   z.strictObject({ source: z.literal('after_game'), toUserId: Id, matchId: Uuid }),
@@ -81,6 +83,8 @@ export interface FriendsDeps {
   readonly now?: () => Date;
   /** Holds a seat in a live room of this server (decision 6: a socket counts as «у мережі»). */
   readonly connected?: (userId: string) => boolean;
+  /** #100: friend_request / friend_added / block / report, for the acting user (fire and forget). */
+  readonly analytics?: Analytics;
 }
 
 /** Routes every friends, blocks, reports and show-online request; answers 404 for an unknown path. */
@@ -128,6 +132,10 @@ export async function handleFriends(
         }
       }
       const result = await sendRequest(db, me, body, now);
+      if ('ok' in result) {
+        const name = result.ok === 'sent' ? 'friend_request' : 'friend_added';
+        void deps.analytics?.track(me, name, { source: body.source }, now);
+      }
       return 'ok' in result ? send(res, 200, result) : send(res, 409, result);
     }
     const decision =
@@ -135,7 +143,26 @@ export async function handleFriends(
         path,
       );
     if (decision !== null && method === 'POST') {
-      const ok = await decide(db, me, decision[1] ?? '', decision[2] === 'accept', now);
+      const requestId = decision[1] ?? '';
+      const accept = decision[2] === 'accept';
+      const ok = await decide(db, me, requestId, accept, now);
+      if (ok && accept && deps.analytics !== undefined) {
+        // Detached: the friendship is already committed, so the event lookup must not touch the answer.
+        const analytics = deps.analytics;
+        void (async () => {
+          try {
+            const [r] = await db
+              .select({ source: friendRequests.source })
+              .from(friendRequests)
+              .where(eq(friendRequests.id, requestId));
+            const source = FriendSource.safeParse(r?.source);
+            if (source.success)
+              await analytics.track(me, 'friend_added', { source: source.data }, now);
+          } catch (e) {
+            console.error('friend_added event failed', (e as Error).message);
+          }
+        })();
+      }
       return send(res, ok ? 200 : 404);
     }
     const friend = /^\/api\/friends\/([^/]{1,64})$/.exec(path);
@@ -157,13 +184,16 @@ export async function handleFriends(
         .from(users)
         .where(eq(users.id, body.userId));
       if (target === undefined) return send(res, 404);
-      await block(db, me, body.userId, now);
+      // The API has no source yet, so every block counts as `nick` (request/invite blocks come with their UI).
+      if (await block(db, me, body.userId, now))
+        void deps.analytics?.track(me, 'block', { target: 'nick' }, now);
       return send(res, 200);
     }
     if (path === REPORTS_PATH && method === 'POST') {
       const body = await json(req, ReportBody);
       if (body === null) return send(res, 400, { error: 'invalid' });
       const ok = await report(db, me, body.userId, body.kind, body.matchId ?? null, now);
+      if (ok) void deps.analytics?.track(me, 'report', { target: body.kind }, now);
       return send(res, ok ? 200 : 404);
     }
     if (path === SHOW_ONLINE_PATH && method === 'PUT') {

@@ -219,7 +219,13 @@ if (db !== null) {
   // #122: journal 30 days, guests 7 days, expired sessions and codes; daily, one process at a time.
   startRetention(db.db);
   // #111: XP and levels after each finished match, off the room's hot path.
-  startMetaWorker(db.db);
+  // #100: level_up comes from the meta worker (one event with the reached level per match).
+  startMetaWorker(
+    db.db,
+    analytics === null
+      ? undefined
+      : (up) => void analytics.track(up.userId, 'level_up', { level: up.to }),
+  );
 } else {
   console.warn('DATABASE_URL is not set: matches are kept in memory only');
 }
