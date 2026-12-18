@@ -9,11 +9,14 @@ import { eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import {
   blocks,
+  entitlements,
   friendRequests,
   friendships,
   matchResults,
   matchSeats,
   reports,
+  skinTrials,
+  skinWants,
   userLedger,
   userProgress,
   users,
@@ -150,6 +153,27 @@ export const MERGE_STEPS: readonly MergeStep[] = [
     },
   },
   {
+    // #119 decision 8: entitlements union by item (a guest has no purchases, D165), wants union, today's trials the
+    // higher count. Moved rows keep their id, source and transaction; the guest's leftovers go with the guest.
+    name: 'shop',
+    run: async (tx, from, to) => {
+      await tx.execute(sql`
+        update ${entitlements} e set user_id = ${to.id}
+        where e.user_id = ${from} and e.status = 'active'
+          and not exists (select 1 from ${entitlements} a
+            where a.user_id = ${to.id} and a.item_id = e.item_id and a.status = 'active')`);
+      await tx.execute(sql`
+        insert into ${skinWants} (user_id, item_id, created_at)
+        select ${to.id}, item_id, created_at from ${skinWants} where user_id = ${from}
+        on conflict do nothing`);
+      await tx.execute(sql`
+        insert into ${skinTrials} (user_id, item_id, day, count)
+        select ${to.id}, item_id, day, count from ${skinTrials} where user_id = ${from}
+        on conflict (user_id, item_id, day) do update
+          set count = greatest(${skinTrials}.count, excluded.count)`);
+    },
+  },
+  {
     // The account keeps its nick, time zone, bot ladder and consents. Finished matches follow the repointed seats
     // (D118 «new player»); the stricter minor date wins (D191). The counter feeds D165's «once per account».
     name: 'users',
@@ -159,6 +183,7 @@ export const MERGE_STEPS: readonly MergeStep[] = [
           finished: users.finishedMatches,
           minorUntil: users.minorUntil,
           showOnline: users.showOnline,
+          showcaseOfferAt: users.showcaseOfferAt,
         })
         .from(users)
         .where(eq(users.id, from));
@@ -173,6 +198,11 @@ export const MERGE_STEPS: readonly MergeStep[] = [
               : sql`greatest(${users.minorUntil}, ${guest.minorUntil})`,
           // #110: the stricter «show online» wins, and a minor's status stays off (D191).
           showOnline: sql`${users.showOnline} and ${guest.showOnline} and not coalesce(greatest(${users.minorUntil}, ${guest.minorUntil}::timestamptz) > now(), false)`,
+          // #119: the weekly showcase offer counts per person.
+          showcaseOfferAt:
+            guest.showcaseOfferAt === null
+              ? sql`${users.showcaseOfferAt}`
+              : sql`greatest(${users.showcaseOfferAt}, ${guest.showcaseOfferAt}::timestamptz)`,
           guestMerges: sql`${users.guestMerges} + 1`,
           updatedAt: new Date(),
         })

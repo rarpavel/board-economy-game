@@ -19,6 +19,7 @@ import { readBody, send } from '../profile.ts';
 import { metrics } from '../metrics.ts';
 import type { RateLimitStore } from '../rate-limit.ts';
 import { isDeleting } from '../accounts/deleting.ts';
+import { isMinor } from '../accounts/minor.ts';
 import {
   block,
   codeOf,
@@ -71,11 +72,6 @@ async function json<T>(req: IncomingMessage, schema: z.ZodType<T>): Promise<T | 
   } catch {
     return null;
   }
-}
-
-/** D191: under 18 until `minorUntil` (set at sign-in, kept by the merge). */
-function isMinor(u: { minorUntil?: Date | string | null | undefined }, now: Date): boolean {
-  return u.minorUntil != null && new Date(u.minorUntil) > now;
 }
 
 export interface FriendsDeps {
