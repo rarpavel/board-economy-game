@@ -387,6 +387,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.skins.tab.diceMaterial': 'Dice',
   'ui.skins.unlocked': 'Unlocked',
   'ui.skins.owned': 'Already yours',
+  'ui.skins.forRooms': 'For your rooms',
   'ui.skins.buy': 'Buy · {price}',
   'ui.skins.buyA11y': 'Buy {name}, {price}',
   'ui.skins.want': 'I want this skin',

@@ -43,6 +43,8 @@ export interface RoomSession {
   readonly paying: Omit<Msg<'paying'>, 'type'>;
   /** Issue 115 decision 7: this seat's league points in the finished match («Ліга: +N»); null = none (yet). */
   readonly leaguePoints: number | null;
+  /** Issues 117/119: the board skin the host chose for this room (`roomSkin`); `skin.ua` until the room says. */
+  readonly roomSkin: string;
 }
 
 /** Reactions kept for bubbles: at most one per member per 2 s, so 8 covers a full room. */
@@ -71,6 +73,7 @@ export function emptySession(matchId: string): RoomSession {
     players: [],
     paying: { slots: [], startInMs: null },
     leaguePoints: null,
+    roomSkin: 'skin.ua',
   };
 }
 
@@ -152,8 +155,8 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       // Issue 237: «в оплаті» on the member's seat in the waiting room.
       return { ...s, paying: { slots: msg.slots, startInMs: msg.startInMs } };
     case 'roomSkin':
-      // Issues 117/119: the host's board skin; the board still draws the Ukrainian pack until the skin picker lands.
-      return s;
+      // Issues 117/119: the host's board skin; the board draws its pack where the client has one (skin/roomSkin.ts).
+      return { ...s, roomSkin: msg.skin };
     case 'league':
       // Issue 115 decision 7: the results screen reads it (issue 116).
       return { ...s, leaguePoints: msg.points };
