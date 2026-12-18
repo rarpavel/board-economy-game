@@ -62,6 +62,10 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           # #74: the browser project's DSN is public (it ships in the bundle), so a repo variable.
           VITE_SENTRY_DSN: ${{ vars.SENTRY_CLIENT_DSN }}
+          # #74: client source maps go to Sentry (project:releases scope), never to Pages; unset = no maps.
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_CLIENT_PROJECT: ${{ vars.SENTRY_CLIENT_PROJECT }}
           IMAGE: ${{ inputs.image }}
         run: |
           set -euo pipefail
