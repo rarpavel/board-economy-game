@@ -13,8 +13,11 @@ import type { Point } from './path.ts';
 type Level = 0 | 1 | 2 | 3;
 type SkinCell = SkinManifest['cells'][string];
 
-/** On-screen width of a building, px (the 260 px source art at about 0.2). */
-export const BUILDING_WIDTH = 52;
+/**
+ * Width of a building sprite in board px. The plot takes about 0.6 of the sprite, so it comes to 43 px against the
+ * 46 px between cells on the straight parts of the road: plots stand side by side, Y-sorted where the road bends.
+ */
+export const BUILDING_WIDTH = 72;
 /** Smallest scale during growth and shrink. */
 const MIN_SCALE = 0.6;
 
