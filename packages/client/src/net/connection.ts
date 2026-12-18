@@ -49,6 +49,7 @@ const MESSAGE_TYPES: Record<ServerMessage['type'], true> = {
   rematch: true,
   rematchRoom: true,
   playOnOffer: true,
+  reaction: true,
   accepted: true,
   rejected: true,
 };

@@ -22,6 +22,14 @@ export {
 } from './client.ts';
 export { ProjectedEvent } from './events.ts';
 export {
+  EMOJI_IDS,
+  QUICK_PHRASE_IDS,
+  REACT_MESSAGE,
+  REACTION_INTERVAL_MS,
+  ReactCommand,
+  ReactionId,
+} from './reactions.ts';
+export {
   CreateMatchOptions,
   HOST_MESSAGE,
   HostCommand,
