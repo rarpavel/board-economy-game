@@ -70,7 +70,7 @@ export async function checkoutOf(
 export type WebhookOutcome =
   | { readonly result: 'duplicate' | 'unknown' | 'ignored' }
   | {
-      readonly result: 'granted' | 'owned' | 'revoked' | 'closed';
+      readonly result: 'granted' | 'duplicatePurchase' | 'revoked' | 'closed';
       readonly userId: string;
       readonly itemId: string;
     };
@@ -96,7 +96,18 @@ export async function applyBillingEvent(
         and(eq(checkouts.provider, provider), eq(checkouts.providerSessionId, event.sessionId)),
       )
       .for('update');
-    if (checkout === undefined) return { result: 'unknown' };
+    if (checkout === undefined) {
+      // Money may have moved for a session we never stored: leave a trace for a manual reconciliation.
+      if (event.kind !== 'failed' && event.kind !== 'cancelled')
+        console.error(
+          'billing event for an unknown session',
+          provider,
+          event.kind,
+          event.sessionId,
+          event.eventId,
+        );
+      return { result: 'unknown' };
+    }
     const who = { userId: checkout.userId, itemId: checkout.itemId };
     switch (event.kind) {
       case 'paid': {
@@ -115,7 +126,22 @@ export async function applyBillingEvent(
           },
           now,
         );
-        return { result: granted === 'granted' ? 'granted' : 'owned', ...who };
+        if (granted === 'granted') return { result: 'granted', ...who };
+        // Paid for an item already owned (two tabs, or bought on another platform): keep the transaction as a revoked
+        // row, so its later refund finds it, and flag it for a manual refund.
+        await tx.insert(entitlements).values({
+          userId: checkout.userId,
+          itemId: checkout.itemId,
+          source: 'purchase',
+          platform: 'web',
+          transactionId: event.transactionId,
+          status: 'revoked',
+          createdAt: now,
+          revokedAt: now,
+          revokeReason: 'duplicate_purchase',
+        });
+        console.error('duplicate purchase, refund by hand', provider, event.transactionId);
+        return { result: 'duplicatePurchase', ...who };
       }
       case 'failed':
       case 'cancelled': {

@@ -18,6 +18,7 @@ import { catalogueOf, SHOP_ITEMS, type ShopItem } from './catalogue.ts';
 import { grant, owns } from './entitlements.ts';
 import { FAKE_SIGNATURE_HEADER, FakeBillingProvider } from './fake-billing.ts';
 import { handleShop, type ShopDeps } from './http.ts';
+import { applyBillingEvent } from './purchases.ts';
 
 const T0 = new Date('2027-03-01T12:00:00Z');
 const PAID: ShopItem = { id: 'skin.test-paid', class: 'skin', free: false, price: { tier: 't3' } };
@@ -317,6 +318,51 @@ describe('webhook (decisions 3–4)', () => {
     expect(await owns(h.db, catalogue, p.id, PAID.id)).toBe(false);
     const props = JSON.stringify({ sku: PAID.id, store: 'web', price_tier: 't3' });
     expect(tracked).toEqual([`${p.id}:purchase:${props}`, `${p.id}:refund:${props}`]);
+  });
+
+  it('the same event id twice is one row and the second answers duplicate', async () => {
+    const fake = new FakeBillingProvider();
+    const p = await person();
+    const { sessionId } = await startPurchase(fake, p);
+    const event = {
+      eventId: `fe_${randomUUID()}`,
+      kind: 'failed' as const,
+      sessionId,
+      transactionId: null,
+    };
+    expect((await applyBillingEvent(h.db, 'fake', event, T0)).result).toBe('closed');
+    expect((await applyBillingEvent(h.db, 'fake', event, T0)).result).toBe('duplicate');
+    const rows = await h.db
+      .select()
+      .from(billingEvents)
+      .where(eq(billingEvents.eventId, event.eventId));
+    expect(rows).toHaveLength(1);
+  });
+
+  it('paying for an item already owned keeps the transaction as a revoked row', async () => {
+    const fake = new FakeBillingProvider();
+    const p = await person();
+    const first = await startPurchase(fake, p);
+    const second = await startPurchase(fake, p);
+    await press(fake, first.sessionId, 'pay');
+    await press(fake, second.sessionId, 'pay');
+    const rows = await h.db.select().from(entitlements).where(eq(entitlements.userId, p.id));
+    expect(rows).toHaveLength(2);
+    expect(rows.find((r) => r.transactionId === `ft_${second.sessionId.slice(3)}`)).toMatchObject({
+      status: 'revoked',
+      revokeReason: 'duplicate_purchase',
+    });
+    expect(await owns(h.db, catalogue, p.id, PAID.id)).toBe(true);
+    expect((await checkoutRow(second.checkoutId))?.status).toBe('paid');
+  });
+
+  it('a raw body that is not valid UTF-8 is verified over its exact bytes', async () => {
+    const fake = new FakeBillingProvider();
+    const raw = Buffer.from([0x7b, 0xff, 0x7d]);
+    const r = await call({ web: fake }, 'POST', '/api/billing/fake/webhook', raw, {
+      [FAKE_SIGNATURE_HEADER]: '0'.repeat(64),
+    });
+    expect(r.status).toBe(400);
   });
 
   it('fail and cancel close an open checkout only; a late pay after fail still grants', async () => {

@@ -22,7 +22,7 @@ import type { Db } from '../db/client.ts';
 import { isDeleting } from '../accounts/deleting.ts';
 import { goalsOf, replaceGoal } from '../meta/goals-store.ts';
 import { isMinor } from '../accounts/minor.ts';
-import { readBody, send } from '../profile.ts';
+import { readBody, readRawBody, send } from '../profile.ts';
 import { APPEARANCE_SLOTS } from '@rollisle/skins';
 import { achievementsOf } from '../meta/achievements-store.ts';
 import { appearanceOf, equip } from './appearance.ts';
@@ -87,7 +87,8 @@ const PurchaseBody = z.strictObject({
     .optional(),
 });
 const Country = z.string().regex(/^[A-Z][A-Z0-9]$/);
-const Locale = z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/);
+/** The app's languages: prices are cached per country and language, so the key space stays small. */
+const PriceLocale = z.enum(['uk', 'en']);
 const Uuid = z.uuid();
 /** Webhook bodies are small JSON; anything bigger is not a provider's event. */
 const MAX_WEBHOOK_BYTES = 64 * 1024;
@@ -214,9 +215,9 @@ export async function handleShop(
     if (hook !== null) {
       if (web === null || hook[1] !== web.name) return send(res, 404);
       if (method !== 'POST') return send(res, 405);
-      const raw = await readBody(req, MAX_WEBHOOK_BYTES);
+      const raw = await readRawBody(req, MAX_WEBHOOK_BYTES);
       if (raw === null) return send(res, 413);
-      return send(res, await receiveWebhook(deps, web, Buffer.from(raw, 'utf8'), req.headers, now));
+      return send(res, await receiveWebhook(deps, web, raw, req.headers, now));
     }
     const fake = /^\/dev\/fake-checkout\/([^/]+)(?:\/([a-z]+))?$/.exec(path);
     if (fake !== null) {
@@ -243,7 +244,7 @@ export async function handleShop(
       if (web === null) return send(res, 503, { error: 'no_provider' });
       const query = new URLSearchParams((req.url ?? '').split('?')[1] ?? '');
       const c = Country.safeParse(query.get('country'));
-      const l = Locale.safeParse(query.get('locale') ?? 'uk');
+      const l = PriceLocale.safeParse(query.get('locale') ?? 'uk');
       if (!l.success) return send(res, 400, { error: 'invalid' });
       const country = countryOf(c.success ? c.data : null);
       return send(res, 200, { prices: await pricesOf(web, country, l.data, now) });

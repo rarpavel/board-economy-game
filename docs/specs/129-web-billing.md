@@ -78,3 +78,8 @@ Decisions taken while building (прийнято за дорученням Pasha
 - `store_view` stays a client event (#100 lists it outside `SERVER_EVENTS`); the server writes `purchase` on a grant and `refund` on a revoke.
 - `billing_events` has no personal data and no retention rule; `checkouts` go with the account (FK cascade), as decision 3 says.
 - Part 2 (next PR): the room start hold (decision 7) through an in-process `CheckoutRegistry`. `PROTOCOL_VERSION` stays 8: `paying` goes out as a new additive message rather than a new key on `LobbySlot` (a committed test pins version 8).
+- The webhook route reads the body's exact bytes (`readRawBody`) and passes them to the adapter. The fake page's buttons apply their signed event in-process through the same `parseWebhook` check rather than over HTTP; its forms have no CSRF token (development only).
+- A `paid` for an item the buyer already owns (two tabs, or another platform) is kept as a `revoked` entitlement row with reason `duplicate_purchase` and logged for a manual refund. A money event for a session with no checkout is logged too.
+- Prices are cached per country and app language (`uk`, `en`), so unauthenticated requests cannot multiply calls to the provider.
+- Risk for part B: the waiver country comes from the client (`/geo`), so a buyer can claim a non-EU country. Part B should also read the provider's or Cloudflare's country where it is available.
+- Without `WEB_ORIGIN` the return link is relative to the API origin; set `WEB_ORIGIN` to the client's origin in development.
