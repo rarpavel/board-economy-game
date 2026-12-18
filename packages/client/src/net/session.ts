@@ -142,6 +142,9 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
     case 'players':
       // Issue 110 decision 9: the player card and results read it.
       return { ...s, players: msg.seats };
+    case 'paying':
+      // Issue 237: «в оплаті» in the waiting room; the lobby screen does not show it yet.
+      return s;
   }
 }
 

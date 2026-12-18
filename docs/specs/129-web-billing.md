@@ -83,3 +83,12 @@ Decisions taken while building (прийнято за дорученням Pasha
 - Prices are cached per country and app language (`uk`, `en`), so unauthenticated requests cannot multiply calls to the provider.
 - Risk for part B: the waiver country comes from the client (`/geo`), so a buyer can claim a non-EU country. Part B should also read the provider's or Cloudflare's country where it is available.
 - Without `WEB_ORIGIN` the return link is relative to the API origin; set `WEB_ORIGIN` to the client's origin in development.
+
+## Implementation notes (#237 part 2, room start hold)
+Decisions taken while building (прийнято за дорученням Pasha):
+- `CheckoutRegistry` (`packages/server/src/shop/checkout-registry.ts`) is in-process: the purchase route reports a new web checkout, the webhook its `paid`, `failed` or `cancelled`. A restart forgets them, which only lets a held start go ahead.
+- Protocol stays 8. Instead of `LobbySlot.paying`, the waiting room sends a new additive message `paying { slots, startInMs }` whenever the list changes: `slots` = members in a checkout younger than 2 min («в оплаті»), `startInMs` = when the held start goes ahead, null when no start waits. Older clients ignore it.
+- Only the host's start waits, and the host's own checkout does not hold it. The wait lasts at most 2 min from the press (D208 «до 2 хв»), however many checkouts a member opens. A member who starts paying during the wait holds it too, within that cap. When a holder's checkout reaches its 2 min, or the wait ends, and that same checkout is still open, the slot is released like leaving before the start, with the new close code `PAYING_RELEASED_CLOSE_CODE` (4106). An older abandoned checkout neither holds the start nor releases anyone.
+- If the host leaves during the wait, the hold is dropped: the new host has not pressed start.
+- The rematch room and «Перша гра» start at once, without the hold.
+- Client: `paying` is accepted by the connection and ignored by the session until the lobby screen shows «в оплаті» (client thread).

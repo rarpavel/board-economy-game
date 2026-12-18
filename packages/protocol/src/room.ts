@@ -139,3 +139,8 @@ export const SERVER_MOVING_CLOSE_CODE = 4104;
  * The client keeps its seat and rejoins by matchId.
  */
 export const MOVED_CLOSE_CODE = 4105;
+/**
+ * #237 (spec 129 decision 7, D208): close code of a member still in a web checkout when the held start went ahead
+ * after 2 minutes; the slot was released like leaving before the start.
+ */
+export const PAYING_RELEASED_CLOSE_CODE = 4106;
