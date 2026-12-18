@@ -11,6 +11,7 @@ import {
   entitlements,
   friendRequests,
   friendships,
+  invites,
   matchResults,
   matchSeats,
   reports,
@@ -89,6 +90,13 @@ export const DELETE_STEPS: readonly DeleteStep[] = [
       await tx.delete(userAchievements).where(inArray(userAchievements.userId, list));
       await tx.delete(userAchievementSets).where(inArray(userAchievementSets.userId, list));
       await tx.delete(userAchievementSets).where(inArray(userAchievementSets.key, list));
+    },
+  },
+  {
+    // #99: the person's invites go (a room link stops previewing; nothing about invitees is stored).
+    name: 'invites',
+    run: async (tx, ids) => {
+      await tx.delete(invites).where(inArray(invites.createdBy, [...ids]));
     },
   },
 ];
