@@ -17,12 +17,20 @@ import { BuyCard } from './BuyCard.tsx';
 import { CardHint } from './CardHint.tsx';
 import { DecisionCard } from '../ui/index.ts';
 import { buyCardModel, type BuyCardModel } from './buyCard.ts';
+import { cellName } from './CardPanel.tsx';
+import { nominalOf } from './trade.ts';
 
 export function cellPrice(config: Config, cell: number): number | null {
   const def = config.board[cell];
   if (def?.kind === 'property') return config.groups[def.group]?.price ?? null;
   if (def?.kind === 'infra') return config.infra.price;
   return null;
+}
+
+/** Cells the seat owns, in board order (D53: the start object is dealt before the role pick). */
+export function ownedCells(state: State, seat: number | null): readonly number[] {
+  if (seat === null) return [];
+  return state.cells.flatMap((cell, i) => (cell.owner === seat ? [i] : []));
 }
 
 /** What the bar offers the viewer now. */
@@ -190,6 +198,10 @@ export function ActionBar({ session, send, skin = null, firstGame = false }: Act
           deadline={
             deadline === undefined ? null : { msLeft: deadline.msLeft, receivedAt: timersAt }
           }
+          holdings={ownedCells(state, me).map(
+            (c) =>
+              `${cellName(t, c, skin, locale)} · ${formatAmount(locale, nominalOf(config, c) ?? 0)}`,
+          )}
           onPick={(role) => act({ type: 'PICK_ROLE', role })}
         />
       )}
