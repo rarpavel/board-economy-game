@@ -28,7 +28,7 @@ describe('trial API', () => {
       token: TOKEN,
     });
     expect(await api(new Response(null, { status: 429 })).trial(PAID)).toBe('limit');
-    expect(await api(Response.json({ error: 'owned' }, { status: 409 })).trial(PAID)).toBeNull();
+    expect(await api(new Response(null, { status: 500 })).trial(PAID)).toBeNull();
     expect(await api(Response.json({ token: 'short' })).trial(PAID)).toBeNull();
     expect(await api(new Error('offline')).trial(PAID)).toBeNull();
   });
@@ -140,6 +140,18 @@ describe('«Спробувати з ботами» in «Скіни → Поле�
     expect(onTry).toHaveBeenCalledWith({ skin: PAID, token: TOKEN });
   });
 
+  it('a second tap while the room opens spends no second try', async () => {
+    const onTry = vi.fn<(t: SkinTrial) => void>();
+    const fetchFn = server({});
+    await render(fetchFn, onTry);
+    await act(async () => tryIn(PAID)?.click());
+    for (let i = 0; i < 4; i += 1) await act(() => new Promise((r) => setTimeout(r, 0)));
+    await act(async () => tryIn(PAID)?.click());
+    for (let i = 0; i < 4; i += 1) await act(() => new Promise((r) => setTimeout(r, 0)));
+    expect(fetchFn.mock.calls.filter(([u]) => String(u).endsWith('/trial'))).toHaveLength(1);
+    expect(onTry).toHaveBeenCalledTimes(1);
+  });
+
   it('after 3 today: a toast and no match', async () => {
     const onTry = vi.fn<(t: SkinTrial) => void>();
     await render(server({ trial: new Response(null, { status: 429 }) }), onTry);
@@ -149,5 +161,14 @@ describe('«Спробувати з ботами» in «Скіни → Поле�
     expect(host.querySelector('[data-testid=skins-toast]')?.textContent).toBe(
       'Спроби цього поля на сьогодні скінчились',
     );
+  });
+});
+
+describe('trial answers', () => {
+  it('409: already owned', async () => {
+    const api = new ShopApi('https://s', 'tok', async () =>
+      Response.json({ error: 'owned' }, { status: 409 }),
+    );
+    expect(await api.trial(PAID)).toBe('owned');
   });
 });

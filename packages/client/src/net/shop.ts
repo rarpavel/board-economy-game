@@ -202,10 +202,11 @@ export class ShopApi {
   }
 
   /** «Спробувати з ботами»: a single-use token the solo room takes for this skin; 'limit' after 3 today. */
-  async trial(itemId: string): Promise<SkinTrial | 'limit' | null> {
+  async trial(itemId: string): Promise<SkinTrial | 'limit' | 'owned' | null> {
     const res = await this.call(`/api/items/${encodeURIComponent(itemId)}/trial`, 'POST');
     if (res === null) return null;
     if (res.status === 429) return 'limit';
+    if (res.status === 409) return 'owned';
     if (!res.ok) return null;
     const token = ((await res.json().catch(() => null)) as { token?: unknown } | null)?.token;
     return SkinTrialToken.safeParse(token).success && typeof token === 'string'

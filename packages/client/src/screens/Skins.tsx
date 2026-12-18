@@ -136,10 +136,13 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
     if (api === null || busy || onTry === undefined) return;
     setBusy(true);
     const trial = await api.trial(row.item.id);
+    // Started: stays busy until the hub leaves this screen, so a second tap spends no second try.
+    if (typeof trial === 'object' && trial !== null) return onTry(trial);
     setBusy(false);
     if (trial === 'limit') return setToast('ui.skins.tryLimit');
-    if (trial === null) return setToast('ui.hub.noConnection');
-    onTry(trial);
+    // Bought elsewhere since the list loaded: the row turns into «Обрати».
+    if (trial === 'owned') return void load();
+    setToast('ui.hub.noConnection');
   };
 
   /** A field this player does not have yet; only one the board can draw is worth a match. */

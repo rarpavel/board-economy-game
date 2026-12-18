@@ -334,6 +334,8 @@ export function App() {
     if (!skinAnswered(skinWait.current, roomSkinNow, rejection)) return;
     skinWait.current = null;
     pendingSolo.current = null;
+    // A refused trial (an error, a reconnect; the token lives 10 min) still plays, on the default field: a solo waiting
+    // room has no line that would explain the stop.
     if (options.noTimers || options.calmPace) {
       conn.current?.sendHost({
         type: 'settings',

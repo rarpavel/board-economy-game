@@ -143,7 +143,15 @@ export function Home({
     return (
       <Skins
         onBack={() => setSkins(false)}
-        {...(onTrySkin === undefined ? {} : { onTry: onTrySkin })}
+        {...(onTrySkin === undefined
+          ? {}
+          : {
+              onTry: (trial: SkinTrial) => {
+                // Back on the hub, which shows the room's start or why it failed.
+                setSkins(false);
+                onTrySkin(trial);
+              },
+            })}
       />
     );
   if (friends)
