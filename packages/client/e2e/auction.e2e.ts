@@ -20,6 +20,10 @@ test('declining a purchase runs an auction to a result', async ({ browser }) => 
   const toast = page.getByTestId('toast');
   const turnButton = page.getByRole('button', { name: /^(Кинути|Кинути ще|Завершити хід)$/ });
   const toAuction = page.getByRole('button', { name: 'На аукціон' });
+  // An event card with a choice («Взяти 50» / «Тягнути ще картку») holds the turn until an option is taken.
+  const choice = page
+    .getByTestId('choice-card')
+    .locator('.choice-options button:not([aria-disabled=true])');
   let sawCard = false;
   let bid = false;
 
@@ -44,6 +48,11 @@ test('declining a purchase runs an auction to a result', async ({ browser }) => 
         // The high bid shows in large text (or the bot already closed the auction).
         if (bid) await expect(page.getByText(/^(Ставка .+, \d|Продано: )/)).toBeVisible();
       }
+    } else if (await choice.first().isVisible()) {
+      await choice
+        .first()
+        .click({ timeout: 1000 })
+        .catch(() => undefined);
     } else if (await toAuction.isVisible()) {
       await toAuction.click({ timeout: 1000 }).catch(() => undefined);
     } else if (await turnButton.first().isVisible()) {
