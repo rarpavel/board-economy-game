@@ -898,7 +898,7 @@
   },
   "legal": {
     "sources": [
-      "buildings/*.webp: rendered in Blender (Cycles) by tools/skin-art/render.py from our own massing (design v1, sheet A01), style «Blender: глина» chosen by Pasha on 18.12.2026; no image generator, no third-party models or textures",
+      "buildings/*.webp: rendered in Blender (Cycles) by tools/skin-art/render.py from our own massing (design v1, sheet A01), style «Blender: глина» chosen by the owner on 18.12.2026; no image generator, no third-party models or textures",
       "placeholder/placeholder.svg: drawn for this pack"
     ],
     "permissions": []

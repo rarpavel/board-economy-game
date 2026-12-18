@@ -106,3 +106,10 @@ offers ("Persha hra" auto-Builder), `SYS_TRADE_EXPIRE`, `SYS_NO_HUMANS`. The TS 
 
 Budget for `golden/`: at most 5 MB and 60 journals (now 45, 0.4 MB). Larger sets belong to the full corpus.
 `golden/` is protected once committed: regenerate it only with a human-approved change (AGENTS.md).
+
+## skin-art
+
+Building art of the skins in the style «Blender: глина»: `massing.py` (volumes per group and stage), `render.py`
+(Blender as a Python module, Cycles on CPU, fixed isometric camera) and `export_webp.py` (384 px WebP sprites for
+`packages/skins/packs/<id>/<version>/assets/buildings`). Needs `pip install bpy pillow`; not run in CI. Usage is in
+the docstring of each script.

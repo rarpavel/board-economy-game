@@ -49,7 +49,10 @@ describe('ua/0.2.0 building art', () => {
       const { data, info } = await img.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
       const alpha = (x: number, y: number): number => data[(y * info.width + x) * 4 + 3] ?? 255;
       // Corners are empty; the cell centre (50%, 77.8% as in the 260 px vector frame) is covered.
-      expect([alpha(0, 0), alpha(SPRITE - 1, 0), alpha(0, SPRITE - 1)], id).toEqual([0, 0, 0]);
+      expect(
+        [alpha(0, 0), alpha(SPRITE - 1, 0), alpha(0, SPRITE - 1), alpha(SPRITE - 1, SPRITE - 1)],
+        id,
+      ).toEqual([0, 0, 0, 0]);
       if (id.endsWith('-tile.webp'))
         expect(alpha(SPRITE / 2, Math.round(SPRITE * 0.778)), id).toBe(255);
     }
