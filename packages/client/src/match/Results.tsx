@@ -43,6 +43,8 @@ export interface ResultsProps {
   readonly firstGame?: FirstGameResults | null;
   /** Issue 110 decision 9: «Додати в друзі», «Заблокувати», «Поскаржитися» of a seat the room named; null otherwise. */
   readonly person?: (seat: number) => ReactNode;
+  /** «Реванш разом» (D19): a link that seats a friend in the rematch; without it there is no button. */
+  readonly onRematchTogether?: () => void;
 }
 
 /** Whole seconds left of the rematch window, counted from when the count arrived. */
@@ -77,6 +79,7 @@ export function Results({
   onRematch,
   firstGame = null,
   person,
+  onRematchTogether,
 }: ResultsProps) {
   const { t, locale } = useI18n();
   const amount = (n: number): string => formatAmount(locale, n);
@@ -234,6 +237,11 @@ export function Results({
                 sec: String(sec).padStart(2, '0'),
               })}
             </p>
+          )}
+          {onRematchTogether !== undefined && !closed && (
+            <button type="button" data-testid="rematch-together" onClick={onRematchTogether}>
+              {t('ui.rematchTogether.button')}
+            </button>
           )}
           <button type="button" onClick={onLeave}>
             {t('ui.room.toHub')}

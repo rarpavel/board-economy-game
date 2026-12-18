@@ -48,8 +48,8 @@ import { ReactionPicker } from '../reactions/ReactionPicker.tsx';
 import { useReactions } from '../reactions/useReactions.ts';
 import { isFirstGame } from '../net/connection.ts';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
-import { createCallLink } from '../net/invite.ts';
-import { callableSeats } from '../match/callFriend.ts';
+import { createCallLink, createRematchLink } from '../net/invite.ts';
+import { callableSeats, rematchTogetherOpen } from '../match/callFriend.ts';
 import { Situation } from '../match/Situation.tsx';
 import { Announcer, announcement } from '../plan/announce.ts';
 import { useWhy } from '../match/useWhy.ts';
@@ -582,6 +582,43 @@ export function MatchScreen({
     },
     [session.matchId],
   );
+  /** «Реванш разом» (D19): the same share-or-copy as «Покликати друга», a link for the rematch of this match. */
+  const rematchTogether = useCallback(async (): Promise<void> => {
+    const result = await createRematchLink(
+      ENDPOINT,
+      await TOKENS.get(),
+      session.matchId,
+      location.origin,
+    );
+    const say = text.current.t;
+    if ('refused' in result) {
+      setToast(
+        say(
+          result.refused === 'notInvitable'
+            ? 'ui.rematchTogether.notInvitable'
+            : 'ui.hub.noConnection',
+        ),
+      );
+      return;
+    }
+    if (typeof navigator.share === 'function') {
+      await navigator.share({ url: result.link }).catch(() => {});
+      return;
+    }
+    const copied = await navigator.clipboard?.writeText(result.link).then(
+      () => true,
+      () => false,
+    );
+    setToast(copied === true ? say('ui.rematchTogether.copied') : result.link);
+  }, [session.matchId]);
+  const together =
+    state !== null &&
+    rematchTogetherOpen(
+      state,
+      presenceBySeat(session.presence),
+      session.welcome?.seat ?? null,
+      firstGame,
+    );
   const zapasLine = zapasBanner(session.timers, session.welcome?.seat ?? null);
   /** Issue 110 decision 9: the person part of a seat's card; a block also mutes the seat's reactions here. */
   const personCard = (seat: number, showName: boolean) => {
@@ -618,6 +655,9 @@ export function MatchScreen({
             firstGame,
           )}
           onCallFriend={(seat) => void callFriend(seat)}
+          {...(together && state?.status === 'playing'
+            ? { onRematchTogether: () => void rematchTogether() }
+            : {})}
           person={(seat) => personCard(seat, false)}
         />
       )}
@@ -658,6 +698,9 @@ export function MatchScreen({
           rematch={session.rematch}
           {...(onRematch === undefined ? {} : { onRematch })}
           person={(seat) => personCard(seat, true)}
+          {...(together && onRematch !== undefined
+            ? { onRematchTogether: () => void rematchTogether() }
+            : {})}
           firstGame={
             firstGame && onFriends !== undefined && onNewGame !== undefined
               ? {
