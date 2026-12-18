@@ -487,3 +487,28 @@ export const userAchievementSets = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.achId, t.key] })],
 );
+
+/**
+ * #114: the 3 weekly goals of a user, slots 0–1 «Гра» and 2 «Разом», keyed by the ISO week of the user's time zone
+ * (`meta/time.ts`). `keys` holds set progress (W07 roles); `replaced_from` marks the week's one replacement.
+ */
+export const userWeeklyGoals = pgTable(
+  'user_weekly_goals',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    weekKey: text('week_key').notNull(),
+    slot: smallint('slot').notNull(),
+    goalId: text('goal_id').notNull(),
+    target: integer('target').notNull(),
+    progress: integer('progress').notNull().default(0),
+    keys: text('keys')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    doneAt: at('done_at'),
+    replacedFrom: text('replaced_from'),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.weekKey, t.slot] })],
+);

@@ -28,6 +28,8 @@ import {
 } from './friends/http.ts';
 import {
   ACHIEVEMENTS_PATH,
+  GOALS_PATH,
+  GOALS_REPLACE_PATH,
   APPEARANCE_PATH,
   CONFIG_PATH,
   handleShop,
@@ -201,7 +203,7 @@ function mountAuth(
     };
     app.all(
       new RegExp(
-        `^(?:${CONFIG_PATH}|${SHOWCASE_OFFER_PATH}|${PURCHASES_PATH}|${APPEARANCE_PATH}|${ACHIEVEMENTS_PATH})$`,
+        `^(?:${CONFIG_PATH}|${SHOWCASE_OFFER_PATH}|${PURCHASES_PATH}|${APPEARANCE_PATH}|${ACHIEVEMENTS_PATH}|${GOALS_PATH}|${GOALS_REPLACE_PATH})$`,
       ),
       shop,
     );
