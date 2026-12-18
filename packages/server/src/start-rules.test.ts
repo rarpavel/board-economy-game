@@ -25,7 +25,7 @@ describe('simple role for newcomers (Р6-К7)', () => {
       const own = newcomers.map((seat) => offers[seat]?.[0]);
       for (const role of own) expect(SIMPLE_ROLES).toContain(role);
       expect(new Set(own).size).toBe(3);
-      for (const seat of newcomers) expect(offers[seat]?.[1]).not.toBe(offers[seat]?.[0]);
+      for (const seat of newcomers) expect(SIMPLE_ROLES).not.toContain(offers[seat]?.[1]);
       expect(offers[1]).toHaveLength(2);
     }
   });

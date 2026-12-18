@@ -396,7 +396,7 @@ function DraftCard({
               </button>
             );
           })}
-          {passes(owner) === 1 && passes(other) === 0 && (
+          {(b.jailPass === 1 || (passes(owner) === 1 && passes(other) === 0)) && (
             // D34: the pass card of the hold is an item of a trade, at the fine's value.
             <button
               type="button"

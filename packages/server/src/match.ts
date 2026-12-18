@@ -111,7 +111,8 @@ export class Match {
       if (own !== undefined) {
         const second = shuffle(
           rng,
-          roles.filter((r) => r !== own),
+          // «Одна з них проста»: the card beside it is never a simple one.
+          roles.filter((r) => !SIMPLE_ROLES.includes(r)),
         )[0] as RoleId;
         offers[s.seat] = [own, second];
       } else if (builderFor === null) {

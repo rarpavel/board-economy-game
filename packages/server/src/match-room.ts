@@ -2141,7 +2141,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     );
     // #95 decision 2: the person of a first game is offered the Builder, and the room picks it for them below.
     const builderFor = this.preset ? (humans[0] ?? null) : null;
-    // Р6-К7: a person on a first match gets a simple role among its two. Nobody in a rematch is new.
+    // Р6-К7: a person on a first match gets a simple role among its two. A rematch follows a finished match, so
+    // its players are not new (their stored count is from before it); an invited friend is not looked at.
     const newcomers = this.isRematch
       ? []
       : humans.filter((seat) => {
