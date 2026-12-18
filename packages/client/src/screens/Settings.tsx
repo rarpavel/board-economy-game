@@ -18,6 +18,7 @@ import { SoundSettings } from '../settings/SoundSettings.tsx';
 import { TransferSession } from '../settings/TransferSession.tsx';
 import { HowToPlay } from '../glossary/HowToPlay.tsx';
 import { HintsSetting } from '../settings/HintsSetting.tsx';
+import { NotificationsSetting } from '../settings/NotificationsSetting.tsx';
 import { ShortcutsSetting } from '../settings/ShortcutsSetting.tsx';
 import { Button } from '../ui/index.ts';
 
@@ -58,6 +59,7 @@ export function Settings({ onBack }: { readonly onBack: () => void }) {
       <SoundSettings />
       <MotionSettings />
       <HintsSetting />
+      <NotificationsSetting />
       <ShortcutsSetting />
       <HowToPlay />
       <TransferSession />
