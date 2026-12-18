@@ -1168,6 +1168,21 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.push.rematchNoNick` | Друг кличе в реванш | A friend invites you to a rematch |
 | `ui.push.weekly` | Тижневий підсумок ліги готовий | Your weekly league summary is ready |
 
+### 4.56 Дозвіл на push після гри з другом ✎ v1.4
+
+Власна картка на підсумках першої завершеної партії з другом (UX v2 §4.1; issue #120, рішення 3): системний запит браузера — лише після «Так». Картка буває один раз; після «Не зараз» увімкнути можна лише в Налаштуваннях. Гравцям 13–17 картка сама не показується (рішення 7). На iPhone у Safari без встановленого застосунку замість «Так» — інструкція в 2 кроки (D168); назви кнопок — як у Safari. EN — чернетка цього розділу.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.push.ask.title` | Сказати, коли друг кличе грати? | Tell you when a friend invites you to play? |
+| `ui.push.ask.yes` | Так | Yes |
+| `ui.push.ask.later` | Не зараз | Not now |
+| `ui.push.ask.done` | Сповіщення увімкнено. Змінити можна в Налаштуваннях | Notifications are on. You can change them in Settings |
+| `ui.push.ask.install` | Щоб сповіщення приходили на iPhone, додай Rollisle на початковий екран | To get notifications on iPhone, add Rollisle to your Home Screen |
+| `ui.push.ask.step1` | 1. Натисни «Поширити» внизу екрана | 1. Tap Share at the bottom of the screen |
+| `ui.push.ask.step2` | 2. Обери «На початковий екран» | 2. Choose Add to Home Screen |
+| `ui.push.ask.ok` | Зрозуміло | Got it |
+
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 
 Чернетка 🔵 за дорученням Pasha (17.12): банер — #128 рішення 3; екран збою — #128 рішення 1 (рядок «Збої клієнта» рахує перехоплені збої, тож гравцеві потрібен вихід замість порожньої сторінки), тексти чекають підтвердження Pasha разом з іншими 🔵. Банер показується лише нижче мінімальної версії збірки (Chrome/Edge 111, Firefox 114, Safari і iOS 16.4, Samsung Internet 22, Android 10), закривається і ніколи не заважає грі. Екран збою з'являється, коли інтерфейс впав; партія живе на сервері, тож перезавантаження повертає в неї.

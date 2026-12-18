@@ -15,6 +15,7 @@ import { claimSession, normalizeTransferCode } from '../net/sessionTransfer.ts';
 import { deviceStorage } from '../app/storage.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { Button, ContextButton } from '../ui/index.ts';
+import { rememberAge } from '../push/ask.ts';
 import { ageAllowed, markBlocked, minorUntil, yearChoices, type BirthMonth } from './age.ts';
 import { externalBrowserUrl, isInAppBrowser } from './webview.ts';
 
@@ -90,10 +91,10 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
     setFailed(false);
     try {
       // Only the month the player turns 18 leaves the device, never the birth month (decision 3).
-      const nick = await signInAfterAgeStep(ENDPOINT, TOKENS, {
-        locale,
-        minorUntil: minorUntil(answer, today),
-      });
+      const until = minorUntil(answer, today);
+      const nick = await signInAfterAgeStep(ENDPOINT, TOKENS, { locale, minorUntil: until });
+      // Issue 120 decision 7: the push card never shows by itself for 13–17.
+      rememberAge(deviceStorage(), until);
       setStep({ kind: 'nick', nick });
     } catch {
       setFailed(true);
