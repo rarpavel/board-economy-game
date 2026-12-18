@@ -22,6 +22,7 @@ import {
   userAchievements,
   userAppearance,
   userProgress,
+  userWeeklyGoals,
   users,
 } from '../db/schema.ts';
 
@@ -90,6 +91,7 @@ export const DELETE_STEPS: readonly DeleteStep[] = [
       await tx.delete(userAchievements).where(inArray(userAchievements.userId, list));
       await tx.delete(userAchievementSets).where(inArray(userAchievementSets.userId, list));
       await tx.delete(userAchievementSets).where(inArray(userAchievementSets.key, list));
+      await tx.delete(userWeeklyGoals).where(inArray(userWeeklyGoals.userId, list));
     },
   },
   {

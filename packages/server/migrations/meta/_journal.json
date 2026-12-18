@@ -131,8 +131,15 @@
     {
       "idx": 18,
       "version": "7",
-      "when": 1797561219436,
-      "tag": "0018_analytics_views",
+      "when": 1797561565199,
+      "tag": "0018_weekly_goals",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797562114880,
+      "tag": "0019_analytics_views",
       "breakpoints": true
     }
   ]
