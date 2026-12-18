@@ -92,11 +92,14 @@ export interface InviteRoom {
   /** #99 «Реванш разом»: may a friend be invited to this match's rematch now? */
   canInviteToRematch?(): boolean;
   /** #99 «Реванш разом»: the friend accepts; false = refused (no seat, plays here, a block). */
-  acceptRematchGuest?(guest: {
-    readonly userId: string;
-    readonly finishedMatches: number | null;
-    readonly botLevel: BotLevel | null;
-  }): Promise<boolean>;
+  acceptRematchGuest?(
+    guest: {
+      readonly userId: string;
+      readonly finishedMatches: number | null;
+      readonly botLevel: BotLevel | null;
+    },
+    via?: { readonly inviteId: string; readonly invitedBy: string },
+  ): Promise<boolean>;
   /** #99 «Реванш разом»: what the friend waits for. */
   rematchGuestStatus?(userId: string): 'waiting' | 'gone' | { readonly roomId: string };
   /** #99 «Реванш разом» preview: seats taken by people and all seats. */
@@ -299,11 +302,15 @@ export async function handleInvites(
         }
         let ok: boolean;
         try {
-          ok = await room.acceptRematchGuest({
-            userId: user.id,
-            finishedMatches: typeof user.finishedMatches === 'number' ? user.finishedMatches : null,
-            botLevel: botLevelView(user).effective,
-          });
+          ok = await room.acceptRematchGuest(
+            {
+              userId: user.id,
+              finishedMatches:
+                typeof user.finishedMatches === 'number' ? user.finishedMatches : null,
+              botLevel: botLevelView(user).effective,
+            },
+            { inviteId: invite.id, invitedBy: invite.createdBy },
+          );
         } catch (e) {
           console.error('rematch guest check failed', (e as Error).message);
           return send(res, 503);

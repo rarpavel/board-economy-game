@@ -38,6 +38,18 @@ const PREF_OF: Record<PushKind, 'friends' | 'weekly'> = {
   weekly: 'weekly',
 };
 
+/** A fire-and-forget push for request handlers and rooms: errors are only logged. */
+export function pushSender(
+  db: Db,
+  transport: PushTransport,
+): (userId: string, payload: PushPayload) => void {
+  return (userId, payload) => {
+    sendPush(db, transport, userId, payload, new Date()).catch((e: unknown) =>
+      console.error('push failed', (e as Error).message),
+    );
+  };
+}
+
 export async function sendPush(
   db: Db,
   transport: PushTransport,
