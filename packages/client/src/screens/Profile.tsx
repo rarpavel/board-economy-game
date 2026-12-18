@@ -1,7 +1,7 @@
 /**
  * «Профіль» from the hub (issue 116 decision 4): «Вигляд» (D182, issue 112 decision 4) with the tabs Рамка / Титул /
  * Колір фішки / Кубики, a preview of the avatar with the frame ring and the title under it, and «Обрати»; then the
- * weekly goals (issue 114) and the achievements (issue 113). Level, history and account join with their APIs. «Назад» and Esc go to the hub.
+ * weekly goals (issue 114) and the achievements (issue 113). «Акаунт» (issue 109) closes the screen; level and history join with their APIs. «Назад» and Esc go to the hub.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
@@ -20,6 +20,7 @@ import { loadAchievements, type AchievementView } from '../net/achievements.ts';
 import { Achievements } from '../profile/Achievements.tsx';
 import { loadGoals, replaceGoal, type GoalsView } from '../net/goals.ts';
 import { Goals } from '../profile/Goals.tsx';
+import { AccountSection } from '../account/AccountSection.tsx';
 
 export interface ProfileProps {
   readonly onBack: () => void;
@@ -189,6 +190,7 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
         <Goals view={goals} busy={busy} onReplace={(slot) => void replace(slot)} />
       )}
       {achievements !== null && <Achievements list={achievements} />}
+      <AccountSection />
     </main>
   );
 }

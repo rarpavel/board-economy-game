@@ -1234,7 +1234,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 ### 4.60 Прив'язка входу поштою ✎ v1.4 🔵
 
-UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рішення 2, D131: код, не посилання). Гість вводить пошту, отримує 6-значний код і вводить його; після цього той самий гравець має акаунт (`ui.account.linked`). Якщо за адресою вже є акаунт — `ui.account.exists` з «Продовжити» і «Скасувати» (D165). У покупці шторка стоїть на місці картки підтвердження і після входу повертає на неї. Кнопки Google, Apple, Discord — коли сервер їх увімкне (#209). `exists` і `linked` — з UX v2, решта — чернетка цього розділу, EN теж.
+UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рішення 2, D131: код, не посилання). Гість вводить пошту, отримує 6-значний код і вводить його; після цього той самий гравець має акаунт (`ui.account.linked`). Якщо за адресою вже є акаунт — `ui.account.exists` з «Продовжити» і «Скасувати» (D165). У покупці шторка стоїть на місці картки підтвердження і після входу повертає на неї. Кнопки Google, Apple, Discord — коли сервер їх увімкне (#209). `exists`, `linked`, `guest`, `guestBanner` і `link` — з UX v2 (§3, §4.3), банер гостя — не частіше разу на 3 дні; решта — чернетка цього розділу, EN теж.
 
 | Ключ | UK | EN |
 | --- | --- | --- |
@@ -1251,6 +1251,10 @@ UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рі�
 | `ui.account.continue` | Продовжити | Continue |
 | `ui.account.inMatch` | Спершу заверши партію, потім входь | Finish your match first, then sign in |
 | `ui.account.linked` | Вхід прив'язано | Login linked |
+| `ui.account.title` | Акаунт | Account |
+| `ui.account.guest` | Ти граєш як гість. Прив'яжи вхід, щоб не втратити прогрес | You're playing as a guest. Link a login so you don't lose your progress |
+| `ui.account.link` | Прив'язати | Link |
+| `ui.account.guestBanner` | Ти гість · Прив'язати вхід | You're a guest · Link a login |
 
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 

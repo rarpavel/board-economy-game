@@ -8,6 +8,13 @@ import { AccountApi, plausibleEmail } from '../net/account.ts';
 import { ShopApi } from '../net/shop.ts';
 import type { TokenStore } from '../net/token-store.ts';
 import { BuyCard } from '../shop/BuyCard.tsx';
+import { AccountSection } from './AccountSection.tsx';
+import {
+  GUEST_BANNER_EVERY_MS,
+  GUEST_BANNER_KEY,
+  GuestBanner,
+  guestBannerDue,
+} from './GuestBanner.tsx';
 import { LinkEmail } from './LinkEmail.tsx';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -259,5 +266,82 @@ describe("«Прив'язка входу» by email", () => {
     expect(q('buy-linked')?.textContent).toBe("Вхід прив'язано");
     expect(q('buy-pay')).not.toBeNull();
     expect((q('buy-waiver') as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('«Акаунт» in the profile: a guest links here, an account says it is linked, unknown shows nothing', async () => {
+    const f = server({
+      '/api/auth/get-session': [
+        answer(200, { user: { isAnonymous: true } }),
+        answer(200, { user: { isAnonymous: false } }),
+      ],
+      '/api/account/link-email': [answer(200, { sent: true })],
+      '/api/account/link-email/verify': [answer(200, { result: 'linked' })],
+    });
+    const show = async (api: AccountApi): Promise<void> => {
+      act(() =>
+        root.render(
+          <I18nProvider locale="uk">
+            <AccountSection key={String(f.mock.calls.length)} api={api} />
+          </I18nProvider>,
+        ),
+      );
+      await flush();
+    };
+    await show(new AccountApi('http://s', memoryTokens(), f));
+    expect(q('account')?.textContent).toContain(
+      "Ти граєш як гість. Прив'яжи вхід, щоб не втратити прогрес",
+    );
+    act(() => q('account-link')?.click());
+    type('link-email', 'me@mail.co');
+    act(() => q('link-send')?.click());
+    await flush();
+    type('link-code', '123456');
+    act(() => q('link-confirm')?.click());
+    await flush();
+    expect(q('account-linked')?.textContent).toBe("Вхід прив'язано");
+    expect(q('account-link')).toBeNull();
+
+    await show(new AccountApi('http://s', memoryTokens(), f));
+    expect(q('account-linked')).not.toBeNull();
+    expect(q('account-link')).toBeNull();
+
+    await show(new AccountApi('http://s', memoryTokens(null), f));
+    expect(q('account')).toBeNull();
+  });
+
+  it('the hub banner: a guest only, then not again for 3 days', async () => {
+    let t = 1_000_000;
+    const now = (): number => t;
+    const f = server({
+      '/api/auth/get-session': [
+        answer(200, { user: { isAnonymous: true } }),
+        answer(200, { user: { isAnonymous: true } }),
+      ],
+    });
+    const api = new AccountApi('http://s', memoryTokens(), f);
+    const open = vi.fn();
+    const show = async (key: string): Promise<void> => {
+      act(() =>
+        root.render(
+          <I18nProvider locale="uk">
+            <GuestBanner key={key} api={api} now={now} onOpen={open} />
+          </I18nProvider>,
+        ),
+      );
+      await flush();
+    };
+    await show('a');
+    expect(q('guest-banner')?.textContent).toBe("Ти гість · Прив'язати вхід");
+    act(() => q('guest-banner')?.click());
+    expect(open).toHaveBeenCalledOnce();
+    expect(localStorage.getItem(GUEST_BANNER_KEY)).toBe(String(t));
+    t += GUEST_BANNER_EVERY_MS - 1;
+    await show('b');
+    expect(q('guest-banner')).toBeNull();
+    expect(f).toHaveBeenCalledOnce();
+    t += 1;
+    await show('c');
+    expect(q('guest-banner')).not.toBeNull();
+    expect(guestBannerDue({ getItem: () => 'x', setItem: () => undefined }, 5)).toBe(true);
   });
 });
