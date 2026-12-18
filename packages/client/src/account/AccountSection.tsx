@@ -1,0 +1,158 @@
+/**
+ * «Профіль → Акаунт» (UX v2 §4.3 items 2 and 7, issue 109 decision 7): a guest sees «Ти граєш як гість…» and «Прив'язати»,
+ * which opens the email code steps here; an account sees «Вхід прив'язано» and «Вийти». «Видалити акаунт» for
+ * both (spec §16а). Google, Apple and Discord: a guest finds them in «Прив'язати»; an account sees «Способи входу», each
+ * provider the server offers with «Прив'язано» or «Прив'язати» (UX v2 §4.3 item 7).
+ */
+import { useEffect, useState } from 'react';
+import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
+import { AccountApi, type SocialProvider, type SocialResult } from '../net/account.ts';
+import type { MessageKey } from '../i18n/i18n.ts';
+import { PROVIDER_NAMES } from '../net/social.ts';
+import { Button } from '../ui/index.ts';
+import { DeleteAccount, startOver } from './DeleteAccount.tsx';
+import { LinkEmail } from './LinkEmail.tsx';
+import { SocialButtons, socialLine, useSocialProviders, type RunSocial } from './SocialButtons.tsx';
+
+export interface AccountSectionProps {
+  /** Injected in tests. */
+  readonly api?: AccountApi;
+  /** Injected in tests: what happens once this device forgets the player (default: reload into onboarding). */
+  readonly done?: () => void;
+  /** Injected in tests: the providers on offer and the flow that runs one. */
+  readonly providers?: readonly SocialProvider[];
+  readonly runSocial?: RunSocial;
+}
+
+type State = 'loading' | 'guest' | 'linking' | 'account' | 'linked' | null;
+
+export function AccountSection({
+  api: given,
+  done,
+  providers: offered,
+  runSocial,
+}: AccountSectionProps) {
+  const { t } = useI18n();
+  const [api] = useState(() => given ?? new AccountApi(ENDPOINT, TOKENS));
+  const [state, setState] = useState<State>('loading');
+  /** «Видалити акаунт» is open (for a guest too, spec §16а). */
+  const [deleting, setDeleting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const providers = useSocialProviders(offered);
+  /** The account's linked providers (null: not known yet). */
+  const [linked, setLinked] = useState<ReadonlySet<string> | null>(null);
+  const [line, setLine] = useState<MessageKey | null>(null);
+  const isAccount = state === 'account' || state === 'linked';
+
+  useEffect(() => {
+    if (!isAccount) return;
+    let live = true;
+    void api.linkedProviders().then((set) => {
+      if (live) setLinked(set);
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, isAccount]);
+
+  const linkDone = (r: SocialResult): void => {
+    if (r === 'linked') {
+      void api.linkedProviders().then(setLinked);
+      return;
+    }
+    setLine(socialLine(r));
+  };
+
+  useEffect(() => {
+    let live = true;
+    void api.isGuest().then((guest) => {
+      if (live) setState(guest === null ? null : guest ? 'guest' : 'account');
+    });
+    return () => {
+      live = false;
+    };
+  }, [api]);
+
+  // Unknown (no guest yet, no connection): nothing to say about the account.
+  if (state === null || state === 'loading') return null;
+  return (
+    <section aria-labelledby="account-h" className="account" data-testid="account">
+      <h2 id="account-h">{t('ui.account.title')}</h2>
+      {state === 'guest' && (
+        <>
+          <p>{t('ui.account.guest')}</p>
+          <Button data-testid="account-link" onClick={() => setState('linking')}>
+            {t('ui.account.link')}
+          </Button>
+        </>
+      )}
+      {state === 'linking' && (
+        <LinkEmail
+          api={api}
+          {...(offered === undefined ? {} : { providers: offered })}
+          {...(runSocial === undefined ? {} : { runSocial })}
+          onLinked={() => setState('linked')}
+          onCancel={() => setState('guest')}
+        />
+      )}
+      {(state === 'account' || state === 'linked') && (
+        <>
+          <p role="status" data-testid="account-linked">
+            {t('ui.account.linked')}
+          </p>
+          {providers.length > 0 && linked !== null && (
+            <div data-testid="account-methods">
+              <h3>{t('ui.account.methods')}</h3>
+              <ul className="account-methods">
+                {providers
+                  .filter((p) => linked.has(p))
+                  .map((p) => (
+                    <li key={p} data-testid={`method-${p}`}>
+                      {PROVIDER_NAMES[p]} · {t('ui.account.methodLinked')}
+                    </li>
+                  ))}
+              </ul>
+              <SocialButtons
+                api={api}
+                providers={providers.filter((p) => !linked.has(p))}
+                intent="link"
+                disabled={busy}
+                onStart={() => setLine(null)}
+                onResult={linkDone}
+                {...(runSocial === undefined ? {} : { run: runSocial })}
+              />
+              <p role="status" data-testid="methods-line">
+                {line === null ? '' : t(line)}
+              </p>
+            </div>
+          )}
+          {/* Only an account signs out: a guest would lose everything (UX v2 §4.3 item 7). */}
+          <Button
+            disabled={busy}
+            data-testid="account-sign-out"
+            onClick={() => {
+              setBusy(true);
+              void api.signOut().finally(() => void startOver(done));
+            }}
+          >
+            {t('ui.account.signOut')}
+          </Button>
+        </>
+      )}
+      {state !== 'linking' &&
+        (deleting ? (
+          <DeleteAccount
+            api={api}
+            guest={state === 'guest'}
+            onCancel={() => setDeleting(false)}
+            {...(done === undefined ? {} : { done })}
+          />
+        ) : (
+          <Button variant="text" data-testid="account-delete" onClick={() => setDeleting(true)}>
+            {t('ui.account.delete')}
+          </Button>
+        ))}
+    </section>
+  );
+}

@@ -6,6 +6,7 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import type { ClientIntent } from '@rollisle/protocol';
+import type { SkinManifest } from '@rollisle/skins';
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount, type Locale, type Translate } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -99,9 +100,30 @@ export interface CardPanelProps {
   readonly session: RoomSession;
   readonly send: (action: ClientIntent) => void;
   readonly drawn: DrawnCard | null;
+  /** Skin pack for the deck names (#84); null until it loads. */
+  readonly skin?: SkinManifest | null;
 }
 
-export function CardPanel({ session, send, drawn }: CardPanelProps) {
+/** Deck badge of a card (#92 part c, mockups E01/E02): «Чутки · раунд 4», «Чутки · вибери». */
+function DeckBadge({ deck, children }: { deck: string | null; children: string }) {
+  return (
+    <span className="rl-grp deck" data-testid="deck-badge">
+      {deck === null ? children : `${deck} · ${children}`}
+    </span>
+  );
+}
+
+function deckName(
+  skin: SkinManifest | null,
+  locale: Locale,
+  scope: 'personal' | 'global',
+): string | null {
+  if (skin === null) return null;
+  const key = scope === 'global' ? 'term.islandEvent' : 'term.deck';
+  return skin.locales[locale]?.[key] ?? skin.terms[key];
+}
+
+export function CardPanel({ session, send, drawn, skin = null }: CardPanelProps) {
   const { t, locale } = useI18n();
   const state = session.state;
   const config = session.welcome?.config ?? null;
@@ -130,22 +152,34 @@ export function CardPanel({ session, send, drawn }: CardPanelProps) {
           config={config}
           mine={choice.seat === me}
           send={send}
+          deck={deckName(skin, locale, 'personal')}
         />
       ) : (
-        drawn !== null && <DrawnView drawn={drawn} config={config} />
+        drawn !== null && <DrawnView drawn={drawn} config={config} skin={skin} />
       )}
     </>
   );
 }
 
-function DrawnView({ drawn, config }: { drawn: DrawnCard; config: Config }) {
+function DrawnView({
+  drawn,
+  config,
+  skin,
+}: {
+  drawn: DrawnCard;
+  config: Config;
+  skin: SkinManifest | null;
+}) {
   const { t, locale } = useI18n();
   const def = cardDef(config, drawn.card);
   if (def === null) return null;
   // A choice card's line comes from the option taken; #13's die shows with its move.
   const line = def.effect.type === 'choice' ? null : effectLine(def.effect, drawn.round);
   return (
-    <section className="event-card" data-testid="event-card" data-card={drawn.card}>
+    <section className="rl-card event-card" data-testid="event-card" data-card={drawn.card}>
+      <DeckBadge deck={deckName(skin, locale, def.scope)}>
+        {t('ui.card.round', { n: String(drawn.round) })}
+      </DeckBadge>
       <CardFace id={drawn.card}>
         {line !== null && <p className="effect">{effectText(t, locale, line)}</p>}
         {drawn.seat !== null && <p className="hint">{playerOfSeat(drawn.seat)}</p>}
@@ -160,9 +194,10 @@ interface ChoiceProps {
   readonly config: Config;
   readonly mine: boolean;
   readonly send: (action: ClientIntent) => void;
+  readonly deck: string | null;
 }
 
-function ChoiceCard({ session, state, config, mine, send }: ChoiceProps) {
+function ChoiceCard({ session, state, config, mine, send, deck }: ChoiceProps) {
   const { t, locale } = useI18n();
   const [sent, setSent] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -187,16 +222,17 @@ function ChoiceCard({ session, state, config, mine, send }: ChoiceProps) {
 
   return (
     <section
-      className={mine ? 'event-card choice' : 'event-card small'}
+      className={mine ? 'rl-card event-card choice' : 'rl-card event-card small'}
       data-testid="choice-card"
       data-card={choice.cardId}
     >
       <header>
-        <CardFace id={choice.cardId} />
+        <DeckBadge deck={deck}>{t('ui.card.choose')}</DeckBadge>
         {mine && deadline !== undefined && (
-          <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} />
+          <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="warn" />
         )}
       </header>
+      <CardFace id={choice.cardId} />
       {!mine && <p className="hint">{playerOfSeat(choice.seat)}</p>}
       {mine && picking && square !== null ? (
         <ul className="square-cells" data-testid="square-cells">

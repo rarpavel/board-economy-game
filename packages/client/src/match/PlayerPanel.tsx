@@ -1,36 +1,151 @@
 /**
- * Players (#49): avatar = player color + own flag shape, seat number in place of a nick (nicks come with accounts,
- * D31), cash (public, К5) and role. The player whose turn it is gets `aria-current`.
+ * Players (#49; design system PlayerBar, issue 92 part b): avatar = player color + own flag shape, seat number in place of a nick (nicks come with accounts,
+ * D31), cash (public, К5), role and «Запас» (m:ss, D179, #66). The player whose turn it is gets `aria-current`.
  */
-import { flagSvgPath } from '../board/flags.ts';
+import { useState, type ReactNode } from 'react';
+import type { ReactionId } from '@rollisle/protocol';
 import { playerOfSeat, type State } from '../board/model.ts';
+import { reactionText } from '../reactions/reactions.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import type { SeatPresence } from './presence.ts';
+import { Avatar } from '../ui/index.ts';
+import { zapasText } from './zapas.ts';
 
-export function PlayerPanel({ state, you }: { state: State; you: number | null }) {
+export function PlayerPanel({
+  state,
+  you,
+  zapas = new Map(),
+  presence = new Map(),
+  bubbles = new Map(),
+  muted = new Set(),
+  onToggleMute,
+  callable = new Set(),
+  onCallFriend,
+  onRematchTogether,
+  person,
+}: {
+  state: State;
+  you: number | null;
+  /** «Запас» per seat, ms; empty without timers. */
+  zapas?: ReadonlyMap<number, number>;
+  /** Who plays each seat and who is connected (#67); empty before the first `presence`. */
+  presence?: ReadonlyMap<number, SeatPresence>;
+  /** issue 101: the reaction shown at each seat's avatar now. */
+  bubbles?: ReadonlyMap<number, ReactionId>;
+  /** issue 101: seats whose reactions this device hides. */
+  muted?: ReadonlySet<number>;
+  /** issue 101 decision 3: the avatar menu of another seat mutes or unmutes it. */
+  onToggleMute?: (seat: number) => void;
+  /** issue 99 «Покликати друга»: bot seats whose avatar menu offers a link for a friend. */
+  callable?: ReadonlySet<number>;
+  onCallFriend?: (seat: number) => void;
+  /** «Реванш разом» (D19): after round 3 every bot seat's menu offers the rematch link instead. */
+  onRematchTogether?: () => void;
+  /** Issue 110 decision 9: «Додати в друзі», «Заблокувати», «Поскаржитися» of a seat the room named; null otherwise. */
+  person?: (seat: number) => ReactNode;
+}) {
   const { t, locale } = useI18n();
+  const [menu, setMenu] = useState<number | null>(null);
   return (
     <ol className="players" data-testid="players">
       {state.seats.map((s) => {
         const n = playerOfSeat(s.seat);
+        const p = presence.get(s.seat);
+        const bubble = bubbles.get(s.seat);
+        const call = onCallFriend !== undefined && callable.has(s.seat);
+        const together = onRematchTogether !== undefined && p?.control === 'bot';
+        const card = s.seat !== you ? (person?.(s.seat) ?? null) : null;
+        const hasMenu =
+          s.seat !== you && (onToggleMute !== undefined || call || together || card !== null);
         return (
           <li
             key={s.seat}
             data-testid="player"
             data-seat={s.seat}
             data-status={s.status}
+            data-control={p?.control}
+            data-connected={p === undefined ? undefined : String(p.connected)}
+            title={
+              p?.control === 'substitute'
+                ? t('ui.toast.botTakeover.others', { nick: String(n) })
+                : undefined
+            }
             aria-current={state.turn?.seat === s.seat ? 'step' : undefined}
             className={s.seat === you ? 'you' : undefined}
           >
-            <svg className="avatar" viewBox="-1 -1 13 14" width="28" height="28" aria-hidden="true">
-              <path d="M1 0V12" className="pole" />
-              <path d={flagSvgPath(n)} style={{ fill: `var(--player-${n})` }} className="flag" />
-            </svg>
+            {hasMenu ? (
+              <button
+                type="button"
+                className="avatar-menu"
+                aria-label={t('ui.react.player', { nick: String(n) })}
+                aria-expanded={menu === s.seat}
+                onClick={() => setMenu(menu === s.seat ? null : s.seat)}
+              >
+                <Avatar player={n} initials={String(n)} />
+              </button>
+            ) : (
+              <Avatar player={n} initials={String(n)} />
+            )}
+            {menu === s.seat && onToggleMute !== undefined && (
+              <button
+                type="button"
+                className="rl-btn2 mute-toggle"
+                onClick={() => {
+                  onToggleMute(s.seat);
+                  setMenu(null);
+                }}
+              >
+                {t(muted.has(s.seat) ? 'ui.react.unmute' : 'ui.react.mute')}
+              </button>
+            )}
+            {menu === s.seat && call && (
+              <button
+                type="button"
+                className="rl-btn2 call-friend"
+                data-testid="call-friend"
+                onClick={() => {
+                  onCallFriend?.(s.seat);
+                  setMenu(null);
+                }}
+              >
+                {t('ui.call.button')}
+              </button>
+            )}
+            {menu === s.seat && together && (
+              <button
+                type="button"
+                className="rl-btn2 call-friend"
+                data-testid="rematch-together"
+                onClick={() => {
+                  onRematchTogether?.();
+                  setMenu(null);
+                }}
+              >
+                {t('ui.rematchTogether.button')}
+              </button>
+            )}
+            {menu === s.seat && card}
+            {muted.has(s.seat) && (
+              <span className="muted-mark" role="img" aria-label={t('ui.react.muted')}>
+                🔇
+              </span>
+            )}
+            {bubble !== undefined && (
+              <span className="reaction-bubble" data-testid="reaction-bubble">
+                {reactionText(bubble, t)}
+              </span>
+            )}
             <span className="nick">{n}</span>
             <span className="cash" data-testid="cash">
               {formatAmount(locale, s.cash)}
             </span>
             {s.role !== null && <span className="role">{t(`role.${s.role}.name`)}</span>}
+            {zapas.has(s.seat) && (
+              <span className="zapas" data-testid="zapas">
+                {zapasText(zapas.get(s.seat) ?? 0)}
+              </span>
+            )}
           </li>
         );
       })}

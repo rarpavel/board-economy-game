@@ -5,6 +5,17 @@ services:
   server:
     image: ghcr.io/rarpavel/rollisle-server:${IMAGE_TAG:?}
     restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      # Matches are saved and come back after a restart (#62–#65); the server applies migrations on boot.
+      DATABASE_URL: postgres://rollisle:${DB_PASSWORD:?}@db:5432/rollisle
+      # Signs guest sessions (#69); required with a database.
+      BETTER_AUTH_SECRET: ${AUTH_SECRET:?}
+      # Rate limits key on the client IP (#70): Caddy adds it as the last X-Forwarded-For value.
+      CLIENT_IP_HEADER: x-forwarded-for
+      SERVER_BUILD: ${IMAGE_TAG}
+    networks: [default, db]
     read_only: true
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
@@ -42,6 +53,40 @@ services:
       - caddy-data:/data
       - caddy-config:/config
     logging: *logging
+  # Postgres for saved matches. Only the game server reaches it: no published port, an internal network.
+  # A deploy changes only the game images, so this container and its volume stay as they are.
+  db:
+    image: postgres:17.12-alpine # pinned: a new image would restart the database
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rollisle
+      POSTGRES_DB: rollisle
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    networks: [db]
+    healthcheck:
+      # Over TCP: during the first init Postgres runs a temporary server on the socket only.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'rollisle', '-d', 'rollisle']
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 1s
+      retries: 3
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID] # the entrypoint's chown and switch to the postgres user
+    security_opt: ['no-new-privileges:true']
+    shm_size: 128m
+    mem_limit: 512m
+    cpus: 0.5
+    cpu_shares: 512
+    pids_limit: 200
+    stop_grace_period: 30s
+    logging: *logging
+networks:
+  db:
+    internal: true
 volumes:
   caddy-data:
   caddy-config:
+  pg-data:

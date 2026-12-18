@@ -1,0 +1,93 @@
+/**
+ * #117 decision 6: one board state drawn with a room skin's pack, no server. `?skin=skin.island&w=360&h=640` draws it
+ * at that size and writes the mean colour of the five Z19 regions (water, shore, ground, centre, ornament) as JSON for
+ * `e2e-bench/skins.e2e.ts`. Open `/bench/skins.html?skin=skin.island` on `pnpm --filter @rollisle/client dev` to look.
+ */
+import { createRulesetConfig } from '@rollisle/engine';
+import { BoardView } from '../src/board/boardView.ts';
+import type { Config, State } from '../src/board/model.ts';
+import { boardGeometry, type Point } from '../src/board/path.ts';
+import { createBoardApp } from '../src/board/pixiApp.ts';
+import { colorNumber } from '../src/design/tokens.ts';
+import { loadSkin } from '../src/skin/loadSkin.ts';
+import { packUrl } from '../src/skin/roomSkin.ts';
+
+const q = new URLSearchParams(location.search);
+const width = Number(q.get('w') ?? '600');
+const height = Number(q.get('h') ?? '390');
+const out = document.getElementById('result') as HTMLPreElement;
+const config = createRulesetConfig(40, 4) as unknown as Config;
+const app = await createBoardApp({ width, height, background: colorNumber('surface-2') });
+document.getElementById('board')?.append(app.canvas);
+const view = new BoardView(app, config);
+const levels = [0, 1, 0, 2, 3, 0, 0, 0, 0, 1, 2, 3, 0, 3, 2, 1, 0, 1, 0, 2, 3, 0, 0, 0, 0, 3, 2, 1];
+const state = {
+  cells: config.board.map((_, i) => ({
+    owner: i % 3 === 0 ? 0 : 1,
+    level: levels[i] ?? 0,
+    mortgage: null,
+  })),
+  seats: [],
+} as unknown as State;
+view.render(state);
+const key = __SKIN_DEV_KEY__;
+if (key !== null) {
+  const skin = await loadSkin({
+    baseUrl: packUrl(q.get('skin') ?? 'skin.ua'),
+    publicKey: key,
+    allowDraft: true,
+  });
+  if (skin !== null) {
+    await skin.rest;
+    view.attachSkin(skin.manifest, skin.texture);
+    view.render(state);
+  }
+}
+
+// Sample points from the same geometry as BoardView (margin 40).
+const geo = boardGeometry(width, height, 40);
+const c: Point = {
+  x: geo.road.reduce((s, p) => s + p.x, 0) / geo.road.length,
+  y: geo.road.reduce((s, p) => s + p.y, 0) / geo.road.length,
+};
+const edge = geo.road.reduce((a, p) => (p.x > a.x ? p : a), c);
+const left = geo.road.reduce((a, p) => (p.x < a.x ? p : a), c);
+const along = (k: number): Point => ({ x: c.x + (edge.x - c.x) * k, y: c.y + (edge.y - c.y) * k });
+const regions: Record<string, { x: number; y: number; r: number }> = {
+  water: { x: Math.round(width * 0.5), y: 4, r: 3 },
+  // Outside the road's left end: past its half width (13), inside the shore band (32).
+  shore: { x: left.x - 22, y: left.y, r: 3 },
+  ground: { ...along(0.62), r: 4 },
+  // The volcano's cone, just under its crater (BoardView: anchor 0.5/0.75, 0.32 of the road's width).
+  centre: { x: c.x, y: c.y, r: 3 },
+  // The shell of the top-left ornament (ornament.svg: shell at 104,20 of 120×60; sprite 0.07 of the width).
+  ornament: {
+    x: width * 0.07 + (44 / 120) * width * 0.07,
+    y: height * 0.08 - (10 / 60) * width * 0.035,
+    r: Math.max(1.5, width * 0.003),
+  },
+};
+
+app.render();
+const shot = document.createElement('canvas');
+shot.width = app.canvas.width;
+shot.height = app.canvas.height;
+const ctx = shot.getContext('2d') as CanvasRenderingContext2D;
+ctx.drawImage(app.canvas, 0, 0);
+const k = app.canvas.width / width;
+const mean: Record<string, [number, number, number]> = {};
+for (const [name, r] of Object.entries(regions)) {
+  const s = Math.max(1, Math.round(r.r * k));
+  const d = ctx.getImageData(Math.round(r.x * k) - s, Math.round(r.y * k) - s, 2 * s, 2 * s).data;
+  const sum = [0, 0, 0];
+  for (let i = 0; i < d.length; i += 4)
+    for (let j = 0; j < 3; j++) sum[j] = (sum[j] ?? 0) + (d[i + j] ?? 0);
+  const n = d.length / 4;
+  mean[name] = [
+    Math.round((sum[0] ?? 0) / n),
+    Math.round((sum[1] ?? 0) / n),
+    Math.round((sum[2] ?? 0) / n),
+  ];
+}
+out.textContent = JSON.stringify(mean);
+out.dataset['done'] = 'true';

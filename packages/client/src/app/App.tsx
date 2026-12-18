@@ -6,45 +6,99 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import type { ServerMessage, WireEvent } from '@rollisle/protocol';
 import {
   RoomConnection,
-  codeFromUrl,
   inviteLink,
+  isFirstGame,
   joinFailure,
   loadSeat,
   saveSeat,
-  serverEndpoint,
   type RoomEnd,
   type RoomHandlers,
+  type StoredSeat,
 } from '../net/connection.ts';
-import { applyMessage, emptySession, phaseOf, type RoomSession } from '../net/session.ts';
+import { withGuest } from '../net/guest.ts';
+import { rejoinWithBackoff } from '../net/rejoin.ts';
+import {
+  answeredStillThere,
+  applyMessage,
+  dismissedPlayOn,
+  emptySession,
+  phaseOf,
+  type RoomSession,
+} from '../net/session.ts';
 import { Home } from '../screens/Home.tsx';
+import type { SkinTrial } from '../net/shop.ts';
+import { DEFAULT_BOTS, savePlayChoice, type SoloOptions } from '../screens/playChoice.ts';
 import { WaitingRoom } from '../screens/WaitingRoom.tsx';
+import { DEFAULT_ROOM_SKIN, roomSkinPref, skinAnswered, type SkinWait } from '../skin/roomSkin.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { useMotionSettings } from '../motion/settings.ts';
+import { installAudio } from '../audio/engine.ts';
+import { ENDPOINT, TOKENS } from './endpoint.ts';
+import { callFromUrl, createInviteLink, inviteFromUrl, openInvite } from '../net/invite.ts';
+import { FIRST_GAME_LIMIT_MIN, FIRST_GAME_SEATS } from '../onboarding/Fork.tsx';
+import { followMatchBuild, onBuildCopy } from '../net/bundle.ts';
+import { RematchWait } from '../screens/RematchWait.tsx';
+import { FriendsApi } from '../net/friends.ts';
+import { OnlineSay } from '../plan/OnlineSay.tsx';
+import type { MessageKey } from '../i18n/i18n.ts';
 
 type View =
   | { readonly kind: 'home'; readonly notice: RoomEnd | null; readonly busy: boolean }
-  | { readonly kind: 'room'; readonly session: RoomSession; readonly dropped: boolean };
+  /** «Реванш разом» (D19): the friend's link is accepted; waiting for that match to end. */
+  | { readonly kind: 'rematchWait'; readonly invite: string }
+  | {
+      readonly kind: 'room';
+      readonly session: RoomSession;
+      readonly dropped: boolean;
+      /** The server restarted or handed the match over: rejoining with backoff (#64). */
+      readonly restoring?: boolean;
+      /** The results room closed (#93): the results stay on screen, without «Реванш». */
+      readonly ended?: boolean;
+    };
 
 // PixiJS loads only with the match screen, so the hub and the waiting room stay light (spike #8: weak phones).
 const MatchScreen = lazy(async () => ({
   default: (await import('../screens/MatchScreen.tsx')).MatchScreen,
 }));
 
-const ENDPOINT = serverEndpoint(import.meta.env['VITE_SERVER_URL'] as string | undefined, location);
+/** Drops the invite (`/r/CODE?i=…` or `?room=`) from the address bar once used, so a reload does not join again. */
+/** How long «Гравець не може приєднатися» stays up. */
+const CANNOT_JOIN_MS = 4000;
 
-/** Drops `?room=` from the address bar once used, so a reload does not join again. */
 function clearInviteFromUrl(): void {
-  if (new URLSearchParams(location.search).has('room')) {
-    history.replaceState(null, '', location.pathname);
+  if (callFromUrl(location.pathname) !== null) history.replaceState(null, '', '/');
+  else if (inviteFromUrl(location.pathname, location.search) !== null) {
+    history.replaceState(null, '', location.pathname.startsWith('/r/') ? '/' : location.pathname);
   }
 }
 
+/** The `/c/` link no longer leads to a seat (used, expired, round 3 over): «Запрошення вже недійсне». */
+const INVITE_GONE = { code: 403, message: 'invite unavailable' };
+
 export function App() {
+  // #89: CSS reads the mode from <html data-motion> (reduced / none: opacity only).
+  const motion = useMotionSettings();
+  useEffect(() => {
+    document.documentElement.dataset['motion'] = motion.mode;
+  }, [motion.mode]);
+  useEffect(() => installAudio(document), []);
   const { t } = useI18n();
   const [view, setView] = useState<View>({ kind: 'home', notice: null, busy: true });
+  // #72: a tab on an old build's copy (/b/<build>/) goes back to the current client once no match holds it there.
+  const backToCurrent = view.kind === 'home' && !view.busy && onBuildCopy(import.meta.env.BASE_URL);
+  useEffect(() => {
+    if (backToCurrent) location.replace(`${location.origin}/${location.search}`);
+  }, [backToCurrent]);
+  /** #93 rematch: the new room to follow, set by `rematchRoom`. */
+  const [rematchTo, setRematchTo] = useState<string | null>(null);
   const conn = useRef<RoomConnection | null>(null);
   /** Messages that arrive before the connection resolves (Colyseus sends `joined` during the join). */
   const early = useRef<ServerMessage[]>([]);
   const inRoom = useRef(false);
+  /** Options of a «Проти ботів» start, waiting for the solo room's lobby (#93); with a trial skin for «Спробувати з ботами». */
+  const pendingSolo = useRef<(SoloOptions & { readonly trial?: SkinTrial }) | null>(null);
+  /** A solo start waits for the room's answer to its skin (the check is async), so the match deals on that field. */
+  const skinWait = useRef<SkinWait | null>(null);
   /** StrictMode runs the first-load effect twice in dev; a second rejoin would replace the first socket. */
   const started = useRef(false);
   /** Listeners of `events` messages (the match screen's event queue). */
@@ -61,6 +115,7 @@ export function App() {
       if (msg.type === 'events') {
         for (const l of eventListeners.current) l(msg.seq, msg.events);
       }
+      if (msg.type === 'rematchRoom') setRematchTo(msg.roomId);
       if (!inRoom.current) {
         early.current.push(msg);
         return;
@@ -72,15 +127,67 @@ export function App() {
     onLeave: (reason) => {
       conn.current = null;
       inRoom.current = false;
+      const seat = loadSeat(sessionStorage);
+      // #93: a finished match's room closes after the results window; the results stay, nothing to rejoin.
+      if (finishedRef.current) {
+        saveSeat(sessionStorage, null);
+        setView((v) => (v.kind === 'room' ? { ...v, dropped: false, ended: true } : v));
+        return;
+      }
+      // A match outlives a server restart (#64, D81): keep the screen, show the banner and rejoin.
+      if (reason === 'network' && seat !== null && phaseRef.current === 'match') {
+        setView((v) => (v.kind === 'room' ? { ...v, dropped: false, restoring: true } : v));
+        void restore.current(seat);
+        return;
+      }
       setView({ kind: 'home', notice: reason, busy: false });
     },
   };
   // Handlers read state through setView only, so one stable copy is enough.
   const stable = useRef(handlers).current;
+  /** Phase of the room on screen, for the leave handler. */
+  const phaseRef = useRef<string | null>(null);
+  /** The match on screen has ended (results), for the leave handler. */
+  const finishedRef = useRef(false);
+  /** Bumped when the player leaves on purpose, so a running rejoin stops. */
+  const generation = useRef(0);
+  const restore = useRef(async (seat: StoredSeat): Promise<void> => {
+    const gen = generation.current;
+    early.current = [];
+    try {
+      const c = await rejoinWithBackoff(
+        () =>
+          withGuest(ENDPOINT, TOKENS, (token) =>
+            RoomConnection.rejoin(ENDPOINT, seat, sessionStorage, stable, token),
+          ),
+        () => generation.current !== gen,
+      );
+      if (generation.current !== gen) {
+        void c?.leave();
+        return;
+      }
+      if (c === null) {
+        setView({ kind: 'home', notice: 'network', busy: false });
+        return;
+      }
+      conn.current = c;
+      // The welcome and state of the rejoin replace the local match (D167); the screen resets its event queue.
+      const session = early.current.reduce(applyMessage, emptySession(c.matchId));
+      early.current = [];
+      inRoom.current = true;
+      setView({ kind: 'room', session, dropped: false, restoring: false });
+    } catch (e) {
+      // #72: the match runs on an older server build; its client copy takes the tab, the seat stays stored.
+      if (joinFailure(e) === 'versionMismatch' && (await followMatchBuild(e))) return;
+      saveSeat(sessionStorage, null);
+      setView({ kind: 'home', notice: joinFailure(e), busy: false });
+    }
+  });
 
   const enter = useCallback(async (connect: () => Promise<RoomConnection>): Promise<void> => {
     setView({ kind: 'home', notice: null, busy: true });
     early.current = [];
+    skinWait.current = null;
     inRoom.current = false;
     try {
       const c = await connect();
@@ -90,6 +197,13 @@ export function App() {
       inRoom.current = true;
       setView({ kind: 'room', session, dropped: false });
     } catch (e) {
+      // A failed solo start must not start the next room the player creates (PR 242 review).
+      pendingSolo.current = null;
+      const wait = (e as { rematchWait?: unknown } | null)?.rematchWait;
+      if (typeof wait === 'string') {
+        setView({ kind: 'rematchWait', invite: wait });
+        return;
+      }
       setView({ kind: 'home', notice: joinFailure(e), busy: false });
     }
   }, []);
@@ -99,68 +213,368 @@ export function App() {
     if (started.current) return;
     started.current = true;
     const seat = loadSeat(sessionStorage);
-    const code = codeFromUrl(location.search);
+    const code = inviteFromUrl(location.pathname, location.search)?.code ?? null;
+    const call = callFromUrl(location.pathname);
     clearInviteFromUrl();
     if (seat !== null) {
       void enter(async () => {
         try {
-          return await RoomConnection.rejoin(ENDPOINT, seat, sessionStorage, stable);
+          return await withGuest(ENDPOINT, TOKENS, (token) =>
+            RoomConnection.rejoin(ENDPOINT, seat, sessionStorage, stable, token),
+          );
         } catch (e) {
+          // #72: the match runs on an older server build; its client copy takes the tab, the seat stays stored.
+          if (joinFailure(e) === 'versionMismatch' && (await followMatchBuild(e))) {
+            return new Promise<never>(() => {});
+          }
           // A seat the room no longer knows is dropped, and an invite link opened in this tab still works.
           if (joinFailure(e) !== 'network') {
             saveSeat(sessionStorage, null);
             if (code !== null) {
-              return RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable);
+              return withGuest(ENDPOINT, TOKENS, (token) =>
+                RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable, token),
+              );
             }
           }
           throw e;
         }
       });
+    } else if (call !== null) {
+      // issue 99 «Покликати друга» and «Реванш разом»: the link names the match only through the session (no crawler
+      // learns it). A rematch link waits for that match to end; a call link joins the bot's seat now.
+      void enter(() =>
+        withGuest(ENDPOINT, TOKENS, async (token) => {
+          const lead = await openInvite(ENDPOINT, token, call);
+          if (lead === null) throw INVITE_GONE;
+          if (lead.kind === 'rematch') throw { rematchWait: call };
+          try {
+            return await RoomConnection.joinCalled(
+              ENDPOINT,
+              lead.matchId,
+              call,
+              sessionStorage,
+              stable,
+              token,
+            );
+          } catch (e) {
+            const why = joinFailure(e);
+            throw why === 'network' || why === 'rateLimited' || why === 'versionMismatch'
+              ? e
+              : INVITE_GONE;
+          }
+        }),
+      );
     } else if (code !== null) {
-      void enter(() => RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable));
+      void enter(() =>
+        withGuest(ENDPOINT, TOKENS, (token) =>
+          RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable, token),
+        ),
+      );
     } else {
       setView({ kind: 'home', notice: null, busy: false });
     }
   }, [enter, stable]);
 
+  // #93 rematch: leave the results room quietly and join the new match, where this session already has a seat.
+  useEffect(() => {
+    if (rematchTo === null) return;
+    setRematchTo(null);
+    const old = conn.current;
+    conn.current = null;
+    inRoom.current = false;
+    generation.current += 1;
+    void old?.leave();
+    void enter(() =>
+      withGuest(ENDPOINT, TOKENS, (token) =>
+        RoomConnection.joinRematch(ENDPOINT, rematchTo, sessionStorage, stable, token),
+      ),
+    );
+  }, [rematchTo, enter, stable]);
+
+  // #68 «Пауза в соло»: the room hears when this tab goes to the background and comes back (a room with other people
+  // ignores it). A (re)join counts as a visible tab, so a hidden one says so at once.
+  const welcome = view.kind === 'room' ? view.session.welcome : null;
+  useEffect(() => {
+    if (welcome === null || welcome.seat === null) return;
+    const report = (): void =>
+      conn.current?.sendSeat({
+        type: 'presence',
+        state: document.hidden ? 'background' : 'foreground',
+      });
+    if (document.hidden) report();
+    document.addEventListener('visibilitychange', report);
+    return () => document.removeEventListener('visibilitychange', report);
+  }, [welcome]);
+
+  // #93 «Проти ботів»: once the solo room's lobby arrives, the host sends the chosen options and starts at once.
+  // Issues 117/119: a host first asks for the field of their rooms, once per room and host (the room starts on the
+  // default and gives it back when the host changes); before the start, which would refuse it.
+  // A solo start sends «Старт» only once the room answered its skin (skinAnswered).
+  const soloLobby = view.kind === 'room' ? view.session.lobby : null;
+  const lobbyMatch = view.kind === 'room' ? view.session.matchId : null;
+  const roomSkinNow = view.kind === 'room' ? view.session.roomSkin : DEFAULT_ROOM_SKIN;
+  const rejection = view.kind === 'room' ? view.session.lastRejection : null;
+  const skinAsked = useRef<string | null>(null);
+  useEffect(() => {
+    if (soloLobby === null || soloLobby.host !== soloLobby.you) return;
+    const asked = `${soloLobby.code}:${soloLobby.host}`;
+    const options = pendingSolo.current;
+    const trial = options?.trial;
+    const skin = trial?.skin ?? roomSkinPref();
+    // «Перша гра» starts itself on the default field and refuses another (#95).
+    const firstGame = lobbyMatch !== null && isFirstGame(sessionStorage, lobbyMatch);
+    if (skinAsked.current !== asked && skin !== DEFAULT_ROOM_SKIN && !firstGame) {
+      skinAsked.current = asked;
+      conn.current?.sendHost(
+        trial === undefined ? { type: 'skin', skin } : { type: 'skin', skin, trial: trial.token },
+      );
+      if (options !== null) skinWait.current = { skin, rejection };
+    }
+    if (options === null) return;
+    if (!skinAnswered(skinWait.current, roomSkinNow, rejection)) return;
+    skinWait.current = null;
+    pendingSolo.current = null;
+    // A refused trial (an error, a reconnect; the token lives 10 min) still plays, on the default field: a solo waiting
+    // room has no line that would explain the stop.
+    if (options.noTimers || options.calmPace) {
+      conn.current?.sendHost({
+        type: 'settings',
+        settings: { noTimers: options.noTimers, calmPace: options.calmPace },
+      });
+    }
+    conn.current?.sendHost({ type: 'start' });
+  }, [soloLobby, lobbyMatch, roomSkinNow, rejection]);
+
+  // #99: the waiting room's link comes from the invites API; until it answers (or if it fails) the bare code link.
+  const lobbyCode = view.kind === 'room' ? (view.session.lobby?.code ?? null) : null;
+  const roomId = view.kind === 'room' ? view.session.matchId : null;
+  const [apiLink, setApiLink] = useState<{ readonly code: string; readonly link: string } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (lobbyCode === null || roomId === null) return;
+    let live = true;
+    void TOKENS.get()
+      .then((token) => createInviteLink(ENDPOINT, token, roomId, location.origin))
+      .then((link) => {
+        if (live && link !== null) setApiLink({ code: lobbyCode, link });
+      });
+    return () => {
+      live = false;
+    };
+  }, [lobbyCode, roomId]);
+
+  // D148: an invitee refused by the age gate; the host learns only that someone cannot join.
+  const notice = view.kind === 'room' ? view.session.lastNotice : null;
+  const [cannotJoin, setCannotJoin] = useState(false);
+  useEffect(() => {
+    if (notice?.notice.kind !== 'cannotJoin') return;
+    setCannotJoin(true);
+    const id = window.setTimeout(() => setCannotJoin(false), CANNOT_JOIN_MS);
+    return () => window.clearTimeout(id);
+  }, [notice]);
+
+  // Issue 110 decision 7: «Запросити» from a friend row opens a waiting room, then invites the friend to it.
+  const pendingFriend = useRef<string | null>(null);
+  const [inviteLine, setInviteLine] = useState<MessageKey | null>(null);
+  useEffect(() => {
+    const friend = pendingFriend.current;
+    if (friend === null || lobbyCode === null || roomId === null) return;
+    pendingFriend.current = null;
+    void TOKENS.get().then(async (token) => {
+      if (token === null) return;
+      const r = await new FriendsApi(ENDPOINT, token).inviteToRoom(friend, roomId);
+      setInviteLine(
+        'ok' in r
+          ? 'ui.friends.invited'
+          : r.refused === 'inMatch'
+            ? 'ui.friends.err.inMatch'
+            : r.refused === 'notFriends'
+              ? 'ui.friends.err.notFriends'
+              : 'ui.hub.noConnection',
+      );
+    });
+  }, [lobbyCode, roomId]);
+  // A room that never opened (refused, offline) must not invite the friend into the next one.
+  const idleHome = view.kind === 'home' && !view.busy;
+  useEffect(() => {
+    if (idleHome) pendingFriend.current = null;
+  }, [idleHome]);
+  useEffect(() => {
+    if (inviteLine === null) return;
+    const id = window.setTimeout(() => setInviteLine(null), CANNOT_JOIN_MS);
+    return () => window.clearTimeout(id);
+  }, [inviteLine]);
+
+  /** A solo match of the first game's shape without the preset (4 seats, 20 min, no timers). */
+  const firstGameShape = (token: string | null): Promise<RoomConnection> => {
+    pendingSolo.current = { noTimers: true, calmPace: false };
+    return RoomConnection.create(
+      ENDPOINT,
+      FIRST_GAME_SEATS,
+      FIRST_GAME_LIMIT_MIN,
+      sessionStorage,
+      stable,
+      token,
+    );
+  };
+  if (view.kind === 'rematchWait') {
+    return (
+      <RematchWait
+        invite={view.invite}
+        onReady={(roomId) =>
+          void enter(() =>
+            withGuest(ENDPOINT, TOKENS, (token) =>
+              RoomConnection.joinRematch(ENDPOINT, roomId, sessionStorage, stable, token),
+            ),
+          )
+        }
+        onGone={() => setView({ kind: 'home', notice: 'inviteGone', busy: false })}
+        onHub={() => setView({ kind: 'home', notice: null, busy: false })}
+      />
+    );
+  }
   if (view.kind === 'home') {
     return (
       <Home
         notice={view.notice}
         busy={view.busy}
-        onCreate={(seats, limitMin) =>
-          void enter(() => RoomConnection.create(ENDPOINT, seats, limitMin, sessionStorage, stable))
-        }
-        onJoin={(code) =>
-          void enter(() => RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable))
-        }
+        onCreate={(seats, limitMin) => {
+          pendingSolo.current = null;
+          void enter(() =>
+            withGuest(ENDPOINT, TOKENS, (token) =>
+              RoomConnection.create(ENDPOINT, seats, limitMin, sessionStorage, stable, token),
+            ),
+          );
+        }}
+        onSolo={(seats, options) => {
+          pendingSolo.current = options;
+          void enter(() =>
+            withGuest(ENDPOINT, TOKENS, (token) =>
+              RoomConnection.create(ENDPOINT, seats, null, sessionStorage, stable, token),
+            ),
+          );
+        }}
+        onTrySkin={(trial) => {
+          // D76, D208: one solo match with bots on the trial field, the room defaults otherwise.
+          pendingSolo.current = { noTimers: false, calmPace: false, trial };
+          void enter(() =>
+            withGuest(ENDPOINT, TOKENS, (token) =>
+              RoomConnection.create(
+                ENDPOINT,
+                DEFAULT_BOTS + 1,
+                null,
+                sessionStorage,
+                stable,
+                token,
+              ),
+            ),
+          );
+        }}
+        onFirstGame={() => {
+          // #95 decision 4: the room's «Перша гра» preset. An account that already had its first game gets a 400;
+          // it then plays a solo match of the same shape (4 seats, 20 min, no timers) without the preset.
+          // The preset room starts itself on join: no host «Старт» to send.
+          pendingSolo.current = null;
+          void enter(() =>
+            withGuest(ENDPOINT, TOKENS, async (token) => {
+              try {
+                return await RoomConnection.createFirstGame(
+                  ENDPOINT,
+                  sessionStorage,
+                  stable,
+                  token,
+                );
+              } catch (e) {
+                if ((e as { code?: unknown } | null)?.code !== 400) throw e;
+                return firstGameShape(token);
+              }
+            }),
+          );
+        }}
+        onInviteFriend={(userId) => {
+          // No waiting room yet: one with the host defaults (4 seats, the default limit), as «Створити кімнату».
+          pendingSolo.current = null;
+          pendingFriend.current = userId;
+          void enter(() =>
+            withGuest(ENDPOINT, TOKENS, (token) =>
+              RoomConnection.create(ENDPOINT, 4, null, sessionStorage, stable, token),
+            ),
+          );
+        }}
+        onJoin={(code) => {
+          pendingSolo.current = null;
+          void enter(() =>
+            withGuest(ENDPOINT, TOKENS, (token) =>
+              RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable, token),
+            ),
+          );
+        }}
       />
     );
   }
 
   const { session, dropped } = view;
+  const restoring = view.restoring === true;
   const phase = phaseOf(session);
+  phaseRef.current = phase;
+  finishedRef.current = session.state?.status === 'finished';
   /** Leaves on purpose: in the waiting room the slot frees up; in a match a bot takes the seat (D158). */
   const leaveRoom = (): void => {
     const c = conn.current;
     conn.current = null;
     inRoom.current = false;
+    generation.current += 1;
+    saveSeat(sessionStorage, null);
     setView({ kind: 'home', notice: null, busy: false });
     void c?.leave();
   };
   return (
     <>
+      <OnlineSay dropped={dropped} />
       {dropped && (
         <p role="status" className="banner">
           {t('ui.banner.reconnecting')}
         </p>
       )}
+      {phase === 'match' && (session.storagePaused || restoring) && (
+        <p role="status" className="banner">
+          {t('ui.banner.serverRestore')}
+        </p>
+      )}
+      {phase === 'match' && (session.stillThere || session.soloPaused) && (
+        <div role="alertdialog" aria-label={t('ui.solo.stillThere')} className="banner">
+          <button
+            type="button"
+            data-testid="still-there"
+            onClick={() => {
+              conn.current?.sendSeat({ type: 'continue' });
+              setView((v) =>
+                v.kind === 'room' ? { ...v, session: answeredStillThere(v.session) } : v,
+              );
+            }}
+          >
+            {t('ui.solo.stillThere')}
+          </button>
+        </div>
+      )}
+      {phase === 'lobby' && (
+        <p className="toast" role="status" data-testid="cannot-join">
+          {cannotJoin ? t('ui.room.cannotJoin') : inviteLine !== null ? t(inviteLine) : ''}
+        </p>
+      )}
       {phase === 'lobby' && session.lobby !== null && (
         <WaitingRoom
           lobby={session.lobby}
-          link={inviteLink(location, session.lobby.code)}
+          link={
+            apiLink?.code === session.lobby.code
+              ? apiLink.link
+              : inviteLink(location, session.lobby.code)
+          }
           onStart={() => conn.current?.sendHost({ type: 'start' })}
           onKick={(slot) => conn.current?.sendHost({ type: 'kick', slot })}
+          onSettings={(settings) => conn.current?.sendHost({ type: 'settings', settings })}
+          paying={session.paying}
           onLeave={leaveRoom}
         />
       )}
@@ -173,7 +587,23 @@ export function App() {
               const seat = session.welcome?.seat;
               if (seat !== null && seat !== undefined) conn.current?.sendAction(seat, action);
             }}
+            onImBack={() => conn.current?.sendSeat({ type: 'imBack' })}
+            onReact={(id) => conn.current?.sendReact(id)}
+            {...(view.ended === true ? {} : { onRematch: () => conn.current?.sendRematch() })}
+            onPlayOn={() =>
+              setView((v) =>
+                v.kind === 'room' ? { ...v, session: dismissedPlayOn(v.session) } : v,
+              )
+            }
             onLeave={leaveRoom}
+            onFriends={() => {
+              savePlayChoice(localStorage, 'friends');
+              leaveRoom();
+            }}
+            onNewGame={() => {
+              leaveRoom();
+              void enter(() => withGuest(ENDPOINT, TOKENS, firstGameShape));
+            }}
           />
         </Suspense>
       )}

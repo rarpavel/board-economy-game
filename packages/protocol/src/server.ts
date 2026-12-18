@@ -4,9 +4,11 @@
  */
 import { REJECT_CODES } from '@rollisle/engine';
 import { z } from 'zod';
+import { HintMessage } from './ledger.ts';
+import { ReactionId } from './reactions.ts';
 import { RulesetConfig } from './config.ts';
-import { ClientActionId, MatchId, NonNegInt, SeatId } from './primitives.ts';
-import { LobbySlot, MAX_ROOM_SEATS, RoomCode } from './room.ts';
+import { AsciiId, ClientActionId, MatchId, NonNegInt, SeatId } from './primitives.ts';
+import { LobbySlot, MAX_ROOM_SEATS, RoomCode, RoomSettingsInput, RoomSkinId } from './room.ts';
 import { ProjectedState } from './state.ts';
 
 /** What ran out, by the toast it gets (texts-v1 §4.12); `rolePick` has no toast but is still told. */
@@ -23,6 +25,13 @@ export const TIMEOUT_NOTICE_SCOPES = [
 ] as const;
 export type TimeoutNoticeScope = (typeof TIMEOUT_NOTICE_SCOPES)[number];
 
+/** Upper bound of a nick on the wire (the server's nick rules are stricter, #69). */
+export const MAX_PLAYER_NICK = 64;
+
+/** Who decides for a seat (#67). */
+export const SEAT_CONTROLS = ['human', 'substitute', 'bot'] as const;
+export type SeatControl = (typeof SEAT_CONTROLS)[number];
+
 /** Room-side rejections that happen before the engine sees the action (ADR 0003 §3, D83). */
 export const PROTOCOL_REJECT_CODES = [
   /** Failed the Zod schema. */
@@ -37,6 +46,8 @@ export const PROTOCOL_REJECT_CODES = [
   'INTERNAL_ERROR',
   /** A host command (kick, start) from a member who is not the host (D86). */
   'NOT_HOST',
+  /** The match is paused: the server could not save it for 5 min (D91, D123, #63). */
+  'STORAGE_PAUSED',
 ] as const;
 export type ProtocolRejectCode = (typeof PROTOCOL_REJECT_CODES)[number];
 
@@ -73,6 +84,9 @@ const SeatToken = z
   .regex(/^[\x21-\x7e]+$/)
   .max(128);
 
+/** A deploy label: the git SHA (7–40 hex digits), or `dev` locally. It becomes the path `/b/<build>/`. */
+export const ServerBuild = z.string().regex(/^(dev|[0-9a-f]{7,40})$/);
+
 export const ServerMessage = z.discriminatedUnion('type', [
   /**
    * First join only: the member's lobby slot and the seat token for `joinById(matchId, { seatToken })` (ADR 0006).
@@ -93,8 +107,19 @@ export const ServerMessage = z.discriminatedUnion('type', [
     /** The receiving member's own slot. */
     you: LobbySlot,
     members: z
-      .array(z.strictObject({ slot: LobbySlot, connected: z.boolean() }))
+      .array(
+        z.strictObject({
+          slot: LobbySlot,
+          connected: z.boolean(),
+          /** D132: a player with no finished match; the badge is visible to everyone. */
+          newcomer: z.boolean().optional(),
+        }),
+      )
       .max(MAX_ROOM_SEATS),
+    /** #68: the effective settings (host values over the defaults, learning values while they are on). */
+    settings: RoomSettingsInput.optional(),
+    /** Р4-К3, D143: «Навчальний темп» came on by itself because of a newcomer (the host may switch it off). */
+    learningAuto: z.boolean().optional(),
   }),
   /** After join: who the viewer is and the match config (sent once, not with every state). */
   z.strictObject({
@@ -105,8 +130,42 @@ export const ServerMessage = z.discriminatedUnion('type', [
     seat: SeatId.nullable(),
     config: RulesetConfig,
   }),
+  /**
+   * The server build serving this room (#72 decision 5, D164): the git SHA set by the deploy, `dev` locally. Sent right
+   * after `welcome` as its own message so clients of an older bundle, which do not listen for it, are unaffected. The
+   * client finishes a match on the bundle of this build (`/b/<build>/`) and reloads to `/` between matches.
+   */
+  z.strictObject({ type: z.literal('build'), serverBuild: ServerBuild }),
+  /**
+   * #96: a ledger hint for this seat only (never to spectators or other seats); additive, older bundles ignore it.
+   * The concept's params are in `ledger.ts`.
+   */
+  HintMessage,
+  /**
+   * #117 decision 5, #119: the board skin of this room, chosen by the host (`skin.ua` until they pick another). Sent
+   * on join (waiting room, match and spectators) and whenever it changes; additive, older bundles draw `skin.ua`.
+   */
+  z.strictObject({ type: z.literal('roomSkin'), skin: RoomSkinId }),
   /** Full projected state: on join, rejoin and after a restore. */
   z.strictObject({ type: z.literal('state'), state: ProjectedState }),
+  /**
+   * Who plays each seat and whether its member is connected (#67, D97, D161): sent on join and whenever it changes.
+   * `substitute` = the substitute bot plays a human's seat (`ui.banner.botPlays` for that player, «Бот-підміна» for
+   * the others); `bot` = a bot from the lobby. Room facts, not hidden state: spectators get them too.
+   */
+  z.strictObject({
+    type: z.literal('presence'),
+    seq: NonNegInt,
+    seats: z
+      .array(
+        z.strictObject({
+          seat: SeatId,
+          control: z.enum(SEAT_CONTROLS),
+          connected: z.boolean(),
+        }),
+      )
+      .max(MAX_ROOM_SEATS),
+  }),
   /** Projected events of the action journaled at `seq`. */
   z.strictObject({
     type: z.literal('events'),
@@ -139,6 +198,18 @@ export const ServerMessage = z.discriminatedUnion('type', [
         }),
       )
       .max(2),
+    /**
+     * «Запас» = reserve + bank of every seat, ms (D179, D261, #66); everyone sees everyone's, spectators too (D172).
+     * Absent or empty in a match without timers.
+     */
+    zapas: z
+      .array(z.strictObject({ seat: SeatId, msLeft: NonNegInt }))
+      .max(MAX_ROOM_SEATS)
+      .optional(),
+    /** The turn budget once «Запас» is 0: 12 s, 24 s in the slow tempos, 12 s after the emergency limit (D219, D250). */
+    turnBudgetMs: NonNegInt.nullable().optional(),
+    /** What is left of the turn budget of the running turn; null while «Запас» lasts (D219, D253). */
+    turnBudgetMsLeft: NonNegInt.nullable().optional(),
   }),
   /**
    * A room decision the events alone don't show (texts-v1 §4.12, issue #174): the action journaled at `seq` was a
@@ -157,8 +228,103 @@ export const ServerMessage = z.discriminatedUnion('type', [
       }),
       /** `sec` = the time per turn after the limit (12 s, also in the tempos, D250). */
       z.strictObject({ kind: z.literal('emergency'), sec: z.int().min(1).max(60) }),
+      /**
+       * D91, D123 (#63): the server could not save the match for 5 min; the match and its clock stand and actions
+       * are rejected with STORAGE_PAUSED until `resumed` (texts-v1 `ui.banner.serverRestore`).
+       */
+      z.strictObject({ kind: z.literal('storagePause') }),
+      /** Saving works again, or a solo pause ended (#68): decision timers restarted at full duration (D81). */
+      z.strictObject({ kind: z.literal('resumed') }),
+      /** The server is shutting down (deploy, restart): the socket closes with 4104 next; rejoin by matchId (#64). */
+      z.strictObject({ kind: z.literal('serverMoving') }),
+      /**
+       * «Без таймерів» (#68 rule 2, D144): 3 min without an action of the player; the client asks «Продовжити?» and
+       * answers with the seat command `continue`. Only to the player's own seat.
+       */
+      z.strictObject({ kind: z.literal('stillThere') }),
+      /**
+       * «Пауза в соло» (#68 rule 3, Р6-К4, D194): a match without other people stands (background, a dropped socket
+       * or 10 min idle in «Без таймерів»): no timers, bots or clock. `resumed` ends it, with decision timers at full
+       * duration. A pause over 30 min, or 60 min of pauses in all, ends the match (SYS_NO_HUMANS).
+       */
+      z.strictObject({ kind: z.literal('soloPause') }),
+      /**
+       * #99 decision 3 (D148): someone who opened the host's invite cannot join (the age gate); the host's client shows
+       * «Гравець не може приєднатися» with no reason. Only to the host's own sockets; nothing about the invitee.
+       */
+      z.strictObject({ kind: z.literal('cannotJoin') }),
+      /**
+       * #99 «Покликати друга» (D19, D65): this socket's user has just taken a bot's seat. Only to that seat's own
+       * sockets; the client shows the 3 «Твоя ситуація» cards (texts-v1 §4.6) from its projection. The room doubles
+       * the seat's step timer for its first `turns` turns (the bank is not changed, spec §3 D65).
+       */
+      z.strictObject({ kind: z.literal('calledIn'), turns: z.int().min(1).max(2) }),
     ]),
   }),
+  /**
+   * Rematch vote on the results screen (#93 decision 4), broadcast on every change: `ready` = seats of the finished
+   * match whose members pressed «Реванш», `of` = humans still connected (bot seats are not counted), `msLeft` = what
+   * is left of the 20 s window (relative, like `timers`, so clock skew does not matter).
+   */
+  z.strictObject({
+    type: z.literal('rematch'),
+    ready: z.array(SeatId).max(MAX_ROOM_SEATS),
+    of: z.int().min(0).max(MAX_ROOM_SEATS),
+    msLeft: NonNegInt,
+  }),
+  /**
+   * The rematch started (#93 decision 4): only to ready members. The client joins `roomId` with
+   * `joinById(roomId, { protocolVersion, matchId: roomId })` and its session (#69); its seat is already there.
+   */
+  z.strictObject({ type: z.literal('rematchRoom'), roomId: MatchId }),
+  /**
+   * C14, D243: the only other person surrendered or left before the XP threshold; the remaining player is offered to
+   * play on against the substitute bot so the match counts (card «Грати далі»). Only to that player's seat.
+   */
+  z.strictObject({ type: z.literal('playOnOffer'), seq: NonNegInt }),
+  /**
+   * #101 decision 1: a reaction of `seat`, broadcast to every member and spectator. `at` = server clock (epoch ms) when
+   * the room accepted it, for ordering only; the client shows it on receipt. Not journaled.
+   */
+  z.strictObject({ type: z.literal('reaction'), seat: SeatId, id: ReactionId, at: NonNegInt }),
+  /**
+   * #110 decision 9: who sits at each human seat, for «Додати в друзі», «Заблокувати», «Поскаржитися» on the player
+   * card and the results. Only to members with a seat (never to spectators); sent on join and whenever it changes.
+   * Seats whose person is not known yet (no session, or not back after a restart) are absent. `nick` is null for a
+   * 13–17 player (D191); `tag` is null until the user has a friend code (#110 decision 2).
+   */
+  z.strictObject({
+    type: z.literal('players'),
+    seats: z
+      .array(
+        z.strictObject({
+          seat: SeatId,
+          userId: AsciiId.min(1),
+          nick: z.string().min(1).max(MAX_PLAYER_NICK).nullable(),
+          tag: z.int().min(0).max(9999).nullable(),
+        }),
+      )
+      .max(MAX_ROOM_SEATS),
+  }),
+  /**
+   * #237 (spec 129 decision 7, D208): waiting-room members who are paying on the web (the lobby shows «в оплаті»).
+   * Sent to members whenever the list or a held start changes; an empty list = nobody pays. `startInMs` is set while
+   * the host's start waits for them: the match starts then, without whoever still pays; null = no start is waiting.
+   * Additive message (protocol 8): older clients ignore it.
+   */
+  z.strictObject({
+    type: z.literal('paying'),
+    slots: z.array(LobbySlot).max(MAX_ROOM_SEATS),
+    startInMs: NonNegInt.nullable(),
+  }),
+  /**
+   * #115 decision 7: the weekly-league points this seat earned in the finished match, for the results line
+   * «Ліга: +{points}». Only to that seat's members, once the meta job has written the results (a few seconds after
+   * the end, while the results screen is open) and again to a member who rejoins then. Not sent when the seat earned
+   * no points (not league-eligible, or under 50% own turns, D176). Additive message (protocol 8): older clients
+   * ignore it.
+   */
+  z.strictObject({ type: z.literal('league'), points: z.int().min(1).max(3) }),
   /** The action was journaled at `seq`; a repeat of the same id gets the same answer (D18, D57). */
   z.strictObject({ type: z.literal('accepted'), clientActionId: ClientActionId, seq: NonNegInt }),
   /** The action was not applied. `clientActionId` is null when the envelope could not be read. */

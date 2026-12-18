@@ -47,12 +47,46 @@ export const CreateMatchOptions = z.strictObject({
   stepSec: z.int().min(15).max(90).optional(),
   /** D122, Р6-К5 «Спокійний темп»: every timer ×2; the match clock and the bank stay. */
   calmPace: z.boolean().optional(),
+  /** #96 decision 5: Settings → «Підказки» of this device; omitted = on. */
+  hints: z.boolean().optional(),
+  /**
+   * #95 «Перша гра» (spec §3, D176): the server fixes the room (4 seats: the creator and 3 easy bots, 20 min, no human
+   * timers, Builder given, hints mandatory) and ignores `seats`, `limitMin`, `stepSec`, `calmPace` and `hints`. Only for
+   * an account that has not had its first game; otherwise the join is refused. Additive: a server before #95 rejects
+   * the field, so clients send it only once the server is deployed.
+   */
+  preset: z.literal('firstGame').optional(),
 });
 export type CreateMatchOptions = z.infer<typeof CreateMatchOptions>;
+
+/** D122 «Крок ходу» and D27 «Особистий резерв» bounds, seconds. */
+export const MIN_STEP_SEC = 15;
+export const MAX_STEP_SEC = 90;
+export const MAX_RESERVE_SEC = 180;
+
+/**
+ * Host settings of a waiting room (spec §12 «Налаштування кімнати», D122, D143; #68). The `lobby` message carries
+ * the effective values; the host sends any subset with `{ type: 'settings' }`. Calm ×2 and the learning values are
+ * applied by the room on top of these at the start (#66).
+ */
+export const RoomSettingsInput = z.strictObject({
+  limitMin: z.int().min(MIN_LIMIT_MIN).max(MAX_LIMIT_MIN),
+  stepSec: z.int().min(MIN_STEP_SEC).max(MAX_STEP_SEC),
+  reserveSec: z.int().min(0).max(MAX_RESERVE_SEC),
+  /** Р6-К5 «Спокійний темп». */
+  calmPace: z.boolean(),
+  /** Р4-К3 «Навчальний темп»: on by itself while a new player is in the room; the host may switch it (D143). */
+  learningPace: z.boolean(),
+  /** Р6-К5 «Без таймерів»: only with exactly one person in the room (solo with bots). */
+  noTimers: z.boolean(),
+});
+export type RoomSettingsInput = z.infer<typeof RoomSettingsInput>;
 
 export const JoinByCodeOptions = z.strictObject({
   protocolVersion: z.int().min(1),
   code: RoomCode,
+  /** #96 decision 5: Settings → «Підказки» of this device; omitted = on. */
+  hints: z.boolean().optional(),
 });
 export type JoinByCodeOptions = z.infer<typeof JoinByCodeOptions>;
 
@@ -77,10 +111,28 @@ export const MAX_SPECTATORS = 5;
 /** Colyseus message type of host commands. */
 export const HOST_MESSAGE = 'host';
 
-/** D86: only the host, only before the start. */
+/** A board skin of the cosmetics catalogue (`skin.ua`, `skin.island`; #112, #117). */
+export const RoomSkinId = z.string().regex(/^skin\.[a-z0-9_-]{1,32}$/);
+export type RoomSkinId = z.infer<typeof RoomSkinId>;
+
+/** #119 decision 6: the single-use token of `POST /api/items/{id}/trial` (24 random bytes, base64url). */
+export const SkinTrialToken = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
+
+/** D86: only the host, only before the start (kick, start, settings, skin). */
 export const HostCommand = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('kick'), slot: LobbySlot }),
   z.strictObject({ type: z.literal('start') }),
+  /** #68: any subset of the settings; the rest keep their values. */
+  z.strictObject({ type: z.literal('settings'), settings: RoomSettingsInput.partial() }),
+  /**
+   * #117 decision 5, #119 decision 6: the room's board skin. One the host owns, or with `trial` one they do not own,
+   * for a solo match with bots only (D76, D208). Additive: the room answers with `roomSkin`.
+   */
+  z.strictObject({
+    type: z.literal('skin'),
+    skin: RoomSkinId,
+    trial: SkinTrialToken.optional(),
+  }),
 ]);
 export type HostCommand = z.infer<typeof HostCommand>;
 
@@ -93,3 +145,18 @@ export const KICKED_CLOSE_CODE = 4101;
 export const ROOM_EXPIRED_CLOSE_CODE = 4102;
 /** Close code of an old socket replaced by a newer connection of the same seat (ADR 0006 §2). */
 export const REPLACED_CLOSE_CODE = 4103;
+/**
+ * Close code when the server shuts down for a deploy or restart (D81, #64): the match is saved; the client keeps its
+ * seat, shows `ui.banner.serverRestore` and rejoins by matchId with backoff.
+ */
+export const SERVER_MOVING_CLOSE_CODE = 4104;
+/**
+ * Close code when this server lost the match to another machine (optimistic lock conflict on the journal, D81, #63).
+ * The client keeps its seat and rejoins by matchId.
+ */
+export const MOVED_CLOSE_CODE = 4105;
+/**
+ * #237 (spec 129 decision 7, D208): close code of a member still in a web checkout when the held start went ahead
+ * after 2 minutes; the slot was released like leaving before the start.
+ */
+export const PAYING_RELEASED_CLOSE_CODE = 4106;

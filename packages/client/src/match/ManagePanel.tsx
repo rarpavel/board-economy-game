@@ -4,8 +4,10 @@
  * level sale, the own debt card with progress, «Сплатити» and a guarded «Оголосити банкрутство», the line for
  * someone else's debt, and «Здатися» / «Вийти» as text buttons behind a consequence card with «Скасувати».
  */
+import { onHintAction } from './hintAction.ts';
 import { useEffect, useState } from 'react';
 import type { ClientIntent } from '@rollisle/protocol';
+import type { SkinManifest } from '@rollisle/skins';
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -18,10 +20,15 @@ import {
   holdings,
   liquidationValue,
   manageMode,
+  recommendDebtStep,
   type BuildBlock,
 } from './manage.ts';
 import { bpPercent } from './roleText.ts';
+import { CardHint } from './CardHint.tsx';
 import { TimerRing } from './TimerRing.tsx';
+import { skinCellName } from './buyCard.ts';
+import { cellName } from './CardPanel.tsx';
+import { Chip, DecisionCard } from '../ui/index.ts';
 
 type Seat = State['seats'][number]['seat'];
 
@@ -29,11 +36,21 @@ export interface ManagePanelProps {
   readonly session: RoomSession;
   readonly send: (action: ClientIntent) => void;
   readonly onLeave: () => void;
+  /** Skin pack for cell names (#84); null until it loads. */
+  readonly skin?: SkinManifest | null;
+  /** «Перша гра» (#95 decision 3, D61): the own debt card marks one recommended step. */
+  readonly recommend?: boolean;
 }
 
 type Open = 'none' | 'build' | 'property' | 'surrender' | 'leave';
 
-export function ManagePanel({ session, send, onLeave }: ManagePanelProps) {
+export function ManagePanel({
+  session,
+  send,
+  onLeave,
+  skin = null,
+  recommend = false,
+}: ManagePanelProps) {
   const { t, locale } = useI18n();
   const state = session.state;
   const config = session.welcome?.config ?? null;
@@ -44,7 +61,27 @@ export function ManagePanel({ session, send, onLeave }: ManagePanelProps) {
   const [basketChanged, setBasketChanged] = useState(false);
   const [bankruptArmed, setBankruptArmed] = useState(false);
   const [timersAt, setTimersAt] = useState(() => performance.now());
+  /** L08 (#96 decision 4): the holding the hint names stays marked until the list closes. */
+  const [highlight, setHighlight] = useState<number | null>(null);
+  // #96: «Будувати» of a hint opens the basket with one level on its cell; «Моє майно» opens the holdings.
+  useEffect(
+    () =>
+      onHintAction((a) => {
+        if (a.kind === 'build') {
+          setOpen('build');
+          setBasket([a.cell]);
+          setBasketChanged(true);
+        } else if (a.kind === 'property') {
+          setOpen('property');
+          setHighlight(a.cell);
+        }
+      }),
+    [],
+  );
 
+  useEffect(() => {
+    if (open !== 'property') setHighlight(null);
+  }, [open]);
   useEffect(() => setSent(null), [state?.seq]);
   useEffect(() => {
     if (session.lastRejection !== null && sent?.basket === true) setBasketChanged(true);
@@ -84,6 +121,9 @@ export function ManagePanel({ session, send, onLeave }: ManagePanelProps) {
   const ownDebt = debt !== null && debt.debtor === me ? debt : null;
   const debtDeadline = session.timers?.deadlines.find((d) => d.scope === 'debt');
   const canBankrupt = ownDebt !== null && liquidationValue(state, config, me) < ownDebt.amount;
+  const step = recommend && ownDebt !== null ? recommendDebtStep(state, config, me) : null;
+  const label = (cell: number, level: number): string =>
+    `${skinCellName(skin, cell, locale) ?? cellName(t, cell)} · ${'●'.repeat(level)}`;
   const blockText = (b: BuildBlock): string | null =>
     b.kind === 'mortgage'
       ? t('ui.build.mortgage')
@@ -95,11 +135,16 @@ export function ManagePanel({ session, send, onLeave }: ManagePanelProps) {
     <section className="manage-panel" data-testid="manage">
       {otherDebt}
       {ownDebt !== null && (
-        <div className="debt-card" data-testid="debt" role="group" aria-labelledby="debt-title">
+        <div
+          className="rl-card debt-card"
+          data-testid="debt"
+          role="group"
+          aria-labelledby="debt-title"
+        >
           <header>
             <h2 id="debt-title">{t('ui.debt.collect', { amount: amount(ownDebt.amount) })}</h2>
             {debtDeadline !== undefined && (
-              <TimerRing msLeft={debtDeadline.msLeft} receivedAt={timersAt} />
+              <TimerRing msLeft={debtDeadline.msLeft} receivedAt={timersAt} sound="warn" />
             )}
           </header>
           <progress max={ownDebt.amount} value={Math.min(mine.cash, ownDebt.amount)} />
@@ -112,6 +157,7 @@ export function ManagePanel({ session, send, onLeave }: ManagePanelProps) {
           <p id="debt-hint" className="hint">
             {t('ui.debt.hint')}
           </p>
+          <CardHint hint={session.hint} concept="L09" cardKey={`debt:${ownDebt.amount}`} />
           <button
             type="button"
             className="primary"
@@ -136,19 +182,26 @@ export function ManagePanel({ session, send, onLeave }: ManagePanelProps) {
         </div>
       )}
 
-      {mine.fairDiscountThisTurn && (
-        <p className="hint" data-testid="fair">
-          {groups.length > 0
-            ? `${t('ui.fair.discount', {
-                'term.fair': t('term.fair'),
-                'rules.fairDiscount': bpPercent(locale, config.fairUpgradeDiscountBp),
-              })} · ${t('ui.fair.expires')}`
-            : t('ui.fair.fullSetsOnly', { 'term.fair': t('term.fair') })}
-        </p>
-      )}
+      {mine.fairDiscountThisTurn &&
+        (groups.length > 0 ? (
+          // E05: the fair is a decision card; «Будувати» opens the basket with the discount.
+          <DecisionCard
+            testId="fair"
+            title={t('ui.fair.discount', {
+              'term.fair': t('term.fair'),
+              'rules.fairDiscount': bpPercent(locale, config.fairUpgradeDiscountBp),
+            })}
+            meta={t('ui.fair.expires')}
+          />
+        ) : (
+          <p className="hint" data-testid="fair">
+            {t('ui.fair.fullSetsOnly', { 'term.fair': t('term.fair') })}
+          </p>
+        ))}
       <div className="manage-buttons">
         <button
           type="button"
+          data-key="build"
           aria-expanded={open === 'build'}
           aria-disabled={mode !== 'all' || groups.length === 0}
           onClick={() => {
@@ -178,9 +231,9 @@ export function ManagePanel({ session, send, onLeave }: ManagePanelProps) {
                 const block = r.block;
                 const text = block === null ? null : blockText(block);
                 return (
-                  <li key={r.cell}>
-                    <span>
-                      {r.cell} · {'●'.repeat(r.level)}
+                  <li key={r.cell} className="rl-row">
+                    <span className="grow">
+                      {label(r.cell, r.level)}
                       {'○'.repeat(3 - r.level)}
                     </span>
                     {block?.kind !== 'max' && (
@@ -244,12 +297,22 @@ export function ManagePanel({ session, send, onLeave }: ManagePanelProps) {
       )}
 
       {(open === 'property' || ownDebt !== null) && (
-        <PropertyList state={state} config={config} me={me} mode={mode} busy={busy} act={act} />
+        <PropertyList
+          state={state}
+          config={config}
+          me={me}
+          mode={mode}
+          busy={busy}
+          act={act}
+          label={label}
+          highlight={highlight}
+          recommended={step?.cell ?? null}
+        />
       )}
 
       <div className="match-menu">
         {open === 'surrender' || open === 'leave' ? (
-          <div className="consequence" role="group">
+          <div className="rl-card consequence" role="group">
             <p>{open === 'surrender' ? t('ui.match.surrenderInfo') : t('ui.match.leaveInfo')}</p>
             <button type="button" onClick={() => setOpen('none')}>
               {t('ui.match.cancel')}
@@ -289,10 +352,25 @@ interface PropertyListProps {
   readonly mode: ReturnType<typeof manageMode>;
   readonly busy: boolean;
   readonly act: (action: ClientIntent) => void;
+  readonly label: (cell: number, level: number) => string;
+  /** L08: the cell to mark, or null. */
+  readonly highlight: number | null;
+  /** #95: the debt step to recommend, or null. */
+  readonly recommended: number | null;
 }
 
 /** «Моє майно»: in one's own debt only mortgage and level sale (§4.8). */
-function PropertyList({ state, config, me, mode, busy, act }: PropertyListProps) {
+function PropertyList({
+  state,
+  config,
+  me,
+  mode,
+  busy,
+  act,
+  label,
+  highlight,
+  recommended,
+}: PropertyListProps) {
   const { t, locale } = useI18n();
   const cash = state.seats.find((s) => s.seat === me)?.cash ?? 0;
   const amount = (n: number): string => formatAmount(locale, n);
@@ -300,9 +378,22 @@ function PropertyList({ state, config, me, mode, busy, act }: PropertyListProps)
   return (
     <ul className="property-list" data-testid="property">
       {holdings(state, config, me).map((h) => (
-        <li key={h.cell} data-cell={h.cell}>
-          <span>
-            {h.cell} · {'●'.repeat(h.level)}
+        <li
+          key={h.cell}
+          data-cell={h.cell}
+          className={
+            h.cell === recommended
+              ? 'rl-row recommended'
+              : h.cell === highlight
+                ? 'rl-row marked'
+                : 'rl-row'
+          }
+          aria-current={h.cell === highlight || h.cell === recommended ? 'true' : undefined}
+          data-recommended={h.cell === recommended ? 'true' : undefined}
+        >
+          <span className="grow">
+            {label(h.cell, h.level)}
+            {h.cell === recommended && <Chip>{t('ui.debt.recommended')}</Chip>}
           </span>
           {h.mortgage !== null && (
             <button

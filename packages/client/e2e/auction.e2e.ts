@@ -5,7 +5,7 @@
 import { expect, test } from '@playwright/test';
 
 test('declining a purchase runs an auction to a result', async ({ browser }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(270_000);
   const errors: string[] = [];
   const page = await (await browser.newContext()).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
@@ -20,10 +20,14 @@ test('declining a purchase runs an auction to a result', async ({ browser }) => 
   const toast = page.getByTestId('toast');
   const turnButton = page.getByRole('button', { name: /^(Кинути|Кинути ще|Завершити хід)$/ });
   const toAuction = page.getByRole('button', { name: 'На аукціон' });
+  // An event card with a choice («Взяти 50» / «Тягнути ще картку») holds the turn until an option is taken.
+  const choice = page
+    .getByTestId('choice-card')
+    .locator('.choice-options button:not([aria-disabled=true])');
   let sawCard = false;
   let bid = false;
 
-  const deadline = Date.now() + 130_000;
+  const deadline = Date.now() + 240_000;
   while (Date.now() < deadline) {
     const result = (await toast.textContent()) ?? '';
     if (sawCard && /^(Продано: .+ · .+|Ставок немає, об'єкт вільний)$/.test(result)) break;
@@ -44,6 +48,11 @@ test('declining a purchase runs an auction to a result', async ({ browser }) => 
         // The high bid shows in large text (or the bot already closed the auction).
         if (bid) await expect(page.getByText(/^(Ставка .+, \d|Продано: )/)).toBeVisible();
       }
+    } else if (await choice.first().isVisible()) {
+      await choice
+        .first()
+        .click({ timeout: 1000 })
+        .catch(() => undefined);
     } else if (await toAuction.isVisible()) {
       await toAuction.click({ timeout: 1000 }).catch(() => undefined);
     } else if (await turnButton.first().isVisible()) {

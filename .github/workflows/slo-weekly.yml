@@ -1,0 +1,76 @@
+name: Error budget
+# Weekly error-budget report (#128 decisions 1–2, D212 «auto»): every Monday it judges the last two full weeks
+# (Europe/Kyiv) from Fly's Prometheus and Sentry, read-only, and writes the result into the issue
+# «Error budget: week of YYYY-MM-DD» (label ops:report). Until the production secrets exist (#71) it only notes that.
+on:
+  schedule:
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+concurrency:
+  group: slo-weekly
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Report
+        id: report
+        env:
+          FLY_ORG: ${{ vars.FLY_ORG }}
+          FLY_APP: ${{ vars.FLY_APP }}
+          FLY_METRICS_TOKEN: ${{ secrets.FLY_METRICS_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_READ_TOKEN: ${{ secrets.SENTRY_READ_TOKEN }}
+          SENTRY_UPTIME_MONITOR_ID: ${{ vars.SENTRY_UPTIME_MONITOR_ID }}
+          SENTRY_CLIENT_PROJECT: ${{ vars.SENTRY_CLIENT_PROJECT }}
+          SLO_PLANNED_WINDOWS: ${{ vars.SLO_PLANNED_WINDOWS }}
+        run: |
+          set -euo pipefail
+          if [ -z "$FLY_METRICS_TOKEN" ] || [ -z "$SENTRY_READ_TOKEN" ]; then
+            echo "::notice::FLY_METRICS_TOKEN / SENTRY_READ_TOKEN are not set yet (#71, docs/ops/README.md): no report"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          pnpm --filter @rollisle/server slo-report --weeks 2 --out "$RUNNER_TEMP/slo.md"
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+      - name: Weekly issue
+        if: steps.report.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          last=$(grep -oE '^## Week of [0-9-]+' "$RUNNER_TEMP/slo.md" | tail -1 | sed 's/^## Week of //')
+          title="Error budget: week of $last"
+          { cat "$RUNNER_TEMP/slo.md"; echo; echo "Run: $RUN"; } > "$RUNNER_TEMP/body.md"
+          gh api "repos/$REPO/labels/ops:report" >/dev/null 2>&1 \
+            || gh api "repos/$REPO/labels" -f name=ops:report -f color=0e8a16 -f description='Weekly ops reports' >/dev/null
+          n=$(gh api "repos/$REPO/issues?labels=ops:report&state=all&per_page=100" \
+            --jq "map(select(.title == \"$title\"))[0].number // empty")
+          if [ -n "$n" ]; then
+            gh api -X PATCH "repos/$REPO/issues/$n" -F body=@"$RUNNER_TEMP/body.md" >/dev/null
+          else
+            gh api "repos/$REPO/issues" -f title="$title" -F body=@"$RUNNER_TEMP/body.md" -f 'labels[]=ops:report' >/dev/null
+          fi
+      - name: Alert
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          bash scripts/ops-alert.sh "Error budget report failed" "The weekly error-budget report could not read its sources: $RUN (docs/ops/README.md)."

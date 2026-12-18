@@ -1,0 +1,119 @@
+/**
+ * Deleting a user (#109 decision 5, spec §16а, D90): one registry of per-user steps, run in the transaction that
+ * deletes the `users` rows. Matches and their summaries stay without a name; Better Auth's sessions and accounts go
+ * by their foreign keys. Every module that stores per-user data adds its step here with a test (friends #110,
+ * entitlements #119, …), and the merge registry of #109 part 2 mirrors it.
+ */
+import { inArray, or } from 'drizzle-orm';
+import type { Db } from '../db/client.ts';
+import {
+  blocks,
+  entitlements,
+  friendRequests,
+  friendships,
+  invites,
+  leagueWeekSummaries,
+  matchResults,
+  matchSeats,
+  reports,
+  skinTrialTokens,
+  skinTrials,
+  skinWants,
+  userAchievementSets,
+  userAchievements,
+  userAppearance,
+  userProgress,
+  userWeeklyGoals,
+  users,
+} from '../db/schema.ts';
+
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+export interface DeleteStep {
+  readonly name: string;
+  run(tx: Tx, userIds: readonly string[]): Promise<void>;
+}
+
+export const DELETE_STEPS: readonly DeleteStep[] = [
+  {
+    // D90: the seat stays, without its user.
+    name: 'matchSeats',
+    run: async (tx, ids) => {
+      await tx
+        .update(matchSeats)
+        .set({ userId: null })
+        .where(inArray(matchSeats.userId, [...ids]));
+    },
+  },
+  {
+    name: 'matchResults',
+    run: async (tx, ids) => {
+      await tx
+        .update(matchResults)
+        .set({ userId: null })
+        .where(inArray(matchResults.userId, [...ids]));
+    },
+  },
+  {
+    name: 'userProgress',
+    run: async (tx, ids) => {
+      await tx.delete(userProgress).where(inArray(userProgress.userId, [...ids]));
+    },
+  },
+  {
+    // #110 decision 10: friendships, requests and blocks go; reports stay for moderation without the person.
+    name: 'friends',
+    run: async (tx, ids) => {
+      const list = [...ids];
+      await tx
+        .delete(friendships)
+        .where(or(inArray(friendships.userLo, list), inArray(friendships.userHi, list)));
+      await tx
+        .delete(friendRequests)
+        .where(or(inArray(friendRequests.fromUser, list), inArray(friendRequests.toUser, list)));
+      await tx
+        .delete(blocks)
+        .where(or(inArray(blocks.blocker, list), inArray(blocks.blocked, list)));
+      await tx.update(reports).set({ reporter: null }).where(inArray(reports.reporter, list));
+      await tx.update(reports).set({ targetUser: null }).where(inArray(reports.targetUser, list));
+    },
+  },
+  {
+    // #119 decision 8, #112 decision 7: entitlements, wants, trials, trial tokens and appearance go with the person.
+    name: 'shop',
+    run: async (tx, ids) => {
+      const list = [...ids];
+      await tx.delete(entitlements).where(inArray(entitlements.userId, list));
+      await tx.delete(skinWants).where(inArray(skinWants.userId, list));
+      await tx.delete(skinTrials).where(inArray(skinTrials.userId, list));
+      await tx.delete(skinTrialTokens).where(inArray(skinTrialTokens.userId, list));
+      await tx.delete(userAppearance).where(inArray(userAppearance.userId, list));
+      // #113: achievements, and other players' S08 counts that name the person.
+      await tx.delete(userAchievements).where(inArray(userAchievements.userId, list));
+      await tx.delete(userAchievementSets).where(inArray(userAchievementSets.userId, list));
+      await tx.delete(userAchievementSets).where(inArray(userAchievementSets.key, list));
+      await tx.delete(userWeeklyGoals).where(inArray(userWeeklyGoals.userId, list));
+      await tx.delete(leagueWeekSummaries).where(inArray(leagueWeekSummaries.userId, list));
+    },
+  },
+  {
+    // #99: the person's invites go (a room link stops previewing); so do friend invites to them (#110).
+    name: 'invites',
+    run: async (tx, ids) => {
+      await tx
+        .delete(invites)
+        .where(or(inArray(invites.createdBy, [...ids]), inArray(invites.toUser, [...ids])));
+    },
+  },
+];
+
+/** Runs every step and deletes the users inside `tx`; returns how many users went. */
+export async function deleteUsersIn(tx: Tx, userIds: readonly string[]): Promise<number> {
+  if (userIds.length === 0) return 0;
+  for (const step of DELETE_STEPS) await step.run(tx, userIds);
+  const gone = await tx
+    .delete(users)
+    .where(inArray(users.id, [...userIds]))
+    .returning({ id: users.id });
+  return gone.length;
+}

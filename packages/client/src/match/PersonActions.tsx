@@ -1,0 +1,102 @@
+/**
+ * Issue 110 decisions 5 and 9: the person part of a player card (avatar menu in a match, a results row):
+ * «Додати в друзі» (not for a friend, a blocked player or a sent request), «Заблокувати» behind a confirmation,
+ * «Поскаржитися на нік», and the answer of the last action as a status line.
+ */
+import { useState } from 'react';
+import { useI18n } from '../i18n/I18nProvider.tsx';
+import type { PeopleView, Person } from './usePeople.ts';
+
+export function PersonActions({
+  person,
+  name,
+  people,
+  onBlocked,
+  showName = false,
+}: {
+  person: Person;
+  /** How the card names the player (the nick with its 4-digit tag, or the seat number). */
+  name: string;
+  people: PeopleView;
+  onBlocked?: () => void;
+  /** The results list names the player; the avatar menu sits under the avatar already. */
+  showName?: boolean;
+}) {
+  const { t } = useI18n();
+  const [confirm, setConfirm] = useState(false);
+  const id = person.userId;
+  const note = people.note(id);
+  const blocked = people.blocked(id);
+  return (
+    <span className="person-actions" data-testid="person-actions" data-seat={person.seat}>
+      {showName && <span className="nick">{name}</span>}
+      {!confirm && people.canAdd(id) && (
+        <button
+          type="button"
+          className="rl-btn2"
+          data-testid="add-friend"
+          aria-disabled={people.busy}
+          onClick={() => void people.add(id)}
+        >
+          {t('ui.people.addFriend')}
+        </button>
+      )}
+      {!confirm && !blocked && (
+        <button
+          type="button"
+          className="rl-btn2"
+          data-testid="block"
+          aria-disabled={people.busy}
+          onClick={() => setConfirm(true)}
+        >
+          {t('ui.friends.block')}
+        </button>
+      )}
+      {!confirm && (
+        <button
+          type="button"
+          className="rl-btn2"
+          data-testid="report"
+          aria-disabled={people.busy}
+          onClick={() => void people.report(id)}
+        >
+          {t('ui.friends.report')}
+        </button>
+      )}
+      {confirm && (
+        <span className="person-menu" role="group" data-testid="block-confirm">
+          <span>{t('ui.friends.blockConfirm', { nick: name })}</span>
+          <button
+            type="button"
+            aria-disabled={people.busy}
+            onClick={() =>
+              void people.block(id).then((ok) => {
+                if (ok === null) return;
+                setConfirm(false);
+                if (ok) onBlocked?.();
+              })
+            }
+          >
+            {t('ui.friends.block')}
+          </button>
+          <button type="button" onClick={() => setConfirm(false)}>
+            {t('ui.friends.cancel')}
+          </button>
+        </span>
+      )}
+      {note !== null && (
+        <span role="status" className="person-note" data-testid="person-note">
+          {t(note)}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** the nick with its 4-digit tag; a 13–17 player (no nick, D191) and a seat the room did not name keep the seat number. */
+export function personName(person: Person | undefined, fallback: string): string {
+  if (person?.nick == null) return fallback;
+  return person.tag === null
+    ? person.nick
+    : `${person.nick} #${String(person.tag).padStart(4, '0')}`;
+}

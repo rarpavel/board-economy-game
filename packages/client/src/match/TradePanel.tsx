@@ -4,13 +4,17 @@
  * incoming offers with «Прийняти / Відхилити / Змінити», and a second tap when the trade completes or breaks a group
  * (M06b). Holdings show as their cell number until skin names land.
  */
-import { useEffect, useState } from 'react';
+import { onHintAction } from './hintAction.ts';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { ClientIntent } from '@rollisle/protocol';
+import type { SkinManifest } from '@rollisle/skins';
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount, type Locale } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { RoomSession } from '../net/session.ts';
 import { bpPercent } from './roleText.ts';
+import { skinCellName } from './buyCard.ts';
+import { cellName } from './CardPanel.tsx';
 import {
   EMPTY_BUNDLE,
   acceptWait,
@@ -30,6 +34,10 @@ import {
 export interface TradePanelProps {
   readonly session: RoomSession;
   readonly send: (action: ClientIntent) => void;
+  /** Skin pack for cell names (#84); null until it loads. */
+  readonly skin?: SkinManifest | null;
+  /** Issue 101: the reactions button, on the «Обмін» row when it shows, else on its own row. */
+  readonly beside?: ReactNode;
 }
 
 interface Editing {
@@ -38,20 +46,41 @@ interface Editing {
   readonly counter: Offer | null;
 }
 
-export function TradePanel({ session, send }: TradePanelProps) {
-  const { t } = useI18n();
+export function TradePanel({ session, send, skin = null, beside = null }: TradePanelProps) {
+  const { t, locale } = useI18n();
   const state = session.state;
   const config = session.welcome?.config ?? null;
   const me = (session.welcome?.seat ?? null) as Seat | null;
   const [editing, setEditing] = useState<Editing | null>(null);
   const [confirm, setConfirm] = useState<number | null>(null);
   const [sentAt, setSentAt] = useState<number | null>(null);
+  // #96: L04 «Запропонувати» opens a draft to that player asking for the missing property.
+  useEffect(
+    () =>
+      onHintAction((h) => {
+        if (h.kind !== 'trade' || me === null) return;
+        setEditing({
+          draft: {
+            from: me,
+            to: h.target as Seat,
+            give: { ...EMPTY_BUNDLE, cash: h.cash, cells: h.give === null ? [] : [h.give] },
+            get: { ...EMPTY_BUNDLE, cells: [h.cell] },
+          },
+          counter: null,
+        });
+      }),
+    [me],
+  );
 
   useEffect(() => setSentAt(null), [state?.seq, session.lastRejection]);
 
-  if (state === null || config === null || me === null || state.status !== 'playing') return null;
+  if (state === null || config === null || me === null || state.status !== 'playing') {
+    return beside === null ? null : <div className="trade-open">{beside}</div>;
+  }
   const mine = state.seats.find((s) => s.seat === me);
-  if (mine === undefined || mine.status !== 'active') return null;
+  if (mine === undefined || mine.status !== 'active') {
+    return beside === null ? null : <div className="trade-open">{beside}</div>;
+  }
 
   const busy = sentAt !== null && sentAt === state.seq;
   const act = (action: ClientIntent): void => {
@@ -59,6 +88,7 @@ export function TradePanel({ session, send }: TradePanelProps) {
     setSentAt(state.seq);
     send(action);
   };
+  const name: CellNamer = (cell) => skinCellName(skin, cell, locale) ?? cellName(t, cell);
   const offers = Object.values(state.trades);
   const outgoing = offers.filter((o) => o.from === me);
   const incoming = offers.filter((o) => o.to === me);
@@ -78,6 +108,7 @@ export function TradePanel({ session, send }: TradePanelProps) {
           config={config}
           busy={busy}
           confirming={confirm === o.id}
+          name={name}
           onAccept={() => {
             if (groupChanges(state, config, o).length > 0 && confirm !== o.id) {
               setConfirm(o.id);
@@ -96,8 +127,9 @@ export function TradePanel({ session, send }: TradePanelProps) {
         />
       ))}
       {outgoing.map((o) => (
-        <div key={o.id} className="trade-card" data-testid="trade-outgoing">
-          <OfferTerms offer={o} viewer={me} state={state} config={config} />
+        <div key={o.id} className="rl-card trade-card" data-testid="trade-outgoing">
+          <h3>{t('ui.trade.sent', { nick: String(playerOfSeat(o.to)) })}</h3>
+          <OfferTerms offer={o} viewer={me} state={state} config={config} name={name} />
           <p className="status">
             {t('ui.trade.waiting')} ·{' '}
             <button
@@ -111,10 +143,11 @@ export function TradePanel({ session, send }: TradePanelProps) {
           </p>
         </div>
       ))}
-      {editing === null && outgoing.length === 0 && first !== undefined && (
-        <p className="trade-open">
+      {editing === null && outgoing.length === 0 && first !== undefined ? (
+        <div className="trade-open">
           <button
             type="button"
+            data-key="trade"
             aria-disabled={state.lastRound}
             aria-describedby={state.lastRound ? 'trades-closed' : undefined}
             onClick={() => !state.lastRound && startDraft(first.seat)}
@@ -126,7 +159,10 @@ export function TradePanel({ session, send }: TradePanelProps) {
               {t('ui.trade.closed')}
             </span>
           )}
-        </p>
+          {beside}
+        </div>
+      ) : (
+        beside !== null && <div className="trade-open">{beside}</div>
       )}
       {editing !== null && (
         <DraftCard
@@ -135,6 +171,7 @@ export function TradePanel({ session, send }: TradePanelProps) {
           config={config}
           busy={busy}
           recipients={editing.counter === null ? others.map((s) => s.seat) : [editing.draft.to]}
+          name={name}
           onChange={(draft) => setEditing({ ...editing, draft })}
           onClose={() => setEditing(null)}
           onSend={() => {
@@ -160,13 +197,16 @@ export function TradePanel({ session, send }: TradePanelProps) {
   );
 }
 
-function holdingLabel(config: Config, locale: Locale, cell: number): string {
-  return `${cell} · ${formatAmount(locale, nominalOf(config, cell) ?? 0)}`;
+/** Name of a cell: the skin's, or its number before the pack loads. */
+type CellNamer = (cell: number) => string;
+
+function holdingLabel(config: Config, locale: Locale, name: CellNamer, cell: number): string {
+  return `${name(cell)} · ${formatAmount(locale, nominalOf(config, cell) ?? 0)}`;
 }
 
-function BundleText({ b, config }: { b: Bundle; config: Config }) {
+function BundleText({ b, config, name }: { b: Bundle; config: Config; name: CellNamer }) {
   const { locale } = useI18n();
-  const parts = [...b.cells.map((c) => holdingLabel(config, locale, c))];
+  const parts = [...b.cells.map((c) => holdingLabel(config, locale, name, c))];
   if (b.cash > 0) parts.push(formatAmount(locale, b.cash));
   return <span>{parts.join(' + ')}</span>;
 }
@@ -176,11 +216,13 @@ function OfferTerms({
   viewer,
   state,
   config,
+  name,
 }: {
   offer: Offer;
   viewer: Seat;
   state: State;
   config: Config;
+  name: CellNamer;
 }) {
   const { t, locale } = useI18n();
   // Terms are written from the sender's side; the receiver reads them mirrored.
@@ -190,12 +232,20 @@ function OfferTerms({
   const tv = bundleValue(state, config, get);
   return (
     <div className="trade-terms">
-      <p>
-        <strong>{t('ui.trade.give')}</strong> <BundleText b={give} config={config} />
-      </p>
-      <p>
-        <strong>{t('ui.trade.get')}</strong> <BundleText b={get} config={config} />
-      </p>
+      <dl className="trade-columns">
+        <div>
+          <dt>{t('ui.trade.give')}</dt>
+          <dd>
+            <BundleText b={give} config={config} name={name} />
+          </dd>
+        </div>
+        <div>
+          <dt>{t('ui.trade.get')}</dt>
+          <dd>
+            <BundleText b={get} config={config} name={name} />
+          </dd>
+        </div>
+      </dl>
       <p className="hint">
         {t('ui.trade.values', {
           give: formatAmount(locale, gv),
@@ -216,6 +266,7 @@ interface IncomingProps {
   readonly onAccept: () => void;
   readonly onReject: () => void;
   readonly onCounter: () => void;
+  readonly name: CellNamer;
 }
 
 function Incoming({
@@ -227,6 +278,7 @@ function Incoming({
   onAccept,
   onReject,
   onCounter,
+  name,
 }: IncomingProps) {
   const { t } = useI18n();
   const wait = acceptWait(state, offer);
@@ -234,9 +286,17 @@ function Incoming({
   const blocked = wait !== null || check.problems.length > 0;
   const groups = groupChanges(state, config, offer);
   return (
-    <div className="trade-card" data-testid="trade-incoming" role="group">
+    <div
+      className="rl-card trade-card incoming"
+      data-testid="trade-incoming"
+      role="group"
+      aria-labelledby={`trade-${offer.id}`}
+    >
+      <h3 id={`trade-${offer.id}`}>
+        {t('ui.trade.incoming', { nick: String(playerOfSeat(offer.from)) })}
+      </h3>
       {offer.version > 1 && <p className="hint">{t('ui.trade.changed')}</p>}
-      <OfferTerms offer={offer} viewer={offer.to} state={state} config={config} />
+      <OfferTerms offer={offer} viewer={offer.to} state={state} config={config} name={name} />
       {groups.map((s) => (
         <p key={s} className="hint">
           {t('ui.trade.groupWarn', { nick: String(playerOfSeat(s)) })}
@@ -277,6 +337,7 @@ interface DraftProps {
   readonly onChange: (draft: Draft) => void;
   readonly onClose: () => void;
   readonly onSend: () => void;
+  readonly name: CellNamer;
 }
 
 function DraftCard({
@@ -288,6 +349,7 @@ function DraftCard({
   onChange,
   onClose,
   onSend,
+  name,
 }: DraftProps) {
   const { t, locale } = useI18n();
   const { draft } = editing;
@@ -323,7 +385,7 @@ function DraftCard({
                   set({ ...b, cells: picked ? [] : [c] });
                 }}
               >
-                {holdingLabel(config, locale, c)}
+                {holdingLabel(config, locale, name, c)}
               </button>
             );
           })}
@@ -358,7 +420,7 @@ function DraftCard({
   const blocked = check.problems.length > 0;
 
   return (
-    <div className="trade-card trade-draft" data-testid="trade-draft">
+    <div className="rl-card trade-card trade-draft" data-testid="trade-draft">
       {recipients.length > 1 && (
         <div className="trade-to" role="radiogroup">
           {recipients.map((s) => (

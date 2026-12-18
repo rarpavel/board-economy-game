@@ -5,13 +5,24 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import type { SeatId } from '@rollisle/engine';
-import type { Rng } from '@rollisle/bots';
+import type { BotLevel, Rng } from '@rollisle/bots';
 import { shuffle } from './random.ts';
 
 export interface Member {
   readonly slot: number;
-  readonly tokenHash: string;
+  tokenHash: string;
+  /** Better Auth user of this seat (#69, D87: seat = userId); null without auth (tests, stage A). */
+  readonly userId: string | null;
   connected: boolean;
+  /** Finished matches of the player; null = unknown (no signed-in user), which counts as not new. */
+  finishedMatches: number | null;
+  /** #97: bot level of the player's solo matches when they joined; null = unknown (counts as easy, D120). */
+  botLevel?: BotLevel | null;
+}
+
+/** D132, Р4-К3: a player with no finished match. */
+export function isNewcomer(m: Readonly<Member>): boolean {
+  return m.finishedMatches === 0;
 }
 
 export type LobbyRefusal = 'NOT_HOST' | 'WRONG_PHASE' | 'NO_SUCH_MEMBER';
@@ -43,6 +54,48 @@ export class Lobby {
     this.seats = seats;
   }
 
+  /**
+   * The table of a started match rebuilt after a restart (#64): `seatOrder` from SYS_START, each human seat's token
+   * hash and user (#69) from `match_seats`. Every member starts disconnected until it rejoins.
+   */
+  static restored(
+    seats: number,
+    seatOrder: readonly string[],
+    tokenHashBySeat: ReadonlyMap<number, string>,
+    userIdBySeat: ReadonlyMap<number, string> = new Map(),
+  ): Lobby {
+    const lobby = new Lobby(seats);
+    const refs = seatOrder.map((ref) => {
+      const m = /^(human|bot)-(\d+)$/.exec(ref);
+      if (m === null) throw new Error(`unknown player ref ${ref}`);
+      return { kind: m[1] as 'human' | 'bot', n: Number(m[2]) };
+    });
+    const used = new Set(refs.flatMap((r) => (r.kind === 'human' ? [r.n] : [])));
+    const participants: Participant[] = refs.map((r, seat) => {
+      const tokenHash = tokenHashBySeat.get(seat);
+      // #99: a bot seat with a seat token was taken by a «Покликати друга» friend; the journal still says bot-N.
+      if (r.kind === 'bot' && tokenHash === undefined) return { kind: 'bot', index: r.n };
+      if (tokenHash === undefined) throw new Error(`no seat token for seat ${seat}`);
+      let slot = r.n;
+      if (r.kind === 'bot') {
+        slot = 0;
+        while (used.has(slot)) slot++;
+        used.add(slot);
+      }
+      lobby.members.push({
+        slot,
+        tokenHash,
+        userId: userIdBySeat.get(seat) ?? null,
+        connected: false,
+        finishedMatches: null,
+      });
+      return { kind: 'human', slot };
+    });
+    lobby.members.sort((a, b) => a.slot - b.slot);
+    lobby.table = { participants, seatOrder: [...seatOrder] };
+    return lobby;
+  }
+
   get started(): boolean {
     return this.table !== null;
   }
@@ -60,18 +113,54 @@ export class Lobby {
     return this.members;
   }
 
+  /** A newcomer is in the room (Р4-К3). */
+  get hasNewcomer(): boolean {
+    return this.members.some(isNewcomer);
+  }
+
   member(slot: number): Member | undefined {
     return this.members.find((m) => m.slot === slot);
   }
 
-  /** A new member in the lowest free slot, or null when the waiting room is full or already started. */
-  join(): { slot: number; seatToken: string } | null {
+  /**
+   * A new member in the lowest free slot, or null when the waiting room is full or already started. A user holds at
+   * most one seat: callers look up `slotOfUser` first.
+   */
+  join(
+    user: {
+      readonly id: string;
+      readonly finishedMatches: number | null;
+      readonly botLevel?: BotLevel | null;
+    } | null = null,
+  ): { slot: number; seatToken: string } | null {
     if (this.started || this.members.length >= this.seats) return null;
+    if (user !== null && this.slotOfUser(user.id) !== null) return null;
     let slot = 0;
     while (this.members.some((m) => m.slot === slot)) slot++;
     const seatToken = randomBytes(32).toString('base64url');
-    this.members.push({ slot, tokenHash: hashToken(seatToken), connected: true });
+    this.members.push({
+      slot,
+      tokenHash: hashToken(seatToken),
+      userId: user?.id ?? null,
+      connected: true,
+      finishedMatches: user?.finishedMatches ?? null,
+      botLevel: user?.botLevel ?? null,
+    });
     return { slot, seatToken };
+  }
+
+  /** A fresh seat token for a member (its user joined again by code): the old token stops working. */
+  reissue(slot: number): string | null {
+    const m = this.member(slot);
+    if (m === undefined) return null;
+    const seatToken = randomBytes(32).toString('base64url');
+    m.tokenHash = hashToken(seatToken);
+    return seatToken;
+  }
+
+  /** Slot of this user's seat, or null. */
+  slotOfUser(userId: string): number | null {
+    return this.members.find((m) => m.userId === userId)?.slot ?? null;
   }
 
   /** Slot of the member holding this token, or null. */
@@ -117,6 +206,41 @@ export class Lobby {
     );
     this.table = { participants, seatOrder };
     return this.table;
+  }
+
+  /**
+   * #99 «Покликати друга» (D19): a friend takes the bot of engine `seat` in a started match. The friend becomes a
+   * member in the lowest free slot (never the host while anyone else is in); the turn order and `seatOrder` stay as
+   * journaled, so `match_seats` (the seat's token hash) is what tells a restore that the seat is human now. Null
+   * when the match has not started, the seat is not a bot's or the user already holds a seat.
+   */
+  takeBotSeat(
+    seat: SeatId,
+    user: {
+      readonly id: string;
+      readonly finishedMatches: number | null;
+      readonly botLevel?: BotLevel | null;
+    } | null,
+  ): { slot: number; seatToken: string } | null {
+    const table = this.table;
+    if (table?.participants[seat]?.kind !== 'bot') return null;
+    if (user !== null && this.slotOfUser(user.id) !== null) return null;
+    let slot = 0;
+    while (this.members.some((m) => m.slot === slot)) slot++;
+    const seatToken = randomBytes(32).toString('base64url');
+    this.members.push({
+      slot,
+      tokenHash: hashToken(seatToken),
+      userId: user?.id ?? null,
+      connected: true,
+      finishedMatches: user?.finishedMatches ?? null,
+      botLevel: user?.botLevel ?? null,
+    });
+    const participants = table.participants.map((p, i): Participant =>
+      i === seat ? { kind: 'human', slot } : p,
+    );
+    this.table = { participants, seatOrder: table.seatOrder };
+    return { slot, seatToken };
   }
 
   /** Engine seat of a member after the start. */

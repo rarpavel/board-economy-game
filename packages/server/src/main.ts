@@ -1,6 +1,280 @@
-/** Entry point: `pnpm --filter @rollisle/server start` (PORT, default 2567). */
+/**
+ * Entry point: `pnpm --filter @rollisle/server start` (PORT, default 2567). With DATABASE_URL every match is saved
+ * (#63) and survives a restart (#64): migrations run, live matches of this machine are rebuilt before the server
+ * listens, leases are renewed, and SIGTERM hands every match over. Without it (local play, e2e) matches live in
+ * memory only. Guests (#69): Better Auth on /api/auth, users in the same database (in memory without it);
+ * BETTER_AUTH_SECRET, WEB_ORIGIN and BETTER_AUTH_URL come only from the environment (.env.example).
+ * Deploys (#72): `/healthz` for the Fly check; `POST /internal/drain` (INTERNAL_TOKEN) makes this machine refuse new
+ * matches and exit once its matches end; on Fly (FLY_MACHINE_ID) requests for a match of another machine are replayed.
+ * Metrics (#74): with METRICS_PORT set, Prometheus metrics on that port at /metrics (internal, not routed publicly).
+ * Errors (#74): with SENTRY_DSN set, caught errors and the ops events go to Sentry, scrubbed of personal data.
+ */
+import { randomBytes } from 'node:crypto';
+import { createAuth } from './auth/auth.ts';
+import {
+  devEmailCodesFromEnv,
+  devEmailSender,
+  loginsOf,
+  socialLoginsFromEnv,
+  type EmailSender,
+} from './auth/logins.ts';
+import { billingFakeFromEnv, shopEnabledFromEnv } from './shop/billing.ts';
+import { FakeBillingProvider } from './shop/fake-billing.ts';
+import { PgAnalytics } from './analytics/analytics.ts';
+import { metaEventHooks } from './analytics/meta-events.ts';
+import { roomAnalytics } from './analytics/room-events.ts';
+import { startMetaWorker } from './meta/worker.ts';
+import { startRetention } from './retention/runner.ts';
+import { connect } from './db/client.ts';
+import { migrateDb } from './db/migrate.ts';
+import { PgMatchStore } from './db/pg-store.ts';
+import { blockedAmong } from './friends/friends.ts';
+import { claimCallFriend } from './invites/invites.ts';
+import { PgLedgerStore } from './ledger/store.ts';
+import { PgFirstGameStore } from './accounts/first-game.ts';
+import { PgRateLimitStore, RATE_LIMIT_KEEP_MS } from './db/rate-limit-store.ts';
+import { ipPolicy, MemoryRateLimitStore, type RateLimitStore } from './rate-limit.ts';
+import { MatchRoom, roomCodes } from './match-room.ts';
+import { StorageHealth } from './persistence.ts';
+import { restoreMatch, restoreMatches, shutdown, startLeaseRenewal } from './recovery.ts';
+import { routeByCode, routeById } from './db/matches-repo.ts';
+import { DeployDrain } from './deploy/drain.ts';
+import { installOpsRoutes } from './deploy/ops-http.ts';
+import { installRouting, type ClaimOutcome } from './deploy/routing.ts';
+import { matchMaker } from '@colyseus/core';
 import { createGameServer } from './server.ts';
+import { vapidFromEnv, webPushTransport } from './push/transport.ts';
+import { pushSender } from './push/push.ts';
+import { startWeeklyPush } from './push/weekly.ts';
+import { leaguePointsOfMatch } from './meta/league-store.ts';
+import { deviceKey } from './device.ts';
+import { createExporter, serveMetrics } from './observability/prometheus.ts';
+import { flushSentry, initSentry } from './observability/sentry.ts';
+import { ServerBuild } from '@rollisle/protocol';
+
+/** How often the process checks that the storage answers (D91: no new matches while it does not). */
+const HEALTH_CHECK_MS = 5000;
 
 const port = Number(process.env['PORT'] ?? 2567);
-await createGameServer().listen(port);
+// #65: the kill -9 test runs room time faster; never in production.
+const scale = Number(process.env['ROOM_TIME_SCALE'] ?? '1');
+if (scale !== 1) {
+  if (process.env['NODE_ENV'] === 'production' || !(scale > 0 && scale <= 1)) {
+    throw new Error('ROOM_TIME_SCALE is a test knob: 0 < scale <= 1, not in production');
+  }
+  const t0 = Date.now();
+  MatchRoom.now = () => t0 + Math.floor((Date.now() - t0) / scale);
+  MatchRoom.timeScale = scale;
+}
+const flyMachineId = process.env['FLY_MACHINE_ID'];
+const onFly = flyMachineId !== undefined && flyMachineId !== '';
+const machineId = onFly ? flyMachineId : 'local';
+const databaseUrl = process.env['DATABASE_URL'];
+const hasDatabase = databaseUrl !== undefined && databaseUrl !== '';
+const env = (name: string): string | null => {
+  const v = process.env[name];
+  return v === undefined || v === '' ? null : v;
+};
+// #72: the deploy sets the git SHA; it goes into matches, Sentry releases and the `build` message.
+const serverBuild = env('SERVER_BUILD') ?? 'dev';
+// Clients build `/b/<build>/` from it, so only a git SHA or `dev` goes out; anything else is logged, not fatal.
+if (ServerBuild.safeParse(serverBuild).success) MatchRoom.serverBuild = serverBuild;
+else console.warn('SERVER_BUILD is not a git SHA: clients are told `dev`');
+let secret = env('BETTER_AUTH_SECRET');
+if (secret === null) {
+  // Stored guests need a stable secret; in-memory guests die with the process, so a fresh one is enough.
+  if (hasDatabase) throw new Error('BETTER_AUTH_SECRET is not set');
+  console.warn('BETTER_AUTH_SECRET is not set: guests last until this process stops');
+  secret = randomBytes(32).toString('base64url');
+}
+const sentryDsn = env('SENTRY_DSN');
+if (sentryDsn !== null) {
+  initSentry({
+    dsn: sentryDsn,
+    release: serverBuild,
+    environment: env('SENTRY_ENVIRONMENT') ?? 'production',
+  });
+}
+const db: ReturnType<typeof connect> | null = hasDatabase ? connect(databaseUrl) : null;
+const webOrigin = env('WEB_ORIGIN');
+// #70: limits shared through the database; one process without it keeps them in memory.
+const limits: RateLimitStore =
+  db !== null ? new PgRateLimitStore(db.db) : new MemoryRateLimitStore();
+const prune = (): void => {
+  const now = Date.now();
+  if (limits instanceof MemoryRateLimitStore) limits.prune(now, RATE_LIMIT_KEEP_MS);
+  else if (limits instanceof PgRateLimitStore)
+    limits
+      .prune(now)
+      .catch((e: unknown) => console.error('rate limit prune failed', (e as Error).message));
+};
+setInterval(prune, 60 * 60_000).unref();
+// #109: the providers whose keys are set (#209). Email codes need a sender; until EMAIL_* exists (#209) only local
+// play and e2e get one that writes the code to the log.
+// e2e (#237): DEV_EMAIL_CODES=1 keeps the last code per address for /dev/last-email-code; throws in production.
+const devEmailCodes = devEmailCodesFromEnv(process.env);
+const emailSender: EmailSender | null =
+  process.env['NODE_ENV'] === 'production' ? null : devEmailSender(console.log, devEmailCodes);
+const socialLogins = socialLoginsFromEnv(process.env);
+const auth = createAuth({
+  secret,
+  db: db?.db ?? null,
+  webOrigin,
+  baseURL: env('BETTER_AUTH_URL'),
+  limits,
+  socialLogins,
+  emailSender,
+  holdsSeat: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)),
+});
+MatchRoom.auth = auth;
+// #100: product analytics need the database and the pid key (a secret); without either nothing is collected.
+const pidKey = process.env['ANALYTICS_PID_KEY'] ?? '';
+const analytics = db !== null && pidKey.length >= 32 ? new PgAnalytics(db.db, pidKey) : null;
+if (analytics === null)
+  console.warn('analytics off: no database or ANALYTICS_PID_KEY (32+ characters)');
+// #120: web push needs the VAPID pair (secrets) and the database; without them the push routes answer 404.
+const vapid = vapidFromEnv(process.env);
+if (db === null || vapid === null)
+  console.warn('web push off: no database or VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY/VAPID_SUBJECT');
+const pushTransport = db === null || vapid === null ? null : webPushTransport(vapid);
+const server = createGameServer({
+  auth,
+  webOrigin,
+  ipPolicy: ipPolicy(process.env),
+  limits,
+  db: db?.db ?? null,
+  emailLogin: emailSender !== null,
+  shopEnabled: shopEnabledFromEnv(process.env),
+  analytics,
+  pushPublicKey: db === null ? null : (vapid?.publicKey ?? null),
+  pushTransport,
+  // #237 decision 2: the fake provider for development and e2e; billingFakeFromEnv throws in production.
+  webBilling: billingFakeFromEnv(process.env) ? new FakeBillingProvider() : null,
+  logins: loginsOf(emailSender, socialLogins),
+  authBaseURL: env('BETTER_AUTH_URL'),
+  devEmailCodes,
+});
+// #120: the «Реванш разом» push from the results room.
+MatchRoom.push = db === null || pushTransport === null ? null : pushSender(db.db, pushTransport);
+let stopLeases: (() => void) | undefined;
+// Installed before the restore, so a signal during boot still hands over what was claimed.
+const stop = (): Promise<void> =>
+  shutdown(server, {
+    db: db?.db ?? null,
+    machineId,
+    ...(stopLeases === undefined ? {} : { stopLeases }),
+    // Queued Sentry events go before the process does (at most 2 s).
+    exit: (code) => {
+      void flushSentry().finally(() => process.exit(code));
+    },
+  });
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.on(signal, () => {
+    void stop();
+  });
+}
+// #72 decision 4: a draining machine keeps its matches, then takes the SIGTERM path with nothing (or only overdue
+// matches) left. Leases stay renewed until then.
+const drain = new DeployDrain({
+  rooms: () => MatchRoom.live,
+  now: () => MatchRoom.now(),
+  setDraining: (v) => {
+    MatchRoom.deployDraining = v;
+  },
+  exit: stop,
+});
+installOpsRoutes(server, {
+  token: env('INTERNAL_TOKEN'),
+  storageHealthy: () => MatchRoom.persistence?.health.healthy ?? true,
+  draining: () => drain.active || MatchRoom.draining,
+  drain: () => {
+    if (drain.begin()) drain.startTicking();
+  },
+});
+if (db !== null && onFly) {
+  // Two requests for the same orphaned match must not build two rooms.
+  const claiming = new Map<string, Promise<ClaimOutcome>>();
+  installRouting(server, {
+    self: machineId,
+    draining: () => drain.active || MatchRoom.draining,
+    isLocalRoom: (id) => matchMaker.getLocalRoomById(id) !== undefined,
+    hasLocalCode: (code) => roomCodes.has(code),
+    byId: (id) => routeById(db.db, id),
+    byCode: (code) => routeByCode(db.db, code),
+    claim: (id) => {
+      const pending = claiming.get(id);
+      if (pending !== undefined) return pending;
+      if (matchMaker.getLocalRoomById(id) !== undefined) return Promise.resolve('restored');
+      const p = restoreMatch(db.db, id, machineId).then(
+        (r): ClaimOutcome => {
+          console.log(`match ${id}: claimed from a machine that is gone (${r})`);
+          return r === 'restored' || r === 'taken' ? r : 'gone';
+        },
+        (): ClaimOutcome => 'gone',
+      );
+      claiming.set(id, p);
+      void p.finally(() => claiming.delete(id));
+      return p;
+    },
+    now: () => Date.now(),
+  });
+}
+if (db !== null) {
+  await migrateDb(db.db);
+  const store = new PgMatchStore(db.db, machineId, serverBuild);
+  const health = new StorageHealth();
+  MatchRoom.persistence = { store, health };
+  MatchRoom.ledger = new PgLedgerStore(db.db);
+  MatchRoom.firstGame = new PgFirstGameStore(db.db);
+  const gameDb = db.db;
+  MatchRoom.blocks = { blockedAmong: (userId, others) => blockedAmong(gameDb, userId, others) };
+  // #99 «Покликати друга»: a friend's join uses its invite up in the DB.
+  MatchRoom.invites = { claim: (id, matchId, now) => claimCallFriend(gameDb, id, matchId, now) };
+  // #100: game_start, rematch and invite_first_roll from the rooms.
+  if (analytics !== null) MatchRoom.analytics = roomAnalytics(gameDb, analytics);
+  // #115 decision 7: «Ліга: +N» on the results screen, once the meta job wrote the match's results.
+  MatchRoom.leaguePoints = (matchId) => leaguePointsOfMatch(gameDb, matchId);
+  // #111 decision 5: seat device hashes for the league's «different devices» (key from the auth secret).
+  MatchRoom.deviceKey = deviceKey(secret);
+  setInterval(() => {
+    store.ping().then(
+      () => {
+        health.healthy = true;
+      },
+      (e: unknown) => {
+        if (health.healthy) console.error('storage health check failed', (e as Error).message);
+        health.healthy = false;
+      },
+    );
+  }, HEALTH_CHECK_MS).unref();
+  // Renewal starts before the restore: a long boot must not let the first claimed leases run out.
+  stopLeases = startLeaseRenewal(db.db, machineId);
+  // ADR 0006 §4: rebuild before taking traffic, so a rejoin never finds «room not found».
+  const report = await restoreMatches(db.db, machineId);
+  console.log(
+    `restored ${report.restored.length} matches in ${report.ms} ms` +
+      (report.abandoned.length > 0 ? `, abandoned ${report.abandoned.length}` : '') +
+      (report.failed.length > 0 ? `, failed ${report.failed.length}` : ''),
+  );
+  // #122: journal 30 days, guests 7 days, expired sessions and codes; daily, one process at a time.
+  startRetention(db.db);
+  // #111: XP and levels after each finished match, off the room's hot path.
+  // #100: level_up and game_end come from the meta worker (it knows place, XP and the league gate).
+  const hooks = analytics === null ? null : metaEventHooks(analytics);
+  startMetaWorker(db.db, hooks?.onLevelUp, hooks?.onSeatEnd);
+  // #120 + #115: the weekly league summary push, from Monday 09:00 local.
+  if (pushTransport !== null) startWeeklyPush(db.db, pushTransport);
+} else {
+  console.warn('DATABASE_URL is not set: matches are kept in memory only');
+}
+await server.listen(port);
 console.log(`rollisle server listening on ${port}`);
+const metricsPort = env('METRICS_PORT');
+if (metricsPort !== null) {
+  const exporter = createExporter(() =>
+    [...MatchRoom.live].map((r) => ({ phase: r.phase, clients: r.clients.length })),
+  );
+  // '::' also takes IPv4 where the host has IPv6 (Fly private network); METRICS_HOST=0.0.0.0 on IPv4-only hosts.
+  await serveMetrics(exporter, Number(metricsPort), env('METRICS_HOST') ?? '::');
+  console.log(`metrics on ${metricsPort}/metrics`);
+}

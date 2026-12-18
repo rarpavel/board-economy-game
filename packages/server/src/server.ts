@@ -1,17 +1,375 @@
 /** Game server: one Colyseus process with the match room (ADR 0006). */
-import { Server } from '@colyseus/core';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { matchMaker, Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { MAX_FRAME_BYTES } from '@rollisle/protocol';
+import { toNodeHandler } from 'better-auth/node';
+import { AUTH_BASE_PATH, type GameAuth } from './auth/auth.ts';
+import { guardHttpServer, guardMatchmaking } from './http-guard.ts';
 import { MatchRoom } from './match-room.ts';
+import type { IpPolicy, RateLimitStore } from './rate-limit.ts';
+import {
+  handleBotLevel,
+  handleLocale,
+  handleMe,
+  ME_PATH,
+  PROFILE_BOT_LEVEL_PATH,
+  PROFILE_LOCALE_PATH,
+} from './profile.ts';
+import { handleNick, PROFILE_NICK_PATH } from './auth/nick-edit.ts';
+import {
+  ACCOUNT_DELETE_CANCEL_PATH,
+  ACCOUNT_DELETE_PATH,
+  handleAccountDelete,
+  handleAccountDeleteCancel,
+  handleTimeZone,
+  PROFILE_TIME_ZONE_PATH,
+} from './accounts/account-http.ts';
+import type { Db } from './db/client.ts';
+import {
+  BLOCKS_PATH,
+  FRIENDS_PATH,
+  handleFriends,
+  INBOX_PATH,
+  REPORTS_PATH,
+  SHOW_ONLINE_PATH,
+} from './friends/http.ts';
+import {
+  ACHIEVEMENTS_PATH,
+  GOALS_PATH,
+  GOALS_REPLACE_PATH,
+  LEAGUE_PATH,
+  LEAGUE_SEEN_PATH,
+  LEAGUE_SUMMARY_PATH,
+  APPEARANCE_PATH,
+  CONFIG_PATH,
+  handleShop,
+  FAKE_CHECKOUT_PATH,
+  ITEMS_PATH,
+  PRICES_PATH,
+  PURCHASE_PATH,
+  WEBHOOK_PATH,
+  PURCHASES_PATH,
+  SHOWCASE_OFFER_PATH,
+} from './shop/http.ts';
+import type { WebBillingProvider } from './shop/billing.ts';
+import { catalogueOf, SHOP_ITEMS, type ShopItem } from './shop/catalogue.ts';
+import { roomSkins } from './shop/room-skins.ts';
+import { FakeBillingProvider } from './shop/fake-billing.ts';
+import {
+  DEV_EMAIL_CODE_PATH,
+  handleDevEmailCode,
+  type DevEmailCodes,
+  type Login,
+} from './auth/logins.ts';
+import type { PgAnalytics } from './analytics/analytics.ts';
+import { COUNTERS_PATH, CONSENT_PATH, EVENTS_PATH, handleAnalytics } from './analytics/http.ts';
+import { handleInvites, INVITES_PATH, ROOM_PREVIEW_PATH } from './invites/http.ts';
+import { handlePush, PUSH_PATH } from './push/http.ts';
+import { pushSender } from './push/push.ts';
+import type { PushTransport } from './push/transport.ts';
+import {
+  handleLinkEmail,
+  handleLinkEmailVerify,
+  LINK_EMAIL_PATH,
+  LINK_EMAIL_VERIFY_PATH,
+} from './accounts/link-email.ts';
+import {
+  handleSocialClaim,
+  handleSocialDone,
+  handleSocialGo,
+  handleSocialStart,
+  SOCIAL_CLAIM_PATH,
+  SOCIAL_DONE_PATH,
+  SOCIAL_GO_PATH,
+  SOCIAL_START_PATH,
+  type SocialDeps,
+} from './accounts/social.ts';
+import {
+  handleSessionClaim,
+  handleSessionTransfer,
+  SESSION_CLAIM_PATH,
+  SESSION_TRANSFER_PATH,
+} from './auth/session-transfer.ts';
 
 /** Colyseus room name clients use in `create` and `join`. */
 export const MATCH_ROOM = 'match';
 
-export function createGameServer(): Server {
+const SHOP_CATALOGUE = catalogueOf(SHOP_ITEMS);
+/** #237 e2e: with the fake provider only, one paid test skin is for sale (no art; the client shows it by id). */
+export const FAKE_TEST_ITEM: ShopItem = {
+  id: 'skin.test',
+  class: 'skin',
+  free: false,
+  price: { tier: 't1' },
+};
+const FAKE_SHOP_CATALOGUE = catalogueOf([...SHOP_ITEMS, FAKE_TEST_ITEM]);
+
+export interface GameServerOptions {
+  /** Better Auth (#69): its routes are served under /api/auth on the same port; null = no auth routes. */
+  readonly auth?: GameAuth | null;
+  /** WEB_ORIGIN: when set, browsers may call the HTTP API from this origin only (CORS); null = any origin. */
+  readonly webOrigin?: string | null;
+  /** #70: where the client IP comes from (default: the socket address). */
+  readonly ipPolicy?: IpPolicy;
+  /** #70: shared counters of the matchmaking limits; null = no matchmaking limits (unit tests). */
+  readonly limits?: RateLimitStore | null;
+  /** #109: the database the account deletion runs its registry on; null = Better Auth in memory only. */
+  readonly db?: Db | null;
+  /** #109: an email sender is configured, so the link-email routes answer (else 404). */
+  readonly emailLogin?: boolean;
+  /** #119: `SHOP_ENABLED`; off by default, so purchases answer 404 and «Хочу цей скін» records demand. */
+  readonly shopEnabled?: boolean;
+  /** #100: product events of consenting users (needs `db` and ANALYTICS_PID_KEY); null = events are dropped. */
+  readonly analytics?: PgAnalytics | null;
+  /** #120: the VAPID public key; null = web push is off (its routes answer 404). */
+  readonly pushPublicKey?: string | null;
+  /** #120: sends pushes (VAPID); null = no pushes are sent. */
+  readonly pushTransport?: PushTransport | null;
+  /** #237: the web merchant of record (the fake one with BILLING_FAKE=1 until #129); null = web checkout answers 503. */
+  readonly webBilling?: WebBillingProvider | null;
+  /** Sign-in methods the client may offer (`/api/config`). */
+  readonly logins?: readonly Login[];
+  /** #109: BETTER_AUTH_URL, this server's public address for the provider flows; null = from each request. */
+  readonly authBaseURL?: string | null;
+  /** e2e only (DEV_EMAIL_CODES=1, never production): serves `/dev/last-email-code`. */
+  readonly devEmailCodes?: DevEmailCodes | null;
+}
+
+export function createGameServer(options: GameServerOptions = {}): Server {
+  const auth = options.auth ?? null;
+  const webOrigin = options.webOrigin ?? null;
+  if (webOrigin !== null) {
+    // Colyseus answers CORS for every HTTP route (preflights included) and echoes any origin by default.
+    matchMaker.controller.getCorsHeaders = () => ({
+      'Access-Control-Allow-Origin': webOrigin,
+      Vary: 'Origin',
+    });
+  }
   // D83: a frame above 16 KB closes the socket at the WebSocket layer (Colyseus's default is 4 KB). The action
   // handler also rejects a decoded message whose JSON is above 16 KB (msgpack is more compact than JSON).
-  const server = new Server({ transport: new WebSocketTransport({ maxPayload: MAX_FRAME_BYTES }) });
+  // Our own SIGTERM handling saves and hands over every match (#64, recovery.ts), so Colyseus's is off.
+  // #70: every request and upgrade carries the trusted client IP; open sockets per IP are capped.
+  const http = createServer();
+  guardHttpServer(http, options.ipPolicy ?? { header: null });
+  if (options.limits != null) guardMatchmaking(options.limits);
+  MatchRoom.limits = options.limits ?? null;
+  // #117, #119: the host's skin is checked against the same catalogue the shop sells from.
+  MatchRoom.skins = roomSkins(
+    options.db ?? null,
+    options.webBilling instanceof FakeBillingProvider ? FAKE_SHOP_CATALOGUE : SHOP_CATALOGUE,
+  );
+  const server = new Server({
+    transport: new WebSocketTransport({ maxPayload: MAX_FRAME_BYTES, server: http }),
+    gracefullyShutdown: false,
+    ...(auth === null
+      ? {}
+      : {
+          express: mountAuth(
+            auth,
+            options.limits ?? null,
+            options.db ?? null,
+            options.emailLogin ?? false,
+            options.shopEnabled ?? false,
+            options.analytics ?? null,
+            options.pushPublicKey ?? null,
+            options.pushTransport ?? null,
+            options.webBilling ?? null,
+            webOrigin ?? '',
+            options.logins ?? [],
+            options.devEmailCodes ?? null,
+            options.authBaseURL ?? null,
+          ),
+        }),
+  });
   // `join('match', { code })` finds the waiting room whose metadata holds this code (D86).
   server.define(MATCH_ROOM, MatchRoom).filterBy(['code']);
   return server;
+}
+
+/** Routes `/api/auth/*` to Better Auth (spec #69 §3) and the profile API that uses its sessions (#97). A path route, so `/` stays Colyseus's (the healthcheck). */
+function mountAuth(
+  auth: GameAuth,
+  limits: RateLimitStore | null,
+  db: Db | null,
+  emailLogin: boolean,
+  shopEnabled: boolean,
+  analytics: PgAnalytics | null,
+  pushPublicKey: string | null,
+  pushTransport: PushTransport | null,
+  webBilling: WebBillingProvider | null,
+  webOrigin: string,
+  logins: readonly Login[],
+  devEmailCodes: DevEmailCodes | null,
+  authBaseURL: string | null,
+) {
+  const handler = toNodeHandler(auth);
+  const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
+  return (app: {
+    all(path: RegExp, fn: (req: IncomingMessage, res: ServerResponse) => void): unknown;
+  }): void => {
+    app.all(path, (req, res) => {
+      handler(req, res).catch((e: unknown) => {
+        console.error('auth request failed', (e as Error).message);
+        if (!res.headersSent) res.writeHead(500);
+        res.end();
+      });
+    });
+    // #97: the bot level of the player's solo matches (Settings), same bearer session.
+    app.all(new RegExp(`^${PROFILE_BOT_LEVEL_PATH}$`), (req, res) => {
+      void handleBotLevel(auth, req, res);
+    });
+    // #118: the account's app language for server texts.
+    app.all(new RegExp(`^${PROFILE_LOCALE_PATH}$`), (req, res) => {
+      void handleLocale(auth, req, res);
+    });
+    // #121: the 13–17 policy flags (D191) for the client; no age or date.
+    app.all(new RegExp(`^${ME_PATH}$`), (req, res) => {
+      void handleMe(auth, req, res);
+    });
+    // #94: onboarding nick and moving a session out of an in-app browser.
+    app.all(new RegExp(`^${PROFILE_NICK_PATH}$`), (req, res) => {
+      void handleNick(auth, limits, req, res);
+    });
+    app.all(new RegExp(`^${SESSION_TRANSFER_PATH}$`), (req, res) => {
+      void handleSessionTransfer(auth, limits, req, res);
+    });
+    app.all(new RegExp(`^${SESSION_CLAIM_PATH}$`), (req, res) => {
+      void handleSessionClaim(auth, limits, req, res);
+    });
+    // #109: delete the account (a guest at once, an account after 7 days), cancel, and the weekly-meta time zone.
+    app.all(new RegExp(`^${ACCOUNT_DELETE_PATH}$`), (req, res) => {
+      void handleAccountDelete(
+        auth,
+        db,
+        (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)),
+        req,
+        res,
+      );
+    });
+    app.all(new RegExp(`^${ACCOUNT_DELETE_CANCEL_PATH}$`), (req, res) => {
+      void handleAccountDeleteCancel(auth, req, res);
+    });
+    app.all(new RegExp(`^${PROFILE_TIME_ZONE_PATH}$`), (req, res) => {
+      void handleTimeZone(auth, req, res);
+    });
+    // #110: friends, blocks, reports, «show online»; they need the database.
+    if (db !== null) {
+      // #120: a push goes in the background; the policy may drop it, a failure is only logged.
+      const push = pushTransport === null ? undefined : pushSender(db, pushTransport);
+      const friends = (req: IncomingMessage, res: ServerResponse): void => {
+        void handleFriends(
+          {
+            auth,
+            db,
+            limits,
+            connected: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)),
+            rooms: { byId: (id) => [...MatchRoom.live].find((r) => r.roomId === id) ?? null },
+            ...(analytics === null ? {} : { analytics }),
+            ...(push === undefined ? {} : { push }),
+          },
+          req,
+          res,
+        );
+      };
+      app.all(FRIENDS_PATH, friends);
+      app.all(INBOX_PATH, friends);
+      app.all(new RegExp(`^(?:${BLOCKS_PATH}|${REPORTS_PATH}|${SHOW_ONLINE_PATH})$`), friends);
+      // #100: product events with consent, the consent itself and the anonymous counters.
+      const events = (req: IncomingMessage, res: ServerResponse): void => {
+        void handleAnalytics({ auth, db, limits, analytics }, req, res);
+      };
+      app.all(new RegExp(`^(?:${EVENTS_PATH}|${CONSENT_PATH})$`), events);
+      app.all(COUNTERS_PATH, events);
+      // #99: invites into waiting rooms, their previews and the invitee's age-gate refusal.
+      const live = (): MatchRoom[] => [...MatchRoom.live];
+      const invites = (req: IncomingMessage, res: ServerResponse): void => {
+        void handleInvites(
+          {
+            auth,
+            db,
+            limits,
+            rooms: {
+              byId: (id) => live().find((r) => r.roomId === id) ?? null,
+              byCode: (code) => live().find((r) => r.waitingRoom?.code === code) ?? null,
+              rematchGuestRoom: (matchId, userId) => MatchRoom.rematchGuestRoom(matchId, userId),
+            },
+            ...(analytics === null ? {} : { analytics }),
+          },
+          req,
+          res,
+        );
+      };
+      app.all(INVITES_PATH, invites);
+      // #120: web push subscriptions and the switches of Settings → Сповіщення.
+      app.all(PUSH_PATH, (req, res) => {
+        void handlePush({ auth, db, limits, publicKey: pushPublicKey }, req, res);
+      });
+      app.all(ROOM_PREVIEW_PATH, invites);
+    }
+    // #119: config flag, entitlements, «Хочу цей скін», skin trials, showcase offer, purchases. #237: web checkout,
+    // prices, the provider's webhook and the fake provider's page.
+    const shop = (req: IncomingMessage, res: ServerResponse): void => {
+      void handleShop(
+        {
+          auth,
+          db,
+          catalogue:
+            webBilling instanceof FakeBillingProvider ? FAKE_SHOP_CATALOGUE : SHOP_CATALOGUE,
+          shopEnabled,
+          logins,
+          providers: [],
+          web: webBilling,
+          webOrigin,
+          ...(analytics === null ? {} : { analytics }),
+        },
+        req,
+        res,
+      );
+    };
+    app.all(
+      new RegExp(
+        `^(?:${CONFIG_PATH}|${SHOWCASE_OFFER_PATH}|${PURCHASES_PATH}|${APPEARANCE_PATH}|${ACHIEVEMENTS_PATH}|${GOALS_PATH}|${GOALS_REPLACE_PATH}|${LEAGUE_PATH}|${LEAGUE_SUMMARY_PATH}|${LEAGUE_SEEN_PATH})$`,
+      ),
+      shop,
+    );
+    app.all(ITEMS_PATH, shop);
+    // e2e (#237): the last email code of an address, so a test signs in with an account. Twice guarded: the store
+    // exists only with DEV_EMAIL_CODES=1 outside production, and every request checks NODE_ENV again.
+    app.all(new RegExp(`^${DEV_EMAIL_CODE_PATH}$`), (req, res) => {
+      handleDevEmailCode(devEmailCodes, process.env['NODE_ENV'], req, res);
+    });
+    app.all(PURCHASE_PATH, shop);
+    app.all(new RegExp(`^${PRICES_PATH}$`), shop);
+    app.all(WEBHOOK_PATH, shop);
+    app.all(FAKE_CHECKOUT_PATH, shop);
+    // #109 part 2: link an email address to the guest (or find that it has an account: the merge path).
+    app.all(new RegExp(`^${LINK_EMAIL_PATH}$`), (req, res) => {
+      void handleLinkEmail(auth, limits, emailLogin, req, res);
+    });
+    app.all(new RegExp(`^${LINK_EMAIL_VERIFY_PATH}$`), (req, res) => {
+      void handleLinkEmailVerify(auth, emailLogin, req, res);
+    });
+    // #109: Google, Apple and Discord in the browser (start → go → provider → done → claim).
+    const social: SocialDeps = {
+      auth,
+      db,
+      webOrigin: webOrigin === '' ? null : webOrigin,
+      baseURL: authBaseURL,
+      providers: logins.filter((l) => l !== 'email'),
+      holdsSeat: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)),
+    };
+    app.all(new RegExp(`^${SOCIAL_START_PATH}$`), (req, res) => {
+      void handleSocialStart(social, req, res);
+    });
+    app.all(new RegExp(`^${SOCIAL_GO_PATH}$`), (req, res) => {
+      void handleSocialGo(social, req, res);
+    });
+    app.all(new RegExp(`^${SOCIAL_DONE_PATH}(?:\\?|$)`), (req, res) => {
+      void handleSocialDone(social, req, res);
+    });
+    app.all(new RegExp(`^${SOCIAL_CLAIM_PATH}$`), (req, res) => {
+      void handleSocialClaim(social, req, res);
+    });
+  };
 }

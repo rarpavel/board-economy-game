@@ -14,6 +14,7 @@ import type {
 import { defaultSettings, type Rng } from '@rollisle/bots';
 import { defaultLimitMin } from '@rollisle/protocol';
 import { shuffle } from './random.ts';
+import { POST_ZAPAS_MS, type RoomTiming } from './timers.ts';
 
 export type StartPayload = Omit<Extract<SystemAction, { type: 'SYS_START' }>, 'seq' | 'by'>;
 
@@ -23,32 +24,94 @@ export { defaultLimitMin };
 export interface MatchSetup {
   readonly config: RulesetConfig;
   readonly settings: RoomSettings;
+  /** Room-only timing (#66): «Запас», turn budget, tempos. */
+  readonly timing: RoomTiming;
 }
 
-/** Host settings before the start (D122); unset = default. */
+/** Host settings before the start (D122); unset = default (of «Навчальний темп» when it is on). */
 export interface HostSettings {
   readonly limitMin?: number | undefined;
   readonly stepSec?: number | undefined;
+  /** D27: 0–180 s. */
+  readonly reserveSec?: number | undefined;
   readonly calmPace?: boolean | undefined;
+  /** Р4-К3, D143: «Навчальний темп» (switched on by the room for a new player, #68). */
+  readonly learningPace?: boolean | undefined;
+  /** Р6-К5: «Без таймерів», solo with bots only (#68 validates it). */
+  readonly noTimers?: boolean | undefined;
 }
+
+/**
+ * Р4-К3, Р6-К7: «Навчальний темп» values. Limit, step and reserve are its defaults, which the host may change (D143);
+ * the rest apply whenever it is on.
+ */
+export const LEARNING = {
+  limitMin: 20,
+  limitMin5: 25,
+  stepSec: 60,
+  reserveSec: 120,
+  auctionSec: 15,
+  debtSec: 60,
+  tradeTtlSec: 45,
+  rolePickSec: 20,
+} as const;
 
 /** D122 first auction: at least 20 s (D61; the player's match history is not known yet, so every match). */
 export const FIRST_AUCTION_SEC = 20;
 
-export function matchSetup(seats: number, host: HostSettings = {}): MatchSetup {
-  const limitMin = host.limitMin ?? defaultLimitMin(seats);
+/**
+ * Settings of SYS_START and the room's timing (D122, D178, Р4-К3, Р6-К5). «Спокійний темп» doubles the step, auction,
+ * role pick, debt, offers and the bank, not the reserve; «Навчальний» and «Спокійний» together don't stack: each
+ * value is the larger of the two (#66 rule 1).
+ */
+/** The host-editable values with their defaults filled in (D122; learning defaults while it is on, D143). */
+export function resolveHost(
+  seats: number,
+  host: HostSettings,
+): { limitMin: number; stepSec: number; reserveSec: number } {
+  const learning = host.learningPace === true;
+  const limitMin =
+    host.limitMin ??
+    (learning ? (seats === 5 ? LEARNING.limitMin5 : LEARNING.limitMin) : defaultLimitMin(seats));
   const base = defaultSettings(limitMin);
-  const k = host.calmPace === true ? 2 : 1;
+  return {
+    limitMin,
+    stepSec: host.stepSec ?? (learning ? LEARNING.stepSec : base.turnTimerSec),
+    reserveSec: host.reserveSec ?? (learning ? LEARNING.reserveSec : base.reserveSec),
+  };
+}
+
+export function matchSetup(seats: number, host: HostSettings = {}): MatchSetup {
+  const learning = host.learningPace === true;
+  const calm = host.calmPace === true;
+  const { limitMin, reserveSec } = resolveHost(seats, host);
+  const base = defaultSettings(limitMin);
+  const k = calm ? 2 : 1;
+  const pick = (normal: number, learned: number): number =>
+    Math.max(normal * k, learning ? learned : 0);
+  const stepSec = host.stepSec ?? base.turnTimerSec;
   const settings: RoomSettings = {
     ...base,
-    turnTimerSec: (host.stepSec ?? base.turnTimerSec) * k,
-    auctionSec: base.auctionSec * k,
-    firstAuctionSec: FIRST_AUCTION_SEC * k,
-    rolePickSec: base.rolePickSec * k,
-    tradeTtlSec: base.tradeTtlSec * k,
-    debtTimerSec: base.debtTimerSec * k,
+    turnTimerSec: pick(stepSec, host.stepSec ?? LEARNING.stepSec),
+    reserveSec,
+    auctionSec: pick(base.auctionSec, LEARNING.auctionSec),
+    // D122/D61 «перший аукціон ≥ 20 с» wins over the learning 15 s: a newcomer's first auction is the slowest one.
+    firstAuctionSec: pick(FIRST_AUCTION_SEC, LEARNING.auctionSec),
+    rolePickSec: pick(base.rolePickSec, LEARNING.rolePickSec),
+    tradeTtlSec: pick(base.tradeTtlSec, LEARNING.tradeTtlSec),
+    debtTimerSec: pick(base.debtTimerSec, LEARNING.debtSec),
   };
-  return { config: createRulesetConfig(limitMin, seats), settings };
+  const slowTempo = learning || calm;
+  const timing: RoomTiming = {
+    reserveMs: reserveSec * 1000,
+    bankMs: Math.floor((limitMin * 60_000) / (2 * seats)) * (slowTempo ? 2 : 1),
+    postZapasMs: POST_ZAPAS_MS * (slowTempo ? 2 : 1),
+    learning,
+    calm,
+    noTimers: host.noTimers === true,
+    personalSlow: [],
+  };
+  return { config: createRulesetConfig(limitMin, seats), settings, timing };
 }
 
 /** К4, D53: on 5 players one property per seat, from 5 different groups. */

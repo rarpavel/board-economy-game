@@ -80,7 +80,7 @@ export function simulate(
     );
     const roles =
       o.roles ??
-      (o.tempo === 'firstGame' && newcomers.length > 0
+      ((o.tempo === 'firstGame' || o.tempo === 'firstGameRoom') && newcomers.length > 0
         ? mix.map((k): RoleId | null => (k === 'newbie' ? 'builder' : null))
         : null);
     const run = runMatch(
@@ -148,7 +148,9 @@ export function parseOptions(
   if (!Number.isInteger(limitMin) || limitMin < 15 || limitMin > 90)
     throw new Error('--limit 15–90 (whole minutes)');
   // D133: bots take 2 s per decision in «Перша гра»; 8 s elsewhere (reference simulations).
-  const thinkSec = Number(values.think ?? (tempo === 'firstGame' ? 2 : 8));
+  const thinkSec = Number(
+    values.think ?? (tempo === 'firstGame' || tempo === 'firstGameRoom' ? 2 : 8),
+  );
   if (!Number.isFinite(thinkSec) || thinkSec < 0) throw new Error('--think: seconds ≥ 0');
   return {
     matches,

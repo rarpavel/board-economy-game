@@ -1,10 +1,121 @@
-import { defineConfig } from 'vite';
+import { createReadStream, existsSync, statSync } from 'node:fs';
+import { join, normalize, sep } from 'node:path';
+import { build, defineConfig, type Plugin } from 'vite';
+import { buildPack, throwawayKeys } from '@rollisle/skins/builder';
+import { listPacks } from '@rollisle/skins/pack';
+// #128 decision 3: one list of browser floors for the build and the old-browser banner.
+import { BUILD_TARGET } from './src/app/browser-support.ts';
+
+const SKINS = join(import.meta.dirname, '..', 'skins');
+const DEV_DIST = join(SKINS, 'dist', 'dev');
+const TYPES: Readonly<Record<string, string>> = {
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+};
+
+/**
+ * Dev server only (#79): builds every skin pack with a throwaway key, serves it under `/skins/` and hands the
+ * public key to the client as `__SKIN_DEV_KEY__`. Production builds carry no pack: they load a published, signed
+ * release pack, and the stage B draft pack is refused there (#77 decision 3).
+ */
+function skinsDev(): Plugin {
+  return {
+    name: 'rollisle-skins-dev',
+    // Not under Vitest, which also loads this config in serve mode.
+    apply: (_config, env) => env.command === 'serve' && process.env['VITEST'] === undefined,
+    async config() {
+      const keys = throwawayKeys();
+      for (const dir of listPacks(join(SKINS, 'packs')))
+        await buildPack(dir, DEV_DIST, keys.privateKey);
+      return { define: { __SKIN_DEV_KEY__: JSON.stringify(keys.publicKey) } };
+    },
+    configureServer(server) {
+      server.middlewares.use('/skins/', (req, res, next) => {
+        let rel: string;
+        try {
+          rel = decodeURIComponent((req.url ?? '').split('?')[0] ?? '');
+        } catch {
+          next();
+          return;
+        }
+        const path = normalize(join(DEV_DIST, rel));
+        if (!path.startsWith(DEV_DIST + sep) || !existsSync(path) || !statSync(path).isFile()) {
+          next();
+          return;
+        }
+        const ext = path.slice(path.lastIndexOf('.'));
+        res.setHeader('Content-Type', TYPES[ext] ?? 'application/octet-stream');
+        createReadStream(path).pipe(res);
+      });
+    },
+  };
+}
+
+const SW_ENTRY = join(import.meta.dirname, 'src', 'push', 'sw.ts');
+
+/** The service worker (issue 120) as one classic script, built on its own so it shares no chunk with the app. */
+async function buildWorker(minify: boolean): Promise<string> {
+  const out = await build({
+    configFile: false,
+    logLevel: 'silent',
+    root: import.meta.dirname,
+    build: {
+      write: false,
+      minify,
+      target: [...BUILD_TARGET],
+      lib: { entry: SW_ENTRY, formats: ['iife'], name: 'rollisleWorker', fileName: () => 'sw.js' },
+    },
+  });
+  const first = Array.isArray(out) ? out[0] : out;
+  const chunk = first !== undefined && 'output' in first ? first.output[0] : undefined;
+  if (chunk === undefined || chunk.type !== 'chunk')
+    throw new Error('service worker build gave no chunk');
+  return chunk.code;
+}
+
+/** Serves `/sw.js` on the dev server and emits it at the root of every build (`${base}sw.js`). */
+function serviceWorker(): Plugin {
+  return {
+    name: 'rollisle-service-worker',
+    configureServer(server) {
+      if (process.env['VITEST'] !== undefined) return;
+      server.middlewares.use('/sw.js', (_req, res) => {
+        buildWorker(false).then(
+          (code) => {
+            res.setHeader('Content-Type', 'text/javascript');
+            res.setHeader('Cache-Control', 'no-cache');
+            res.end(code);
+          },
+          (e: unknown) => {
+            res.statusCode = 500;
+            res.end(String(e));
+          },
+        );
+      });
+    },
+    async generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source: await buildWorker(true) });
+    },
+  };
+}
 
 /**
  * Grey client (#46). The game server URL comes from `VITE_SERVER_URL`; without it the client uses port 2567 on the
  * host that served the page (`pnpm --filter @rollisle/server start`).
  */
 export default defineConfig({
+  plugins: [skinsDev(), serviceWorker()],
+  // Replaced by skinsDev() on the dev server; null elsewhere (no skin pack).
+  define: { __SKIN_DEV_KEY__: 'null' },
+  // #74: the deploy builds hidden source maps (no sourceMappingURL) only to upload them to Sentry; it deletes them
+  // before publishing, so the site never serves them.
+  build: {
+    target: [...BUILD_TARGET],
+    sourcemap: process.env['VITE_SOURCEMAPS'] === 'hidden' ? 'hidden' : false,
+  },
+  // #72: deploys build the client twice, for `/` and for its own copy at `/b/<build>/` (VITE_BASE).
+  base: process.env['VITE_BASE'] ?? '/',
   server: { port: 5173, strictPort: true },
   preview: { port: 4173, strictPort: true },
 });

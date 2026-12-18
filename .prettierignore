@@ -6,3 +6,4 @@ tools/reference-engine/
 .github/
 packages/client/src/design/tokens.css
 packages/client/src/design/tokens.json
+packages/server/migrations/

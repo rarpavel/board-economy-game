@@ -1,0 +1,70 @@
+/**
+ * «Перенести сесію» (#94 decision 6, D131): a guest of this browser gets a one-use code for another browser or
+ * device. Shown only when this browser has a guest; the code is not kept anywhere but on screen.
+ */
+import { useEffect, useState } from 'react';
+import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { deviceStorage } from '../app/storage.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
+import { requestTransferCode, type TransferResult } from '../net/sessionTransfer.ts';
+import { forgetOnboarded } from '../onboarding/state.ts';
+import { Button } from '../ui/index.ts';
+
+export function TransferSession() {
+  const { t, locale } = useI18n();
+  const [hasGuest, setHasGuest] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<TransferResult | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    void TOKENS.get().then((token) => {
+      if (live) setHasGuest(token !== null);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  if (!hasGuest) return null;
+
+  const ask = async (): Promise<void> => {
+    const token = await TOKENS.get();
+    if (token === null || busy) return;
+    setBusy(true);
+    const result = await requestTransferCode(ENDPOINT, token);
+    if (!result.ok && result.error === 'ended') {
+      // The session moved away (or expired): this browser starts over from the first-launch steps.
+      await TOKENS.clear();
+      forgetOnboarded(deviceStorage());
+      location.reload();
+      return;
+    }
+    setResult(result);
+    setBusy(false);
+  };
+
+  return (
+    <div className="settings-group" data-testid="transfer-settings">
+      <p className="meta" id="transfer-why">
+        {t('ui.settings.transfer.why')}
+      </p>
+      <Button disabled={busy} aria-describedby="transfer-why" onClick={() => void ask()}>
+        {t('ui.settings.transfer')}
+      </Button>
+      {result?.ok === true && (
+        <p role="status" data-testid="transfer-code">
+          {t('ui.settings.transfer.code', {
+            code: result.code,
+            time: new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(result.expiresAt),
+          })}
+        </p>
+      )}
+      {result?.ok === false && (
+        <p role="alert" className="notice">
+          {t(result.error === 'rate' ? 'ui.settings.transfer.rate' : 'ui.hub.noConnection')}
+        </p>
+      )}
+    </div>
+  );
+}

@@ -6,12 +6,17 @@
  */
 import { useEffect, useState } from 'react';
 import type { ClientIntent } from '@rollisle/protocol';
+import type { SkinManifest } from '@rollisle/skins';
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { RoomSession } from '../net/session.ts';
 import { activeAuction, auctionRole, stillIn, type Auction } from './auction.ts';
+import { CardHint } from './CardHint.tsx';
 import { TimerRing } from './TimerRing.tsx';
+import { buyCardModel } from './buyCard.ts';
+import { cellName } from './CardPanel.tsx';
+import { groupTone } from '../ui/index.ts';
 
 /** D172: «Пас» ignores taps for this long after the card or the high bid changes. */
 export const PASS_GUARD_MS = 500;
@@ -19,9 +24,11 @@ export const PASS_GUARD_MS = 500;
 export interface AuctionCardProps {
   readonly session: RoomSession;
   readonly send: (action: ClientIntent) => void;
+  /** Skin pack for the cell and group names (#84); null until it loads. */
+  readonly skin?: SkinManifest | null;
 }
 
-export function AuctionCard({ session, send }: AuctionCardProps) {
+export function AuctionCard({ session, send, skin = null }: AuctionCardProps) {
   const state = session.state;
   const config = session.welcome?.config ?? null;
   const auction = state === null ? null : activeAuction(state);
@@ -34,6 +41,7 @@ export function AuctionCard({ session, send }: AuctionCardProps) {
       config={config}
       auction={auction}
       send={send}
+      skin={skin}
     />
   );
 }
@@ -44,7 +52,7 @@ interface ViewProps extends AuctionCardProps {
   readonly auction: Auction;
 }
 
-function AuctionView({ session, state, config, auction, send }: ViewProps) {
+function AuctionView({ session, state, config, auction, send, skin = null }: ViewProps) {
   const { t, locale } = useI18n();
   const me = session.welcome?.seat ?? null;
   const cash = state.seats.find((s) => s.seat === me)?.cash ?? 0;
@@ -86,17 +94,34 @@ function AuctionView({ session, state, config, auction, send }: ViewProps) {
   const amount = (n: number): string => formatAmount(locale, n);
   const bidders = stillIn(auction);
 
+  // #92 part c (mockup M05s): group badge «Аукціон · group», the cell's name, nominal price, then the bid rows.
+  const card = buyCardModel(config, auction.cell, skin, locale);
+  const tone = groupTone(card?.group === null ? 'infra' : card?.group.toLowerCase());
   return (
     <section
-      className="auction-card"
+      className="rl-card auction-card"
+      style={tone === undefined ? undefined : { borderColor: tone }}
       aria-labelledby="auction-title"
       data-testid="auction"
       data-cell={auction.cell}
     >
       <header>
-        <h2 id="auction-title">{t('ui.auction.title')}</h2>
-        {deadline !== undefined && <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} />}
+        <h2
+          id="auction-title"
+          className="rl-grp"
+          style={tone === undefined ? undefined : { background: tone }}
+        >
+          {t('ui.auction.title')}
+          {card !== null && card.groupName !== null && <> · {card.groupName}</>}
+        </h2>
+        {deadline !== undefined && (
+          <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="tick" />
+        )}
       </header>
+      <h3>{card?.name ?? cellName(t, auction.cell)}</h3>
+      {card !== null && (
+        <p className="meta">{t('ui.auction.nominal', { amount: amount(card.price) })}</p>
+      )}
       {auction.maxBid !== null && (
         <p className="hint">
           {t('ui.auction.cap', { amount: amount(auction.maxBid) })} · {t('ui.auction.ownerOut')}
@@ -110,6 +135,7 @@ function AuctionView({ session, state, config, auction, send }: ViewProps) {
           })}
         </p>
       )}
+      <CardHint hint={session.hint} concept="L02" cardKey={`auction:${auction.cell}`} />
       {late && <p className="hint">{t('ui.auction.late')}</p>}
       {bidders !== null && (
         <ul className="auction-bidders" data-testid="auction-bidders">
@@ -121,6 +147,7 @@ function AuctionView({ session, state, config, auction, send }: ViewProps) {
         </ul>
       )}
       {role.kind === 'leader' && <p className="status">{t('ui.auction.leader')}</p>}
+      {me !== null && <p className="meta">{t('ui.auction.cash', { amount: amount(cash) })}</p>}
       {role.kind === 'bidder' && (
         <div className="auction-row">
           <div className="auction-bids">

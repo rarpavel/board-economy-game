@@ -1,0 +1,174 @@
+/**
+ * Camera of the board as a system with a target and a spring (#88 decision 7, D4 «Для рушія»), not per-tween code:
+ * the board sets where to look and how close, the camera eases there on every frame with a critically damped spring
+ * (no overshoot), and following a moving token is a target that changes each frame. Pure and time-based, so tests
+ * step it with fake frames and a 30 fps economy mode lags no more than 60 fps.
+ */
+import { CAMERA_LAG_MS, TIMING, ZOOM, type MotionMode } from './timing.ts';
+
+export interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface Look {
+  readonly x: number;
+  readonly y: number;
+  readonly zoom: number;
+}
+
+/** Position and scale of the world container for the current look, kept inside the board. */
+export interface WorldTransform {
+  readonly x: number;
+  readonly y: number;
+  readonly scale: number;
+}
+
+interface Axis {
+  value: number;
+  speed: number;
+}
+
+/** Spring step small enough for stability whatever the frame time. */
+const SUB_STEP_MS = 8;
+/** Settled: within half a pixel and 0.5% zoom, too little to see. */
+const SETTLED_PX = 0.5;
+const SETTLED_ZOOM = 0.005;
+/** A card never takes the whole board: some strip stays for the look. */
+const MAX_INSET = 0.85;
+
+function spring(a: Axis, target: number, omega: number, dtMs: number): void {
+  for (let left = dtMs; left > 0; left -= SUB_STEP_MS) {
+    const dt = Math.min(SUB_STEP_MS, left) / 1000;
+    // Critically damped: x'' = −2ωx' − ω²(x − target), semi-implicit Euler.
+    a.speed += (-2 * omega * a.speed - omega * omega * (a.value - target)) * dt;
+    a.value += a.speed * dt;
+  }
+}
+
+export class Camera {
+  private readonly view: Size;
+  private readonly ax: Axis;
+  private readonly ay: Axis;
+  private readonly az: Axis = { value: 1, speed: 0 };
+  /** Board height covered from below by a decision card (Z1), in view px; eased like the zoom. */
+  private readonly ai: Axis = { value: 0, speed: 0 };
+  private insetTarget = 0;
+  private target: Look;
+  private follow: (() => { x: number; y: number }) | null = null;
+  private mode: MotionMode = 'normal';
+  /** Zoom changes towards and away from the overview: an own turn has exactly one of each. */
+  zoomIns = 0;
+  zoomOuts = 0;
+
+  constructor(view: Size) {
+    this.view = view;
+    this.target = { x: view.width / 2, y: view.height / 2, zoom: 1 };
+    this.ax = { value: this.target.x, speed: 0 };
+    this.ay = { value: this.target.y, speed: 0 };
+  }
+
+  setMode(mode: MotionMode): void {
+    this.mode = mode;
+  }
+
+  /** Look at a point at `zoom` (1 = the whole board). */
+  lookAt(x: number, y: number, zoom: number): void {
+    this.follow = null;
+    this.setTarget({ x, y, zoom });
+  }
+
+  /** Keep a moving point (the hopping token) in the frame at `zoom`. */
+  track(point: () => { x: number; y: number }, zoom: number): void {
+    this.follow = point;
+    const p = point();
+    this.setTarget({ x: p.x, y: p.y, zoom });
+  }
+
+  /** Back to the whole board. */
+  overview(): void {
+    this.lookAt(this.view.width / 2, this.view.height / 2, 1);
+  }
+
+  /**
+   * A decision card covers the bottom `px` of the board (Z1, #92): the look is centred in the part still visible
+   * above it, and the board may slide up under the card so a cell near its bottom edge stays in view.
+   */
+  setInset(px: number): void {
+    this.insetTarget = Math.min(Math.max(0, px), this.view.height * MAX_INSET);
+  }
+
+  /** Jump to the target at once (reduced motion, a full state). */
+  snap(): void {
+    if (this.follow !== null) this.retarget();
+    for (const [a, v] of [
+      [this.ax, this.target.x],
+      [this.ay, this.target.y],
+      [this.az, this.target.zoom],
+      [this.ai, this.insetTarget],
+    ] as const) {
+      a.value = v;
+      a.speed = 0;
+    }
+  }
+
+  /** One frame; true while the camera still moves. */
+  step(dtMs: number): boolean {
+    if (this.follow !== null) this.retarget();
+    const cam = TIMING[this.mode].cam;
+    if (cam === 0) {
+      this.snap();
+      return false;
+    }
+    // A critically damped spring trails a steadily moving target by 2/ω, and settles to ~2% in about 5.8/ω.
+    const omega = 2000 / CAMERA_LAG_MS;
+    const zoomOmega = 5800 / cam;
+    spring(this.ax, this.target.x, omega, dtMs);
+    spring(this.ay, this.target.y, omega, dtMs);
+    spring(this.az, this.target.zoom, zoomOmega, dtMs);
+    spring(this.ai, this.insetTarget, zoomOmega, dtMs);
+    return this.moving();
+  }
+
+  /** Still easing towards the target, or following something. */
+  moving(): boolean {
+    const near = (a: Axis, v: number, eps: number): boolean =>
+      Math.abs(a.value - v) < eps && Math.abs(a.speed) < eps * 10;
+    return !(
+      near(this.ax, this.target.x, SETTLED_PX) &&
+      near(this.ay, this.target.y, SETTLED_PX) &&
+      near(this.az, this.target.zoom, SETTLED_ZOOM) &&
+      near(this.ai, this.insetTarget, SETTLED_PX)
+    );
+  }
+
+  get look(): Look {
+    return { x: this.ax.value, y: this.ay.value, zoom: this.az.value };
+  }
+
+  /**
+   * World container transform: centre the look in the visible part, never show past the board's top and side edges.
+   * Without a card the bottom edge holds too; with one, a zoomed look may slide the board's bottom under the card
+   * (Z1). The overview (zoom 1) keeps the whole board in place, top included: the slide grows with the zoom.
+   */
+  transform(): WorldTransform {
+    const { width: w, height: h } = this.view;
+    const z = Math.max(1, this.az.value);
+    const slide = Math.min(Math.max((z - 1) / (ZOOM - 1), 0), 1);
+    const visible = h - Math.max(0, this.ai.value) * slide;
+    const x = Math.max(Math.min(w / 2 - this.ax.value * z, 0), w - w * z);
+    const y = Math.max(Math.min(visible / 2 - this.ay.value * z, 0), visible - h * z);
+    return { x, y, scale: z };
+  }
+
+  private retarget(): void {
+    const p = this.follow?.();
+    if (p !== undefined) this.target = { ...this.target, x: p.x, y: p.y };
+  }
+
+  private setTarget(next: Look): void {
+    if (this.target.zoom === 1 && next.zoom > 1) this.zoomIns++;
+    if (this.target.zoom > 1 && next.zoom === 1) this.zoomOuts++;
+    this.target = next;
+  }
+}

@@ -29,7 +29,13 @@ describe('i18n', () => {
   it('EN uses its own strings and falls back to UK where texts-v1 has no EN yet', () => {
     const t = createTranslator('en');
     expect(t('ui.banner.reconnecting')).toBe('Reconnecting…');
-    expect(t('ui.room.start')).toBe(uk['ui.room.start']);
+    expect(t('ui.room.start')).toBe('Start');
+    // Every key has EN now, so the fallback is shown with a catalogue that lacks one.
+    const partial: Partial<typeof en> = { ...en };
+    delete partial['ui.room.start'];
+    const fallback = createTranslator('en', { uk, en: partial });
+    expect(fallback('ui.room.start')).toBe(uk['ui.room.start']);
+    expect(fallback('ui.banner.reconnecting')).toBe('Reconnecting…');
   });
 
   it('every EN key exists in UK and keeps the same placeholders', () => {

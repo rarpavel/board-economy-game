@@ -1,0 +1,389 @@
+/**
+ * First launch (#94, UX v2 §6.1, mockups M14, M14b): an in-app browser hint (D131), language, month and year of birth,
+ * then the nick. Nothing reaches the server before the age step passes (decision 1): the guest sign-in of #69 is the
+ * first request. The one exception is a session moved from another browser (decision 6): its code, sent instead of
+ * the age answer, is the first request, and only the code is sent. A player with an account signs in from the nick
+ * step (issue 109): the age step has run by then, so the account inherits nothing it should not. Under 13 the player sees «Гра для 13+» and the device keeps only a «retry after» mark.
+ */
+import { inviteFromUrl, reportBlocked } from '../net/invite.ts';
+import { useCallback, useState, type FormEvent } from 'react';
+import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
+import { localeStore } from '../i18n/localeSettings.ts';
+import { signInAfterAgeStep } from '../net/guest.ts';
+import { changeNick, type NickResult } from '../net/profile.ts';
+import { claimSession, normalizeTransferCode } from '../net/sessionTransfer.ts';
+import { deviceStorage } from '../app/storage.ts';
+import type { MessageKey } from '../i18n/i18n.ts';
+import { Button, ContextButton } from '../ui/index.ts';
+import { LinkEmail } from '../account/LinkEmail.tsx';
+import { AccountApi } from '../net/account.ts';
+import { rememberAge } from '../push/ask.ts';
+import { ageAllowed, markBlocked, minorUntil, yearChoices, type BirthMonth } from './age.ts';
+import { externalBrowserUrl, isInAppBrowser } from './webview.ts';
+
+type Step =
+  | { readonly kind: 'webview' }
+  | { readonly kind: 'lang' }
+  | { readonly kind: 'claim' }
+  | { readonly kind: 'age' }
+  | { readonly kind: 'blocked'; readonly until: number }
+  | { readonly kind: 'nick'; readonly nick: string | null }
+  /** issue 109, D165: «Вже маєш акаунт? Увійти» after the age step; the guest it made goes into the account. */
+  | { readonly kind: 'signIn'; readonly nick: string | null };
+
+const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
+
+const NICK_ERROR: Record<Exclude<NickResult, { ok: true }>['error'], MessageKey> = {
+  invalid: 'onb.nick.invalid',
+  denied: 'onb.nick.denied',
+  rate: 'onb.nick.rate',
+  failed: 'ui.hub.noConnection',
+};
+
+/** «Гра для 13+» (M14b): no buttons; the app opens here until the mark passes. */
+export function AgeBlocked({ until }: { readonly until: number }) {
+  const { t, locale } = useI18n();
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' }).format(
+    until,
+  );
+  return (
+    <main className="screen onboarding" data-testid="age-blocked">
+      <p role="alert" className="notice">
+        {t('onb.age.blocked', { date })}
+      </p>
+    </main>
+  );
+}
+
+export function Onboarding({ onDone }: { readonly onDone: () => void }) {
+  const { t, locale } = useI18n();
+  const [step, setStep] = useState<Step>(() =>
+    isInAppBrowser(navigator.userAgent) ? { kind: 'webview' } : { kind: 'lang' },
+  );
+  const [birth, setBirth] = useState<{ month: number | null; year: number | null }>({
+    month: null,
+    year: null,
+  });
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const [custom, setCustom] = useState('');
+  const [nickError, setNickError] = useState<MessageKey | null>(null);
+  const [code, setCode] = useState('');
+  const [claimError, setClaimError] = useState<MessageKey | null>(null);
+  // Each new step moves focus to its heading, so a screen reader announces the new screen (UX v2 §6.1).
+  const focusHeading = useCallback((el: HTMLHeadingElement | null) => el?.focus(), [step.kind]);
+
+  if (step.kind === 'blocked') return <AgeBlocked until={step.until} />;
+
+  const monthName = (m: number): string =>
+    new Intl.DateTimeFormat(locale, { month: 'long' }).format(new Date(2000, m - 1, 1));
+
+  const submitAge = async (e?: FormEvent): Promise<void> => {
+    e?.preventDefault();
+    if (birth.month === null || birth.year === null || busy) return;
+    const answer: BirthMonth = { year: birth.year, month: birth.month };
+    const today = new Date();
+    if (!ageAllowed(answer, today)) {
+      // #99 decision 3, D148: the host of the invite learns only that someone cannot join; no body, nothing kept.
+      const invite = inviteFromUrl(location.pathname, location.search)?.inviteId ?? null;
+      if (invite !== null) reportBlocked(ENDPOINT, invite);
+      setStep({ kind: 'blocked', until: markBlocked(deviceStorage(), Date.now()) });
+      return;
+    }
+    setBusy(true);
+    setFailed(false);
+    try {
+      // Only the month the player turns 18 leaves the device, never the birth month (decision 3).
+      const until = minorUntil(answer, today);
+      const nick = await signInAfterAgeStep(ENDPOINT, TOKENS, { locale, minorUntil: until });
+      // Issue 120 decision 7: the push card never shows by itself for 13–17.
+      rememberAge(deviceStorage(), until);
+      setStep({ kind: 'nick', nick });
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const editNick = async (request: { reroll: true } | { nick: string }): Promise<void> => {
+    const token = await TOKENS.get();
+    if (token === null || busy) return;
+    setBusy(true);
+    setNickError(null);
+    const result = await changeNick(ENDPOINT, token, request, locale);
+    setBusy(false);
+    if (result.ok) {
+      setStep({ kind: 'nick', nick: result.nick });
+      setCustom('');
+    } else setNickError(NICK_ERROR[result.error]);
+  };
+
+  // A guest moved here from another browser (D131) passed the age step there: the claim stands in for this
+  // device's age answer and is its first request (decision 6).
+  const submitClaim = async (e?: FormEvent): Promise<void> => {
+    e?.preventDefault();
+    if (busy || code.trim() === '') return;
+    const normalized = normalizeTransferCode(code);
+    if (normalized === null) {
+      setClaimError('onb.claim.notFound');
+      return;
+    }
+    setBusy(true);
+    setClaimError(null);
+    const result = await claimSession(ENDPOINT, normalized);
+    setBusy(false);
+    if (result.ok) {
+      await TOKENS.set(result.token);
+      onDone();
+      return;
+    }
+    setClaimError(
+      result.error === 'notFound'
+        ? 'onb.claim.notFound'
+        : result.error === 'rate'
+          ? 'onb.claim.rate'
+          : 'ui.hub.noConnection',
+    );
+  };
+
+  return (
+    <main className="screen onboarding" data-testid="onboarding">
+      {step.kind === 'webview' && (
+        <section className="rl-card onb-step" aria-labelledby="onb-webview">
+          <h1 id="onb-webview" tabIndex={-1} ref={focusHeading}>
+            {t('onb.webview.title')}
+          </h1>
+          <p className="meta">{t('onb.webview.why')}</p>
+          <ContextButton
+            onClick={() => {
+              const intent = externalBrowserUrl(navigator.userAgent, location.href);
+              if (intent !== null) {
+                location.href = intent;
+                return;
+              }
+              const write = navigator.clipboard?.writeText(location.href);
+              if (write === undefined) setCopied(false);
+              else
+                void write.then(
+                  () => setCopied(true),
+                  () => setCopied(false),
+                );
+            }}
+          >
+            {t('onb.webview.open')}
+          </ContextButton>
+          {copied !== null && (
+            <p role="status">{copied ? t('onb.webview.copied') : location.href}</p>
+          )}
+          <Button variant="text" onClick={() => setStep({ kind: 'lang' })}>
+            {t('onb.webview.stay')}
+          </Button>
+        </section>
+      )}
+
+      {step.kind === 'lang' && (
+        <section className="rl-card onb-step" aria-labelledby="onb-lang">
+          <h1 id="onb-lang" tabIndex={-1} ref={focusHeading}>
+            {t('onb.lang.title')}
+          </h1>
+          <div className="onb-langs">
+            {(['uk', 'en'] as const).map((l) => (
+              <Button
+                key={l}
+                aria-pressed={locale === l}
+                onClick={() => {
+                  localeStore().set(l);
+                  setStep({ kind: 'age' });
+                }}
+              >
+                {t(`ui.settings.language.${l}`)}
+              </Button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {step.kind === 'claim' && (
+        <form
+          className="rl-card onb-step"
+          aria-labelledby="onb-claim"
+          onSubmit={(e) => void submitClaim(e)}
+        >
+          <h1 id="onb-claim" tabIndex={-1} ref={focusHeading}>
+            {t('onb.claim.title')}
+          </h1>
+          <label>
+            {t('onb.claim.code')}
+            <input
+              data-testid="transfer-input"
+              value={code}
+              maxLength={16}
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              aria-invalid={claimError !== null}
+              aria-describedby={claimError !== null ? 'claim-error' : undefined}
+              onChange={(e) => setCode(e.target.value)}
+            />
+          </label>
+          {claimError !== null && (
+            <p role="alert" className="notice" id="claim-error" data-testid="claim-error">
+              {t(claimError)}
+            </p>
+          )}
+          <ContextButton
+            onClick={() => void submitClaim()}
+            busy={busy}
+            aria-disabled={code.trim() === '' || busy}
+          >
+            {t('onb.claim.submit')}
+          </ContextButton>
+          <Button variant="text" onClick={() => setStep({ kind: 'age' })}>
+            {t('ui.room.back')}
+          </Button>
+        </form>
+      )}
+
+      {step.kind === 'age' && (
+        <form
+          className="rl-card onb-step"
+          aria-labelledby="onb-age"
+          onSubmit={(e) => void submitAge(e)}
+        >
+          <h1 id="onb-age" tabIndex={-1} ref={focusHeading}>
+            {t('onb.age.title')}
+          </h1>
+          <label>
+            {t('onb.age.month')}
+            <select
+              data-testid="birth-month"
+              value={birth.month ?? ''}
+              onChange={(e) =>
+                setBirth((b) => ({
+                  ...b,
+                  month: e.target.value === '' ? null : Number(e.target.value),
+                }))
+              }
+            >
+              <option value="" disabled>
+                {t('onb.age.month')}
+              </option>
+              {MONTHS.map((m) => (
+                <option key={m} value={m}>
+                  {monthName(m)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t('onb.age.year')}
+            <select
+              data-testid="birth-year"
+              value={birth.year ?? ''}
+              onChange={(e) =>
+                setBirth((b) => ({
+                  ...b,
+                  year: e.target.value === '' ? null : Number(e.target.value),
+                }))
+              }
+            >
+              <option value="" disabled>
+                {t('onb.age.year')}
+              </option>
+              {yearChoices(new Date()).map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </label>
+          {failed && (
+            <p role="alert" className="notice">
+              {t('ui.hub.noConnection')}
+            </p>
+          )}
+          <ContextButton
+            onClick={() => void submitAge()}
+            busy={busy}
+            aria-disabled={birth.month === null || birth.year === null || busy}
+          >
+            {t('onb.next')}
+          </ContextButton>
+          <Button variant="text" onClick={() => setStep({ kind: 'claim' })}>
+            {t('onb.claim.open')}
+          </Button>
+        </form>
+      )}
+
+      {step.kind === 'nick' && (
+        <section className="rl-card onb-step" aria-labelledby="onb-nick">
+          <h1 id="onb-nick" tabIndex={-1} ref={focusHeading}>
+            {t('onb.nick.title')}
+          </h1>
+          {step.nick !== null && (
+            <p className="onb-nick" data-testid="nick" aria-live="polite">
+              {step.nick}
+            </p>
+          )}
+          <Button disabled={busy} onClick={() => void editNick({ reroll: true })}>
+            {t('onb.nick.reroll')}
+          </Button>
+          <form
+            className="onb-custom"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (custom.trim() !== '') void editNick({ nick: custom });
+            }}
+          >
+            <label>
+              {t('onb.nick.custom')}
+              <input
+                data-testid="nick-input"
+                value={custom}
+                maxLength={32}
+                autoComplete="off"
+                onChange={(e) => setCustom(e.target.value)}
+              />
+            </label>
+            <Button
+              disabled={busy || custom.trim() === ''}
+              onClick={() => void editNick({ nick: custom })}
+            >
+              {t('onb.nick.save')}
+            </Button>
+          </form>
+          {nickError !== null && (
+            <p role="alert" className="notice" data-testid="nick-error">
+              {t(nickError)}
+            </p>
+          )}
+          <ContextButton onClick={onDone}>{t('onb.next')}</ContextButton>
+          <Button
+            variant="text"
+            data-testid="onb-sign-in"
+            onClick={() => setStep({ kind: 'signIn', nick: step.nick })}
+          >
+            {t('onb.nick.login')}
+          </Button>
+        </section>
+      )}
+
+      {step.kind === 'signIn' && (
+        <section className="rl-card onb-step" aria-labelledby="onb-sign-in">
+          <h1 id="onb-sign-in" tabIndex={-1} ref={focusHeading}>
+            {t('ui.account.signInTitle')}
+          </h1>
+          <LinkEmail
+            api={new AccountApi(ENDPOINT, TOKENS)}
+            mode="signIn"
+            onLinked={onDone}
+            onCancel={() => setStep({ kind: 'nick', nick: step.nick })}
+          />
+        </section>
+      )}
+    </main>
+  );
+}

@@ -1,0 +1,416 @@
+/**
+ * Google, Apple and Discord in the browser (#109 decisions 2 and 7, UX v2 §4.3 «Прив'язка входу»). The web client is
+ * on another site and keeps its session in a bearer token, so Better Auth's OAuth cookies (the state cookie, the new
+ * session) live only on this server's own site. Four steps carry the flow across:
+ * - `POST /api/account/social/start` (bearer) `{ provider, intent: 'link' | 'signIn', popup }` → `{ ticket }`: one use,
+ *   2 minutes. `link` adds the provider to the signed-in player (a guest becomes the account, same id); `signIn`
+ *   reaches the provider's existing account and, from a guest, merges the guest into it (D165). 401 no session, 403
+ *   `deleting`, 404 provider not offered, 409 `inMatch` (a guest in a room is not merged, the same rule as email).
+ * - `POST /api/account/social/go` (a form the client submits as a top-level navigation, `ticket=`): only from a
+ *   trusted origin (the browser sets `Origin`; another site cannot start a flow in the player's browser, so a login
+ *   is never linked to somebody else's guest). Starts Better Auth's flow and sends the browser to the provider with
+ *   the state cookie set on this site.
+ * - `GET /api/account/social/done?h=` is where Better Auth sends the browser back, on success and on error. For
+ *   `signIn` it reads the new session from its cookie, merges the guest, forgets the cookie and hands the token over
+ *   through a one-use code. It ends on `{origin}/auth-return.html#social=<result>[&code=][&popup=1]`.
+ * - `POST /api/account/social/claim` `{ code }` → `{ token }` (one use, 10 minutes; 404 otherwise).
+ * Results: `linked`, `signedIn` (with `code`), `exists` (the login has another account: «Цей вхід уже має акаунт…»,
+ * then `signIn`), `otherAccount` (the same for an account, which is never merged; also an account's `signIn` that
+ * reaches another account: an account re-confirms itself, e.g. before «Видалити акаунт», and never switches here), `noAccount` (sign-up is off),
+ * `inMatch`, `cancelled`, `failed`.
+ */
+import { randomInt } from 'node:crypto';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { z } from 'zod';
+import { AUTH_BASE_PATH, trustedOrigins, type GameAuth } from '../auth/auth.ts';
+import type { LoginProvider } from '../auth/logins.ts';
+import type { Db } from '../db/client.ts';
+import { readBody, send } from '../profile.ts';
+import { CLIENT_IP_HEADER } from '../rate-limit.ts';
+import { isDeleting } from './deleting.ts';
+import { mergeGuestInto } from './merge.ts';
+
+export const SOCIAL_START_PATH = '/api/account/social/start';
+export const SOCIAL_GO_PATH = '/api/account/social/go';
+export const SOCIAL_DONE_PATH = '/api/account/social/done';
+export const SOCIAL_CLAIM_PATH = '/api/account/social/claim';
+/** The client's static page that hands the result to the app (popup) or back into it (same window). */
+export const AUTH_RETURN_PAGE = '/auth-return.html';
+
+/** Ticket, hand-off and claim code all live this long (the provider's own pages included). */
+export const SOCIAL_TTL_MS = 10 * 60_000;
+const TICKET_TTL_MS = 2 * 60_000;
+
+export type SocialResult =
+  | 'linked'
+  | 'signedIn'
+  | 'exists'
+  | 'otherAccount'
+  | 'noAccount'
+  | 'inMatch'
+  | 'cancelled'
+  | 'failed';
+
+export interface SocialDeps {
+  readonly auth: GameAuth;
+  readonly db: Db | null;
+  /** WEB_ORIGIN (null outside production: the local pages, auth.ts `trustedOrigins`). */
+  readonly webOrigin: string | null;
+  /** BETTER_AUTH_URL; null = this server's address from the request, as Better Auth's own handler takes it. */
+  readonly baseURL: string | null;
+  /** Providers with keys (logins.ts). */
+  readonly providers: readonly LoginProvider[];
+  /** The user holds a seat in a room of this process: a guest there is not merged (409 `inMatch`). */
+  readonly holdsSeat: (userId: string) => boolean;
+  readonly now?: () => number;
+}
+
+const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+const SECRET_LENGTH = 32;
+/** 32 of 62 characters (≈190 bits) from the CSPRNG. */
+export function socialSecret(): string {
+  let s = '';
+  for (let i = 0; i < SECRET_LENGTH; i++) s += ALPHABET[randomInt(ALPHABET.length)];
+  return s;
+}
+const Secret = z.string().regex(new RegExp(`^[${ALPHABET}]{${SECRET_LENGTH}}$`));
+
+const TICKET = (id: string): string => `social-ticket:${id}`;
+const HANDOFF = (id: string): string => `social-handoff:${id}`;
+const CLAIM = (id: string): string => `social-claim:${id}`;
+
+const Provider = z.enum(['google', 'apple', 'discord']);
+const StartBody = z.strictObject({
+  provider: Provider,
+  intent: z.enum(['link', 'signIn']),
+  popup: z.boolean(),
+});
+const Ticket = z.object({
+  userId: z.string(),
+  token: z.string(),
+  guest: z.boolean(),
+  provider: Provider,
+  intent: z.enum(['link', 'signIn']),
+  popup: z.boolean(),
+});
+const Handoff = z.object({
+  userId: z.string(),
+  guest: z.boolean(),
+  intent: z.enum(['link', 'signIn']),
+  popup: z.boolean(),
+  origin: z.string(),
+});
+const Claim = z.object({ token: z.string() });
+
+function bearer(req: IncomingMessage): Headers {
+  const headers = new Headers();
+  if (req.headers.authorization !== undefined)
+    headers.set('authorization', req.headers.authorization);
+  return headers;
+}
+
+/** The trusted browser origin of the request (`Origin`), or null. `*` in a pattern stands for a port. */
+export function trustedOriginOf(
+  origin: string | undefined,
+  webOrigin: string | null,
+): string | null {
+  if (origin === undefined || origin === 'null') return null;
+  for (const pattern of trustedOrigins(webOrigin)) {
+    if (pattern === origin) return origin;
+    if (pattern.endsWith(':*') && /^:\d{1,5}$/.test(origin.slice(pattern.length - 2))) {
+      if (origin.startsWith(pattern.slice(0, -1))) return origin;
+    }
+  }
+  return null;
+}
+
+/** This server's public address, the way Better Auth's node handler builds it (better-call `toNodeHandler`). */
+function baseOf(req: IncomingMessage, baseURL: string | null): string {
+  if (baseURL !== null) return new URL(baseURL).origin;
+  const proto =
+    String(req.headers['x-forwarded-proto'] ?? 'http')
+      .split(',')[0]
+      ?.trim() ?? 'http';
+  return `${proto}://${req.headers.host ?? 'localhost'}`;
+}
+
+function redirect(res: ServerResponse, location: string, cookies: readonly string[] = []): void {
+  res.writeHead(303, {
+    location,
+    'cache-control': 'no-store',
+    'referrer-policy': 'no-referrer',
+    ...(cookies.length === 0 ? {} : { 'set-cookie': [...cookies] }),
+  });
+  res.end();
+}
+
+/** `{origin}/auth-return.html#social=…`: a fragment, so the code reaches no server log and no Referer. */
+export function returnURL(
+  origin: string,
+  result: SocialResult,
+  popup: boolean,
+  code: string | null = null,
+): string {
+  const p = new URLSearchParams({ social: result });
+  if (code !== null) p.set('code', code);
+  if (popup) p.set('popup', '1');
+  return `${origin}${AUTH_RETURN_PAGE}#${p.toString()}`;
+}
+
+/** Better Auth's `?error=` of the callback, as the client's result. */
+export function resultOfError(
+  error: string,
+  intent: 'link' | 'signIn',
+  guest: boolean,
+): SocialResult {
+  if (error === 'access_denied' || error === 'user_cancelled_authorize') return 'cancelled';
+  if (intent === 'link' && error === 'account_already_linked_to_different_user') {
+    return guest ? 'exists' : 'otherAccount';
+  }
+  if (intent === 'signIn' && (error === 'signup_disabled' || error === 'account_not_linked')) {
+    return 'noAccount';
+  }
+  return 'failed';
+}
+
+async function put(
+  auth: GameAuth,
+  identifier: string,
+  value: unknown,
+  ttlMs: number,
+  now: number,
+): Promise<void> {
+  const ctx = await auth.$context;
+  await ctx.internalAdapter.createVerificationValue({
+    identifier,
+    value: JSON.stringify(value),
+    expiresAt: new Date(now + ttlMs),
+  });
+}
+
+async function take<T>(
+  auth: GameAuth,
+  identifier: string,
+  schema: z.ZodType<T>,
+  now: number,
+): Promise<T | null> {
+  const ctx = await auth.$context;
+  const v = await ctx.internalAdapter.consumeVerificationValue(identifier);
+  if (v === null || v.expiresAt.getTime() <= now) return null;
+  try {
+    const parsed = schema.safeParse(JSON.parse(v.value));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function handleSocialStart(
+  deps: SocialDeps,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  try {
+    if (req.method !== 'POST') return send(res, 405);
+    const session = await deps.auth.api.getSession({ headers: bearer(req) });
+    if (session === null) return send(res, 401);
+    if (isDeleting(session.user)) return send(res, 403, { error: 'deleting' });
+    const raw = await readBody(req, 256);
+    let body: z.infer<typeof StartBody> | null = null;
+    try {
+      const parsed = raw === null ? null : StartBody.safeParse(JSON.parse(raw));
+      body = parsed?.success === true ? parsed.data : null;
+    } catch {
+      body = null;
+    }
+    if (body === null) return send(res, 400, { error: 'invalid' });
+    if (!deps.providers.includes(body.provider)) return send(res, 404);
+    const guest = session.user.isAnonymous === true;
+    if (body.intent === 'signIn' && guest && deps.holdsSeat(session.user.id)) {
+      return send(res, 409, { error: 'inMatch' });
+    }
+    const ticket = socialSecret();
+    await put(
+      deps.auth,
+      TICKET(ticket),
+      {
+        userId: session.user.id,
+        token: session.session.token,
+        guest,
+        provider: body.provider,
+        intent: body.intent,
+        popup: body.popup,
+      },
+      TICKET_TTL_MS,
+      (deps.now ?? Date.now)(),
+    );
+    return send(res, 200, { ticket });
+  } catch (e) {
+    console.error('social start failed', (e as Error).message);
+    if (!res.headersSent) send(res, 500);
+    else res.end();
+  }
+}
+
+export async function handleSocialGo(
+  deps: SocialDeps,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  try {
+    if (req.method !== 'POST') return send(res, 405);
+    const origin = trustedOriginOf(req.headers.origin, deps.webOrigin);
+    // Only the game's own page starts a flow: a form on another site would link a login to the sender's guest.
+    if (origin === null) return send(res, 403);
+    const now = (deps.now ?? Date.now)();
+    const raw = (await readBody(req, 256)) ?? '';
+    const id = Secret.safeParse(new URLSearchParams(raw).get('ticket') ?? '');
+    const t = id.success ? await take(deps.auth, TICKET(id.data), Ticket, now) : null;
+    if (t === null) return redirect(res, returnURL(origin, 'failed', false));
+    const ctx = await deps.auth.$context;
+    const live = await ctx.internalAdapter.findSession(t.token);
+    if (
+      live === null ||
+      live.session.userId !== t.userId ||
+      live.session.expiresAt.getTime() <= now
+    ) {
+      return redirect(res, returnURL(origin, 'failed', t.popup));
+    }
+    const base = baseOf(req, deps.baseURL);
+    const handoff = socialSecret();
+    await put(
+      deps.auth,
+      HANDOFF(handoff),
+      { userId: t.userId, guest: t.guest, intent: t.intent, popup: t.popup, origin },
+      SOCIAL_TTL_MS,
+      now,
+    );
+    const back = `${base}${SOCIAL_DONE_PATH}?h=${handoff}`;
+    const headers = new Headers({ 'content-type': 'application/json', origin });
+    const ip = req.headers[CLIENT_IP_HEADER];
+    if (typeof ip === 'string') headers.set(CLIENT_IP_HEADER, ip);
+    // `link` runs on the player's session; `signIn` on none, so Better Auth signs in to the provider's account and
+    // `done` merges the guest (the anonymous plugin cannot: the callback carries no guest session).
+    if (t.intent === 'link') headers.set('authorization', `Bearer ${t.token}`);
+    const r = await deps.auth.handler(
+      new Request(
+        `${base}${AUTH_BASE_PATH}/${t.intent === 'link' ? 'link-social' : 'sign-in/social'}`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            provider: t.provider,
+            callbackURL: back,
+            errorCallbackURL: back,
+            disableRedirect: true,
+          }),
+        },
+      ),
+    );
+    const out = (await r.json().catch(() => null)) as { url?: unknown } | null;
+    if (!r.ok || typeof out?.url !== 'string' || !out.url.startsWith('https://')) {
+      console.error('social go refused', r.status);
+      return redirect(res, returnURL(origin, 'failed', t.popup));
+    }
+    return redirect(res, out.url, r.headers.getSetCookie());
+  } catch (e) {
+    console.error('social go failed', (e as Error).message);
+    if (!res.headersSent) send(res, 500);
+    else res.end();
+  }
+}
+
+/** Expires the cookie of the session Better Auth set on this site: the client keeps the token, not the cookie. */
+async function forgetCookie(auth: GameAuth): Promise<string> {
+  const ctx = await auth.$context;
+  const c = ctx.authCookies.sessionToken;
+  const a = c.attributes;
+  return [
+    `${c.name}=`,
+    'Max-Age=0',
+    `Path=${a.path ?? '/'}`,
+    ...(a.secure === true ? ['Secure'] : []),
+    ...(a.httpOnly === true ? ['HttpOnly'] : []),
+    ...(typeof a.sameSite === 'string' ? [`SameSite=${a.sameSite}`] : []),
+  ].join('; ');
+}
+
+export async function handleSocialDone(
+  deps: SocialDeps,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  try {
+    if (req.method !== 'GET') return send(res, 405);
+    const now = (deps.now ?? Date.now)();
+    const url = new URL(req.url ?? '/', 'http://x');
+    const id = Secret.safeParse(url.searchParams.get('h') ?? '');
+    const h = id.success ? await take(deps.auth, HANDOFF(id.data), Handoff, now) : null;
+    // Without the hand-off there is no trusted origin to go back to.
+    if (h === null) return send(res, 404);
+    const error = url.searchParams.get('error');
+    const back = (result: SocialResult, cookies: string[] = [], code: string | null = null): void =>
+      redirect(res, returnURL(h.origin, result, h.popup, code), cookies);
+    if (error !== null) return back(resultOfError(error, h.intent, h.guest));
+    if (h.intent === 'link') return back('linked');
+
+    const cookies = [await forgetCookie(deps.auth)];
+    const cookie = req.headers.cookie;
+    const session =
+      cookie === undefined
+        ? null
+        : await deps.auth.api.getSession({ headers: new Headers({ cookie }) });
+    if (session === null) return back('failed', cookies);
+    const ctx = await deps.auth.$context;
+    if (!h.guest && session.user.id !== h.userId) {
+      // An account signs in only as itself (a fresh session for «Видалити акаунт»): another account's login would
+      // hand this device that account (and its deletion). Switching accounts goes through «Вийти».
+      await ctx.internalAdapter.deleteSession(session.session.token);
+      return back('otherAccount', cookies);
+    }
+    if (h.guest && session.user.id !== h.userId && deps.db !== null) {
+      if (deps.holdsSeat(h.userId)) {
+        await ctx.internalAdapter.deleteSession(session.session.token);
+        return back('inMatch', cookies);
+      }
+      // D165: the account absorbs the guest. An account waiting for its deletion takes no guest: the sign-in still
+      // goes through and the client offers «Скасувати видалення» (the same as the email code).
+      const merged = await mergeGuestInto(deps.db, h.userId, session.user.id);
+      if (merged !== 'merged' && merged !== 'deleting' && merged !== 'missing') {
+        console.warn('guest merge refused', merged);
+      }
+    }
+    const code = socialSecret();
+    await put(deps.auth, CLAIM(code), { token: session.session.token }, SOCIAL_TTL_MS, now);
+    return back('signedIn', cookies, code);
+  } catch (e) {
+    console.error('social done failed', (e as Error).message);
+    if (!res.headersSent) send(res, 500);
+    else res.end();
+  }
+}
+
+export async function handleSocialClaim(
+  deps: SocialDeps,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  try {
+    if (req.method !== 'POST') return send(res, 405);
+    const raw = await readBody(req, 256);
+    let code: string | null = null;
+    try {
+      const parsed = z.strictObject({ code: Secret }).safeParse(JSON.parse(raw ?? ''));
+      code = parsed.success ? parsed.data.code : null;
+    } catch {
+      code = null;
+    }
+    if (code === null) return send(res, 400);
+    const c = await take(deps.auth, CLAIM(code), Claim, (deps.now ?? Date.now)());
+    return c === null ? send(res, 404) : send(res, 200, { token: c.token });
+  } catch (e) {
+    console.error('social claim failed', (e as Error).message);
+    if (!res.headersSent) send(res, 500);
+    else res.end();
+  }
+}

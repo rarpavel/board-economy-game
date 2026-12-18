@@ -9,12 +9,15 @@
  */
 import {
   createEasyBot,
+  createSubstituteBot,
   createIntermediateBot,
   createMediumBot,
   isLegal,
   legalOptions,
   pendingDecisions,
   type Bot,
+  type BotInput,
+  type SubstituteMove,
   type BotLevel,
   type ClientIntent,
   type Rng,
@@ -62,6 +65,15 @@ export interface BotMove {
   readonly intent: ClientIntent;
 }
 
+/** A bot's intent, or (substitute only, #67) the room's own default for the seat's debt (`SYS_TIMEOUT{debt}`). */
+export type RoomBotMove = BotMove | { readonly seat: SeatId; readonly debtDefault: true };
+
+/** #67: who plays a human seat now. `null` = the player; otherwise the substitute, restricted or full. */
+export type SubstituteOf = (seat: SeatId) => { readonly restricted: boolean } | null;
+
+const SUBSTITUTE = createSubstituteBot({ restricted: false });
+const RESTRICTED = createSubstituteBot({ restricted: true });
+
 interface Waiting {
   readonly key: string;
   readonly seat: SeatId;
@@ -69,19 +81,37 @@ interface Waiting {
 }
 
 export class RoomBots {
-  private readonly table: Table;
-  private readonly bots: ReadonlyMap<SeatId, Bot>;
+  private table: Table;
+  private readonly bots: Map<SeatId, Bot>;
   private readonly delayMs: number;
   /** When each waiting bot decision becomes due, by decision key. */
   private readyAt = new Map<string, number>();
   /** Per bot seat: the same decision of one turn answered this many times in a row. */
   private readonly repeats = new Map<SeatId, { key: string; count: number }>();
+  private readonly substituteOf: SubstituteOf;
 
-  constructor(bots: ReadonlyMap<SeatId, Bot>, humans: readonly SeatId[], delayMs: number) {
-    this.bots = bots;
+  /** `substituteOf`: human seats a substitute plays now (#67), through the same delay and pipeline as bots. */
+  constructor(
+    bots: ReadonlyMap<SeatId, Bot>,
+    humans: readonly SeatId[],
+    delayMs: number,
+    substituteOf: SubstituteOf = () => null,
+  ) {
+    this.bots = new Map(bots);
     this.delayMs = delayMs;
+    this.substituteOf = substituteOf;
     // No accounts yet, so nobody is known as a newcomer (К6 needs the match history).
     this.table = { humans, newcomers: [] };
+  }
+
+  /**
+   * #99 «Покликати друга»: the bot of `seat` stops playing; the seat is a human's from now on (the substitute rules of
+   * #67 apply to it). A decision the bot was waiting to answer is forgotten at the next `sync`.
+   */
+  release(seat: SeatId): void {
+    if (!this.bots.delete(seat)) return;
+    this.repeats.delete(seat);
+    this.table = { ...this.table, humans: [...this.table.humans, seat] };
   }
 
   /**
@@ -91,7 +121,7 @@ export class RoomBots {
   private waiting(state: MatchState): Waiting[] {
     const turn = state.turn?.turnId ?? -1;
     return pendingDecisions(state)
-      .filter((p) => this.bots.has(p.seat))
+      .filter((p) => this.bots.has(p.seat) || this.substituteOf(p.seat) !== null)
       .map((p) => ({
         key: `${turn}:${p.seat}:${JSON.stringify(p.decision)}`,
         seat: p.seat,
@@ -122,11 +152,57 @@ export class RoomBots {
    * order, so no seat always bids first. The answered decision is forgotten, so its next one waits again.
    */
   due(state: MatchState, now: number, rng: Rng): BotMove | null {
+    const m = this.next(state, now, rng);
+    return m === null || 'debtDefault' in m ? null : m;
+  }
+
+  /** Like `due`, with the substitute's request for the room's debt default (#67). */
+  next(state: MatchState, now: number, rng: Rng): RoomBotMove | null {
     const ready = this.waiting(state).filter((w) => (this.readyAt.get(w.key) ?? now + 1) <= now);
-    if (ready.length === 0) return null;
-    const w = ready[ready.length === 1 ? 0 : rng.int(ready.length)];
-    if (w === undefined) return null;
-    this.readyAt.delete(w.key);
+    while (ready.length > 0) {
+      const i = ready.length === 1 ? 0 : rng.int(ready.length);
+      const w = ready[i];
+      if (w === undefined) return null;
+      ready.splice(i, 1);
+      this.readyAt.delete(w.key);
+      const sub = this.bots.has(w.seat) ? null : this.substituteOf(w.seat);
+      if (sub === null) return this.botMove(state, w, rng);
+      // #67: the substitute may leave a decision alone (a trade reply runs out by TTL; a restricted debtor's timer
+      // stands); it is asked again after its delay, when the mode may have changed.
+      const legal = legalOptions(state, w.seat, w.decision);
+      if (legal.length === 0) continue;
+      let m: SubstituteMove;
+      try {
+        m = (sub.restricted ? RESTRICTED : SUBSTITUTE).plan(this.input(state, w, legal, rng));
+      } catch (e) {
+        console.error(`substitute of seat ${w.seat} failed`, e);
+        m = { kind: 'act', intent: legal[0] as ClientIntent };
+      }
+      if (m.kind === 'act') {
+        if (isLegal(state, w.seat, m.intent)) return { seat: w.seat, intent: m.intent };
+        console.error(`substitute of seat ${w.seat}: illegal ${JSON.stringify(m.intent)}`);
+        return { seat: w.seat, intent: legal[0] as ClientIntent };
+      }
+      if (m.kind === 'timeout') return { seat: w.seat, debtDefault: true };
+      this.readyAt.set(w.key, now + this.delayMs);
+    }
+    return null;
+  }
+
+  private input(state: MatchState, w: Waiting, legal: readonly ClientIntent[], rng: Rng): BotInput {
+    return {
+      view: project(state, { kind: 'seat', seat: w.seat }),
+      config: state.config,
+      seat: w.seat,
+      decision: w.decision,
+      legal,
+      isLegal: (x) => isLegal(state, w.seat, x),
+      table: this.table,
+      rng,
+    };
+  }
+
+  private botMove(state: MatchState, w: Waiting, rng: Rng): BotMove | null {
     const bot = this.bots.get(w.seat);
     const legal = legalOptions(state, w.seat, w.decision);
     const safe = legal[0];
@@ -136,16 +212,7 @@ export class RoomBots {
     this.repeats.set(w.seat, { key: w.key, count });
     let intent: ClientIntent;
     try {
-      intent = bot.decide({
-        view: project(state, { kind: 'seat', seat: w.seat }),
-        config: state.config,
-        seat: w.seat,
-        decision: w.decision,
-        legal,
-        isLegal: (x) => isLegal(state, w.seat, x),
-        table: this.table,
-        rng,
-      });
+      intent = bot.decide(this.input(state, w, legal, rng));
     } catch (e) {
       console.error(`bot of seat ${w.seat} failed`, e);
       return { seat: w.seat, intent: safe };

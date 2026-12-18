@@ -1,5 +1,6 @@
 /**
- * Connection to the match room (ADR 0006): create, join by code, rejoin with the stored seat token. Every server
+ * Connection to the match room (ADR 0006): create, join by code, rejoin with the stored seat token. Every join
+ * carries the guest's session token (#69) as the Colyseus auth token; the room binds the seat to that user. Every server
  * message passes the protocol schema before the UI sees it (AGENTS.md: Zod for every room message).
  */
 import { Client, type Room } from '@colyseus/sdk';
@@ -10,12 +11,30 @@ import {
   HOST_MESSAGE,
   HostCommand,
   KICKED_CLOSE_CODE,
+  MOVED_CLOSE_CODE,
+  PAYING_RELEASED_CLOSE_CODE,
+  SERVER_MOVING_CLOSE_CODE,
   PROTOCOL_VERSION,
+  REMATCH_MESSAGE,
+  RematchCommand,
   REPLACED_CLOSE_CODE,
   ROOM_EXPIRED_CLOSE_CODE,
   RoomCode,
+  SEAT_MESSAGE,
+  SeatCommand,
   ServerMessage,
+  REACT_MESSAGE,
+  ReactCommand,
+  type ReactionId,
 } from '@rollisle/protocol';
+import { hintsOn } from '../settings/hints.ts';
+
+/** A Colyseus client that sends the guest session token with matchmaking and the socket (#69). */
+function roomClient(endpoint: string, sessionToken: string | null): Client {
+  const client = new Client(endpoint);
+  if (sessionToken !== null) client.auth.token = sessionToken;
+  return client;
+}
 
 /** Colyseus room name (server `MATCH_ROOM`). */
 export const MATCH_ROOM = 'match';
@@ -25,10 +44,21 @@ const MESSAGE_TYPES: Record<ServerMessage['type'], true> = {
   joined: true,
   lobby: true,
   welcome: true,
+  build: true,
+  hint: true,
   state: true,
+  presence: true,
   events: true,
   timers: true,
   notice: true,
+  rematch: true,
+  rematchRoom: true,
+  playOnOffer: true,
+  reaction: true,
+  players: true,
+  paying: true,
+  roomSkin: true,
+  league: true,
   accepted: true,
   rejected: true,
 };
@@ -42,6 +72,12 @@ export type RoomEnd =
   | 'roomFull'
   | 'roomGone'
   | 'versionMismatch'
+  /** #70: too many attempts from this address for now (HTTP 429). */
+  | 'rateLimited'
+  /** issue 99 «Покликати друга»: the `/c/` link is used, expired, or its seat or match moved on. */
+  | 'inviteGone'
+  /** Issue 237 (D208): the match started without this member, who was still paying after 2 min. */
+  | 'payingReleased'
   | 'network';
 
 export function serverEndpoint(env: string | undefined, location: Location): string {
@@ -56,7 +92,11 @@ export function joinFailure(e: unknown): RoomEnd {
   switch (code) {
     case 426:
       return 'versionMismatch';
+    case 429:
+      return 'rateLimited';
     case 403:
+      if (String((e as { message?: unknown }).message).includes('invite unavailable'))
+        return 'inviteGone';
       // «room is full» and «unknown seat token» are both 403; a rejoin with a bad token reads as a gone room.
       return String((e as { message?: unknown }).message).includes('full')
         ? 'roomFull'
@@ -81,6 +121,13 @@ export function leaveReason(code: number): RoomEnd {
       return 'expired';
     case REPLACED_CLOSE_CODE:
       return 'replaced';
+    case PAYING_RELEASED_CLOSE_CODE:
+      return 'payingReleased';
+    // The match moved to another server (#63) or the server is restarting (#64): the match is saved, the seat is
+    // kept and the client rejoins with backoff.
+    case MOVED_CLOSE_CODE:
+    case SERVER_MOVING_CLOSE_CODE:
+      return 'network';
     default:
       return 'network';
   }
@@ -89,7 +136,8 @@ export function leaveReason(code: number): RoomEnd {
 /** Seat of this tab, kept for a reload (ADR 0006 §2). Per tab, so two tabs are two players. */
 export interface StoredSeat {
   readonly matchId: string;
-  readonly seatToken: string;
+  /** Null after a rematch (#93): the new room knows this player by session (#69), and no `joined` comes. */
+  readonly seatToken: string | null;
 }
 
 const SEAT_KEY = 'rollisle.seat';
@@ -98,13 +146,38 @@ export function loadSeat(storage: Storage): StoredSeat | null {
   try {
     const raw: unknown = JSON.parse(storage.getItem(SEAT_KEY) ?? 'null');
     const r = raw as Partial<StoredSeat> | null;
-    if (typeof r?.matchId === 'string' && typeof r.seatToken === 'string') {
+    if (
+      typeof r?.matchId === 'string' &&
+      (typeof r.seatToken === 'string' || r.seatToken === null)
+    ) {
       return { matchId: r.matchId, seatToken: r.seatToken };
     }
   } catch {
     // Corrupt value: treat as none.
   }
   return null;
+}
+
+const FIRST_GAME_KEY = 'rl.firstGameMatch';
+
+/**
+ * The room sends no first game flag (#95): the tab keeps which match was created with the preset, so the role card,
+ * the goal card, the debt tip and the first game results survive a reload.
+ */
+export function markFirstGame(storage: Pick<Storage, 'setItem'>, matchId: string): void {
+  try {
+    storage.setItem(FIRST_GAME_KEY, matchId);
+  } catch {
+    // Storage blocked: the first game cards stay until a reload.
+  }
+}
+
+export function isFirstGame(storage: Pick<Storage, 'getItem'>, matchId: string): boolean {
+  try {
+    return storage.getItem(FIRST_GAME_KEY) === matchId;
+  } catch {
+    return false;
+  }
 }
 
 export function saveSeat(storage: Storage, seat: StoredSeat | null): void {
@@ -142,12 +215,33 @@ export class RoomConnection {
     limitMin: number | null,
     storage: Storage,
     handlers: RoomHandlers,
+    sessionToken: string | null = null,
   ): Promise<RoomConnection> {
-    const room = await new Client(endpoint).create(MATCH_ROOM, {
+    const room = await roomClient(endpoint, sessionToken).create(MATCH_ROOM, {
       protocolVersion: PROTOCOL_VERSION,
       seats,
       ...(limitMin === null ? {} : { limitMin }),
+      hints: hintsOn(),
     });
+    return RoomConnection.attach(room, storage, handlers);
+  }
+
+  /**
+   * «Перша гра» (#95 decision 1): the room fixes 4 seats, 20 min, no timers, mandatory hints and the Builder; `seats`
+   * is required by the schema and ignored. A 400 means this account already had its first game.
+   */
+  static async createFirstGame(
+    endpoint: string,
+    storage: Storage,
+    handlers: RoomHandlers,
+    sessionToken: string | null = null,
+  ): Promise<RoomConnection> {
+    const room = await roomClient(endpoint, sessionToken).create(MATCH_ROOM, {
+      protocolVersion: PROTOCOL_VERSION,
+      seats: 4,
+      preset: 'firstGame',
+    });
+    markFirstGame(storage, room.roomId);
     return RoomConnection.attach(room, storage, handlers);
   }
 
@@ -156,10 +250,12 @@ export class RoomConnection {
     code: string,
     storage: Storage,
     handlers: RoomHandlers,
+    sessionToken: string | null = null,
   ): Promise<RoomConnection> {
-    const room = await new Client(endpoint).join(MATCH_ROOM, {
+    const room = await roomClient(endpoint, sessionToken).join(MATCH_ROOM, {
       protocolVersion: PROTOCOL_VERSION,
       code,
+      hints: hintsOn(),
     });
     return RoomConnection.attach(room, storage, handlers);
   }
@@ -169,12 +265,56 @@ export class RoomConnection {
     seat: StoredSeat,
     storage: Storage,
     handlers: RoomHandlers,
+    sessionToken: string | null = null,
   ): Promise<RoomConnection> {
-    const room = await new Client(endpoint).joinById(seat.matchId, {
+    const room = await roomClient(endpoint, sessionToken).joinById(seat.matchId, {
       protocolVersion: PROTOCOL_VERSION,
       matchId: seat.matchId,
-      seatToken: seat.seatToken,
+      ...(seat.seatToken === null ? {} : { seatToken: seat.seatToken }),
+      hints: hintsOn(),
     });
+    return RoomConnection.attach(room, storage, handlers);
+  }
+
+  /**
+   * «Покликати друга» (issue 99 decision 4): joins a running match with a `call_friend` invite; the room gives this
+   * session the bot's seat and sends `joined` with the seat token, kept for a reload like any first join.
+   */
+  static async joinCalled(
+    endpoint: string,
+    matchId: string,
+    invite: string,
+    storage: Storage,
+    handlers: RoomHandlers,
+    sessionToken: string | null = null,
+  ): Promise<RoomConnection> {
+    const room = await roomClient(endpoint, sessionToken).joinById(matchId, {
+      protocolVersion: PROTOCOL_VERSION,
+      matchId,
+      invite,
+      hints: hintsOn(),
+    });
+    return RoomConnection.attach(room, storage, handlers);
+  }
+
+  /**
+   * Follows a rematch (#93 decision 4): the new room already holds a seat for this player's session (#69), so the
+   * join names only the room.
+   */
+  static async joinRematch(
+    endpoint: string,
+    roomId: string,
+    storage: Storage,
+    handlers: RoomHandlers,
+    sessionToken: string | null = null,
+  ): Promise<RoomConnection> {
+    const room = await roomClient(endpoint, sessionToken).joinById(roomId, {
+      protocolVersion: PROTOCOL_VERSION,
+      matchId: roomId,
+      hints: hintsOn(),
+    });
+    // A join by session gets no `joined`: keep the room for a reload or a rejoin by the same session.
+    saveSeat(storage, { matchId: roomId, seatToken: null });
     return RoomConnection.attach(room, storage, handlers);
   }
 
@@ -182,6 +322,8 @@ export class RoomConnection {
     const conn = new RoomConnection(room, storage);
     for (const type of Object.keys(MESSAGE_TYPES)) {
       room.onMessage(type, (raw: unknown) => {
+        // After `leave()` (a rematch moves on) late messages of this room must not reach the next one's view.
+        if (conn.leaving) return;
         const parsed = ServerMessage.safeParse(raw);
         if (!parsed.success) {
           console.warn(`dropped a malformed ${type} message`, parsed.error.issues);
@@ -222,6 +364,21 @@ export class RoomConnection {
 
   sendHost(cmd: HostCommand): void {
     this.room.send(HOST_MESSAGE, HostCommand.parse(cmd));
+  }
+
+  /** A word about one's own seat (#67 «Я тут», #68 tab state and «Продовжити»). */
+  sendSeat(cmd: SeatCommand): void {
+    this.room.send(SEAT_MESSAGE, SeatCommand.parse(cmd));
+  }
+
+  /** «Реванш» on the results screen (#93 decision 4). */
+  /** issue 101: a quick phrase or emoji; the room drops one sent within 2 s of the last, with no answer. */
+  sendReact(id: ReactionId): void {
+    this.room.send(REACT_MESSAGE, ReactCommand.parse({ type: 'react', id }));
+  }
+
+  sendRematch(): void {
+    this.room.send(REMATCH_MESSAGE, RematchCommand.parse({ type: 'rematch' }));
   }
 
   /** Leaves on purpose: the seat is given up (D86: a member who leaves before the start frees the slot). */

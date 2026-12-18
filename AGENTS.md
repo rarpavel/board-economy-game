@@ -9,7 +9,7 @@ Node 22 (.nvmrc), pnpm 10 (packageManager; `corepack enable`).
 - `pnpm typecheck` – tsc per package (strict, noUncheckedIndexedAccess)
 - `pnpm test` – Vitest in every package (`pnpm --filter @rollisle/engine test` for one) + lint-rule fixtures in test/lint
 - `pnpm format` / `pnpm format:check` – Prettier
-CI (.github/workflows/ci.yml) runs format:check, lint, typecheck, test on every PR.
+CI (.github/workflows/ci.yml) runs format:check, lint, typecheck, test on every PR that changes code, plus the DB/kill -9, golden and playtest-image jobs when their files change. Playwright e2e and the two-tab restart run nightly on main: for client or room changes run `pnpm --filter @rollisle/client e2e` locally, or the full CI on the branch (`gh api -X POST repos/{owner}/{repo}/actions/workflows/ci.yml/dispatches -f ref=<branch>`).
 
 ## Layout (planned, MVP plan)
 - packages/engine – pure rules: (state, action) → state. Shared by server, client and bots.
@@ -43,6 +43,7 @@ Dependency direction: engine ← protocol ← {bots, server, client}; skins ← 
 - docs/spec.md and docs/stages/ are historical copies (v1, 15.12.2026) kept for context. They are superseded by docs/product/spec.md v9; never implement from them.
 - Spec v9 is normative (D188): rules change only through a change list with an estimate in weeks, approved by the human. Sections 1–16 are current; 19–24 are the decision log.
 - "Object" in the spec = group cell; "property" = object or infrastructure. Purchase, auction, mortgage, trade apply to any property (spec header, D128).
+- Bump ENGINE_VERSION (packages/engine/src/version.ts) in any PR that changes rule behaviour; matches store it for dispute replays (#62).
 - Rules details live in companions, not in spec text: edge-cases.md, event-deck.md, engine-draft.md (✎ v9 marks).
 - Motion timings: prototype v3.1 is the reference; engine-side requirements in docs/product/motion-engine-requirements.md.
 - Copy in UI comes from docs/product/texts-v1.md (UK + EN); do not invent player-facing text.

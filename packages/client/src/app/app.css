@@ -26,28 +26,44 @@ section {
   flex-direction: column;
   gap: var(--space-2);
 }
+/* Buttons follow the design system (issue 92 part b): secondary = card with a strong border, primary = context
+   button with its physical shadow, disabled = grey, never a faded primary (contrast ≥ 4.5). */
 button {
   white-space: nowrap;
   min-height: 44px;
   min-width: 44px;
   padding: 0 var(--space-4);
-  font: var(--text-body-strong);
+  font: 700 16px/1.2 var(--font-ui);
   color: var(--ink);
-  background: var(--surface-2);
-  border: 1px solid var(--line-strong);
+  background: var(--card);
+  border: 1.5px solid var(--line-strong);
   border-radius: var(--radius-md);
+  cursor: pointer;
+}
+button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--focus-inner);
 }
 button.primary {
   color: var(--ink-inverse);
   background: var(--primary);
-  border-color: var(--primary);
+  border: 0;
+  padding: 0 var(--space-6);
+  font: 800 18px/1.2 var(--font-ui);
+  box-shadow: var(--shadow-button);
 }
 button.primary:active {
   background: var(--primary-pressed);
+  box-shadow: none;
 }
 button:disabled,
 button[aria-disabled='true'] {
   color: var(--ink-muted);
+  background: var(--surface-2);
+  border-color: var(--line);
+  box-shadow: none;
+  cursor: default;
 }
 input {
   min-height: 44px;
@@ -104,9 +120,13 @@ form,
 }
 .banner {
   margin: 0;
+  min-height: 40px;
   padding: var(--space-2) var(--space-4);
   text-align: center;
-  background: var(--surface-1);
+  border-radius: var(--radius-md);
+  background: var(--honey-soft);
+  color: var(--ink);
+  font: 700 14px/18px var(--font-ui);
 }
 dialog {
   background: var(--card);
@@ -118,35 +138,92 @@ dialog {
 dialog::backdrop {
   background: var(--scrim);
 }
+/* C23: the board's place while it loads (600×390 board). */
+.loading-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  aspect-ratio: 600 / 390;
+  background: var(--surface-2);
+  border-radius: var(--radius-lg);
+  color: var(--ink-muted);
+}
+.loading-board .wordmark {
+  font: 700 28px/1 var(--font-display);
+  color: var(--ink);
+}
+.loading-bar {
+  width: 50%;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--honey-ink) 0 40%, var(--line) 40% 100%);
+  background-size: 250% 100%;
+  animation: loading-slide 1.2s ease-in-out infinite;
+}
+@keyframes loading-slide {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
 .board-slot canvas {
   max-width: 100%;
-  height: auto;
+  /* PixiJS writes the canvas's CSS height inline (autoDensity); narrowed by max-width it would squash the board. */
+  height: auto !important;
 }
 .players {
+  /* Design system PlayerBar, portrait: one row of 44 pt avatars, 5 fit in 328 px. */
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  justify-content: space-between;
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .players li {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-  background: var(--surface-1);
-  border-radius: var(--radius-pill);
+  gap: 2px;
+  width: 64px;
+  padding: var(--space-1) 0;
+  border-radius: var(--radius-md);
 }
 .players li[aria-current] {
-  box-shadow: 0 0 0 2px var(--honey);
+  background: var(--honey-soft);
+}
+/* #67: a dropped player is dimmed; the substitute's seat gets a dashed ring (the badge of mockup M13, grey). */
+.players li[data-connected='false'] {
+  opacity: 0.55;
+}
+.players li[data-control='substitute'] {
+  outline: 2px dashed var(--ink-muted);
+  outline-offset: 1px;
+}
+.players .nick {
+  font: 700 12px/16px var(--font-ui);
+  color: var(--ink-muted);
+}
+.players li[aria-current] .nick,
+.players li.you .nick {
+  color: var(--ink);
 }
 .players .cash {
-  font: var(--text-money);
+  font: 800 16px/18px var(--font-ui);
   font-variant-numeric: tabular-nums;
 }
+.players .zapas,
 .players .role {
-  font: var(--text-label);
+  max-width: 64px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 12px/16px var(--font-ui);
+  font-variant-numeric: tabular-nums;
   color: var(--ink-muted);
 }
 .avatar .pole {
@@ -167,9 +244,31 @@ dialog::backdrop {
 }
 .action-bar .primary {
   min-height: 64px;
+  min-width: 60%;
 }
 .action-bar .far {
   margin-left: auto;
+}
+.action-bar .card-actions {
+  flex-wrap: nowrap;
+}
+.action-bar .card-actions .primary {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.action-bar .card-actions .far {
+  flex: none;
+}
+/* E04: «Сплатити» and the pass beside the roll; they wrap under it on a narrow phone. */
+.action-bar .jail-actions {
+  flex-wrap: wrap;
+}
+/* #92 part c: the buy card (M04s) spans the bar; the turn's buttons sit at its bottom. */
+.action-bar .rl-card {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 .action-bar .status,
 .action-bar .hint {
@@ -210,7 +309,7 @@ dialog::backdrop {
 }
 .timer .fill {
   fill: none;
-  stroke: var(--ink);
+  stroke: var(--honey-ink);
   stroke-width: 4;
 }
 .timer.critical .fill {
@@ -224,20 +323,14 @@ dialog::backdrop {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-4);
-  background: var(--card);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
 }
 .auction-card header {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
-.auction-card h2 {
-  font: var(--text-title);
-}
 .auction-card h2,
+.auction-card h3,
 .auction-card p {
   margin: 0;
 }
@@ -264,7 +357,16 @@ dialog::backdrop {
 }
 .auction-bids {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
+}
+/* Z1 (#92 part c): decision cards and the turn's button stay over the bottom of the board, never scrolled away. */
+.auction-card,
+.action-bar,
+.event-card.choice {
+  position: sticky;
+  bottom: var(--space-2);
+  z-index: 2;
 }
 .auction-row .far {
   /* «Пас» ≥48 pt (#52, D172). */
@@ -291,14 +393,37 @@ dialog::backdrop {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-4);
-  background: var(--card);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
+}
+/* M06s: an incoming offer is a decision card (Z1), the two sides side by side. */
+.trade-card.incoming {
+  position: sticky;
+  bottom: var(--space-2);
+  z-index: 2;
+}
+.trade-card h3,
+.trade-columns {
+  margin: 0;
+}
+.trade-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+.trade-columns dt {
+  font: 600 12px/16px var(--font-ui);
+  color: var(--ink-muted);
+}
+.trade-columns dd {
+  margin: 0;
+  font: 700 16px/22px var(--font-ui);
 }
 .trade-card p,
 .trade-open {
   margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 .trade-card .hint,
 .trade-card .status,
@@ -340,12 +465,26 @@ dialog::backdrop {
   flex-direction: column;
   gap: var(--space-2);
 }
-.debt-card,
 .basket {
   padding: var(--space-4);
   background: var(--card);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
+}
+/* M08s: own debt is a decision card that stays over the board (Z1, D130 puts it first). */
+.debt-card {
+  position: sticky;
+  bottom: var(--space-2);
+  z-index: 3;
+}
+.debt-card h2 {
+  font: var(--text-money-xl);
+  font-variant-numeric: tabular-nums;
+}
+.debt-card progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--honey-ink);
 }
 .debt-card header {
   display: flex;
@@ -372,7 +511,7 @@ dialog::backdrop {
 .property-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -415,8 +554,7 @@ dialog::backdrop {
 .banner {
   margin: 0;
 }
-.global-banner,
-.event-card {
+.global-banner {
   margin: 0;
   padding: var(--space-3) var(--space-4);
   background: var(--card);
@@ -427,6 +565,12 @@ dialog::backdrop {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  margin: 0;
+}
+/* E01: the effect line is the card's money, large and tabular. */
+.event-card .effect {
+  font: var(--text-money-xl);
+  font-variant-numeric: tabular-nums;
 }
 .event-card header {
   display: flex;
@@ -488,4 +632,568 @@ dialog::backdrop {
   display: flex;
   gap: var(--space-3);
   margin-top: var(--space-4);
+}
+
+/* #89, UX v2 §2: «Менше руху» and «Без анімацій» keep only opacity changes of at most 200 ms, no moving keyframes. */
+:root[data-motion='reduced'] *,
+:root[data-motion='reduced'] *::before,
+:root[data-motion='reduced'] *::after,
+:root[data-motion='none'] *,
+:root[data-motion='none'] *::before,
+:root[data-motion='none'] *::after {
+  transition-property: opacity !important;
+  transition-duration: 0.2s !important;
+  animation: none !important;
+}
+
+.settings-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.settings-group select {
+  min-height: 44px;
+}
+
+.settings-group .volume {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.settings-group .volume button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.settings-group input[type='checkbox'] {
+  min-width: 24px;
+  min-height: 24px;
+}
+.clock {
+  margin: 0;
+  align-self: flex-start;
+}
+
+/* #93 hub (M01, M02): brand mark, then the two ways to play as cards. */
+.home .wordmark {
+  margin: 0;
+  font: 700 32px/1 var(--font-display);
+  color: var(--ink);
+}
+.play-option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.play-option h2,
+.play-option .meta {
+  margin: 0;
+}
+
+/* #93 hub header and Settings (UX v2 §4.4): rows of 56 px, «Назад» on the left. */
+.hub-head,
+.settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.settings-head {
+  justify-content: flex-start;
+}
+.settings-head h1 {
+  margin: 0;
+}
+.settings .settings-group {
+  flex-direction: column;
+  align-items: flex-start;
+}
+/* issue 120: «Сповіщення» is a fieldset so its switches are announced under the group name. */
+.settings fieldset.settings-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.settings fieldset.settings-group > legend {
+  font-weight: 600;
+  padding: 0;
+}
+.settings .settings-group > label,
+.settings .settings-group > .volume {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.play-option .tempo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+
+/* #93 role pick (M10): over the board, two character cards side by side. */
+.role-pick {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  overflow-y: auto;
+  background: var(--surface-0);
+}
+.role-pick header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.role-pick h2 {
+  margin: 0;
+  font: var(--text-title);
+}
+.role-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.role-pick .role-card {
+  max-width: none;
+  padding: var(--space-3);
+  border: 2px solid var(--line);
+}
+.role-pick .role-card strong {
+  font: var(--text-body-strong);
+}
+.role-pick .role-card .meta {
+  color: var(--ink-muted);
+  font: var(--text-caption);
+}
+
+/* #93 waiting room (R01): code card, seat rows with player colours, settings card, «Старт» at the bottom. */
+.room-code-card {
+  gap: var(--space-2);
+}
+.room-code-card h2 {
+  margin: 0;
+  color: var(--ink-muted);
+  font: var(--text-caption);
+}
+.room-code-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.waiting-room .seats {
+  padding-left: 0;
+  list-style: none;
+}
+.waiting-room .seats li {
+  min-height: 56px;
+  border-bottom: 1px solid var(--line);
+}
+.waiting-room .seats li[data-kind='bot'] .seat-name {
+  color: var(--ink-muted);
+}
+.waiting-room .seats .kick {
+  margin-left: auto;
+}
+.room-settings label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+.room-settings label.tempo {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--space-2);
+  align-items: center;
+}
+.room-settings label.tempo input {
+  grid-row: span 2;
+}
+.room-settings label.tempo span {
+  grid-column: 2;
+  color: var(--ink-muted);
+  font: var(--text-caption);
+}
+.room-settings select {
+  min-height: 44px;
+}
+.room-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: var(--space-2) 0;
+  background: var(--surface-0);
+}
+.room-actions .rl-cta {
+  flex: 1;
+}
+
+/* #94 first launch (M14): one step per card, big targets. */
+.onboarding {
+  min-height: 100dvh;
+  justify-content: center;
+}
+.onb-step {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  text-align: left;
+}
+.onb-step h1 {
+  margin: 0;
+  font: var(--text-title);
+}
+.onb-step label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font: var(--text-label);
+}
+.onb-step select,
+.onb-step input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  font: var(--text-body);
+}
+.onb-langs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.onb-langs .rl-btn2 {
+  min-height: 56px;
+}
+.onb-nick {
+  margin: 0;
+  font: var(--text-money);
+}
+
+/* issue 128: old-browser note above the app; it scrolls away with the page and never covers play. */
+.rl-old-browser {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 8px 14px;
+  background: var(--honey-soft);
+  color: var(--ink);
+  font: var(--text-body);
+}
+
+/* issue 74: the screen after a crash of the interface. */
+.rl-crash {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: 24px 16px;
+  color: var(--ink);
+}
+/* #96: «Як грати», the 20 glossary terms as a definition list. */
+.glossary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+}
+.glossary dt {
+  font: var(--text-label);
+}
+.glossary dd {
+  margin: 0;
+  color: var(--ink-muted);
+}
+/* #96: the ledger hint, the lowest card of the queue (UX v2 §6.12), over the board like the others (Z1). */
+.hint-card {
+  position: sticky;
+  bottom: var(--space-2);
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+.hint-card p {
+  margin: 0;
+  flex: 1 1 12em;
+}
+/* #96 (D61): L01, L02, L09 at the first buy, auction or own debt card, one line inside the card. */
+.card-hint {
+  /* Compact: on a 360×560 screen the buy card must still leave the landing cell above it (Z1). */
+  margin: 0 0 var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  font: var(--text-caption);
+  background: var(--honey-soft);
+  color: var(--honey-ink);
+  border-radius: var(--radius-md);
+}
+/* #96 L08: the holding the hint suggests to mortgage. */
+.property-list .marked {
+  outline: 2px solid var(--honey);
+  outline-offset: -2px;
+}
+/* #95: «3 відмінності» (texts-v1 §4.4). */
+.onb-diff {
+  margin: 0;
+  padding-left: var(--space-4);
+  display: grid;
+  gap: var(--space-2);
+}
+/* #95 (D61): the first game's recommended debt step: a border and the «Радимо» chip, not colour alone. */
+.property-list .recommended {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.property-list .recommended .rl-chip {
+  margin-inline-start: var(--space-2);
+}
+/* Read by screen readers only (issue 101 live announcement of reactions). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* issue 101: reactions button and picker (44 px targets), bubble at the sender's avatar for 2.5 s. */
+.reactions {
+  position: relative;
+  margin-inline-start: auto;
+}
+.reaction-picker {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-2));
+  z-index: 3;
+  width: min(340px, calc(100vw - 2 * var(--space-3)));
+  display: grid;
+  gap: var(--space-2);
+}
+.reaction-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.reaction-row button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.reaction-row.emoji button {
+  font-size: 22px;
+}
+.players li {
+  position: relative;
+}
+.avatar-menu {
+  /* The 44 px avatar is the target; the button adds nothing to the layout (flex blockifies the avatar span). */
+  display: flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.reaction-bubble {
+  position: absolute;
+  top: calc(-1 * var(--space-2));
+  left: 50%;
+  transform: translate(-50%, -100%);
+  padding: var(--space-1) var(--space-2);
+  background: var(--card);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  font: var(--text-caption);
+  white-space: nowrap;
+  z-index: 2;
+  animation: reaction-pop var(--dur-ui) var(--ease-out);
+}
+@keyframes reaction-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -80%);
+  }
+}
+html[data-motion='reduced'] .reaction-bubble,
+html[data-motion='none'] .reaction-bubble {
+  animation-name: reaction-fade;
+}
+@keyframes reaction-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* issue 116 «Профіль → Вигляд» (D182): the frame is an outer 3 px ring around the avatar, outside the timer ring. */
+.appearance-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.frame-ring {
+  display: inline-flex;
+  border-radius: 50%;
+  padding: 2px;
+  box-shadow: 0 0 0 3px var(--surface-2);
+}
+.frame-ring:not([data-frame='none']) {
+  box-shadow: 0 0 0 3px var(--ink);
+}
+.appearance-title {
+  flex-basis: 100%;
+  font-weight: 700;
+}
+.wardrobe {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+}
+.wardrobe button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.ach-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ach-list .grow {
+  display: flex;
+  flex-direction: column;
+}
+.ach-list [data-open='false'] strong {
+  color: var(--ink-muted);
+}
+
+/* issue 110 «Друзі» from the hub, bottom-left near the thumb (UX v2 §4.0). */
+.hub-foot {
+  display: flex;
+  justify-content: flex-start;
+}
+.friend-row .grow {
+  display: flex;
+  flex-direction: column;
+}
+.friends-add .code-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* issue 99 «Твоя ситуація» for a friend who took a bot's seat: above the action bar like the hint card (Z1 inset). */
+.situation-card {
+  position: sticky;
+  bottom: var(--space-2);
+  z-index: 1;
+}
+.situation-card h2,
+.situation-card p {
+  margin: 0;
+}
+
+/* issue 115 «Ліга»: place, nick, points; the own row stands out by weight, not only colour. */
+.league-row .place {
+  min-width: 2ch;
+}
+.league-row.me {
+  font-weight: 700;
+  background: var(--surface-2);
+}
+.person-menu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  flex-basis: 100%;
+}
+.friend-row {
+  flex-wrap: wrap;
+}
+
+/* Issue 110 decision 9: the person part of a player card (avatar menu, results list). */
+.person-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.results-people {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-3) 0 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.person-note {
+  font: var(--text-caption);
+}
+
+/* Issue 106: the «План» layer stays in the accessibility tree but out of sight until a control inside takes focus;
+   then it shows as a panel over the board for sighted keyboard players. */
+.plan {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.plan:focus-within {
+  position: fixed;
+  inset: auto var(--space-3) var(--space-3) var(--space-3);
+  width: auto;
+  height: auto;
+  max-height: 50vh;
+  overflow: auto;
+  clip-path: none;
+  white-space: normal;
+  z-index: 30;
+  padding: var(--space-3);
+  background: var(--surface-1);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+.plan [role='group'] {
+  display: grid;
+  gap: var(--space-1);
+}
+.plan [role='group'] button {
+  text-align: left;
+  min-height: 44px;
+}
+
+/* issue 120: the 2 install steps for iPhone on the push card. */
+.push-steps {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+/* issue 109 «Прив'язка входу» by email inside the purchase card: label over a full-width field (D172: the field lifts
+   above the keyboard with the card). */
+.link-email label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.link-email input {
+  min-height: 44px;
+  font: inherit;
 }

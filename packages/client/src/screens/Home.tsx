@@ -1,5 +1,10 @@
-/** Grey hub: «З друзями» = create a room or enter a code (ux-spec-v2 §3), and why the last room ended. */
-import { useState, type FormEvent } from 'react';
+/**
+ * Hub with the «Грати» sheet (#93, mockups M01, M02): the brand mark, then «Як граємо?» with «Проти ботів» first
+ * (a solo room started at once, decision 2) and «З друзями» (create a room or enter a code). The last choice is
+ * remembered and marked. The sheet is open on the hub, so both ways to play are one tap away; why the last room
+ * ended shows on top.
+ */
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   defaultLimitMin,
   LIMIT_STEP_MIN,
@@ -12,7 +17,34 @@ import {
 import type { MessageKey } from '../i18n/i18n.ts';
 import type { RoomEnd } from '../net/connection.ts';
 import { normaliseCode } from '../net/connection.ts';
+import { friendFromUrl, leagueFromUrl } from '../net/invite.ts';
+import type { SkinTrial } from '../net/shop.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { Badge, Button, ContextButton } from '../ui/index.ts';
+import { Settings } from './Settings.tsx';
+import { Profile } from './Profile.tsx';
+import { Friends } from './Friends.tsx';
+import { InboxBanner } from './InboxBanner.tsx';
+import { useWeekStart } from '../profile/useWeekStart.ts';
+import { LeagueSummary } from './LeagueSummary.tsx';
+import { deviceStorage } from '../app/storage.ts';
+import { Fork, forkPending } from '../onboarding/Fork.tsx';
+import { CheckoutReturn, checkoutFromUrl } from '../shop/CheckoutReturn.tsx';
+import { GuestBanner } from '../account/GuestBanner.tsx';
+import { DeletionBanner } from '../account/DeletionBanner.tsx';
+import { Skins } from './Skins.tsx';
+import {
+  DEFAULT_BOTS,
+  loadPlayChoice,
+  MAX_BOTS,
+  MIN_BOTS,
+  savePlayChoice,
+  type PlayChoice,
+  type SoloOptions,
+} from './playChoice.ts';
+
+/** The game's name is the brand mark (no logo asset yet); it is not translated. */
+const BRAND = 'Rollisle';
 
 const NOTICE: Record<RoomEnd, MessageKey> = {
   kicked: 'ui.room.kicked',
@@ -22,6 +54,10 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
   codeInvalid: 'ui.room.codeInvalid',
   roomFull: 'ui.room.full',
   versionMismatch: 'ui.hub.noConnection',
+  // #70: no own copy yet; the code stays in the field to retry later.
+  rateLimited: 'ui.reject.serverError',
+  inviteGone: 'ui.call.gone',
+  payingReleased: 'ui.room.payingReleased',
   network: 'ui.hub.noConnection',
 };
 
@@ -31,10 +67,35 @@ export interface HomeProps {
   /** `limitMin` is null while the host keeps the room default (D122). */
   readonly onCreate: (seats: number, limitMin: number | null) => void;
   readonly onJoin: (code: string) => void;
+  /** Issue 110 decision 7: «Запросити» in a friend row; the app opens a waiting room first. */
+  readonly onInviteFriend?: (userId: string) => void;
+  /** «Проти ботів»: a room of `seats` with this player alone, started at once with these options. */
+  readonly onSolo?: (seats: number, options: SoloOptions) => void;
+  /** #95: «Зіграти першу гру» of the solo fork. */
+  readonly onFirstGame?: () => void;
+  /** «Скіни» → «Спробувати з ботами» (D76): a solo match with bots on the trial skin. */
+  readonly onTrySkin?: (trial: SkinTrial) => void;
 }
 
-export function Home({ notice, busy, onCreate, onJoin }: HomeProps) {
+export function Home({
+  notice,
+  busy,
+  onCreate,
+  onJoin,
+  onSolo,
+  onFirstGame,
+  onInviteFriend,
+  onTrySkin,
+}: HomeProps) {
   const { t } = useI18n();
+  const [last, setLast] = useState<PlayChoice | null>(() => loadPlayChoice(localStorage));
+  const choose = (c: PlayChoice): void => {
+    savePlayChoice(localStorage, c);
+    setLast(c);
+  };
+  const [bots, setBots] = useState(DEFAULT_BOTS);
+  const [noTimers, setNoTimers] = useState(false);
+  const [calmPace, setCalmPace] = useState(false);
   const [seats, setSeats] = useState(4);
   const [limit, setLimit] = useState<number | null>(null);
   const shownLimit = limit ?? defaultLimitMin(seats);
@@ -42,20 +103,183 @@ export function Home({ notice, busy, onCreate, onJoin }: HomeProps) {
     setLimit(Math.min(MAX_LIMIT_MIN, Math.max(MIN_LIMIT_MIN, shownLimit + d)));
   const [code, setCode] = useState('');
   const valid = normaliseCode(code);
+  const [settings, setSettings] = useState(false);
+  const [profile, setProfile] = useState(false);
+  const [skins, setSkins] = useState(false);
+  /** Issue 237: the provider sent the buyer back to `/shop/checkout/{id}`. */
+  const [checkout, setCheckout] = useState(() => checkoutFromUrl(location.pathname));
+  /** A `/f/{code}` link opens «Друзі» with that code once; the address goes back to `/`. */
+  const [linked, setLinked] = useState(() => friendFromUrl(location.pathname));
+  const [league, setLeague] = useState(() => leagueFromUrl(location.pathname));
+  const [friends, setFriends] = useState(linked !== null || league);
+  useEffect(() => {
+    if (friendFromUrl(location.pathname) !== null || leagueFromUrl(location.pathname))
+      history.replaceState(null, '', '/');
+  }, []);
+  useWeekStart();
+  const [fork, setFork] = useState(() => onFirstGame !== undefined && forkPending(deviceStorage()));
 
   const submit = (e: FormEvent): void => {
     e.preventDefault();
-    if (valid !== null && !busy) onJoin(valid);
+    if (valid === null || busy) return;
+    choose('friends');
+    onJoin(valid);
   };
+
+  if (settings) return <Settings onBack={() => setSettings(false)} />;
+  if (profile) return <Profile onBack={() => setProfile(false)} />;
+  if (checkout !== null)
+    return (
+      <CheckoutReturn
+        checkoutId={checkout}
+        onDone={(to) => {
+          history.replaceState(null, '', '/');
+          setCheckout(null);
+          setSkins(to === 'skins');
+        }}
+      />
+    );
+  if (skins)
+    return (
+      <Skins
+        onBack={() => setSkins(false)}
+        {...(onTrySkin === undefined
+          ? {}
+          : {
+              onTry: (trial: SkinTrial) => {
+                // Back on the hub, which shows the room's start or why it failed.
+                setSkins(false);
+                onTrySkin(trial);
+              },
+            })}
+      />
+    );
+  if (friends)
+    return (
+      <Friends
+        onBack={() => {
+          setFriends(false);
+          setLinked(null);
+          setLeague(false);
+        }}
+        code={linked}
+        tab={league ? 'league' : 'friends'}
+        {...(onInviteFriend === undefined
+          ? {}
+          : {
+              onInvite: (userId: string) => {
+                setFriends(false);
+                choose('friends');
+                onInviteFriend(userId);
+              },
+            })}
+      />
+    );
 
   return (
     <main className="screen home">
-      <h1>{t('ui.hub.withFriends')}</h1>
+      <header className="hub-head">
+        <Button variant="text" data-testid="open-profile" onClick={() => setProfile(true)}>
+          {t('ui.profile.title')}
+        </Button>
+        <p className="wordmark" aria-hidden="true">
+          {BRAND}
+        </p>
+        <Button variant="text" data-testid="open-settings" onClick={() => setSettings(true)}>
+          {t('ui.settings.title')}
+        </Button>
+      </header>
       {notice !== null && (
         <p role="alert" className="notice" data-testid="notice">
           {t(NOTICE[notice])}
         </p>
       )}
+      <InboxBanner
+        onJoin={(c) => {
+          if (busy) return;
+          choose('friends');
+          onJoin(c);
+        }}
+      />
+      <DeletionBanner />
+      <GuestBanner onOpen={() => setProfile(true)} />
+      <h1>{t('ui.hub.howPlay')}</h1>
+      <LeagueSummary />
+
+      {fork && onFirstGame !== undefined && (
+        <Fork
+          onDone={(next) => {
+            setFork(false);
+            if (next === 'firstGame') onFirstGame();
+          }}
+        />
+      )}
+
+      {onSolo !== undefined && (
+        <section aria-labelledby="bots-h" className="rl-card play-option" data-testid="play-bots">
+          <h2 id="bots-h">
+            {t('ui.hub.vsBots')} {last === 'bots' && <Badge>{t('ui.hub.lastChoice')}</Badge>}
+          </h2>
+          <p className="meta">{t('ui.hub.vsBotsDesc')}</p>
+          <div className="stepper" role="group" aria-label={t('ui.hub.bots')}>
+            <span>{t('ui.hub.bots')}</span>
+            <button
+              type="button"
+              aria-label={`${t('ui.hub.bots')} −`}
+              aria-disabled={bots <= MIN_BOTS}
+              onClick={() => setBots((n) => Math.max(MIN_BOTS, n - 1))}
+            >
+              −
+            </button>
+            <output aria-live="polite" data-testid="bots">
+              {bots}
+            </output>
+            <button
+              type="button"
+              aria-label={`${t('ui.hub.bots')} +`}
+              aria-disabled={bots >= MAX_BOTS}
+              onClick={() => setBots((n) => Math.min(MAX_BOTS, n + 1))}
+            >
+              +
+            </button>
+          </div>
+          <label className="tempo">
+            <input
+              type="checkbox"
+              data-testid="solo-notimers"
+              checked={noTimers}
+              onChange={(e) => setNoTimers(e.target.checked)}
+            />
+            <span>{t('ui.tempo.notimers.desc')}</span>
+          </label>
+          <label className="tempo">
+            <input
+              type="checkbox"
+              data-testid="solo-calm"
+              checked={calmPace}
+              disabled={noTimers}
+              onChange={(e) => setCalmPace(e.target.checked)}
+            />
+            <span>{t('ui.tempo.calm.name')}</span>
+          </label>
+          <ContextButton
+            disabled={busy}
+            onClick={() => {
+              choose('bots');
+              onSolo(bots + 1, { noTimers, calmPace: calmPace && !noTimers });
+            }}
+          >
+            {t('ui.hub.startBots')}
+          </ContextButton>
+        </section>
+      )}
+
+      <section aria-labelledby="friends-h" className="rl-card play-option">
+        <h2 id="friends-h">
+          {t('ui.hub.withFriends')} {last === 'friends' && <Badge>{t('ui.hub.lastChoice')}</Badge>}
+        </h2>
+        <p className="meta">{t('ui.hub.withFriendsDesc')}</p>
+      </section>
 
       <section aria-labelledby="create-h">
         <h2 id="create-h">{t('ui.hub.createRoom')}</h2>
@@ -108,7 +332,10 @@ export function Home({ notice, busy, onCreate, onJoin }: HomeProps) {
           type="button"
           className="primary"
           disabled={busy}
-          onClick={() => onCreate(seats, limit)}
+          onClick={() => {
+            choose('friends');
+            onCreate(seats, limit);
+          }}
         >
           {notice === 'expired' ? t('ui.room.createNew') : t('ui.hub.createRoom')}
         </button>
@@ -131,6 +358,15 @@ export function Home({ notice, busy, onCreate, onJoin }: HomeProps) {
           </button>
         </form>
       </section>
+      <p className="note">{t('ui.hub.quickLater')}</p>
+      <footer className="hub-foot">
+        <Button variant="text" data-testid="open-friends" onClick={() => setFriends(true)}>
+          {t('ui.friends.title')}
+        </Button>
+        <Button variant="text" data-testid="open-skins" onClick={() => setSkins(true)}>
+          {t('ui.skins.title')}
+        </Button>
+      </footer>
     </main>
   );
 }

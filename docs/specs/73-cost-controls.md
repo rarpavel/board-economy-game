@@ -44,3 +44,9 @@ DRY_RUN=1 FIXTURE=ops/fixtures/billing-usage.json node scripts/cost-check.mjs
 
 ## Depends on
 #72; #71 for the budget numbers and accounts.
+
+## Implementation notes (PR for #73)
+- The CLIs are TypeScript like the other ops scripts: `packages/server/scripts/check-fly-config.ts` (`pnpm --filter @rollisle/server cost:fly-config`) and `scripts/cost-check.ts` (`cost-check --mode daily|hourly`); pure logic in `packages/server/src/ops/cost.ts`.
+- The monthly issue is found by the `<!-- month: YYYY-MM -->` marker in its body, because its title changes with the threshold. A new threshold also adds a comment (a body edit notifies nobody).
+- The current release = `SERVER_BUILD` of the newest non-destroyed machine (any state); the newest machine is never destroyed, so a stopped new release survives while an old machine drains. Scale-down skips transitional states and writes the issue before destroying. `cost-check.yml` has its own concurrency group: sharing `deploy-live` would let a queued cleanup cancel a queued deploy.
+- CI dry run uses `ops/fixtures/budget.json` (budget 20, usage 31.25 → 156%) so the scale-down path runs on every PR. The billing fixture is an assumed shape (flyctl does not document it); the `-o <org>` flag and the idempotence of `fly billing alert set` are checked on the first real run.

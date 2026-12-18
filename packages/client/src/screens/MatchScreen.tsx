@@ -3,25 +3,69 @@
  * follow the server state at once; tokens follow the event queue (#50), which plays domain events within a time
  * budget and never holds the server or the buttons back (Z23).
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { HintCard } from '../match/HintCard.tsx';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Application } from 'pixi.js';
 import type { ClientIntent, WireEvent } from '@rollisle/protocol';
 import { BoardCanvas } from '../board/BoardCanvas.tsx';
 import { BoardView } from '../board/boardView.ts';
-import { jailCell, playerOfSeat, tokenPositions, type State } from '../board/model.ts';
-import { EventQueue, type PlayedEvent } from '../events/eventQueue.ts';
+import { BOARD_COVER_SELECTOR, coveredBottom } from '../board/inset.ts';
+import { loadSkin } from '../skin/loadSkin.ts';
+import { skinGroupVars } from '../skin/palette.ts';
+import { packUrl } from '../skin/roomSkin.ts';
+import { skinTerms, withSkinTerms } from '../skin/terms.ts';
+import { LoadingBoard } from '../match/LoadingBoard.tsx';
+import { HowToPlay } from '../glossary/HowToPlay.tsx';
+import type { SkinManifest } from '@rollisle/skins';
+import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from '../board/model.ts';
+import type { PlayedEvent } from '../events/eventQueue.ts';
 import { formatAmount } from '../i18n/i18n.ts';
-import { useI18n } from '../i18n/I18nProvider.tsx';
+import { TranslateProvider, useI18n } from '../i18n/I18nProvider.tsx';
 import { ActionBar } from '../match/ActionBar.tsx';
 import { AuctionCard } from '../match/AuctionCard.tsx';
 import { CardPanel, type DrawnCard } from '../match/CardPanel.tsx';
 import { ClockBar } from '../match/ClockBar.tsx';
 import { Results } from '../match/Results.tsx';
+import { ContextButton, DecisionCard } from '../ui/index.ts';
 import { ManagePanel } from '../match/ManagePanel.tsx';
+import { MatchSheet } from '../match/MatchSheet.tsx';
 import { TradePanel } from '../match/TradePanel.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
+import { zapasBanner, zapasBySeat } from '../match/zapas.ts';
 import { cardOptionLabel, noticeText, rejectionText } from '../match/toasts.ts';
+import { botPlaysForMe, newTakeovers, presenceBySeat } from '../match/presence.ts';
 import type { RoomSession } from '../net/session.ts';
+import { MotionQueue } from '../motion/queue.ts';
+import { cameraCue } from '../motion/cues.ts';
+import { useMotionSettings } from '../motion/settings.ts';
+import { MotionSettings } from '../settings/MotionSettings.tsx';
+import { SoundSettings } from '../settings/SoundSettings.tsx';
+import { audio } from '../audio/engine.ts';
+import { STATE_CUES, type SfxId } from '../audio/ids.ts';
+import { sfxFor, type CueContext } from '../audio/cues.ts';
+import { useSoundSettings } from '../audio/settings.ts';
+import { OTHERS_FACTOR } from '../motion/timing.ts';
+import type { ReactionId } from '@rollisle/protocol';
+import { canReact, reactionText } from '../reactions/reactions.ts';
+import { ReactionPicker } from '../reactions/ReactionPicker.tsx';
+import { useReactions } from '../reactions/useReactions.ts';
+import { isFirstGame } from '../net/connection.ts';
+import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { createCallLink, createRematchLink } from '../net/invite.ts';
+import { callableSeats, rematchTogetherOpen } from '../match/callFriend.ts';
+import { Situation } from '../match/Situation.tsx';
+import { Announcer, announcement } from '../plan/announce.ts';
+import { useTimerSay } from '../plan/useTimerSay.ts';
+import { focusMainOnTurn, onMatchKey } from '../plan/matchKeys.ts';
+import { shortcutsOn } from '../settings/shortcuts.ts';
+import { JOURNAL_MAX, PlanLayer, type JournalLine } from '../plan/PlanLayer.tsx';
+import { useWhy } from '../match/useWhy.ts';
+import { usePeople } from '../match/usePeople.ts';
+import { PushAsk } from '../push/PushAsk.tsx';
+import { useYourTurnNotice } from '../push/useYourTurnNotice.ts';
+import { PersonActions, personName } from '../match/PersonActions.tsx';
+import { skinCellName } from '../match/buyCard.ts';
+import { cellName } from '../match/CardPanel.tsx';
 
 /** Feed of `events` messages from the room connection. */
 export type EventFeed = (
@@ -32,7 +76,19 @@ export interface MatchScreenProps {
   readonly session: RoomSession;
   readonly feed: EventFeed;
   readonly send: (action: ClientIntent) => void;
+  /** «Я тут» (#67): take the seat back from the substitute. */
+  readonly onImBack: () => void;
   readonly onLeave: () => void;
+  /** «Реванш» on the results screen (#93 decision 4). */
+  readonly onRematch?: () => void;
+  /** «Грати далі» closes the C14 card (D243). */
+  readonly onPlayOn?: () => void;
+  /** issue 101: send a quick phrase or emoji. */
+  readonly onReact?: (id: ReactionId) => void;
+  /** «Перша гра» results (#95 decision 7): «Зіграти з друзями». */
+  readonly onFriends?: () => void;
+  /** «Нова гра» after a bankruptcy in the first game. */
+  readonly onNewGame?: () => void;
 }
 
 /** How long a result toast stays up. */
@@ -40,9 +96,36 @@ const TOAST_MS = 3000;
 /** How long a drawn event card stays up. */
 const CARD_MS = 5000;
 
-export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) {
-  const { t, locale } = useI18n();
-  const [view, setView] = useState<BoardView | null>(null);
+export function MatchScreen({
+  session,
+  feed,
+  send,
+  onImBack,
+  onLeave,
+  onRematch,
+  onPlayOn,
+  onReact,
+  onFriends,
+  onNewGame,
+}: MatchScreenProps) {
+  const { t: catalogueT, locale } = useI18n();
+  const [skin, setSkin] = useState<SkinManifest | null>(null);
+  // texts-v1 §9.1: `term.*` come from the room's pack (Штиль, Записки…) once it is loaded.
+  const t = useMemo(
+    () => withSkinTerms(catalogueT, skinTerms(skin, locale)),
+    [catalogueT, skin, locale],
+  );
+  const reactions = useReactions(session);
+  const people = usePeople(session);
+  // #95: the room sends no first game flag; this tab remembers the match it created with the preset.
+  const firstGame = isFirstGame(sessionStorage, session.matchId);
+  const why = useWhy(session, feed, firstGame);
+  const [board, setBoard] = useState<{
+    app: Application;
+    view: BoardView;
+    config: Config;
+  } | null>(null);
+  const view = board?.view ?? null;
   const [toast, setToast] = useState<string | null>(null);
   const [drawn, setDrawn] = useState<DrawnCard | null>(null);
   /** Translator for queue callbacks, which live longer than one render. */
@@ -62,26 +145,239 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
 
   const onReady = useCallback(
     (app: Application) => {
-      if (config !== null) setView(new BoardView(app, config));
+      if (config !== null) setBoard({ app, view: new BoardView(app, config), config });
     },
     [config],
   );
   useEffect(() => () => view?.destroy(), [view]);
 
-  const queue = useRef<EventQueue | null>(null);
+  // Z1 (#92): a decision card over the bottom of the board pushes the camera's look into the strip above it.
+  const lastInset = useRef(-1);
+  const measureInset = useCallback((): void => {
+    if (board === null) return;
+    const px = coveredBottom(
+      board.app.canvas.getBoundingClientRect(),
+      [...document.querySelectorAll(BOARD_COVER_SELECTOR)].map((e) => e.getBoundingClientRect()),
+      board.app.screen.height,
+    );
+    if (Math.abs(px - lastInset.current) < 2) return;
+    lastInset.current = px;
+    board.view.setInset(px);
+    queue.current?.wake();
+  }, [board]);
+  // Cards come and go with the session, so every render measures again (a few rects, no state change).
+  useLayoutEffect(measureInset);
   useEffect(() => {
-    if (view === null || config === null) return;
+    // Scrolls of any inner list arrive here too (capture): one measure per frame at most.
+    let pending = 0;
+    const onChange = (): void => {
+      if (pending !== 0) return;
+      pending = requestAnimationFrame(() => {
+        pending = 0;
+        measureInset();
+      });
+    };
+    window.addEventListener('resize', onChange);
+    window.addEventListener('scroll', onChange, true);
+    return () => {
+      cancelAnimationFrame(pending);
+      window.removeEventListener('resize', onChange);
+      window.removeEventListener('scroll', onChange, true);
+    };
+  }, [measureInset]);
+  // Dev server only (e2e): where a seat's token is on the page, to check Z1 against the cards' rects.
+  useEffect(() => {
+    if (!import.meta.env.DEV || board === null) return;
+    const hooks = window as unknown as { __rollisleBoard?: unknown };
+    hooks.__rollisleBoard = {
+      tokenOnPage: (seat: number): { x: number; y: number } | null => {
+        const p = board.view.tokenOnBoard(playerOfSeat(seat));
+        if (p === null) return null;
+        const rect = board.app.canvas.getBoundingClientRect();
+        return {
+          x: rect.left + (p.x * rect.width) / board.app.screen.width,
+          y: rect.top + (p.y * rect.height) / board.app.screen.height,
+        };
+      },
+    };
+    return () => {
+      delete hooks.__rollisleBoard;
+    };
+  }, [board]);
+
+  // Issues 117/119: the pack of the room's skin, the Ukrainian one where this client has none for it.
+  const skinUrl = packUrl(session.roomSkin);
+  // #79: the diorama layer from a verified skin pack (dev server only until a signed release pack exists).
+  useEffect(() => {
+    const publicKey = __SKIN_DEV_KEY__;
+    if (view === null || publicKey === null) return;
+    let cancelled = false;
+    let unload: (() => void) | null = null;
+    void loadSkin({ baseUrl: skinUrl, publicKey, allowDraft: import.meta.env.DEV })
+      .then(async (skin) => {
+        if (skin === null) return;
+        unload = skin.unload;
+        if (cancelled) {
+          skin.unload();
+          return;
+        }
+        view.attachSkin(skin.manifest, skin.texture);
+        setSkin(skin.manifest);
+        await skin.rest;
+        if (!cancelled) view.attachSkin(skin.manifest, skin.texture);
+      })
+      .catch((e: unknown) => console.error('skin failed to load', e));
+    return () => {
+      cancelled = true;
+      unload?.();
+      setSkin(null);
+    };
+  }, [view, skinUrl]);
+
+  const queue = useRef<MotionQueue | null>(null);
+  /** Set while a skip flushes the queue: the last state cue among the flushed events (#91 decision 2). */
+  const skipping = useRef<{ cue: SfxId | null } | null>(null);
+  /** issue 106: live announcements of UX v2 §7.2, paced by the announcer; a repeat gets a trailing space. */
+  const [said, setSaid] = useState({ polite: '', assertive: '' });
+  /** The «План» Журнал: every spoken line, newest first. */
+  const [journal, setJournal] = useState<readonly JournalLine[]>([]);
+  const announcer = useRef<Announcer | null>(null);
+  announcer.current ??= new Announcer({
+    now: () => performance.now(),
+    schedule: (fn, ms) => void window.setTimeout(fn, ms),
+    speak: (level, line) => {
+      setSaid((s) => ({ ...s, [level]: s[level] === line ? `${line}\u00a0` : line }));
+      setJournal((j) => [{ id: (j[0]?.id ?? 0) + 1, text: line }, ...j.slice(0, JOURNAL_MAX - 1)]);
+    },
+  });
+  useTimerSay(session, t, (say) => announcer.current?.push(say));
+  // Issue 106 decisions 3, 5: Enter = main action off a control, B «Будувати», T «Обмін».
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void =>
+      void onMatchKey(e, document, { shortcuts: shortcutsOn() });
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  // F8: at «Твій хід» focus goes to the main action only from the page body or the action bar.
+  const myTurn =
+    session.state?.status === 'playing' &&
+    session.state.turn !== null &&
+    session.state.turn.seat === (session.welcome?.seat ?? null);
+  useEffect(() => {
+    if (!myTurn) return;
+    const id = window.setTimeout(() => focusMainOnTurn(document), 0);
+    return () => window.clearTimeout(id);
+  }, [myTurn]);
+  useYourTurnNotice(myTurn, t('ui.a11y.say.yourTurnFree'));
+  /** The roll a move belongs to, so «Гліб: 4 і 3, клітинка: 12» is one message. */
+  const rolled = useRef<readonly [number, number] | null>(null);
+  const timersRef = useRef(session.timers);
+  timersRef.current = session.timers;
+  const skinRef = useRef(skin);
+  skinRef.current = skin;
+  const skipRef = useRef<(() => void) | null>(null);
+  const motion = useMotionSettings();
+  const sound = useSoundSettings();
+  useEffect(() => {
+    audio().setSettings(sound);
+  }, [sound]);
+  useEffect(() => {
+    audio().setMode(motion.mode);
+  }, [motion.mode]);
+  const motionRef = useRef(motion);
+  motionRef.current = motion;
+  /** Test hook: `data-motion` says whether the board is playing (set without a React render). */
+  const debug = useRef<HTMLParagraphElement>(null);
+  /** Seat whose turn the queue is playing: others' turns play ×0.7 (#88 decision 6). */
+  const turnSeat = useRef<number | null>(state?.turn?.seat ?? null);
+  useEffect(() => {
+    if (board === null) return;
+    const { app, view, config } = board;
     const settle = (): void => {
       const s = latest.current;
       if (s === null) return;
       positions.current = tokenPositions(s);
       view.placeTokens(positions.current);
+      turnSeat.current = s.turn?.seat ?? null;
+      // Settled on someone else's turn (or no turn): the whole board; own turn keeps the zoom while deciding.
+      if (s.turn === null || s.turn.seat !== seatRef.current) view.overview();
+    };
+    const cues: CueContext = {
+      me: seatRef.current,
+      cashOf: (seat) => latest.current?.seats.find((x) => x.seat === seat)?.cash ?? 0,
+      groupComplete: (seat, cell) => {
+        const def = config.board[cell];
+        const cells = latest.current?.cells;
+        if (def?.kind !== 'property' || cells === undefined) return false;
+        return config.board.every(
+          (d, i) => d.kind !== 'property' || d.group !== def.group || cells[i]?.owner === seat,
+        );
+      },
+    };
+    const jump = (): void => {
+      // Skip (#88): sounds fade out in 50 ms with the motion.
+      audio().stopAll();
+      settle();
+      view.hideDice();
+      view.snapCamera();
     };
     const play = ({ event: e, durationMs }: PlayedEvent): void => {
-      if (e.type === 'MOVED') {
+      if (e.type === 'TURN_STARTED') {
+        turnSeat.current = e.payload.seat;
+        view.hideDice();
+      }
+      if (e.type === 'DICE_ROLLED') rolled.current = e.payload.dice;
+      const me = seatRef.current;
+      const step = timersRef.current?.deadlines.find((d) => d.seat !== null && d.seat === me);
+      announcer.current?.push(
+        announcement(e, {
+          me,
+          t: text.current.t,
+          locale: text.current.locale,
+          cellName: (cell) =>
+            skinCellName(skinRef.current, cell, text.current.locale) ??
+            cellName(text.current.t, cell),
+          dice: rolled.current,
+          stepSec: step === undefined ? null : Math.round(step.msLeft / 1000),
+        }),
+      );
+      if (e.type === 'MOVED' || e.type === 'TURN_STARTED') rolled.current = null;
+      const sfx = sfxFor(e, { ...cues, me: seatRef.current });
+      if (skipping.current === null) for (const id of sfx) audio().play(id);
+      else {
+        // Skip (#91 decision 2): flushed events stay silent, only the last state cue sounds once the queue is done.
+        const last = sfx.filter((id) => STATE_CUES.has(id)).at(-1);
+        if (last !== undefined) skipping.current.cue = last;
+      }
+      const cue = cameraCue(e, seatRef.current);
+      if (cue?.kind === 'focus') view.focusToken(playerOfSeat(cue.seat), cue.zoom);
+      else if (cue?.kind === 'follow') view.followToken(playerOfSeat(cue.seat), cue.zoom);
+      else if (cue?.kind === 'overview') view.overview();
+      if (e.type === 'DICE_ROLLED') {
+        const [a, b] = e.payload.dice;
+        const sum = { a: String(a), b: String(b), sum: String(a + b) };
+        view.roll(
+          e.payload.dice,
+          text.current.t(a === b ? 'ui.dice.double' : 'ui.dice.sum', sum),
+          durationMs,
+          q.currentMode === 'reduced',
+        );
+      } else if (e.type === 'MOVED') {
         const player = playerOfSeat(e.payload.seat);
         positions.current.set(player, e.payload.to);
-        view.hop(player, e.payload.from, e.payload.to, durationMs);
+        view.hop(
+          player,
+          e.payload.from,
+          e.payload.to,
+          durationMs,
+          true,
+          q.currentMode,
+          (index, pan) => audio().play('sfx.hop', { index, pan }),
+        );
+      } else if (e.type === 'UPGRADE_BUILT' || e.type === 'UPGRADE_SOLD') {
+        const to = e.payload.level as 0 | 1 | 2 | 3;
+        const from = Math.min(3, Math.max(0, to + (e.type === 'UPGRADE_BUILT' ? -1 : 1)));
+        view.changeLevel(e.payload.cell, from as 0 | 1 | 2 | 3, to, durationMs);
       } else if (e.type === 'JAILED') {
         positions.current.set(playerOfSeat(e.payload.seat), jailCell(config));
         view.placeTokens(positions.current);
@@ -120,26 +416,86 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
         );
       }
     };
-    const q = new EventQueue({ onPlay: play, onJump: settle, onIdle: settle });
+    // The PixiJS ticker is the one frame source (ADR 0004): it runs only while the motion queue has something to play.
+    const frame = (t: { deltaMS: number }): void => queue.current?.tick(t.deltaMS);
+    app.ticker.add(frame);
+    const q = new MotionQueue(
+      { onPlay: play, onJump: jump, onIdle: settle },
+      {
+        start: () => {
+          app.ticker.start();
+          debug.current?.setAttribute('data-motion', 'busy');
+        },
+        stop: () => {
+          app.ticker.stop();
+          app.render();
+          debug.current?.setAttribute('data-motion', 'idle');
+        },
+      },
+      {
+        mode: motionRef.current.mode,
+        factor: () =>
+          turnSeat.current !== null && turnSeat.current !== seatRef.current ? OTHERS_FACTOR : 1,
+        frame: (dt) => view.frame(dt),
+      },
+    );
     queue.current = q;
-    settle();
+    const skip = (): void => {
+      audio().stopAll();
+      skipping.current = { cue: null };
+      try {
+        q.skip();
+      } finally {
+        const cue = skipping.current.cue;
+        skipping.current = null;
+        if (cue !== null) audio().play(cue);
+      }
+    };
+    skipRef.current = skip;
+    view.setMotion(motionRef.current.mode, motionRef.current.economy);
+    jump();
     const unsubscribe = feed((seq, events) => q.push(seq, events));
-    let frame = 0;
-    const loop = (now: number): void => {
-      q.update(now);
-      frame = requestAnimationFrame(loop);
+    // Tap on the board (not a control) or Esc fast-forwards to the final state (#88 decision 5).
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (
+        e.target instanceof Element &&
+        e.target.closest('[role="dialog"], input, select, textarea')
+      )
+        return;
+      skip();
     };
-    frame = requestAnimationFrame(loop);
+    window.addEventListener('keydown', onKey);
     return () => {
-      cancelAnimationFrame(frame);
+      window.removeEventListener('keydown', onKey);
       unsubscribe();
+      q.dispose();
       queue.current = null;
+      skipRef.current = null;
+      // BoardCanvas may have destroyed the app already (its cleanup runs first): then there is no ticker left.
+      app.ticker?.remove(frame);
+      app.ticker?.stop();
     };
-  }, [view, config, feed]);
+  }, [board, feed]);
+
+  // #89: a new mode applies from the next event; the camera and the frame cap follow at once.
+  useEffect(() => {
+    queue.current?.setMode(motion.mode);
+    board?.view.setMotion(motion.mode, motion.economy);
+  }, [board, motion.mode, motion.economy]);
 
   // A welcome comes with a full state (join, rejoin, server restore): queued events of before are stale.
   useEffect(() => {
     queue.current?.reset();
+    const s = latest.current;
+    turnSeat.current = s?.turn?.seat ?? null;
+    const v = board?.view;
+    if (v !== undefined) {
+      v.hideDice();
+      // A full state: the camera jumps to where that state puts it (overview unless it is this seat's turn).
+      if (s?.turn?.seat !== seatRef.current) v.overview();
+      v.snapCamera();
+    }
   }, [session.welcome]);
 
   useEffect(() => {
@@ -211,35 +567,261 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
     if (line !== null) setToast(line);
   }, [session.lastRejection]);
 
+  // #67: «Бот-підміна: {nick}» once when the substitute takes another player's seat.
+  const seenPresence = useRef(session.presence);
+  useEffect(() => {
+    const prev = seenPresence.current;
+    seenPresence.current = session.presence;
+    const seats = newTakeovers(prev, session.presence, seatRef.current);
+    const first = seats[0];
+    if (first !== undefined)
+      setToast(
+        text.current.t('ui.toast.botTakeover.others', { nick: String(playerOfSeat(first)) }),
+      );
+  }, [session.presence]);
+
   useEffect(() => {
     if (toast === null) return;
     const id = window.setTimeout(() => setToast(null), TOAST_MS);
     return () => window.clearTimeout(id);
   }, [toast]);
 
-  return (
-    <main className="screen match">
+  const wakeMotion = useCallback((): boolean => {
+    queue.current?.wake();
+    return queue.current !== null;
+  }, []);
+  /** issue 99 «Покликати друга»: a one-time link to this bot seat, shared or copied. */
+  const callFriend = useCallback(
+    async (seat: number): Promise<void> => {
+      const result = await createCallLink(
+        ENDPOINT,
+        await TOKENS.get(),
+        session.matchId,
+        seat,
+        location.origin,
+      );
+      const say = text.current.t;
+      if ('refused' in result) {
+        setToast(
+          say(result.refused === 'notCallable' ? 'ui.call.notCallable' : 'ui.hub.noConnection'),
+        );
+        return;
+      }
+      if (typeof navigator.share === 'function') {
+        await navigator.share({ url: result.link }).catch(() => {});
+        return;
+      }
+      const copied = await navigator.clipboard?.writeText(result.link).then(
+        () => true,
+        () => false,
+      );
+      // Without a clipboard the link itself is the toast, so it can still be copied by hand.
+      setToast(
+        copied === true ? say('ui.call.copied', { n: String(playerOfSeat(seat)) }) : result.link,
+      );
+    },
+    [session.matchId],
+  );
+  /** «Реванш разом» (D19): the same share-or-copy as «Покликати друга», a link for the rematch of this match. */
+  const rematchTogether = useCallback(async (): Promise<void> => {
+    const result = await createRematchLink(
+      ENDPOINT,
+      await TOKENS.get(),
+      session.matchId,
+      location.origin,
+    );
+    const say = text.current.t;
+    if ('refused' in result) {
+      setToast(
+        say(
+          result.refused === 'notInvitable'
+            ? 'ui.rematchTogether.notInvitable'
+            : 'ui.hub.noConnection',
+        ),
+      );
+      return;
+    }
+    if (typeof navigator.share === 'function') {
+      await navigator.share({ url: result.link }).catch(() => {});
+      return;
+    }
+    const copied = await navigator.clipboard?.writeText(result.link).then(
+      () => true,
+      () => false,
+    );
+    setToast(copied === true ? say('ui.rematchTogether.copied') : result.link);
+  }, [session.matchId]);
+  const together =
+    state !== null &&
+    rematchTogetherOpen(
+      state,
+      presenceBySeat(session.presence),
+      session.welcome?.seat ?? null,
+      firstGame,
+    );
+  const zapasLine = zapasBanner(session.timers, session.welcome?.seat ?? null);
+  /** Issue 110 decision 9: the person part of a seat's card; a block also mutes the seat's reactions here. */
+  const personCard = (seat: number, showName: boolean) => {
+    const p = people.bySeat.get(seat);
+    if (p === undefined) return null;
+    return (
+      <PersonActions
+        person={p}
+        name={personName(p, String(playerOfSeat(seat)))}
+        people={people}
+        showName={showName}
+        onBlocked={() => {
+          if (!reactions.muted.has(seat)) reactions.toggleMute(seat);
+        }}
+      />
+    );
+  };
+  // Children read the skin-aware `t` from context (useI18n), like this component.
+  const screen = (
+    <main className="screen match" style={skinGroupVars(skin)}>
       {state !== null && <ClockBar session={session} state={state} />}
-      {state !== null && <PlayerPanel state={state} you={session.welcome?.seat ?? null} />}
+      {state !== null && (
+        <PlayerPanel
+          state={state}
+          you={session.welcome?.seat ?? null}
+          zapas={zapasBySeat(session.timers)}
+          presence={presenceBySeat(session.presence)}
+          bubbles={reactions.bubbles}
+          muted={reactions.muted}
+          onToggleMute={reactions.toggleMute}
+          callable={callableSeats(
+            state,
+            presenceBySeat(session.presence),
+            session.welcome?.seat ?? null,
+            firstGame,
+          )}
+          onCallFriend={(seat) => void callFriend(seat)}
+          {...(together && state?.status === 'playing'
+            ? { onRematchTogether: () => void rematchTogether() }
+            : {})}
+          person={(seat) => personCard(seat, false)}
+        />
+      )}
+      {state !== null && config !== null && (
+        <PlanLayer
+          state={state}
+          config={config}
+          you={session.welcome?.seat ?? null}
+          timers={session.timers}
+          zapas={zapasBySeat(session.timers)}
+          skin={skin}
+          journal={journal}
+        />
+      )}
+      <p className="visually-hidden" aria-live="polite" data-testid="say-polite">
+        {said.polite}
+      </p>
+      <p className="visually-hidden" aria-live="assertive" data-testid="say-assertive">
+        {said.assertive}
+      </p>
+      <p className="visually-hidden" aria-live="polite" data-testid="reaction-live">
+        {reactions.latest !== null &&
+          t('ui.react.said', {
+            nick: String(playerOfSeat(reactions.latest.seat)),
+            text: reactionText(reactions.latest.id, t),
+          })}
+      </p>
+      {state?.status === 'playing' &&
+        botPlaysForMe(session.presence, session.welcome?.seat ?? null) && (
+          <p className="banner bot-plays" role="status">
+            <button type="button" data-testid="im-back" onClick={onImBack}>
+              {t('ui.banner.botPlays')}
+            </button>
+          </p>
+        )}
+      {state?.status === 'playing' && zapasLine !== null && (
+        <p className="banner" role="status" data-testid="zapas-banner">
+          {t(zapasLine.key, { sec: zapasLine.sec })}
+        </p>
+      )}
       {state?.status === 'finished' && config !== null && (
         <Results
           state={state}
           config={config}
           you={session.welcome?.seat ?? null}
           onLeave={onLeave}
+          wake={wakeMotion}
+          mode={motion.mode}
+          rematch={session.rematch}
+          {...(onRematch === undefined ? {} : { onRematch })}
+          person={(seat) => personCard(seat, true)}
+          aside={<PushAsk withFriend={people.withFriend} />}
+          league={session.leaguePoints}
+          {...(together && onRematch !== undefined
+            ? { onRematchTogether: () => void rematchTogether() }
+            : {})}
+          firstGame={
+            firstGame && onFriends !== undefined && onNewGame !== undefined
+              ? {
+                  onFriends,
+                  onNewGame,
+                  why,
+                  cellLabel: (cell) => skinCellName(skin, cell, locale) ?? cellName(t, cell),
+                }
+              : null
+          }
         />
       )}
-      <BoardCanvas onReady={onReady} />
-      <CardPanel session={session} send={send} drawn={drawn} />
-      <AuctionCard session={session} send={send} />
-      <ActionBar session={session} send={send} />
-      <TradePanel session={session} send={send} />
-      <ManagePanel session={session} send={send} onLeave={onLeave} />
+      {state?.status === 'playing' && session.playOn !== null && (
+        <DecisionCard testId="play-on" title={t('ui.playOn.text')}>
+          <div className="card-actions">
+            <ContextButton onClick={() => onPlayOn?.()}>{t('ui.playOn.continue')}</ContextButton>
+          </div>
+        </DecisionCard>
+      )}
+      {board === null && <LoadingBoard />}
+      <BoardCanvas onReady={onReady} onTap={() => skipRef.current?.()} />
+      <CardPanel session={session} send={send} drawn={drawn} skin={skin} />
+      <AuctionCard session={session} send={send} skin={skin} />
+      <ActionBar session={session} send={send} skin={skin} firstGame={firstGame} />
+      <TradePanel
+        session={session}
+        send={send}
+        skin={skin}
+        beside={
+          onReact !== undefined && canReact(state, session.welcome?.seat ?? null) ? (
+            <ReactionPicker onReact={onReact} />
+          ) : null
+        }
+      />
+      <HintCard session={session} />
+      {session.calledIn &&
+        state !== null &&
+        config !== null &&
+        session.welcome !== null &&
+        session.welcome.seat !== null && (
+          <Situation
+            state={state}
+            config={config}
+            seat={session.welcome.seat}
+            clockMs={session.timers?.clockMs ?? 0}
+            skin={skin}
+          />
+        )}
+      <MatchSheet state={state} config={config} me={session.welcome?.seat ?? null}>
+        <ManagePanel
+          session={session}
+          send={send}
+          onLeave={onLeave}
+          skin={skin}
+          recommend={firstGame}
+        />
+        <MotionSettings />
+        <SoundSettings />
+        <HowToPlay config={config} />
+      </MatchSheet>
       <p className="toast" role="status" data-testid="toast">
         {toast}
       </p>
       <p
+        ref={debug}
         className="debug"
+        data-motion="idle"
         data-testid="match"
         data-seat={session.welcome?.seat ?? 'spectator'}
         data-seq={state?.seq ?? ''}
@@ -247,4 +829,5 @@ export function MatchScreen({ session, feed, send, onLeave }: MatchScreenProps) 
       />
     </main>
   );
+  return <TranslateProvider t={t}>{screen}</TranslateProvider>;
 }

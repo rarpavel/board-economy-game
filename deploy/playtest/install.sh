@@ -8,7 +8,8 @@ ssh_host=$1 site=$2 key=$(cat "$3")
 cd "$(dirname "$0")"
 
 tmp=$(ssh "$ssh_host" mktemp -d)
-scp -q compose.yml rollisle-deploy rollisle-deploy-ssh rollisle-deploy.service rollisle-deploy.timer "$ssh_host:$tmp/"
+scp -q compose.yml rollisle-deploy rollisle-deploy-ssh rollisle-deploy.service rollisle-deploy.timer \
+  rollisle-backup rollisle-backup.service rollisle-backup.timer "$ssh_host:$tmp/"
 # shellcheck disable=SC2029 # expanded here on purpose; all three values are checked above
 ssh "$ssh_host" "sudo bash -s -- '$tmp' '$site' '$key'" <<'REMOTE'
 set -euo pipefail
@@ -29,14 +30,41 @@ fi
 systemctl enable --now docker
 
 install -d -m 755 /opt/rollisle
-install -d -m 700 /var/lib/rollisle
-install -m 644 compose.yml /opt/rollisle/compose.yml
-echo "SITE_ADDRESS=$site" > /opt/rollisle/env
+install -d -m 700 /var/lib/rollisle /var/backups/rollisle
+docker pull -q postgres:17.12-alpine > /dev/null # no download in the middle of an update
+# The same lock as rollisle-deploy: its timer must not start containers while the files change.
+exec 9> /var/lib/rollisle/lock
+flock -w 300 9
+# The database password and the guest session secret (#69) are made here once and never leave the machine; the data
+# volume keeps the first password, and a new secret would sign every guest out.
+keep() { sed -n "s/^$1=//p" /opt/rollisle/env 2>/dev/null || true; }
+db_password=$(keep DB_PASSWORD)
+[ -n "$db_password" ] || db_password=$(openssl rand -hex 32)
+auth_secret=$(keep AUTH_SECRET)
+[ -n "$auth_secret" ] || auth_secret=$(openssl rand -hex 32)
+(umask 077; printf 'SITE_ADDRESS=%s\nDB_PASSWORD=%s\nAUTH_SECRET=%s\n' "$site" "$db_password" "$auth_secret" > /opt/rollisle/env.new)
+mv /opt/rollisle/env.new /opt/rollisle/env
+# A changed compose file restarts the game, so it waits for an empty server like an update (rollisle-deploy apply),
+# which goes back to compose.yml.prev if the new file does not start.
+current=$(cat /var/lib/rollisle/current 2>/dev/null || true)
+if [ -f /opt/rollisle/compose.yml ] && ! cmp -s compose.yml /opt/rollisle/compose.yml; then
+  cp /opt/rollisle/compose.yml /opt/rollisle/compose.yml.prev
+  install -m 644 compose.yml /opt/rollisle/compose.yml
+  if [ -n "$current" ]; then
+    [ -s /var/lib/rollisle/pending ] || echo "$current" > /var/lib/rollisle/pending
+    [ -f /var/lib/rollisle/pending-since ] || date +%s > /var/lib/rollisle/pending-since
+    touch /var/lib/rollisle/reconfigure
+  fi
+else
+  install -m 644 compose.yml /opt/rollisle/compose.yml
+fi
 install -m 755 rollisle-deploy /usr/local/sbin/rollisle-deploy
 install -m 755 rollisle-deploy-ssh /usr/local/bin/rollisle-deploy-ssh
-install -m 644 rollisle-deploy.service rollisle-deploy.timer /etc/systemd/system/
+install -m 755 rollisle-backup /usr/local/sbin/rollisle-backup
+install -m 644 rollisle-deploy.service rollisle-deploy.timer rollisle-backup.service rollisle-backup.timer \
+  /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now rollisle-deploy.timer
+systemctl enable --now rollisle-deploy.timer rollisle-backup.timer
 
 id rollisle-deploy > /dev/null 2>&1 || useradd --system --create-home --shell /bin/sh rollisle-deploy
 home=$(getent passwd rollisle-deploy | cut -d: -f6)

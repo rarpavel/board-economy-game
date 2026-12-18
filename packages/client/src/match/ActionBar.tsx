@@ -3,7 +3,8 @@
  * end turn, with the server deadline as a ring. What is enabled comes from the server state only (Z23); a sent
  * action disables the bar until the state moves on or the room rejects it.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { SkinManifest } from '@rollisle/skins';
 import type { ClientIntent } from '@rollisle/protocol';
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
@@ -11,6 +12,11 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { RoomSession } from '../net/session.ts';
 import { roleValues, type RoleId } from './roleText.ts';
 import { TimerRing } from './TimerRing.tsx';
+import { RolePick } from './RolePick.tsx';
+import { BuyCard } from './BuyCard.tsx';
+import { CardHint } from './CardHint.tsx';
+import { DecisionCard } from '../ui/index.ts';
+import { buyCardModel, type BuyCardModel } from './buyCard.ts';
 
 export function cellPrice(config: Config, cell: number): number | null {
   const def = config.board[cell];
@@ -77,9 +83,47 @@ export function offerFor(state: State, config: Config, me: number | null): Offer
 export interface ActionBarProps {
   readonly session: RoomSession;
   readonly send: (action: ClientIntent) => void;
+  /** Skin pack for cell and group names (#84); null until it loads. */
+  readonly skin?: SkinManifest | null;
+  /** «Перша гра» (#95 decisions 2 and 5): the role card instead of the role pick, the goal card on the first roll. */
+  readonly firstGame?: boolean;
 }
 
-export function ActionBar({ session, send }: ActionBarProps) {
+/** The first game's own card over the main button, if any. */
+export function firstGameCard(
+  state: State,
+  offer: Offer,
+  firstGame: boolean,
+): 'role' | 'goal' | null {
+  if (!firstGame) return null;
+  if (offer.kind === 'pickRole' || offer.kind === 'waitRoles') return 'role';
+  if (offer.kind === 'roll' && !offer.again && state.round === 1) return 'goal';
+  return null;
+}
+
+/** The buy buttons sit inside the buy card (#92 part c); a cell without a card model keeps them bare. */
+function BuyFrame({
+  model,
+  note,
+  children,
+}: {
+  model: BuyCardModel | null;
+  note: ReactNode;
+  children: ReactNode;
+}) {
+  return model === null ? (
+    <>
+      {note}
+      {children}
+    </>
+  ) : (
+    <BuyCard model={model} note={note}>
+      {children}
+    </BuyCard>
+  );
+}
+
+export function ActionBar({ session, send, skin = null, firstGame = false }: ActionBarProps) {
   const { t, locale } = useI18n();
   const state = session.state;
   const config = session.welcome?.config ?? null;
@@ -93,6 +137,7 @@ export function ActionBar({ session, send }: ActionBarProps) {
 
   if (state === null || config === null) return null;
   const offer = offerFor(state, config, me);
+  const own = firstGameCard(state, offer, firstGame);
   const busy = sentAt !== null && sentAt === state.seq;
   const act = (action: ClientIntent): void => {
     if (busy) return;
@@ -109,26 +154,52 @@ export function ActionBar({ session, send }: ActionBarProps) {
       {deadline !== undefined &&
         deadline.scope !== 'auction' &&
         offer.kind !== 'otherTurn' &&
+        offer.kind !== 'pickRole' &&
         offer.kind !== 'waitRoles' &&
-        offer.kind !== 'none' && <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} />}
-      {offer.kind === 'pickRole' &&
-        offer.roles.map((role) => (
-          <button
-            key={role}
-            type="button"
-            className="role-card"
-            aria-disabled={busy}
-            onClick={() => act({ type: 'PICK_ROLE', role })}
-          >
-            <strong>{t(`role.${role}.name`)}</strong>
-            <span>{t(`role.${role}.desc`, roleValues(config, role, locale, t))}</span>
-          </button>
-        ))}
-      {offer.kind === 'waitRoles' && <p className="status">{t('ui.role.waiting')}</p>}
+        offer.kind !== 'none' &&
+        own === null && <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="warn" />}
+      {own === 'role' && (
+        // The room picks the Builder for the newcomer itself (#95 decision 2): nothing to choose here.
+        <DecisionCard
+          testId="first-role"
+          title={t('onb.first.role', roleValues(config, 'builder', locale, t))}
+        />
+      )}
+      {own === 'goal' && (
+        <DecisionCard testId="goal-card" title={t('ui.goal.title')}>
+          <p>{t('ui.goal.text', { limit: config.limitMin })}</p>
+          <div className="card-actions">
+            <button
+              type="button"
+              className="primary"
+              aria-disabled={busy}
+              onClick={() => act({ type: 'ROLL' })}
+            >
+              {t('ui.goal.roll')}
+            </button>
+          </div>
+        </DecisionCard>
+      )}
+      {own === null && offer.kind === 'pickRole' && (
+        <RolePick
+          roles={offer.roles}
+          config={config}
+          busy={busy}
+          newcomerRoom={session.newcomerRoom}
+          skin={skin}
+          deadline={
+            deadline === undefined ? null : { msLeft: deadline.msLeft, receivedAt: timersAt }
+          }
+          onPick={(role) => act({ type: 'PICK_ROLE', role })}
+        />
+      )}
+      {own === null && offer.kind === 'waitRoles' && (
+        <p className="status">{t('ui.role.waiting')}</p>
+      )}
       {offer.kind === 'otherTurn' && (
         <p className="status">{t('ui.turn.other', { nick: String(playerOfSeat(offer.seat)) })}</p>
       )}
-      {offer.kind === 'roll' && (
+      {own === null && offer.kind === 'roll' && (
         <button
           type="button"
           className="primary"
@@ -139,47 +210,52 @@ export function ActionBar({ session, send }: ActionBarProps) {
         </button>
       )}
       {offer.kind === 'jail' && (
-        <>
-          <p className="status">
-            <strong>{t('ui.jail.title', { 'term.jail': t('term.jail') })}</strong> ·{' '}
-            {t('ui.jail.attempt', { n: String(offer.attempt), max: String(offer.max) })}
-          </p>
-          <button
-            type="button"
-            className="chip"
-            aria-disabled={busy || !offer.canPay}
-            onClick={() => offer.canPay && act({ type: 'JAIL_PAY' })}
-          >
-            {t('ui.jail.pay', { 'rules.jailFine': formatAmount(locale, config.jailFine) })}
-          </button>
-          {offer.hasPass && (
+        <DecisionCard
+          testId="jail-card"
+          title={t('ui.jail.title', { 'term.jail': t('term.jail') })}
+          meta={t('ui.jail.attempt', { n: String(offer.attempt), max: String(offer.max) })}
+        >
+          <div className="card-actions jail-actions">
             <button
               type="button"
               className="chip"
-              aria-disabled={busy}
-              onClick={() => act({ type: 'JAIL_USE_PASS' })}
+              aria-disabled={busy || !offer.canPay}
+              onClick={() => offer.canPay && act({ type: 'JAIL_PAY' })}
             >
-              {t('term.pass')}
+              {t('ui.jail.pay', { 'rules.jailFine': formatAmount(locale, config.jailFine) })}
             </button>
-          )}
-          <button
-            type="button"
-            className="primary"
-            aria-disabled={busy}
-            aria-describedby={offer.attempt >= offer.max ? 'jail-last' : undefined}
-            onClick={() => act({ type: 'ROLL' })}
-          >
-            {t('ui.jail.roll')}
-          </button>
+            {offer.hasPass && (
+              <button
+                type="button"
+                className="chip"
+                aria-disabled={busy}
+                onClick={() => act({ type: 'JAIL_USE_PASS' })}
+              >
+                {t('term.pass')}
+              </button>
+            )}
+            <button
+              type="button"
+              className="primary"
+              aria-disabled={busy}
+              aria-describedby={offer.attempt >= offer.max ? 'jail-last' : undefined}
+              onClick={() => act({ type: 'ROLL' })}
+            >
+              {t('ui.jail.roll')}
+            </button>
+          </div>
           {offer.attempt >= offer.max && (
             <span id="jail-last" className="hint">
               {t('ui.jail.last', { 'rules.jailFine': formatAmount(locale, config.jailFine) })}
             </span>
           )}
-        </>
+        </DecisionCard>
       )}
       {offer.kind === 'buy' && (
-        <>
+        <BuyFrame
+          model={buyCardModel(config, offer.cell, skin, locale)}
+          note={<CardHint hint={session.hint} concept="L01" cardKey={`buy:${offer.cell}`} />}
+        >
           <button
             type="button"
             className="primary"
@@ -203,7 +279,7 @@ export function ActionBar({ session, send }: ActionBarProps) {
           >
             {t('ui.turn.toAuction')}
           </button>
-        </>
+        </BuyFrame>
       )}
       {offer.kind === 'end' && (
         <button type="button" aria-disabled={busy} onClick={() => act({ type: 'END_TURN' })}>

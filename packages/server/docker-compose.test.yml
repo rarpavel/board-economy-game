@@ -1,0 +1,13 @@
+# Local Postgres for the DB tests (#62): docker compose -f packages/server/docker-compose.test.yml up -d
+# then DATABASE_URL=postgres://postgres:postgres@localhost:5432/rollisle_test pnpm --filter @rollisle/server test:db
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: rollisle_test
+    ports:
+      - '5432:5432'
+    tmpfs:
+      - /var/lib/postgresql/data

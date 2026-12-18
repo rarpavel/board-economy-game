@@ -7,8 +7,16 @@
  * its viewer, so hidden state never reaches a socket (spec §16, D84).
  */
 import { randomUUID } from 'node:crypto';
-import { Room, ServerError, type Client, type Deferred, type Delayed } from '@colyseus/core';
-import type { Viewer } from '@rollisle/engine';
+import {
+  CloseCode,
+  matchMaker,
+  Room,
+  ServerError,
+  type Client,
+  type Deferred,
+  type Delayed,
+} from '@colyseus/core';
+import type { DomainEvent, MatchState, SeatId, Viewer } from '@rollisle/engine';
 import {
   ACTION_MESSAGE,
   ActionEnvelope,
@@ -19,17 +27,44 @@ import {
   JoinByCodeOptions,
   JoinOptions,
   KICKED_CLOSE_CODE,
+  PAYING_RELEASED_CLOSE_CODE,
   MAX_FRAME_BYTES,
+  MAX_ROOM_SEATS,
+  MIN_ROOM_SEATS,
+  MOVED_CLOSE_CODE,
   MAX_SPECTATORS,
   PROTOCOL_VERSION,
+  REACT_MESSAGE,
+  REACTION_INTERVAL_MS,
+  ReactCommand,
+  REMATCH_MESSAGE,
+  MAX_PLAYER_NICK,
+  RematchCommand,
   REPLACED_CLOSE_CODE,
   ROOM_EXPIRED_CLOSE_CODE,
+  SEAT_MESSAGE,
+  SeatCommand,
+  SERVER_MOVING_CLOSE_CODE,
   SpectateOptions,
+  type HintMessage,
   type RejectionCode,
+  RoomSkinId,
 } from '@rollisle/protocol';
-import { dealStart, matchSetup, type MatchSetup } from './deal.ts';
-import { Lobby } from './lobby.ts';
+import { seatUserOfToken, type GameAuth } from './auth/auth.ts';
+import { dealStart, matchSetup, type HostSettings, type MatchSetup } from './deal.ts';
+import { REMATCH_WINDOW_MS, RESULTS_WINDOW_MS, RematchVote } from './rematch.ts';
+import type { PushPayload } from './push/push.ts';
+import { isNewcomer, Lobby, type StartedTable } from './lobby.ts';
+import { CHECKOUT_HOLD_MS, CHECKOUTS, type CheckoutRegistry } from './shop/checkout-registry.ts';
+import { RoomSettingsModel } from './room-settings.ts';
 import { Match } from './match.ts';
+import { MatchWriter, type MatchStore, type StorageHealth } from './persistence.ts';
+import { drainDeadline } from './deploy/drain.ts';
+import { RoomSnapshot, roomSnapshot, ROOM_SNAPSHOT_VERSION } from './room-snapshot.ts';
+import type { Recovery, SeatRow } from './db/matches-repo.ts';
+import { deviceHash } from './device.ts';
+import { pendingDecisions, type BotLevel } from '@rollisle/bots';
+import { z } from 'zod';
 import {
   emergencyNotices,
   eventMessages,
@@ -42,7 +77,7 @@ import {
   type EventsMessage,
   type Outgoing,
 } from './outbound.ts';
-import { cryptoRng } from './random.ts';
+import { cryptoRng, type RoomRng } from './random.ts';
 import {
   BOT_DELAY_MS,
   botSeats,
@@ -51,9 +86,28 @@ import {
   roomBotLevel,
   type BotMove,
 } from './room-bots.ts';
-import { TokenBucket } from './rate-limit.ts';
-import { RoomTimers } from './timers.ts';
+import { SoloPause, type PauseChange } from './solo-pause.ts';
+import { SeatPresence } from './substitutes.ts';
+import type { FirstGameStore } from './accounts/first-game.ts';
+import { offerButton } from './ledger/offer.ts';
+import { RoomHints } from './ledger/room-hints.ts';
+import type { LedgerStore } from './ledger/store.ts';
+import {
+  CLIENT_IP_HEADER,
+  isLoopback,
+  LIMITS,
+  TokenBucket,
+  type RateLimitStore,
+} from './rate-limit.ts';
+import { tooManyRequests } from './http-guard.ts';
+import { FRIEND_DOUBLE_TURNS, RoomTimers } from './timers.ts';
 import { RoomCodes } from './room-code.ts';
+import { metrics } from './metrics.ts';
+import { reportError } from './observability/sentry.ts';
+import type { RoomAnalytics } from './analytics/room-events.ts';
+import { ROOM_SKIN } from './invites/invites.ts';
+import { catalogueOf, SHOP_ITEMS } from './shop/catalogue.ts';
+import { roomSkins, type RoomSkinCheck, type RoomSkins } from './shop/room-skins.ts';
 
 /** D86: the waiting room lives 30 minutes. */
 export const WAITING_ROOM_TTL_MS = 30 * 60 * 1000;
@@ -63,31 +117,177 @@ export const RECONNECT_WINDOW_SEC = 20;
 /** Codes of waiting rooms in this process (one machine at launch, ADR 0006). */
 export const roomCodes = new RoomCodes(cryptoRng);
 
+/**
+ * Matches the boot code loaded and claimed, waiting for their room (#64): `matchMaker.createRoom('match',
+ * { restore: matchId })` is honoured only for an id in here, so a client cannot send it.
+ */
+export const pendingRestores = new Map<string, Recovery>();
+
+const RestoreOptions = z.strictObject({ restore: z.uuid() });
+
+/** A rematch the results room asked for (#93 decision 4): the ready members, host first, and the settings. */
+export interface PendingRematch {
+  readonly seats: number;
+  readonly settings: HostSettings;
+  /** #117: the host's own board skin, when the rematch host is the same person (never a trial skin). */
+  readonly skin?: string;
+  readonly members: readonly {
+    readonly userId: string;
+    readonly finishedMatches: number | null;
+    readonly botLevel: BotLevel | null;
+    /** #111 decision 5: the member's device in the finished match; absent = unknown (an invited friend). */
+    readonly deviceHash?: string | null;
+  }[];
+}
+
+/** `matchMaker.createRoom('match', { rematch: key })` is honoured only for a key in here (random, used once). */
+const pendingRematches = new Map<string, PendingRematch>();
+
+const RematchOptions = z.strictObject({ rematch: z.uuid() });
+
+/**
+ * #99 «Реванш разом»: where the friends invited to a rematch went (finished match id → rematch room and those
+ * guests). Kept a few minutes past the results room, so a guest polling after it closed still finds the room.
+ */
+const rematchGuestRooms = new Map<
+  string,
+  { readonly roomId: string; readonly guests: ReadonlySet<string>; readonly at: number }
+>();
+const REMATCH_GUEST_KEEP_MS = 5 * 60_000;
+
+/** A friend who accepted a «Реванш разом» invite: what the rematch room seats them with. */
+export interface RematchGuest {
+  readonly userId: string;
+  readonly finishedMatches: number | null;
+  readonly botLevel: BotLevel | null;
+}
+
+/** #120: the invite a «Реванш разом» guest came by and who made it (the `rematch` push links back to it). */
+export interface RematchGuestVia {
+  readonly inviteId: string;
+  readonly invitedBy: string;
+}
+
+/** #120: a guest who asked for their status this recently is on the page and needs no push. */
+export const REMATCH_GUEST_ACTIVE_MS = 10_000;
+
+/** C14, D243: XP and league count only from max(25% of the limit, 10 min) of the match clock (D175). */
+export function xpThresholdMs(limitMin: number): number {
+  return Math.max(Math.floor((limitMin * 60_000) / 4), 10 * 60_000);
+}
+
+/** How long a shutting-down room waits for its queued writes (#64; Fly's kill_timeout is 60 s, #72). */
+export const SHUTDOWN_FLUSH_MS = 20_000;
+
+const BOT_LEVELS: readonly BotLevel[] = ['easy', 'intermediate', 'medium'];
+
+/** D19: «Покликати друга» works until the end of this round. */
+export const CALL_FRIEND_LAST_ROUND = 3;
+/**
+ * #115 decision 7: after the end the room asks for the seats' league points this long after the previous try (the
+ * meta job runs about 2 s after the finish); the tries fit in the results window (60 s).
+ */
+export const LEAGUE_POLL_MS = [2_000, 3_000, 5_000, 10_000, 20_000] as const;
+
+/** #115 decision 7: league points per seat of a finished match; null = the meta job has not written them yet. */
+export type LeaguePointsOf = (
+  matchId: string,
+) => Promise<ReadonlyArray<{ readonly seat: number; readonly points: number | null }> | null>;
+
+/** #99: `call_friend` invites as the room needs them (invites/invites.ts on Postgres; fakes in tests). */
+export interface CallFriendInvites {
+  /**
+   * Uses up a live `call_friend` invite of this match at once (single use, also under a race); returns its bot seat,
+   * or null when the invite is unknown, of another match, expired or used.
+   */
+  claim(inviteId: string, matchId: string, now: Date): Promise<number | null>;
+}
+
 interface Metadata {
   /** Matchmaking filter for `join('match', { code })`; null once the match started. */
   code: string | null;
 }
 
 type JoinRequest =
-  | { readonly kind: 'create' }
-  | { readonly kind: 'code'; readonly code: string }
-  | { readonly kind: 'rejoin'; readonly matchId: string; readonly seatToken: string }
+  | { readonly kind: 'create'; readonly hints: boolean }
+  | { readonly kind: 'code'; readonly code: string; readonly hints: boolean }
+  | {
+      readonly kind: 'rejoin';
+      readonly matchId: string;
+      readonly seatToken: string | null;
+      readonly hints: boolean | null;
+      /** #99 «Покликати друга»: a `call_friend` invite id; null on a plain rejoin. */
+      readonly invite: string | null;
+    }
   | { readonly kind: 'spectate'; readonly matchId: string };
+
+/** The signed-in user a socket joined with (#69): `client.auth`, set by `MatchRoom.onAuth`. */
+export interface SeatUser {
+  readonly userId: string;
+  /** null = unknown: without storage no finished match is ever counted, so 0 would not mean «new». */
+  readonly finishedMatches: number | null;
+  /** #97: lock or earned ladder level; null = unknown. */
+  readonly botLevel?: BotLevel | null;
+  /** #110 decision 9: what the other members see on the player card; absent = unknown (no `players` entry). */
+  readonly nick?: string | null;
+  readonly tag?: number | null;
+  /** #111 decision 5: this socket's device hash (device.ts); null = unknown. */
+  readonly deviceHash?: string | null;
+}
+
+function seatUserOf(client: Client): SeatUser | null {
+  const a: unknown = client.auth;
+  if (typeof a !== 'object' || a === null) return null;
+  const { userId, finishedMatches, botLevel, nick, tag, deviceHash } = a as Partial<SeatUser>;
+  return typeof userId === 'string' &&
+    (typeof finishedMatches === 'number' || finishedMatches === null)
+    ? {
+        userId,
+        finishedMatches,
+        botLevel: BOT_LEVELS.find((l) => l === botLevel) ?? null,
+        ...(nick === undefined ? {} : { nick: typeof nick === 'string' ? nick : null }),
+        ...(tag === undefined ? {} : { tag: typeof tag === 'number' ? tag : null }),
+        deviceHash: typeof deviceHash === 'string' ? deviceHash : null,
+      }
+    : null;
+}
+
+/** #70: room creation per user (5 per 10 min); a storage error lets it through (logged). */
+async function createLimit(store: RateLimitStore, userId: string): Promise<void> {
+  let r: Awaited<ReturnType<RateLimitStore['hit']>>;
+  try {
+    r = await store.hit(
+      `create:user:${userId}`,
+      LIMITS.createUser.windowMs,
+      LIMITS.createUser.max,
+      Date.now(),
+    );
+  } catch (e) {
+    console.error('rate limit store failed', (e as Error).message);
+    return;
+  }
+  if (!r.allowed) throw tooManyRequests(r.retryAfterMs, 'create');
+}
+
+/** ADR 0003 §6, #72 decision 5: the client asks to update, or finishes its match on the bundle of this build. */
+function versionMismatch(): ServerError {
+  return new ServerError(426, `protocol version; build=${MatchRoom.serverBuild}`);
+}
 
 function parseJoin(options: unknown): JoinRequest {
   const version = (o: { protocolVersion: number }): void => {
     // ADR 0003 §6: a different version is told apart from a malformed request; the client asks to update.
-    if (o.protocolVersion !== PROTOCOL_VERSION) throw new ServerError(426, 'protocol version');
+    if (o.protocolVersion !== PROTOCOL_VERSION) throw versionMismatch();
   };
   const create = CreateMatchOptions.safeParse(options);
   if (create.success) {
     version(create.data);
-    return { kind: 'create' };
+    return { kind: 'create', hints: create.data.hints ?? true };
   }
   const code = JoinByCodeOptions.safeParse(options);
   if (code.success) {
     version(code.data);
-    return { kind: 'code', code: code.data.code };
+    return { kind: 'code', code: code.data.code, hints: code.data.hints ?? true };
   }
   const spectate = SpectateOptions.safeParse(options);
   if (spectate.success) {
@@ -95,12 +295,38 @@ function parseJoin(options: unknown): JoinRequest {
     return { kind: 'spectate', matchId: spectate.data.matchId };
   }
   const rejoin = JoinOptions.safeParse(options);
-  if (rejoin.success && rejoin.data.seatToken !== undefined) {
+  if (rejoin.success) {
     version(rejoin.data);
-    return { kind: 'rejoin', matchId: rejoin.data.matchId, seatToken: rejoin.data.seatToken };
+    // Without a seat token the session names the seat (#69); onJoin refuses it when there is none.
+    return {
+      kind: 'rejoin',
+      matchId: rejoin.data.matchId,
+      seatToken: rejoin.data.seatToken ?? null,
+      hints: rejoin.data.hints ?? null,
+      invite: rejoin.data.invite ?? null,
+    };
   }
   throw new ServerError(400, 'invalid join options');
 }
+
+/** Room settings as the start write stores them (#63): seat count and the host settings the setup was made from. */
+const StoredSettings = z.object({
+  seats: z.int().min(MIN_ROOM_SEATS).max(MAX_ROOM_SEATS),
+  /** #95: a «Перша гра» match keeps its preset across a restart. */
+  preset: z.literal('firstGame').optional(),
+  limitMin: z.int().optional(),
+  stepSec: z.int().optional(),
+  reserveSec: z.int().optional(),
+  calmPace: z.boolean().optional(),
+  learningPace: z.boolean().optional(),
+  noTimers: z.boolean().optional(),
+  /** #117, #119: the room's board skin when it is not the default. */
+  skin: RoomSkinId.optional(),
+});
+
+/** #95 decision 1: «Перша гра» = 4 seats (the person and 3 easy bots), 20 min; human timers off is set on the model. */
+const FIRST_GAME = { seats: 4, limitMin: 20 } as const;
+const FIRST_GAME_PACE = { noTimers: true, learningPace: true } as const;
 
 /** JSON size of a decoded message; anything JSON cannot hold (BigInt from msgpack int64) counts as too large. */
 function jsonBytes(raw: unknown): number {
@@ -128,18 +354,377 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static now: () => number = () => Date.now();
   /** D133: a bot acts this long after a decision reaches it; tests shorten it. */
   static botDelayMs = BOT_DELAY_MS;
+  /** Randomness of matches: the OS CSPRNG; only the e2e entry point (`e2e-main.ts`) swaps in a scripted one. */
+  static rng: RoomRng = cryptoRng;
+  /** SERVER_BUILD of this process (#72): sent in `build` after `welcome` and in the 426 answer. */
+  static serverBuild = 'dev';
+  /** Where matches are saved (#63); null = in memory only (local dev without DATABASE_URL, unit tests). */
+  static persistence: { readonly store: MatchStore; readonly health: StorageHealth } | null = null;
+  /** #95: «Перша гра» once per account; null = no accounts stored (tests, no DB): always allowed. */
+  static firstGame: FirstGameStore | null = null;
+  /** #96: the people's ledgers; null = in memory for the match only (tests, no DB). */
+  static ledger: LedgerStore | null = null;
+  /**
+   * Test knob (#65, ROOM_TIME_SCALE): real ms per room ms. `MatchRoom.now` runs 1/scale times faster and room wake-ups
+   * are scheduled scaled down, so timers fire sooner; what is journaled does not change. 1 in production.
+   */
+  static timeScale = 1;
+  /**
+   * Guest identity (#69); null = none (unit tests and stage A: seats are bound by seat tokens only). With it, taking
+   * a seat needs a session, and the seat belongs to that user (D87).
+   */
+  static auth: GameAuth | null = null;
+  /** #70: shared counters; the room checks room creation per user (the IP limits run in http-guard). */
+  static limits: RateLimitStore | null = null;
+  /**
+   * #110 decision 5: users among `others` with a block with `userId` either way (friends/friends.ts blockedAmong);
+   * null = no blocks (tests, no DB).
+   */
+  static blocks: {
+    blockedAmong(userId: string, others: readonly string[]): Promise<string[]>;
+  } | null = null;
+  /** #99 «Покликати друга»; null = off (no DB): an invite join is refused. */
+  static invites: CallFriendInvites | null = null;
+  /** #100: product events (game_start, rematch, invite_first_roll); null = off (no DB or no pid key, tests). */
+  static analytics: RoomAnalytics | null = null;
+  /** #120: a push to a user (fire and forget; the policy may drop it); null = pushes off. */
+  static push: ((userId: string, payload: PushPayload) => void) | null = null;
+  /** #111 decision 5: the key of seat device hashes (device.ts); null = no hashes, so no league (fail closed). */
+  static deviceKey: Buffer | null = null;
+  /** #115 decision 7: league points of a finished match's seats (meta/league-store.ts); null = off (no DB). */
+  static leaguePoints: LeaguePointsOf | null = null;
+  static leaguePollMs: readonly number[] = LEAGUE_POLL_MS;
+  /** #237 decision 7: web checkouts open now; a member who pays holds the host's start up to 2 min. */
+  static checkouts: CheckoutRegistry = CHECKOUTS;
+  /** #117 decision 5, #119 decision 6: which skins a host may give the room; without a DB the base skins only. */
+  static skins: RoomSkins = roomSkins(null, catalogueOf(SHOP_ITEMS));
+
+  /**
+   * Runs at matchmaking, before a seat is reserved (spec #69 §5): the session token arrives as the Colyseus auth
+   * token. A bad token is 401. Without a token only a spectator or a seat-token rejoin may come in.
+   */
+  static override async onAuth(
+    token: string | undefined,
+    options: unknown,
+    context?: { readonly headers?: Headers },
+  ): Promise<SeatUser | true> {
+    const auth = MatchRoom.auth;
+    if (auth === null) return true;
+    if (token !== undefined && token !== '') {
+      let user: Awaited<ReturnType<typeof seatUserOfToken>>;
+      try {
+        user = await seatUserOfToken(auth, token);
+      } catch (e) {
+        console.error('session check failed', (e as Error).message);
+        throw new ServerError(503, 'auth unavailable');
+      }
+      if (user === null) throw new ServerError(401, 'invalid session');
+      const ip = context?.headers?.get(CLIENT_IP_HEADER) ?? 'unknown';
+      if (
+        MatchRoom.limits !== null &&
+        !isLoopback(ip) &&
+        CreateMatchOptions.safeParse(options).success
+      ) {
+        await createLimit(MatchRoom.limits, user.id);
+      }
+      const create = CreateMatchOptions.safeParse(options);
+      if (create.success && create.data.preset === 'firstGame') {
+        // #95 decision 1, D176: one per account, used up here at once (the preset starts on join), so parallel
+        // creates cannot both pass and a crash still counts.
+        let ok: boolean;
+        try {
+          ok = (await MatchRoom.firstGame?.claim(user.id, new Date(MatchRoom.now()))) ?? true;
+        } catch (e) {
+          console.error('first game claim failed', (e as Error).message);
+          throw new ServerError(503, 'storage unavailable');
+        }
+        if (!ok) throw new ServerError(400, 'first game used');
+      }
+      // Matches are counted only where they are stored (#63); in memory the count says nothing (D132).
+      const counted = MatchRoom.persistence !== null;
+      return {
+        userId: user.id,
+        finishedMatches: counted ? user.finishedMatches : null,
+        botLevel: user.botLevel,
+        // D191: a 13–17 player's nick stays hidden from the others.
+        nick: user.minor ? null : user.nick,
+        tag: user.tag,
+        deviceHash: deviceHash(MatchRoom.deviceKey, context?.headers?.get('user-agent'), ip),
+      };
+    }
+    if (SpectateOptions.safeParse(options).success) return true;
+    const rejoin = JoinOptions.safeParse(options);
+    if (rejoin.success && rejoin.data.seatToken !== undefined) return true;
+    throw new ServerError(401, 'session required');
+  }
+  /** SIGTERM (#64): no new rooms or code joins; running matches are saved and closed with 4104. */
+  static draining = false;
+  /** Deploy drain (#72): no new rooms here (routing sends them elsewhere); own waiting rooms and matches go on. */
+  static deployDraining = false;
+  /** #93: results room after the end and the rematch vote window (tests shorten them). */
+  static resultsWindowMs = RESULTS_WINDOW_MS;
+  static rematchWindowMs = REMATCH_WINDOW_MS;
+  /** Rooms of this process, for the shutdown. */
+  static readonly live = new Set<MatchRoom>();
 
   // Members can hold one half-open socket each while they rejoin (ADR 0006 §2); seat limits live in the lobby.
   override maxClients = 10;
 
   private lobby!: Lobby;
   private setup!: MatchSetup;
+  private settings!: RoomSettingsModel;
   private code: string | null = null;
   private creatorJoined = false;
+  /** #110 decision 5: code joins wait for each other's block check, so two blocked people cannot slip in at once. */
+  private codeJoins: Promise<void> = Promise.resolve();
+  /** #110 decision 9: nick and tag of the users who joined this room (on this machine), for `players`. */
+  private readonly people = new Map<string, { nick: string | null; tag: number | null }>();
+  /** #100 `via_invite`: waiting-room slots taken by the room code or its link (not the creator, not a rematch). */
+  private readonly viaCode = new Set<number>();
+  /** #100: a rematch room; its people's `finishedMatches` predate the match that just ended. */
+  private isRematch = false;
+  /** #100: «Покликати друга» seats whose friend has not rolled yet, with the user and the invite they came by. */
+  /** #111 decision 5: device hash of each user's latest socket here (null = unknown). */
+  private readonly devices = new Map<string, string | null>();
+  private readonly friendFirstRolls = new Map<SeatId, { userId: string; inviteId: string }>();
+  /** #99 «Реванш разом»: friends who accepted a rematch invite, by user, in accept order. */
+  private readonly rematchGuests = new Map<string, RematchGuest>();
+  /** #120: when each guest last asked for their status (polling the page). */
+  private readonly guestPolledAt = new Map<string, number>();
+  /** #120: the invite each guest came by. */
+  private readonly guestVia = new Map<string, RematchGuestVia>();
+  /** #99 «Реванш разом»: the rematch room is being created (its guests still wait for it). */
+  private rematchCreating = false;
   private expiry: Delayed | null = null;
   private match: Match | null = null;
+
+  /**
+   * #109: the user holds a seat in this room before or during its match. Their account is not deleted then, or the
+   * start would write a seat for a user that no longer exists. A restored room has its seats in the database already.
+   */
+  holdsSeat(userId: string): boolean {
+    const lobby = this.lobby as Lobby | undefined;
+    // #99 «Реванш разом»: an accepted friend gets a seat in the rematch until the vote is decided.
+    if (this.rematchGuests.has(userId) && this.rematch?.done !== true && !this.shuttingDown)
+      return true;
+    return this.phase !== 'finished' && lobby !== undefined && lobby.slotOfUser(userId) !== null;
+  }
+
+  /** #99 «Реванш разом»: a person of this match (results screen included), who may invite a friend to the rematch. */
+  isMatchPerson(userId: string): boolean {
+    const lobby = this.lobby as Lobby | undefined;
+    return lobby?.started === true && lobby.slotOfUser(userId) !== null;
+  }
+
+  /**
+   * #99: what an invite into this waiting room and its preview may know: the code, the host's user and the seats
+   * taken. Null once the match started or for a room without a code («Перша гра»): no code joins there.
+   */
+  get waitingRoom(): {
+    readonly code: string;
+    readonly hostUserId: string | null;
+    readonly taken: number;
+    readonly seats: number;
+  } | null {
+    const lobby = this.lobby as Lobby | undefined;
+    if (lobby === undefined || lobby.started || this.code === null) return null;
+    const host = lobby.host;
+    return {
+      code: this.code,
+      hostUserId: host === null ? null : (lobby.member(host)?.userId ?? null),
+      taken: lobby.list().length,
+      seats: lobby.seats,
+    };
+  }
+
+  /** #117: the board skin an invite preview shows. */
+  get roomSkin(): string {
+    return this.skin;
+  }
+
+  /** #99 decision 3 (D148): tells the host's sockets that someone cannot join; nothing about who. */
+  notifyHostCannotJoin(): void {
+    const host = (this.lobby as Lobby | undefined)?.host ?? null;
+    if (host === null) return;
+    const seq = this.match?.state.seq ?? 0;
+    for (const c of this.clients)
+      if (this.slotBySession.get(c.sessionId) === host)
+        send(c, { type: 'notice', seq, notice: { kind: 'cannotJoin' } });
+  }
+
+  /**
+   * #99 «Покликати друга» (D19): may a friend take the bot of engine `seat` now? A running match (not «Перша гра»)
+   * before the end of round 3, the seat a lobby bot's (never a substitute of a human, #67) and still in the game.
+   */
+  canCallFriend(seat: number): boolean {
+    const match = this.match;
+    const table = this.lobby?.startedTable ?? null;
+    if (match === null || table === null || this.preset || this.shuttingDown) return false;
+    const st = match.state;
+    if (st.status !== 'playing' && st.status !== 'rolePick') return false;
+    if (st.round > CALL_FRIEND_LAST_ROUND) return false;
+    if (table.participants[seat]?.kind !== 'bot') return false;
+    return st.seats.find((x) => x.seat === seat)?.status === 'active';
+  }
+
+  /**
+   * #99 decision 2: what the preview of a `call_friend` link may show while it can still be used: seats taken by
+   * people and all seats. Null once no bot seat can be taken (after round 3, finished).
+   */
+  get callFriendTable(): { readonly taken: number; readonly seats: number } | null {
+    const table = this.lobby?.startedTable ?? null;
+    if (table === null || !table.participants.some((_, seat) => this.canCallFriend(seat)))
+      return null;
+    return {
+      taken: table.participants.filter((p) => p.kind === 'human').length,
+      seats: table.participants.length,
+    };
+  }
+
+  /**
+   * #99 «Реванш разом» (D19): may a friend be invited to this match's rematch now? After round 3 of a running match
+   * (before it a bot seat is «Покликати друга») or on the results screen before the vote is decided; not in «Перша
+   * гра»; while a seat of the table played by a bot is left for one more guest.
+   */
+  canInviteToRematch(): boolean {
+    const match = this.match;
+    const table = this.lobby?.startedTable ?? null;
+    if (match === null || table === null || this.preset || this.shuttingDown) return false;
+    const st = match.state;
+    if (st.status === 'finished') {
+      if (this.rematch === null || this.rematch.done) return false;
+    } else if (st.status !== 'playing' && st.status !== 'rolePick') return false;
+    else if (st.round <= CALL_FRIEND_LAST_ROUND) return false;
+    const bots = table.participants.filter((p) => p.kind === 'bot').length;
+    return this.rematchGuests.size < bots;
+  }
+
+  /**
+   * #99 «Реванш разом»: a friend accepts a rematch invite of this match. Refused (false) when no seat is left, the
+   * user already plays here, or a block with any person of the match or another guest either way (#110, no reason
+   * given). Accepting twice is fine. One check at a time with code and invite joins, as for blocks there.
+   */
+  acceptRematchGuest(guest: RematchGuest, via?: RematchGuestVia): Promise<boolean> {
+    const turn = this.codeJoins.then(async () => {
+      if (this.rematchGuests.has(guest.userId)) return true;
+      const open = (): boolean =>
+        this.canInviteToRematch() && this.lobby.slotOfUser(guest.userId) === null;
+      if (!open()) return false;
+      const blocks = MatchRoom.blocks;
+      if (blocks !== null) {
+        const others = [
+          ...this.lobby
+            .list()
+            .flatMap((m) => (m.userId === null || m.userId === guest.userId ? [] : [m.userId])),
+          ...this.rematchGuests.keys(),
+        ];
+        if (others.length > 0 && (await blocks.blockedAmong(guest.userId, others)).length > 0)
+          return false;
+      }
+      // Checked again after the await: the vote, the seats or the user's own seat may have moved meanwhile.
+      if (!open()) return false;
+      this.rematchGuests.set(guest.userId, guest);
+      if (via !== undefined) this.guestVia.set(guest.userId, via);
+      return true;
+    });
+    this.codeJoins = turn.then(
+      () => undefined,
+      () => undefined,
+    );
+    return turn;
+  }
+
+  /** #99 «Реванш разом» preview: seats played by people (and guests already in) and all seats of the started table. */
+  get table(): { readonly taken: number; readonly seats: number } | null {
+    const table = this.lobby?.startedTable ?? null;
+    if (table === null) return null;
+    const people = table.participants.filter((p) => p.kind === 'human').length;
+    return { taken: people + this.rematchGuests.size, seats: table.participants.length };
+  }
+
+  /**
+   * #99 «Реванш разом»: what a guest of this room's rematch waits for: `waiting` until the vote is decided, then the
+   * rematch room's id, or `gone` (no rematch, not a guest, or no seat was left for them).
+   */
+  rematchGuestStatus(userId: string): 'waiting' | 'gone' | { readonly roomId: string } {
+    if (this.rematchGuests.has(userId)) this.guestPolledAt.set(userId, MatchRoom.now());
+    const went = MatchRoom.rematchGuestRoom(this.roomId, userId);
+    if (went !== null) return { roomId: went };
+    if (!this.rematchGuests.has(userId) || this.shuttingDown) return 'gone';
+    // The vote is decided before the rematch room exists: its guests wait for it.
+    return this.rematch?.done === true && !this.rematchCreating ? 'gone' : 'waiting';
+  }
+
+  /** #99 «Реванш разом»: the rematch room a guest of finished match `matchId` was seated in; null if none. */
+  static rematchGuestRoom(matchId: string, userId: string): string | null {
+    const went = rematchGuestRooms.get(matchId);
+    if (went === undefined || MatchRoom.now() - went.at > REMATCH_GUEST_KEEP_MS) return null;
+    return went.guests.has(userId) ? went.roomId : null;
+  }
+
+  /** #74: `rooms_active{phase}`: waiting room, match in play (or paused), or finished and waiting for its results. */
+  get phase(): 'waiting' | 'playing' | 'finished' {
+    if (this.match === null) return 'waiting';
+    return this.match.state.status === 'finished' ? 'finished' : 'playing';
+  }
   private timers: RoomTimers | null = null;
   private bots: RoomBots | null = null;
+  /** Who plays each human seat, disconnect budgets and turn counters (#67). */
+  private seatPresence: SeatPresence | null = null;
+  /** #68 «Пауза в соло» and «Без таймерів» idle prompt: only in a match with one person. */
+  private solo: SoloPause | null = null;
+  private soloSaves: Promise<void> = Promise.resolve();
+  private writer: MatchWriter | null = null;
+  private shuttingDown = false;
+  /** Epoch ms of the match start (stored `started_at` after a restore), for the deploy drain deadline (#72). */
+  private startedAtMs = 0;
+  /** Host settings the match started with: a rematch starts with the same (#93 decision 4). */
+  private startSettings: HostSettings = {};
+  /** #117 decision 5, #119: the board skin the host gave the room (`skin.ua` by default). */
+  private skin: string = ROOM_SKIN;
+  /** #119 decision 6 (D208): a skin the host does not own, for one solo match with bots. */
+  private skinTrial = false;
+  /** The host slot that chose the skin; another host, or a second person with a trial skin, takes it back. */
+  private skinHost: number | null = null;
+  /** The person whose own skin the match plays: a rematch keeps it while they host it. */
+  private skinOwner: string | null = null;
+  /** One ownership check at a time per room: a host cannot flood the DB with skin commands. */
+  private skinChecking = false;
+  /** #93: the results screen after the end, with the rematch vote; null while the match runs. */
+  private rematch: RematchVote | null = null;
+  private rematchWake: Delayed | null = null;
+  /** #115 decision 7: league points per seat once the meta job wrote them (seats without points are absent). */
+  private league: ReadonlyMap<SeatId, number> | null = null;
+  private leagueWake: Delayed | null = null;
+  /** Set by onDispose: a league read still in flight then asks no more. */
+  private disposed = false;
+  /** #237 decision 7 (D208): the host pressed start while members pay; `heldSlots` hold it. */
+  private heldStart = false;
+  /** The host who pressed the held start, and when the hold ends at the latest (2 min after the press, D208). */
+  private heldHost: number | null = null;
+  private heldUntil = 0;
+  /** Slot → the checkout that held the start; released at its end only if that checkout is still open. */
+  private readonly heldSlots = new Map<number, string>();
+  private payingWake: Delayed | null = null;
+  private payingOff: (() => void) | null = null;
+  /** The last `paying` broadcast, so an unchanged list is not sent again. */
+  private payingSent = JSON.stringify({ type: 'paying', slots: [], startInMs: null });
+  /** The rematch room being created: the results room waits for it before it closes. */
+  private rematchStarting: Promise<void> | null = null;
+  /** C14, D243: the «play on against the bot» offer goes once per match; its seat gets it again on a rejoin. */
+  private playOnOffered = false;
+  private playOnSeat: SeatId | null = null;
+  /** Seats whose member left the match on purpose (consented leave) after the start (D243). */
+  private readonly leftSeats = new Set<SeatId>();
+  /** #95 «Перша гра»: 4 seats with 3 easy bots, 20 min, no human timers, the Builder given, starts on join. */
+  private preset = false;
+  /** #96: ledger hints of the match, the state they last saw, the people's «Підказки» by lobby slot. */
+  private hints: RoomHints | null = null;
+  private hintsSeen: MatchState | null = null;
+  private readonly hintPrefs = new Map<number, boolean>();
+  private hintBots: { readonly level: BotLevel; readonly seats: ReadonlySet<SeatId> } | null = null;
+  /** Journal entries up to this seq are queued for writing. */
+  private queuedSeq = 0;
   private wake: Delayed | null = null;
   /** After a timer action the engine refused (a room bug): no timer fires again before this. */
   private timersRetryAt = 0;
@@ -152,30 +737,207 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** Per member slot, so a reconnect does not refill it. */
   private readonly buckets = new Map<number, TokenBucket>();
   private readonly spectatorBuckets = new Map<string, TokenBucket>();
+  /** #101 decision 2: when each member slot's last reaction was accepted. */
+  private readonly lastReactionAt = new Map<number, number>();
+  /** #74: how the match ended, counted once in `matches_finished_total`. */
+  private endedBy: 'normal' | 'no_humans' = 'normal';
+  private finishCounted = false;
 
-  override onCreate(options: unknown): void {
+  override async onCreate(options: unknown): Promise<void> {
+    const restore = RestoreOptions.safeParse(options);
+    if (restore.success) {
+      const rec = pendingRestores.get(restore.data.restore);
+      if (rec === undefined) throw new ServerError(400, 'invalid create options');
+      pendingRestores.delete(restore.data.restore);
+      this.restoreMatch(rec);
+      MatchRoom.live.add(this);
+      this.onMessage(HOST_MESSAGE, (client: Client, raw: unknown) => this.onHost(client, raw));
+      this.onMessage(ACTION_MESSAGE, (client: Client, raw: unknown) => this.onAction(client, raw));
+      this.onMessage(SEAT_MESSAGE, (client: Client, raw: unknown) => this.onSeat(client, raw));
+      this.onMessage(REMATCH_MESSAGE, (client: Client, raw: unknown) =>
+        this.onRematch(client, raw),
+      );
+      this.onMessage(REACT_MESSAGE, (client: Client, raw: unknown) => this.onReact(client, raw));
+      return;
+    }
+    if (MatchRoom.draining || MatchRoom.deployDraining) {
+      throw new ServerError(503, 'server shutting down');
+    }
+    const rematch = RematchOptions.safeParse(options);
+    if (rematch.success) {
+      const pending = pendingRematches.get(rematch.data.rematch);
+      if (pending === undefined) throw new ServerError(400, 'invalid create options');
+      pendingRematches.delete(rematch.data.rematch);
+      this.isRematch = true;
+      await this.createRematch(pending);
+      return;
+    }
     const parsed = CreateMatchOptions.safeParse(options);
     if (!parsed.success) throw new ServerError(400, 'invalid create options');
-    if (parsed.data.protocolVersion !== PROTOCOL_VERSION) {
-      throw new ServerError(426, 'protocol version');
+    if (parsed.data.protocolVersion !== PROTOCOL_VERSION) throw versionMismatch();
+    const persistence = MatchRoom.persistence;
+    // D91, D123: while saving lags or the storage is down, running matches go on but new ones don't start.
+    if (persistence !== null && !persistence.health.canStartMatches(MatchRoom.now())) {
+      throw new ServerError(503, 'storage unavailable');
     }
     // roomId = matchId (ADR 0006 §1): clients find the match again with joinById.
     this.roomId = randomUUID();
-    this.maxClients = parsed.data.seats * 2 + MAX_SPECTATORS;
-    this.lobby = new Lobby(parsed.data.seats);
-    this.setup = matchSetup(parsed.data.seats, parsed.data);
-    this.code = roomCodes.claim();
+    // #95 decision 1: the preset fixes the room; the client's seats and timing do not count.
+    this.preset = parsed.data.preset === 'firstGame';
+    const room = this.preset ? FIRST_GAME : parsed.data;
+    this.maxClients = room.seats * 2 + MAX_SPECTATORS;
+    this.lobby = new Lobby(room.seats);
+    this.settings = new RoomSettingsModel(room.seats, room);
+    // Fixed whatever the person's history: «Без таймерів» and the learning values (D143).
+    if (this.preset) this.settings.apply({ noTimers: true, learningPace: true }, 1);
+    this.setup = matchSetup(room.seats, this.preset ? { ...room, ...FIRST_GAME_PACE } : room);
+    // A first game is solo: nobody joins it by code.
+    this.code = this.preset ? null : roomCodes.claim();
+    if (persistence !== null) {
+      try {
+        await persistence.store.createWaiting({
+          id: this.roomId,
+          code: this.code,
+          seats: room.seats,
+          settings: this.preset ? { ...FIRST_GAME, ...FIRST_GAME_PACE, preset: 'firstGame' } : room,
+        });
+      } catch (e) {
+        console.error('storing the new room failed', (e as Error).message);
+        if (this.code !== null) roomCodes.release(this.code);
+        this.code = null;
+        throw new ServerError(503, 'storage unavailable');
+      }
+    }
     void this.setMetadata({ code: this.code });
+    MatchRoom.live.add(this);
+    if (!this.preset)
+      this.payingOff = MatchRoom.checkouts.subscribe((userId) => {
+        if (!this.lobby.started && this.lobby.slotOfUser(userId) !== null) this.payingChanged();
+      });
     this.expiry = this.clock.setTimeout(() => {
       void this.disconnect(ROOM_EXPIRED_CLOSE_CODE);
     }, WAITING_ROOM_TTL_MS);
 
     this.onMessage(HOST_MESSAGE, (client: Client, raw: unknown) => this.onHost(client, raw));
     this.onMessage(ACTION_MESSAGE, (client: Client, raw: unknown) => this.onAction(client, raw));
+    this.onMessage(SEAT_MESSAGE, (client: Client, raw: unknown) => this.onSeat(client, raw));
+    this.onMessage(REMATCH_MESSAGE, (client: Client, raw: unknown) => this.onRematch(client, raw));
+    this.onMessage(REACT_MESSAGE, (client: Client, raw: unknown) => this.onReact(client, raw));
   }
 
-  override onJoin(client: Client, options: unknown): void {
+  /**
+   * The rematch room (#93 decision 4): the ready members hold their seats by user (they join with `joinById` and
+   * their session), the host first; free seats go to bots; the match starts at once with the same settings.
+   */
+  private async createRematch(pending: PendingRematch): Promise<void> {
+    const health = MatchRoom.persistence?.health;
+    // D91, D123: as for any new match, none starts while saving lags or the storage is down.
+    if (health !== undefined && !health.canStartMatches(MatchRoom.now())) {
+      throw new ServerError(503, 'storage unavailable');
+    }
+    this.roomId = randomUUID();
+    this.maxClients = pending.seats * 2 + MAX_SPECTATORS;
+    this.lobby = new Lobby(pending.seats);
+    const { learningPace, noTimers, ...rest } = pending.settings;
+    this.settings = new RoomSettingsModel(pending.seats, rest);
+    const people = pending.members.length;
+    this.settings.apply(
+      {
+        ...(learningPace === undefined ? {} : { learningPace }),
+        ...(noTimers === true && people === 1 ? { noTimers } : {}),
+      },
+      people,
+    );
+    this.setup = matchSetup(pending.seats, this.settings.host(false, people));
+    if (pending.skin !== undefined) {
+      // The first member hosts the rematch room (slot 0), the same person whose skin it is.
+      this.skin = pending.skin;
+      this.skinHost = 0;
+    }
+    for (const m of pending.members) {
+      // #111 decision 5: the match starts before anyone joins here, so the seats take the devices they had.
+      this.devices.set(m.userId, m.deviceHash ?? null);
+      const seat = this.lobby.join({
+        id: m.userId,
+        finishedMatches: m.finishedMatches,
+        botLevel: m.botLevel,
+      });
+      const member = seat === null ? undefined : this.lobby.member(seat.slot);
+      // Away until its socket joins: the start treats it as dropped (#67 30 s, #68 solo pause) until then.
+      if (member !== undefined) member.connected = false;
+    }
+    const persistence = MatchRoom.persistence;
+    if (persistence !== null) {
+      try {
+        await persistence.store.createWaiting({
+          id: this.roomId,
+          code: null,
+          seats: pending.seats,
+          settings: { seats: pending.seats, ...pending.settings },
+        });
+      } catch (e) {
+        console.error('storing the rematch room failed', (e as Error).message);
+        throw new ServerError(503, 'storage unavailable');
+      }
+    }
+    void this.setMetadata({ code: null });
+    MatchRoom.live.add(this);
+    this.creatorJoined = true;
+    this.onMessage(HOST_MESSAGE, (client: Client, raw: unknown) => this.onHost(client, raw));
+    this.onMessage(ACTION_MESSAGE, (client: Client, raw: unknown) => this.onAction(client, raw));
+    this.onMessage(SEAT_MESSAGE, (client: Client, raw: unknown) => this.onSeat(client, raw));
+    this.onMessage(REMATCH_MESSAGE, (client: Client, raw: unknown) => this.onRematch(client, raw));
+    this.onMessage(REACT_MESSAGE, (client: Client, raw: unknown) => this.onReact(client, raw));
+    const host = this.lobby.host;
+    const table = host === null ? 'WRONG_PHASE' : this.lobby.start(host, MatchRoom.rng);
+    if (typeof table === 'string') throw new ServerError(500, 'rematch without players');
+    this.begin(table);
+  }
+
+  override onJoin(client: Client, options: unknown): void | Promise<void> {
     const req = parseJoin(options);
+    if (req.kind !== 'spectate') this.notePerson(seatUserOf(client));
+    if (req.kind === 'rejoin' && req.invite !== null) {
+      const user = seatUserOf(client);
+      // A user who already holds a seat here (or an old seat token) rejoins it; the invite stays unused.
+      const own = user === null ? null : this.lobby.slotOfUser(user.userId);
+      if (
+        own === null &&
+        (req.seatToken === null || this.lobby.slotOfToken(req.seatToken) === null)
+      ) {
+        // One join at a time with code joins (#110): two people who block each other cannot slip in together.
+        const invite = req.invite;
+        const turn = this.codeJoins.then(() => this.joinByInvite(client, req, invite, user));
+        this.codeJoins = turn.catch(() => undefined);
+        return turn;
+      }
+    }
+    const blocks = MatchRoom.blocks;
+    const user = req.kind === 'code' ? seatUserOf(client) : null;
+    if (blocks !== null && user !== null && req.kind === 'code') {
+      // #110 decision 5: a block with any person in the waiting room either way refuses the join, with the same
+      // answer as a gone room, so nobody learns who blocked. Running matches are not affected (no code joins there).
+      const turn = this.codeJoins.then(async () => {
+        const others = this.lobby
+          .list()
+          .flatMap((m) => (m.userId === null || m.userId === user.userId ? [] : [m.userId]));
+        let blocked: string[];
+        try {
+          blocked = await blocks.blockedAmong(user.userId, others);
+        } catch (e) {
+          console.error('block check failed', e);
+          throw new ServerError(503, 'storage unavailable');
+        }
+        if (blocked.length > 0) throw new ServerError(403, 'room unavailable');
+        this.joinSeat(client, req);
+      });
+      this.codeJoins = turn.catch(() => undefined);
+      return turn;
+    }
+    this.joinSeat(client, req);
+  }
+
+  private joinSeat(client: Client, req: JoinRequest): void {
     if (req.kind === 'spectate') {
       if (req.matchId !== this.roomId || this.match === null)
         throw new ServerError(404, 'no match');
@@ -190,11 +952,13 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       }
       return;
     }
+    const user = seatUserOf(client);
     if (req.kind === 'rejoin') {
       if (req.matchId !== this.roomId) throw new ServerError(400, 'wrong match');
-      const slot = this.lobby.slotOfToken(req.seatToken);
-      if (slot === null) throw new ServerError(403, 'unknown seat token');
+      const slot = this.rejoinSlot(user, req.seatToken);
+      if (req.hints !== null) this.setHintPref(slot, req.hints);
       this.bind(client, slot);
+      metrics.reconnects.inc('rejoin');
       this.sync(client);
       if (!this.lobby.started) this.broadcastLobby();
       return;
@@ -205,9 +969,37 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.creatorJoined = true;
     } else if (this.lobby.started || req.code !== this.code) {
       throw new ServerError(404, 'no room with this code');
+    } else if (
+      MatchRoom.draining ||
+      (MatchRoom.persistence !== null &&
+        !MatchRoom.persistence.health.canStartMatches(MatchRoom.now()))
+    ) {
+      throw new ServerError(503, 'storage unavailable');
     }
-    const seat = this.lobby.join();
+    const mine = user === null ? null : this.lobby.slotOfUser(user.userId);
+    if (mine !== null) {
+      // The same user from another socket (a second tab): one seat per user, the newest socket wins (ADR 0006 §2).
+      const seatToken = this.lobby.reissue(mine);
+      if (seatToken === null) throw new ServerError(500, 'lost seat');
+      this.hintPrefs.set(mine, req.hints);
+      this.bind(client, mine);
+      send(client, { type: 'joined', matchId: this.roomId, slot: mine, seatToken });
+      this.sync(client);
+      return;
+    }
+    const seat = this.lobby.join(
+      user === null
+        ? null
+        : {
+            id: user.userId,
+            finishedMatches: user.finishedMatches,
+            botLevel: user.botLevel ?? null,
+          },
+    );
     if (seat === null) throw new ServerError(403, 'room is full');
+    if (req.kind === 'code') this.viaCode.add(seat.slot);
+    else this.viaCode.delete(seat.slot);
+    this.hintPrefs.set(seat.slot, req.hints);
     this.slotBySession.set(client.sessionId, seat.slot);
     send(client, {
       type: 'joined',
@@ -216,6 +1008,138 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       seatToken: seat.seatToken,
     });
     this.broadcastLobby();
+    // #117: after the lobby, which may have taken a trial skin back.
+    send(client, { type: 'roomSkin', skin: this.skin });
+    // #237: the others learn that a newcomer is in a checkout.
+    this.payingChanged();
+    // #95: «Перша гра» in one tap: the match starts as soon as its only person is in (guarded like the host start).
+    if (this.preset && req.kind === 'create') {
+      try {
+        this.start(client, seat.slot);
+      } catch (e) {
+        console.error('first game start failed', e);
+        reportError('start', e);
+        send(client, { type: 'rejected', clientActionId: null, code: 'INTERNAL_ERROR' });
+      }
+    }
+  }
+
+  /**
+   * #99 «Покликати друга» (decisions 4–5): a signed-in user without a seat here opens a `call_friend` invite. The room
+   * checks the match, a block with any person in it (#110, the same answer as a gone room), then uses the invite up
+   * and gives its bot seat to the user. Refusals: 403 `invite unavailable` (unknown, used, expired, round 3 over).
+   */
+  private async joinByInvite(
+    client: Client,
+    req: Extract<JoinRequest, { kind: 'rejoin' }>,
+    inviteId: string,
+    user: SeatUser | null,
+  ): Promise<void> {
+    const invites = MatchRoom.invites;
+    if (req.matchId !== this.roomId) throw new ServerError(400, 'wrong match');
+    if (invites === null || (MatchRoom.auth !== null && user === null))
+      throw new ServerError(403, 'invite unavailable');
+    const open = (): boolean =>
+      this.lobby.startedTable?.participants.some((_, seat) => this.canCallFriend(seat)) === true;
+    if (!open()) throw new ServerError(403, 'invite unavailable');
+    const blocks = MatchRoom.blocks;
+    if (blocks !== null && user !== null) {
+      const others = this.lobby
+        .list()
+        .flatMap((m) => (m.userId === null || m.userId === user.userId ? [] : [m.userId]));
+      let blocked: string[];
+      try {
+        blocked = others.length === 0 ? [] : await blocks.blockedAmong(user.userId, others);
+      } catch (e) {
+        console.error('block check failed', e);
+        throw new ServerError(503, 'storage unavailable');
+      }
+      if (blocked.length > 0) throw new ServerError(403, 'room unavailable');
+    }
+    let seat: number | null;
+    try {
+      seat = await invites.claim(inviteId, this.roomId, new Date(MatchRoom.now()));
+    } catch (e) {
+      console.error('invite claim failed', (e as Error).message);
+      throw new ServerError(503, 'storage unavailable');
+    }
+    // Checked again after the awaits: another friend, the round or the user's own seat may have moved meanwhile.
+    if (seat === null || (user !== null && this.lobby.slotOfUser(user.userId) !== null))
+      throw new ServerError(403, 'invite unavailable');
+    if (!this.canCallFriend(seat)) throw new ServerError(403, 'invite unavailable');
+    this.takeFriendSeat(client, seat as SeatId, user, req.hints ?? true);
+    if (user !== null) this.friendFirstRolls.set(seat as SeatId, { userId: user.userId, inviteId });
+  }
+
+  /** The friend plays `seat` from now: the bot goes quiet, the seat is a person's (#67 rules), the step ×2 (D65). */
+  private takeFriendSeat(
+    client: Client,
+    seat: SeatId,
+    user: SeatUser | null,
+    hints: boolean,
+  ): void {
+    const match = this.match;
+    const timers = this.timers;
+    if (match === null || timers === null) throw new ServerError(403, 'invite unavailable');
+    const now = MatchRoom.now();
+    const taken = this.lobby.takeBotSeat(
+      seat,
+      user === null
+        ? null
+        : {
+            id: user.userId,
+            finishedMatches: user.finishedMatches,
+            botLevel: user.botLevel ?? null,
+          },
+    );
+    if (taken === null) throw new ServerError(403, 'invite unavailable');
+    // Charged up to now under the old seats, then the seat changes hands.
+    timers.sync(match.state, now);
+    this.bots?.release(seat);
+    this.seatPresence?.addHuman(seat, now);
+    const humans = this.humanSeats();
+    timers.setPeople(humans);
+    timers.doubleSteps(seat);
+    if (this.hintBots !== null) {
+      const seats = new Set(this.hintBots.seats);
+      seats.delete(seat);
+      this.hintBots = { ...this.hintBots, seats };
+    }
+    // #68: a match with two people is no solo match: a running solo pause ends here.
+    const solo = this.solo;
+    this.solo = null;
+    if (solo?.paused === true) {
+      timers.stand(false, now);
+      this.saveSolo(false);
+      if (this.writer?.paused !== true) this.notifyAll({ kind: 'resumed' });
+    }
+    const member = this.lobby.member(taken.slot);
+    this.writer?.seatTaken({
+      seat,
+      userId: member?.userId ?? null,
+      tokenHash: member?.tokenHash ?? '',
+      joinedSeq: match.state.seq,
+    });
+    this.hintPrefs.set(taken.slot, hints);
+    this.bind(client, taken.slot);
+    metrics.reconnects.inc('rejoin');
+    send(client, {
+      type: 'joined',
+      matchId: this.roomId,
+      slot: taken.slot,
+      seatToken: taken.seatToken,
+    });
+    this.sync(client);
+    send(client, {
+      type: 'notice',
+      seq: match.state.seq,
+      notice: { kind: 'calledIn', turns: FRIEND_DOUBLE_TURNS },
+    });
+    // Everyone sees the seat played by a person now; due steps run with the new seats.
+    timers.sync(match.state, now);
+    this.bots?.sync(match.state, now, timers.animationEndsAt);
+    this.presenceChanged();
+    this.scheduleWake();
   }
 
   override async onDrop(client: Client): Promise<void> {
@@ -242,23 +1166,61 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       return;
     }
     this.setConnected(slot, true);
+    metrics.reconnects.inc('sdk');
     this.sync(client);
   }
 
-  override onLeave(client: Client): void {
+  override onLeave(client: Client, code?: number): void {
     this.spectators.delete(client.sessionId);
     this.spectatorBuckets.delete(client.sessionId);
     const slot = this.slotBySession.get(client.sessionId);
     this.slotBySession.delete(client.sessionId);
     // A replaced or kicked socket was unbound before it closed.
     if (slot === undefined) return;
+    // D243: «Вийти» closes the socket on purpose (Colyseus CONSENTED); a dropped one went through onDrop.
+    const seat = this.lobby.started ? this.lobby.seatOf(slot) : null;
+    if (code === CloseCode.CONSENTED && seat !== null && this.match?.state.status !== 'finished') {
+      this.leftSeats.add(seat);
+    }
+    // A closed tab after the start: the seat is disconnected for the substitute and the budget (#67).
+    if (this.lobby.started) this.setConnected(slot, false);
     this.lobby.leave(slot);
-    if (!this.lobby.started) this.broadcastLobby();
+    if (seat !== null && this.leftSeats.has(seat)) this.maybeOfferPlayOn();
+    if (!this.lobby.started) {
+      this.broadcastLobby();
+      this.payingChanged();
+    }
   }
 
-  override onDispose(): void {
+  override async onDispose(): Promise<void> {
+    MatchRoom.live.delete(this);
+    this.stopPaying();
+    this.rematchWake?.clear();
+    this.rematchWake = null;
+    this.disposed = true;
+    this.leagueWake?.clear();
+    this.leagueWake = null;
     if (this.code !== null) roomCodes.release(this.code);
     this.code = null;
+    const writer = this.writer;
+    const ledger = this.hints?.flush() ?? Promise.resolve();
+    if (writer !== null) {
+      // Give the queue a moment to land (a graceful shutdown); a storage outage does not hold the process.
+      let timer: NodeJS.Timeout | undefined;
+      await Promise.race([
+        Promise.all([writer.flush(), ledger]),
+        new Promise((r) => {
+          timer = setTimeout(r, 5000);
+        }),
+      ]);
+      clearTimeout(timer);
+      writer.stop();
+    } else if (this.match === null && MatchRoom.persistence !== null) {
+      // A waiting room that never started: its routing row ends (and frees its code in the DB).
+      await MatchRoom.persistence.store
+        .abandon(this.roomId, new Date(MatchRoom.now()))
+        .catch((e: unknown) => console.error('abandoning the room failed', (e as Error).message));
+    }
   }
 
   private onHost(client: Client, raw: unknown): void {
@@ -266,6 +1228,24 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const parsed = HostCommand.safeParse(raw);
     if (slot === undefined || !parsed.success) {
       send(client, { type: 'rejected', clientActionId: null, code: 'INVALID_MESSAGE' });
+      return;
+    }
+    if (parsed.data.type === 'settings') {
+      // D86, #68: only the host, only before the start; bounds were checked by the schema.
+      const refusal = this.lobby.started
+        ? 'WRONG_PHASE'
+        : slot !== this.lobby.host
+          ? 'NOT_HOST'
+          : this.settings.apply(parsed.data.settings, this.lobby.list().length);
+      if (refusal !== null) {
+        send(client, { type: 'rejected', clientActionId: null, code: refusal });
+        return;
+      }
+      this.broadcastLobby();
+      return;
+    }
+    if (parsed.data.type === 'skin') {
+      void this.onSkin(client, slot, parsed.data.skin, parsed.data.trial);
       return;
     }
     if (parsed.data.type === 'kick') {
@@ -278,14 +1258,72 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       }
       this.unbindSlot(target, null, KICKED_CLOSE_CODE);
       this.broadcastLobby();
+      this.payingChanged();
       return;
     }
     try {
       this.start(client, slot);
     } catch (e) {
       console.error('start failed', e);
+      reportError('start', e);
       send(client, { type: 'rejected', clientActionId: null, code: 'INTERNAL_ERROR' });
     }
+  }
+
+  /**
+   * #117 decision 5, #119 decision 6: the host gives the room a board skin they own, or with a trial token one they
+   * do not own while they are alone in the room (solo with bots, D208). Never throws.
+   */
+  private async onSkin(
+    client: Client,
+    slot: number,
+    skin: string,
+    trial: string | undefined,
+  ): Promise<void> {
+    const reject = (code: RejectionCode): void =>
+      send(client, { type: 'rejected', clientActionId: null, code });
+    try {
+      if (this.lobby.started) return reject('WRONG_PHASE');
+      if (slot !== this.lobby.host) return reject('NOT_HOST');
+      // «Перша гра» keeps its fixed room; a trial is for a solo room only.
+      if (this.preset || (trial !== undefined && this.lobby.list().length !== 1))
+        return reject('INVALID_MESSAGE');
+      if (this.skinChecking) return reject('RATE_LIMITED');
+      const userId = this.lobby.member(slot)?.userId ?? null;
+      this.skinChecking = true;
+      let check: RoomSkinCheck;
+      try {
+        check = await MatchRoom.skins.check(userId, skin, trial, new Date(MatchRoom.now()));
+      } finally {
+        this.skinChecking = false;
+      }
+      // The room may have moved on while the DB answered.
+      if (this.lobby.started) return reject('WRONG_PHASE');
+      if (slot !== this.lobby.host || this.slotBySession.get(client.sessionId) !== slot)
+        return reject('NOT_HOST');
+      if (check === 'refused' || (check === 'trial' && this.lobby.list().length !== 1))
+        return reject('INVALID_MESSAGE');
+      this.setSkin(skin, check === 'trial', slot);
+    } catch (e) {
+      console.error('room skin failed', (e as Error).message);
+      reportError('room skin', e);
+      reject('INTERNAL_ERROR');
+    }
+  }
+
+  private setSkin(skin: string, trial: boolean, by: number | null): void {
+    this.skinTrial = trial;
+    this.skinHost = skin === ROOM_SKIN ? null : by;
+    if (skin === this.skin) return;
+    this.skin = skin;
+    for (const c of this.clients) send(c, { type: 'roomSkin', skin });
+  }
+
+  /** The skin was the host's: a new host, or a second person in a trial room, gets the default back. */
+  private skinLapse(): void {
+    if (this.skin === ROOM_SKIN || this.lobby.started) return;
+    if (this.lobby.host !== this.skinHost || (this.skinTrial && this.lobby.list().length !== 1))
+      this.setSkin(ROOM_SKIN, false, null);
   }
 
   /**
@@ -293,6 +1331,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
    * journal. Never throws out: any error is a rejection and the action is not applied.
    */
   private onAction(client: Client, raw: unknown): void {
+    const receivedAt = performance.now();
     const id = ClientActionId.safeParse(
       (raw as { clientActionId?: unknown } | null)?.clientActionId,
     );
@@ -311,6 +1350,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       }
       const slot = this.slotBySession.get(client.sessionId);
       if (this.match === null || slot === undefined) return reject('WRONG_PHASE');
+      // D91, D123: the match stands while it cannot be saved (or while it is being handed over, #64).
+      if (this.writer?.paused === true || this.shuttingDown) return reject('STORAGE_PAUSED');
+      // #68: an action comes from a visible tab: a solo pause ends first and the idle count starts again.
+      if (this.solo !== null && this.lobby.seatOf(slot) !== null)
+        this.soloChanged(this.solo.activity(MatchRoom.now()));
       // D85: an action counts only if it came before the deadline; a passed deadline is applied first.
       this.fireDue();
       let bucket = this.buckets.get(slot);
@@ -318,25 +1362,173 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         bucket = new TokenBucket(MatchRoom.now());
         this.buckets.set(slot, bucket);
       }
-      if (!bucket.take(MatchRoom.now())) return reject('RATE_LIMITED');
+      if (!bucket.take(MatchRoom.now())) {
+        metrics.rateLimited.inc('room');
+        return reject('RATE_LIMITED');
+      }
       if (jsonBytes(raw) > MAX_FRAME_BYTES) return reject('FRAME_TOO_LARGE');
       const parsed = ActionEnvelope.safeParse(raw);
       if (!parsed.success) return reject('INVALID_MESSAGE');
       const env = parsed.data;
       if (this.lobby.seatOf(slot) !== env.seatId) return reject('NOT_YOUR_SEAT');
-      const seqBefore = this.match.state.seq;
+      const before = this.match.state;
       const outcome = this.match.submit(env.seatId, env.clientActionId, env.action);
       if (!outcome.ok) return reject(outcome.code);
       // A repeated id answers again without a new state.
-      if (outcome.seq > seqBefore) {
+      if (outcome.seq > before.seq) {
+        // #67 rule 4: any valid action of the player takes the seat back from the substitute.
+        this.seatPresence?.playerActed(env.seatId, before);
         this.roomSteps();
+        this.seatPresence?.observe(this.match.state, MatchRoom.now());
         this.afterChange(this.match.drainEvents());
       }
       send(client, { type: 'accepted', clientActionId: env.clientActionId, seq: outcome.seq });
+      metrics.actionLatencyMs.observe(performance.now() - receivedAt);
     } catch (e) {
       console.error('action handler failed', e);
+      reportError('action handler', e);
       reject('INTERNAL_ERROR');
     }
+  }
+
+  /** #67: «Я тут» hands the seat back from the substitute at once; the next decision waits for the player. */
+  private onSeat(client: Client, raw: unknown): void {
+    const reject = (code: RejectionCode): void =>
+      send(client, { type: 'rejected', clientActionId: null, code });
+    try {
+      const slot = this.slotBySession.get(client.sessionId);
+      // Spectators and unbound sockets hold no seat; a bucket per session only keeps them from flooding rejections.
+      const key = slot === undefined ? null : slot;
+      let bucket =
+        key === null ? this.spectatorBuckets.get(client.sessionId) : this.buckets.get(key);
+      if (bucket === undefined) {
+        bucket = new TokenBucket(MatchRoom.now());
+        if (key === null) this.spectatorBuckets.set(client.sessionId, bucket);
+        else this.buckets.set(key, bucket);
+      }
+      if (!bucket.take(MatchRoom.now())) {
+        if (key === null) return;
+        metrics.rateLimited.inc('room');
+        return reject('RATE_LIMITED');
+      }
+      if (jsonBytes(raw) > MAX_FRAME_BYTES) return reject('FRAME_TOO_LARGE');
+      const parsed = SeatCommand.safeParse(raw);
+      if (!parsed.success) return reject('INVALID_MESSAGE');
+      if (slot === undefined || this.spectators.has(client.sessionId))
+        return reject('NOT_YOUR_SEAT');
+      const seat = this.lobby.seatOf(slot);
+      if (this.match === null || this.seatPresence === null || seat === null)
+        return reject('WRONG_PHASE');
+      const cmd = parsed.data;
+      if (cmd.type !== 'imBack') {
+        // #68: a room with other people ignores the tab state and «Продовжити» (D157, #67 apply there). Pure
+        // state, so it is kept during a storage pause too: the match must not run on with the tab hidden after it.
+        const solo = this.solo;
+        if (solo === null || this.shuttingDown) return;
+        const now = MatchRoom.now();
+        this.soloChanged(
+          cmd.type === 'continue' || cmd.state === 'foreground'
+            ? solo.activity(now)
+            : solo.set('background', true, now),
+        );
+        return;
+      }
+      if (this.writer?.paused === true || this.shuttingDown) return reject('STORAGE_PAUSED');
+      if (this.seatPresence.control(seat) !== 'substitute') return;
+      this.seatPresence.playerBack(seat);
+      this.presenceChanged();
+    } catch (e) {
+      console.error('seat handler failed', e);
+      reportError('seat handler', e);
+      reject('INTERNAL_ERROR');
+    }
+  }
+
+  /** The substitute of a human seat now, restricted while its disconnect budget lasts (#67); null = the player. */
+  private substituteOf(seat: SeatId): { restricted: boolean } | null {
+    const p = this.seatPresence;
+    if (p === null || p.control(seat) !== 'substitute') return null;
+    return { restricted: p.restricted(seat) };
+  }
+
+  /** «Запас» and the debt timer stand for a dropped seat while its budget lasts (#67, D177). Timers synced first. */
+  private refreeze(): void {
+    const p = this.seatPresence;
+    const timers = this.timers;
+    if (p === null || timers === null) return;
+    for (const seat of this.match?.state.seats.map((x) => x.seat) ?? [])
+      if (p.isHuman(seat)) timers.freezeZapas(seat, p.frozen(seat));
+  }
+
+  /**
+   * A seat's connection or control changed outside an action: timers are charged up to now under the old freeze,
+   * refrozen, due steps run, and everyone gets the new presence and timers.
+   */
+  private presenceChanged(): void {
+    const match = this.match;
+    const timers = this.timers;
+    if (match === null || timers === null) return;
+    timers.sync(match.state, MatchRoom.now());
+    this.refreeze();
+    this.fireDue();
+    this.broadcastPresence();
+    for (const c of this.clients) if (this.viewerOf(c) !== null) this.sendTimers(c);
+  }
+
+  private presenceMessage(): Outgoing | null {
+    const match = this.match;
+    const p = this.seatPresence;
+    if (match === null || p === null) return null;
+    return {
+      type: 'presence',
+      seq: match.state.seq,
+      seats: match.state.seats.map((x) => ({
+        seat: x.seat,
+        control: p.control(x.seat),
+        connected: p.connected(x.seat),
+      })),
+    };
+  }
+
+  /** Remembers a joining user's public name; a later join of the same user refreshes it. */
+  private notePerson(user: SeatUser | null): void {
+    if (user === null) return;
+    // #111 decision 5: the device of the user's latest socket; the start records it per seat.
+    this.devices.set(user.userId, user.deviceHash ?? null);
+    if (user.nick === undefined) return;
+    // One bad entry would make the whole message fail the client's schema: an out-of-bounds nick shows as none.
+    const nick =
+      user.nick !== null && user.nick.length > 0 && user.nick.length <= MAX_PLAYER_NICK
+        ? user.nick
+        : null;
+    this.people.set(user.userId, { nick, tag: user.tag ?? null });
+  }
+
+  /** #110 decision 9: the people at the human seats whose user this room knows. */
+  private playersMessage(): Extract<Outgoing, { type: 'players' }> {
+    const table = this.lobby.startedTable;
+    const seats = (table?.participants ?? []).flatMap((p, seat) => {
+      if (p.kind !== 'human') return [];
+      const userId = this.lobby.member(p.slot)?.userId ?? null;
+      const person = userId === null ? undefined : this.people.get(userId);
+      return userId === null || person === undefined
+        ? []
+        : [{ seat: seat as SeatId, userId, nick: person.nick, tag: person.tag }];
+    });
+    return { type: 'players', seats };
+  }
+
+  /** `players` to every member with a seat (spectators never get user ids), except `skip`. */
+  private broadcastPlayers(skip: Client | null = null): void {
+    if (this.match === null) return;
+    const msg = this.playersMessage();
+    for (const c of this.clients) if (c !== skip && this.viewerOf(c)?.kind === 'seat') send(c, msg);
+  }
+
+  private broadcastPresence(): void {
+    const msg = this.presenceMessage();
+    if (msg === null) return;
+    for (const c of this.clients) if (this.viewerOf(c) !== null) send(c, msg);
   }
 
   /** Room steps after an action; a failure is a room bug, logged, and the action itself stays journaled. */
@@ -345,6 +1537,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.match?.advance();
     } catch (e) {
       console.error('room step failed', e);
+      reportError('room step', e);
     }
   }
 
@@ -352,14 +1545,40 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
    * Applies every system action whose deadline has passed (engine-draft §5), then schedules the next wake-up. A
    * wake may come early (the Colyseus clock ticks every 50 ms) or find nothing due: it always reschedules.
    */
-  private fireDue(): void {
+  private fireDue(fromWake = false): void {
     const match = this.match;
     const timers = this.timers;
     const bots = this.bots;
+    const presence = this.seatPresence;
     if (match === null || timers === null || bots === null) return;
+    if (this.writer?.paused === true || this.shuttingDown) return;
+    // #68: a solo pause stands until it ends or runs past 30 min (60 min in all), which ends the match.
+    const solo = this.solo;
+    if (solo !== null && match.state.status !== 'finished') {
+      const now = MatchRoom.now();
+      if (solo.paused) {
+        if (!solo.over(now)) {
+          this.scheduleWake();
+          return;
+        }
+        // The pause is not charged to the clock; the match ends by capital (SYS_NO_HUMANS), after the role pick
+        // if it stood in one (its timer runs again).
+        solo.end(now);
+        timers.stand(false, now);
+        this.saveSolo(false);
+      } else if (!solo.ended) {
+        const t = solo.tick(now);
+        if (t.stillThere) this.notifyPeople({ kind: 'stillThere' });
+        if (t.change !== null) {
+          this.soloChanged(t.change);
+          return;
+        }
+      }
+    }
     const batches: EventBatch[] = [];
     const notices: Notice[] = [];
     let fresh: EventBatch[] = [];
+    let presenceMoved = false;
     for (let guard = 0; guard < 100; guard++) {
       const now = MatchRoom.now();
       timers.sync(
@@ -371,30 +1590,68 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       // Synced: afterChange must not add their animation window again.
       fresh = [];
       if (now < this.timersRetryAt) break;
-      // A passed deadline goes first (D85); then a bot whose moment has come.
-      const p = timers.due(match.state, now, cryptoRng);
+      // #67: budgets spent and drops of 30 s change who plays and which timers stand. Refrozen on every pass: a
+      // budget may also run out inside an `observe` or a reconnect.
+      if (presence !== null) {
+        presenceMoved = presence.tick(now).length > 0 || presenceMoved;
+        this.refreeze();
+        bots.sync(match.state, now, timers.animationEndsAt);
+      }
+      // D157, D223: no active human left, or all humans of a multi-human room gone for 2 min.
+      const p =
+        match.state.status === 'playing' &&
+        (solo?.ended === true || presence?.noHumansDue(now) === true)
+          ? ({ type: 'SYS_NO_HUMANS' } as const)
+          : timers.due(match.state, now, MatchRoom.rng);
       if (p !== null) {
         const before = match.state;
         const r = match.applySystem(p);
+        if (r.ok && p.type === 'SYS_NO_HUMANS') this.endedBy = 'no_humans';
         if (!r.ok) {
           console.error(`timer action ${p.type} rejected: ${r.code}`);
           this.timersRetryAt = now + 1000;
           break;
         }
-        const n = timeoutNotice(before, p, match.state.seq);
+        // D114: the 2 s auto-end after the roll is no timeout and gets no notice.
+        const n = timers.lastDueSilent ? null : timeoutNotice(before, p, match.state.seq);
         if (n !== null) notices.push(n);
       } else {
-        const move = bots.due(match.state, now, cryptoRng);
+        const move = bots.next(match.state, now, MatchRoom.rng);
         if (move === null) break;
-        // A rejected move is logged; that decision waits its delay again (then the safe default, BOT_MAX_REPEAT).
-        if (!this.botAct(match, move)) continue;
+        if ('debtDefault' in move) {
+          // #67: the full substitute cannot pay; the debt default at once, told like a timed-out debt.
+          const before = match.state;
+          const d = {
+            type: 'SYS_TIMEOUT',
+            scope: 'debt',
+            turnId: before.turn?.turnId ?? -1,
+          } as const;
+          const r = match.applySystem(d);
+          if (!r.ok) {
+            console.error(`debt default of seat ${move.seat} rejected: ${r.code}`);
+            this.timersRetryAt = now + 1000;
+            break;
+          }
+          const n = timeoutNotice(before, d, match.state.seq);
+          if (n !== null) notices.push(n);
+        } else if (!this.botAct(match, move)) {
+          // A rejected move is logged; that decision waits its delay again (then the safe default, BOT_MAX_REPEAT).
+          continue;
+        }
       }
       this.roomSteps();
+      presence?.observe(match.state, now);
       fresh = match.drainEvents();
       batches.push(...fresh);
     }
     if (batches.length > 0) this.afterChange(batches, fresh, notices);
-    else this.scheduleWake();
+    else {
+      if (presenceMoved) this.broadcastPresence();
+      this.scheduleWake();
+      if (!fromWake) return;
+      // #66: a step's 30 s or «Запас» crossed a mark the clients show (ring, «Запас», banners).
+      for (const c of this.clients) if (this.viewerOf(c) !== null) this.sendTimers(c);
+    }
   }
 
   /** A bot's intent through the same pipeline as a client's: envelope schema, then `Match.submit`. */
@@ -426,14 +1683,181 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const match = this.match;
     const timers = this.timers;
     if (match === null || timers === null) return;
+    // Hints see every change since the last call (bot and timer actions too); the timers only the unsynced events.
+    const hinted = this.observeHints(
+      match.state,
+      batches.flatMap((b) => b.events),
+    );
     timers.sync(
       match.state,
       MatchRoom.now(),
       unsynced.flatMap((b) => b.events),
+      hinted.budgetMs,
     );
+    this.refreeze();
     this.bots?.sync(match.state, MatchRoom.now(), timers.animationEndsAt);
+    this.solo?.observe(this.waitsForPerson(match.state), MatchRoom.now());
+    this.persist();
     this.scheduleWake();
     this.push(batches, [...notices, ...emergencyNotices(batches)]);
+    this.sendHints(hinted.sends);
+    if (this.friendFirstRolls.size > 0) this.reportFirstRolls(batches);
+    // #64: a finished match no longer needs to outlive its sockets; the room goes once the last player leaves
+    // (onDispose flushes the writer first).
+    if (match.state.status === 'finished') {
+      this.autoDispose = true;
+      if (!this.finishCounted) {
+        this.finishCounted = true;
+        metrics.matchesFinished.inc(this.endedBy);
+      }
+      this.openResults();
+    } else this.maybeOfferPlayOn();
+  }
+
+  /** Queues the journal entries applied since the last call, with the state and room snapshot after them (#63). */
+  private persist(): void {
+    const match = this.match;
+    const timers = this.timers;
+    const writer = this.writer;
+    if (match === null || timers === null || writer === null) return;
+    const fresh = match.journal.slice(this.queuedSeq);
+    if (fresh.length > 0) {
+      this.queuedSeq = match.state.seq;
+      writer.enqueue({
+        entries: fresh,
+        state: match.state,
+        room: roomSnapshot(timers.snapshot(), this.seatPresence?.snapshot(), this.solo?.snapshot()),
+      });
+    }
+    if (match.state.status === 'finished') writer.finish(this.seatPresence?.turns());
+  }
+
+  /** The writer's view of this room (#63). */
+  private writerHost(): ConstructorParameters<typeof MatchWriter>[4] {
+    return {
+      now: () => MatchRoom.now(),
+      setTimer: (fn, ms) => this.clock.setTimeout(fn, ms * MatchRoom.timeScale),
+      onConflict: () => {
+        // D81: another machine owns the match now. Stop everything here; clients rejoin and find the owner.
+        console.error(`match ${this.roomId}: lost to another machine, closing`);
+        this.wake?.clear();
+        this.wake = null;
+        this.writer = null;
+        void this.disconnect(MOVED_CLOSE_CODE);
+      },
+      onPause: () => {
+        console.error(`match ${this.roomId}: storage unavailable, match paused`);
+        this.wake?.clear();
+        this.wake = null;
+        this.notifyAll({ kind: 'storagePause' });
+        // No deadline runs while the match stands: clients stop their countdowns.
+        for (const c of this.clients) this.sendTimers(c);
+      },
+      onResume: () => {
+        const match = this.match;
+        const timers = this.timers;
+        if (match === null || timers === null) return;
+        // D81: decision timers start again with their full duration; the paused time is not charged.
+        const now = MatchRoom.now();
+        timers.restartDecisions(now);
+        timers.sync(match.state, now);
+        this.bots?.sync(match.state, now, timers.animationEndsAt);
+        this.scheduleWake();
+        this.notifyAll({ kind: 'resumed' });
+        // #68: a solo pause that began or holds during the outage still stands.
+        if (this.solo?.paused === true) this.notifyAll({ kind: 'soloPause' });
+        for (const c of this.clients) this.sendTimers(c);
+      },
+    };
+  }
+
+  private notifyAll(notice: Notice['notice']): void {
+    const seq = this.match?.state.seq ?? 0;
+    for (const c of this.clients) {
+      if (this.viewerOf(c) === null) continue;
+      send(c, { type: 'notice', seq, notice });
+    }
+  }
+
+  /** A notice for the people's own seats only (not spectators), e.g. «Продовжити?» (#68). */
+  private notifyPeople(notice: Notice['notice']): void {
+    const seq = this.match?.state.seq ?? 0;
+    for (const c of this.clients) {
+      if (this.viewerOf(c)?.kind !== 'seat') continue;
+      send(c, { type: 'notice', seq, notice });
+    }
+  }
+
+  /** «Без таймерів»: the match waits for the person's own decision (the idle count runs, #68 rule 2). */
+  private waitsForPerson(state: MatchState): boolean {
+    const p = this.seatPresence;
+    if (p === null || state.status !== 'playing') return false;
+    if (state.interrupts[state.interrupts.length - 1]?.kind === 'auction') return false;
+    return pendingDecisions(state).some(
+      (x) => x.decision.kind !== 'tradeReply' && p.control(x.seat) === 'human',
+    );
+  }
+
+  /**
+   * #68 rule 3: the solo match stood or goes on. A pause charges the timers up to now and stops them, bots and the
+   * clock; going on restarts decision timers with their full duration (D81). Everyone is told, `matches.status`
+   * follows, and the snapshot keeps the pause totals.
+   */
+  private soloChanged(change: PauseChange): void {
+    const match = this.match;
+    const timers = this.timers;
+    if (change === null || match === null || timers === null) return;
+    if (match.state.status === 'finished') return;
+    const now = MatchRoom.now();
+    const paused = change === 'paused';
+    if (paused) this.wake?.clear();
+    timers.sync(match.state, now);
+    timers.stand(paused, now);
+    if (!paused) {
+      timers.sync(match.state, now);
+      this.bots?.sync(match.state, now, timers.animationEndsAt);
+      this.solo?.observe(this.waitsForPerson(match.state), now);
+    }
+    this.saveSolo(paused);
+    // During a storage pause the match stands anyway; its own `resumed` tells the clients (and re-sends this pause).
+    if (this.writer?.paused !== true) {
+      this.notifyAll({ kind: paused ? 'soloPause' : 'resumed' });
+      for (const c of this.clients) if (this.viewerOf(c) !== null) this.sendTimers(c);
+    }
+    this.scheduleWake();
+  }
+
+  /** `matches.status` and a fresh snapshot with the pause totals when the journal is written up to now (#68). */
+  private saveSolo(paused: boolean): void {
+    const store = MatchRoom.persistence?.store;
+    const writer = this.writer;
+    const match = this.match;
+    const timers = this.timers;
+    if (store === undefined || writer === null || match === null || timers === null) return;
+    const id = this.roomId;
+    const log = (what: string) => (e: unknown) => {
+      console.error(`match ${id}: ${what} failed`, (e as Error).message);
+      return false;
+    };
+    const snap =
+      writer.writtenSeq === match.state.seq && store.snapshot !== undefined
+        ? {
+            seq: match.state.seq,
+            state: match.state,
+            room: roomSnapshot(
+              timers.snapshot(),
+              this.seatPresence?.snapshot(),
+              this.solo?.snapshot(),
+            ),
+          }
+        : null;
+    // One write after another, so a quick background/foreground lands in order.
+    this.soloSaves = this.soloSaves
+      .then(() => store.setStatus?.(id, paused ? 'paused' : 'playing'))
+      .catch(log('pause status'))
+      .then(() => (snap === null ? false : store.snapshot?.(id, snap)))
+      .catch(log('pause snapshot'))
+      .then(() => undefined);
   }
 
   private scheduleWake(): void {
@@ -442,16 +1866,29 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.wake?.clear();
     this.wake = null;
     if (match === null || timers === null || match.state.status === 'finished') return;
+    if (this.writer?.paused === true || this.shuttingDown) return;
     const now = MatchRoom.now();
+    const solo = this.solo?.nextWake(now) ?? Number.POSITIVE_INFINITY;
+    // #68: while a solo pause stands only its own end can wake the room.
     const at = Math.max(
-      Math.min(
-        timers.nextWake(match.state, now) ?? Number.POSITIVE_INFINITY,
-        this.bots?.nextWake() ?? Number.POSITIVE_INFINITY,
-      ),
+      this.solo?.paused === true
+        ? solo
+        : Math.min(
+            timers.nextWake(match.state, now) ?? Number.POSITIVE_INFINITY,
+            this.bots?.nextWake() ?? Number.POSITIVE_INFINITY,
+            // SYS_NO_HUMANS waits for `playing` (the engine refuses it in the role pick): no hot loop meanwhile.
+            match.state.status === 'playing'
+              ? (this.seatPresence?.nextWake(now) ?? Number.POSITIVE_INFINITY)
+              : Math.max(now + 1000, this.seatPresence?.nextWake(now) ?? Number.POSITIVE_INFINITY),
+            solo,
+          ),
       this.timersRetryAt,
     );
     if (Number.isFinite(at)) {
-      this.wake = this.clock.setTimeout(() => this.fireDue(), Math.max(0, at - now));
+      this.wake = this.clock.setTimeout(
+        () => this.fireDue(true),
+        Math.max(0, (at - now) * MatchRoom.timeScale),
+      );
     }
   }
 
@@ -467,13 +1904,17 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         for (const b of batches) for (const m of eventMessages(b, match.state, viewer)) send(c, m);
       } catch (e) {
         console.error('events projection failed', e);
+        reportError('events projection', e);
       }
       try {
         send(c, stateMessage(match.state, viewer));
+        const presence = this.presenceMessage();
+        if (presence !== null) send(c, presence);
         this.sendTimers(c);
         for (const m of noticeMessages(notices, viewer)) send(c, m);
       } catch (e) {
         console.error('state projection failed', e);
+        reportError('state projection', e);
       }
     }
   }
@@ -497,20 +1938,176 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       seq: match.state.seq,
       clockMs: Math.floor(timers.clockMs),
       limitMs: match.state.settings.matchLimitMin * 60_000,
-      deadlines: timers.deadlines().map((d) => ({
+      deadlines: (this.writer?.paused === true ? [] : timers.deadlines()).map((d) => ({
         scope: d.scope,
         seat: d.seat,
         msLeft: Math.max(0, Math.floor(d.at - now)),
       })),
+      zapas: timers.zapasLeft(),
+      turnBudgetMs: timers.turnBudgetMs,
+      turnBudgetMsLeft:
+        timers.turnBudgetMsLeft === null ? null : Math.floor(timers.turnBudgetMsLeft),
     });
   }
 
   private start(client: Client, by: number): void {
-    const table = this.lobby.start(by, cryptoRng);
+    // D208: members in a web checkout hold the start; it goes ahead when they finish, or after 2 min without them.
+    if (this.heldStart && by === this.lobby.host) return;
+    const now = MatchRoom.now();
+    if (
+      !this.preset &&
+      by === this.lobby.host &&
+      !this.lobby.started &&
+      this.payingHolders(now).length > 0
+    ) {
+      this.heldStart = true;
+      this.heldHost = by;
+      this.heldUntil = now + CHECKOUT_HOLD_MS;
+      this.resolveHeldStart();
+      return;
+    }
+    const table = this.lobby.start(by, MatchRoom.rng);
     if (typeof table === 'string') {
       send(client, { type: 'rejected', clientActionId: null, code: table });
       return;
     }
+    this.begin(table);
+  }
+
+  /** Lobby members (not the host, who pressed start) whose open checkout still holds the start. */
+  private payingHolders(now: number): { slot: number; checkoutId: string; until: number }[] {
+    const host = this.lobby.host;
+    return this.lobby.list().flatMap((m) => {
+      if (m.slot === host || m.userId === null) return [];
+      const h = MatchRoom.checkouts.holding(m.userId, now);
+      return h === null ? [] : [{ slot: m.slot, ...h }];
+    });
+  }
+
+  private payingChanged(): void {
+    if (this.lobby.started) return;
+    if (this.heldStart) {
+      this.resolveHeldStart();
+      return;
+    }
+    this.broadcastPaying();
+    // The «в оплаті» marks also go when a hold runs out with nothing new from the shop.
+    this.payingWake?.clear();
+    this.payingWake = null;
+    const now = MatchRoom.now();
+    const ends = this.lobby.list().flatMap((m) => {
+      const until = m.userId === null ? null : MatchRoom.checkouts.holdsUntil(m.userId, now);
+      return until === null ? [] : [until];
+    });
+    if (ends.length > 0)
+      this.payingWake = this.clock.setTimeout(
+        () => this.payingChanged(),
+        Math.min(...ends) - now + 1,
+      );
+  }
+
+  private cancelHeldStart(): void {
+    this.heldStart = false;
+    this.heldHost = null;
+    this.heldSlots.clear();
+    this.payingWake?.clear();
+    this.payingWake = null;
+  }
+
+  /**
+   * #237 decision 7: re-checks a held start. It waits at most 2 min from the press (D208). A holder whose checkout's
+   * 2 min ran out, or who still pays when the hold ends, loses the slot if that same checkout is still open (like
+   * leaving before the start); then the start goes ahead. A new host did not press start: the hold is dropped.
+   */
+  private resolveHeldStart(): void {
+    try {
+      if (this.lobby.started || !this.heldStart) return;
+      if (this.lobby.host !== this.heldHost) {
+        this.cancelHeldStart();
+        this.payingChanged();
+        return;
+      }
+      const now = MatchRoom.now();
+      const holders = now >= this.heldUntil ? [] : this.payingHolders(now);
+      for (const h of holders) this.heldSlots.set(h.slot, h.checkoutId);
+      for (const [slot, checkoutId] of [...this.heldSlots]) {
+        if (holders.some((h) => h.slot === slot)) continue;
+        this.heldSlots.delete(slot);
+        if (
+          this.lobby.member(slot) !== undefined &&
+          slot !== this.lobby.host &&
+          MatchRoom.checkouts.isOpenId(checkoutId)
+        ) {
+          this.lobby.leave(slot);
+          this.unbindSlot(slot, null, PAYING_RELEASED_CLOSE_CODE);
+          this.broadcastLobby();
+        }
+      }
+      this.payingWake?.clear();
+      this.payingWake = null;
+      if (holders.length > 0) {
+        const next = Math.min(this.heldUntil, ...holders.map((h) => h.until));
+        this.payingWake = this.clock.setTimeout(() => this.resolveHeldStart(), next - now + 1);
+        this.broadcastPaying();
+        return;
+      }
+      const host = this.lobby.host;
+      this.cancelHeldStart();
+      if (host === null) return;
+      const table = this.lobby.start(host, MatchRoom.rng);
+      if (typeof table === 'string') {
+        this.broadcastPaying();
+        return;
+      }
+      this.begin(table);
+    } catch (e) {
+      console.error('held start failed', e);
+      reportError('start', e);
+    }
+  }
+
+  /** The `paying` message as it stands now; null outside the waiting room. */
+  private payingMessage(): { type: 'paying'; slots: number[]; startInMs: number | null } | null {
+    if (this.lobby.started || this.preset) return null;
+    const now = MatchRoom.now();
+    const slots = this.lobby
+      .list()
+      .flatMap((m) =>
+        m.userId !== null && MatchRoom.checkouts.holdsUntil(m.userId, now) !== null ? [m.slot] : [],
+      );
+    const holders = this.heldStart && now < this.heldUntil ? this.payingHolders(now) : [];
+    const startInMs =
+      holders.length > 0
+        ? Math.min(this.heldUntil, Math.max(...holders.map((h) => h.until))) - now
+        : null;
+    return { type: 'paying', slots, startInMs };
+  }
+
+  private broadcastPaying(): void {
+    const msg = this.payingMessage();
+    if (msg === null) return;
+    const key = JSON.stringify(msg);
+    if (key === this.payingSent) return;
+    this.payingSent = key;
+    for (const c of this.clients) if (this.slotBySession.has(c.sessionId)) send(c, msg);
+  }
+
+  private stopPaying(): void {
+    this.payingOff?.();
+    this.payingOff = null;
+    this.cancelHeldStart();
+  }
+
+  /** The match starts on a drawn table (host start, or a rematch room at once). */
+  private begin(table: StartedTable): void {
+    this.stopPaying();
+    this.skinLapse();
+    const skinHost = this.skinHost === null ? undefined : this.lobby.member(this.skinHost);
+    this.skinOwner = this.skinTrial ? null : (skinHost?.userId ?? null);
+    // #68: the effective settings of the waiting room (learning values while a newcomer is in it, D143).
+    const host = this.settings.host(this.lobby.hasNewcomer, this.lobby.list().length);
+    this.setup = matchSetup(this.lobby.seats, host);
+    this.startSettings = host;
     // The code is free again and nobody can find the room by it; rejoin stays by matchId.
     if (this.code !== null) roomCodes.release(this.code);
     this.code = null;
@@ -519,27 +2116,761 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.expiry = null;
     // The match outlives its sockets (ADR 0006 §5).
     this.autoDispose = false;
-    this.match = Match.start(dealStart(this.setup, table.seatOrder, cryptoRng), cryptoRng);
-    this.timers = new RoomTimers(this.setup.settings, MatchRoom.now());
-    // D120: bots at the weakest human's ladder level; no ladder yet, so every human counts as easy.
     const botSeatList = botSeats(table.participants);
-    const humans = this.match.state.seats
-      .map((x) => x.seat)
-      .filter((x) => !botSeatList.includes(x));
-    const level = roomBotLevel(humans.map(() => null));
+    const humans = table.participants.flatMap((_, seat) =>
+      botSeatList.includes(seat as SeatId) ? [] : [seat as SeatId],
+    );
+    // #95 decision 2: the person of a first game is offered the Builder, and the room picks it for them below.
+    const builderFor = this.preset ? (humans[0] ?? null) : null;
+    this.match = Match.start(
+      dealStart(this.setup, table.seatOrder, MatchRoom.rng),
+      MatchRoom.rng,
+      builderFor,
+    );
+    if (builderFor !== null) {
+      const r = this.match.submit(builderFor, randomUUID(), { type: 'PICK_ROLE', role: 'builder' });
+      if (!r.ok) {
+        console.error(`first game: PICK_ROLE builder rejected: ${r.code}`);
+        reportError('first game builder', new Error(r.code));
+      }
+    }
+    this.startedAtMs = MatchRoom.now();
+    this.timers = new RoomTimers(this.setup.settings, MatchRoom.now(), this.setup.timing);
+    // D120, #97: bots at the weakest human's level (lock, else ladder); solo = that human's level. A first game
+    // always plays the easy bots (D133).
+    const level: BotLevel = this.preset
+      ? 'easy'
+      : roomBotLevel(
+          table.participants.flatMap((p) =>
+            p.kind === 'human' ? [this.lobby.member(p.slot)?.botLevel ?? null] : [],
+          ),
+        );
+    this.seatPresence = new SeatPresence(humans, MatchRoom.now());
+    // #68: a match with one person pauses in the background; «Без таймерів» asks «Продовжити?».
+    this.solo = humans.length === 1 ? new SoloPause(this.setup.timing.noTimers) : null;
+    this.timers.setPeople(humans);
+    // A member in its reconnection window at the start is disconnected from the first second.
+    table.participants.forEach((x, seat) => {
+      if (x.kind === 'human' && this.lobby.member(x.slot)?.connected === false)
+        this.seatPresence?.setConnected(seat as SeatId, false, MatchRoom.now());
+    });
     this.bots = new RoomBots(
       new Map(botSeatList.map((x) => [x, createBot(level)])),
       humans,
       MatchRoom.botDelayMs,
+      (seat) => this.substituteOf(seat),
+    );
+    const hostSlot = this.lobby.host;
+    const hostSeat = table.participants.findIndex((p) => p.kind === 'human' && p.slot === hostSlot);
+    const persistence = MatchRoom.persistence;
+    if (persistence !== null) {
+      this.writer = new MatchWriter(
+        persistence.store,
+        this.roomId,
+        this.seatRows(table.participants, level),
+        0,
+        this.writerHost(),
+        persistence.health,
+        // What the restore (#64) rebuilds the setup from.
+        {
+          protocolVersion: PROTOCOL_VERSION,
+          seats: this.lobby.seats,
+          ...host,
+          ...(this.preset ? { preset: 'firstGame' } : {}),
+          ...(this.skin === ROOM_SKIN ? {} : { skin: this.skin }),
+          // #113 part 2: read by the meta job (S02 «Реванш», S06 «Господар»); the restore ignores them.
+          ...(this.isRematch ? { rematch: true } : {}),
+          ...(hostSeat >= 0 ? { hostSeat } : {}),
+        },
+      );
+    }
+    this.startHints(
+      humans.map((seat) => {
+        const p = table.participants[seat];
+        const slot = p?.kind === 'human' ? p.slot : null;
+        return {
+          seat,
+          userId: slot === null ? null : (this.lobby.member(slot)?.userId ?? null),
+          hints: slot === null ? true : (this.hintPrefs.get(slot) ?? true),
+        };
+      }),
+      level,
+      botSeatList,
     );
     for (const c of this.clients) this.sendWelcome(c);
+    this.broadcastPlayers();
+    try {
+      this.reportStart(table, humans, botSeatList.length, host);
+    } catch (e) {
+      reportError('analytics game_start', e);
+    }
     this.afterChange(this.match.drainEvents());
+    const solo = humans[0];
+    if (this.solo !== null && solo !== undefined && !this.seatPresence.connected(solo))
+      this.soloChanged(this.solo.set('disconnected', true, MatchRoom.now()));
+  }
+
+  /**
+   * A match rebuilt after a restart (#64, D81): engine state from the snapshot plus the journal tail, the dedup
+   * answers from the journal, seats and their token hashes from `match_seats`, the room clock and offers from
+   * RoomSnapshot. Decision timers start with their full duration; every member is disconnected until it rejoins.
+   */
+  private restoreMatch(rec: Recovery): void {
+    const persistence = MatchRoom.persistence;
+    if (persistence === null) throw new Error('restore without storage');
+    // The effective room settings stored at the start (#63, #68); the protocol version they came with does not matter.
+    const settings = StoredSettings.parse(rec.match.settings);
+    this.roomId = rec.match.id;
+    this.preset = settings.preset === 'firstGame';
+    this.maxClients = settings.seats * 2 + MAX_SPECTATORS;
+    this.setup = matchSetup(settings.seats, settings);
+    // #117: the board the match was dealt on; who chose it is not stored, so a rematch after a restart gets the default.
+    this.skin = settings.skin ?? ROOM_SKIN;
+    this.startSettings = {
+      limitMin: settings.limitMin,
+      stepSec: settings.stepSec,
+      reserveSec: settings.reserveSec,
+      calmPace: settings.calmPace,
+      learningPace: settings.learningPace,
+      noTimers: settings.noTimers,
+    };
+    const match = Match.restore(rec.journal, rec.snapshot, MatchRoom.rng);
+    // #74: a match that already ended before the restart was counted by the machine that ran it.
+    this.finishCounted = match.state.status === 'finished';
+    this.startedAtMs = rec.match.startedAt?.getTime() ?? MatchRoom.now();
+    const first = rec.journal[0]?.action;
+    if (first?.type !== 'SYS_START') throw new Error(`match ${rec.match.id}: no SYS_START`);
+    const tokens = new Map<number, string>();
+    const users = new Map<number, string>();
+    for (const s of rec.seats) {
+      if (s.tokenHash !== null) tokens.set(s.seat, s.tokenHash);
+      if (s.userId !== null) users.set(s.seat, s.userId);
+    }
+    this.lobby = Lobby.restored(settings.seats, first.seatOrder, tokens, users);
+    this.code = null;
+    void this.setMetadata({ code: null });
+    this.creatorJoined = true;
+    this.autoDispose = false;
+    const room = RoomSnapshot.safeParse(rec.snapshot?.room);
+    if (!room.success)
+      console.error(`match ${rec.match.id}: room snapshot unreadable, clock from 0`);
+    const snap = room.success
+      ? room.data
+      : RoomSnapshot.parse({ v: ROOM_SNAPSHOT_VERSION, clockMs: 0 });
+    this.timers = RoomTimers.restore(this.setup.settings, MatchRoom.now(), snap, this.setup.timing);
+    const table = this.lobby.startedTable;
+    if (table === null) throw new Error('restored lobby has no table');
+    const botSeatList = botSeats(table.participants);
+    const humans = match.state.seats.map((x) => x.seat).filter((x) => !botSeatList.includes(x));
+    const stored = rec.seats.find((s) => s.botLevel !== null)?.botLevel;
+    const level = BOT_LEVELS.find((l) => l === stored) ?? roomBotLevel(humans.map(() => null));
+    // #67: budgets and counters carry over; everyone is disconnected and the first 30 s spend no budget.
+    this.seatPresence = new SeatPresence(humans, MatchRoom.now(), snap.presence);
+    // #68: the pause totals carry over; the person is disconnected until it rejoins, so the match stands.
+    this.solo =
+      humans.length === 1
+        ? new SoloPause(this.setup.timing.noTimers, {
+            pauseMsTotal: snap.pauseMsTotal,
+            pauseStartedAt: snap.pauseStartedAt,
+          })
+        : null;
+    this.timers.setPeople(humans);
+    this.bots = new RoomBots(
+      new Map(botSeatList.map((x) => [x, createBot(level)])),
+      humans,
+      MatchRoom.botDelayMs,
+      (seat) => this.substituteOf(seat),
+    );
+    this.match = match;
+    this.queuedSeq = match.state.seq;
+    // #96: the «Підказки» choice is not stored; after a restart hints are on, the ledger comes from the DB.
+    this.startHints(
+      humans.map((seat) => ({ seat, userId: users.get(seat) ?? null, hints: true })),
+      level,
+      botSeatList,
+    );
+    this.writer = new MatchWriter(
+      persistence.store,
+      this.roomId,
+      null,
+      rec.match.lastSeq,
+      this.writerHost(),
+      persistence.health,
+    );
+    this.roomSteps();
+    this.seatPresence.observe(match.state, MatchRoom.now());
+    this.refreeze();
+    this.afterChange(match.drainEvents());
+    this.soloChanged(this.solo?.set('disconnected', true, MatchRoom.now()) ?? null);
+  }
+
+  /** #96: hints for the people of a started or restored match; the ledgers load in the background. */
+  private startHints(
+    seats: readonly { seat: SeatId; userId: string | null; hints: boolean }[],
+    level: BotLevel,
+    botSeatList: readonly SeatId[],
+  ): void {
+    this.hintBots = { level, seats: new Set(botSeatList) };
+    this.hints = new RoomHints(seats, {
+      // #95 decision 8: mandatory in «Перша гра».
+      mandatory: this.preset,
+      store: MatchRoom.ledger,
+      tradeCooldownMs: this.setup.settings.tradeCooldownSec * 1000,
+      onError: (e) => {
+        console.error('ledger', (e as Error).message);
+        reportError('ledger', e);
+      },
+    });
+    this.hintsSeen = this.match?.state ?? null;
+    void this.hints.load();
+  }
+
+  /** Hints due after the actions since the last call; never throws out (a bug costs the hint, not the match). */
+  private observeHints(
+    state: MatchState,
+    events: readonly DomainEvent[],
+  ): { sends: ReadonlyMap<SeatId, readonly HintMessage[]>; budgetMs: number } {
+    const before = this.hintsSeen;
+    this.hintsSeen = state;
+    const hints = this.hints;
+    const none = { sends: new Map<SeatId, readonly HintMessage[]>(), budgetMs: 0 };
+    if (hints === null || before === null || events.length === 0) return none;
+    try {
+      return hints.observe(
+        before,
+        state,
+        events,
+        MatchRoom.now(),
+        (buyer, target, cell) => {
+          const bots = this.hintBots;
+          const bot =
+            bots !== null && bots.seats.has(target)
+              ? { level: bots.level, table: { humans: this.humanSeats(), newcomers: [] } }
+              : null;
+          try {
+            return offerButton(state, buyer, target, cell, bot);
+          } catch (e) {
+            reportError('ledger offer', e);
+            return null;
+          }
+        },
+        // Only people at the table see a hint: not a dropped seat its substitute plays, not one that left (D243).
+        (seat) => !this.leftSeats.has(seat) && this.seatPresence?.connected(seat) !== false,
+      );
+    } catch (e) {
+      console.error('ledger hints failed', e);
+      reportError('ledger hints', e);
+      return none;
+    }
+  }
+
+  /** #96: the «Підказки» choice of a lobby slot, also for the seat it holds in a running match. */
+  private setHintPref(slot: number, on: boolean): void {
+    this.hintPrefs.set(slot, on);
+    const seat = this.lobby.startedTable?.participants.findIndex(
+      (p) => p.kind === 'human' && p.slot === slot,
+    );
+    if (seat !== undefined && seat >= 0) this.hints?.setHints(seat as SeatId, on);
+  }
+
+  /** Each hint only to its own seat's sockets: never to spectators or other seats. */
+  private sendHints(sends: ReadonlyMap<SeatId, readonly HintMessage[]>): void {
+    if (sends.size === 0) return;
+    for (const c of this.clients) {
+      const viewer = this.viewerOf(c);
+      if (viewer?.kind !== 'seat') continue;
+      for (const h of sends.get(viewer.seat) ?? []) send(c, h);
+    }
+  }
+
+  /** #72 drain: when this match is handed over at the latest; null while the room waits (it expires, D86). */
+  deadlineAt(): number | null {
+    const match = this.match;
+    if (match === null) return null;
+    // A finished match only waits for its results screen: it must not hold a draining machine.
+    if (match.state.status === 'finished') return 0;
+    return drainDeadline(this.startedAtMs, match.state.settings.matchLimitMin);
+  }
+
+  /** Human seats of the started match (bots never vote or count). */
+  private humanSeats(): SeatId[] {
+    const table = this.lobby.startedTable;
+    if (table === null) return [];
+    return table.participants.flatMap((p, seat) => (p.kind === 'human' ? [seat as SeatId] : []));
+  }
+
+  private connectedSeats(): Set<SeatId> {
+    const out = new Set<SeatId>();
+    const table = this.lobby.startedTable;
+    for (const seat of this.humanSeats()) {
+      const p = table?.participants[seat];
+      if (p?.kind === 'human' && this.lobby.member(p.slot)?.connected === true) out.add(seat);
+    }
+    return out;
+  }
+
+  /** #100 `game_start` for every person at the table (texts-v1 §10). */
+  private reportStart(
+    table: StartedTable,
+    humans: readonly SeatId[],
+    bots: number,
+    host: HostSettings,
+  ): void {
+    const analytics = MatchRoom.analytics;
+    if (analytics === null) return;
+    const people = humans.flatMap((seat) => {
+      const p = table.participants[seat];
+      const member = p?.kind === 'human' ? this.lobby.member(p.slot) : undefined;
+      return p?.kind === 'human' && member !== undefined ? [{ slot: p.slot, member }] : [];
+    });
+    const tempo = host.noTimers
+      ? 'no_timers'
+      : host.learningPace
+        ? 'learning'
+        : host.calmPace
+          ? 'calm'
+          : 'normal';
+    // A rematch follows a finished match: nobody in it is on a first match or still «Новий».
+    const newcomer = (m: (typeof people)[number]['member']): boolean =>
+      !this.isRematch && isNewcomer(m);
+    for (const { slot, member } of people) {
+      if (member.userId === null) continue;
+      const first = newcomer(member);
+      void analytics.track(member.userId, 'game_start', {
+        match_id: this.roomId,
+        mode: this.preset ? 'first_game' : humans.length === 1 ? 'solo' : 'room',
+        humans: humans.length,
+        bots,
+        newbies: people.filter((x) => newcomer(x.member)).length,
+        limit_min: this.setup.settings.matchLimitMin,
+        tempo,
+        skin_id: this.skin,
+        is_host: slot === this.lobby.host,
+        via_invite: this.viaCode.has(slot),
+        is_first_match: first,
+        is_newbie: first,
+      });
+    }
+  }
+
+  /** #100 `invite_first_roll`: the first roll of a friend who took a seat by «Покликати друга». */
+  private reportFirstRolls(batches: readonly EventBatch[]): void {
+    for (const b of batches)
+      for (const e of b.events) {
+        if (e.type !== 'DICE_ROLLED') continue;
+        const friend = this.friendFirstRolls.get(e.payload.seat);
+        if (friend === undefined) continue;
+        // A substitute bot rolling for a dropped friend is not the friend's first roll.
+        const p = this.seatPresence;
+        if (p !== null && (p.control(e.payload.seat) !== 'human' || !p.connected(e.payload.seat)))
+          continue;
+        this.friendFirstRolls.delete(e.payload.seat);
+        MatchRoom.analytics?.inviteFirstRoll(friend.userId, friend.inviteId);
+      }
+  }
+
+  /** #100 `rematch`: the vote closed (started or not), for every person of the match (only if anyone could vote). */
+  private reportRematch(vote: RematchVote, connected: ReadonlySet<SeatId>, started: boolean): void {
+    const analytics = MatchRoom.analytics;
+    if (analytics === null) return;
+    const props = {
+      match_id: this.roomId,
+      ready: vote.readyOf(connected).length,
+      of: vote.of(connected),
+      started,
+    };
+    for (const seat of this.humanSeats()) {
+      const p = this.lobby.startedTable?.participants[seat];
+      const userId = p?.kind === 'human' ? (this.lobby.member(p.slot)?.userId ?? null) : null;
+      if (userId !== null) void analytics.track(userId, 'rematch', props);
+    }
+  }
+
+  /** #93: the match ended; the room stays for the results and the rematch vote (60 s, longer while a vote runs). */
+  private openResults(): void {
+    if (this.rematch !== null) return;
+    this.rematch = new RematchVote(
+      this.humanSeats(),
+      MatchRoom.now(),
+      MatchRoom.resultsWindowMs,
+      MatchRoom.rematchWindowMs,
+    );
+    this.rematchStep();
+    this.pollLeague(0);
+  }
+
+  /** #115 decision 7: waits for the meta job's results, then tells each seat its league points («Ліга: +N»). */
+  private pollLeague(attempt: number): void {
+    const pointsOf = MatchRoom.leaguePoints;
+    const delay = MatchRoom.leaguePollMs[attempt];
+    if (pointsOf === null || delay === undefined || this.shuttingDown || this.disposed) return;
+    this.leagueWake = this.clock.setTimeout(() => {
+      this.leagueWake = null;
+      pointsOf(this.roomId).then(
+        (rows) => {
+          if (rows === null) {
+            this.pollLeague(attempt + 1);
+            return;
+          }
+          const league = new Map<SeatId, number>();
+          for (const r of rows) if (r.points !== null) league.set(r.seat as SeatId, r.points);
+          this.league = league;
+          for (const c of this.clients) this.sendLeague(c);
+        },
+        (e: unknown) => {
+          console.error('league points failed', (e as Error).message);
+          this.pollLeague(attempt + 1);
+        },
+      );
+    }, delay * MatchRoom.timeScale);
+  }
+
+  private sendLeague(client: Client): void {
+    const viewer = this.viewerOf(client);
+    if (this.league === null || viewer?.kind !== 'seat') return;
+    const points = this.league.get(viewer.seat);
+    if (points !== undefined) send(client, { type: 'league', points });
+  }
+
+  /** Decides when it is time, then wakes at the next moment that matters; closes the room at the end. */
+  private rematchStep(): void {
+    const vote = this.rematch;
+    if (vote === null || this.shuttingDown) return;
+    const now = MatchRoom.now();
+    if (!vote.done) {
+      const connected = this.connectedSeats();
+      const outcome = vote.decide(now, connected);
+      if (outcome.kind !== 'wait' && vote.of(connected) > 0) {
+        try {
+          this.reportRematch(vote, connected, outcome.kind === 'start');
+        } catch (e) {
+          reportError('analytics rematch', e);
+        }
+      }
+      if (outcome.kind === 'start') {
+        this.rematchStarting = this.startRematch(outcome.ready).catch((e: unknown) =>
+          console.error('rematch failed', (e as Error).message),
+        );
+      }
+    }
+    this.rematchWake?.clear();
+    this.rematchWake = null;
+    if (vote.done && now >= vote.closeAt) {
+      // The ready members must get `rematchRoom` before their sockets close.
+      void (this.rematchStarting ?? Promise.resolve()).then(() => this.disconnect());
+      return;
+    }
+    const next = vote.done ? vote.closeAt : (vote.deadlineAt ?? vote.closeAt);
+    this.rematchWake = this.clock.setTimeout(
+      () => this.rematchStep(),
+      Math.max(1, (next - now) * MatchRoom.timeScale),
+    );
+  }
+
+  private broadcastRematch(): void {
+    const vote = this.rematch;
+    if (vote === null || vote.deadlineAt === null) return;
+    const connected = this.connectedSeats();
+    const msg: Outgoing = {
+      type: 'rematch',
+      ready: vote.readyOf(connected),
+      of: vote.of(connected),
+      msLeft: Math.max(0, Math.floor(vote.deadlineAt - MatchRoom.now())),
+    };
+    for (const c of this.clients) if (this.slotBySession.has(c.sessionId)) send(c, msg);
+  }
+
+  /** «Реванш» (#93 decision 4): a member's vote on the results screen. */
+  private onRematch(client: Client, raw: unknown): void {
+    const reject = (code: RejectionCode): void =>
+      send(client, { type: 'rejected', clientActionId: null, code });
+    try {
+      const slot = this.slotBySession.get(client.sessionId);
+      if (slot === undefined || this.spectators.has(client.sessionId))
+        return reject('NOT_YOUR_SEAT');
+      let bucket = this.buckets.get(slot);
+      if (bucket === undefined) {
+        bucket = new TokenBucket(MatchRoom.now());
+        this.buckets.set(slot, bucket);
+      }
+      if (!bucket.take(MatchRoom.now())) return reject('RATE_LIMITED');
+      if (jsonBytes(raw) > MAX_FRAME_BYTES) return reject('FRAME_TOO_LARGE');
+      if (!RematchCommand.safeParse(raw).success) return reject('INVALID_MESSAGE');
+      const seat = this.lobby.started ? this.lobby.seatOf(slot) : null;
+      const vote = this.rematch;
+      if (vote === null || seat === null || this.shuttingDown) return reject('WRONG_PHASE');
+      if (!vote.vote(seat, MatchRoom.now())) return reject('WRONG_PHASE');
+      this.broadcastRematch();
+      this.rematchStep();
+    } catch (e) {
+      console.error('rematch handler failed', e);
+      reportError('rematch handler', e);
+      reject('INTERNAL_ERROR');
+    }
+  }
+
+  /**
+   * #101 «Швидкі фрази»: a quick phrase or emoji of a member, broadcast to every member and spectator. Members of a
+   * started match only, bankrupt ones included (decision 4); external spectators cannot send and bots have no socket.
+   * One per member per 2 s; the rest are dropped with no answer (decision 2). Not journaled or stored.
+   */
+  private onReact(client: Client, raw: unknown): void {
+    const reject = (code: RejectionCode): void =>
+      send(client, { type: 'rejected', clientActionId: null, code });
+    try {
+      const slot = this.slotBySession.get(client.sessionId);
+      if (slot === undefined || this.spectators.has(client.sessionId))
+        return reject('NOT_YOUR_SEAT');
+      let bucket = this.buckets.get(slot);
+      if (bucket === undefined) {
+        bucket = new TokenBucket(MatchRoom.now());
+        this.buckets.set(slot, bucket);
+      }
+      if (!bucket.take(MatchRoom.now())) return reject('RATE_LIMITED');
+      if (jsonBytes(raw) > MAX_FRAME_BYTES) return reject('FRAME_TOO_LARGE');
+      const parsed = ReactCommand.safeParse(raw);
+      if (!parsed.success) return reject('INVALID_MESSAGE');
+      const seat = this.lobby.started ? this.lobby.seatOf(slot) : null;
+      if (this.match === null || seat === null) return reject('WRONG_PHASE');
+      if (this.shuttingDown) return;
+      const now = MatchRoom.now();
+      const last = this.lastReactionAt.get(slot);
+      if (last !== undefined && now - last < REACTION_INTERVAL_MS) return;
+      this.lastReactionAt.set(slot, now);
+      const msg: Outgoing = {
+        type: 'reaction',
+        seat,
+        id: parsed.data.id,
+        at: Math.max(0, Math.floor(now)),
+      };
+      for (const c of this.clients) if (this.viewerOf(c) !== null) send(c, msg);
+    } catch (e) {
+      console.error('react handler failed', e);
+      reportError('react handler', e);
+      reject('INTERNAL_ERROR');
+    }
+  }
+
+  /** A new room with the ready members, the same settings and bots; each ready member is told where it is. */
+  private async startRematch(ready: readonly SeatId[]): Promise<void> {
+    this.rematchCreating = true;
+    try {
+      await this.createRematchRoom(ready);
+    } finally {
+      this.rematchCreating = false;
+    }
+  }
+
+  private async createRematchRoom(ready: readonly SeatId[]): Promise<void> {
+    const table = this.lobby.startedTable;
+    if (table === null) return;
+    const slots = ready.flatMap((seat) => {
+      const p = table.participants[seat];
+      return p?.kind === 'human' ? [p.slot] : [];
+    });
+    // The previous host first when ready, otherwise the first ready member (#93 decision 4).
+    const host = this.lobby.host;
+    slots.sort((a, b) => (a === host ? -1 : b === host ? 1 : 0));
+    const members = slots.flatMap((slot) => {
+      const m = this.lobby.member(slot);
+      // A seat is found again by its session (#69); a member without one cannot follow.
+      if (m === undefined || m.userId === null) return [];
+      return [
+        {
+          slot,
+          userId: m.userId,
+          finishedMatches: m.finishedMatches,
+          botLevel: m.botLevel ?? null,
+        },
+      ];
+    });
+    if (members.length === 0) return;
+    // #99 «Реванш разом»: invited friends take the seats left, in the order they accepted; nobody who plays here.
+    const guests = [...this.rematchGuests.values()]
+      .filter((g) => !members.some((m) => m.userId === g.userId))
+      .slice(0, Math.max(0, this.lobby.seats - members.length));
+    const key = randomUUID();
+    const rematchHost = members[0]?.userId ?? null;
+    pendingRematches.set(key, {
+      seats: this.lobby.seats,
+      settings: this.startSettings,
+      ...(this.skinOwner !== null && rematchHost === this.skinOwner ? { skin: this.skin } : {}),
+      members: [
+        ...members.map(({ userId, finishedMatches, botLevel }) => ({
+          userId,
+          finishedMatches,
+          botLevel,
+          deviceHash: this.devices.get(userId) ?? null,
+        })),
+        ...guests,
+      ],
+    });
+    let roomId: string;
+    try {
+      roomId = (await matchMaker.createRoom('match', { rematch: key })).roomId;
+    } finally {
+      pendingRematches.delete(key);
+    }
+    if (guests.length > 0) {
+      const now = MatchRoom.now();
+      for (const [id, went] of rematchGuestRooms)
+        if (now - went.at > REMATCH_GUEST_KEEP_MS) rematchGuestRooms.delete(id);
+      rematchGuestRooms.set(this.roomId, {
+        roomId,
+        guests: new Set(guests.map((g) => g.userId)),
+        at: now,
+      });
+      this.pushRematchGuests(guests, now);
+    }
+    const going = new Set(members.map((m) => m.slot));
+    for (const c of this.clients) {
+      const slot = this.slotBySession.get(c.sessionId);
+      if (slot !== undefined && going.has(slot)) send(c, { type: 'rematchRoom', roomId });
+    }
+  }
+
+  /**
+   * #120 (decision taken on Pasha's behalf): a «Реванш разом» guest whose rematch room is ready and who is not on the
+   * page (no status poll in the last 10 s) gets the `rematch` push, which opens the invite link again. The nick is the
+   * inviter's as this room knows it (null for 13–17, #110 decision 9).
+   */
+  private pushRematchGuests(guests: readonly RematchGuest[], now: number): void {
+    const push = MatchRoom.push;
+    if (push === null) return;
+    for (const g of guests) {
+      const via = this.guestVia.get(g.userId);
+      if (via === undefined) continue;
+      const polled = this.guestPolledAt.get(g.userId);
+      if (polled !== undefined && now - polled < REMATCH_GUEST_ACTIVE_MS) continue;
+      const nick = this.people.get(via.invitedBy)?.nick ?? null;
+      try {
+        push(g.userId, { kind: 'rematch', nick, url: `/c/${via.inviteId}` });
+      } catch (e) {
+        reportError('rematch push', e);
+      }
+    }
+  }
+
+  /**
+   * C14, D243: in a match of two people, the other one surrendered or left before the XP threshold: the remaining
+   * player is offered to play on against the substitute bot so the match counts. Once per match.
+   */
+  private maybeOfferPlayOn(): void {
+    const match = this.match;
+    const timers = this.timers;
+    if (this.playOnOffered || match === null || timers === null) return;
+    const humans = this.humanSeats();
+    if (humans.length !== 2) return;
+    const status = (seat: SeatId): string | undefined =>
+      match.state.seats.find((x) => x.seat === seat)?.status;
+    const gone = humans.filter((x) => status(x) === 'surrendered' || this.leftSeats.has(x));
+    const stays = humans.filter((x) => status(x) === 'active' && !this.leftSeats.has(x));
+    const player = stays[0];
+    if (gone.length !== 1 || player === undefined || stays.length !== 1) return;
+    if (timers.clockMs >= xpThresholdMs(match.state.settings.matchLimitMin)) return;
+    const p = this.lobby.startedTable?.participants[player];
+    if (p?.kind !== 'human') return;
+    this.playOnOffered = true;
+    this.playOnSeat = player;
+    for (const c of this.clients) {
+      if (this.slotBySession.get(c.sessionId) === p.slot)
+        send(c, { type: 'playOnOffer', seq: match.state.seq });
+    }
+  }
+
+  /**
+   * SIGTERM (#64, D81): stop timers and bots, let the queued writes land, write a fresh snapshot (the clock moved
+   * since the last action), tell the clients and close them with 4104. A waiting room just closes. Idempotent.
+   */
+  async prepareShutdown(): Promise<void> {
+    if (this.shuttingDown) return;
+    this.shuttingDown = true;
+    this.leagueWake?.clear();
+    this.leagueWake = null;
+    this.wake?.clear();
+    this.wake = null;
+    const match = this.match;
+    const timers = this.timers;
+    if (match === null || timers === null) {
+      await this.disconnect(ROOM_EXPIRED_CLOSE_CODE);
+      return;
+    }
+    const writer = this.writer;
+    const store = MatchRoom.persistence?.store;
+    if (writer !== null && store !== undefined) {
+      let timer: NodeJS.Timeout | undefined;
+      await Promise.race([
+        writer.flush(),
+        new Promise((r) => {
+          timer = setTimeout(r, SHUTDOWN_FLUSH_MS);
+        }),
+      ]);
+      clearTimeout(timer);
+      timers.sync(match.state, MatchRoom.now());
+      if (writer.writtenSeq === match.state.seq && store.snapshot !== undefined) {
+        const ok = await store
+          .snapshot(this.roomId, {
+            seq: match.state.seq,
+            state: match.state,
+            room: roomSnapshot(
+              timers.snapshot(),
+              this.seatPresence?.snapshot(),
+              this.solo?.snapshot(),
+            ),
+          })
+          .catch((e: unknown) => {
+            console.error('shutdown snapshot failed', (e as Error).message);
+            return false;
+          });
+        if (!ok) console.error(`match ${this.roomId}: shutdown snapshot not written`);
+      } else {
+        console.error(`match ${this.roomId}: shutting down with unwritten actions`);
+      }
+    }
+    this.notifyAll({ kind: 'serverMoving' });
+    await this.disconnect(SERVER_MOVING_CLOSE_CODE);
+  }
+
+  /** `match_seats` rows: a human seat's token hash, a bot seat's level (#62); no account ids before #69. */
+  private seatRows(participants: StartedTable['participants'], botLevel: string): SeatRow[] {
+    return participants.map((p, seat) => {
+      if (p.kind === 'bot') return { seat, userId: null, tokenHash: null, botLevel };
+      const m = this.lobby.member(p.slot);
+      return {
+        seat,
+        userId: m?.userId ?? null,
+        tokenHash: m?.tokenHash ?? null,
+        botLevel: null,
+        deviceHash: m?.userId == null ? null : (this.devices.get(m.userId) ?? null),
+      };
+    });
+  }
+
+  /**
+   * The seat a rejoin takes: the session's own seat, else the seat token's (the fallback for tests and «Покликати
+   * друга», D19). A seat that belongs to another user is 403, so is a session with no seat here.
+   */
+  private rejoinSlot(user: SeatUser | null, seatToken: string | null): number {
+    if (user !== null) {
+      const own = this.lobby.slotOfUser(user.userId);
+      if (own !== null) return own;
+    }
+    const slot = seatToken === null ? null : this.lobby.slotOfToken(seatToken);
+    if (slot === null) throw new ServerError(403, user === null ? 'unknown seat token' : 'no seat');
+    const owner = this.lobby.member(slot)?.userId ?? null;
+    if (user !== null && owner !== null && owner !== user.userId) {
+      throw new ServerError(403, 'seat of another user');
+    }
+    return slot;
   }
 
   /** Newest connection of a seat wins: older sockets of the same slot are closed (ADR 0006 §2). */
   private bind(client: Client, slot: number): void {
     this.unbindSlot(slot, client.sessionId, REPLACED_CLOSE_CODE);
     this.slotBySession.set(client.sessionId, slot);
+    // D243: a member who left and came back is in the match again.
+    const seat = this.lobby.started ? this.lobby.seatOf(slot) : null;
+    if (seat !== null) this.leftSeats.delete(seat);
     this.setConnected(slot, true);
   }
 
@@ -560,7 +2891,28 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const m = this.lobby.member(slot);
     if (m === undefined || m.connected === connected) return;
     m.connected = connected;
-    if (!this.lobby.started) this.broadcastLobby();
+    if (!this.lobby.started) {
+      this.broadcastLobby();
+      return;
+    }
+    // #67: a drop starts the 30 s and the disconnect budget; a reconnect returns a seat taken for the drop.
+    const seat = this.lobby.seatOf(slot);
+    if (this.seatPresence === null || seat === null) return;
+    // #68, D223: a drop of the only person pauses the match like the background; a new socket is a visible tab.
+    const solo = this.solo;
+    if (solo !== null) {
+      const now = MatchRoom.now();
+      // A rejoin resumes (spec 68 rule 3), also a pause for inactivity.
+      const back = connected ? solo.activity(now) : null;
+      const drop = solo.set('disconnected', !connected, now);
+      this.soloChanged(back ?? drop);
+    }
+    this.seatPresence.setConnected(seat, connected, MatchRoom.now());
+    this.presenceChanged();
+    if (this.rematch !== null && !this.rematch.done) {
+      this.broadcastRematch();
+      this.rematchStep();
+    }
   }
 
   /** Full picture for one client: the waiting room, or the welcome and its projected state. */
@@ -569,12 +2921,42 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (viewer === null) return;
     if (this.match === null) {
       const slot = this.slotBySession.get(client.sessionId);
-      if (slot !== undefined) this.sendLobby(client, slot);
+      if (slot !== undefined) {
+        this.sendLobby(client, slot);
+        send(client, { type: 'roomSkin', skin: this.skin });
+        const paying = this.payingMessage();
+        if (paying !== null && (paying.slots.length > 0 || paying.startInMs !== null))
+          send(client, paying);
+      }
       return;
     }
     this.sendWelcome(client);
     send(client, stateMessage(this.match.state, viewer));
+    const presence = this.presenceMessage();
+    if (presence !== null) send(client, presence);
+    if (viewer.kind === 'seat') {
+      send(client, this.playersMessage());
+      // A member back (or new) during the match: the others learn who sits there.
+      this.broadcastPlayers(client);
+    }
     this.sendTimers(client);
+    if (this.writer?.paused === true) {
+      send(client, { type: 'notice', seq: this.match.state.seq, notice: { kind: 'storagePause' } });
+    }
+    if (this.solo?.paused === true) {
+      send(client, { type: 'notice', seq: this.match.state.seq, notice: { kind: 'soloPause' } });
+    }
+    // D243: an offer that came while the player was away is shown on its return, while the match runs.
+    const slot = this.slotBySession.get(client.sessionId);
+    if (
+      this.playOnSeat !== null &&
+      this.match.state.status !== 'finished' &&
+      slot !== undefined &&
+      this.lobby.seatOf(slot) === this.playOnSeat
+    ) {
+      send(client, { type: 'playOnOffer', seq: this.match.state.seq });
+    }
+    this.sendLeague(client);
   }
 
   private sendWelcome(client: Client): void {
@@ -587,9 +2969,13 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       seat: viewer.kind === 'seat' ? viewer.seat : null,
       config: this.setup.config,
     });
+    send(client, { type: 'build', serverBuild: MatchRoom.serverBuild });
+    // #117, #119: the board the match is dealt on (spectators too).
+    send(client, { type: 'roomSkin', skin: this.skin });
   }
 
   private broadcastLobby(): void {
+    this.skinLapse();
     for (const c of this.clients) {
       const slot = this.slotBySession.get(c.sessionId);
       if (slot !== undefined) this.sendLobby(c, slot);
@@ -605,7 +2991,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       seats: this.lobby.seats,
       host,
       you: slot,
-      members: this.lobby.list().map((m) => ({ slot: m.slot, connected: m.connected })),
+      members: this.lobby
+        .list()
+        .map((m) => ({ slot: m.slot, connected: m.connected, newcomer: isNewcomer(m) })),
+      settings: this.settings.effective(this.lobby.hasNewcomer, this.lobby.list().length),
+      learningAuto: this.settings.learningAuto(this.lobby.hasNewcomer),
     });
   }
 }

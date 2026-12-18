@@ -1,0 +1,184 @@
+/**
+ * Player profile API (#97): the bot level of the player's solo matches. `GET /api/profile/bot-level` answers
+ * `{ level, lock, effective }`; `PUT` with `{ lock: 'easy' | 'intermediate' | 'medium' | null }` locks the level in
+ * Settings or returns it to «авто за результатом» (UX v2 §4.4). The bearer session token of #69 identifies the
+ * player. The ladder keeps moving `level` while a lock holds, so unlocking returns to the earned level.
+ */
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isDeleting } from './accounts/deleting.ts';
+import { minorPolicy } from './accounts/minor.ts';
+import { BOT_LEVELS, effectiveBotLevel, type BotLevel } from '@rollisle/bots';
+import { z } from 'zod';
+import type { GameAuth } from './auth/auth.ts';
+
+export const PROFILE_BOT_LEVEL_PATH = '/api/profile/bot-level';
+/** A body above this is not a bot-level request. */
+const MAX_BODY_BYTES = 256;
+
+const Level = z.enum(BOT_LEVELS as [BotLevel, ...BotLevel[]]);
+export const BotLevelBody = z.object({ lock: Level.nullable() }).strict();
+
+export interface BotLevelView {
+  readonly level: BotLevel;
+  readonly lock: BotLevel | null;
+  readonly effective: BotLevel;
+}
+
+/** Stored values are checked by the DB; anything else reads as the start of the ladder. */
+export function botLevelView(user: Readonly<Record<string, unknown>>): BotLevelView {
+  const level = Level.safeParse(user['botLevel']).data ?? 'easy';
+  const lock = Level.safeParse(user['botLevelLock']).data ?? null;
+  return { level, lock, effective: effectiveBotLevel(level, lock) };
+}
+
+export function send(res: ServerResponse, status: number, body?: unknown): void {
+  if (body === undefined) {
+    res.writeHead(status);
+    res.end();
+    return;
+  }
+  res.writeHead(status, { 'content-type': 'application/json' });
+  res.end(JSON.stringify(body));
+}
+
+export async function readBody(
+  req: IncomingMessage,
+  maxBytes: number = MAX_BODY_BYTES,
+): Promise<string | null> {
+  const raw = await readRawBody(req, maxBytes);
+  return raw === null ? null : raw.toString('utf8');
+}
+
+/** The body's exact bytes (a webhook signature covers them, #237); null when above `maxBytes`. */
+export function readRawBody(
+  req: IncomingMessage,
+  maxBytes: number = MAX_BODY_BYTES,
+): Promise<Buffer | null> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    // An oversized body is read to its end and dropped, so the answer still reaches the client; a flood is cut.
+    req.on('data', (c: Buffer) => {
+      size += c.length;
+      if (size <= maxBytes) chunks.push(c);
+      else if (size > 64 * maxBytes) req.destroy();
+    });
+    req.on('end', () => resolve(size > maxBytes ? null : Buffer.concat(chunks)));
+    req.on('error', reject);
+    // A cut flood ends with 'close' only.
+    req.on('close', () => resolve(null));
+  });
+}
+
+/** Handles one request to PROFILE_BOT_LEVEL_PATH. Never throws: errors become 4xx/5xx answers. */
+export async function handleBotLevel(
+  auth: GameAuth,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  try {
+    if (req.method !== 'GET' && req.method !== 'PUT') return send(res, 405);
+    const headers = new Headers();
+    const authorization = req.headers.authorization;
+    if (authorization !== undefined) headers.set('authorization', authorization);
+    const session = await auth.api.getSession({ headers });
+    if (session === null) return send(res, 401);
+    if (isDeleting(session.user)) return send(res, 403, { error: 'deleting' });
+    if (req.method === 'GET') return send(res, 200, botLevelView(session.user));
+    const raw = await readBody(req);
+    if (raw === null) return send(res, 413);
+    let json: unknown;
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      return send(res, 400);
+    }
+    const body = BotLevelBody.safeParse(json);
+    if (!body.success) return send(res, 400);
+    const ctx = await auth.$context;
+    const user = await ctx.internalAdapter.updateUser(session.user.id, {
+      botLevelLock: body.data.lock,
+    });
+    return send(res, 200, botLevelView(user));
+  } catch (e) {
+    console.error('profile request failed', (e as Error).message);
+    if (!res.headersSent) send(res, 500);
+    else res.end();
+  }
+}
+
+/** Spec 121 decision 1: the player's policy flags; never an age or a date. */
+export const ME_PATH = '/api/me';
+
+/** Handles `GET /api/me` → `{ policy }` (MinorPolicy). Never throws. */
+export async function handleMe(
+  auth: GameAuth,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  try {
+    if (req.method !== 'GET') return send(res, 405);
+    const headers = new Headers();
+    const authorization = req.headers.authorization;
+    if (authorization !== undefined) headers.set('authorization', authorization);
+    const session = await auth.api.getSession({ headers });
+    if (session === null) return send(res, 401);
+    return send(res, 200, { policy: minorPolicy(session.user, new Date()) });
+  } catch (e) {
+    console.error('me request failed', (e as Error).message);
+    if (!res.headersSent) send(res, 500);
+    else res.end();
+  }
+}
+
+/** #118 decision 5: the account's app language for server texts (push, email, OG preview). */
+export const PROFILE_LOCALE_PATH = '/api/profile/locale';
+export const LOCALES = ['uk', 'en'] as const;
+export type Locale = (typeof LOCALES)[number];
+const LocaleBody = z.strictObject({ locale: z.enum(LOCALES) });
+
+/** The account's language, or null when the client never set it (server texts then use Ukrainian, D129). */
+export function localeOf(user: Readonly<Record<string, unknown>>): Locale | null {
+  const v = user['locale'];
+  return v === 'uk' || v === 'en' ? v : null;
+}
+
+/**
+ * `GET /api/profile/locale` → `{ locale: 'uk' | 'en' | null }`; `PUT { locale }` → the same. The client sets it at
+ * sign-in and on a change in Settings → Мова. Never throws.
+ */
+export async function handleLocale(
+  auth: GameAuth,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  try {
+    if (req.method !== 'GET' && req.method !== 'PUT') return send(res, 405);
+    const headers = new Headers();
+    const authorization = req.headers.authorization;
+    if (authorization !== undefined) headers.set('authorization', authorization);
+    const session = await auth.api.getSession({ headers });
+    if (session === null) return send(res, 401);
+    if (isDeleting(session.user)) return send(res, 403, { error: 'deleting' });
+    if (req.method === 'GET') return send(res, 200, { locale: localeOf(session.user) });
+    const raw = await readBody(req, MAX_BODY_BYTES);
+    if (raw === null) return send(res, 413);
+    let json: unknown;
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      return send(res, 400);
+    }
+    const body = LocaleBody.safeParse(json);
+    if (!body.success) return send(res, 400);
+    const ctx = await auth.$context;
+    const user = await ctx.internalAdapter.updateUser(session.user.id, {
+      locale: body.data.locale,
+    });
+    return send(res, 200, { locale: localeOf(user) });
+  } catch (e) {
+    console.error('locale request failed', (e as Error).message);
+    if (!res.headersSent) send(res, 500);
+    else res.end();
+  }
+}

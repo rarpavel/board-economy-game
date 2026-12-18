@@ -1,0 +1,7 @@
+{
+  "currency": "USD",
+  "monthly": { "fly": 20, "neon": 19, "cloudflare": 5 },
+  "maxMachines": 2,
+  "allowedVmSizes": ["shared-cpu-1x", "shared-cpu-2x"],
+  "maxMemoryMb": 2048
+}

@@ -7,6 +7,7 @@
  * Pure: time comes in through `update(nowMs)`, so tests drive it with a fake clock.
  */
 import { ProjectedEvent, type WireEvent } from '@rollisle/protocol';
+import { TIMING, hopTotal } from '../motion/timing.ts';
 
 export type GameEvent = ReturnType<typeof ProjectedEvent.parse>;
 
@@ -15,22 +16,24 @@ export type MotionMode = 'normal' | 'fast' | 'off';
 
 const FAST = 0.4;
 
-/** Base durations in the normal mode (design system «Motion»; token move 350 + 110·n ms, 500–1500). */
+/** Base durations in the normal mode: the motion timing table (motion/timing.ts, prototype v3.1 `T.normal`). */
 export function baseDurationMs(e: GameEvent): number {
+  const t = TIMING.normal;
   switch (e.type) {
     case 'DICE_ROLLED':
-      return 900;
+      return t.dice;
     case 'MOVED':
-      return Math.min(1500, Math.max(500, 350 + 110 * Math.abs(e.payload.steps)));
+      return hopTotal(e.payload.steps, 'normal');
     case 'PROPERTY_BOUGHT':
-      return 500;
+      return t.buy;
     case 'UPGRADE_BUILT':
-      return 600;
+    case 'UPGRADE_SOLD':
+      return t.build;
     case 'MONEY':
-      return e.payload.from !== null && e.payload.to !== null ? 700 : 0;
+      return e.payload.from !== null && e.payload.to !== null ? t.rent : 0;
     case 'CARD_DRAWN':
     case 'GLOBAL_DRAWN':
-      return 400;
+      return t.card;
     default:
       return 0;
   }
@@ -68,10 +71,21 @@ export class EventQueue {
   private idle = true;
   /** Last seq taken in; a repeat of a whole message (rejoin) is not played twice. */
   private lastSeq = -1;
+  /** Time factor per event (others' turns play ×0.7, #88); 1 when not given. */
+  private readonly factor: (e: GameEvent) => number;
+  /** Duration of an event in the current mode (the motion table of #89); without it, the base table × mode factor. */
+  private readonly durationOf: ((e: GameEvent) => number) | null;
 
-  constructor(listener: QueueListener, mode: MotionMode = 'normal') {
+  constructor(
+    listener: QueueListener,
+    mode: MotionMode = 'normal',
+    factor: (e: GameEvent) => number = () => 1,
+    durationOf: ((e: GameEvent) => number) | null = null,
+  ) {
     this.listener = listener;
     this.mode = mode;
+    this.factor = factor;
+    this.durationOf = durationOf;
   }
 
   setMode(mode: MotionMode): void {
@@ -91,9 +105,14 @@ export class EventQueue {
     }
   }
 
-  /** A full state replaced everything (join, rejoin, restore): nothing queued is worth playing. */
+  /**
+   * A full state replaced everything (join, rejoin, restore): nothing queued is worth playing. After a server restore
+   * the match may stand at a lower seq than the events already seen (D167 rollback), so the repeat guard starts over:
+   * the room never resends events on rejoin, every later message is new.
+   */
   reset(): void {
     this.items.length = 0;
+    this.lastSeq = -1;
     this.busyUntil = 0;
     this.idle = true;
   }
@@ -112,6 +131,19 @@ export class EventQueue {
     return this.items.filter((i) => i.event.type === 'TURN_STARTED').length;
   }
 
+  /**
+   * Skip (#88): everything queued plays now at zero duration, in order, so the view lands on the final state; the
+   * next event pushed plays normally.
+   */
+  flush(nowMs: number): void {
+    this.busyUntil = nowMs;
+    while (this.items.length > 0) {
+      const item = this.items.shift() as Item;
+      this.idle = false;
+      this.listener.onPlay({ seq: item.seq, event: item.event, durationMs: 0 });
+    }
+  }
+
   update(nowMs: number): void {
     if (this.turnsBehind() > JUMP_TURNS) {
       this.items.length = 0;
@@ -121,8 +153,12 @@ export class EventQueue {
     while (this.items.length > 0 && nowMs >= this.busyUntil) {
       const item = this.items.shift() as Item;
       const speed = this.turnsBehind() > FAST_FORWARD_TURNS ? 2 : 1;
-      const factor = this.mode === 'off' ? 0 : this.mode === 'fast' ? FAST : 1;
-      const durationMs = Math.round((baseDurationMs(item.event) * factor) / speed);
+      const modeFactor = this.mode === 'off' ? 0 : this.mode === 'fast' ? FAST : 1;
+      const base =
+        this.durationOf === null
+          ? baseDurationMs(item.event) * modeFactor
+          : this.durationOf(item.event);
+      const durationMs = Math.round((base * this.factor(item.event)) / speed);
       this.idle = false;
       this.busyUntil = Math.max(this.busyUntil, nowMs) + durationMs;
       this.listener.onPlay({ seq: item.seq, event: item.event, durationMs });
