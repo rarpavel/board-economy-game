@@ -130,6 +130,8 @@ export interface PendingRematch {
     readonly userId: string;
     readonly finishedMatches: number | null;
     readonly botLevel: BotLevel | null;
+    /** #111 decision 5: the member's device in the finished match; absent = unknown (an invited friend). */
+    readonly deviceHash?: string | null;
   }[];
 }
 
@@ -824,6 +826,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     );
     this.setup = matchSetup(pending.seats, this.settings.host(false, people));
     for (const m of pending.members) {
+      // #111 decision 5: the match starts before anyone joins here, so the seats take the devices they had.
+      this.devices.set(m.userId, m.deviceHash ?? null);
       const seat = this.lobby.join({
         id: m.userId,
         finishedMatches: m.finishedMatches,
@@ -2597,6 +2601,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
           userId,
           finishedMatches,
           botLevel,
+          deviceHash: this.devices.get(userId) ?? null,
         })),
         ...guests,
       ],

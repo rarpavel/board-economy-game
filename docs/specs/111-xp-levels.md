@@ -54,7 +54,7 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/rollisle_test pnpm --fi
 #109, #110 (friend bonus; until it lands the bonus is 0), #63, #67, #95, #99.
 
 ## Implementation notes (part 3: device hash)
-- `device.ts`: HMAC-SHA256 of the socket's user agent and trusted client IP (`CLIENT_IP_HEADER`, IPv4 or IPv6 /64), keyed with a key derived from `BETTER_AUTH_SECRET` (no new secret). No key, no user agent, an unknown or loopback address → no hash, which never counts as another device (fail closed; local play and e2e never make league matches).
-- The room takes it in `onAuth`, keeps the latest per user and writes it per human seat in `match_seats.device_hash` at the start (migration 0026). A «Покликати друга» seat gets none: such a match is never in the league.
+- `device.ts`: `<ua>.<ip>`, two HMAC-SHA256 parts of the socket's user agent and trusted client IP (`CLIENT_IP_HEADER`, IPv4 or IPv6 /64), keyed with a key derived from `BETTER_AUTH_SECRET` (no new secret). Two seats are different devices only when both parts differ («different user agents and IP /64»): the user agent alone is the client's to choose, so two browsers on one network are one device. No key, no user agent, an unknown or loopback address → no hash, which never counts as another device (fail closed; local play and e2e never make league matches).
+- The room takes it in `onAuth`, keeps the latest per user and writes it per human seat in `match_seats.device_hash` at the start (migration 0026); a rematch room, which starts before its members join, takes each member's device from the finished match. A «Покликати друга» seat gets none: such a match is never in the league.
 - The meta job uses the hashes for `league_eligible` and empties them in the same transaction; retention `oldDeviceHashes` empties those of matches whose job never ran, 30 days after the end.
 

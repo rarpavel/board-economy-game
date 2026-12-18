@@ -96,6 +96,8 @@ describe('league «different devices» (#111 decision 5)', () => {
     for (const [a, b] of [
       ['dev-same', 'dev-same'],
       ['dev-a', null],
+      // Another browser on the same network is not another device (the user agent is the client's to choose).
+      ['ua1.net', 'ua2.net'],
     ] as const) {
       const id = await played(a, b);
       expect((await results(id)).every((r) => !r.leagueEligible && r.leaguePoints === null)).toBe(
