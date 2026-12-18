@@ -179,7 +179,9 @@ describe('merge, delete, retention (decision 8)', () => {
       { userId: guest, itemId: PAID.id, day: '2027-03-01', count: 2 },
       { userId: account, itemId: PAID.id, day: '2027-03-01', count: 1 },
     ]);
+    await takeShowcaseOffer(h.db, guest, T0);
     expect(await mergeGuestInto(h.db, guest, account)).toBe('merged');
+    expect(await takeShowcaseOffer(h.db, account, at(DAY))).toBe(false);
     expect(await ownedItems(h.db, account)).toEqual([OTHER.id, PAID.id]);
     const other = await h.db.select().from(entitlements).where(eq(entitlements.userId, account));
     expect(other.find((r) => r.itemId === OTHER.id)?.source).toBe('achievement');

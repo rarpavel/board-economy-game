@@ -183,6 +183,7 @@ export const MERGE_STEPS: readonly MergeStep[] = [
           finished: users.finishedMatches,
           minorUntil: users.minorUntil,
           showOnline: users.showOnline,
+          showcaseOfferAt: users.showcaseOfferAt,
         })
         .from(users)
         .where(eq(users.id, from));
@@ -197,6 +198,11 @@ export const MERGE_STEPS: readonly MergeStep[] = [
               : sql`greatest(${users.minorUntil}, ${guest.minorUntil})`,
           // #110: the stricter «show online» wins, and a minor's status stays off (D191).
           showOnline: sql`${users.showOnline} and ${guest.showOnline} and not coalesce(greatest(${users.minorUntil}, ${guest.minorUntil}::timestamptz) > now(), false)`,
+          // #119: the weekly showcase offer counts per person.
+          showcaseOfferAt:
+            guest.showcaseOfferAt === null
+              ? sql`${users.showcaseOfferAt}`
+              : sql`greatest(${users.showcaseOfferAt}, ${guest.showcaseOfferAt}::timestamptz)`,
           guestMerges: sql`${users.guestMerges} + 1`,
           updatedAt: new Date(),
         })

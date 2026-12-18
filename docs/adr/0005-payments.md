@@ -26,3 +26,5 @@ The original ADR left payments open until the monetisation model. Spec v9 settle
   - A room match does not start while a seated player is paying, for up to 2 minutes, then starts without waiting (D208).
   - The «не скасувати» purchase wording and the 7-day undo of account deletion (#109) must not contradict each other (D208); the wording is settled with the lawyer (#123) before the shop starts.
   - The checkout and the confirmation webhook grant through `grant` with the store transaction id; a refund or chargeback calls `revoke` (D72).
+  - `grant` answers `owned` when the item is already active (a reward, or bought on another platform) and stores no row: the checkout refuses owned items, and a paid transaction that still lands on `owned` (a race) is logged and refunded, so `revoke` always finds the row of a transaction.
+  - The platform and transaction id of a grant come from the store's confirmation, never from the client's request.
