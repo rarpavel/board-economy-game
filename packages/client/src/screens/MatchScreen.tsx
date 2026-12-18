@@ -47,6 +47,10 @@ import { canReact, reactionText } from '../reactions/reactions.ts';
 import { ReactionPicker } from '../reactions/ReactionPicker.tsx';
 import { useReactions } from '../reactions/useReactions.ts';
 import { isFirstGame } from '../net/connection.ts';
+import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { createCallLink } from '../net/invite.ts';
+import { callableSeats } from '../match/callFriend.ts';
+import { Situation } from '../match/Situation.tsx';
 import { useWhy } from '../match/useWhy.ts';
 import { skinCellName } from '../match/buyCard.ts';
 import { cellName } from '../match/CardPanel.tsx';
@@ -511,6 +515,38 @@ export function MatchScreen({
     queue.current?.wake();
     return queue.current !== null;
   }, []);
+  /** issue 99 «Покликати друга»: a one-time link to this bot seat, shared or copied. */
+  const callFriend = useCallback(
+    async (seat: number): Promise<void> => {
+      const result = await createCallLink(
+        ENDPOINT,
+        await TOKENS.get(),
+        session.matchId,
+        seat,
+        location.origin,
+      );
+      const say = text.current.t;
+      if ('refused' in result) {
+        setToast(
+          say(result.refused === 'notCallable' ? 'ui.call.notCallable' : 'ui.hub.noConnection'),
+        );
+        return;
+      }
+      if (typeof navigator.share === 'function') {
+        await navigator.share({ url: result.link }).catch(() => {});
+        return;
+      }
+      const copied = await navigator.clipboard?.writeText(result.link).then(
+        () => true,
+        () => false,
+      );
+      // Without a clipboard the link itself is the toast, so it can still be copied by hand.
+      setToast(
+        copied === true ? say('ui.call.copied', { n: String(playerOfSeat(seat)) }) : result.link,
+      );
+    },
+    [session.matchId],
+  );
   const zapasLine = zapasBanner(session.timers, session.welcome?.seat ?? null);
   return (
     <main className="screen match">
@@ -524,6 +560,13 @@ export function MatchScreen({
           bubbles={reactions.bubbles}
           muted={reactions.muted}
           onToggleMute={reactions.toggleMute}
+          callable={callableSeats(
+            state,
+            presenceBySeat(session.presence),
+            session.welcome?.seat ?? null,
+            firstGame,
+          )}
+          onCallFriend={(seat) => void callFriend(seat)}
         />
       )}
       <p className="visually-hidden" aria-live="polite" data-testid="reaction-live">
@@ -591,6 +634,19 @@ export function MatchScreen({
         }
       />
       <HintCard session={session} />
+      {session.calledIn &&
+        state !== null &&
+        config !== null &&
+        session.welcome !== null &&
+        session.welcome.seat !== null && (
+          <Situation
+            state={state}
+            config={config}
+            seat={session.welcome.seat}
+            clockMs={session.timers?.clockMs ?? 0}
+            skin={skin}
+          />
+        )}
       <MatchSheet state={state} config={config} me={session.welcome?.seat ?? null}>
         <ManagePanel
           session={session}

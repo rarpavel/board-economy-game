@@ -35,6 +35,8 @@ export interface RoomSession {
   readonly reactions: readonly Msg<'reaction'>[];
   /** The waiting room had a newcomer (D132): the role pick marks the «Проста» roles (Р6-К7). Not known after a rejoin. */
   readonly newcomerRoom: boolean;
+  /** issue 99 «Покликати друга»: this session took a bot's seat mid-match; «Твоя ситуація» shows once. */
+  readonly calledIn: boolean;
 }
 
 /** Reactions kept for bubbles: at most one per member per 2 s, so 8 covers a full room. */
@@ -59,6 +61,7 @@ export function emptySession(matchId: string): RoomSession {
     hint: null,
     reactions: [],
     newcomerRoom: false,
+    calledIn: false,
   };
 }
 
@@ -114,6 +117,7 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
         };
       if (msg.notice.kind === 'soloPause') return { ...s, lastNotice: msg, soloPaused: true };
       if (msg.notice.kind === 'stillThere') return { ...s, lastNotice: msg, stillThere: true };
+      if (msg.notice.kind === 'calledIn') return { ...s, lastNotice: msg, calledIn: true };
       return { ...s, lastNotice: msg };
     case 'accepted':
       // An accepted action answers «Продовжити?» too (#68).
