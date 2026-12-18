@@ -37,6 +37,7 @@ export const RETENTION_RULES = [
   'closedFriendRequests',
   'closedReports',
   'oldSkinTrials',
+  'oldAnalyticsEvents',
 ] as const;
 export type RetentionRuleName = (typeof RETENTION_RULES)[number];
 
@@ -115,6 +116,13 @@ const closedRequests = (now: Date, limit: number | null): SQL =>
 const closedReports = (now: Date, limit: number | null): SQL =>
   sql`select id from reports
     where status <> 'open' and closed_at < ${monthsBefore(now, REPORT_KEEP_MONTHS)}
+    ${limit === null ? sql`` : sql`limit ${limit}`}`;
+
+/** #100 decision 8: raw product events 13 months (placeholder until the lawyer); day counters stay. */
+export const ANALYTICS_KEEP_MONTHS = 13;
+
+const oldAnalyticsEvents = (now: Date, limit: number | null): SQL =>
+  sql`select id from analytics_events where ts < ${monthsBefore(now, ANALYTICS_KEEP_MONTHS)}
     ${limit === null ? sql`` : sql`limit ${limit}`}`;
 
 /**
@@ -260,5 +268,14 @@ export const RULES: readonly RetentionRule[] = [
         sql`delete from skin_trials where (user_id, item_id, day) in (${oldSkinTrials(now, limit)})`,
       );
     },
+  },
+  {
+    name: 'oldAnalyticsEvents',
+    count: (db, now) => countOf(db, oldAnalyticsEvents(now, null)),
+    deleteBatch: (db, now, limit) =>
+      deleted(
+        db,
+        sql`delete from analytics_events where id in (${oldAnalyticsEvents(now, limit)})`,
+      ),
   },
 ];

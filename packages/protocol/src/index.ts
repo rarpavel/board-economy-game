@@ -22,6 +22,21 @@ export {
 } from './client.ts';
 export { ProjectedEvent } from './events.ts';
 export {
+  ClientEvent,
+  COUNTER_NAMES,
+  CounterBody,
+  CounterName,
+  EVENT_NAMES,
+  EVENT_PROPS,
+  EventBatch,
+  MAX_EVENTS_PER_BATCH,
+  PLATFORMS,
+  Platform,
+  SERVER_EVENTS,
+  type EventName,
+  type EventProps,
+} from './analytics.ts';
+export {
   EMOJI_IDS,
   QUICK_PHRASE_IDS,
   REACT_MESSAGE,

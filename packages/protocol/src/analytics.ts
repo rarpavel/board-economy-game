@@ -1,0 +1,225 @@
+/**
+ * #100 product analytics (texts-v1 §10, D74, D186, D187, D244): one strict Zod schema of props per event. Never
+ * carries age, nick, email, IP, free text or device ids: every string is an enum, an id of ours or a slug. Common
+ * fields the server adds itself: `user_pid` (HMAC of the user id) and `account_week` (the account's time zone).
+ */
+import { z } from 'zod';
+import { MatchId } from './primitives.ts';
+
+export const PLATFORMS = ['web', 'pwa', 'ios', 'android', 'discord'] as const;
+export const Platform = z.enum(PLATFORMS);
+export type Platform = z.infer<typeof Platform>;
+
+const Count = z.int().min(0).max(1_000_000);
+const Small = z.int().min(0).max(100);
+/** An id of ours (invite, item, sku, achievement): letters, digits, `.`, `_`, `-`. */
+const Slug = z.string().regex(/^[A-Za-z0-9._-]{1,64}$/);
+const Concept = z.string().regex(/^L(0[1-9]|1[0-6])$/);
+const Mode = z.enum(['first_game', 'solo', 'room']);
+
+/** Props per event name. `server` events are written by the game server only; a client batch with one is refused. */
+export const EVENT_PROPS = {
+  app_open: z.strictObject({
+    is_new: z.boolean(),
+    days_since_last: Count.nullable(),
+    entry: z.enum(['direct', 'invite', 'push', 'discord']),
+  }),
+  onboarding_step: z.strictObject({
+    step: z.enum(['lang', 'age', 'nick', 'fork', 'first_offer']),
+    action: z.enum(['shown', 'done', 'skip']),
+    fork_answer: Slug.optional(),
+  }),
+  game_start: z.strictObject({
+    match_id: MatchId,
+    mode: Mode,
+    humans: Small,
+    bots: Small,
+    newbies: Small,
+    limit_min: Count,
+    tempo: z.enum(['normal', 'learning', 'calm', 'no_timers']),
+    skin_id: Slug,
+    is_host: z.boolean(),
+    via_invite: z.boolean(),
+    is_first_match: z.boolean(),
+    is_newbie: z.boolean(),
+  }),
+  game_end: z.strictObject({
+    match_id: MatchId,
+    place: Small,
+    players: Small,
+    reason: z.enum(['clock', 'last_standing', 'no_humans']),
+    emergency_time: z.boolean(),
+    real_min: Count,
+    clock_min: Count,
+    rounds: Count,
+    xp: Count,
+    league_counted: z.boolean(),
+    own_moves_share: z.int().min(0).max(10_000),
+    is_first_match: z.boolean(),
+    is_newbie: z.boolean(),
+  }),
+  game_leave: z.strictObject({
+    match_id: MatchId,
+    kind: z.enum(['surrender', 'leave']),
+    round: Count,
+  }),
+  hint_shown: z.strictObject({
+    concept: Concept,
+    has_button: z.boolean(),
+    mode: Mode,
+    target: z.enum(['bot', 'human']).optional(),
+    draft: z.enum(['cash', 'swap']).optional(),
+  }),
+  hint_action: z.strictObject({
+    concept: Concept,
+    has_button: z.boolean(),
+    mode: Mode,
+    target: z.enum(['bot', 'human']).optional(),
+    draft: z.enum(['cash', 'swap']).optional(),
+  }),
+  trade_result: z.strictObject({
+    match_id: MatchId,
+    source: z.enum(['hint_L04', 'manual', 'debt']),
+    counterparty: z.enum(['bot', 'human']),
+    result: z.enum(['accepted', 'declined', 'expired', 'countered', 'cancelled']),
+  }),
+  rules_card_view: z.strictObject({
+    card: z.enum([
+      'room_1',
+      'room_2',
+      'room_3',
+      'room_4',
+      'goal',
+      'diff',
+      'remind_1',
+      'remind_2',
+      'remind_3',
+      'situation_1',
+      'situation_2',
+      'situation_3',
+      'why',
+      'whats_new',
+    ]),
+    action: z.enum(['view', 'skip']),
+  }),
+  glossary_open: z.strictObject({
+    source: z.enum(['menu', 'settings', 'longpress']),
+    term: z.int().min(1).max(20),
+  }),
+  rematch: z.strictObject({
+    match_id: MatchId,
+    ready: Small,
+    of: Small,
+    started: z.boolean(),
+  }),
+  invite_created: z.strictObject({
+    kind: z.enum(['link', 'code', 'call_friend']),
+    invite_id: Slug,
+  }),
+  invite_opened: z.strictObject({
+    invite_id: Slug,
+    in_app_browser: z.boolean(),
+    new_user: z.boolean(),
+  }),
+  invite_first_roll: z.strictObject({
+    invite_id: Slug,
+    inviter_pid: z.string().regex(/^[0-9a-f]{64}$/),
+  }),
+  friend_request: z.strictObject({ source: z.enum(['after_game', 'code', 'link']) }),
+  friend_added: z.strictObject({ source: z.enum(['after_game', 'code', 'link']) }),
+  block: z.strictObject({ target: z.enum(['nick', 'request', 'invite']) }),
+  report: z.strictObject({ target: z.enum(['nick', 'request', 'invite']) }),
+  account_linked: z.strictObject({
+    method: z.enum(['google', 'apple', 'email', 'discord']),
+    merged_guest: z.boolean(),
+  }),
+  push_permission: z.strictObject({ result: z.enum(['granted', 'denied', 'dismissed']) }),
+  level_up: z.strictObject({ level: Count }),
+  achievement: z.strictObject({ ach_id: Slug }),
+  weekly_goal_done: z.strictObject({ goal_id: Slug }),
+  cosmetic_equip: z.strictObject({
+    slot: z.enum(['frame', 'title', 'color', 'dice']),
+    item_id: Slug,
+  }),
+  showcase_view: z.strictObject({ skin_id: Slug }),
+  showcase_try: z.strictObject({ skin_id: Slug }),
+  showcase_want: z.strictObject({ skin_id: Slug }),
+  store_view: z.strictObject({ sku: Slug, store: Slug, price_tier: Slug }),
+  purchase: z.strictObject({ sku: Slug, store: Slug, price_tier: Slug }),
+  refund: z.strictObject({ sku: Slug, store: Slug, price_tier: Slug }),
+  discord_activity_start: z.strictObject({
+    guild_size_bucket: z.enum(['1', '2-5', '6-20', '21-100', '100+']),
+  }),
+} as const;
+
+export type EventName = keyof typeof EVENT_PROPS;
+export const EVENT_NAMES = Object.keys(EVENT_PROPS) as EventName[];
+
+/** Written by the game server only (it knows them first-hand); spec 100 decision 3. */
+export const SERVER_EVENTS: ReadonlySet<EventName> = new Set<EventName>([
+  'game_start',
+  'game_end',
+  'rematch',
+  'trade_result',
+  'invite_created',
+  'invite_first_roll',
+  'friend_request',
+  'friend_added',
+  'block',
+  'report',
+  'account_linked',
+  'level_up',
+  'achievement',
+  'weekly_goal_done',
+  'cosmetic_equip',
+  'showcase_want',
+  'purchase',
+  'refund',
+]);
+
+export type EventProps<N extends EventName> = z.infer<(typeof EVENT_PROPS)[N]>;
+
+/** One client event: when it happened (buffered events keep their own time), the client session and its context. */
+const clientEvent = <N extends EventName>(name: N) =>
+  z.strictObject({
+    name: z.literal(name),
+    ts: z.int().min(0),
+    session_id: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
+    platform: Platform,
+    app_version: z.string().regex(/^[0-9A-Za-z.+_-]{1,32}$/),
+    locale: z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/),
+    props: EVENT_PROPS[name],
+  });
+
+const CLIENT_NAMES = EVENT_NAMES.filter((n) => !SERVER_EVENTS.has(n));
+const clientEvents = CLIENT_NAMES.map((n) => clientEvent(n));
+
+export const ClientEvent = z.discriminatedUnion(
+  'name',
+  clientEvents as unknown as [
+    ReturnType<typeof clientEvent<EventName>>,
+    ...ReturnType<typeof clientEvent<EventName>>[],
+  ],
+);
+export type ClientEvent = z.infer<typeof ClientEvent>;
+
+export const MAX_EVENTS_PER_BATCH = 50;
+/** `POST /api/events`: one bad event refuses the whole batch (spec 100 decision 3). */
+export const EventBatch = z.strictObject({
+  events: z.array(ClientEvent).min(1).max(MAX_EVENTS_PER_BATCH),
+});
+export type EventBatch = z.infer<typeof EventBatch>;
+
+/**
+ * Anonymous day counters (D244): `age_gate_blocked` (under 13, no ids at all) and the answer of the consent screen,
+ * the only signal sent before consent and only with `platform`.
+ */
+export const COUNTER_NAMES = [
+  'age_gate_blocked',
+  'consent_granted',
+  'consent_declined',
+  'consent_later',
+] as const;
+export const CounterName = z.enum(COUNTER_NAMES);
+export type CounterName = z.infer<typeof CounterName>;
+export const CounterBody = z.strictObject({ platform: Platform });

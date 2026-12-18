@@ -35,6 +35,8 @@ import {
   SHOWCASE_OFFER_PATH,
 } from './shop/http.ts';
 import { catalogueOf, SHOP_ITEMS } from './shop/catalogue.ts';
+import type { PgAnalytics } from './analytics/analytics.ts';
+import { COUNTERS_PATH, CONSENT_PATH, EVENTS_PATH, handleAnalytics } from './analytics/http.ts';
 import {
   handleLinkEmail,
   handleLinkEmailVerify,
@@ -68,6 +70,8 @@ export interface GameServerOptions {
   readonly emailLogin?: boolean;
   /** #119: `SHOP_ENABLED`; off by default, so purchases answer 404 and «Хочу цей скін» records demand. */
   readonly shopEnabled?: boolean;
+  /** #100: product events of consenting users (needs `db` and ANALYTICS_PID_KEY); null = events are dropped. */
+  readonly analytics?: PgAnalytics | null;
 }
 
 export function createGameServer(options: GameServerOptions = {}): Server {
@@ -100,6 +104,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
             options.db ?? null,
             options.emailLogin ?? false,
             options.shopEnabled ?? false,
+            options.analytics ?? null,
           ),
         }),
   });
@@ -115,6 +120,7 @@ function mountAuth(
   db: Db | null,
   emailLogin: boolean,
   shopEnabled: boolean,
+  analytics: PgAnalytics | null,
 ) {
   const handler = toNodeHandler(auth);
   const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
@@ -169,6 +175,12 @@ function mountAuth(
       };
       app.all(FRIENDS_PATH, friends);
       app.all(new RegExp(`^(?:${BLOCKS_PATH}|${REPORTS_PATH}|${SHOW_ONLINE_PATH})$`), friends);
+      // #100: product events with consent, the consent itself and the anonymous counters.
+      const events = (req: IncomingMessage, res: ServerResponse): void => {
+        void handleAnalytics({ auth, db, limits, analytics }, req, res);
+      };
+      app.all(new RegExp(`^(?:${EVENTS_PATH}|${CONSENT_PATH})$`), events);
+      app.all(COUNTERS_PATH, events);
     }
     // #119: config flag, entitlements, «Хочу цей скін», skin trials, showcase offer, purchases (no provider yet).
     const shop = (req: IncomingMessage, res: ServerResponse): void => {
