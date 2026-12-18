@@ -1,7 +1,7 @@
 /**
- * «Профіль» from the hub (issue 116 decision 4), first part: «Вигляд» (D182, issue 112 decision 4) with the tabs Рамка / Титул /
- * Колір фішки / Кубики, a preview of the avatar with the frame ring and the title under it, and «Обрати». The rest of
- * the profile (level, achievements, history, account) joins with their APIs. «Назад» and Esc go back to the hub.
+ * «Профіль» from the hub (issue 116 decision 4): «Вигляд» (D182, issue 112 decision 4) with the tabs Рамка / Титул /
+ * Колір фішки / Кубики, a preview of the avatar with the frame ring and the title under it, and «Обрати»; then the
+ * achievements (issue 113). Level, goals, history and account join with their APIs. «Назад» and Esc go to the hub.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
@@ -16,6 +16,8 @@ import {
   type WardrobeRow,
 } from '../profile/wardrobe.ts';
 import { Avatar, Button } from '../ui/index.ts';
+import { loadAchievements, type AchievementView } from '../net/achievements.ts';
+import { Achievements } from '../profile/Achievements.tsx';
 
 export interface ProfileProps {
   readonly onBack: () => void;
@@ -29,6 +31,7 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
   const [tab, setTab] = useState<AppearanceTab>('frame');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [achievements, setAchievements] = useState<AchievementView[] | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -41,8 +44,17 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
   useEffect(() => {
     let live = true;
     void TOKENS.get().then(async (token) => {
-      const w = token === null ? null : await loadWardrobe(ENDPOINT, token, fetchFn);
-      if (live) setWardrobe(w);
+      if (token === null) {
+        if (live) setWardrobe(null);
+        return;
+      }
+      const [w, a] = await Promise.all([
+        loadWardrobe(ENDPOINT, token, fetchFn),
+        loadAchievements(ENDPOINT, token, fetchFn),
+      ]);
+      if (!live) return;
+      setWardrobe(w);
+      setAchievements(a);
     });
     return () => {
       live = false;
@@ -154,6 +166,7 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
           </>
         )}
       </section>
+      {achievements !== null && <Achievements list={achievements} />}
     </main>
   );
 }

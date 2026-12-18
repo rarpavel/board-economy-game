@@ -245,6 +245,12 @@ export const ServerMessage = z.discriminatedUnion('type', [
        * «Гравець не може приєднатися» with no reason. Only to the host's own sockets; nothing about the invitee.
        */
       z.strictObject({ kind: z.literal('cannotJoin') }),
+      /**
+       * #99 «Покликати друга» (D19, D65): this socket's user has just taken a bot's seat. Only to that seat's own
+       * sockets; the client shows the 3 «Твоя ситуація» cards (texts-v1 §4.6) from its projection. The room doubles
+       * the seat's step timer for its first `turns` turns (the bank is not changed, spec §3 D65).
+       */
+      z.strictObject({ kind: z.literal('calledIn'), turns: z.int().min(1).max(2) }),
     ]),
   }),
   /**

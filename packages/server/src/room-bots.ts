@@ -81,8 +81,8 @@ interface Waiting {
 }
 
 export class RoomBots {
-  private readonly table: Table;
-  private readonly bots: ReadonlyMap<SeatId, Bot>;
+  private table: Table;
+  private readonly bots: Map<SeatId, Bot>;
   private readonly delayMs: number;
   /** When each waiting bot decision becomes due, by decision key. */
   private readyAt = new Map<string, number>();
@@ -97,11 +97,21 @@ export class RoomBots {
     delayMs: number,
     substituteOf: SubstituteOf = () => null,
   ) {
-    this.bots = bots;
+    this.bots = new Map(bots);
     this.delayMs = delayMs;
     this.substituteOf = substituteOf;
     // No accounts yet, so nobody is known as a newcomer (К6 needs the match history).
     this.table = { humans, newcomers: [] };
+  }
+
+  /**
+   * #99 «Покликати друга»: the bot of `seat` stops playing; the seat is a human's from now on (the substitute rules of
+   * #67 apply to it). A decision the bot was waiting to answer is forgotten at the next `sync`.
+   */
+  release(seat: SeatId): void {
+    if (!this.bots.delete(seat)) return;
+    this.repeats.delete(seat);
+    this.table = { ...this.table, humans: [...this.table.humans, seat] };
   }
 
   /**

@@ -56,8 +56,23 @@ export interface MatchStore {
    * Optional: a store without it keeps `playing`.
    */
   setStatus?(matchId: string, status: 'playing' | 'paused'): Promise<boolean>;
+  /**
+   * #99 «Покликати друга»: a friend took a bot seat. `match_seats` of that seat gets the user and token hash (no bot
+   * level, `joined_seq` = the last journal seq before) and `matches.call_friend` = true. Safe to repeat. Optional: a
+   * store without it keeps the bot row (a restore would give the seat back to a bot).
+   */
+  callFriend?(matchId: string, seat: FriendSeat): Promise<void>;
   /** Health check: resolves when the storage answers. */
   ping(): Promise<void>;
+}
+
+/** #99: the bot seat a «Покликати друга» friend took. */
+export interface FriendSeat {
+  readonly seat: number;
+  readonly userId: string | null;
+  readonly tokenHash: string;
+  /** The last journal seq before the friend took the seat (meta facts count rounds from it, M4). */
+  readonly joinedSeq: number;
 }
 
 /** Turn counters of one human seat at the end (#67; D176, D263). */
@@ -128,6 +143,8 @@ export class StorageHealth {
 
 export class MatchWriter {
   private readonly queue: Queued[] = [];
+  /** #99: friend seats to write, in order, after the start and before the next journal batch. */
+  private readonly friends: FriendSeat[] = [];
   private started: boolean;
   private finishing = false;
   private turns: readonly SeatTurns[] = [];
@@ -199,6 +216,13 @@ export class MatchWriter {
     this.pump();
   }
 
+  /** #99: a friend took a bot seat; written in order with the journal (after the start row, before `finish`). */
+  seatTaken(seat: FriendSeat): void {
+    if (this.stopped) return;
+    this.friends.push(seat);
+    this.pump();
+  }
+
   /** After the last entry: `matches.status = finished`, with the seats' turn counters (#67). */
   finish(turns: readonly SeatTurns[] = []): void {
     if (this.stopped || this.finishing) return;
@@ -221,6 +245,7 @@ export class MatchWriter {
     this.retry = null;
     this.watchdog = null;
     this.queue.length = 0;
+    this.friends.length = 0;
     this.health.unregister(this);
     this.settle();
   }
@@ -228,7 +253,10 @@ export class MatchWriter {
   private isIdle(): boolean {
     return (
       this.stopped ||
-      (!this.inFlight && this.queue.length === 0 && (!this.finishing || this.finished))
+      (!this.inFlight &&
+        this.queue.length === 0 &&
+        this.friends.length === 0 &&
+        (!this.finishing || this.finished))
     );
   }
 
@@ -242,6 +270,7 @@ export class MatchWriter {
   private pump(): void {
     if (this.stopped || this.inFlight || this.retry !== null) return;
     if (!this.started) return void this.run(() => this.writeStart());
+    if (this.friends.length > 0) return void this.run(() => this.writeFriend());
     if (this.queue.length > 0) return void this.run(() => this.writeBatch());
     if (this.finishing && !this.finished) return void this.run(() => this.writeFinish());
     this.settle();
@@ -270,6 +299,13 @@ export class MatchWriter {
   private async writeStart(): Promise<boolean> {
     await this.store.start(this.matchId, this.seats, new Date(this.host.now()), this.startSettings);
     this.started = true;
+    return true;
+  }
+
+  private async writeFriend(): Promise<boolean> {
+    const f = this.friends[0];
+    if (f !== undefined) await this.store.callFriend?.(this.matchId, f);
+    this.friends.shift();
     return true;
   }
 

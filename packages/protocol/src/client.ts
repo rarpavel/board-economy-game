@@ -108,6 +108,10 @@ export const REMATCH_MESSAGE = 'rematch';
 export const RematchCommand = z.strictObject({ type: z.literal('rematch') });
 export type RematchCommand = z.infer<typeof RematchCommand>;
 
+/** #99: an invite id, 10 characters of [0-9A-Za-z] (the secret in an invite link). */
+export const INVITE_ID_LENGTH = 10;
+export const InviteId = z.string().regex(new RegExp(`^[0-9A-Za-z]{${INVITE_ID_LENGTH}}$`));
+
 /**
  * Join options (`joinById(matchId, options)`, ADR 0006). The room refuses a `protocolVersion` other than
  * `PROTOCOL_VERSION`, and the client asks to update between matches (ADR 0003 §6, D164).
@@ -127,5 +131,12 @@ export const JoinOptions = z.strictObject({
    * a server before #96 rejects it, so clients send it only once the server is deployed.
    */
   hints: z.boolean().optional(),
+  /**
+   * #99 «Покликати друга» (D19): the id of a `call_friend` invite (the `/c/{id}` link). With a session that holds no
+   * seat in this match, the room checks the invite, uses it up and gives that bot seat to the user (`joined` with a
+   * seat token, then `welcome` and the `calledIn` notice). A user who already has a seat here rejoins it and the
+   * invite is ignored. Additive: a server before #99 rejects it, so clients send it only once the server is deployed.
+   */
+  invite: InviteId.optional(),
 });
 export type JoinOptions = z.infer<typeof JoinOptions>;
