@@ -52,6 +52,7 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
   // #70: no own copy yet; the code stays in the field to retry later.
   rateLimited: 'ui.reject.serverError',
   inviteGone: 'ui.call.gone',
+  payingReleased: 'ui.room.payingReleased',
   network: 'ui.hub.noConnection',
 };
 

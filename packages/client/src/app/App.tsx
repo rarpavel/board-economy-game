@@ -528,6 +528,7 @@ export function App() {
           onStart={() => conn.current?.sendHost({ type: 'start' })}
           onKick={(slot) => conn.current?.sendHost({ type: 'kick', slot })}
           onSettings={(settings) => conn.current?.sendHost({ type: 'settings', settings })}
+          paying={session.paying}
           onLeave={leaveRoom}
         />
       )}

@@ -12,6 +12,7 @@ import {
   HostCommand,
   KICKED_CLOSE_CODE,
   MOVED_CLOSE_CODE,
+  PAYING_RELEASED_CLOSE_CODE,
   SERVER_MOVING_CLOSE_CODE,
   PROTOCOL_VERSION,
   REMATCH_MESSAGE,
@@ -73,6 +74,8 @@ export type RoomEnd =
   | 'rateLimited'
   /** issue 99 «Покликати друга»: the `/c/` link is used, expired, or its seat or match moved on. */
   | 'inviteGone'
+  /** Issue 237 (D208): the match started without this member, who was still paying after 2 min. */
+  | 'payingReleased'
   | 'network';
 
 export function serverEndpoint(env: string | undefined, location: Location): string {
@@ -116,6 +119,8 @@ export function leaveReason(code: number): RoomEnd {
       return 'expired';
     case REPLACED_CLOSE_CODE:
       return 'replaced';
+    case PAYING_RELEASED_CLOSE_CODE:
+      return 'payingReleased';
     // The match moved to another server (#63) or the server is restarting (#64): the match is saved, the seat is
     // kept and the client rejoins with backoff.
     case MOVED_CLOSE_CODE:
