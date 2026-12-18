@@ -2,7 +2,7 @@
  * Players (#49; design system PlayerBar, issue 92 part b): avatar = player color + own flag shape, seat number in place of a nick (nicks come with accounts,
  * D31), cash (public, К5), role and «Запас» (m:ss, D179, #66). The player whose turn it is gets `aria-current`.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { ReactionId } from '@rollisle/protocol';
 import { playerOfSeat, type State } from '../board/model.ts';
 import { reactionText } from '../reactions/reactions.ts';
@@ -22,6 +22,7 @@ export function PlayerPanel({
   onToggleMute,
   callable = new Set(),
   onCallFriend,
+  person,
 }: {
   state: State;
   you: number | null;
@@ -38,6 +39,8 @@ export function PlayerPanel({
   /** issue 99 «Покликати друга»: bot seats whose avatar menu offers a link for a friend. */
   callable?: ReadonlySet<number>;
   onCallFriend?: (seat: number) => void;
+  /** Issue 110 decision 9: «Додати в друзі», «Заблокувати», «Поскаржитися» of a seat the room named; null otherwise. */
+  person?: (seat: number) => ReactNode;
 }) {
   const { t, locale } = useI18n();
   const [menu, setMenu] = useState<number | null>(null);
@@ -48,7 +51,8 @@ export function PlayerPanel({
         const p = presence.get(s.seat);
         const bubble = bubbles.get(s.seat);
         const call = onCallFriend !== undefined && callable.has(s.seat);
-        const hasMenu = s.seat !== you && (onToggleMute !== undefined || call);
+        const card = s.seat !== you ? (person?.(s.seat) ?? null) : null;
+        const hasMenu = s.seat !== you && (onToggleMute !== undefined || call || card !== null);
         return (
           <li
             key={s.seat}
@@ -103,6 +107,7 @@ export function PlayerPanel({
                 {t('ui.call.button')}
               </button>
             )}
+            {menu === s.seat && card}
             {muted.has(s.seat) && (
               <span className="muted-mark" role="img" aria-label={t('ui.react.muted')}>
                 🔇

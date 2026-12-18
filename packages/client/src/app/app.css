@@ -1117,3 +1117,21 @@ html[data-motion='none'] .reaction-bubble {
 .friend-row {
   flex-wrap: wrap;
 }
+
+/* Issue 110 decision 9: the person part of a player card (avatar menu, results list). */
+.person-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.results-people {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-3) 0 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.person-note {
+  font: var(--text-caption);
+}

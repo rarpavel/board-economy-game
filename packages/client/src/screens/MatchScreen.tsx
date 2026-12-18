@@ -53,6 +53,8 @@ import { callableSeats } from '../match/callFriend.ts';
 import { Situation } from '../match/Situation.tsx';
 import { Announcer, announcement } from '../plan/announce.ts';
 import { useWhy } from '../match/useWhy.ts';
+import { usePeople } from '../match/usePeople.ts';
+import { PersonActions, personName } from '../match/PersonActions.tsx';
 import { skinCellName } from '../match/buyCard.ts';
 import { cellName } from '../match/CardPanel.tsx';
 
@@ -99,6 +101,7 @@ export function MatchScreen({
 }: MatchScreenProps) {
   const { t, locale } = useI18n();
   const reactions = useReactions(session);
+  const people = usePeople(session);
   // #95: the room sends no first game flag; this tab remembers the match it created with the preset.
   const firstGame = isFirstGame(sessionStorage, session.matchId);
   const why = useWhy(session, feed, firstGame);
@@ -580,6 +583,22 @@ export function MatchScreen({
     [session.matchId],
   );
   const zapasLine = zapasBanner(session.timers, session.welcome?.seat ?? null);
+  /** Issue 110 decision 9: the person part of a seat's card; a block also mutes the seat's reactions here. */
+  const personCard = (seat: number, showName: boolean) => {
+    const p = people.bySeat.get(seat);
+    if (p === undefined) return null;
+    return (
+      <PersonActions
+        person={p}
+        name={personName(p, String(playerOfSeat(seat)))}
+        people={people}
+        showName={showName}
+        onBlocked={() => {
+          if (!reactions.muted.has(seat)) reactions.toggleMute(seat);
+        }}
+      />
+    );
+  };
   return (
     <main className="screen match">
       {state !== null && <ClockBar session={session} state={state} />}
@@ -599,6 +618,7 @@ export function MatchScreen({
             firstGame,
           )}
           onCallFriend={(seat) => void callFriend(seat)}
+          person={(seat) => personCard(seat, false)}
         />
       )}
       <p className="visually-hidden" aria-live="polite" data-testid="say-polite">
@@ -637,6 +657,7 @@ export function MatchScreen({
           mode={motion.mode}
           rematch={session.rematch}
           {...(onRematch === undefined ? {} : { onRematch })}
+          person={(seat) => personCard(seat, true)}
           firstGame={
             firstGame && onFriends !== undefined && onNewGame !== undefined
               ? {

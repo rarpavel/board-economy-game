@@ -325,6 +325,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.a11y.say.auction': 'Auction: {cell}',
   'ui.a11y.say.trade': 'Trade offer: {nick}',
   'ui.a11y.say.online': 'Connection restored',
+  'ui.people.addFriend': 'Add friend',
   'ui.friends.title': 'Friends',
   'ui.friends.incoming': 'Friend requests',
   'ui.friends.accept': 'Accept',

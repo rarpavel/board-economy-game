@@ -37,6 +37,8 @@ export interface RoomSession {
   readonly newcomerRoom: boolean;
   /** issue 99 «Покликати друга»: this session took a bot's seat mid-match; «Твоя ситуація» shows once. */
   readonly calledIn: boolean;
+  /** Issue 110 decision 9: who sits at each human seat (absent until seen), for the player card and results. */
+  readonly players: Msg<'players'>['seats'];
 }
 
 /** Reactions kept for bubbles: at most one per member per 2 s, so 8 covers a full room. */
@@ -62,6 +64,7 @@ export function emptySession(matchId: string): RoomSession {
     reactions: [],
     newcomerRoom: false,
     calledIn: false,
+    players: [],
   };
 }
 
@@ -137,8 +140,8 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       // Issue 101: the player panel shows each as a bubble for 2.5 s; keep only the last few.
       return { ...s, reactions: [...s.reactions.slice(-(MAX_REACTIONS - 1)), msg] };
     case 'players':
-      // Issue 110 decision 9: the player card and results read it (the client part keeps it).
-      return s;
+      // Issue 110 decision 9: the player card and results read it.
+      return { ...s, players: msg.seats };
   }
 }
 

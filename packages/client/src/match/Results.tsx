@@ -6,7 +6,7 @@
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { ServerMessage } from '@rollisle/protocol';
 import { audio } from '../audio/engine.ts';
 import { resultCue } from '../audio/cues.ts';
@@ -41,6 +41,8 @@ export interface ResultsProps {
   /** Sends the vote; without it (spectators, tests) there is no «Реванш». */
   readonly onRematch?: () => void;
   readonly firstGame?: FirstGameResults | null;
+  /** Issue 110 decision 9: «Додати в друзі», «Заблокувати», «Поскаржитися» of a seat the room named; null otherwise. */
+  readonly person?: (seat: number) => ReactNode;
 }
 
 /** Whole seconds left of the rematch window, counted from when the count arrived. */
@@ -74,10 +76,15 @@ export function Results({
   rematch = null,
   onRematch,
   firstGame = null,
+  person,
 }: ResultsProps) {
   const { t, locale } = useI18n();
   const amount = (n: number): string => formatAmount(locale, n);
   const rows = resultRows(state, config);
+  const cards = rows
+    .filter((r) => r.seat !== you)
+    .map((r) => ({ seat: r.seat, card: person?.(r.seat) ?? null }))
+    .filter((c) => c.card !== null);
   const place = rows.find((r) => r.seat === you)?.place ?? null;
   const bankrupt = state.seats.some((s) => s.seat === you && s.status === 'bankrupt');
   useEffect(() => {
@@ -143,6 +150,13 @@ export function Results({
           })}
         </tbody>
       </table>
+      {cards.length > 0 && (
+        <ul className="results-people" data-testid="results-people">
+          {cards.map(({ seat, card }) => (
+            <li key={seat}>{card}</li>
+          ))}
+        </ul>
+      )}
       {firstGame !== null && bankrupt && firstGame.why !== null && (
         <section className="rl-card why" data-testid="why" aria-labelledby="why-title">
           <h2 id="why-title">{t('ui.why.title')}</h2>

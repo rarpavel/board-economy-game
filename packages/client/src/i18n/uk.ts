@@ -189,6 +189,7 @@ export const uk = {
   'ui.a11y.say.auction': 'Аукціон: {cell}',
   'ui.a11y.say.trade': 'Пропозиція обміну: {nick}',
   'ui.a11y.say.online': "Зв'язок відновлено",
+  'ui.people.addFriend': 'Додати в друзі',
   'ui.friends.title': 'Друзі',
   'ui.friends.incoming': 'Запити в друзі',
   'ui.friends.accept': 'Прийняти',
