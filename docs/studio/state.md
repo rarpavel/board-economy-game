@@ -23,35 +23,48 @@ The four lines of 18.12.2026 are Pasha's answers on decision cards in the projec
 
 ## Existing documents by stage
 
-Existing documents are linked, not copied. `docs/product/spec.md` v9 stays normative for rules (D188).
+Existing documents are linked, not copied. `docs/product/spec.md` v9 stays normative for rules (D188). Map checked against `main` at df427bb (18.12.2026).
 
 | Stage | Output in the pipeline | Where it lives now |
 | --- | --- | --- |
 | 0 Idea | `00-idea.md` | [README.md](../../README.md) («Мета», «Що вирішив Pasha (13.12.2026)») |
 | 1 Investigate | `01-market.md`, IP and compliance check | [docs/market-legal-research.md](../market-legal-research.md); payments: [ADR 0005](../adr/0005-payments.md) |
+| 1 Investigate | run cost | cost controls: [ops/costs.md](../ops/costs.md), `ops/budget.json` (monthly budgets still `null`) |
 | 2 Concept | `02-gdd.md` | [spec v9](../product/spec.md) with [edge-cases.md](../product/edge-cases.md), [event-deck.md](../product/event-deck.md), [engine-draft.md](../product/engine-draft.md) |
-| 2 Concept | meta and economy inputs | [meta-game.md](../product/meta-game.md) |
+| 2 Concept | meta and economy inputs | [meta-game.md](../product/meta-game.md); shop and billing: [specs/119](../specs/119-entitlements-shop-flag.md), [specs/129](../specs/129-web-billing.md) |
 | 2 Concept | skin content, UX, copy | [neutral-skin.md](../product/neutral-skin.md), [ux-spec-v2.md](../product/ux-spec-v2.md), [missing-screens.md](../design/missing-screens.md), [texts-v1.md](../product/texts-v1.md), [motion-engine-requirements.md](../product/motion-engine-requirements.md) |
-| 3 Prototype | playable core loop | `packages/engine`, `server`, `client`, `bots`; map in [architecture.md](../architecture.md); playtest server: [ops/playtest.md](../ops/playtest.md) |
-| 3 Prototype | calibration before playtests | [specs/59-stage-a-calibration.md](../specs/59-stage-a-calibration.md) |
-| 4 Production | early inputs | stage B specs in [docs/specs/](../specs/README.md) (#62–#79), [ADRs](../adr/README.md) |
+| 3 Prototype | playable core loop | `packages/engine`, `protocol`, `server`, `client`, `bots`; map in [architecture.md](../architecture.md); playtest server: [ops/playtest.md](../ops/playtest.md) |
+| 3 Prototype | calibration before playtests | [specs/59](../specs/59-stage-a-calibration.md), [specs/98 report](../specs/98-bot-calibration-report.md) |
+| 4 Production | build | reliable room and recovery (#62–#68), guest identity and accounts with Google, Apple and Discord sign-in (#69, #109), hub, onboarding and age gate, first game, hints (#93–#96), friends, invites, league, XP, achievements, weekly goals, web push (#99, #110–#116, #120), motion and sound (#88–#91), layouts and «План» layer (#103–#108), EN (#118); specs in [docs/specs/](../specs/README.md), [ADRs](../adr/README.md) |
+| 4 Production | skins | `packages/skins`: packs `island` 0.2.0 and `ua` 0.1.0, signed build and R2 publish (#77, #84, #117) |
+| 4 Production | store | entitlements and web checkout against a fake provider, behind `SHOP_ENABLED` (#119, #237) |
+| 4 Production | `analytics/events.md` | [specs/100-analytics.md](../specs/100-analytics.md), event list in texts-v1 §10, code in `packages/server/src/analytics`, `pnpm --filter @rollisle/server metrics` |
+| 4 Production | release checklist | [release/checklist.md](../release/checklist.md): 15 rows, all «pending» |
+| 4 Production | privacy and ops | [privacy/retention.md](../privacy/retention.md); [ops/README.md](../ops/README.md), [deploy.md](../ops/deploy.md), [backups.md](../ops/backups.md), [costs.md](../ops/costs.md) |
+
+Engineering is ahead of the studio stage: most of the stage 4 build is merged, while the gates G1–G3 have not been held. The stage stays 3 until Pasha decides G3.
 
 ## Debts of earlier stages
 
 Stage 1 (G1 was not held):
 
 - rough unit economics;
-- run cost estimate against the budget above.
+- run cost estimate against the budget above; `ops/budget.json` has no monthly numbers yet (Pasha, #71).
 
 Stage 2 (G2 was not held):
 
-- validation test: landing or fake-door, ≥ 300 paid visitors, conversion ≥ 10% (`growth/validation.md`); runs in parallel with stage 3;
-- `art/style-guide.md` (only the historical [04-visual-brief.md](../stages/04-visual-brief.md) exists);
+- validation test: landing or fake-door, ≥ 300 paid visitors, conversion ≥ 10% (`growth/validation.md`); runs in parallel with stage 3. No landing or waitlist exists in the repo;
+- `art/style-guide.md` (only the historical [04-visual-brief.md](../stages/04-visual-brief.md) exists) and `art/sources.md` (tools and licences of generated art; skin manifests carry a `sources` field);
 - `economy.md`: store and pricing in one document.
 
 ## Missing for G3
 
-- `03-playtest.md`: playtest with ≥ 5 outside players (≥ 60% finish a session, ≥ 40% would play again unprompted, no fair-play violation). The items «5 matches with friends» in the stage A calibration report are still open.
+- `03-playtest.md`: playtest with ≥ 5 outside players (≥ 60% finish a session, ≥ 40% would play again unprompted, no fair-play violation). No playtest with people is recorded in the repo; the items «5 matches with friends» in the stage A calibration report are still open.
+
+## Open for G4 (already visible)
+
+- every row of the release checklist is «pending», among them Pasha's: real devices, ToS, privacy policy and DPIA with the lawyer (#123), domain and handles (#124), billing provider before `SHOP_ENABLED` (#129);
+- analytics events are implemented; «live and verified» needs production data.
 
 ## Layout of docs/studio/
 
