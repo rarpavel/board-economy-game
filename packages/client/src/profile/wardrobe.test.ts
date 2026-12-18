@@ -72,3 +72,23 @@ describe('appearance API', () => {
     });
   });
 });
+
+describe('weekly goals API (issue 114)', () => {
+  it('parses the view, drops malformed goals; the reset timer only for a near future', async () => {
+    const { parseGoals, resetDelay } = await import('../net/goals.ts');
+    const view = parseGoals({
+      week: '2026-W51',
+      goals: [
+        { slot: 0, id: 'W01', group: 'game', target: 3, progress: 1, done: false },
+        { slot: 1, id: 'X', group: 'game', target: 1, progress: 0, done: false },
+      ],
+      canReplace: true,
+      resetsAt: '2026-12-21T00:00:00.000Z',
+    });
+    expect(view?.goals.map((g) => g.id)).toEqual(['W01']);
+    expect(parseGoals({ goals: [], canReplace: true, resetsAt: 'soon' })).toBeNull();
+    const now = Date.parse('2026-12-18T00:00:00.000Z');
+    expect(resetDelay('2026-12-21T00:00:00.000Z', now)).toBe(3 * 24 * 3600 * 1000);
+    expect(resetDelay('2026-12-17T00:00:00.000Z', now)).toBeNull();
+  });
+});

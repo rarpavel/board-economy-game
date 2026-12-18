@@ -952,6 +952,32 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `meta.ach.C07.name` | Увесь острів | Whole Island |
 | `meta.ach.C07.desc` | Збери всі 6 груп (за весь час) | Complete all 6 sets (all time) |
 
+### 4.43 Тижневі цілі в профілі: ключі ✎ v1.4
+
+Блок «Тижневі цілі» профілю (UX v2 §4.3 п. 3; issue #116, рішення 4; issue #114). Тексти цілей — meta-game.md §5 (UK без посилань на рішення). «Замінити» — одна ще не виконана ціль групи «Гра» раз на тиждень (M11). `{date}` — наступний понеділок 00:00 за часом гравця.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.goals.title` | Цілі тижня | Weekly goals |
+| `ui.goals.progress` | {progress} / {target} | {progress} / {target} |
+| `ui.goals.done` | Виконано | Done |
+| `ui.goals.replace` | Замінити | Replace |
+| `ui.goals.resets` | Нові цілі {date} | New goals {date} |
+| `meta.goal.W01` | Заверши 3 партії | Finish 3 games |
+| `meta.goal.W02` | Збери повну групу | Complete a set |
+| `meta.goal.W03` | Виграй аукціон | Win an auction |
+| `meta.goal.W04` | Заверши 2 обміни | Make 2 trades |
+| `meta.goal.W05` | Збудуй 3 рівні покращень | Build 3 upgrade levels |
+| `meta.goal.W06` | Посядь 1-ше або 2-ге місце в партії з 3 і більше гравцями | Finish 1st or 2nd (games of 3+ players) |
+| `meta.goal.W07` | Зіграй двома різними ролями | Play 2 different roles |
+| `meta.goal.W08` | Отримай ренту 10 разів | Collect rent 10 times |
+| `meta.goal.W09` | Збери групу обміном | Complete a set by trade |
+| `meta.goal.W10` | Мати 2 інфраструктури в одній партії | Own 2 utilities in one game |
+| `meta.goal.W11` | Заверши партію з другом | Finish a game with a friend |
+| `meta.goal.W12` | Заверши 2 партії, де щонайменше 2 людини | Finish 2 games with 2+ people |
+| `meta.goal.W13` | Зіграй «Реванш» | Play a rematch |
+| `meta.goal.W14` | Друг зайшов за твоїм кодом або посиланням | A friend joins via your code or link |
+
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 
 Чернетка 🔵 за дорученням Pasha (17.12): банер — #128 рішення 3; екран збою — #128 рішення 1 (рядок «Збої клієнта» рахує перехоплені збої, тож гравцеві потрібен вихід замість порожньої сторінки), тексти чекають підтвердження Pasha разом з іншими 🔵. Банер показується лише нижче мінімальної версії збірки (Chrome/Edge 111, Firefox 114, Safari і iOS 16.4, Samsung Internet 22, Android 10), закривається і ніколи не заважає грі. Екран збою з'являється, коли інтерфейс впав; партія живе на сервері, тож перезавантаження повертає в неї.
