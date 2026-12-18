@@ -186,7 +186,6 @@ describe('quick phrases and emoji (#101)', () => {
       if (last(c, 'state')?.state.seats.find((s) => s.seat === seatC)?.status !== 'active') break;
     }
     expect(last(c, 'state')?.state.seats.find((s) => s.seat === seatC)?.status).not.toBe('active');
-    const before = inner.match.journal.length;
     c.room.send('react', { type: 'react', id: 'qp.luck' });
     const r = await until(
       () => of(a, 'reaction').find((m) => m.seat === seatC),
@@ -194,10 +193,12 @@ describe('quick phrases and emoji (#101)', () => {
     );
     expect(r.id).toBe('qp.luck');
 
-    // Reactions are not game actions: the journal grew only by the actions above.
+    // Reactions are not game actions: since the first one, people journaled only C's FORFEIT (system steps may run).
     await settle();
-    expect(inner.match.journal.length).toBe(before);
-    expect(before).toBeGreaterThan(journal);
+    const people = inner.match.journal.slice(journal).filter((e) => e.actor !== 'system');
+    expect(people.length).toBeGreaterThan(0);
+    for (const e of people)
+      expect({ actor: e.actor, type: e.action.type }).toEqual({ actor: seatC, type: 'FORFEIT' });
     for (const p of [a, b, c, v]) await p.room.leave();
   });
 });
