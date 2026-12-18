@@ -17,6 +17,10 @@
 
 	handle {
 		root * /srv
+		# Pages of the client that people open by link (packages/client/src: net/invite.ts, shop/CheckoutReturn.tsx).
+		# Listed one by one, with no catch-all: `/b/<build>/` and a missing asset must stay 404 (net/bundle.ts).
+		@app path /r/* /c/* /f/* /league /league/ /shop/checkout/*
+		rewrite @app /index.html
 		@page not path /assets/*
 		header @page Cache-Control "no-cache"
 		header /assets/* Cache-Control "public, max-age=31536000, immutable"
