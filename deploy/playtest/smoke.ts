@@ -112,7 +112,27 @@ assert.notEqual(db, '');
 
 const page = await fetch(`${BASE}/`);
 assert.equal(page.status, 200);
-assert.match(await page.text(), /<div id="root">/);
+const index = await page.text();
+assert.match(index, /<div id="root">/);
+// Links people open directly (invite, «Покликати друга», friend, league, checkout return) get the client page.
+for (const path of [
+  '/r/ABC123',
+  '/r/ABC123?i=0123456789',
+  '/c/0123456789',
+  '/f/ABC123',
+  '/league',
+  '/shop/checkout/00000000-0000-4000-8000-000000000000',
+]) {
+  const res = await fetch(`${BASE}${path}`);
+  assert.equal(res.status, 200, path);
+  assert.equal(await res.text(), index, path);
+  assert.equal(res.headers.get('cache-control'), 'no-cache', path);
+}
+// Anything else that is not a file stays 404: the client probes `/b/<build>/` with HEAD before it moves a tab
+// there (net/bundle.ts), and a missing asset must not come back as HTML.
+for (const path of ['/b/0123abc/', '/assets/missing.js', '/nope']) {
+  assert.equal((await fetch(`${BASE}${path}`, { method: 'HEAD' })).status, 404, path);
+}
 
 const ws = await openRoom();
 const next = `${tag}-next`;

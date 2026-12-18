@@ -309,7 +309,7 @@ Nothing below is waived by an agent. «Status» is what was checked on 18.12.202
 | # | Check | Pass when | Status 18.12.2026 |
 | --- | --- | --- | --- |
 | R1 | Site answers | `GET /` on the playtest host returns 200 | pass (200) |
-| R2 | **Invite links open** | `GET /r/{code}` and `GET /c/{id}` return the client page | **fail**: both return 404; `/?room=CODE` returns 200. `deploy/playtest/Caddyfile` serves files only, with no fallback to `index.html`; the host's link from the invites API is `/r/{code}?i={id}` (`packages/client/src/net/invite.ts`). Blocks «join by link» in format A, «Покликати друга» and the rematch link until fixed. Workaround: send `https://<host>/?room=CODE` by hand or dictate the 6-character code |
+| R2 | **Invite links open** | `GET /r/{code}` and `GET /c/{id}` return the client page | **fail on 18.12**: both returned 404; `/?room=CODE` returned 200. Cause: `deploy/playtest/Caddyfile` served files only, with no fallback to `index.html`; the host's link from the invites API is `/r/{code}?i={id}` (`packages/client/src/net/invite.ts`). Fixed in the repo on 18.12: the Caddyfile serves the client page for `/r/*`, `/c/*`, `/f/*`, `/league` and `/shop/checkout/*`, and `deploy/playtest/smoke.ts` checks it in CI. **Not re-checked on the live server yet**: do it after the deploy of that change. Until then: send `https://<host>/?room=CODE` by hand or dictate the 6-character code |
 | R3 | Build under test is known and frozen | the commit on the server (`/var/lib/rollisle/current`, `server_build` in Q1) is recorded in the report; no PR gets the `auto-merge` label during a session window | not checked (GitHub API unreachable from the agent's sandbox) |
 | R4 | CI and nightly e2e green on that commit | `ci.yml` green, including the two-tab restart job | not checked (same reason) |
 | R5 | A whole match can be played on the live server | one «Перша гра» and one 2-device room match reach the results screen on the frozen build | not checked; needs a browser session against the live server, and R2 first |
@@ -370,7 +370,7 @@ If fewer than 5 people can be reached without payment, a paid recruiting panel i
 No question is open. «Pasha» = his own answer on a decision card in the project thread; «on behalf» = recommended option taken on Pasha's behalf by the project assistant, open to his review.
 
 1. Format mix: (a) two rooms with Pasha as host plus 3–5 solo sessions · on behalf.
-2. Invite links return 404 on the playtest server (R2): (a) fix the Caddy fallback through the normal repo workflow before the first session · on behalf. Not started yet.
+2. Invite links return 404 on the playtest server (R2): (a) fix the Caddy fallback through the normal repo workflow before the first session · on behalf. Fixed in the repo on 18.12; the re-check on the live server (R2) is open.
 3. Analytics on the playtest server: (a) stays off; match tables, observation and the form are used · on behalf.
 4. Report cut-off for the return signal U4: (a) 7 days after the last session · on behalf.
 5. Legal basis of a closed test before the privacy policy exists: (a) adults only with the consent text of section 11 · Pasha.
