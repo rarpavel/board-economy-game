@@ -15,6 +15,7 @@ import { devEmailSender, socialLoginsFromEnv, type EmailSender } from './auth/lo
 import { shopEnabledFromEnv } from './shop/billing.ts';
 import { PgAnalytics } from './analytics/analytics.ts';
 import { metaEventHooks } from './analytics/meta-events.ts';
+import { roomAnalytics } from './analytics/room-events.ts';
 import { startMetaWorker } from './meta/worker.ts';
 import { startRetention } from './retention/runner.ts';
 import { connect } from './db/client.ts';
@@ -200,6 +201,8 @@ if (db !== null) {
   MatchRoom.blocks = { blockedAmong: (userId, others) => blockedAmong(gameDb, userId, others) };
   // #99 «Покликати друга»: a friend's join uses its invite up in the DB.
   MatchRoom.invites = { claim: (id, matchId, now) => claimCallFriend(gameDb, id, matchId, now) };
+  // #100: game_start, rematch and invite_first_roll from the rooms.
+  if (analytics !== null) MatchRoom.analytics = roomAnalytics(gameDb, analytics);
   setInterval(() => {
     store.ping().then(
       () => {

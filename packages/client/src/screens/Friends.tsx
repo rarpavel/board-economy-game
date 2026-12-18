@@ -8,9 +8,16 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import { FriendsApi, sortFriends, type Friend, type FriendsView } from '../net/friends.ts';
+import {
+  FriendsApi,
+  sortFriends,
+  type Friend,
+  type FriendsView,
+  type RecentPlayer,
+} from '../net/friends.ts';
 import { normaliseCode } from '../net/connection.ts';
 import { Button } from '../ui/index.ts';
+import { League } from './League.tsx';
 
 export interface FriendsProps {
   readonly onBack: () => void;
@@ -42,6 +49,11 @@ export function Friends({ onBack, code: linked = null, fetchFn = fetch }: Friend
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [tab, setTab] = useState<'friends' | 'league'>('friends');
+  const [recent, setRecent] = useState<readonly RecentPlayer[]>([]);
+  /** Block asks first (decision 5): the person whose confirmation is open. */
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const [note, setNote] = useState<MessageKey | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -55,10 +67,11 @@ export function Friends({ onBack, code: linked = null, fetchFn = fetch }: Friend
     let live = true;
     void TOKENS.get().then(async (token) => {
       const a = token === null ? null : new FriendsApi(ENDPOINT, token, fetchFn);
-      const v = a === null ? null : await a.load();
+      const [v, r] = a === null ? [null, null] : await Promise.all([a.load(), a.recent()]);
       if (!live) return;
       setApi(a);
       setView(v);
+      setRecent(r ?? []);
     });
     return () => {
       live = false;
@@ -67,8 +80,9 @@ export function Friends({ onBack, code: linked = null, fetchFn = fetch }: Friend
 
   const reload = useCallback(async (): Promise<void> => {
     if (api === null) return;
-    const v = await api.load();
+    const [v, r] = await Promise.all([api.load(), api.recent()]);
     if (v !== null) setView(v);
+    if (r !== null) setRecent(r);
   }, [api]);
 
   const submit = async (e: FormEvent): Promise<void> => {
@@ -89,14 +103,95 @@ export function Friends({ onBack, code: linked = null, fetchFn = fetch }: Friend
     } else setLine(REFUSAL_TEXT[result.refused] ?? 'ui.hub.noConnection');
   };
 
-  const act = async (run: () => Promise<boolean>): Promise<void> => {
+  /** Decision 3: one tap after a shared match; the answer goes to the line under the code field. */
+  const addRecent = async (userId: string, matchId: string | null): Promise<void> => {
+    if (api === null || busy || matchId === null) return;
+    setBusy(true);
+    const result = await api.requestAfterGame(userId, matchId);
+    setBusy(false);
+    if ('ok' in result) {
+      setLine(result.ok === 'sent' ? 'ui.friends.sent' : 'ui.friends.added');
+      await reload();
+    } else setLine(REFUSAL_TEXT[result.refused] ?? 'ui.hub.noConnection');
+  };
+
+  const act = async (
+    run: () => Promise<boolean>,
+    done: MessageKey | null = null,
+  ): Promise<void> => {
     if (busy) return;
     setBusy(true);
     const ok = await run();
     setBusy(false);
     setMenu(null);
+    setConfirm(null);
+    setNote(ok ? done : 'ui.hub.noConnection');
     if (ok) await reload();
-    else setLine('ui.hub.noConnection');
+  };
+
+  /** «…» of a friend or a recent player: remove (friends only), block with a confirmation, report the nick. */
+  const personMenu = (p: { userId: string; nick: string; tag: number | null }, friend: boolean) => {
+    const name = withTag(p.nick, p.tag);
+    return (
+      <>
+        <button
+          type="button"
+          aria-expanded={menu === p.userId}
+          aria-label={t('ui.react.player', { nick: name })}
+          onClick={() => {
+            setMenu((m) => (m === p.userId ? null : p.userId));
+            setConfirm(null);
+          }}
+        >
+          …
+        </button>
+        {menu === p.userId && confirm !== p.userId && (
+          <span className="person-menu">
+            {friend && (
+              <button
+                type="button"
+                aria-disabled={busy}
+                onClick={() => void act(() => api?.remove(p.userId) ?? Promise.resolve(false))}
+              >
+                {t('ui.friends.remove')}
+              </button>
+            )}
+            <button type="button" aria-disabled={busy} onClick={() => setConfirm(p.userId)}>
+              {t('ui.friends.block')}
+            </button>
+            <button
+              type="button"
+              aria-disabled={busy}
+              onClick={() =>
+                void act(
+                  () => api?.report(p.userId, 'nick') ?? Promise.resolve(false),
+                  'ui.friends.reported',
+                )
+              }
+            >
+              {t('ui.friends.report')}
+            </button>
+          </span>
+        )}
+        {menu === p.userId && confirm === p.userId && (
+          <span className="person-menu" role="group" data-testid="block-confirm">
+            <span>{t('ui.friends.blockConfirm', { nick: name })}</span>
+            <button
+              type="button"
+              aria-disabled={busy}
+              onClick={() =>
+                void act(() => api?.block(p.userId) ?? Promise.resolve(false), 'ui.friends.blocked')
+              }
+            >
+              {t('ui.friends.block')}
+            </button>
+            <button type="button" onClick={() => setConfirm(null)}>
+              {t('ui.friends.cancel')}
+            </button>
+          </span>
+        )}
+      </>
+    );
   };
 
   const status = (f: Friend): string | null => {
@@ -122,13 +217,31 @@ export function Friends({ onBack, code: linked = null, fetchFn = fetch }: Friend
         </Button>
         <h1>{t('ui.friends.title')}</h1>
       </header>
-      {view === 'loading' && <p role="status" className="meta" />}
-      {view === null && (
+      <div className="rl-sheettabs" role="tablist" aria-label={t('ui.friends.title')}>
+        {(['friends', 'league'] as const).map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={id === tab}
+            data-testid={`tab-${id}`}
+            onClick={() => setTab(id)}
+          >
+            {t(id === 'friends' ? 'ui.league.tab.friends' : 'ui.league.tab.league')}
+          </button>
+        ))}
+      </div>
+      <p role="status" className="meta" data-testid="friends-note">
+        {note === null ? '' : t(note)}
+      </p>
+      {tab === 'league' && <League fetchFn={fetchFn} />}
+      {tab === 'friends' && view === 'loading' && <p role="status" className="meta" />}
+      {tab === 'friends' && view === null && (
         <p role="alert" className="notice" data-testid="friends-offline">
           {t('ui.hub.noConnection')}
         </p>
       )}
-      {view !== null && view !== 'loading' && (
+      {tab === 'friends' && view !== null && view !== 'loading' && (
         <>
           {view.incoming.length > 0 && (
             <section aria-labelledby="incoming-h" data-testid="incoming">
@@ -174,25 +287,7 @@ export function Friends({ onBack, code: linked = null, fetchFn = fetch }: Friend
                       <strong>{withTag(f.nick, f.tag)}</strong>
                       {s !== null && <span className="meta">{s}</span>}
                     </span>
-                    <button
-                      type="button"
-                      aria-expanded={menu === f.userId}
-                      aria-label={`${withTag(f.nick, f.tag)} · ${t('ui.friends.remove')}`}
-                      onClick={() => setMenu((m) => (m === f.userId ? null : f.userId))}
-                    >
-                      …
-                    </button>
-                    {menu === f.userId && (
-                      <button
-                        type="button"
-                        aria-disabled={busy}
-                        onClick={() =>
-                          void act(() => api?.remove(f.userId) ?? Promise.resolve(false))
-                        }
-                      >
-                        {t('ui.friends.remove')}
-                      </button>
-                    )}
+                    {personMenu(f, true)}
                   </li>
                 );
               })}
@@ -251,6 +346,28 @@ export function Friends({ onBack, code: linked = null, fetchFn = fetch }: Friend
             <p id="friend-line" role="status" data-testid="friend-line">
               {line === null ? '' : t(line)}
             </p>
+            {recent.length > 0 && (
+              <>
+                <h3>{t('ui.friends.recent')}</h3>
+                <ul className="ach-list" data-testid="recent">
+                  {recent.map((p) => (
+                    <li key={p.userId} className="rl-row friend-row" data-testid="recent-player">
+                      <span className="grow">{withTag(p.nick, p.tag)}</span>
+                      {p.matchId !== null && (
+                        <button
+                          type="button"
+                          aria-disabled={busy}
+                          onClick={() => void addRecent(p.userId, p.matchId)}
+                        >
+                          {t('ui.friends.add')}
+                        </button>
+                      )}
+                      {personMenu(p, false)}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </section>
         </>
       )}
