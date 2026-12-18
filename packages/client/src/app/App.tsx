@@ -26,9 +26,10 @@ import {
   type RoomSession,
 } from '../net/session.ts';
 import { Home } from '../screens/Home.tsx';
-import { savePlayChoice, type SoloOptions } from '../screens/playChoice.ts';
+import type { SkinTrial } from '../net/shop.ts';
+import { DEFAULT_BOTS, savePlayChoice, type SoloOptions } from '../screens/playChoice.ts';
 import { WaitingRoom } from '../screens/WaitingRoom.tsx';
-import { DEFAULT_ROOM_SKIN, roomSkinPref } from '../skin/roomSkin.ts';
+import { DEFAULT_ROOM_SKIN, roomSkinPref, skinAnswered, type SkinWait } from '../skin/roomSkin.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
 import { installAudio } from '../audio/engine.ts';
@@ -94,8 +95,10 @@ export function App() {
   /** Messages that arrive before the connection resolves (Colyseus sends `joined` during the join). */
   const early = useRef<ServerMessage[]>([]);
   const inRoom = useRef(false);
-  /** Options of a «Проти ботів» start, waiting for the solo room's lobby (#93). */
-  const pendingSolo = useRef<SoloOptions | null>(null);
+  /** Options of a «Проти ботів» start, waiting for the solo room's lobby (#93); with a trial skin for «Спробувати з ботами». */
+  const pendingSolo = useRef<(SoloOptions & { readonly trial?: SkinTrial }) | null>(null);
+  /** A solo start waits for the room's answer to its skin (the check is async), so the match deals on that field. */
+  const skinWait = useRef<SkinWait | null>(null);
   /** StrictMode runs the first-load effect twice in dev; a second rejoin would replace the first socket. */
   const started = useRef(false);
   /** Listeners of `events` messages (the match screen's event queue). */
@@ -184,6 +187,7 @@ export function App() {
   const enter = useCallback(async (connect: () => Promise<RoomConnection>): Promise<void> => {
     setView({ kind: 'home', notice: null, busy: true });
     early.current = [];
+    skinWait.current = null;
     inRoom.current = false;
     try {
       const c = await connect();
@@ -305,21 +309,30 @@ export function App() {
   // #93 «Проти ботів»: once the solo room's lobby arrives, the host sends the chosen options and starts at once.
   // Issues 117/119: a host first asks for the field of their rooms, once per room and host (the room starts on the
   // default and gives it back when the host changes); before the start, which would refuse it.
+  // A solo start sends «Старт» only once the room answered its skin (skinAnswered).
   const soloLobby = view.kind === 'room' ? view.session.lobby : null;
   const lobbyMatch = view.kind === 'room' ? view.session.matchId : null;
+  const roomSkinNow = view.kind === 'room' ? view.session.roomSkin : DEFAULT_ROOM_SKIN;
+  const rejection = view.kind === 'room' ? view.session.lastRejection : null;
   const skinAsked = useRef<string | null>(null);
   useEffect(() => {
     if (soloLobby === null || soloLobby.host !== soloLobby.you) return;
     const asked = `${soloLobby.code}:${soloLobby.host}`;
-    const skin = roomSkinPref();
+    const options = pendingSolo.current;
+    const trial = options?.trial;
+    const skin = trial?.skin ?? roomSkinPref();
     // «Перша гра» starts itself on the default field and refuses another (#95).
     const firstGame = lobbyMatch !== null && isFirstGame(sessionStorage, lobbyMatch);
     if (skinAsked.current !== asked && skin !== DEFAULT_ROOM_SKIN && !firstGame) {
       skinAsked.current = asked;
-      conn.current?.sendHost({ type: 'skin', skin });
+      conn.current?.sendHost(
+        trial === undefined ? { type: 'skin', skin } : { type: 'skin', skin, trial: trial.token },
+      );
+      if (options !== null) skinWait.current = { skin, rejection };
     }
-    const options = pendingSolo.current;
     if (options === null) return;
+    if (!skinAnswered(skinWait.current, roomSkinNow, rejection)) return;
+    skinWait.current = null;
     pendingSolo.current = null;
     if (options.noTimers || options.calmPace) {
       conn.current?.sendHost({
@@ -328,7 +341,7 @@ export function App() {
       });
     }
     conn.current?.sendHost({ type: 'start' });
-  }, [soloLobby, lobbyMatch]);
+  }, [soloLobby, lobbyMatch, roomSkinNow, rejection]);
 
   // #99: the waiting room's link comes from the invites API; until it answers (or if it fails) the bare code link.
   const lobbyCode = view.kind === 'room' ? (view.session.lobby?.code ?? null) : null;
@@ -437,6 +450,22 @@ export function App() {
           void enter(() =>
             withGuest(ENDPOINT, TOKENS, (token) =>
               RoomConnection.create(ENDPOINT, seats, null, sessionStorage, stable, token),
+            ),
+          );
+        }}
+        onTrySkin={(trial) => {
+          // D76, D208: one solo match with bots on the trial field, the room defaults otherwise.
+          pendingSolo.current = { noTimers: false, calmPace: false, trial };
+          void enter(() =>
+            withGuest(ENDPOINT, TOKENS, (token) =>
+              RoomConnection.create(
+                ENDPOINT,
+                DEFAULT_BOTS + 1,
+                null,
+                sessionStorage,
+                stable,
+                token,
+              ),
             ),
           );
         }}
