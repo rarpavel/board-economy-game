@@ -6,7 +6,7 @@
  * (the #74 alert hooks the log).
  *
  * Inputs not built yet read as their safe default: friendships (#110) → no friend bonus; time zones (#109) → UTC;
- * «Перша гра» (#95) and «Покликати друга» (#99) → off; device hashes (#111 part 3) → unknown, so no league;
+ * «Перша гра» (#95) → off; device hashes (#111 part 3) → unknown, so no league;
  * seats that left the room are not persisted yet, so a leaver counts by their own-turn share. The match clock and
  * limit come from the final snapshot (`room.clockMs`, `state.settings`) instead of new `matches` columns
  * (decision 1): the job runs right after the finish, long before #122 deletes snapshots.
@@ -78,21 +78,26 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
     .from(journal)
     .where(eq(journal.matchId, matchId))
     .orderBy(asc(journal.seq));
-  const facts = extractFacts(rows.map(toJournalEntry), { left: [] });
-  const [snap] = await tx.select().from(snapshots).where(eq(snapshots.matchId, matchId));
-  const state = snap?.state as MatchState | undefined;
-  const clockMs = (snap?.room as { clockMs?: number } | undefined)?.clockMs ?? 0;
-  const settings = (m.settings ?? {}) as { learningPace?: boolean };
   const seatRows = await tx
     .select({
       seat: matchSeats.seat,
       userId: matchSeats.userId,
       turnsSubstituted: matchSeats.turnsSubstituted,
+      joinedSeq: matchSeats.joinedSeq,
       isAnonymous: users.isAnonymous,
     })
     .from(matchSeats)
     .leftJoin(users, eq(users.id, matchSeats.userId))
     .where(eq(matchSeats.matchId, matchId));
+  // #99: «Покликати друга» seats count their rounds from the moment the friend took them (M4).
+  const joined = seatRows.flatMap((s) =>
+    s.joinedSeq === null ? [] : [{ seat: s.seat as HumanContext['seat'], seq: s.joinedSeq }],
+  );
+  const facts = extractFacts(rows.map(toJournalEntry), { left: [], joined });
+  const [snap] = await tx.select().from(snapshots).where(eq(snapshots.matchId, matchId));
+  const state = snap?.state as MatchState | undefined;
+  const clockMs = (snap?.room as { clockMs?: number } | undefined)?.clockMs ?? 0;
+  const settings = (m.settings ?? {}) as { learningPace?: boolean };
   // #109: a user deleted since the match (no `users` row) gets no result link and no XP, like a bot seat.
   const seats = seatRows.map((s) => (s.isAnonymous === null ? { ...s, userId: null } : s));
   const humans = seats.filter((s) => s.userId !== null);
@@ -105,7 +110,7 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
       turnsSubstituted: s.turnsSubstituted,
       finishedBefore: context.finishedBefore[String(s.seat)] ?? 0,
       friendInMatch: false,
-      joinedBotSeat: false,
+      joinedBotSeat: s.joinedSeq !== null,
       botsOnlyOrdinalToday: botsOnly
         ? (await botsOnlyBefore(tx, userId, matchId, m.finishedAt)) + 1
         : null,
@@ -120,7 +125,7 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
       limitMin: state?.settings.matchLimitMin ?? 40,
       firstGame: false,
       trainingTempo: settings.learningPace === true,
-      callFriend: false,
+      callFriend: m.callFriend,
     },
     ctx,
   );

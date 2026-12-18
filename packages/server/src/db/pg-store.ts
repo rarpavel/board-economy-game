@@ -13,6 +13,7 @@ import {
   finishMatch,
   setLiveStatus,
   startMatch,
+  takeBotSeat,
   writeSnapshot,
 } from './matches-repo.ts';
 
@@ -97,6 +98,14 @@ export class PgMatchStore implements MatchStore {
     ...[matchId, status]: Parameters<NonNullable<MatchStore['setStatus']>>
   ): Promise<boolean> {
     return setLiveStatus(this.db, matchId, this.machineId, status);
+  }
+
+  async callFriend(
+    ...[matchId, seat]: Parameters<NonNullable<MatchStore['callFriend']>>
+  ): Promise<void> {
+    const ok = await takeBotSeat(this.db, matchId, this.machineId, seat);
+    // Not the owner any more: the next journal write meets the conflict and the room closes (D81).
+    if (!ok) console.error(`match ${matchId}: friend seat ${seat.seat} not stored (not the owner)`);
   }
 
   async finish(...[matchId, now, turns]: Parameters<MatchStore['finish']>): Promise<void> {

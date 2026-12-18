@@ -65,21 +65,31 @@ export class Lobby {
     userIdBySeat: ReadonlyMap<number, string> = new Map(),
   ): Lobby {
     const lobby = new Lobby(seats);
-    const participants: Participant[] = seatOrder.map((ref, seat) => {
+    const refs = seatOrder.map((ref) => {
       const m = /^(human|bot)-(\d+)$/.exec(ref);
       if (m === null) throw new Error(`unknown player ref ${ref}`);
-      const n = Number(m[2]);
-      if (m[1] === 'bot') return { kind: 'bot', index: n };
+      return { kind: m[1] as 'human' | 'bot', n: Number(m[2]) };
+    });
+    const used = new Set(refs.flatMap((r) => (r.kind === 'human' ? [r.n] : [])));
+    const participants: Participant[] = refs.map((r, seat) => {
       const tokenHash = tokenHashBySeat.get(seat);
+      // #99: a bot seat with a seat token was taken by a «Покликати друга» friend; the journal still says bot-N.
+      if (r.kind === 'bot' && tokenHash === undefined) return { kind: 'bot', index: r.n };
       if (tokenHash === undefined) throw new Error(`no seat token for seat ${seat}`);
+      let slot = r.n;
+      if (r.kind === 'bot') {
+        slot = 0;
+        while (used.has(slot)) slot++;
+        used.add(slot);
+      }
       lobby.members.push({
-        slot: n,
+        slot,
         tokenHash,
         userId: userIdBySeat.get(seat) ?? null,
         connected: false,
         finishedMatches: null,
       });
-      return { kind: 'human', slot: n };
+      return { kind: 'human', slot };
     });
     lobby.members.sort((a, b) => a.slot - b.slot);
     lobby.table = { participants, seatOrder: [...seatOrder] };
@@ -196,6 +206,41 @@ export class Lobby {
     );
     this.table = { participants, seatOrder };
     return this.table;
+  }
+
+  /**
+   * #99 «Покликати друга» (D19): a friend takes the bot of engine `seat` in a started match. The friend becomes a
+   * member in the lowest free slot (never the host while anyone else is in); the turn order and `seatOrder` stay as
+   * journaled, so `match_seats` (the seat's token hash) is what tells a restore that the seat is human now. Null
+   * when the match has not started, the seat is not a bot's or the user already holds a seat.
+   */
+  takeBotSeat(
+    seat: SeatId,
+    user: {
+      readonly id: string;
+      readonly finishedMatches: number | null;
+      readonly botLevel?: BotLevel | null;
+    } | null,
+  ): { slot: number; seatToken: string } | null {
+    const table = this.table;
+    if (table?.participants[seat]?.kind !== 'bot') return null;
+    if (user !== null && this.slotOfUser(user.id) !== null) return null;
+    let slot = 0;
+    while (this.members.some((m) => m.slot === slot)) slot++;
+    const seatToken = randomBytes(32).toString('base64url');
+    this.members.push({
+      slot,
+      tokenHash: hashToken(seatToken),
+      userId: user?.id ?? null,
+      connected: true,
+      finishedMatches: user?.finishedMatches ?? null,
+      botLevel: user?.botLevel ?? null,
+    });
+    const participants = table.participants.map((p, i): Participant =>
+      i === seat ? { kind: 'human', slot } : p,
+    );
+    this.table = { participants, seatOrder: table.seatOrder };
+    return { slot, seatToken };
   }
 
   /** Engine seat of a member after the start. */

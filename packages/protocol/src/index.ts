@@ -13,6 +13,8 @@ export {
   ACTION_MESSAGE,
   ActionEnvelope,
   ClientIntent,
+  INVITE_ID_LENGTH,
+  InviteId,
   JoinOptions,
   REMATCH_MESSAGE,
   RematchCommand,

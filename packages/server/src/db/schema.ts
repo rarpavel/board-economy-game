@@ -52,6 +52,8 @@ export const matches = pgTable(
     createdAt: at('created_at').notNull().defaultNow(),
     startedAt: at('started_at'),
     finishedAt: at('finished_at'),
+    /** #99 «Покликати друга» (D19, M4): a friend took a bot seat; no counted win, no league (meta/xp.ts). */
+    callFriend: boolean('call_friend').notNull().default(false),
   },
   (t) => [
     uniqueIndex('matches_waiting_code')
@@ -81,6 +83,8 @@ export const matchSeats = pgTable(
     botLevel: text('bot_level'),
     turnsTotal: integer('turns_total').notNull().default(0),
     turnsSubstituted: integer('turns_substituted').notNull().default(0),
+    /** #99: a «Покликати друга» friend's seat: the last journal seq before the friend took it from the bot. */
+    joinedSeq: integer('joined_seq'),
   },
   (t) => [primaryKey({ columns: [t.matchId, t.seat] })],
 );

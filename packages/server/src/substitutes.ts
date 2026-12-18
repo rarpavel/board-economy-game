@@ -58,7 +58,7 @@ interface TurnSeen {
 
 export class SeatPresence {
   private readonly seats = new Map<SeatId, Seat>();
-  private readonly multiHuman: boolean;
+  private multiHuman: boolean;
   private graceUntil: number;
   private last: number;
   private turn: TurnSeen | null = null;
@@ -88,6 +88,26 @@ export class SeatPresence {
       });
       this.active.add(h);
     }
+  }
+
+  /**
+   * #99 «Покликати друга»: a friend took the bot of `seat`, connected, with a fresh budget. A solo match becomes a
+   * room with people (budgets, the 30 s drop substitute and the 2 min all-gone end apply from now).
+   */
+  addHuman(seat: SeatId, now: number): void {
+    if (this.seats.has(seat)) return;
+    this.advance(now);
+    this.seats.set(seat, {
+      connected: true,
+      downSince: null,
+      budgetMs: 0,
+      substituted: null,
+      idleTurns: 0,
+      turnsTotal: 0,
+      turnsSubstituted: 0,
+    });
+    this.active.add(seat);
+    this.multiHuman = this.seats.size >= 2;
   }
 
   /** Who decides for `seat` now. A seat that is not a human seat is a lobby bot. */

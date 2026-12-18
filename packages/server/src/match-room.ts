@@ -94,7 +94,7 @@ import {
   type RateLimitStore,
 } from './rate-limit.ts';
 import { tooManyRequests } from './http-guard.ts';
-import { RoomTimers } from './timers.ts';
+import { FRIEND_DOUBLE_TURNS, RoomTimers } from './timers.ts';
 import { RoomCodes } from './room-code.ts';
 import { metrics } from './metrics.ts';
 import { reportError } from './observability/sentry.ts';
@@ -141,6 +141,18 @@ export const SHUTDOWN_FLUSH_MS = 20_000;
 
 const BOT_LEVELS: readonly BotLevel[] = ['easy', 'intermediate', 'medium'];
 
+/** D19: «Покликати друга» works until the end of this round. */
+export const CALL_FRIEND_LAST_ROUND = 3;
+
+/** #99: `call_friend` invites as the room needs them (invites/invites.ts on Postgres; fakes in tests). */
+export interface CallFriendInvites {
+  /**
+   * Uses up a live `call_friend` invite of this match at once (single use, also under a race); returns its bot seat,
+   * or null when the invite is unknown, of another match, expired or used.
+   */
+  claim(inviteId: string, matchId: string, now: Date): Promise<number | null>;
+}
+
 interface Metadata {
   /** Matchmaking filter for `join('match', { code })`; null once the match started. */
   code: string | null;
@@ -154,6 +166,8 @@ type JoinRequest =
       readonly matchId: string;
       readonly seatToken: string | null;
       readonly hints: boolean | null;
+      /** #99 «Покликати друга»: a `call_friend` invite id; null on a plain rejoin. */
+      readonly invite: string | null;
     }
   | { readonly kind: 'spectate'; readonly matchId: string };
 
@@ -227,6 +241,7 @@ function parseJoin(options: unknown): JoinRequest {
       matchId: rejoin.data.matchId,
       seatToken: rejoin.data.seatToken ?? null,
       hints: rejoin.data.hints ?? null,
+      invite: rejoin.data.invite ?? null,
     };
   }
   throw new ServerError(400, 'invalid join options');
@@ -304,6 +319,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static blocks: {
     blockedAmong(userId: string, others: readonly string[]): Promise<string[]>;
   } | null = null;
+  /** #99 «Покликати друга»; null = off (no DB): an invite join is refused. */
+  static invites: CallFriendInvites | null = null;
 
   /**
    * Runs at matchmaking, before a seat is reserved (spec #69 §5): the session token arrives as the Colyseus auth
@@ -420,6 +437,35 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     for (const c of this.clients)
       if (this.slotBySession.get(c.sessionId) === host)
         send(c, { type: 'notice', seq, notice: { kind: 'cannotJoin' } });
+  }
+
+  /**
+   * #99 «Покликати друга» (D19): may a friend take the bot of engine `seat` now? A running match (not «Перша гра»)
+   * before the end of round 3, the seat a lobby bot's (never a substitute of a human, #67) and still in the game.
+   */
+  canCallFriend(seat: number): boolean {
+    const match = this.match;
+    const table = this.lobby?.startedTable ?? null;
+    if (match === null || table === null || this.preset || this.shuttingDown) return false;
+    const st = match.state;
+    if (st.status !== 'playing' && st.status !== 'rolePick') return false;
+    if (st.round > CALL_FRIEND_LAST_ROUND) return false;
+    if (table.participants[seat]?.kind !== 'bot') return false;
+    return st.seats.find((x) => x.seat === seat)?.status === 'active';
+  }
+
+  /**
+   * #99 decision 2: what the preview of a `call_friend` link may show while it can still be used: seats taken by
+   * people and all seats. Null once no bot seat can be taken (after round 3, finished).
+   */
+  get callFriendTable(): { readonly taken: number; readonly seats: number } | null {
+    const table = this.lobby?.startedTable ?? null;
+    if (table === null || !table.participants.some((_, seat) => this.canCallFriend(seat)))
+      return null;
+    return {
+      taken: table.participants.filter((p) => p.kind === 'human').length,
+      seats: table.participants.length,
+    };
   }
 
   /** #74: `rooms_active{phase}`: waiting room, match in play (or paused), or finished and waiting for its results. */
@@ -618,6 +664,16 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   override onJoin(client: Client, options: unknown): void | Promise<void> {
     const req = parseJoin(options);
+    if (req.kind === 'rejoin' && req.invite !== null) {
+      const user = seatUserOf(client);
+      // A user who already holds a seat here (or an old seat token) rejoins it; the invite stays unused.
+      const own = user === null ? null : this.lobby.slotOfUser(user.userId);
+      if (
+        own === null &&
+        (req.seatToken === null || this.lobby.slotOfToken(req.seatToken) === null)
+      )
+        return this.joinByInvite(client, req, req.invite, user);
+    }
     const blocks = MatchRoom.blocks;
     const user = req.kind === 'code' ? seatUserOf(client) : null;
     if (blocks !== null && user !== null && req.kind === 'code') {
@@ -722,6 +778,123 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         send(client, { type: 'rejected', clientActionId: null, code: 'INTERNAL_ERROR' });
       }
     }
+  }
+
+  /**
+   * #99 «Покликати друга» (decisions 4–5): a signed-in user without a seat here opens a `call_friend` invite. The room
+   * checks the match, a block with any person in it (#110, the same answer as a gone room), then uses the invite up
+   * and gives its bot seat to the user. Refusals: 403 `invite unavailable` (unknown, used, expired, round 3 over).
+   */
+  private async joinByInvite(
+    client: Client,
+    req: Extract<JoinRequest, { kind: 'rejoin' }>,
+    inviteId: string,
+    user: SeatUser | null,
+  ): Promise<void> {
+    const invites = MatchRoom.invites;
+    if (req.matchId !== this.roomId) throw new ServerError(400, 'wrong match');
+    if (invites === null || (MatchRoom.auth !== null && user === null))
+      throw new ServerError(403, 'invite unavailable');
+    const open = (): boolean =>
+      this.lobby.startedTable?.participants.some((_, seat) => this.canCallFriend(seat)) === true;
+    if (!open()) throw new ServerError(403, 'invite unavailable');
+    const blocks = MatchRoom.blocks;
+    if (blocks !== null && user !== null) {
+      const others = this.lobby
+        .list()
+        .flatMap((m) => (m.userId === null || m.userId === user.userId ? [] : [m.userId]));
+      let blocked: string[];
+      try {
+        blocked = others.length === 0 ? [] : await blocks.blockedAmong(user.userId, others);
+      } catch (e) {
+        console.error('block check failed', e);
+        throw new ServerError(503, 'storage unavailable');
+      }
+      if (blocked.length > 0) throw new ServerError(403, 'room unavailable');
+    }
+    let seat: number | null;
+    try {
+      seat = await invites.claim(inviteId, this.roomId, new Date(MatchRoom.now()));
+    } catch (e) {
+      console.error('invite claim failed', (e as Error).message);
+      throw new ServerError(503, 'storage unavailable');
+    }
+    // Checked again after the awaits: another friend, the round or the user's own seat may have moved meanwhile.
+    if (seat === null || (user !== null && this.lobby.slotOfUser(user.userId) !== null))
+      throw new ServerError(403, 'invite unavailable');
+    if (!this.canCallFriend(seat)) throw new ServerError(403, 'invite unavailable');
+    this.takeFriendSeat(client, seat as SeatId, user, req.hints ?? true);
+  }
+
+  /** The friend plays `seat` from now: the bot goes quiet, the seat is a person's (#67 rules), the step ×2 (D65). */
+  private takeFriendSeat(
+    client: Client,
+    seat: SeatId,
+    user: SeatUser | null,
+    hints: boolean,
+  ): void {
+    const match = this.match;
+    const timers = this.timers;
+    if (match === null || timers === null) throw new ServerError(403, 'invite unavailable');
+    const now = MatchRoom.now();
+    const taken = this.lobby.takeBotSeat(
+      seat,
+      user === null
+        ? null
+        : {
+            id: user.userId,
+            finishedMatches: user.finishedMatches,
+            botLevel: user.botLevel ?? null,
+          },
+    );
+    if (taken === null) throw new ServerError(403, 'invite unavailable');
+    // Charged up to now under the old seats, then the seat changes hands.
+    timers.sync(match.state, now);
+    this.bots?.release(seat);
+    this.seatPresence?.addHuman(seat, now);
+    const humans = this.humanSeats();
+    timers.setPeople(humans);
+    timers.doubleSteps(seat);
+    if (this.hintBots !== null) {
+      const seats = new Set(this.hintBots.seats);
+      seats.delete(seat);
+      this.hintBots = { ...this.hintBots, seats };
+    }
+    // #68: a match with two people is no solo match: a running solo pause ends here.
+    const solo = this.solo;
+    this.solo = null;
+    if (solo?.paused === true) {
+      timers.stand(false, now);
+      this.saveSolo(false);
+      if (this.writer?.paused !== true) this.notifyAll({ kind: 'resumed' });
+    }
+    const member = this.lobby.member(taken.slot);
+    this.writer?.seatTaken({
+      seat,
+      userId: member?.userId ?? null,
+      tokenHash: member?.tokenHash ?? '',
+      joinedSeq: match.state.seq,
+    });
+    this.hintPrefs.set(taken.slot, hints);
+    this.bind(client, taken.slot);
+    metrics.reconnects.inc('rejoin');
+    send(client, {
+      type: 'joined',
+      matchId: this.roomId,
+      slot: taken.slot,
+      seatToken: taken.seatToken,
+    });
+    this.sync(client);
+    send(client, {
+      type: 'notice',
+      seq: match.state.seq,
+      notice: { kind: 'calledIn', turns: FRIEND_DOUBLE_TURNS },
+    });
+    // Everyone sees the seat played by a person now; due steps run with the new seats.
+    timers.sync(match.state, now);
+    this.bots?.sync(match.state, now, timers.animationEndsAt);
+    this.presenceChanged();
+    this.scheduleWake();
   }
 
   override async onDrop(client: Client): Promise<void> {
