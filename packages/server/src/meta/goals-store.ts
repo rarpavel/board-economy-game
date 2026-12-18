@@ -114,6 +114,8 @@ export async function applyGoals(
       eq(userWeeklyGoals.userId, userId),
       eq(userWeeklyGoals.weekKey, week),
       eq(userWeeklyGoals.slot, row.slot),
+      // A replacement committed since the read must not receive the old goal's gain.
+      eq(userWeeklyGoals.goalId, row.goalId),
       sql`${userWeeklyGoals.doneAt} is null`,
     );
     let updated: { doneAt: Date | null }[];
