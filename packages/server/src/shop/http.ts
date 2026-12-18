@@ -6,6 +6,7 @@
  * - `POST /api/items/{id}/trial` → `{ token, left }`, «Спробувати з ботами» (D76, D208)
  * - `POST /api/showcase/offer` → `{ show }`, the results offer at most once a week, never for 13–17 (D76, D191)
  * - `POST /api/purchases` `{ itemId, platform }` → flag off 404; guest 403 `needs_account`; no provider 503
+ * - `GET /api/profile/achievements` → all 30 with progress and unlock date (#113 decision 7)
  * - `GET|PUT /api/profile/appearance` `{ slot, itemId | null }` → «Профіль → Вигляд» (#112, D182)
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -16,6 +17,7 @@ import { isDeleting } from '../accounts/deleting.ts';
 import { isMinor } from '../accounts/minor.ts';
 import { readBody, send } from '../profile.ts';
 import { APPEARANCE_SLOTS } from '@rollisle/skins';
+import { achievementsOf } from '../meta/achievements-store.ts';
 import { appearanceOf, equip } from './appearance.ts';
 import type { BillingProvider } from './billing.ts';
 import { healLevelRewards } from './rewards.ts';
@@ -34,6 +36,7 @@ export const ITEMS_PATH = /^\/api\/items(?:\/[^/]+\/(?:want|trial))?$/;
 export const SHOWCASE_OFFER_PATH = '/api/showcase/offer';
 export const PURCHASES_PATH = '/api/purchases';
 export const APPEARANCE_PATH = '/api/profile/appearance';
+export const ACHIEVEMENTS_PATH = '/api/profile/achievements';
 
 const ItemId = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/);
 const AppearanceBody = z.strictObject({
@@ -128,6 +131,9 @@ export async function handleShop(
       if ('token' in trial) return send(res, 200, trial);
       if (trial.refused === 'unknown') return send(res, 404);
       return send(res, trial.refused === 'limit' ? 429 : 409, { error: trial.refused });
+    }
+    if (path === ACHIEVEMENTS_PATH && method === 'GET') {
+      return send(res, 200, { achievements: await achievementsOf(db, me) });
     }
     if (path === APPEARANCE_PATH && method === 'GET') {
       return send(res, 200, { appearance: await appearanceOf(db, catalogue, me) });

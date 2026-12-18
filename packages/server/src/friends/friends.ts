@@ -8,6 +8,7 @@ import { randomInt } from 'node:crypto';
 import { and, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@rollisle/protocol';
 import type { Db } from '../db/client.ts';
+import { onFriendsChanged } from '../meta/achievements-store.ts';
 import {
   blocks,
   friendRequests,
@@ -248,6 +249,9 @@ export async function sendRequest(
           .insert(friendships)
           .values({ ...pair(fromId, toId), since: now })
           .onConflictDoNothing();
+        // #113 S05 «Коло друзів»: counted on the friendship, not after a match.
+        await onFriendsChanged(tx, fromId, now);
+        await onFriendsChanged(tx, toId, now);
         return { ok: 'accepted' as const };
       }
 
@@ -319,6 +323,8 @@ export async function decide(
         .insert(friendships)
         .values({ ...pair(userId, r.fromUser), since: now })
         .onConflictDoNothing();
+      await onFriendsChanged(tx, userId, now);
+      await onFriendsChanged(tx, r.fromUser, now);
     }
     return true;
   });

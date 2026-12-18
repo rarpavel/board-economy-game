@@ -17,11 +17,14 @@ import {
   reports,
   skinTrials,
   skinWants,
+  userAchievementSets,
+  userAchievements,
   userLedger,
   userProgress,
   users,
 } from '../db/schema.ts';
 import { levelOf } from '../meta/levels.ts';
+import { reconcileAchievements } from '../meta/achievements-store.ts';
 import { grantLevelRewards } from '../shop/rewards.ts';
 import { deleteUsersIn, type Tx } from './delete.ts';
 
@@ -153,6 +156,35 @@ export const MERGE_STEPS: readonly MergeStep[] = [
       // Reports by and about the guest stay with the person (moderation can still reach the account).
       await tx.update(reports).set({ reporter: to.id }).where(eq(reports.reporter, from));
       await tx.update(reports).set({ targetUser: to.id }).where(eq(reports.targetUser, from));
+    },
+  },
+  {
+    // #113 decision 6 (D176): counters take the max, unlocks the earliest date, sets the union, S08 per-friend counts
+    // the max per friend (after the friends step moved the guest's friendships). Then counters that reached their
+    // target unlock (rewards granted).
+    name: 'achievements',
+    run: async (tx, from, to) => {
+      await tx.execute(sql`
+        insert into ${userAchievements} (user_id, ach_id, count, unlocked_at)
+        select ${to.id}, ach_id, count, unlocked_at from ${userAchievements} where user_id = ${from}
+        on conflict (user_id, ach_id) do update set
+          count = greatest(${userAchievements}.count, excluded.count),
+          unlocked_at = least(${userAchievements}.unlocked_at, excluded.unlocked_at)`);
+      await tx.execute(sql`
+        insert into ${userAchievementSets} (user_id, ach_id, key, value)
+        select ${to.id}, ach_id, key, value from ${userAchievementSets}
+        where user_id = ${from} and key <> ${to.id}
+        on conflict (user_id, ach_id, key) do update set
+          value = greatest(${userAchievementSets}.value, excluded.value)`);
+      // Other players' S08 counts with the guest now belong to the account.
+      await tx.execute(sql`
+        insert into ${userAchievementSets} (user_id, ach_id, key, value)
+        select user_id, ach_id, ${to.id}, value from ${userAchievementSets}
+        where key = ${from} and user_id <> ${to.id}
+        on conflict (user_id, ach_id, key) do update set
+          value = greatest(${userAchievementSets}.value, excluded.value)`);
+      await tx.execute(sql`delete from ${userAchievementSets} where key = ${from}`);
+      await reconcileAchievements(tx, to.id, new Date());
     },
   },
   {

@@ -433,3 +433,31 @@ export const userAppearance = pgTable('user_appearance', {
   pawnSetId: text('pawn_set_id'),
   updatedAt: at('updated_at').notNull().defaultNow(),
 });
+
+/** #113 decision 5: progress of each achievement; `unlocked_at` once `count` reached the target. */
+export const userAchievements = pgTable(
+  'user_achievements',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    achId: text('ach_id').notNull(),
+    count: integer('count').notNull().default(0),
+    unlockedAt: at('unlocked_at'),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.achId] })],
+);
+
+/** #113 decision 5: set-type progress (G14 roles, C07 groups) and per-friend counts (S08), one row per key. */
+export const userAchievementSets = pgTable(
+  'user_achievement_sets',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    achId: text('ach_id').notNull(),
+    key: text('key').notNull(),
+    value: integer('value').notNull().default(1),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.achId, t.key] })],
+);

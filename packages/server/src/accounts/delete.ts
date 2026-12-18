@@ -17,6 +17,8 @@ import {
   skinTrialTokens,
   skinTrials,
   skinWants,
+  userAchievementSets,
+  userAchievements,
   userAppearance,
   userProgress,
   users,
@@ -83,6 +85,10 @@ export const DELETE_STEPS: readonly DeleteStep[] = [
       await tx.delete(skinTrials).where(inArray(skinTrials.userId, list));
       await tx.delete(skinTrialTokens).where(inArray(skinTrialTokens.userId, list));
       await tx.delete(userAppearance).where(inArray(userAppearance.userId, list));
+      // #113: achievements, and other players' S08 counts that name the person.
+      await tx.delete(userAchievements).where(inArray(userAchievements.userId, list));
+      await tx.delete(userAchievementSets).where(inArray(userAchievementSets.userId, list));
+      await tx.delete(userAchievementSets).where(inArray(userAchievementSets.key, list));
     },
   },
 ];
