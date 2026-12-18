@@ -59,6 +59,7 @@ const MESSAGE_TYPES: Record<ServerMessage['type'], true> = {
   paying: true,
   roomSkin: true,
   league: true,
+  roleGain: true,
   accepted: true,
   rejected: true,
 };

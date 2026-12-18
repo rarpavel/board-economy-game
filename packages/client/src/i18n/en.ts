@@ -428,6 +428,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.account.guestBanner': "You're a guest · Link a login",
   'ui.account.signInTitle': 'Sign in to your account',
   'ui.results.league': 'League: +{points}',
+  'ui.results.role': 'Role: +{amount}',
   'ui.account.signOut': 'Sign out',
   'ui.account.delete': 'Delete account',
   'ui.account.deleteLose': 'Your progress, friends, match history and purchased items will be gone',

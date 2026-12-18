@@ -49,6 +49,8 @@ export interface ResultsProps {
   readonly aside?: ReactNode;
   /** Issue 115 decision 7: this seat's league points («Ліга: +N»); null or absent = no line. */
   readonly league?: number | null;
+  /** D9: the money the viewer's role gave it («Роль: +N»); null or absent = no line. */
+  readonly roleGain?: number | null;
 }
 
 /** Whole seconds left of the rematch window, counted from when the count arrived. */
@@ -86,6 +88,7 @@ export function Results({
   onRematchTogether,
   aside,
   league = null,
+  roleGain = null,
 }: ResultsProps) {
   const { t, locale } = useI18n();
   const amount = (n: number): string => formatAmount(locale, n);
@@ -159,6 +162,11 @@ export function Results({
           })}
         </tbody>
       </table>
+      {roleGain !== null && (
+        <p role="status" className="results-league" data-testid="results-role">
+          {t('ui.results.role', { amount: amount(roleGain) })}
+        </p>
+      )}
       {league !== null && (
         <p role="status" className="results-league" data-testid="results-league">
           {t('ui.results.league', { points: String(league) })}

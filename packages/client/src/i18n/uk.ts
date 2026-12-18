@@ -287,6 +287,7 @@ export const uk = {
   'ui.account.guestBanner': "Ти гість · Прив'язати вхід",
   'ui.account.signInTitle': 'Вхід в акаунт',
   'ui.results.league': 'Ліга: +{points}',
+  'ui.results.role': 'Роль: +{amount}',
   'ui.account.signOut': 'Вийти',
   'ui.account.delete': 'Видалити акаунт',
   'ui.account.deleteLose': 'Зникнуть прогрес, друзі, історія партій і куплені предмети',

@@ -102,6 +102,7 @@ import {
 import { tooManyRequests } from './http-guard.ts';
 import { FRIEND_DOUBLE_TURNS, RoomTimers } from './timers.ts';
 import { TradeGate } from './trade-gate.ts';
+import { roleGains } from './role-gains.ts';
 import { RoomCodes } from './room-code.ts';
 import { metrics } from './metrics.ts';
 import { reportError } from './observability/sentry.ts';
@@ -698,6 +699,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private rematchWake: Delayed | null = null;
   /** #115 decision 7: league points per seat once the meta job wrote them (seats without points are absent). */
   private league: ReadonlyMap<SeatId, number> | null = null;
+  /** D9: «Роль: +N» of the results, by seat; null until the match ends. */
+  private roleGain: readonly number[] | null = null;
   private leagueWake: Delayed | null = null;
   /** Set by onDispose: a league read still in flight then asks no more. */
   private disposed = false;
@@ -2528,6 +2531,17 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     );
     this.rematchStep();
     this.pollLeague(0);
+    if (this.match !== null) {
+      this.roleGain = roleGains(this.match.journal);
+      for (const c of this.clients) this.sendRoleGain(c);
+    }
+  }
+
+  private sendRoleGain(client: Client): void {
+    const viewer = this.viewerOf(client);
+    if (this.roleGain === null || viewer?.kind !== 'seat') return;
+    const amount = this.roleGain[viewer.seat] ?? 0;
+    if (amount > 0) send(client, { type: 'roleGain', amount });
   }
 
   /** #115 decision 7: waits for the meta job's results, then tells each seat its league points («Ліга: +N»). */
@@ -2991,6 +3005,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       send(client, { type: 'playOnOffer', seq: this.match.state.seq });
     }
     this.sendLeague(client);
+    this.sendRoleGain(client);
   }
 
   private sendWelcome(client: Client): void {
