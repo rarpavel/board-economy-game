@@ -147,13 +147,21 @@ export async function handleFriends(
       const accept = decision[2] === 'accept';
       const ok = await decide(db, me, requestId, accept, now);
       if (ok && accept && deps.analytics !== undefined) {
-        const [r] = await db
-          .select({ source: friendRequests.source })
-          .from(friendRequests)
-          .where(eq(friendRequests.id, requestId));
-        const source = FriendSource.safeParse(r?.source);
-        if (source.success)
-          void deps.analytics.track(me, 'friend_added', { source: source.data }, now);
+        // Detached: the friendship is already committed, so the event lookup must not touch the answer.
+        const analytics = deps.analytics;
+        void (async () => {
+          try {
+            const [r] = await db
+              .select({ source: friendRequests.source })
+              .from(friendRequests)
+              .where(eq(friendRequests.id, requestId));
+            const source = FriendSource.safeParse(r?.source);
+            if (source.success)
+              await analytics.track(me, 'friend_added', { source: source.data }, now);
+          } catch (e) {
+            console.error('friend_added event failed', (e as Error).message);
+          }
+        })();
       }
       return send(res, ok ? 200 : 404);
     }
@@ -176,8 +184,9 @@ export async function handleFriends(
         .from(users)
         .where(eq(users.id, body.userId));
       if (target === undefined) return send(res, 404);
-      await block(db, me, body.userId, now);
-      void deps.analytics?.track(me, 'block', { target: 'nick' }, now);
+      // The API has no source yet, so every block counts as `nick` (request/invite blocks come with their UI).
+      if (await block(db, me, body.userId, now))
+        void deps.analytics?.track(me, 'block', { target: 'nick' }, now);
       return send(res, 200);
     }
     if (path === REPORTS_PATH && method === 'POST') {

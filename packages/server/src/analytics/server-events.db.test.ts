@@ -2,7 +2,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EventName } from '@rollisle/protocol';
 import type { GameAuth } from '../auth/auth.ts';
 import { connect, databaseUrl, type DbHandle } from '../db/client.ts';
@@ -97,6 +97,7 @@ describe('server events (#100 part 2a)', () => {
     ).json()) as { incoming: { id: string }[] };
     const id = list.incoming[0]?.id ?? '';
     expect((await post(b, `/api/friends/requests/${id}/accept`, {})).status).toBe(200);
+    await vi.waitFor(() => expect(tracked).toHaveLength(2)); // the accept event is detached
     expect(tracked).toEqual([
       { userId: a, name: 'friend_request', props: { source: 'link' } },
       { userId: b, name: 'friend_added', props: { source: 'link' } },
@@ -129,6 +130,7 @@ describe('server events (#100 part 2a)', () => {
     const b = await user();
     expect((await post(a, '/api/reports', { userId: b, kind: 'invite' })).status).toBe(200);
     expect((await post(a, '/api/blocks', { userId: b })).status).toBe(200);
+    expect((await post(a, '/api/blocks', { userId: b })).status).toBe(200); // repeated: no event
     expect((await post(a, '/api/blocks', { userId: randomUUID() })).status).toBe(404);
     expect(tracked).toEqual([
       { userId: a, name: 'report', props: { target: 'invite' } },
