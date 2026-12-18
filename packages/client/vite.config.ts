@@ -108,7 +108,12 @@ export default defineConfig({
   plugins: [skinsDev(), serviceWorker()],
   // Replaced by skinsDev() on the dev server; null elsewhere (no skin pack).
   define: { __SKIN_DEV_KEY__: 'null' },
-  build: { target: [...BUILD_TARGET] },
+  // #74: the deploy builds hidden source maps (no sourceMappingURL) only to upload them to Sentry; it deletes them
+  // before publishing, so the site never serves them.
+  build: {
+    target: [...BUILD_TARGET],
+    sourcemap: process.env['VITE_SOURCEMAPS'] === 'hidden' ? 'hidden' : false,
+  },
   // #72: deploys build the client twice, for `/` and for its own copy at `/b/<build>/` (VITE_BASE).
   base: process.env['VITE_BASE'] ?? '/',
   server: { port: 5173, strictPort: true },
