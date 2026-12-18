@@ -99,13 +99,6 @@ export const DELETE_STEPS: readonly DeleteStep[] = [
       await tx.delete(invites).where(inArray(invites.createdBy, [...ids]));
     },
   },
-  {
-    // #99: the person's invites go (a room link stops previewing; nothing about invitees is stored).
-    name: 'invites',
-    run: async (tx, ids) => {
-      await tx.delete(invites).where(inArray(invites.createdBy, [...ids]));
-    },
-  },
 ];
 
 /** Runs every step and deletes the users inside `tx`; returns how many users went. */
