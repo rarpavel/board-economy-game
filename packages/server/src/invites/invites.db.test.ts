@@ -131,7 +131,7 @@ describe('invites (#99 part 1)', () => {
     now = T0;
     const host = await user({ nick: 'Оля' });
     const roomId = randomUUID();
-    rooms.set(roomId, new FakeRoom(host, 'AB2CD3'));
+    rooms.set(roomId, new FakeRoom(host, 'AB3CD4'));
     const id = await createInvite(h.db, {
       kind: 'link',
       roomId,
@@ -141,25 +141,49 @@ describe('invites (#99 part 1)', () => {
     const get = (path: string) => fetch(`${base}${path}`, { headers: fromIp });
     const p = await get(`/api/invites/${id}/preview`);
     expect(await p.json()).toEqual({ nick: 'Оля', skin: 'skin.ua', taken: 1, seats: 4 });
-    expect(await (await get('/api/rooms/AB2CD3/preview')).json()).toEqual({
+    expect(await (await get('/api/rooms/AB3CD4/preview')).json()).toEqual({
       nick: 'Оля',
       skin: 'skin.ua',
       taken: 1,
       seats: 4,
     });
-    expect((await get('/api/rooms/ZZZZZZ/preview')).status).toBe(404);
     expect((await get('/api/invites/nope/preview')).status).toBe(404);
 
     const minor = await user({ nick: 'Тарас', minorUntil: new Date('2030-01-01') });
     const minorRoom = randomUUID();
-    rooms.set(minorRoom, new FakeRoom(minor, 'MN4PQ5'));
+    rooms.set(minorRoom, new FakeRoom(minor, 'MN4PQ6'));
     expect(
-      ((await (await get('/api/rooms/MN4PQ5/preview')).json()) as { nick: unknown }).nick,
+      ((await (await get('/api/rooms/MN4PQ6/preview')).json()) as { nick: unknown }).nick,
     ).toBe(null);
+
+    const minorInvite = await createInvite(h.db, {
+      kind: 'link',
+      roomId: minorRoom,
+      createdBy: minor,
+      expiresAt: new Date(T0.getTime() + 60_000),
+    });
+    expect(
+      ((await (await get(`/api/invites/${minorInvite}/preview`)).json()) as { nick: unknown }).nick,
+    ).toBe(null);
+
+    // The room started: its invite no longer previews.
+    const started = rooms.get(roomId);
+    if (started === undefined) throw new Error('no room');
+    started.waitingRoom = null;
+    expect((await get(`/api/invites/${id}/preview`)).status).toBe(404);
 
     now = new Date(T0.getTime() + 61_000);
     expect((await get(`/api/invites/${id}/preview`)).status).toBe(404);
     expect(await liveInvite(h.db, id, now)).toBeNull();
+  });
+
+  it('unknown room codes count as code misses: the 11th miss in 10 minutes is 429', async () => {
+    now = T0;
+    limits = new MemoryRateLimitStore();
+    const headers = { 'x-rollisle-client-ip': '198.51.100.7' };
+    for (let i = 0; i < 10; i++)
+      expect((await fetch(`${base}/api/rooms/ZZZZZ${i}/preview`, { headers })).status).toBe(404);
+    expect((await fetch(`${base}/api/rooms/ZZZZZZ/preview`, { headers })).status).toBe(429);
   });
 
   it('the age-gate refusal tells the host only, answers 204 whatever happened, and is rate limited', async () => {
@@ -167,7 +191,7 @@ describe('invites (#99 part 1)', () => {
     limits = new MemoryRateLimitStore();
     const host = await user();
     const roomId = randomUUID();
-    const room = new FakeRoom(host, 'RS6TU7');
+    const room = new FakeRoom(host, 'RT6UW7');
     rooms.set(roomId, room);
     const id = await createInvite(h.db, {
       kind: 'link',
@@ -181,6 +205,11 @@ describe('invites (#99 part 1)', () => {
     expect(room.notices).toBe(1);
     expect((await blocked('AAAAAAAAAA')).status).toBe(204);
     expect(room.notices).toBe(1);
+    // At most 3 per invite in 10 minutes reach the host.
+    await blocked(id);
+    await blocked(id);
+    await blocked(id);
+    expect(room.notices).toBe(3);
     for (let i = 2; i < BLOCKED_LIMIT.max; i++) await blocked(id);
     expect((await blocked(id)).status).toBe(429);
   });
@@ -200,6 +229,23 @@ describe('invites (#99 part 1)', () => {
       createdBy: a,
       expiresAt: new Date(T0.getTime() + 60_000),
     });
+    const used = await createInvite(h.db, {
+      kind: 'code',
+      roomId: 'r',
+      createdBy: a,
+      expiresAt: new Date(T0.getTime() + 60_000),
+    });
+    await h.db
+      .update(invites)
+      .set({ usedAt: new Date(T0.getTime() - 2 * 86_400_000) })
+      .where(eq(invites.id, used));
+    // Expired less than a day ago: kept.
+    const recent = await createInvite(h.db, {
+      kind: 'code',
+      roomId: 'r',
+      createdBy: a,
+      expiresAt: new Date(T0.getTime() - 86_400_000 + 60_000),
+    });
     const rule = RULES.find((r) => r.name === 'oldInvites');
     if (rule === undefined) throw new Error('no rule');
     expect(await rule.count(h.db, T0)).toBeGreaterThanOrEqual(1);
@@ -208,8 +254,9 @@ describe('invites (#99 part 1)', () => {
       .select({ id: invites.id })
       .from(invites)
       .where(eq(invites.createdBy, a));
-    expect(left.map((r) => r.id)).toEqual([fresh]);
+    expect(left.map((r) => r.id).sort()).toEqual([fresh, recent].sort());
     expect(left.map((r) => r.id)).not.toContain(old);
+    expect(left.map((r) => r.id)).not.toContain(used);
 
     const guest = await user({ anonymous: true });
     const account = await user();

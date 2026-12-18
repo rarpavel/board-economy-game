@@ -18,7 +18,8 @@ import { isDeleting } from '../accounts/deleting.ts';
 import { isMinor } from '../accounts/minor.ts';
 import { metrics } from '../metrics.ts';
 import { readBody, send } from '../profile.ts';
-import { CLIENT_IP_HEADER, isLoopback, type RateLimitStore } from '../rate-limit.ts';
+import { RoomCode } from '@rollisle/protocol';
+import { CLIENT_IP_HEADER, isLoopback, LIMITS, type RateLimitStore } from '../rate-limit.ts';
 import { createInvite, INVITE_ID, liveInvite } from './invites.ts';
 
 export const INVITES_PATH = /^\/api\/invites(?:\/.*)?$/;
@@ -27,6 +28,8 @@ export const ROOM_PREVIEW_PATH = /^\/api\/rooms\/[^/]+\/preview$/;
 /** Per IP per minute: previews (crawlers fetch each link once) and age-gate refusals. */
 export const PREVIEW_LIMIT = { windowMs: 60_000, max: 60 } as const;
 export const BLOCKED_LIMIT = { windowMs: 60_000, max: 10 } as const;
+/** Per invite: how often its host can be told «Гравець не може приєднатися» (a shared link must not spam the host). */
+export const BLOCKED_PER_INVITE = { windowMs: 10 * 60_000, max: 3 } as const;
 /** Per user per minute: new invites. */
 export const CREATE_LIMIT = { windowMs: 60_000, max: 20 } as const;
 /** A room invite lives as long as a waiting room can (match-room WAITING_ROOM_TTL_MS). */
@@ -38,7 +41,6 @@ const CreateBody = z.strictObject({
   kind: z.enum(['link', 'code']),
   roomId: z.string().min(1).max(64),
 });
-const RoomCode = z.string().regex(/^[A-Z0-9]{6}$/);
 
 /** What the API needs from a live room of this process. */
 export interface InviteRoom {
@@ -127,10 +129,32 @@ export async function handleInvites(
     const roomPreview = /^\/api\/rooms\/([^/]+)\/preview$/.exec(path);
     if (roomPreview !== null && method === 'GET') {
       if (!(await byIp('invite-preview', PREVIEW_LIMIT))) return send(res, 429);
+      // A miss counts as a failed code join (#70 `codeMiss`), so this route is no faster a code-guessing oracle.
+      const loop = isLoopback(ip);
+      const missKey = `codeMiss:${ip}`;
+      const { windowMs, max } = LIMITS.codeMiss;
+      if (!loop && deps.limits !== null) {
+        const misses = await deps.limits
+          .peek(missKey, windowMs, max, now.getTime())
+          .catch((e: unknown) => {
+            console.error('code miss check failed', (e as Error).message);
+            return { allowed: true, retryAfterMs: 0 };
+          });
+        if (!misses.allowed) {
+          metrics.rateLimited.inc('codeMiss');
+          return send(res, 429);
+        }
+      }
       const code = RoomCode.safeParse(roomPreview[1]);
-      if (!code.success) return send(res, 404);
-      const p = await preview(deps.db, deps.rooms.byCode(code.data), now);
-      return p === null ? send(res, 404) : send(res, 200, p);
+      const p = code.success ? await preview(deps.db, deps.rooms.byCode(code.data), now) : null;
+      if (p === null) {
+        if (!loop && deps.limits !== null)
+          await deps.limits.hit(missKey, windowMs, max, now.getTime()).catch((e: unknown) => {
+            console.error('code miss count failed', (e as Error).message);
+          });
+        return send(res, 404);
+      }
+      return send(res, 200, p);
     }
     const one = /^\/api\/invites\/([^/]+)\/(preview|blocked)$/.exec(path);
     if (one !== null) {
@@ -146,7 +170,11 @@ export async function handleInvites(
         if (!(await byIp('invite-blocked', BLOCKED_LIMIT))) return send(res, 429);
         const invite = INVITE_ID.test(id) ? await liveInvite(deps.db, id, now) : null;
         // The same answer whatever happened: the invitee's device learns nothing about the room.
-        if (invite !== null) deps.rooms.byId(invite.roomId)?.notifyHostCannotJoin();
+        if (
+          invite !== null &&
+          (await allowed(deps.limits, `invite-blocked:${invite.id}`, BLOCKED_PER_INVITE, now))
+        )
+          deps.rooms.byId(invite.roomId)?.notifyHostCannotJoin();
         return send(res, 204);
       }
       return send(res, 404);
