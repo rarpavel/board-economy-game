@@ -104,6 +104,7 @@ describe('game_end from the meta worker (#100)', () => {
         clock_min: 45,
         rounds: facts.rounds,
         xp: r?.xp,
+        own_moves_share: (r?.xpBreakdown as { ownShareBp?: number } | undefined)?.ownShareBp,
         league_counted: false,
         is_first_match: e.userId === u0,
         is_newbie: e.userId === u0,
