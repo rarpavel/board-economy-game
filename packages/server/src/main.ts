@@ -36,7 +36,7 @@ import { installOpsRoutes } from './deploy/ops-http.ts';
 import { installRouting, type ClaimOutcome } from './deploy/routing.ts';
 import { matchMaker } from '@colyseus/core';
 import { createGameServer } from './server.ts';
-import { vapidFromEnv } from './push/transport.ts';
+import { vapidFromEnv, webPushTransport } from './push/transport.ts';
 import { createExporter, serveMetrics } from './observability/prometheus.ts';
 import { flushSentry, initSentry } from './observability/sentry.ts';
 import { ServerBuild } from '@rollisle/protocol';
@@ -132,6 +132,7 @@ const server = createGameServer({
   shopEnabled: shopEnabledFromEnv(process.env),
   analytics,
   pushPublicKey: db === null ? null : (vapid?.publicKey ?? null),
+  pushTransport: db === null || vapid === null ? null : webPushTransport(vapid),
 });
 let stopLeases: (() => void) | undefined;
 // Installed before the restore, so a signal during boot still hands over what was claimed.

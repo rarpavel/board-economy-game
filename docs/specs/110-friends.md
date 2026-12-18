@@ -76,3 +76,10 @@ pnpm --filter @rollisle/client test && pnpm --filter @rollisle/client e2e
 
 - The room sends `players` {seats: [{seat, userId, nick|null, tag|null}]} to members with a seat only (never to spectators): at the start, on each member's join or rejoin, and to the others when someone (re)joins. A seat whose person the room has not seen with a session (a restored match before the rejoin) is absent.
 - (прийнято за дорученням Pasha) A 13–17 player's nick is null for the other players, as in the #99 previews (D191 conservative defaults; #121 owns the minor rules); «Додати в друзі», «Заблокувати», «Поскаржитися» still work by `userId`.
+
+## Implementation notes (decision 7, server)
+- `POST /api/friends/{userId}/invite {roomId}`: the caller must sit in that waiting room (the client creates one first when there is none, with the host defaults) → `{id}`; 403 `notMember`; 409 `{refused: 'notFriends' | 'inMatch' | 'notWaiting'}` (a block reads as `notFriends`). The same pair and room again returns the open invite. 20 a minute per user.
+- `GET /api/inbox` → `{requests, invites: [{id, fromUserId, nick, tag, code, expiresAt}]}`; only invites whose room still waits on this server. `POST /api/inbox/invites/{id}/accept` → `{code}` (join by code; the block check of code joins applies), `…/dismiss` → 200; 404 when used, expired or gone.
+- Rematch offers in the inbox wait for a defined source (the #93 rematch happens on the results screen; «Реванш разом» uses its own link).
+- A friend who hides their status (`show_online` off, or 13–17) is never refused as `inMatch`: decision 6 wins over decision 7 there (прийнято за дорученням Pasha), so the refusal reveals nothing. Removing a friend uses up open invites between them. #99 routes answer 404 for `friend` invites (the inbox is the only way in).
+- A new invite sends the #120 `friendInvite` push (`/r/{code}`; no nick for a 13–17 inviter). A block uses up open invites both ways. Migration 0022 adds `invites.to_user` (FK cascade); merge repoints it to the account.

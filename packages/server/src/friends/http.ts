@@ -7,6 +7,10 @@
  * - `GET  /api/friends/recent` → `{ players }` (last 10 matches)
  * - `POST /api/blocks` `{ userId }`, `POST /api/reports` `{ userId, kind, matchId? }`
  * - `PUT  /api/profile/show-online` `{ show }`
+ * - #110 decision 7: `POST /api/friends/{userId}/invite` `{ roomId }` (the caller sits in that waiting room) →
+ *   `{ id }`; 403 `notMember`, 409 `{ refused: 'notFriends' | 'inMatch' | 'notWaiting' }`. `GET /api/inbox` →
+ *   `{ requests, invites: [{ id, fromUserId, nick, tag, code, expiresAt }] }` (poll every 30 s while visible).
+ *   `POST /api/inbox/invites/{id}/accept` → `{ code }` (join by that code), `…/dismiss` → 200; 404 when gone.
  * Each call counts as activity for the status. Code requests: 10 a minute per user (#70 store).
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -33,11 +37,18 @@ import {
   sendRequest,
   touch,
 } from './friends.ts';
+import { answerInvite, inviteFriend, invitesTo } from './room-invites.ts';
+import { INVITE_ID } from '../invites/invites.ts';
+import type { PushPayload } from '../push/push.ts';
 
 export const FRIENDS_PATH = /^\/api\/friends(?:\/.*)?$/;
 export const BLOCKS_PATH = '/api/blocks';
 export const REPORTS_PATH = '/api/reports';
 export const SHOW_ONLINE_PATH = '/api/profile/show-online';
+export const INBOX_PATH = /^\/api\/inbox(?:\/invites\/[^/]+\/(?:accept|dismiss))?$/;
+
+/** #110 decision 7: room invites a user may send a minute. */
+export const FRIEND_INVITES = { windowMs: 60_000, max: 20 } as const;
 
 /** Spec 110 decision 3: code lookups per user per minute. */
 export const CODE_LOOKUPS = { windowMs: 60_000, max: 10 } as const;
@@ -56,6 +67,7 @@ const ReportBody = z.strictObject({
   matchId: Uuid.optional(),
 });
 const ShowBody = z.strictObject({ show: z.boolean() });
+const InviteBody = z.strictObject({ roomId: z.string().min(1).max(64) });
 
 async function userOf(auth: GameAuth, req: IncomingMessage) {
   const headers = new Headers();
@@ -85,6 +97,15 @@ export interface FriendsDeps {
   readonly connected?: (userId: string) => boolean;
   /** #100: friend_request / friend_added / block / report, for the acting user (fire and forget). */
   readonly analytics?: Analytics;
+  /** #110 decision 7: live rooms of this process, for room invites (none = invites answer 403). */
+  readonly rooms?: {
+    byId(roomId: string): {
+      readonly waitingRoom: { readonly code: string } | null;
+      holdsSeat(userId: string): boolean;
+    } | null;
+  };
+  /** #120: a push to the invited friend (fire and forget; the policy may drop it). */
+  readonly push?: (userId: string, payload: PushPayload) => void;
 }
 
 /** Routes every friends, blocks, reports and show-online request; answers 404 for an unknown path. */
@@ -165,6 +186,66 @@ export async function handleFriends(
       }
       return send(res, ok ? 200 : 404);
     }
+    const invite = /^\/api\/friends\/([^/]{1,64})\/invite$/.exec(path);
+    if (invite !== null && method === 'POST') {
+      let other: string;
+      try {
+        other = decodeURIComponent(invite[1] ?? '');
+      } catch {
+        return send(res, 400, { error: 'invalid' });
+      }
+      const body = await json(req, InviteBody);
+      if (body === null) return send(res, 400, { error: 'invalid' });
+      if (deps.limits !== null) {
+        const hit = await deps.limits.hit(
+          `friend-invite:${me}`,
+          FRIEND_INVITES.windowMs,
+          FRIEND_INVITES.max,
+          now.getTime(),
+        );
+        if (!hit.allowed) {
+          metrics.rateLimited.inc('friendInvite');
+          return send(res, 429);
+        }
+      }
+      const room = deps.rooms?.byId(body.roomId) ?? null;
+      if (room === null || !room.holdsSeat(me)) return send(res, 403, { error: 'notMember' });
+      const w = room.waitingRoom;
+      if (w === null) return send(res, 409, { refused: 'notWaiting' });
+      const result = await inviteFriend(db, me, other, body.roomId, now);
+      if ('refused' in result) return send(res, 409, result);
+      if (result.created) {
+        try {
+          deps.push?.(other, {
+            kind: 'friendInvite',
+            // D191: a 13–17 inviter's nick stays off the friend's lock screen.
+            nick: isMinor(user, now) ? null : user.nick,
+            url: `/r/${w.code}`,
+          });
+        } catch (e) {
+          console.error('friend invite push failed', (e as Error).message);
+        }
+      }
+      return send(res, 200, { id: result.id });
+    }
+    if (path === '/api/inbox' && method === 'GET') {
+      const codeOfRoom = (roomId: string): string | null =>
+        deps.rooms?.byId(roomId)?.waitingRoom?.code ?? null;
+      return send(res, 200, {
+        requests: await incomingOf(db, me, now),
+        invites: await invitesTo(db, me, now, codeOfRoom),
+      });
+    }
+    const answer = /^\/api\/inbox\/invites\/([^/]+)\/(accept|dismiss)$/.exec(path);
+    if (answer !== null && method === 'POST') {
+      const id = answer[1] ?? '';
+      if (!INVITE_ID.test(id)) return send(res, 404);
+      const used = await answerInvite(db, me, id, now);
+      if (used === null) return send(res, 404);
+      if (answer[2] === 'dismiss') return send(res, 200);
+      const code = deps.rooms?.byId(used.roomId)?.waitingRoom?.code ?? null;
+      return code === null ? send(res, 404) : send(res, 200, { code });
+    }
     const friend = /^\/api\/friends\/([^/]{1,64})$/.exec(path);
     if (friend !== null && method === 'DELETE') {
       let other: string;
@@ -173,7 +254,7 @@ export async function handleFriends(
       } catch {
         return send(res, 400, { error: 'invalid' });
       }
-      await removeFriend(db, me, other);
+      await removeFriend(db, me, other, now);
       return send(res, 200);
     }
     if (path === BLOCKS_PATH && method === 'POST') {

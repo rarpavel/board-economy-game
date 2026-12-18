@@ -169,6 +169,8 @@ export const MERGE_STEPS: readonly MergeStep[] = [
     name: 'invites',
     run: async (tx, from, to) => {
       await tx.update(invites).set({ createdBy: to.id }).where(eq(invites.createdBy, from));
+      // #110 decision 7: a friend's room invite to the guest now waits in the account's inbox.
+      await tx.update(invites).set({ toUser: to.id }).where(eq(invites.toUser, from));
     },
   },
   {
