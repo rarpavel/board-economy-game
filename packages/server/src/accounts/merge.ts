@@ -9,11 +9,14 @@ import { eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import {
   blocks,
+  entitlements,
   friendRequests,
   friendships,
   matchResults,
   matchSeats,
   reports,
+  skinTrials,
+  skinWants,
   userLedger,
   userProgress,
   users,
@@ -147,6 +150,27 @@ export const MERGE_STEPS: readonly MergeStep[] = [
       // Reports by and about the guest stay with the person (moderation can still reach the account).
       await tx.update(reports).set({ reporter: to.id }).where(eq(reports.reporter, from));
       await tx.update(reports).set({ targetUser: to.id }).where(eq(reports.targetUser, from));
+    },
+  },
+  {
+    // #119 decision 8: entitlements union by item (a guest has no purchases, D165), wants union, today's trials the
+    // higher count. Moved rows keep their id, source and transaction; the guest's leftovers go with the guest.
+    name: 'shop',
+    run: async (tx, from, to) => {
+      await tx.execute(sql`
+        update ${entitlements} e set user_id = ${to.id}
+        where e.user_id = ${from} and e.status = 'active'
+          and not exists (select 1 from ${entitlements} a
+            where a.user_id = ${to.id} and a.item_id = e.item_id and a.status = 'active')`);
+      await tx.execute(sql`
+        insert into ${skinWants} (user_id, item_id, created_at)
+        select ${to.id}, item_id, created_at from ${skinWants} where user_id = ${from}
+        on conflict do nothing`);
+      await tx.execute(sql`
+        insert into ${skinTrials} (user_id, item_id, day, count)
+        select ${to.id}, item_id, day, count from ${skinTrials} where user_id = ${from}
+        on conflict (user_id, item_id, day) do update
+          set count = greatest(${skinTrials}.count, excluded.count)`);
     },
   },
   {

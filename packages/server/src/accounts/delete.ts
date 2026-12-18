@@ -8,11 +8,15 @@ import { inArray, or } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import {
   blocks,
+  entitlements,
   friendRequests,
   friendships,
   matchResults,
   matchSeats,
   reports,
+  skinTrialTokens,
+  skinTrials,
+  skinWants,
   userProgress,
   users,
 } from '../db/schema.ts';
@@ -66,6 +70,17 @@ export const DELETE_STEPS: readonly DeleteStep[] = [
         .where(or(inArray(blocks.blocker, list), inArray(blocks.blocked, list)));
       await tx.update(reports).set({ reporter: null }).where(inArray(reports.reporter, list));
       await tx.update(reports).set({ targetUser: null }).where(inArray(reports.targetUser, list));
+    },
+  },
+  {
+    // #119 decision 8: entitlements, wants, trials and trial tokens go with the person.
+    name: 'shop',
+    run: async (tx, ids) => {
+      const list = [...ids];
+      await tx.delete(entitlements).where(inArray(entitlements.userId, list));
+      await tx.delete(skinWants).where(inArray(skinWants.userId, list));
+      await tx.delete(skinTrials).where(inArray(skinTrials.userId, list));
+      await tx.delete(skinTrialTokens).where(inArray(skinTrialTokens.userId, list));
     },
   },
 ];

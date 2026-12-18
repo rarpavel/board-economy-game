@@ -36,6 +36,7 @@ export const RETENTION_RULES = [
   'deletedAccounts',
   'closedFriendRequests',
   'closedReports',
+  'oldSkinTrials',
 ] as const;
 export type RetentionRuleName = (typeof RETENTION_RULES)[number];
 
@@ -114,6 +115,17 @@ const closedRequests = (now: Date, limit: number | null): SQL =>
 const closedReports = (now: Date, limit: number | null): SQL =>
   sql`select id from reports
     where status <> 'open' and closed_at < ${monthsBefore(now, REPORT_KEEP_MONTHS)}
+    ${limit === null ? sql`` : sql`limit ${limit}`}`;
+
+/**
+ * #119: trial counters are only needed for today (3 per skin per local day) and trial tokens for 10 minutes; both
+ * go 2 days later (a local day ends at most 14 hours after its UTC date).
+ */
+export const SKIN_TRIAL_KEEP_MS = 2 * 24 * 60 * 60_000;
+
+const oldSkinTrials = (now: Date, limit: number | null): SQL =>
+  sql`select user_id, item_id, day from skin_trials
+    where day < ${before(now, SKIN_TRIAL_KEEP_MS).toISOString().slice(0, 10)}
     ${limit === null ? sql`` : sql`limit ${limit}`}`;
 
 /** D88 (#69): a guest that never sat in a match goes 7 days after it was created; sessions cascade. */
@@ -234,5 +246,19 @@ export const RULES: readonly RetentionRule[] = [
     count: (db, now) => countOf(db, closedReports(now, null)),
     deleteBatch: (db, now, limit) =>
       deleted(db, sql`delete from reports where id in (${closedReports(now, limit)})`),
+  },
+  {
+    name: 'oldSkinTrials',
+    count: (db, now) => countOf(db, oldSkinTrials(now, null)),
+    deleteBatch: async (db, now, limit) => {
+      // Tokens are tiny and short-lived: all expired ones past the term go with each batch.
+      await db.execute(
+        sql`delete from skin_trial_tokens where expires_at < ${before(now, SKIN_TRIAL_KEEP_MS)}`,
+      );
+      return deleted(
+        db,
+        sql`delete from skin_trials where (user_id, item_id, day) in (${oldSkinTrials(now, limit)})`,
+      );
+    },
   },
 ];

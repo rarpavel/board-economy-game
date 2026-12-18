@@ -20,3 +20,9 @@ The original ADR left payments open until the monetisation model. Spec v9 settle
 ## Consequences
 - DB schema for `entitlements` is ask-first (AGENTS.md) and is designed in its own issue.
 - No payment SDK is added before the provider is chosen.
+- The `entitlements` schema is #119 (migration 0012): unique active `(user_id, item_id)`, unique `(platform, transaction_id)`, a revoke keeps the row. `BillingProvider` lives in `packages/server/src/shop/billing.ts` with no provider registered; `SHOP_ENABLED` is off.
+- Requirements for the purchase flow (#129), written down by #119 and not built before it:
+  - EU and UK buyers on web tick the 14-day withdrawal checkbox at checkout (D77, D208); the country comes from the edge (#129 spec).
+  - A room match does not start while a seated player is paying, for up to 2 minutes, then starts without waiting (D208).
+  - The «не скасувати» purchase wording and the 7-day undo of account deletion (#109) must not contradict each other (D208); the wording is settled with the lawyer (#123) before the shop starts.
+  - The checkout and the confirmation webhook grant through `grant` with the store transaction id; a refund or chargeback calls `revoke` (D72).
