@@ -25,6 +25,9 @@ export interface NewInvite {
   readonly seat?: number;
 }
 
+/** The skin rooms play until rooms get a skin setting (#119); shown in invite previews and `game_start`. */
+export const ROOM_SKIN = 'skin.ua';
+
 export async function createInvite(db: Db, input: NewInvite): Promise<string> {
   const id = newInviteId();
   await db.insert(invites).values({
