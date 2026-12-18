@@ -18,6 +18,7 @@ import { startRetention } from './retention/runner.ts';
 import { connect } from './db/client.ts';
 import { migrateDb } from './db/migrate.ts';
 import { PgMatchStore } from './db/pg-store.ts';
+import { blockedAmong } from './friends/friends.ts';
 import { PgLedgerStore } from './ledger/store.ts';
 import { PgRateLimitStore, RATE_LIMIT_KEEP_MS } from './db/rate-limit-store.ts';
 import { ipPolicy, MemoryRateLimitStore, type RateLimitStore } from './rate-limit.ts';
@@ -184,6 +185,8 @@ if (db !== null) {
   const health = new StorageHealth();
   MatchRoom.persistence = { store, health };
   MatchRoom.ledger = new PgLedgerStore(db.db);
+  const gameDb = db.db;
+  MatchRoom.blocks = { blockedAmong: (userId, others) => blockedAmong(gameDb, userId, others) };
   setInterval(() => {
     store.ping().then(
       () => {
