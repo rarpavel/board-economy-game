@@ -3,7 +3,7 @@
  * one statement or transaction per batch, and counts the same rows for the dry run. The terms are written for the
  * privacy policy in docs/privacy/retention.md; changing a term is a one-line edit here and there.
  *
- * Tables of features not built yet (analytics #100, invites #99, push #120) get their rule with their feature;
+ * Tables of features not built yet get their rule with their feature (analytics #100, invites #99, push #120 have theirs);
  * friend requests and reports (#110) have theirs below. `rate_limits` keeps its own hourly prune (#70,
  * db/rate-limit-store.ts): its rows go a day after their window ends.
  */
@@ -39,6 +39,7 @@ export const RETENTION_RULES = [
   'oldSkinTrials',
   'oldAnalyticsEvents',
   'oldInvites',
+  'oldPushLog',
 ] as const;
 export type RetentionRuleName = (typeof RETENTION_RULES)[number];
 
@@ -132,6 +133,13 @@ export const INVITE_KEEP_MS = DAY_MS;
 const oldInvites = (now: Date, limit: number | null): SQL =>
   sql`select id from invites
     where coalesce(used_at, expires_at) < ${before(now, INVITE_KEEP_MS)}
+    ${limit === null ? sql`` : sql`limit ${limit}`}`;
+
+/** #120: the push log only serves the one-a-day limit; rows go after 30 days (docs/privacy/retention.md). Subscriptions go with their user. */
+export const PUSH_LOG_KEEP_MS = 30 * DAY_MS;
+
+const oldPushLog = (now: Date, limit: number | null): SQL =>
+  sql`select id from push_log where sent_at < ${before(now, PUSH_LOG_KEEP_MS)}
     ${limit === null ? sql`` : sql`limit ${limit}`}`;
 
 /**
@@ -292,5 +300,11 @@ export const RULES: readonly RetentionRule[] = [
     count: (db, now) => countOf(db, oldInvites(now, null)),
     deleteBatch: (db, now, limit) =>
       deleted(db, sql`delete from invites where id in (${oldInvites(now, limit)})`),
+  },
+  {
+    name: 'oldPushLog',
+    count: (db, now) => countOf(db, oldPushLog(now, null)),
+    deleteBatch: (db, now, limit) =>
+      deleted(db, sql`delete from push_log where id in (${oldPushLog(now, limit)})`),
   },
 ];

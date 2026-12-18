@@ -36,6 +36,7 @@ import { installOpsRoutes } from './deploy/ops-http.ts';
 import { installRouting, type ClaimOutcome } from './deploy/routing.ts';
 import { matchMaker } from '@colyseus/core';
 import { createGameServer } from './server.ts';
+import { vapidFromEnv } from './push/transport.ts';
 import { createExporter, serveMetrics } from './observability/prometheus.ts';
 import { flushSentry, initSentry } from './observability/sentry.ts';
 import { ServerBuild } from '@rollisle/protocol';
@@ -117,6 +118,10 @@ const pidKey = process.env['ANALYTICS_PID_KEY'] ?? '';
 const analytics = db !== null && pidKey.length >= 32 ? new PgAnalytics(db.db, pidKey) : null;
 if (analytics === null)
   console.warn('analytics off: no database or ANALYTICS_PID_KEY (32+ characters)');
+// #120: web push needs the VAPID pair (secrets) and the database; without them the push routes answer 404.
+const vapid = vapidFromEnv(process.env);
+if (db === null || vapid === null)
+  console.warn('web push off: no database or VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY/VAPID_SUBJECT');
 const server = createGameServer({
   auth,
   webOrigin,
@@ -126,6 +131,7 @@ const server = createGameServer({
   emailLogin: emailSender !== null,
   shopEnabled: shopEnabledFromEnv(process.env),
   analytics,
+  pushPublicKey: db === null ? null : (vapid?.publicKey ?? null),
 });
 let stopLeases: (() => void) | undefined;
 // Installed before the restore, so a signal during boot still hands over what was claimed.
