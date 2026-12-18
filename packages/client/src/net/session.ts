@@ -123,6 +123,9 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
     case 'rematchRoom':
       // The app follows it into the new room (#93); this room's view does not change.
       return s;
+    case 'reaction':
+      // Issue 101: bubbles are transient UI, not session state; the client thread wires the view.
+      return s;
   }
 }
 
