@@ -41,9 +41,12 @@ mkdir -p "$DIST/b"
 mv "$COPY" "$DIST/b/$BUILD"
 if [ -n "$MAPS" ]; then
   # Debug ids tie each published file to its map; the release is the commit, as in the SDK (VITE_RELEASE).
-  run npx --yes "$SENTRY_CLI" sourcemaps inject "$DIST"
-  run npx --yes "$SENTRY_CLI" sourcemaps upload --org "$SENTRY_ORG" --project "$SENTRY_CLIENT_PROJECT" \
-    --release "$BUILD" "$DIST"
+  # Missing maps must not cost the deploy: the server may already run this build (#72).
+  if ! { run npx --yes "$SENTRY_CLI" sourcemaps inject "$DIST" &&
+    run npx --yes "$SENTRY_CLI" sourcemaps upload --org "$SENTRY_ORG" \
+      --project "$SENTRY_CLIENT_PROJECT" --release "$BUILD" "$DIST"; }; then
+    echo "::warning::Sentry source map upload failed; deploying the client without maps"
+  fi
 fi
 # Source maps are never published (#74).
 find "$DIST" -name '*.map' -delete
