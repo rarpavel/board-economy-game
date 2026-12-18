@@ -231,3 +231,104 @@ export const userLedger = pgTable(
     check('user_ledger_shown', sql`${t.shown} >= 0`),
   ],
 );
+
+/**
+ * Friends (#110, D183): mutual only. A friendship is one row per pair, the smaller id first. Requests expire after
+ * 14 days; a decline blocks a new request to the same person for 14 days. Blocks are one-directional rows; every
+ * check reads both directions. Reports stay when the reporter is deleted (`reporter` null).
+ */
+export const friendships = pgTable(
+  'friendships',
+  {
+    userLo: text('user_lo')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    userHi: text('user_hi')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    since: at('since').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userLo, t.userHi] }),
+    check('friendships_order', sql`${t.userLo} < ${t.userHi}`),
+    index('friendships_hi').on(t.userHi),
+  ],
+);
+
+export const FRIEND_REQUEST_SOURCES = ['after_game', 'code', 'link'] as const;
+export const FRIEND_REQUEST_RESULTS = ['accepted', 'declined', 'expired', 'cancelled'] as const;
+
+export const friendRequests = pgTable(
+  'friend_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    fromUser: text('from_user')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    toUser: text('to_user')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    source: text('source').notNull(),
+    matchId: uuid('match_id'),
+    createdAt: at('created_at').notNull().defaultNow(),
+    expiresAt: at('expires_at').notNull(),
+    decidedAt: at('decided_at'),
+    result: text('result'),
+  },
+  (t) => [
+    check('friend_requests_source', sql`${t.source} in ('after_game', 'code', 'link')`),
+    check(
+      'friend_requests_result',
+      sql`${t.result} is null or ${t.result} in ('accepted', 'declined', 'expired', 'cancelled')`,
+    ),
+    check('friend_requests_self', sql`${t.fromUser} <> ${t.toUser}`),
+    // One open request per direction; an expired one is closed before a new one goes in.
+    uniqueIndex('friend_requests_open')
+      .on(t.fromUser, t.toUser)
+      .where(sql`${t.decidedAt} is null`),
+    index('friend_requests_to').on(t.toUser, t.createdAt),
+    index('friend_requests_from').on(t.fromUser, t.createdAt),
+  ],
+);
+
+export const blocks = pgTable(
+  'blocks',
+  {
+    blocker: text('blocker')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    blocked: text('blocked')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: at('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.blocker, t.blocked] }),
+    check('blocks_self', sql`${t.blocker} <> ${t.blocked}`),
+    index('blocks_blocked').on(t.blocked),
+  ],
+);
+
+export const REPORT_KINDS = ['nick', 'request', 'invite'] as const;
+
+export const reports = pgTable(
+  'reports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    reporter: text('reporter').references(() => users.id, { onDelete: 'set null' }),
+    targetUser: text('target_user').references(() => users.id, { onDelete: 'set null' }),
+    /** The reported nick as it was, so a later rename or deletion does not lose the evidence. */
+    targetNick: text('target_nick').notNull(),
+    kind: text('kind').notNull(),
+    matchId: uuid('match_id'),
+    createdAt: at('created_at').notNull().defaultNow(),
+    status: text('status').notNull().default('open'),
+    /** When moderation actioned or dismissed it; the retention term counts from here. */
+    closedAt: at('closed_at'),
+  },
+  (t) => [
+    check('reports_kind', sql`${t.kind} in ('nick', 'request', 'invite')`),
+    check('reports_status', sql`${t.status} in ('open', 'actioned', 'dismissed')`),
+    index('reports_status').on(t.status, t.createdAt),
+  ],
+);

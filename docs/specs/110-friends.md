@@ -53,3 +53,11 @@ pnpm --filter @rollisle/client test && pnpm --filter @rollisle/client e2e
 
 ## Depends on
 #109, #99, #93.
+
+## Implementation notes (part 1: server)
+- Part 1 is the server: schema (migration 0011), `src/friends/` (codes, requests, block, report, status, recent players), HTTP routes in `friends/http.ts`, the moderation script (`pnpm --filter @rollisle/server moderation`), merge and delete registry steps, retention rules. Part 2: refusing a room join across a block and invites (with #99), the client screens, analytics events (#100).
+- Status: «у мережі» = a seat in a live room of this server, or `last_seen_at` within 2 min. `last_seen_at` is written at most once a minute (decision 6 said 5; with 5 an active player would read offline 3 minutes of every 5). Today only the friends routes touch it; other API routes and sockets can add `touch` when they need it.
+- 13–17: status is hidden whatever `show_online` says, `PUT /api/profile/show-online {show:true}` answers 409 `minor`, migration 0011 turns it off for current minors, and a merge keeps the stricter value. #121 owns the rest of the minor defaults.
+- A request swallowed during the 14-day cooldown is stored declined and already expired, so it does not restart the 14 days. Accepting across a block makes no friendship; a merge cancels open requests that cross a block, a friendship, or a crossing request.
+- Expiry has no separate daily job: every read filters on `expires_at`, `sendRequest` closes expired pairs, and retention counts from `coalesce(decided_at, expires_at)`. `expireRequests` is there for a job if one is needed.
+- The code lookup preview (nick and tag before sending) comes with the client in part 2.
