@@ -230,6 +230,7 @@ export function MatchScreen({
     return () => {
       cancelled = true;
       unload?.();
+      setSkin(null);
     };
   }, [view, skinUrl]);
 

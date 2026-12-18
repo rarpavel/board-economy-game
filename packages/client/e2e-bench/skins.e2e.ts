@@ -37,5 +37,16 @@ for (const [w, h] of SIZES) {
       const d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
       expect(d, `${region}: island ${a.join(',')} vs ua ${b.join(',')}`).toBeGreaterThan(THRESHOLD);
     }
+    // The centre piece and the ornament are drawn, not just the ground and water under them.
+    for (const [piece, under] of [
+      ['centre', 'ground'],
+      ['ornament', 'water'],
+    ] as const) {
+      const [a, b] = [island[piece], island[under]];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      expect(d, `island ${piece} ${a.join(',')} vs its ${under} ${b.join(',')}`).toBeGreaterThan(
+        THRESHOLD,
+      );
+    }
   });
 }

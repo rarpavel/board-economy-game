@@ -22,7 +22,7 @@ describe('skin palette', () => {
       '--group-a': '#12707a',
       '--group-b': '#8a6200',
       '--group-c': '#a4482a',
-      '--group-d': '#b8406e',
+      '--group-d': '#a83a64',
       '--group-e': '#3b4a9e',
       '--group-f': '#7a2f6b',
     });
@@ -57,7 +57,7 @@ describe('group accents of packs with their own board (D172: graphics ≥3:1)', 
     const m = SkinManifest.parse(readPack(dir).manifest);
     if (m.environment === undefined) return;
     for (const [g, { color: c }] of Object.entries(m.groups)) {
-      for (const bg of [color('road'), color('card'), m.environment.shore]) {
+      for (const bg of [color('road'), color('card'), m.environment.shore, m.environment.ground]) {
         expect(contrast(c, bg), `group ${g} ${c} on ${bg}`).toBeGreaterThanOrEqual(3);
       }
     }
