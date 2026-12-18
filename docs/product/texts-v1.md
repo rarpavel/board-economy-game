@@ -858,6 +858,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `invite.og.desc` | Скін «{skin}» · вільних місць: {free} з {seats} | Skin "{skin}" · free seats: {free} of {seats} |
 | `invite.og.expired` | Запрошення вже не діє. Створи свою кімнату | This invite has expired. Start your own room |
 | `invite.og.skin.ua` | Україна | Ukraine |
+| `invite.og.skin.island` | Острів Rollisle | Rollisle Island |
 
 ### 4.41 Профіль і «Вигляд»: ключі ✎ v1.4
 
@@ -1193,6 +1194,43 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.paying` | в оплаті | paying |
 | `ui.room.payingHold` | Старт чекає, поки триває оплата. Не довше 2 хвилин | The start waits while someone pays. No longer than 2 minutes |
 | `ui.room.payingReleased` | Партія почалася без тебе: оплата тривала довше 2 хвилин | The game started without you: the payment took longer than 2 minutes |
+
+### 4.58 «Скіни»: вкладки і стани предмета ✎ v1.4
+
+Екран «Скіни» з хабу (UX v2 §4.2): вкладки «Поле | Фішки | Кубики» і кнопка стану внизу рядка предмета; рядки «Обрати», «Обрано», «Рівень N», «За досягнення» — наявні `ui.appearance.*`. «Купити · ціна» лише з увімкненим магазином (D71); ціна з податками від merchant of record, для скрінрідера повністю (`ui.skins.buyA11y`). Без магазину — «Хочу цей скін», після тапу «Ти вже хочеш» і тост (UX v2 §5). Вибір поля для своїх кімнат прийде разом зі скіном у налаштуваннях кімнати (#68), тож поки відкритий скін поля має лише «Відкрито». EN — чернетка цього розділу.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.skins.title` | Скіни | Skins |
+| `ui.skins.tab.skin` | Поле | Board |
+| `ui.skins.tab.pawnSet` | Фішки | Pawns |
+| `ui.skins.tab.diceMaterial` | Кубики | Dice |
+| `ui.skins.unlocked` | Відкрито | Unlocked |
+| `ui.skins.owned` | Уже твоє | Already yours |
+| `ui.skins.buy` | Купити · {price} | Buy · {price} |
+| `ui.skins.buyA11y` | Купити {name}, {price} | Buy {name}, {price} |
+| `ui.skins.want` | Хочу цей скін | I want this skin |
+| `ui.skins.wanted` | Ти вже хочеш | You've asked for it |
+| `ui.skins.wantToast` | Дякуємо! Скажемо, коли з'явиться | Thanks! We'll tell you when it's out |
+
+### 4.59 Покупка на web: підтвердження, очікування, результат ✎ v1.4 🔵
+
+Флоу UX v2 §5, кроки 3, 5, 6 і таблиця станів (issue #237, spec 129 рішення 6). Картка підтвердження — наша, до сторінки оплати: назва, ціна з податками, `ui.shop.everywhere`; прапорець відмови від 14 днів — покупцям з ЄС і UK, а також коли країна невідома (D77, D208); «Оплатити» активна лише після прапорця; «Оплатити» і «Скасувати» однакового розміру. Після повернення зі сторінки оплати — очікування (спінер після 300 мс), понад 30 с — `ui.shop.slow`. Скасування оплати повертає на картку предмета без повідомлення. Жодних таймерів і лічильників. Тексти прапорця і відмови — до читання юристом (#123). EN — чернетка цього розділу.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.shop.everywhere` | Предмет працює всюди, де ти входиш в акаунт | The item works wherever you sign in to your account |
+| `ui.shop.waiver` | Хочу отримати предмет одразу і розумію, що втрачаю право відмови 14 днів | I want the item right away and understand that I lose my 14-day right to cancel |
+| `ui.shop.pay` | Оплатити | Pay |
+| `ui.shop.cancel` | Скасувати | Cancel |
+| `ui.shop.needsAccount` | Покупки зберігаються в акаунті | Purchases are kept in your account |
+| `ui.shop.waiting` | Чекаємо підтвердження оплати | Waiting for the payment to be confirmed |
+| `ui.shop.failed` | Оплата не пройшла. Гроші не списано | The payment didn't go through. You weren't charged |
+| `ui.shop.retry` | Спробувати ще | Try again |
+| `ui.shop.slow` | Оплата ще обробляється. Предмет з'явиться сам, можна грати далі | The payment is still processing. The item will appear by itself, you can keep playing |
+| `ui.shop.slowOk` | Зрозуміло | Got it |
+| `ui.shop.success` | Скін твій | The skin is yours |
+| `ui.shop.chooseNow` | Обрати зараз | Choose now |
 
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 
