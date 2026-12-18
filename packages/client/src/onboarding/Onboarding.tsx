@@ -4,6 +4,7 @@
  * first request. The one exception is a session moved from another browser (decision 6): its code, sent instead of
  * the age answer, is the first request, and only the code is sent. Under 13 the player sees «Гра для 13+» and the device keeps only a «retry after» mark.
  */
+import { inviteFromUrl, reportBlocked } from '../net/invite.ts';
 import { useCallback, useState, type FormEvent } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -79,6 +80,9 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
     const answer: BirthMonth = { year: birth.year, month: birth.month };
     const today = new Date();
     if (!ageAllowed(answer, today)) {
+      // #99 decision 3, D148: the host of the invite learns only that someone cannot join; no body, nothing kept.
+      const invite = inviteFromUrl(location.pathname, location.search)?.inviteId ?? null;
+      if (invite !== null) reportBlocked(ENDPOINT, invite);
       setStep({ kind: 'blocked', until: markBlocked(deviceStorage(), Date.now()) });
       return;
     }

@@ -129,6 +129,7 @@ export const uk = {
   'ui.room.back': 'Назад',
   'ui.room.kicked': 'Тебе прибрали з кімнати',
   'ui.room.toHub': 'На хаб',
+  'ui.room.cannotJoin': 'Гравець не може приєднатися',
   'ui.room.createNew': 'Створити нову',
   'ui.room.codeInvalid': 'Код невірний',
   'ui.room.closed': 'Кімната закрилася',
