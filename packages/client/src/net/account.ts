@@ -27,6 +27,13 @@ export function plausibleEmail(value: string): boolean {
 
 export const OTP_PATTERN = /^\d{6}$/;
 
+/** `POST /api/account/delete`: a guest goes at once; an account gets 7 days to cancel (UX v2 §4.3, spec §16а). */
+export type DeleteResult =
+  | { readonly deleted: 'now' }
+  | { readonly deleted: 'scheduled'; readonly at: Date }
+  /** An account's session is older than 10 minutes: sign in again with a code, then repeat. */
+  | { readonly refused: 'reauth' | 'inMatch' | 'failed' };
+
 export class AccountApi {
   private readonly endpoint: string;
   private readonly tokens: TokenStore;
@@ -57,12 +64,31 @@ export class AccountApi {
 
   /** True for a guest, false for an account, null when unknown (no session, no connection). */
   async isGuest(): Promise<boolean | null> {
+    return (await this.session())?.guest ?? null;
+  }
+
+  /** The session's player: guest or account, and the day an account is due to be deleted (null = not deleting). */
+  async session(): Promise<{ guest: boolean; deletionAt: Date | null } | null> {
     if ((await this.tokens.get()) === null) return null;
     const res = await this.call('/api/auth/get-session', 'GET');
     if (res === null || !res.ok) return null;
-    const b = (await res.json().catch(() => null)) as { user?: { isAnonymous?: unknown } } | null;
+    const b = (await res.json().catch(() => null)) as {
+      user?: { isAnonymous?: unknown; deletionAt?: unknown };
+    } | null;
     const anon = b?.user?.isAnonymous;
-    return anon === true ? true : anon === false || anon === null ? false : null;
+    if (anon !== true && anon !== false && anon !== null) return null;
+    const raw = b?.user?.deletionAt;
+    const at = typeof raw === 'string' ? new Date(raw) : null;
+    return {
+      guest: anon === true,
+      deletionAt: at !== null && !Number.isNaN(at.getTime()) ? at : null,
+    };
+  }
+
+  /** «Скасувати видалення» within the 7 days. */
+  async cancelDeletion(): Promise<boolean> {
+    const res = await this.call('/api/account/delete/cancel', 'POST');
+    return res !== null && res.ok;
   }
 
   async linkEmail(email: string): Promise<LinkStart> {
@@ -99,6 +125,30 @@ export class AccountApi {
     if (res.status === 409 && b?.error === 'taken') return 'taken';
     if (res.status === 429) return 'rateLimited';
     return 'failed';
+  }
+
+  /** «Видалити назавжди». */
+  async deleteAccount(): Promise<DeleteResult> {
+    const res = await this.call('/api/account/delete', 'POST');
+    if (res === null) return { refused: 'failed' };
+    const b = (await res.json().catch(() => null)) as {
+      deleted?: unknown;
+      deletionAt?: unknown;
+      error?: unknown;
+    } | null;
+    if (res.ok && b?.deleted === 'now') return { deleted: 'now' };
+    if (res.ok && b?.deleted === 'scheduled' && typeof b.deletionAt === 'string') {
+      const at = new Date(b.deletionAt);
+      if (!Number.isNaN(at.getTime())) return { deleted: 'scheduled', at };
+    }
+    if (res.status === 403 && b?.error === 'reauth') return { refused: 'reauth' };
+    if (res.status === 409) return { refused: 'inMatch' };
+    return { refused: 'failed' };
+  }
+
+  /** «Вийти» (accounts only): the server drops the session; the caller forgets the token either way. */
+  async signOut(): Promise<void> {
+    await this.call('/api/auth/sign-out', 'POST');
   }
 
   /** «Продовжити» on «Цей вхід уже має акаунт»: the guest's progress goes into the account, whose token we keep. */
