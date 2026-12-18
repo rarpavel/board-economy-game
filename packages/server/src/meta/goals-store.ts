@@ -40,7 +40,7 @@ export function goalsKey(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 /** The user's time zone at `at` (a pending change counts from its Monday, #109). */
-export async function zoneOf(db: Exec, userId: string, at: Date): Promise<string> {
+export async function zoneOf(db: Pick<Db, 'select'>, userId: string, at: Date): Promise<string> {
   const [u] = await db
     .select({
       timeZone: users.timeZone,

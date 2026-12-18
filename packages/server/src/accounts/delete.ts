@@ -12,6 +12,7 @@ import {
   friendRequests,
   friendships,
   invites,
+  leagueWeekSummaries,
   matchResults,
   matchSeats,
   reports,
@@ -92,6 +93,7 @@ export const DELETE_STEPS: readonly DeleteStep[] = [
       await tx.delete(userAchievementSets).where(inArray(userAchievementSets.userId, list));
       await tx.delete(userAchievementSets).where(inArray(userAchievementSets.key, list));
       await tx.delete(userWeeklyGoals).where(inArray(userWeeklyGoals.userId, list));
+      await tx.delete(leagueWeekSummaries).where(inArray(leagueWeekSummaries.userId, list));
     },
   },
   {

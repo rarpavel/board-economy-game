@@ -129,7 +129,8 @@ describe('the week of a match (decision 2, D184)', () => {
     const u = await user();
     const at = new Date('2027-03-03T12:00:00Z');
     const week = weekKey(at, 'Europe/Kyiv');
-    await easyGoal(u, week);
+    // The other slots are random; closed, so only W01 can complete.
+    await easyGoal(u, week, true);
     expect((await applyGoals(h.db, u, input(), at)).xp).toBe(GOAL_XP);
     expect((await applyGoals(h.db, u, input(), at)).done).not.toContain('W01');
     await h.db

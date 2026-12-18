@@ -169,6 +169,13 @@
       "when": 1797567552428,
       "tag": "0023_checkouts",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797576263319,
+      "tag": "0024_league",
+      "breakpoints": true
     }
   ]
 }

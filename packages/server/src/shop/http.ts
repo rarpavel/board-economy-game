@@ -21,6 +21,7 @@ import type { GameAuth } from '../auth/auth.ts';
 import type { Db } from '../db/client.ts';
 import { isDeleting } from '../accounts/deleting.ts';
 import { goalsOf, replaceGoal } from '../meta/goals-store.ts';
+import { leagueOf, summaryOf, summarySeen } from '../meta/league-store.ts';
 import { minorPolicy } from '../accounts/minor.ts';
 import { readBody, readRawBody, send } from '../profile.ts';
 import { APPEARANCE_SLOTS } from '@rollisle/skins';
@@ -64,6 +65,9 @@ export const APPEARANCE_PATH = '/api/profile/appearance';
 export const ACHIEVEMENTS_PATH = '/api/profile/achievements';
 export const GOALS_PATH = '/api/goals';
 export const GOALS_REPLACE_PATH = '/api/goals/replace';
+export const LEAGUE_PATH = '/api/league';
+export const LEAGUE_SUMMARY_PATH = '/api/league/summary';
+export const LEAGUE_SEEN_PATH = '/api/league/summary/seen';
 
 const ItemId = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/);
 const AppearanceBody = z.strictObject({
@@ -71,6 +75,7 @@ const AppearanceBody = z.strictObject({
   itemId: ItemId.nullable(),
 });
 const ReplaceBody = z.strictObject({ slot: z.int().min(0).max(2) });
+const SeenBody = z.strictObject({ week: z.string().regex(/^\d{4}-W\d{2}$/) });
 const PurchaseBody = z.strictObject({
   itemId: ItemId,
   platform: z.enum(['web', 'ios', 'android', 'steam']),
@@ -333,6 +338,20 @@ export async function handleShop(
       if ('token' in trial) return send(res, 200, trial);
       if (trial.refused === 'unknown') return send(res, 404);
       return send(res, trial.refused === 'limit' ? 429 : 409, { error: trial.refused });
+    }
+    if (path === LEAGUE_PATH && method === 'GET') {
+      const tab = new URL(req.url ?? '', 'http://x').searchParams.get('tab') ?? 'week';
+      if (tab !== 'week' && tab !== 'all') return send(res, 400, { error: 'invalid' });
+      return send(res, 200, await leagueOf(db, me, user.isAnonymous === true, tab, now));
+    }
+    if (path === LEAGUE_SUMMARY_PATH && method === 'GET') {
+      return send(res, 200, { card: await summaryOf(db, me, now) });
+    }
+    if (path === LEAGUE_SEEN_PATH && method === 'POST') {
+      const body = await json(req, SeenBody);
+      if (body === null) return send(res, 400, { error: 'invalid' });
+      await summarySeen(db, me, body.week, now);
+      return send(res, 200, { seen: true });
     }
     if (path === GOALS_PATH && method === 'GET') {
       return send(res, 200, await goalsOf(db, me, now));
