@@ -217,7 +217,11 @@ export function createAuth(options: AuthOptions) {
     secret: options.secret,
     basePath: AUTH_BASE_PATH,
     ...(options.baseURL ? { baseURL: options.baseURL } : {}),
-    trustedOrigins: trustedOrigins(options.webOrigin),
+    // Apple answers with a form post from its own origin (Better Auth's Apple guide).
+    trustedOrigins: [
+      ...trustedOrigins(options.webOrigin),
+      ...(options.socialLogins?.apple === undefined ? [] : ['https://appleid.apple.com']),
+    ],
     database,
     user: {
       modelName: 'users',
