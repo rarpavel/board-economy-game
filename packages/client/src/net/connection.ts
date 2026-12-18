@@ -22,6 +22,9 @@ import {
   SEAT_MESSAGE,
   SeatCommand,
   ServerMessage,
+  REACT_MESSAGE,
+  ReactCommand,
+  type ReactionId,
 } from '@rollisle/protocol';
 import { hintsOn } from '../settings/hints.ts';
 
@@ -294,6 +297,11 @@ export class RoomConnection {
   }
 
   /** «Реванш» on the results screen (#93 decision 4). */
+  /** issue 101: a quick phrase or emoji; the room drops one sent within 2 s of the last, with no answer. */
+  sendReact(id: ReactionId): void {
+    this.room.send(REACT_MESSAGE, ReactCommand.parse({ type: 'react', id }));
+  }
+
   sendRematch(): void {
     this.room.send(REMATCH_MESSAGE, RematchCommand.parse({ type: 'rematch' }));
   }

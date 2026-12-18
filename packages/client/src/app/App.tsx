@@ -384,6 +384,7 @@ export function App() {
               if (seat !== null && seat !== undefined) conn.current?.sendAction(seat, action);
             }}
             onImBack={() => conn.current?.sendSeat({ type: 'imBack' })}
+            onReact={(id) => conn.current?.sendReact(id)}
             {...(view.ended === true ? {} : { onRematch: () => conn.current?.sendRematch() })}
             onPlayOn={() =>
               setView((v) =>
