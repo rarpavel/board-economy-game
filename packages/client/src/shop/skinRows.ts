@@ -56,6 +56,41 @@ function stateOf(item: CosmeticItem, view: ShopView): SkinRowState {
   return { kind: 'achievement' };
 }
 
+const TAB_PREFIX = new Map<string, SkinTab>(SKIN_TABS.map((c) => [`${c}.`, c]));
+
+/**
+ * The catalogue with the server's items for sale: a known item takes the server's tier, an unknown one of a «Скіни»
+ * class (the e2e test skin, a skin whose art ships later) is listed by its id. The server's list is what is for sale.
+ */
+export function withOffer(
+  catalogue: readonly CosmeticItem[],
+  items: ReadonlyMap<string, string> | null,
+): readonly CosmeticItem[] {
+  if (items === null) return catalogue;
+  const known = new Set(catalogue.map((i) => i.id));
+  const extra: CosmeticItem[] = [];
+  for (const [id, tier] of items) {
+    if (known.has(id)) continue;
+    const dot = id.indexOf('.');
+    const cls = TAB_PREFIX.get(id.slice(0, dot + 1));
+    if (dot <= 0 || cls === undefined) continue;
+    extra.push({
+      id,
+      class: cls,
+      nameKey: `cosmetic.${id}`,
+      source: { kind: 'shop' },
+      price: { tier },
+    });
+  }
+  return [
+    ...catalogue.map((i) => {
+      const tier = items.get(i.id);
+      return tier === undefined || i.price?.tier === tier ? i : { ...i, price: { tier } };
+    }),
+    ...extra,
+  ];
+}
+
 /** Owned first, then for sale, then the locked ones by the level that opens them (catalogue order within each). */
 export function skinRows(
   tab: SkinTab,

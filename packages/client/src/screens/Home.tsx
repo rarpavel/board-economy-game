@@ -29,6 +29,7 @@ import { LeagueSummary } from './LeagueSummary.tsx';
 import { deviceStorage } from '../app/storage.ts';
 import { Fork, forkPending } from '../onboarding/Fork.tsx';
 import { CheckoutReturn, checkoutFromUrl } from '../shop/CheckoutReturn.tsx';
+import { GuestBanner } from '../account/GuestBanner.tsx';
 import { Skins } from './Skins.tsx';
 import {
   DEFAULT_BOTS,
@@ -177,6 +178,7 @@ export function Home({
           onJoin(c);
         }}
       />
+      <GuestBanner onOpen={() => setProfile(true)} />
       <h1>{t('ui.hub.howPlay')}</h1>
       <LeagueSummary />
 

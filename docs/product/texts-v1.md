@@ -1232,6 +1232,31 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.shop.success` | Скін твій | The skin is yours |
 | `ui.shop.chooseNow` | Обрати зараз | Choose now |
 
+### 4.60 Прив'язка входу поштою ✎ v1.4 🔵
+
+UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рішення 2, D131: код, не посилання). Гість вводить пошту, отримує 6-значний код і вводить його; після цього той самий гравець має акаунт (`ui.account.linked`). Якщо за адресою вже є акаунт — `ui.account.exists` з «Продовжити» і «Скасувати» (D165). У покупці шторка стоїть на місці картки підтвердження і після входу повертає на неї. Кнопки Google, Apple, Discord — коли сервер їх увімкне (#209). `exists`, `linked`, `guest`, `guestBanner` і `link` — з UX v2 (§3, §4.3), банер гостя — не частіше разу на 3 дні. На новому пристрої «Вже маєш акаунт? Увійти» (`onb.nick.login`, 4.1) веде на ті самі кроки пошти й коду, і вхід забирає щойно створеного гостя (D165); решта — чернетка цього розділу, EN теж.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.account.email` | Пошта | Email |
+| `ui.account.sendCode` | Надіслати код | Send code |
+| `ui.account.codeSent` | Код надіслано на {email} | We sent a code to {email} |
+| `ui.account.code` | Код з листа | Code from the email |
+| `ui.account.confirm` | Підтвердити | Confirm |
+| `ui.account.otherEmail` | Інша адреса | Use another address |
+| `ui.account.badCode` | Код не підходить. Перевір лист і спробуй ще | That code doesn't match. Check the email and try again |
+| `ui.account.tooMany` | Забагато спроб. Спробуй за годину | Too many tries. Try again in an hour |
+| `ui.account.unavailable` | Вхід поштою поки недоступний | Email sign-in isn't available yet |
+| `ui.account.exists` | Цей вхід уже має акаунт. Твій прогрес гостя додамо в нього | This login already has an account. We'll add your guest progress to it |
+| `ui.account.continue` | Продовжити | Continue |
+| `ui.account.inMatch` | Спершу заверши партію, потім входь | Finish your match first, then sign in |
+| `ui.account.linked` | Вхід прив'язано | Login linked |
+| `ui.account.title` | Акаунт | Account |
+| `ui.account.guest` | Ти граєш як гість. Прив'яжи вхід, щоб не втратити прогрес | You're playing as a guest. Link a login so you don't lose your progress |
+| `ui.account.link` | Прив'язати | Link |
+| `ui.account.guestBanner` | Ти гість · Прив'язати вхід | You're a guest · Link a login |
+| `ui.account.signInTitle` | Вхід в акаунт | Sign in to your account |
+
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 
 Чернетка 🔵 за дорученням Pasha (17.12): банер — #128 рішення 3; екран збою — #128 рішення 1 (рядок «Збої клієнта» рахує перехоплені збої, тож гравцеві потрібен вихід замість порожньої сторінки), тексти чекають підтвердження Pasha разом з іншими 🔵. Банер показується лише нижче мінімальної версії збірки (Chrome/Edge 111, Firefox 114, Safari і iOS 16.4, Samsung Internet 22, Android 10), закривається і ніколи не заважає грі. Екран збою з'являється, коли інтерфейс впав; партія живе на сервері, тож перезавантаження повертає в неї.

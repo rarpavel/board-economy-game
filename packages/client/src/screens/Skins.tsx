@@ -5,16 +5,24 @@
  * скін» records demand (D71). Purchases live only here and on the host's showcase, never in a match.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { COSMETICS } from '@rollisle/skins';
+import { COSMETICS, type CosmeticItem } from '@rollisle/skins';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { equipItem, loadWardrobe } from '../net/appearance.ts';
-import { formatPrice, geoCountry, shopEnabled, ShopApi, type Price } from '../net/shop.ts';
+import {
+  formatPrice,
+  geoCountry,
+  shopConfig,
+  ShopApi,
+  type Price,
+  type ShopOffer,
+} from '../net/shop.ts';
 import { skinName } from '../og/og.ts';
 import { BuyCard } from '../shop/BuyCard.tsx';
 import {
   SKIN_TABS,
+  withOffer,
   skinRows,
   type ShopView,
   type SkinRow,
@@ -39,30 +47,36 @@ export function Skins({ onBack, fetchFn = fetch }: SkinsProps) {
   const [blocked, setBlocked] = useState<ReadonlySet<string>>(new Set());
   const [toast, setToast] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [sale, setSale] = useState<{
+    catalogue: readonly CosmeticItem[];
+    offer: ShopOffer | null;
+    country: string | null;
+  }>({ catalogue: COSMETICS, offer: null, country: null });
 
   const load = useCallback(async (): Promise<void> => {
     const token = await TOKENS.get();
     if (token === null) return setView(null);
-    const shop = new ShopApi(ENDPOINT, token, fetchFn);
-    const [wardrobe, enabled] = await Promise.all([
+    const shop = new ShopApi(ENDPOINT, TOKENS, fetchFn);
+    const [wardrobe, config] = await Promise.all([
       loadWardrobe(ENDPOINT, token, fetchFn),
-      FOR_SALE ? shopEnabled(ENDPOINT, fetchFn) : Promise.resolve(false),
+      shopConfig(ENDPOINT, fetchFn),
     ]);
     if (wardrobe === null) return setView(null);
-    // Only when something is for sale: «Ти вже хочеш» (shop off) or the prices (shop on).
-    const [items, prices] = await Promise.all([
+    const enabled = config.shopEnabled;
+    // Shop on: the server's prices and items for sale. Shop off: «Ти вже хочеш», when the catalogue sells anything.
+    const country = enabled ? await geoCountry() : null;
+    const [items, offer] = await Promise.all([
       FOR_SALE && !enabled ? shop.items() : Promise.resolve(null),
-      FOR_SALE && enabled
-        ? geoCountry().then((c) => shop.prices(c, locale))
-        : Promise.resolve(null),
+      enabled ? shop.prices(country, locale) : Promise.resolve(null),
     ]);
     setApi(shop);
+    setSale({ catalogue: withOffer(COSMETICS, offer?.items ?? null), offer, country });
     setView({
       owned: wardrobe.owned,
       wanted: items?.wanted ?? [],
       worn: wardrobe.appearance,
       shopEnabled: enabled,
-      prices,
+      prices: offer?.prices ?? null,
     });
   }, [fetchFn, locale]);
 
@@ -214,7 +228,7 @@ export function Skins({ onBack, fetchFn = fetch }: SkinsProps) {
             ))}
           </div>
           <ul role="tabpanel" className="wardrobe" data-testid="skins-list">
-            {skinRows(tab, view).map((row) => (
+            {skinRows(tab, view, sale.catalogue).map((row) => (
               <li
                 key={row.item.id}
                 className="rl-row"
@@ -234,6 +248,8 @@ export function Skins({ onBack, fetchFn = fetch }: SkinsProps) {
           itemId={buying.row.item.id}
           name={name(buying.row)}
           price={formatPrice(locale, buying.price)}
+          country={sale.country}
+          waiverRequired={sale.offer?.waiverRequired ?? true}
           onClose={() => setBuying(null)}
           onOwned={() => {
             setBuying(null);

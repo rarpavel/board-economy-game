@@ -2,7 +2,8 @@
  * First launch (#94, UX v2 §6.1, mockups M14, M14b): an in-app browser hint (D131), language, month and year of birth,
  * then the nick. Nothing reaches the server before the age step passes (decision 1): the guest sign-in of #69 is the
  * first request. The one exception is a session moved from another browser (decision 6): its code, sent instead of
- * the age answer, is the first request, and only the code is sent. Under 13 the player sees «Гра для 13+» and the device keeps only a «retry after» mark.
+ * the age answer, is the first request, and only the code is sent. A player with an account signs in from the nick
+ * step (issue 109): the age step has run by then, so the account inherits nothing it should not. Under 13 the player sees «Гра для 13+» and the device keeps only a «retry after» mark.
  */
 import { inviteFromUrl, reportBlocked } from '../net/invite.ts';
 import { useCallback, useState, type FormEvent } from 'react';
@@ -15,6 +16,8 @@ import { claimSession, normalizeTransferCode } from '../net/sessionTransfer.ts';
 import { deviceStorage } from '../app/storage.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { Button, ContextButton } from '../ui/index.ts';
+import { LinkEmail } from '../account/LinkEmail.tsx';
+import { AccountApi } from '../net/account.ts';
 import { rememberAge } from '../push/ask.ts';
 import { ageAllowed, markBlocked, minorUntil, yearChoices, type BirthMonth } from './age.ts';
 import { externalBrowserUrl, isInAppBrowser } from './webview.ts';
@@ -25,7 +28,9 @@ type Step =
   | { readonly kind: 'claim' }
   | { readonly kind: 'age' }
   | { readonly kind: 'blocked'; readonly until: number }
-  | { readonly kind: 'nick'; readonly nick: string | null };
+  | { readonly kind: 'nick'; readonly nick: string | null }
+  /** issue 109, D165: «Вже маєш акаунт? Увійти» after the age step; the guest it made goes into the account. */
+  | { readonly kind: 'signIn'; readonly nick: string | null };
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 
@@ -356,6 +361,27 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
             </p>
           )}
           <ContextButton onClick={onDone}>{t('onb.next')}</ContextButton>
+          <Button
+            variant="text"
+            data-testid="onb-sign-in"
+            onClick={() => setStep({ kind: 'signIn', nick: step.nick })}
+          >
+            {t('onb.nick.login')}
+          </Button>
+        </section>
+      )}
+
+      {step.kind === 'signIn' && (
+        <section className="rl-card onb-step" aria-labelledby="onb-sign-in">
+          <h1 id="onb-sign-in" tabIndex={-1} ref={focusHeading}>
+            {t('ui.account.signInTitle')}
+          </h1>
+          <LinkEmail
+            api={new AccountApi(ENDPOINT, TOKENS)}
+            mode="signIn"
+            onLinked={onDone}
+            onCancel={() => setStep({ kind: 'nick', nick: step.nick })}
+          />
         </section>
       )}
     </main>
