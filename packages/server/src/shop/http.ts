@@ -21,7 +21,7 @@ import type { GameAuth } from '../auth/auth.ts';
 import type { Db } from '../db/client.ts';
 import { isDeleting } from '../accounts/deleting.ts';
 import { goalsOf, replaceGoal } from '../meta/goals-store.ts';
-import { isMinor } from '../accounts/minor.ts';
+import { minorPolicy } from '../accounts/minor.ts';
 import { readBody, readRawBody, send } from '../profile.ts';
 import { APPEARANCE_SLOTS } from '@rollisle/skins';
 import { achievementsOf } from '../meta/achievements-store.ts';
@@ -276,7 +276,8 @@ export async function handleShop(
       if (body.platform === 'web' && web !== null && db !== null) {
         if (await owns(db, catalogue, me, item.id)) return send(res, 409, { error: 'owned' });
         // D191, spec 129 decision 8: no purchases for 13–17 until the lawyer answers (#123).
-        if (isMinor(user, now)) return send(res, 403, { error: 'not_allowed' });
+        if (!minorPolicy(user, now).purchaseAllowed)
+          return send(res, 403, { error: 'not_allowed' });
         const country = countryOf(body.country);
         const waiverShown = waiverRequired(country);
         if (waiverShown && body.waiverAccepted !== true)
@@ -358,8 +359,8 @@ export async function handleShop(
       return send(res, 200, { appearance: await appearanceOf(db, catalogue, me) });
     }
     if (path === '/api/showcase/offer' && method === 'POST') {
-      // D191: no purchase offer for 13–17 (#121 replaces the check with its policy helper).
-      if (isMinor(user, now)) return send(res, 200, { show: false });
+      // D191, spec 121 decision 4: no purchase offer for 13–17.
+      if (!minorPolicy(user, now).purchaseOfferInResults) return send(res, 200, { show: false });
       return send(res, 200, { show: await takeShowcaseOffer(db, me, now) });
     }
     return send(res, 404);

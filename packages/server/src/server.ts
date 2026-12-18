@@ -8,7 +8,7 @@ import { AUTH_BASE_PATH, type GameAuth } from './auth/auth.ts';
 import { guardHttpServer, guardMatchmaking } from './http-guard.ts';
 import { MatchRoom } from './match-room.ts';
 import type { IpPolicy, RateLimitStore } from './rate-limit.ts';
-import { handleBotLevel, PROFILE_BOT_LEVEL_PATH } from './profile.ts';
+import { handleBotLevel, handleMe, ME_PATH, PROFILE_BOT_LEVEL_PATH } from './profile.ts';
 import { handleNick, PROFILE_NICK_PATH } from './auth/nick-edit.ts';
 import {
   ACCOUNT_DELETE_CANCEL_PATH,
@@ -164,6 +164,10 @@ function mountAuth(
     // #97: the bot level of the player's solo matches (Settings), same bearer session.
     app.all(new RegExp(`^${PROFILE_BOT_LEVEL_PATH}$`), (req, res) => {
       void handleBotLevel(auth, req, res);
+    });
+    // #121: the 13–17 policy flags (D191) for the client; no age or date.
+    app.all(new RegExp(`^${ME_PATH}$`), (req, res) => {
+      void handleMe(auth, req, res);
     });
     // #94: onboarding nick and moving a session out of an in-app browser.
     app.all(new RegExp(`^${PROFILE_NICK_PATH}$`), (req, res) => {

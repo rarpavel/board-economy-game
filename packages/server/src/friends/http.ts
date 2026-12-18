@@ -24,7 +24,7 @@ import { readBody, send } from '../profile.ts';
 import { metrics } from '../metrics.ts';
 import type { RateLimitStore } from '../rate-limit.ts';
 import { isDeleting } from '../accounts/deleting.ts';
-import { isMinor } from '../accounts/minor.ts';
+import { isMinor, minorPolicy } from '../accounts/minor.ts';
 import {
   block,
   codeOf,
@@ -280,8 +280,9 @@ export async function handleFriends(
     if (path === SHOW_ONLINE_PATH && method === 'PUT') {
       const body = await json(req, ShowBody);
       if (body === null) return send(res, 400, { error: 'invalid' });
-      // D191: a 13–17 player's status stays off (#121 owns the rest of the minor defaults).
-      if (body.show && isMinor(user, now)) return send(res, 409, { error: 'minor' });
+      // D191, spec 121 decision 5: a 13–17 player's status stays off.
+      if (body.show && minorPolicy(user, now).onlineStatus === 'off-locked')
+        return send(res, 409, { error: 'minor' });
       await db.update(users).set({ showOnline: body.show }).where(eq(users.id, me));
       return send(res, 200, { show: body.show });
     }
