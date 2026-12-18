@@ -1,6 +1,6 @@
 /** #100 decision 7: the D187 verdict and the 8-week window, without a database. */
 import { describe, expect, it } from 'vitest';
-import { evaluate, formatMetrics, windowStart, type Sums } from './metrics.ts';
+import { evaluate, formatMetrics, metricsWindow, type Sums } from './metrics.ts';
 
 const base: Sums = {
   weeksWithData: 8,
@@ -16,14 +16,16 @@ const base: Sums = {
   rematched: 8,
   hosts: 4,
   inviteesFirstRoll: 6,
+  endedMatches: 90,
   medianRealMin: 48,
 };
 
 describe('metrics (#100 decision 7)', () => {
-  it('the window starts on the Monday 7 weeks before the current week', () => {
-    expect(windowStart(new Date('2027-03-03T12:00:00Z'))).toBe('2027-01-11'); // a Wednesday
-    expect(windowStart(new Date('2027-03-01T00:00:00Z'))).toBe('2027-01-11'); // its Monday
-    expect(windowStart(new Date('2027-03-07T23:59:59Z'))).toBe('2027-01-11'); // its Sunday
+  it('the window is the 8 complete weeks before the current one', () => {
+    const w = { from: '2027-01-04', to: '2027-03-01' };
+    expect(metricsWindow(new Date('2027-03-03T12:00:00Z'))).toEqual(w); // a Wednesday
+    expect(metricsWindow(new Date('2027-03-01T00:00:00Z'))).toEqual(w); // its Monday
+    expect(metricsWindow(new Date('2027-03-07T23:59:59Z'))).toEqual(w); // its Sunday
   });
 
   it('stop only when both D7 < 4% and ≥2-human matches < 15% after 8 weeks', () => {
@@ -58,7 +60,7 @@ describe('metrics (#100 decision 7)', () => {
     expect(text).toContain('з 2027-01-11 (8 з 8 тижнів з даними)');
     expect(text).toContain('✓ Дограна перша партія: 70.0% (ціль ≥60%, база 10)');
     expect(text).toContain('✓ Запрошених з першим кидком на хоста: 1.50 (ціль ≥1.5, база 4)');
-    expect(text).toContain('✗ Медіана партії: 70 хв (ціль 35–60 хв, база 100)');
+    expect(text).toContain('✗ Медіана партії: 70 хв (ціль 35–60 хв, база 90)');
     expect(text.split('\n').at(-1)).toBe('Правило 8 тижнів (D187): продовжуємо');
   });
 });

@@ -24,10 +24,11 @@ FROM marked GROUP BY 1;
 --> statement-breakpoint
 CREATE VIEW "v_first_match_finished" AS
 WITH s AS (
-	SELECT DISTINCT user_pid, props->>'match_id' AS match_id,
-		date_trunc('week', ts AT TIME ZONE 'UTC')::date AS week
+	SELECT user_pid, props->>'match_id' AS match_id,
+		date_trunc('week', min(ts) AT TIME ZONE 'UTC')::date AS week
 	FROM analytics_events
 	WHERE name = 'game_start' AND (props->>'is_first_match')::boolean AND user_pid IS NOT NULL
+	GROUP BY 1, 2
 ), e AS (
 	SELECT DISTINCT user_pid, props->>'match_id' AS match_id
 	FROM analytics_events WHERE name = 'game_end' AND (props->>'is_first_match')::boolean
@@ -36,15 +37,18 @@ SELECT s.week, count(*)::int AS started, count(e.user_pid)::int AS finished
 FROM s LEFT JOIN e ON e.user_pid = s.user_pid AND e.match_id = s.match_id
 GROUP BY s.week;
 --> statement-breakpoint
+-- Finished matches (texts-v1 §10: from game_end), humans from the match's game_start.
 CREATE VIEW "v_humans_ge2" AS
-WITH m AS (
-	SELECT props->>'match_id' AS match_id, min(ts) AS ts, max((props->>'humans')::int) AS humans
+WITH h AS (
+	SELECT props->>'match_id' AS match_id, max((props->>'humans')::int) AS humans
 	FROM analytics_events WHERE name = 'game_start' GROUP BY 1
+), e AS (
+	SELECT props->>'match_id' AS match_id, min(ts) AS ts FROM analytics_events WHERE name = 'game_end' GROUP BY 1
 )
-SELECT date_trunc('week', ts AT TIME ZONE 'UTC')::date AS week,
+SELECT date_trunc('week', e.ts AT TIME ZONE 'UTC')::date AS week,
 	count(*)::int AS matches,
-	count(*) FILTER (WHERE humans >= 2)::int AS with_humans
-FROM m GROUP BY 1;
+	count(*) FILTER (WHERE h.humans >= 2)::int AS with_humans
+FROM e LEFT JOIN h ON h.match_id = e.match_id GROUP BY 1;
 --> statement-breakpoint
 CREATE VIEW "v_rematch" AS
 WITH h AS (

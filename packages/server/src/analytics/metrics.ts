@@ -41,6 +41,7 @@ export interface Sums {
   readonly rematched: number;
   readonly hosts: number;
   readonly inviteesFirstRoll: number;
+  readonly endedMatches: number;
   readonly medianRealMin: number | null;
 }
 
@@ -100,7 +101,7 @@ export function evaluate(from: string, s: Sums): Metrics {
       min: 35,
       max: 60,
       unit: 'min',
-      base: s.matches,
+      base: s.endedMatches,
     },
   ];
   let verdict: Metrics['verdict'] = 'continue';
@@ -109,36 +110,47 @@ export function evaluate(from: string, s: Sums): Metrics {
   return { from, weeksWithData: s.weeksWithData, targets, verdict };
 }
 
-/** Monday (UTC) of the week 7 weeks before `now`'s week: the window is that week through the current one. */
-export function windowStart(now: Date): string {
-  const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  const monday = day.getTime() - ((day.getUTCDay() + 6) % 7) * 86_400_000;
-  return new Date(monday - (WINDOW_WEEKS - 1) * 7 * 86_400_000).toISOString().slice(0, 10);
+/** The last 8 complete UTC weeks before `now`'s week: [from, to) as Monday dates. */
+export function metricsWindow(now: Date): { from: string; to: string } {
+  const day = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const monday = day - ((new Date(day).getUTCDay() + 6) % 7) * 86_400_000;
+  const iso = (t: number): string => new Date(t).toISOString().slice(0, 10);
+  return { from: iso(monday - WINDOW_WEEKS * 7 * 86_400_000), to: iso(monday) };
 }
 
 const n = (v: unknown): number => (v === null || v === undefined ? 0 : Number(v));
 
 export async function readMetrics(db: Db, now: Date): Promise<Metrics> {
-  const from = windowStart(now);
+  const { from, to } = metricsWindow(now);
   const one = async <K extends string>(q: SQL): Promise<Partial<Record<K, unknown>>> =>
     ((await db.execute(q)).rows[0] ?? {}) as Partial<Record<K, unknown>>;
+  const inWeeks = sql`week >= ${from}::date and week < ${to}::date`;
+  const inTs = sql`ts >= (${from}::date)::timestamp at time zone 'UTC'
+    and ts < (${to}::date)::timestamp at time zone 'UTC'`;
   const weeks = await one<'w'>(sql`
     select count(distinct date_trunc('week', ts at time zone 'UTC'))::int as w
-    from analytics_events where ts >= ${from}::date`);
+    from analytics_events where ${inTs}`);
   const r = await one<'c1' | 'd1' | 'c7' | 'd7'>(sql`
-    select sum(cohort_d1) c1, sum(d1) d1, sum(cohort_d7) c7, sum(d7) d7 from v_d1_d7 where week >= ${from}::date`);
+    select sum(cohort_d1) c1, sum(d1) d1, sum(cohort_d7) c7, sum(d7) d7 from v_d1_d7 where ${inWeeks}`);
   const f = await one<'s' | 'f'>(sql`
-    select sum(started) s, sum(finished) f from v_first_match_finished where week >= ${from}::date`);
+    select sum(started) s, sum(finished) f from v_first_match_finished where ${inWeeks}`);
   const h = await one<'m' | 'h'>(sql`
-    select sum(matches) m, sum(with_humans) h from v_humans_ge2 where week >= ${from}::date`);
+    select sum(matches) m, sum(with_humans) h from v_humans_ge2 where ${inWeeks}`);
   const re = await one<'m' | 'r'>(sql`
-    select sum(matches) m, sum(rematched) r from v_rematch where week >= ${from}::date`);
+    select sum(matches) m, sum(rematched) r from v_rematch where ${inWeeks}`);
+  // Distinct invitees (whatever invite they came by) over distinct hosts who invited in the window.
   const inv = await one<'hosts' | 'rolls'>(sql`
-    select count(distinct inviter_pid) hosts, coalesce(sum(first_rolls), 0) rolls
-    from v_invite_funnel where week >= ${from}::date`);
-  const d = await one<'med'>(sql`
-    select percentile_disc(0.5) within group (order by real_min) med
-    from v_match_duration where week >= ${from}::date`);
+    with hosts as (
+      select distinct user_pid from analytics_events
+      where name = 'invite_created' and user_pid is not null and ${inTs}
+    )
+    select (select count(*) from hosts)::int hosts,
+      (select count(distinct user_pid) from analytics_events
+        where name = 'invite_first_roll' and ${inTs}
+          and props->>'inviter_pid' in (select user_pid from hosts))::int rolls`);
+  const d = await one<'med' | 'n'>(sql`
+    select percentile_disc(0.5) within group (order by real_min) med, count(*)::int n
+    from v_match_duration where ${inWeeks}`);
   return evaluate(from, {
     weeksWithData: n(weeks.w),
     cohortD1: n(r.c1),
@@ -153,6 +165,7 @@ export async function readMetrics(db: Db, now: Date): Promise<Metrics> {
     rematched: n(re.r),
     hosts: n(inv.hosts),
     inviteesFirstRoll: n(inv.rolls),
+    endedMatches: n(d.n),
     medianRealMin: d.med === null || d.med === undefined ? null : Number(d.med),
   });
 }
