@@ -201,6 +201,7 @@ export function ManagePanel({
       <div className="manage-buttons">
         <button
           type="button"
+          data-key="build"
           aria-expanded={open === 'build'}
           aria-disabled={mode !== 'all' || groups.length === 0}
           onClick={() => {

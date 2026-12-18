@@ -208,6 +208,7 @@ export const uk = {
   'ui.plan.turn': 'ходить',
   'ui.plan.out': 'вибув',
   'ui.plan.you': 'ти',
+  'ui.settings.shortcuts': 'Клавіші B («Будувати») і T («Обмін»)',
   'ui.friends.title': 'Друзі',
   'ui.friends.incoming': 'Запити в друзі',
   'ui.friends.accept': 'Прийняти',
