@@ -26,6 +26,8 @@ export interface WaitingRoomProps {
   readonly onKick: (slot: number) => void;
   readonly onLeave: () => void;
   readonly onSettings?: (patch: Partial<RoomSettingsInput>) => void;
+  /** Issue 237 (D208): members paying on the web, and whether the host's start waits for them. */
+  readonly paying?: { readonly slots: readonly number[]; readonly startInMs: number | null };
 }
 
 function SettingsPanel({
@@ -155,6 +157,8 @@ function SettingsPanel({
   );
 }
 
+const NOBODY_PAYING = { slots: [], startInMs: null } as const;
+
 export function WaitingRoom({
   lobby,
   link,
@@ -162,6 +166,7 @@ export function WaitingRoom({
   onKick,
   onLeave,
   onSettings = () => undefined,
+  paying = NOBODY_PAYING,
 }: WaitingRoomProps) {
   const { t } = useI18n();
   const amHost = lobby.host === lobby.you;
@@ -226,6 +231,11 @@ export function WaitingRoom({
                   <Badge>{t('ui.room.newcomer')}</Badge>
                 </span>
               )}
+              {row.member !== null && paying.slots.includes(row.member.slot) && (
+                <span data-testid="seat-paying">
+                  <Badge>{t('ui.room.paying')}</Badge>
+                </span>
+              )}
               {row.member !== null && !row.member.connected && (
                 <span className="dropped"> · {t('ui.banner.reconnecting')}</span>
               )}
@@ -253,6 +263,12 @@ export function WaitingRoom({
           editable={amHost}
           onSettings={onSettings}
         />
+      )}
+
+      {paying.startInMs !== null && (
+        <p className="banner" role="status" data-testid="paying-hold">
+          {t('ui.room.payingHold')}
+        </p>
       )}
 
       <div className="actions room-actions">
