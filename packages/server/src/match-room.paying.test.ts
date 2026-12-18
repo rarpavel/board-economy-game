@@ -164,6 +164,62 @@ describe('room start hold while a member pays (#237 decision 7)', () => {
     await member.room.leave();
   });
 
+  it('a holder whose checkout closes is not released for an older abandoned one', async () => {
+    const { host, member, memberId } = await lobbyOfTwo();
+    registry.opened(randomUUID(), memberId, Date.now() - CHECKOUT_HOLD_MS - 5_000);
+    const young = randomUUID();
+    registry.opened(young, memberId, Date.now());
+    await until(() => last(host, 'paying'), 'paying mark');
+    host.room.send('host', { type: 'start' });
+    await until(() => (last(host, 'paying')?.startInMs != null ? true : undefined), 'held');
+    registry.closed(young);
+    expect((await until(() => last(member, 'welcome'), 'member welcome')).seat).not.toBeNull();
+    await host.room.leave();
+    await member.room.leave();
+  });
+
+  it('the host leaving during a hold drops it: the new host has not pressed start', async () => {
+    const { host, member, memberId } = await lobbyOfTwo();
+    registry.opened(randomUUID(), memberId, Date.now());
+    await until(() => last(host, 'paying'), 'paying mark');
+    host.room.send('host', { type: 'start' });
+    await until(() => (last(host, 'paying')?.startInMs != null ? true : undefined), 'held');
+    await host.room.leave();
+    const dropped = await until(() => {
+      const p = last(member, 'paying');
+      return p !== undefined && p.startInMs === null ? p : undefined;
+    }, 'hold dropped');
+    expect(dropped.slots).toEqual([memberSlot(member)]);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(last(member, 'welcome')).toBeUndefined();
+    await member.room.leave();
+  });
+
+  it('the wait ends 2 min after the press even if the member keeps opening checkouts', async () => {
+    const { host, member, memberId } = await lobbyOfTwo();
+    const realNow = MatchRoom.now;
+    let shift = 0;
+    MatchRoom.now = () => Date.now() + shift;
+    try {
+      registry.opened(randomUUID(), memberId, MatchRoom.now());
+      await until(() => last(host, 'paying'), 'paying mark');
+      host.room.send('host', { type: 'start' });
+      await until(() => (last(host, 'paying')?.startInMs != null ? true : undefined), 'held');
+      // 1:50 later a new checkout; the press was 1:50 ago, so the wait has 10 s left, not 2 min.
+      shift = CHECKOUT_HOLD_MS - 10_000;
+      registry.opened(randomUUID(), memberId, MatchRoom.now());
+      const p = await until(() => {
+        const m = last(host, 'paying');
+        return m?.startInMs != null && m.startInMs <= 10_000 ? m : undefined;
+      }, 'capped wait');
+      expect(p.startInMs).toBeGreaterThan(0);
+    } finally {
+      MatchRoom.now = realNow;
+    }
+    await host.room.leave();
+    await member.room.leave();
+  });
+
   it('only the host starts: a member start is refused, also while held', async () => {
     const { host, member, memberId } = await lobbyOfTwo();
     const checkoutId = randomUUID();

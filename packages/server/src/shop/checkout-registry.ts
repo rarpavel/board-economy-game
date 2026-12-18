@@ -32,14 +32,24 @@ export class CheckoutRegistry {
     this.emit(o.userId);
   }
 
-  /** Until when the user holds a start (the latest open checkout younger than the hold); null = not holding. */
-  holdsUntil(userId: string, now: number): number | null {
-    let until: number | null = null;
-    for (const o of this.open.values()) {
-      const end = o.at + CHECKOUT_HOLD_MS;
-      if (o.userId === userId && end > now && (until === null || end > until)) until = end;
+  /** The user's open checkout younger than the hold that ends last, with that end; null = not holding. */
+  holding(userId: string, now: number): { checkoutId: string; until: number } | null {
+    let best: { checkoutId: string; until: number } | null = null;
+    for (const [checkoutId, o] of this.open) {
+      const until = o.at + CHECKOUT_HOLD_MS;
+      if (o.userId === userId && until > now && (best === null || until > best.until))
+        best = { checkoutId, until };
     }
-    return until;
+    return best;
+  }
+
+  /** Until when the user holds a start; null = not holding. */
+  holdsUntil(userId: string, now: number): number | null {
+    return this.holding(userId, now)?.until ?? null;
+  }
+
+  isOpenId(checkoutId: string): boolean {
+    return this.open.has(checkoutId);
   }
 
   /** The user has a checkout still open, of any age (still paying when the hold ran out). */

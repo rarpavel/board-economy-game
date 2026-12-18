@@ -54,7 +54,7 @@ import { dealStart, matchSetup, type HostSettings, type MatchSetup } from './dea
 import { REMATCH_WINDOW_MS, RESULTS_WINDOW_MS, RematchVote } from './rematch.ts';
 import type { PushPayload } from './push/push.ts';
 import { isNewcomer, Lobby, type StartedTable } from './lobby.ts';
-import { CHECKOUTS, type CheckoutRegistry } from './shop/checkout-registry.ts';
+import { CHECKOUT_HOLD_MS, CHECKOUTS, type CheckoutRegistry } from './shop/checkout-registry.ts';
 import { RoomSettingsModel } from './room-settings.ts';
 import { Match } from './match.ts';
 import { MatchWriter, type MatchStore, type StorageHealth } from './persistence.ts';
@@ -647,7 +647,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private rematchWake: Delayed | null = null;
   /** #237 decision 7 (D208): the host pressed start while members pay; `heldSlots` hold it. */
   private heldStart = false;
-  private readonly heldSlots = new Set<number>();
+  /** The host who pressed the held start, and when the hold ends at the latest (2 min after the press, D208). */
+  private heldHost: number | null = null;
+  private heldUntil = 0;
+  /** Slot → the checkout that held the start; released at its end only if that checkout is still open. */
+  private readonly heldSlots = new Map<number, string>();
   private payingWake: Delayed | null = null;
   private payingOff: (() => void) | null = null;
   /** The last `paying` broadcast, so an unchanged list is not sent again. */
@@ -944,6 +948,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       seatToken: seat.seatToken,
     });
     this.broadcastLobby();
+    // #237: the others learn that a newcomer is in a checkout.
+    this.payingChanged();
     // #95: «Перша гра» in one tap: the match starts as soon as its only person is in (guarded like the host start).
     if (this.preset && req.kind === 'create') {
       try {
@@ -1120,7 +1126,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (seat !== null && this.leftSeats.has(seat)) this.maybeOfferPlayOn();
     if (!this.lobby.started) {
       this.broadcastLobby();
-      if (this.heldStart) this.resolveHeldStart();
+      this.payingChanged();
     }
   }
 
@@ -1183,7 +1189,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       }
       this.unbindSlot(target, null, KICKED_CLOSE_CODE);
       this.broadcastLobby();
-      if (this.heldStart) this.resolveHeldStart();
+      this.payingChanged();
       return;
     }
     try {
@@ -1819,12 +1825,16 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private start(client: Client, by: number): void {
     // D208: members in a web checkout hold the start; it goes ahead when they finish, or after 2 min without them.
     if (this.heldStart && by === this.lobby.host) return;
+    const now = MatchRoom.now();
     if (
+      !this.preset &&
       by === this.lobby.host &&
       !this.lobby.started &&
-      this.payingHolders(MatchRoom.now()).length > 0
+      this.payingHolders(now).length > 0
     ) {
       this.heldStart = true;
+      this.heldHost = by;
+      this.heldUntil = now + CHECKOUT_HOLD_MS;
       this.resolveHeldStart();
       return;
     }
@@ -1836,17 +1846,18 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.begin(table);
   }
 
-  /** Lobby members (not the host, who pressed start) whose open checkout still holds the start, with its end. */
-  private payingHolders(now: number): { slot: number; until: number }[] {
+  /** Lobby members (not the host, who pressed start) whose open checkout still holds the start. */
+  private payingHolders(now: number): { slot: number; checkoutId: string; until: number }[] {
     const host = this.lobby.host;
     return this.lobby.list().flatMap((m) => {
       if (m.slot === host || m.userId === null) return [];
-      const until = MatchRoom.checkouts.holdsUntil(m.userId, now);
-      return until === null ? [] : [{ slot: m.slot, until }];
+      const h = MatchRoom.checkouts.holding(m.userId, now);
+      return h === null ? [] : [{ slot: m.slot, ...h }];
     });
   }
 
   private payingChanged(): void {
+    if (this.lobby.started) return;
     if (this.heldStart) {
       this.resolveHeldStart();
       return;
@@ -1867,37 +1878,54 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       );
   }
 
-  /**
-   * #237 decision 7: re-checks a held start. A holder whose 2 min ran out while still paying loses the slot (like
-   * leaving before the start); when nobody holds, the current host's start goes ahead.
-   */
-  private resolveHeldStart(): void {
-    if (this.lobby.started) return;
-    const now = MatchRoom.now();
-    const holders = this.payingHolders(now);
-    for (const h of holders) this.heldSlots.add(h.slot);
-    for (const slot of [...this.heldSlots]) {
-      if (holders.some((h) => h.slot === slot)) continue;
-      this.heldSlots.delete(slot);
-      const userId = this.lobby.member(slot)?.userId ?? null;
-      if (userId !== null && MatchRoom.checkouts.isOpen(userId)) {
-        this.lobby.leave(slot);
-        this.unbindSlot(slot, null, PAYING_RELEASED_CLOSE_CODE);
-        this.broadcastLobby();
-      }
-    }
+  private cancelHeldStart(): void {
+    this.heldStart = false;
+    this.heldHost = null;
+    this.heldSlots.clear();
     this.payingWake?.clear();
     this.payingWake = null;
-    if (holders.length > 0) {
-      const next = Math.min(...holders.map((h) => h.until));
-      this.payingWake = this.clock.setTimeout(() => this.resolveHeldStart(), next - now + 1);
-      this.broadcastPaying();
-      return;
-    }
-    this.heldStart = false;
-    const host = this.lobby.host;
-    if (host === null) return;
+  }
+
+  /**
+   * #237 decision 7: re-checks a held start. It waits at most 2 min from the press (D208). A holder whose checkout's
+   * 2 min ran out, or who still pays when the hold ends, loses the slot if that same checkout is still open (like
+   * leaving before the start); then the start goes ahead. A new host did not press start: the hold is dropped.
+   */
+  private resolveHeldStart(): void {
     try {
+      if (this.lobby.started || !this.heldStart) return;
+      if (this.lobby.host !== this.heldHost) {
+        this.cancelHeldStart();
+        this.payingChanged();
+        return;
+      }
+      const now = MatchRoom.now();
+      const holders = now >= this.heldUntil ? [] : this.payingHolders(now);
+      for (const h of holders) this.heldSlots.set(h.slot, h.checkoutId);
+      for (const [slot, checkoutId] of [...this.heldSlots]) {
+        if (holders.some((h) => h.slot === slot)) continue;
+        this.heldSlots.delete(slot);
+        if (
+          this.lobby.member(slot) !== undefined &&
+          slot !== this.lobby.host &&
+          MatchRoom.checkouts.isOpenId(checkoutId)
+        ) {
+          this.lobby.leave(slot);
+          this.unbindSlot(slot, null, PAYING_RELEASED_CLOSE_CODE);
+          this.broadcastLobby();
+        }
+      }
+      this.payingWake?.clear();
+      this.payingWake = null;
+      if (holders.length > 0) {
+        const next = Math.min(this.heldUntil, ...holders.map((h) => h.until));
+        this.payingWake = this.clock.setTimeout(() => this.resolveHeldStart(), next - now + 1);
+        this.broadcastPaying();
+        return;
+      }
+      const host = this.lobby.host;
+      this.cancelHeldStart();
+      if (host === null) return;
       const table = this.lobby.start(host, MatchRoom.rng);
       if (typeof table === 'string') {
         this.broadcastPaying();
@@ -1919,8 +1947,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       .flatMap((m) =>
         m.userId !== null && MatchRoom.checkouts.holdsUntil(m.userId, now) !== null ? [m.slot] : [],
       );
-    const holders = this.heldStart ? this.payingHolders(now) : [];
-    const startInMs = holders.length > 0 ? Math.max(...holders.map((h) => h.until)) - now : null;
+    const holders = this.heldStart && now < this.heldUntil ? this.payingHolders(now) : [];
+    const startInMs =
+      holders.length > 0
+        ? Math.min(this.heldUntil, Math.max(...holders.map((h) => h.until))) - now
+        : null;
     return { type: 'paying', slots, startInMs };
   }
 
@@ -1936,10 +1967,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private stopPaying(): void {
     this.payingOff?.();
     this.payingOff = null;
-    this.payingWake?.clear();
-    this.payingWake = null;
-    this.heldStart = false;
-    this.heldSlots.clear();
+    this.cancelHeldStart();
   }
 
   /** The match starts on a drawn table (host start, or a rematch room at once). */
