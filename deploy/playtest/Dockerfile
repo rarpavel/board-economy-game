@@ -28,7 +28,7 @@ RUN --mount=type=secret,id=skin_signing_key \
       SKIN_SIGNING_KEY="$(cat /run/secrets/skin_signing_key)" pnpm --filter @rollisle/skins build && \
       pnpm --filter @rollisle/skins verify && \
       mkdir packages/client/dist/skins && \
-      for pack in packages/skins/dist/*/; do cp -r "$pack" packages/client/dist/skins/; done; \
+      for pack in packages/skins/dist/*/; do cp -r "$pack" packages/client/dist/skins/ || exit 1; done; \
     else \
       echo "No skin signing key: the image has no skin packs"; \
     fi

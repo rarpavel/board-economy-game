@@ -16,8 +16,8 @@ const TYPES: Readonly<Record<string, string>> = {
 
 /**
  * Dev server only (#79): builds every skin pack with a throwaway key, serves it under `/skins/` and hands the
- * public key to the client as `__SKIN_DEV_KEY__`. Production builds carry no pack: they load a published, signed
- * release pack, and the stage B draft pack is refused there (#77 decision 3).
+ * public key to the client as `__SKIN_DEV_KEY__`. Production builds carry no pack: they load published, signed
+ * packs from `VITE_SKINS_URL` (src/skin/source.ts) and refuse a draft pack unless built with `VITE_SKINS_DRAFT=1`.
  */
 function skinsDev(): Plugin {
   return {
