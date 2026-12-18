@@ -4,6 +4,8 @@
  * rooms («Для твоїх кімнат»). With the shop on, an item for sale
  * shows «Купити · ціна» (price with tax from the provider) and opens the confirmation card; with it off, «Хочу цей
  * скін» records demand (D71). Purchases live only here and on the host's showcase, never in a match.
+ * A field the player does not have, and the client can draw, also offers «Спробувати з ботами» (D76, D208): one solo
+ * match with bots on it, with a single-use trial token from the server (3 a day per skin).
  */
 import { useCallback, useEffect, useState } from 'react';
 import { COSMETICS, type CosmeticItem } from '@rollisle/skins';
@@ -18,6 +20,7 @@ import {
   ShopApi,
   type Price,
   type ShopOffer,
+  type SkinTrial,
 } from '../net/shop.ts';
 import { skinName } from '../og/og.ts';
 import { drawable, roomSkinPref, setRoomSkinPref } from '../skin/roomSkin.ts';
@@ -38,16 +41,20 @@ const FOR_SALE = COSMETICS.some((i) => i.price !== undefined);
 export interface SkinsProps {
   readonly onBack: () => void;
   readonly fetchFn?: typeof fetch;
+  /** «Спробувати з ботами»: starts a solo match with bots on the trial skin; absent = no trials here. */
+  readonly onTry?: (trial: SkinTrial) => void;
+  /** Packs this client draws, by skin id (tests); the bundled packs by default. */
+  readonly packs?: Readonly<Record<string, string>>;
 }
 
-export function Skins({ onBack, fetchFn = fetch }: SkinsProps) {
+export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
   const { t, locale } = useI18n();
   const [tab, setTab] = useState<SkinTab>('skin');
   const [view, setView] = useState<ShopView | null | 'loading'>('loading');
   const [api, setApi] = useState<ShopApi | null>(null);
   const [buying, setBuying] = useState<{ row: SkinRow; price: Price } | null>(null);
   const [blocked, setBlocked] = useState<ReadonlySet<string>>(new Set());
-  const [toast, setToast] = useState(false);
+  const [toast, setToast] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [sale, setSale] = useState<{
     catalogue: readonly CosmeticItem[];
@@ -89,8 +96,8 @@ export function Skins({ onBack, fetchFn = fetch }: SkinsProps) {
   }, [load]);
 
   useEffect(() => {
-    if (!toast) return;
-    const id = window.setTimeout(() => setToast(false), TOAST_MS);
+    if (toast === null) return;
+    const id = window.setTimeout(() => setToast(null), TOAST_MS);
     return () => window.clearTimeout(id);
   }, [toast]);
 
@@ -122,7 +129,38 @@ export function Skins({ onBack, fetchFn = fetch }: SkinsProps) {
     setBusy(false);
     if (!ok) return;
     setView({ ...view, wanted: [...view.wanted, row.item.id] });
-    setToast(true);
+    setToast('ui.skins.wantToast');
+  };
+
+  const tryIt = async (row: SkinRow): Promise<void> => {
+    if (api === null || busy || onTry === undefined) return;
+    setBusy(true);
+    const trial = await api.trial(row.item.id);
+    // Started: stays busy until the hub leaves this screen, so a second tap spends no second try.
+    if (typeof trial === 'object' && trial !== null) return onTry(trial);
+    setBusy(false);
+    if (trial === 'limit') return setToast('ui.skins.tryLimit');
+    // Bought elsewhere since the list loaded: the row turns into «Обрати».
+    if (trial === 'owned') return void load();
+    setToast('ui.hub.noConnection');
+  };
+
+  /** A field this player does not have yet; only one the board can draw is worth a match. */
+  const tryButton = (row: SkinRow) => {
+    const k = row.state.kind;
+    if (onTry === undefined || row.item.class !== 'skin' || !drawable(row.item.id, packs))
+      return null;
+    if (k !== 'buy' && k !== 'noPrice' && k !== 'want' && k !== 'wanted') return null;
+    return (
+      <button
+        type="button"
+        data-testid="skin-try"
+        aria-disabled={busy}
+        onClick={() => void tryIt(row)}
+      >
+        {t('ui.skins.try')}
+      </button>
+    );
   };
 
   const button = (row: SkinRow) => {
@@ -148,7 +186,7 @@ export function Skins({ onBack, fetchFn = fetch }: SkinsProps) {
               {t('ui.skins.forRooms')}
             </button>
           );
-        if (drawable(row.item.id))
+        if (drawable(row.item.id, packs))
           return (
             <button
               type="button"
@@ -260,6 +298,7 @@ export function Skins({ onBack, fetchFn = fetch }: SkinsProps) {
                 data-item={row.item.id}
               >
                 <span className="grow">{name(row)}</span>
+                {tryButton(row)}
                 {button(row)}
               </li>
             ))}
@@ -285,7 +324,11 @@ export function Skins({ onBack, fetchFn = fetch }: SkinsProps) {
           }}
         />
       )}
-      {toast && <Toast testId="want-toast">{t('ui.skins.wantToast')}</Toast>}
+      {toast !== null && (
+        <Toast testId={toast === 'ui.skins.wantToast' ? 'want-toast' : 'skins-toast'}>
+          {t(toast)}
+        </Toast>
+      )}
     </main>
   );
 }

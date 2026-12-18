@@ -18,6 +18,7 @@ import type { MessageKey } from '../i18n/i18n.ts';
 import type { RoomEnd } from '../net/connection.ts';
 import { normaliseCode } from '../net/connection.ts';
 import { friendFromUrl, leagueFromUrl } from '../net/invite.ts';
+import type { SkinTrial } from '../net/shop.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Badge, Button, ContextButton } from '../ui/index.ts';
 import { Settings } from './Settings.tsx';
@@ -72,6 +73,8 @@ export interface HomeProps {
   readonly onSolo?: (seats: number, options: SoloOptions) => void;
   /** #95: «Зіграти першу гру» of the solo fork. */
   readonly onFirstGame?: () => void;
+  /** «Скіни» → «Спробувати з ботами» (D76): a solo match with bots on the trial skin. */
+  readonly onTrySkin?: (trial: SkinTrial) => void;
 }
 
 export function Home({
@@ -82,6 +85,7 @@ export function Home({
   onSolo,
   onFirstGame,
   onInviteFriend,
+  onTrySkin,
 }: HomeProps) {
   const { t } = useI18n();
   const [last, setLast] = useState<PlayChoice | null>(() => loadPlayChoice(localStorage));
@@ -135,7 +139,21 @@ export function Home({
         }}
       />
     );
-  if (skins) return <Skins onBack={() => setSkins(false)} />;
+  if (skins)
+    return (
+      <Skins
+        onBack={() => setSkins(false)}
+        {...(onTrySkin === undefined
+          ? {}
+          : {
+              onTry: (trial: SkinTrial) => {
+                // Back on the hub, which shows the room's start or why it failed.
+                setSkins(false);
+                onTrySkin(trial);
+              },
+            })}
+      />
+    );
   if (friends)
     return (
       <Friends

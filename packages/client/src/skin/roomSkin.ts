@@ -50,3 +50,18 @@ export function setRoomSkinPref(
     // Private mode: the choice lasts for this page only.
   }
 }
+
+/** A solo start that asked the room for a skin and holds «Старт» until the room answers (`rejection` = the last one then). */
+export interface SkinWait {
+  readonly skin: string;
+  readonly rejection: unknown;
+}
+
+/**
+ * Whether a solo start may send «Старт»: nothing asked, the room took the skin (`roomSkin`), or it refused (a newer
+ * `rejected`). The room checks ownership or the trial token in the DB, so a «Старт» sent at once would deal the match
+ * on the default field (and spend the trial for nothing).
+ */
+export function skinAnswered(wait: SkinWait | null, roomSkin: string, rejection: unknown): boolean {
+  return wait === null || roomSkin === wait.skin || rejection !== wait.rejection;
+}

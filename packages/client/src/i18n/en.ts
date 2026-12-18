@@ -393,6 +393,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.skins.want': 'I want this skin',
   'ui.skins.wanted': "You've asked for it",
   'ui.skins.wantToast': "Thanks! We'll tell you when it's out",
+  'ui.skins.try': 'Try with bots',
+  'ui.skins.tryLimit': 'No more tries of this board today',
   'ui.shop.everywhere': 'The item works wherever you sign in to your account',
   'ui.shop.waiver':
     'I want the item right away and understand that I lose my 14-day right to cancel',
