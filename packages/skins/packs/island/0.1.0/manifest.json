@@ -1,0 +1,910 @@
+{
+  "id": "island",
+  "version": "0.1.0",
+  "coreRuleset": "core-v9",
+  "draft": true,
+  "firstFrame": [
+    "buildings/island-a-l1-tile.svg",
+    "buildings/island-b-l1-tile.svg",
+    "buildings/island-c-l1-tile.svg",
+    "buildings/island-d-l1-tile.svg",
+    "buildings/island-e-l1-tile.svg",
+    "buildings/island-f-l1-tile.svg",
+    "buildings/island-infra-cable-tile.svg",
+    "buildings/island-infra-cable.svg",
+    "buildings/island-infra-lighthouse-tile.svg",
+    "buildings/island-infra-lighthouse.svg",
+    "buildings/island-infra-pigeon-tile.svg",
+    "buildings/island-infra-pigeon.svg",
+    "buildings/island-infra-wind-tile.svg",
+    "buildings/island-infra-wind.svg",
+    "placeholder/placeholder.svg"
+  ],
+  "cells": {
+    "0": {
+      "name": "Причал",
+      "shortName": "Причал",
+      "a11y": "Дерев'яний пірс з дзвоном",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "placeholder/placeholder.svg",
+      "silhouette": "placeholder/placeholder.svg"
+    },
+    "1": {
+      "name": "Човнярня",
+      "shortName": "Човнярня",
+      "a11y": "Сарай з човном на стапелі",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "buildings/island-a-l1-tile.svg",
+      "silhouette": "buildings/island-a-l1-tile.svg",
+      "upgradeAssets": [
+        "buildings/island-a-l1.svg",
+        "buildings/island-a-l2.svg",
+        "buildings/island-a-l3.svg"
+      ]
+    },
+    "2": {
+      "name": "Пляшка з запискою",
+      "shortName": "Пляшка",
+      "a11y": "Пляшка в піску",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "placeholder/placeholder.svg",
+      "silhouette": "placeholder/placeholder.svg"
+    },
+    "3": {
+      "name": "Коптильня",
+      "shortName": "Коптильня",
+      "a11y": "Хатинка з димарем",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "buildings/island-a-l1-tile.svg",
+      "silhouette": "buildings/island-a-l1-tile.svg",
+      "upgradeAssets": [
+        "buildings/island-a-l1.svg",
+        "buildings/island-a-l2.svg",
+        "buildings/island-a-l3.svg"
+      ]
+    },
+    "4": {
+      "name": "Мідійна ферма",
+      "shortName": "Мідійна ферма",
+      "a11y": "Буйки й мотузки у воді",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "buildings/island-a-l1-tile.svg",
+      "silhouette": "buildings/island-a-l1-tile.svg",
+      "upgradeAssets": [
+        "buildings/island-a-l1.svg",
+        "buildings/island-a-l2.svg",
+        "buildings/island-a-l3.svg"
+      ]
+    },
+    "5": {
+      "name": "Вітряки",
+      "shortName": "Вітряки",
+      "a11y": "Три вітряки",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "buildings/island-infra-wind.svg",
+      "silhouette": "buildings/island-infra-wind-tile.svg"
+    },
+    "6": {
+      "name": "Портовий збір",
+      "shortName": "Портовий збір",
+      "a11y": "Будка збирача з прапорцем",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "placeholder/placeholder.svg",
+      "silhouette": "placeholder/placeholder.svg"
+    },
+    "7": {
+      "name": "Пляшка з запискою",
+      "shortName": "Пляшка",
+      "a11y": "Пляшка в піску",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "placeholder/placeholder.svg",
+      "silhouette": "placeholder/placeholder.svg"
+    },
+    "8": {
+      "name": "Штиль",
+      "shortName": "Штиль",
+      "a11y": "Човен з опущеним вітрилом",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "placeholder/placeholder.svg",
+      "silhouette": "placeholder/placeholder.svg"
+    },
+    "9": {
+      "name": "Пасіка",
+      "shortName": "Пасіка",
+      "a11y": "Вулики на терасі",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "buildings/island-b-l1-tile.svg",
+      "silhouette": "buildings/island-b-l1-tile.svg",
+      "upgradeAssets": [
+        "buildings/island-b-l1.svg",
+        "buildings/island-b-l2.svg",
+        "buildings/island-b-l3.svg"
+      ]
+    },
+    "10": {
+      "name": "Сидроварня",
+      "shortName": "Сидроварня",
+      "a11y": "Прес і бочка",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "buildings/island-b-l1-tile.svg",
+      "silhouette": "buildings/island-b-l1-tile.svg",
+      "upgradeAssets": [
+        "buildings/island-b-l1.svg",
+        "buildings/island-b-l2.svg",
+        "buildings/island-b-l3.svg"
+      ]
+    },
+    "11": {
+      "name": "Чайний сад",
+      "shortName": "Чайний сад",
+      "a11y": "Ряди кущів і альтанка",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "buildings/island-b-l1-tile.svg",
+      "silhouette": "buildings/island-b-l1-tile.svg",
+      "upgradeAssets": [
+        "buildings/island-b-l1.svg",
+        "buildings/island-b-l2.svg",
+        "buildings/island-b-l3.svg"
+      ]
+    },
+    "12": {
+      "name": "Канатна дорога",
+      "shortName": "Канатна дорога",
+      "a11y": "Вагончик на тросі",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "buildings/island-infra-cable.svg",
+      "silhouette": "buildings/island-infra-cable-tile.svg"
+    },
+    "13": {
+      "name": "Гончарня",
+      "shortName": "Гончарня",
+      "a11y": "Гончарне коло і піч",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "buildings/island-c-l1-tile.svg",
+      "silhouette": "buildings/island-c-l1-tile.svg",
+      "upgradeAssets": [
+        "buildings/island-c-l1.svg",
+        "buildings/island-c-l2.svg",
+        "buildings/island-c-l3.svg"
+      ]
+    },
+    "14": {
+      "name": "Склодувня",
+      "shortName": "Склодувня",
+      "a11y": "Купол печі з трубою",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "buildings/island-c-l1-tile.svg",
+      "silhouette": "buildings/island-c-l1-tile.svg",
+      "upgradeAssets": [
+        "buildings/island-c-l1.svg",
+        "buildings/island-c-l2.svg",
+        "buildings/island-c-l3.svg"
+      ]
+    },
+    "15": {
+      "name": "Ткацька",
+      "shortName": "Ткацька",
+      "a11y": "Верстат і рулони тканин",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "buildings/island-c-l1-tile.svg",
+      "silhouette": "buildings/island-c-l1-tile.svg",
+      "upgradeAssets": [
+        "buildings/island-c-l1.svg",
+        "buildings/island-c-l2.svg",
+        "buildings/island-c-l3.svg"
+      ]
+    },
+    "16": {
+      "name": "Лісопилка",
+      "shortName": "Лісопилка",
+      "a11y": "Пилорама і штабель дощок",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "placeholder/placeholder.svg",
+      "silhouette": "placeholder/placeholder.svg"
+    },
+    "17": {
+      "name": "Морозивня",
+      "shortName": "Морозивня",
+      "a11y": "Кіоск з парасолькою",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "buildings/island-d-l1-tile.svg",
+      "silhouette": "buildings/island-d-l1-tile.svg",
+      "upgradeAssets": [
+        "buildings/island-d-l1.svg",
+        "buildings/island-d-l2.svg",
+        "buildings/island-d-l3.svg"
+      ]
+    },
+    "18": {
+      "name": "Пляшка з запискою",
+      "shortName": "Пляшка",
+      "a11y": "Пляшка в піску",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "placeholder/placeholder.svg",
+      "silhouette": "placeholder/placeholder.svg"
+    },
+    "19": {
+      "name": "Серф-школа",
+      "shortName": "Серф-школа",
+      "a11y": "Дошки в стійці",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "buildings/island-d-l1-tile.svg",
+      "silhouette": "buildings/island-d-l1-tile.svg",
+      "upgradeAssets": [
+        "buildings/island-d-l1.svg",
+        "buildings/island-d-l2.svg",
+        "buildings/island-d-l3.svg"
+      ]
+    },
+    "20": {
+      "name": "Глемпінг",
+      "shortName": "Глемпінг",
+      "a11y": "Купольні намети",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "buildings/island-d-l1-tile.svg",
+      "silhouette": "buildings/island-d-l1-tile.svg",
+      "upgradeAssets": [
+        "buildings/island-d-l1.svg",
+        "buildings/island-d-l2.svg",
+        "buildings/island-d-l3.svg"
+      ]
+    },
+    "21": {
+      "name": "Маяк",
+      "shortName": "Маяк",
+      "a11y": "Смугаста вежа",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "buildings/island-infra-lighthouse.svg",
+      "silhouette": "buildings/island-infra-lighthouse-tile.svg"
+    },
+    "22": {
+      "name": "Штормовий фонд",
+      "shortName": "Штормовий фонд",
+      "a11y": "Скринька з блискавкою",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "placeholder/placeholder.svg",
+      "silhouette": "placeholder/placeholder.svg"
+    },
+    "23": {
+      "name": "Пляшка з запискою",
+      "shortName": "Пляшка",
+      "a11y": "Пляшка в піску",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "placeholder/placeholder.svg",
+      "silhouette": "placeholder/placeholder.svg"
+    },
+    "24": {
+      "name": "Зворотна течія",
+      "shortName": "Зворотна течія",
+      "a11y": "Вир зі стрілкою",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "placeholder/placeholder.svg",
+      "silhouette": "placeholder/placeholder.svg"
+    },
+    "25": {
+      "name": "Обсерваторія",
+      "shortName": "Обсерваторія",
+      "a11y": "Купол з телескопом",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "buildings/island-e-l1-tile.svg",
+      "silhouette": "buildings/island-e-l1-tile.svg",
+      "upgradeAssets": [
+        "buildings/island-e-l1.svg",
+        "buildings/island-e-l2.svg",
+        "buildings/island-e-l3.svg"
+      ]
+    },
+    "26": {
+      "name": "Океанаріум",
+      "shortName": "Океанаріум",
+      "a11y": "Скляна арка з рибами",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "buildings/island-e-l1-tile.svg",
+      "silhouette": "buildings/island-e-l1-tile.svg",
+      "upgradeAssets": [
+        "buildings/island-e-l1.svg",
+        "buildings/island-e-l2.svg",
+        "buildings/island-e-l3.svg"
+      ]
+    },
+    "27": {
+      "name": "Оранжерея",
+      "shortName": "Оранжерея",
+      "a11y": "Скляна теплиця з пальмою",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "buildings/island-e-l1-tile.svg",
+      "silhouette": "buildings/island-e-l1-tile.svg",
+      "upgradeAssets": [
+        "buildings/island-e-l1.svg",
+        "buildings/island-e-l2.svg",
+        "buildings/island-e-l3.svg"
+      ]
+    },
+    "28": {
+      "name": "Голубина пошта",
+      "shortName": "Голубина пошта",
+      "a11y": "Голубник",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "buildings/island-infra-pigeon.svg",
+      "silhouette": "buildings/island-infra-pigeon-tile.svg"
+    },
+    "29": {
+      "name": "Гарячі джерела",
+      "shortName": "Гарячі джерела",
+      "a11y": "Паруючі басейни",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "buildings/island-f-l1-tile.svg",
+      "silhouette": "buildings/island-f-l1-tile.svg",
+      "upgradeAssets": [
+        "buildings/island-f-l1.svg",
+        "buildings/island-f-l2.svg",
+        "buildings/island-f-l3.svg"
+      ]
+    },
+    "30": {
+      "name": "Лавовий гриль",
+      "shortName": "Лавовий гриль",
+      "a11y": "Гриль на кам'яній плиті",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "buildings/island-f-l1-tile.svg",
+      "silhouette": "buildings/island-f-l1-tile.svg",
+      "upgradeAssets": [
+        "buildings/island-f-l1.svg",
+        "buildings/island-f-l2.svg",
+        "buildings/island-f-l3.svg"
+      ]
+    },
+    "31": {
+      "name": "Вілла «Кратер»",
+      "shortName": "Вілла «Кратер»",
+      "a11y": "Вілла на краю кратера",
+      "nameCheck": {
+        "source": "pending",
+        "date": "pending",
+        "result": "pending"
+      },
+      "asset": "buildings/island-f-l1-tile.svg",
+      "silhouette": "buildings/island-f-l1-tile.svg",
+      "upgradeAssets": [
+        "buildings/island-f-l1.svg",
+        "buildings/island-f-l2.svg",
+        "buildings/island-f-l3.svg"
+      ]
+    }
+  },
+  "stageNames": ["Оновлення", "Розквіт", "Перлина острова"],
+  "locales": {
+    "uk": {
+      "group.A.badge": "Бухта",
+      "group.B.badge": "Тераси",
+      "group.C.badge": "Квартал",
+      "group.D.badge": "Пляж",
+      "group.E.badge": "Мис",
+      "group.F.badge": "Затока"
+    },
+    "en": {
+      "cell.0": "The Pier",
+      "cell.0.short": "The Pier",
+      "cell.0.a11y": "Wooden pier with a bell",
+      "cell.1": "Boat Shed",
+      "cell.1.short": "Boat Shed",
+      "cell.1.a11y": "Shed with a boat on the slipway",
+      "cell.2": "Message in a Bottle",
+      "cell.2.short": "Bottle Post",
+      "cell.2.a11y": "Bottle in the sand",
+      "cell.3": "Smokehouse",
+      "cell.3.short": "Smokehouse",
+      "cell.3.a11y": "Hut with a chimney",
+      "cell.4": "Mussel Farm",
+      "cell.4.short": "Mussel Farm",
+      "cell.4.a11y": "Buoys and ropes in the water",
+      "cell.5": "Wind Farm",
+      "cell.5.short": "Wind Farm",
+      "cell.5.a11y": "Three wind turbines",
+      "cell.6": "Harbour Dues",
+      "cell.6.short": "Harbour Dues",
+      "cell.6.a11y": "Collector's booth with a flag",
+      "cell.7": "Message in a Bottle",
+      "cell.7.short": "Bottle Post",
+      "cell.7.a11y": "Bottle in the sand",
+      "cell.8": "Becalmed",
+      "cell.8.short": "Becalmed",
+      "cell.8.a11y": "Boat with its sail down",
+      "cell.9": "Apiary",
+      "cell.9.short": "Apiary",
+      "cell.9.a11y": "Beehives on a terrace",
+      "cell.10": "Cider Press",
+      "cell.10.short": "Cider Press",
+      "cell.10.a11y": "Press and barrel",
+      "cell.11": "Tea Garden",
+      "cell.11.short": "Tea Garden",
+      "cell.11.a11y": "Rows of bushes and a gazebo",
+      "cell.12": "Cable Car",
+      "cell.12.short": "Cable Car",
+      "cell.12.a11y": "Cabin on a cable",
+      "cell.13": "Pottery",
+      "cell.13.short": "Pottery",
+      "cell.13.a11y": "Potter's wheel and kiln",
+      "cell.14": "Glassblowers",
+      "cell.14.short": "Glassblowers",
+      "cell.14.a11y": "Kiln dome with a chimney",
+      "cell.15": "Weavery",
+      "cell.15.short": "Weavery",
+      "cell.15.a11y": "Loom and rolls of cloth",
+      "cell.16": "Sawmill",
+      "cell.16.short": "Sawmill",
+      "cell.16.a11y": "Saw frame and a stack of planks",
+      "cell.17": "Gelato Hut",
+      "cell.17.short": "Gelato Hut",
+      "cell.17.a11y": "Kiosk with a parasol",
+      "cell.18": "Message in a Bottle",
+      "cell.18.short": "Bottle Post",
+      "cell.18.a11y": "Bottle in the sand",
+      "cell.19": "Surf School",
+      "cell.19.short": "Surf School",
+      "cell.19.a11y": "Boards in a rack",
+      "cell.20": "Glamping",
+      "cell.20.short": "Glamping",
+      "cell.20.a11y": "Dome tents",
+      "cell.21": "Lighthouse",
+      "cell.21.short": "Lighthouse",
+      "cell.21.a11y": "Striped tower",
+      "cell.22": "Storm Fund",
+      "cell.22.short": "Storm Fund",
+      "cell.22.a11y": "Box with a lightning bolt",
+      "cell.23": "Message in a Bottle",
+      "cell.23.short": "Bottle Post",
+      "cell.23.a11y": "Bottle in the sand",
+      "cell.24": "Riptide",
+      "cell.24.short": "Riptide",
+      "cell.24.a11y": "Whirlpool with an arrow",
+      "cell.25": "Observatory",
+      "cell.25.short": "Observatory",
+      "cell.25.a11y": "Dome with a telescope",
+      "cell.26": "Aquarium",
+      "cell.26.short": "Aquarium",
+      "cell.26.a11y": "Glass arch with fish",
+      "cell.27": "Glasshouse",
+      "cell.27.short": "Glasshouse",
+      "cell.27.a11y": "Glasshouse with a palm",
+      "cell.28": "Pigeon Post",
+      "cell.28.short": "Pigeon Post",
+      "cell.28.a11y": "Dovecote",
+      "cell.29": "Hot Springs",
+      "cell.29.short": "Hot Springs",
+      "cell.29.a11y": "Steaming pools",
+      "cell.30": "Lava Grill",
+      "cell.30.short": "Lava Grill",
+      "cell.30.a11y": "Grill on a stone slab",
+      "cell.31": "Crater Villa",
+      "cell.31.short": "Crater Villa",
+      "cell.31.a11y": "Villa on the crater rim",
+      "group.A": "Fisher's Cove",
+      "group.A.badge": "Cove",
+      "group.B": "Orchard Terraces",
+      "group.B.badge": "Terraces",
+      "group.C": "Craft Quarter",
+      "group.C.badge": "Quarter",
+      "group.D": "Sunny Strand",
+      "group.D.badge": "Strand",
+      "group.E": "Starlight Cape",
+      "group.E.badge": "Cape",
+      "group.F": "Ember Bay",
+      "group.F.badge": "Bay",
+      "term.start": "The Pier",
+      "term.jail": "Becalmed",
+      "term.fair": "Sawmill",
+      "term.goToJail": "Riptide",
+      "term.event": "Message in a Bottle",
+      "term.deck": "Notes",
+      "term.pass": "Tailwind",
+      "term.tax": "Levy",
+      "term.property": "Property",
+      "term.islandEvent": "Island event",
+      "card.1.title": "Catch of the Day",
+      "card.1.text": "The fish market bought your whole catch.",
+      "card.2.title": "The Fisher's Basket",
+      "card.2.text": "An old fisher hands you a basket and a note: \"There's another one.\"",
+      "card.2.opt1": "Take {amount}",
+      "card.2.opt2": "Read the next note",
+      "card.3.title": "Storm Amber",
+      "card.3.text": "Amber from the beach found a buyer.",
+      "card.4.title": "Seagull Heist",
+      "card.4.text": "A gull stole your lunch.",
+      "card.5.title": "Run Aground",
+      "card.5.text": "Your boat is stuck on a sandbar.",
+      "card.5.opt1": "Pay the tug {amount}",
+      "card.5.opt2": "Wait for the tide (skip a turn)",
+      "card.6.title": "Leaky Roof",
+      "card.6.text": "The rain found every hole in your roof.",
+      "card.7.title": "Jetty Auction",
+      "card.7.text": "Buyers gather on the jetty.",
+      "card.7.opt1": "Auction a property",
+      "card.7.opt2": "Not now",
+      "card.8.title": "Helping Hands",
+      "card.8.text": "Neighbours turn up with hammers.",
+      "card.8.badge": "Helping Hands",
+      "card.9.title": "Dolphin Escort",
+      "card.9.text": "A pod of dolphins pushes your boat.",
+      "card.10.title": "Invitation",
+      "card.10.text": "You're invited over right now.",
+      "card.11.title": "Letter from Home",
+      "card.11.text": "\"Come back home!\"",
+      "card.11.opt1": "Home: {cell}",
+      "card.11.opt2": "Stay: +{amount}",
+      "card.12.title": "Fog Bank",
+      "card.12.text": "Thick fog rolls in.",
+      "card.13.title": "Balloon Ride",
+      "card.13.text": "A balloon picks you up.",
+      "card.14.title": "Tailwind",
+      "card.14.text": "The wind is at your back.",
+      "card.14.opt1": "Keep: {term.pass}",
+      "card.14.opt2": "Sell the wind map: {amount}",
+      "card.G1.title": "Tourist Season",
+      "card.G1.text": "The island is packed.",
+      "card.G1.badge": "Season",
+      "card.G2.title": "Timber Ship",
+      "card.G2.text": "Building supplies are cheap.",
+      "card.G2.badge": "Timber",
+      "card.G3.title": "Sea Wall Levy",
+      "card.G3.text": "Everyone chips in for the sea wall.",
+      "card.G4.title": "Harvest Festival",
+      "card.G4.text": "Everyone's out spending.",
+      "card.G4.badge": "Festival",
+      "card.G5.title": "Storm Warning",
+      "card.G5.text": "Everyone stays home.",
+      "card.G5.badge": "Storm",
+      "card.G6.title": "Island Day",
+      "card.G6.text": "A holiday for all.",
+      "role.builder.character": "Tara the Carpenter",
+      "role.builder.line": "One more nail!",
+      "role.negotiator.character": "Niko the Harbour Pilot",
+      "role.negotiator.line": "Shall we deal?",
+      "role.auctioneer.character": "Bea the Auctioneer",
+      "role.auctioneer.line": "Do I hear more?",
+      "role.logist.character": "Omar the Dockhand",
+      "role.logist.line": "Cargo's in.",
+      "role.financier.character": "Lina the Treasurer",
+      "role.financier.line": "Numbers don't lie.",
+      "role.traveler.character": "Kai the Voyager",
+      "role.traveler.line": "Off again!",
+      "stage.1": "Refresh",
+      "stage.2": "In Bloom",
+      "stage.3": "Island Gem"
+    }
+  },
+  "terms": {
+    "term.start": "Причал",
+    "term.jail": "Штиль",
+    "term.fair": "Лісопилка",
+    "term.goToJail": "Зворотна течія",
+    "term.event": "Пляшка з запискою",
+    "term.deck": "Записки",
+    "term.pass": "Попутний вітер",
+    "term.tax": "Збір",
+    "term.property": "Об'єкт",
+    "term.islandEvent": "Подія острова"
+  },
+  "groups": {
+    "A": {
+      "name": "Рибальська бухта",
+      "color": "#12707a",
+      "icon": "buildings/island-a-l1-tile.svg"
+    },
+    "B": {
+      "name": "Садові тераси",
+      "color": "#8a6200",
+      "icon": "buildings/island-b-l1-tile.svg"
+    },
+    "C": {
+      "name": "Ремісничий квартал",
+      "color": "#a4482a",
+      "icon": "buildings/island-c-l1-tile.svg"
+    },
+    "D": {
+      "name": "Сонячний пляж",
+      "color": "#b8406e",
+      "icon": "buildings/island-d-l1-tile.svg"
+    },
+    "E": {
+      "name": "Зоряний мис",
+      "color": "#3b4a9e",
+      "icon": "buildings/island-e-l1-tile.svg"
+    },
+    "F": {
+      "name": "Вулканічна затока",
+      "color": "#7a2f6b",
+      "icon": "buildings/island-f-l1-tile.svg"
+    }
+  },
+  "corners": {
+    "start": "Причал",
+    "jail": "Штиль",
+    "fair": "Лісопилка",
+    "goToJail": "Зворотна течія"
+  },
+  "cards": {
+    "1": {
+      "title": "Улов дня",
+      "text": "Рибний ринок забрав увесь твій улов.",
+      "art": "placeholder/placeholder.svg"
+    },
+    "2": {
+      "title": "Кошик від рибалки",
+      "text": "Старий рибалка дав тобі кошик і записку: «Там є ще одна».",
+      "art": "placeholder/placeholder.svg",
+      "opt1": "Взяти {amount}",
+      "opt2": "Читати наступну"
+    },
+    "3": {
+      "title": "Бурштин після шторму",
+      "text": "Бурштин з пляжу знайшов покупця.",
+      "art": "placeholder/placeholder.svg"
+    },
+    "4": {
+      "title": "Чайка-злодійка",
+      "text": "Чайка вкрала твій обід.",
+      "art": "placeholder/placeholder.svg"
+    },
+    "5": {
+      "title": "На мілині",
+      "text": "Твій човен сів на мілину.",
+      "art": "placeholder/placeholder.svg",
+      "opt1": "Заплатити буксиру {amount}",
+      "opt2": "Чекати припливу (пропустиш хід)"
+    },
+    "6": {
+      "title": "Протікає дах",
+      "text": "Злива знайшла кожну дірку в даху.",
+      "art": "placeholder/placeholder.svg"
+    },
+    "7": {
+      "title": "Торги на молу",
+      "text": "Покупці зібралися на молу.",
+      "art": "placeholder/placeholder.svg",
+      "opt1": "Виставити власність",
+      "opt2": "Не зараз"
+    },
+    "8": {
+      "title": "Сусіди з молотками",
+      "text": "Сусіди прийшли з молотками.",
+      "art": "placeholder/placeholder.svg",
+      "badge": "Допомога"
+    },
+    "9": {
+      "title": "Дельфіни",
+      "text": "Дельфіни штовхають твій човен.",
+      "art": "placeholder/placeholder.svg"
+    },
+    "10": {
+      "title": "Запрошення",
+      "text": "Тебе запрошують у гості просто зараз.",
+      "art": "placeholder/placeholder.svg"
+    },
+    "11": {
+      "title": "Лист з дому",
+      "text": "«Повертайся додому!»",
+      "art": "placeholder/placeholder.svg",
+      "opt1": "Додому: {cell}",
+      "opt2": "Лишитися: +{amount}"
+    },
+    "12": {
+      "title": "Туман",
+      "text": "Густий туман накрив острів.",
+      "art": "placeholder/placeholder.svg"
+    },
+    "13": {
+      "title": "Повітряна куля",
+      "text": "Повітряна куля підхопила тебе.",
+      "art": "placeholder/placeholder.svg"
+    },
+    "14": {
+      "title": "Попутний вітер",
+      "text": "Вітер дме тобі в спину.",
+      "art": "placeholder/placeholder.svg",
+      "opt1": "Зберегти: {term.pass}",
+      "opt2": "Продати мапу вітрів: {amount}"
+    },
+    "G1": {
+      "title": "Туристичний сезон",
+      "text": "Острів повний гостей.",
+      "art": "placeholder/placeholder.svg",
+      "badge": "Сезон"
+    },
+    "G2": {
+      "title": "Корабель з деревиною",
+      "text": "Будматеріали подешевшали.",
+      "art": "placeholder/placeholder.svg",
+      "badge": "Деревина"
+    },
+    "G3": {
+      "title": "Ремонт дамби",
+      "text": "Усі скидаються на дамбу.",
+      "art": "placeholder/placeholder.svg"
+    },
+    "G4": {
+      "title": "Свято врожаю",
+      "text": "Усі гуляють і витрачають.",
+      "art": "placeholder/placeholder.svg",
+      "badge": "Свято"
+    },
+    "G5": {
+      "title": "Штормове попередження",
+      "text": "Усі сидять удома.",
+      "art": "placeholder/placeholder.svg",
+      "badge": "Шторм"
+    },
+    "G6": {
+      "title": "День острова",
+      "text": "Свято для всіх.",
+      "art": "placeholder/placeholder.svg"
+    }
+  },
+  "roles": {
+    "builder": {
+      "characterName": "Тара, теслярка",
+      "portrait": "placeholder/placeholder.svg",
+      "toastLine": "Ще цвях, і готово!"
+    },
+    "negotiator": {
+      "characterName": "Ніко, лоцман",
+      "portrait": "placeholder/placeholder.svg",
+      "toastLine": "Домовимось?"
+    },
+    "auctioneer": {
+      "characterName": "Беа, аукціоністка",
+      "portrait": "placeholder/placeholder.svg",
+      "toastLine": "Хто більше?"
+    },
+    "logist": {
+      "characterName": "Омар, вантажник",
+      "portrait": "placeholder/placeholder.svg",
+      "toastLine": "Вантаж на місці."
+    },
+    "financier": {
+      "characterName": "Ліна, рахівниця",
+      "portrait": "placeholder/placeholder.svg",
+      "toastLine": "Цифри не брешуть."
+    },
+    "traveler": {
+      "characterName": "Кай, мандрівник",
+      "portrait": "placeholder/placeholder.svg",
+      "toastLine": "Знову в дорогу!"
+    }
+  },
+  "currency": {
+    "name": "мушлі",
+    "symbol": "🐚"
+  },
+  "legal": {
+    "sources": [
+      "buildings/*.svg: island vector placeholders generated in the design v1 style (design-v1/generator/island.py, Claude, 18.12.2026), replaced by the #210 art",
+      "placeholder/placeholder.svg: copied from the ua pack"
+    ],
+    "permissions": []
+  }
+}
