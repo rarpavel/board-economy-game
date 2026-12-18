@@ -54,6 +54,7 @@ export {
   JoinByCodeOptions,
   KICKED_CLOSE_CODE,
   MOVED_CLOSE_CODE,
+  PAYING_RELEASED_CLOSE_CODE,
   LIMIT_STEP_MIN,
   LobbySlot,
   MAX_LIMIT_MIN,

@@ -40,6 +40,7 @@ import {
   isFakeSessionId,
 } from './fake-billing.ts';
 import { applyBillingEvent, checkoutOf, startCheckout } from './purchases.ts';
+import { CHECKOUTS, type CheckoutRegistry } from './checkout-registry.ts';
 import { healLevelRewards } from './rewards.ts';
 import type { Catalogue } from './catalogue.ts';
 import {
@@ -113,6 +114,8 @@ export interface ShopDeps {
   readonly webOrigin?: string;
   /** #100: `purchase` and `refund` of consenting buyers. */
   readonly analytics?: Analytics;
+  /** #237 decision 7: open checkouts for the rooms' start hold (default: the process's registry). */
+  readonly checkouts?: CheckoutRegistry;
   readonly now?: () => Date;
 }
 
@@ -151,6 +154,13 @@ async function receiveWebhook(
   if (event === null) return 400;
   if (deps.db === null) return 503;
   const outcome = await applyBillingEvent(deps.db, provider.name, event, now);
+  // Decision 7: a paid, failed or cancelled checkout no longer holds a room's start.
+  if (
+    outcome.result === 'granted' ||
+    outcome.result === 'duplicatePurchase' ||
+    outcome.result === 'closed'
+  )
+    (deps.checkouts ?? CHECKOUTS).closed(outcome.checkoutId);
   if (
     deps.analytics !== undefined &&
     (outcome.result === 'granted' || outcome.result === 'revoked')
@@ -287,6 +297,7 @@ export async function handleShop(
           },
           now,
         );
+        (deps.checkouts ?? CHECKOUTS).opened(started.checkoutId, me, now.getTime());
         return send(res, 200, started);
       }
       const provider = deps.providers.find((p) => p.platform === body.platform);

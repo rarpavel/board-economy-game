@@ -301,6 +301,17 @@ export const ServerMessage = z.discriminatedUnion('type', [
       )
       .max(MAX_ROOM_SEATS),
   }),
+  /**
+   * #237 (spec 129 decision 7, D208): waiting-room members who are paying on the web (the lobby shows «в оплаті»).
+   * Sent to members whenever the list or a held start changes; an empty list = nobody pays. `startInMs` is set while
+   * the host's start waits for them: the match starts then, without whoever still pays; null = no start is waiting.
+   * Additive message (protocol 8): older clients ignore it.
+   */
+  z.strictObject({
+    type: z.literal('paying'),
+    slots: z.array(LobbySlot).max(MAX_ROOM_SEATS),
+    startInMs: NonNegInt.nullable(),
+  }),
   /** The action was journaled at `seq`; a repeat of the same id gets the same answer (D18, D57). */
   z.strictObject({ type: z.literal('accepted'), clientActionId: ClientActionId, seq: NonNegInt }),
   /** The action was not applied. `clientActionId` is null when the envelope could not be read. */

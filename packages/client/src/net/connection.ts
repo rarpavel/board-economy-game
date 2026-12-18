@@ -55,6 +55,7 @@ const MESSAGE_TYPES: Record<ServerMessage['type'], true> = {
   playOnOffer: true,
   reaction: true,
   players: true,
+  paying: true,
   accepted: true,
   rejected: true,
 };

@@ -73,6 +73,7 @@ export type WebhookOutcome =
       readonly result: 'granted' | 'duplicatePurchase' | 'revoked' | 'closed';
       readonly userId: string;
       readonly itemId: string;
+      readonly checkoutId: string;
     };
 
 /** Applies one verified event; idempotent by `(provider, eventId)`. */
@@ -108,7 +109,7 @@ export async function applyBillingEvent(
         );
       return { result: 'unknown' };
     }
-    const who = { userId: checkout.userId, itemId: checkout.itemId };
+    const who = { userId: checkout.userId, itemId: checkout.itemId, checkoutId: checkout.id };
     switch (event.kind) {
       case 'paid': {
         if (event.transactionId === null) return { result: 'ignored' };
