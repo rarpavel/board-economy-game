@@ -106,7 +106,7 @@ function serviceWorker(): Plugin {
  */
 export default defineConfig({
   plugins: [skinsDev(), serviceWorker()],
-  // Replaced by skinsDev() on the dev server; null elsewhere (no skin pack).
+  // Replaced by skinsDev() on the dev server; null elsewhere: a build loads published packs from VITE_SKINS_URL.
   define: { __SKIN_DEV_KEY__: 'null' },
   // #74: the deploy builds hidden source maps (no sourceMappingURL) only to upload them to Sentry; it deletes them
   // before publishing, so the site never serves them.

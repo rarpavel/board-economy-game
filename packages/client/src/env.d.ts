@@ -6,4 +6,6 @@ interface ImportMetaEnv {
   readonly VITE_RELEASE?: string;
   /** issue 74: `production` or `staging`; defaults to Vite's mode. */
   readonly VITE_SENTRY_ENVIRONMENT?: string;
+  /** #77 decision 7: directory of the published skin packs (`<skinId>/<version>/`); unset = no pack, the grey board. */
+  readonly VITE_SKINS_URL?: string;
 }
