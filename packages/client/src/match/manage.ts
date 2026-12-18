@@ -233,3 +233,36 @@ export function manageMode(state: State, seat: Seat): Manage {
   if (top === undefined) return 'all';
   return top.kind === 'debt' && top.debtor === seat ? 'debt' : 'none';
 }
+
+/** One step the first game's debt card recommends (#95 decision 3, D61). */
+export type DebtStep =
+  | { readonly kind: 'mortgage'; readonly cell: number }
+  | { readonly kind: 'sell'; readonly cell: number };
+
+function fullGroup(state: State, config: Config, seat: Seat, group: GroupId): boolean {
+  return groupCells(config, group).every((c) => state.cells[c]?.owner === seat);
+}
+
+/**
+ * #95 decision 3: mortgage a holding without levels outside a full group (cheapest first) → mortgage one in a full
+ * group without levels → sell one level (highest level first) → mortgage the rest. Null when nothing is left.
+ */
+export function recommendDebtStep(state: State, config: Config, seat: Seat): DebtStep | null {
+  const own = holdings(state, config, seat);
+  const byValue = (a: Holding, b: Holding): number =>
+    (a.mortgage ?? 0) - (b.mortgage ?? 0) || a.cell - b.cell;
+  const inFull = (h: Holding): boolean => {
+    const g = groupOf(config, h.cell);
+    return g !== null && fullGroup(state, config, seat, g);
+  };
+  const free = own.filter((h) => h.mortgage !== null).sort(byValue);
+  const loose = free.find((h) => !inFull(h));
+  if (loose !== undefined) return { kind: 'mortgage', cell: loose.cell };
+  const grouped = free.find(inFull);
+  if (grouped !== undefined) return { kind: 'mortgage', cell: grouped.cell };
+  const sell = own
+    .filter((h) => h.sell !== null)
+    .sort((a, b) => b.level - a.level || (b.sell ?? 0) - (a.sell ?? 0) || a.cell - b.cell)[0];
+  if (sell !== undefined) return { kind: 'sell', cell: sell.cell };
+  return null;
+}

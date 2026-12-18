@@ -65,6 +65,14 @@ export const users = pgTable(
     linkedAt: at('linked_at'),
     /** #95 decision 1, D176: when the «Перша гра» preset started for this account (one per account); null = not yet. */
     firstGameAt: at('first_game_at'),
+    /** #110: personal friend code (6 characters of the room-code alphabet), drawn on first use; null until then. */
+    friendCode: text('friend_code').unique(),
+    /** #110 (D183): the #1234 shown next to the nick in code search; not unique. */
+    tag: smallint('tag'),
+    /** #110 (D183): «Показувати, що я в мережі»; #121 sets false for 13–17. */
+    showOnline: boolean('show_online').notNull().default(true),
+    /** #110: last authenticated activity, written at most once per 5 minutes («був N днів тому»). */
+    lastSeenAt: at('last_seen_at'),
   },
   (t) => [
     check('users_bot_level', sql`${t.botLevel} in ('easy', 'intermediate', 'medium')`),

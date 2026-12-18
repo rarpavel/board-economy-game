@@ -7,7 +7,17 @@
  */
 import { eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
-import { matchResults, matchSeats, userLedger, userProgress, users } from '../db/schema.ts';
+import {
+  blocks,
+  friendRequests,
+  friendships,
+  matchResults,
+  matchSeats,
+  reports,
+  userLedger,
+  userProgress,
+  users,
+} from '../db/schema.ts';
 import { levelOf } from '../meta/levels.ts';
 import { deleteUsersIn, type Tx } from './delete.ts';
 
@@ -85,6 +95,61 @@ export const MERGE_STEPS: readonly MergeStep[] = [
     },
   },
   {
+    // #110 decision 10: friendships and blocks are the union (a block wins over a friendship); requests follow the
+    // guest's id, so declines keep their 14 days. Anything between the guest and the account itself is dropped.
+    name: 'friends',
+    run: async (tx, from, to) => {
+      await tx.execute(sql`
+        insert into ${friendships} (user_lo, user_hi, since)
+        select least(other, ${to.id}), greatest(other, ${to.id}), since from (
+          select case when user_lo = ${from} then user_hi else user_lo end as other, since
+          from ${friendships} where user_lo = ${from} or user_hi = ${from}
+        ) f where other <> ${to.id}
+        on conflict do nothing`);
+      await tx.execute(sql`
+        insert into ${blocks} (blocker, blocked, created_at)
+        select case when blocker = ${from} then ${to.id} else blocker end,
+               case when blocked = ${from} then ${to.id} else blocked end, created_at
+        from ${blocks} where (blocker = ${from} or blocked = ${from})
+          and not (blocker = ${to.id} or blocked = ${to.id})
+        on conflict do nothing`);
+      await tx.execute(sql`
+        delete from ${friendships} f using ${blocks} b
+        where (f.user_lo = ${to.id} or f.user_hi = ${to.id})
+          and ((b.blocker = f.user_lo and b.blocked = f.user_hi) or (b.blocker = f.user_hi and b.blocked = f.user_lo))`);
+      // An open request of the guest that the account also has open to the same person: the account's stays.
+      await tx.execute(sql`
+        delete from ${friendRequests} g using ${friendRequests} a
+        where g.decided_at is null and a.decided_at is null
+          and ((g.from_user = ${from} and a.from_user = ${to.id} and g.to_user = a.to_user)
+            or (g.to_user = ${from} and a.to_user = ${to.id} and g.from_user = a.from_user))`);
+      await tx.execute(sql`
+        delete from ${friendRequests}
+        where (from_user = ${from} and to_user = ${to.id}) or (from_user = ${to.id} and to_user = ${from})`);
+      await tx
+        .update(friendRequests)
+        .set({ fromUser: to.id })
+        .where(eq(friendRequests.fromUser, from));
+      await tx.update(friendRequests).set({ toUser: to.id }).where(eq(friendRequests.toUser, from));
+      // After the move: no open request may cross a block or a friendship of the account, and of two open requests
+      // between the account and one person (guest→X, X→account) the older one stays.
+      await tx.execute(sql`
+        update ${friendRequests} r set decided_at = now(), result = 'cancelled'
+        where r.decided_at is null and (r.from_user = ${to.id} or r.to_user = ${to.id})
+          and (exists (select 1 from ${blocks} b
+                 where (b.blocker = r.from_user and b.blocked = r.to_user)
+                    or (b.blocker = r.to_user and b.blocked = r.from_user))
+            or exists (select 1 from ${friendships} f
+                 where f.user_lo = least(r.from_user, r.to_user) and f.user_hi = greatest(r.from_user, r.to_user))
+            or exists (select 1 from ${friendRequests} o
+                 where o.decided_at is null and o.from_user = r.to_user and o.to_user = r.from_user
+                   and (o.created_at, o.id) < (r.created_at, r.id)))`);
+      // Reports by and about the guest stay with the person (moderation can still reach the account).
+      await tx.update(reports).set({ reporter: to.id }).where(eq(reports.reporter, from));
+      await tx.update(reports).set({ targetUser: to.id }).where(eq(reports.targetUser, from));
+    },
+  },
+  {
     // The account keeps its nick, time zone, bot ladder and consents. Finished matches follow the repointed seats
     // (D118 «new player»); the stricter minor date wins (D191). The counter feeds D165's «once per account». A first
     // game of either uses it up for the account (#95, D176).
@@ -95,6 +160,7 @@ export const MERGE_STEPS: readonly MergeStep[] = [
           finished: users.finishedMatches,
           minorUntil: users.minorUntil,
           firstGameAt: users.firstGameAt,
+          showOnline: users.showOnline,
         })
         .from(users)
         .where(eq(users.id, from));
@@ -107,6 +173,8 @@ export const MERGE_STEPS: readonly MergeStep[] = [
             guest.minorUntil === null
               ? sql`${users.minorUntil}`
               : sql`greatest(${users.minorUntil}, ${guest.minorUntil})`,
+          // #110: the stricter «show online» wins, and a minor's status stays off (D191).
+          showOnline: sql`${users.showOnline} and ${guest.showOnline} and not coalesce(greatest(${users.minorUntil}, ${guest.minorUntil}::timestamptz) > now(), false)`,
           guestMerges: sql`${users.guestMerges} + 1`,
           firstGameAt:
             guest.firstGameAt === null

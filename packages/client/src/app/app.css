@@ -938,3 +938,11 @@ dialog::backdrop {
   display: grid;
   gap: var(--space-2);
 }
+/* #95 (D61): the first game's recommended debt step: a border and the «Радимо» chip, not colour alone. */
+.property-list .recommended {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.property-list .recommended .rl-chip {
+  margin-inline-start: var(--space-2);
+}

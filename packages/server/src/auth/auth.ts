@@ -248,6 +248,8 @@ export function createAuth(options: AuthOptions) {
         // #109 part 2: when the guest linked a login; guests merged into this account (D165).
         linkedAt: { type: 'date', required: false, input: false },
         guestMerges: { type: 'number', required: false, input: false, defaultValue: 0 },
+        // #110: «Показувати, що я в мережі» (friends/http.ts).
+        showOnline: { type: 'boolean', required: false, input: false, defaultValue: true },
       },
     },
     session: {
@@ -353,7 +355,8 @@ export function createAuth(options: AuthOptions) {
               data: {
                 ...user,
                 nick,
-                ...(minor instanceof Date ? { minorUntil: minor } : {}),
+                // #110 (D183, D191): a 13–17 player's online status starts hidden.
+                ...(minor instanceof Date ? { minorUntil: minor, showOnline: false } : {}),
                 timeZone: zone ?? DEFAULT_TIME_ZONE,
               },
             };
