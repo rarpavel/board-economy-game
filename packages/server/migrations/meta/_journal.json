@@ -120,13 +120,6 @@
       "when": 1797560495436,
       "tag": "0016_achievements",
       "breakpoints": true
-    },
-    {
-      "idx": 17,
-      "version": "7",
-      "when": 1797561038289,
-      "tag": "0017_weekly_goals",
-      "breakpoints": true
     }
   ]
 }
