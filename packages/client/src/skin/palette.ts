@@ -1,6 +1,6 @@
 /**
  * Issue 117 decision 4: a skin with its own board (`environment`) brings its group accents (`manifest.groups[G].color`)
- * to the match screen, so decision cards and badges match its board rings. A pack without one (ua 0.1.0) keeps the
+ * to the match screen, so decision cards and badges match its board rings. A pack without one (the ua pack) keeps the
  * design-token board and colours, which passed the D172 contrast audit; its manifest colours did not (F is 2.1:1).
  */
 import type { CSSProperties } from 'react';
