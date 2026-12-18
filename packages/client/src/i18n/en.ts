@@ -345,6 +345,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.plan.turn': 'their turn',
   'ui.plan.out': 'out',
   'ui.plan.you': 'you',
+  'ui.settings.shortcuts': 'Keys B (Build) and T (Trade)',
   'ui.friends.title': 'Friends',
   'ui.friends.incoming': 'Friend requests',
   'ui.friends.accept': 'Accept',

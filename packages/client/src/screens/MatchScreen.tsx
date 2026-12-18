@@ -53,6 +53,8 @@ import { callableSeats, rematchTogetherOpen } from '../match/callFriend.ts';
 import { Situation } from '../match/Situation.tsx';
 import { Announcer, announcement } from '../plan/announce.ts';
 import { useTimerSay } from '../plan/useTimerSay.ts';
+import { focusMainOnTurn, onMatchKey } from '../plan/matchKeys.ts';
+import { shortcutsOn } from '../settings/shortcuts.ts';
 import { JOURNAL_MAX, PlanLayer, type JournalLine } from '../plan/PlanLayer.tsx';
 import { useWhy } from '../match/useWhy.ts';
 import { usePeople } from '../match/usePeople.ts';
@@ -236,6 +238,23 @@ export function MatchScreen({
     },
   });
   useTimerSay(session, t, (say) => announcer.current?.push(say));
+  // Issue 106 decisions 3, 5: Enter = main action off a control, B «Будувати», T «Обмін».
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void =>
+      void onMatchKey(e, document, { shortcuts: shortcutsOn() });
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  // F8: at «Твій хід» focus goes to the main action only from the page body or the action bar.
+  const myTurn =
+    session.state?.status === 'playing' &&
+    session.state.turn !== null &&
+    session.state.turn.seat === (session.welcome?.seat ?? null);
+  useEffect(() => {
+    if (!myTurn) return;
+    const id = window.setTimeout(() => focusMainOnTurn(document), 0);
+    return () => window.clearTimeout(id);
+  }, [myTurn]);
   /** The roll a move belongs to, so «Гліб: 4 і 3, клітинка: 12» is one message. */
   const rolled = useRef<readonly [number, number] | null>(null);
   const timersRef = useRef(session.timers);
