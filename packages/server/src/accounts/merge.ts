@@ -12,6 +12,7 @@ import {
   entitlements,
   friendRequests,
   friendships,
+  invites,
   matchResults,
   matchSeats,
   reports,
@@ -153,6 +154,13 @@ export const MERGE_STEPS: readonly MergeStep[] = [
       // Reports by and about the guest stay with the person (moderation can still reach the account).
       await tx.update(reports).set({ reporter: to.id }).where(eq(reports.reporter, from));
       await tx.update(reports).set({ targetUser: to.id }).where(eq(reports.targetUser, from));
+    },
+  },
+  {
+    // #99: open invites of the guest keep working for the account (the same person still sits in that room).
+    name: 'invites',
+    run: async (tx, from, to) => {
+      await tx.update(invites).set({ createdBy: to.id }).where(eq(invites.createdBy, from));
     },
   },
   {

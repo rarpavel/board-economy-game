@@ -391,6 +391,37 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     return this.phase !== 'finished' && lobby !== undefined && lobby.slotOfUser(userId) !== null;
   }
 
+  /**
+   * #99: what an invite into this waiting room and its preview may know: the code, the host's user and the seats
+   * taken. Null once the match started or for a room without a code («Перша гра»): no code joins there.
+   */
+  get waitingRoom(): {
+    readonly code: string;
+    readonly hostUserId: string | null;
+    readonly taken: number;
+    readonly seats: number;
+  } | null {
+    const lobby = this.lobby as Lobby | undefined;
+    if (lobby === undefined || lobby.started || this.code === null) return null;
+    const host = lobby.host;
+    return {
+      code: this.code,
+      hostUserId: host === null ? null : (lobby.member(host)?.userId ?? null),
+      taken: lobby.list().length,
+      seats: lobby.seats,
+    };
+  }
+
+  /** #99 decision 3 (D148): tells the host's sockets that someone cannot join; nothing about who. */
+  notifyHostCannotJoin(): void {
+    const host = (this.lobby as Lobby | undefined)?.host ?? null;
+    if (host === null) return;
+    const seq = this.match?.state.seq ?? 0;
+    for (const c of this.clients)
+      if (this.slotBySession.get(c.sessionId) === host)
+        send(c, { type: 'notice', seq, notice: { kind: 'cannotJoin' } });
+  }
+
   /** #74: `rooms_active{phase}`: waiting room, match in play (or paused), or finished and waiting for its results. */
   get phase(): 'waiting' | 'playing' | 'finished' {
     if (this.match === null) return 'waiting';

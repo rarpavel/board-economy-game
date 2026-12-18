@@ -811,6 +811,21 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.why.tip.cash` | Тримай готівку на одну велику ренту. | Keep enough cash for one big rent. |
 | `ui.why.tip.trade` | Обмін рятує: пропонуй, поки є що міняти. | Trading saves games: offer while you still can. |
 
+### 4.37 Реакції: ключі ✎ v1.4
+
+Кнопка і вибір реакцій, меню аватара (issue #101, рішення 3 і 5). Фрази — ключі `qp.*` розділу 4.11; емодзі показуються самим символом. `ui.react.said` — оголошення для скрінрідера, `{text}` = фраза або емодзі.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.react.open` | Реакції | Reactions |
+| `ui.react.phrases` | Фрази | Phrases |
+| `ui.react.emoji` | Емодзі | Emoji |
+| `ui.react.player` | Гравець {nick} | Player {nick} |
+| `ui.react.mute` | Вимкнути реакції | Mute reactions |
+| `ui.react.unmute` | Увімкнути реакції | Unmute reactions |
+| `ui.react.muted` | Реакції вимкнено | Reactions muted |
+| `ui.react.said` | {nick}: {text} | {nick}: {text} |
+
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 
 Чернетка 🔵 за дорученням Pasha (17.12): банер — #128 рішення 3; екран збою — #128 рішення 1 (рядок «Збої клієнта» рахує перехоплені збої, тож гравцеві потрібен вихід замість порожньої сторінки), тексти чекають підтвердження Pasha разом з іншими 🔵. Банер показується лише нижче мінімальної версії збірки (Chrome/Edge 111, Firefox 114, Safari і iOS 16.4, Samsung Internet 22, Android 10), закривається і ніколи не заважає грі. Екран збою з'являється, коли інтерфейс впав; партія живе на сервері, тож перезавантаження повертає в неї.

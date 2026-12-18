@@ -240,6 +240,11 @@ export const ServerMessage = z.discriminatedUnion('type', [
        * duration. A pause over 30 min, or 60 min of pauses in all, ends the match (SYS_NO_HUMANS).
        */
       z.strictObject({ kind: z.literal('soloPause') }),
+      /**
+       * #99 decision 3 (D148): someone who opened the host's invite cannot join (the age gate); the host's client shows
+       * «Гравець не може приєднатися» with no reason. Only to the host's own sockets; nothing about the invitee.
+       */
+      z.strictObject({ kind: z.literal('cannotJoin') }),
     ]),
   }),
   /**

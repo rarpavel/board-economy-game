@@ -111,4 +111,5 @@ export type RateLimitedWhat =
   | 'sessionClaim'
   | 'otp'
   | 'friendCode'
+  | 'invite'
   | 'analytics';

@@ -38,6 +38,7 @@ export const RETENTION_RULES = [
   'closedReports',
   'oldSkinTrials',
   'oldAnalyticsEvents',
+  'oldInvites',
 ] as const;
 export type RetentionRuleName = (typeof RETENTION_RULES)[number];
 
@@ -123,6 +124,14 @@ export const ANALYTICS_KEEP_MONTHS = 13;
 
 const oldAnalyticsEvents = (now: Date, limit: number | null): SQL =>
   sql`select id from analytics_events where ts < ${monthsBefore(now, ANALYTICS_KEEP_MONTHS)}
+    ${limit === null ? sql`` : sql`limit ${limit}`}`;
+
+/** #99: an invite goes a day after it was used or expired. */
+export const INVITE_KEEP_MS = DAY_MS;
+
+const oldInvites = (now: Date, limit: number | null): SQL =>
+  sql`select id from invites
+    where coalesce(used_at, expires_at) < ${before(now, INVITE_KEEP_MS)}
     ${limit === null ? sql`` : sql`limit ${limit}`}`;
 
 /**
@@ -277,5 +286,11 @@ export const RULES: readonly RetentionRule[] = [
         db,
         sql`delete from analytics_events where id in (${oldAnalyticsEvents(now, limit)})`,
       ),
+  },
+  {
+    name: 'oldInvites',
+    count: (db, now) => countOf(db, oldInvites(now, null)),
+    deleteBatch: (db, now, limit) =>
+      deleted(db, sql`delete from invites where id in (${oldInvites(now, limit)})`),
   },
 ];

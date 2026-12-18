@@ -2,7 +2,10 @@
  * Players (#49; design system PlayerBar, issue 92 part b): avatar = player color + own flag shape, seat number in place of a nick (nicks come with accounts,
  * D31), cash (public, К5), role and «Запас» (m:ss, D179, #66). The player whose turn it is gets `aria-current`.
  */
+import { useState } from 'react';
+import type { ReactionId } from '@rollisle/protocol';
 import { playerOfSeat, type State } from '../board/model.ts';
+import { reactionText } from '../reactions/reactions.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { SeatPresence } from './presence.ts';
@@ -14,6 +17,9 @@ export function PlayerPanel({
   you,
   zapas = new Map(),
   presence = new Map(),
+  bubbles = new Map(),
+  muted = new Set(),
+  onToggleMute,
 }: {
   state: State;
   you: number | null;
@@ -21,13 +27,21 @@ export function PlayerPanel({
   zapas?: ReadonlyMap<number, number>;
   /** Who plays each seat and who is connected (#67); empty before the first `presence`. */
   presence?: ReadonlyMap<number, SeatPresence>;
+  /** issue 101: the reaction shown at each seat's avatar now. */
+  bubbles?: ReadonlyMap<number, ReactionId>;
+  /** issue 101: seats whose reactions this device hides. */
+  muted?: ReadonlySet<number>;
+  /** issue 101 decision 3: the avatar menu of another seat mutes or unmutes it. */
+  onToggleMute?: (seat: number) => void;
 }) {
   const { t, locale } = useI18n();
+  const [menu, setMenu] = useState<number | null>(null);
   return (
     <ol className="players" data-testid="players">
       {state.seats.map((s) => {
         const n = playerOfSeat(s.seat);
         const p = presence.get(s.seat);
+        const bubble = bubbles.get(s.seat);
         return (
           <li
             key={s.seat}
@@ -44,7 +58,41 @@ export function PlayerPanel({
             aria-current={state.turn?.seat === s.seat ? 'step' : undefined}
             className={s.seat === you ? 'you' : undefined}
           >
-            <Avatar player={n} initials={String(n)} />
+            {onToggleMute !== undefined && s.seat !== you ? (
+              <button
+                type="button"
+                className="avatar-menu"
+                aria-label={t('ui.react.player', { nick: String(n) })}
+                aria-expanded={menu === s.seat}
+                onClick={() => setMenu(menu === s.seat ? null : s.seat)}
+              >
+                <Avatar player={n} initials={String(n)} />
+              </button>
+            ) : (
+              <Avatar player={n} initials={String(n)} />
+            )}
+            {menu === s.seat && onToggleMute !== undefined && (
+              <button
+                type="button"
+                className="rl-btn2 mute-toggle"
+                onClick={() => {
+                  onToggleMute(s.seat);
+                  setMenu(null);
+                }}
+              >
+                {t(muted.has(s.seat) ? 'ui.react.unmute' : 'ui.react.mute')}
+              </button>
+            )}
+            {muted.has(s.seat) && (
+              <span className="muted-mark" role="img" aria-label={t('ui.react.muted')}>
+                🔇
+              </span>
+            )}
+            {bubble !== undefined && (
+              <span className="reaction-bubble" data-testid="reaction-bubble">
+                {reactionText(bubble, t)}
+              </span>
+            )}
             <span className="nick">{n}</span>
             <span className="cash" data-testid="cash">
               {formatAmount(locale, s.cash)}

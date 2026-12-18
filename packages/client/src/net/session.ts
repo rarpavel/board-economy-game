@@ -31,9 +31,14 @@ export interface RoomSession {
   readonly playOn: Msg<'playOnOffer'> | null;
   /** #96: the newest ledger hint for this seat (only this seat receives it); the hint card times it out. */
   readonly hint: Msg<'hint'> | null;
+  /** issue 101: the newest reactions, oldest first (a bubble lasts 2.5 s, so a few are enough). */
+  readonly reactions: readonly Msg<'reaction'>[];
   /** The waiting room had a newcomer (D132): the role pick marks the «Проста» roles (Р6-К7). Not known after a rejoin. */
   readonly newcomerRoom: boolean;
 }
+
+/** Reactions kept for bubbles: at most one per member per 2 s, so 8 covers a full room. */
+const MAX_REACTIONS = 8;
 
 export function emptySession(matchId: string): RoomSession {
   return {
@@ -52,6 +57,7 @@ export function emptySession(matchId: string): RoomSession {
     rematch: null,
     playOn: null,
     hint: null,
+    reactions: [],
     newcomerRoom: false,
   };
 }
@@ -124,8 +130,8 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       // The app follows it into the new room (#93); this room's view does not change.
       return s;
     case 'reaction':
-      // Issue 101: bubbles are transient UI, not session state; the client thread wires the view.
-      return s;
+      // Issue 101: the player panel shows each as a bubble for 2.5 s; keep only the last few.
+      return { ...s, reactions: [...s.reactions.slice(-(MAX_REACTIONS - 1)), msg] };
   }
 }
 
