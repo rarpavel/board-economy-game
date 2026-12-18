@@ -1,6 +1,7 @@
 /** #115 decisions 1–2: points of a match and the week's ranking. */
 import { describe, expect, it } from 'vitest';
 import { leaguePoints, rankWeek, type LeagueMatch } from './league.ts';
+import { weekWindow } from './league-store.ts';
 
 describe('points (decision 1)', () => {
   it('4 players 3/2/1/1, duel 3/1, 3 players 3/2/1', () => {
@@ -53,5 +54,21 @@ describe('week ranking (decision 2)', () => {
       ['idle', 0, 4],
     ]);
     expect(rows[1]?.reachedAt).toEqual(at(10));
+  });
+});
+
+describe('the local week window', () => {
+  it('Monday 00:00 to Monday 00:00 across a DST change and a year boundary', () => {
+    // Kyiv moves to summer time on Sunday 28 March 2027.
+    expect(weekWindow(new Date('2027-03-24T12:00:00Z'), 'Europe/Kyiv')).toEqual({
+      start: new Date('2027-03-21T22:00:00Z'),
+      end: new Date('2027-03-28T21:00:00Z'),
+      key: '2027-W12',
+    });
+    expect(weekWindow(new Date('2026-12-31T12:00:00Z'), 'Asia/Tokyo')).toEqual({
+      start: new Date('2026-12-27T15:00:00Z'),
+      end: new Date('2027-01-03T15:00:00Z'),
+      key: '2026-W53',
+    });
   });
 });

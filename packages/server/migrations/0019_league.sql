@@ -1,4 +1,6 @@
--- #115: league points and finish time on match results, weekly summaries (additive; the backfill copies the finish of earlier matches; safe with the release still running).
+-- #115: league points and finish time on match results, weekly summaries. Additive; the index build and the backfill
+-- hold writes to match_results for a moment (small table at MVP). Rows the old release writes after the backfill keep
+-- finished_at null; they have no league points either (no device hashes yet).
 CREATE TABLE "league_week_summaries" (
 	"user_id" text NOT NULL,
 	"week_key" text NOT NULL,

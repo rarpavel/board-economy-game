@@ -6,19 +6,25 @@ import { and, eq, gte, inArray, isNotNull, lt, or, sql } from 'drizzle-orm';
 import { nextLocalMonday } from '../accounts/time-zone.ts';
 import type { Db } from '../db/client.ts';
 import { friendships, leagueWeekSummaries, matchResults, users } from '../db/schema.ts';
+import { blockedAmong } from '../friends/friends.ts';
 import { rankWeek, type LeagueMatch, type WeekRow } from './league.ts';
 import { zoneOf } from './goals-store.ts';
 import { weekKey } from './time.ts';
 
 type Exec = Pick<Db, 'insert' | 'update' | 'select'>;
 
-/** The player and their friends (friendships are mutual by construction, #110). */
+/**
+ * The player and their friends (friendships are mutual by construction, #110). A block removes the friendship; a
+ * block that raced an accept still hides the other player.
+ */
 async function circleOf(db: Exec, userId: string): Promise<string[]> {
   const rows = await db
     .select({ lo: friendships.userLo, hi: friendships.userHi })
     .from(friendships)
     .where(or(eq(friendships.userLo, userId), eq(friendships.userHi, userId)));
-  return [userId, ...rows.map((r) => (r.lo === userId ? r.hi : r.lo))];
+  const friends = rows.map((r) => (r.lo === userId ? r.hi : r.lo));
+  const blocked = new Set(await blockedAmong(db, userId, friends));
+  return [userId, ...friends.filter((id) => !blocked.has(id))];
 }
 
 /** The local week containing `at` in `zone`: [Monday 00:00, next Monday 00:00). */
@@ -163,7 +169,8 @@ export async function summaryOf(db: Exec, userId: string, now: Date): Promise<Su
   if (row === undefined) {
     const ranked = await rankIn(db, await circleOf(db, userId), last.start, last.end);
     const me = ranked.find((r) => r.userId === userId);
-    if (me === undefined) return null;
+    // A week without league matches writes nothing (most players, most weeks).
+    if (me === undefined || me.matches === 0) return null;
     await db
       .insert(leagueWeekSummaries)
       .values({
