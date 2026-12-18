@@ -48,6 +48,7 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
   versionMismatch: 'ui.hub.noConnection',
   // #70: no own copy yet; the code stays in the field to retry later.
   rateLimited: 'ui.reject.serverError',
+  inviteGone: 'ui.call.gone',
   network: 'ui.hub.noConnection',
 };
 

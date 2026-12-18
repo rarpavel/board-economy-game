@@ -69,6 +69,8 @@ export type RoomEnd =
   | 'versionMismatch'
   /** #70: too many attempts from this address for now (HTTP 429). */
   | 'rateLimited'
+  /** issue 99 «Покликати друга»: the `/c/` link is used, expired, or its seat or match moved on. */
+  | 'inviteGone'
   | 'network';
 
 export function serverEndpoint(env: string | undefined, location: Location): string {
@@ -86,6 +88,8 @@ export function joinFailure(e: unknown): RoomEnd {
     case 429:
       return 'rateLimited';
     case 403:
+      if (String((e as { message?: unknown }).message).includes('invite unavailable'))
+        return 'inviteGone';
       // «room is full» and «unknown seat token» are both 403; a rejoin with a bad token reads as a gone room.
       return String((e as { message?: unknown }).message).includes('full')
         ? 'roomFull'
@@ -258,6 +262,27 @@ export class RoomConnection {
       protocolVersion: PROTOCOL_VERSION,
       matchId: seat.matchId,
       ...(seat.seatToken === null ? {} : { seatToken: seat.seatToken }),
+      hints: hintsOn(),
+    });
+    return RoomConnection.attach(room, storage, handlers);
+  }
+
+  /**
+   * «Покликати друга» (issue 99 decision 4): joins a running match with a `call_friend` invite; the room gives this
+   * session the bot's seat and sends `joined` with the seat token, kept for a reload like any first join.
+   */
+  static async joinCalled(
+    endpoint: string,
+    matchId: string,
+    invite: string,
+    storage: Storage,
+    handlers: RoomHandlers,
+    sessionToken: string | null = null,
+  ): Promise<RoomConnection> {
+    const room = await roomClient(endpoint, sessionToken).joinById(matchId, {
+      protocolVersion: PROTOCOL_VERSION,
+      matchId,
+      invite,
       hints: hintsOn(),
     });
     return RoomConnection.attach(room, storage, handlers);

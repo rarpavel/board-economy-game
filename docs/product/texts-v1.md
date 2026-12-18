@@ -1009,6 +1009,17 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.friends.status.today` | востаннє сьогодні | last seen today |
 | `ui.friends.status.lastSeen` | востаннє {n, plural, one {# день тому} few {# дні тому} many {# днів тому} other {# дня тому}} | last seen {n, plural, one {# day ago} other {# days ago}} |
 
+### 4.45 «Покликати друга»: ключі ✎ v1.4
+
+Кнопка в меню аватара бота (spec §12, D19; issue #99, рішення 4): лише для місця бота, не бот-підміни, до кінця 3-го раунду, не в «Першій грі». Посилання одноразове; копіюється або йде в «Поділитися». `ui.call.gone` — головний екран, коли посилання вже використане або місце зайняте. EN — чернетка цього розділу.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.call.button` | Покликати друга | Call a friend |
+| `ui.call.copied` | Посилання скопійовано: друг займе місце бота {n} | Link copied: your friend takes bot {n}'s seat |
+| `ui.call.notCallable` | Це місце вже не можна віддати другу | This seat can no longer go to a friend |
+| `ui.call.gone` | Запрошення вже недійсне: місце зайняте або партія пішла далі | This invite no longer works: the seat is taken or the game has moved on |
+
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 
 Чернетка 🔵 за дорученням Pasha (17.12): банер — #128 рішення 3; екран збою — #128 рішення 1 (рядок «Збої клієнта» рахує перехоплені збої, тож гравцеві потрібен вихід замість порожньої сторінки), тексти чекають підтвердження Pasha разом з іншими 🔵. Банер показується лише нижче мінімальної версії збірки (Chrome/Edge 111, Firefox 114, Safari і iOS 16.4, Samsung Internet 22, Android 10), закривається і ніколи не заважає грі. Екран збою з'являється, коли інтерфейс впав; партія живе на сервері, тож перезавантаження повертає в неї.

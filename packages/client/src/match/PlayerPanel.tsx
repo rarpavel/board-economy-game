@@ -20,6 +20,8 @@ export function PlayerPanel({
   bubbles = new Map(),
   muted = new Set(),
   onToggleMute,
+  callable = new Set(),
+  onCallFriend,
 }: {
   state: State;
   you: number | null;
@@ -33,6 +35,9 @@ export function PlayerPanel({
   muted?: ReadonlySet<number>;
   /** issue 101 decision 3: the avatar menu of another seat mutes or unmutes it. */
   onToggleMute?: (seat: number) => void;
+  /** issue 99 «Покликати друга»: bot seats whose avatar menu offers a link for a friend. */
+  callable?: ReadonlySet<number>;
+  onCallFriend?: (seat: number) => void;
 }) {
   const { t, locale } = useI18n();
   const [menu, setMenu] = useState<number | null>(null);
@@ -42,6 +47,8 @@ export function PlayerPanel({
         const n = playerOfSeat(s.seat);
         const p = presence.get(s.seat);
         const bubble = bubbles.get(s.seat);
+        const call = onCallFriend !== undefined && callable.has(s.seat);
+        const hasMenu = s.seat !== you && (onToggleMute !== undefined || call);
         return (
           <li
             key={s.seat}
@@ -58,7 +65,7 @@ export function PlayerPanel({
             aria-current={state.turn?.seat === s.seat ? 'step' : undefined}
             className={s.seat === you ? 'you' : undefined}
           >
-            {onToggleMute !== undefined && s.seat !== you ? (
+            {hasMenu ? (
               <button
                 type="button"
                 className="avatar-menu"
@@ -81,6 +88,19 @@ export function PlayerPanel({
                 }}
               >
                 {t(muted.has(s.seat) ? 'ui.react.unmute' : 'ui.react.mute')}
+              </button>
+            )}
+            {menu === s.seat && call && (
+              <button
+                type="button"
+                className="rl-btn2 call-friend"
+                data-testid="call-friend"
+                onClick={() => {
+                  onCallFriend?.(s.seat);
+                  setMenu(null);
+                }}
+              >
+                {t('ui.call.button')}
               </button>
             )}
             {muted.has(s.seat) && (

@@ -31,7 +31,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
 import { installAudio } from '../audio/engine.ts';
 import { ENDPOINT, TOKENS } from './endpoint.ts';
-import { createInviteLink, inviteFromUrl } from '../net/invite.ts';
+import { callFromUrl, createInviteLink, inviteFromUrl, openCall } from '../net/invite.ts';
 import { FIRST_GAME_LIMIT_MIN, FIRST_GAME_SEATS } from '../onboarding/Fork.tsx';
 import { followMatchBuild, onBuildCopy } from '../net/bundle.ts';
 
@@ -57,10 +57,14 @@ const MatchScreen = lazy(async () => ({
 const CANNOT_JOIN_MS = 4000;
 
 function clearInviteFromUrl(): void {
-  if (inviteFromUrl(location.pathname, location.search) !== null) {
+  if (callFromUrl(location.pathname) !== null) history.replaceState(null, '', '/');
+  else if (inviteFromUrl(location.pathname, location.search) !== null) {
     history.replaceState(null, '', location.pathname.startsWith('/r/') ? '/' : location.pathname);
   }
 }
+
+/** The `/c/` link no longer leads to a seat (used, expired, round 3 over): «Запрошення вже недійсне». */
+const INVITE_GONE = { code: 403, message: 'invite unavailable' };
 
 export function App() {
   // #89: CSS reads the mode from <html data-motion> (reduced / none: opacity only).
@@ -193,6 +197,7 @@ export function App() {
     started.current = true;
     const seat = loadSeat(sessionStorage);
     const code = inviteFromUrl(location.pathname, location.search)?.code ?? null;
+    const call = callFromUrl(location.pathname);
     clearInviteFromUrl();
     if (seat !== null) {
       void enter(async () => {
@@ -217,6 +222,29 @@ export function App() {
           throw e;
         }
       });
+    } else if (call !== null) {
+      // issue 99 «Покликати друга»: the link names the match only through the session (no crawler learns it).
+      void enter(() =>
+        withGuest(ENDPOINT, TOKENS, async (token) => {
+          const matchId = await openCall(ENDPOINT, token, call);
+          if (matchId === null) throw INVITE_GONE;
+          try {
+            return await RoomConnection.joinCalled(
+              ENDPOINT,
+              matchId,
+              call,
+              sessionStorage,
+              stable,
+              token,
+            );
+          } catch (e) {
+            const why = joinFailure(e);
+            throw why === 'network' || why === 'rateLimited' || why === 'versionMismatch'
+              ? e
+              : INVITE_GONE;
+          }
+        }),
+      );
     } else if (code !== null) {
       void enter(() =>
         withGuest(ENDPOINT, TOKENS, (token) =>
