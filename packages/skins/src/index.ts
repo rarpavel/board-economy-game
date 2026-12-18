@@ -16,3 +16,16 @@ export {
   TERM_KEYS,
   textKeys,
 } from './manifest.ts';
+export {
+  APPEARANCE_SLOTS,
+  BASE_ITEMS,
+  COSMETIC_CLASSES,
+  COSMETICS,
+  CosmeticItem,
+  CosmeticSource,
+  LEVEL_REWARDS,
+  levelRewardsBetween,
+  slotOf,
+  type AppearanceSlot,
+  type CosmeticClass,
+} from './cosmetics.ts';

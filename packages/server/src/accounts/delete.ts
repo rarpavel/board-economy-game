@@ -17,6 +17,7 @@ import {
   skinTrialTokens,
   skinTrials,
   skinWants,
+  userAppearance,
   userProgress,
   users,
 } from '../db/schema.ts';
@@ -73,7 +74,7 @@ export const DELETE_STEPS: readonly DeleteStep[] = [
     },
   },
   {
-    // #119 decision 8: entitlements, wants, trials and trial tokens go with the person.
+    // #119 decision 8, #112 decision 7: entitlements, wants, trials, trial tokens and appearance go with the person.
     name: 'shop',
     run: async (tx, ids) => {
       const list = [...ids];
@@ -81,6 +82,7 @@ export const DELETE_STEPS: readonly DeleteStep[] = [
       await tx.delete(skinWants).where(inArray(skinWants.userId, list));
       await tx.delete(skinTrials).where(inArray(skinTrials.userId, list));
       await tx.delete(skinTrialTokens).where(inArray(skinTrialTokens.userId, list));
+      await tx.delete(userAppearance).where(inArray(userAppearance.userId, list));
     },
   },
 ];

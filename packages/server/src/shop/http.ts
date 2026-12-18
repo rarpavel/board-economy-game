@@ -6,6 +6,7 @@
  * - `POST /api/items/{id}/trial` → `{ token, left }`, «Спробувати з ботами» (D76, D208)
  * - `POST /api/showcase/offer` → `{ show }`, the results offer at most once a week, never for 13–17 (D76, D191)
  * - `POST /api/purchases` `{ itemId, platform }` → flag off 404; guest 403 `needs_account`; no provider 503
+ * - `GET|PUT /api/profile/appearance` `{ slot, itemId | null }` → «Профіль → Вигляд» (#112, D182)
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
@@ -14,6 +15,8 @@ import type { Db } from '../db/client.ts';
 import { isDeleting } from '../accounts/deleting.ts';
 import { isMinor } from '../accounts/minor.ts';
 import { readBody, send } from '../profile.ts';
+import { APPEARANCE_SLOTS } from '@rollisle/skins';
+import { appearanceOf, equip } from './appearance.ts';
 import type { BillingProvider } from './billing.ts';
 import type { Catalogue } from './catalogue.ts';
 import {
@@ -29,8 +32,13 @@ export const CONFIG_PATH = '/api/config';
 export const ITEMS_PATH = /^\/api\/items(?:\/[^/]+\/(?:want|trial))?$/;
 export const SHOWCASE_OFFER_PATH = '/api/showcase/offer';
 export const PURCHASES_PATH = '/api/purchases';
+export const APPEARANCE_PATH = '/api/profile/appearance';
 
-const ItemId = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/);
+const ItemId = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/);
+const AppearanceBody = z.strictObject({
+  slot: z.enum(APPEARANCE_SLOTS),
+  itemId: ItemId.nullable(),
+});
 const PurchaseBody = z.strictObject({
   itemId: ItemId,
   platform: z.enum(['web', 'ios', 'android', 'steam']),
@@ -117,6 +125,17 @@ export async function handleShop(
       if ('token' in trial) return send(res, 200, trial);
       if (trial.refused === 'unknown') return send(res, 404);
       return send(res, trial.refused === 'limit' ? 429 : 409, { error: trial.refused });
+    }
+    if (path === APPEARANCE_PATH && method === 'GET') {
+      return send(res, 200, { appearance: await appearanceOf(db, me) });
+    }
+    if (path === APPEARANCE_PATH && method === 'PUT') {
+      const body = await json(req, AppearanceBody);
+      if (body === null) return send(res, 400, { error: 'invalid' });
+      const result = await equip(db, catalogue, me, body.slot, body.itemId, now);
+      if (result === 'wrongSlot') return send(res, 400, { error: 'wrongSlot' });
+      if (result === 'notOwned') return send(res, 403, { error: 'notOwned' });
+      return send(res, 200, { appearance: await appearanceOf(db, me) });
     }
     if (path === '/api/showcase/offer' && method === 'POST') {
       // D191: no purchase offer for 13–17 (#121 replaces the check with its policy helper).
