@@ -152,7 +152,7 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       // Issue 237: «в оплаті» on the member's seat in the waiting room.
       return { ...s, paying: { slots: msg.slots, startInMs: msg.startInMs } };
     case 'league':
-      // Issue 115 decision 7: the results screen reads it (#116).
+      // Issue 115 decision 7: the results screen reads it (issue 116).
       return { ...s, leaguePoints: msg.points };
   }
 }
