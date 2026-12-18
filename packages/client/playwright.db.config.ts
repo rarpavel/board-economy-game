@@ -1,0 +1,57 @@
+import { defineConfig, devices } from '@playwright/test';
+
+/**
+ * e2e against a game server with Postgres (DATABASE_URL) and the development stand-ins: the fake billing provider
+ * (BILLING_FAKE=1), email codes kept for `/dev/last-email-code` (DEV_EMAIL_CODES=1) and the shop on. For flows the
+ * memory-only server cannot run: the purchase with the fake provider, linking an email login (#237, #109).
+ * Run: `pnpm --filter @rollisle/client e2e:db` (CI job `e2e-db`, nightly and on demand). Tests live in e2e-db/.
+ */
+export const DB_SERVER_PORT = 2579;
+const WEB_PORT = 5185;
+
+export default defineConfig({
+  testDir: 'e2e-db',
+  testMatch: '**/*.e2e.ts',
+  timeout: 60_000,
+  fullyParallel: false,
+  forbidOnly: !!process.env['CI'],
+  reporter: process.env['CI'] ? 'line' : 'list',
+  use: {
+    baseURL: `http://127.0.0.1:${WEB_PORT}`,
+    trace: 'off',
+    locale: 'uk-UA',
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: `http://127.0.0.1:${WEB_PORT}`,
+          localStorage: [
+            { name: 'rl.onboarded', value: '1' },
+            { name: 'rl.hints', value: '0' },
+          ],
+        },
+      ],
+    },
+  },
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  webServer: [
+    {
+      command: 'pnpm --filter @rollisle/server start',
+      env: {
+        PORT: String(DB_SERVER_PORT),
+        BILLING_FAKE: '1',
+        DEV_EMAIL_CODES: '1',
+        SHOP_ENABLED: 'true',
+        WEB_ORIGIN: `http://127.0.0.1:${WEB_PORT}`,
+      },
+      port: DB_SERVER_PORT,
+      reuseExistingServer: false,
+    },
+    {
+      command: `pnpm exec vite --port ${WEB_PORT} --strictPort --host 127.0.0.1`,
+      env: { VITE_SERVER_URL: `http://127.0.0.1:${DB_SERVER_PORT}` },
+      url: `http://127.0.0.1:${WEB_PORT}`,
+      reuseExistingServer: false,
+    },
+  ],
+});
