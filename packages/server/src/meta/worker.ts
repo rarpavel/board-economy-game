@@ -31,6 +31,7 @@ import { achievementSteps } from './achievements.ts';
 import { applyAchievementSteps } from './achievements-store.ts';
 import { extractFacts } from './facts.ts';
 import { applyGoals } from './goals-store.ts';
+import { leaguePoints } from './league.ts';
 import { grantLevelRewards } from '../shop/rewards.ts';
 import { levelOf } from './levels.ts';
 import { dayKey } from './time.ts';
@@ -167,6 +168,11 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
         countedWin: r?.countedWin ?? false,
         countedProgress: r?.countedProgress ?? false,
         leagueEligible: r?.leagueEligible ?? false,
+        leaguePoints:
+          r === undefined
+            ? null
+            : leaguePoints(f.place, facts.seats.length, r.leagueEligible, r.ownShareBp),
+        finishedAt: m.finishedAt,
         facts: f,
       })
       .onConflictDoNothing()

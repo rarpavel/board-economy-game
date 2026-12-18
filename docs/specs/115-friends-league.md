@@ -43,3 +43,10 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/rollisle_test pnpm --fi
 
 ## Depends on
 #110, #111.
+
+## Implementation notes (part 1: server)
+- `match_results` gains `league_points` (decision 1, `meta/league.ts` `leaguePoints`) and `finished_at` with the index `(user_id, finished_at)`; the migration backfills `finished_at` from `matches`. Until #111 part 3 sends device hashes, no seat is league-eligible (fail closed), so every match writes null points.
+- Reads are computed on request (`meta/league-store.ts`): `GET /api/league?tab=week|all` → `{ tab, rows: [{ userId, nick, place, me, points, wins, matches }], linkToCompete, resetsAt }`. «Тиждень» measures everyone over the viewer's week; «Весь час» puts wins in `points` and sorts by wins.
+- Summary (decision 5): instead of a job at each player's Monday 00:05, the summary of the last finished week is written on the first `GET /api/league/summary` after it (the same result, no scheduler). It answers `{ card }` (null after a week without league matches or once seen); `POST /api/league/summary/seen { week }` marks it shown. Only the top 3 get place and points.
+- Delete removes the summaries; merge needs no step (results move with the seats, #109).
+- Later: the results line «Ліга: +N» (client, from `match_results.league_points`), the screens (#116), and the weekly push (#120).
