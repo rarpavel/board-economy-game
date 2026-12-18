@@ -34,10 +34,9 @@ test('EN: the hub, Friends and a solo match show no Cyrillic', async ({ browser 
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Create a room' }).click();
     await expect(page.getByTestId('room-code')).toBeVisible();
-    // The waiting room waits for the EN of `ui.room.start` (a committed i18n test uses it as the UK fallback
-    // example), so it is not scanned yet.
     await page.getByTestId('set-notimers').click();
-    await page.getByRole('button', { name: 'Старт' }).click();
+    expect(await cyrillic(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Start' }).click();
     await page
       .locator('.role-card')
       .first()

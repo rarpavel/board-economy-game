@@ -264,6 +264,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.copy': 'Copy',
   'ui.room.kick': 'Remove',
   'ui.room.leave': 'Leave',
+  'ui.room.start': 'Start',
   'ui.room.back': 'Back',
   'ui.room.kicked': 'You were removed from the room',
   'ui.room.toHub': 'To the hub',
