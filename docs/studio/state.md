@@ -16,6 +16,8 @@ Newest first. One line each: date · gate or topic · decision · who (Pasha, or
 
 The four lines of 18.12.2026 are Pasha's answers on decision cards in the project thread, relayed to the working session by the project assistant.
 
+- 18.12.2026 · G2 validation plan · landing with a closed-beta waitlist, Ukraine, 18+, first-party anonymous counters, no ads before January 2027; plan only, nothing published or spent · прийнято за дорученням Pasha (growth), open for his review · [growth/validation.md](growth/validation.md)
+- 18.12.2026 · G3 playtest plan · adults 18+, invite 10–12 for ≥ 5 sessions, two hosted rooms plus solo «Перша гра» sessions; definitions of «session finished», «would play again unprompted» (U1–U4) and fair-play violations (F1–F5) · прийнято за дорученням Pasha (playtest-qa), open for his review · [03-playtest.md](03-playtest.md)
 - 18.12.2026 · G2 validation · run the landing / fake-door test (≥ 300 paid visitors) in parallel with the stage 3 playtest · Pasha · [pipeline G2](#debts-of-earlier-stages)
 - 18.12.2026 · budget · up to $100 per month for tests and running costs · Pasha
 - 18.12.2026 · monetization · cosmetics only (skins) · Pasha · [README](../../README.md)
@@ -53,13 +55,15 @@ Stage 1 (G1 was not held):
 
 Stage 2 (G2 was not held):
 
-- validation test: landing or fake-door, ≥ 300 paid visitors, conversion ≥ 10% (`growth/validation.md`); runs in parallel with stage 3. No landing or waitlist exists in the repo;
+- validation test: landing or fake-door, ≥ 300 paid visitors, conversion ≥ 10%; runs in parallel with stage 3. Plan: [growth/validation.md](growth/validation.md); not run, no landing or waitlist exists yet. By the plan's estimate one round of 300 visitors fits $100 only in Ukraine (about $37–144), and the kill rule may need two rounds;
 - `art/style-guide.md` (only the historical [04-visual-brief.md](../stages/04-visual-brief.md) exists) and `art/sources.md` (tools and licences of generated art; skin manifests carry a `sources` field);
 - `economy.md`: store and pricing in one document.
 
 ## Missing for G3
 
-- `03-playtest.md`: playtest with ≥ 5 outside players (≥ 60% finish a session, ≥ 40% would play again unprompted, no fair-play violation). No playtest with people is recorded in the repo; the items «5 matches with friends» in the stage A calibration report are still open.
+- [03-playtest.md](03-playtest.md) holds the plan and an empty report. The playtest itself has not run: ≥ 5 outside players, ≥ 60% finish a session, ≥ 40% would play again unprompted, no fair-play violation. Recruiting, consent and hosting are Pasha's.
+- Found while planning (18.12.2026), not fixed yet: invite links `/r/…`, `/c/…`, `/f/…` return 404 on the playtest server (`deploy/playtest/Caddyfile` has no fallback to `index.html`); product analytics are off there (`ANALYTICS_PID_KEY` is not passed in `deploy/playtest/compose.yml`).
+- The items «5 matches with friends» in the stage A calibration report are still open; the plan lists them as secondary observations.
 
 ## Open for G4 (already visible)
 
