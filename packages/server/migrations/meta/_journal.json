@@ -127,6 +127,13 @@
       "when": 1797560933316,
       "tag": "0017_analytics",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797561565199,
+      "tag": "0018_weekly_goals",
+      "breakpoints": true
     }
   ]
 }
