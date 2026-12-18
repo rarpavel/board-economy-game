@@ -469,6 +469,11 @@ export function MatchScreen({
       { onPlay: play, onJump: jump, onIdle: settle },
       {
         start: () => {
+          // A picked cell and its magnifier would hang over the move; the tap and Esc now belong to the skip.
+          if (view.selectedCell !== null) {
+            view.select(null);
+            setPicked(null);
+          }
           app.ticker.start();
           debug.current?.setAttribute('data-motion', 'busy');
         },
@@ -504,16 +509,16 @@ export function MatchScreen({
     // Tap on the board (not a control) or Esc fast-forwards to the final state (#88 decision 5).
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
-      if (view.selectedCell !== null && debug.current?.getAttribute('data-motion') !== 'busy') {
-        view.select(null);
-        setPicked(null);
-        return;
-      }
       if (
         e.target instanceof Element &&
         e.target.closest('[role="dialog"], input, select, textarea')
       )
         return;
+      if (view.selectedCell !== null && debug.current?.getAttribute('data-motion') !== 'busy') {
+        view.select(null);
+        setPicked(null);
+        return;
+      }
       skip();
     };
     window.addEventListener('keydown', onKey);

@@ -98,6 +98,11 @@ export class Camera {
     this.insetTarget = Math.min(Math.max(0, px), this.view.height * MAX_INSET);
   }
 
+  /** Board height a decision card covers from below, in view px (the target, not the eased value). */
+  get inset(): number {
+    return this.insetTarget;
+  }
+
   /** Jump to the target at once (reduced motion, a full state). */
   snap(): void {
     if (this.follow !== null) this.retarget();

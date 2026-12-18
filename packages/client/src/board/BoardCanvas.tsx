@@ -13,7 +13,7 @@ const WIDTH = 600;
 const HEIGHT = 390;
 /** A phone in portrait has the height to spare: more water around the island, which a zoomed camera uses. */
 const HEIGHT_PORTRAIT = 500;
-const PORTRAIT_MAX_WIDTH = 520;
+const PORTRAIT_MAX_WIDTH = 519;
 
 /** Canvas height for a viewport `width` CSS px wide. */
 export function boardHeight(width: number): number {

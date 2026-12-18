@@ -34,7 +34,7 @@ export function CellCard({
   const input = cellInputs(state, config, you, { t, locale, skin })[cell];
   if (input === undefined) return null;
   const strings = { ...(locale === 'en' ? CELL_A11Y_EN : CELL_A11Y_UK), formatAmount: n };
-  // «19. , група Слобожанщина, вільно; тут: ти» without the number and the name, which the title carries.
+  // «група Слобожанщина, вільно; тут: ти»: the template without the number and the name, which the title carries.
   const meta = cellA11yLabel({ ...input, name: '' }, strings).replace(/^\d+\.\s*/, '');
   const model = buyCardModel(config, cell, skin, locale);
   const number = t('ui.buy.number', { n: String(cell) });

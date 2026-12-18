@@ -1197,6 +1197,12 @@ html[data-motion='none'] .reaction-bubble {
   min-height: 44px;
   font: inherit;
 }
+/* The canvas is 600×500 on a phone (BoardCanvas): the loading block keeps its place. */
+@media (max-width: 519px) {
+  .loading-board {
+    aspect-ratio: 600 / 500;
+  }
+}
 /* Card of the cell picked on the board (M15): over the board's far edge from the cell, taps go through to the board. */
 .board-wrap {
   position: relative;

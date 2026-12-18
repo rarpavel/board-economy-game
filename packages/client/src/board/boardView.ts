@@ -64,8 +64,6 @@ const LENS_OFF = 26;
 const CARD_ROOM = 150;
 /** Resolution of the cached island over the canvas's own (the camera zooms in about twice). */
 const GROUND_SHARPNESS = 1.5;
-/** How far the selected tile rises, in world units. */
-const SELECT_LIFT = 4;
 /** Two pawns on one cell stand this far apart, in world units. */
 const PAWN_GAP = 9;
 
@@ -122,7 +120,7 @@ export class BoardView {
   private skin: SkinManifest | null = null;
   /** Cell names along the shore; shown when they are big enough to read, always inside the magnifier. */
   private readonly labels = new Container();
-  /** The selected cell: its tile raised, in a double outline (graphite and white, like focus). */
+  /** The selected cell: its tile in a double outline (graphite and white, like focus). */
   private readonly selection = new Graphics();
   private selected: number | null = null;
   /** CSS px per canvas px: the page scales the canvas to its slot. */
@@ -386,6 +384,8 @@ export class BoardView {
   cardAtTop(cell: number): boolean {
     const y = (this.geo.cells[cell]?.y ?? 0) * this.world.scale.y + this.world.y;
     const { height } = this.app.screen;
+    // A decision card covers the bottom of the board (Z1): the cell card never goes under it.
+    if (this.camera.inset > 0) return true;
     if (this.lensAt === null) return y > height / 2;
     const lens = LENS_R * 2 + LENS_OFF;
     if (y - LENS_OFF - LENS_R >= LENS_R + 4) {
@@ -424,30 +424,16 @@ export class BoardView {
     return best;
   }
 
-  /** Selects a cell (null clears): its tile rises in a double outline; `magnify` opens the magnifier over it (M15). */
+  /** Selects a cell (null clears): its tile gets a double outline; `magnify` opens the magnifier over it (M15). */
   select(cell: number | null, magnify = false): void {
     this.selected = cell;
     const g = this.selection.clear();
     const quad = cell === null ? undefined : this.geo.tiles[cell];
     if (quad !== undefined) {
-      const up = SELECT_LIFT * this.geo.unit;
-      const top = quad.map((p) => ({ x: p.x, y: p.y - up }));
-      for (let a = 0; a < 4; a++) {
-        const b = (a + 1) % 4;
-        g.poly(
-          flat([top[a] as Point, top[b] as Point, quad[b] as Point, quad[a] as Point]),
-          true,
-        ).fill({
-          color: mix(colorNumber('road-edge'), colorNumber('ink'), 0.8),
-        });
-      }
-      const color = this.cellColor(cell as number, this.groups());
-      g.poly(flat(top), true)
-        .fill({
-          color: color === null ? colorNumber('road') : mix(color, colorNumber('road'), 0.14),
-        })
+      // An outline only: the cell's icon, flag and building stay as they are under it.
+      g.poly(flat(quad), true)
         .stroke({ width: 5, color: colorNumber('ink'), join: 'round' })
-        .poly(flat(top), true)
+        .poly(flat(quad), true)
         .stroke({ width: 2, color: colorNumber('focus-inner'), join: 'round' });
     }
     const c = cell === null || !magnify ? undefined : this.geo.cells[cell];
