@@ -1,0 +1,52 @@
+/**
+ * The board skin of a room (issues 117 and 119, UX v2 §4.2): the player picks a field in «Скіни → Поле» («Для твоїх
+ * кімнат»), and when they host a room the client asks the room for it (`{ type: 'skin' }`). Everyone in the room gets
+ * `roomSkin` and draws that pack. Kept on the device until the account preference of issue 116 exists on the server.
+ *
+ * Only a skin with a pack the client can draw is offered: a field the board would replace with another is not a
+ * choice. A room skin without a pack here (an older bundle, a pack not yet shipped) falls back to the Ukrainian pack.
+ */
+import { deviceStorage } from '../app/storage.ts';
+import { DEV_SKIN_URL } from './loadSkin.ts';
+
+/** The room's skin until the host picks another (server PR for issue 117 decision 5). */
+export const DEFAULT_ROOM_SKIN = 'skin.ua';
+
+/** Pack directory by skin id; the island pack joins here when it ships. */
+const PACKS: Readonly<Record<string, string>> = { [DEFAULT_ROOM_SKIN]: DEV_SKIN_URL };
+
+const KEY = 'rl.roomSkin';
+
+/** URL of the pack that draws a room skin, the default pack when this client has none for it. */
+export function packUrl(skin: string, packs: Readonly<Record<string, string>> = PACKS): string {
+  return Object.hasOwn(packs, skin) ? (packs[skin] ?? DEV_SKIN_URL) : DEV_SKIN_URL;
+}
+
+/** Whether this client can draw the skin, so «Скіни → Поле» may offer it. */
+export function drawable(skin: string, packs: Readonly<Record<string, string>> = PACKS): boolean {
+  return Object.hasOwn(packs, skin);
+}
+
+/** The field chosen for the player's rooms; the default when unset, unreadable or no longer drawable. */
+export function roomSkinPref(
+  storage: Pick<Storage, 'getItem'> = deviceStorage(),
+  packs: Readonly<Record<string, string>> = PACKS,
+): string {
+  try {
+    const v = storage.getItem(KEY);
+    return v !== null && drawable(v, packs) ? v : DEFAULT_ROOM_SKIN;
+  } catch {
+    return DEFAULT_ROOM_SKIN;
+  }
+}
+
+export function setRoomSkinPref(
+  skin: string,
+  storage: Pick<Storage, 'setItem'> = deviceStorage(),
+): void {
+  try {
+    storage.setItem(KEY, skin);
+  } catch {
+    // Private mode: the choice lasts for this page only.
+  }
+}

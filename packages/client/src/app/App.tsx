@@ -7,6 +7,7 @@ import type { ServerMessage, WireEvent } from '@rollisle/protocol';
 import {
   RoomConnection,
   inviteLink,
+  isFirstGame,
   joinFailure,
   loadSeat,
   saveSeat,
@@ -27,6 +28,7 @@ import {
 import { Home } from '../screens/Home.tsx';
 import { savePlayChoice, type SoloOptions } from '../screens/playChoice.ts';
 import { WaitingRoom } from '../screens/WaitingRoom.tsx';
+import { DEFAULT_ROOM_SKIN, roomSkinPref } from '../skin/roomSkin.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
 import { installAudio } from '../audio/engine.ts';
@@ -301,10 +303,23 @@ export function App() {
   }, [welcome]);
 
   // #93 «Проти ботів»: once the solo room's lobby arrives, the host sends the chosen options and starts at once.
+  // Issues 117/119: a host first asks for the field of their rooms, once per room and host (the room starts on the
+  // default and gives it back when the host changes); before the start, which would refuse it.
   const soloLobby = view.kind === 'room' ? view.session.lobby : null;
+  const lobbyMatch = view.kind === 'room' ? view.session.matchId : null;
+  const skinAsked = useRef<string | null>(null);
   useEffect(() => {
+    if (soloLobby === null || soloLobby.host !== soloLobby.you) return;
+    const asked = `${soloLobby.code}:${soloLobby.host}`;
+    const skin = roomSkinPref();
+    // «Перша гра» starts itself on the default field and refuses another (#95).
+    const firstGame = lobbyMatch !== null && isFirstGame(sessionStorage, lobbyMatch);
+    if (skinAsked.current !== asked && skin !== DEFAULT_ROOM_SKIN && !firstGame) {
+      skinAsked.current = asked;
+      conn.current?.sendHost({ type: 'skin', skin });
+    }
     const options = pendingSolo.current;
-    if (options === null || soloLobby === null || soloLobby.host !== soloLobby.you) return;
+    if (options === null) return;
     pendingSolo.current = null;
     if (options.noTimers || options.calmPace) {
       conn.current?.sendHost({
@@ -313,7 +328,7 @@ export function App() {
       });
     }
     conn.current?.sendHost({ type: 'start' });
-  }, [soloLobby]);
+  }, [soloLobby, lobbyMatch]);
 
   // #99: the waiting room's link comes from the invites API; until it answers (or if it fails) the bare code link.
   const lobbyCode = view.kind === 'room' ? (view.session.lobby?.code ?? null) : null;

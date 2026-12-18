@@ -10,7 +10,8 @@ import type { ClientIntent, WireEvent } from '@rollisle/protocol';
 import { BoardCanvas } from '../board/BoardCanvas.tsx';
 import { BoardView } from '../board/boardView.ts';
 import { BOARD_COVER_SELECTOR, coveredBottom } from '../board/inset.ts';
-import { DEV_SKIN_URL, loadSkin } from '../skin/loadSkin.ts';
+import { loadSkin } from '../skin/loadSkin.ts';
+import { packUrl } from '../skin/roomSkin.ts';
 import { LoadingBoard } from '../match/LoadingBoard.tsx';
 import { HowToPlay } from '../glossary/HowToPlay.tsx';
 import type { SkinManifest } from '@rollisle/skins';
@@ -197,13 +198,15 @@ export function MatchScreen({
   }, [board]);
 
   const [skin, setSkin] = useState<SkinManifest | null>(null);
+  // Issues 117/119: the pack of the room's skin, the Ukrainian one where this client has none for it.
+  const skinUrl = packUrl(session.roomSkin);
   // #79: the diorama layer from a verified skin pack (dev server only until a signed release pack exists).
   useEffect(() => {
     const publicKey = __SKIN_DEV_KEY__;
     if (view === null || publicKey === null) return;
     let cancelled = false;
     let unload: (() => void) | null = null;
-    void loadSkin({ baseUrl: DEV_SKIN_URL, publicKey, allowDraft: import.meta.env.DEV })
+    void loadSkin({ baseUrl: skinUrl, publicKey, allowDraft: import.meta.env.DEV })
       .then(async (skin) => {
         if (skin === null) return;
         unload = skin.unload;
@@ -221,7 +224,7 @@ export function MatchScreen({
       cancelled = true;
       unload?.();
     };
-  }, [view]);
+  }, [view, skinUrl]);
 
   const queue = useRef<MotionQueue | null>(null);
   /** Set while a skip flushes the queue: the last state cue among the flushed events (#91 decision 2). */

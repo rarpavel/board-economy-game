@@ -1,6 +1,7 @@
 /**
  * «Скіни» from the hub (UX v2 §4.2, §5; issues 119, 237): tabs «Поле | Фішки | Кубики», each item with its state
- * button. Fishki and dice are chosen here (D182); a board skin is chosen per room. With the shop on, an item for sale
+ * button. Fishki and dice are chosen here (D182); a board skin is chosen for the player's
+ * rooms («Для твоїх кімнат»). With the shop on, an item for sale
  * shows «Купити · ціна» (price with tax from the provider) and opens the confirmation card; with it off, «Хочу цей
  * скін» records demand (D71). Purchases live only here and on the host's showcase, never in a match.
  */
@@ -19,6 +20,7 @@ import {
   type ShopOffer,
 } from '../net/shop.ts';
 import { skinName } from '../og/og.ts';
+import { drawable, roomSkinPref, setRoomSkinPref } from '../skin/roomSkin.ts';
 import { BuyCard } from '../shop/BuyCard.tsx';
 import {
   SKIN_TABS,
@@ -52,6 +54,8 @@ export function Skins({ onBack, fetchFn = fetch }: SkinsProps) {
     offer: ShopOffer | null;
     country: string | null;
   }>({ catalogue: COSMETICS, offer: null, country: null });
+  /** UX v2 §4.2: the field of the player's rooms, sent to every room they host (skin/roomSkin.ts). */
+  const [roomSkin, setRoomSkin] = useState(roomSkinPref);
 
   const load = useCallback(async (): Promise<void> => {
     const token = await TOKENS.get();
@@ -137,6 +141,26 @@ export function Skins({ onBack, fetchFn = fetch }: SkinsProps) {
           </button>
         );
       case 'unlocked':
+        if (row.item.id === roomSkin)
+          return (
+            <button type="button" aria-disabled="true" data-testid="skin-for-rooms">
+              <span aria-hidden="true">✓ </span>
+              {t('ui.skins.forRooms')}
+            </button>
+          );
+        if (drawable(row.item.id))
+          return (
+            <button
+              type="button"
+              data-testid="skin-pick"
+              onClick={() => {
+                setRoomSkinPref(row.item.id);
+                setRoomSkin(row.item.id);
+              }}
+            >
+              {t('ui.appearance.choose')}
+            </button>
+          );
         return (
           <span className="meta">{t(row.bought ? 'ui.skins.owned' : 'ui.skins.unlocked')}</span>
         );
