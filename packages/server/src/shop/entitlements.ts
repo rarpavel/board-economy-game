@@ -121,7 +121,8 @@ export async function want(
   itemId: string,
   now: Date,
 ): Promise<WantResult> {
-  if (!catalogue.has(itemId)) return 'unknown';
+  // «Хочу цей скін» and the trial are for skins only (rewards are earned, not wanted).
+  if (catalogue.get(itemId)?.class !== 'skin') return 'unknown';
   if (await owns(db, catalogue, userId, itemId)) return 'owned';
   await db.insert(skinWants).values({ userId, itemId, createdAt: now }).onConflictDoNothing();
   return 'wanted';
@@ -152,7 +153,7 @@ export async function issueTrial(
   itemId: string,
   now: Date,
 ): Promise<TrialResult> {
-  if (!catalogue.has(itemId)) return { refused: 'unknown' };
+  if (catalogue.get(itemId)?.class !== 'skin') return { refused: 'unknown' };
   if (await owns(db, catalogue, userId, itemId)) return { refused: 'owned' };
   const [u] = await db.select({ timeZone: users.timeZone }).from(users).where(eq(users.id, userId));
   const day = dayKey(now, u?.timeZone ?? null);

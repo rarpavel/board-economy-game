@@ -27,6 +27,7 @@ import {
   type MetaJobContext,
 } from '../db/schema.ts';
 import { extractFacts } from './facts.ts';
+import { grantLevelRewards } from '../shop/rewards.ts';
 import { levelOf } from './levels.ts';
 import { dayKey } from './time.ts';
 import { matchXp, type HumanContext } from './xp.ts';
@@ -160,7 +161,11 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
       .set({ xpTotal: total, level: next.level, stars: next.stars, updatedAt: sql`now()` })
       .where(eq(userProgress.userId, human.userId));
     const from = prev?.level ?? 1;
-    if (next.level > from) ups.push({ userId: human.userId, from, to: next.level });
+    if (next.level > from) {
+      // #112: the rewards land with the level, in the same transaction.
+      await grantLevelRewards(tx, human.userId, next.level);
+      ups.push({ userId: human.userId, from, to: next.level });
+    }
   }
   return ups;
 }

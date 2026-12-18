@@ -22,6 +22,7 @@ import {
   users,
 } from '../db/schema.ts';
 import { levelOf } from '../meta/levels.ts';
+import { grantLevelRewards } from '../shop/rewards.ts';
 import { deleteUsersIn, type Tx } from './delete.ts';
 
 export interface MergeStep {
@@ -75,6 +76,8 @@ export const MERGE_STEPS: readonly MergeStep[] = [
         .update(userProgress)
         .set({ xpTotal, level, stars, updatedAt: new Date() })
         .where(eq(userProgress.userId, to.id));
+      // #112: a level reached through the guest's XP brings its rewards.
+      await grantLevelRewards(tx, to.id, level);
     },
   },
   {

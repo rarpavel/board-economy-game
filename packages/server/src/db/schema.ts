@@ -420,3 +420,16 @@ export const skinTrialTokens = pgTable(
   },
   (t) => [index('skin_trial_tokens_user').on(t.userId)],
 );
+
+/** #112 decision 4 (D182): what the player wears; null = nothing (frame, title) or the base item (colour, dice, pawns). */
+export const userAppearance = pgTable('user_appearance', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  frameId: text('frame_id'),
+  titleId: text('title_id'),
+  pawnColorId: text('pawn_color_id'),
+  diceId: text('dice_id'),
+  pawnSetId: text('pawn_set_id'),
+  updatedAt: at('updated_at').notNull().defaultNow(),
+});
