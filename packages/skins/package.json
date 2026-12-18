@@ -13,7 +13,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "build": "node scripts/build.ts",
-    "verify": "node scripts/verify.ts"
+    "verify": "node scripts/verify.ts",
+    "import-texts": "node scripts/import-texts.ts"
   },
   "dependencies": {
     "zod": "4.6.7"

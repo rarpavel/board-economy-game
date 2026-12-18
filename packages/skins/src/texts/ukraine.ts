@@ -231,7 +231,6 @@ function ukSlot(manifest: Json, key: string): [Json, string] {
   if (kind === 'card' && part !== undefined) return [entry('cards'), part];
   // Keys without a field of their own (the city badge of a group) sit in `locales.uk`.
   const locales = object(manifest['locales'], 'locales');
-  locales['uk'] ??= {};
   return [object(locales['uk'], 'locales.uk'), key];
 }
 
