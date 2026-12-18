@@ -228,6 +228,11 @@ export async function rematchStatus(
 }
 
 /** «Поділитися» of a friend code (issue 110 decision 4, UX v2 §3): `/f/{code}` opens «Додати» with the code filled. */
+/** The weekly league push (issue 115) opens `/league`. */
+export function leagueFromUrl(pathname: string): boolean {
+  return /^\/league\/?$/.test(pathname);
+}
+
 export function friendFromUrl(pathname: string): string | null {
   const raw = /^\/f\/([^/]+)\/?$/.exec(pathname)?.[1];
   if (raw === undefined) return null;

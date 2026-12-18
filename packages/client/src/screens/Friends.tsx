@@ -25,6 +25,8 @@ export interface FriendsProps {
   readonly code?: string | null;
   /** Issue 110 decision 7: «Запросити» in a friend row (not while the friend is in a match). */
   readonly onInvite?: (userId: string) => void;
+  /** The weekly push opens `/league` (issue 115): the screen starts on «Ліга». */
+  readonly tab?: 'friends' | 'league';
   readonly fetchFn?: typeof fetch;
 }
 
@@ -42,7 +44,13 @@ const REFUSAL_TEXT: Record<string, MessageKey> = {
 const withTag = (nick: string, tag: number | null): string =>
   tag === null ? nick : `${nick} #${String(tag).padStart(4, '0')}`;
 
-export function Friends({ onBack, code: linked = null, onInvite, fetchFn = fetch }: FriendsProps) {
+export function Friends({
+  onBack,
+  code: linked = null,
+  onInvite,
+  tab: firstTab = 'friends',
+  fetchFn = fetch,
+}: FriendsProps) {
   const { t } = useI18n();
   const [api, setApi] = useState<FriendsApi | null>(null);
   const [view, setView] = useState<FriendsView | null | 'loading'>('loading');
@@ -51,7 +59,7 @@ export function Friends({ onBack, code: linked = null, onInvite, fetchFn = fetch
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [tab, setTab] = useState<'friends' | 'league'>('friends');
+  const [tab, setTab] = useState<'friends' | 'league'>(firstTab);
   const [recent, setRecent] = useState<readonly RecentPlayer[]>([]);
   /** Block asks first (decision 5): the person whose confirmation is open. */
   const [confirm, setConfirm] = useState<string | null>(null);
