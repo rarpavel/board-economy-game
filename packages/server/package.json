@@ -22,7 +22,8 @@
     "slo-report": "node scripts/slo-report.ts",
     "cost:fly-config": "node scripts/check-fly-config.ts",
     "cost-check": "node scripts/cost-check.ts",
-    "moderation": "node scripts/moderation.ts"
+    "moderation": "node scripts/moderation.ts",
+    "metrics": "node scripts/metrics.ts"
   },
   "dependencies": {
     "@colyseus/core": "0.18.30",
