@@ -1,5 +1,7 @@
 /** #112 on Postgres: level rewards granted once, equip rules, merge and delete. */
 import { randomUUID } from 'node:crypto';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { Readable } from 'node:stream';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { connect, databaseUrl, type DbHandle } from '../db/client.ts';
@@ -7,7 +9,9 @@ import { migrateDb } from '../db/migrate.ts';
 import { entitlements, userAppearance, userProgress, users } from '../db/schema.ts';
 import { deleteUsersIn } from '../accounts/delete.ts';
 import { mergeGuestInto } from '../accounts/merge.ts';
-import { xpForLevel } from '../meta/levels.ts';
+import { levelOf, xpForLevel } from '../meta/levels.ts';
+import type { GameAuth } from '../auth/auth.ts';
+import { handleShop } from './http.ts';
 import { catalogueOf, SHOP_ITEMS } from './catalogue.ts';
 import { appearanceOf, equip } from './appearance.ts';
 import { grant, ownedItems } from './entitlements.ts';
@@ -71,13 +75,13 @@ describe('equip (decision 4)', () => {
     expect(await equip(h.db, catalogue, a, 'title', 'frame.first-shore', T0)).toBe('wrongSlot');
     expect(await equip(h.db, catalogue, a, 'frame', 'skin.ua', T0)).toBe('wrongSlot');
     expect(await equip(h.db, catalogue, a, 'frame', 'frame.nope', T0)).toBe('wrongSlot');
-    expect(await appearanceOf(h.db, a)).toEqual({
+    expect(await appearanceOf(h.db, catalogue, a)).toEqual({
       frame: 'frame.first-shore',
       title: 'title.housewarming',
       pawnSet: 'pawnSet.base',
     });
     expect(await equip(h.db, catalogue, a, 'title', null, T0)).toBe('ok');
-    expect(await appearanceOf(h.db, a)).toEqual({
+    expect(await appearanceOf(h.db, catalogue, a)).toEqual({
       frame: 'frame.first-shore',
       pawnSet: 'pawnSet.base',
     });
@@ -92,20 +96,76 @@ describe('equip (decision 4)', () => {
       .set({ status: 'revoked', revokedAt: T0 })
       .where(eq(entitlements.userId, a));
     expect(await equip(h.db, catalogue, a, 'frame', 'frame.rope', T0)).toBe('notOwned');
+    expect(await appearanceOf(h.db, catalogue, a)).toEqual({});
+  });
+});
+
+describe('HTTP (decision 4) and players levelled before #112', () => {
+  async function call(id: string, method: string, url: string, body?: unknown) {
+    const req = Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]);
+    Object.assign(req, { method, url, headers: { authorization: 'Bearer x' } });
+    let status = 0;
+    let text = '';
+    const res = {
+      headersSent: false,
+      writeHead(s: number) {
+        status = s;
+        return this;
+      },
+      end(chunk?: string) {
+        text = chunk ?? '';
+      },
+    };
+    const auth = {
+      api: { getSession: () => Promise.resolve({ user: { id, isAnonymous: false } }) },
+    } as unknown as GameAuth;
+    await handleShop(
+      { auth, db: h.db, catalogue, shopEnabled: false, providers: [] },
+      req as unknown as IncomingMessage,
+      res as unknown as ServerResponse,
+    );
+    return { status, json: text === '' ? null : (JSON.parse(text) as unknown) };
+  }
+
+  it('a level reached before the rewards existed is granted on the next look; equip maps to 200/403/400', async () => {
+    const a = await user();
+    await h.db.insert(userProgress).values({ userId: a, xpTotal: xpForLevel(4), level: 4 });
+    const put = (slot: string, itemId: string | null) =>
+      call(a, 'PUT', '/api/profile/appearance', { slot, itemId });
+    expect(await put('title', 'title.housewarming')).toEqual({
+      status: 200,
+      json: { appearance: { title: 'title.housewarming' } },
+    });
+    expect((await put('frame', 'frame.rope')).status).toBe(403);
+    expect((await put('frame', 'title.housewarming')).status).toBe(400);
+    expect((await put('skin', 'skin.ua')).status).toBe(400);
+    expect(await call(a, 'GET', '/api/profile/appearance')).toEqual({
+      status: 200,
+      json: { appearance: { title: 'title.housewarming' } },
+    });
+    expect(await rows(a)).toHaveLength(3);
   });
 });
 
 describe('merge and delete (decision 7)', () => {
-  it('a level reached through the guest XP brings its rewards; appearance stays the account’s', async () => {
+  it('a level reached only by adding the guest XP brings its rewards; appearance stays the account’s', async () => {
     const account = await user();
     const guest = await user(true);
+    const accountXp = xpForLevel(3);
+    const guestXp = xpForLevel(4) - accountXp;
+    await h.db.insert(userProgress).values([
+      { userId: account, xpTotal: accountXp, level: 3 },
+      { userId: guest, xpTotal: guestXp, level: levelOf(guestXp).level },
+    ]);
+    expect(levelOf(guestXp).level).toBeLessThan(4);
+    await grantLevelRewards(h.db, account, 3);
+    await grantLevelRewards(h.db, guest, levelOf(guestXp).level);
     await equip(h.db, catalogue, account, 'pawnSet', 'pawnSet.base', T0);
-    await h.db.insert(userProgress).values({ userId: guest, xpTotal: xpForLevel(4), level: 4 });
-    await grantLevelRewards(h.db, guest, 4);
-    await equip(h.db, catalogue, guest, 'title', 'title.housewarming', T0);
+    await equip(h.db, catalogue, guest, 'frame', 'frame.first-shore', T0);
     expect(await mergeGuestInto(h.db, guest, account)).toBe('merged');
+    expect((await rows(account)).map((r) => r.itemId)).toContain('title.housewarming');
     expect(await rows(account)).toHaveLength(3);
-    expect(await appearanceOf(h.db, account)).toEqual({ pawnSet: 'pawnSet.base' });
+    expect(await appearanceOf(h.db, catalogue, account)).toEqual({ pawnSet: 'pawnSet.base' });
   });
 
   it('delete removes the appearance', async () => {

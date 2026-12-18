@@ -7,7 +7,7 @@ import { eq } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import { userAppearance } from '../db/schema.ts';
 import type { Catalogue } from './catalogue.ts';
-import { owns } from './entitlements.ts';
+import { ownedItems, owns } from './entitlements.ts';
 
 export type Appearance = Readonly<Partial<Record<AppearanceSlot, string>>>;
 
@@ -19,13 +19,19 @@ const COLUMN = {
   pawnSet: 'pawnSetId',
 } as const satisfies Record<AppearanceSlot, keyof typeof userAppearance.$inferSelect>;
 
-export async function appearanceOf(db: Db, userId: string): Promise<Appearance> {
+/** What the user wears; an item they no longer own (a refunded purchase) reads as not worn. */
+export async function appearanceOf(
+  db: Db,
+  catalogue: Catalogue,
+  userId: string,
+): Promise<Appearance> {
   const [row] = await db.select().from(userAppearance).where(eq(userAppearance.userId, userId));
   const out: Partial<Record<AppearanceSlot, string>> = {};
   if (row === undefined) return out;
+  const owned = new Set(await ownedItems(db, userId));
   for (const slot of APPEARANCE_SLOTS) {
     const v = row[COLUMN[slot]];
-    if (v !== null) out[slot] = v;
+    if (v !== null && (catalogue.get(v)?.free === true || owned.has(v))) out[slot] = v;
   }
   return out;
 }

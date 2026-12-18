@@ -18,6 +18,7 @@ import { readBody, send } from '../profile.ts';
 import { APPEARANCE_SLOTS } from '@rollisle/skins';
 import { appearanceOf, equip } from './appearance.ts';
 import type { BillingProvider } from './billing.ts';
+import { healLevelRewards } from './rewards.ts';
 import type { Catalogue } from './catalogue.ts';
 import {
   issueTrial,
@@ -107,6 +108,8 @@ export async function handleShop(
       return send(res, 200, await provider.checkout({ userId: me, item }));
     }
     if (db === null) return send(res, 503);
+    if ((path === '/api/items' || path === APPEARANCE_PATH) && method !== 'POST')
+      await healLevelRewards(db, me);
     if (path === '/api/items' && method === 'GET') {
       return send(res, 200, { owned: await ownedItems(db, me), wanted: await wantedItems(db, me) });
     }
@@ -127,7 +130,7 @@ export async function handleShop(
       return send(res, trial.refused === 'limit' ? 429 : 409, { error: trial.refused });
     }
     if (path === APPEARANCE_PATH && method === 'GET') {
-      return send(res, 200, { appearance: await appearanceOf(db, me) });
+      return send(res, 200, { appearance: await appearanceOf(db, catalogue, me) });
     }
     if (path === APPEARANCE_PATH && method === 'PUT') {
       const body = await json(req, AppearanceBody);
@@ -135,7 +138,7 @@ export async function handleShop(
       const result = await equip(db, catalogue, me, body.slot, body.itemId, now);
       if (result === 'wrongSlot') return send(res, 400, { error: 'wrongSlot' });
       if (result === 'notOwned') return send(res, 403, { error: 'notOwned' });
-      return send(res, 200, { appearance: await appearanceOf(db, me) });
+      return send(res, 200, { appearance: await appearanceOf(db, catalogue, me) });
     }
     if (path === '/api/showcase/offer' && method === 'POST') {
       // D191: no purchase offer for 13–17 (#121 replaces the check with its policy helper).

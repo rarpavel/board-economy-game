@@ -1,11 +1,13 @@
 /**
  * #112 decision 3: reaching a level grants its rewards exactly once and forever (never revoked, D72). Granting
- * every reward up to the level (not only the new ones) makes a rerun, a merge or a missed grant heal itself.
+ * every reward up to the level (not only the new ones) makes reruns and merges idempotent; `healLevelRewards` covers
+ * players who levelled up before #112.
  */
 import { levelRewardsBetween } from '@rollisle/skins';
 import { sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
-import { entitlements } from '../db/schema.ts';
+import { eq } from 'drizzle-orm';
+import { entitlements, userProgress } from '../db/schema.ts';
 
 /** Inserts the level rewards of levels 2…`level` that the user lacks; returns how many were new. */
 export async function grantLevelRewards(
@@ -24,4 +26,16 @@ export async function grantLevelRewards(
     })
     .returning({ id: entitlements.id });
   return rows.length;
+}
+
+/**
+ * Grants what the user's current level should have brought: players who levelled up before #112 shipped, or whose
+ * grant was lost, get their rewards the next time they look at their items or appearance.
+ */
+export async function healLevelRewards(db: Db, userId: string): Promise<void> {
+  const [p] = await db
+    .select({ level: userProgress.level })
+    .from(userProgress)
+    .where(eq(userProgress.userId, userId));
+  if (p !== undefined && p.level > 1) await grantLevelRewards(db, userId, p.level);
 }
