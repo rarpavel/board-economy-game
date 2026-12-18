@@ -5,6 +5,7 @@ shadow kept inside the cell.
 
     pip install bpy pillow
     python3 render.py <out_dir> <A..F | rail | port | power | tel> [clay|toon] [size=800] [samples=128] [notile]
+    python3 render.py <out_dir> island:<A..F | wind | cable | lighthouse | pigeon> ...
     python3 export_webp.py <png_dir> ../../packages/skins/packs/ua/<version>/assets/buildings
 """
 import math
@@ -15,9 +16,15 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from massing import GB, GCOL, shade  # noqa: E402
+import island_massing  # noqa: E402
+import massing  # noqa: E402
+from massing import shade  # noqa: E402
 
 OUT, GROUP = sys.argv[1:3]
+SKIN = 'ua'
+if ':' in GROUP:  # `island:A`, `island:wind`
+    SKIN, GROUP = GROUP.split(':')
+GB, GCOL = (island_massing.GB, island_massing.GCOL) if SKIN == 'island' else (massing.GB, massing.GCOL)
 STYLE = sys.argv[3] if len(sys.argv) > 3 else 'clay'
 SIZE = int(sys.argv[4]) if len(sys.argv) > 4 else 800
 SAMPLES = int(sys.argv[5]) if len(sys.argv) > 5 else 128
@@ -284,6 +291,94 @@ class Scene3D:
             mesh('awn', [(x0, y, z), (x1, y, z), (x1, y + 3, z - 2.5), (x0, y + 3, z - 2.5)], [(0, 1, 2, 3)],
                  col if i % 2 == 0 else '#fffdf9', 0.05, solid=0.3)
 
+    # --- island pieces (island_massing.py)
+    def pool(self, x, y, w, d, col='#7fc4cf'):
+        cube(x - .5, y - .5, 0, w + 1, d + 1, .45, '#d9cbb3', 0.15)
+        cube(x, y, .12, w, d, .42, col, 0.0, 'glass')
+
+    def steam(self, x, y, z, n=3):
+        for i in range(n):
+            for k, r in enumerate((.9, .7, .5)):
+                bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=r,
+                                                      location=(y - i * .8 + k * .3, x + i * 2.2 + k * .4, z + 1 + k * 1.5))
+                finish(bpy.context.object, '#ffffff', 0.0, smooth=True)
+
+    def dome(self, x, y, z, r, col, depth=0):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=r, location=(y, x, z))
+        finish(bpy.context.object, col, 0.0, smooth=True)
+        cyl(x, y, z - .2, r + .25, .5, shade(col, .8), verts=32)
+
+    def boat(self, x, y, col):
+        cube(x, y, 0, 9, 3, 1.5, col, 0.45)
+        cube(x + .6, y + .5, 1.1, 7.8, 2, .5, shade(col, .65), 0.1)
+        for bx in (2.5, 5.5):
+            cube(x + bx, y + .4, 1.3, .7, 2.2, .35, '#c9a06a', 0.05)
+
+    def parasol(self, x, y, col):
+        cyl(x, y, 0, .14, 9, '#3b3430')
+        bpy.ops.mesh.primitive_cone_add(vertices=12, radius1=4.6, radius2=0.1, depth=2.2, location=(y, x, 8.6))
+        finish(bpy.context.object, col, 0.0, smooth=False)
+
+    def tent(self, x, y, w, col):
+        cx, cy, h = x + w / 2, y + w / 2, w * .9
+        mesh('tent', [(x, y, 0), (x + w, y, 0), (x + w, y + w, 0), (x, y + w, 0), (cx, cy, h)],
+             [(0, 1, 2, 3), (0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], col, 0.25)
+        mesh('flap', [(cx - w * .16, y + w + .05, 0), (cx + w * .16, y + w + .05, 0), (cx, y + w * .78, h * .45)],
+             [(0, 1, 2)], shade(col, .6), 0.0, solid=0.1)
+        cyl(cx, cy, h - .2, .1, 1.4, '#3b3430', verts=6)
+
+    def board(self, x, y, h, col):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=1, location=(y, x, h / 2 + .1))
+        ob = bpy.context.object
+        ob.scale = (.22, 1.0, h / 2)
+        ob.rotation_euler = (0, math.radians(-8), 0)
+        finish(ob, col, 0.0, smooth=True)
+
+    def palm(self, x, y):
+        for k in range(5):
+            cyl(x + k * .22, y, k * 2.2, .55 - k * .05, 2.3, '#8a6a44', verts=10)
+        top = (y, x + 1.0, 11.2)
+        for k in range(7):
+            a = k * 2 * math.pi / 7
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=1,
+                                                 location=(top[0] + math.cos(a) * 2.6, top[1] + math.sin(a) * 2.6, top[2] - .7))
+            ob = bpy.context.object
+            ob.scale = (3.1, .8, .28)
+            ob.rotation_euler = (0, math.radians(22), a)
+            finish(ob, '#5f8f3e' if k % 2 else '#74a550', 0.0, smooth=True)
+        for dy in (-.5, .5):
+            bpy.ops.mesh.primitive_uv_sphere_add(radius=.55, location=(top[0] + dy, top[1], top[2] - .9))
+            finish(bpy.context.object, '#7a5236', 0.0, smooth=True)
+
+    def turbine(self, x, y, h, col):
+        bpy.ops.mesh.primitive_cone_add(vertices=14, radius1=.75, radius2=.38, depth=h, location=(y, x, h / 2))
+        finish(bpy.context.object, '#f3efe6', 0.0, smooth=True)
+        cube(x - .7, y - .6, h - .5, 1.4, 2.4, 1.1, col, 0.3)
+        hub = (y + 2.1, x, h)
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=.6, location=hub)
+        finish(bpy.context.object, col, 0.0, smooth=True)
+        for k in range(3):
+            a = math.radians(20 + 120 * k)
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=1,
+                                                 location=(hub[0] + .1, hub[1] + math.sin(a) * 3.2, hub[2] + math.cos(a) * 3.2))
+            ob = bpy.context.object
+            ob.scale = (.12, .42, 3.2)
+            ob.rotation_euler = (-a, 0, 0)
+            finish(ob, '#fffdf9', 0.0, smooth=True)
+
+    def stripes(self, x, y, z0, w, h, n, col):
+        for i in range(0, n, 2):
+            self.box(x, y, z0 + h * i / n, w, w, h / n, col)
+
+    def wire(self, a, b):
+        """thin cable between two points (source coords)."""
+        va, vb = Vector((a[1], a[0], a[2])), Vector((b[1], b[0], b[2]))
+        d = vb - va
+        bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=.09, depth=d.length, location=(va + vb) / 2)
+        ob = bpy.context.object
+        ob.rotation_euler = d.to_track_quat('Z', 'Y').to_euler()
+        finish(ob, '#3b3430', 0.0, smooth=True)
+
     def star(self, *a):
         pass
 
@@ -400,6 +495,53 @@ def decor_F(sc, L):  # Наддніпрянщина: вхідний козиро
             cube(-12.15, -13.15, zz, 10.3, 9.3, .45, '#8f76a8', 0.08)
 
 
+def isle_A(sc, L):  # Рибальська бухта: причал, сіті, ящики з уловом
+    cube(-14, 11.2, 0, 11, 2.6, .5, '#b98a55', 0.08)
+    for k in range(4):
+        cyl(-13.4 + k * 3.2, 13.4, 0, .3, 1.4, '#7a5236', verts=8)
+    cube(8.5, 8.5, 0, 2.4, 2.4, 1.6, '#c9a06a', 0.1), cube(9.0, 5.8, 0, 2.0, 2.0, 1.3, '#b98a55', 0.1)
+    sc.bush(11.5, 11.5, '#8fb07a')
+
+
+def isle_B(sc, L):  # Садові тераси: грядки, кошики з яблуками
+    for k in range(3):
+        cube(-13, 9 + k * 1.5, 0, 6, .8, .5, '#8a6a44', 0.1)
+    cyl(9.5, 9.5, 0, 1.1, 1.0, '#c9a06a', verts=12)
+    for (dx, dy) in ((-.4, -.3), (.4, 0), (0, .45)):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=.5, location=(9.5 + dy, 9.5 + dx, 1.2))
+        finish(bpy.context.object, '#d9534f', 0.0, smooth=True)
+
+
+def isle_C(sc, L):  # Ремісничий квартал: глечики, сувої тканини
+    for k, col in enumerate(('#c8825a', '#a4482a', '#e0a23a')):
+        cyl(9.5 - k * 2.2, 10.5, 0, .8 - k * .1, 1.6 - k * .2, col, verts=14)
+    sc.lamp(-12.5, 10.5)
+
+
+def isle_D(sc, L):  # Сонячний пляж: рушники, м'яч, шезлонг
+    cube(-12.5, 9.5, 0, 3.2, 1.6, .12, '#35c0e8', 0.0), cube(-8.4, 10.2, 0, 3.2, 1.6, .12, '#f2c94c', 0.0)
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=.8, location=(12, -5.5, .8))
+    finish(bpy.context.object, '#fffdf9', 0.0, smooth=True)
+    sc.bush(12, 12, '#a8c47a')
+
+
+def isle_E(sc, L):  # Зоряний мис: телескоп, ліхтарі
+    cyl(8.5, 9.5, 0, .12, 2.6, '#3b3430')
+    cyl(8.5, 8.6, 2.9, .45, 2.4, '#3b4a9e', axis='y', verts=12)
+    sc.lamp(-12.5, 10.5), sc.bush(11.5, 11.5, '#8fb07a')
+
+
+def isle_F(sc, L):  # Вулканічна затока: базальтові брили, смолоскипи
+    for (bx, by, r) in ((10.5, 9.5, 1.5), (12.0, 7.2, 1.0), (8.6, 11.6, .9)):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=r, location=(by, bx, r * .55))
+        finish(bpy.context.object, '#5a4e48', 0.0)
+    for tx in (-13, 7.5):
+        cyl(tx, -1.5 if tx > 0 else 2.5, 0, .14, 3.4, '#3b3430')
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=.5, location=(-1.5 if tx > 0 else 2.5, tx, 3.7))
+        finish(bpy.context.object, '#f2a03a', 0.0, 'glow', smooth=True)
+
+
+ISLE_PROPS = {'A': isle_A, 'B': isle_B, 'C': isle_C, 'D': isle_D, 'E': isle_E, 'F': isle_F}
 PROPS = {'A': decor_A, 'B': decor_B, 'C': decor_C, 'D': decor_D, 'E': decor_E, 'F': decor_F}
 INFRA = '#4a4f57'
 
@@ -530,13 +672,15 @@ for L in (1, 2, 3):
     if GROUP in GB:
         plot(GCOL[GROUP])
         GB[GROUP](s3, L, GCOL[GROUP])
-        PROPS[GROUP](s3, L)
-        s3.flush()
+        (ISLE_PROPS if SKIN == 'island' else PROPS)[GROUP](s3, L)
     else:
         plot(INFRA)
-        infra3d(s3, GROUP)
-        s3.flush()
-    name = f'ua-{GROUP.lower()}-l{L}' if GROUP in GB else f'ua-infra-{GROUP}'
+        if SKIN == 'island':
+            island_massing.infra_draw(s3, GROUP)
+        else:
+            infra3d(s3, GROUP)
+    s3.flush()
+    name = f'{SKIN}-{GROUP.lower()}-l{L}' if GROUP in GB else f'{SKIN}-infra-{GROUP}'
     scene.render.filepath = f'{OUT}/{name}{"" if NOTILE else "-tile"}.png'
     bpy.ops.render.render(write_still=True)
     print('RENDERED', scene.render.filepath)
