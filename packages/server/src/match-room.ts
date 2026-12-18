@@ -285,6 +285,13 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static auth: GameAuth | null = null;
   /** #70: shared counters; the room checks room creation per user (the IP limits run in http-guard). */
   static limits: RateLimitStore | null = null;
+  /**
+   * #110 decision 5: users among `others` with a block with `userId` either way (friends/friends.ts blockedAmong);
+   * null = no blocks (tests, no DB).
+   */
+  static blocks: {
+    blockedAmong(userId: string, others: readonly string[]): Promise<string[]>;
+  } | null = null;
 
   /**
    * Runs at matchmaking, before a seat is reserved (spec #69 §5): the session token arrives as the Colyseus auth
@@ -345,6 +352,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private settings!: RoomSettingsModel;
   private code: string | null = null;
   private creatorJoined = false;
+  /** #110 decision 5: code joins wait for each other's block check, so two blocked people cannot slip in at once. */
+  private codeJoins: Promise<void> = Promise.resolve();
   private expiry: Delayed | null = null;
   private match: Match | null = null;
 
@@ -538,8 +547,34 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.begin(table);
   }
 
-  override onJoin(client: Client, options: unknown): void {
+  override onJoin(client: Client, options: unknown): void | Promise<void> {
     const req = parseJoin(options);
+    const blocks = MatchRoom.blocks;
+    const user = req.kind === 'code' ? seatUserOf(client) : null;
+    if (blocks !== null && user !== null && req.kind === 'code') {
+      // #110 decision 5: a block with any person in the waiting room either way refuses the join, with the same
+      // answer as a gone room, so nobody learns who blocked. Running matches are not affected (no code joins there).
+      const turn = this.codeJoins.then(async () => {
+        const others = this.lobby
+          .list()
+          .flatMap((m) => (m.userId === null || m.userId === user.userId ? [] : [m.userId]));
+        let blocked: string[];
+        try {
+          blocked = await blocks.blockedAmong(user.userId, others);
+        } catch (e) {
+          console.error('block check failed', e);
+          throw new ServerError(503, 'storage unavailable');
+        }
+        if (blocked.length > 0) throw new ServerError(403, 'room unavailable');
+        this.joinSeat(client, req);
+      });
+      this.codeJoins = turn.catch(() => undefined);
+      return turn;
+    }
+    this.joinSeat(client, req);
+  }
+
+  private joinSeat(client: Client, req: JoinRequest): void {
     if (req.kind === 'spectate') {
       if (req.matchId !== this.roomId || this.match === null)
         throw new ServerError(404, 'no match');
