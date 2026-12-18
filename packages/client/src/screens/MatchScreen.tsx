@@ -52,6 +52,7 @@ import { createCallLink, createRematchLink } from '../net/invite.ts';
 import { callableSeats, rematchTogetherOpen } from '../match/callFriend.ts';
 import { Situation } from '../match/Situation.tsx';
 import { Announcer, announcement } from '../plan/announce.ts';
+import { useTimerSay } from '../plan/useTimerSay.ts';
 import { useWhy } from '../match/useWhy.ts';
 import { usePeople } from '../match/usePeople.ts';
 import { PersonActions, personName } from '../match/PersonActions.tsx';
@@ -229,6 +230,7 @@ export function MatchScreen({
     speak: (level, line) =>
       setSaid((s) => ({ ...s, [level]: s[level] === line ? `${line}\u00a0` : line })),
   });
+  useTimerSay(session, t, (say) => announcer.current?.push(say));
   /** The roll a move belongs to, so «Гліб: 4 і 3, клітинка: 12» is one message. */
   const rolled = useRef<readonly [number, number] | null>(null);
   const timersRef = useRef(session.timers);
