@@ -13,6 +13,7 @@ import { randomBytes } from 'node:crypto';
 import { createAuth } from './auth/auth.ts';
 import { devEmailSender, socialLoginsFromEnv, type EmailSender } from './auth/logins.ts';
 import { shopEnabledFromEnv } from './shop/billing.ts';
+import { PgAnalytics } from './analytics/analytics.ts';
 import { startMetaWorker } from './meta/worker.ts';
 import { startRetention } from './retention/runner.ts';
 import { connect } from './db/client.ts';
@@ -109,6 +110,11 @@ const auth = createAuth({
   holdsSeat: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)),
 });
 MatchRoom.auth = auth;
+// #100: product analytics need the database and the pid key (a secret); without either nothing is collected.
+const pidKey = process.env['ANALYTICS_PID_KEY'] ?? '';
+const analytics = db !== null && pidKey.length >= 32 ? new PgAnalytics(db.db, pidKey) : null;
+if (analytics === null)
+  console.warn('analytics off: no database or ANALYTICS_PID_KEY (32+ characters)');
 const server = createGameServer({
   auth,
   webOrigin,
@@ -117,6 +123,7 @@ const server = createGameServer({
   db: db?.db ?? null,
   emailLogin: emailSender !== null,
   shopEnabled: shopEnabledFromEnv(process.env),
+  analytics,
 });
 let stopLeases: (() => void) | undefined;
 // Installed before the restore, so a signal during boot still hands over what was claimed.
@@ -215,7 +222,13 @@ if (db !== null) {
   // #122: journal 30 days, guests 7 days, expired sessions and codes; daily, one process at a time.
   startRetention(db.db);
   // #111: XP and levels after each finished match, off the room's hot path.
-  startMetaWorker(db.db);
+  // #100: level_up comes from the meta worker (one event with the reached level per match).
+  startMetaWorker(
+    db.db,
+    analytics === null
+      ? undefined
+      : (up) => void analytics.track(up.userId, 'level_up', { level: up.to }),
+  );
 } else {
   console.warn('DATABASE_URL is not set: matches are kept in memory only');
 }

@@ -36,6 +36,8 @@ import {
   SHOWCASE_OFFER_PATH,
 } from './shop/http.ts';
 import { catalogueOf, SHOP_ITEMS } from './shop/catalogue.ts';
+import type { PgAnalytics } from './analytics/analytics.ts';
+import { COUNTERS_PATH, CONSENT_PATH, EVENTS_PATH, handleAnalytics } from './analytics/http.ts';
 import { handleInvites, INVITES_PATH, ROOM_PREVIEW_PATH } from './invites/http.ts';
 import {
   handleLinkEmail,
@@ -70,6 +72,8 @@ export interface GameServerOptions {
   readonly emailLogin?: boolean;
   /** #119: `SHOP_ENABLED`; off by default, so purchases answer 404 and «Хочу цей скін» records demand. */
   readonly shopEnabled?: boolean;
+  /** #100: product events of consenting users (needs `db` and ANALYTICS_PID_KEY); null = events are dropped. */
+  readonly analytics?: PgAnalytics | null;
 }
 
 export function createGameServer(options: GameServerOptions = {}): Server {
@@ -102,6 +106,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
             options.db ?? null,
             options.emailLogin ?? false,
             options.shopEnabled ?? false,
+            options.analytics ?? null,
           ),
         }),
   });
@@ -117,6 +122,7 @@ function mountAuth(
   db: Db | null,
   emailLogin: boolean,
   shopEnabled: boolean,
+  analytics: PgAnalytics | null,
 ) {
   const handler = toNodeHandler(auth);
   const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
@@ -164,13 +170,25 @@ function mountAuth(
     if (db !== null) {
       const friends = (req: IncomingMessage, res: ServerResponse): void => {
         void handleFriends(
-          { auth, db, limits, connected: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)) },
+          {
+            auth,
+            db,
+            limits,
+            connected: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)),
+            ...(analytics === null ? {} : { analytics }),
+          },
           req,
           res,
         );
       };
       app.all(FRIENDS_PATH, friends);
       app.all(new RegExp(`^(?:${BLOCKS_PATH}|${REPORTS_PATH}|${SHOW_ONLINE_PATH})$`), friends);
+      // #100: product events with consent, the consent itself and the anonymous counters.
+      const events = (req: IncomingMessage, res: ServerResponse): void => {
+        void handleAnalytics({ auth, db, limits, analytics }, req, res);
+      };
+      app.all(new RegExp(`^(?:${EVENTS_PATH}|${CONSENT_PATH})$`), events);
+      app.all(COUNTERS_PATH, events);
       // #99: invites into waiting rooms, their previews and the invitee's age-gate refusal.
       const live = (): MatchRoom[] => [...MatchRoom.live];
       const invites = (req: IncomingMessage, res: ServerResponse): void => {
@@ -183,6 +201,7 @@ function mountAuth(
               byId: (id) => live().find((r) => r.roomId === id) ?? null,
               byCode: (code) => live().find((r) => r.waitingRoom?.code === code) ?? null,
             },
+            ...(analytics === null ? {} : { analytics }),
           },
           req,
           res,

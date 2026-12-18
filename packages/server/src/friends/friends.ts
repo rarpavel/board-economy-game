@@ -339,13 +339,15 @@ export async function removeFriend(db: Db, userId: string, otherId: string): Pro
 }
 
 /** Decision 5: block = no friendship, no open requests either way, no status, no invites, no shared waiting room. */
-export async function block(db: Db, userId: string, otherId: string, now: Date): Promise<void> {
-  if (userId === otherId) return;
-  await db.transaction(async (tx) => {
-    await tx
+/** Returns true when the block is new (a repeated block changes nothing). */
+export async function block(db: Db, userId: string, otherId: string, now: Date): Promise<boolean> {
+  if (userId === otherId) return false;
+  return db.transaction(async (tx) => {
+    const added = await tx
       .insert(blocks)
       .values({ blocker: userId, blocked: otherId, createdAt: now })
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .returning({ blocker: blocks.blocker });
     const p = pair(userId, otherId);
     await tx
       .delete(friendships)
@@ -362,6 +364,7 @@ export async function block(db: Db, userId: string, otherId: string, now: Date):
           ),
         ),
       );
+    return added.length > 0;
   });
 }
 

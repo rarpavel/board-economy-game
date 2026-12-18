@@ -16,6 +16,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
+import type { Analytics } from '../analytics/analytics.ts';
 import type { GameAuth } from '../auth/auth.ts';
 import type { Db } from '../db/client.ts';
 import { users } from '../db/schema.ts';
@@ -84,6 +85,8 @@ export interface InvitesDeps {
     byCode(code: string): InviteRoom | null;
   };
   readonly now?: () => Date;
+  /** #100: invite_created for the host (fire and forget). */
+  readonly analytics?: Analytics;
 }
 
 async function sessionUser(auth: GameAuth, req: IncomingMessage) {
@@ -280,6 +283,12 @@ export async function handleInvites(
         createdBy: user.id,
         expiresAt: new Date(now.getTime() + ROOM_INVITE_TTL_MS),
       });
+      void deps.analytics?.track(
+        user.id,
+        'invite_created',
+        { kind: body.kind, invite_id: id },
+        now,
+      );
       return send(res, 200, { id, code: w.code, path: `/r/${w.code}?i=${id}` });
     }
     return send(res, 404);

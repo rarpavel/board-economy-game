@@ -75,6 +75,8 @@ export const users = pgTable(
     lastSeenAt: at('last_seen_at'),
     /** #119 decision 5 (D76): the last showcase offer on the results screen; at most one a week. */
     showcaseOfferAt: at('showcase_offer_at'),
+    /** #100 (D244): when the player agreed to product analytics; null = no consent (nothing is collected). */
+    analyticsConsentAt: at('analytics_consent_at'),
   },
   (t) => [
     check('users_bot_level', sql`${t.botLevel} in ('easy', 'intermediate', 'medium')`),

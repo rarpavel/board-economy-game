@@ -124,8 +124,15 @@
     {
       "idx": 17,
       "version": "7",
-      "when": 1797561062408,
-      "tag": "0017_call_friend",
+      "when": 1797560933316,
+      "tag": "0017_analytics",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797561827253,
+      "tag": "0018_call_friend",
       "breakpoints": true
     }
   ]
