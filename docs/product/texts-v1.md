@@ -1035,6 +1035,25 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.situation.3.title` | Де партія. | Where things stand. |
 | `ui.situation.3.text` | Раунд {round}, годинник {clock} з {limit}:00. Місце {place} з {players}. | Round {round}, clock {clock} of {limit}:00. Place {place} of {players}. |
 
+### 4.47 Ліга друзів: ключі ✎ v1.4
+
+Вкладка «Ліга» на екрані «Друзі» і картка підсумку тижня в хабі (UX v2 §4.1; meta-game §6; issue #115, рішення 2, 3, 5, 6). Назви вкладок і «Весь час» — з meta-game §6 (M13), рядок гостя — UX v2 §4.1, «Ти {place}-й серед друзів…» — meta-game §6 і D202. Рядок для решти (D202 «Ти грав N партій») переписано без роду (D172): `ui.league.summary.played`. Місце не показуємо, поки в таблиці менше 2 людей. EN — чернетка цього розділу.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.league.tab.friends` | Друзі | Friends |
+| `ui.league.tab.league` | Ліга | League |
+| `ui.league.week` | Тиждень | Week |
+| `ui.league.all` | Весь час | All time |
+| `ui.league.points` | {n, plural, one {# очко} few {# очки} many {# очок} other {# очка}} | {n, plural, one {# point} other {# points}} |
+| `ui.league.wins` | {wins, plural, one {# перемога} few {# перемоги} many {# перемог} other {# перемоги}} · {matches, plural, one {# партія} few {# партії} many {# партій} other {# партії}} | {wins, plural, one {# win} other {# wins}} · {matches, plural, one {# game} other {# games}} |
+| `ui.league.resets` | До скидання {d} д {h} год | Resets in {d} d {h} h |
+| `ui.league.guest` | Прив'яжи вхід, щоб змагатися з друзями | Link a sign-in to compete with friends |
+| `ui.league.summary.title` | Підсумок тижня | Week summary |
+| `ui.league.summary.top` | Ти {place}-й серед друзів, {points, plural, one {# очко} few {# очки} many {# очок} other {# очка}} | You're #{place} among friends, {points, plural, one {# point} other {# points}} |
+| `ui.league.summary.played` | Партій у лізі за тиждень: {n} | League games this week: {n} |
+| `ui.league.summary.ok` | Зрозуміло | Got it |
+
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 
 Чернетка 🔵 за дорученням Pasha (17.12): банер — #128 рішення 3; екран збою — #128 рішення 1 (рядок «Збої клієнта» рахує перехоплені збої, тож гравцеві потрібен вихід замість порожньої сторінки), тексти чекають підтвердження Pasha разом з іншими 🔵. Банер показується лише нижче мінімальної версії збірки (Chrome/Edge 111, Firefox 114, Safari і iOS 16.4, Samsung Internet 22, Android 10), закривається і ніколи не заважає грі. Екран збою з'являється, коли інтерфейс впав; партія живе на сервері, тож перезавантаження повертає в неї.

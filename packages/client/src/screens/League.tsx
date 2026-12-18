@@ -1,0 +1,104 @@
+/**
+ * «Ліга» on the friends screen (UX v2 §4.1, meta-game §6, issue 115): «Тиждень | Весь час», rows with place, nick
+ * and points (week) or wins and games (all time), the own row pinned at the bottom when it is past the visible
+ * rows, the reset countdown and, for a guest, the call to link a sign-in. The place shows only with 2+ people.
+ */
+import { useEffect, useState } from 'react';
+import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
+import {
+  loadLeague,
+  resetsIn,
+  type LeagueRow,
+  type LeagueTab,
+  type LeagueView,
+} from '../net/league.ts';
+
+/** Rows shown before the own row is pinned below them (UX v2 §4.1). */
+const VISIBLE_ROWS = 10;
+
+export function League({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch }) {
+  const { t } = useI18n();
+  const [tab, setTab] = useState<LeagueTab>('week');
+  const [view, setView] = useState<LeagueView | null | 'loading'>('loading');
+
+  useEffect(() => {
+    let live = true;
+    setView('loading');
+    void TOKENS.get().then(async (token) => {
+      const v = token === null ? null : await loadLeague(ENDPOINT, token, tab, fetchFn);
+      if (live) setView(v);
+    });
+    return () => {
+      live = false;
+    };
+  }, [tab, fetchFn]);
+
+  const row = (r: LeagueRow, places: boolean) => (
+    <li key={r.userId} className={`rl-row league-row${r.me ? ' me' : ''}`} data-testid="league-row">
+      {places && <span className="num place">{r.place}</span>}
+      <span className="grow">{r.nick}</span>
+      <span className="num">
+        {tab === 'week'
+          ? t('ui.league.points', { n: r.points })
+          : t('ui.league.wins', { wins: r.wins, matches: r.matches })}
+      </span>
+    </li>
+  );
+
+  return (
+    <section aria-label={t('ui.league.tab.league')} data-testid="league">
+      <div className="rl-sheettabs" role="tablist" aria-label={t('ui.league.tab.league')}>
+        {(['week', 'all'] as const).map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={id === tab}
+            onClick={() => setTab(id)}
+          >
+            {t(id === 'week' ? 'ui.league.week' : 'ui.league.all')}
+          </button>
+        ))}
+      </div>
+      {view === 'loading' && <p role="status" className="meta" />}
+      {view === null && (
+        <p role="alert" className="notice" data-testid="league-offline">
+          {t('ui.hub.noConnection')}
+        </p>
+      )}
+      {view !== null && view !== 'loading' && (
+        <div role="tabpanel">
+          {view.tab === 'week' && view.resetsAt !== null && (
+            <p className="meta" data-testid="league-resets">
+              {t('ui.league.resets', mapStrings(resetsIn(view.resetsAt, Date.now())))}
+            </p>
+          )}
+          <ol className="ach-list league" data-testid="league-rows">
+            {(() => {
+              const places = view.rows.length >= 2;
+              const top = view.rows.slice(0, VISIBLE_ROWS);
+              const mine = view.rows.find((r) => r.me);
+              const pinned = mine !== undefined && !top.includes(mine) ? mine : null;
+              return (
+                <>
+                  {top.map((r) => row(r, places))}
+                  {pinned !== null && row(pinned, places)}
+                </>
+              );
+            })()}
+          </ol>
+          {view.linkToCompete && (
+            <p className="rl-card note" data-testid="league-guest">
+              {t('ui.league.guest')}
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function mapStrings(v: { readonly d: number; readonly h: number }): { d: string; h: string } {
+  return { d: String(v.d), h: String(v.h) };
+}
