@@ -44,3 +44,11 @@ pnpm --filter @rollisle/client test && pnpm --filter @rollisle/client e2e
 
 ## Depends on
 #93, #94, #67, #69, #70, #72.
+
+## Implementation notes («Реванш разом», D19)
+Read as the client asked (recommended reading, accepted on Pasha's behalf): after round 3 the button gives a link; the friend joins the #93 rematch after the match ends, not the running match.
+- `POST /api/invites {kind:'rematch', roomId}` by a person of the match → `{id, path:'/c/{id}'}`; allowed after round 3 or on the results screen before the vote is decided, not in «Перша гра», while the table has a bot seat not yet promised to a guest; 409 `notInvitable` otherwise. The link is reusable (a normal room invite), 90 min.
+- Preview `{nick, skin, taken, seats}` (nick null for 13–17); `GET /api/invites/{id}` → `{kind:'rematch', matchId}`.
+- `POST /api/invites/{id}/rematch` accepts (403 `unavailable`: no seat, already in the match, a block either way with a member or another guest; no reason given), `GET` polls; both → `{status:'waiting'|'gone'}` or `{status:'ready', roomId}`. Then `joinById(roomId, {protocolVersion, matchId: roomId})` with the session.
+- Guests live in the room's memory (no migration): a restart loses them, as it loses the vote. They take the rematch seats left after the ready members, in accept order; they never vote. A rematch room counts nobody as a newcomer, guests included.
+- An accepted guest counts as holding a seat (#109 deletion waits) until the vote is decided. Guests count as people when the rematch room applies settings, so «Без таймерів» carries over only to a rematch without guests.

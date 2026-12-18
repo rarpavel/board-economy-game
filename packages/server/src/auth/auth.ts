@@ -19,6 +19,7 @@ import { accounts, sessions, users, verifications } from '../db/auth-schema.ts';
 import { generateNick, nickLocale } from './nick.ts';
 import { mergeGuestInto } from '../accounts/merge.ts';
 import type { EmailSender, SocialLogins } from './logins.ts';
+import { isMinor } from '../accounts/minor.ts';
 import { isDeleting } from '../accounts/deleting.ts';
 import { DEFAULT_TIME_ZONE, validTimeZone } from '../accounts/time-zone.ts';
 
@@ -234,6 +235,8 @@ export function createAuth(options: AuthOptions) {
         botLossStreak: { type: 'number', required: false, input: false, defaultValue: 0 },
         // #94: set from the sign-in body by the create hook below, after validation; never other client input.
         minorUntil: { type: 'date', required: false, input: false },
+        // #110: the #1234 next to the nick (friends/friends.ts draws it); read for the room's `players`.
+        tag: { type: 'number', required: false, input: false },
         // #109: account deletion and the weekly-meta time zone; set only by the server (accounts/).
         deletionAt: { type: 'date', required: false, input: false },
         timeZone: {
@@ -412,6 +415,9 @@ export async function seatUserOfToken(
   readonly nick: string;
   readonly finishedMatches: number;
   readonly botLevel: BotLevel;
+  readonly tag: number | null;
+  /** 13–17 (D191): the nick is not shown to other players. */
+  readonly minor: boolean;
 } | null> {
   if (token === null || token === undefined || token === '') return null;
   const session = await auth.api.getSession({
@@ -424,5 +430,7 @@ export async function seatUserOfToken(
     nick: session.user.nick,
     finishedMatches: session.user.finishedMatches,
     botLevel: botLevelView(session.user).effective,
+    tag: typeof session.user.tag === 'number' ? session.user.tag : null,
+    minor: isMinor(session.user, new Date()),
   };
 }

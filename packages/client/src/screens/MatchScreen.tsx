@@ -47,7 +47,20 @@ import { canReact, reactionText } from '../reactions/reactions.ts';
 import { ReactionPicker } from '../reactions/ReactionPicker.tsx';
 import { useReactions } from '../reactions/useReactions.ts';
 import { isFirstGame } from '../net/connection.ts';
+import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { createCallLink, createRematchLink } from '../net/invite.ts';
+import { callableSeats, rematchTogetherOpen } from '../match/callFriend.ts';
+import { Situation } from '../match/Situation.tsx';
+import { Announcer, announcement } from '../plan/announce.ts';
+import { useTimerSay } from '../plan/useTimerSay.ts';
+import { focusMainOnTurn, onMatchKey } from '../plan/matchKeys.ts';
+import { shortcutsOn } from '../settings/shortcuts.ts';
+import { JOURNAL_MAX, PlanLayer, type JournalLine } from '../plan/PlanLayer.tsx';
 import { useWhy } from '../match/useWhy.ts';
+import { usePeople } from '../match/usePeople.ts';
+import { PushAsk } from '../push/PushAsk.tsx';
+import { useYourTurnNotice } from '../push/useYourTurnNotice.ts';
+import { PersonActions, personName } from '../match/PersonActions.tsx';
 import { skinCellName } from '../match/buyCard.ts';
 import { cellName } from '../match/CardPanel.tsx';
 
@@ -94,6 +107,7 @@ export function MatchScreen({
 }: MatchScreenProps) {
   const { t, locale } = useI18n();
   const reactions = useReactions(session);
+  const people = usePeople(session);
   // #95: the room sends no first game flag; this tab remembers the match it created with the preset.
   const firstGame = isFirstGame(sessionStorage, session.matchId);
   const why = useWhy(session, feed, firstGame);
@@ -212,6 +226,44 @@ export function MatchScreen({
   const queue = useRef<MotionQueue | null>(null);
   /** Set while a skip flushes the queue: the last state cue among the flushed events (#91 decision 2). */
   const skipping = useRef<{ cue: SfxId | null } | null>(null);
+  /** issue 106: live announcements of UX v2 §7.2, paced by the announcer; a repeat gets a trailing space. */
+  const [said, setSaid] = useState({ polite: '', assertive: '' });
+  /** The «План» Журнал: every spoken line, newest first. */
+  const [journal, setJournal] = useState<readonly JournalLine[]>([]);
+  const announcer = useRef<Announcer | null>(null);
+  announcer.current ??= new Announcer({
+    now: () => performance.now(),
+    schedule: (fn, ms) => void window.setTimeout(fn, ms),
+    speak: (level, line) => {
+      setSaid((s) => ({ ...s, [level]: s[level] === line ? `${line}\u00a0` : line }));
+      setJournal((j) => [{ id: (j[0]?.id ?? 0) + 1, text: line }, ...j.slice(0, JOURNAL_MAX - 1)]);
+    },
+  });
+  useTimerSay(session, t, (say) => announcer.current?.push(say));
+  // Issue 106 decisions 3, 5: Enter = main action off a control, B «Будувати», T «Обмін».
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void =>
+      void onMatchKey(e, document, { shortcuts: shortcutsOn() });
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  // F8: at «Твій хід» focus goes to the main action only from the page body or the action bar.
+  const myTurn =
+    session.state?.status === 'playing' &&
+    session.state.turn !== null &&
+    session.state.turn.seat === (session.welcome?.seat ?? null);
+  useEffect(() => {
+    if (!myTurn) return;
+    const id = window.setTimeout(() => focusMainOnTurn(document), 0);
+    return () => window.clearTimeout(id);
+  }, [myTurn]);
+  useYourTurnNotice(myTurn, t('ui.a11y.say.yourTurnFree'));
+  /** The roll a move belongs to, so «Гліб: 4 і 3, клітинка: 12» is one message. */
+  const rolled = useRef<readonly [number, number] | null>(null);
+  const timersRef = useRef(session.timers);
+  timersRef.current = session.timers;
+  const skinRef = useRef(skin);
+  skinRef.current = skin;
   const skipRef = useRef<(() => void) | null>(null);
   const motion = useMotionSettings();
   const sound = useSoundSettings();
@@ -263,6 +315,22 @@ export function MatchScreen({
         turnSeat.current = e.payload.seat;
         view.hideDice();
       }
+      if (e.type === 'DICE_ROLLED') rolled.current = e.payload.dice;
+      const me = seatRef.current;
+      const step = timersRef.current?.deadlines.find((d) => d.seat !== null && d.seat === me);
+      announcer.current?.push(
+        announcement(e, {
+          me,
+          t: text.current.t,
+          locale: text.current.locale,
+          cellName: (cell) =>
+            skinCellName(skinRef.current, cell, text.current.locale) ??
+            cellName(text.current.t, cell),
+          dice: rolled.current,
+          stepSec: step === undefined ? null : Math.round(step.msLeft / 1000),
+        }),
+      );
+      if (e.type === 'MOVED' || e.type === 'TURN_STARTED') rolled.current = null;
       const sfx = sfxFor(e, { ...cues, me: seatRef.current });
       if (skipping.current === null) for (const id of sfx) audio().play(id);
       else {
@@ -511,7 +579,92 @@ export function MatchScreen({
     queue.current?.wake();
     return queue.current !== null;
   }, []);
+  /** issue 99 «Покликати друга»: a one-time link to this bot seat, shared or copied. */
+  const callFriend = useCallback(
+    async (seat: number): Promise<void> => {
+      const result = await createCallLink(
+        ENDPOINT,
+        await TOKENS.get(),
+        session.matchId,
+        seat,
+        location.origin,
+      );
+      const say = text.current.t;
+      if ('refused' in result) {
+        setToast(
+          say(result.refused === 'notCallable' ? 'ui.call.notCallable' : 'ui.hub.noConnection'),
+        );
+        return;
+      }
+      if (typeof navigator.share === 'function') {
+        await navigator.share({ url: result.link }).catch(() => {});
+        return;
+      }
+      const copied = await navigator.clipboard?.writeText(result.link).then(
+        () => true,
+        () => false,
+      );
+      // Without a clipboard the link itself is the toast, so it can still be copied by hand.
+      setToast(
+        copied === true ? say('ui.call.copied', { n: String(playerOfSeat(seat)) }) : result.link,
+      );
+    },
+    [session.matchId],
+  );
+  /** «Реванш разом» (D19): the same share-or-copy as «Покликати друга», a link for the rematch of this match. */
+  const rematchTogether = useCallback(async (): Promise<void> => {
+    const result = await createRematchLink(
+      ENDPOINT,
+      await TOKENS.get(),
+      session.matchId,
+      location.origin,
+    );
+    const say = text.current.t;
+    if ('refused' in result) {
+      setToast(
+        say(
+          result.refused === 'notInvitable'
+            ? 'ui.rematchTogether.notInvitable'
+            : 'ui.hub.noConnection',
+        ),
+      );
+      return;
+    }
+    if (typeof navigator.share === 'function') {
+      await navigator.share({ url: result.link }).catch(() => {});
+      return;
+    }
+    const copied = await navigator.clipboard?.writeText(result.link).then(
+      () => true,
+      () => false,
+    );
+    setToast(copied === true ? say('ui.rematchTogether.copied') : result.link);
+  }, [session.matchId]);
+  const together =
+    state !== null &&
+    rematchTogetherOpen(
+      state,
+      presenceBySeat(session.presence),
+      session.welcome?.seat ?? null,
+      firstGame,
+    );
   const zapasLine = zapasBanner(session.timers, session.welcome?.seat ?? null);
+  /** Issue 110 decision 9: the person part of a seat's card; a block also mutes the seat's reactions here. */
+  const personCard = (seat: number, showName: boolean) => {
+    const p = people.bySeat.get(seat);
+    if (p === undefined) return null;
+    return (
+      <PersonActions
+        person={p}
+        name={personName(p, String(playerOfSeat(seat)))}
+        people={people}
+        showName={showName}
+        onBlocked={() => {
+          if (!reactions.muted.has(seat)) reactions.toggleMute(seat);
+        }}
+      />
+    );
+  };
   return (
     <main className="screen match">
       {state !== null && <ClockBar session={session} state={state} />}
@@ -524,8 +677,36 @@ export function MatchScreen({
           bubbles={reactions.bubbles}
           muted={reactions.muted}
           onToggleMute={reactions.toggleMute}
+          callable={callableSeats(
+            state,
+            presenceBySeat(session.presence),
+            session.welcome?.seat ?? null,
+            firstGame,
+          )}
+          onCallFriend={(seat) => void callFriend(seat)}
+          {...(together && state?.status === 'playing'
+            ? { onRematchTogether: () => void rematchTogether() }
+            : {})}
+          person={(seat) => personCard(seat, false)}
         />
       )}
+      {state !== null && config !== null && (
+        <PlanLayer
+          state={state}
+          config={config}
+          you={session.welcome?.seat ?? null}
+          timers={session.timers}
+          zapas={zapasBySeat(session.timers)}
+          skin={skin}
+          journal={journal}
+        />
+      )}
+      <p className="visually-hidden" aria-live="polite" data-testid="say-polite">
+        {said.polite}
+      </p>
+      <p className="visually-hidden" aria-live="assertive" data-testid="say-assertive">
+        {said.assertive}
+      </p>
       <p className="visually-hidden" aria-live="polite" data-testid="reaction-live">
         {reactions.latest !== null &&
           t('ui.react.said', {
@@ -556,6 +737,11 @@ export function MatchScreen({
           mode={motion.mode}
           rematch={session.rematch}
           {...(onRematch === undefined ? {} : { onRematch })}
+          person={(seat) => personCard(seat, true)}
+          aside={<PushAsk withFriend={people.withFriend} />}
+          {...(together && onRematch !== undefined
+            ? { onRematchTogether: () => void rematchTogether() }
+            : {})}
           firstGame={
             firstGame && onFriends !== undefined && onNewGame !== undefined
               ? {
@@ -591,6 +777,19 @@ export function MatchScreen({
         }
       />
       <HintCard session={session} />
+      {session.calledIn &&
+        state !== null &&
+        config !== null &&
+        session.welcome !== null &&
+        session.welcome.seat !== null && (
+          <Situation
+            state={state}
+            config={config}
+            seat={session.welcome.seat}
+            clockMs={session.timers?.clockMs ?? 0}
+            skin={skin}
+          />
+        )}
       <MatchSheet state={state} config={config} me={session.welcome?.seat ?? null}>
         <ManagePanel
           session={session}

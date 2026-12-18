@@ -114,3 +114,61 @@ describe('achievements in the profile (issue 113, UX v2 §4.3)', () => {
     expect(second?.textContent).toContain('Ще закрито · 3 / 25');
   });
 });
+
+describe('weekly goals in the profile (issue 114, UX v2 §4.3)', () => {
+  it('shows progress and replaces a «Гра» goal once', async () => {
+    const view = (replaced: boolean) => ({
+      week: '2026-W51',
+      goals: [
+        {
+          slot: 0,
+          id: replaced ? 'W08' : 'W01',
+          group: 'game',
+          target: replaced ? 10 : 3,
+          progress: 0,
+          done: false,
+        },
+        { slot: 1, id: 'W02', group: 'game', target: 1, progress: 1, done: true },
+        { slot: 2, id: 'W11', group: 'social', target: 1, progress: 0, done: false },
+      ],
+      canReplace: !replaced,
+      resetsAt: '2026-12-21T00:00:00.000Z',
+    });
+    const fetchFn = vi.fn<typeof fetch>(async (url, init) => {
+      const u = String(url);
+      if (u.endsWith('/api/items')) return Response.json({ owned: [] });
+      if (u.endsWith('/api/goals/replace')) {
+        expect(init?.body).toBe(JSON.stringify({ slot: 0 }));
+        return Response.json(view(true));
+      }
+      if (u.endsWith('/api/goals')) return Response.json(view(false));
+      return Response.json({ appearance: {} });
+    });
+    act(() =>
+      root.render(
+        <I18nProvider locale="uk">
+          <Profile onBack={() => {}} fetchFn={fetchFn} />
+        </I18nProvider>,
+      ),
+    );
+    await flush();
+    const rows = (): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('[data-testid=goal]')];
+    expect(rows().map((r) => r.querySelector('strong')?.textContent)).toEqual([
+      'Заверши 3 партії',
+      'Збери повну групу',
+      'Заверши партію з другом',
+    ]);
+    expect(rows()[1]?.textContent).toContain('Виконано');
+    // Only the open «Гра» goal can be replaced.
+    expect(rows().map((r) => r.querySelector('button')?.textContent ?? null)).toEqual([
+      'Замінити',
+      null,
+      null,
+    ]);
+    act(() => rows()[0]?.querySelector('button')?.click());
+    await flush();
+    expect(rows()[0]?.querySelector('strong')?.textContent).toBe('Отримай ренту 10 разів');
+    expect(rows()[0]?.textContent).toContain('0 / 10');
+    expect(host.querySelectorAll('[data-testid=goal] button')).toHaveLength(0);
+  });
+});

@@ -952,6 +952,247 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `meta.ach.C07.name` | Увесь острів | Whole Island |
 | `meta.ach.C07.desc` | Збери всі 6 груп (за весь час) | Complete all 6 sets (all time) |
 
+### 4.43 Тижневі цілі в профілі: ключі ✎ v1.4
+
+Блок «Тижневі цілі» профілю (UX v2 §4.3 п. 3; issue #116, рішення 4; issue #114). Тексти цілей — meta-game.md §5 (UK без посилань на рішення). «Замінити» — одна ще не виконана ціль групи «Гра» раз на тиждень (M11). `{date}` — наступний понеділок 00:00 за часом гравця.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.goals.title` | Цілі тижня | Weekly goals |
+| `ui.goals.progress` | {progress} / {target} | {progress} / {target} |
+| `ui.goals.done` | Виконано | Done |
+| `ui.goals.replace` | Замінити | Replace |
+| `ui.goals.resets` | Нові цілі {date} | New goals {date} |
+| `meta.goal.W01` | Заверши 3 партії | Finish 3 games |
+| `meta.goal.W02` | Збери повну групу | Complete a set |
+| `meta.goal.W03` | Виграй аукціон | Win an auction |
+| `meta.goal.W04` | Заверши 2 обміни | Make 2 trades |
+| `meta.goal.W05` | Збудуй 3 рівні покращень | Build 3 upgrade levels |
+| `meta.goal.W06` | Посядь 1-ше або 2-ге місце в партії з 3 і більше гравцями | Finish 1st or 2nd (games of 3+ players) |
+| `meta.goal.W07` | Зіграй двома різними ролями | Play 2 different roles |
+| `meta.goal.W08` | Отримай ренту 10 разів | Collect rent 10 times |
+| `meta.goal.W09` | Збери групу обміном | Complete a set by trade |
+| `meta.goal.W10` | Мати 2 інфраструктури в одній партії | Own 2 utilities in one game |
+| `meta.goal.W11` | Заверши партію з другом | Finish a game with a friend |
+| `meta.goal.W12` | Заверши 2 партії, де щонайменше 2 людини | Finish 2 games with 2+ people |
+| `meta.goal.W13` | Зіграй «Реванш» | Play a rematch |
+| `meta.goal.W14` | Друг зайшов за твоїм кодом або посиланням | A friend joins via your code or link |
+
+### 4.44 Друзі: ключі ✎ v1.4
+
+Екран «Друзі» і «Додати» (UX v2 §4.1; issue #110, рішення 3–6, 11; issue #116, рішення 2). Рядки UX v2 §4.1 (порожній стан, помилки коду, «Мій код», «Код друга»); EN — чернетка цього розділу. Статус без роду (D172): «востаннє 3 дні тому» замість «був 3 дні тому». Нік показуємо з тегом `#1234` (D183). `ui.friends.err.requestOpen` і `ui.friends.err.limit` — відмови сервера, яких UX v2 не назвав.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.friends.title` | Друзі | Friends |
+| `ui.friends.incoming` | Запити в друзі | Friend requests |
+| `ui.friends.accept` | Прийняти | Accept |
+| `ui.friends.decline` | Відхилити | Decline |
+| `ui.friends.remove` | Видалити з друзів | Remove friend |
+| `ui.friends.empty` | Тут будуть друзі. Зіграй разом і додай після партії | Your friends will appear here. Play together and add them after the game |
+| `ui.friends.add` | Додати | Add |
+| `ui.friends.myCode` | Мій код | My code |
+| `ui.friends.copy` | Копіювати | Copy |
+| `ui.friends.copied` | Скопійовано | Copied |
+| `ui.friends.share` | Поділитися | Share |
+| `ui.friends.friendCode` | Код друга | Friend's code |
+| `ui.friends.sent` | Запит надіслано | Request sent |
+| `ui.friends.added` | Тепер ви друзі | You're friends now |
+| `ui.friends.err.notFound` | Такого коду немає | No such code |
+| `ui.friends.err.ownCode` | Це твій код | That's your code |
+| `ui.friends.err.alreadyFriends` | Ви вже друзі | You're already friends |
+| `ui.friends.err.requestOpen` | Запит уже надіслано | Request already sent |
+| `ui.friends.err.limit` | Забагато запитів за добу | Too many requests today |
+| `ui.friends.err.rate` | Забагато спроб, спробуй за хвилину | Too many tries, try again in a minute |
+| `ui.friends.status.online` | у мережі | online |
+| `ui.friends.status.inMatch` | у партії · {n} хв | in a game · {n} min |
+| `ui.friends.status.today` | востаннє сьогодні | last seen today |
+| `ui.friends.status.lastSeen` | востаннє {n, plural, one {# день тому} few {# дні тому} many {# днів тому} other {# дня тому}} | last seen {n, plural, one {# day ago} other {# days ago}} |
+
+### 4.45 «Покликати друга»: ключі ✎ v1.4
+
+Кнопка в меню аватара бота (spec §12, D19; issue #99, рішення 4): лише для місця бота, не бот-підміни, до кінця 3-го раунду, не в «Першій грі». Посилання одноразове; копіюється або йде в «Поділитися». `ui.call.gone` — головний екран, коли посилання вже використане або місце зайняте. EN — чернетка цього розділу.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.call.button` | Покликати друга | Call a friend |
+| `ui.call.copied` | Посилання скопійовано: друг займе місце бота {n} | Link copied: your friend takes bot {n}'s seat |
+| `ui.call.notCallable` | Це місце вже не можна віддати другу | This seat can no longer go to a friend |
+| `ui.call.gone` | Запрошення вже недійсне: місце зайняте або партія пішла далі | This invite no longer works: the seat is taken or the game has moved on |
+
+### 4.46 «Твоя ситуація»: ключі ✎ v1.4
+
+Три картки з §4.6 для друга, що зайшов посеред партії (notice `calledIn`, issue #99 рішення 4): жирне речення — заголовок картки, решта — текст. `{seat}` = `ui.situation.seat`. Кнопки — `onb.next`, `ui.room.back`, `onb.rules.done`. «Найближча група» — група, де в тебе найбільше об'єктів, лише коли їх щонайменше 2; інакше `ui.situation.2.none` (речення про подвійний таймер лишається). Місце — за капіталом серед гравців, що ще в грі.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.situation.seat` | Бота {n} | Bot {n} |
+| `ui.situation.1.title` | Ти граєш за {seat}. | You're playing as {seat}. |
+| `ui.situation.1.text` | Роль: {role.name}. Готівка {cash}, {n, plural, one {# об'єкт} few {# об'єкти} many {# об'єктів} other {# об'єкта}}. | Role: {role.name}. Cash {cash}, {n, plural, one {# property} other {# properties}}. |
+| `ui.situation.2.title` | Твоє майно. | Your property. |
+| `ui.situation.2.text` | Найближча група: {group.name}, {k} з 3. Наступні 2 ходи таймер у тебе подвійний. | Closest set: {group.name}, {k} of 3. Your timer is doubled for the next 2 turns. |
+| `ui.situation.2.none` | Повних груп поки немає. Наступні 2 ходи таймер у тебе подвійний. | No full sets yet. Your timer is doubled for the next 2 turns. |
+| `ui.situation.3.title` | Де партія. | Where things stand. |
+| `ui.situation.3.text` | Раунд {round}, годинник {clock} з {limit}:00. Місце {place} з {players}. | Round {round}, clock {clock} of {limit}:00. Place {place} of {players}. |
+
+### 4.47 Ліга друзів: ключі ✎ v1.4
+
+Вкладка «Ліга» на екрані «Друзі» і картка підсумку тижня в хабі (UX v2 §4.1; meta-game §6; issue #115, рішення 2, 3, 5, 6). Назви вкладок і «Весь час» — з meta-game §6 (M13), рядок гостя — UX v2 §4.1, «Ти {place}-й серед друзів…» — meta-game §6 і D202. Рядок для решти (D202 «Ти грав N партій») переписано без роду (D172): `ui.league.summary.played`. Місце не показуємо, поки в таблиці менше 2 людей. EN — чернетка цього розділу.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.league.tab.friends` | Друзі | Friends |
+| `ui.league.tab.league` | Ліга | League |
+| `ui.league.week` | Тиждень | Week |
+| `ui.league.all` | Весь час | All time |
+| `ui.league.points` | {n, plural, one {# очко} few {# очки} many {# очок} other {# очка}} | {n, plural, one {# point} other {# points}} |
+| `ui.league.wins` | {wins, plural, one {# перемога} few {# перемоги} many {# перемог} other {# перемоги}} · {matches, plural, one {# партія} few {# партії} many {# партій} other {# партії}} | {wins, plural, one {# win} other {# wins}} · {matches, plural, one {# game} other {# games}} |
+| `ui.league.resets` | До скидання {d} д {h} год | Resets in {d} d {h} h |
+| `ui.league.guest` | Прив'яжи вхід, щоб змагатися з друзями | Link a sign-in to compete with friends |
+| `ui.league.summary.title` | Підсумок тижня | Week summary |
+| `ui.league.summary.top` | Ти {place}-й серед друзів, {points, plural, one {# очко} few {# очки} many {# очок} other {# очка}} | You're #{place} among friends, {points, plural, one {# point} other {# points}} |
+| `ui.league.summary.played` | Партій у лізі за тиждень: {n} | League games this week: {n} |
+| `ui.league.summary.ok` | Зрозуміло | Got it |
+
+### 4.48 Нещодавні гравці, блок і скарга: ключі ✎ v1.4
+
+«Нещодавні гравці» в «Додати» і меню «…» у рядках друзів і нещодавніх (UX v2 §4.1; issue #110, рішення 5, 8; D183). «Додати» біля нещодавнього гравця — запит після партії одним тапом; через 7 днів після спільної партії кнопки немає (лише код). Блок — з підтвердженням; наслідки в `ui.friends.blockConfirm` — за рішенням 5 (нікому не кажемо, хто заблокував). Скарга з цього екрана — на нік; скарги на запит і запрошення прийдуть з їхніми картками. EN — чернетка цього розділу.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.friends.recent` | Нещодавні гравці | Recent players |
+| `ui.friends.block` | Заблокувати | Block |
+| `ui.friends.blockConfirm` | Заблокувати {nick}? Дружба й запити зникнуть, у кімнати за посиланням ви одне до одного не потрапите | Block {nick}? Friendship and requests go away, and neither of you can join the other's room by link |
+| `ui.friends.blocked` | Заблоковано | Blocked |
+| `ui.friends.report` | Поскаржитися на нік | Report nickname |
+| `ui.friends.reported` | Скаргу надіслано | Report sent |
+| `ui.friends.cancel` | Скасувати | Cancel |
+
+### 4.49 Live-оголошення «Плану»: ключі ✎ v1.4
+
+Фрази live-регіонів UX v2 §7.2 (issue #106, рішення 4). Приклади UX v2 стали ключами; «на клітинку 12, …» переписано як «клітинка: {cell}» (D216: назва зі скіна лише після двокрапки). Ставка на аукціоні — наявний `ui.auction.high`. Нік не відмінюємо (D172). EN — чернетка цього розділу.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.a11y.say.yourTurn` | Твій хід. {sec, plural, one {# секунда} few {# секунди} many {# секунд} other {# секунди}} | Your turn. {sec, plural, one {# second} other {# seconds}} |
+| `ui.a11y.say.yourTurnFree` | Твій хід | Your turn |
+| `ui.a11y.say.left` | Залишилось {sec, plural, one {# секунда} few {# секунди} many {# секунд} other {# секунди}} | {sec, plural, one {# second} other {# seconds}} left |
+| `ui.a11y.say.move` | {nick}: {a} і {b}, клітинка: {cell} | {nick}: {a} and {b}, square: {cell} |
+| `ui.a11y.say.rent` | Рента → {nick}: {amount} | Rent → {nick}: {amount} |
+| `ui.a11y.say.debt` | Твій борг: {amount} | You owe: {amount} |
+| `ui.a11y.say.auction` | Аукціон: {cell} | Auction: {cell} |
+| `ui.a11y.say.trade` | Пропозиція обміну: {nick} | Trade offer: {nick} |
+| `ui.a11y.say.online` | Зв'язок відновлено | Connection restored |
+
+### 4.50 Картка гравця і підсумки: «Додати в друзі» ✎ v1.4
+
+Меню аватара в партії і список під таблицею підсумків (UX v2 §6.10; issue #110, рішення 5, 9; D31). «Додати в друзі» — запит після партії одним тапом; немає для друга, заблокованого і вже надісланого запиту. «Заблокувати», «Поскаржитися на нік», підтвердження і відповіді — ключі §4.44 і §4.48. EN — чернетка цього розділу.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.people.addFriend` | Додати в друзі | Add friend |
+
+### 4.51 «Реванш разом»: ключі ✎ v1.4
+
+Після 3-го раунду кнопка в меню аватара бота «Покликати друга» стає «Реванш разом» (spec §12, D19); вона ж є на підсумках, поки за столом є бот. Посилання багаторазове: друг потрапляє в реванш цієї партії після її кінця, на місце бота (issue #99, прочитання прийнято за дорученням Pasha). Друг, що відкрив посилання, чекає кінця партії на окремому екрані; коли реваншу немає або місць не лишилось — `ui.call.gone` на головному. EN — чернетка цього розділу.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.rematchTogether.button` | Реванш разом | Rematch together |
+| `ui.rematchTogether.copied` | Посилання скопійовано: друг зіграє з тобою в реванші | Link copied: your friend joins you in the rematch |
+| `ui.rematchTogether.notInvitable` | Для друга в реванші вже немає місця | There's no seat left for a friend in the rematch |
+| `ui.rematchTogether.waiting` | Партія друга ще йде. Ти зіграєш у реванші, щойно вона закінчиться | Your friend's game is still on. You'll join the rematch as soon as it ends |
+
+### 4.52 Шар «План»: орієнтири і рядки ✎ v1.4
+
+Назви орієнтирів і рядки шару «План» (UX v2 §7.1; issue #106, рішення 1, 2). Рядок гравця складається з частин через кому, як у прикладі UX v2: «Гліб, Логіст, готівка 1 450, капітал 2 310, запас 4:10, ходить» («банк часу» прикладу = «Запас», D179). «ти» стоїть першим у «тут:» клітинки (§7). Журнал поки містить фрази live-оголошень (§4.49), нові зверху. «Моє майно» — наявний `ui.property.open`. EN — чернетка цього розділу.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.plan.actions` | Дії | Actions |
+| `ui.plan.state` | Стан партії | Game status |
+| `ui.plan.players` | Гравці | Players |
+| `ui.plan.field` | Поле | Board |
+| `ui.plan.journal` | Журнал | Log |
+| `ui.plan.journalEmpty` | Подій ще не було | Nothing has happened yet |
+| `ui.plan.round` | Раунд {round} | Round {round} |
+| `ui.plan.global` | Подія: {title} | Event: {title} |
+| `ui.plan.cash` | готівка {amount} | cash {amount} |
+| `ui.plan.capital` | капітал {amount} | net worth {amount} |
+| `ui.plan.zapas` | запас {time} | spare time {time} |
+| `ui.plan.turn` | ходить | their turn |
+| `ui.plan.out` | вибув | out |
+| `ui.plan.you` | ти | you |
+
+### 4.53 Клавіатура: ключі ✎ v1.4
+
+Перемикач односимвольних клавіш у Налаштуваннях (UX v2 §7.3; issue #106, рішення 5; WCAG 2.1.4). B і T — назви клавіш, а не літери розкладки. EN — чернетка цього розділу.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.settings.shortcuts` | Клавіші B («Будувати») і T («Обмін») | Keys B (Build) and T (Trade) |
+
+### 4.54 Запросити друга і вхідні: ключі ✎ v1.4
+
+«Запросити» в рядку друга і банер вхідних запрошень у хабі (issue #110, рішення 7; UX v2 §4.1). «Запросити» створює кімнату очікування з налаштуваннями за замовчуванням, якщо гравець ще не в ній. Друг у партії не має кнопки. `ui.friends.err.notFriends` не каже причини (блок читається так само, рішення 5). Інвайтер 13–17 років — без ніка (D191). EN — чернетка цього розділу.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.friends.invite` | Запросити | Invite |
+| `ui.friends.invited` | Запрошення надіслано | Invite sent |
+| `ui.friends.err.inMatch` | Друг зараз у партії | Your friend is in a game right now |
+| `ui.friends.err.notFriends` | Запросити не вийшло | Couldn't send the invite |
+| `ui.inbox.invite` | {nick} кличе в кімнату | {nick} invites you to a room |
+| `ui.inbox.inviteNoNick` | Тебе кличуть у кімнату | You're invited to a room |
+| `ui.inbox.join` | Приєднатися | Join |
+| `ui.inbox.later` | Не зараз | Not now |
+| `ui.inbox.gone` | Запрошення вже не діє | This invite has expired |
+
+### 4.55 Сповіщення: налаштування і push ✎ v1.4
+
+Група «Сповіщення» в Налаштуваннях (UX v2 §4.4; issue #120, рішення 8) і тексти push, які service worker показує під заголовком «Rollisle» мовою застосунку на цьому пристрої (issue #120, примітка «Payload carries no text»). Push буває лише трьох видів: запрошення друга в кімнату, реванш від друга, тижневий підсумок ліги (D77). Нік 13–17 років не приходить, тоді рядок «…NoNick» (D191). EN — чернетка цього розділу.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.settings.push` | Сповіщення | Notifications |
+| `ui.settings.push.enable` | Увімкнути сповіщення | Turn on notifications |
+| `ui.settings.push.yourTurn` | Твій хід | Your turn |
+| `ui.settings.push.friends` | Друг кличе грати | A friend invites you to play |
+| `ui.settings.push.weekly` | Тижневий підсумок ліги | Weekly league summary |
+| `ui.settings.push.off` | Вимкнути все | Turn all off |
+| `ui.settings.push.blocked` | Сповіщення заборонені в браузері. Дозволь їх у налаштуваннях сайту | Notifications are blocked in the browser. Allow them in the site settings |
+| `ui.settings.push.failed` | Не вдалося увімкнути. Спробуй ще раз | Couldn't turn them on. Try again |
+| `ui.push.friendInvite` | {nick} кличе грати | {nick} invites you to play |
+| `ui.push.friendInviteNoNick` | Друг кличе грати | A friend invites you to play |
+| `ui.push.rematch` | {nick} кличе в реванш | {nick} invites you to a rematch |
+| `ui.push.rematchNoNick` | Друг кличе в реванш | A friend invites you to a rematch |
+| `ui.push.weekly` | Тижневий підсумок ліги готовий | Your weekly league summary is ready |
+
+### 4.56 Дозвіл на push після гри з другом ✎ v1.4
+
+Власна картка на підсумках першої завершеної партії з другом (UX v2 §4.1; issue #120, рішення 3): системний запит браузера — лише після «Так». Картка буває один раз; після «Не зараз» увімкнути можна лише в Налаштуваннях. Гравцям 13–17 картка сама не показується (рішення 7). На iPhone у Safari без встановленого застосунку замість «Так» — інструкція в 2 кроки (D168); назви кнопок — як у Safari. EN — чернетка цього розділу.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.push.ask.title` | Сказати, коли друг кличе грати? | Tell you when a friend invites you to play? |
+| `ui.push.ask.yes` | Так | Yes |
+| `ui.push.ask.later` | Не зараз | Not now |
+| `ui.push.ask.done` | Сповіщення увімкнено. Змінити можна в Налаштуваннях | Notifications are on. You can change them in Settings |
+| `ui.push.ask.install` | Щоб сповіщення приходили на iPhone, додай Rollisle на початковий екран | To get notifications on iPhone, add Rollisle to your Home Screen |
+| `ui.push.ask.step1` | 1. Натисни «Поширити» внизу екрана | 1. Tap Share at the bottom of the screen |
+| `ui.push.ask.step2` | 2. Обери «На початковий екран» | 2. Choose Add to Home Screen |
+| `ui.push.ask.ok` | Зрозуміло | Got it |
+
+### 4.57 Кімната очікування: «в оплаті» ✎ v1.4
+
+Учасник кімнати, що платить на web, позначений «в оплаті»; старт хоста чекає до 2 хвилин, потім партія починається без того, хто ще платить (D208; issue #237, spec 129 рішення 7). Без таймерів і зворотного відліку (UX v2 §5, правила). EN — чернетка цього розділу.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.room.paying` | в оплаті | paying |
+| `ui.room.payingHold` | Старт чекає, поки триває оплата. Не довше 2 хвилин | The start waits while someone pays. No longer than 2 minutes |
+| `ui.room.payingReleased` | Партія почалася без тебе: оплата тривала довше 2 хвилин | The game started without you: the payment took longer than 2 minutes |
+
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 
 Чернетка 🔵 за дорученням Pasha (17.12): банер — #128 рішення 3; екран збою — #128 рішення 1 (рядок «Збої клієнта» рахує перехоплені збої, тож гравцеві потрібен вихід замість порожньої сторінки), тексти чекають підтвердження Pasha разом з іншими 🔵. Банер показується лише нижче мінімальної версії збірки (Chrome/Edge 111, Firefox 114, Safari і iOS 16.4, Samsung Internet 22, Android 10), закривається і ніколи не заважає грі. Екран збою з'являється, коли інтерфейс впав; партія живе на сервері, тож перезавантаження повертає в неї.

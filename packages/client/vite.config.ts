@@ -1,6 +1,6 @@
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { join, normalize, sep } from 'node:path';
-import { defineConfig, type Plugin } from 'vite';
+import { build, defineConfig, type Plugin } from 'vite';
 import { buildPack, throwawayKeys } from '@rollisle/skins/builder';
 import { listPacks } from '@rollisle/skins/pack';
 // #128 decision 3: one list of browser floors for the build and the old-browser banner.
@@ -52,12 +52,60 @@ function skinsDev(): Plugin {
   };
 }
 
+const SW_ENTRY = join(import.meta.dirname, 'src', 'push', 'sw.ts');
+
+/** The service worker (issue 120) as one classic script, built on its own so it shares no chunk with the app. */
+async function buildWorker(minify: boolean): Promise<string> {
+  const out = await build({
+    configFile: false,
+    logLevel: 'silent',
+    root: import.meta.dirname,
+    build: {
+      write: false,
+      minify,
+      target: [...BUILD_TARGET],
+      lib: { entry: SW_ENTRY, formats: ['iife'], name: 'rollisleWorker', fileName: () => 'sw.js' },
+    },
+  });
+  const first = Array.isArray(out) ? out[0] : out;
+  const chunk = first !== undefined && 'output' in first ? first.output[0] : undefined;
+  if (chunk === undefined || chunk.type !== 'chunk')
+    throw new Error('service worker build gave no chunk');
+  return chunk.code;
+}
+
+/** Serves `/sw.js` on the dev server and emits it at the root of every build (`${base}sw.js`). */
+function serviceWorker(): Plugin {
+  return {
+    name: 'rollisle-service-worker',
+    configureServer(server) {
+      if (process.env['VITEST'] !== undefined) return;
+      server.middlewares.use('/sw.js', (_req, res) => {
+        buildWorker(false).then(
+          (code) => {
+            res.setHeader('Content-Type', 'text/javascript');
+            res.setHeader('Cache-Control', 'no-cache');
+            res.end(code);
+          },
+          (e: unknown) => {
+            res.statusCode = 500;
+            res.end(String(e));
+          },
+        );
+      });
+    },
+    async generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source: await buildWorker(true) });
+    },
+  };
+}
+
 /**
  * Grey client (#46). The game server URL comes from `VITE_SERVER_URL`; without it the client uses port 2567 on the
  * host that served the page (`pnpm --filter @rollisle/server start`).
  */
 export default defineConfig({
-  plugins: [skinsDev()],
+  plugins: [skinsDev(), serviceWorker()],
   // Replaced by skinsDev() on the dev server; null elsewhere (no skin pack).
   define: { __SKIN_DEV_KEY__: 'null' },
   build: { target: [...BUILD_TARGET] },

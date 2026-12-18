@@ -12,6 +12,7 @@ import {
   HostCommand,
   KICKED_CLOSE_CODE,
   MOVED_CLOSE_CODE,
+  PAYING_RELEASED_CLOSE_CODE,
   SERVER_MOVING_CLOSE_CODE,
   PROTOCOL_VERSION,
   REMATCH_MESSAGE,
@@ -54,6 +55,8 @@ const MESSAGE_TYPES: Record<ServerMessage['type'], true> = {
   rematchRoom: true,
   playOnOffer: true,
   reaction: true,
+  players: true,
+  paying: true,
   accepted: true,
   rejected: true,
 };
@@ -69,6 +72,10 @@ export type RoomEnd =
   | 'versionMismatch'
   /** #70: too many attempts from this address for now (HTTP 429). */
   | 'rateLimited'
+  /** issue 99 «Покликати друга»: the `/c/` link is used, expired, or its seat or match moved on. */
+  | 'inviteGone'
+  /** Issue 237 (D208): the match started without this member, who was still paying after 2 min. */
+  | 'payingReleased'
   | 'network';
 
 export function serverEndpoint(env: string | undefined, location: Location): string {
@@ -86,6 +93,8 @@ export function joinFailure(e: unknown): RoomEnd {
     case 429:
       return 'rateLimited';
     case 403:
+      if (String((e as { message?: unknown }).message).includes('invite unavailable'))
+        return 'inviteGone';
       // «room is full» and «unknown seat token» are both 403; a rejoin with a bad token reads as a gone room.
       return String((e as { message?: unknown }).message).includes('full')
         ? 'roomFull'
@@ -110,6 +119,8 @@ export function leaveReason(code: number): RoomEnd {
       return 'expired';
     case REPLACED_CLOSE_CODE:
       return 'replaced';
+    case PAYING_RELEASED_CLOSE_CODE:
+      return 'payingReleased';
     // The match moved to another server (#63) or the server is restarting (#64): the match is saved, the seat is
     // kept and the client rejoins with backoff.
     case MOVED_CLOSE_CODE:
@@ -258,6 +269,27 @@ export class RoomConnection {
       protocolVersion: PROTOCOL_VERSION,
       matchId: seat.matchId,
       ...(seat.seatToken === null ? {} : { seatToken: seat.seatToken }),
+      hints: hintsOn(),
+    });
+    return RoomConnection.attach(room, storage, handlers);
+  }
+
+  /**
+   * «Покликати друга» (issue 99 decision 4): joins a running match with a `call_friend` invite; the room gives this
+   * session the bot's seat and sends `joined` with the seat token, kept for a reload like any first join.
+   */
+  static async joinCalled(
+    endpoint: string,
+    matchId: string,
+    invite: string,
+    storage: Storage,
+    handlers: RoomHandlers,
+    sessionToken: string | null = null,
+  ): Promise<RoomConnection> {
+    const room = await roomClient(endpoint, sessionToken).joinById(matchId, {
+      protocolVersion: PROTOCOL_VERSION,
+      matchId,
+      invite,
       hints: hintsOn(),
     });
     return RoomConnection.attach(room, storage, handlers);

@@ -27,6 +27,7 @@ import {
   JoinByCodeOptions,
   JoinOptions,
   KICKED_CLOSE_CODE,
+  PAYING_RELEASED_CLOSE_CODE,
   MAX_FRAME_BYTES,
   MAX_ROOM_SEATS,
   MIN_ROOM_SEATS,
@@ -37,6 +38,7 @@ import {
   REACTION_INTERVAL_MS,
   ReactCommand,
   REMATCH_MESSAGE,
+  MAX_PLAYER_NICK,
   RematchCommand,
   REPLACED_CLOSE_CODE,
   ROOM_EXPIRED_CLOSE_CODE,
@@ -50,7 +52,9 @@ import {
 import { seatUserOfToken, type GameAuth } from './auth/auth.ts';
 import { dealStart, matchSetup, type HostSettings, type MatchSetup } from './deal.ts';
 import { REMATCH_WINDOW_MS, RESULTS_WINDOW_MS, RematchVote } from './rematch.ts';
+import type { PushPayload } from './push/push.ts';
 import { isNewcomer, Lobby, type StartedTable } from './lobby.ts';
+import { CHECKOUT_HOLD_MS, CHECKOUTS, type CheckoutRegistry } from './shop/checkout-registry.ts';
 import { RoomSettingsModel } from './room-settings.ts';
 import { Match } from './match.ts';
 import { MatchWriter, type MatchStore, type StorageHealth } from './persistence.ts';
@@ -98,6 +102,8 @@ import { FRIEND_DOUBLE_TURNS, RoomTimers } from './timers.ts';
 import { RoomCodes } from './room-code.ts';
 import { metrics } from './metrics.ts';
 import { reportError } from './observability/sentry.ts';
+import type { RoomAnalytics } from './analytics/room-events.ts';
+import { ROOM_SKIN } from './invites/invites.ts';
 
 /** D86: the waiting room lives 30 minutes. */
 export const WAITING_ROOM_TTL_MS = 30 * 60 * 1000;
@@ -130,6 +136,32 @@ export interface PendingRematch {
 const pendingRematches = new Map<string, PendingRematch>();
 
 const RematchOptions = z.strictObject({ rematch: z.uuid() });
+
+/**
+ * #99 «Реванш разом»: where the friends invited to a rematch went (finished match id → rematch room and those
+ * guests). Kept a few minutes past the results room, so a guest polling after it closed still finds the room.
+ */
+const rematchGuestRooms = new Map<
+  string,
+  { readonly roomId: string; readonly guests: ReadonlySet<string>; readonly at: number }
+>();
+const REMATCH_GUEST_KEEP_MS = 5 * 60_000;
+
+/** A friend who accepted a «Реванш разом» invite: what the rematch room seats them with. */
+export interface RematchGuest {
+  readonly userId: string;
+  readonly finishedMatches: number | null;
+  readonly botLevel: BotLevel | null;
+}
+
+/** #120: the invite a «Реванш разом» guest came by and who made it (the `rematch` push links back to it). */
+export interface RematchGuestVia {
+  readonly inviteId: string;
+  readonly invitedBy: string;
+}
+
+/** #120: a guest who asked for their status this recently is on the page and needs no push. */
+export const REMATCH_GUEST_ACTIVE_MS = 10_000;
 
 /** C14, D243: XP and league count only from max(25% of the limit, 10 min) of the match clock (D175). */
 export function xpThresholdMs(limitMin: number): number {
@@ -178,15 +210,24 @@ export interface SeatUser {
   readonly finishedMatches: number | null;
   /** #97: lock or earned ladder level; null = unknown. */
   readonly botLevel?: BotLevel | null;
+  /** #110 decision 9: what the other members see on the player card; absent = unknown (no `players` entry). */
+  readonly nick?: string | null;
+  readonly tag?: number | null;
 }
 
 function seatUserOf(client: Client): SeatUser | null {
   const a: unknown = client.auth;
   if (typeof a !== 'object' || a === null) return null;
-  const { userId, finishedMatches, botLevel } = a as Partial<SeatUser>;
+  const { userId, finishedMatches, botLevel, nick, tag } = a as Partial<SeatUser>;
   return typeof userId === 'string' &&
     (typeof finishedMatches === 'number' || finishedMatches === null)
-    ? { userId, finishedMatches, botLevel: BOT_LEVELS.find((l) => l === botLevel) ?? null }
+    ? {
+        userId,
+        finishedMatches,
+        botLevel: BOT_LEVELS.find((l) => l === botLevel) ?? null,
+        ...(nick === undefined ? {} : { nick: typeof nick === 'string' ? nick : null }),
+        ...(tag === undefined ? {} : { tag: typeof tag === 'number' ? tag : null }),
+      }
     : null;
 }
 
@@ -321,6 +362,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   } | null = null;
   /** #99 «Покликати друга»; null = off (no DB): an invite join is refused. */
   static invites: CallFriendInvites | null = null;
+  /** #100: product events (game_start, rematch, invite_first_roll); null = off (no DB or no pid key, tests). */
+  static analytics: RoomAnalytics | null = null;
+  /** #120: a push to a user (fire and forget; the policy may drop it); null = pushes off. */
+  static push: ((userId: string, payload: PushPayload) => void) | null = null;
+  /** #237 decision 7: web checkouts open now; a member who pays holds the host's start up to 2 min. */
+  static checkouts: CheckoutRegistry = CHECKOUTS;
 
   /**
    * Runs at matchmaking, before a seat is reserved (spec #69 §5): the session token arrives as the Colyseus auth
@@ -369,6 +416,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         userId: user.id,
         finishedMatches: counted ? user.finishedMatches : null,
         botLevel: user.botLevel,
+        // D191: a 13–17 player's nick stays hidden from the others.
+        nick: user.minor ? null : user.nick,
+        tag: user.tag,
       };
     }
     if (SpectateOptions.safeParse(options).success) return true;
@@ -396,6 +446,22 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private creatorJoined = false;
   /** #110 decision 5: code joins wait for each other's block check, so two blocked people cannot slip in at once. */
   private codeJoins: Promise<void> = Promise.resolve();
+  /** #110 decision 9: nick and tag of the users who joined this room (on this machine), for `players`. */
+  private readonly people = new Map<string, { nick: string | null; tag: number | null }>();
+  /** #100 `via_invite`: waiting-room slots taken by the room code or its link (not the creator, not a rematch). */
+  private readonly viaCode = new Set<number>();
+  /** #100: a rematch room; its people's `finishedMatches` predate the match that just ended. */
+  private isRematch = false;
+  /** #100: «Покликати друга» seats whose friend has not rolled yet, with the user and the invite they came by. */
+  private readonly friendFirstRolls = new Map<SeatId, { userId: string; inviteId: string }>();
+  /** #99 «Реванш разом»: friends who accepted a rematch invite, by user, in accept order. */
+  private readonly rematchGuests = new Map<string, RematchGuest>();
+  /** #120: when each guest last asked for their status (polling the page). */
+  private readonly guestPolledAt = new Map<string, number>();
+  /** #120: the invite each guest came by. */
+  private readonly guestVia = new Map<string, RematchGuestVia>();
+  /** #99 «Реванш разом»: the rematch room is being created (its guests still wait for it). */
+  private rematchCreating = false;
   private expiry: Delayed | null = null;
   private match: Match | null = null;
 
@@ -405,7 +471,16 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
    */
   holdsSeat(userId: string): boolean {
     const lobby = this.lobby as Lobby | undefined;
+    // #99 «Реванш разом»: an accepted friend gets a seat in the rematch until the vote is decided.
+    if (this.rematchGuests.has(userId) && this.rematch?.done !== true && !this.shuttingDown)
+      return true;
     return this.phase !== 'finished' && lobby !== undefined && lobby.slotOfUser(userId) !== null;
+  }
+
+  /** #99 «Реванш разом»: a person of this match (results screen included), who may invite a friend to the rematch. */
+  isMatchPerson(userId: string): boolean {
+    const lobby = this.lobby as Lobby | undefined;
+    return lobby?.started === true && lobby.slotOfUser(userId) !== null;
   }
 
   /**
@@ -468,6 +543,87 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     };
   }
 
+  /**
+   * #99 «Реванш разом» (D19): may a friend be invited to this match's rematch now? After round 3 of a running match
+   * (before it a bot seat is «Покликати друга») or on the results screen before the vote is decided; not in «Перша
+   * гра»; while a seat of the table played by a bot is left for one more guest.
+   */
+  canInviteToRematch(): boolean {
+    const match = this.match;
+    const table = this.lobby?.startedTable ?? null;
+    if (match === null || table === null || this.preset || this.shuttingDown) return false;
+    const st = match.state;
+    if (st.status === 'finished') {
+      if (this.rematch === null || this.rematch.done) return false;
+    } else if (st.status !== 'playing' && st.status !== 'rolePick') return false;
+    else if (st.round <= CALL_FRIEND_LAST_ROUND) return false;
+    const bots = table.participants.filter((p) => p.kind === 'bot').length;
+    return this.rematchGuests.size < bots;
+  }
+
+  /**
+   * #99 «Реванш разом»: a friend accepts a rematch invite of this match. Refused (false) when no seat is left, the
+   * user already plays here, or a block with any person of the match or another guest either way (#110, no reason
+   * given). Accepting twice is fine. One check at a time with code and invite joins, as for blocks there.
+   */
+  acceptRematchGuest(guest: RematchGuest, via?: RematchGuestVia): Promise<boolean> {
+    const turn = this.codeJoins.then(async () => {
+      if (this.rematchGuests.has(guest.userId)) return true;
+      const open = (): boolean =>
+        this.canInviteToRematch() && this.lobby.slotOfUser(guest.userId) === null;
+      if (!open()) return false;
+      const blocks = MatchRoom.blocks;
+      if (blocks !== null) {
+        const others = [
+          ...this.lobby
+            .list()
+            .flatMap((m) => (m.userId === null || m.userId === guest.userId ? [] : [m.userId])),
+          ...this.rematchGuests.keys(),
+        ];
+        if (others.length > 0 && (await blocks.blockedAmong(guest.userId, others)).length > 0)
+          return false;
+      }
+      // Checked again after the await: the vote, the seats or the user's own seat may have moved meanwhile.
+      if (!open()) return false;
+      this.rematchGuests.set(guest.userId, guest);
+      if (via !== undefined) this.guestVia.set(guest.userId, via);
+      return true;
+    });
+    this.codeJoins = turn.then(
+      () => undefined,
+      () => undefined,
+    );
+    return turn;
+  }
+
+  /** #99 «Реванш разом» preview: seats played by people (and guests already in) and all seats of the started table. */
+  get table(): { readonly taken: number; readonly seats: number } | null {
+    const table = this.lobby?.startedTable ?? null;
+    if (table === null) return null;
+    const people = table.participants.filter((p) => p.kind === 'human').length;
+    return { taken: people + this.rematchGuests.size, seats: table.participants.length };
+  }
+
+  /**
+   * #99 «Реванш разом»: what a guest of this room's rematch waits for: `waiting` until the vote is decided, then the
+   * rematch room's id, or `gone` (no rematch, not a guest, or no seat was left for them).
+   */
+  rematchGuestStatus(userId: string): 'waiting' | 'gone' | { readonly roomId: string } {
+    if (this.rematchGuests.has(userId)) this.guestPolledAt.set(userId, MatchRoom.now());
+    const went = MatchRoom.rematchGuestRoom(this.roomId, userId);
+    if (went !== null) return { roomId: went };
+    if (!this.rematchGuests.has(userId) || this.shuttingDown) return 'gone';
+    // The vote is decided before the rematch room exists: its guests wait for it.
+    return this.rematch?.done === true && !this.rematchCreating ? 'gone' : 'waiting';
+  }
+
+  /** #99 «Реванш разом»: the rematch room a guest of finished match `matchId` was seated in; null if none. */
+  static rematchGuestRoom(matchId: string, userId: string): string | null {
+    const went = rematchGuestRooms.get(matchId);
+    if (went === undefined || MatchRoom.now() - went.at > REMATCH_GUEST_KEEP_MS) return null;
+    return went.guests.has(userId) ? went.roomId : null;
+  }
+
   /** #74: `rooms_active{phase}`: waiting room, match in play (or paused), or finished and waiting for its results. */
   get phase(): 'waiting' | 'playing' | 'finished' {
     if (this.match === null) return 'waiting';
@@ -489,6 +645,17 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** #93: the results screen after the end, with the rematch vote; null while the match runs. */
   private rematch: RematchVote | null = null;
   private rematchWake: Delayed | null = null;
+  /** #237 decision 7 (D208): the host pressed start while members pay; `heldSlots` hold it. */
+  private heldStart = false;
+  /** The host who pressed the held start, and when the hold ends at the latest (2 min after the press, D208). */
+  private heldHost: number | null = null;
+  private heldUntil = 0;
+  /** Slot → the checkout that held the start; released at its end only if that checkout is still open. */
+  private readonly heldSlots = new Map<number, string>();
+  private payingWake: Delayed | null = null;
+  private payingOff: (() => void) | null = null;
+  /** The last `paying` broadcast, so an unchanged list is not sent again. */
+  private payingSent = JSON.stringify({ type: 'paying', slots: [], startInMs: null });
   /** The rematch room being created: the results room waits for it before it closes. */
   private rematchStarting: Promise<void> | null = null;
   /** C14, D243: the «play on against the bot» offer goes once per match; its seat gets it again on a rejoin. */
@@ -548,6 +715,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       const pending = pendingRematches.get(rematch.data.rematch);
       if (pending === undefined) throw new ServerError(400, 'invalid create options');
       pendingRematches.delete(rematch.data.rematch);
+      this.isRematch = true;
       await this.createRematch(pending);
       return;
     }
@@ -589,6 +757,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
     void this.setMetadata({ code: this.code });
     MatchRoom.live.add(this);
+    if (!this.preset)
+      this.payingOff = MatchRoom.checkouts.subscribe((userId) => {
+        if (!this.lobby.started && this.lobby.slotOfUser(userId) !== null) this.payingChanged();
+      });
     this.expiry = this.clock.setTimeout(() => {
       void this.disconnect(ROOM_EXPIRED_CLOSE_CODE);
     }, WAITING_ROOM_TTL_MS);
@@ -664,6 +836,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   override onJoin(client: Client, options: unknown): void | Promise<void> {
     const req = parseJoin(options);
+    if (req.kind !== 'spectate') this.notePerson(seatUserOf(client));
     if (req.kind === 'rejoin' && req.invite !== null) {
       const user = seatUserOf(client);
       // A user who already holds a seat here (or an old seat token) rejoins it; the invite stays unused.
@@ -764,6 +937,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
           },
     );
     if (seat === null) throw new ServerError(403, 'room is full');
+    if (req.kind === 'code') this.viaCode.add(seat.slot);
+    else this.viaCode.delete(seat.slot);
     this.hintPrefs.set(seat.slot, req.hints);
     this.slotBySession.set(client.sessionId, seat.slot);
     send(client, {
@@ -773,6 +948,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       seatToken: seat.seatToken,
     });
     this.broadcastLobby();
+    // #237: the others learn that a newcomer is in a checkout.
+    this.payingChanged();
     // #95: «Перша гра» in one tap: the match starts as soon as its only person is in (guarded like the host start).
     if (this.preset && req.kind === 'create') {
       try {
@@ -829,6 +1006,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       throw new ServerError(403, 'invite unavailable');
     if (!this.canCallFriend(seat)) throw new ServerError(403, 'invite unavailable');
     this.takeFriendSeat(client, seat as SeatId, user, req.hints ?? true);
+    if (user !== null) this.friendFirstRolls.set(seat as SeatId, { userId: user.userId, inviteId });
   }
 
   /** The friend plays `seat` from now: the bot goes quiet, the seat is a person's (#67 rules), the step ×2 (D65). */
@@ -946,11 +1124,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (this.lobby.started) this.setConnected(slot, false);
     this.lobby.leave(slot);
     if (seat !== null && this.leftSeats.has(seat)) this.maybeOfferPlayOn();
-    if (!this.lobby.started) this.broadcastLobby();
+    if (!this.lobby.started) {
+      this.broadcastLobby();
+      this.payingChanged();
+    }
   }
 
   override async onDispose(): Promise<void> {
     MatchRoom.live.delete(this);
+    this.stopPaying();
     this.rematchWake?.clear();
     this.rematchWake = null;
     if (this.code !== null) roomCodes.release(this.code);
@@ -1007,6 +1189,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       }
       this.unbindSlot(target, null, KICKED_CLOSE_CODE);
       this.broadcastLobby();
+      this.payingChanged();
       return;
     }
     try {
@@ -1180,6 +1363,38 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         connected: p.connected(x.seat),
       })),
     };
+  }
+
+  /** Remembers a joining user's public name; a later join of the same user refreshes it. */
+  private notePerson(user: SeatUser | null): void {
+    if (user === null || user.nick === undefined) return;
+    // One bad entry would make the whole message fail the client's schema: an out-of-bounds nick shows as none.
+    const nick =
+      user.nick !== null && user.nick.length > 0 && user.nick.length <= MAX_PLAYER_NICK
+        ? user.nick
+        : null;
+    this.people.set(user.userId, { nick, tag: user.tag ?? null });
+  }
+
+  /** #110 decision 9: the people at the human seats whose user this room knows. */
+  private playersMessage(): Extract<Outgoing, { type: 'players' }> {
+    const table = this.lobby.startedTable;
+    const seats = (table?.participants ?? []).flatMap((p, seat) => {
+      if (p.kind !== 'human') return [];
+      const userId = this.lobby.member(p.slot)?.userId ?? null;
+      const person = userId === null ? undefined : this.people.get(userId);
+      return userId === null || person === undefined
+        ? []
+        : [{ seat: seat as SeatId, userId, nick: person.nick, tag: person.tag }];
+    });
+    return { type: 'players', seats };
+  }
+
+  /** `players` to every member with a seat (spectators never get user ids), except `skip`. */
+  private broadcastPlayers(skip: Client | null = null): void {
+    if (this.match === null) return;
+    const msg = this.playersMessage();
+    for (const c of this.clients) if (c !== skip && this.viewerOf(c)?.kind === 'seat') send(c, msg);
   }
 
   private broadcastPresence(): void {
@@ -1358,6 +1573,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.scheduleWake();
     this.push(batches, [...notices, ...emergencyNotices(batches)]);
     this.sendHints(hinted.sends);
+    if (this.friendFirstRolls.size > 0) this.reportFirstRolls(batches);
     // #64: a finished match no longer needs to outlive its sockets; the room goes once the last player leaves
     // (onDispose flushes the writer first).
     if (match.state.status === 'finished') {
@@ -1607,6 +1823,21 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   }
 
   private start(client: Client, by: number): void {
+    // D208: members in a web checkout hold the start; it goes ahead when they finish, or after 2 min without them.
+    if (this.heldStart && by === this.lobby.host) return;
+    const now = MatchRoom.now();
+    if (
+      !this.preset &&
+      by === this.lobby.host &&
+      !this.lobby.started &&
+      this.payingHolders(now).length > 0
+    ) {
+      this.heldStart = true;
+      this.heldHost = by;
+      this.heldUntil = now + CHECKOUT_HOLD_MS;
+      this.resolveHeldStart();
+      return;
+    }
     const table = this.lobby.start(by, MatchRoom.rng);
     if (typeof table === 'string') {
       send(client, { type: 'rejected', clientActionId: null, code: table });
@@ -1615,8 +1846,133 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.begin(table);
   }
 
+  /** Lobby members (not the host, who pressed start) whose open checkout still holds the start. */
+  private payingHolders(now: number): { slot: number; checkoutId: string; until: number }[] {
+    const host = this.lobby.host;
+    return this.lobby.list().flatMap((m) => {
+      if (m.slot === host || m.userId === null) return [];
+      const h = MatchRoom.checkouts.holding(m.userId, now);
+      return h === null ? [] : [{ slot: m.slot, ...h }];
+    });
+  }
+
+  private payingChanged(): void {
+    if (this.lobby.started) return;
+    if (this.heldStart) {
+      this.resolveHeldStart();
+      return;
+    }
+    this.broadcastPaying();
+    // The «в оплаті» marks also go when a hold runs out with nothing new from the shop.
+    this.payingWake?.clear();
+    this.payingWake = null;
+    const now = MatchRoom.now();
+    const ends = this.lobby.list().flatMap((m) => {
+      const until = m.userId === null ? null : MatchRoom.checkouts.holdsUntil(m.userId, now);
+      return until === null ? [] : [until];
+    });
+    if (ends.length > 0)
+      this.payingWake = this.clock.setTimeout(
+        () => this.payingChanged(),
+        Math.min(...ends) - now + 1,
+      );
+  }
+
+  private cancelHeldStart(): void {
+    this.heldStart = false;
+    this.heldHost = null;
+    this.heldSlots.clear();
+    this.payingWake?.clear();
+    this.payingWake = null;
+  }
+
+  /**
+   * #237 decision 7: re-checks a held start. It waits at most 2 min from the press (D208). A holder whose checkout's
+   * 2 min ran out, or who still pays when the hold ends, loses the slot if that same checkout is still open (like
+   * leaving before the start); then the start goes ahead. A new host did not press start: the hold is dropped.
+   */
+  private resolveHeldStart(): void {
+    try {
+      if (this.lobby.started || !this.heldStart) return;
+      if (this.lobby.host !== this.heldHost) {
+        this.cancelHeldStart();
+        this.payingChanged();
+        return;
+      }
+      const now = MatchRoom.now();
+      const holders = now >= this.heldUntil ? [] : this.payingHolders(now);
+      for (const h of holders) this.heldSlots.set(h.slot, h.checkoutId);
+      for (const [slot, checkoutId] of [...this.heldSlots]) {
+        if (holders.some((h) => h.slot === slot)) continue;
+        this.heldSlots.delete(slot);
+        if (
+          this.lobby.member(slot) !== undefined &&
+          slot !== this.lobby.host &&
+          MatchRoom.checkouts.isOpenId(checkoutId)
+        ) {
+          this.lobby.leave(slot);
+          this.unbindSlot(slot, null, PAYING_RELEASED_CLOSE_CODE);
+          this.broadcastLobby();
+        }
+      }
+      this.payingWake?.clear();
+      this.payingWake = null;
+      if (holders.length > 0) {
+        const next = Math.min(this.heldUntil, ...holders.map((h) => h.until));
+        this.payingWake = this.clock.setTimeout(() => this.resolveHeldStart(), next - now + 1);
+        this.broadcastPaying();
+        return;
+      }
+      const host = this.lobby.host;
+      this.cancelHeldStart();
+      if (host === null) return;
+      const table = this.lobby.start(host, MatchRoom.rng);
+      if (typeof table === 'string') {
+        this.broadcastPaying();
+        return;
+      }
+      this.begin(table);
+    } catch (e) {
+      console.error('held start failed', e);
+      reportError('start', e);
+    }
+  }
+
+  /** The `paying` message as it stands now; null outside the waiting room. */
+  private payingMessage(): { type: 'paying'; slots: number[]; startInMs: number | null } | null {
+    if (this.lobby.started || this.preset) return null;
+    const now = MatchRoom.now();
+    const slots = this.lobby
+      .list()
+      .flatMap((m) =>
+        m.userId !== null && MatchRoom.checkouts.holdsUntil(m.userId, now) !== null ? [m.slot] : [],
+      );
+    const holders = this.heldStart && now < this.heldUntil ? this.payingHolders(now) : [];
+    const startInMs =
+      holders.length > 0
+        ? Math.min(this.heldUntil, Math.max(...holders.map((h) => h.until))) - now
+        : null;
+    return { type: 'paying', slots, startInMs };
+  }
+
+  private broadcastPaying(): void {
+    const msg = this.payingMessage();
+    if (msg === null) return;
+    const key = JSON.stringify(msg);
+    if (key === this.payingSent) return;
+    this.payingSent = key;
+    for (const c of this.clients) if (this.slotBySession.has(c.sessionId)) send(c, msg);
+  }
+
+  private stopPaying(): void {
+    this.payingOff?.();
+    this.payingOff = null;
+    this.cancelHeldStart();
+  }
+
   /** The match starts on a drawn table (host start, or a rematch room at once). */
   private begin(table: StartedTable): void {
+    this.stopPaying();
     // #68: the effective settings of the waiting room (learning values while a newcomer is in it, D143).
     const host = this.settings.host(this.lobby.hasNewcomer, this.lobby.list().length);
     this.setup = matchSetup(this.lobby.seats, host);
@@ -1705,6 +2061,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       botSeatList,
     );
     for (const c of this.clients) this.sendWelcome(c);
+    this.broadcastPlayers();
+    try {
+      this.reportStart(table, humans, botSeatList.length, host);
+    } catch (e) {
+      reportError('analytics game_start', e);
+    }
     this.afterChange(this.match.drainEvents());
     const solo = humans[0];
     if (this.solo !== null && solo !== undefined && !this.seatPresence.connected(solo))
@@ -1908,6 +2270,83 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     return out;
   }
 
+  /** #100 `game_start` for every person at the table (texts-v1 §10). */
+  private reportStart(
+    table: StartedTable,
+    humans: readonly SeatId[],
+    bots: number,
+    host: HostSettings,
+  ): void {
+    const analytics = MatchRoom.analytics;
+    if (analytics === null) return;
+    const people = humans.flatMap((seat) => {
+      const p = table.participants[seat];
+      const member = p?.kind === 'human' ? this.lobby.member(p.slot) : undefined;
+      return p?.kind === 'human' && member !== undefined ? [{ slot: p.slot, member }] : [];
+    });
+    const tempo = host.noTimers
+      ? 'no_timers'
+      : host.learningPace
+        ? 'learning'
+        : host.calmPace
+          ? 'calm'
+          : 'normal';
+    // A rematch follows a finished match: nobody in it is on a first match or still «Новий».
+    const newcomer = (m: (typeof people)[number]['member']): boolean =>
+      !this.isRematch && isNewcomer(m);
+    for (const { slot, member } of people) {
+      if (member.userId === null) continue;
+      const first = newcomer(member);
+      void analytics.track(member.userId, 'game_start', {
+        match_id: this.roomId,
+        mode: this.preset ? 'first_game' : humans.length === 1 ? 'solo' : 'room',
+        humans: humans.length,
+        bots,
+        newbies: people.filter((x) => newcomer(x.member)).length,
+        limit_min: this.setup.settings.matchLimitMin,
+        tempo,
+        skin_id: ROOM_SKIN,
+        is_host: slot === this.lobby.host,
+        via_invite: this.viaCode.has(slot),
+        is_first_match: first,
+        is_newbie: first,
+      });
+    }
+  }
+
+  /** #100 `invite_first_roll`: the first roll of a friend who took a seat by «Покликати друга». */
+  private reportFirstRolls(batches: readonly EventBatch[]): void {
+    for (const b of batches)
+      for (const e of b.events) {
+        if (e.type !== 'DICE_ROLLED') continue;
+        const friend = this.friendFirstRolls.get(e.payload.seat);
+        if (friend === undefined) continue;
+        // A substitute bot rolling for a dropped friend is not the friend's first roll.
+        const p = this.seatPresence;
+        if (p !== null && (p.control(e.payload.seat) !== 'human' || !p.connected(e.payload.seat)))
+          continue;
+        this.friendFirstRolls.delete(e.payload.seat);
+        MatchRoom.analytics?.inviteFirstRoll(friend.userId, friend.inviteId);
+      }
+  }
+
+  /** #100 `rematch`: the vote closed (started or not), for every person of the match (only if anyone could vote). */
+  private reportRematch(vote: RematchVote, connected: ReadonlySet<SeatId>, started: boolean): void {
+    const analytics = MatchRoom.analytics;
+    if (analytics === null) return;
+    const props = {
+      match_id: this.roomId,
+      ready: vote.readyOf(connected).length,
+      of: vote.of(connected),
+      started,
+    };
+    for (const seat of this.humanSeats()) {
+      const p = this.lobby.startedTable?.participants[seat];
+      const userId = p?.kind === 'human' ? (this.lobby.member(p.slot)?.userId ?? null) : null;
+      if (userId !== null) void analytics.track(userId, 'rematch', props);
+    }
+  }
+
   /** #93: the match ended; the room stays for the results and the rematch vote (60 s, longer while a vote runs). */
   private openResults(): void {
     if (this.rematch !== null) return;
@@ -1926,7 +2365,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (vote === null || this.shuttingDown) return;
     const now = MatchRoom.now();
     if (!vote.done) {
-      const outcome = vote.decide(now, this.connectedSeats());
+      const connected = this.connectedSeats();
+      const outcome = vote.decide(now, connected);
+      if (outcome.kind !== 'wait' && vote.of(connected) > 0) {
+        try {
+          this.reportRematch(vote, connected, outcome.kind === 'start');
+        } catch (e) {
+          reportError('analytics rematch', e);
+        }
+      }
       if (outcome.kind === 'start') {
         this.rematchStarting = this.startRematch(outcome.ready).catch((e: unknown) =>
           console.error('rematch failed', (e as Error).message),
@@ -2033,6 +2480,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   /** A new room with the ready members, the same settings and bots; each ready member is told where it is. */
   private async startRematch(ready: readonly SeatId[]): Promise<void> {
+    this.rematchCreating = true;
+    try {
+      await this.createRematchRoom(ready);
+    } finally {
+      this.rematchCreating = false;
+    }
+  }
+
+  private async createRematchRoom(ready: readonly SeatId[]): Promise<void> {
     const table = this.lobby.startedTable;
     if (table === null) return;
     const slots = ready.flatMap((seat) => {
@@ -2056,15 +2512,22 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       ];
     });
     if (members.length === 0) return;
+    // #99 «Реванш разом»: invited friends take the seats left, in the order they accepted; nobody who plays here.
+    const guests = [...this.rematchGuests.values()]
+      .filter((g) => !members.some((m) => m.userId === g.userId))
+      .slice(0, Math.max(0, this.lobby.seats - members.length));
     const key = randomUUID();
     pendingRematches.set(key, {
       seats: this.lobby.seats,
       settings: this.startSettings,
-      members: members.map(({ userId, finishedMatches, botLevel }) => ({
-        userId,
-        finishedMatches,
-        botLevel,
-      })),
+      members: [
+        ...members.map(({ userId, finishedMatches, botLevel }) => ({
+          userId,
+          finishedMatches,
+          botLevel,
+        })),
+        ...guests,
+      ],
     });
     let roomId: string;
     try {
@@ -2072,10 +2535,43 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     } finally {
       pendingRematches.delete(key);
     }
+    if (guests.length > 0) {
+      const now = MatchRoom.now();
+      for (const [id, went] of rematchGuestRooms)
+        if (now - went.at > REMATCH_GUEST_KEEP_MS) rematchGuestRooms.delete(id);
+      rematchGuestRooms.set(this.roomId, {
+        roomId,
+        guests: new Set(guests.map((g) => g.userId)),
+        at: now,
+      });
+      this.pushRematchGuests(guests, now);
+    }
     const going = new Set(members.map((m) => m.slot));
     for (const c of this.clients) {
       const slot = this.slotBySession.get(c.sessionId);
       if (slot !== undefined && going.has(slot)) send(c, { type: 'rematchRoom', roomId });
+    }
+  }
+
+  /**
+   * #120 (decision taken on Pasha's behalf): a «Реванш разом» guest whose rematch room is ready and who is not on the
+   * page (no status poll in the last 10 s) gets the `rematch` push, which opens the invite link again. The nick is the
+   * inviter's as this room knows it (null for 13–17, #110 decision 9).
+   */
+  private pushRematchGuests(guests: readonly RematchGuest[], now: number): void {
+    const push = MatchRoom.push;
+    if (push === null) return;
+    for (const g of guests) {
+      const via = this.guestVia.get(g.userId);
+      if (via === undefined) continue;
+      const polled = this.guestPolledAt.get(g.userId);
+      if (polled !== undefined && now - polled < REMATCH_GUEST_ACTIVE_MS) continue;
+      const nick = this.people.get(via.invitedBy)?.nick ?? null;
+      try {
+        push(g.userId, { kind: 'rematch', nick, url: `/c/${via.inviteId}` });
+      } catch (e) {
+        reportError('rematch push', e);
+      }
     }
   }
 
@@ -2246,13 +2742,23 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (viewer === null) return;
     if (this.match === null) {
       const slot = this.slotBySession.get(client.sessionId);
-      if (slot !== undefined) this.sendLobby(client, slot);
+      if (slot !== undefined) {
+        this.sendLobby(client, slot);
+        const paying = this.payingMessage();
+        if (paying !== null && (paying.slots.length > 0 || paying.startInMs !== null))
+          send(client, paying);
+      }
       return;
     }
     this.sendWelcome(client);
     send(client, stateMessage(this.match.state, viewer));
     const presence = this.presenceMessage();
     if (presence !== null) send(client, presence);
+    if (viewer.kind === 'seat') {
+      send(client, this.playersMessage());
+      // A member back (or new) during the match: the others learn who sits there.
+      this.broadcastPlayers(client);
+    }
     this.sendTimers(client);
     if (this.writer?.paused === true) {
       send(client, { type: 'notice', seq: this.match.state.seq, notice: { kind: 'storagePause' } });

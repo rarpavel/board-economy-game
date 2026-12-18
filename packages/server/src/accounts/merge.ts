@@ -15,6 +15,9 @@ import {
   invites,
   matchResults,
   matchSeats,
+  pushLog,
+  pushPrefs,
+  pushSubscriptions,
   reports,
   skinTrials,
   skinWants,
@@ -28,6 +31,7 @@ import { levelOf } from '../meta/levels.ts';
 import { dropGoals } from '../meta/goals-store.ts';
 import { reconcileAchievements } from '../meta/achievements-store.ts';
 import { grantLevelRewards } from '../shop/rewards.ts';
+import { MAX_SUBSCRIPTIONS } from '../push/http.ts';
 import { deleteUsersIn, type Tx } from './delete.ts';
 
 export interface MergeStep {
@@ -165,6 +169,8 @@ export const MERGE_STEPS: readonly MergeStep[] = [
     name: 'invites',
     run: async (tx, from, to) => {
       await tx.update(invites).set({ createdBy: to.id }).where(eq(invites.createdBy, from));
+      // #110 decision 7: a friend's room invite to the guest now waits in the account's inbox.
+      await tx.update(invites).set({ toUser: to.id }).where(eq(invites.toUser, from));
     },
   },
   {
@@ -222,6 +228,31 @@ export const MERGE_STEPS: readonly MergeStep[] = [
         select ${to.id}, item_id, day, count from ${skinTrials} where user_id = ${from}
         on conflict (user_id, item_id, day) do update
           set count = greatest(${skinTrials}.count, excluded.count)`);
+    },
+  },
+  {
+    // #120: the guest's browsers now get the account's pushes. A switch is on only if both had it on (consent: what
+    // the guest turned off stays off), the newest 10 browsers stay, and the guest's pushes today count for the account.
+    name: 'push',
+    run: async (tx, from, to) => {
+      const moved = await tx
+        .update(pushSubscriptions)
+        .set({ userId: to.id })
+        .where(eq(pushSubscriptions.userId, from))
+        .returning({ id: pushSubscriptions.id });
+      await tx.update(pushLog).set({ userId: to.id }).where(eq(pushLog.userId, from));
+      if (moved.length === 0) return;
+      await tx.execute(sql`
+        insert into ${pushPrefs} (user_id, friends, weekly, your_turn)
+        select ${to.id}, friends, weekly, your_turn from ${pushPrefs} where user_id = ${from}
+        on conflict (user_id) do update set
+          friends = ${pushPrefs}.friends and excluded.friends,
+          weekly = ${pushPrefs}.weekly and excluded.weekly,
+          your_turn = ${pushPrefs}.your_turn and excluded.your_turn`);
+      await tx.execute(sql`
+        delete from ${pushSubscriptions} where id in (
+          select id from ${pushSubscriptions} where user_id = ${to.id}
+          order by created_at desc, id desc offset ${MAX_SUBSCRIPTIONS})`);
     },
   },
   {

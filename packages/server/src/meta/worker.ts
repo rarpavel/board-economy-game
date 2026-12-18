@@ -51,6 +51,32 @@ export interface LevelUp {
 /** #112 hook: several levels in one match arrive as one call with the range. */
 export type OnLevelUp = (up: LevelUp) => void;
 
+/** #100: a human seat's result, once per seat (a rerun writes no new row and reports nothing). */
+export interface SeatEnd {
+  readonly userId: string;
+  readonly matchId: string;
+  readonly place: number;
+  readonly players: number;
+  readonly reason: 'clock' | 'last_standing' | 'no_humans';
+  readonly emergencyTime: boolean;
+  readonly realMin: number;
+  readonly clockMin: number;
+  readonly rounds: number;
+  readonly xp: number;
+  readonly leagueCounted: boolean;
+  readonly ownMovesShareBp: number;
+  readonly isFirstMatch: boolean;
+}
+
+export type OnSeatEnd = (end: SeatEnd) => void;
+
+const END_REASON = { time: 'clock', lastStanding: 'last_standing', noHumans: 'no_humans' } as const;
+
+interface JobResult {
+  readonly ups: LevelUp[];
+  readonly ends: SeatEnd[];
+}
+
 const backoffMs = (attempts: number): number => Math.min(60 * 60_000, 5_000 * 2 ** attempts);
 
 /**
@@ -69,8 +95,8 @@ async function botsOnlyBefore(tx: Tx, userId: string, matchId: string, at: Date)
   return r.rows[0]?.n ?? 0;
 }
 
-/** Runs one job inside `tx`. Returns the level-ups it caused (already written). */
-async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise<LevelUp[]> {
+/** Runs one job inside `tx`. Returns the level-ups it caused (already written) and the human seats' ends. */
+async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise<JobResult> {
   const [m] = await tx.select().from(matches).where(eq(matches.id, matchId));
   if (m?.status !== 'finished' || m.finishedAt === null) throw new Error('match is not finished');
   const rows = await tx
@@ -101,7 +127,11 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
   const facts = extractFacts(rows.map(toJournalEntry), { left: [], joined });
   const [snap] = await tx.select().from(snapshots).where(eq(snapshots.matchId, matchId));
   const state = snap?.state as MatchState | undefined;
-  const clockMs = (snap?.room as { clockMs?: number } | undefined)?.clockMs ?? 0;
+  const roomSnap = snap?.room as
+    { clockMs?: number; realMs?: number; emergencySeen?: boolean } | undefined;
+  const clockMs = roomSnap?.clockMs ?? 0;
+  const realMs =
+    roomSnap?.realMs ?? (m.startedAt === null ? 0 : m.finishedAt.getTime() - m.startedAt.getTime());
   const settings = (m.settings ?? {}) as { learningPace?: boolean };
   // #109: a user deleted since the match (no `users` row) gets no result link and no XP, like a bot seat.
   const seats = seatRows.map((s) => (s.isAnonymous === null ? { ...s, userId: null } : s));
@@ -158,6 +188,7 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
   };
 
   const ups: LevelUp[] = [];
+  const ends: SeatEnd[] = [];
   for (const f of facts.seats) {
     const human = humans.find((h) => h.seat === f.seat);
     const r = xp.find((x) => x.seat === f.seat);
@@ -182,6 +213,22 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
       })
       .onConflictDoNothing()
       .returning({ seat: matchResults.seat });
+    if (inserted.length > 0 && human?.userId != null && r !== undefined)
+      ends.push({
+        userId: human.userId,
+        matchId,
+        place: f.place,
+        players: facts.seats.length,
+        reason: END_REASON[facts.reason],
+        emergencyTime: roomSnap?.emergencySeen === true,
+        realMin: Math.floor(Math.max(0, realMs) / 60_000),
+        clockMin: Math.floor(clockMs / 60_000),
+        rounds: facts.rounds,
+        xp: r.xp,
+        leagueCounted: r.leagueEligible,
+        ownMovesShareBp: r.ownShareBp,
+        isFirstMatch: (context.finishedBefore[String(f.seat)] ?? 1) === 0,
+      });
     // Written before (a rerun after a crash): its XP is already in user_progress.
     if (inserted.length === 0 || human?.userId == null || r === undefined || r.xp === 0) continue;
     const me = human.userId;
@@ -246,7 +293,7 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
       );
     }
   }
-  return ups;
+  return { ups, ends };
 }
 
 /**
@@ -257,14 +304,15 @@ export async function runNextMetaJob(
   db: Db,
   now: Date = new Date(),
   onLevelUp: OnLevelUp = () => undefined,
+  onSeatEnd: OnSeatEnd = () => undefined,
 ): Promise<string | null> {
   // Set inside the transaction callback; a box keeps TypeScript from narrowing it to null.
   const box: { claimed: { readonly matchId: string; readonly attempts: number } | null } = {
     claimed: null,
   };
-  let ups: LevelUp[] | null;
+  let result: JobResult | null;
   try {
-    ups = await db.transaction(async (tx) => {
+    result = await db.transaction(async (tx) => {
       const [job] = await tx
         .select()
         .from(metaJobs)
@@ -274,12 +322,12 @@ export async function runNextMetaJob(
         .for('update', { skipLocked: true });
       if (job === undefined) return null;
       box.claimed = { matchId: job.matchId, attempts: job.attempts };
-      const levelUps = await runJob(tx, job.matchId, job.context);
+      const done = await runJob(tx, job.matchId, job.context);
       await tx
         .update(metaJobs)
         .set({ status: 'done', attempts: job.attempts + 1, lastError: null })
         .where(eq(metaJobs.matchId, job.matchId));
-      return levelUps;
+      return done;
     });
   } catch (e) {
     const job = box.claimed;
@@ -305,27 +353,34 @@ export async function runNextMetaJob(
     if (failed) console.error(`meta job ${job.matchId} failed ${attempts} times: ${message}`);
     return job.matchId;
   }
-  if (ups === null) return null;
+  if (result === null) return null;
   // Committed: a failing hook must not send the job back to pending.
-  for (const up of ups) {
+  for (const up of result.ups) {
     try {
       onLevelUp(up);
     } catch (e) {
       console.error('onLevelUp failed', (e as Error).message);
     }
   }
+  for (const end of result.ends) {
+    try {
+      onSeatEnd(end);
+    } catch (e) {
+      console.error('onSeatEnd failed', (e as Error).message);
+    }
+  }
   return box.claimed?.matchId ?? null;
 }
 
 /** Polls for due jobs every META_POLL_MS and drains them; returns a stop function. */
-export function startMetaWorker(db: Db, onLevelUp?: OnLevelUp): () => void {
+export function startMetaWorker(db: Db, onLevelUp?: OnLevelUp, onSeatEnd?: OnSeatEnd): () => void {
   let running = false;
   const timer = setInterval(() => {
     if (running) return;
     running = true;
     void (async () => {
       try {
-        while ((await runNextMetaJob(db, new Date(), onLevelUp)) !== null) {
+        while ((await runNextMetaJob(db, new Date(), onLevelUp, onSeatEnd)) !== null) {
           // drain
         }
       } catch (e) {

@@ -112,4 +112,6 @@ export type RateLimitedWhat =
   | 'otp'
   | 'friendCode'
   | 'invite'
-  | 'analytics';
+  | 'analytics'
+  | 'push'
+  | 'friendInvite';

@@ -12,8 +12,11 @@
 import { randomBytes } from 'node:crypto';
 import { createAuth } from './auth/auth.ts';
 import { devEmailSender, socialLoginsFromEnv, type EmailSender } from './auth/logins.ts';
-import { shopEnabledFromEnv } from './shop/billing.ts';
+import { billingFakeFromEnv, shopEnabledFromEnv } from './shop/billing.ts';
+import { FakeBillingProvider } from './shop/fake-billing.ts';
 import { PgAnalytics } from './analytics/analytics.ts';
+import { metaEventHooks } from './analytics/meta-events.ts';
+import { roomAnalytics } from './analytics/room-events.ts';
 import { startMetaWorker } from './meta/worker.ts';
 import { startRetention } from './retention/runner.ts';
 import { connect } from './db/client.ts';
@@ -34,6 +37,8 @@ import { installOpsRoutes } from './deploy/ops-http.ts';
 import { installRouting, type ClaimOutcome } from './deploy/routing.ts';
 import { matchMaker } from '@colyseus/core';
 import { createGameServer } from './server.ts';
+import { vapidFromEnv, webPushTransport } from './push/transport.ts';
+import { pushSender } from './push/push.ts';
 import { createExporter, serveMetrics } from './observability/prometheus.ts';
 import { flushSentry, initSentry } from './observability/sentry.ts';
 import { ServerBuild } from '@rollisle/protocol';
@@ -115,6 +120,11 @@ const pidKey = process.env['ANALYTICS_PID_KEY'] ?? '';
 const analytics = db !== null && pidKey.length >= 32 ? new PgAnalytics(db.db, pidKey) : null;
 if (analytics === null)
   console.warn('analytics off: no database or ANALYTICS_PID_KEY (32+ characters)');
+// #120: web push needs the VAPID pair (secrets) and the database; without them the push routes answer 404.
+const vapid = vapidFromEnv(process.env);
+if (db === null || vapid === null)
+  console.warn('web push off: no database or VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY/VAPID_SUBJECT');
+const pushTransport = db === null || vapid === null ? null : webPushTransport(vapid);
 const server = createGameServer({
   auth,
   webOrigin,
@@ -124,7 +134,13 @@ const server = createGameServer({
   emailLogin: emailSender !== null,
   shopEnabled: shopEnabledFromEnv(process.env),
   analytics,
+  pushPublicKey: db === null ? null : (vapid?.publicKey ?? null),
+  pushTransport,
+  // #237 decision 2: the fake provider for development and e2e; billingFakeFromEnv throws in production.
+  webBilling: billingFakeFromEnv(process.env) ? new FakeBillingProvider() : null,
 });
+// #120: the «Реванш разом» push from the results room.
+MatchRoom.push = db === null || pushTransport === null ? null : pushSender(db.db, pushTransport);
 let stopLeases: (() => void) | undefined;
 // Installed before the restore, so a signal during boot still hands over what was claimed.
 const stop = (): Promise<void> =>
@@ -199,6 +215,8 @@ if (db !== null) {
   MatchRoom.blocks = { blockedAmong: (userId, others) => blockedAmong(gameDb, userId, others) };
   // #99 «Покликати друга»: a friend's join uses its invite up in the DB.
   MatchRoom.invites = { claim: (id, matchId, now) => claimCallFriend(gameDb, id, matchId, now) };
+  // #100: game_start, rematch and invite_first_roll from the rooms.
+  if (analytics !== null) MatchRoom.analytics = roomAnalytics(gameDb, analytics);
   setInterval(() => {
     store.ping().then(
       () => {
@@ -222,13 +240,9 @@ if (db !== null) {
   // #122: journal 30 days, guests 7 days, expired sessions and codes; daily, one process at a time.
   startRetention(db.db);
   // #111: XP and levels after each finished match, off the room's hot path.
-  // #100: level_up comes from the meta worker (one event with the reached level per match).
-  startMetaWorker(
-    db.db,
-    analytics === null
-      ? undefined
-      : (up) => void analytics.track(up.userId, 'level_up', { level: up.to }),
-  );
+  // #100: level_up and game_end come from the meta worker (it knows place, XP and the league gate).
+  const hooks = analytics === null ? null : metaEventHooks(analytics);
+  startMetaWorker(db.db, hooks?.onLevelUp, hooks?.onSeatEnd);
 } else {
   console.warn('DATABASE_URL is not set: matches are kept in memory only');
 }

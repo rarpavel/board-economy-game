@@ -75,6 +75,24 @@ export function nextLocalMonday(now: Date, zone: string): Date {
   return new Date(at);
 }
 
+/** #120: the local hour (0–23) of `at` in `zone`. */
+export function localHour(at: Date, zone: string): number {
+  return wall(at, zone).h;
+}
+
+/** #120: the next instant strictly after `now` when the local time in `zone` is `hour`:00. */
+export function nextLocalHour(now: Date, zone: string, hour: number): Date {
+  const w = wall(now, zone);
+  for (const day of [w.d, w.d + 1, w.d + 2]) {
+    const local = Date.UTC(w.y, w.m - 1, day, hour);
+    // Local time as UTC: subtract the offset, then once more with the offset at that instant (DST edge).
+    let at = local - offsetMs(new Date(local), zone);
+    at = local - offsetMs(new Date(at), zone);
+    if (at > now.getTime()) return new Date(at);
+  }
+  return new Date(now.getTime() + 24 * 60 * 60 * 1000);
+}
+
 export interface TimeZoneRow {
   readonly timeZone: string;
   readonly timeZoneNext: string | null;

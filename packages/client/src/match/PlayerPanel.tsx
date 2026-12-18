@@ -2,7 +2,7 @@
  * Players (#49; design system PlayerBar, issue 92 part b): avatar = player color + own flag shape, seat number in place of a nick (nicks come with accounts,
  * D31), cash (public, К5), role and «Запас» (m:ss, D179, #66). The player whose turn it is gets `aria-current`.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { ReactionId } from '@rollisle/protocol';
 import { playerOfSeat, type State } from '../board/model.ts';
 import { reactionText } from '../reactions/reactions.ts';
@@ -20,6 +20,10 @@ export function PlayerPanel({
   bubbles = new Map(),
   muted = new Set(),
   onToggleMute,
+  callable = new Set(),
+  onCallFriend,
+  onRematchTogether,
+  person,
 }: {
   state: State;
   you: number | null;
@@ -33,6 +37,13 @@ export function PlayerPanel({
   muted?: ReadonlySet<number>;
   /** issue 101 decision 3: the avatar menu of another seat mutes or unmutes it. */
   onToggleMute?: (seat: number) => void;
+  /** issue 99 «Покликати друга»: bot seats whose avatar menu offers a link for a friend. */
+  callable?: ReadonlySet<number>;
+  onCallFriend?: (seat: number) => void;
+  /** «Реванш разом» (D19): after round 3 every bot seat's menu offers the rematch link instead. */
+  onRematchTogether?: () => void;
+  /** Issue 110 decision 9: «Додати в друзі», «Заблокувати», «Поскаржитися» of a seat the room named; null otherwise. */
+  person?: (seat: number) => ReactNode;
 }) {
   const { t, locale } = useI18n();
   const [menu, setMenu] = useState<number | null>(null);
@@ -42,6 +53,11 @@ export function PlayerPanel({
         const n = playerOfSeat(s.seat);
         const p = presence.get(s.seat);
         const bubble = bubbles.get(s.seat);
+        const call = onCallFriend !== undefined && callable.has(s.seat);
+        const together = onRematchTogether !== undefined && p?.control === 'bot';
+        const card = s.seat !== you ? (person?.(s.seat) ?? null) : null;
+        const hasMenu =
+          s.seat !== you && (onToggleMute !== undefined || call || together || card !== null);
         return (
           <li
             key={s.seat}
@@ -58,7 +74,7 @@ export function PlayerPanel({
             aria-current={state.turn?.seat === s.seat ? 'step' : undefined}
             className={s.seat === you ? 'you' : undefined}
           >
-            {onToggleMute !== undefined && s.seat !== you ? (
+            {hasMenu ? (
               <button
                 type="button"
                 className="avatar-menu"
@@ -83,6 +99,33 @@ export function PlayerPanel({
                 {t(muted.has(s.seat) ? 'ui.react.unmute' : 'ui.react.mute')}
               </button>
             )}
+            {menu === s.seat && call && (
+              <button
+                type="button"
+                className="rl-btn2 call-friend"
+                data-testid="call-friend"
+                onClick={() => {
+                  onCallFriend?.(s.seat);
+                  setMenu(null);
+                }}
+              >
+                {t('ui.call.button')}
+              </button>
+            )}
+            {menu === s.seat && together && (
+              <button
+                type="button"
+                className="rl-btn2 call-friend"
+                data-testid="rematch-together"
+                onClick={() => {
+                  onRematchTogether?.();
+                  setMenu(null);
+                }}
+              >
+                {t('ui.rematchTogether.button')}
+              </button>
+            )}
+            {menu === s.seat && card}
             {muted.has(s.seat) && (
               <span className="muted-mark" role="img" aria-label={t('ui.react.muted')}>
                 🔇

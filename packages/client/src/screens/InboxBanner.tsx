@@ -1,0 +1,105 @@
+/**
+ * Hub inbox (issue 110 decision 7): a friend's room invite as a banner with «Приєднатися» / «Не зараз». Asks
+ * `GET /api/inbox` on load and every 30 s while the page is visible (push, issue 120, carries the urgent part).
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
+import { FriendsApi, type InboxInvite } from '../net/friends.ts';
+
+export const INBOX_POLL_MS = 30_000;
+
+export interface InboxBannerProps {
+  /** Joins the room by its code, as the code field of the hub does. */
+  readonly onJoin: (code: string) => void;
+  readonly fetchFn?: typeof fetch;
+}
+
+const withTag = (nick: string, tag: number | null): string =>
+  tag === null ? nick : `${nick} #${String(tag).padStart(4, '0')}`;
+
+export function InboxBanner({ onJoin, fetchFn = fetch }: InboxBannerProps) {
+  const { t } = useI18n();
+  const [api, setApi] = useState<FriendsApi | null>(null);
+  const [invites, setInvites] = useState<readonly InboxInvite[]>([]);
+  const [gone, setGone] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    // A device with no session yet has no inbox: the guest appears with the first room.
+    void TOKENS.get().then((token) => {
+      if (live && token !== null) setApi(new FriendsApi(ENDPOINT, token, fetchFn));
+    });
+    return () => {
+      live = false;
+    };
+  }, [fetchFn]);
+
+  const load = useCallback(async (): Promise<void> => {
+    if (api === null || document.visibilityState !== 'visible') return;
+    const list = await api.inbox();
+    if (list !== null) setInvites(list);
+  }, [api]);
+
+  useEffect(() => {
+    if (api === null) return;
+    void load();
+    const id = window.setInterval(() => void load(), INBOX_POLL_MS);
+    const onShow = (): void => void load();
+    document.addEventListener('visibilitychange', onShow);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onShow);
+    };
+  }, [api, load]);
+
+  const first = invites[0];
+  if (first === undefined) {
+    return gone ? (
+      <p role="status" className="notice" data-testid="inbox-gone">
+        {t('ui.inbox.gone')}
+      </p>
+    ) : null;
+  }
+  const drop = (): void => setInvites((list) => list.filter((i) => i.id !== first.id));
+  return (
+    <section className="rl-card inbox" data-testid="inbox" aria-live="polite">
+      <p>
+        {first.nick === null
+          ? t('ui.inbox.inviteNoNick')
+          : t('ui.inbox.invite', { nick: withTag(first.nick, first.tag) })}
+      </p>
+      <div className="card-actions">
+        <button
+          type="button"
+          className="primary"
+          aria-disabled={busy}
+          onClick={() => {
+            if (api === null || busy) return;
+            setBusy(true);
+            void api.acceptInvite(first.id).then((code) => {
+              setBusy(false);
+              drop();
+              if (code === null) setGone(true);
+              else onJoin(code);
+            });
+          }}
+        >
+          {t('ui.inbox.join')}
+        </button>
+        <button
+          type="button"
+          aria-disabled={busy}
+          onClick={() => {
+            if (api === null || busy) return;
+            drop();
+            void api.dismissInvite(first.id);
+          }}
+        >
+          {t('ui.inbox.later')}
+        </button>
+      </div>
+    </section>
+  );
+}

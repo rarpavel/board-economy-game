@@ -23,7 +23,12 @@ export interface NewInvite {
   readonly expiresAt: Date;
   readonly matchId?: string;
   readonly seat?: number;
+  /** #110 `friend`: the invited friend. */
+  readonly toUser?: string;
 }
+
+/** The skin rooms play until rooms get a skin setting (#119); shown in invite previews and `game_start`. */
+export const ROOM_SKIN = 'skin.ua';
 
 export async function createInvite(db: Db, input: NewInvite): Promise<string> {
   const id = newInviteId();
@@ -35,6 +40,7 @@ export async function createInvite(db: Db, input: NewInvite): Promise<string> {
     expiresAt: input.expiresAt,
     matchId: input.matchId ?? null,
     seat: input.seat ?? null,
+    toUser: input.toUser ?? null,
   });
   return id;
 }

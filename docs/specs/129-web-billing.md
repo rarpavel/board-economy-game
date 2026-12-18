@@ -66,3 +66,29 @@ BILLING_FAKE=1 pnpm --filter @rollisle/client e2e --grep @shop
 
 ## Depends on
 #237 ← #119. #129 ← #237, #123 (lawyer, legal entity, MoR).
+
+## Implementation notes (#237 part 1, server)
+Decisions taken while building (прийнято за дорученням Pasha):
+- `POST /api/purchases` keeps #119's body `{ itemId, platform }` and adds `waiverAccepted?`, `country?` (two letters from `/geo`; Cloudflare's `XX` and `T1` count as unknown), `locale?`. The answer is `{ checkoutId, redirectUrl }`. The fake provider's `redirectUrl` is a path on the game server (`/dev/fake-checkout/{sessionId}`); the client opens it against the API origin.
+- The provider sends the buyer back to `{WEB_ORIGIN}/shop/checkout/{checkoutId}`; the client route that polls `GET /api/purchases/{checkoutId}` lives there.
+- `BillingEvent.kind` gains `cancelled` (the buyer left the provider's page): decision 3 has a `cancelled` status, and real providers report it as an expired or cancelled session. `failed` and `cancelled` close only an `open` checkout; a late `paid` after them still grants (the money was taken).
+- Order of checks for the web route: guest 403, flag 404, no provider 503, owned 409, 13–17 403, waiver 422. 13–17 uses `isMinor` until #121's `minorPolicy` lands.
+- The webhook route lives while a provider is registered, also with `SHOP_ENABLED` off, so refunds after switching the shop off still revoke.
+- Idempotency: the event id is recorded in the same transaction as its effect, and the checkout row is locked, so events of one session apply one after another. A second `paid` of a transaction never grants again, even after a refund.
+- `store_view` stays a client event (#100 lists it outside `SERVER_EVENTS`); the server writes `purchase` on a grant and `refund` on a revoke.
+- `billing_events` has no personal data and no retention rule; `checkouts` go with the account (FK cascade), as decision 3 says.
+- Part 2 (next PR): the room start hold (decision 7) through an in-process `CheckoutRegistry`. `PROTOCOL_VERSION` stays 8: `paying` goes out as a new additive message rather than a new key on `LobbySlot` (a committed test pins version 8).
+- The webhook route reads the body's exact bytes (`readRawBody`) and passes them to the adapter. The fake page's buttons apply their signed event in-process through the same `parseWebhook` check rather than over HTTP; its forms have no CSRF token (development only).
+- A `paid` for an item the buyer already owns (two tabs, or another platform) is kept as a `revoked` entitlement row with reason `duplicate_purchase` and logged for a manual refund. A money event for a session with no checkout is logged too.
+- Prices are cached per country and app language (`uk`, `en`), so unauthenticated requests cannot multiply calls to the provider.
+- Risk for part B: the waiver country comes from the client (`/geo`), so a buyer can claim a non-EU country. Part B should also read the provider's or Cloudflare's country where it is available.
+- Without `WEB_ORIGIN` the return link is relative to the API origin; set `WEB_ORIGIN` to the client's origin in development.
+
+## Implementation notes (#237 part 2, room start hold)
+Decisions taken while building (прийнято за дорученням Pasha):
+- `CheckoutRegistry` (`packages/server/src/shop/checkout-registry.ts`) is in-process: the purchase route reports a new web checkout, the webhook its `paid`, `failed` or `cancelled`. A restart forgets them, which only lets a held start go ahead.
+- Protocol stays 8. Instead of `LobbySlot.paying`, the waiting room sends a new additive message `paying { slots, startInMs }` whenever the list changes: `slots` = members in a checkout younger than 2 min («в оплаті»), `startInMs` = when the held start goes ahead, null when no start waits. Older clients ignore it.
+- Only the host's start waits, and the host's own checkout does not hold it. The wait lasts at most 2 min from the press (D208 «до 2 хв»), however many checkouts a member opens. A member who starts paying during the wait holds it too, within that cap. When a holder's checkout reaches its 2 min, or the wait ends, and that same checkout is still open, the slot is released like leaving before the start, with the new close code `PAYING_RELEASED_CLOSE_CODE` (4106). An older abandoned checkout neither holds the start nor releases anyone.
+- If the host leaves during the wait, the hold is dropped: the new host has not pressed start.
+- The rematch room and «Перша гра» start at once, without the hold.
+- Client: `paying` is accepted by the connection and ignored by the session until the lobby screen shows «в оплаті» (client thread).

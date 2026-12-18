@@ -97,10 +97,12 @@ export const DELETE_STEPS: readonly DeleteStep[] = [
     },
   },
   {
-    // #99: the person's invites go (a room link stops previewing; nothing about invitees is stored).
+    // #99: the person's invites go (a room link stops previewing); so do friend invites to them (#110).
     name: 'invites',
     run: async (tx, ids) => {
-      await tx.delete(invites).where(inArray(invites.createdBy, [...ids]));
+      await tx
+        .delete(invites)
+        .where(or(inArray(invites.createdBy, [...ids]), inArray(invites.toUser, [...ids])));
     },
   },
 ];

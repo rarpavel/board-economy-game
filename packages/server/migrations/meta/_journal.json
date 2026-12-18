@@ -145,8 +145,36 @@
     {
       "idx": 20,
       "version": "7",
-      "when": 1797562457462,
-      "tag": "0020_league",
+      "when": 1797562364641,
+      "tag": "0020_analytics_views",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797565550412,
+      "tag": "0021_push",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797566401616,
+      "tag": "0022_friend_invites",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797567552428,
+      "tag": "0023_checkouts",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797576263319,
+      "tag": "0024_league",
       "breakpoints": true
     }
   ]

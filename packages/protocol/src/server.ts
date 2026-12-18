@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { HintMessage } from './ledger.ts';
 import { ReactionId } from './reactions.ts';
 import { RulesetConfig } from './config.ts';
-import { ClientActionId, MatchId, NonNegInt, SeatId } from './primitives.ts';
+import { AsciiId, ClientActionId, MatchId, NonNegInt, SeatId } from './primitives.ts';
 import { LobbySlot, MAX_ROOM_SEATS, RoomCode, RoomSettingsInput } from './room.ts';
 import { ProjectedState } from './state.ts';
 
@@ -24,6 +24,9 @@ export const TIMEOUT_NOTICE_SCOPES = [
   'offer',
 ] as const;
 export type TimeoutNoticeScope = (typeof TIMEOUT_NOTICE_SCOPES)[number];
+
+/** Upper bound of a nick on the wire (the server's nick rules are stricter, #69). */
+export const MAX_PLAYER_NICK = 64;
 
 /** Who decides for a seat (#67). */
 export const SEAT_CONTROLS = ['human', 'substitute', 'bot'] as const;
@@ -279,6 +282,36 @@ export const ServerMessage = z.discriminatedUnion('type', [
    * the room accepted it, for ordering only; the client shows it on receipt. Not journaled.
    */
   z.strictObject({ type: z.literal('reaction'), seat: SeatId, id: ReactionId, at: NonNegInt }),
+  /**
+   * #110 decision 9: who sits at each human seat, for «Додати в друзі», «Заблокувати», «Поскаржитися» on the player
+   * card and the results. Only to members with a seat (never to spectators); sent on join and whenever it changes.
+   * Seats whose person is not known yet (no session, or not back after a restart) are absent. `nick` is null for a
+   * 13–17 player (D191); `tag` is null until the user has a friend code (#110 decision 2).
+   */
+  z.strictObject({
+    type: z.literal('players'),
+    seats: z
+      .array(
+        z.strictObject({
+          seat: SeatId,
+          userId: AsciiId.min(1),
+          nick: z.string().min(1).max(MAX_PLAYER_NICK).nullable(),
+          tag: z.int().min(0).max(9999).nullable(),
+        }),
+      )
+      .max(MAX_ROOM_SEATS),
+  }),
+  /**
+   * #237 (spec 129 decision 7, D208): waiting-room members who are paying on the web (the lobby shows «в оплаті»).
+   * Sent to members whenever the list or a held start changes; an empty list = nobody pays. `startInMs` is set while
+   * the host's start waits for them: the match starts then, without whoever still pays; null = no start is waiting.
+   * Additive message (protocol 8): older clients ignore it.
+   */
+  z.strictObject({
+    type: z.literal('paying'),
+    slots: z.array(LobbySlot).max(MAX_ROOM_SEATS),
+    startInMs: NonNegInt.nullable(),
+  }),
   /** The action was journaled at `seq`; a repeat of the same id gets the same answer (D18, D57). */
   z.strictObject({ type: z.literal('accepted'), clientActionId: ClientActionId, seq: NonNegInt }),
   /** The action was not applied. `clientActionId` is null when the envelope could not be read. */

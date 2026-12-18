@@ -35,6 +35,12 @@ export interface RoomSession {
   readonly reactions: readonly Msg<'reaction'>[];
   /** The waiting room had a newcomer (D132): the role pick marks the «Проста» roles (Р6-К7). Not known after a rejoin. */
   readonly newcomerRoom: boolean;
+  /** issue 99 «Покликати друга»: this session took a bot's seat mid-match; «Твоя ситуація» shows once. */
+  readonly calledIn: boolean;
+  /** Issue 110 decision 9: who sits at each human seat (absent until seen), for the player card and results. */
+  readonly players: Msg<'players'>['seats'];
+  /** Issue 237: waiting-room members paying on the web («в оплаті») and whether the host's start waits for them. */
+  readonly paying: Omit<Msg<'paying'>, 'type'>;
 }
 
 /** Reactions kept for bubbles: at most one per member per 2 s, so 8 covers a full room. */
@@ -59,6 +65,9 @@ export function emptySession(matchId: string): RoomSession {
     hint: null,
     reactions: [],
     newcomerRoom: false,
+    calledIn: false,
+    players: [],
+    paying: { slots: [], startInMs: null },
   };
 }
 
@@ -114,6 +123,7 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
         };
       if (msg.notice.kind === 'soloPause') return { ...s, lastNotice: msg, soloPaused: true };
       if (msg.notice.kind === 'stillThere') return { ...s, lastNotice: msg, stillThere: true };
+      if (msg.notice.kind === 'calledIn') return { ...s, lastNotice: msg, calledIn: true };
       return { ...s, lastNotice: msg };
     case 'accepted':
       // An accepted action answers «Продовжити?» too (#68).
@@ -132,6 +142,12 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
     case 'reaction':
       // Issue 101: the player panel shows each as a bubble for 2.5 s; keep only the last few.
       return { ...s, reactions: [...s.reactions.slice(-(MAX_REACTIONS - 1)), msg] };
+    case 'players':
+      // Issue 110 decision 9: the player card and results read it.
+      return { ...s, players: msg.seats };
+    case 'paying':
+      // Issue 237: «в оплаті» on the member's seat in the waiting room.
+      return { ...s, paying: { slots: msg.slots, startInMs: msg.startInMs } };
   }
 }
 

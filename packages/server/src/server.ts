@@ -8,7 +8,7 @@ import { AUTH_BASE_PATH, type GameAuth } from './auth/auth.ts';
 import { guardHttpServer, guardMatchmaking } from './http-guard.ts';
 import { MatchRoom } from './match-room.ts';
 import type { IpPolicy, RateLimitStore } from './rate-limit.ts';
-import { handleBotLevel, PROFILE_BOT_LEVEL_PATH } from './profile.ts';
+import { handleBotLevel, handleMe, ME_PATH, PROFILE_BOT_LEVEL_PATH } from './profile.ts';
 import { handleNick, PROFILE_NICK_PATH } from './auth/nick-edit.ts';
 import {
   ACCOUNT_DELETE_CANCEL_PATH,
@@ -23,6 +23,7 @@ import {
   BLOCKS_PATH,
   FRIENDS_PATH,
   handleFriends,
+  INBOX_PATH,
   REPORTS_PATH,
   SHOW_ONLINE_PATH,
 } from './friends/http.ts';
@@ -36,14 +37,22 @@ import {
   APPEARANCE_PATH,
   CONFIG_PATH,
   handleShop,
+  FAKE_CHECKOUT_PATH,
   ITEMS_PATH,
+  PRICES_PATH,
+  PURCHASE_PATH,
+  WEBHOOK_PATH,
   PURCHASES_PATH,
   SHOWCASE_OFFER_PATH,
 } from './shop/http.ts';
+import type { WebBillingProvider } from './shop/billing.ts';
 import { catalogueOf, SHOP_ITEMS } from './shop/catalogue.ts';
 import type { PgAnalytics } from './analytics/analytics.ts';
 import { COUNTERS_PATH, CONSENT_PATH, EVENTS_PATH, handleAnalytics } from './analytics/http.ts';
 import { handleInvites, INVITES_PATH, ROOM_PREVIEW_PATH } from './invites/http.ts';
+import { handlePush, PUSH_PATH } from './push/http.ts';
+import { pushSender } from './push/push.ts';
+import type { PushTransport } from './push/transport.ts';
 import {
   handleLinkEmail,
   handleLinkEmailVerify,
@@ -79,6 +88,12 @@ export interface GameServerOptions {
   readonly shopEnabled?: boolean;
   /** #100: product events of consenting users (needs `db` and ANALYTICS_PID_KEY); null = events are dropped. */
   readonly analytics?: PgAnalytics | null;
+  /** #120: the VAPID public key; null = web push is off (its routes answer 404). */
+  readonly pushPublicKey?: string | null;
+  /** #120: sends pushes (VAPID); null = no pushes are sent. */
+  readonly pushTransport?: PushTransport | null;
+  /** #237: the web merchant of record (the fake one with BILLING_FAKE=1 until #129); null = web checkout answers 503. */
+  readonly webBilling?: WebBillingProvider | null;
 }
 
 export function createGameServer(options: GameServerOptions = {}): Server {
@@ -112,6 +127,10 @@ export function createGameServer(options: GameServerOptions = {}): Server {
             options.emailLogin ?? false,
             options.shopEnabled ?? false,
             options.analytics ?? null,
+            options.pushPublicKey ?? null,
+            options.pushTransport ?? null,
+            options.webBilling ?? null,
+            webOrigin ?? '',
           ),
         }),
   });
@@ -128,6 +147,10 @@ function mountAuth(
   emailLogin: boolean,
   shopEnabled: boolean,
   analytics: PgAnalytics | null,
+  pushPublicKey: string | null,
+  pushTransport: PushTransport | null,
+  webBilling: WebBillingProvider | null,
+  webOrigin: string,
 ) {
   const handler = toNodeHandler(auth);
   const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
@@ -144,6 +167,10 @@ function mountAuth(
     // #97: the bot level of the player's solo matches (Settings), same bearer session.
     app.all(new RegExp(`^${PROFILE_BOT_LEVEL_PATH}$`), (req, res) => {
       void handleBotLevel(auth, req, res);
+    });
+    // #121: the 13–17 policy flags (D191) for the client; no age or date.
+    app.all(new RegExp(`^${ME_PATH}$`), (req, res) => {
+      void handleMe(auth, req, res);
     });
     // #94: onboarding nick and moving a session out of an in-app browser.
     app.all(new RegExp(`^${PROFILE_NICK_PATH}$`), (req, res) => {
@@ -173,6 +200,8 @@ function mountAuth(
     });
     // #110: friends, blocks, reports, «show online»; they need the database.
     if (db !== null) {
+      // #120: a push goes in the background; the policy may drop it, a failure is only logged.
+      const push = pushTransport === null ? undefined : pushSender(db, pushTransport);
       const friends = (req: IncomingMessage, res: ServerResponse): void => {
         void handleFriends(
           {
@@ -180,13 +209,16 @@ function mountAuth(
             db,
             limits,
             connected: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)),
+            rooms: { byId: (id) => [...MatchRoom.live].find((r) => r.roomId === id) ?? null },
             ...(analytics === null ? {} : { analytics }),
+            ...(push === undefined ? {} : { push }),
           },
           req,
           res,
         );
       };
       app.all(FRIENDS_PATH, friends);
+      app.all(INBOX_PATH, friends);
       app.all(new RegExp(`^(?:${BLOCKS_PATH}|${REPORTS_PATH}|${SHOW_ONLINE_PATH})$`), friends);
       // #100: product events with consent, the consent itself and the anonymous counters.
       const events = (req: IncomingMessage, res: ServerResponse): void => {
@@ -205,6 +237,7 @@ function mountAuth(
             rooms: {
               byId: (id) => live().find((r) => r.roomId === id) ?? null,
               byCode: (code) => live().find((r) => r.waitingRoom?.code === code) ?? null,
+              rematchGuestRoom: (matchId, userId) => MatchRoom.rematchGuestRoom(matchId, userId),
             },
             ...(analytics === null ? {} : { analytics }),
           },
@@ -213,12 +246,26 @@ function mountAuth(
         );
       };
       app.all(INVITES_PATH, invites);
+      // #120: web push subscriptions and the switches of Settings → Сповіщення.
+      app.all(PUSH_PATH, (req, res) => {
+        void handlePush({ auth, db, limits, publicKey: pushPublicKey }, req, res);
+      });
       app.all(ROOM_PREVIEW_PATH, invites);
     }
-    // #119: config flag, entitlements, «Хочу цей скін», skin trials, showcase offer, purchases (no provider yet).
+    // #119: config flag, entitlements, «Хочу цей скін», skin trials, showcase offer, purchases. #237: web checkout,
+    // prices, the provider's webhook and the fake provider's page.
     const shop = (req: IncomingMessage, res: ServerResponse): void => {
       void handleShop(
-        { auth, db, catalogue: SHOP_CATALOGUE, shopEnabled, providers: [] },
+        {
+          auth,
+          db,
+          catalogue: SHOP_CATALOGUE,
+          shopEnabled,
+          providers: [],
+          web: webBilling,
+          webOrigin,
+          ...(analytics === null ? {} : { analytics }),
+        },
         req,
         res,
       );
@@ -230,6 +277,10 @@ function mountAuth(
       shop,
     );
     app.all(ITEMS_PATH, shop);
+    app.all(PURCHASE_PATH, shop);
+    app.all(new RegExp(`^${PRICES_PATH}$`), shop);
+    app.all(WEBHOOK_PATH, shop);
+    app.all(FAKE_CHECKOUT_PATH, shop);
     // #109 part 2: link an email address to the guest (or find that it has an account: the merge path).
     app.all(new RegExp(`^${LINK_EMAIL_PATH}$`), (req, res) => {
       void handleLinkEmail(auth, limits, emailLogin, req, res);

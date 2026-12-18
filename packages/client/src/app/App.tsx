@@ -31,12 +31,18 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
 import { installAudio } from '../audio/engine.ts';
 import { ENDPOINT, TOKENS } from './endpoint.ts';
-import { createInviteLink, inviteFromUrl } from '../net/invite.ts';
+import { callFromUrl, createInviteLink, inviteFromUrl, openInvite } from '../net/invite.ts';
 import { FIRST_GAME_LIMIT_MIN, FIRST_GAME_SEATS } from '../onboarding/Fork.tsx';
 import { followMatchBuild, onBuildCopy } from '../net/bundle.ts';
+import { RematchWait } from '../screens/RematchWait.tsx';
+import { FriendsApi } from '../net/friends.ts';
+import { OnlineSay } from '../plan/OnlineSay.tsx';
+import type { MessageKey } from '../i18n/i18n.ts';
 
 type View =
   | { readonly kind: 'home'; readonly notice: RoomEnd | null; readonly busy: boolean }
+  /** «Реванш разом» (D19): the friend's link is accepted; waiting for that match to end. */
+  | { readonly kind: 'rematchWait'; readonly invite: string }
   | {
       readonly kind: 'room';
       readonly session: RoomSession;
@@ -57,10 +63,14 @@ const MatchScreen = lazy(async () => ({
 const CANNOT_JOIN_MS = 4000;
 
 function clearInviteFromUrl(): void {
-  if (inviteFromUrl(location.pathname, location.search) !== null) {
+  if (callFromUrl(location.pathname) !== null) history.replaceState(null, '', '/');
+  else if (inviteFromUrl(location.pathname, location.search) !== null) {
     history.replaceState(null, '', location.pathname.startsWith('/r/') ? '/' : location.pathname);
   }
 }
+
+/** The `/c/` link no longer leads to a seat (used, expired, round 3 over): «Запрошення вже недійсне». */
+const INVITE_GONE = { code: 403, message: 'invite unavailable' };
 
 export function App() {
   // #89: CSS reads the mode from <html data-motion> (reduced / none: opacity only).
@@ -183,6 +193,11 @@ export function App() {
     } catch (e) {
       // A failed solo start must not start the next room the player creates (PR 242 review).
       pendingSolo.current = null;
+      const wait = (e as { rematchWait?: unknown } | null)?.rematchWait;
+      if (typeof wait === 'string') {
+        setView({ kind: 'rematchWait', invite: wait });
+        return;
+      }
       setView({ kind: 'home', notice: joinFailure(e), busy: false });
     }
   }, []);
@@ -193,6 +208,7 @@ export function App() {
     started.current = true;
     const seat = loadSeat(sessionStorage);
     const code = inviteFromUrl(location.pathname, location.search)?.code ?? null;
+    const call = callFromUrl(location.pathname);
     clearInviteFromUrl();
     if (seat !== null) {
       void enter(async () => {
@@ -217,6 +233,31 @@ export function App() {
           throw e;
         }
       });
+    } else if (call !== null) {
+      // issue 99 «Покликати друга» and «Реванш разом»: the link names the match only through the session (no crawler
+      // learns it). A rematch link waits for that match to end; a call link joins the bot's seat now.
+      void enter(() =>
+        withGuest(ENDPOINT, TOKENS, async (token) => {
+          const lead = await openInvite(ENDPOINT, token, call);
+          if (lead === null) throw INVITE_GONE;
+          if (lead.kind === 'rematch') throw { rematchWait: call };
+          try {
+            return await RoomConnection.joinCalled(
+              ENDPOINT,
+              lead.matchId,
+              call,
+              sessionStorage,
+              stable,
+              token,
+            );
+          } catch (e) {
+            const why = joinFailure(e);
+            throw why === 'network' || why === 'rateLimited' || why === 'versionMismatch'
+              ? e
+              : INVITE_GONE;
+          }
+        }),
+      );
     } else if (code !== null) {
       void enter(() =>
         withGuest(ENDPOINT, TOKENS, (token) =>
@@ -303,6 +344,38 @@ export function App() {
     return () => window.clearTimeout(id);
   }, [notice]);
 
+  // Issue 110 decision 7: «Запросити» from a friend row opens a waiting room, then invites the friend to it.
+  const pendingFriend = useRef<string | null>(null);
+  const [inviteLine, setInviteLine] = useState<MessageKey | null>(null);
+  useEffect(() => {
+    const friend = pendingFriend.current;
+    if (friend === null || lobbyCode === null || roomId === null) return;
+    pendingFriend.current = null;
+    void TOKENS.get().then(async (token) => {
+      if (token === null) return;
+      const r = await new FriendsApi(ENDPOINT, token).inviteToRoom(friend, roomId);
+      setInviteLine(
+        'ok' in r
+          ? 'ui.friends.invited'
+          : r.refused === 'inMatch'
+            ? 'ui.friends.err.inMatch'
+            : r.refused === 'notFriends'
+              ? 'ui.friends.err.notFriends'
+              : 'ui.hub.noConnection',
+      );
+    });
+  }, [lobbyCode, roomId]);
+  // A room that never opened (refused, offline) must not invite the friend into the next one.
+  const idleHome = view.kind === 'home' && !view.busy;
+  useEffect(() => {
+    if (idleHome) pendingFriend.current = null;
+  }, [idleHome]);
+  useEffect(() => {
+    if (inviteLine === null) return;
+    const id = window.setTimeout(() => setInviteLine(null), CANNOT_JOIN_MS);
+    return () => window.clearTimeout(id);
+  }, [inviteLine]);
+
   /** A solo match of the first game's shape without the preset (4 seats, 20 min, no timers). */
   const firstGameShape = (token: string | null): Promise<RoomConnection> => {
     pendingSolo.current = { noTimers: true, calmPace: false };
@@ -315,6 +388,22 @@ export function App() {
       token,
     );
   };
+  if (view.kind === 'rematchWait') {
+    return (
+      <RematchWait
+        invite={view.invite}
+        onReady={(roomId) =>
+          void enter(() =>
+            withGuest(ENDPOINT, TOKENS, (token) =>
+              RoomConnection.joinRematch(ENDPOINT, roomId, sessionStorage, stable, token),
+            ),
+          )
+        }
+        onGone={() => setView({ kind: 'home', notice: 'inviteGone', busy: false })}
+        onHub={() => setView({ kind: 'home', notice: null, busy: false })}
+      />
+    );
+  }
   if (view.kind === 'home') {
     return (
       <Home
@@ -357,6 +446,16 @@ export function App() {
             }),
           );
         }}
+        onInviteFriend={(userId) => {
+          // No waiting room yet: one with the host defaults (4 seats, the default limit), as «Створити кімнату».
+          pendingSolo.current = null;
+          pendingFriend.current = userId;
+          void enter(() =>
+            withGuest(ENDPOINT, TOKENS, (token) =>
+              RoomConnection.create(ENDPOINT, 4, null, sessionStorage, stable, token),
+            ),
+          );
+        }}
         onJoin={(code) => {
           pendingSolo.current = null;
           void enter(() =>
@@ -386,6 +485,7 @@ export function App() {
   };
   return (
     <>
+      <OnlineSay dropped={dropped} />
       {dropped && (
         <p role="status" className="banner">
           {t('ui.banner.reconnecting')}
@@ -414,7 +514,7 @@ export function App() {
       )}
       {phase === 'lobby' && (
         <p className="toast" role="status" data-testid="cannot-join">
-          {cannotJoin ? t('ui.room.cannotJoin') : ''}
+          {cannotJoin ? t('ui.room.cannotJoin') : inviteLine !== null ? t(inviteLine) : ''}
         </p>
       )}
       {phase === 'lobby' && session.lobby !== null && (
@@ -428,6 +528,7 @@ export function App() {
           onStart={() => conn.current?.sendHost({ type: 'start' })}
           onKick={(slot) => conn.current?.sendHost({ type: 'kick', slot })}
           onSettings={(settings) => conn.current?.sendHost({ type: 'settings', settings })}
+          paying={session.paying}
           onLeave={leaveRoom}
         />
       )}

@@ -707,6 +707,16 @@ dialog::backdrop {
   flex-direction: column;
   align-items: flex-start;
 }
+/* issue 120: «Сповіщення» is a fieldset so its switches are announced under the group name. */
+.settings fieldset.settings-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.settings fieldset.settings-group > legend {
+  font-weight: 600;
+  padding: 0;
+}
 .settings .settings-group > label,
 .settings .settings-group > .volume {
   min-height: 56px;
@@ -1070,4 +1080,108 @@ html[data-motion='none'] .reaction-bubble {
 }
 .ach-list [data-open='false'] strong {
   color: var(--ink-muted);
+}
+
+/* issue 110 «Друзі» from the hub, bottom-left near the thumb (UX v2 §4.0). */
+.hub-foot {
+  display: flex;
+  justify-content: flex-start;
+}
+.friend-row .grow {
+  display: flex;
+  flex-direction: column;
+}
+.friends-add .code-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* issue 99 «Твоя ситуація» for a friend who took a bot's seat: above the action bar like the hint card (Z1 inset). */
+.situation-card {
+  position: sticky;
+  bottom: var(--space-2);
+  z-index: 1;
+}
+.situation-card h2,
+.situation-card p {
+  margin: 0;
+}
+
+/* issue 115 «Ліга»: place, nick, points; the own row stands out by weight, not only colour. */
+.league-row .place {
+  min-width: 2ch;
+}
+.league-row.me {
+  font-weight: 700;
+  background: var(--surface-2);
+}
+.person-menu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  flex-basis: 100%;
+}
+.friend-row {
+  flex-wrap: wrap;
+}
+
+/* Issue 110 decision 9: the person part of a player card (avatar menu, results list). */
+.person-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.results-people {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-3) 0 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.person-note {
+  font: var(--text-caption);
+}
+
+/* Issue 106: the «План» layer stays in the accessibility tree but out of sight until a control inside takes focus;
+   then it shows as a panel over the board for sighted keyboard players. */
+.plan {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.plan:focus-within {
+  position: fixed;
+  inset: auto var(--space-3) var(--space-3) var(--space-3);
+  width: auto;
+  height: auto;
+  max-height: 50vh;
+  overflow: auto;
+  clip-path: none;
+  white-space: normal;
+  z-index: 30;
+  padding: var(--space-3);
+  background: var(--surface-1);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+.plan [role='group'] {
+  display: grid;
+  gap: var(--space-1);
+}
+.plan [role='group'] button {
+  text-align: left;
+  min-height: 44px;
+}
+
+/* issue 120: the 2 install steps for iPhone on the push card. */
+.push-steps {
+  margin: 0;
+  padding-left: var(--space-4);
 }

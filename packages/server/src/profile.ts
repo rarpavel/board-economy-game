@@ -6,6 +6,7 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isDeleting } from './accounts/deleting.ts';
+import { minorPolicy } from './accounts/minor.ts';
 import { BOT_LEVELS, effectiveBotLevel, type BotLevel } from '@rollisle/bots';
 import { z } from 'zod';
 import type { GameAuth } from './auth/auth.ts';
@@ -40,10 +41,19 @@ export function send(res: ServerResponse, status: number, body?: unknown): void 
   res.end(JSON.stringify(body));
 }
 
-export function readBody(
+export async function readBody(
   req: IncomingMessage,
   maxBytes: number = MAX_BODY_BYTES,
 ): Promise<string | null> {
+  const raw = await readRawBody(req, maxBytes);
+  return raw === null ? null : raw.toString('utf8');
+}
+
+/** The body's exact bytes (a webhook signature covers them, #237); null when above `maxBytes`. */
+export function readRawBody(
+  req: IncomingMessage,
+  maxBytes: number = MAX_BODY_BYTES,
+): Promise<Buffer | null> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
@@ -53,7 +63,7 @@ export function readBody(
       if (size <= maxBytes) chunks.push(c);
       else if (size > 64 * maxBytes) req.destroy();
     });
-    req.on('end', () => resolve(size > maxBytes ? null : Buffer.concat(chunks).toString('utf8')));
+    req.on('end', () => resolve(size > maxBytes ? null : Buffer.concat(chunks)));
     req.on('error', reject);
     // A cut flood ends with 'close' only.
     req.on('close', () => resolve(null));
@@ -92,6 +102,30 @@ export async function handleBotLevel(
     return send(res, 200, botLevelView(user));
   } catch (e) {
     console.error('profile request failed', (e as Error).message);
+    if (!res.headersSent) send(res, 500);
+    else res.end();
+  }
+}
+
+/** Spec 121 decision 1: the player's policy flags; never an age or a date. */
+export const ME_PATH = '/api/me';
+
+/** Handles `GET /api/me` → `{ policy }` (MinorPolicy). Never throws. */
+export async function handleMe(
+  auth: GameAuth,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  try {
+    if (req.method !== 'GET') return send(res, 405);
+    const headers = new Headers();
+    const authorization = req.headers.authorization;
+    if (authorization !== undefined) headers.set('authorization', authorization);
+    const session = await auth.api.getSession({ headers });
+    if (session === null) return send(res, 401);
+    return send(res, 200, { policy: minorPolicy(session.user, new Date()) });
+  } catch (e) {
+    console.error('me request failed', (e as Error).message);
     if (!res.headersSent) send(res, 500);
     else res.end();
   }
