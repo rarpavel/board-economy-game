@@ -840,6 +840,92 @@ export const uk = {
   'role.logist.name': 'Логіст',
   'role.financier.name': 'Фінансист',
   'role.traveler.name': 'Мандрівник',
+
+  // texts-v1 §4.67 Меню партії ☰
+  'ui.menu.open': 'Меню',
+  'ui.menu.close': 'Закрити меню',
+  'ui.common.close': 'Закрити',
+  'ui.settings.section.game': 'Гра',
+  'ui.settings.section.a11y': 'Доступність',
+  // texts-v1 §4.68 HUD і капсули гравців
+  'ui.hud.you': 'Ти',
+  'ui.hud.round': 'Раунд {round}',
+  'ui.hud.place':
+    '{place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце · −{amount}',
+  'ui.hud.first': '1-ше місце',
+  'ui.hud.placeA11y': 'Місце {place} з {players}, до лідера {amount}',
+  'ui.hud.yourTurn': 'Твій хід',
+  'ui.hud.thinking': 'думає…',
+  'ui.hud.offline': "без зв'язку",
+  'ui.hud.chipA11y': '{nick}: {role.name}, готівка {amount}',
+  'ui.hud.chipYouA11y': 'Ти: {role.name}, готівка {amount}',
+  // texts-v1 §4.69 Док і слот картки
+  'ui.dock.label': 'Дії ходу',
+  'ui.dock.property': 'Майно',
+  'ui.dock.log': 'Журнал',
+  'ui.dock.badgeA11y':
+    '{label}: {n, plural, one {# нове} few {# нові} many {# нових} other {# нового}}',
+  'ui.dock.keyHint': 'Клавіша {key}',
+  'ui.key.space': 'Пробіл',
+  'ui.cardQueue.pos': '{n} з {total}',
+  'ui.cardQueue.a11y': 'Картка {n} з {total}',
+  'ui.cardQueue.next': 'Далі в черзі',
+  // texts-v1 §4.70 Картки рішень v2: купівля, аукціон, обмін
+  'ui.buy.after': 'Лишиться {amount}',
+  'ui.buy.groupAfter': '{group.name}: після купівлі {n} з {total}',
+  'ui.auction.bidBy': 'Ставка · {nick}',
+  'ui.auction.state.in': 'у грі',
+  'ui.auction.state.leader': 'лідер',
+  'ui.auction.state.passed': 'пас',
+  'ui.auction.stepTotal': '= {amount}',
+  'ui.auction.stepA11y': 'Підняти ставку до {amount}',
+  'ui.trade.title': 'Обмін · {nick}',
+  'ui.trade.with': 'З ким',
+  'ui.trade.fair': 'Чесно',
+  'ui.build.needGroup': 'Збери повну групу, щоб будувати',
+  // texts-v1 §4.71 Шторка «Моє майно»
+  'ui.sheet.summary':
+    "{n, plural, one {# об'єкт} few {# об'єкти} many {# об'єктів} other {# об'єкта}} · {amount}",
+  'ui.sheet.groupLine': '{group.name}: {n} з {total} · рента {amount}',
+  'ui.sheet.mine': 'Моє',
+  // texts-v1 §4.72 Підсумки з переможцем
+  'ui.results.title': 'Підсумки',
+  'ui.results.finished': 'Партію завершено · {clock}',
+  'ui.results.placeTitle':
+    '{place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце',
+  'ui.results.won': 'Перемога',
+  'ui.results.gap': 'До лідера бракувало {amount}',
+  'ui.results.yourCapital': 'Твій капітал',
+  'ui.results.other':
+    '{place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце: {nick} · {amount}',
+  'ui.results.xp': '+{n} XP',
+  'ui.results.goal': 'Ціль тижня: {goal}',
+  // texts-v1 §4.73 Хаб, панель вкладок і профіль
+  'ui.nav.label': 'Розділи',
+  'ui.nav.play': 'Грати',
+  'ui.nav.friends': 'Друзі',
+  'ui.nav.league': 'Ліга',
+  'ui.nav.skins': 'Скіни',
+  'ui.nav.profile': 'Профіль',
+  'ui.nav.settings': 'Налаштування',
+  'ui.hub.play': 'Грати',
+  'ui.hub.lastSummary':
+    '{bots, plural, one {# бот} few {# боти} many {# ботів} other {# бота}} · {limit} хв',
+  'ui.hub.enterCodeDesc': 'Кімната друга',
+  'ui.hub.friendsOnline': 'Друзі в мережі',
+  'ui.hub.all': 'Усі',
+  'ui.hub.clock': 'Годинник партії',
+  'ui.hub.notimersDesc': 'Твої рішення без відліку',
+  'ui.hub.league':
+    'Ліга друзів: {place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце',
+  'ui.hub.leagueGap':
+    'До {place}-го місця: {n, plural, one {# очко} few {# очки} many {# очок} other {# очка}}',
+  'ui.goals.left': 'ще {d} д {h} год',
+  'ui.profile.level': 'Рів. {n}',
+  'ui.profile.xp': '{xp} / {next} XP до рівня {level}',
+  'ui.profile.titleLine': 'Титул: {title}',
+  'ui.ach.all': 'Усі',
+  'ui.skins.new': 'Нове',
 } as const;
 
 export type MessageKey = keyof typeof uk;

@@ -1364,6 +1364,125 @@ Spec 100 рішення 4–5 (D244, розділ 10): після онборди
 | --- | --- | --- |
 | `ui.settings.textScale` | Розмір тексту | Text size |
 
+### 4.67 Меню партії ☰ ✎ v1.6
+
+Кнопка ☰ у HUD партії відкриває меню з налаштуваннями, правилами, «Здатися» і «Вийти» (план редизайну, рішення 6). Пункти меню беруть наявні ключі `ui.settings.*`, `ui.settings.howToPlay`, `ui.match.surrender`, `ui.match.leave`; тут лише назва, закриття і заголовки груп, спільні з екраном Налаштувань. Чернетка, прийнято за дорученням Pasha (20.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.menu.open` | Меню | Menu |
+| `ui.menu.close` | Закрити меню | Close menu |
+| `ui.common.close` | Закрити | Close |
+| `ui.settings.section.game` | Гра | Game |
+| `ui.settings.section.a11y` | Доступність | Accessibility |
+
+### 4.68 HUD і капсули гравців ✎ v1.6
+
+HUD зверху (рішення 4–5): місце в заліку, раунд, годинник (`ui.match.clock`), мітка «Ти», стани гравця. Місце пишемо порядковим числівником середнього роду («2-ге місце»), щоб не було роду гравця і щоб «−180» читалося як відставання від лідера; лідер бачить «1-ше місце» без суми. Нік і `{role.name}` у називному. Чернетка, прийнято за дорученням Pasha (20.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.hud.you` | Ти | You |
+| `ui.hud.round` | Раунд {round} | Round {round} |
+| `ui.hud.place` | {place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце · −{amount} | {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place · −{amount} |
+| `ui.hud.first` | 1-ше місце | 1st place |
+| `ui.hud.placeA11y` | Місце {place} з {players}, до лідера {amount} | Place {place} of {players}, {amount} behind the leader |
+| `ui.hud.yourTurn` | Твій хід | Your turn |
+| `ui.hud.thinking` | думає… | thinking… |
+| `ui.hud.offline` | без зв'язку | offline |
+| `ui.hud.chipA11y` | {nick}: {role.name}, готівка {amount} | {nick}: {role.name}, cash {amount} |
+| `ui.hud.chipYouA11y` | Ти: {role.name}, готівка {amount} | You: {role.name}, cash {amount} |
+
+### 4.69 Док і слот картки ✎ v1.6
+
+Док унизу (рішення 2–3): головна кнопка бере наявні `ui.turn.*`, слоти — `ui.build.open`, `ui.trade.open`, `ui.react.open` і нові «Майно» та «Журнал» (коротші за «Моє майно», підпис під іконкою ≤ 11 символів). Слот картки показує чергу «1 з 3». На desktop біля дій видно клавішу. Чернетка, прийнято за дорученням Pasha (20.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.dock.label` | Дії ходу | Turn actions |
+| `ui.dock.property` | Майно | Properties |
+| `ui.dock.log` | Журнал | Log |
+| `ui.dock.badgeA11y` | {label}: {n, plural, one {# нове} few {# нові} many {# нових} other {# нового}} | {label}: {n} new |
+| `ui.dock.keyHint` | Клавіша {key} | Key {key} |
+| `ui.key.space` | Пробіл | Space |
+| `ui.cardQueue.pos` | {n} з {total} | {n} of {total} |
+| `ui.cardQueue.a11y` | Картка {n} з {total} | Card {n} of {total} |
+| `ui.cardQueue.next` | Далі в черзі | Next in queue |
+
+### 4.70 Картки рішень v2: купівля, аукціон, обмін ✎ v1.6
+
+Нові рядки карток (план, екрани «Купівля», «Аукціон», «Обмін»): залишок після купівлі, прогрес групи, стани учасників аукціону, швидкі кроки ставки, заголовок обміну з ніком без відмінювання. Чернетка, прийнято за дорученням Pasha (20.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.buy.after` | Лишиться {amount} | Left after: {amount} |
+| `ui.buy.groupAfter` | {group.name}: після купівлі {n} з {total} | {group.name}: {n} of {total} after buying |
+| `ui.auction.bidBy` | Ставка · {nick} | Bid · {nick} |
+| `ui.auction.state.in` | у грі | in |
+| `ui.auction.state.leader` | лідер | leading |
+| `ui.auction.state.passed` | пас | passed |
+| `ui.auction.stepTotal` | = {amount} | = {amount} |
+| `ui.auction.stepA11y` | Підняти ставку до {amount} | Raise the bid to {amount} |
+| `ui.trade.title` | Обмін · {nick} | Trade · {nick} |
+| `ui.trade.with` | З ким | With |
+| `ui.trade.fair` | Чесно | Fair |
+| `ui.build.needGroup` | Збери повну групу, щоб будувати | Complete a group to build |
+
+### 4.71 Шторка «Моє майно» ✎ v1.6
+
+Шторка поверх сцени з об'єктами групами (план, артборд «Шторка „Моє майно“»): підсумок у шапці, рядок об'єкта з групою і рентою. Чернетка, прийнято за дорученням Pasha (20.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.sheet.summary` | {n, plural, one {# об'єкт} few {# об'єкти} many {# об'єктів} other {# об'єкта}} · {amount} | {n, plural, one {# property} other {# properties}} · {amount} |
+| `ui.sheet.groupLine` | {group.name}: {n} з {total} · рента {amount} | {group.name}: {n} of {total} · rent {amount} |
+| `ui.sheet.mine` | Моє | Mine |
+
+### 4.72 Підсумки з переможцем ✎ v1.6
+
+Екран підсумків (C6, артборд «Підсумки»): п'єдестал, місце великим, відставання від лідера, розклад капіталу (`ui.results.cash`, `ui.results.holdings`, `ui.results.levels`), досвід і ціль тижня, «Реванш» (`ui.results.rematch`). Місце без роду гравця, як у HUD. Чернетка, прийнято за дорученням Pasha (20.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.results.title` | Підсумки | Results |
+| `ui.results.finished` | Партію завершено · {clock} | Match over · {clock} |
+| `ui.results.placeTitle` | {place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце | {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place |
+| `ui.results.won` | Перемога | Victory |
+| `ui.results.gap` | До лідера бракувало {amount} | {amount} short of the leader |
+| `ui.results.yourCapital` | Твій капітал | Your capital |
+| `ui.results.other` | {place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце: {nick} · {amount} | {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place: {nick} · {amount} |
+| `ui.results.xp` | +{n} XP | +{n} XP |
+| `ui.results.goal` | Ціль тижня: {goal} | Weekly goal: {goal} |
+
+### 4.73 Хаб, панель вкладок і профіль ✎ v1.6
+
+Хаб-сцена з «Грати» і нижньою панеллю вкладок (рішення 7; на desktop ліва рейка, рішення 9). Відхилення від UX v2 §3 фіксує перший PR лінії S1. Статуси друзів беруть наявні `ui.friends.status.*`, рівень ботів `ui.settings.botLevel.*`, обіцянку тривалості `ui.tempo.*`. Чернетка, прийнято за дорученням Pasha (20.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.nav.label` | Розділи | Sections |
+| `ui.nav.play` | Грати | Play |
+| `ui.nav.friends` | Друзі | Friends |
+| `ui.nav.league` | Ліга | League |
+| `ui.nav.skins` | Скіни | Skins |
+| `ui.nav.profile` | Профіль | Profile |
+| `ui.nav.settings` | Налаштування | Settings |
+| `ui.hub.play` | Грати | Play |
+| `ui.hub.lastSummary` | {bots, plural, one {# бот} few {# боти} many {# ботів} other {# бота}} · {limit} хв | {bots, plural, one {# bot} other {# bots}} · {limit} min |
+| `ui.hub.enterCodeDesc` | Кімната друга | A friend's room |
+| `ui.hub.friendsOnline` | Друзі в мережі | Friends online |
+| `ui.hub.all` | Усі | All |
+| `ui.hub.clock` | Годинник партії | Match clock |
+| `ui.hub.notimersDesc` | Твої рішення без відліку | No countdown on your decisions |
+| `ui.hub.league` | Ліга друзів: {place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце | Friends' league: {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place |
+| `ui.hub.leagueGap` | До {place}-го місця: {n, plural, one {# очко} few {# очки} many {# очок} other {# очка}} | {n, plural, one {# point} other {# points}} to {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} |
+| `ui.goals.left` | ще {d} д {h} год | {d} d {h} h left |
+| `ui.profile.level` | Рів. {n} | Lv {n} |
+| `ui.profile.xp` | {xp} / {next} XP до рівня {level} | {xp} / {next} XP to level {level} |
+| `ui.profile.titleLine` | Титул: {title} | Title: {title} |
+| `ui.ach.all` | Усі | All |
+| `ui.skins.new` | Нове | New |
+
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 
 Чернетка 🔵 за дорученням Pasha (17.12): банер — #128 рішення 3; екран збою — #128 рішення 1 (рядок «Збої клієнта» рахує перехоплені збої, тож гравцеві потрібен вихід замість порожньої сторінки), тексти чекають підтвердження Pasha разом з іншими 🔵. Банер показується лише нижче мінімальної версії збірки (Chrome/Edge 111, Firefox 114, Safari і iOS 16.4, Samsung Internet 22, Android 10), закривається і ніколи не заважає грі. Екран збою з'являється, коли інтерфейс впав; партія живе на сервері, тож перезавантаження повертає в неї.
