@@ -128,45 +128,48 @@ export function Results({
   );
   return (
     <section className="results" data-testid="results" aria-labelledby="results-title">
-      <table>
-        <caption id="results-title">{t('ui.results.capital')}</caption>
-        <thead>
-          <tr>
-            <th scope="col" />
-            <th scope="col">{t('ui.results.capital')}</th>
-            <th scope="col">{t('ui.results.cash')}</th>
-            <th scope="col">{t('ui.results.holdings')}</th>
-            <th scope="col">{t('ui.results.levels')}</th>
-            <th scope="col">{t('term.pass')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => {
-            const [cash = 0, holdings = 0, levels = 0, pass = 0] = shown[i] ?? [];
-            return (
-              <tr
-                key={r.seat}
-                data-testid="result-row"
-                data-place={r.place}
-                aria-current={r.seat === you ? 'true' : undefined}
-              >
-                <th scope="row">
-                  {playerOfSeat(r.seat)} ·{' '}
-                  {r.gap === 0
-                    ? t('ui.results.leader', { place: String(r.place) })
-                    : t('ui.results.place', { place: String(r.place), amount: amount(r.gap) })}
-                  <WornTitle id={appearance?.get(r.seat)?.title} />
-                </th>
-                <td>{amount(cash + holdings + levels + pass)}</td>
-                <td>{amount(cash)}</td>
-                <td>{amount(holdings)}</td>
-                <td>{amount(levels)}</td>
-                <td>{amount(pass)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      {/* Issue 105: six columns are wider than a phone; the table scrolls in its own box, not the page (WCAG 1.4.10). */}
+      <div className="results-table" tabIndex={0} role="group" aria-labelledby="results-title">
+        <table>
+          <caption id="results-title">{t('ui.results.capital')}</caption>
+          <thead>
+            <tr>
+              <th scope="col" />
+              <th scope="col">{t('ui.results.capital')}</th>
+              <th scope="col">{t('ui.results.cash')}</th>
+              <th scope="col">{t('ui.results.holdings')}</th>
+              <th scope="col">{t('ui.results.levels')}</th>
+              <th scope="col">{t('term.pass')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => {
+              const [cash = 0, holdings = 0, levels = 0, pass = 0] = shown[i] ?? [];
+              return (
+                <tr
+                  key={r.seat}
+                  data-testid="result-row"
+                  data-place={r.place}
+                  aria-current={r.seat === you ? 'true' : undefined}
+                >
+                  <th scope="row">
+                    {playerOfSeat(r.seat)} ·{' '}
+                    {r.gap === 0
+                      ? t('ui.results.leader', { place: String(r.place) })
+                      : t('ui.results.place', { place: String(r.place), amount: amount(r.gap) })}
+                    <WornTitle id={appearance?.get(r.seat)?.title} />
+                  </th>
+                  <td>{amount(cash + holdings + levels + pass)}</td>
+                  <td>{amount(cash)}</td>
+                  <td>{amount(holdings)}</td>
+                  <td>{amount(levels)}</td>
+                  <td>{amount(pass)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
       {roleGain !== null && (
         <p role="status" className="results-league" data-testid="results-role">
           {t('ui.results.role', { amount: amount(roleGain) })}
