@@ -10,6 +10,7 @@ import { deviceStorage } from '../app/storage.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { bpPercent } from '../match/roleText.ts';
 import { Button, ContextButton } from '../ui/index.ts';
+import './onboarding.css';
 
 /** `{limit}` outside a match (texts-v1 §4) and the first game's limit (D133). */
 export const FIRST_GAME_LIMIT_MIN = 20;
@@ -25,6 +26,29 @@ export function markForkPending(storage: FlagStorage): void {
     if (storage.getItem(FIRST_OFFER_KEY) === null) storage.setItem(FORK_KEY, '1');
   } catch {
     // Private mode: no fork; the hub still offers «Проти ботів».
+  }
+}
+
+type ForkStep = 'fork' | 'first' | 'diff';
+
+/**
+ * The step the fork shows: an answer given before is kept, so leaving the hub for «Налаштування» or «Скіни» and coming
+ * back does not ask again (persona playtest H6).
+ */
+export function forkStep(storage: FlagStorage): ForkStep {
+  try {
+    const v = storage.getItem(FORK_KEY);
+    return v === 'first' || v === 'diff' ? v : 'fork';
+  } catch {
+    return 'fork';
+  }
+}
+
+function rememberAnswer(storage: FlagStorage, step: 'first' | 'diff'): void {
+  try {
+    storage.setItem(FORK_KEY, step);
+  } catch {
+    // Private mode: the question may come again with the page.
   }
 }
 
@@ -58,7 +82,7 @@ export function Fork({
   readonly track?: (e: EventProps<'onboarding_step'>) => void;
 }) {
   const { t, locale } = useI18n();
-  const [step, setStep] = useState<'fork' | 'first' | 'diff'>('fork');
+  const [step, setStep] = useState<ForkStep>(() => forkStep(deviceStorage()));
   const values = {
     limit: String(FIRST_GAME_LIMIT_MIN),
     'rules.tradeMinShare': bpPercent(
@@ -68,7 +92,7 @@ export function Fork({
   };
   const seen = (): void => forkSeen(deviceStorage());
   // issue 100: the fork is the last onboarding step of texts-v1 §10 (StrictMode runs the effect twice: counted once).
-  const shown = useRef(false);
+  const shown = useRef(step !== 'fork');
   useEffect(() => {
     if (shown.current) return;
     shown.current = true;
@@ -76,13 +100,15 @@ export function Fork({
   }, [track]);
   const answer = (a: 'yes' | 'no'): void => {
     track({ step: 'fork', action: 'done', fork_answer: a });
-    setStep(a === 'yes' ? 'diff' : 'first');
+    const next = a === 'yes' ? 'diff' : 'first';
+    rememberAnswer(deviceStorage(), next);
+    setStep(next);
   };
 
   if (step === 'fork') {
     return (
       <section
-        className="rl-card play-option fork-card"
+        className="rl-card play-option fork-card rl-fork"
         aria-labelledby="onb-fork"
         data-testid="onb-fork"
       >
@@ -95,7 +121,7 @@ export function Fork({
   if (step === 'first') {
     return (
       <section
-        className="rl-card play-option fork-card"
+        className="rl-card play-option fork-card rl-fork"
         aria-labelledby="onb-first"
         data-testid="onb-first"
       >
@@ -122,15 +148,16 @@ export function Fork({
   }
   return (
     <section
-      className="rl-card play-option fork-card"
+      className="rl-card play-option fork-card rl-fork"
       aria-labelledby="onb-diff"
       data-testid="onb-diff"
     >
       <h2 id="onb-diff">{t('onb.diff.title')}</h2>
-      <ol className="onb-diff">
+      <ol className="rl-fork-diffs">
         {DIFFS.map((n) => (
           <li key={n}>
-            <strong>{t(`onb.diff.${n}.title`)}.</strong> {t(`onb.diff.${n}.text`, values)}
+            <strong>{t(`onb.diff.${n}.title`)}.</strong>{' '}
+            <span>{t(`onb.diff.${n}.text`, values)}</span>
           </li>
         ))}
       </ol>
