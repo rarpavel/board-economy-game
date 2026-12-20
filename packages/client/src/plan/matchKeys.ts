@@ -2,7 +2,7 @@
  * Keyboard of the match screen (issue 106 decisions 3, 5; UX v2 §7.3):
  * - Enter on an enabled control is that control (native). Enter elsewhere, or on a disabled control, is the main
  *   action of the moment (F3); never while a modal card is open. Space is only ever the control under focus.
- * - KeyB «Будувати», KeyT «Обмін» by `code` (so «И» / «Е» on a Ukrainian layout too), unless switched off in
+ * - KeyB «Будувати», KeyT «Обмін», Equal/Minus zoom (issue 103) by `code` (so «И» / «Е» on a Ukrainian layout too), unless switched off in
  *   Settings, never inside an input and never with a modifier.
  * The buttons are found in the DOM by `data-key`, so the panels keep their own logic and guards.
  */
@@ -45,7 +45,12 @@ export function onMatchKey(e: KeyboardEvent, doc: Document, o: KeyOptions): bool
     if (control !== null && enabled(control)) return false;
     return act(mainAction(doc));
   }
-  if (!o.shortcuts || e.shiftKey) return false;
+  if (!o.shortcuts) return false;
+  // Issue 103 decision 4: «+» / «−» zoom the desktop board (the buttons exist only there); «+» is Shift+Equal on many
+  // layouts, so Shift is allowed for these two.
+  if (e.code === 'Equal' || e.code === 'NumpadAdd') return act(pick(doc, 'zoomIn'));
+  if (e.code === 'Minus' || e.code === 'NumpadSubtract') return act(pick(doc, 'zoomOut'));
+  if (e.shiftKey) return false;
   if (e.code === 'KeyB') return act(pick(doc, 'build'));
   if (e.code === 'KeyT') return act(pick(doc, 'trade'));
   return false;

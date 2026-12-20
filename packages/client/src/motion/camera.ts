@@ -147,6 +147,11 @@ export class Camera {
     );
   }
 
+  /** Where the camera is heading (the look it settles at). */
+  get aim(): Look {
+    return { ...this.target };
+  }
+
   get look(): Look {
     return { x: this.ax.value, y: this.ay.value, zoom: this.az.value };
   }
