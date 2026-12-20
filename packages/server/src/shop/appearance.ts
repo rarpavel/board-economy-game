@@ -2,6 +2,7 @@
  * #112 decision 4 (D182): «Профіль → Вигляд». A slot takes an owned item of its class (an entitlement, or a base
  * item everyone has) or null. Cosmetics are profile data and never reach the engine or the journal.
  */
+import type { EventProps } from '@rollisle/protocol';
 import { APPEARANCE_SLOTS, type AppearanceSlot } from '@rollisle/skins';
 import { eq } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
@@ -34,6 +35,29 @@ export async function appearanceOf(
     if (v !== null && (catalogue.get(v)?.free === true || owned.has(v))) out[slot] = v;
   }
   return out;
+}
+
+/** texts-v1 §10 `cosmetic_equip.slot`: the four tabs of «Профіль → Вигляд» (pawn sets are chosen in «Скіни»). */
+const EVENT_SLOT = {
+  frame: 'frame',
+  title: 'title',
+  pawnColor: 'color',
+  diceMaterial: 'dice',
+} as const satisfies Partial<Record<AppearanceSlot, EventProps<'cosmetic_equip'>['slot']>>;
+
+/**
+ * #112 decision 4: the `cosmetic_equip` event of an equip, or null where texts-v1 §10 has none (the standard look,
+ * a pawn set). `item_id` names the item by the event's slot (`color.mint`, `dice.oak`), since the analytics id
+ * pattern takes no capitals.
+ */
+export function equipEvent(
+  slot: AppearanceSlot,
+  itemId: string | null,
+): EventProps<'cosmetic_equip'> | null {
+  if (itemId === null || slot === 'pawnSet') return null;
+  const event = EVENT_SLOT[slot];
+  const slug = itemId.slice(itemId.indexOf('.') + 1);
+  return { slot: event, item_id: `${event}.${slug}` };
 }
 
 export type EquipResult = 'ok' | 'notOwned' | 'wrongSlot';
