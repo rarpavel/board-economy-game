@@ -12,6 +12,8 @@ import {
   Sprite,
   Text,
   type Application,
+  type ICanvas,
+  WebGLRenderer,
   type Texture,
 } from 'pixi.js';
 import type { SkinManifest } from '@rollisle/skins';
@@ -111,6 +113,8 @@ const PIPS: Readonly<Record<number, readonly number[]>> = {
 
 export class BoardView {
   private readonly app: Application;
+  /** Kept apart from the app: destroy() may run after the app is gone. */
+  private readonly canvas: ICanvas;
   private readonly config: Config;
   private readonly geo: IslandGeometry;
   private readonly marks = new Graphics();
@@ -219,12 +223,26 @@ export class BoardView {
       drop: DIE * 3,
     };
     clearDice(this.dice);
+    // Island audit H2: a restored context brings back empty render textures. Pixi's own listener, added in app.init(),
+    // has already recreated its GPU objects by the time this one runs.
+    this.canvas = app.canvas;
+    this.canvas.addEventListener?.('webglcontextrestored', this.onContextRestored);
     // The app does not auto-start its ticker (pixiApp.ts): draw now, then on change or while motion plays.
     app.render();
   }
 
+  /** Draws the cached island (and the magnifier, through redraw) again into the new context's textures. */
+  private readonly onContextRestored = (): void => {
+    // Pixi 8.23 keeps texture units 16 and up bound from the lost context, so whatever the batcher puts there draws
+    // black on GPUs with more than 16 units (PixiJS issue 12336). The workaround from that issue; harmless once fixed.
+    if (this.app.renderer instanceof WebGLRenderer) this.app.renderer.texture.resetState();
+    this.ground.updateCacheTexture();
+    this.redraw();
+  };
+
   /** Drops the tokens' and dice motion; safe after the app was destroyed. */
   destroy(): void {
+    this.canvas.removeEventListener?.('webglcontextrestored', this.onContextRestored);
     this.lensTexture.destroy(true);
     for (const g of this.tokens.values()) dropMotionOf(g);
     for (const s of [...this.dice.dice, this.dice.sum]) dropMotionOf(s);
