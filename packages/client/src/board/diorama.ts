@@ -241,6 +241,8 @@ interface Building {
 export class DioramaLayer {
   /** Buildings and their stars, Y-sorted (D4-M9). */
   readonly world = new Container({ sortableChildren: true });
+  /** Contact shadows of the plots (island plan I-V1), under every building: the owner adds it below `world`. */
+  readonly shadows = new Container();
   private readonly buildings = new Map<number, Building>();
   private readonly texture: (id: string) => Texture | undefined;
   /** Latest levels from the state; a finished animation lands on these. */
@@ -254,6 +256,7 @@ export class DioramaLayer {
   ) {
     this.texture = texture;
     this.world.label = 'diorama';
+    this.shadows.label = 'diorama-shadows';
     config.board.forEach((def, i) => {
       const skinCell = skin.cells[String(i)];
       if (buildingAsset(def.kind, skinCell, 0) === null) return;
@@ -271,6 +274,11 @@ export class DioramaLayer {
         plot.texture = tex;
         plot.scale.set(tex.width === 0 ? 1 : BUILDING_WIDTH / tex.width);
       }
+      // Island plan I-V1: a property's slab casts a soft shadow on its tile, away from the light (from the left).
+      // Infrastructure art has no slab of its own in every pack (the island's wind farm stands on bare ground).
+      const shadow = contactShadow();
+      shadow.position.set(p.x, p.y);
+      shadow.visible = plot.visible && def.kind === 'property';
       const sprite = new Sprite();
       sprite.anchor.set(0.5, ANCHOR_Y);
       sprite.position.set(p.x, p.y);
@@ -280,6 +288,7 @@ export class DioramaLayer {
       star.position.set(p.x, p.y);
       star.zIndex = p.y + 0.5;
       star.visible = false;
+      this.shadows.addChild(shadow);
       this.world.addChild(plot, sprite, star);
       const b: Building = {
         plot,
@@ -422,6 +431,23 @@ export class DioramaLayer {
       );
     }
   }
+}
+
+/**
+ * Contact shadow of a plot's slab, in board px around the cell centre: the slab's footprint (about 0.55 of the 72 px
+ * building width, a 2:1 iso diamond) shifted right and down, soft at its rim. Static, drawn once per building.
+ */
+export function contactShadow(): Graphics {
+  const g = new Graphics();
+  const ink = colorNumber('ink');
+  const rx = BUILDING_WIDTH * 0.27;
+  for (const [k, alpha] of [
+    [1.1, 0.12],
+    [0.92, 0.14],
+  ] as const) {
+    g.ellipse(4, 3, rx * k, rx * k * 0.5).fill({ color: ink, alpha });
+  }
+  return g;
 }
 
 /** Five-point star, drawn once per building (static, not per frame). */

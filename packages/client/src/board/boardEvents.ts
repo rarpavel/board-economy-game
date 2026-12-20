@@ -15,7 +15,11 @@ import { cameraCue } from '../motion/cues.ts';
 import { MotionQueue } from '../motion/queue.ts';
 import type { MotionSettings } from '../motion/settings.ts';
 import { OTHERS_FACTOR, TIMING } from '../motion/timing.ts';
+import { formatAmount } from '../i18n/i18n.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
 import { BoardView } from './boardView.ts';
+import { cellNumbers } from './chips.ts';
+import { labelMode, onLabelMode } from './labelMode.ts';
 import { BOARD_COVER_SELECTOR, coveredBottom } from './inset.ts';
 import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from './model.ts';
 import { ZOOM_STEP } from './ZoomControls.tsx';
@@ -77,6 +81,7 @@ export interface BoardEvents {
   /** For `BoardCanvas`. */
   readonly onReady: (app: Application) => void;
   readonly onScale: (cssPerCanvasPx: number) => void;
+  readonly onResize: (width: number, height: number, resolution: number) => void;
   readonly onBoardTap: (x: number, y: number) => void;
   readonly onBoardHover: (x: number, y: number, clientX: number, clientY: number) => void;
   /** The pointer left the board: the tip goes, and a dismissed one may come back. */
@@ -242,6 +247,16 @@ export function useBoardEvents({
     board.view.setInset(px);
     queue.current?.wake();
   }, [board]);
+  const onResize = useCallback(
+    (width: number, height: number, resolution: number): void => {
+      if (view === null) return;
+      view.resize(width, height, resolution);
+      // The card inset is in board px of the old height: measured again.
+      lastInset.current = -1;
+      measureInset();
+    },
+    [view, measureInset],
+  );
   // Cards come and go with the session, so every render measures again (a few rects, no state change).
   useLayoutEffect(measureInset);
   useEffect(() => {
@@ -514,15 +529,30 @@ export function useBoardEvents({
     }
   }, [welcome]);
 
+  // Plan I-L2: the labels' density follows the toggle next to the camera buttons.
   useEffect(() => {
-    if (view === null || state === null) return;
+    if (view === null) return;
+    view.setLabelMode(labelMode());
+    return onLabelMode((m) => view.setLabelMode(m));
+  }, [view]);
+
+  const { locale } = useI18n();
+  useEffect(() => {
+    if (board === null || state === null) return;
+    const view = board.view;
     view.render(state);
+    // Prices of free cells and rents of others' cells, in the viewer's number format (plan I-L2).
+    view.setChips(
+      cellNumbers(state, board.config, seatRef.current).map((n) =>
+        n === null ? null : { text: formatAmount(locale, n.amount), rent: n.rent },
+      ),
+    );
     // With nothing queued (join, rejoin, a state without events) tokens follow the state directly.
     if (queue.current === null || queue.current.isIdle) {
       positions.current = tokenPositions(state);
       view.placeTokens(positions.current);
     }
-  }, [view, state]);
+  }, [board, state, locale]);
 
   const wakeMotion = useCallback((): boolean => {
     queue.current?.wake();
@@ -600,6 +630,7 @@ export function useBoardEvents({
     view,
     onReady,
     onScale,
+    onResize,
     onBoardTap,
     onBoardHover,
     onBoardLeave,

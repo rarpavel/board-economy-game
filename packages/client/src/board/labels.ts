@@ -16,6 +16,13 @@ export const LABEL_CSS = 12;
 const PAD_X = 6;
 const PILL_H = Math.round(LABEL_CSS * 1.5);
 const DOT = 7;
+/** A number on its own (a phone's overview, «Ціни»): smaller type in a lower pill. */
+const CHIP_CSS = 11;
+const CHIP_H = 17;
+/** The number's badge inside a pill, in CSS px. */
+const BADGE_PAD = 4;
+const BADGE_INSET = 2;
+const BADGE_GAP = 5;
 const DOT_GAP = 4;
 /** Room between a tile's edge and its name, and between two names, in CSS px. */
 const EDGE_GAP = 3;
@@ -213,11 +220,25 @@ export function pillWidth(textW: number, dot: boolean): number {
   return Math.ceil(textW + 2 * PAD_X + (dot ? DOT + DOT_GAP : 0));
 }
 
-interface Item {
+/** A name or a chip, placed as one box. */
+interface Tag {
   readonly box: LabelBox;
   readonly node: Container;
+}
+
+interface Item {
+  /** The name (with its number in «Ціни»), shown while the cells are big enough to tell apart. */
+  readonly full: Tag;
+  /** «Ціни» on a small board (a phone's overview): the number alone. */
+  readonly chip: Tag | null;
   /** Order in the contest for space (`labelRank`). */
   readonly rank: number;
+}
+
+/** What a cell's number says: its price while it is free, its rent while it is someone else's (plan I-L2). */
+export interface LabelChip {
+  readonly text: string;
+  readonly rent: boolean;
 }
 
 export interface LabelCell {
@@ -226,7 +247,15 @@ export interface LabelCell {
   readonly kind: string;
   /** Colour of the cell's group or infrastructure; null for corners. */
   readonly color: number | null;
+  /** Its number, null where there is none (the viewer's own cell, a mortgage, a corner). */
+  readonly chip?: LabelChip | null;
 }
+
+/**
+ * Density of the island's labels (plan I-L2): numbers and names, names only, or nothing. With «Ціни» a board too
+ * small for names (a phone's overview) shows the numbers alone.
+ */
+export type LabelMode = 'prices' | 'names' | 'clean';
 
 /** Glyph pixels per CSS px a font is installed at, rounded up so a sharper screen takes a new font. */
 function fontName(pixelRatio: number): { name: string; resolution: number } {
@@ -262,6 +291,7 @@ export class LabelLayer {
   private readonly nodes = new Container();
   private items: Item[] = [];
   private cells: readonly LabelCell[] = [];
+  private mode: LabelMode = 'prices';
   private pixelRatio = 1;
   private geo: IslandGeometry;
 
@@ -300,6 +330,13 @@ export class LabelLayer {
     }
   }
 
+  /** The density the player picked: names and numbers are built again for it. */
+  setMode(mode: LabelMode): void {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    this.build();
+  }
+
   /** A sharper or blurrier screen (the canvas was scaled): names are drawn again only when their font changes. */
   setPixelRatio(pixelRatio: number): void {
     if (fontName(pixelRatio).name === fontName(this.pixelRatio).name) return;
@@ -307,13 +344,23 @@ export class LabelLayer {
     this.build();
   }
 
-  /** Puts the names for a camera `t` on a `view` in canvas px; `shown` false hides them all. */
-  layout(t: Transform, view: Size, display: number, shown: boolean): void {
+  /**
+   * Puts the labels for a camera `t` on a `view` in canvas px. `big` says the cells are big enough to tell apart on
+   * screen: names then, else (a phone's overview) the numbers alone in «Ціни» and nothing in «Назви».
+   */
+  layout(t: Transform, view: Size, display: number, big: boolean): void {
     if (this.container.destroyed) return;
+    const tags = this.items.map((i) => (big ? i.full : i.chip));
+    const shown = this.mode !== 'clean' && (big || this.mode === 'prices');
     this.container.visible = shown;
+    for (const i of this.items) {
+      i.full.node.visible = false;
+      if (i.chip !== null) i.chip.node.visible = false;
+    }
     if (!shown) return;
+    const live = tags.filter((g): g is Tag => g !== null);
     const spots = placeLabels(
-      this.items.map((i) => i.box),
+      live.map((g) => g.box),
       t,
       view,
       display,
@@ -326,7 +373,7 @@ export class LabelLayer {
       x: (x - t.x) / t.scale,
       y: (y - t.y) / t.scale,
     });
-    for (const { box, node } of this.items) {
+    for (const { box, node } of live) {
       const p = spots.get(box.cell);
       node.visible = p != null;
       if (p == null) continue;
@@ -354,40 +401,88 @@ export class LabelLayer {
 
   private build(): void {
     for (const c of this.nodes.removeChildren()) c.destroy({ children: true });
+    if (this.mode === 'clean') {
+      this.items = [];
+      return;
+    }
     const font = ensureFont(this.pixelRatio);
     const items: Item[] = [];
     this.cells.forEach((cell, i) => {
       if (cell.name === '' || cell.kind === 'event' || cell.kind === 'tax') return;
       const anchor = labelAnchor(this.geo, i);
       if (anchor === null) return;
-      const text = new BitmapText({
-        text: cell.name,
-        style: { fontFamily: font, fontSize: LABEL_CSS, fill: colorNumber('ink') },
-      });
-      const dot = cell.color !== null;
-      const w = pillWidth(text.width, dot);
-      const h = PILL_H;
-      const pill = new Graphics()
-        .roundRect(0, 0, w, h, h / 2)
-        .fill({ color: colorNumber('card'), alpha: 0.92 });
-      if (cell.color !== null) {
-        pill
-          .circle(PAD_X + DOT / 2, h / 2, DOT / 2)
-          .fill({ color: cell.color })
-          .stroke({ width: 1, color: colorNumber('ink'), alpha: 0.35 });
-      }
-      text.position.set(PAD_X + (dot ? DOT + DOT_GAP : 0), (h - text.height) / 2);
-      const node = new Container();
-      node.label = `name-${i}`;
-      node.addChild(pill, text);
-      node.visible = false;
-      this.nodes.addChild(node);
+      const chip = this.mode === 'prices' ? (cell.chip ?? null) : null;
+      const full = this.tag(`name-${i}`, font, cell.name, cell.color, chip, PILL_H);
+      const short =
+        chip === null ? null : this.tag(`chip-${i}`, font, '', cell.color, chip, CHIP_H);
       items.push({
-        box: { cell: i, anchor, w, h },
-        node,
+        full: { box: { cell: i, anchor, w: full.w, h: PILL_H }, node: full.node },
+        chip:
+          short === null
+            ? null
+            : { box: { cell: i, anchor, w: short.w, h: CHIP_H }, node: short.node },
         rank: labelRank(cell.color !== null, anchor),
       });
     });
-    this.items = items.sort((a, b) => a.rank - b.rank || a.box.cell - b.box.cell);
+    this.items = items.sort((a, b) => a.rank - b.rank || a.full.box.cell - b.full.box.cell);
+  }
+
+  /**
+   * A pill `h` CSS px tall: the group dot, the `name` (none for a chip) and the number in a badge, a free cell's
+   * price on honey, a rent to pay on graphite.
+   */
+  private tag(
+    label: string,
+    font: string,
+    name: string,
+    color: number | null,
+    chip: LabelChip | null,
+    h: number,
+  ): { node: Container; w: number } {
+    const node = new Container();
+    node.label = label;
+    node.visible = false;
+    this.nodes.addChild(node);
+    const pill = new Graphics();
+    node.addChild(pill);
+    // The pill is drawn last, once its width is known; Graphics keeps the order of its shapes.
+    let x = PAD_X + (color === null ? 0 : DOT + DOT_GAP);
+    if (name !== '') {
+      const text = new BitmapText({
+        text: name,
+        style: { fontFamily: font, fontSize: LABEL_CSS, fill: colorNumber('ink') },
+      });
+      text.position.set(x, (h - text.height) / 2);
+      node.addChild(text);
+      x += text.width + (chip === null ? PAD_X : BADGE_GAP);
+    }
+    if (chip !== null) {
+      const size = name === '' ? CHIP_CSS : LABEL_CSS;
+      const num = new BitmapText({
+        text: chip.text,
+        style: {
+          fontFamily: font,
+          fontSize: size,
+          fill: colorNumber(chip.rent ? 'card' : 'ink'),
+        },
+      });
+      const bw = Math.ceil(num.width + 2 * BADGE_PAD);
+      const bh = h - 2 * BADGE_INSET;
+      const badge = new Graphics()
+        .roundRect(x, BADGE_INSET, bw, bh, bh / 2)
+        .fill({ color: colorNumber(chip.rent ? 'ink' : 'honey') });
+      num.position.set(x + BADGE_PAD, (h - num.height) / 2);
+      node.addChild(badge, num);
+      x += bw + BADGE_INSET;
+    }
+    const w = Math.ceil(x);
+    pill.roundRect(0, 0, w, h, h / 2).fill({ color: colorNumber('card'), alpha: 0.92 });
+    if (color !== null) {
+      pill
+        .circle(PAD_X + DOT / 2, h / 2, DOT / 2)
+        .fill({ color })
+        .stroke({ width: 1, color: colorNumber('ink'), alpha: 0.35 });
+    }
+    return { node, w };
   }
 }

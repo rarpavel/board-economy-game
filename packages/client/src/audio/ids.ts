@@ -24,6 +24,7 @@ export const SFX_IDS = [
   'sfx.win',
   'sfx.lose',
   'sfx.ui.tap',
+  'sfx.ui.confirm',
 ] as const;
 
 export type SfxId = (typeof SFX_IDS)[number];
