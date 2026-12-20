@@ -31,7 +31,7 @@ import { AuctionCard } from '../match/AuctionCard.tsx';
 import { ZoomControls, ZOOM_STEP } from '../board/ZoomControls.tsx';
 import { useLandscape, useLayoutClass } from '../layout/useLayoutClass.ts';
 import { SkinArtProvider, type SkinImageUrl } from '../skin/SkinArt.tsx';
-import { CardPanel, type DrawnCard } from '../match/CardPanel.tsx';
+import { CardPanel, withSpareDie, type DrawnCard } from '../match/CardPanel.tsx';
 import { ClockBar } from '../match/ClockBar.tsx';
 import { roleGain } from '../match/roleGain.ts';
 import { journalLine } from '../match/journal.ts';
@@ -468,7 +468,7 @@ export function MatchScreen({
       view.hideDice();
       view.snapCamera();
     };
-    const play = ({ event: e, durationMs }: PlayedEvent): void => {
+    const play = ({ seq, event: e, durationMs }: PlayedEvent): void => {
       const three = threeDoublesText(text.current.t, previous.current, e, seatRef.current);
       if (three !== null) showToast(three);
       // D9: a toast each time the viewer's own role earns it something.
@@ -541,6 +541,9 @@ export function MatchScreen({
           playerOfSeat(e.payload.seat),
         );
       } else if (e.type === 'MOVED') {
+        // #13 (D141): the move right after the card is its spare die; the card's line shows it.
+        const { seat: mover, steps } = e.payload;
+        setDrawn((d) => withSpareDie(d, seq, mover, steps, config));
         const player = playerOfSeat(e.payload.seat);
         positions.current.set(player, e.payload.to);
         view.hop(
@@ -561,6 +564,7 @@ export function MatchScreen({
         view.placeTokens(positions.current);
       } else if (e.type === 'CARD_DRAWN' || e.type === 'GLOBAL_DRAWN') {
         setDrawn({
+          seq,
           card: e.payload.card,
           seat: e.type === 'CARD_DRAWN' ? e.payload.seat : null,
           round: latest.current?.round ?? 1,

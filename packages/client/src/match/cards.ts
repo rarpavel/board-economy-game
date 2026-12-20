@@ -27,7 +27,7 @@ export function cardDef(config: Config, id: string): Config['deck'][number] | nu
 /** One line of effect text: a message key and its values (numbers already formatted by the caller). */
 export type EffectLine =
   | { readonly key: 'ui.card.gain' | 'ui.card.pay'; readonly amount: number }
-  | { readonly key: 'ui.card.shift'; readonly n: number }
+  | { readonly key: 'ui.card.shift' | 'ui.card.extraDie'; readonly n: number }
   | { readonly key: 'ui.card.moveTo'; readonly cell: number }
   | { readonly key: 'ui.card.skip' }
   | { readonly key: 'ui.card.discount'; readonly bp: number }
