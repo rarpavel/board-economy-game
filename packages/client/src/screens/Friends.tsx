@@ -28,6 +28,8 @@ export interface FriendsProps {
   readonly onInvite?: (userId: string) => void;
   /** The weekly push opens `/league` (issue 115): the screen starts on «Ліга». */
   readonly tab?: 'friends' | 'league';
+  /** The screen switched its own tab (the hub's bar marks «Друзі» or «Ліга» to match). */
+  readonly onTab?: (tab: 'friends' | 'league') => void;
   readonly fetchFn?: typeof fetch;
 }
 
@@ -50,6 +52,7 @@ export function Friends({
   code: linked = null,
   onInvite,
   tab: firstTab = 'friends',
+  onTab,
   fetchFn = fetch,
 }: FriendsProps) {
   const { t } = useI18n();
@@ -60,7 +63,11 @@ export function Friends({
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [tab, setTab] = useState<'friends' | 'league'>(firstTab);
+  const [tab, setOwnTab] = useState<'friends' | 'league'>(firstTab);
+  const setTab = (next: 'friends' | 'league'): void => {
+    setOwnTab(next);
+    onTab?.(next);
+  };
   const [recent, setRecent] = useState<readonly RecentPlayer[]>([]);
   /** Block asks first (decision 5): the person whose confirmation is open. */
   const [confirm, setConfirm] = useState<string | null>(null);

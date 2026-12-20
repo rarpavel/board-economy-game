@@ -36,6 +36,15 @@ test('a phone switches hub destinations in the bottom tab bar', async ({ browser
     await expect(page.getByTestId('tab-league')).toHaveAttribute('aria-selected', 'true');
     await page.getByTestId('open-friends').click();
     await expect(page.getByTestId('tab-friends')).toHaveAttribute('aria-selected', 'true');
+    // The screen's own tabs keep the bar in step, and the bar can go back to «Друзі».
+    await page.getByTestId('tab-league').click();
+    await expect(page.getByTestId('open-league')).toHaveAttribute('aria-current', 'page');
+    await page.getByTestId('open-friends').click();
+    await expect(page.getByTestId('tab-friends')).toHaveAttribute('aria-selected', 'true');
+    // The bar keeps focus when a destination opens (one shell for every state).
+    await page.getByTestId('open-skins').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('open-skins')).toBeFocused();
 
     await bar.getByRole('button', { name: 'Грати' }).click();
     await expect(page.getByRole('heading', { name: 'Як граємо?' })).toBeVisible();

@@ -128,6 +128,8 @@ export function Home({
     leagueFromUrl(location.pathname) ? 'league' : linked !== null ? 'friends' : 'play',
   );
   const toPlay = (): void => setTab('play');
+  /** Bumped when the bar opens «Друзі» or «Ліга», so the screen starts on that tab. */
+  const [friendsOpen, setFriendsOpen] = useState(0);
   useEffect(() => {
     if (friendFromUrl(location.pathname) !== null || leagueFromUrl(location.pathname))
       history.replaceState(null, '', '/');
@@ -173,6 +175,8 @@ export function Home({
   };
   const select = (next: HubTab): void => {
     if (next !== 'friends') setLinked(null);
+    // «Друзі» and «Ліга» are one screen with two tabs: a bar tap opens it again on that tab.
+    if (next !== tab && (next === 'friends' || next === 'league')) setFriendsOpen((n) => n + 1);
     setTab(next);
   };
   // S1 mount points: each destination other than «Грати» renders its screen with `onBack` back to «Грати».
@@ -187,14 +191,8 @@ export function Home({
           : null;
   /** A destination open as a panel (from 768 px) stays marked; «Налаштування» is not a destination. */
   const current: HubTab = sub === null || settings ? 'play' : tab;
-  // A phone shows a hub screen as the whole page; the bar stays under a destination, not under «Налаштування».
-  if (sub !== null && !wide)
-    return (
-      <div className="hub-shell">
-        {sub.el}
-        {!settings && <HubTabBar current={current} onSelect={select} />}
-      </div>
-    );
+  /** A phone shows a hub screen as the whole page; the bar stays under a destination, not under «Налаштування». */
+  const page = sub !== null && !wide;
 
   function skinsScreen(): ReactNode {
     return (
@@ -216,16 +214,18 @@ export function Home({
   function friendsScreen(): ReactNode {
     return (
       <Friends
-        // «Друзі» and «Ліга» are one screen with two tabs; switching destinations opens it again on the other tab.
-        key={tab}
+        key={friendsOpen}
         onBack={closeFriends}
         code={linked}
         tab={tab === 'league' ? 'league' : 'friends'}
+        // Its own tabs keep the bar's mark in step.
+        onTab={setTab}
         {...(onInviteFriend === undefined
           ? {}
           : {
               onInvite: (userId: string) => {
                 setTab('play');
+                setLinked(null);
                 choose('friends');
                 onInviteFriend(userId);
               },
@@ -234,205 +234,210 @@ export function Home({
     );
   }
 
-  const hidden = sub === null ? {} : { inert: true, 'aria-hidden': true };
+  // One shell for every state, so the bar keeps its focus and the hub its scroll when a destination opens.
+  const hidden = sub !== null && wide ? { inert: true, 'aria-hidden': true } : {};
   return (
     <>
-      {sub !== null && <HubPanel label={sub.label}>{sub.el}</HubPanel>}
+      {sub !== null && wide && <HubPanel label={sub.label}>{sub.el}</HubPanel>}
       <div className={rail ? 'hub-shell hub-shell-rail' : 'hub-shell'} {...hidden}>
         {rail && (
           <HubRail current={current} onSelect={select} onSettings={() => setSettings(true)} />
         )}
-        <main className="screen home">
-          <header className="hub-head">
-            <p className="wordmark" aria-hidden="true">
-              {BRAND}
-            </p>
-            {!rail && <SettingsButton onClick={() => setSettings(true)} />}
-          </header>
-          {notice !== null && (
-            <p role="alert" className="notice" data-testid="notice">
-              {t(NOTICE[notice])}
-            </p>
-          )}
-          <InboxBanner
-            onJoin={(c) => {
-              if (busy) return;
-              choose('friends');
-              onJoin(c);
-            }}
-          />
-          <DeletionBanner />
-          <GuestBanner onOpen={() => setTab('profile')} />
-          <h1>{t('ui.hub.howPlay')}</h1>
-          <LeagueSummary />
-          <ConsentCard hidden={fork && onFirstGame !== undefined} />
-
-          {fork && onFirstGame !== undefined && (
-            <Fork
-              track={trackFork}
-              onDone={(next) => {
-                setFork(false);
-                if (next === 'firstGame') onFirstGame();
+        {page ? (
+          sub.el
+        ) : (
+          <main className="screen home">
+            <header className="hub-head">
+              <p className="wordmark" aria-hidden="true">
+                {BRAND}
+              </p>
+              {!rail && <SettingsButton onClick={() => setSettings(true)} />}
+            </header>
+            {notice !== null && (
+              <p role="alert" className="notice" data-testid="notice">
+                {t(NOTICE[notice])}
+              </p>
+            )}
+            <InboxBanner
+              onJoin={(c) => {
+                if (busy) return;
+                choose('friends');
+                onJoin(c);
               }}
             />
-          )}
+            <DeletionBanner />
+            <GuestBanner onOpen={() => setTab('profile')} />
+            <h1>{t('ui.hub.howPlay')}</h1>
+            <LeagueSummary />
+            <ConsentCard hidden={fork && onFirstGame !== undefined} />
 
-          {onSolo !== undefined && (
-            <section
-              aria-labelledby="bots-h"
-              className="rl-card play-option"
-              data-testid="play-bots"
-            >
-              <h2 id="bots-h">
-                {t('ui.hub.vsBots')} {last === 'bots' && <Badge>{t('ui.hub.lastChoice')}</Badge>}
+            {fork && onFirstGame !== undefined && (
+              <Fork
+                track={trackFork}
+                onDone={(next) => {
+                  setFork(false);
+                  if (next === 'firstGame') onFirstGame();
+                }}
+              />
+            )}
+
+            {onSolo !== undefined && (
+              <section
+                aria-labelledby="bots-h"
+                className="rl-card play-option"
+                data-testid="play-bots"
+              >
+                <h2 id="bots-h">
+                  {t('ui.hub.vsBots')} {last === 'bots' && <Badge>{t('ui.hub.lastChoice')}</Badge>}
+                </h2>
+                <p className="meta">{t('ui.hub.vsBotsDesc')}</p>
+                {botLevel !== null && (
+                  <p className="meta" data-testid="solo-bot-level">
+                    {t(`ui.hub.botLevel.${botLevel}`)}
+                  </p>
+                )}
+                <div className="stepper" role="group" aria-label={t('ui.hub.bots')}>
+                  <span>{t('ui.hub.bots')}</span>
+                  <button
+                    type="button"
+                    aria-label={`${t('ui.hub.bots')} −`}
+                    aria-disabled={bots <= MIN_BOTS}
+                    onClick={() => setBots((n) => Math.max(MIN_BOTS, n - 1))}
+                  >
+                    −
+                  </button>
+                  <output aria-live="polite" data-testid="bots">
+                    {bots}
+                  </output>
+                  <button
+                    type="button"
+                    aria-label={`${t('ui.hub.bots')} +`}
+                    aria-disabled={bots >= MAX_BOTS}
+                    onClick={() => setBots((n) => Math.min(MAX_BOTS, n + 1))}
+                  >
+                    +
+                  </button>
+                </div>
+                <label className="tempo">
+                  <input
+                    type="checkbox"
+                    data-testid="solo-notimers"
+                    checked={noTimers}
+                    onChange={(e) => setNoTimers(e.target.checked)}
+                  />
+                  <span>{t('ui.tempo.notimers.desc')}</span>
+                </label>
+                <label className="tempo">
+                  <input
+                    type="checkbox"
+                    data-testid="solo-calm"
+                    checked={calmPace}
+                    disabled={noTimers}
+                    onChange={(e) => setCalmPace(e.target.checked)}
+                  />
+                  <span>{t('ui.tempo.calm.name')}</span>
+                </label>
+                <ContextButton
+                  disabled={busy}
+                  onClick={() => {
+                    choose('bots');
+                    onSolo(bots + 1, { noTimers, calmPace: calmPace && !noTimers });
+                  }}
+                >
+                  {t('ui.hub.startBots')}
+                </ContextButton>
+              </section>
+            )}
+
+            <section aria-labelledby="friends-h" className="rl-card play-option">
+              <h2 id="friends-h">
+                {t('ui.hub.withFriends')}{' '}
+                {last === 'friends' && <Badge>{t('ui.hub.lastChoice')}</Badge>}
               </h2>
-              <p className="meta">{t('ui.hub.vsBotsDesc')}</p>
-              {botLevel !== null && (
-                <p className="meta" data-testid="solo-bot-level">
-                  {t(`ui.hub.botLevel.${botLevel}`)}
-                </p>
-              )}
-              <div className="stepper" role="group" aria-label={t('ui.hub.bots')}>
-                <span>{t('ui.hub.bots')}</span>
+              <p className="meta">{t('ui.hub.withFriendsDesc')}</p>
+            </section>
+
+            <section aria-labelledby="create-h">
+              <h2 id="create-h">{t('ui.hub.createRoom')}</h2>
+              <div className="stepper" role="group" aria-label={t('ui.room.seats')}>
+                <span>{t('ui.room.seats')}</span>
                 <button
                   type="button"
-                  aria-label={`${t('ui.hub.bots')} −`}
-                  aria-disabled={bots <= MIN_BOTS}
-                  onClick={() => setBots((n) => Math.max(MIN_BOTS, n - 1))}
+                  aria-label={`${t('ui.room.seats')} −`}
+                  aria-disabled={seats <= MIN_ROOM_SEATS}
+                  onClick={() => setSeats((n) => Math.max(MIN_ROOM_SEATS, n - 1))}
                 >
                   −
                 </button>
-                <output aria-live="polite" data-testid="bots">
-                  {bots}
+                <output aria-live="polite" data-testid="seats">
+                  {seats}
                 </output>
                 <button
                   type="button"
-                  aria-label={`${t('ui.hub.bots')} +`}
-                  aria-disabled={bots >= MAX_BOTS}
-                  onClick={() => setBots((n) => Math.min(MAX_BOTS, n + 1))}
+                  aria-label={`${t('ui.room.seats')} +`}
+                  aria-disabled={seats >= MAX_ROOM_SEATS}
+                  onClick={() => setSeats((n) => Math.min(MAX_ROOM_SEATS, n + 1))}
                 >
                   +
                 </button>
               </div>
-              <label className="tempo">
-                <input
-                  type="checkbox"
-                  data-testid="solo-notimers"
-                  checked={noTimers}
-                  onChange={(e) => setNoTimers(e.target.checked)}
-                />
-                <span>{t('ui.tempo.notimers.desc')}</span>
-              </label>
-              <label className="tempo">
-                <input
-                  type="checkbox"
-                  data-testid="solo-calm"
-                  checked={calmPace}
-                  disabled={noTimers}
-                  onChange={(e) => setCalmPace(e.target.checked)}
-                />
-                <span>{t('ui.tempo.calm.name')}</span>
-              </label>
-              <ContextButton
+              {/* ux-spec-v2 §6.2: host setting «Ліміт партії» 15–90 min in steps of 5, buttons not a slider. */}
+              <div className="stepper" role="group" aria-label={t('ui.room.limit')}>
+                <span>{t('ui.room.limit')}</span>
+                <button
+                  type="button"
+                  aria-label={`${t('ui.room.limit')} −`}
+                  aria-disabled={shownLimit <= MIN_LIMIT_MIN}
+                  onClick={() => stepLimit(-LIMIT_STEP_MIN)}
+                >
+                  −
+                </button>
+                <output aria-live="polite" data-testid="limit">
+                  {t('ui.room.limitValue', { limit: shownLimit })}
+                </output>
+                <button
+                  type="button"
+                  aria-label={`${t('ui.room.limit')} +`}
+                  aria-disabled={shownLimit >= MAX_LIMIT_MIN}
+                  onClick={() => stepLimit(LIMIT_STEP_MIN)}
+                >
+                  +
+                </button>
+              </div>
+              <button
+                type="button"
+                className="primary"
                 disabled={busy}
                 onClick={() => {
-                  choose('bots');
-                  onSolo(bots + 1, { noTimers, calmPace: calmPace && !noTimers });
+                  choose('friends');
+                  onCreate(seats, limit);
                 }}
               >
-                {t('ui.hub.startBots')}
-              </ContextButton>
+                {notice === 'expired' ? t('ui.room.createNew') : t('ui.hub.createRoom')}
+              </button>
             </section>
-          )}
 
-          <section aria-labelledby="friends-h" className="rl-card play-option">
-            <h2 id="friends-h">
-              {t('ui.hub.withFriends')}{' '}
-              {last === 'friends' && <Badge>{t('ui.hub.lastChoice')}</Badge>}
-            </h2>
-            <p className="meta">{t('ui.hub.withFriendsDesc')}</p>
-          </section>
-
-          <section aria-labelledby="create-h">
-            <h2 id="create-h">{t('ui.hub.createRoom')}</h2>
-            <div className="stepper" role="group" aria-label={t('ui.room.seats')}>
-              <span>{t('ui.room.seats')}</span>
-              <button
-                type="button"
-                aria-label={`${t('ui.room.seats')} −`}
-                aria-disabled={seats <= MIN_ROOM_SEATS}
-                onClick={() => setSeats((n) => Math.max(MIN_ROOM_SEATS, n - 1))}
-              >
-                −
-              </button>
-              <output aria-live="polite" data-testid="seats">
-                {seats}
-              </output>
-              <button
-                type="button"
-                aria-label={`${t('ui.room.seats')} +`}
-                aria-disabled={seats >= MAX_ROOM_SEATS}
-                onClick={() => setSeats((n) => Math.min(MAX_ROOM_SEATS, n + 1))}
-              >
-                +
-              </button>
-            </div>
-            {/* ux-spec-v2 §6.2: host setting «Ліміт партії» 15–90 min in steps of 5, buttons not a slider. */}
-            <div className="stepper" role="group" aria-label={t('ui.room.limit')}>
-              <span>{t('ui.room.limit')}</span>
-              <button
-                type="button"
-                aria-label={`${t('ui.room.limit')} −`}
-                aria-disabled={shownLimit <= MIN_LIMIT_MIN}
-                onClick={() => stepLimit(-LIMIT_STEP_MIN)}
-              >
-                −
-              </button>
-              <output aria-live="polite" data-testid="limit">
-                {t('ui.room.limitValue', { limit: shownLimit })}
-              </output>
-              <button
-                type="button"
-                aria-label={`${t('ui.room.limit')} +`}
-                aria-disabled={shownLimit >= MAX_LIMIT_MIN}
-                onClick={() => stepLimit(LIMIT_STEP_MIN)}
-              >
-                +
-              </button>
-            </div>
-            <button
-              type="button"
-              className="primary"
-              disabled={busy}
-              onClick={() => {
-                choose('friends');
-                onCreate(seats, limit);
-              }}
-            >
-              {notice === 'expired' ? t('ui.room.createNew') : t('ui.hub.createRoom')}
-            </button>
-          </section>
-
-          <section aria-labelledby="join-h">
-            <h2 id="join-h">{t('ui.hub.enterCode')}</h2>
-            <form onSubmit={submit}>
-              <input
-                aria-label={t('ui.room.code')}
-                value={code}
-                maxLength={ROOM_CODE_LENGTH + 2}
-                autoCapitalize="characters"
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(e) => setCode(e.target.value)}
-              />
-              <button type="submit" disabled={busy || valid === null}>
-                {t('ui.hub.enterCode')}
-              </button>
-            </form>
-          </section>
-          <p className="note">{t('ui.hub.quickLater')}</p>
-        </main>
-        {!rail && <HubTabBar current={current} onSelect={select} />}
+            <section aria-labelledby="join-h">
+              <h2 id="join-h">{t('ui.hub.enterCode')}</h2>
+              <form onSubmit={submit}>
+                <input
+                  aria-label={t('ui.room.code')}
+                  value={code}
+                  maxLength={ROOM_CODE_LENGTH + 2}
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(e) => setCode(e.target.value)}
+                />
+                <button type="submit" disabled={busy || valid === null}>
+                  {t('ui.hub.enterCode')}
+                </button>
+              </form>
+            </section>
+            <p className="note">{t('ui.hub.quickLater')}</p>
+          </main>
+        )}
+        {!rail && !(page && settings) && <HubTabBar current={current} onSelect={select} />}
       </div>
     </>
   );

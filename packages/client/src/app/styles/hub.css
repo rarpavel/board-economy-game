@@ -67,14 +67,22 @@
     width: 92px;
     font-size: 0.625rem;
   }
+  /* Issue 107 «Розмір тексту»: tab labels grow with the text and wrap rather than end in «…», so the label stays
+     readable (UX v2 §3: always visible). */
+  .hub-tabbar .rl-nav-label,
+  .hub-rail .rl-nav-label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
   /* The gear: a cream 48 px square with a lip (mockup «Хаб», top right). */
   .hub-gear {
     display: inline-grid;
     place-items: center;
-    width: var(--control-sm);
-    height: var(--control-sm);
+    /* Grows with «Розмір тексту» (the icon is in rem). */
+    min-width: var(--control-sm);
     min-height: var(--control-sm);
-    padding: 0;
+    padding: 0.5rem;
     border-radius: var(--r-sm);
     color: var(--ink);
   }

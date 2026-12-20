@@ -138,9 +138,11 @@
     position: absolute;
     top: -24px;
     left: 50%;
-    width: 62px;
+    /* Border-box and at most the item's width: at 320 px five items are 62 px wide and the tile must not spill. */
+    box-sizing: border-box;
+    width: min(62px, 100%);
     height: 62px;
-    margin-left: -31px;
+    translate: -50% 0;
     border-radius: 20px;
     background: linear-gradient(var(--nav-honey-hi), var(--nav-honey));
     border: 3px solid var(--nav-honey-rim);
