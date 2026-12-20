@@ -36,6 +36,7 @@ import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { cellIcon, iconSvg } from './icons.ts';
 import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry, type Quad } from './island.ts';
 import { forwardPath, type Point } from './path.ts';
+import { drawBandSigns, drawTiles, mix } from './tiles.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
 import { drawSetFigure } from './pawnShapes.ts';
 import { DIE_PX, SUM_FONT_PX } from './sizes.ts';
@@ -82,13 +83,6 @@ interface Palette {
   readonly cliff: number;
   readonly plaza: number;
   readonly meadow: number;
-}
-
-/** `t` of `a` over `b`, per channel. */
-function mix(a: number, b: number, t: number): number {
-  const ch = (shift: number): number =>
-    Math.round(((a >> shift) & 255) * t + ((b >> shift) & 255) * (1 - t)) << shift;
-  return ch(16) | ch(8) | ch(0);
 }
 
 /** The island of a canvas, as `BoardView` lays it out. */
@@ -792,29 +786,7 @@ export class BoardView {
       }
       this.drawPlaza(g, pal);
     }
-    const side = colorNumber('road-edge');
-    const top = colorNumber('road');
-    for (const i of geo.order) {
-      const quad = geo.tiles[i] as Quad;
-      const feet = geo.tileFeet[i] as Quad;
-      for (let a = 0; a < 4; a++) {
-        const b = (a + 1) % 4;
-        g.poly(
-          flat([quad[a] as Point, quad[b] as Point, feet[b] as Point, feet[a] as Point]),
-          true,
-        ).fill({
-          color: side,
-        });
-      }
-      const color = this.cellColor(i, groups);
-      g.poly(flat(quad), true)
-        .fill({ color: color === null ? top : mix(color, top, 0.14) })
-        .stroke({
-          width: color === null ? Math.max(1, 0.5 * u) : Math.max(1.6, 0.8 * u),
-          color: color ?? side,
-          join: 'round',
-        });
-    }
+    drawTiles(g, geo, this.config, groups);
   }
 
   /** The fair plaza of the base board: a well and three tents (B01); no deck and no dice lie on the board. */
@@ -885,6 +857,7 @@ export class BoardView {
       icon.position.set(p.x - size / 2, p.y - size / 2);
       this.icons.addChild(icon);
     });
+    drawBandSigns(this.icons, this.geo, this.config);
   }
 
   private drawMarks(c: CellView): void {
