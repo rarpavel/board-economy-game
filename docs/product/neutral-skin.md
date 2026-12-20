@@ -15,8 +15,12 @@
 - Покращення не є будиночками й готелем: це прибудова, другий поверх і флагман.
 - Тон: легкий гумор, природа, ремесла. Без піратів, скарбів і мавп (Monkey Island, Sea of Thieves), без гексів і ресурсів «дерево / цегла / вівці» (Catan), без валюти-дзвіночків і єнота-забудовника (Animal Crossing).
 
-**Короткі назви.** Усі назви нижче вкладаються в ≤14 символів в обох мовах (D172), окремих скорочень не треба.
+**Короткі назви.** Усі назви нижче вкладаються в ≤14 символів в обох мовах (D172); виняток — клітинка «Подія»: повна назва «Пляшка з запискою» / "Message in a Bottle", на полі коротка «Пляшка» / "Bottle Post" (таблиця §4).
 
+
+## Зміни v1.2 (20.12.2026, #117)
+
+Таблиці розділів 3–6 тепер дають остаточні рядки маніфесту і є джерелом для `pnpm --filter @rollisle/skins import-texts island <version>` (тест звіряє пак з цим файлом, як укр-скін з «Тексти і контент v1»). Внесено заміни з «Тексти і контент v1» §6.3 і D216 (Glassblowers, Niko the Harbour Pilot, картки #1, #3, #8–#11, #13, #14, G1–G5), стадії D204, короткі назви, бейджі груп і карток, опис силуету англійською. Тексти карток #4, #6, #12, G6 без суми й ефекту, як решта колоди (рядок ефекту показує UI). Терміни `term.*` острова — «Тексти і контент v1» §9.1.
 
 ## Зміни v1.1 (раунд 7, spec v7)
 
@@ -46,97 +50,97 @@
 
 ## 3. Групи
 
-| Група | Клітинки | UK | EN | Іконка | Акцент (пропозиція) |
-| --- | --- | --- | --- | --- | --- |
-| A | 1, 3, 4 | Рибальська бухта | Fisher's Cove | риба | морська бірюза |
-| B | 9–11 | Садові тераси | Orchard Terraces | бджола | медовий |
-| C | 13–15 | Ремісничий квартал | Craft Quarter | глечик | теракота |
-| D | 17, 19, 20 | Сонячний пляж | Sunny Strand | сонце | кораловий |
-| E | 25–27 | Зоряний мис | Starlight Cape | зірка | сутінковий індиго |
-| F | 29–31 | Вулканічна затока | Ember Bay | полум'я | вулканічний пурпур |
+| Група | Клітинки | UK | EN | Бейдж UK / EN | Іконка | Акцент (пропозиція) |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | 1, 3, 4 | Рибальська бухта | Fisher's Cove | Бухта / Cove | риба | морська бірюза |
+| B | 9–11 | Садові тераси | Orchard Terraces | Тераси / Terraces | бджола | медовий |
+| C | 13–15 | Ремісничий квартал | Craft Quarter | Квартал / Quarter | глечик | теракота |
+| D | 17, 19, 20 | Сонячний пляж | Sunny Strand | Пляж / Strand | сонце | кораловий |
+| E | 25–27 | Зоряний мис | Starlight Cape | Мис / Cape | зірка | сутінковий індиго |
+| F | 29–31 | Вулканічна затока | Ember Bay | Затока / Bay | полум'я | вулканічний пурпур |
 
-Назви груп довші за 14 символів, бо вони не стоять на клітинці, лише в картці власності, глосарії й «Плані». Якщо UX spec v2 вимагатиме ≤14 і для груп: Бухта / Cove, Тераси / Terraces, Квартал / Quarter, Пляж / Strand, Мис / Cape, Затока / Bay.
+Назви груп довші за 14 символів, бо вони не стоять на клітинці, лише в картці власності, глосарії й «Плані». Для місць, де потрібно ≤14 символів, група має бейдж (стовпець «Бейдж UK / EN»).
 
 Акценти фінально підбирає Claude Design; правило одне: не повторювати класичну послідовність кольорів (коричневий → блакитний → рожевий → помаранчевий → червоний → жовтий → зелений → темно-синій) і проходити контраст 3:1 (D172).
 
 ## 4. Усі 32 клітинки
 
-| # | Тип | UK | EN | Силует для маркера (рівень 0) |
-| --- | --- | --- | --- | --- |
-| 0 | Старт | Причал | The Pier | дерев'яний пірс з дзвоном |
-| 1 | A1 | Човнярня | Boat Shed | сарай з човном на стапелі |
-| 2 | Подія | Пляшка | Bottle Post | пляшка в піску |
-| 3 | A2 | Коптильня | Smokehouse | хатинка з димарем |
-| 4 | A3 | Мідійна ферма | Mussel Farm | буйки й мотузки у воді |
-| 5 | Інфра 1 | Вітряки | Wind Farm | три вітряки |
-| 6 | Податок | Портовий збір | Harbour Dues | будка збирача з прапорцем |
-| 7 | Подія | Пляшка | Bottle Post | пляшка в піску |
-| 8 | Затримка | Штиль | Becalmed | човен з опущеним вітрилом |
-| 9 | B1 | Пасіка | Apiary | вулики на терасі |
-| 10 | B2 | Сидроварня | Cider Press | прес і бочка |
-| 11 | B3 | Чайний сад | Tea Garden | ряди кущів і альтанка |
-| 12 | Інфра 2 | Канатна дорога | Cable Car | вагончик на тросі |
-| 13 | C1 | Гончарня | Pottery | гончарне коло і піч |
-| 14 | C2 | Склодувня | Glassworks | купол печі з трубою |
-| 15 | C3 | Ткацька | Weavery | верстат і рулони тканин |
-| 16 | Ярмарок | Лісопилка | Sawmill | пилорама і штабель дощок |
-| 17 | D1 | Морозивня | Gelato Hut | кіоск з парасолькою |
-| 18 | Подія | Пляшка | Bottle Post | пляшка в піску |
-| 19 | D2 | Серф-школа | Surf School | дошки в стійці |
-| 20 | D3 | Глемпінг | Glamping | купольні намети |
-| 21 | Інфра 3 | Маяк | Lighthouse | смугаста вежа |
-| 22 | Податок | Штормовий фонд | Storm Fund | скринька з блискавкою |
-| 23 | Подія | Пляшка | Bottle Post | пляшка в піску |
-| 24 | Відправка | Зворотна течія | Riptide | вир зі стрілкою |
-| 25 | E1 | Обсерваторія | Observatory | купол з телескопом |
-| 26 | E2 | Океанаріум | Aquarium | скляна арка з рибами |
-| 27 | E3 | Оранжерея | Glasshouse | скляна теплиця з пальмою |
-| 28 | Інфра 4 | Голубина пошта | Pigeon Post | голубник |
-| 29 | F1 | Гарячі джерела | Hot Springs | паруючі басейни |
-| 30 | F2 | Лавовий гриль | Lava Grill | гриль на кам'яній плиті |
-| 31 | F3 | Вілла «Кратер» | Crater Villa | вілла на краю кратера |
+| # | Тип | UK | UK коротко | EN | EN коротко | Силует для маркера (рівень 0) UK / EN |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | Старт | Причал | Причал | The Pier | The Pier | Дерев'яний пірс з дзвоном / Wooden pier with a bell |
+| 1 | A1 | Човнярня | Човнярня | Boat Shed | Boat Shed | Сарай з човном на стапелі / Shed with a boat on the slipway |
+| 2 | Подія | Пляшка з запискою | Пляшка | Message in a Bottle | Bottle Post | Пляшка в піску / Bottle in the sand |
+| 3 | A2 | Коптильня | Коптильня | Smokehouse | Smokehouse | Хатинка з димарем / Hut with a chimney |
+| 4 | A3 | Мідійна ферма | Мідійна ферма | Mussel Farm | Mussel Farm | Буйки й мотузки у воді / Buoys and ropes in the water |
+| 5 | Інфра 1 | Вітряки | Вітряки | Wind Farm | Wind Farm | Три вітряки / Three wind turbines |
+| 6 | Податок | Портовий збір | Портовий збір | Harbour Dues | Harbour Dues | Будка збирача з прапорцем / Collector's booth with a flag |
+| 7 | Подія | Пляшка з запискою | Пляшка | Message in a Bottle | Bottle Post | Пляшка в піску / Bottle in the sand |
+| 8 | Затримка | Штиль | Штиль | Becalmed | Becalmed | Човен з опущеним вітрилом / Boat with its sail down |
+| 9 | B1 | Пасіка | Пасіка | Apiary | Apiary | Вулики на терасі / Beehives on a terrace |
+| 10 | B2 | Сидроварня | Сидроварня | Cider Press | Cider Press | Прес і бочка / Press and barrel |
+| 11 | B3 | Чайний сад | Чайний сад | Tea Garden | Tea Garden | Ряди кущів і альтанка / Rows of bushes and a gazebo |
+| 12 | Інфра 2 | Канатна дорога | Канатна дорога | Cable Car | Cable Car | Вагончик на тросі / Cabin on a cable |
+| 13 | C1 | Гончарня | Гончарня | Pottery | Pottery | Гончарне коло і піч / Potter's wheel and kiln |
+| 14 | C2 | Склодувня | Склодувня | Glassblowers | Glassblowers | Купол печі з трубою / Kiln dome with a chimney |
+| 15 | C3 | Ткацька | Ткацька | Weavery | Weavery | Верстат і рулони тканин / Loom and rolls of cloth |
+| 16 | Ярмарок | Лісопилка | Лісопилка | Sawmill | Sawmill | Пилорама і штабель дощок / Saw frame and a stack of planks |
+| 17 | D1 | Морозивня | Морозивня | Gelato Hut | Gelato Hut | Кіоск з парасолькою / Kiosk with a parasol |
+| 18 | Подія | Пляшка з запискою | Пляшка | Message in a Bottle | Bottle Post | Пляшка в піску / Bottle in the sand |
+| 19 | D2 | Серф-школа | Серф-школа | Surf School | Surf School | Дошки в стійці / Boards in a rack |
+| 20 | D3 | Глемпінг | Глемпінг | Glamping | Glamping | Купольні намети / Dome tents |
+| 21 | Інфра 3 | Маяк | Маяк | Lighthouse | Lighthouse | Смугаста вежа / Striped tower |
+| 22 | Податок | Штормовий фонд | Штормовий фонд | Storm Fund | Storm Fund | Скринька з блискавкою / Box with a lightning bolt |
+| 23 | Подія | Пляшка з запискою | Пляшка | Message in a Bottle | Bottle Post | Пляшка в піску / Bottle in the sand |
+| 24 | Відправка | Зворотна течія | Зворотна течія | Riptide | Riptide | Вир зі стрілкою / Whirlpool with an arrow |
+| 25 | E1 | Обсерваторія | Обсерваторія | Observatory | Observatory | Купол з телескопом / Dome with a telescope |
+| 26 | E2 | Океанаріум | Океанаріум | Aquarium | Aquarium | Скляна арка з рибами / Glass arch with fish |
+| 27 | E3 | Оранжерея | Оранжерея | Glasshouse | Glasshouse | Скляна теплиця з пальмою / Glasshouse with a palm |
+| 28 | Інфра 4 | Голубина пошта | Голубина пошта | Pigeon Post | Pigeon Post | Голубник / Dovecote |
+| 29 | F1 | Гарячі джерела | Гарячі джерела | Hot Springs | Hot Springs | Паруючі басейни / Steaming pools |
+| 30 | F2 | Лавовий гриль | Лавовий гриль | Lava Grill | Lava Grill | Гриль на кам'яній плиті / Grill on a stone slab |
+| 31 | F3 | Вілла «Кратер» | Вілла «Кратер» | Crater Villa | Crater Villa | Вілла на краю кратера / Villa on the crater rim |
 
-**a11y-текст для «Плану»** (шаблон, D95): «{назва}, {група або тип}, {власник або вільно}, {рівень}». Приклад: «Склодувня, Ремісничий квартал, власник Оля, рівень 2» / "Glassworks, Craft Quarter, owned by Olya, level 2".
+**a11y-текст для «Плану»** (шаблон, D95): «{назва}, {група або тип}, {власник або вільно}, {рівень}». Приклад: «Склодувня, Ремісничий квартал, власник Оля, рівень 2» / "Glassblowers, Craft Quarter, owned by Olya, level 2".
 
-**Стадії покращень** (замість будиночків і готелю): 1 — Прибудова / Annex, 2 — Другий поверх / Second Floor, 3 — Флагман / Flagship. Арт: та сама мініатюра росте, флагман отримує прапорець у кольорі власника.
+**Стадії покращень** (замість будиночків і готелю, D204): 1 — Оновлення / Refresh, 2 — Розквіт / In Bloom, 3 — Перлина острова / Island Gem. Арт: та сама мініатюра росте, третю стадію позначає зірка над будівлею (прапорець лише власника, D170).
 
 ## 5. Колода «Записки»
 
-Плейсхолдери ICU: `{amount}` = сума з ядра з назвою валюти (×R уже пораховано); `{cell}` = назва клітинки за id. Пояснення правил (стеля аукціону, бонус банку тощо) показує UI з ядра, не текст картки.
+Плейсхолдери ICU: `{amount}` = сума з ядра з назвою валюти (×R уже пораховано); `{cell}` = назва клітинки за id. Пояснення правил (стеля аукціону, бонус банку тощо) показує UI з ядра, не текст картки. Числа й суми стоять лише в рядку ефекту (`ui.card.*`, «Тексти і контент v1» §5.6, §6.3) і у варіантах; текст картки їх не повторює.
 
 ### Особисті (14)
 
-| id | UK: назва · текст · варіанти | EN: title · text · options |
+| id | UK: назва · текст · варіанти · бейдж | EN: title · text · options · badge |
 | --- | --- | --- |
-| 1 | **Улов дня.** Твоя риба перемогла на конкурсі в бухті: +{amount}. | **Catch of the Day.** Your fish won the cove contest: +{amount}. |
+| 1 | **Улов дня.** Рибний ринок забрав увесь твій улов. | **Catch of the Day.** The fish market bought your whole catch. |
 | 2 | **Кошик від рибалки.** Старий рибалка дав тобі кошик і записку: «Там є ще одна». · «Взяти {amount}» / «Читати наступну» | **The Fisher's Basket.** An old fisher hands you a basket and a note: "There's another one." · "Take {amount}" / "Read the next note" |
-| 3 | **Бурштин після шторму.** Ти продав бурштин, знайдений на пляжі: +{amount}. | **Storm Amber.** You sold amber found on the beach: +{amount}. |
-| 4 | **Чайка-злодійка.** Чайка вкрала твій обід. Новий коштує {amount}. | **Seagull Heist.** A gull stole your lunch. A new one costs {amount}. |
+| 3 | **Бурштин після шторму.** Бурштин з пляжу знайшов покупця. | **Storm Amber.** Amber from the beach found a buyer. |
+| 4 | **Чайка-злодійка.** Чайка вкрала твій обід. | **Seagull Heist.** A gull stole your lunch. |
 | 5 | **На мілині.** Твій човен сів на мілину. · «Заплатити буксиру {amount}» / «Чекати припливу (пропустиш хід)» | **Run Aground.** Your boat is stuck on a sandbar. · "Pay the tug {amount}" / "Wait for the tide (skip a turn)" |
-| 6 | **Протікає дах.** Злива знайшла кожну дірку в даху. Ремонт: {amount}. | **Leaky Roof.** The rain found every hole in your roof. Repairs: {amount}. |
+| 6 | **Протікає дах.** Злива знайшла кожну дірку в даху. | **Leaky Roof.** The rain found every hole in your roof. |
 | 7 | **Торги на молу.** Покупці зібралися на молу. Виставиш щось на торги? · «Виставити власність» / «Не зараз» | **Jetty Auction.** Buyers gather on the jetty. Put something up for auction? · "Auction a property" / "Not now" |
-| 8 | **Сусіди з молотками.** Сусіди прийшли допомогти: наступне покращення на 25% дешевше. | **Helping Hands.** Neighbours turn up with hammers: your next upgrade costs 25% less. |
-| 9 | **Дельфіни.** Зграя дельфінів штовхає твій човен на 8 клітинок уперед. | **Dolphin Escort.** A pod of dolphins pushes your boat 8 spaces ahead. |
-| 10 | **Запрошення.** Тебе кличуть на {cell}. Рушай просто зараз. | **Invitation.** You're invited to {cell}. Go there now. |
-| 11 | **Лист з дому.** «Повертайся на {cell}!» · «Плисти на {cell}» / «Лишитися і взяти {amount}» | **Letter from Home.** "Come back to {cell}!" · "Sail to {cell}" / "Stay and take {amount}" |
-| 12 | **Туман.** Густий туман накрив острів. Ти пропускаєш наступний хід. | **Fog Bank.** Thick fog rolls in. You skip your next turn. |
-| 13 | **Повітряна куля.** Куля підхопила тебе: кинь ще один кубик і рушай. | **Balloon Ride.** A balloon picks you up: roll one more die and move. |
-| 14 | **Попутний вітер.** Ти впіймав попутний вітер. · «Зберегти: вийти зі Штилю без плати» / «Продати мапу вітрів за {amount}» | **Tailwind.** You've caught a tailwind. · "Keep it: leave Becalmed for free" / "Sell the wind map for {amount}" |
+| 8 | **Сусіди з молотками.** Сусіди прийшли з молотками. · бейдж «Допомога» | **Helping Hands.** Neighbours turn up with hammers. · badge "Helping Hands" |
+| 9 | **Дельфіни.** Дельфіни штовхають твій човен. | **Dolphin Escort.** A pod of dolphins pushes your boat. |
+| 10 | **Запрошення.** Тебе запрошують у гості просто зараз. | **Invitation.** You're invited over right now. |
+| 11 | **Лист з дому.** «Повертайся додому!» · «Додому: {cell}» / «Лишитися: +{amount}» | **Letter from Home.** "Come back home!" · "Home: {cell}" / "Stay: +{amount}" |
+| 12 | **Туман.** Густий туман накрив острів. | **Fog Bank.** Thick fog rolls in. |
+| 13 | **Повітряна куля.** Повітряна куля підхопила тебе. | **Balloon Ride.** A balloon picks you up. |
+| 14 | **Попутний вітер.** Вітер дме тобі в спину. · «Зберегти: {term.pass}» / «Продати мапу вітрів: {amount}» | **Tailwind.** The wind is at your back. · "Keep: {term.pass}" / "Sell the wind map: {amount}" |
 
 Для #10 `{cell}` = клітинка 29 (Гарячі джерела), для #11 = клітинка 0 (Причал); посилання за id, не за назвою (D95).
 
 ### Глобальні (6)
 
-| id | UK: назва · текст | EN: title · text |
+| id | UK: назва · текст · бейдж | EN: title · text · badge |
 | --- | --- | --- |
-| G1 | **Туристичний сезон.** Острів повний гостей: рента інфраструктури ×2. | **Tourist Season.** The island is packed: infrastructure rent ×2. |
-| G2 | **Корабель з деревиною.** Будматеріали подешевшали: покращення −25%. | **Timber Ship.** Building supplies are cheap: upgrades −25%. |
-| G3 | **Ремонт дамби.** Усі скидаються на дамбу: 3% готівки, не більше {amount}. | **Sea Wall Levy.** Everyone chips in for the sea wall: 3% of cash, up to {amount}. |
-| G4 | **Свято врожаю.** Усі гуляють і витрачають: рента об'єктів ×1,25. | **Harvest Festival.** Everyone's out spending: property rent ×1.25. |
-| G5 | **Штормове попередження.** Усі сидять удома: рента об'єктів ×0,75. | **Storm Warning.** Everyone stays home: property rent ×0.75. |
-| G6 | **День острова.** Свято для всіх: кожен отримує {amount}. | **Island Day.** A holiday for all: everyone gets {amount}. |
+| G1 | **Туристичний сезон.** Острів повний гостей. · бейдж «Сезон» | **Tourist Season.** The island is packed. · badge "Season" |
+| G2 | **Корабель з деревиною.** Будматеріали подешевшали. · бейдж «Деревина» | **Timber Ship.** Building supplies are cheap. · badge "Timber" |
+| G3 | **Ремонт дамби.** Усі скидаються на дамбу. | **Sea Wall Levy.** Everyone chips in for the sea wall. |
+| G4 | **Свято врожаю.** Усі гуляють і витрачають. · бейдж «Свято» | **Harvest Festival.** Everyone's out spending. · badge "Festival" |
+| G5 | **Штормове попередження.** Усі сидять удома. · бейдж «Шторм» | **Storm Warning.** Everyone stays home. · badge "Storm" |
+| G6 | **День острова.** Свято для всіх. | **Island Day.** A holiday for all. |
 
-Тривалі (G1, G2, G4, G5) на бейджі мають коротку назву: Сезон / Season, Деревина / Timber, Свято / Festival, Шторм / Storm.
+Тривалі (8, G1, G2, G4, G5) мають коротку назву для бейджа (стовпець «бейдж»).
 
 ## 6. Валюта і персонажі
 
@@ -147,7 +151,7 @@
 | RoleId | UK | EN |
 | --- | --- | --- |
 | builder | Тара, теслярка · «Ще цвях, і готово!» | Tara the Carpenter · "One more nail!" |
-| negotiator | Ніко, лоцман · «Домовимось?» | Niko the Pilot · "Shall we deal?" |
+| negotiator | Ніко, лоцман · «Домовимось?» | Niko the Harbour Pilot · "Shall we deal?" |
 | auctioneer | Беа, аукціоністка · «Хто більше?» | Bea the Auctioneer · "Do I hear more?" |
 | logist | Омар, вантажник · «Вантаж на місці.» | Omar the Dockhand · "Cargo's in." |
 | financier | Ліна, рахівниця · «Цифри не брешуть.» | Lina the Treasurer · "Numbers don't lie." |
