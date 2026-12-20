@@ -1,5 +1,5 @@
 /**
- * Island plan I-V2 (island audit 1-art H6, «Інформація + вода і світло»): the island's atmosphere in code only, packs
+ * Island plan I-V1 and I-V2 (island audit 1-art H5, H6, «Інформація + вода і світло»): the island's atmosphere in code only, packs
  * and buildings untouched. Water deepens away from the island with a light shoal along the shore, the cliff takes
  * light from the left, the land is 12 % more saturated. Colours come from the base palette or the pack's own
  * `environment`, so every skin gets the same treatment.
@@ -69,6 +69,11 @@ export function luminance(color: number): number {
   };
   const [r, g, b] = channels(color);
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/** Island plan I-V1: the outline of a clay figure, a dark tone of its own colour instead of black ink. */
+export function clayEdge(color: number): number {
+  return shade(color, 0.42, 1.1);
 }
 
 /** `#rrggbb` of a colour number, for CSS. */

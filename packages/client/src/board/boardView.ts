@@ -40,6 +40,7 @@ import {
 import { colorNumber } from '../design/tokens.ts';
 import { hexNumber, skinGroups } from '../skin/palette.ts';
 import {
+  clayEdge,
   cssHex,
   drawCliff,
   drawVignette,
@@ -672,8 +673,11 @@ export class BoardView {
   attachSkin(skin: SkinManifest, texture: (id: string) => Texture | undefined): void {
     // Textures belong to the loaded pack, not to the layer: destroy the sprites only.
     this.diorama?.world.destroy({ children: true });
+    this.diorama?.shadows.destroy({ children: true });
     this.diorama = new DioramaLayer(this.config, skin, (i) => this.cellCenter(i), texture);
     this.world.addChildAt(this.diorama.world, this.world.getChildIndex(this.tokenLayer));
+    // On the tiles, under the flags, level marks and names.
+    this.world.addChildAt(this.diorama.shadows, this.world.getChildIndex(this.marks));
     this.diorama.setLevels(this.levels);
     this.skin = skin;
     this.select(this.selected, this.lensAt !== null);
@@ -1137,11 +1141,14 @@ export class BoardView {
     const look = this.looks.get(player);
     const seat = colorNumber(`player-${player}`);
     const fill = colorNumber(look?.pawn ?? `player-${player}`);
-    const ink = { width: Math.max(1, 0.45 * s), color: colorNumber('ink') };
+    // Island plan I-V1: clay figurines, outlined in a dark tone of their own colour (not black), lit from the left.
+    const ink = { width: Math.max(1, 0.45 * s), color: clayEdge(fill) };
     g.clear()
       .ellipse(0, 0, 5 * s, 2.6 * s)
       .fill({ color: seat })
-      .stroke(ink);
+      .stroke({ ...ink, color: clayEdge(seat) })
+      .ellipse(1.2 * s, 0.5 * s, 3.4 * s, 1.5 * s)
+      .fill({ color: clayEdge(seat), alpha: 0.35 });
     if (look?.pawnSet != null && drawSetFigure(g, look.pawnSet, player, s, { fill, ink })) return;
     g.moveTo(-3.2 * s, -1 * s)
       .quadraticCurveTo(-3.6 * s, -10 * s, 0, -11 * s)
@@ -1149,9 +1156,16 @@ export class BoardView {
       .closePath()
       .fill({ color: fill })
       .stroke(ink)
+      .moveTo(0.6 * s, -1.2 * s)
+      .quadraticCurveTo(3.2 * s, -9 * s, 0.4 * s, -10.6 * s)
+      .quadraticCurveTo(2.9 * s, -6 * s, 2.9 * s, -1.2 * s)
+      .closePath()
+      .fill({ color: clayEdge(fill), alpha: 0.4 })
       .circle(0, -13.5 * s, 3.2 * s)
       .fill({ color: fill })
       .stroke(ink)
+      .circle(0.9 * s, -13.1 * s, 2.2 * s)
+      .fill({ color: clayEdge(fill), alpha: 0.25 })
       .ellipse(-1.1 * s, -14.6 * s, 1 * s, 0.7 * s)
       .fill({ color: colorNumber('focus-inner'), alpha: 0.6 });
   }
