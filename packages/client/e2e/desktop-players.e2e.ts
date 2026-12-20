@@ -27,6 +27,12 @@ test('desktop player rows have 48 pt avatars and the board column is filled', as
   // Avatar left, cash on the right of the same row.
   const cash = await row.getByTestId('cash').boundingBox();
   expect((cash?.x ?? 0) > (avatar?.x ?? 0) + 48).toBe(true);
+  // The role is the second line, under the nick, beside the avatar.
+  const nickBox = await nick.boundingBox();
+  const role = await row.locator('.role').first().boundingBox();
+  expect(Math.abs((role?.x ?? 0) - (nickBox?.x ?? 0))).toBeLessThan(2);
+  expect((role?.y ?? 0) > (nickBox?.y ?? 0)).toBe(true);
+  expect((role?.y ?? 0) < (avatar?.y ?? 0) + 48).toBe(true);
 
   const wrap = await page.locator('.board-wrap').boundingBox();
   const canvas = await page.locator('.board-wrap canvas').boundingBox();
