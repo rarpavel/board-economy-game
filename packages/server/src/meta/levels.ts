@@ -33,3 +33,21 @@ export function levelOf(xpTotal: number): LevelState {
   const stars = level === MAX_LEVEL ? Math.floor((xpTotal - MAX_LEVEL_XP) / LATE_LEVEL_XP) : 0;
   return { level, stars };
 }
+
+/** What «Профіль» shows of the level (UI redesign S9): XP into the current level and that level's cost. */
+export interface ProgressView {
+  readonly level: number;
+  readonly stars: number;
+  readonly xpTotal: number;
+  /** XP earned since the current level began. */
+  readonly xp: number;
+  /** XP from the current level to the next; null at level 30, which has no next level. */
+  readonly next: number | null;
+}
+
+export function progressOf(xpTotal: number): ProgressView {
+  const total = Math.max(0, Math.trunc(xpTotal));
+  const { level, stars } = levelOf(total);
+  if (level === MAX_LEVEL) return { level, stars, xpTotal: total, xp: 0, next: null };
+  return { level, stars, xpTotal: total, xp: total - xpForLevel(level), next: levelCost(level) };
+}

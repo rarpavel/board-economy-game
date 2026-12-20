@@ -28,7 +28,7 @@ import {
   type Playing,
 } from '../motion/hop.ts';
 import { ECONOMY_FPS, FADE_MS, MIN_HOP_MS, ZOOM, type MotionMode } from '../motion/timing.ts';
-import { colorNumber, fontFamilies } from '../design/tokens.ts';
+import { colorNumber } from '../design/tokens.ts';
 import { hexNumber, skinGroups } from '../skin/palette.ts';
 import {
   cssHex,
@@ -45,6 +45,7 @@ import { DioramaLayer } from './diorama.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { cellIcon, iconSvg } from './icons.ts';
+import { LabelLayer } from './labels.ts';
 import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry, type Quad } from './island.ts';
 import { forwardPath, type Point } from './path.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
@@ -63,15 +64,12 @@ const MARGIN_WIDE = 34;
 const PORTRAIT_ASPECT = 0.75;
 /** Cell names show once a canvas px is at least this many CSS px (camera zoom included). */
 const LABELS_FROM = 0.95;
-const LABEL_FONT = 11;
 /**
  * A cell smaller than this on screen gets the magnifier with its selection (UX v2 §2, D169): 44 pt under a finger,
  * less under a mouse, which a desktop's overview stays above (issue 103: no magnifier there).
  */
 const TAP_TARGET = 44;
 const CLICK_TARGET = 30;
-/** Names keep this many canvas px between them. */
-const LABEL_GAP = 2;
 /** Magnifier (M15): radius in canvas px and how much it enlarges the canvas. */
 const LENS_R = 108;
 const LENS_ZOOM = 2.3;
@@ -133,8 +131,9 @@ export class BoardView {
   /** Open water at the canvas edge (CSS hex), and who shows it around the canvas. */
   private water = '';
   private waterListener: ((css: string) => void) | null = null;
-  /** Cell names along the shore; shown when they are big enough to read, always inside the magnifier. */
-  private readonly labels = new Container();
+  /** Cell names next to their tiles (I-L1); shown when the cells are big enough to tell apart, always in the magnifier. */
+  private readonly nameLayer: LabelLayer;
+  private cellNames: readonly string[] = [];
   /** The selected cell: its tile in a double outline (graphite and white, like focus). */
   private readonly selection = new Graphics();
   private selected: number | null = null;
@@ -171,6 +170,7 @@ export class BoardView {
     const { width, height } = app.screen;
     this.geo = boardIsland(width, height);
     this.camera = new Camera({ width, height });
+    this.nameLayer = new LabelLayer(this.geo);
     this.drawBase(this.base);
     this.drawIcons();
     // The island never changes between frames: one texture instead of some two hundred polygons per frame. Sharper
@@ -186,8 +186,9 @@ export class BoardView {
       this.env,
       this.selection,
       this.marks,
+      // Under the buildings (added before the tokens, `attachSkin`) and the tokens: a name never covers them.
+      this.nameLayer.container,
       this.tokenLayer,
-      this.labels,
     );
     app.stage.addChild(this.world, this.screen);
     this.lensTexture = RenderTexture.create({
@@ -270,6 +271,8 @@ export class BoardView {
   destroy(): void {
     this.canvas.removeEventListener?.('webglcontextrestored', this.onContextRestored);
     this.lensTexture.destroy(true);
+    // Also stops a pending font load from laying the names out on a destroyed app.
+    this.nameLayer.destroy();
     for (const g of this.tokens.values()) dropMotionOf(g);
     for (const s of [...this.dice.dice, this.dice.sum]) dropMotionOf(s);
   }
@@ -396,61 +399,33 @@ export class BoardView {
     const t = this.camera.transform();
     this.world.scale.set(t.scale);
     this.world.position.set(t.x, t.y);
-    this.labels.visible = this.display * t.scale >= LABELS_FROM;
+    this.layoutNames(this.display * t.scale >= LABELS_FROM);
   }
 
-  /** Short names of the 32 cells (skin pack, viewer's language), drawn outside the shore next to each tile. */
+  /** Names for the world as the camera shows it now. */
+  private layoutNames(shown: boolean): void {
+    const t = { scale: this.world.scale.x, x: this.world.x, y: this.world.y };
+    this.nameLayer.layout(t, this.app.screen, this.display, shown);
+  }
+
+  /** Short names of the 32 cells (skin pack, viewer's language), each next to its own tile. */
   setNames(names: readonly string[]): void {
-    for (const c of this.labels.removeChildren()) c.destroy({ children: true });
-    const placed: { x: number; y: number; w: number; h: number }[] = [];
-    const { centre } = this.geo;
-    names.forEach((name, i) => {
-      const at = this.geo.labels[i];
-      if (at === undefined || name === '') return;
-      const text = new Text({
-        text: name,
-        style: {
-          fontSize: LABEL_FONT,
-          fontWeight: '700',
-          fill: colorNumber('ink'),
-          fontFamily: fontFamilies['ui'] ?? 'system-ui',
-        },
-        resolution: 3,
-      });
-      text.anchor.set(0.5);
-      const w = text.width + 10;
-      const h = LABEL_FONT * 1.55;
-      const pill = new Graphics()
-        .roundRect(-w / 2, -h / 2, w, h, h / 2)
-        .fill({ color: colorNumber('card'), alpha: 0.88 });
-      const label = new Container();
-      label.label = `name-${i}`;
-      // Kept inside the canvas: the outermost names would otherwise be cut by its edge.
-      const { width, height } = this.app.screen;
-      const clamp = (p: Point): Point => ({
-        x: Math.min(Math.max(p.x, w / 2 + 1), width - w / 2 - 1),
-        y: Math.min(Math.max(p.y, h / 2 + 1), height - h / 2 - 1),
-      });
-      const hits = (p: Point): boolean =>
-        placed.some(
-          (o) =>
-            Math.abs(o.x - p.x) < (o.w + w) / 2 + LABEL_GAP &&
-            Math.abs(o.y - p.y) < (o.h + h) / 2 + LABEL_GAP,
-        );
-      // A name that would cover a neighbour's moves further out from the island, a few px at a time.
-      const out = Math.hypot(at.x - centre.x, at.y - centre.y) || 1;
-      const ux = (at.x - centre.x) / out;
-      const uy = (at.y - centre.y) / out;
-      const tries: Point[] = [
-        ...Array.from({ length: 9 }, (_, k) => ({ x: at.x + ux * k * 5, y: at.y + uy * k * 5 })),
-        ...[1, -1, 2, -2, 3, -3].map((k) => ({ x: at.x + ux * 10, y: at.y + k * (h + LABEL_GAP) })),
-      ];
-      const spot = tries.map(clamp).find((p) => !hits(p)) ?? clamp(at);
-      placed.push({ ...spot, w, h });
-      label.position.set(spot.x, spot.y);
-      label.addChild(pill, text);
-      this.labels.addChild(label);
-    });
+    this.cellNames = names;
+    const groups = this.groups();
+    this.nameLayer.set(
+      names.map((name, i) => ({
+        name,
+        kind: this.config.board[i]?.kind ?? '',
+        color: this.cellColor(i, groups),
+      })),
+      this.geo,
+      this.app.renderer.resolution / this.display,
+      () => {
+        this.applyCamera();
+        this.redraw();
+      },
+    );
+    this.applyCamera();
     this.redraw();
   }
 
@@ -458,6 +433,7 @@ export class BoardView {
   setDisplayScale(cssPerCanvasPx: number): void {
     if (!(cssPerCanvasPx > 0) || cssPerCanvasPx === this.display) return;
     this.display = cssPerCanvasPx;
+    this.nameLayer.setPixelRatio(this.app.renderer.resolution / cssPerCanvasPx);
     this.applyCamera();
     this.redraw();
   }
@@ -581,14 +557,19 @@ export class BoardView {
   private drawLens(): void {
     if (this.lensAt === null) return;
     const { x, y, scale } = { x: this.world.x, y: this.world.y, scale: this.world.scale.x };
-    const names = this.labels.visible;
-    this.labels.visible = true;
+    const shown = this.nameLayer.container.visible;
     this.world.scale.set(LENS_ZOOM);
     this.world.position.set(LENS_R - this.lensAt.x * LENS_ZOOM, LENS_R - this.lensAt.y * LENS_ZOOM);
+    this.nameLayer.layout(
+      { scale: LENS_ZOOM, x: this.world.x, y: this.world.y },
+      { width: LENS_R * 2, height: LENS_R * 2 },
+      this.display,
+      true,
+    );
     this.app.renderer.render({ container: this.world, target: this.lensTexture, clear: true });
     this.world.scale.set(scale);
     this.world.position.set(x, y);
-    this.labels.visible = names;
+    this.layoutNames(shown);
   }
 
   private drawDie(g: Graphics, value: number, look = BASE_DICE): void {
@@ -635,6 +616,8 @@ export class BoardView {
     this.drawIcons();
     this.ground.updateCacheTexture();
     this.drawEnvironment(skin.environment, texture);
+    // The pack's group colours go into the names' dots too.
+    if (this.cellNames.length > 0) this.setNames(this.cellNames);
     this.redraw();
   }
 
