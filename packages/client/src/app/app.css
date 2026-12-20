@@ -1380,3 +1380,15 @@ html[data-motion='none'] .reaction-bubble {
   top: calc(100% + var(--space-2));
   bottom: auto;
 }
+/* Issue 103 decision 4: zoom buttons at the board's bottom right (≥44 px, visible labels). */
+.zoom-controls {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-2);
+  z-index: 1;
+  display: flex;
+  gap: var(--space-1);
+}
+.zoom-controls button {
+  box-shadow: var(--shadow-card);
+}

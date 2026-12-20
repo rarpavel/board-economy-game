@@ -59,6 +59,8 @@ const LABEL_GAP = 2;
 /** Magnifier (M15): radius in canvas px and how much it enlarges the canvas. */
 const LENS_R = 108;
 const LENS_ZOOM = 2.3;
+/** The closest the zoom buttons and the wheel go (issue 103 decision 4). */
+export const MAX_MANUAL_ZOOM = 3;
 /** Gap between the cell and the magnifier, and the room the cell card takes at an edge, in canvas px. */
 const LENS_OFF = 26;
 const CARD_ROOM = 150;
@@ -279,6 +281,17 @@ export class BoardView {
   /** Camera back to the whole board. */
   overview(): void {
     this.camera.overview();
+  }
+
+  /**
+   * Issue 103 decision 4: the player zooms by `factor` around the current look (1 = the whole board, at most
+   * MAX_MANUAL_ZOOM). The next turn's camera cue takes over again, as after a pinch.
+   */
+  zoomBy(factor: number): void {
+    const { x, y, zoom } = this.camera.look;
+    const next = Math.min(MAX_MANUAL_ZOOM, Math.max(1, zoom * factor));
+    if (next === 1) this.camera.overview();
+    else this.camera.lookAt(x, y, next);
   }
 
   /** Camera at its target now (a full state, rejoin). */

@@ -24,6 +24,7 @@ import { formatAmount } from '../i18n/i18n.ts';
 import { TranslateProvider, useI18n } from '../i18n/I18nProvider.tsx';
 import { ActionBar } from '../match/ActionBar.tsx';
 import { AuctionCard } from '../match/AuctionCard.tsx';
+import { ZoomControls, ZOOM_STEP } from '../board/ZoomControls.tsx';
 import { useLayoutClass } from '../layout/useLayoutClass.ts';
 import { SkinArtProvider, type SkinImageUrl } from '../skin/SkinArt.tsx';
 import { CardPanel, type DrawnCard } from '../match/CardPanel.tsx';
@@ -707,6 +708,31 @@ export function MatchScreen({
     queue.current?.wake();
     return queue.current !== null;
   }, []);
+  /** Issue 103 decision 4: zoom buttons and the wheel move the camera; the motion queue runs its frames. */
+  const zoomBoard = useCallback(
+    (factor: number): void => {
+      view?.zoomBy(factor);
+      wakeMotion();
+    },
+    [view, wakeMotion],
+  );
+  const centreBoard = useCallback((): void => {
+    view?.overview();
+    wakeMotion();
+  }, [view, wakeMotion]);
+  const boardWrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = boardWrap.current;
+    if (layout !== 'desktop' || el === null) return;
+    // Not passive: the wheel zooms the board instead of scrolling its column; Ctrl/Cmd + wheel stays the browser's.
+    const onWheel = (e: WheelEvent): void => {
+      if (e.ctrlKey || e.metaKey || e.deltaY === 0) return;
+      e.preventDefault();
+      zoomBoard(e.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [layout, zoomBoard]);
   /** issue 99 «Покликати друга»: a one-time link to this bot seat, shared or copied. */
   const callFriend = useCallback(
     async (seat: number): Promise<void> => {
@@ -907,8 +933,11 @@ export function MatchScreen({
           </DecisionCard>
         )}
         {board === null && <LoadingBoard />}
-        <div className="board-wrap">
+        <div className="board-wrap" ref={boardWrap}>
           <BoardCanvas onReady={onReady} onTap={onBoardTap} onScale={onScale} />
+          {layout === 'desktop' && view !== null && (
+            <ZoomControls onZoom={zoomBoard} onCentre={centreBoard} />
+          )}
           {picked !== null && state !== null && config !== null && (
             <CellCard
               state={state}
