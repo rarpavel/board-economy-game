@@ -41,7 +41,10 @@ import { colorNumber } from '../design/tokens.ts';
 import { hexNumber, skinGroups } from '../skin/palette.ts';
 import {
   clayEdge,
+  cornerPlaque,
+  CORNER_SIGN,
   cssHex,
+  drawPlaque,
   drawCliff,
   drawVignette,
   drawWater,
@@ -1108,6 +1111,15 @@ export class BoardView {
     const { x, y } = this.geo.centre;
     const u = this.geo.unit;
     const wood = colorNumber('line-strong');
+    // Island plan I-V3: the fair stands on a raised round table, its edge lit from the left like the cliff.
+    const table = 2.4 * u;
+    g.ellipse(x + 2 * u, y + 6 * u + table * 1.4, 47 * u, 24.5 * u).fill({
+      color: pal.cliff,
+      alpha: 0.35,
+    });
+    g.ellipse(x, y + 6 * u + table, 46 * u, 24 * u).fill({
+      color: mix(pal.cliff, colorNumber('ink'), 0.85),
+    });
     g.ellipse(x, y + 6 * u, 46 * u, 24 * u)
       .fill({ color: pal.sand })
       .stroke({ width: Math.max(1, 0.5 * u), color: pal.cliff });
@@ -1167,8 +1179,19 @@ export class BoardView {
         this.skin?.id,
       );
       const color = colors[i] ?? null;
-      const icon = new Graphics().svg(iconSvg(name, color ?? colorNumber('infra')));
       const p = this.cellCenter(i);
+      const plaque = cornerPlaque(def.kind);
+      if (plaque !== null) {
+        // Island plan I-V3: a corner stands out, its sign bigger and cream on a raised plaque of its own colour.
+        const big = size * CORNER_SIGN;
+        this.icons.addChild(drawPlaque(p, big, this.geo.unit, colorNumber(plaque)));
+        const icon = new Graphics().svg(iconSvg(name, colorNumber('card')));
+        icon.scale.set((big * 0.72) / 24);
+        icon.position.set(p.x - big * 0.36, p.y - big * 0.36 - 0.6 * this.geo.unit);
+        this.icons.addChild(icon);
+        return;
+      }
+      const icon = new Graphics().svg(iconSvg(name, color ?? colorNumber('infra')));
       icon.scale.set(size / 24);
       icon.position.set(p.x - size / 2, p.y - size / 2);
       this.icons.addChild(icon);
