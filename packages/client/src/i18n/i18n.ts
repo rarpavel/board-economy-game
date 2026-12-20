@@ -5,6 +5,7 @@
  * texts-v1 §6 placeholders carry dots (`{rules.fairDiscount}`, `{room.realMin}`, `{term.jail}`), which ICU argument
  * names do not allow, so dots in argument names become `__` when a message is compiled and in the values passed in.
  */
+import type { TERM_KEYS } from '@rollisle/skins';
 import { IntlMessageFormat } from 'intl-messageformat';
 import { fill, isSkinKey } from '../skin/terms.ts';
 import { en } from './en.ts';
@@ -14,7 +15,7 @@ import { uk, type MessageKey as CatalogueKey } from './uk.ts';
 export type Locale = 'uk' | 'en';
 export const LOCALES: readonly Locale[] = ['uk', 'en'];
 /** Skin-owned keys (texts-v1 §9.1): the room pack answers them, the default pack before it loads. */
-export type SkinKey = `term.${string}` | `card.${string}`;
+export type SkinKey = (typeof TERM_KEYS)[number] | `card.${string}`;
 export type MessageKey = CatalogueKey | SkinKey;
 export type MessageValues = Readonly<Record<string, string | number>>;
 

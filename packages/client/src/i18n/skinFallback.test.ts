@@ -2,6 +2,8 @@
  * Issue 84 decision 3: no skin-owned key lives in the client catalogue; before a room pack loads, `term.*` and
  * `card.*` come from the Ukrainian pack the client draws by default.
  */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { CARD_IDS, TERM_KEYS } from '@rollisle/skins';
 import { describe, expect, it } from 'vitest';
 import { DEV_SKIN_URL } from '../skin/loadSkin.ts';
@@ -19,6 +21,11 @@ describe('skin texts without a room pack', () => {
 
   it('the fallback is the pack version the client draws by default', () => {
     expect(DEV_SKIN_URL).toBe(`/skins/ua/${FALLBACK_SKIN_VERSION}/`);
+    const source = readFileSync(
+      fileURLToPath(new URL('./skinFallback.ts', import.meta.url)),
+      'utf8',
+    );
+    expect(source).toContain(`packs/ua/${FALLBACK_SKIN_VERSION}/manifest.json`);
   });
 
   it('every term and every card title and text resolves in both locales', () => {
