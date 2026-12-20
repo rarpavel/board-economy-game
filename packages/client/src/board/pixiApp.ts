@@ -1,6 +1,7 @@
 /**
  * PixiJS setup shared by every board view. Applies ADR 0007 F2: PixiJS's own AccessibilitySystem is removed, because
- * the DOM «План» layer is the only accessible view of the board.
+ * the DOM «План» layer is the only accessible view of the board. The EventSystem goes too: taps reach the board
+ * through the DOM (BoardCanvas), never through PixiJS pointer events.
  */
 // Loads every browser extension now instead of lazily inside app.init(), so the one below can be removed.
 import 'pixi.js/browser';
@@ -8,21 +9,38 @@ import {
   AccessibilitySystem,
   Application,
   CanvasRenderer,
+  EventSystem,
+  Ticker,
+  UPDATE_PRIORITY,
   WebGLRenderer,
   WebGPURenderer,
   extensions,
 } from 'pixi.js';
 
-let a11yRemoved = false;
+let unusedSystemsRemoved = false;
 
-function removePixiAccessibility(): void {
-  if (a11yRemoved) return;
+function removeUnusedPixiSystems(): void {
+  if (unusedSystemsRemoved) return;
   // extensions.remove() only drops what a loaded renderer has registered, so the renderers must be loaded first.
   for (const renderer of [WebGLRenderer, WebGPURenderer, CanvasRenderer]) {
     if (typeof renderer !== 'function') throw new Error('PixiJS renderer module not loaded');
   }
-  extensions.remove(AccessibilitySystem);
-  a11yRemoved = true;
+  extensions.remove(AccessibilitySystem, EventSystem);
+  unusedSystemsRemoved = true;
+}
+
+/**
+ * PixiJS's Ticker.system runs its own requestAnimationFrame loop for the renderer's scheduler (texture and resource
+ * GC), 60 times a second even on a still board (island audit 4, M1). It is stopped here and stepped on the board's
+ * own frames instead, so the board's ticker stays the one frame source (ADR 0004): whatever starts `app.ticker` (the
+ * motion queue, the camera, a future idle animation) also runs the scheduler, and an idle board requests no frames.
+ * GC then runs only while something draws, which is the only time there is anything new to collect.
+ */
+function stepSystemTickerOnBoardFrames(app: Application): void {
+  const system = Ticker.system;
+  system.autoStart = false;
+  system.stop();
+  app.ticker.add(() => system.update(performance.now()), undefined, UPDATE_PRIORITY.UTILITY);
 }
 
 export interface BoardAppOptions {
@@ -58,7 +76,9 @@ export function boardResolution(devicePixelRatio: number, lowPower: boolean): nu
 }
 
 export async function createBoardApp(opts: BoardAppOptions): Promise<Application> {
-  removePixiAccessibility();
+  removeUnusedPixiSystems();
+  // Before init: the renderer's scheduler adds itself to Ticker.system there, which would start its loop.
+  Ticker.system.autoStart = false;
   const app = new Application();
   await app.init({
     width: opts.width,
@@ -80,5 +100,6 @@ export async function createBoardApp(opts: BoardAppOptions): Promise<Application
     app.destroy(true);
     throw new Error('PixiJS AccessibilitySystem is still active (ADR 0007 F2)');
   }
+  stepSystemTickerOnBoardFrames(app);
   return app;
 }
