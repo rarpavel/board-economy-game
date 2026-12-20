@@ -1,6 +1,8 @@
 /**
  * Players (#49; design system PlayerBar, issue 92 part b): avatar = player color + own flag shape, seat number in place of a nick (nicks come with accounts,
  * D31), cash (public, К5), role and «Запас» (m:ss, D179, #66). The player whose turn it is gets `aria-current`.
+ * Compact (phones, D207 / issue 105): the row shows avatar and cash; every avatar is a button, and the open one shows the
+ * role and «Запас» («Запас» по тапу).
  */
 import { useState, type ReactNode } from 'react';
 import type { Appearance, ReactionId } from '@rollisle/protocol';
@@ -27,6 +29,7 @@ export function PlayerPanel({
   onRematchTogether,
   person,
   appearance = new Map(),
+  compact = false,
 }: {
   state: State;
   you: number | null;
@@ -51,6 +54,8 @@ export function PlayerPanel({
   person?: (seat: number) => ReactNode;
   /** Issue 112 decision 5: what each seat wears; the frame rings the avatar, the title shows only on the player card. */
   appearance?: ReadonlyMap<number, Appearance>;
+  /** D207: the phone row of avatar and cash, role and «Запас» on a tap of the avatar (own seat too). */
+  compact?: boolean;
 }) {
   const { t, locale } = useI18n();
   const [menu, setMenu] = useState<number | null>(null);
@@ -65,7 +70,8 @@ export function PlayerPanel({
         const card = s.seat !== you ? (person?.(s.seat) ?? null) : null;
         const worn = appearance.get(s.seat);
         const hasMenu =
-          s.seat !== you && (onToggleMute !== undefined || call || together || card !== null);
+          compact ||
+          (s.seat !== you && (onToggleMute !== undefined || call || together || card !== null));
         return (
           <li
             key={s.seat}
@@ -81,6 +87,7 @@ export function PlayerPanel({
             }
             aria-current={state.turn?.seat === s.seat ? 'step' : undefined}
             className={s.seat === you ? 'you' : undefined}
+            data-open={menu === s.seat ? 'true' : undefined}
           >
             {hasMenu ? (
               <button
@@ -100,7 +107,7 @@ export function PlayerPanel({
               </FrameRing>
             )}
             {menu === s.seat && <WornTitle id={worn?.title} />}
-            {menu === s.seat && onToggleMute !== undefined && (
+            {menu === s.seat && onToggleMute !== undefined && s.seat !== you && (
               <button
                 type="button"
                 className="rl-btn2 mute-toggle"

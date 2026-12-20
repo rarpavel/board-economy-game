@@ -944,6 +944,7 @@ export function MatchScreen({
           <PlayerPanel
             state={state}
             you={session.welcome?.seat ?? null}
+            compact={layout === 'phonePortrait' || layout === 'phoneLandscape'}
             zapas={zapasBySeat(session.timers)}
             presence={presenceBySeat(session.presence)}
             slow={new Set(session.slowSeats)}

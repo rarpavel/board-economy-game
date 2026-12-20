@@ -1702,3 +1702,58 @@ html[data-motion='none'] .reaction-bubble {
 .hub-panel h1:focus {
   outline: none;
 }
+
+/* Issue 105 / D207: portrait phone budget at 360×560. The avatar row is avatar and cash (62 pt: the avatar button keeps
+   its 44 pt target, D207 asks 56); the nick, role and «Запас» stay for the screen reader and show on a tap of the avatar), the board runs edge to edge so it is ≥300 pt. */
+.screen.match.phonePortrait .players li {
+  gap: 2px;
+  padding: 0;
+}
+.screen.match.phonePortrait .players .frame-ring {
+  padding: 1px;
+}
+.screen.match.phonePortrait .players .rl-av {
+  width: 36px;
+  height: 36px;
+}
+.screen.match.phonePortrait .players .rl-av svg.ring {
+  width: 100%;
+  height: 100%;
+}
+.screen.match.phonePortrait .players .rl-av .face {
+  inset: 5px;
+  font-size: 12px;
+}
+.screen.match.phonePortrait .players .cash {
+  font-size: 14px;
+  line-height: 16px;
+}
+.screen.match.phonePortrait .players li:not([data-open]) .nick,
+.screen.match.phonePortrait .players li:not([data-open]) .role:not([data-testid='slow']),
+.screen.match.phonePortrait .players li:not([data-open]) .zapas {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.screen.match.phoneLandscape .players li[data-open] {
+  flex-wrap: wrap;
+}
+.screen.match.phoneLandscape .players li[data-open] .nick,
+.screen.match.phoneLandscape .players li[data-open] .role,
+.screen.match.phoneLandscape .players li[data-open] .zapas {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+}
+.screen.match.phonePortrait .board-slot {
+  margin-inline: calc(-1 * var(--space-4));
+}
+.screen.match.phonePortrait .board-slot canvas {
+  display: block;
+  margin-inline: auto;
+}
