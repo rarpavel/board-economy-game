@@ -42,6 +42,13 @@ test('zoom buttons and the wheel zoom the board; «Центрувати» shows 
     expect(box?.height).toBeGreaterThanOrEqual(44);
   }
 
+  // Own turn with a still board: bots' camera cues take the zoom over by design.
+  await expect(page.getByRole('button', { name: 'Кинути', exact: true })).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle', {
+    timeout: 20_000,
+  });
   await centre.click();
   await expect.poll(() => spread(page)).toBeGreaterThan(0);
   const whole = await spread(page);
