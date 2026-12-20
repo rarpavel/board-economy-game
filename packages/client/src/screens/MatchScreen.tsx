@@ -928,7 +928,7 @@ export function MatchScreen({
   // Children read the skin-aware `t` from context (useI18n), like this component.
   const screen = (
     <main
-      className={`screen match ${layout}${sideGrid ? ' side-grid' : ''}${leftHand && layout === 'phoneLandscape' ? ' left-hand' : ''}`}
+      className={`screen match ${layout}${sideGrid ? ' side-grid' : ''}${leftHand && (layout === 'phoneLandscape' || layout === 'phonePortrait') ? ' left-hand' : ''}`}
       style={skinGroupVars(skin)}
     >
       {/* Issue 103: on desktop each area is a grid cell; elsewhere the areas are `display: contents`. */}
