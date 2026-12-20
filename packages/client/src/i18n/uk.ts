@@ -113,6 +113,8 @@ export const uk = {
   'ui.settings.botLevel.intermediate': 'Проміжний',
   'ui.settings.botLevel.medium': 'Середній',
   'ui.settings.showOnline': 'Показувати, що я в мережі',
+  'ui.break.text': 'Ти граєш уже 1,5 години. Час на перерву?',
+  'ui.break.ok': 'Зрозуміло',
   'ui.settings.language': 'Мова',
   'ui.settings.language.system': 'Як у системі',
   'ui.settings.language.uk': 'Українська',

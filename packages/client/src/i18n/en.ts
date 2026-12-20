@@ -245,6 +245,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.settings.botLevel.intermediate': 'Intermediate',
   'ui.settings.botLevel.medium': 'Medium',
   'ui.settings.showOnline': "Show that I'm online",
+  'ui.break.text': "You've been playing for 1.5 hours. Time for a break?",
+  'ui.break.ok': 'Got it',
   'ui.settings.language': 'Language',
   'ui.settings.language.system': 'Same as system',
   'ui.settings.language.uk': 'Українська',
