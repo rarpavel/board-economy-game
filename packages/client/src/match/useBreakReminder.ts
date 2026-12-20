@@ -12,6 +12,7 @@ import {
   loadClock,
   markCarded,
   markToasted,
+  resumeClock,
   saveClock,
   tickClock,
   toastDue,
@@ -54,8 +55,12 @@ export function useBreakReminder(onToast: () => void, options: BreakOptions = {}
 
   useEffect(() => {
     if (minutes === null) return;
+    let first = true;
     const tick = (): void => {
-      let c = tickClock(loadClock(store.current), clock.current());
+      // Time before this screen was outside a match: it resumes the count, it does not add to it.
+      const step = first ? resumeClock : tickClock;
+      first = false;
+      let c = step(loadClock(store.current), clock.current());
       if (toastDue(c, minutes)) {
         c = markToasted(c, minutes);
         toast.current();

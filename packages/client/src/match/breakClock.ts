@@ -26,6 +26,16 @@ export function tickClock(c: BreakClock, now: number): BreakClock {
   return { ...c, playedMs: c.playedMs + (now - c.lastAt), lastAt: now };
 }
 
+/**
+ * The first tick of a match screen: time since the last tick was spent outside a match (hub, waiting room), so it is
+ * not counted; under 15 min the count goes on, at 15 min or more it starts again.
+ */
+export function resumeClock(c: BreakClock, now: number): BreakClock {
+  if (c.lastAt === null || now - c.lastAt >= BREAK_GAP_MS || now < c.lastAt)
+    return { ...EMPTY_CLOCK, lastAt: now };
+  return { ...c, lastAt: now };
+}
+
 const blocks = (c: BreakClock, minutes: number): number =>
   Math.floor(c.playedMs / (minutes * 60_000));
 

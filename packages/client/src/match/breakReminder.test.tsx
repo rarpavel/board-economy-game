@@ -13,6 +13,7 @@ import {
   loadClock,
   markCarded,
   markToasted,
+  resumeClock,
   saveClock,
   tickClock,
   toastDue,
@@ -37,6 +38,13 @@ describe('break clock', () => {
     expect(toastDue(gap, 90)).toBe(false);
     // 14 min away still counts as continuous.
     expect(tickClock(c, 104 * MIN).playedMs).toBe(104 * MIN);
+  });
+
+  it('time outside a match is not counted; 15 min away starts again', () => {
+    const c: BreakClock = { playedMs: 30 * MIN, lastAt: 0, toasted: 0, carded: 0 };
+    expect(resumeClock(c, 10 * MIN)).toEqual({ ...c, lastAt: 10 * MIN });
+    expect(resumeClock(c, 15 * MIN)).toEqual({ ...EMPTY_CLOCK, lastAt: 15 * MIN });
+    expect(resumeClock(EMPTY_CLOCK, 5)).toEqual({ ...EMPTY_CLOCK, lastAt: 5 });
   });
 
   it('once per block: the toast and the card each once, again after the next 90 min', () => {
@@ -146,6 +154,32 @@ describe('on the match screen', () => {
     act(() => vi.advanceTimersByTime(BREAK_TICK_MS));
     expect(onToast).toHaveBeenCalledOnce();
     expect(host.querySelector('[data-testid=break-card]')).toBeNull();
+  });
+
+  it('the hub between two matches is not play; a card owed after match A shows on match B', async () => {
+    let t = 0;
+    const onToast = vi.fn();
+    await mount(90, onToast, () => t);
+    for (let m = 1; m <= 60; m += 1) {
+      t = m * MIN;
+      act(() => vi.advanceTimersByTime(BREAK_TICK_MS));
+    }
+    act(() => root.unmount());
+    root = createRoot(host);
+    // 10 min in the hub, then the next match.
+    t = 70 * MIN;
+    await mount(90, onToast, () => t);
+    expect(loadClock(localStorage).playedMs).toBe(60 * MIN);
+    for (let m = 71; m <= 100; m += 1) {
+      t = m * MIN;
+      act(() => vi.advanceTimersByTime(BREAK_TICK_MS));
+    }
+    expect(onToast).toHaveBeenCalledOnce();
+    act(() => root.unmount());
+    root = createRoot(host);
+    t = 101 * MIN;
+    await mount(90, onToast, () => t);
+    expect(host.querySelector('[data-testid=break-card]')).not.toBeNull();
   });
 
   it('adults: nothing is counted', async () => {
