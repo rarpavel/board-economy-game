@@ -1,4 +1,5 @@
 /** Game server: one Colyseus process with the match room (ADR 0006). */
+import { DEV_LEVEL_PATH, handleDevLevel } from './meta/dev-level.ts';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { matchMaker, Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
@@ -135,6 +136,8 @@ export interface GameServerOptions {
   readonly authBaseURL?: string | null;
   /** e2e only (DEV_EMAIL_CODES=1, never production): serves `/dev/last-email-code`. */
   readonly devEmailCodes?: DevEmailCodes | null;
+  /** e2e only (DEV_PROGRESS=1, never production): serves `POST /dev/level`. */
+  readonly devProgress?: boolean;
 }
 
 export function createGameServer(options: GameServerOptions = {}): Server {
@@ -183,6 +186,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
             options.logins ?? [],
             options.devEmailCodes ?? null,
             options.authBaseURL ?? null,
+            options.devProgress ?? false,
           ),
         }),
   });
@@ -206,6 +210,7 @@ function mountAuth(
   logins: readonly Login[],
   devEmailCodes: DevEmailCodes | null,
   authBaseURL: string | null,
+  devProgress: boolean,
 ) {
   const handler = toNodeHandler(auth);
   const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
@@ -342,6 +347,14 @@ function mountAuth(
     // exists only with DEV_EMAIL_CODES=1 outside production, and every request checks NODE_ENV again.
     app.all(new RegExp(`^${DEV_EMAIL_CODE_PATH}$`), (req, res) => {
       handleDevEmailCode(devEmailCodes, process.env['NODE_ENV'], req, res);
+    });
+    // e2e (#112): put the signed-in user at a level with its rewards. Guarded the same way (DEV_PROGRESS=1).
+    app.all(new RegExp(`^${DEV_LEVEL_PATH}$`), (req, res) => {
+      void handleDevLevel(
+        { enabled: devProgress, nodeEnv: process.env['NODE_ENV'], auth, db },
+        req,
+        res,
+      );
     });
     app.all(PURCHASE_PATH, shop);
     app.all(new RegExp(`^${PRICES_PATH}$`), shop);
