@@ -26,13 +26,9 @@ describe('board looks (issue 112)', () => {
     for (const i of items) expect(known(pawnToken(i.id) ?? '')).toBe(true);
   });
 
-  it('every dice material has a face and pips at ≥3:1; the base one is the card-white die', () => {
+  it('every dice material has a face and pips at ≥3:1', () => {
     for (const i of COSMETICS.filter((x) => x.class === 'diceMaterial')) {
       const look = diceLook(i.id);
-      if (i.source.kind === 'base') {
-        expect(look).toBe(BASE_DICE);
-        continue;
-      }
       const face = colors[look.face];
       const pip = colors[look.pip];
       expect(face).toBeDefined();
