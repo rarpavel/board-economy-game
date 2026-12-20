@@ -31,7 +31,7 @@ function clean(cell: string): string {
 }
 
 /** Rows of the first table after the heading that starts with `heading`, header and rule rows dropped. */
-function tableAfter(md: string, heading: string): string[][] {
+export function tableAfter(md: string, heading: string): string[][] {
   const lines = md.split('\n');
   const at = lines.findIndex((l) => l.startsWith(heading));
   if (at < 0) throw new Error(`texts: no heading «${heading}»`);
@@ -48,13 +48,13 @@ function tableAfter(md: string, heading: string): string[][] {
   return rows.slice(2);
 }
 
-function cell(row: readonly string[], i: number, where: string): string {
+export function cell(row: readonly string[], i: number, where: string): string {
   const v = row[i];
   if (v === undefined || v === '') throw new Error(`texts: empty column ${i} in ${where}`);
   return v;
 }
 
-function pair(value: string, where: string): [string, string] {
+export function pair(value: string, where: string): [string, string] {
   const parts = value.split(' / ');
   const [uk, en] = parts;
   if (parts.length !== 2 || uk === undefined || en === undefined || uk === '' || en === '')
@@ -62,7 +62,7 @@ function pair(value: string, where: string): [string, string] {
   return [uk.trim(), en.trim()];
 }
 
-type Out = { uk: Record<string, string>; en: Record<string, string> };
+export type Out = { uk: Record<string, string>; en: Record<string, string> };
 
 function cells(md: string, out: Out): void {
   const rows = tableAfter(md, '### 5.2 ');
@@ -118,14 +118,19 @@ function roles(md: string, out: Out): void {
   }
 }
 
-interface CardSide {
+export interface CardSide {
   readonly options: RegExp;
   readonly badge: RegExp;
 }
-const UK_SIDE: CardSide = { options: /^«(.+)» \/ «(.+)»$/, badge: /^бейдж «(.+)»$/ };
-const EN_SIDE: CardSide = { options: /^"(.+)" \/ "(.+)"$/, badge: /^badge "(.+)"$/ };
+export const UK_SIDE: CardSide = { options: /^«(.+)» \/ «(.+)»$/, badge: /^бейдж «(.+)»$/ };
+export const EN_SIDE: CardSide = { options: /^"(.+)" \/ "(.+)"$/, badge: /^badge "(.+)"$/ };
 
-function card(id: string, source: string, side: CardSide, into: Record<string, string>): void {
+export function card(
+  id: string,
+  source: string,
+  side: CardSide,
+  into: Record<string, string>,
+): void {
   const where = `§5.6 card ${id}`;
   const [head, ...rest] = source.split(' · ');
   const m = /^\*\*(.+?)\.\*\* (.+)$/.exec(head ?? '');
@@ -158,12 +163,13 @@ function cards(md: string, out: Out): void {
   }
 }
 
-function terms(md: string, out: Out): void {
+/** texts-v1 §9.1 «Значення `terms`»: column 1 is the «Україна» skin, column 2 the island. */
+export function terms(md: string, out: Out, column: 1 | 2 = 1): void {
   const rows = tableAfter(md, '**Значення `terms` для обох скінів.**');
   for (const k of TERM_KEYS) {
     const row = rows.find((r) => r[0] === `\`${k}\``);
     if (row === undefined) throw new Error(`texts: §9.1 has no ${k}`);
-    [out.uk[k], out.en[k]] = pair(cell(row, 1, `§9.1 ${k}`), `§9.1 ${k}`);
+    [out.uk[k], out.en[k]] = pair(cell(row, column, `§9.1 ${k}`), `§9.1 ${k}`);
   }
 }
 
@@ -224,6 +230,7 @@ function ukSlot(manifest: Json, key: string): [Json, string] {
   if (kind === 'term') return [object(manifest['terms'], 'terms'), key];
   if (kind === 'cell' && part === undefined) return [entry('cells'), 'name'];
   if (kind === 'cell' && part === 'short') return [entry('cells'), 'shortName'];
+  if (kind === 'cell' && part === 'a11y') return [entry('cells'), 'a11y'];
   if (kind === 'group' && part === undefined) return [entry('groups'), 'name'];
   if (kind === 'stage') return [object(manifest, 'root'), `stageNames.${id}`];
   if (kind === 'role' && part === 'character') return [entry('roles'), 'characterName'];
