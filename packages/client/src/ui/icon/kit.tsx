@@ -5,7 +5,6 @@ import { ICON_NAMES } from './icons.ts';
 export function KitSection() {
   return (
     <section className="kit-block" data-testid="kit-icon">
-      <h2>Icon</h2>
       <ul className="kit-icons">
         {ICON_NAMES.map((name) => (
           <li key={name}>
