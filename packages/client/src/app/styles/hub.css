@@ -27,6 +27,66 @@
     align-self: flex-start;
   }
 
+  /* UI redesign S1: the hub shell. A phone or a tablet keeps the tab bar at the bottom of the window; a desktop puts
+     the rail on the left, full height. The hub's content scrolls between them. */
+  .hub-shell {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
+  .hub-shell > .screen {
+    flex: 1 0 auto;
+    box-sizing: border-box;
+    width: 100%;
+  }
+  .hub-tabbar {
+    position: sticky;
+    bottom: 0;
+    /* Under a hub panel (z 10) on a tablet. */
+    z-index: calc(var(--z-hud) - 1);
+  }
+  .hub-shell-rail {
+    flex-direction: row;
+  }
+  .hub-shell-rail > .screen {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .hub-rail {
+    position: sticky;
+    top: 0;
+    flex: none;
+    height: 100dvh;
+  }
+  .hub-rail .rl-sidenav {
+    padding-top: max(16px, env(safe-area-inset-top));
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  /* «Налаштування» is longer than the rail's tiles: a wider tile and a smaller label, as in the mockup. */
+  .hub-rail .rl-sidenav-footer .rl-sidenav-item {
+    width: 92px;
+    font-size: 0.625rem;
+  }
+  /* Issue 107 «Розмір тексту»: tab labels grow with the text and wrap rather than end in «…», so the label stays
+     readable (UX v2 §3: always visible). */
+  .hub-tabbar .rl-nav-label,
+  .hub-rail .rl-nav-label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+  /* The gear: a cream 48 px square with a lip (mockup «Хаб», top right). */
+  .hub-gear {
+    display: inline-grid;
+    place-items: center;
+    /* Grows with «Розмір тексту» (the icon is in rem). */
+    min-width: var(--control-sm);
+    min-height: var(--control-sm);
+    padding: 0.5rem;
+    border-radius: var(--r-sm);
+    color: var(--ink);
+  }
+
   /* #93 hub (M01, M02): brand mark, then the two ways to play as cards. */
   .home .wordmark {
     margin: 0;
@@ -89,49 +149,6 @@
     align-items: center;
     gap: var(--space-2);
     min-height: 44px;
-  }
-
-  /* #93 role pick (M10): over the board, two character cards side by side. */
-  .role-pick {
-    position: fixed;
-    inset: 0;
-    z-index: 5;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    padding: max(var(--space-4), env(safe-area-inset-top))
-      max(var(--space-4), env(safe-area-inset-right))
-      max(var(--space-4), env(safe-area-inset-bottom))
-      max(var(--space-4), env(safe-area-inset-left));
-    overflow-y: auto;
-    background: var(--surface-0);
-  }
-  .role-pick header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-  }
-  .role-pick h2 {
-    margin: 0;
-    font: var(--text-title);
-  }
-  .role-cards {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3);
-  }
-  .role-pick .role-card {
-    max-width: none;
-    padding: var(--space-3);
-    border: 2px solid var(--line);
-  }
-  .role-pick .role-card strong {
-    font: var(--text-body-strong);
-  }
-  .role-pick .role-card .meta {
-    color: var(--ink-muted);
-    font: var(--text-caption);
   }
 
   /* #93 waiting room (R01): code card, seat rows with player colours, settings card, «Старт» at the bottom. */

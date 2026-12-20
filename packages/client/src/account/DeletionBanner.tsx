@@ -6,7 +6,8 @@ import { useEffect, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { AccountApi } from '../net/account.ts';
-import { ContextButton } from '../ui/index.ts';
+import { Button, ContextButton } from '../ui/index.ts';
+import './account.css';
 import { startOver } from './DeleteAccount.tsx';
 
 export interface DeletionBannerProps {
@@ -34,37 +35,36 @@ export function DeletionBanner({ api: given, done }: DeletionBannerProps) {
 
   if (at === null) return null;
   return (
-    <section className="rl-card" role="alert" data-testid="deletion-banner">
+    <section className="rl-card rl-deletion" role="alert" data-testid="deletion-banner">
       <p>
         {t('ui.account.deleteScheduled', {
           date: new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(at),
         })}
       </p>
       {failed && <p className="meta">{t('ui.hub.noConnection')}</p>}
-      <div className="card-actions buy-actions">
-        <ContextButton
-          busy={busy}
-          data-testid="deletion-cancel"
-          onClick={() => {
-            if (busy) return;
-            setBusy(true);
-            setFailed(false);
-            void api.cancelDeletion().then((ok) => {
-              setBusy(false);
-              if (ok) setAt(null);
-              else setFailed(true);
-            });
-          }}
-        >
-          {t('ui.account.cancelDeletion')}
-        </ContextButton>
-        <ContextButton
-          data-testid="deletion-sign-out"
-          onClick={() => void api.signOut().finally(() => void startOver(done))}
-        >
-          {t('ui.account.signOut')}
-        </ContextButton>
-      </div>
+      <ContextButton
+        busy={busy}
+        data-testid="deletion-cancel"
+        onClick={() => {
+          if (busy) return;
+          setBusy(true);
+          setFailed(false);
+          void api.cancelDeletion().then((ok) => {
+            setBusy(false);
+            if (ok) setAt(null);
+            else setFailed(true);
+          });
+        }}
+      >
+        {t('ui.account.cancelDeletion')}
+      </ContextButton>
+      <Button
+        variant="text"
+        data-testid="deletion-sign-out"
+        onClick={() => void api.signOut().finally(() => void startOver(done))}
+      >
+        {t('ui.account.signOut')}
+      </Button>
     </section>
   );
 }

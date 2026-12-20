@@ -6,9 +6,10 @@
  * скін» records demand (D71). Purchases live only here and on the host's showcase, never in a match.
  * A field the player does not have, and the client can draw, also offers «Спробувати з ботами» (D76, D208): one solo
  * match with bots on it, with a single-use trial token from the server (3 a day per skin).
+ * UI redesign S8 (mockup «Скіни»): a grid of tiles, each with a preview (shop/SkinPreview.tsx), the name and the state
+ * button; the chosen item has a honey outline.
  */
-import { onTablistKey, tabIndexOf } from '../ui/tablist.ts';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { COSMETICS, type CosmeticItem } from '@rollisle/skins';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
@@ -26,6 +27,7 @@ import {
 import { skinName } from '../og/og.ts';
 import { drawable, forgetUnowned, roomSkinPref, setRoomSkinPref } from '../skin/roomSkin.ts';
 import { BuyCard } from '../shop/BuyCard.tsx';
+import { SkinPreview } from '../shop/SkinPreview.tsx';
 import {
   SKIN_TABS,
   withOffer,
@@ -34,7 +36,8 @@ import {
   type SkinRow,
   type SkinTab,
 } from '../shop/skinRows.ts';
-import { Button, Toast } from '../ui/index.ts';
+import { Icon, Tabs, Toast, TopBar, tabId } from '../ui/index.ts';
+import './skins.css';
 
 const TOAST_MS = 4_000;
 const FOR_SALE = COSMETICS.some((i) => i.price !== undefined);
@@ -50,6 +53,7 @@ export interface SkinsProps {
 
 export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
   const { t, locale } = useI18n();
+  const tabsId = useId();
   const [tab, setTab] = useState<SkinTab>('skin');
   const [view, setView] = useState<ShopView | null | 'loading'>('loading');
   const [api, setApi] = useState<ShopApi | null>(null);
@@ -115,8 +119,17 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onBack, buying]);
 
-  const name = (row: SkinRow): string =>
-    row.item.name?.[locale] ?? (row.item.class === 'skin' ? skinName(t, row.item.id) : row.item.id);
+  const name = (row: SkinRow): string => {
+    const own = row.item.name?.[locale];
+    if (own !== undefined) return own;
+    if (row.item.class === 'skin') return skinName(t, row.item.id);
+    // The base pawn set and dice have no name of their own: they are the standard look (as in «Профіль → Вигляд»).
+    return row.item.source.kind === 'base' ? t('ui.appearance.default') : row.item.id;
+  };
+
+  /** The tile's highlight: the worn pawn set or dice, or the field of the player's rooms. */
+  const selected = (row: SkinRow): boolean =>
+    row.state.kind === 'chosen' || (row.state.kind === 'unlocked' && row.item.id === roomSkin);
 
   const choose = async (row: SkinRow): Promise<void> => {
     const token = await TOKENS.get();
@@ -161,6 +174,7 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
       <button
         type="button"
         data-testid="skin-try"
+        className="skin-card-try"
         aria-disabled={busy}
         onClick={() => void tryIt(row)}
       >
@@ -175,6 +189,7 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
       case 'chosen':
         return (
           <button type="button" aria-disabled="true">
+            <Icon name="check" size={18} />
             {t('ui.appearance.chosen')}
           </button>
         );
@@ -188,6 +203,7 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
         if (row.item.id === roomSkin)
           return (
             <button type="button" aria-disabled="true" data-testid="skin-for-rooms">
+              {/* The text mark stays: roomSkin.test.tsx reads «✓ Для твоїх кімнат». */}
               <span aria-hidden="true">✓ </span>
               {t('ui.skins.forRooms')}
             </button>
@@ -206,7 +222,9 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
             </button>
           );
         return (
-          <span className="meta">{t(row.bought ? 'ui.skins.owned' : 'ui.skins.unlocked')}</span>
+          <span className="skin-card-note">
+            {t(row.bought ? 'ui.skins.owned' : 'ui.skins.unlocked')}
+          </span>
         );
       case 'level':
         return (
@@ -215,14 +233,14 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
             aria-disabled="true"
             aria-label={t('ui.appearance.levelA11y', { n: s.level })}
           >
-            <span aria-hidden="true">🔒 </span>
+            <Icon name="lock" size={18} />
             {t('ui.appearance.level', { n: s.level })}
           </button>
         );
       case 'achievement':
         return (
           <button type="button" aria-disabled="true">
-            <span aria-hidden="true">🔒 </span>
+            <Icon name="lock" size={18} />
             {t('ui.appearance.achievement')}
           </button>
         );
@@ -233,6 +251,7 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
           <button
             type="button"
             data-testid="skin-buy"
+            className="primary"
             aria-label={t('ui.skins.buyA11y', { name: name(row), price })}
             onClick={() => setBuying({ row, price: s.price })}
           >
@@ -243,7 +262,7 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
       case 'noPrice':
         if (!buyAllowed) return null;
         return (
-          <span className="meta" data-testid="skin-no-price">
+          <span className="skin-card-note" data-testid="skin-no-price">
             {t('ui.hub.noConnection')}
           </span>
         );
@@ -267,14 +286,16 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
     }
   };
 
+  const tabs = SKIN_TABS.map((id) => ({ id, label: t(`ui.skins.tab.${id}` as MessageKey) }));
+
   return (
     <main className="screen skins" data-testid="skins">
-      <header className="settings-head">
-        <Button variant="text" onClick={onBack}>
-          {t('ui.room.back')}
-        </Button>
-        <h1>{t('ui.skins.title')}</h1>
-      </header>
+      <TopBar
+        title={t('ui.skins.title')}
+        onBack={onBack}
+        backLabel={t('ui.room.back')}
+        backIcon={<Icon name="back" />}
+      />
       {view === 'loading' && <p role="status" className="meta" />}
       {view === null && (
         <p role="alert" className="notice" data-testid="skins-offline">
@@ -283,39 +304,49 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
       )}
       {view !== null && view !== 'loading' && (
         <>
+          <Tabs
+            label={t('ui.skins.title')}
+            items={tabs}
+            value={tab}
+            onChange={setTab}
+            idPrefix={tabsId}
+            controls={`${tabsId}-panel`}
+          />
           <div
-            className="rl-sheettabs"
-            role="tablist"
-            aria-label={t('ui.skins.title')}
-            onKeyDown={onTablistKey(SKIN_TABS, tab, setTab)}
+            role="tabpanel"
+            id={`${tabsId}-panel`}
+            aria-labelledby={tabId(tabsId, tab)}
+            className="skins-panel"
           >
-            {SKIN_TABS.map((id) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                tabIndex={tabIndexOf(id === tab)}
-                aria-selected={id === tab}
-                onClick={() => setTab(id)}
-              >
-                {t(`ui.skins.tab.${id}` as MessageKey)}
-              </button>
-            ))}
+            <ul className="skin-grid" data-testid="skins-list">
+              {skinRows(tab, view, sale.catalogue).map((row) => (
+                <li
+                  key={row.item.id}
+                  className="skin-card"
+                  data-state={row.state.kind}
+                  data-item={row.item.id}
+                  data-selected={selected(row) || undefined}
+                  data-locked={
+                    row.state.kind === 'level' || row.state.kind === 'achievement' || undefined
+                  }
+                >
+                  <div className="skin-card-art">
+                    <SkinPreview item={row.item} />
+                    {selected(row) && (
+                      <span className="skin-card-mark" aria-hidden="true">
+                        <Icon name="check" size={16} />
+                      </span>
+                    )}
+                  </div>
+                  <div className="skin-card-body">
+                    <b className="skin-card-name">{name(row)}</b>
+                    {button(row)}
+                    {tryButton(row)}
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
-          <ul role="tabpanel" className="wardrobe" data-testid="skins-list">
-            {skinRows(tab, view, sale.catalogue).map((row) => (
-              <li
-                key={row.item.id}
-                className="rl-row"
-                data-state={row.state.kind}
-                data-item={row.item.id}
-              >
-                <span className="grow">{name(row)}</span>
-                {tryButton(row)}
-                {button(row)}
-              </li>
-            ))}
-          </ul>
         </>
       )}
       {buying !== null && api !== null && (

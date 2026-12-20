@@ -1,17 +1,19 @@
 /**
- * Role pick (#93 decision 3, mockup M10, UX v2 §6.3): a screen over the board with the timer and two character
- * cards. One tap on a card picks (same as the grey screen, so the pick stays one action). A newcomer in the room
- * marks the roles that work on their own «Проста» (Р6-К7, texts-v1 §4.10). The skin's character name is shown when
- * the skin pack is loaded (texts-v1 §5.5). The screen covers the board, so the start object of a 5-player room is
- * listed here (D53): «Моє майно» and the cell with its nominal. The character's portrait comes from the pack (#79).
+ * Role pick (#93 decision 3, mockup M10, UX v2 §6.3; redesign «Глина і мед 2.0» line S7): a decision card with a honey
+ * ribbon, the timer in it and two character cards. One tap on a card picks (same as the grey screen, so the pick stays
+ * one action). A newcomer in the room marks the roles that work on their own «Проста» (Р6-К7, texts-v1 §4.10). The
+ * skin's character name is shown when the skin pack is loaded (texts-v1 §5.5). On a phone in portrait the card covers
+ * the board, so the start object of a 5-player room is listed here (D53): «Моє майно» and the cell with its nominal.
+ * The character's portrait comes from the pack (#79); until it loads, the ring shows the role's first letter.
  */
 import type { SkinManifest } from '@rollisle/skins';
 import type { Config } from '../board/model.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { SkinArt } from '../skin/SkinArt.tsx';
-import { Badge } from '../ui/index.ts';
 import { roleValues, type RoleId } from './roleText.ts';
 import { TimerRing } from './TimerRing.tsx';
+// The card frame and ribbon are the decision card's (redesign line E).
+import '../ui/hud/cards.css';
 
 /** Р6-К7: roles with no decisions of their own. */
 export const SIMPLE_ROLES: ReadonlySet<RoleId> = new Set<RoleId>(['builder', 'logist', 'traveler']);
@@ -41,42 +43,54 @@ export function RolePick({
   const { t, locale } = useI18n();
   return (
     <section className="role-pick" aria-labelledby="role-pick-title" data-testid="role-pick">
-      <header>
-        <h2 id="role-pick-title">{t('ui.role.pick')}</h2>
-        {deadline !== null && (
-          <TimerRing msLeft={deadline.msLeft} receivedAt={deadline.receivedAt} sound="warn" />
-        )}
-      </header>
-      {holdings.length > 0 && (
-        <p className="meta" data-testid="role-pick-holdings">
-          {t('ui.property.open')}: {holdings.join(', ')}
-        </p>
-      )}
-      <div className="role-cards">
-        {roles.map((role) => {
-          const simple = newcomerRoom && SIMPLE_ROLES.has(role);
-          const character =
-            skin === null
-              ? undefined
-              : (skin.locales[locale]?.[`role.${role}.character`] ??
-                skin.roles[role].characterName);
-          return (
-            <button
-              key={role}
-              type="button"
-              className="role-card"
-              aria-disabled={busy}
-              onClick={() => onPick(role)}
-            >
-              <SkinArt id={skin?.roles[role].portrait} className="role-portrait" />
-              {simple && <Badge>{t('ui.role.simple')}</Badge>}
-              <strong>{t(`role.${role}.name`)}</strong>
-              {character !== undefined && <span className="meta">{character}</span>}
-              <span>{t(`role.${role}.desc`, roleValues(config, role, locale, t))}</span>
-              {simple && <span className="meta">{t('ui.role.simpleTip')}</span>}
-            </button>
-          );
-        })}
+      <div className="rl2-card role-pick-card">
+        <div className="rib honey">
+          <div className="heading">
+            <h3 id="role-pick-title">{t('ui.role.pick')}</h3>
+          </div>
+          {deadline !== null && (
+            <TimerRing msLeft={deadline.msLeft} receivedAt={deadline.receivedAt} sound="warn" />
+          )}
+        </div>
+        <div className="body">
+          {holdings.length > 0 && (
+            <p className="role-pick-holdings" data-testid="role-pick-holdings">
+              {t('ui.property.open')}: {holdings.join(', ')}
+            </p>
+          )}
+          <div className="role-cards">
+            {roles.map((role) => {
+              const simple = newcomerRoom && SIMPLE_ROLES.has(role);
+              const name = t(`role.${role}.name`);
+              const character =
+                skin === null
+                  ? undefined
+                  : (skin.locales[locale]?.[`role.${role}.character`] ??
+                    skin.roles[role].characterName);
+              return (
+                <button
+                  key={role}
+                  type="button"
+                  className="role-card"
+                  aria-disabled={busy}
+                  onClick={() => onPick(role)}
+                >
+                  <span className="role-ring" aria-hidden="true">
+                    <span className="role-initial">{name.slice(0, 1)}</span>
+                    <SkinArt id={skin?.roles[role].portrait} className="role-portrait" />
+                  </span>
+                  {simple && <span className="role-simple">{t('ui.role.simple')}</span>}
+                  <strong className="role-name">{name}</strong>
+                  {character !== undefined && <span className="role-character">{character}</span>}
+                  <span className="role-desc">
+                    {t(`role.${role}.desc`, roleValues(config, role, locale, t))}
+                  </span>
+                  {simple && <span className="role-tip">{t('ui.role.simpleTip')}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
     </section>
   );
