@@ -2,7 +2,7 @@ import { createRulesetConfig } from '@rollisle/engine';
 import { describe, expect, it } from 'vitest';
 import type { Config, State } from '../board/model.ts';
 import { createTranslator } from '../i18n/i18n.ts';
-import { uk } from '../i18n/uk.ts';
+import { FALLBACK_SKIN_TERMS } from '../i18n/skinFallback.ts';
 import {
   cardDef,
   disabledReason,
@@ -22,7 +22,9 @@ describe('event cards', () => {
     for (const c of config.deck) {
       const parts =
         c.effect.type === 'choice' ? ['title', 'text', 'opt1', 'opt2'] : ['title', 'text'];
-      for (const p of parts) if (!(`card.${c.id}.${p}` in uk)) missing.push(`card.${c.id}.${p}`);
+      for (const p of parts)
+        if (FALLBACK_SKIN_TERMS.uk[`card.${c.id}.${p}`] === undefined)
+          missing.push(`card.${c.id}.${p}`);
     }
     expect(missing).toEqual([]);
   });
