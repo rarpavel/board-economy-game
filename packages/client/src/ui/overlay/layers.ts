@@ -110,6 +110,8 @@ export function trapTab(
   const first = items[0];
   const last = items[items.length - 1];
   const active = document.activeElement;
+  // A popover opened inside the modal lives in its own kept layer: Tab moves within it, not back into the panel.
+  if (active instanceof Element && active.closest(`[${KEEP}]`) !== null) return false;
   if (first === undefined || last === undefined) {
     event.preventDefault();
     panel.focus({ preventScroll: true });

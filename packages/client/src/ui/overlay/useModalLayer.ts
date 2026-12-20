@@ -44,12 +44,15 @@ export function useModalLayer(
   const opener = useRef<Element | null>(null);
   const dismiss = useRef(onDismiss);
   dismiss.current = onDismiss;
+  /** The live layer, also while it animates out; a ref, so StrictMode's second effect run reuses it. */
+  const layerRef = useRef<HTMLElement | null>(null);
 
   // Open: a layer, the page inert, focus inside. Close: the page is live at once, the layer goes after the exit animation.
   useLayoutEffect(() => {
     if (!open) return;
     opener.current = document.activeElement;
-    const layer = container ?? createLayer(kind);
+    const layer = layerRef.current ?? createLayer(kind);
+    layerRef.current = layer;
     setContainer(layer);
     setState('open');
     pushModal(layer);
@@ -57,7 +60,6 @@ export function useModalLayer(
       popModal(layer);
       setState('closing');
     };
-    // `container` is read only to reuse a layer that is still animating out.
   }, [open, kind]);
 
   useEffect(() => {
@@ -72,6 +74,7 @@ export function useModalLayer(
     restoreFocus(opener);
     const done = (): void => {
       removeLayer(container);
+      if (layerRef.current === container) layerRef.current = null;
       setContainer(null);
     };
     if (reducedMotion()) {
@@ -83,12 +86,12 @@ export function useModalLayer(
   }, [open, container, kind]);
 
   // Unmounted while open or closing: nothing may stay inert.
-  const last = useRef<HTMLElement | null>(null);
-  last.current = container;
   useEffect(
     () => () => {
-      if (last.current === null) return;
-      removeLayer(last.current);
+      const layer = layerRef.current;
+      if (layer === null) return;
+      layerRef.current = null;
+      removeLayer(layer);
       restoreFocus(opener);
     },
     [],
@@ -100,10 +103,9 @@ export function useModalLayer(
       const panel = panelRef.current;
       if (panel === null) return;
       if (event.key === 'Escape') {
-        if (dismiss.current !== undefined) {
-          event.preventDefault();
-          dismiss.current();
-        }
+        // Taken even by a forced modal: `inert` does not stop the page's own key listeners.
+        event.preventDefault();
+        dismiss.current?.();
         return;
       }
       trapTab(event, panel);

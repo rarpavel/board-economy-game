@@ -138,7 +138,8 @@ export function Popover({
       if (!inside(e.target)) close.current();
     };
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      // Not skipped on defaultPrevented: focus inside the bubble means this Escape is the popover's.
+      if (e.key !== 'Escape') return;
       if (!(document.activeElement instanceof Node) || !inside(document.activeElement)) return;
       e.preventDefault();
       // Stops a Modal or sheet underneath from closing on the same Escape.
@@ -151,14 +152,14 @@ export function Popover({
     };
     const onMove = (): void => measure();
     document.addEventListener('pointerdown', onDown, true);
-    // Capture, so it runs before a modal layer's own Escape listener on the document.
-    document.addEventListener('keydown', onKey, true);
+    // Window capture: runs before a modal layer's and the page's own Escape listeners.
+    window.addEventListener('keydown', onKey, true);
     document.addEventListener('focusin', onFocus);
     window.addEventListener('resize', onMove);
     window.addEventListener('scroll', onMove, true);
     return () => {
       document.removeEventListener('pointerdown', onDown, true);
-      document.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('keydown', onKey, true);
       document.removeEventListener('focusin', onFocus);
       window.removeEventListener('resize', onMove);
       window.removeEventListener('scroll', onMove, true);

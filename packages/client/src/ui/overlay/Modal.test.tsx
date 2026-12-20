@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Line C: Modal and ConfirmModal trap focus, make the page inert, close on Escape and the scrim, give focus back. */
-import { act, useState } from 'react';
+import { act, StrictMode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmModal, Modal } from './Modal.tsx';
@@ -183,6 +183,37 @@ describe('Modal', () => {
     key('Escape');
     expect(q('ma')).toBeNull();
     expect(hasModal()).toBe(false);
+  });
+
+  it('StrictMode: one layer while open, none after close or unmount', () => {
+    function Shown({ open }: { open: boolean }) {
+      return (
+        <StrictMode>
+          <Modal open={open} title="T" testId="s" actions={<button type="button">x</button>} />
+        </StrictMode>
+      );
+    }
+    act(() => root.render(<Shown open />));
+    expect(document.querySelectorAll('.rl-layer')).toHaveLength(1);
+    act(() => root.render(<Shown open={false} />));
+    expect(document.querySelectorAll('.rl-layer')).toHaveLength(0);
+    act(() => root.render(<Shown open />));
+    act(() => root.render(<></>));
+    expect(document.querySelectorAll('.rl-layer')).toHaveLength(0);
+    expect(hasModal()).toBe(false);
+  });
+
+  it('a forced modal still swallows Escape, so the page under it never sees it', () => {
+    const page = vi.fn((e: KeyboardEvent) => e.defaultPrevented);
+    window.addEventListener('keydown', page);
+    try {
+      act(() => root.render(<Harness forced />));
+      openFromButton();
+      key('Escape');
+      expect(page).toHaveReturnedWith(true);
+    } finally {
+      window.removeEventListener('keydown', page);
+    }
   });
 
   it('unmounted while open leaves nothing behind', () => {
