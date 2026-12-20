@@ -1,0 +1,116 @@
+/**
+ * Hub navigation (UI redesign S1, plan decisions 7 and 9): five destinations, «Грати» in the middle. A phone or a
+ * tablet gets the bottom TabBar, a desktop the left SideNav with «Налаштування» at its foot. The destinations are the
+ * mount points of the hub's tab screens: each one renders its screen component with an `onBack` that returns to
+ * «Грати» (see Home). The ids are stable; e2e hooks keep the `open-*` test ids of the old hub links.
+ */
+import { Icon, SideNav, TabBar, type NavItem } from '../ui/index.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
+
+export type HubTab = 'friends' | 'league' | 'play' | 'skins' | 'profile';
+
+/** Order of the bar and the rail (mockups «Хаб», «Desktop хаб»). */
+export const HUB_TABS: readonly HubTab[] = ['play', 'friends', 'league', 'skins', 'profile'];
+
+/** The phone bar puts «Грати» in the middle, under the thumb. */
+const BAR_ORDER: readonly HubTab[] = ['friends', 'league', 'play', 'skins', 'profile'];
+
+function useItems(order: readonly HubTab[]): NavItem<HubTab>[] {
+  const { t } = useI18n();
+  const item: Record<HubTab, NavItem<HubTab>> = {
+    play: { id: 'play', label: t('ui.hub.play'), icon: <Icon name="dice" /> },
+    friends: {
+      id: 'friends',
+      label: t('ui.friends.title'),
+      icon: <Icon name="people" />,
+      testId: 'open-friends',
+    },
+    league: {
+      id: 'league',
+      label: t('ui.league.tab.league'),
+      icon: <Icon name="cup" />,
+      testId: 'open-league',
+    },
+    skins: {
+      id: 'skins',
+      label: t('ui.skins.title'),
+      icon: <Icon name="palette" />,
+      testId: 'open-skins',
+    },
+    profile: {
+      id: 'profile',
+      label: t('ui.profile.title'),
+      icon: <Icon name="user" />,
+      testId: 'open-profile',
+    },
+  };
+  return order.map((id) => item[id]);
+}
+
+interface HubNavProps {
+  readonly current: HubTab;
+  readonly onSelect: (tab: HubTab) => void;
+}
+
+export function HubTabBar({ current, onSelect }: HubNavProps) {
+  const { t } = useI18n();
+  return (
+    <div className="hub-tabbar">
+      <TabBar
+        label={t('ui.nav.label')}
+        items={useItems(BAR_ORDER)}
+        current={current}
+        onSelect={onSelect}
+      />
+    </div>
+  );
+}
+
+export function HubRail({
+  current,
+  onSelect,
+  onSettings,
+}: HubNavProps & { onSettings: () => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="hub-rail">
+      <SideNav
+        label={t('ui.nav.label')}
+        items={useItems(HUB_TABS)}
+        current={current}
+        onSelect={onSelect}
+        footer={<SettingsButton onClick={onSettings} withLabel />}
+      />
+    </div>
+  );
+}
+
+/** Gear of the hub: top right on a phone and a tablet, at the foot of the rail on a desktop. */
+export function SettingsButton({
+  onClick,
+  withLabel = false,
+}: {
+  onClick: () => void;
+  withLabel?: boolean;
+}) {
+  const { t } = useI18n();
+  const label = t('ui.settings.title');
+  return withLabel ? (
+    <button type="button" className="rl-sidenav-item" data-testid="open-settings" onClick={onClick}>
+      <span className="rl-nav-icon" aria-hidden="true">
+        <Icon name="gear" />
+      </span>
+      <span className="rl-nav-label">{label}</span>
+    </button>
+  ) : (
+    <button
+      type="button"
+      className="hub-gear"
+      aria-label={label}
+      data-testid="open-settings"
+      onClick={onClick}
+    >
+      <Icon name="gear" />
+    </button>
+  );
+}
