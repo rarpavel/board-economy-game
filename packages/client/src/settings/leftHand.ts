@@ -28,9 +28,17 @@ export function setLeftHand(
   for (const l of listeners) l();
 }
 
-function subscribe(listener: () => void): () => void {
+/** Called on every change in this tab and, through the `storage` event, in another one. */
+export function subscribe(listener: () => void): () => void {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  const onStorage = (e: StorageEvent): void => {
+    if (e.key === KEY) listener();
+  };
+  if (typeof window !== 'undefined') window.addEventListener('storage', onStorage);
+  return () => {
+    listeners.delete(listener);
+    if (typeof window !== 'undefined') window.removeEventListener('storage', onStorage);
+  };
 }
 
 /** The setting, kept current while the component is mounted. */

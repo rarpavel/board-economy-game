@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { leftHandOn, setLeftHand } from './leftHand.ts';
+import { leftHandOn, setLeftHand, subscribe } from './leftHand.ts';
 
 function memory(): Storage {
   const m = new Map<string, string>();
@@ -32,5 +32,16 @@ describe('«Для лівої руки» (issue 104 decision 2)', () => {
       },
     };
     expect(leftHandOn(broken)).toBe(false);
+  });
+
+  it('tells subscribers at once, so an open match follows the switch', () => {
+    const s = memory();
+    let calls = 0;
+    const stop = subscribe(() => calls++);
+    setLeftHand(true, s);
+    expect(calls).toBe(1);
+    stop();
+    setLeftHand(false, s);
+    expect(calls).toBe(1);
   });
 });
