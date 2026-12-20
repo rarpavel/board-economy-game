@@ -107,6 +107,11 @@
     box-shadow: none;
     accent-color: var(--clay);
   }
+  input[type='checkbox']:focus-visible,
+  input[type='radio']:focus-visible,
+  input[type='range']:focus-visible {
+    box-shadow: 0 0 0 2px var(--focus-inner);
+  }
   /* Design system: focus = double ring, focus 3 px outside and focus-inner 2 px inside. */
   :focus-visible {
     outline: 3px solid var(--focus);

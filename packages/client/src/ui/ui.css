@@ -133,6 +133,26 @@
     box-shadow: 0 var(--lip) 0 var(--disabled-lip);
     cursor: default;
   }
+  /* Stage 1 reskin gave every button a lip, a shadow and a press. Transparent stage 2 buttons (nav items, HUD hit
+     areas and dock slots, the overlay close) draw their own pressed state, so they drop the global one here; their own
+     rules (same layer, more specific) still add shadows where they want one. */
+  .rl-tabbar-item,
+  .rl-sidenav-item,
+  .rl-tabs-tab,
+  .rl2-pl > .hit,
+  .rl2-slot,
+  .rl-ov-close {
+    box-shadow: none;
+    filter: none;
+  }
+  .rl-tabbar-item:active,
+  .rl-tabs-tab:active,
+  .rl2-pl > .hit:active,
+  .rl2-slot:active,
+  .rl-ov-close:active {
+    transform: none;
+  }
+
   .rl-btn-text {
     appearance: none;
     background: none;
@@ -398,6 +418,9 @@
     background: linear-gradient(var(--honey-hi), var(--honey));
     box-shadow: 0 3px 0 var(--honey-lip);
   }
+  .rl-sheettabs button[aria-selected='true']:active {
+    box-shadow: 0 1px 0 var(--honey-lip);
+  }
 
   /* Stepper «−  value  +». */
   .rl-stepper {
@@ -415,6 +438,9 @@
     font: 800 1.25rem/1 var(--font-ui);
     box-shadow: 0 3px 0 var(--cream-lip);
     cursor: pointer;
+  }
+  .rl-stepper button:active:not(:disabled) {
+    box-shadow: 0 1px 0 var(--cream-lip);
   }
   .rl-stepper button:disabled {
     background: var(--surface-2);
