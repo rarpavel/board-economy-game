@@ -11,6 +11,7 @@ export function AnalyticsSetting({ api = analytics() }: { readonly api?: Analyti
   const { t } = useI18n();
   const [on, setOn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -35,15 +36,23 @@ export function AnalyticsSetting({ api = analytics() }: { readonly api?: Analyti
           onChange={(e) => {
             const next = e.currentTarget.checked;
             setBusy(true);
+            setFailed(false);
+            // Off stops this device at once; a failed save says so, and the next toggle tries again.
             if (!next) setOn(false);
             void (next ? api.agree(false) : api.withdraw()).then((ok) => {
               setBusy(false);
               if (next && ok) setOn(true);
+              if (!ok) setFailed(true);
             });
           }}
         />{' '}
         {t('ui.settings.analytics')}
       </label>
+      {failed && (
+        <p role="alert" className="notice">
+          {t('ui.hub.noConnection')}
+        </p>
+      )}
     </fieldset>
   );
 }

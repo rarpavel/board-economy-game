@@ -105,8 +105,8 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
       // #99 decision 3, D148: the host of the invite learns only that someone cannot join; no body, nothing kept.
       const invite = inviteFromUrl(location.pathname, location.search)?.inviteId ?? null;
       if (invite !== null) reportBlocked(ENDPOINT, invite);
-      // D244: under 13 the buffered events go, and nothing of analytics stays on the device.
-      analytics().wipe();
+      // D244: under 13 the buffered events go, nothing of analytics stays, one anonymous counter is sent.
+      analytics().ageBlocked();
       setStep({ kind: 'blocked', until: markBlocked(deviceStorage(), Date.now()) });
       return;
     }

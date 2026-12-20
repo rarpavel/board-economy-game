@@ -99,6 +99,9 @@ export function appVersionOf(release: string | undefined): string {
   return v === '' ? 'dev' : v;
 }
 
+const keyOf = (e: Buffered): string =>
+  `${e.ts}|${e.name}|${e.session_id}|${JSON.stringify(e.props)}`;
+
 export class Analytics {
   private readonly now: () => number;
   private readonly fetchFn: typeof fetch;
@@ -106,6 +109,8 @@ export class Analytics {
   private timer = false;
   private flushing: Promise<void> | null = null;
   private listeners = new Set<() => void>();
+  /** Moves on every answer, so a slow server read cannot undo a newer one. */
+  private version = 0;
 
   private readonly deps: AnalyticsDeps;
 
@@ -128,6 +133,7 @@ export class Analytics {
   }
 
   private setConsent(c: Consent): void {
+    this.version += 1;
     write(this.deps.storage, CONSENT_KEY, c === 'unasked' ? null : c);
     if (c !== 'pending' && c !== 'granted') write(this.deps.storage, BUFFER_KEY, null);
     for (const fn of this.listeners) fn();
@@ -143,8 +149,16 @@ export class Analytics {
     this.setConsent('pending');
   }
 
-  /** Under 13 (D244): nothing of this module stays on the device. */
-  wipe(): void {
+  /**
+   * Under 13 (D244): nothing of this module stays on the device; the server gets one anonymous day counter with the
+   * platform only (no session, no id).
+   */
+  ageBlocked(): void {
+    this.wipe();
+    this.count('age_gate_blocked');
+  }
+
+  private wipe(): void {
     write(this.deps.storage, BUFFER_KEY, null);
     write(this.deps.storage, OPEN_KEY, null);
     write(this.deps.storage, CONSENT_KEY, null);
@@ -175,6 +189,9 @@ export class Analytics {
    * page hides, so reloads and StrictMode's double effects count once.
    */
   appOpen(entry: EventProps<'app_open'>['entry']): void {
+    const c = this.consent();
+    // Without a pending or given consent not even the visit times are kept.
+    if (c !== 'pending' && c !== 'granted') return;
     const now = this.now();
     let open: number | null = null;
     let seen: number | null = null;
@@ -237,7 +254,10 @@ export class Analytics {
    * withdrawal there stops it. A device still waiting for its card keeps waiting.
    */
   async sync(): Promise<void> {
+    const asked = this.version;
     const server = await this.serverConsent();
+    // The player answered while the read was out: that answer is newer.
+    if (asked !== this.version) return;
     const local = this.consent();
     // A «Не зараз» or a withdrawal on this device stays, whatever another device said.
     if (server === true && (local === 'pending' || local === 'unasked' || local === 'granted')) {
@@ -346,8 +366,16 @@ export class Analytics {
       }
       if (status !== 204 && status !== 400) return;
       // Sent, or refused for good (a bad event would refuse every retry): either way these leave the buffer.
-      const rest = this.buffer();
-      this.save(rest.slice(batch.length));
+      // Removed by content, not by count: pruning or another tab may have moved the head meanwhile.
+      const sent = batch.map(keyOf);
+      this.save(
+        this.buffer().filter((e) => {
+          const i = sent.indexOf(keyOf(e));
+          if (i < 0) return true;
+          sent.splice(i, 1);
+          return false;
+        }),
+      );
     }
   }
 

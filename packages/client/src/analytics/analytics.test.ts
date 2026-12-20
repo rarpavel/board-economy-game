@@ -93,15 +93,29 @@ describe('before consent', () => {
     expect(kept.every((e) => e.props.step === 'age')).toBe(true);
   });
 
-  it('under 13: every analytics key is gone', () => {
-    const { a } = setup();
+  it('under 13: every analytics key is gone; one counter with the platform only', () => {
+    const { a, calls } = setup();
     a.beginOnboarding();
     a.appOpen('direct');
     a.track('onboarding_step', step('lang'));
-    a.wipe();
+    a.ageBlocked();
     expect(Object.keys(localStorage).filter((k) => k.startsWith('rl.analytics'))).toEqual([]);
     a.track('onboarding_step', step('age'));
     expect(localStorage.getItem(BUFFER_KEY)).toBeNull();
+    expect(calls).toEqual([
+      {
+        url: '/api/counters/age-gate-blocked',
+        method: 'POST',
+        body: { platform: 'web' },
+        auth: null,
+      },
+    ]);
+  });
+
+  it('without a pending or given consent not even visit times are kept', () => {
+    const { a } = setup();
+    a.appOpen('direct');
+    expect(localStorage.getItem(OPEN_KEY)).toBeNull();
   });
 
   it('server-only events are never buffered', () => {
@@ -239,6 +253,32 @@ describe('sync with the server', () => {
     await s2.a.sync();
     expect(s2.a.consent()).toBe('pending');
   });
+});
+
+it('a slow server read does not undo a newer «Погодитися»', async () => {
+  let release: (r: Response) => void = () => undefined;
+  const a = new Analytics({
+    endpoint: 'https://s',
+    tokens: { get: async () => 'tok' },
+    storage: localStorage,
+    platform: 'web',
+    appVersion: 'dev',
+    sessionId: SESSION,
+    locale: () => 'uk',
+    schedule: () => undefined,
+    fetchFn: async (input, init) => {
+      if (String(input).endsWith('/analytics-consent') && init?.method !== 'PUT')
+        return new Promise<Response>((r) => (release = r));
+      return new Response(null, { status: 204 });
+    },
+  });
+  a.beginOnboarding();
+  const syncing = a.sync();
+  await Promise.resolve();
+  await a.agree(true);
+  release(Response.json({ consent: false }));
+  await syncing;
+  expect(a.consent()).toBe('granted');
 });
 
 describe('app_open', () => {
