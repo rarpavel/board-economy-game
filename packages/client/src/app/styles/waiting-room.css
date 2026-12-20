@@ -24,6 +24,9 @@
     box-shadow: var(--e3);
     color: var(--on-espresso);
     text-align: center;
+    /* The dark focus ring would vanish on espresso: honey here. */
+    --focus: var(--honey-hi);
+    --focus-inner: var(--espresso);
   }
   .wr-code h2 {
     margin: 0;
@@ -40,6 +43,10 @@
     letter-spacing: 0.2em;
     /* The letter spacing also follows the last letter: pull it back so the code sits in the middle. */
     margin-right: -0.2em;
+  }
+  /* text-large.css narrows the spacing to 0.1em; the pull-back follows it. */
+  html[data-text-large] .room-code {
+    margin-right: -0.1em;
   }
   .room-code-actions {
     display: flex;
@@ -137,7 +144,7 @@
   }
   .waiting-room .seats .kick {
     flex: none;
-    min-height: 40px;
+    min-height: 44px;
     margin-left: auto;
     padding: 0 var(--space-3);
     font-size: 0.875rem;
