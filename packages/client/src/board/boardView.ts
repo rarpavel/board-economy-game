@@ -159,6 +159,8 @@ export class BoardView {
   readonly camera: Camera;
   /** Where each token stands or lands. */
   private readonly spots = new Map<number, Point>();
+  /** The cell each shown token stands on (or hops to): a tap on the figurine picks it (island audit H5). */
+  private readonly tokenCells = new Map<number, number>();
   /** Skin-driven buildings over the grey marks (#79); null while no verified pack is loaded. */
   private diorama: DioramaLayer | null = null;
   private levels: readonly (0 | 1 | 2 | 3)[] = [];
@@ -499,7 +501,8 @@ export class BoardView {
       const k = this.world.scale.x;
       p = { x: (x - this.world.x) / k, y: (y - this.world.y) / k };
     }
-    const exact = cellAt(this.geo, p);
+    // What is drawn on top wins: tokens, then buildings, both nearest first, then the tiles (island audit H5).
+    const exact = this.tokenAt(p) ?? this.diorama?.buildingAt(p) ?? cellAt(this.geo, p);
     if (exact !== null) return exact;
     let best: number | null = null;
     let bestD = this.geo.cellLength * 0.8;
@@ -511,6 +514,28 @@ export class BoardView {
       }
     });
     return best;
+  }
+
+  /** The cell of the token figurine drawn under board point `p`, nearest (lowest) first; null off every token. */
+  private tokenAt(p: Point): number | null {
+    let best: { cell: number; y: number } | null = null;
+    for (const [player, g] of this.tokens) {
+      const cell = this.tokenCells.get(player);
+      if (!g.visible || cell === undefined || (best !== null && g.y <= best.y)) continue;
+      const b = g.getLocalBounds();
+      const [sx, sy] = [g.scale.x, g.scale.y];
+      const [x0, x1] = [g.x + b.minX * sx, g.x + b.maxX * sx];
+      const [y0, y1] = [g.y + b.minY * sy, g.y + b.maxY * sy];
+      if (
+        p.x >= Math.min(x0, x1) &&
+        p.x <= Math.max(x0, x1) &&
+        p.y >= Math.min(y0, y1) &&
+        p.y <= Math.max(y0, y1)
+      ) {
+        best = { cell, y: g.y };
+      }
+    }
+    return best?.cell ?? null;
   }
 
   /** Selects a cell (null clears): its tile gets a double outline; `magnify` opens the magnifier over it (M15). */
@@ -626,14 +651,16 @@ export class BoardView {
   placeTokens(positions: ReadonlyMap<number, number>): void {
     for (const g of this.tokens.values()) stopMotionOf(g);
     this.spots.clear();
+    this.tokenCells.clear();
     const byCell = new Map<number, number[]>();
     for (const [player, cell] of [...positions].sort((a, b) => a[0] - b[0])) {
       byCell.set(cell, [...(byCell.get(cell) ?? []), player]);
     }
     for (const [cell, players] of byCell) {
-      players.forEach((player, k) =>
-        this.spots.set(player, this.tokenSpot(cell, k, players.length)),
-      );
+      players.forEach((player, k) => {
+        this.spots.set(player, this.tokenSpot(cell, k, players.length));
+        this.tokenCells.set(player, cell);
+      });
     }
     for (const [player, spot] of this.spots) {
       const g = this.token(player);
@@ -667,6 +694,7 @@ export class BoardView {
     const land = this.tokenSpot(to, 0, 1);
     const start = this.spots.get(player) ?? this.tokenSpot(from, 0, 1);
     this.spots.set(player, land);
+    this.tokenCells.set(player, to);
     const points = [
       start,
       ...path.slice(1, -1).map((c) => this.tokenSpot(c, 0, 1)),

@@ -11,6 +11,7 @@ import type { AccountApi, SocialIntent, SocialProvider, SocialResult } from '../
 import { shopConfig } from '../net/shop.ts';
 import { PROVIDER_NAMES, runSocial } from '../net/social.ts';
 import { Button } from '../ui/index.ts';
+import './account.css';
 
 export type RunSocial = (
   api: AccountApi,
@@ -74,7 +75,7 @@ export function SocialButtons({
   const { t } = useI18n();
   if (providers.length === 0) return null;
   return (
-    <div className="card-actions social-logins" data-testid="social-logins">
+    <div className="social-logins rl-socials" data-testid="social-logins">
       {providers.map((p) => (
         <Button
           key={p}

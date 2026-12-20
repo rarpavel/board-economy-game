@@ -61,21 +61,6 @@
     /* Room for the flag badge over the avatar's corner. */
     padding-top: var(--space-1);
   }
-  /* Role cards: the portrait beside the text, so two cards fit the short panel. */
-  .screen.match.phoneLandscape .role-pick .role-card {
-    display: grid;
-    grid-template-columns: 64px minmax(0, 1fr);
-    column-gap: var(--space-3);
-    align-items: start;
-    padding: var(--space-2) var(--space-3);
-  }
-  .screen.match.phoneLandscape .role-pick .role-card > * {
-    grid-column: 2;
-  }
-  .screen.match.phoneLandscape .role-pick .role-card > .role-portrait {
-    grid-column: 1;
-    grid-row: 1 / span 4;
-  }
   /* Decision 1: the main button at the bottom right, under the thumb; the panel's other controls stay above it. */
   /* Role pick is the panel's whole content, from its top. */
   .screen.match.phoneLandscape > .match-area--panel > .action-bar:not(:has(.role-pick)) {
