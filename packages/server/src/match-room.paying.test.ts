@@ -103,6 +103,8 @@ async function lobbyOfTwo(): Promise<{ host: Player; member: Player; memberId: s
     await client(m.token).join(MATCH_ROOM, { protocolVersion: PROTOCOL_VERSION, code }),
   );
   await until(() => (last(host, 'lobby')?.members.length === 2 ? true : undefined), 'member in');
+  // The member's own lobby can come after the host's.
+  await until(() => last(member, 'lobby'), 'member lobby');
   return { host, member, memberId: m.id };
 }
 
