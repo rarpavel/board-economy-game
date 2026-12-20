@@ -4,3 +4,6 @@ import './forms.css';
 export { Switch, type SwitchProps } from './Switch.tsx';
 export { Checkbox, type CheckboxProps } from './Checkbox.tsx';
 export { Segmented, type SegmentedOption, type SegmentedProps } from './Segmented.tsx';
+export { Slider, sliderFill, type SliderProps } from './Slider.tsx';
+export { Select, typeaheadIndex, type SelectOption, type SelectProps } from './Select.tsx';
+export { Stepper, stepTo, type StepperProps } from './Stepper.tsx';
