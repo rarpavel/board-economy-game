@@ -1892,3 +1892,15 @@ html[data-text-large] .room-code-actions {
   flex-direction: column;
   align-items: stretch;
 }
+
+/* Issue 107 decision 4 (M6): «Для лівої руки» in portrait mirrors the turn's bar (main button at the left edge, the
+   timer beside it, a lone status line on the left) and the auction row («Пас» on the left, the bids keep their
+   spacing, D2). The match menu, «План» and «?» live in the sheet and the clock bar and are not moved here. */
+.screen.match.phonePortrait.left-hand .action-bar,
+.screen.match.phonePortrait.left-hand .auction-row {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+}
+.screen.match.phonePortrait.left-hand .auction-row .far {
+  margin-left: 0;
+}
