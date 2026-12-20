@@ -55,6 +55,7 @@ test('@release new device: onboarding, a turn against bots, then a room by code 
     await leaveMatch(page);
 
     // A room by code with a second browser.
+    await openPlay(page);
     await page.getByRole('button', { name: 'Створити кімнату' }).click();
     const code = (await page.getByTestId('room-code').textContent())?.trim() ?? '';
     expect(code).toMatch(/^[A-Z0-9]{6}$/);

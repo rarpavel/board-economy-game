@@ -122,6 +122,10 @@ export function Home({
   const [settings, setSettings] = useState(false);
   const layout = useLayoutClass();
   const wide = layout === 'desktop' || layout === 'tablet';
+  // From 768 px there is no sheet: a rotation or a resize past it must not reopen one later by itself.
+  useEffect(() => {
+    if (wide) setPlaySheet(false);
+  }, [wide]);
   /** S1: a desktop navigates by the left rail, a phone and a tablet by the bottom bar. */
   const rail = layout === 'desktop';
   /** Issue 237: the provider sent the buyer back to `/shop/checkout/{id}`. */
@@ -159,6 +163,7 @@ export function Home({
     e.preventDefault();
     if (valid === null || busy) return;
     choose('friends');
+    setPlaySheet(false);
     onJoin(valid);
   };
 
@@ -242,6 +247,8 @@ export function Home({
   const startBots = (): void => {
     if (onSolo === undefined) return;
     choose('bots');
+    // Back on the hub, so a failed start shows its notice there instead of behind the sheet.
+    setPlaySheet(false);
     onSolo(bots + 1, { noTimers, calmPace: calmPace && !noTimers });
   };
   // The ways to play (UX v2 §3 «Шторка Грати»): «Проти ботів» first, then «З друзями» with the room and the code.
@@ -360,6 +367,7 @@ export function Home({
           disabled={busy}
           onClick={() => {
             choose('friends');
+            setPlaySheet(false);
             onCreate(seats, limit);
           }}
         >
@@ -415,11 +423,14 @@ export function Home({
           type="button"
           className="rl-cta hub-play-hero"
           data-testid="hub-play"
+          aria-labelledby="hub-play-label"
           aria-describedby="hub-play-sub"
           onClick={() => openPlay()}
         >
           <Icon name="dice" size={32} />
-          <span className="hub-play-label">{t('ui.hub.play')}</span>
+          <span id="hub-play-label" className="hub-play-label">
+            {t('ui.hub.play')}
+          </span>
           <span id="hub-play-sub" className="sub">
             {summary}
           </span>
