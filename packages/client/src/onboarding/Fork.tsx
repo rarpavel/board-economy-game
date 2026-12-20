@@ -1,7 +1,8 @@
 /**
  * The solo fork (#95 decision 4, D66, UX v2 §6.1): a card on the hub after the first-launch steps. «Ні, навчи мене»
- * offers the first game once; «Так, покажи різницю» shows «3 відмінності» (texts-v1 §4.4). Invite-link players skip
- * it (D129). On the hub, not between the steps, so the hub stays one tap away.
+ * starts the first game at once; «Так, покажи різницю» shows «3 відмінності» (texts-v1 §4.4), whose «Грати» starts a
+ * match against bots (UI redesign S10: one tap each instead of two, persona playtest H6). Invite-link players skip it
+ * (D129). On the hub, not between the steps, so the hub stays one tap away.
  */
 import { useEffect, useRef, useState } from 'react';
 import type { EventProps } from '@rollisle/protocol';
@@ -29,7 +30,7 @@ export function markForkPending(storage: FlagStorage): void {
   }
 }
 
-type ForkStep = 'fork' | 'first' | 'diff';
+type ForkStep = 'fork' | 'diff';
 
 /**
  * The step the fork shows: an answer given before is kept, so leaving the hub for «Налаштування» or «Скіни» and coming
@@ -38,13 +39,13 @@ type ForkStep = 'fork' | 'first' | 'diff';
 export function forkStep(storage: FlagStorage): ForkStep {
   try {
     const v = storage.getItem(FORK_KEY);
-    return v === 'first' || v === 'diff' ? v : 'fork';
+    return v === 'diff' ? v : 'fork';
   } catch {
     return 'fork';
   }
 }
 
-function rememberAnswer(storage: FlagStorage, step: 'first' | 'diff'): void {
+function rememberAnswer(storage: FlagStorage, step: 'diff'): void {
   try {
     storage.setItem(FORK_KEY, step);
   } catch {
@@ -69,7 +70,8 @@ function forkSeen(storage: FlagStorage): void {
   }
 }
 
-export type ForkResult = 'firstGame' | 'hub';
+/** `firstGame`: the «Перша гра» preset; `solo`: a match against bots with the hub's options («Грати» on «3 відмінності»). */
+export type ForkResult = 'firstGame' | 'solo';
 
 const DIFFS = [1, 2, 3] as const;
 
@@ -98,11 +100,16 @@ export function Fork({
     shown.current = true;
     track({ step: 'fork', action: 'shown' });
   }, [track]);
+  // «Ні, навчи мене» starts the first game at once: the answer already asked for it (S10, persona playtest H6).
   const answer = (a: 'yes' | 'no'): void => {
     track({ step: 'fork', action: 'done', fork_answer: a });
-    const next = a === 'yes' ? 'diff' : 'first';
-    rememberAnswer(deviceStorage(), next);
-    setStep(next);
+    if (a === 'no') {
+      seen();
+      onDone('firstGame');
+      return;
+    }
+    rememberAnswer(deviceStorage(), 'diff');
+    setStep('diff');
   };
 
   if (step === 'fork') {
@@ -115,34 +122,6 @@ export function Fork({
         <h2 id="onb-fork">{t('onb.fork.q')}</h2>
         <Button onClick={() => answer('no')}>{t('onb.fork.no')}</Button>
         <Button onClick={() => answer('yes')}>{t('onb.fork.yes')}</Button>
-      </section>
-    );
-  }
-  if (step === 'first') {
-    return (
-      <section
-        className="rl-card play-option fork-card rl-fork"
-        aria-labelledby="onb-first"
-        data-testid="onb-first"
-      >
-        <h2 id="onb-first">{t('onb.first.cta')}</h2>
-        <ContextButton
-          onClick={() => {
-            seen();
-            onDone('firstGame');
-          }}
-        >
-          {t('onb.first.cta')}
-        </ContextButton>
-        <Button
-          variant="text"
-          onClick={() => {
-            seen();
-            onDone('hub');
-          }}
-        >
-          {t('onb.first.skip')}
-        </Button>
       </section>
     );
   }
@@ -165,7 +144,7 @@ export function Fork({
       <ContextButton
         onClick={() => {
           seen();
-          onDone('hub');
+          onDone('solo');
         }}
       >
         {t('onb.diff.play')}
