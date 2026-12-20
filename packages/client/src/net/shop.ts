@@ -9,6 +9,7 @@
  * - `POST /api/purchases` `{ itemId, platform: 'web', waiverAccepted, country, locale }` → `{ checkoutId, redirectUrl }`;
  *   403 `needs_account` | `not_allowed`, 409 `owned`, 422 `waiver_required`, 404 off, 503 no provider.
  * - `GET /api/purchases/{checkoutId}` → `{ status: open | paid | failed | cancelled | expired, itemId }`.
+ * - `GET /api/me` → `{ policy }` (spec 121): `policy.purchaseAllowed` false for 13–17 (spec 129 decision 8).
  * - `/geo` (Cloudflare Pages Function on the client's own origin) → `{ country }` for the 14-day waiver (decision 5).
  * Every answer is checked; anything else reads as «no connection».
  */
@@ -212,6 +213,19 @@ export class ShopApi {
     return SkinTrialToken.safeParse(token).success && typeof token === 'string'
       ? { skin: itemId, token }
       : null;
+  }
+
+  /**
+   * Spec 129 decision 8: whether this player may buy at all (false for 13–17), so «Купити» is hidden before a tap.
+   * Anything but an explicit false reads as allowed: the server still refuses with 403 `not_allowed`.
+   */
+  async purchaseAllowed(): Promise<boolean> {
+    const res = await this.call('/api/me');
+    if (res === null || !res.ok) return true;
+    const b = (await res.json().catch(() => null)) as {
+      policy?: { purchaseAllowed?: unknown };
+    } | null;
+    return b?.policy?.purchaseAllowed !== false;
   }
 
   async prices(country: string | null, locale: Locale): Promise<ShopOffer | null> {

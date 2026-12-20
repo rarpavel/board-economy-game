@@ -23,7 +23,7 @@ import {
   type SkinTrial,
 } from '../net/shop.ts';
 import { skinName } from '../og/og.ts';
-import { drawable, roomSkinPref, setRoomSkinPref } from '../skin/roomSkin.ts';
+import { drawable, forgetUnowned, roomSkinPref, setRoomSkinPref } from '../skin/roomSkin.ts';
 import { BuyCard } from '../shop/BuyCard.tsx';
 import {
   SKIN_TABS,
@@ -53,7 +53,8 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
   const [view, setView] = useState<ShopView | null | 'loading'>('loading');
   const [api, setApi] = useState<ShopApi | null>(null);
   const [buying, setBuying] = useState<{ row: SkinRow; price: Price } | null>(null);
-  const [blocked, setBlocked] = useState<ReadonlySet<string>>(new Set());
+  /** Spec 129 decision 8: 13–17 see items for sale without «Купити» (`GET /api/me`, or a 403 `not_allowed`). */
+  const [buyAllowed, setBuyAllowed] = useState(true);
   const [toast, setToast] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [sale, setSale] = useState<{
@@ -76,11 +77,15 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
     const enabled = config.shopEnabled;
     // Shop on: the server's prices and items for sale. Shop off: «Ти вже хочеш», when the catalogue sells anything.
     const country = enabled ? await geoCountry() : null;
-    const [items, offer] = await Promise.all([
+    const [items, offer, allowed] = await Promise.all([
       FOR_SALE && !enabled ? shop.items() : Promise.resolve(null),
       enabled ? shop.prices(country, locale) : Promise.resolve(null),
+      enabled ? shop.purchaseAllowed() : Promise.resolve(true),
     ]);
     setApi(shop);
+    setBuyAllowed(allowed);
+    // A refunded field stops being the field of the player's rooms (UX v2 «Повернення коштів»).
+    setRoomSkin(forgetUnowned(wardrobe.owned, undefined, undefined, packs));
     setSale({ catalogue: withOffer(COSMETICS, offer?.items ?? null), offer, country });
     setView({
       owned: wardrobe.owned,
@@ -89,7 +94,7 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
       shopEnabled: enabled,
       prices: offer?.prices ?? null,
     });
-  }, [fetchFn, locale]);
+  }, [fetchFn, locale, packs]);
 
   useEffect(() => {
     void load();
@@ -221,7 +226,7 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
           </button>
         );
       case 'buy': {
-        if (blocked.has(row.item.id)) return null;
+        if (!buyAllowed) return null;
         const price = formatPrice(locale, s.price);
         return (
           <button
@@ -235,6 +240,7 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
         );
       }
       case 'noPrice':
+        if (!buyAllowed) return null;
         return (
           <span className="meta" data-testid="skin-no-price">
             {t('ui.hub.noConnection')}
@@ -319,7 +325,7 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
             void load();
           }}
           onNotAllowed={() => {
-            setBlocked((s) => new Set(s).add(buying.row.item.id));
+            setBuyAllowed(false);
             setBuying(null);
           }}
         />
