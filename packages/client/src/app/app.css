@@ -1510,6 +1510,35 @@ html[data-motion='none'] .reaction-bubble {
   grid-template-columns: 168px minmax(0, 1fr) 320px;
   gap: var(--space-3);
 }
+/* The narrow player column takes the compact rows at any width. */
+.screen.match.tablet.side-grid .players li {
+  column-gap: var(--space-2);
+  padding: var(--space-2);
+}
+.screen.match.tablet.side-grid .players .nick {
+  font-size: 14px;
+}
+/* A short wide tablet window (≥1024 × 500–639): the board fits its row both ways, as in phone landscape. */
+.screen.match.tablet.side-grid .board-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.screen.match.tablet.side-grid .board-slot {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+}
+@supports (width: 1cqw) {
+  .screen.match.tablet.side-grid .board-slot canvas {
+    width: auto !important;
+    height: auto !important;
+    max-width: 100cqw;
+    max-height: 100cqh;
+  }
+}
 .screen.match.tablet:not(.side-grid) .board-slot canvas {
   width: 100% !important;
   max-width: none;

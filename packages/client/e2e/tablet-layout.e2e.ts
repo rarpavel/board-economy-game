@@ -53,3 +53,18 @@ test('768×1024: the board spans the width above the cards', async ({ browser })
   expect(bar.y).toBeGreaterThanOrEqual(board.y + board.height - 1);
   await context.close();
 });
+
+test('1280×600: a short wide window keeps the whole board in its row', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 600 } });
+  const page = await context.newPage();
+  await startMatch(page);
+  await expect(page.locator('main.screen.match.tablet.side-grid')).toBeVisible();
+  const board = await page.locator('.board-wrap canvas').boundingBox();
+  const wrap = await page.locator('.board-wrap').boundingBox();
+  if (board === null || wrap === null) throw new Error('no boxes');
+  expect(board.y).toBeGreaterThanOrEqual(wrap.y - 1);
+  expect(board.y + board.height).toBeLessThanOrEqual(wrap.y + wrap.height + 1);
+  expect(board.y + board.height).toBeLessThanOrEqual(600);
+  await context.close();
+});

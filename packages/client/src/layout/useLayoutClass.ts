@@ -35,9 +35,20 @@ export function useLayoutClass(): LayoutClass {
 export function useLandscape(): boolean {
   const [landscape, setLandscape] = useState(() => window.innerWidth > window.innerHeight);
   useEffect(() => {
-    const onResize = (): void => setLandscape(window.innerWidth > window.innerHeight);
+    // On the same frame as useLayoutClass, so the two never disagree for a frame.
+    let frame = 0;
+    const onResize = (): void => {
+      if (frame !== 0) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        setLandscape(window.innerWidth > window.innerHeight);
+      });
+    };
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      if (frame !== 0) cancelAnimationFrame(frame);
+    };
   }, []);
   return landscape;
 }
