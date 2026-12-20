@@ -4,7 +4,14 @@ import { Graphics, Texture } from 'pixi.js';
 import { createRulesetConfig } from '@rollisle/engine';
 import { SkinManifest } from '@rollisle/skins';
 import { describe, expect, it } from 'vitest';
-import { buildingAsset, BUILDING_WIDTH, DioramaLayer, levelChangeFrame } from './diorama.ts';
+import {
+  buildingAsset,
+  BUILDING_WIDTH,
+  DioramaLayer,
+  firstOpaqueRow,
+  levelChangeFrame,
+  starY,
+} from './diorama.ts';
 import type { Config } from './model.ts';
 
 const packJson: unknown = JSON.parse(
@@ -87,6 +94,39 @@ describe('diorama (#79)', () => {
     const sprite = d.world.children[0];
     expect(sprite?.zIndex).toBeTypeOf('number');
     expect(BUILDING_WIDTH).toBeGreaterThan(0);
+  });
+
+  it('finds the first row with an opaque pixel, ignoring soft edges', () => {
+    const w = 3;
+    const h = 4;
+    const data = new Uint8ClampedArray(w * h * 4);
+    expect(firstOpaqueRow(data, w, h)).toBeNull();
+    data[(1 * w + 2) * 4 + 3] = 8; // soft edge on row 1
+    data[(2 * w + 1) * 4 + 3] = 255; // the roof on row 2
+    expect(firstOpaqueRow(data, w, h)).toBe(2);
+  });
+
+  it('puts the star just above the roof of the shown building (island Q2)', () => {
+    // ua-a-l3 at 72 board px: 384 px texture, roof on row 173, anchor at 0.85, so the roof is 28.7 px above the cell.
+    const scale = BUILDING_WIDTH / 384;
+    const y = starY(100, 384, scale, 173 / 384);
+    expect(100 - y).toBeGreaterThan(28);
+    expect(100 - y).toBeLessThan(40);
+    // A lower roof brings the star lower.
+    expect(starY(100, 384, scale, 210 / 384)).toBeGreaterThan(y);
+    // Unreadable pixels: the texture's top edge, never higher.
+    expect(starY(100, 384, scale, null)).toBeCloseTo(100 - 0.85 * 72 - 6);
+  });
+
+  it('places the star on the cell, not at a fixed height above it', () => {
+    const d = layer();
+    d.setLevels(levelsWith(3));
+    const star = d.world.children.find((c) => c instanceof Graphics && c.visible);
+    const sprite = d.world.children.find(
+      (c) => !(c instanceof Graphics) && c.label === skin.cells[String(propertyCell)]?.a11y,
+    );
+    expect(star?.x).toBe(sprite?.x);
+    expect(star?.y).toBeLessThan(sprite?.y ?? 0);
   });
 
   it('board/ animates only on the shared ticker: no setInterval or setTimeout', () => {
