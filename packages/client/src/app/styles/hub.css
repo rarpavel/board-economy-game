@@ -103,7 +103,10 @@
     display: flex;
     flex-direction: column;
   }
+  /* Positioned, so the hidden labels and inputs of the controls stay inside the row (and inside a scrolling sheet)
+     instead of stretching the page. */
   .rl-set-row {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
