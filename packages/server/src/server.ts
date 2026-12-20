@@ -55,6 +55,7 @@ import {
 import type { WebBillingProvider } from './shop/billing.ts';
 import { catalogueOf, SHOP_ITEMS, type ShopItem } from './shop/catalogue.ts';
 import { roomSkins } from './shop/room-skins.ts';
+import { appearanceOf } from './shop/appearance.ts';
 import { FakeBillingProvider } from './shop/fake-billing.ts';
 import {
   DEV_EMAIL_CODE_PATH,
@@ -155,10 +156,13 @@ export function createGameServer(options: GameServerOptions = {}): Server {
   if (options.limits != null) guardMatchmaking(options.limits);
   MatchRoom.limits = options.limits ?? null;
   // #117, #119: the host's skin is checked against the same catalogue the shop sells from.
-  MatchRoom.skins = roomSkins(
-    options.db ?? null,
-    options.webBilling instanceof FakeBillingProvider ? FAKE_SHOP_CATALOGUE : SHOP_CATALOGUE,
-  );
+  const catalogue =
+    options.webBilling instanceof FakeBillingProvider ? FAKE_SHOP_CATALOGUE : SHOP_CATALOGUE;
+  MatchRoom.skins = roomSkins(options.db ?? null, catalogue);
+  // #112 decision 5: the frame ring and the title the room shows come from «Профіль → Вигляд».
+  const wardrobeDb = options.db ?? null;
+  MatchRoom.appearance =
+    wardrobeDb === null ? null : (userId) => appearanceOf(wardrobeDb, catalogue, userId);
   const server = new Server({
     transport: new WebSocketTransport({ maxPayload: MAX_FRAME_BYTES, server: http }),
     gracefullyShutdown: false,

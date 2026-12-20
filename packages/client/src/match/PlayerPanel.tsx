@@ -3,7 +3,8 @@
  * D31), cash (public, К5), role and «Запас» (m:ss, D179, #66). The player whose turn it is gets `aria-current`.
  */
 import { useState, type ReactNode } from 'react';
-import type { ReactionId } from '@rollisle/protocol';
+import type { Appearance, ReactionId } from '@rollisle/protocol';
+import { FrameRing, WornTitle } from '../profile/Worn.tsx';
 import { playerOfSeat, type State } from '../board/model.ts';
 import { reactionText } from '../reactions/reactions.ts';
 import { formatAmount } from '../i18n/i18n.ts';
@@ -25,6 +26,7 @@ export function PlayerPanel({
   onCallFriend,
   onRematchTogether,
   person,
+  appearance = new Map(),
 }: {
   state: State;
   you: number | null;
@@ -47,6 +49,8 @@ export function PlayerPanel({
   onRematchTogether?: () => void;
   /** Issue 110 decision 9: «Додати в друзі», «Заблокувати», «Поскаржитися» of a seat the room named; null otherwise. */
   person?: (seat: number) => ReactNode;
+  /** Issue 112 decision 5: what each seat wears; the frame rings the avatar, the title shows only on the player card. */
+  appearance?: ReadonlyMap<number, Appearance>;
 }) {
   const { t, locale } = useI18n();
   const [menu, setMenu] = useState<number | null>(null);
@@ -59,6 +63,7 @@ export function PlayerPanel({
         const call = onCallFriend !== undefined && callable.has(s.seat);
         const together = onRematchTogether !== undefined && p?.control === 'bot';
         const card = s.seat !== you ? (person?.(s.seat) ?? null) : null;
+        const worn = appearance.get(s.seat);
         const hasMenu =
           s.seat !== you && (onToggleMute !== undefined || call || together || card !== null);
         return (
@@ -85,11 +90,16 @@ export function PlayerPanel({
                 aria-expanded={menu === s.seat}
                 onClick={() => setMenu(menu === s.seat ? null : s.seat)}
               >
-                <Avatar player={n} initials={String(n)} />
+                <FrameRing frame={worn?.frame}>
+                  <Avatar player={n} initials={String(n)} />
+                </FrameRing>
               </button>
             ) : (
-              <Avatar player={n} initials={String(n)} />
+              <FrameRing frame={worn?.frame}>
+                <Avatar player={n} initials={String(n)} />
+              </FrameRing>
             )}
+            {menu === s.seat && <WornTitle id={worn?.title} />}
             {menu === s.seat && onToggleMute !== undefined && (
               <button
                 type="button"
