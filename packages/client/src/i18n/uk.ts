@@ -849,7 +849,6 @@ export const uk = {
   'ui.settings.section.a11y': 'Доступність',
   // texts-v1 §4.68 HUD і капсули гравців
   'ui.hud.you': 'Ти',
-  'ui.hud.round': 'Раунд {round}',
   'ui.hud.place':
     '{place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце · −{amount}',
   'ui.hud.first': '1-ше місце',
@@ -862,7 +861,6 @@ export const uk = {
   // texts-v1 §4.69 Док і слот картки
   'ui.dock.label': 'Дії ходу',
   'ui.dock.property': 'Майно',
-  'ui.dock.log': 'Журнал',
   'ui.dock.badgeA11y':
     '{label}: {n, plural, one {# нове} few {# нові} many {# нових} other {# нового}}',
   'ui.dock.keyHint': 'Клавіша {key}',
@@ -873,13 +871,13 @@ export const uk = {
   // texts-v1 §4.70 Картки рішень v2: купівля, аукціон, обмін
   'ui.buy.after': 'Лишиться {amount}',
   'ui.buy.groupAfter': '{group.name}: після купівлі {n} з {total}',
-  'ui.auction.bidBy': 'Ставка · {nick}',
+  'ui.auction.bidBy': 'Ставка: {nick}',
   'ui.auction.state.in': 'у грі',
   'ui.auction.state.leader': 'лідер',
   'ui.auction.state.passed': 'пас',
   'ui.auction.stepTotal': '= {amount}',
   'ui.auction.stepA11y': 'Підняти ставку до {amount}',
-  'ui.trade.title': 'Обмін · {nick}',
+  'ui.trade.title': 'Обмін: {nick}',
   'ui.trade.with': 'З ким',
   'ui.trade.fair': 'Чесно',
   'ui.build.needGroup': 'Збери повну групу, щоб будувати',
@@ -902,29 +900,21 @@ export const uk = {
   'ui.results.goal': 'Ціль тижня: {goal}',
   // texts-v1 §4.73 Хаб, панель вкладок і профіль
   'ui.nav.label': 'Розділи',
-  'ui.nav.play': 'Грати',
-  'ui.nav.friends': 'Друзі',
-  'ui.nav.league': 'Ліга',
-  'ui.nav.skins': 'Скіни',
-  'ui.nav.profile': 'Профіль',
-  'ui.nav.settings': 'Налаштування',
   'ui.hub.play': 'Грати',
   'ui.hub.lastSummary':
     '{bots, plural, one {# бот} few {# боти} many {# ботів} other {# бота}} · {limit} хв',
   'ui.hub.enterCodeDesc': 'Кімната друга',
   'ui.hub.friendsOnline': 'Друзі в мережі',
-  'ui.hub.all': 'Усі',
+  'ui.common.all': 'Усі',
   'ui.hub.clock': 'Годинник партії',
   'ui.hub.notimersDesc': 'Твої рішення без відліку',
-  'ui.hub.league':
-    'Ліга друзів: {place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце',
+  'ui.hub.league': 'Ліга друзів: місце {place}',
   'ui.hub.leagueGap':
     'До {place}-го місця: {n, plural, one {# очко} few {# очки} many {# очок} other {# очка}}',
   'ui.goals.left': 'ще {d} д {h} год',
   'ui.profile.level': 'Рів. {n}',
   'ui.profile.xp': '{xp} / {next} XP до рівня {level}',
   'ui.profile.titleLine': 'Титул: {title}',
-  'ui.ach.all': 'Усі',
   'ui.skins.new': 'Нове',
 } as const;
 

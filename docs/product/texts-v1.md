@@ -1378,12 +1378,11 @@ Spec 100 рішення 4–5 (D244, розділ 10): після онборди
 
 ### 4.68 HUD і капсули гравців ✎ v1.6
 
-HUD зверху (рішення 4–5): місце в заліку, раунд, годинник (`ui.match.clock`), мітка «Ти», стани гравця. Місце пишемо порядковим числівником середнього роду («2-ге місце»), щоб не було роду гравця і щоб «−180» читалося як відставання від лідера; лідер бачить «1-ше місце» без суми. Нік і `{role.name}` у називному. Чернетка, прийнято за дорученням Pasha (20.12).
+HUD зверху (рішення 4–5): місце в заліку, раунд (`ui.plan.round`), годинник (`ui.match.clock`), мітка «Ти», стани гравця. Місце пишемо порядковим числівником середнього роду («2-ге місце»), щоб не було роду гравця і щоб «−180» читалося як відставання від лідера; лідер бачить «1-ше місце» без суми. Нові компоненти беруть `ui.hud.place` і `ui.hud.first` замість `ui.sheet.place` і `ui.sheet.leader`; старі ключі прибирає етап 6. Нік і `{role.name}` у називному. Чернетка, прийнято за дорученням Pasha (20.12).
 
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.hud.you` | Ти | You |
-| `ui.hud.round` | Раунд {round} | Round {round} |
 | `ui.hud.place` | {place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце · −{amount} | {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place · −{amount} |
 | `ui.hud.first` | 1-ше місце | 1st place |
 | `ui.hud.placeA11y` | Місце {place} з {players}, до лідера {amount} | Place {place} of {players}, {amount} behind the leader |
@@ -1395,13 +1394,12 @@ HUD зверху (рішення 4–5): місце в заліку, раунд,
 
 ### 4.69 Док і слот картки ✎ v1.6
 
-Док унизу (рішення 2–3): головна кнопка бере наявні `ui.turn.*`, слоти — `ui.build.open`, `ui.trade.open`, `ui.react.open` і нові «Майно» та «Журнал» (коротші за «Моє майно», підпис під іконкою ≤ 11 символів). Слот картки показує чергу «1 з 3». На desktop біля дій видно клавішу. Чернетка, прийнято за дорученням Pasha (20.12).
+Док унизу (рішення 2–3): головна кнопка бере наявні `ui.turn.*`, слоти — `ui.build.open`, `ui.trade.open`, `ui.plan.journal`, `ui.react.open` і нове «Майно» (коротше за «Моє майно», підпис під іконкою ≤ 11 символів). Слот картки показує чергу «1 з 3». На desktop біля дій видно клавішу. Чернетка, прийнято за дорученням Pasha (20.12).
 
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.dock.label` | Дії ходу | Turn actions |
 | `ui.dock.property` | Майно | Properties |
-| `ui.dock.log` | Журнал | Log |
 | `ui.dock.badgeA11y` | {label}: {n, plural, one {# нове} few {# нові} many {# нових} other {# нового}} | {label}: {n} new |
 | `ui.dock.keyHint` | Клавіша {key} | Key {key} |
 | `ui.key.space` | Пробіл | Space |
@@ -1411,19 +1409,19 @@ HUD зверху (рішення 4–5): місце в заліку, раунд,
 
 ### 4.70 Картки рішень v2: купівля, аукціон, обмін ✎ v1.6
 
-Нові рядки карток (план, екрани «Купівля», «Аукціон», «Обмін»): залишок після купівлі, прогрес групи, стани учасників аукціону, швидкі кроки ставки, заголовок обміну з ніком без відмінювання. Чернетка, прийнято за дорученням Pasha (20.12).
+Нові рядки карток (план, екрани «Купівля», «Аукціон», «Обмін»): залишок після купівлі, прогрес групи, стани учасників аукціону, швидкі кроки ставки, заголовок обміну з ніком після двокрапки, без відмінювання. Чернетка, прийнято за дорученням Pasha (20.12).
 
 | Ключ | UK | EN |
 | --- | --- | --- |
-| `ui.buy.after` | Лишиться {amount} | Left after: {amount} |
+| `ui.buy.after` | Лишиться {amount} | {amount} left after buying |
 | `ui.buy.groupAfter` | {group.name}: після купівлі {n} з {total} | {group.name}: {n} of {total} after buying |
-| `ui.auction.bidBy` | Ставка · {nick} | Bid · {nick} |
-| `ui.auction.state.in` | у грі | in |
+| `ui.auction.bidBy` | Ставка: {nick} | Bid: {nick} |
+| `ui.auction.state.in` | у грі | still in |
 | `ui.auction.state.leader` | лідер | leading |
 | `ui.auction.state.passed` | пас | passed |
 | `ui.auction.stepTotal` | = {amount} | = {amount} |
 | `ui.auction.stepA11y` | Підняти ставку до {amount} | Raise the bid to {amount} |
-| `ui.trade.title` | Обмін · {nick} | Trade · {nick} |
+| `ui.trade.title` | Обмін: {nick} | Trade: {nick} |
 | `ui.trade.with` | З ким | With |
 | `ui.trade.fair` | Чесно | Fair |
 | `ui.build.needGroup` | Збери повну групу, щоб будувати | Complete a group to build |
@@ -1440,7 +1438,7 @@ HUD зверху (рішення 4–5): місце в заліку, раунд,
 
 ### 4.72 Підсумки з переможцем ✎ v1.6
 
-Екран підсумків (C6, артборд «Підсумки»): п'єдестал, місце великим, відставання від лідера, розклад капіталу (`ui.results.cash`, `ui.results.holdings`, `ui.results.levels`), досвід і ціль тижня, «Реванш» (`ui.results.rematch`). Місце без роду гравця, як у HUD. Чернетка, прийнято за дорученням Pasha (20.12).
+Екран підсумків (C6, артборд «Підсумки»): п'єдестал, місце великим, відставання від лідера, розклад капіталу (`ui.results.cash`, `ui.results.holdings`, `ui.results.levels`), досвід і ціль тижня, «Реванш» (`ui.results.rematch`). Місце без роду гравця, як у HUD; `ui.results.placeTitle` і `ui.results.other` заміняють у новому екрані `ui.results.place` і `ui.results.leader`, старі прибирає етап 6. Чернетка, прийнято за дорученням Pasha (20.12).
 
 | Ключ | UK | EN |
 | --- | --- | --- |
@@ -1456,31 +1454,24 @@ HUD зверху (рішення 4–5): місце в заліку, раунд,
 
 ### 4.73 Хаб, панель вкладок і профіль ✎ v1.6
 
-Хаб-сцена з «Грати» і нижньою панеллю вкладок (рішення 7; на desktop ліва рейка, рішення 9). Відхилення від UX v2 §3 фіксує перший PR лінії S1. Статуси друзів беруть наявні `ui.friends.status.*`, рівень ботів `ui.settings.botLevel.*`, обіцянку тривалості `ui.tempo.*`. Чернетка, прийнято за дорученням Pasha (20.12).
+Хаб-сцена з «Грати» і нижньою панеллю вкладок (рішення 7; на desktop ліва рейка, рішення 9). Відхилення від UX v2 §3 фіксує перший PR лінії S1. Статуси друзів беруть наявні `ui.friends.status.*`, рівень ботів `ui.settings.botLevel.*`, обіцянку тривалості `ui.tempo.*`. Вкладки панелі беруть назви екранів: `ui.hub.play`, `ui.friends.title`, `ui.league.tab.league`, `ui.skins.title`, `ui.profile.title`, на desktop ще `ui.settings.title`. Місце в лізі друзів пишемо «місце {place}», бо гравців може бути понад 20. Чернетка, прийнято за дорученням Pasha (20.12).
 
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.nav.label` | Розділи | Sections |
-| `ui.nav.play` | Грати | Play |
-| `ui.nav.friends` | Друзі | Friends |
-| `ui.nav.league` | Ліга | League |
-| `ui.nav.skins` | Скіни | Skins |
-| `ui.nav.profile` | Профіль | Profile |
-| `ui.nav.settings` | Налаштування | Settings |
 | `ui.hub.play` | Грати | Play |
 | `ui.hub.lastSummary` | {bots, plural, one {# бот} few {# боти} many {# ботів} other {# бота}} · {limit} хв | {bots, plural, one {# bot} other {# bots}} · {limit} min |
 | `ui.hub.enterCodeDesc` | Кімната друга | A friend's room |
 | `ui.hub.friendsOnline` | Друзі в мережі | Friends online |
-| `ui.hub.all` | Усі | All |
+| `ui.common.all` | Усі | All |
 | `ui.hub.clock` | Годинник партії | Match clock |
 | `ui.hub.notimersDesc` | Твої рішення без відліку | No countdown on your decisions |
-| `ui.hub.league` | Ліга друзів: {place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце | Friends' league: {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place |
-| `ui.hub.leagueGap` | До {place}-го місця: {n, plural, one {# очко} few {# очки} many {# очок} other {# очка}} | {n, plural, one {# point} other {# points}} to {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} |
+| `ui.hub.league` | Ліга друзів: місце {place} | Friends' league: place {place} |
+| `ui.hub.leagueGap` | До {place}-го місця: {n, plural, one {# очко} few {# очки} many {# очок} other {# очка}} | {n, plural, one {# point} other {# points}} to {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place |
 | `ui.goals.left` | ще {d} д {h} год | {d} d {h} h left |
 | `ui.profile.level` | Рів. {n} | Lv {n} |
 | `ui.profile.xp` | {xp} / {next} XP до рівня {level} | {xp} / {next} XP to level {level} |
 | `ui.profile.titleLine` | Титул: {title} | Title: {title} |
-| `ui.ach.all` | Усі | All |
 | `ui.skins.new` | Нове | New |
 
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
