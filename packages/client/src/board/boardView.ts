@@ -34,6 +34,8 @@ import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { cellIcon, iconSvg } from './icons.ts';
 import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry, type Quad } from './island.ts';
 import { forwardPath, type Point } from './path.ts';
+import { BASE_DICE, type BoardLook } from './looks.ts';
+import { drawSetFigure } from './pawnShapes.ts';
 import { DIE_PX, SUM_FONT_PX } from './sizes.ts';
 
 /** Flag ≥ 13 px tall even when the 600 px canvas is shown at 360 px (Z18): 11 × 2 × 0.6. */
@@ -132,6 +134,8 @@ export class BoardView {
   private readonly lensTexture: RenderTexture;
   private lensAt: Point | null = null;
   private readonly tokens = new Map<number, Graphics>();
+  /** Issue 112: what each player (1–5) wears on the board; absent = the base look. */
+  private looks: ReadonlyMap<number, BoardLook> = new Map();
   private readonly tokenLayer = new Container();
   /** Board space: everything the camera moves and zooms (D4 «Для рушія»: world and screen apart). */
   private readonly world = new Container();
@@ -302,9 +306,33 @@ export class BoardView {
     this.redraw();
   }
 
-  /** Dice of a roll in the screen layer: tumble in `durationMs`, then the sum `label`. */
-  roll(faces: readonly [number, number], label: string, durationMs: number, calm = false): void {
-    faces.forEach((v, k) => this.drawDie(this.dice.dice[k] as Graphics, v));
+  /**
+   * Issue 112: the pawn colours and dice materials of the players. A changed figure is redrawn in place (its motion
+   * and position stay); the dice take the new material on the next roll.
+   */
+  setLooks(looks: ReadonlyMap<number, BoardLook>): void {
+    const before = this.looks;
+    this.looks = looks;
+    for (const [player, g] of this.tokens) {
+      const [a, b] = [before.get(player), looks.get(player)];
+      if (a?.pawn !== b?.pawn || a?.pawnSet !== b?.pawnSet) this.drawToken(g, player);
+    }
+    this.redraw();
+  }
+
+  /**
+   * Dice of a roll in the screen layer: tumble in `durationMs`, then the sum `label`. `player` (1–5) rolls them in
+   * the material they wear (issue 112).
+   */
+  roll(
+    faces: readonly [number, number],
+    label: string,
+    durationMs: number,
+    calm = false,
+    player: number | null = null,
+  ): void {
+    const look = (player === null ? undefined : this.looks.get(player)?.dice) ?? BASE_DICE;
+    faces.forEach((v, k) => this.drawDie(this.dice.dice[k] as Graphics, v, look));
     this.sumText.text = label;
     rollDice(this.dice, durationMs, calm);
     this.redraw();
@@ -491,16 +519,16 @@ export class BoardView {
     this.labels.visible = names;
   }
 
-  private drawDie(g: Graphics, value: number): void {
+  private drawDie(g: Graphics, value: number, look = BASE_DICE): void {
     const half = DIE / 2;
     const cell = DIE / 4;
     g.clear()
       .roundRect(-half, -half, DIE, DIE, DIE / 6)
-      .fill({ color: colorNumber('card') })
+      .fill({ color: colorNumber(look.face) })
       .stroke({ width: 3, color: colorNumber('ink') });
     for (const i of PIPS[value] ?? []) {
       g.circle(((i % 3) - 1) * cell, (Math.floor(i / 3) - 1) * cell, DIE / 12).fill({
-        color: colorNumber('ink'),
+        color: colorNumber(look.pip),
       });
     }
   }
@@ -887,28 +915,40 @@ export class BoardView {
   private token(player: number): Graphics {
     let g = this.tokens.get(player);
     if (g === undefined) {
-      const s = this.geo.unit * PAWN;
-      const fill = colorNumber(`player-${player}`);
-      const ink = { width: Math.max(1, 0.45 * s), color: colorNumber('ink') };
-      g = new Graphics()
-        .ellipse(0, 0, 5 * s, 2.6 * s)
-        .fill({ color: fill })
-        .stroke(ink)
-        .moveTo(-3.2 * s, -1 * s)
-        .quadraticCurveTo(-3.6 * s, -10 * s, 0, -11 * s)
-        .quadraticCurveTo(3.6 * s, -10 * s, 3.2 * s, -1 * s)
-        .closePath()
-        .fill({ color: fill })
-        .stroke(ink)
-        .circle(0, -13.5 * s, 3.2 * s)
-        .fill({ color: fill })
-        .stroke(ink)
-        .ellipse(-1.1 * s, -14.6 * s, 1 * s, 0.7 * s)
-        .fill({ color: colorNumber('focus-inner'), alpha: 0.6 });
+      g = new Graphics();
+      this.drawToken(g, player);
       g.label = `token-${player}`;
       this.tokens.set(player, g);
       this.tokenLayer.addChild(g);
     }
     return g;
+  }
+
+  /**
+   * The base always in the seat's colour (D170); the figure in the pawn colour the player wears, and the figure of
+   * their pawn set if they wear one (issue 112).
+   */
+  private drawToken(g: Graphics, player: number): void {
+    const s = this.geo.unit * PAWN;
+    const look = this.looks.get(player);
+    const seat = colorNumber(`player-${player}`);
+    const fill = colorNumber(look?.pawn ?? `player-${player}`);
+    const ink = { width: Math.max(1, 0.45 * s), color: colorNumber('ink') };
+    g.clear()
+      .ellipse(0, 0, 5 * s, 2.6 * s)
+      .fill({ color: seat })
+      .stroke(ink);
+    if (look?.pawnSet != null && drawSetFigure(g, look.pawnSet, player, s, { fill, ink })) return;
+    g.moveTo(-3.2 * s, -1 * s)
+      .quadraticCurveTo(-3.6 * s, -10 * s, 0, -11 * s)
+      .quadraticCurveTo(3.6 * s, -10 * s, 3.2 * s, -1 * s)
+      .closePath()
+      .fill({ color: fill })
+      .stroke(ink)
+      .circle(0, -13.5 * s, 3.2 * s)
+      .fill({ color: fill })
+      .stroke(ink)
+      .ellipse(-1.1 * s, -14.6 * s, 1 * s, 0.7 * s)
+      .fill({ color: colorNumber('focus-inner'), alpha: 0.6 });
   }
 }
