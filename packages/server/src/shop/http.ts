@@ -28,7 +28,7 @@ import { minorPolicy } from '../accounts/minor.ts';
 import { readBody, readRawBody, send } from '../profile.ts';
 import { APPEARANCE_SLOTS } from '@rollisle/skins';
 import { achievementsOf } from '../meta/achievements-store.ts';
-import { appearanceOf, equip } from './appearance.ts';
+import { appearanceOf, equip, equipEvent } from './appearance.ts';
 import type { Analytics } from '../analytics/analytics.ts';
 import {
   waiverRequired,
@@ -397,6 +397,9 @@ export async function handleShop(
       const result = await equip(db, catalogue, me, body.slot, body.itemId, now);
       if (result === 'wrongSlot') return send(res, 400, { error: 'wrongSlot' });
       if (result === 'notOwned') return send(res, 403, { error: 'notOwned' });
+      const event = equipEvent(body.slot, body.itemId);
+      // Fire and forget: the event never touches the answer (track logs its own failures).
+      if (event !== null) void deps.analytics?.track(me, 'cosmetic_equip', event, now);
       return send(res, 200, { appearance: await appearanceOf(db, catalogue, me) });
     }
     if (path === '/api/showcase/offer' && method === 'POST') {

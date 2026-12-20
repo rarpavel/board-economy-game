@@ -1066,6 +1066,55 @@ html[data-motion='none'] .reaction-bubble {
 .frame-ring:not([data-frame='none']) {
   box-shadow: 0 0 0 3px var(--ink);
 }
+/* issue 112 decision 6: placeholder look of each frame (style and token colour) until the final ring art. */
+.frame-ring[data-frame='frame.first-shore'] {
+  box-shadow: none;
+  outline: 3px solid var(--group-c);
+}
+.frame-ring[data-frame='frame.rope'] {
+  box-shadow: none;
+  outline: 3px dashed var(--honey-ink);
+}
+.frame-ring[data-frame='frame.surf'] {
+  box-shadow: none;
+  outline: 4px double var(--group-a);
+}
+.frame-ring[data-frame='frame.ornament'] {
+  box-shadow: none;
+  outline: 3px dotted var(--primary);
+}
+.frame-ring[data-frame='frame.island-crown'] {
+  box-shadow: none;
+  outline: 4px double var(--honey);
+}
+.frame-ring[data-frame='frame.scaffolding'] {
+  box-shadow: none;
+  outline: 3px dashed var(--infra);
+}
+.frame-ring[data-frame='frame.saleroom'] {
+  box-shadow: none;
+  outline: 3px solid var(--primary);
+}
+.frame-ring[data-frame='frame.laurel'] {
+  box-shadow: none;
+  outline: 3px solid var(--group-d);
+}
+.frame-ring[data-frame='frame.six-faces'] {
+  box-shadow: none;
+  outline: 3px dotted var(--ink);
+}
+.frame-ring[data-frame='frame.rematch'] {
+  box-shadow: none;
+  outline: 4px double var(--group-b);
+}
+.frame-ring[data-frame='frame.open-house'] {
+  box-shadow: none;
+  outline: 3px solid var(--honey);
+}
+.frame-ring[data-frame='frame.island-map'] {
+  box-shadow: none;
+  outline: 3px dashed var(--group-e);
+}
 .appearance-title {
   flex-basis: 100%;
   font-weight: 700;
