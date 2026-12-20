@@ -1621,6 +1621,13 @@ html[data-motion='none'] .reaction-bubble {
     max-height: 100cqh;
   }
 }
+/* Issue 104 decision 2 (D30): «Для лівої руки» puts the panel and the main button on the left. */
+.screen.match.phoneLandscape.left-hand {
+  grid-template-columns: clamp(300px, 38vw, 340px) auto minmax(0, 1fr);
+  grid-template-areas:
+    'panel clock players'
+    'panel board board';
+}
 /* Issue 103 decision 4: zoom buttons at the board's bottom right (≥44 px, visible labels). */
 .zoom-controls {
   position: absolute;
