@@ -380,12 +380,13 @@ export class BoardView {
   /** Short names of the 32 cells (skin pack, viewer's language), each next to its own tile. */
   setNames(names: readonly string[]): void {
     this.cellNames = names;
-    const groups = this.groups();
+    // The label's group dot takes the band's colour (tiles.ts).
+    const colors = bandColors(this.config, this.groups());
     this.nameLayer.set(
       names.map((name, i) => ({
         name,
         kind: this.config.board[i]?.kind ?? '',
-        color: this.cellColor(i, groups),
+        color: colors[i] ?? null,
       })),
       this.geo,
       this.app.renderer.resolution / this.display,
