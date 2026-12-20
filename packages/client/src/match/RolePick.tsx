@@ -6,6 +6,7 @@
  * the board, so the start object of a 5-player room is listed here (D53): «Моє майно» and the cell with its nominal.
  * The character's portrait comes from the pack (#79); until it loads, the ring shows the role's first letter.
  */
+import { useState } from 'react';
 import type { SkinManifest } from '@rollisle/skins';
 import type { Config } from '../board/model.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -41,6 +42,8 @@ export function RolePick({
   onPick,
 }: RolePickProps) {
   const { t, locale } = useI18n();
+  /** The card just tapped, shown as chosen (the other dims) while the pick is on its way (redesign G3). */
+  const [picked, setPicked] = useState<RoleId | null>(null);
   return (
     <section className="role-pick" aria-labelledby="role-pick-title" data-testid="role-pick">
       <div className="rl2-card role-pick-card">
@@ -58,7 +61,7 @@ export function RolePick({
               {t('ui.property.open')}: {holdings.join(', ')}
             </p>
           )}
-          <div className="role-cards">
+          <div className={busy && picked !== null ? 'role-cards has-pick' : 'role-cards'}>
             {roles.map((role) => {
               const simple = newcomerRoom && SIMPLE_ROLES.has(role);
               const name = t(`role.${role}.name`);
@@ -71,9 +74,12 @@ export function RolePick({
                 <button
                   key={role}
                   type="button"
-                  className="role-card"
+                  className={busy && picked === role ? 'role-card picked' : 'role-card'}
                   aria-disabled={busy}
-                  onClick={() => onPick(role)}
+                  onClick={() => {
+                    if (!busy) setPicked(role);
+                    onPick(role);
+                  }}
                 >
                   <span className="role-ring" aria-hidden="true">
                     <span className="role-initial">{name.slice(0, 1)}</span>

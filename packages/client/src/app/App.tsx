@@ -4,6 +4,7 @@
  */
 import { appearanceMap } from '../profile/Worn.tsx';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { LoadingBoard } from '../match/LoadingBoard.tsx';
 import { screenReaderOn } from '../settings/screenReader.ts';
 import type { ServerMessage, WireEvent } from '@rollisle/protocol';
 import {
@@ -595,7 +596,14 @@ export function App() {
         />
       )}
       {phase === 'match' && (
-        <Suspense fallback={<p role="status" className="banner" />}>
+        <Suspense
+          fallback={
+            // Redesign G3 (audit game feel H3): the board's loading place from the first frame, not an empty page.
+            <main className="screen match-loading">
+              <LoadingBoard />
+            </main>
+          }
+        >
           <MatchScreen
             session={session}
             feed={feed}
