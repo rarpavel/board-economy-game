@@ -248,11 +248,13 @@ async function smoke(seconds: number, scenario: Scenario): Promise<number> {
     writeReport(join(import.meta.dirname, 'out', `smoke-${scenario}`), `Load smoke (${scenario})`, [
       r,
     ]);
-    const bad = r.nonGameRejects + r.droppedSockets + r.policyErrors + r.httpErrors;
+    // A server without auth gives no session, so the release calls would not run at all: not a pass.
+    const noHttp = scenario === 'release' && r.httpP95Ms === null ? 1 : 0;
+    const bad = r.nonGameRejects + r.droppedSockets + r.policyErrors + r.httpErrors + noHttp;
     if (bad > 0 || r.actions === 0) {
       console.error(
         `load smoke failed: non-game rejects ${r.nonGameRejects}, dropped ${r.droppedSockets}, ` +
-          `policy errors ${r.policyErrors}, http errors ${r.httpErrors}, actions ${r.actions} (non-game codes: ${[...NON_GAME_REJECTS].join(', ')})`,
+          `policy errors ${r.policyErrors}, http errors ${r.httpErrors}${noHttp > 0 ? ' (no http calls)' : ''}, actions ${r.actions} (non-game codes: ${[...NON_GAME_REJECTS].join(', ')})`,
       );
       return 1;
     }
