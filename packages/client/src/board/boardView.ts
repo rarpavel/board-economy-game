@@ -58,7 +58,7 @@ import { cellIcon, iconSvg } from './icons.ts';
 import { LabelLayer } from './labels.ts';
 import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry, type Quad } from './island.ts';
 import { forwardPath, type Point } from './path.ts';
-import { bandColors, drawBandSigns, drawTiles, mix, tileShapes } from './tiles.ts';
+import { bandColors, drawBandSigns, drawTiles, tileShapes } from './tiles.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
 import { drawSetFigure } from './pawnShapes.ts';
 import { DIE_PX, SUM_FONT_PX } from './sizes.ts';

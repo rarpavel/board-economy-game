@@ -8,6 +8,7 @@ import { Container, Graphics } from 'pixi.js';
 import { GROUP_IDS, type SkinManifest } from '@rollisle/skins';
 import { colorNumber } from '../design/tokens.ts';
 import { hexNumber } from '../skin/palette.ts';
+import { mix } from './atmosphere.ts';
 import { cellIcon, iconSvg } from './icons.ts';
 import type { IslandGeometry, Quad } from './island.ts';
 import type { Config } from './model.ts';
@@ -107,13 +108,6 @@ export function bandColors(config: Config, groups?: SkinManifest['groups']): (nu
     if (def.kind === 'property') return byGroup.get(def.group) ?? null;
     return def.kind === 'infra' ? colorNumber('infra') : null;
   });
-}
-
-/** `t` of `a` over `b`, per channel. */
-export function mix(a: number, b: number, t: number): number {
-  const ch = (shift: number): number =>
-    Math.round(((a >> shift) & 255) * t + ((b >> shift) & 255) * (1 - t)) << shift;
-  return ch(16) | ch(8) | ch(0);
 }
 
 /** Top colour of a tile without a band: corners honey, events teal, taxes clay, all light over the road's cream. */
