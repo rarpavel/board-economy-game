@@ -37,15 +37,17 @@ export function Tabs<T extends string>({
 }: TabsProps<T>) {
   const generated = useId();
   const prefix = idPrefix ?? generated;
-  // Disabled tabs are skipped by the arrows.
+  // Disabled tabs are skipped by the arrows. If `value` is not an enabled tab, the first enabled one keeps the tablist
+  // in the Tab order.
   const enabled = items.filter((i) => i.disabled !== true).map((i) => i.id);
+  const focusable = enabled.includes(value) ? value : enabled[0];
   return (
     <div
       className="rl-tabs"
       data-tone={tone}
       role="tablist"
       aria-label={label}
-      onKeyDown={onTablistKey(enabled, value, onChange)}
+      onKeyDown={onTablistKey(enabled, focusable ?? value, onChange)}
     >
       {items.map((item) => {
         const selected = item.id === value;
@@ -58,7 +60,7 @@ export function Tabs<T extends string>({
             className="rl-tabs-tab"
             aria-selected={selected}
             aria-controls={controls}
-            tabIndex={tabIndexOf(selected)}
+            tabIndex={tabIndexOf(item.id === focusable)}
             disabled={item.disabled}
             onClick={() => onChange(item.id)}
           >

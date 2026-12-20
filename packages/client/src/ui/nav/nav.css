@@ -294,7 +294,7 @@
   .rl-tabs-tab {
     position: relative;
     flex: 1 1 0;
-    min-width: 0;
+    min-width: 44px;
     min-height: 44px;
     display: inline-flex;
     align-items: center;
@@ -339,6 +339,17 @@
   .kit-nav-phone {
     width: 100%;
     padding-top: 30px;
+  }
+
+  /* Focus last, so it wins over the honey tile's lip; a light ring on the espresso surfaces. */
+  .rl-tabbar .rl-tabbar-item:focus-visible,
+  .rl-sidenav .rl-sidenav-item:focus-visible,
+  .rl-tabs[data-tone='hud'] .rl-tabs-tab:focus-visible {
+    outline-color: var(--focus-inner);
+    box-shadow: 0 0 0 2px var(--focus);
+  }
+  .rl-tabs[data-tone='surface'] .rl-tabs-tab:focus-visible {
+    box-shadow: 0 0 0 2px var(--focus-inner);
   }
   @media (prefers-reduced-motion: reduce) {
     .rl-tabbar-item .rl-nav-icon,

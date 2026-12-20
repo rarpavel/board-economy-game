@@ -176,4 +176,20 @@ describe('Tabs', () => {
     expect(tabs()[2]?.getAttribute('aria-selected')).toBe('true');
     expect(tabs()[1]?.disabled).toBe(true);
   });
+
+  it('keeps the tablist in the Tab order when the value is not an enabled tab', () => {
+    render(
+      <Tabs
+        label="Panel"
+        items={[
+          { id: 'a', label: 'A', disabled: true },
+          { id: 'b', label: 'B' },
+        ]}
+        value="a"
+        onChange={() => undefined}
+      />,
+    );
+    expect(tabs().map((t) => t.tabIndex)).toEqual([-1, 0]);
+    expect(tabs()[0]?.getAttribute('aria-selected')).toBe('true');
+  });
 });

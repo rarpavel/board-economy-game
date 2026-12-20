@@ -5,18 +5,26 @@
  */
 import type { ReactNode } from 'react';
 
-export interface TopBarProps {
+interface TopBarBase {
   readonly title: ReactNode;
   /** Heading level of the title; a page has one `h1`. */
   readonly level?: 1 | 2;
-  /** Shows the back button. */
-  readonly onBack?: () => void;
-  /** Accessible name of the back button, e.g. «Назад». Required with `onBack`. */
-  readonly backLabel?: string;
-  readonly backIcon?: ReactNode;
   /** Right side: icon buttons, a level pill. */
   readonly actions?: ReactNode;
 }
+
+/** The back button is icon-only, so it always comes with its accessible name. */
+type TopBarBack =
+  | { readonly onBack?: undefined; readonly backLabel?: undefined; readonly backIcon?: undefined }
+  | {
+      /** Shows the back button. */
+      readonly onBack: () => void;
+      /** Accessible name of the back button, e.g. «Назад». */
+      readonly backLabel: string;
+      readonly backIcon?: ReactNode;
+    };
+
+export type TopBarProps = TopBarBase & TopBarBack;
 
 export function TopBar({ title, level = 1, onBack, backLabel, backIcon, actions }: TopBarProps) {
   const Heading = level === 1 ? 'h1' : 'h2';

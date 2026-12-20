@@ -28,7 +28,13 @@ export function KitSection() {
   const [skinTab, setSkinTab] = useState('skin');
   const [panel, setPanel] = useState('manage');
   const hubItems: NavItem<Hub>[] = [
-    { id: 'friends', label: t('ui.friends.title'), icon: <Glyph />, badge: 2 },
+    {
+      id: 'friends',
+      label: t('ui.friends.title'),
+      icon: <Glyph />,
+      badge: 2,
+      badgeLabel: `${t('ui.friends.incoming')}: 2`,
+    },
     { id: 'league', label: t('ui.league.tab.league'), icon: <Glyph /> },
     { id: 'play', label: t('onb.diff.play'), icon: <Glyph /> },
     { id: 'skins', label: t('ui.skins.title'), icon: <Glyph /> },
@@ -54,7 +60,7 @@ export function KitSection() {
         onChange={setSkinTab}
       />
       <Tabs
-        label={t('ui.property.open')}
+        label={t('ui.hub.lastChoice')}
         tone="hud"
         items={[
           { id: 'manage', label: t('ui.property.open') },
@@ -65,10 +71,10 @@ export function KitSection() {
         onChange={setPanel}
       />
       <div className="kit-nav-stage">
-        <SideNav label={t('ui.profile.title')} items={hubItems} current={hub} onSelect={setHub} />
+        <SideNav label={t('ui.hub.howPlay')} items={hubItems} current={hub} onSelect={setHub} />
       </div>
       <div className="kit-nav-phone">
-        <TabBar label={t('ui.profile.title')} items={hubItems} current={hub} onSelect={setHub} />
+        <TabBar label={t('onb.diff.play')} items={hubItems} current={hub} onSelect={setHub} />
       </div>
     </section>
   );
