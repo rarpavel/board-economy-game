@@ -27,6 +27,7 @@ import { AuctionCard } from '../match/AuctionCard.tsx';
 import { CardPanel, type DrawnCard } from '../match/CardPanel.tsx';
 import { ClockBar } from '../match/ClockBar.tsx';
 import { roleGain } from '../match/roleGain.ts';
+import { journalLine } from '../match/journal.ts';
 import { Results } from '../match/Results.tsx';
 import { ContextButton, DecisionCard } from '../ui/index.ts';
 import { ManagePanel } from '../match/ManagePanel.tsx';
@@ -289,15 +290,18 @@ export function MatchScreen({
   const skipping = useRef<{ cue: SfxId | null } | null>(null);
   /** issue 106: live announcements of UX v2 §7.2, paced by the announcer; a repeat gets a trailing space. */
   const [said, setSaid] = useState({ polite: '', assertive: '' });
-  /** The «План» Журнал: every spoken line, newest first. */
+  /** The match journal (spec §14): spoken lines, toasts and the other events as text, newest first. */
   const [journal, setJournal] = useState<readonly JournalLine[]>([]);
+  const log = useCallback((line: string): void => {
+    setJournal((j) => [{ id: (j[0]?.id ?? 0) + 1, text: line }, ...j.slice(0, JOURNAL_MAX - 1)]);
+  }, []);
   const announcer = useRef<Announcer | null>(null);
   announcer.current ??= new Announcer({
     now: () => performance.now(),
     schedule: (fn, ms) => void window.setTimeout(fn, ms),
     speak: (level, line) => {
       setSaid((s) => ({ ...s, [level]: s[level] === line ? `${line}\u00a0` : line }));
-      setJournal((j) => [{ id: (j[0]?.id ?? 0) + 1, text: line }, ...j.slice(0, JOURNAL_MAX - 1)]);
+      log(line);
     },
   });
   useTimerSay(session, t, (say) => announcer.current?.push(say));
@@ -416,6 +420,14 @@ export function MatchScreen({
           stepSec: step === undefined ? null : Math.round(step.msLeft / 1000),
         }),
       );
+      const line = journalLine(e, {
+        t: text.current.t,
+        locale: text.current.locale,
+        cellName: (cell) =>
+          skinCellName(skinRef.current, cell, text.current.locale) ??
+          cellName(text.current.t, cell),
+      });
+      if (line !== null) log(line);
       if (e.type === 'MOVED' || e.type === 'TURN_STARTED') rolled.current = null;
       const sfx = sfxFor(e, { ...cues, me: seatRef.current });
       if (skipping.current === null) for (const id of sfx) audio().play(id);
@@ -669,9 +681,10 @@ export function MatchScreen({
 
   useEffect(() => {
     if (toast === null) return;
+    log(toast);
     const id = window.setTimeout(() => setToast(null), TOAST_MS);
     return () => window.clearTimeout(id);
-  }, [toast]);
+  }, [toast, log]);
 
   const wakeMotion = useCallback((): boolean => {
     queue.current?.wake();
@@ -911,7 +924,12 @@ export function MatchScreen({
             skin={skin}
           />
         )}
-      <MatchSheet state={state} config={config} me={session.welcome?.seat ?? null}>
+      <MatchSheet
+        state={state}
+        config={config}
+        me={session.welcome?.seat ?? null}
+        journal={journal}
+      >
         <ManagePanel
           session={session}
           send={send}
