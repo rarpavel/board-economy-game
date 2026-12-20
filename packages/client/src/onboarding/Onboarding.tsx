@@ -16,12 +16,13 @@ import { changeNick, type NickResult } from '../net/profile.ts';
 import { claimSession, normalizeTransferCode } from '../net/sessionTransfer.ts';
 import { deviceStorage } from '../app/storage.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
-import { Button, ContextButton } from '../ui/index.ts';
+import { Button, ContextButton, Icon } from '../ui/index.ts';
 import { LinkEmail } from '../account/LinkEmail.tsx';
 import { AccountApi } from '../net/account.ts';
 import { rememberAge } from '../push/ask.ts';
 import { ageAllowed, markBlocked, minorUntil, yearChoices, type BirthMonth } from './age.ts';
 import { externalBrowserUrl, isInAppBrowser } from './webview.ts';
+import './onboarding.css';
 
 type Step =
   | { readonly kind: 'webview' }
@@ -34,6 +35,28 @@ type Step =
   | { readonly kind: 'signIn'; readonly nick: string | null };
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
+const BRAND = 'Rollisle';
+
+/** Place of each counted step in the progress dots (language, age, nick); the side steps show none. */
+const STEP_DOT: Partial<Record<Step['kind'], number>> = { lang: 0, age: 1, nick: 2 };
+const DOT_COUNT = 3;
+
+/** Progress of the first-launch steps: decoration only, the heading names the step. */
+export function StepDots({
+  at,
+  count = DOT_COUNT,
+}: {
+  readonly at: number;
+  readonly count?: number;
+}) {
+  return (
+    <p className="rl-onb-dots" aria-hidden="true">
+      {Array.from({ length: count }, (_, i) => (
+        <i key={i} className={i === at ? 'on' : i < at ? 'done' : undefined} />
+      ))}
+    </p>
+  );
+}
 
 /** issue 100: the steps that texts-v1 §10 counts; their events wait on the device until consent. */
 const COUNTED: Partial<Record<Step['kind'], 'lang' | 'age' | 'nick'>> = {
@@ -56,10 +79,15 @@ export function AgeBlocked({ until }: { readonly until: number }) {
     until,
   );
   return (
-    <main className="screen onboarding" data-testid="age-blocked">
-      <p role="alert" className="notice">
-        {t('onb.age.blocked', { date })}
+    <main className="screen rl-onb" data-testid="age-blocked">
+      <p className="rl-onb-brand" aria-hidden="true">
+        {BRAND}
       </p>
+      <section className="rl-card rl-onb-card">
+        <p role="alert" className="rl-onb-blocked">
+          {t('onb.age.blocked', { date })}
+        </p>
+      </section>
     </main>
   );
 }
@@ -77,11 +105,15 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
   const [failed, setFailed] = useState(false);
   const [copied, setCopied] = useState<boolean | null>(null);
   const [custom, setCustom] = useState('');
-  const [nickError, setNickError] = useState<MessageKey | null>(null);
+  /** `typed`: the typed nick caused it, so the field is marked invalid (a failed «Інший» is not the field's fault). */
+  const [nickError, setNickError] = useState<{ key: MessageKey; typed: boolean } | null>(null);
   const [code, setCode] = useState('');
   const [claimError, setClaimError] = useState<MessageKey | null>(null);
   // Each new step moves focus to its heading, so a screen reader announces the new screen (UX v2 §6.1).
   const focusHeading = useCallback((el: HTMLHeadingElement | null) => el?.focus(), [step.kind]);
+  // Hooks above the early return of «Гра для 13+»: the nick step's guards against a double tap.
+  const nickBusy = useRef(false);
+  const nickDone = useRef(false);
   // StrictMode runs effects twice: the ref counts each shown step once.
   const shown = useRef<Step['kind'] | null>(null);
   useEffect(() => {
@@ -127,17 +159,29 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
     }
   };
 
-  const editNick = async (request: { reroll: true } | { nick: string }): Promise<void> => {
-    const token = await TOKENS.get();
-    if (token === null || busy) return;
+  /** True once the server took the change. `nickBusy` holds taps that come before `busy` renders (a double tap). */
+  const editNick = async (request: { reroll: true } | { nick: string }): Promise<boolean> => {
+    if (nickBusy.current) return false;
+    nickBusy.current = true;
     setBusy(true);
     setNickError(null);
-    const result = await changeNick(ENDPOINT, token, request, locale);
-    setBusy(false);
-    if (result.ok) {
-      setStep({ kind: 'nick', nick: result.nick });
-      setCustom('');
-    } else setNickError(NICK_ERROR[result.error]);
+    try {
+      const token = await TOKENS.get();
+      const result: NickResult =
+        token === null
+          ? { ok: false, error: 'failed' }
+          : await changeNick(ENDPOINT, token, request, locale);
+      if (result.ok) {
+        setStep({ kind: 'nick', nick: result.nick });
+        setCustom('');
+        return true;
+      }
+      setNickError({ key: NICK_ERROR[result.error], typed: 'nick' in request });
+      return false;
+    } finally {
+      nickBusy.current = false;
+      setBusy(false);
+    }
   };
 
   // A guest moved here from another browser (D131) passed the age step there: the claim stands in for this
@@ -168,11 +212,27 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
     );
   };
 
+  // L6 of the persona playtest: one «Далі» on the nick step. A typed nick is saved first and the step ends only when the
+  // server takes it; an empty field keeps the nick shown.
+  const finishNick = async (e?: FormEvent): Promise<void> => {
+    e?.preventDefault();
+    if (nickBusy.current || nickDone.current) return;
+    if (custom.trim() !== '' && !(await editNick({ nick: custom }))) return;
+    nickDone.current = true;
+    analytics().track('onboarding_step', { step: 'nick', action: 'done' });
+    onDone();
+  };
+
+  const dots = STEP_DOT[step.kind];
+
   return (
-    <main className="screen onboarding" data-testid="onboarding">
+    <main className="screen rl-onb" data-testid="onboarding">
+      <p className="rl-onb-brand" aria-hidden="true">
+        {BRAND}
+      </p>
       {step.kind === 'webview' && (
-        <section className="rl-card onb-step" aria-labelledby="onb-webview">
-          <h1 id="onb-webview" tabIndex={-1} ref={focusHeading}>
+        <section className="rl-card rl-onb-card" aria-labelledby="onb-webview">
+          <h1 id="onb-webview" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.webview.title')}
           </h1>
           <p className="meta">{t('onb.webview.why')}</p>
@@ -204,11 +264,12 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
       )}
 
       {step.kind === 'lang' && (
-        <section className="rl-card onb-step" aria-labelledby="onb-lang">
-          <h1 id="onb-lang" tabIndex={-1} ref={focusHeading}>
+        <section className="rl-card rl-onb-card" aria-labelledby="onb-lang">
+          {dots !== undefined && <StepDots at={dots} />}
+          <h1 id="onb-lang" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.lang.title')}
           </h1>
-          <div className="onb-langs">
+          <div className="rl-onb-choices">
             {(['uk', 'en'] as const).map((l) => (
               <Button
                 key={l}
@@ -220,6 +281,7 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
                 }}
               >
                 {t(`ui.settings.language.${l}`)}
+                {locale === l && <Icon name="check" />}
               </Button>
             ))}
           </div>
@@ -228,14 +290,14 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
 
       {step.kind === 'claim' && (
         <form
-          className="rl-card onb-step"
+          className="rl-card rl-onb-card"
           aria-labelledby="onb-claim"
           onSubmit={(e) => void submitClaim(e)}
         >
-          <h1 id="onb-claim" tabIndex={-1} ref={focusHeading}>
+          <h1 id="onb-claim" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.claim.title')}
           </h1>
-          <label>
+          <label className="rl-onb-field">
             {t('onb.claim.code')}
             <input
               data-testid="transfer-input"
@@ -269,57 +331,61 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
 
       {step.kind === 'age' && (
         <form
-          className="rl-card onb-step"
+          className="rl-card rl-onb-card"
           aria-labelledby="onb-age"
           onSubmit={(e) => void submitAge(e)}
         >
-          <h1 id="onb-age" tabIndex={-1} ref={focusHeading}>
+          {dots !== undefined && <StepDots at={dots} />}
+          <h1 id="onb-age" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.age.title')}
           </h1>
-          <label>
-            {t('onb.age.month')}
-            <select
-              data-testid="birth-month"
-              value={birth.month ?? ''}
-              onChange={(e) =>
-                setBirth((b) => ({
-                  ...b,
-                  month: e.target.value === '' ? null : Number(e.target.value),
-                }))
-              }
-            >
-              <option value="" disabled>
-                {t('onb.age.month')}
-              </option>
-              {MONTHS.map((m) => (
-                <option key={m} value={m}>
-                  {monthName(m)}
+          {/* UX v2 §6.1: two lists, not a wheel, so the keyboard and screen readers work as the platform does. */}
+          <div className="rl-onb-pair">
+            <label className="rl-onb-field">
+              {t('onb.age.month')}
+              <select
+                data-testid="birth-month"
+                value={birth.month ?? ''}
+                onChange={(e) =>
+                  setBirth((b) => ({
+                    ...b,
+                    month: e.target.value === '' ? null : Number(e.target.value),
+                  }))
+                }
+              >
+                <option value="" disabled>
+                  {t('onb.age.month')}
                 </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {t('onb.age.year')}
-            <select
-              data-testid="birth-year"
-              value={birth.year ?? ''}
-              onChange={(e) =>
-                setBirth((b) => ({
-                  ...b,
-                  year: e.target.value === '' ? null : Number(e.target.value),
-                }))
-              }
-            >
-              <option value="" disabled>
-                {t('onb.age.year')}
-              </option>
-              {yearChoices(new Date()).map((y) => (
-                <option key={y} value={y}>
-                  {y}
+                {MONTHS.map((m) => (
+                  <option key={m} value={m}>
+                    {monthName(m)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="rl-onb-field">
+              {t('onb.age.year')}
+              <select
+                data-testid="birth-year"
+                value={birth.year ?? ''}
+                onChange={(e) =>
+                  setBirth((b) => ({
+                    ...b,
+                    year: e.target.value === '' ? null : Number(e.target.value),
+                  }))
+                }
+              >
+                <option value="" disabled>
+                  {t('onb.age.year')}
                 </option>
-              ))}
-            </select>
-          </label>
+                {yearChoices(new Date()).map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           {failed && (
             <p role="alert" className="notice">
               {t('ui.hub.noConnection')}
@@ -339,53 +405,47 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
       )}
 
       {step.kind === 'nick' && (
-        <section className="rl-card onb-step" aria-labelledby="onb-nick">
-          <h1 id="onb-nick" tabIndex={-1} ref={focusHeading}>
+        <form
+          className="rl-card rl-onb-card"
+          aria-labelledby="onb-nick"
+          onSubmit={(e) => void finishNick(e)}
+        >
+          {dots !== undefined && <StepDots at={dots} />}
+          <h1 id="onb-nick" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.nick.title')}
           </h1>
-          {step.nick !== null && (
-            <p className="onb-nick" data-testid="nick" aria-live="polite">
-              {step.nick}
-            </p>
-          )}
-          <Button disabled={busy} onClick={() => void editNick({ reroll: true })}>
-            {t('onb.nick.reroll')}
-          </Button>
-          <form
-            className="onb-custom"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (custom.trim() !== '') void editNick({ nick: custom });
-            }}
-          >
-            <label>
-              {t('onb.nick.custom')}
-              <input
-                data-testid="nick-input"
-                value={custom}
-                maxLength={32}
-                autoComplete="off"
-                onChange={(e) => setCustom(e.target.value)}
-              />
-            </label>
-            <Button
-              disabled={busy || custom.trim() === ''}
-              onClick={() => void editNick({ nick: custom })}
-            >
-              {t('onb.nick.save')}
+          <div className="rl-onb-nick-row">
+            {step.nick !== null && (
+              <p className="rl-onb-token" data-testid="nick" aria-live="polite">
+                {step.nick}
+              </p>
+            )}
+            <Button disabled={busy} onClick={() => void editNick({ reroll: true })}>
+              <Icon name="dice" />
+              {t('onb.nick.reroll')}
             </Button>
-          </form>
+          </div>
+          <label className="rl-onb-field">
+            {t('onb.nick.custom')}
+            <input
+              data-testid="nick-input"
+              value={custom}
+              maxLength={32}
+              autoComplete="off"
+              aria-invalid={nickError?.typed === true}
+              aria-describedby={nickError?.typed === true ? 'nick-error' : undefined}
+              onChange={(e) => {
+                setCustom(e.target.value);
+                setNickError(null);
+              }}
+            />
+          </label>
           {nickError !== null && (
-            <p role="alert" className="notice" data-testid="nick-error">
-              {t(nickError)}
+            <p role="alert" className="notice" id="nick-error" data-testid="nick-error">
+              {t(nickError.key)}
             </p>
           )}
-          <ContextButton
-            onClick={() => {
-              analytics().track('onboarding_step', { step: 'nick', action: 'done' });
-              onDone();
-            }}
-          >
+          <ContextButton busy={busy} onClick={() => void finishNick()}>
             {t('onb.next')}
           </ContextButton>
           <Button
@@ -395,12 +455,12 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
           >
             {t('onb.nick.login')}
           </Button>
-        </section>
+        </form>
       )}
 
       {step.kind === 'signIn' && (
-        <section className="rl-card onb-step" aria-labelledby="onb-sign-in">
-          <h1 id="onb-sign-in" tabIndex={-1} ref={focusHeading}>
+        <section className="rl-card rl-onb-card" aria-labelledby="onb-sign-in">
+          <h1 id="onb-sign-in" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('ui.account.signInTitle')}
           </h1>
           <LinkEmail

@@ -10,7 +10,8 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { AccountApi, type SocialProvider, type SocialResult } from '../net/account.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { PROVIDER_NAMES } from '../net/social.ts';
-import { Button } from '../ui/index.ts';
+import { Button, Icon } from '../ui/index.ts';
+import './account.css';
 import { DeleteAccount, startOver } from './DeleteAccount.tsx';
 import { LinkEmail } from './LinkEmail.tsx';
 import { SocialButtons, socialLine, useSocialProviders, type RunSocial } from './SocialButtons.tsx';
@@ -77,8 +78,11 @@ export function AccountSection({
   // Unknown (no guest yet, no connection): nothing to say about the account.
   if (state === null || state === 'loading') return null;
   return (
-    <section aria-labelledby="account-h" className="account" data-testid="account">
-      <h2 id="account-h">{t('ui.account.title')}</h2>
+    <section aria-labelledby="account-h" className="account rl-account" data-testid="account">
+      <h2 id="account-h" className="rl-account-head">
+        <Icon name="key" />
+        {t('ui.account.title')}
+      </h2>
       {state === 'guest' && (
         <>
           <p>{t('ui.account.guest')}</p>
@@ -98,17 +102,19 @@ export function AccountSection({
       )}
       {(state === 'account' || state === 'linked') && (
         <>
-          <p role="status" data-testid="account-linked">
+          <p role="status" className="rl-account-state" data-testid="account-linked">
+            <Icon name="check" />
             {t('ui.account.linked')}
           </p>
           {providers.length > 0 && linked !== null && (
             <div data-testid="account-methods">
               <h3>{t('ui.account.methods')}</h3>
-              <ul className="account-methods">
+              <ul className="account-methods rl-account-methods">
                 {providers
                   .filter((p) => linked.has(p))
                   .map((p) => (
                     <li key={p} data-testid={`method-${p}`}>
+                      <Icon name="check" />
                       {PROVIDER_NAMES[p]} · {t('ui.account.methodLinked')}
                     </li>
                   ))}
