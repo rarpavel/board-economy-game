@@ -25,7 +25,7 @@ import { TranslateProvider, useI18n } from '../i18n/I18nProvider.tsx';
 import { ActionBar } from '../match/ActionBar.tsx';
 import { AuctionCard } from '../match/AuctionCard.tsx';
 import { ZoomControls, ZOOM_STEP } from '../board/ZoomControls.tsx';
-import { useLayoutClass } from '../layout/useLayoutClass.ts';
+import { useLandscape, useLayoutClass } from '../layout/useLayoutClass.ts';
 import { SkinArtProvider, type SkinImageUrl } from '../skin/SkinArt.tsx';
 import { CardPanel, type DrawnCard } from '../match/CardPanel.tsx';
 import { ClockBar } from '../match/ClockBar.tsx';
@@ -124,6 +124,7 @@ export function MatchScreen({
   const { t: catalogueT, locale } = useI18n();
   const [skin, setSkin] = useState<SkinManifest | null>(null);
   const layout = useLayoutClass();
+  const landscape = useLandscape();
   /** Card art and portraits of the loaded pack for the DOM panels (#79 decision 1). */
   const [skinImage, setSkinImage] = useState<SkinImageUrl | null>(null);
   // texts-v1 §9.1: `term.*` and `card.*` come from the room's pack (Штиль, Записки, «Улов дня»…) once it is loaded.
@@ -909,7 +910,9 @@ export function MatchScreen({
     );
   };
   // Issue 103/104: desktop and a phone held sideways keep every decision card in a panel beside the board.
-  const sidePanel = layout === 'desktop' || layout === 'phoneLandscape';
+  // Issue 105 decision 3: a tablet held sideways uses the desktop grid.
+  const sideGrid = layout === 'desktop' || (layout === 'tablet' && landscape);
+  const sidePanel = sideGrid || layout === 'phoneLandscape';
   // Issue 104 decision 2: «Для лівої руки» mirrors the landscape grid (portrait follows with issue 107).
   const leftHand = useLeftHand();
   const playOnCard = state?.status === 'playing' && session.playOn !== null && (
@@ -922,7 +925,7 @@ export function MatchScreen({
   // Children read the skin-aware `t` from context (useI18n), like this component.
   const screen = (
     <main
-      className={`screen match ${layout}${leftHand && layout === 'phoneLandscape' ? ' left-hand' : ''}`}
+      className={`screen match ${layout}${sideGrid ? ' side-grid' : ''}${leftHand && layout === 'phoneLandscape' ? ' left-hand' : ''}`}
       style={skinGroupVars(skin)}
     >
       {/* Issue 103: on desktop each area is a grid cell; elsewhere the areas are `display: contents`. */}

@@ -1334,7 +1334,7 @@ html[data-motion='none'] .reaction-bubble {
 .match-area {
   display: contents;
 }
-.screen.match.desktop {
+.screen.match.side-grid {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr) clamp(360px, 28vw, 440px);
   grid-template-rows: auto minmax(0, 1fr);
@@ -1346,7 +1346,7 @@ html[data-motion='none'] .reaction-bubble {
   height: 100dvh;
   box-sizing: border-box;
 }
-.screen.match.desktop > .match-area,
+.screen.match.side-grid > .match-area,
 .screen.match.phoneLandscape > .match-area {
   display: flex;
   flex-direction: column;
@@ -1354,48 +1354,48 @@ html[data-motion='none'] .reaction-bubble {
   min-height: 0;
   overflow-y: auto;
 }
-.screen.match.desktop > .match-area--clock,
+.screen.match.side-grid > .match-area--clock,
 .screen.match.phoneLandscape > .match-area--clock {
   grid-area: clock;
   overflow: visible;
 }
-.screen.match.desktop > .match-area--players,
+.screen.match.side-grid > .match-area--players,
 .screen.match.phoneLandscape > .match-area--players {
   grid-area: players;
 }
-.screen.match.desktop > .match-area--board,
+.screen.match.side-grid > .match-area--board,
 .screen.match.phoneLandscape > .match-area--board {
   grid-area: board;
 }
-.screen.match.desktop > .match-area--panel,
+.screen.match.side-grid > .match-area--panel,
 .screen.match.phoneLandscape > .match-area--panel {
   grid-area: panel;
 }
 @media (max-width: 1279px) {
-  .screen.match.desktop {
+  .screen.match.side-grid {
     grid-template-columns: 200px minmax(0, 1fr) clamp(360px, 28vw, 440px);
   }
 }
 /* Issue 103 decision 3: role pick is a card in the panel on desktop, not a screen over the board (M10 is portrait). */
-.screen.match.desktop .role-pick,
+.screen.match.side-grid .role-pick,
 .screen.match.phoneLandscape .role-pick {
   position: static;
   padding: 0;
   overflow: visible;
   background: none;
 }
-.screen.match.desktop .role-cards,
+.screen.match.side-grid .role-cards,
 .screen.match.phoneLandscape .role-cards {
   grid-template-columns: minmax(0, 1fr);
 }
 /* Issue 103 decision 2 (D01): on desktop the players are a column of rows: a 48 pt avatar over two lines, nick and
    cash on the first, role and «Запас» under them; a long nick is cut with its full text as a tooltip. */
-.screen.match.desktop .players {
+.screen.match.side-grid .players {
   flex-direction: column;
   justify-content: flex-start;
   gap: var(--space-2);
 }
-.screen.match.desktop .players li {
+.screen.match.side-grid .players li {
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr) auto;
   align-items: center;
@@ -1406,18 +1406,18 @@ html[data-motion='none'] .reaction-bubble {
   width: auto;
   padding: var(--space-2) var(--space-3);
 }
-.screen.match.desktop .players li > :first-child {
+.screen.match.side-grid .players li > :first-child {
   grid-column: 1;
   grid-row: 1 / span 2;
 }
-.screen.match.desktop .players li > * {
+.screen.match.side-grid .players li > * {
   grid-column: 1 / -1;
 }
 /* Positioned over the row, as on the phone: not a grid cell. */
-.screen.match.desktop .players .reaction-bubble {
+.screen.match.side-grid .players .reaction-bubble {
   grid-column: auto;
 }
-.screen.match.desktop .players .nick {
+.screen.match.side-grid .players .nick {
   grid-column: 2;
   grid-row: 1;
   overflow: hidden;
@@ -1425,44 +1425,44 @@ html[data-motion='none'] .reaction-bubble {
   white-space: nowrap;
   font: 700 16px/22px var(--font-ui);
 }
-.screen.match.desktop .players .cash {
+.screen.match.side-grid .players .cash {
   grid-column: 3;
   grid-row: 1;
   justify-self: end;
 }
-.screen.match.desktop .players .role {
+.screen.match.side-grid .players .role {
   grid-column: 2;
 }
-.screen.match.desktop .players .zapas {
+.screen.match.side-grid .players .zapas {
   grid-column: 3;
   grid-row: 2;
   justify-self: end;
 }
-.screen.match.desktop .players .zapas,
-.screen.match.desktop .players .role {
+.screen.match.side-grid .players .zapas,
+.screen.match.side-grid .players .role {
   max-width: none;
   min-width: 0;
 }
-.screen.match.desktop .players .rl-av {
+.screen.match.side-grid .players .rl-av {
   width: 48px;
   height: 48px;
 }
-.screen.match.desktop .players .rl-av svg.ring {
+.screen.match.side-grid .players .rl-av svg.ring {
   width: 100%;
   height: 100%;
 }
 /* The 200 px column below 1280 keeps more of the nick. */
 @media (max-width: 1279px) {
-  .screen.match.desktop .players li {
+  .screen.match.side-grid .players li {
     column-gap: var(--space-2);
     padding: var(--space-2);
   }
-  .screen.match.desktop .players .nick {
+  .screen.match.side-grid .players .nick {
     font-size: 14px;
   }
 }
 /* The board's water fills its whole column (D01); the island sits in the middle of it. */
-.screen.match.desktop .board-wrap,
+.screen.match.side-grid .board-wrap,
 .screen.match.phoneLandscape .board-wrap {
   flex: 1 0 auto;
   display: flex;
@@ -1472,18 +1472,18 @@ html[data-motion='none'] .reaction-bubble {
   border-radius: var(--radius-lg);
   overflow: hidden;
 }
-.screen.match.desktop .board-slot canvas {
+.screen.match.side-grid .board-slot canvas {
   width: 100% !important;
 }
 /* Issue 103 decision 3: the panel already keeps every card beside the board; a sticky card there would cover the
    controls under it while the panel scrolls (Z1 is a phone rule). */
-.screen.match.desktop .auction-card,
-.screen.match.desktop .action-bar,
-.screen.match.desktop .event-card.choice,
-.screen.match.desktop .trade-card.incoming,
-.screen.match.desktop .debt-card,
-.screen.match.desktop .hint-card,
-.screen.match.desktop .situation-card,
+.screen.match.side-grid .auction-card,
+.screen.match.side-grid .action-bar,
+.screen.match.side-grid .event-card.choice,
+.screen.match.side-grid .trade-card.incoming,
+.screen.match.side-grid .debt-card,
+.screen.match.side-grid .hint-card,
+.screen.match.side-grid .situation-card,
 .screen.match.phoneLandscape .auction-card,
 .screen.match.phoneLandscape .action-bar,
 .screen.match.phoneLandscape .event-card.choice,
@@ -1494,15 +1494,54 @@ html[data-motion='none'] .reaction-bubble {
   position: static;
 }
 /* Cards in a scrolling area keep their height (a flex column would shrink them under their content). */
-.screen.match.desktop > .match-area > *,
+.screen.match.side-grid > .match-area > *,
 .screen.match.phoneLandscape > .match-area > * {
   flex-shrink: 0;
 }
 /* The reactions button sits near the top of the desktop panel: its picker opens downwards there. */
-.screen.match.desktop .reaction-picker,
+.screen.match.side-grid .reaction-picker,
 .screen.match.phoneLandscape .reaction-picker {
   top: calc(100% + var(--space-2));
   bottom: auto;
+}
+/* Issue 105 decision 3: a tablet held sideways takes the desktop grid with narrower columns (players 168, panel
+   320); held upright the board spans the width above the cards, as on a phone. */
+.screen.match.tablet.side-grid {
+  grid-template-columns: 168px minmax(0, 1fr) 320px;
+  gap: var(--space-3);
+}
+/* The narrow player column takes the compact rows at any width. */
+.screen.match.tablet.side-grid .players li {
+  column-gap: var(--space-2);
+  padding: var(--space-2);
+}
+.screen.match.tablet.side-grid .players .nick {
+  font-size: 14px;
+}
+/* A short wide tablet window (≥1024 × 500–639): the board fits its row both ways, as in phone landscape. */
+.screen.match.tablet.side-grid .board-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.screen.match.tablet.side-grid .board-slot {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+}
+@supports (width: 1cqw) {
+  .screen.match.tablet.side-grid .board-slot canvas {
+    width: auto !important;
+    height: auto !important;
+    max-width: 100cqw;
+    max-height: 100cqh;
+  }
+}
+.screen.match.tablet:not(.side-grid) .board-slot canvas {
+  width: 100% !important;
+  max-width: none;
 }
 /* Issue 104 decision 1 (L01/L02): a phone held sideways (height < 500): a compact avatar row with the clock on top,
    the board under it, the decision panel on the right; safe areas on every side (decision 3). */

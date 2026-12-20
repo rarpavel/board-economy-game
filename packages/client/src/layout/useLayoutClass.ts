@@ -30,3 +30,25 @@ export function useLayoutClass(): LayoutClass {
   }, []);
   return layout;
 }
+
+/** Issue 105 decision 3: whether the window is wider than tall (a tablet takes the desktop grid then). */
+export function useLandscape(): boolean {
+  const [landscape, setLandscape] = useState(() => window.innerWidth > window.innerHeight);
+  useEffect(() => {
+    // On the same frame as useLayoutClass, so the two never disagree for a frame.
+    let frame = 0;
+    const onResize = (): void => {
+      if (frame !== 0) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        setLandscape(window.innerWidth > window.innerHeight);
+      });
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      if (frame !== 0) cancelAnimationFrame(frame);
+    };
+  }, []);
+  return landscape;
+}

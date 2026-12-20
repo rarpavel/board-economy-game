@@ -18,10 +18,17 @@ const PORTRAIT_MAX_WIDTH = 519;
 
 /**
  * CSS px per canvas px of the board column on desktop (issue 103 decision 2: players 240 or 200, panel
- * clamp(360, 28vw, 440), four 16 px gaps and paddings); 1 elsewhere, where the canvas is at most 600 px wide.
+ * clamp(360, 28vw, 440), four 16 px gaps and paddings) and on a tablet (issue 105 decision 3: sideways players 168,
+ * panel 320, four 12 px gaps; upright the whole width less the page padding); 1 elsewhere, where the canvas is at
+ * most 600 px wide.
  */
 export function desktopBoardScale(width: number, height: number): number {
-  if (layoutClass({ width, height }) !== 'desktop') return 1;
+  const layout = layoutClass({ width, height });
+  if (layout === 'tablet') {
+    const column = width > height ? width - 168 - 320 - 4 * 12 : width - 2 * 16;
+    return Math.max(1, column / WIDTH);
+  }
+  if (layout !== 'desktop') return 1;
   const players = width < 1280 ? 200 : 240;
   const panel = Math.min(440, Math.max(360, width * 0.28));
   return Math.max(1, (width - players - panel - 4 * 16) / WIDTH);
