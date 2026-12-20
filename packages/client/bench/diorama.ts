@@ -1,15 +1,15 @@
 /**
  * Diorama bench (#79 decision 5): a scripted sequence with no server, 5 tokens hopping, the slice group growing
- * 0→3 and back, 30 particles, on the real BoardView and the dev skin pack. Prints fps, p95 and max frame time and the
+ * 0→3 and back, and the board's own effects (island plan I-M1): two payments of 10 coins every 700 ms and a tile
+ * flash with dust, about 30 pooled particles live, on the real BoardView and the dev skin pack. Prints fps, p95 and max frame time and the
  * number of frames over 50 ms, with draw calls per drawn frame and texture memory (stable on any GPU, unlike the frame
  * times). `?seconds=N` (default 60). Open `/bench/diorama.html` on the device under test
  * (`pnpm --filter @rollisle/client dev`); `pnpm --filter @rollisle/client bench` runs it headless as a guard.
  */
-import { Graphics, Ticker, type WebGLRenderer } from 'pixi.js';
+import { Ticker, type WebGLRenderer } from 'pixi.js';
 import { createRulesetConfig } from '@rollisle/engine';
 import { BoardView } from '../src/board/boardView.ts';
 import type { Config, State } from '../src/board/model.ts';
-import { ParticlePool } from '../src/board/particles.ts';
 import { createBoardApp, isLowPowerDevice } from '../src/board/pixiApp.ts';
 import { colorNumber } from '../src/design/tokens.ts';
 import { advanceMotion } from '../src/motion/clock.ts';
@@ -88,20 +88,9 @@ const slice = config.board.flatMap((c, i) => (c.kind === 'property' && c.group =
 const positions = new Map<number, number>([1, 2, 3, 4, 5].map((p) => [p, p * 6]));
 view.placeTokens(positions);
 
-type Dot = Graphics & { vy: number; life: number };
-const pool = new ParticlePool<Dot>(
-  () => {
-    const g = new Graphics().circle(0, 0, 3).fill({ color: colorNumber('honey') }) as Dot;
-    app.stage.addChild(g);
-    return g;
-  },
-  (g) => {
-    g.visible = false;
-  },
-  lowPower,
-);
-const dots: Dot[] = [];
-let spawn = 0;
+view.setMotion('normal', lowPower);
+let payAt = 0;
+let pays = 0;
 
 const frameTimes: number[] = [];
 const frameDraws: number[] = [];
@@ -141,26 +130,15 @@ app.ticker.add((t) => {
     }
     view.render(state());
   }
-  // 30 particles rising and fading, reused from the pool.
-  for (spawn += dt; spawn >= 33 && dots.length < 30; spawn -= 33) {
-    const d = pool.acquire();
-    if (d === null) break;
-    d.visible = true;
-    d.alpha = 1;
-    d.position.set(100 + ((step * 37 + dots.length * 53) % 400), 360);
-    d.vy = -0.08 - (dots.length % 5) * 0.01;
-    d.life = 1000;
-    dots.push(d);
-  }
-  for (let i = dots.length - 1; i >= 0; i--) {
-    const d = dots[i] as Dot;
-    d.life -= dt;
-    d.y += d.vy * dt;
-    d.alpha = Math.max(0, d.life / 1000);
-    if (d.life <= 0) {
-      pool.release(d);
-      dots.splice(i, 1);
-    }
+  // Coins between tokens and with the bank, a purchase flash: the board's effects on its particle pool.
+  payAt += dt;
+  if (payAt >= 700) {
+    payAt = 0;
+    pays += 1;
+    const from = 1 + (pays % 5);
+    view.payMoney(from, 1 + ((pays + 2) % 5), 250, 700);
+    view.payMoney(pays % 2 === 0 ? null : from, pays % 2 === 0 ? from : null, 150, 700);
+    view.propertyTaken(slice[pays % slice.length] ?? 1, from);
   }
 });
 

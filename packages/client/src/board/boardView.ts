@@ -27,10 +27,20 @@ import {
   visibleHops,
   type Playing,
 } from '../motion/hop.ts';
-import { ECONOMY_FPS, FADE_MS, MIN_HOP_MS, ZOOM, type MotionMode } from '../motion/timing.ts';
+import {
+  ECONOMY_FPS,
+  FADE_MS,
+  GROUP_WAVE_STAGGER_MS,
+  MIN_HOP_MS,
+  PURCHASE_FLASH_MS,
+  TILE_FLASH_MS,
+  ZOOM,
+  type MotionMode,
+} from '../motion/timing.ts';
 import { colorNumber } from '../design/tokens.ts';
 import { hexNumber, skinGroups } from '../skin/palette.ts';
 import { DioramaLayer } from './diorama.ts';
+import { BoardEffects, coinCount } from './effects.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { cellIcon, iconSvg } from './icons.ts';
@@ -155,6 +165,11 @@ export class BoardView {
   /** Skin-driven buildings over the grey marks (#79); null while no verified pack is loaded. */
   private diorama: DioramaLayer | null = null;
   private levels: readonly (0 | 1 | 2 | 3)[] = [];
+  /** Coins, flashes, dust and melting tokens (island plan I-M1), over the tokens. */
+  private readonly fx = new BoardEffects();
+  private mode: MotionMode = 'normal';
+  /** Where coins paid to a player land instead of the token: its money in the HUD (redesign G1), in canvas px. */
+  private coinTarget: ((player: number) => Point | null) | null = null;
 
   constructor(app: Application, config: Config) {
     this.app = app;
@@ -181,6 +196,7 @@ export class BoardView {
       // Under the buildings (added before the tokens, `attachSkin`) and the tokens: a name never covers them.
       this.nameLayer.container,
       this.tokenLayer,
+      this.fx.layer,
     );
     app.stage.addChild(this.world, this.screen);
     this.lensTexture = RenderTexture.create({
@@ -256,11 +272,12 @@ export class BoardView {
   /** One frame of the camera; true while it still moves. */
   frame(dtMs: number): boolean {
     this.diorama?.step(dtMs);
+    this.fx.step(dtMs);
     const moving = this.camera.step(dtMs);
     this.applyCamera();
     this.drawLens();
-    // A growing or shrinking building keeps the motion queue awake, like the camera.
-    return moving || this.diorama?.busy === true;
+    // A growing or shrinking building and live effects keep the motion queue awake, like the camera.
+    return moving || this.diorama?.busy === true || this.fx.busy;
   }
 
   /** Camera on a token's cell, zoomed in, while the dice roll. */
@@ -277,6 +294,8 @@ export class BoardView {
 
   /** Animation mode (#89) and economy (D32: 30 fps). */
   setMotion(mode: MotionMode, economy: boolean): void {
+    this.mode = mode;
+    this.fx.setLowPower(economy);
     this.camera.setMode(mode);
     this.app.ticker.maxFPS = economy ? ECONOMY_FPS : 0;
   }
@@ -599,7 +618,118 @@ export class BoardView {
    * motion queue keeps ticking while `frame()` reports it busy.
    */
   changeLevel(cell: number, from: 0 | 1 | 2 | 3, to: 0 | 1 | 2 | 3, durationMs: number): void {
-    this.diorama?.change(cell, from, to, durationMs);
+    // «Менше руху»: the stage changes at once and its tile lights up instead (island plan I-M3).
+    const still = this.mode === 'reduced';
+    this.diorama?.change(cell, from, to, still ? 0 : durationMs);
+    if (durationMs > 0 && this.diorama !== null) {
+      if (still) this.fx.flash(this.tile(cell), colorNumber('honey'), 0, TILE_FLASH_MS);
+      else if (to > from) this.fx.dust(this.cellCenter(cell), 7, colorNumber('island-sand'), 0);
+      else this.fx.dust(this.cellCenter(cell), 5, colorNumber('line-strong'), durationMs / 2);
+    }
+    this.redraw();
+  }
+
+  /**
+   * Money between players or with the bank (`null`), island plan I-M1: coins fly along an arc from the payer's token
+   * (or the plaza) to the payee's (or the plaza, or `coinTarget`), the last one landing within `budgetMs`; `landed`
+   * runs then. «Менше руху»: no flight, the payer's and the payee's places light up in turn. Nothing in «Без анімацій»
+   * or with no time (a skip), and then `landed` runs at once.
+   */
+  payMoney(
+    from: number | null,
+    to: number | null,
+    amount: number,
+    budgetMs: number,
+    landed?: () => void,
+  ): void {
+    if (this.mode === 'none' || budgetMs <= 0 || amount <= 0) {
+      landed?.();
+      return;
+    }
+    const a = this.moneyPoint(from, false);
+    const b = this.moneyPoint(to, true);
+    if (this.mode === 'reduced') {
+      this.fx.ring(a, colorNumber('honey'), 0, false, TILE_FLASH_MS);
+      this.fx.ring(b, colorNumber('honey'), TILE_FLASH_MS, false, TILE_FLASH_MS);
+      landed?.();
+    } else {
+      this.fx.coins(a, b, coinCount(amount, this.mode === 'fast'), budgetMs, landed);
+    }
+    this.wakeFrame();
+  }
+
+  /**
+   * A cell got its owner (purchase, auction), island plan I-M1: the tile flashes in the owner's colour and dust rises;
+   * with `group`, the cells of a completed group light up one after another.
+   */
+  propertyTaken(cell: number, player: number, group: readonly number[] = []): void {
+    if (this.mode === 'none') return;
+    const color = colorNumber(`player-${player}`);
+    this.fx.flash(this.tile(cell), color, 0, PURCHASE_FLASH_MS);
+    if (this.mode !== 'reduced') this.fx.dust(this.cellCenter(cell), 5, colorNumber('island-sand'));
+    // The wave goes over the rest of the group, after the bought cell's own flash.
+    group
+      .filter((c) => c !== cell)
+      .forEach((c, k) =>
+        this.fx.flash(
+          this.tile(c),
+          color,
+          TILE_FLASH_MS + k * GROUP_WAVE_STAGGER_MS,
+          PURCHASE_FLASH_MS,
+        ),
+      );
+    this.wakeFrame();
+  }
+
+  /** A player left (bankruptcy, surrender): the token squashes and melts over `durationMs`, then is gone. */
+  playerLeft(player: number, durationMs: number): void {
+    const g = this.tokens.get(player);
+    if (g === undefined || !g.visible) return;
+    stopMotionOf(g);
+    // «Менше руху» fades without squashing (a fade is not motion).
+    this.fx.melt(g, this.mode === 'none' ? 0 : durationMs, this.mode !== 'reduced');
+    this.wakeFrame();
+  }
+
+  /** Skip, jump: running effects end now and their landings run. `land` false for a full state (welcome). */
+  clearEffects(land = true): void {
+    this.fx.clear(land);
+    this.redraw();
+  }
+
+  /**
+   * Redesign G1: where coins paid to `player` land instead of its token (its money in the HUD), in canvas px; null
+   * for the token. The point is read when a payment starts.
+   */
+  setCoinTarget(target: ((player: number) => Point | null) | null): void {
+    this.coinTarget = target;
+  }
+
+  /** Live pooled effect objects (tests, bench). */
+  get effectParticles(): number {
+    return this.fx.particles;
+  }
+
+  /** The token of `player` (null = the bank's plaza) as a payer or a payee, in world px. */
+  private moneyPoint(player: number | null, payee: boolean): Point {
+    if (player === null) return this.geo.centre;
+    const screen = payee ? this.coinTarget?.(player) : null;
+    if (screen !== null && screen !== undefined) {
+      const k = this.world.scale.x;
+      return { x: (screen.x - this.world.x) / k, y: (screen.y - this.world.y) / k };
+    }
+    const g = this.tokens.get(player);
+    if (g === undefined || !g.visible) return this.geo.centre;
+    // From the pawn's chest, not its feet.
+    return { x: g.x, y: g.y - 8 * PAWN };
+  }
+
+  private tile(cell: number): readonly Point[] {
+    return this.geo.tiles[cell] ?? [];
+  }
+
+  /** Effects started outside the motion queue's frames still get theirs: the first one is drawn now. */
+  private wakeFrame(): void {
     this.redraw();
   }
 
