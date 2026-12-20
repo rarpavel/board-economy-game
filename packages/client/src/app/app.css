@@ -1273,3 +1273,17 @@ html[data-motion='none'] .reaction-bubble {
   list-style: none;
   font: var(--text-caption);
 }
+
+/* #79 decision 1: pack art in the event card (16:9 band) and the character portrait on the role card. */
+.event-card .card-art {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: 96px;
+  border-radius: var(--radius-md);
+}
+.role-pick .role-card .role-portrait {
+  width: 64px;
+  height: 80px;
+  border-radius: var(--radius-md);
+}

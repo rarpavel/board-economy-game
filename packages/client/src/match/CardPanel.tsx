@@ -21,6 +21,7 @@ import {
   squareCells,
   type EffectLine,
 } from './cards.ts';
+import { SkinArt } from '../skin/SkinArt.tsx';
 import { skinCellName } from './buyCard.ts';
 import { bpPercent } from './roleText.ts';
 import { TimerRing } from './TimerRing.tsx';
@@ -93,14 +94,26 @@ export function effectText(
   }
 }
 
-/** Title and text; when they say the same (G2, G3, G4, G6, #11) only the title shows (texts-v1 §5.6). */
-function CardFace({ id, children }: { id: string; children?: ReactNode }) {
+/**
+ * The pack's art, title and text; when title and text say the same (G2, G3, G4, G6, #11) only the title shows
+ * (texts-v1 §5.6).
+ */
+function CardFace({
+  id,
+  skin,
+  children,
+}: {
+  id: string;
+  skin: SkinManifest | null;
+  children?: ReactNode;
+}) {
   const { t } = useI18n();
   const title = t(cardKey(id, 'title'));
   const text = t(cardKey(id, 'text'));
   const same = text.replace(/\.$/, '') === title;
   return (
     <>
+      <SkinArt id={skin?.cards[id]?.art} className="card-art" />
       <h2>{title}</h2>
       {!same && <p>{text}</p>}
       {children}
@@ -193,7 +206,7 @@ function DrawnView({
       <DeckBadge deck={deckName(skin, locale, def.scope)}>
         {t('ui.card.round', { n: String(drawn.round) })}
       </DeckBadge>
-      <CardFace id={drawn.card}>
+      <CardFace id={drawn.card} skin={skin}>
         {line !== null && <p className="effect">{effectText(t, locale, line, skin)}</p>}
         {drawn.seat !== null && <p className="hint">{playerOfSeat(drawn.seat)}</p>}
       </CardFace>
@@ -246,7 +259,7 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoicePr
           <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="warn" />
         )}
       </header>
-      <CardFace id={choice.cardId} />
+      <CardFace id={choice.cardId} skin={skin} />
       {!mine && <p className="hint">{playerOfSeat(choice.seat)}</p>}
       {mine && picking && square !== null ? (
         <ul className="square-cells" data-testid="square-cells">

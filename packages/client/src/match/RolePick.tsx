@@ -3,11 +3,12 @@
  * cards. One tap on a card picks (same as the grey screen, so the pick stays one action). A newcomer in the room
  * marks the roles that work on their own «Проста» (Р6-К7, texts-v1 §4.10). The skin's character name is shown when
  * the skin pack is loaded (texts-v1 §5.5). The screen covers the board, so the start object of a 5-player room is
- * listed here (D53): «Моє майно» and the cell with its nominal.
+ * listed here (D53): «Моє майно» and the cell with its nominal. The character's portrait comes from the pack (#79).
  */
 import type { SkinManifest } from '@rollisle/skins';
 import type { Config } from '../board/model.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { SkinArt } from '../skin/SkinArt.tsx';
 import { Badge } from '../ui/index.ts';
 import { roleValues, type RoleId } from './roleText.ts';
 import { TimerRing } from './TimerRing.tsx';
@@ -67,6 +68,7 @@ export function RolePick({
               aria-disabled={busy}
               onClick={() => onPick(role)}
             >
+              <SkinArt id={skin?.roles[role].portrait} className="role-portrait" />
               {simple && <Badge>{t('ui.role.simple')}</Badge>}
               <strong>{t(`role.${role}.name`)}</strong>
               {character !== undefined && <span className="meta">{character}</span>}

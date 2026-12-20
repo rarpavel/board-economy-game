@@ -7,7 +7,11 @@ import { listPacks } from '@rollisle/skins/pack';
 import { BUILD_TARGET } from './src/app/browser-support.ts';
 
 const SKINS = join(import.meta.dirname, '..', 'skins');
-const DEV_DIST = join(SKINS, 'dist', 'dev');
+/**
+ * One directory per dev server: each signs with its own throwaway key, so two servers at once (the e2e config runs
+ * two) must not overwrite each other's packs, or the first one's client refuses every manifest.
+ */
+const DEV_DIST = join(SKINS, 'dist', 'dev', String(process.pid));
 const TYPES: Readonly<Record<string, string>> = {
   '.json': 'application/json',
   '.svg': 'image/svg+xml',
