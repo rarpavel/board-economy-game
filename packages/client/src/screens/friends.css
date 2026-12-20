@@ -115,7 +115,7 @@
     padding: 0 var(--space-3);
     font: 800 0.8125rem/1.2 var(--font-ui);
   }
-  .friends .fr-btn.teal {
+  .friends .fr-btn.teal:not(:disabled, [aria-disabled='true']) {
     border-color: var(--teal);
     background: linear-gradient(var(--teal-hi), var(--teal));
     box-shadow: 0 3px 0 var(--teal-lip);
