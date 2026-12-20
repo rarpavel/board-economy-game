@@ -17,6 +17,7 @@ export function PlayerPanel({
   you,
   zapas = new Map(),
   presence = new Map(),
+  slow = new Set(),
   bubbles = new Map(),
   muted = new Set(),
   onToggleMute,
@@ -31,6 +32,8 @@ export function PlayerPanel({
   zapas?: ReadonlyMap<number, number>;
   /** Who plays each seat and who is connected (#67); empty before the first `presence`. */
   presence?: ReadonlyMap<number, SeatPresence>;
+  /** D209: seats with personal ×2 timers, marked «Таймери ×2» for everyone. */
+  slow?: ReadonlySet<number>;
   /** issue 101: the reaction shown at each seat's avatar now. */
   bubbles?: ReadonlyMap<number, ReactionId>;
   /** issue 101: seats whose reactions this device hides. */
@@ -141,6 +144,12 @@ export function PlayerPanel({
               {formatAmount(locale, s.cash)}
             </span>
             {s.role !== null && <span className="role">{t(`role.${s.role}.name`)}</span>}
+            {slow.has(s.seat) && (
+              // D209: personal ×2 timers (screen reader or «План»), shown to everyone.
+              <span className="role" data-testid="slow">
+                {t('ui.a11y.slow')}
+              </span>
+            )}
             {zapas.has(s.seat) && (
               <span className="zapas" data-testid="zapas">
                 {zapasText(zapas.get(s.seat) ?? 0)}

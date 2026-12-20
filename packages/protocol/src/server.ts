@@ -326,6 +326,12 @@ export const ServerMessage = z.discriminatedUnion('type', [
    */
   z.strictObject({ type: z.literal('league'), points: z.int().min(1).max(3) }),
   /**
+   * D209, D224 (spec 106 decision 6): seats that play with personal ×2 timers (screen reader or «План»), for the
+   * mark «Таймери ×2» every viewer sees. Sent to everyone when a seat is added and on join when not empty; a seat
+   * stays in it for the rest of the match. Additive message (protocol 8): older clients ignore it.
+   */
+  z.strictObject({ type: z.literal('slow'), seats: z.array(SeatId).max(MAX_ROOM_SEATS) }),
+  /**
    * D9: the money this seat's role gave it over the finished match, for the results line «Роль: +{amount}». Only to
    * that seat's members, when the match ends and again to a member who rejoins the results. Not sent when the role
    * gave nothing. Additive message (protocol 8): older clients ignore it.

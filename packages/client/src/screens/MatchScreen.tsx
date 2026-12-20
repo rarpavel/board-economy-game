@@ -81,6 +81,8 @@ export interface MatchScreenProps {
   readonly send: (action: ClientIntent) => void;
   /** «Я тут» (#67): take the seat back from the substitute. */
   readonly onImBack: () => void;
+  /** D209 (issue 106 decision 6): focus came into «План»; asks the room for personal ×2 timers. */
+  readonly onA11yTempo?: () => void;
   readonly onLeave: () => void;
   /** «Реванш» on the results screen (#93 decision 4). */
   readonly onRematch?: () => void;
@@ -104,6 +106,7 @@ export function MatchScreen({
   feed,
   send,
   onImBack,
+  onA11yTempo,
   onLeave,
   onRematch,
   onPlayOn,
@@ -776,6 +779,7 @@ export function MatchScreen({
           you={session.welcome?.seat ?? null}
           zapas={zapasBySeat(session.timers)}
           presence={presenceBySeat(session.presence)}
+          slow={new Set(session.slowSeats)}
           bubbles={reactions.bubbles}
           muted={reactions.muted}
           onToggleMute={reactions.toggleMute}
@@ -801,6 +805,7 @@ export function MatchScreen({
           zapas={zapasBySeat(session.timers)}
           skin={skin}
           journal={journal}
+          {...(onA11yTempo === undefined ? {} : { onOpen: onA11yTempo })}
         />
       )}
       <p className="visually-hidden" aria-live="polite" data-testid="say-polite">

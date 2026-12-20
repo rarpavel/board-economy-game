@@ -88,12 +88,15 @@ export const SEAT_MESSAGE = 'seat';
  * - `presence` = the tab went to the background or came back (`visibilitychange`); in a match without other people
  *   the background pauses it (spec 68 rule 3, Р6-К4, D194); rooms with other people ignore it;
  * - `continue` = the answer to «Продовжити?» in «Без таймерів» (spec 68 rule 2): the idle count starts again and a
- *   match paused for inactivity goes on.
+ *   match paused for inactivity goes on;
+ * - `a11yTempo` = the player uses a screen reader or «План» (D209, D224; spec 106 decision 6): its step timer and
+ *   reserve are doubled for the rest of the match, and everyone sees the badge (server message `slow`).
  */
 export const SeatCommand = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('imBack') }),
   z.strictObject({ type: z.literal('presence'), state: z.enum(['background', 'foreground']) }),
   z.strictObject({ type: z.literal('continue') }),
+  z.strictObject({ type: z.literal('a11yTempo') }),
 ]);
 export type SeatCommand = z.infer<typeof SeatCommand>;
 

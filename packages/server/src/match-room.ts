@@ -1434,6 +1434,17 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       if (this.match === null || this.seatPresence === null || seat === null)
         return reject('WRONG_PHASE');
       const cmd = parsed.data;
+      if (cmd.type === 'a11yTempo') {
+        // D209, D224 (spec 106 decision 6): personal ×2 from the next step, sticky, shown to everyone.
+        // Pure room state, kept during a storage pause too (like the tab state): the next save writes it.
+        if (this.timers === null || this.match.state.status === 'finished' || this.shuttingDown)
+          return;
+        if (!this.timers.markSlow(seat)) return;
+        const slow = this.slowMessage();
+        for (const c of this.clients) if (this.viewerOf(c) !== null) send(c, slow);
+        for (const c of this.clients) if (this.viewerOf(c) !== null) this.sendTimers(c);
+        return;
+      }
       if (cmd.type !== 'imBack') {
         // #68: a room with other people ignores the tab state and «Продовжити» (D157, #67 apply there). Pure
         // state, so it is kept during a storage pause too: the match must not run on with the tab hidden after it.
@@ -1537,6 +1548,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (this.match === null) return;
     const msg = this.playersMessage();
     for (const c of this.clients) if (c !== skip && this.viewerOf(c)?.kind === 'seat') send(c, msg);
+  }
+
+  /** D209: the seats with personal ×2 timers, for the mark «Таймери ×2». */
+  private slowMessage(): Outgoing {
+    const timers = this.timers;
+    const seats = (this.match?.state.seats ?? [])
+      .map((x) => x.seat)
+      .filter((seat) => timers?.personalSlow(seat) === true);
+    return { type: 'slow', seats };
   }
 
   private broadcastPresence(): void {
@@ -2987,6 +3007,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     send(client, stateMessage(this.match.state, viewer));
     const presence = this.presenceMessage();
     if (presence !== null) send(client, presence);
+    const slow = this.slowMessage();
+    if (slow.type === 'slow' && slow.seats.length > 0) send(client, slow);
     if (viewer.kind === 'seat') {
       send(client, this.playersMessage());
       // A member back (or new) during the match: the others learn who sits there.

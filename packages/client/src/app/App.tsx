@@ -3,6 +3,7 @@
  * parsed server messages through the session reducer.
  */
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { screenReaderOn } from '../settings/screenReader.ts';
 import type { ServerMessage, WireEvent } from '@rollisle/protocol';
 import {
   RoomConnection,
@@ -306,6 +307,18 @@ export function App() {
     return () => document.removeEventListener('visibilitychange', report);
   }, [welcome]);
 
+  // D209, D224 (issue 106 decision 6): personal ×2 timers, asked for once per seat in a match: at once when
+  // «Я користуюсь скрінрідером» is on, otherwise when focus first comes into «План». The room keeps it (sticky).
+  const a11yAsked = useRef<unknown>(null);
+  const askA11yTempo = useCallback((): void => {
+    if (welcome === null || welcome.seat === null || a11yAsked.current === welcome) return;
+    a11yAsked.current = welcome;
+    conn.current?.sendSeat({ type: 'a11yTempo' });
+  }, [welcome]);
+  useEffect(() => {
+    if (screenReaderOn()) askA11yTempo();
+  }, [askA11yTempo]);
+
   // #93 «Проти ботів»: once the solo room's lobby arrives, the host sends the chosen options and starts at once.
   // Issues 117/119: a host first asks for the field of their rooms, once per room and host (the room starts on the
   // default and gives it back when the host changes); before the start, which would refuse it.
@@ -588,6 +601,7 @@ export function App() {
               if (seat !== null && seat !== undefined) conn.current?.sendAction(seat, action);
             }}
             onImBack={() => conn.current?.sendSeat({ type: 'imBack' })}
+            onA11yTempo={askA11yTempo}
             onReact={(id) => conn.current?.sendReact(id)}
             {...(view.ended === true ? {} : { onRematch: () => conn.current?.sendRematch() })}
             onPlayOn={() =>
