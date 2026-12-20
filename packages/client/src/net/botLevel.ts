@@ -1,0 +1,69 @@
+/**
+ * The bot level of the player's solo matches (#97, spec 97 decisions 4, 5; server `profile.ts`):
+ * `GET /api/profile/bot-level` → `{ level, lock, effective }`; `PUT` `{ lock: level | null }` locks a level in Settings
+ * or returns to «Авто за результатом». The ladder (`level`) moves on the server only; the client never sets it.
+ */
+import type { TokenStore } from './token-store.ts';
+
+/** The server's levels in ladder order (`@rollisle/bots` BOT_LEVELS; the client does not import bots). */
+export const BOT_LEVELS = ['easy', 'intermediate', 'medium'] as const;
+export type BotLevel = (typeof BOT_LEVELS)[number];
+
+export interface BotLevelView {
+  readonly level: BotLevel;
+  readonly lock: BotLevel | null;
+  /** What the bots of the next solo match get: the lock, else the earned level. */
+  readonly effective: BotLevel;
+}
+
+const isLevel = (v: unknown): v is BotLevel => BOT_LEVELS.some((l) => l === v);
+
+export function parseBotLevel(body: unknown): BotLevelView | null {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const { level, lock, effective } = b;
+  if (!isLevel(level) || !isLevel(effective) || !(lock === null || isLevel(lock))) return null;
+  return { level, lock, effective };
+}
+
+async function call(
+  endpoint: string,
+  tokens: Pick<TokenStore, 'get'>,
+  fetchFn: typeof fetch,
+  lock?: BotLevel | null,
+): Promise<BotLevelView | null> {
+  try {
+    const token = await tokens.get();
+    if (token === null) return null;
+    const res = await fetchFn(`${endpoint}/api/profile/bot-level`, {
+      method: lock === undefined ? 'GET' : 'PUT',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(lock === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
+      ...(lock === undefined ? {} : { body: JSON.stringify({ lock }) }),
+    });
+    if (!res.ok) return null;
+    return parseBotLevel(await res.json().catch(() => null));
+  } catch {
+    return null;
+  }
+}
+
+/** Null = no session, no connection or no database behind the server. */
+export function loadBotLevel(
+  endpoint: string,
+  tokens: Pick<TokenStore, 'get'>,
+  fetchFn: typeof fetch = fetch,
+): Promise<BotLevelView | null> {
+  return call(endpoint, tokens, fetchFn);
+}
+
+/** `null` = «Авто за результатом». Null answer = not saved. */
+export function setBotLevelLock(
+  endpoint: string,
+  tokens: Pick<TokenStore, 'get'>,
+  lock: BotLevel | null,
+  fetchFn: typeof fetch = fetch,
+): Promise<BotLevelView | null> {
+  return call(endpoint, tokens, fetchFn, lock);
+}

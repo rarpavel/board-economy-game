@@ -503,6 +503,9 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.hub.vsBotsDesc` | Соло, з ботами · можна без таймерів | Solo, with bots · timers optional |
 | `ui.hub.bots` | Ботів | Bots |
 | `ui.hub.startBots` | Почати з ботами | Start with bots |
+| `ui.hub.botLevel.easy` | Боти: легкі | Bots: easy |
+| `ui.hub.botLevel.intermediate` | Боти: проміжні | Bots: intermediate |
+| `ui.hub.botLevel.medium` | Боти: середні | Bots: medium |
 | `ui.hub.withFriendsDesc` | Створи кімнату або введи код | Create a room or enter a code |
 | `ui.hub.lastChoice` | Останній вибір | Last choice |
 | `ui.hub.quickLater` | Швидка гра з'явиться разом з публічним підбором гравців. | Quick play arrives with public matchmaking. |
@@ -518,6 +521,13 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.settings.language.system` | Як у системі | Same as system |
 | `ui.settings.language.uk` | Українська | Українська |
 | `ui.settings.language.en` | English | English |
+| `ui.settings.botLevel` | Рівень ботів | Bot level |
+| `ui.settings.botLevel.auto` | Авто за результатом | Auto by results |
+| `ui.settings.botLevel.easy` | Легкий | Easy |
+| `ui.settings.botLevel.intermediate` | Проміжний | Intermediate |
+| `ui.settings.botLevel.medium` | Середній | Medium |
+
+Рівень ботів (issue #97, spec 97 рішення 4–5, UX v2 §4.4, прийнято за дорученням Pasha 20.12): у Налаштуваннях вибір «Авто за результатом» або фіксований рівень; у шторці «Грати» під «Проти ботів» рядок `ui.hub.botLevel.*` з рівнем, який отримають боти соло-партії. Рядок у Налаштуваннях лише для гравця з сесією, яку відповів сервер. 🔵
 
 ### 4.24 EN для рядків сірих екранів ✎ v1.4
 

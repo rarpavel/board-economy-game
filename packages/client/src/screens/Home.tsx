@@ -20,6 +20,8 @@ import { normaliseCode } from '../net/connection.ts';
 import { friendFromUrl, leagueFromUrl } from '../net/invite.ts';
 import type { SkinTrial } from '../net/shop.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { loadBotLevel, type BotLevel } from '../net/botLevel.ts';
 import { Badge, Button, ContextButton } from '../ui/index.ts';
 import { Settings } from './Settings.tsx';
 import { HubPanel } from '../layout/HubPanel.tsx';
@@ -122,6 +124,19 @@ export function Home({
   }, []);
   useWeekStart();
   const [fork, setFork] = useState(() => onFirstGame !== undefined && forkPending(deviceStorage()));
+  /** #97 decision 5: the level the solo bots get, read again after Settings (the lock may have changed). */
+  const [botLevel, setBotLevel] = useState<BotLevel | null>(null);
+  const soloOffered = onSolo !== undefined;
+  useEffect(() => {
+    if (!soloOffered || settings) return;
+    let live = true;
+    void loadBotLevel(ENDPOINT, TOKENS).then((v) => {
+      if (live) setBotLevel(v?.effective ?? null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [soloOffered, settings]);
 
   const submit = (e: FormEvent): void => {
     e.preventDefault();
@@ -241,6 +256,11 @@ export function Home({
               {t('ui.hub.vsBots')} {last === 'bots' && <Badge>{t('ui.hub.lastChoice')}</Badge>}
             </h2>
             <p className="meta">{t('ui.hub.vsBotsDesc')}</p>
+            {botLevel !== null && (
+              <p className="meta" data-testid="solo-bot-level">
+                {t(`ui.hub.botLevel.${botLevel}`)}
+              </p>
+            )}
             <div className="stepper" role="group" aria-label={t('ui.hub.bots')}>
               <span>{t('ui.hub.bots')}</span>
               <button
