@@ -1,0 +1,78 @@
+/*
+ * Toast stack (redesign line C): a column at the top centre under the HUD, never over the card slot or the dock.
+ * The container lets taps through; each toast is a pill with a tone dot (the tone is in the text too, never colour
+ * alone).
+ */
+@layer components {
+  .rl-toasts {
+    position: fixed;
+    top: var(--rl-toast-top, calc(env(safe-area-inset-top) + 4.5rem));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(calc(100% - 24px), 26rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    pointer-events: none;
+  }
+  .rl-toastx {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    max-width: 100%;
+    min-height: 44px;
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-pill);
+    background: var(--card);
+    color: var(--ink);
+    border: 2px solid var(--card);
+    box-shadow: var(--e2, var(--shadow-card));
+    font: 700 0.875rem/1.25 var(--font-ui);
+    animation: rl-toast-in var(--dur-base, 220ms) var(--ease-spring, var(--ease-bounce)) both;
+  }
+  /* Tone dot before the text. */
+  .rl-toastx::before {
+    content: '';
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--tone, var(--line-strong));
+  }
+  .rl-toastx.gain {
+    --tone: var(--success);
+  }
+  .rl-toastx.loss {
+    --tone: var(--danger);
+  }
+  .rl-toastx.warn {
+    --tone: var(--honey);
+    background: var(--honey-soft);
+  }
+  /* Older toasts step back a little. */
+  .rl-toastx:nth-child(n + 2) {
+    opacity: 0.92;
+  }
+
+  @keyframes rl-toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(-12px) scale(0.96);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rl-toastx {
+      animation: rl-ov-fade var(--dur-base, 220ms) linear both;
+    }
+  }
+  :root[data-motion='reduced'] .rl-toastx,
+  :root[data-motion='none'] .rl-toastx {
+    animation: none;
+  }
+}

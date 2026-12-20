@@ -7,6 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import {
   createLayer,
   focusFirst,
+  hasModal,
   isTopModal,
   popModal,
   pushModal,
@@ -33,10 +34,15 @@ function restoreFocus(opener: { current: Element | null }): void {
   if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true });
 }
 
+/**
+ * `modal: false` (a sheet that leaves the dock usable): no inert page and no Tab trap; Escape closes it while focus is
+ * inside it, and it still goes inert under a modal opened later.
+ */
 export function useModalLayer(
   open: boolean,
   kind: 'modal' | 'sheet',
   onDismiss: (() => void) | undefined,
+  modal = true,
 ): ModalLayer {
   const [container, setContainer] = useState<HTMLElement | null>(null);
   const [state, setState] = useState<LayerState>('open');
@@ -55,12 +61,12 @@ export function useModalLayer(
     layerRef.current = layer;
     setContainer(layer);
     setState('open');
-    pushModal(layer);
+    if (modal) pushModal(layer);
     return () => {
       popModal(layer);
       setState('closing');
     };
-  }, [open, kind]);
+  }, [open, kind, modal]);
 
   useEffect(() => {
     if (!open || container === null) return;
@@ -99,9 +105,17 @@ export function useModalLayer(
 
   const onKey = useCallback(
     (event: KeyboardEvent) => {
-      if (!open || container === null || !isTopModal(container) || event.defaultPrevented) return;
+      if (!open || container === null || event.defaultPrevented) return;
       const panel = panelRef.current;
       if (panel === null) return;
+      if (!modal) {
+        // Only its own Escape, and not while a modal is above it.
+        if (event.key !== 'Escape' || hasModal() || !panel.contains(document.activeElement)) return;
+        event.preventDefault();
+        dismiss.current?.();
+        return;
+      }
+      if (!isTopModal(container)) return;
       if (event.key === 'Escape') {
         // Taken even by a forced modal: `inert` does not stop the page's own key listeners.
         event.preventDefault();
@@ -110,7 +124,7 @@ export function useModalLayer(
       }
       trapTab(event, panel);
     },
-    [open, container],
+    [open, container, modal],
   );
 
   useEffect(() => {
