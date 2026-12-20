@@ -37,6 +37,7 @@ import { forwardPath, type Point } from './path.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
 import { drawSetFigure } from './pawnShapes.ts';
 import { DIE_PX, SUM_FONT_PX } from './sizes.ts';
+import { groundCacheResolution } from './pixiApp.ts';
 
 /** Flag ≥ 13 px tall even when the 600 px canvas is shown at 360 px (Z18): 11 × 2 × 0.6. */
 const FLAG_SCALE = 2;
@@ -159,11 +160,12 @@ export class BoardView {
     this.drawBase(this.base);
     this.drawIcons();
     // The island never changes between frames: one texture instead of some two hundred polygons per frame. Sharper
-    // than the canvas, because the camera zooms into it.
+    // than the canvas, because the camera zooms into it. No MSAA (island audit H1): the texture is already denser than
+    // the canvas, and Pixi keeps a 4-sample renderbuffer of 35–47 MB alive for as long as the cache lives.
     this.ground.addChild(this.base, this.icons);
     this.ground.cacheAsTexture({
-      resolution: Math.min(4, app.renderer.resolution * GROUND_SHARPNESS),
-      antialias: true,
+      resolution: groundCacheResolution(app.renderer.resolution, GROUND_SHARPNESS, width, height),
+      antialias: false,
     });
     this.world.addChild(
       this.ground,
