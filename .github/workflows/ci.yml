@@ -70,6 +70,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      # Server tests listen on fixed ports 25_000-45_999 (base + pid % 1000). Keep outgoing
+      # connections out of that range, or a client socket can take the port first (EADDRINUSE).
+      - run: sudo sysctl -w net.ipv4.ip_local_port_range='46000 60999'
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm lint
@@ -115,6 +118,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      # Server tests listen on fixed ports 25_000-45_999 (base + pid % 1000). Keep outgoing
+      # connections out of that range, or a client socket can take the port first (EADDRINUSE).
+      - run: sudo sysctl -w net.ipv4.ip_local_port_range='46000 60999'
       - run: pnpm install --frozen-lockfile
       # The committed migrations match the schema: generating again must produce nothing new.
       - run: pnpm --filter @rollisle/server db:generate
