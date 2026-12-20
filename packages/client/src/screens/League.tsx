@@ -2,6 +2,7 @@
  * «Ліга» on the friends screen (UX v2 §4.1, meta-game §6, issue 115): «Тиждень | Весь час», rows with place, nick
  * and points (week) or wins and games (all time), the own row pinned at the bottom when it is past the visible
  * rows, the reset countdown and, for a guest, the call to link a sign-in. The place shows only with 2+ people.
+ * Mockup H02: «Ліга тижня» with the countdown beside it, the points rule under the tabs, an initials avatar per row.
  */
 import { useEffect, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
@@ -37,6 +38,8 @@ export function League({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch })
   const row = (r: LeagueRow, places: boolean) => (
     <li key={r.userId} className={`rl-row league-row${r.me ? ' me' : ''}`} data-testid="league-row">
       {places && <span className="num place">{r.place}</span>}
+      {/* Decorative: the initials come from CSS so the row's text stays «place nick points». */}
+      <span className="league-av" aria-hidden="true" data-initials={initialsOf(r.nick)} />
       <span className="grow">{r.nick}</span>
       <span className="num">
         {tab === 'week'
@@ -47,7 +50,15 @@ export function League({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch })
   );
 
   return (
-    <section aria-label={t('ui.league.tab.league')} data-testid="league">
+    <section aria-labelledby="league-h" data-testid="league">
+      <div className="league-head">
+        <h2 id="league-h">{t('ui.league.title')}</h2>
+        {view !== null && view !== 'loading' && view.tab === 'week' && view.resetsAt !== null && (
+          <p className="meta" data-testid="league-resets">
+            {t('ui.league.resets', mapStrings(resetsIn(view.resetsAt, Date.now())))}
+          </p>
+        )}
+      </div>
       <div className="rl-sheettabs" role="tablist" aria-label={t('ui.league.tab.league')}>
         {(['week', 'all'] as const).map((id) => (
           <button
@@ -69,9 +80,9 @@ export function League({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch })
       )}
       {view !== null && view !== 'loading' && (
         <div role="tabpanel">
-          {view.tab === 'week' && view.resetsAt !== null && (
-            <p className="meta" data-testid="league-resets">
-              {t('ui.league.resets', mapStrings(resetsIn(view.resetsAt, Date.now())))}
+          {view.tab === 'week' && (
+            <p className="meta" data-testid="league-rule">
+              {t('ui.league.rule')}
             </p>
           )}
           <ol className="ach-list league" data-testid="league-rows">
@@ -101,4 +112,15 @@ export function League({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch })
 
 function mapStrings(v: { readonly d: number; readonly h: number }): { d: string; h: string } {
   return { d: String(v.d), h: String(v.h) };
+}
+
+/** Up to two initials from the first two words of a nick (H02: «ОК», «ГЛ»); a single word gives one letter. */
+export function initialsOf(nick: string): string {
+  return nick
+    .trim()
+    .split(/\s+/u)
+    .slice(0, 2)
+    .map((w) => [...w][0] ?? '')
+    .join('')
+    .toLocaleUpperCase();
 }

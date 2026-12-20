@@ -1039,7 +1039,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 ### 4.47 Ліга друзів: ключі ✎ v1.4
 
-Вкладка «Ліга» на екрані «Друзі» і картка підсумку тижня в хабі (UX v2 §4.1; meta-game §6; issue #115, рішення 2, 3, 5, 6). Назви вкладок і «Весь час» — з meta-game §6 (M13), рядок гостя — UX v2 §4.1, «Ти {place}-й серед друзів…» — meta-game §6 і D202. Рядок для решти (D202 «Ти грав N партій») переписано без роду (D172): `ui.league.summary.played`. Місце не показуємо, поки в таблиці менше 2 людей. EN — чернетка цього розділу.
+Вкладка «Ліга» на екрані «Друзі» і картка підсумку тижня в хабі (UX v2 §4.1; meta-game §6; issue #115, рішення 2, 3, 5, 6). Назви вкладок і «Весь час» — з meta-game §6 (M13), рядок гостя — UX v2 §4.1, «Ти {place}-й серед друзів…» — meta-game §6 і D202. Рядок для решти (D202 «Ти грав N партій») переписано без роду (D172): `ui.league.summary.played`. ✎ v1.5: заголовок `ui.league.title` і рядок правила `ui.league.rule` — з макета H02, «останнє місце завжди 1» — з UX v2 §4.1. Місце не показуємо, поки в таблиці менше 2 людей. EN — чернетка цього розділу.
 
 | Ключ | UK | EN |
 | --- | --- | --- |
@@ -1051,6 +1051,8 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.league.wins` | {wins, plural, one {# перемога} few {# перемоги} many {# перемог} other {# перемоги}} · {matches, plural, one {# партія} few {# партії} many {# партій} other {# партії}} | {wins, plural, one {# win} other {# wins}} · {matches, plural, one {# game} other {# games}} |
 | `ui.league.resets` | До скидання {d} д {h} год | Resets in {d} d {h} h |
 | `ui.league.guest` | Прив'яжи вхід, щоб змагатися з друзями | Link a sign-in to compete with friends |
+| `ui.league.title` | Ліга тижня | Weekly league |
+| `ui.league.rule` | За партію з друзями: 1-е місце 3 очки, 2-е 2, решта 1. Останнє місце завжди 1. | Per game with friends: 1st place 3 points, 2nd 2, the rest 1. Last place always 1. |
 | `ui.league.summary.title` | Підсумок тижня | Week summary |
 | `ui.league.summary.top` | Ти {place}-й серед друзів, {points, plural, one {# очко} few {# очки} many {# очок} other {# очка}} | You're #{place} among friends, {points, plural, one {# point} other {# points}} |
 | `ui.league.summary.played` | Партій у лізі за тиждень: {n} | League games this week: {n} |

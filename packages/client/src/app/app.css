@@ -1117,6 +1117,33 @@ html[data-motion='none'] .reaction-bubble {
   font-weight: 700;
   background: var(--surface-2);
 }
+.league-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.league-head h2,
+.league-head p {
+  margin: 0;
+}
+/* H02 initials avatar: neutral (player colours belong to seats in a match), text from data-initials. */
+.league-av {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--ink);
+  font: 800 12px/1 var(--font-ui);
+}
+.league-av::before {
+  content: attr(data-initials);
+}
 .person-menu {
   display: flex;
   flex-wrap: wrap;

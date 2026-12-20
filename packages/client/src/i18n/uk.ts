@@ -165,6 +165,9 @@ export const uk = {
     '{wins, plural, one {# перемога} few {# перемоги} many {# перемог} other {# перемоги}} · {matches, plural, one {# партія} few {# партії} many {# партій} other {# партії}}',
   'ui.league.resets': 'До скидання {d} д {h} год',
   'ui.league.guest': "Прив'яжи вхід, щоб змагатися з друзями",
+  'ui.league.title': 'Ліга тижня',
+  'ui.league.rule':
+    'За партію з друзями: 1-е місце 3 очки, 2-е 2, решта 1. Останнє місце завжди 1.',
   'ui.league.summary.title': 'Підсумок тижня',
   'ui.league.summary.top':
     'Ти {place}-й серед друзів, {points, plural, one {# очко} few {# очки} many {# очок} other {# очка}}',
