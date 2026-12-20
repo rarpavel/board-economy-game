@@ -43,10 +43,10 @@ const render = (progress: unknown): void => {
 
 describe('level in the profile hero (UI redesign S9)', () => {
   it('shows the level and the XP to the next one', async () => {
-    render({ level: 3, stars: 0, xpTotal: 580, xp: 240, next: 600 });
+    render({ level: 3, stars: 0, xpTotal: 530, xp: 190, next: 230 });
     await flush();
     expect(host.querySelector('[data-testid=profile-level]')?.textContent).toBe(
-      'Рів. 3240 / 600 XP до рівня 4',
+      'Рів. 3190 / 230 XP до рівня 4',
     );
   });
   it('level 30 shows only the level', async () => {

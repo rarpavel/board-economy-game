@@ -14,6 +14,7 @@
  * - `POST /api/billing/{provider}/webhook` → the provider's signed events (no session; bad signature 400)
  * - `GET /dev/fake-checkout/{sessionId}`, `POST …/{pay|fail|cancel|refund|return}` → the fake provider's page (BILLING_FAKE)
  * - `GET /api/profile/achievements` → all 30 with progress and unlock date (#113 decision 7)
+ * - `GET /api/profile/progress` → level, stars and XP into the level (UI redesign S9; `next` null at level 30)
  * - `GET|PUT /api/profile/appearance` `{ slot, itemId | null }` → «Профіль → Вигляд» (#112, D182)
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
