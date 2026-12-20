@@ -47,7 +47,7 @@ function spring(a: Axis, target: number, omega: number, dtMs: number): void {
 }
 
 export class Camera {
-  private readonly view: Size;
+  private view: Size;
   private readonly ax: Axis;
   private readonly ay: Axis;
   private readonly az: Axis = { value: 1, speed: 0 };
@@ -66,6 +66,21 @@ export class Camera {
     this.target = { x: view.width / 2, y: view.height / 2, zoom: 1 };
     this.ax = { value: this.target.x, speed: 0 };
     this.ay = { value: this.target.y, speed: 0 };
+  }
+
+  /**
+   * The board was laid out again at a new size (island plan I-R1): the look keeps its place relative to the board, at
+   * the same zoom, and the card inset keeps its share of the height.
+   */
+  resize(view: Size): void {
+    const kx = view.width / this.view.width;
+    const ky = view.height / this.view.height;
+    this.view = view;
+    this.target = { ...this.target, x: this.target.x * kx, y: this.target.y * ky };
+    this.ax.value *= kx;
+    this.ay.value *= ky;
+    this.ai.value *= ky;
+    this.setInset(this.insetTarget * ky);
   }
 
   setMode(mode: MotionMode): void {

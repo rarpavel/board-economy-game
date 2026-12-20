@@ -300,6 +300,7 @@ export function MatchScreen({
     view,
     onReady,
     onScale,
+    onResize,
     onBoardTap,
     onBoardHover,
     onBoardLeave,
@@ -677,6 +678,7 @@ export function MatchScreen({
             onReady={onReady}
             onTap={onBoardTap}
             onScale={onScale}
+            onResize={onResize}
             {...(layout === 'desktop' ? { onHover: onBoardHover } : {})}
           />
           {hoverTip !== null && (

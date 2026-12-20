@@ -90,6 +90,8 @@ export const SOUNDS: Readonly<Record<SfxId, readonly Note[]>> = {
   ],
   'sfx.lose': [n(E4, 0, 240, 'sine', 0.35), n(C4, 240, 420, 'sine', 0.35)],
   'sfx.ui.tap': [n(E5, 0, 30, 'sine', 0.12)],
+  // Redesign G6: the main action (CTA) answers a little lower and longer than a plain tap.
+  'sfx.ui.confirm': [n(C5, 0, 60, 'sine', 0.14), n(G5, 20, 40, 'sine', 0.06)],
 };
 
 /** Length of a sound in ms. */
