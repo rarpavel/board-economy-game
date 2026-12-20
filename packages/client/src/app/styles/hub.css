@@ -134,69 +134,6 @@
     font: var(--text-caption);
   }
 
-  /* #93 waiting room (R01): code card, seat rows with player colours, settings card, «Старт» at the bottom. */
-  .room-code-card {
-    gap: var(--space-2);
-  }
-  .room-code-card h2 {
-    margin: 0;
-    color: var(--ink-muted);
-    font: var(--text-caption);
-  }
-  .room-code-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-  }
-  .waiting-room .seats {
-    padding-left: 0;
-    list-style: none;
-  }
-  .waiting-room .seats li {
-    min-height: 56px;
-    border-bottom: 1px solid var(--line);
-  }
-  .waiting-room .seats li[data-kind='bot'] .seat-name {
-    color: var(--ink-muted);
-  }
-  .waiting-room .seats .kick {
-    margin-left: auto;
-  }
-  .room-settings label {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    min-height: 44px;
-  }
-  .room-settings label.tempo {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    column-gap: var(--space-2);
-    align-items: center;
-  }
-  .room-settings label.tempo input {
-    grid-row: span 2;
-  }
-  .room-settings label.tempo span {
-    grid-column: 2;
-    color: var(--ink-muted);
-    font: var(--text-caption);
-  }
-  .room-settings select {
-    min-height: 44px;
-  }
-  .room-actions {
-    position: sticky;
-    bottom: env(safe-area-inset-bottom, 0px);
-    z-index: 2;
-    padding: var(--space-2) 0;
-    background: var(--surface-0);
-  }
-  .room-actions .rl-cta {
-    flex: 1;
-  }
-
   /* #94 first launch (M14): one step per card, big targets. */
   .onboarding {
     min-height: 100dvh;
