@@ -1,0 +1,82 @@
+/*
+ * Redesign G3 (audit game feel H3): screens enter instead of being swapped in one frame, and the role pick deals its
+ * cards. Entries only (the old screen leaves at once), so no screen waits on an animation and nothing blocks a tap.
+ * «Менше руху» and «Без анімацій» drop these keyframes (motion.css).
+ */
+@layer features {
+  /* Hub pages (Грати, Друзі, Ліга, Скіни, Профіль; Налаштування full page on a phone): fade and an 8 px rise. Vertical
+     only, so a page entering never widens the screen. */
+  .hub-shell > .screen {
+    animation: rl-screen-in 240ms var(--ease-out) backwards;
+  }
+  /* From 768 px the destination opens as the right panel: the panel fades in where it belongs and its page slides
+     in from the right inside it (the panel clips it, so no scrollbar flashes). */
+  .hub-panel {
+    overflow-x: hidden;
+    animation: rl-fade-in 240ms var(--ease-out) backwards;
+  }
+  .hub-panel > .screen {
+    animation: rl-panel-in 240ms var(--ease-out) backwards;
+  }
+  /* The match and its loading place fade in; no movement, so the board's frame stays where layout put it. */
+  .screen.match,
+  .match-loading {
+    animation: rl-fade-in 240ms var(--ease-out) backwards;
+  }
+
+  /* Role pick: the scene fades in, then the characters are dealt one by one (60 ms apart). */
+  .role-pick {
+    animation: rl-fade-in var(--dur-ui) var(--ease-out) backwards;
+  }
+  .role-cards > .role-card {
+    animation: rl-role-in 320ms var(--ease-bounce) backwards;
+    animation-delay: var(--dur-fast);
+    transition:
+      transform 160ms var(--ease-out),
+      opacity 160ms var(--ease-out);
+  }
+  .role-cards > .role-card:nth-child(2) {
+    animation-delay: calc(var(--dur-fast) + 60ms);
+  }
+  .role-cards > .role-card:nth-child(3) {
+    animation-delay: calc(var(--dur-fast) + 120ms);
+  }
+  .role-cards > .role-card:nth-child(4) {
+    animation-delay: calc(var(--dur-fast) + 180ms);
+  }
+  /* The tapped character steps forward while the pick is on its way; the other dims. */
+  .role-pick .role-cards.has-pick > .role-card.picked[aria-disabled='true'] {
+    transform: scale(1.04);
+    color: var(--ink);
+    background: var(--card);
+    border-color: var(--honey);
+    box-shadow: 0 4px 0 var(--honey-lip);
+  }
+  .role-cards.has-pick > .role-card:not(.picked) {
+    opacity: 0.4;
+  }
+
+  @keyframes rl-screen-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes rl-panel-in {
+    from {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+  }
+  @keyframes rl-fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes rl-role-in {
+    from {
+      opacity: 0;
+      transform: translateY(20px) scale(0.94);
+    }
+  }
+}

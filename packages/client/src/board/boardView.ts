@@ -16,7 +16,7 @@ import {
   type Texture,
 } from 'pixi.js';
 import type { SkinManifest } from '@rollisle/skins';
-import { Camera } from '../motion/camera.ts';
+import { Camera, type SafeArea } from '../motion/camera.ts';
 import { clearDice, hideDice, rollDice } from '../motion/dice.ts';
 import {
   dropMotionOf,
@@ -40,7 +40,10 @@ import { colorNumber } from '../design/tokens.ts';
 import { hexNumber, skinGroups } from '../skin/palette.ts';
 import {
   clayEdge,
+  cornerPlaque,
+  CORNER_SIGN,
   cssHex,
+  drawPlaque,
   drawCliff,
   drawVignette,
   drawWater,
@@ -126,7 +129,7 @@ export class BoardView {
   /** Kept apart from the app: destroy() may run after the app is gone. */
   private readonly canvas: ICanvas;
   private readonly config: Config;
-  private readonly geo: IslandGeometry;
+  private geo: IslandGeometry;
   /** Painted tile tops (tiles.ts): the selection outline and mortgage marks follow them; the hit test keeps `geo`. */
   private tops: readonly Quad[] = [];
   private readonly marks = new Graphics();
@@ -139,6 +142,12 @@ export class BoardView {
   /** `base` and `icons`, cached as one texture. */
   private readonly ground = new Container();
   private skin: SkinManifest | null = null;
+  /** The loaded pack's textures, kept to lay the pack out again after a resize. */
+  private skinTexture: ((id: string) => Texture | undefined) | null = null;
+  /** What the board last showed, kept to draw it again at a new size (`resize`). */
+  private state: State | null = null;
+  /** Cell each token stands on or hops to. */
+  private readonly cellOf = new Map<number, number>();
   /** Open water at the canvas edge (CSS hex), and who shows it around the canvas. */
   private water = '';
   private waterListener: ((css: string) => void) | null = null;
@@ -196,10 +205,7 @@ export class BoardView {
     // than the canvas, because the camera zooms into it. No MSAA (island audit H1): the texture is already denser than
     // the canvas, and Pixi keeps a 4-sample renderbuffer of 35–47 MB alive for as long as the cache lives.
     this.ground.addChild(this.base, this.icons);
-    this.ground.cacheAsTexture({
-      resolution: groundCacheResolution(app.renderer.resolution, GROUND_SHARPNESS, width, height),
-      antialias: false,
-    });
+    this.cacheGround();
     this.world.addChild(
       this.ground,
       this.env,
@@ -238,6 +244,68 @@ export class BoardView {
     this.canvas.addEventListener?.('webglcontextrestored', this.onContextRestored);
     // The app does not auto-start its ticker (pixiApp.ts): draw now, then on change or while motion plays.
     app.render();
+  }
+
+  /** The island as one texture (it never changes between frames), sharper than the canvas: the camera zooms in. */
+  private cacheGround(): void {
+    const { width, height } = this.app.screen;
+    // No MSAA (island audit H1): the texture is already denser than the canvas.
+    this.ground.cacheAsTexture({
+      resolution: groundCacheResolution(
+        this.app.renderer.resolution,
+        GROUND_SHARPNESS,
+        width,
+        height,
+      ),
+      antialias: false,
+    });
+  }
+
+  /**
+   * Island plan I-R1: the canvas is `width` × `height` board px at `resolution` backing px per board px. A new
+   * resolution (the slot or the device pixel ratio changed) caches the island again at it; a new size (a phone turned
+   * sideways) lays the whole board out again: island, names, marks, buildings, tokens and dice.
+   */
+  resize(width: number, height: number, resolution: number): void {
+    const { width: w0, height: h0 } = this.app.screen;
+    const sized = width !== w0 || height !== h0;
+    const sharper = Math.abs(resolution - this.app.renderer.resolution) >= 0.01;
+    if (!sized && !sharper) return;
+    this.app.renderer.resize(width, height, resolution);
+    if (sharper) {
+      this.ground.cacheAsTexture(false);
+      this.cacheGround();
+      this.lensTexture.resize(LENS_R * 2, LENS_R * 2, resolution);
+      this.nameLayer.setPixelRatio(resolution / this.display);
+    }
+    if (sized) this.layout(width, height);
+    this.redraw();
+  }
+
+  private layout(width: number, height: number): void {
+    // A tap hop in flight lifts a building that the new layout replaces.
+    this.endBounce();
+    this.geo = boardIsland(width, height);
+    // The camera first: the magnifier and the selection are placed through its transform.
+    this.camera.resize({ width, height });
+    this.camera.snap();
+    this.applyCamera();
+    // The dice stand on the old plaza; the next roll places them on the new one.
+    clearDice(this.dice.roll);
+    drawVignette(this.vignette, width, height, this.camera.inset, colorNumber('ink'));
+    if (this.skin !== null && this.skinTexture !== null)
+      this.attachSkin(this.skin, this.skinTexture);
+    else {
+      this.base.clear();
+      this.drawBase(this.base);
+      this.drawIcons();
+      this.ground.updateCacheTexture();
+    }
+    this.setNames(this.cellNames);
+    if (this.state !== null) this.render(this.state);
+    for (const [player, g] of this.tokens) this.drawToken(g, player);
+    this.placeTokens(this.cellOf);
+    this.select(this.selected, this.lensAt !== null);
   }
 
   /** Draws the cached island (and the magnifier, through redraw) again into the new context's textures. */
@@ -344,6 +412,14 @@ export class BoardView {
     const { width, height } = this.app.screen;
     drawVignette(this.vignette, width, height, px, colorNumber('ink'));
     this.redraw();
+  }
+
+  /**
+   * Island plan I-R3: the page's chrome covers `area` of the canvas for good, in board px; the camera eases so the
+   * overview fits the board into the rest and every look is centred there (`Camera.setSafeArea`).
+   */
+  setSafeArea(area: SafeArea): void {
+    this.camera.setSafeArea(area);
   }
 
   /** A token's place on the board canvas, in board px after the camera (null without that token). */
@@ -665,6 +741,7 @@ export class BoardView {
 
   /** Owners, levels and mortgages of `state`, at once (public state comes from the server, not the queue). */
   render(state: State): void {
+    this.state = state;
     this.marks.clear();
     const cells = boardModel(state, this.config);
     for (const c of cells) this.drawMarks(c);
@@ -676,6 +753,7 @@ export class BoardView {
   /** Shows the buildings of a verified skin pack (#79) in the world layer, over the same board model. */
   attachSkin(skin: SkinManifest, texture: (id: string) => Texture | undefined): void {
     // Textures belong to the loaded pack, not to the layer: destroy the sprites only.
+    this.skinTexture = texture;
     this.diorama?.world.destroy({ children: true });
     this.diorama?.shadows.destroy({ children: true });
     this.diorama = new DioramaLayer(this.config, skin, (i) => this.cellCenter(i), texture);
@@ -817,6 +895,10 @@ export class BoardView {
 
   /** Puts every token on its cell (players not in the map leave the board); running hops are cut short. */
   placeTokens(positions: ReadonlyMap<number, number>): void {
+    if (positions !== this.cellOf) {
+      this.cellOf.clear();
+      for (const [player, cell] of positions) this.cellOf.set(player, cell);
+    }
     for (const g of this.tokens.values()) stopMotionOf(g);
     this.spots.clear();
     this.tokenCells.clear();
@@ -854,6 +936,7 @@ export class BoardView {
     mode: MotionMode = 'normal',
     onHop?: (index: number, pan: number) => void,
   ): Playing {
+    this.cellOf.set(player, to);
     const g = this.token(player);
     g.visible = true;
     dropMotionOf(g);
@@ -1011,6 +1094,15 @@ export class BoardView {
     const { x, y } = this.geo.centre;
     const u = this.geo.unit;
     const wood = colorNumber('line-strong');
+    // Island plan I-V3: the fair stands on a raised round table, its edge lit from the left like the cliff.
+    const table = 2.4 * u;
+    g.ellipse(x + 2 * u, y + 6 * u + table * 1.4, 47 * u, 24.5 * u).fill({
+      color: pal.cliff,
+      alpha: 0.35,
+    });
+    g.ellipse(x, y + 6 * u + table, 46 * u, 24 * u).fill({
+      color: mix(pal.cliff, colorNumber('ink'), 0.85),
+    });
     g.ellipse(x, y + 6 * u, 46 * u, 24 * u)
       .fill({ color: pal.sand })
       .stroke({ width: Math.max(1, 0.5 * u), color: pal.cliff });
@@ -1070,8 +1162,19 @@ export class BoardView {
         this.skin?.id,
       );
       const color = colors[i] ?? null;
-      const icon = new Graphics().svg(iconSvg(name, color ?? colorNumber('infra')));
       const p = this.cellCenter(i);
+      const plaque = cornerPlaque(def.kind);
+      if (plaque !== null) {
+        // Island plan I-V3: a corner stands out, its sign bigger and cream on a raised plaque of its own colour.
+        const big = size * CORNER_SIGN;
+        this.icons.addChild(drawPlaque(p, big, this.geo.unit, colorNumber(plaque)));
+        const icon = new Graphics().svg(iconSvg(name, colorNumber('card')));
+        icon.scale.set((big * 0.72) / 24);
+        icon.position.set(p.x - big * 0.36, p.y - big * 0.36 - 0.6 * this.geo.unit);
+        this.icons.addChild(icon);
+        return;
+      }
+      const icon = new Graphics().svg(iconSvg(name, color ?? colorNumber('infra')));
       icon.scale.set(size / 24);
       icon.position.set(p.x - size / 2, p.y - size / 2);
       this.icons.addChild(icon);

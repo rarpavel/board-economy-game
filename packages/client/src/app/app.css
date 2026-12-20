@@ -7,6 +7,7 @@
 @import './styles/match.css';
 @import './styles/motion.css';
 @import './styles/hub.css';
+@import './styles/waiting-room.css';
 @import './styles/app-states.css';
 @import './styles/hints.css';
 @import './styles/social.css';
@@ -16,6 +17,7 @@
 @import './styles/layout-extras.css';
 @import './styles/layout-portrait.css';
 @import './styles/role-pick.css';
+@import './styles/transitions.css';
 @import './styles/text-large.css';
 
 /* issue 112 decision 6: placeholder ring of each frame of the catalogue; profile/frames.test.ts reads them here. */
