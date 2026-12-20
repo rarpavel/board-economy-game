@@ -10,7 +10,6 @@ import {
   Graphics,
   RenderTexture,
   Sprite,
-  Text,
   type Application,
   type ICanvas,
   WebGLRenderer,
@@ -18,7 +17,7 @@ import {
 } from 'pixi.js';
 import type { SkinManifest } from '@rollisle/skins';
 import { Camera, type SafeArea } from '../motion/camera.ts';
-import { clearDice, hideDice, rollDice, type DiceRoll } from '../motion/dice.ts';
+import { clearDice, hideDice, rollDice } from '../motion/dice.ts';
 import {
   dropMotionOf,
   fadeIn,
@@ -66,7 +65,7 @@ import { drawOwnership } from './ownership.ts';
 import { bandColors, drawBandSigns, drawTiles, tileShapes, type TileShape } from './tiles.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
 import { drawSetFigure } from './pawnShapes.ts';
-import { DIE_PX, SUM_FONT_PX } from './sizes.ts';
+import { diceAnchor, IslandDice } from './islandDice.ts';
 import { groundCacheResolution } from './pixiApp.ts';
 
 /** Flag ≥ 14 px tall even when the 600 px canvas is shown at 360 px (Z18, island audit H3): 11 × 2.2 × 0.6. */
@@ -122,28 +121,9 @@ export function boardIsland(width: number, height: number): IslandGeometry {
   return islandGeometry(width, height, height / width >= PORTRAIT_ASPECT ? MARGIN : MARGIN_WIDE);
 }
 
-/** Where the two dice come to rest: bottom middle of the canvas. */
-function diceRest(width: number, height: number): DiceRoll['rest'] {
-  return [
-    { x: width / 2 - DIE * 0.65, y: height - DIE / 2 - 10 },
-    { x: width / 2 + DIE * 0.65, y: height - DIE / 2 - 4 },
-  ];
-}
-
 function flat(points: readonly Point[]): number[] {
   return points.flatMap((p) => [p.x, p.y]);
 }
-const DIE = DIE_PX;
-const SUM_FONT = SUM_FONT_PX;
-/** Pips of a die face on a 3×3 grid (prototype `PIPS`). */
-const PIPS: Readonly<Record<number, readonly number[]>> = {
-  1: [4],
-  2: [0, 8],
-  3: [0, 4, 8],
-  4: [0, 2, 6, 8],
-  5: [0, 2, 4, 6, 8],
-  6: [0, 2, 3, 5, 6, 8],
-};
 
 export class BoardView {
   private readonly app: Application;
@@ -195,12 +175,12 @@ export class BoardView {
   private readonly tokenLayer = new Container();
   /** Board space: everything the camera moves and zooms (D4 «Для рушія»: world and screen apart). */
   private readonly world = new Container();
-  /** Screen space: dice and their sum, never zoomed. */
+  /** Screen space: the shade and the magnifier, never zoomed. */
   private readonly screen = new Container();
   /** Shade under the cards that cover the board's bottom (island plan I-V2), under the dice and the magnifier. */
   private readonly vignette = new Graphics();
-  private dice: DiceRoll;
-  private readonly sumText: Text;
+  /** Dice on the plaza (island plan I-M4), in the world but one size on screen. */
+  private readonly dice = new IslandDice();
   readonly camera: Camera;
   /** Where each token stands or lands. */
   private readonly spots = new Map<number, Point>();
@@ -241,6 +221,7 @@ export class BoardView {
       this.nameLayer.container,
       this.flags,
       this.tokenLayer,
+      this.dice.layer,
       this.fx.layer,
     );
     app.stage.addChild(this.world, this.screen);
@@ -262,28 +243,8 @@ export class BoardView {
     this.lens.addChild(hole, glass, rim);
     this.lens.label = 'lens';
     this.lens.visible = false;
-    this.sumText = new Text({
-      text: '',
-      style: {
-        fontSize: SUM_FONT,
-        fontWeight: '700',
-        fill: colorNumber('ink'),
-        fontFamily: 'system-ui',
-        stroke: { color: colorNumber('card'), width: 4 },
-      },
-    });
-    this.sumText.anchor.set(0.5);
-    const dieA = new Graphics();
-    const dieB = new Graphics();
-    this.screen.addChild(this.vignette, this.lens, dieA, dieB, this.sumText);
-    this.dice = {
-      dice: [dieA, dieB],
-      sum: this.sumText,
-      rest: diceRest(width, height),
-      drop: DIE * 3,
-    };
-    this.sumText.position.set(width / 2, height - DIE - 30);
-    clearDice(this.dice);
+    this.screen.addChild(this.vignette, this.lens);
+    clearDice(this.dice.roll);
     // Island audit H2: a restored context brings back empty render textures. Pixi's own listener, added in app.init(),
     // has already recreated its GPU objects by the time this one runs.
     this.canvas = app.canvas;
@@ -336,10 +297,8 @@ export class BoardView {
     this.camera.resize({ width, height });
     this.camera.snap();
     this.applyCamera();
-    // Cleared on the old roll: a pending hide of its sum belongs to it (dice.ts keys the hold by the roll).
-    clearDice(this.dice);
-    this.dice = { ...this.dice, rest: diceRest(width, height) };
-    this.sumText.position.set(width / 2, height - DIE - 30);
+    // The dice stand on the old plaza; the next roll places them on the new one.
+    clearDice(this.dice.roll);
     drawVignette(this.vignette, width, height, this.camera.inset, colorNumber('ink'));
     if (this.skin !== null && this.skinTexture !== null)
       this.attachSkin(this.skin, this.skinTexture);
@@ -388,7 +347,7 @@ export class BoardView {
     // Also stops a pending font load from laying the names out on a destroyed app.
     this.nameLayer.destroy();
     for (const g of this.tokens.values()) dropMotionOf(g);
-    for (const s of [...this.dice.dice, this.dice.sum]) dropMotionOf(s);
+    for (const s of [...this.dice.roll.dice, this.dice.roll.sum]) dropMotionOf(s);
   }
 
   /** One frame of the camera; true while it still moves. */
@@ -530,8 +489,9 @@ export class BoardView {
   }
 
   /**
-   * Dice of a roll in the screen layer: tumble in `durationMs`, then the sum `label`. `player` (1–5) rolls them in
-   * the material they wear (issue 112).
+   * Dice of a roll on the plaza, on the side of `player`'s token (island plan I-M4): they tumble in `durationMs` with
+   * changing faces (a sequence from `seed`, the event's number), the thrown faces last, then the sum `label` on its
+   * plate; a double flashes. `player` (1–5) rolls them in the material they wear (issue 112).
    */
   roll(
     faces: readonly [number, number],
@@ -539,23 +499,52 @@ export class BoardView {
     durationMs: number,
     calm = false,
     player: number | null = null,
+    seed = 0,
   ): void {
     const look = (player === null ? undefined : this.looks.get(player)?.dice) ?? BASE_DICE;
-    faces.forEach((v, k) => this.drawDie(this.dice.dice[k] as Graphics, v, look));
-    this.sumText.text = label;
-    rollDice(this.dice, durationMs, calm);
+    const token = player === null ? undefined : this.tokens.get(player);
+    const at = diceAnchor(
+      this.geo.centre,
+      this.geo.plaza,
+      token === undefined || !token.visible ? null : { x: token.x, y: token.y },
+    );
+    const double = faces[0] === faces[1];
+    this.dice.start(at, faces, label, look, double);
+    // «Менше руху» and no time: the thrown faces at once.
+    const tumble = !calm && durationMs > 0;
+    this.dice.showFaces(seed, tumble ? 0 : durationMs, tumble ? durationMs : 0);
+    rollDice(
+      this.dice.roll,
+      durationMs,
+      calm,
+      tumble ? (ms) => this.dice.showFaces(seed, ms, durationMs) : undefined,
+    );
+    if (double && durationMs > 0 && this.mode !== 'none') {
+      // Around both dice: they keep one size on screen, so the ring's world radius follows the zoom.
+      const k = this.world.scale.x > 0 ? this.world.scale.x : 1;
+      this.fx.ring(
+        at,
+        colorNumber('primary'),
+        durationMs,
+        false,
+        PURCHASE_FLASH_MS,
+        IslandDice.SPAN / k,
+      );
+    }
+    this.dice.frame(this.world.scale.x);
     this.redraw();
   }
 
-  /** Dice and sum go away (after the sum's minimum hold). */
-  hideDice(): void {
-    hideDice(this.dice);
+  /** Dice and sum go away after the sum's minimum hold, and not before `afterMs` (the token landing). */
+  hideDice(afterMs = 0): void {
+    hideDice(this.dice.roll, afterMs);
   }
 
   private applyCamera(): void {
     const t = this.camera.transform();
     this.world.scale.set(t.scale);
     this.world.position.set(t.x, t.y);
+    this.dice.frame(t.scale);
     this.layoutNames(this.display * t.scale >= LABELS_FROM);
   }
 
@@ -749,20 +738,6 @@ export class BoardView {
     this.world.position.set(x, y);
     // Back to the main view's own layout: chips or full names by its zoom, as applyCamera picks.
     this.layoutNames(this.display * scale >= LABELS_FROM);
-  }
-
-  private drawDie(g: Graphics, value: number, look = BASE_DICE): void {
-    const half = DIE / 2;
-    const cell = DIE / 4;
-    g.clear()
-      .roundRect(-half, -half, DIE, DIE, DIE / 6)
-      .fill({ color: colorNumber(look.face) })
-      .stroke({ width: 3, color: colorNumber('ink') });
-    for (const i of PIPS[value] ?? []) {
-      g.circle(((i % 3) - 1) * cell, (Math.floor(i / 3) - 1) * cell, DIE / 12).fill({
-        color: colorNumber(look.pip),
-      });
-    }
   }
 
   /** Draws the current stage once, unless the running ticker draws the next frame anyway. */
