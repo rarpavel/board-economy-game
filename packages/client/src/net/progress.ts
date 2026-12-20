@@ -19,19 +19,44 @@ export function parseProgress(body: unknown): ProgressView | null {
   return { level, stars, xp, next };
 }
 
+async function fetchProgress(
+  endpoint: string,
+  token: string,
+  fetchFn: typeof fetch,
+): Promise<unknown> {
+  try {
+    const res = await fetchFn(`${endpoint}/api/profile/progress`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return null;
+    return await res.json().catch(() => null);
+  } catch {
+    return null;
+  }
+}
+
 /** Null when there is no answer (no connection, or no database behind the server). */
 export async function loadProgress(
   endpoint: string,
   token: string,
   fetchFn: typeof fetch = fetch,
 ): Promise<ProgressView | null> {
-  try {
-    const res = await fetchFn(`${endpoint}/api/profile/progress`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (!res.ok) return null;
-    return parseProgress(await res.json().catch(() => null));
-  } catch {
-    return null;
-  }
+  return parseProgress(await fetchProgress(endpoint, token, fetchFn));
+}
+
+/** The view with the player's running XP total, so results can show what a finished match gave (UI redesign S6). */
+export interface ProgressTotal {
+  readonly view: ProgressView;
+  readonly xpTotal: number;
+}
+
+export async function loadProgressTotal(
+  endpoint: string,
+  token: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<ProgressTotal | null> {
+  const body = await fetchProgress(endpoint, token, fetchFn);
+  const view = parseProgress(body);
+  const xpTotal = (body as { xpTotal?: unknown } | null)?.xpTotal;
+  return view === null || !count(xpTotal) ? null : { view, xpTotal };
 }

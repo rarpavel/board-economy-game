@@ -3,10 +3,22 @@
  * in a `world` container, the third-stage star (D204), and growth/shrink on UPGRADE_BUILT / UPGRADE_SOLD. It holds no
  * game state: levels come from the projected state (`model.ts`), animations from the event queue (#50). It runs on
  * BoardView's one ticker and reports `busy` so the ticker stops when idle.
+ *
+ * The plot (the level-0 art: the first house on its yard) stays under every stage, and upgrade stages stand on it
+ * (island audit 3 H1: without the yard, stage 1 looked smaller than the plot). The plot never scales; only the stage
+ * on it squats, grows and shrinks (island plan I-M3).
  */
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import type { SkinManifest } from '@rollisle/skins';
 import { colorNumber } from '../design/tokens.ts';
+import {
+  BUILD_GROW_END,
+  BUILD_SQUAT_END,
+  GROW_FROM_Y,
+  GROW_OVERSHOOT,
+  SQUAT_SCALE_Y,
+} from '../motion/timing.ts';
+import { backOut } from './effects.ts';
 import type { Config } from './model.ts';
 import type { Point } from './path.ts';
 
@@ -41,7 +53,7 @@ export function buildingAsset(
 
 /**
  * Scale and which level to show at `t` ∈ [0, 1] of a level change: the old building shrinks in the first half, the
- * new one grows in the second (ease-out), so build and sell read the same way both directions.
+ * new one grows in the second (ease-out). A sale plays this; a build plays `buildFrame`.
  */
 export function levelChangeFrame(
   from: Level,
@@ -53,6 +65,29 @@ export function levelChangeFrame(
   const u = (k - 0.5) / 0.5;
   const ease = 1 - (1 - u) * (1 - u);
   return { level: to, scale: MIN_SCALE + (1 - MIN_SCALE) * ease };
+}
+
+/**
+ * A build at `t` ∈ [0, 1] of its slot (island plan I-M3, audit 3 H1): the old stage squats to SQUAT_SCALE_Y, the new
+ * one grows up from GROW_FROM_Y with a back.out overshoot, and the last part is the third stage's star popping in
+ * (`star` 0 → past 1 → 1; 0 while it has not started). Only the height squats and grows: the stage stays on its plot.
+ */
+export function buildFrame(
+  from: Level,
+  to: Level,
+  t: number,
+): { readonly level: Level; readonly scaleY: number; readonly star: number } {
+  const k = Math.min(1, Math.max(0, t));
+  if (k < BUILD_SQUAT_END) {
+    return { level: from, scaleY: 1 - (1 - SQUAT_SCALE_Y) * (k / BUILD_SQUAT_END), star: 0 };
+  }
+  const g = Math.min(1, (k - BUILD_SQUAT_END) / (BUILD_GROW_END - BUILD_SQUAT_END));
+  const scaleY = GROW_FROM_Y + (1 - GROW_FROM_Y) * backOut(g, GROW_OVERSHOOT);
+  const star =
+    to === 3 && k >= BUILD_GROW_END
+      ? backOut((k - BUILD_GROW_END) / (1 - BUILD_GROW_END), GROW_OVERSHOOT)
+      : 0;
+  return { level: to, scaleY, star };
 }
 
 /** First row of an RGBA image with a pixel at or above `alpha`, or `null` when the image is empty. */
@@ -190,6 +225,9 @@ function textureAlpha(tex: Texture): TextureAlpha | null {
 }
 
 interface Building {
+  /** The level-0 art, under every stage; it never scales. */
+  readonly plot: Sprite;
+  /** The upgrade stage on the plot; hidden at level 0. */
   readonly sprite: Sprite;
   readonly star: Graphics;
   readonly kind: Config['board'][number]['kind'];
@@ -218,17 +256,38 @@ export class DioramaLayer {
       const skinCell = skin.cells[String(i)];
       if (buildingAsset(def.kind, skinCell, 0) === null) return;
       const p = cellCenter(i);
+      const label = skinCell?.a11y ?? `cell-${i}`;
+      const plot = new Sprite();
+      plot.anchor.set(0.5, ANCHOR_Y);
+      plot.position.set(p.x, p.y);
+      plot.zIndex = p.y;
+      plot.label = label;
+      const id = buildingAsset(def.kind, skinCell, 0);
+      const tex = id === null ? undefined : texture(id);
+      plot.visible = tex !== undefined;
+      if (tex !== undefined) {
+        plot.texture = tex;
+        plot.scale.set(tex.width === 0 ? 1 : BUILDING_WIDTH / tex.width);
+      }
       const sprite = new Sprite();
       sprite.anchor.set(0.5, ANCHOR_Y);
       sprite.position.set(p.x, p.y);
-      sprite.zIndex = p.y;
-      sprite.label = skinCell?.a11y ?? `cell-${i}`;
+      sprite.zIndex = p.y + 0.25;
+      sprite.label = `${label} · stage`;
       const star = starMark();
       star.position.set(p.x, p.y);
       star.zIndex = p.y + 0.5;
       star.visible = false;
-      this.world.addChild(sprite, star);
-      const b: Building = { sprite, star, kind: def.kind, skin: skinCell, level: 0, anim: null };
+      this.world.addChild(plot, sprite, star);
+      const b: Building = {
+        plot,
+        sprite,
+        star,
+        kind: def.kind,
+        skin: skinCell,
+        level: 0,
+        anim: null,
+      };
       this.buildings.set(i, b);
       this.show(b, 0, 1);
     });
@@ -270,8 +329,14 @@ export class DioramaLayer {
       const a = b.anim;
       if (a === null) continue;
       a.elapsed += dt;
-      const f = levelChangeFrame(a.from, a.to, a.elapsed / a.durationMs);
-      this.show(b, f.level, f.scale);
+      const t = a.elapsed / a.durationMs;
+      if (a.to > a.from) {
+        const f = buildFrame(a.from, a.to, t);
+        this.show(b, f.level, 1, f.scaleY, f.star);
+      } else {
+        const f = levelChangeFrame(a.from, a.to, t);
+        this.show(b, f.level, f.scale);
+      }
       if (a.elapsed >= a.durationMs) {
         b.anim = null;
         // The state may have moved on meanwhile (queue jump, more builds): land on its level.
@@ -287,19 +352,22 @@ export class DioramaLayer {
   buildingAt(p: Point): number | null {
     const boxes: BuildingHitBox[] = [];
     for (const [cell, b] of this.buildings) {
-      const tex = b.sprite.texture;
-      if (!b.sprite.visible || tex.width === 0) continue;
-      const mask = textureAlpha(tex)?.mask;
-      if (mask === undefined) continue;
-      const k = b.sprite.scale.x;
-      boxes.push({
-        cell,
-        x: b.sprite.x,
-        y: b.sprite.y,
-        width: tex.width * k,
-        height: tex.height * k,
-        mask,
-      });
+      // The plot and the stage standing on it both belong to the cell.
+      for (const sprite of [b.plot, b.sprite]) {
+        const tex = sprite.texture;
+        if (!sprite.visible || tex.width === 0) continue;
+        const mask = textureAlpha(tex)?.mask;
+        if (mask === undefined) continue;
+        const k = sprite.scale.x;
+        boxes.push({
+          cell,
+          x: sprite.x,
+          y: sprite.y,
+          width: tex.width * k,
+          height: tex.height * k,
+          mask,
+        });
+      }
     }
     return buildingHit(boxes, p);
   }
@@ -309,18 +377,35 @@ export class DioramaLayer {
     return -1;
   }
 
-  private show(b: Building, level: Level, scale: number): void {
+  /**
+   * The stage of `level` on the plot, at `scale` (`scaleY` for its height alone). `star` is the star's pop: a number
+   * while a build plays (0 = not yet), undefined once the stage is still.
+   */
+  private show(b: Building, level: Level, scale: number, scaleY = scale, star?: number): void {
     b.level = level;
-    const id = buildingAsset(b.kind, b.skin, level);
-    const tex = id === null ? undefined : this.texture(id);
+    // Level 0 is the plot itself; infrastructure and stages without art of their own show the plot alone.
+    const id = level === 0 ? null : buildingAsset(b.kind, b.skin, level);
+    const tex = id === null || id === b.skin?.asset ? undefined : this.texture(id);
     b.sprite.visible = tex !== undefined;
     if (tex !== undefined && b.sprite.texture !== tex) b.sprite.texture = tex;
     const base = tex === undefined || tex.width === 0 ? 1 : BUILDING_WIDTH / tex.width;
-    b.sprite.scale.set(base * scale);
-    // D204: the third stage carries a star, on its own roof.
-    b.star.visible = b.kind === 'property' && level === 3 && scale >= 1 && tex !== undefined;
-    if (b.star.visible && tex !== undefined) {
-      b.star.y = starY(b.sprite.y, tex.height, base, textureAlpha(tex)?.roof ?? null);
+    b.sprite.scale.set(base * scale, base * scaleY);
+    // D204: the third stage carries a star, on its own roof (on the plot's, for a pack without stage art).
+    const roof = tex ?? (b.plot.visible ? b.plot.texture : undefined);
+    const still = star === undefined && scale >= 1 && scaleY >= 1;
+    b.star.visible =
+      b.kind === 'property' &&
+      level === 3 &&
+      roof !== undefined &&
+      (still || (star !== undefined && star > 0));
+    b.star.scale.set(star ?? 1);
+    if (b.star.visible && roof !== undefined) {
+      b.star.y = starY(
+        b.sprite.y,
+        roof.height,
+        roof.width === 0 ? 1 : BUILDING_WIDTH / roof.width,
+        textureAlpha(roof)?.roof ?? null,
+      );
     }
   }
 }

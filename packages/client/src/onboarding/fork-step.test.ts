@@ -22,13 +22,12 @@ describe('solo fork step', () => {
     const s = storage();
     s.setItem('rl.forkPending', 'diff');
     expect(forkStep(s)).toBe('diff');
-    s.setItem('rl.forkPending', 'first');
-    expect(forkStep(s)).toBe('first');
   });
 
   it('reads anything else as the question', () => {
     const s = storage();
-    s.setItem('rl.forkPending', 'x');
+    // 'first' was the offer card's step before «Ні» started the first game at once.
+    s.setItem('rl.forkPending', 'first');
     expect(forkStep(s)).toBe('fork');
   });
 });

@@ -1,6 +1,7 @@
 /**
- * #95 decision 4: after onboarding without an invite link the hub shows the solo fork once. «Ні, навчи мене» →
- * «Зіграти першу гру» starts a match against bots; «Так, покажи різницю» → «3 відмінності» → the hub, no fork again.
+ * #95 decision 4: after onboarding without an invite link the hub shows the solo fork once. «Ні, навчи мене» starts
+ * the first game at once; «Так, покажи різницю» → «3 відмінності» → «Грати» starts a match against bots (UI redesign
+ * S10, one tap each); the fork does not come back.
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
@@ -21,12 +22,11 @@ async function onboarded(browser: Browser): Promise<{ page: Page; close: () => P
   return { page, close: () => context.close() };
 }
 
-test('«Ні, навчи мене» → «Зіграти першу гру» starts a match against bots', async ({ browser }) => {
+test('«Ні, навчи мене» starts the first game against bots at once', async ({ browser }) => {
   const { page, close } = await onboarded(browser);
   try {
     await expect(page.getByTestId('onb-fork')).toBeVisible();
     await page.getByRole('button', { name: 'Ні, навчи мене' }).click();
-    await page.getByRole('button', { name: 'Зіграти першу гру' }).click();
     // The «Перша гра» preset gives the Builder itself (issue 95 decision 2): its card replaces the role pick.
     await page.getByTestId('first-role').waitFor({ timeout: 20_000 });
     await expect(page.getByTestId('board-slot').locator('canvas')).toHaveCount(1);
@@ -35,7 +35,7 @@ test('«Ні, навчи мене» → «Зіграти першу гру» sta
   }
 });
 
-test('«Так, покажи різницю» → «3 відмінності» → the hub; the fork does not come back', async ({
+test('«Так, покажи різницю» → «3 відмінності» → «Грати» starts a match; the fork does not come back', async ({
   browser,
 }) => {
   const { page, close } = await onboarded(browser);
@@ -47,10 +47,15 @@ test('«Так, покажи різницю» → «3 відмінності» �
     await expect(diff).toContainText('20 хв за годинником');
     await expect(diff).toContainText('≥67%');
     await diff.getByRole('button', { name: 'Грати' }).click();
-    await expect(page.getByTestId('onb-diff')).toHaveCount(0);
-    await page.reload();
-    await expect(page.getByRole('heading', { name: 'Як граємо?' })).toBeVisible();
-    await expect(page.getByTestId('onb-fork')).toHaveCount(0);
+    // A regular match, not the «Перша гра» preset: the role pick, not the Builder's card.
+    await page.getByTestId('role-pick').waitFor({ timeout: 20_000 });
+    await expect(page.getByTestId('first-role')).toHaveCount(0);
+    expect(
+      await page.evaluate(() => [
+        localStorage.getItem('rl.forkPending'),
+        localStorage.getItem('rl.firstOfferSeen'),
+      ]),
+    ).toEqual([null, '1']);
   } finally {
     await close();
   }

@@ -81,3 +81,47 @@ export const LONG_MOVE_FROM = 9;
 export const ZOOM_LONG = 1.3;
 /** «Менше руху»: the token fades in on its arrival cell after the camera is there (item 3). */
 export const FADE_MS = 200;
+
+/*
+ * Money and buildings on the island (island fix plan I-M1, I-M3; island audit 3 C2, H1). Not in prototype table T:
+ * the prototype has no coins on the board. Rent and other seat-to-seat payments fit into the `rent` slot; payments
+ * to or from the bank have no slot (0 ms) and fly over the next events within the same budget.
+ */
+/** One coin's flight along its arc, and the delay between coins. */
+export const COIN_FLIGHT_MS = 450;
+export const COIN_STAGGER_MS = 35;
+/** A coin never flies faster than this, however short the slot («Швидкі», catch-up ×2). */
+export const COIN_FLIGHT_MIN_MS = 120;
+/** Coins per payment: 6 up to COINS_FEW_UNTIL, 10 from COINS_MANY_FROM, in between by the amount; «Швидкі» 4. */
+export const COINS_FEW = 6;
+export const COINS_MANY = 10;
+export const COINS_FAST = 4;
+export const COINS_FEW_UNTIL = 100;
+export const COINS_MANY_FROM = 200;
+/** Ring where the last coin lands. */
+export const COIN_LAND_MS = 180;
+/** «Менше руху»'s highlight of payer and payee in turn, and of a tile whose building changes. */
+export const TILE_FLASH_MS = 200;
+/** A tile flashing in its new owner's colour (purchase, auction), and each tile of a completed group's wave. */
+export const PURCHASE_FLASH_MS = 400;
+/** A completed group flashes tile by tile. */
+export const GROUP_WAVE_STAGGER_MS = 80;
+/** Dust at a building's foot or a token's landing. */
+export const DUST_MS = 420;
+/** Leaving the match (BANKRUPT, SURRENDERED): the token squashes and melts. A queue slot of its own. */
+export const LEAVE_MS: Readonly<Record<MotionMode, number>> = {
+  normal: 400,
+  fast: 200,
+  reduced: 200,
+  none: 0,
+};
+/**
+ * Build (I-M3, audit 3 H1): the plot never scales; within the build slot the old stage squats (to SQUAT_SCALE_Y), then
+ * the new one grows from GROW_FROM_Y with an overshoot (back.out GROW_OVERSHOOT), and a third stage's star pops in
+ * last. Shares of the slot.
+ */
+export const BUILD_SQUAT_END = 0.2;
+export const BUILD_GROW_END = 0.75;
+export const SQUAT_SCALE_Y = 0.85;
+export const GROW_FROM_Y = 0.3;
+export const GROW_OVERSHOOT = 2.2;
