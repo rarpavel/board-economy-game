@@ -1,7 +1,8 @@
 /**
  * Spec 129 decision 2 (прийнято за дорученням Pasha): the fake web provider for development and e2e. Its checkout page
  * `/dev/fake-checkout/{sessionId}` has «Pay», «Fail», «Cancel» and «Refund» buttons; each posts a webhook signed with
- * this process's random test secret through the same verification as a real provider. Registered only with
+ * this process's random test secret through the same verification as a real provider. «Return» goes back to the shop
+ * with no webhook, as a buyer whose confirmation is late (the slow path, decision 6); a later «Pay» still lands. Registered only with
  * `BILLING_FAKE=1` outside production (`billingFakeFromEnv`).
  */
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
@@ -18,6 +19,8 @@ export const FAKE_PROVIDER = 'fake';
 export const FAKE_SIGNATURE_HEADER = 'x-fake-signature';
 export const FAKE_ACTIONS = ['pay', 'fail', 'cancel', 'refund'] as const;
 export type FakeAction = (typeof FAKE_ACTIONS)[number];
+/** The page's «Return» button: redirect back without a webhook. */
+export const FAKE_RETURN = 'return';
 
 const ACTION_KIND = {
   pay: 'paid',
@@ -116,7 +119,7 @@ export class FakeBillingProvider implements WebBillingProvider {
 export function fakeCheckoutPage(sessionId: string): string {
   const button = (action: FakeAction, label: string): string =>
     `<form method="post" action="/dev/fake-checkout/${sessionId}/${action}"><button type="submit" data-testid="fake-${action}">${label}</button></form>`;
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Fake checkout</title></head><body><h1>Fake checkout (test only)</h1><p>${sessionId}</p>${button('pay', 'Pay')}${button('fail', 'Fail')}${button('cancel', 'Cancel')}${button('refund', 'Refund')}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Fake checkout</title></head><body><h1>Fake checkout (test only)</h1><p>${sessionId}</p>${button('pay', 'Pay')}${button('fail', 'Fail')}${button('cancel', 'Cancel')}${button('refund', 'Refund')}<form method="post" action="/dev/fake-checkout/${sessionId}/${FAKE_RETURN}"><button type="submit" data-testid="fake-${FAKE_RETURN}">Return</button></form></body></html>`;
 }
 
 export const isFakeSessionId = (s: string): boolean => SessionId.safeParse(s).success;
