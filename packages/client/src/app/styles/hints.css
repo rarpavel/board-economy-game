@@ -1,0 +1,51 @@
+/* Hints of the first games (#95, #96). Split from app.css (UI redesign stage 0). */
+@layer features {
+  /* #96: the ledger hint, the lowest card of the queue (UX v2 §6.12), over the board like the others (Z1). */
+  .hint-card {
+    position: sticky;
+    bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    background: var(--card);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+  }
+  .hint-card p {
+    margin: 0;
+    flex: 1 1 12em;
+  }
+  /* #96 (D61): L01, L02, L09 at the first buy, auction or own debt card, one line inside the card. */
+  .card-hint {
+    /* Compact: on a 360×560 screen the buy card must still leave the landing cell above it (Z1). */
+    margin: 0 0 var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    font: var(--text-caption);
+    background: var(--honey-soft);
+    color: var(--honey-ink);
+    border-radius: var(--radius-md);
+  }
+  /* #96 L08: the holding the hint suggests to mortgage. */
+  .property-list .marked {
+    outline: 2px solid var(--honey);
+    outline-offset: -2px;
+  }
+  /* #95: «3 відмінності» (texts-v1 §4.4). */
+  .onb-diff {
+    margin: 0;
+    padding-left: var(--space-4);
+    display: grid;
+    gap: var(--space-2);
+  }
+  /* #95 (D61): the first game's recommended debt step: a border and the «Радимо» chip, not colour alone. */
+  .property-list .recommended {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+  }
+  .property-list .recommended .rl-chip {
+    margin-inline-start: var(--space-2);
+  }
+}

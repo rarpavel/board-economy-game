@@ -1,0 +1,111 @@
+/* «Розмір тексту» from 150 % and narrow screens (issue 107). Split from app.css (UI redesign stage 0). */
+@layer features {
+  /* Issue 107 decision 2 (D172): from 150 % text, words wrap instead of widening the screen, button pairs stack in a
+   column, cards take the whole width and the avatar row is avatar and cash. */
+  html[data-text-large] button:not(.avatar-menu, .rl-handle, .link),
+  html[data-text-large] .rl-cta,
+  html[data-text-large] .rl-btn2 {
+    white-space: normal;
+    height: auto;
+    padding-block: var(--space-2);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  html[data-text-large] .card-actions,
+  html[data-text-large] .action-bar .card-actions,
+  html[data-text-large] .actions,
+  html[data-text-large] form {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+  html[data-text-large] .action-bar .far {
+    margin-left: 0;
+  }
+  html[data-text-large] .card-actions > *,
+  html[data-text-large] .actions > *,
+  html[data-text-large] form > * {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  html[data-text-large] .rents {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html[data-text-large] .stepper {
+    flex-wrap: wrap;
+  }
+  html[data-text-large] h1,
+  html[data-text-large] h2,
+  html[data-text-large] h3 {
+    overflow-wrap: anywhere;
+  }
+  html[data-text-large] .clock {
+    align-self: stretch;
+  }
+  /* A decision card taller than the screen stays over the board (Z1) and scrolls inside, so its buttons stay reachable. */
+  html[data-text-large] .auction-card,
+  html[data-text-large] .action-bar,
+  html[data-text-large] .event-card.choice,
+  html[data-text-large] .trade-card.incoming,
+  html[data-text-large] .debt-card,
+  html[data-text-large] .hint-card,
+  html[data-text-large] .situation-card {
+    max-height: calc(100vh - 2 * var(--space-2));
+    max-height: calc(
+      100dvh - 2 * var(--space-2) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+    );
+    overflow-y: auto;
+    /* Room for the focus ring and the button shadow inside the scroll box (WCAG 2.4.7). */
+    padding: 6px;
+  }
+  html[data-text-large] .action-bar {
+    background: var(--surface-0);
+    border-radius: var(--radius-lg);
+  }
+  /* The card's buttons stay at its bottom while the rest of it scrolls (the sheet never hides the main button, D172). */
+  html[data-text-large] .rl-card .card-actions {
+    position: sticky;
+    bottom: 0;
+    padding-block: var(--space-2);
+    background: var(--card);
+  }
+
+  /* Issue 107 decision 3: 320 px wide at 100 % without horizontal scroll (fields and buttons: base.css). */
+  .action-bar .rl-card {
+    min-width: 0;
+  }
+  .volume {
+    flex-wrap: wrap;
+  }
+  /* Form controls do not inherit type by default: they follow the scale too. */
+  html[data-text-large] select,
+  html[data-text-large] input {
+    font-size: 1rem;
+  }
+  /* The room code stays on one line: large text caps it to the screen width instead of wrapping a code. */
+  html[data-text-large] .room-code {
+    font-size: min(2rem, 11vw);
+    letter-spacing: 0.1em;
+  }
+  html[data-text-large] .room-code-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* Issue 107 decision 4 (M6): «Для лівої руки» in portrait mirrors the turn's bar (main button at the left edge, the
+   timer beside it, a lone status line on the left) and the auction row («Пас» on the left, the bids keep their
+   spacing, D2). The match menu, «План» and «?» live in the sheet and the clock bar and are not moved here. */
+  .screen.match.phonePortrait.left-hand .action-bar,
+  .screen.match.phonePortrait.left-hand .auction-row {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+  }
+  .screen.match.phonePortrait.left-hand .auction-row .far {
+    margin-left: 0;
+  }
+  /* Issue 105: the trade draft scrolls into view on open; room below it for a sticky hint or situation card. */
+  .screen.match:not(.side-grid):not(.phoneLandscape) .trade-draft {
+    scroll-margin-bottom: 8rem;
+  }
+}
