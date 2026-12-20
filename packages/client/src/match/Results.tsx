@@ -13,6 +13,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -33,6 +34,8 @@ import {
   type RewardsLoader,
 } from './rewards.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
+import { WinScene } from './WinScene.tsx';
+import { useMotionSettings } from '../motion/settings.ts';
 import './results.css';
 
 /** «Перша гра» results (#95 decision 7, D67, D68). */
@@ -74,11 +77,23 @@ export interface ResultsProps {
   readonly appearance?: ReadonlyMap<number, Appearance>;
   /** The match clock at the end («Партію завершено · 40:00»); without it the kicker says «Підсумки». */
   readonly clockMs?: number | null;
-  /** Plan G5: the win scene (animation) behind the podium; nothing by default. */
+  /** Plan G5: the scene behind the podium; by default confetti for the viewer's first place (not in reduced motion or economy). */
   readonly scene?: ReactNode;
   /** Reads level, XP and weekly goals for the viewer; the server's by default (tests pass a stub). */
   readonly loadRewards?: RewardsLoader;
 }
+
+/**
+ * G5 (game-feel H4): the sequence is ≤ 3.5 s and its CSS delays are written for «Звичайні»; «Швидкі» runs UI motion at
+ * ×0.6 (rule 4). The sound starts with the place's pop (200 ms); without motion it plays at once.
+ */
+const SEQUENCE_K: Readonly<Record<MotionMode, number>> = {
+  normal: 1,
+  fast: 0.6,
+  reduced: 1,
+  none: 1,
+};
+const POP_AT_MS = 200;
 
 /** Podium columns left to right: second, first, third (the winner in the middle). */
 const PODIUM_ORDER: Readonly<Record<number, number>> = { 1: 2, 2: 1, 3: 3 };
@@ -167,12 +182,22 @@ export function Results({
     .filter((c) => c.card !== null);
   const place = rows.find((r) => r.seat === you)?.place ?? null;
   const bankrupt = state.seats.some((s) => s.seat === you && s.status === 'bankrupt');
+  const moving = mode === 'normal' || mode === 'fast';
+  // G5: a tap or a key ends the sequence at once, the count-up included (the buttons work from the first frame anyway).
+  const [skipped, setSkipped] = useState(false);
   useEffect(() => {
     // Once per results screen: first place wins, any other place loses; spectators hear nothing.
     const cue = resultCue(place);
-    if (cue !== null) audio().play(cue);
+    let sound: number | undefined;
+    if (cue !== null) {
+      // G5: the sound starts with the place's pop; without motion it plays at once.
+      if (moving) sound = window.setTimeout(() => audio().play(cue), POP_AT_MS * SEQUENCE_K[mode]);
+      else audio().play(cue);
+    }
     // #94 «Нагадаємо»: a player's finished match restarts the 14-day count.
     if (place !== null) recordMatchEnd(localStorage, Date.now());
+    return () => window.clearTimeout(sound);
+    // Once per place: a motion setting changed while the screen is open does not replay the sound.
   }, [place]);
   const [voted, setVoted] = useState(false);
   const counted = you !== null && rematch !== null && rematch.ready.some((seat) => seat === you);
@@ -187,7 +212,7 @@ export function Results({
   const closed = sec === 0;
   const shown = useCountUp(
     rows.map((r) => [r.capital.cash, r.capital.holdings, r.capital.levels, r.capital.pass]),
-    mode,
+    skipped ? 'none' : mode,
     wake,
   );
   const mine = rows.findIndex((r) => r.seat === you);
@@ -201,17 +226,30 @@ export function Results({
         : t('ui.results.placeTitle', { place });
   const nick = (seat: number): string => String(playerOfSeat(seat));
   const layer = useRef<HTMLElement | null>(null);
+  const { economy } = useMotionSettings();
+  const skip = (): void => setSkipped(true);
+  const winScene =
+    scene ?? (place === 1 && moving && !economy && !skipped ? <WinScene /> : undefined);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   useInertOutside(layer);
   const rewards = useMatchRewards(you !== null, loadRewards);
   // The layer opens over whatever had focus; focus starts on its heading.
   useEffect(() => headingRef.current?.focus({ preventScroll: true }), []);
   return (
-    <section ref={layer} className="results" data-testid="results" aria-labelledby="results-title">
+    <section
+      ref={layer}
+      className="results"
+      data-testid="results"
+      aria-labelledby="results-title"
+      data-sequence={moving && !skipped ? 'on' : undefined}
+      style={{ '--seq-k': SEQUENCE_K[mode] } as CSSProperties}
+      onPointerDown={skip}
+      onKeyDown={skip}
+    >
       <div className="results-stage" data-testid="results-stage">
-        {scene !== undefined && (
+        {winScene !== undefined && (
           <div className="results-scene" aria-hidden="true">
-            {scene}
+            {winScene}
           </div>
         )}
         {(clockMs !== null || you !== null) && (
