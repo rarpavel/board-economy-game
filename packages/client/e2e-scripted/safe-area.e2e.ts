@@ -4,6 +4,7 @@
  * match, in portrait and in landscape.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
 
 interface Insets {
   top: number;
@@ -124,6 +125,7 @@ for (const c of cases) {
       const page = await context.newPage();
       await setInsets(page, c.insets);
       await page.goto('/');
+      await openPlay(page);
       await expect(page.getByRole('button', { name: 'Створити кімнату' })).toBeVisible();
       expect(await controlsInInsets(page, c.insets), 'hub').toEqual([]);
 

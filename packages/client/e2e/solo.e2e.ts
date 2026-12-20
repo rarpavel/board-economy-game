@@ -1,5 +1,6 @@
 /** #68: «Без таймерів» in a solo room, and «Пауза в соло» when the tab goes to the background. */
 import { expect, test, type Page } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 /** The tab is hidden or shown as a browser does it: `document.hidden` and a `visibilitychange` event. */
 async function setHidden(page: Page, hidden: boolean): Promise<void> {
@@ -16,6 +17,7 @@ test('#68: a solo match without timers pauses in the background and goes on in t
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Створити кімнату' }).click();
   await page.getByTestId('set-notimers').click();
   await expect(page.getByTestId('set-notimers')).toBeChecked();

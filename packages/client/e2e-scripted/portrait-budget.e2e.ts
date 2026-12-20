@@ -3,6 +3,7 @@
  * auction states, the avatar row is avatar and cash, and a tap on the own avatar shows the role and «Запас».
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
 
 async function boardHeight(page: Page): Promise<number> {
   return page.evaluate(() => document.querySelector('canvas')?.getBoundingClientRect().height ?? 0);
@@ -15,6 +16,7 @@ for (const height of [560, 640]) {
     try {
       const page = await context.newPage();
       await page.goto('/');
+      await openPlay(page);
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Створити кімнату' }).click();
@@ -62,6 +64,7 @@ test('640×360 (landscape phone): «Запас» on a tap of the own avatar', as
   try {
     const page = await context.newPage();
     await page.goto('/');
+    await openPlay(page);
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Створити кімнату' }).click();

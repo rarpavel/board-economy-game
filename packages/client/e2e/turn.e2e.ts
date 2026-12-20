@@ -1,5 +1,6 @@
 /** #51: role pick from two roles, then the host rolls and the journal moves on; buttons follow the server state. */
 import { expect, test } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 test('pick a role, roll, then buy, auction or end the turn', async ({ browser }) => {
   test.setTimeout(150_000);
@@ -7,6 +8,7 @@ test('pick a role, roll, then buy, auction or end the turn', async ({ browser })
   const page = await (await browser.newContext()).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Місця −' }).click();
   await expect(page.getByTestId('seats')).toHaveText('2');

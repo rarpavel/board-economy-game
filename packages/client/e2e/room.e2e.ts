@@ -1,5 +1,6 @@
 /** #46: create a room, share the code, a second browser joins, the host starts, both get the match. */
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 async function newPlayer(browser: Browser): Promise<Page> {
   const context = await browser.newContext();
@@ -9,6 +10,7 @@ async function newPlayer(browser: Browser): Promise<Page> {
 test('two browsers join the same room by link and code, the host starts', async ({ browser }) => {
   const host = await newPlayer(browser);
   await host.goto('/');
+  await openPlay(host);
   await host.getByRole('button', { name: 'Створити кімнату' }).click();
   const code = (await host.getByTestId('room-code').textContent())?.trim() ?? '';
   expect(code).toMatch(/^[A-Z0-9]{6}$/);
@@ -31,6 +33,7 @@ test('two browsers join the same room by link and code, the host starts', async 
   // Third player types the code.
   const third = await newPlayer(browser);
   await third.goto('/');
+  await openPlay(third);
   await third.getByRole('textbox', { name: 'Код кімнати' }).fill(code.toLowerCase());
   await third.getByRole('button', { name: 'Ввести код' }).click();
   await expect(third.getByTestId('room-code')).toHaveText(code);
@@ -64,6 +67,7 @@ test('two browsers join the same room by link and code, the host starts', async 
 test('host kicks a member; a wrong code says so', async ({ browser }) => {
   const host = await newPlayer(browser);
   await host.goto('/');
+  await openPlay(host);
   await host.getByRole('button', { name: 'Створити кімнату' }).click();
   const code = (await host.getByTestId('room-code').textContent())?.trim() ?? '';
 

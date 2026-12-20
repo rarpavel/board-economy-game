@@ -1,5 +1,6 @@
 /** Spec §14, UX v2 §8 row 11: the sheet's «Журнал» tab lists the match events as text, newest first. */
 import { expect, test } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 test('the journal tab shows «Твій хід» and the own roll; «Моє майно» comes back', async ({
   browser,
@@ -8,6 +9,7 @@ test('the journal tab shows «Твій хід» and the own roll; «Моє ма�
   const context = await browser.newContext({ viewport: { width: 360, height: 760 } });
   const page = await context.newPage();
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Створити кімнату' }).click();

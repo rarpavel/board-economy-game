@@ -3,6 +3,7 @@
  * (no moving CSS animation on the page) and survives a reload.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 /** Transform animations running on the page, sampled every 100 ms over `ms`: the most seen at once. */
 async function transformAnimations(page: Page, ms: number): Promise<number> {
@@ -30,6 +31,7 @@ for (const mode of ['reduced', 'none'] as const) {
       const page = await context.newPage();
       await page.goto('/');
       await expect(page.locator('html')).toHaveAttribute('data-motion', 'normal');
+      await openPlay(page);
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Створити кімнату' }).click();

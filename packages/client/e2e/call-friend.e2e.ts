@@ -4,6 +4,7 @@
  * (the room side is covered by the server's match-room.call-friend tests).
  */
 import { expect, test, type Route } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -33,6 +34,7 @@ test('a bot seat menu copies a «Покликати друга» link', async ({
       return reply(route, 200, { id: 'AbCd123456', path: '/c/AbCd123456' });
     });
     await page.goto('/');
+    await openPlay(page);
     await page.getByRole('button', { name: 'Створити кімнату' }).click();
     await page.getByTestId('set-notimers').click();
     await page.getByRole('button', { name: 'Старт' }).click();

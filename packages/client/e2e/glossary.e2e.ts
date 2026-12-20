@@ -3,6 +3,7 @@
  * button with aria-expanded, then a definition list, so it works from the keyboard.
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 test('«Як грати» in Settings: 20 terms, from the keyboard', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 360, height: 640 } });
@@ -33,6 +34,7 @@ test('«Як грати» in the match menu', async ({ browser }) => {
   try {
     const page = await context.newPage();
     await page.goto('/');
+    await openPlay(page);
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Створити кімнату' }).click();

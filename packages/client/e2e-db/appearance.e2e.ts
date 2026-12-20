@@ -5,6 +5,7 @@
  */
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { DB_SERVER_PORT } from '../playwright.db.config.ts';
+import { openPlay } from '../e2e/hub.ts';
 
 const API = `http://127.0.0.1:${DB_SERVER_PORT}`;
 
@@ -52,6 +53,7 @@ test('a frame and a title show to others in the room; the HUD shows the frame on
 
   const host = await open(browser, hostToken);
   await host.goto('/');
+  await openPlay(host);
   await host.getByRole('button', { name: 'Створити кімнату' }).click();
   const code = (await host.getByTestId('room-code').textContent())?.trim() ?? '';
   expect(code).toMatch(/^[A-Z0-9]{6}$/);

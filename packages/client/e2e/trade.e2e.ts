@@ -4,6 +4,7 @@
  * owns something.
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 test('draft a trade: one holding a side, the 67% rule, then send', async ({ browser }) => {
   // A turn with «Запас» can run past two minutes before the host owns something (dice are the server's).
@@ -12,6 +13,7 @@ test('draft a trade: one holding a side, the 67% rule, then send', async ({ brow
   const page = await (await browser.newContext()).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Створити кімнату' }).click();

@@ -1,5 +1,6 @@
 /** issue 106 decision 4: «Твій хід» goes to the assertive region and the roll with its move to the polite one. */
 import { expect, test } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 test('live regions speak the own turn and the move after a roll', async ({ browser }) => {
   test.setTimeout(150_000);
@@ -7,6 +8,7 @@ test('live regions speak the own turn and the move after a roll', async ({ brows
   try {
     const page = await context.newPage();
     await page.goto('/');
+    await openPlay(page);
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Створити кімнату' }).click();

@@ -3,11 +3,13 @@
  * so the board keeps the room; the row opens it. On a screen ≥700 px high it starts open.
  */
 import { expect, test, type Browser } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 async function match(browser: Browser, height: number) {
   const context = await browser.newContext({ viewport: { width: 360, height } });
   const page = await context.newPage();
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Створити кімнату' }).click();
