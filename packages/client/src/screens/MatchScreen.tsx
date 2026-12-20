@@ -24,6 +24,7 @@ import { formatAmount } from '../i18n/i18n.ts';
 import { TranslateProvider, useI18n } from '../i18n/I18nProvider.tsx';
 import { ActionBar } from '../match/ActionBar.tsx';
 import { AuctionCard } from '../match/AuctionCard.tsx';
+import { useLayoutClass } from '../layout/useLayoutClass.ts';
 import { SkinArtProvider, type SkinImageUrl } from '../skin/SkinArt.tsx';
 import { CardPanel, type DrawnCard } from '../match/CardPanel.tsx';
 import { ClockBar } from '../match/ClockBar.tsx';
@@ -118,6 +119,7 @@ export function MatchScreen({
 }: MatchScreenProps) {
   const { t: catalogueT, locale } = useI18n();
   const [skin, setSkin] = useState<SkinManifest | null>(null);
+  const layout = useLayoutClass();
   /** Card art and portraits of the loaded pack for the DOM panels (#79 decision 1). */
   const [skinImage, setSkinImage] = useState<SkinImageUrl | null>(null);
   // texts-v1 §9.1: `term.*` and `card.*` come from the room's pack (Штиль, Записки, «Улов дня»…) once it is loaded.
@@ -793,181 +795,190 @@ export function MatchScreen({
   };
   // Children read the skin-aware `t` from context (useI18n), like this component.
   const screen = (
-    <main className="screen match" style={skinGroupVars(skin)}>
-      {state !== null && (
-        <ClockBar
-          session={session}
-          state={state}
-          extraRound={extraRoundFrom.current !== null && state.round >= extraRoundFrom.current}
-        />
-      )}
-      {state !== null && (
-        <PlayerPanel
-          state={state}
-          you={session.welcome?.seat ?? null}
-          zapas={zapasBySeat(session.timers)}
-          presence={presenceBySeat(session.presence)}
-          slow={new Set(session.slowSeats)}
-          bubbles={reactions.bubbles}
-          muted={reactions.muted}
-          onToggleMute={reactions.toggleMute}
-          callable={callableSeats(
-            state,
-            presenceBySeat(session.presence),
-            session.welcome?.seat ?? null,
-            firstGame,
-          )}
-          onCallFriend={(seat) => void callFriend(seat)}
-          {...(together && state?.status === 'playing'
-            ? { onRematchTogether: () => void rematchTogether() }
-            : {})}
-          person={(seat) => personCard(seat, false)}
-        />
-      )}
-      {state !== null && config !== null && (
-        <PlanLayer
-          state={state}
-          config={config}
-          you={session.welcome?.seat ?? null}
-          timers={session.timers}
-          zapas={zapasBySeat(session.timers)}
-          skin={skin}
-          journal={journal}
-          {...(onA11yTempo === undefined ? {} : { onOpen: onA11yTempo })}
-        />
-      )}
-      <p className="visually-hidden" aria-live="polite" data-testid="say-polite">
-        {said.polite}
-      </p>
-      <p className="visually-hidden" aria-live="assertive" data-testid="say-assertive">
-        {said.assertive}
-      </p>
-      <p className="visually-hidden" aria-live="polite" data-testid="reaction-live">
-        {reactions.latest !== null &&
-          t('ui.react.said', {
-            nick: String(playerOfSeat(reactions.latest.seat)),
-            text: reactionText(reactions.latest.id, t),
-          })}
-      </p>
-      {state?.status === 'playing' &&
-        botPlaysForMe(session.presence, session.welcome?.seat ?? null) && (
-          <p className="banner bot-plays" role="status">
-            <button type="button" data-testid="im-back" onClick={onImBack}>
-              {t('ui.banner.botPlays')}
-            </button>
-          </p>
-        )}
-      {state?.status === 'playing' && zapasLine !== null && (
-        <p className="banner" role="status" data-testid="zapas-banner">
-          {t(zapasLine.key, { sec: zapasLine.sec })}
-        </p>
-      )}
-      {state?.status === 'finished' && config !== null && (
-        <Results
-          state={state}
-          config={config}
-          you={session.welcome?.seat ?? null}
-          onLeave={onLeave}
-          wake={wakeMotion}
-          mode={motion.mode}
-          rematch={session.rematch}
-          {...(onRematch === undefined ? {} : { onRematch })}
-          person={(seat) => personCard(seat, true)}
-          aside={<PushAsk withFriend={people.withFriend} />}
-          league={session.leaguePoints}
-          roleGain={session.roleGain}
-          {...(together && onRematch !== undefined
-            ? { onRematchTogether: () => void rematchTogether() }
-            : {})}
-          firstGame={
-            firstGame && onFriends !== undefined && onNewGame !== undefined
-              ? {
-                  onFriends,
-                  onNewGame,
-                  why,
-                  cellLabel: (cell) => skinCellName(skin, cell, locale) ?? cellName(t, cell),
-                }
-              : null
-          }
-        />
-      )}
-      {state?.status === 'playing' && session.playOn !== null && (
-        <DecisionCard testId="play-on" title={t('ui.playOn.text')}>
-          <div className="card-actions">
-            <ContextButton onClick={() => onPlayOn?.()}>{t('ui.playOn.continue')}</ContextButton>
-          </div>
-        </DecisionCard>
-      )}
-      {board === null && <LoadingBoard />}
-      <div className="board-wrap">
-        <BoardCanvas onReady={onReady} onTap={onBoardTap} onScale={onScale} />
-        {picked !== null && state !== null && config !== null && (
-          <CellCard
+    <main className={`screen match ${layout}`} style={skinGroupVars(skin)}>
+      {/* Issue 103: on desktop each area is a grid cell; elsewhere the areas are `display: contents`. */}
+      <div className="match-area match-area--clock">
+        {state !== null && (
+          <ClockBar
+            session={session}
             state={state}
-            config={config}
-            cell={picked}
-            skin={skin}
-            you={session.welcome?.seat ?? null}
-            atTop={view?.cardAtTop(picked) ?? false}
+            extraRound={extraRoundFrom.current !== null && state.round >= extraRoundFrom.current}
           />
         )}
       </div>
-      <CardPanel session={session} send={send} drawn={drawn} skin={skin} />
-      <AuctionCard session={session} send={send} skin={skin} />
-      <ActionBar session={session} send={send} skin={skin} firstGame={firstGame} />
-      <TradePanel
-        session={session}
-        send={send}
-        skin={skin}
-        beside={
-          onReact !== undefined && canReact(state, session.welcome?.seat ?? null) ? (
-            <ReactionPicker onReact={onReact} />
-          ) : null
-        }
-      />
-      <HintCard session={session} />
-      {session.calledIn &&
-        state !== null &&
-        config !== null &&
-        session.welcome !== null &&
-        session.welcome.seat !== null && (
-          <Situation
+      <div className="match-area match-area--players">
+        {state !== null && (
+          <PlayerPanel
             state={state}
-            config={config}
-            seat={session.welcome.seat}
-            clockMs={session.timers?.clockMs ?? 0}
-            skin={skin}
+            you={session.welcome?.seat ?? null}
+            zapas={zapasBySeat(session.timers)}
+            presence={presenceBySeat(session.presence)}
+            slow={new Set(session.slowSeats)}
+            bubbles={reactions.bubbles}
+            muted={reactions.muted}
+            onToggleMute={reactions.toggleMute}
+            callable={callableSeats(
+              state,
+              presenceBySeat(session.presence),
+              session.welcome?.seat ?? null,
+              firstGame,
+            )}
+            onCallFriend={(seat) => void callFriend(seat)}
+            {...(together && state?.status === 'playing'
+              ? { onRematchTogether: () => void rematchTogether() }
+              : {})}
+            person={(seat) => personCard(seat, false)}
           />
         )}
-      <MatchSheet
-        state={state}
-        config={config}
-        me={session.welcome?.seat ?? null}
-        journal={journal}
-      >
-        <ManagePanel
+      </div>
+      <div className="match-area match-area--board">
+        {state !== null && config !== null && (
+          <PlanLayer
+            state={state}
+            config={config}
+            you={session.welcome?.seat ?? null}
+            timers={session.timers}
+            zapas={zapasBySeat(session.timers)}
+            skin={skin}
+            journal={journal}
+            {...(onA11yTempo === undefined ? {} : { onOpen: onA11yTempo })}
+          />
+        )}
+        <p className="visually-hidden" aria-live="polite" data-testid="say-polite">
+          {said.polite}
+        </p>
+        <p className="visually-hidden" aria-live="assertive" data-testid="say-assertive">
+          {said.assertive}
+        </p>
+        <p className="visually-hidden" aria-live="polite" data-testid="reaction-live">
+          {reactions.latest !== null &&
+            t('ui.react.said', {
+              nick: String(playerOfSeat(reactions.latest.seat)),
+              text: reactionText(reactions.latest.id, t),
+            })}
+        </p>
+        {state?.status === 'playing' &&
+          botPlaysForMe(session.presence, session.welcome?.seat ?? null) && (
+            <p className="banner bot-plays" role="status">
+              <button type="button" data-testid="im-back" onClick={onImBack}>
+                {t('ui.banner.botPlays')}
+              </button>
+            </p>
+          )}
+        {state?.status === 'playing' && zapasLine !== null && (
+          <p className="banner" role="status" data-testid="zapas-banner">
+            {t(zapasLine.key, { sec: zapasLine.sec })}
+          </p>
+        )}
+        {state?.status === 'finished' && config !== null && (
+          <Results
+            state={state}
+            config={config}
+            you={session.welcome?.seat ?? null}
+            onLeave={onLeave}
+            wake={wakeMotion}
+            mode={motion.mode}
+            rematch={session.rematch}
+            {...(onRematch === undefined ? {} : { onRematch })}
+            person={(seat) => personCard(seat, true)}
+            aside={<PushAsk withFriend={people.withFriend} />}
+            league={session.leaguePoints}
+            roleGain={session.roleGain}
+            {...(together && onRematch !== undefined
+              ? { onRematchTogether: () => void rematchTogether() }
+              : {})}
+            firstGame={
+              firstGame && onFriends !== undefined && onNewGame !== undefined
+                ? {
+                    onFriends,
+                    onNewGame,
+                    why,
+                    cellLabel: (cell) => skinCellName(skin, cell, locale) ?? cellName(t, cell),
+                  }
+                : null
+            }
+          />
+        )}
+        {state?.status === 'playing' && session.playOn !== null && (
+          <DecisionCard testId="play-on" title={t('ui.playOn.text')}>
+            <div className="card-actions">
+              <ContextButton onClick={() => onPlayOn?.()}>{t('ui.playOn.continue')}</ContextButton>
+            </div>
+          </DecisionCard>
+        )}
+        {board === null && <LoadingBoard />}
+        <div className="board-wrap">
+          <BoardCanvas onReady={onReady} onTap={onBoardTap} onScale={onScale} />
+          {picked !== null && state !== null && config !== null && (
+            <CellCard
+              state={state}
+              config={config}
+              cell={picked}
+              skin={skin}
+              you={session.welcome?.seat ?? null}
+              atTop={view?.cardAtTop(picked) ?? false}
+            />
+          )}
+        </div>
+      </div>
+      <div className="match-area match-area--panel">
+        <CardPanel session={session} send={send} drawn={drawn} skin={skin} />
+        <AuctionCard session={session} send={send} skin={skin} />
+        <ActionBar session={session} send={send} skin={skin} firstGame={firstGame} />
+        <TradePanel
           session={session}
           send={send}
-          onLeave={onLeave}
           skin={skin}
-          recommend={firstGame}
+          beside={
+            onReact !== undefined && canReact(state, session.welcome?.seat ?? null) ? (
+              <ReactionPicker onReact={onReact} />
+            ) : null
+          }
         />
-        <MotionSettings />
-        <SoundSettings />
-        <HowToPlay config={config} />
-      </MatchSheet>
-      <p className="toast" role="status" data-testid="toast">
-        {toast}
-      </p>
-      <p
-        ref={debug}
-        className="debug"
-        data-motion="idle"
-        data-testid="match"
-        data-seat={session.welcome?.seat ?? 'spectator'}
-        data-seq={state?.seq ?? ''}
-        aria-hidden="true"
-      />
+        <HintCard session={session} />
+        {session.calledIn &&
+          state !== null &&
+          config !== null &&
+          session.welcome !== null &&
+          session.welcome.seat !== null && (
+            <Situation
+              state={state}
+              config={config}
+              seat={session.welcome.seat}
+              clockMs={session.timers?.clockMs ?? 0}
+              skin={skin}
+            />
+          )}
+        <MatchSheet
+          state={state}
+          config={config}
+          me={session.welcome?.seat ?? null}
+          journal={journal}
+        >
+          <ManagePanel
+            session={session}
+            send={send}
+            onLeave={onLeave}
+            skin={skin}
+            recommend={firstGame}
+          />
+          <MotionSettings />
+          <SoundSettings />
+          <HowToPlay config={config} />
+        </MatchSheet>
+        <p className="toast" role="status" data-testid="toast">
+          {toast}
+        </p>
+        <p
+          ref={debug}
+          className="debug"
+          data-motion="idle"
+          data-testid="match"
+          data-seat={session.welcome?.seat ?? 'spectator'}
+          data-seq={state?.seq ?? ''}
+          aria-hidden="true"
+        />
+      </div>
     </main>
   );
   return (
