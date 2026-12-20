@@ -100,6 +100,28 @@
     transform: translateX(16px);
   }
 
+  /* Forced colors (Windows High Contrast): backgrounds become Canvas, so draw the switch and the chosen segment with
+     system colours instead. */
+  @media (forced-colors: active) {
+    .rl-switch,
+    .rl-switch::after {
+      border: 1px solid CanvasText;
+    }
+    .rl-form-native:checked + .rl-switch,
+    .rl-form-native:checked + .rl-switch::after {
+      forced-color-adjust: none;
+      background: Highlight;
+      border-color: Highlight;
+    }
+    .rl-form-native:checked + .rl-switch::after {
+      background: HighlightText;
+    }
+    .rl-seg-item.on {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+
   /* Checkbox: 26 px box with a drawn check. */
   .rl-check {
     flex: none;
