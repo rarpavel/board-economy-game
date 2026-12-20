@@ -516,6 +516,7 @@ export function useBoardEvents({
 
   useEffect(() => {
     if (view === null || state === null) return;
+    view.setViewer(seatRef.current === null ? null : playerOfSeat(seatRef.current));
     view.render(state);
     // With nothing queued (join, rejoin, a state without events) tokens follow the state directly.
     if (queue.current === null || queue.current.isIdle) {

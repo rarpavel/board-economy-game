@@ -1,0 +1,115 @@
+/**
+ * Who owns a tile, on the tile itself (plan I-T2, island audit H3): a strip of the owner's colour on the tile's inner
+ * edge (the group band keeps the outer one), a honey outline on the viewer's own tiles, and one outline in the
+ * owner's colour around a group that one player holds whole. Ownership is never colour alone: the flag shapes
+ * (flags.ts) stay. Pure geometry here (`ownerStrip`, `heldRuns`, `runOutline`), unit-tested without WebGL.
+ */
+import type { Graphics } from 'pixi.js';
+import { colorNumber } from '../design/tokens.ts';
+import type { Quad } from './island.ts';
+import type { CellView, Config } from './model.ts';
+import type { Point } from './path.ts';
+import type { TileShape } from './tiles.ts';
+
+/** Share of the tile's depth (inner edge outwards) the owner's strip takes. */
+export const OWNER_DEPTH = 0.2;
+
+function lerp(a: Point, b: Point, t: number): Point {
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+}
+
+function flat(points: readonly Point[]): number[] {
+  return points.flatMap((p) => [p.x, p.y]);
+}
+
+/** The owner's strip on a tile top (corners: outer start, outer end, inner end, inner start). */
+export function ownerStrip(top: Quad): Quad {
+  return [lerp(top[3], top[0], OWNER_DEPTH), lerp(top[2], top[1], OWNER_DEPTH), top[2], top[3]];
+}
+
+/**
+ * Runs of neighbouring cells of one group that a single player owns whole (every object of the group is theirs), in
+ * road order; a group cut by an event cell gives two runs. Owner as a player number.
+ */
+export function heldRuns(
+  cells: readonly CellView[],
+  config: Config,
+): { readonly owner: number; readonly cells: readonly number[] }[] {
+  const owners = new Map<string, number | null>();
+  config.board.forEach((def, i) => {
+    if (def.kind !== 'property') return;
+    const owner = cells[i]?.owner ?? null;
+    const seen = owners.get(def.group);
+    owners.set(def.group, seen === undefined || seen === owner ? owner : null);
+  });
+  const runs: { owner: number; cells: number[] }[] = [];
+  let run: { group: string; owner: number; cells: number[] } | null = null;
+  config.board.forEach((def, i) => {
+    const owner = def.kind === 'property' ? (owners.get(def.group) ?? null) : null;
+    if (def.kind !== 'property' || owner === null) {
+      run = null;
+      return;
+    }
+    if (run !== null && run.group === def.group) run.cells.push(i);
+    else {
+      run = { group: def.group, owner, cells: [i] };
+      runs.push(run);
+    }
+  });
+  return runs.map((r) => ({ owner: r.owner, cells: r.cells }));
+}
+
+/** Outline around joined tiles: their outer edges in road order, then their inner edges back. */
+export function runOutline(shapes: readonly TileShape[], cells: readonly number[]): Point[] {
+  const tops = cells.map((i) => (shapes[i] as TileShape).top);
+  return [
+    ...tops.flatMap((t) => [t[0], t[1]]),
+    ...[...tops].reverse().flatMap((t) => [t[2], t[3]]),
+  ];
+}
+
+/**
+ * Owner strips, the viewer's honey outlines and the outlines of groups held whole. `viewer` is the viewer's player
+ * number (null for a spectator). Mortgaged tiles keep their strip: the mortgage has its own mark.
+ */
+export function drawOwnership(
+  g: Graphics,
+  shapes: readonly TileShape[],
+  cells: readonly CellView[],
+  config: Config,
+  viewer: number | null,
+  unit: number,
+): void {
+  const ink = colorNumber('ink');
+  for (const c of cells) {
+    const shape = shapes[c.index];
+    if (c.owner === null || shape === undefined) continue;
+    const strip = ownerStrip(shape.top);
+    g.poly(flat(strip), true)
+      .fill({ color: colorNumber(`player-${c.owner}`) })
+      .moveTo(strip[0].x, strip[0].y)
+      .lineTo(strip[1].x, strip[1].y)
+      .stroke({ width: Math.max(1, 0.4 * unit), color: ink, alpha: 0.7 });
+  }
+  for (const run of heldRuns(cells, config)) {
+    const outline = flat(runOutline(shapes, run.cells));
+    g.poly(outline, true)
+      .stroke({ width: Math.max(3, 1.6 * unit), color: ink, join: 'round' })
+      .poly(outline, true)
+      .stroke({
+        width: Math.max(1.6, 0.9 * unit),
+        color: colorNumber(`player-${run.owner}`),
+        join: 'round',
+      });
+  }
+  if (viewer === null) return;
+  for (const c of cells) {
+    const shape = shapes[c.index];
+    if (c.owner !== viewer || shape === undefined) continue;
+    g.poly(flat(shape.top), true).stroke({
+      width: Math.max(1.4, 0.7 * unit),
+      color: colorNumber('honey'),
+      join: 'round',
+    });
+  }
+}

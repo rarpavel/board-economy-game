@@ -58,14 +58,15 @@ import { cellIcon, iconSvg } from './icons.ts';
 import { LabelLayer } from './labels.ts';
 import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry, type Quad } from './island.ts';
 import { forwardPath, type Point } from './path.ts';
-import { bandColors, drawBandSigns, drawTiles, tileShapes } from './tiles.ts';
+import { drawOwnership } from './ownership.ts';
+import { bandColors, drawBandSigns, drawTiles, tileShapes, type TileShape } from './tiles.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
 import { drawSetFigure } from './pawnShapes.ts';
 import { DIE_PX, SUM_FONT_PX } from './sizes.ts';
 import { groundCacheResolution } from './pixiApp.ts';
 
-/** Flag ≥ 13 px tall even when the 600 px canvas is shown at 360 px (Z18): 11 × 2 × 0.6. */
-const FLAG_SCALE = 2;
+/** Flag ≥ 14 px tall even when the 600 px canvas is shown at 360 px (Z18, island audit H3): 11 × 2.2 × 0.6. */
+const FLAG_SCALE = 2.2;
 /** Pawn size in world units of the design generator (`board.py`: figurine × 1.5). */
 const PAWN = 1.5;
 /** Canvas px left around the island (cliff included): little on a phone, room for the names on a wide canvas. */
@@ -138,8 +139,12 @@ export class BoardView {
   private readonly canvas: ICanvas;
   private readonly config: Config;
   private readonly geo: IslandGeometry;
-  /** Painted tile tops (tiles.ts): the selection outline and mortgage marks follow them; the hit test keeps `geo`. */
-  private tops: readonly Quad[] = [];
+  /** Painted tiles (tiles.ts): selection, mortgage and owner marks follow them; the hit test keeps `geo`. */
+  private shapes: readonly TileShape[] = [];
+  /** Owner flags, over the buildings (island audit H3): a building never hides whose it is. */
+  private readonly flags = new Graphics();
+  /** The viewer's player number (null for a spectator): their tiles get a honey outline. */
+  private viewer: number | null = null;
   private readonly marks = new Graphics();
   /** The skin's water, ground, shore, centre and ornaments under everything (issue 117, Z19); empty without them. */
   private readonly env = new Container();
@@ -217,6 +222,7 @@ export class BoardView {
       this.marks,
       // Under the buildings (added before the tokens, `attachSkin`) and the tokens: a name never covers them.
       this.nameLayer.container,
+      this.flags,
       this.tokenLayer,
       this.fx.layer,
     );
@@ -584,7 +590,7 @@ export class BoardView {
   select(cell: number | null, magnify = false): void {
     this.selected = cell;
     const g = this.selection.clear();
-    const quad = cell === null ? undefined : (this.tops[cell] ?? this.geo.tiles[cell]);
+    const quad = cell === null ? undefined : (this.shapes[cell]?.top ?? this.geo.tiles[cell]);
     if (quad !== undefined) {
       // An outline only: the cell's icon, flag and building stay as they are under it.
       g.poly(flat(quad), true)
@@ -658,10 +664,17 @@ export class BoardView {
     if (!this.app.ticker.started) this.app.render();
   }
 
+  /** The viewer's player number (null for a spectator), read by the next `render`. */
+  setViewer(player: number | null): void {
+    this.viewer = player;
+  }
+
   /** Owners, levels and mortgages of `state`, at once (public state comes from the server, not the queue). */
   render(state: State): void {
     this.marks.clear();
+    this.flags.clear();
     const cells = boardModel(state, this.config);
+    drawOwnership(this.marks, this.shapes, cells, this.config, this.viewer, this.geo.unit);
     for (const c of cells) this.drawMarks(c);
     this.levels = cells.map((c) => c.level);
     this.diorama?.setLevels(this.levels);
@@ -673,7 +686,7 @@ export class BoardView {
     // Textures belong to the loaded pack, not to the layer: destroy the sprites only.
     this.diorama?.world.destroy({ children: true });
     this.diorama = new DioramaLayer(this.config, skin, (i) => this.cellCenter(i), texture);
-    this.world.addChildAt(this.diorama.world, this.world.getChildIndex(this.tokenLayer));
+    this.world.addChildAt(this.diorama.world, this.world.getChildIndex(this.flags));
     this.diorama.setLevels(this.levels);
     this.skin = skin;
     this.select(this.selected, this.lensAt !== null);
@@ -994,7 +1007,7 @@ export class BoardView {
       }
       this.drawPlaza(g, pal);
     }
-    this.tops = tileShapes(geo, this.config).map((t) => t.top);
+    this.shapes = tileShapes(geo, this.config);
     drawTiles(g, geo, this.config, groups);
   }
 
@@ -1077,7 +1090,7 @@ export class BoardView {
     const u = this.geo.unit;
     if (c.mortgaged) {
       // Mortgage: graphite hatching across the tile (Z18), not color alone.
-      const q = (this.tops[c.index] ?? this.geo.tiles[c.index]) as Quad;
+      const q = (this.shapes[c.index]?.top ?? this.geo.tiles[c.index]) as Quad;
       const at = (a: Point, b: Point, t: number): Point => ({
         x: a.x + (b.x - a.x) * t,
         y: a.y + (b.y - a.y) * t,
@@ -1097,19 +1110,20 @@ export class BoardView {
         .stroke({ width: 1, color: colorNumber('focus-inner') });
     }
     if (c.owner !== null) {
+      const f = this.flags;
       const ox = p.x + 4 * u;
       const oy = p.y - 30;
       const s = FLAG_SCALE;
       const ink = colorNumber('ink');
       const halo = colorNumber('focus-inner');
-      g.moveTo(ox + s, oy)
+      f.moveTo(ox + s, oy)
         .lineTo(ox + s, oy + 11 * s)
         .stroke({ width: 4, color: halo })
         .moveTo(ox + s, oy)
         .lineTo(ox + s, oy + 11 * s)
         .stroke({ width: 1.6, color: ink });
       const shape = flagShape(c.owner).flatMap((q) => [ox + q.x * s, oy + q.y * s]);
-      g.poly(shape, true)
+      f.poly(shape, true)
         .fill({ color: colorNumber(`player-${c.owner}`) })
         .stroke({ width: 1.4, color: ink });
     }
