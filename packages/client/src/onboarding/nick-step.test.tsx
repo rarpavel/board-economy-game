@@ -106,4 +106,16 @@ describe('nick step (S10)', () => {
     expect(q('nick-error')?.textContent).toBe('Цей нік не можна, спробуй інший');
     expect(q('nick-input')?.getAttribute('aria-invalid')).toBe('true');
   });
+  it('a double tap saves once and ends the step once', async () => {
+    const onDone = vi.fn();
+    changeNick.mockResolvedValue({ ok: true, nick: 'Meeple' });
+    await toNickStep(onDone);
+    act(() => setValue(q('nick-input') as HTMLInputElement, 'Meeple', 'input'));
+    await act(async () => {
+      button('Далі')?.click();
+      button('Далі')?.click();
+    });
+    expect(changeNick).toHaveBeenCalledOnce();
+    expect(onDone).toHaveBeenCalledOnce();
+  });
 });

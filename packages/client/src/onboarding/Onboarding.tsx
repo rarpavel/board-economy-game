@@ -105,11 +105,15 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
   const [failed, setFailed] = useState(false);
   const [copied, setCopied] = useState<boolean | null>(null);
   const [custom, setCustom] = useState('');
-  const [nickError, setNickError] = useState<MessageKey | null>(null);
+  /** `typed`: the typed nick caused it, so the field is marked invalid (a failed «Інший» is not the field's fault). */
+  const [nickError, setNickError] = useState<{ key: MessageKey; typed: boolean } | null>(null);
   const [code, setCode] = useState('');
   const [claimError, setClaimError] = useState<MessageKey | null>(null);
   // Each new step moves focus to its heading, so a screen reader announces the new screen (UX v2 §6.1).
   const focusHeading = useCallback((el: HTMLHeadingElement | null) => el?.focus(), [step.kind]);
+  // Hooks above the early return of «Гра для 13+»: the nick step's guards against a double tap.
+  const nickBusy = useRef(false);
+  const nickDone = useRef(false);
   // StrictMode runs effects twice: the ref counts each shown step once.
   const shown = useRef<Step['kind'] | null>(null);
   useEffect(() => {
@@ -155,21 +159,29 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
     }
   };
 
-  /** True once the server took the change. */
+  /** True once the server took the change. `nickBusy` holds taps that come before `busy` renders (a double tap). */
   const editNick = async (request: { reroll: true } | { nick: string }): Promise<boolean> => {
-    const token = await TOKENS.get();
-    if (token === null || busy) return false;
+    if (nickBusy.current) return false;
+    nickBusy.current = true;
     setBusy(true);
     setNickError(null);
-    const result = await changeNick(ENDPOINT, token, request, locale);
-    setBusy(false);
-    if (result.ok) {
-      setStep({ kind: 'nick', nick: result.nick });
-      setCustom('');
-      return true;
+    try {
+      const token = await TOKENS.get();
+      const result: NickResult =
+        token === null
+          ? { ok: false, error: 'failed' }
+          : await changeNick(ENDPOINT, token, request, locale);
+      if (result.ok) {
+        setStep({ kind: 'nick', nick: result.nick });
+        setCustom('');
+        return true;
+      }
+      setNickError({ key: NICK_ERROR[result.error], typed: 'nick' in request });
+      return false;
+    } finally {
+      nickBusy.current = false;
+      setBusy(false);
     }
-    setNickError(NICK_ERROR[result.error]);
-    return false;
   };
 
   // A guest moved here from another browser (D131) passed the age step there: the claim stands in for this
@@ -204,8 +216,9 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
   // server takes it; an empty field keeps the nick shown.
   const finishNick = async (e?: FormEvent): Promise<void> => {
     e?.preventDefault();
-    if (busy) return;
+    if (nickBusy.current || nickDone.current) return;
     if (custom.trim() !== '' && !(await editNick({ nick: custom }))) return;
+    nickDone.current = true;
     analytics().track('onboarding_step', { step: 'nick', action: 'done' });
     onDone();
   };
@@ -419,8 +432,8 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
               value={custom}
               maxLength={32}
               autoComplete="off"
-              aria-invalid={nickError !== null}
-              aria-describedby={nickError !== null ? 'nick-error' : undefined}
+              aria-invalid={nickError?.typed === true}
+              aria-describedby={nickError?.typed === true ? 'nick-error' : undefined}
               onChange={(e) => {
                 setCustom(e.target.value);
                 setNickError(null);
@@ -429,7 +442,7 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
           </label>
           {nickError !== null && (
             <p role="alert" className="notice" id="nick-error" data-testid="nick-error">
-              {t(nickError)}
+              {t(nickError.key)}
             </p>
           )}
           <ContextButton busy={busy} onClick={() => void finishNick()}>
