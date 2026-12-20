@@ -36,7 +36,7 @@ import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { cellIcon, iconSvg } from './icons.ts';
 import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry, type Quad } from './island.ts';
 import { forwardPath, type Point } from './path.ts';
-import { drawBandSigns, drawTiles, mix } from './tiles.ts';
+import { bandColors, drawBandSigns, drawTiles, mix, tileShapes } from './tiles.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
 import { drawSetFigure } from './pawnShapes.ts';
 import { DIE_PX, SUM_FONT_PX } from './sizes.ts';
@@ -111,6 +111,8 @@ export class BoardView {
   private readonly canvas: ICanvas;
   private readonly config: Config;
   private readonly geo: IslandGeometry;
+  /** Painted tile tops (tiles.ts): the selection outline and mortgage marks follow them; the hit test keeps `geo`. */
+  private tops: readonly Quad[] = [];
   private readonly marks = new Graphics();
   /** The skin's water, ground, shore, centre and ornaments under everything (issue 117, Z19); empty without them. */
   private readonly env = new Container();
@@ -484,7 +486,7 @@ export class BoardView {
   select(cell: number | null, magnify = false): void {
     this.selected = cell;
     const g = this.selection.clear();
-    const quad = cell === null ? undefined : this.geo.tiles[cell];
+    const quad = cell === null ? undefined : (this.tops[cell] ?? this.geo.tiles[cell]);
     if (quad !== undefined) {
       // An outline only: the cell's icon, flag and building stay as they are under it.
       g.poly(flat(quad), true)
@@ -722,18 +724,6 @@ export class BoardView {
     }
   }
 
-  /** Colour of a cell's group or infrastructure, from the skin when it brings its own; null for corners and events. */
-  private cellColor(i: number, groups?: SkinManifest['groups']): number | null {
-    const def = this.config.board[i];
-    if (def === undefined) return null;
-    if (def.kind === 'property') {
-      return groups !== undefined
-        ? hexNumber(groups[def.group as keyof SkinManifest['groups']].color)
-        : colorNumber(`group-${def.group.toLowerCase()}`);
-    }
-    return def.kind === 'infra' ? colorNumber('infra') : null;
-  }
-
   /** Water, the island with its cliff, the plaza and a tile per cell, far tiles first. */
   private drawBase(
     g: Graphics,
@@ -786,6 +776,7 @@ export class BoardView {
       }
       this.drawPlaza(g, pal);
     }
+    this.tops = tileShapes(geo, this.config).map((t) => t.top);
     drawTiles(g, geo, this.config, groups);
   }
 
@@ -837,6 +828,11 @@ export class BoardView {
     for (const c of this.icons.removeChildren()) c.destroy();
     const size = 9 * this.geo.unit;
     let infra = 0;
+    // The band's colours, so a cell's icon matches its band.
+    const colors = bandColors(
+      this.config,
+      this.skin === null ? undefined : (skinGroups(this.skin) ?? undefined),
+    );
     this.config.board.forEach((def, i) => {
       const nth = def.kind === 'infra' ? infra++ : 0;
       const built = this.diorama !== null && (def.kind === 'property' || def.kind === 'infra');
@@ -847,10 +843,7 @@ export class BoardView {
         nth,
         this.skin?.id,
       );
-      const color = this.cellColor(
-        i,
-        this.skin === null ? undefined : (skinGroups(this.skin) ?? undefined),
-      );
+      const color = colors[i] ?? null;
       const icon = new Graphics().svg(iconSvg(name, color ?? colorNumber('infra')));
       const p = this.cellCenter(i);
       icon.scale.set(size / 24);
@@ -866,7 +859,7 @@ export class BoardView {
     const u = this.geo.unit;
     if (c.mortgaged) {
       // Mortgage: graphite hatching across the tile (Z18), not color alone.
-      const q = this.geo.tiles[c.index] as Quad;
+      const q = (this.tops[c.index] ?? this.geo.tiles[c.index]) as Quad;
       const at = (a: Point, b: Point, t: number): Point => ({
         x: a.x + (b.x - a.x) * t,
         y: a.y + (b.y - a.y) * t,

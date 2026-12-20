@@ -4,7 +4,7 @@ import { colorNumber } from '../design/tokens.ts';
 import { cellAt, inQuad, islandGeometry } from './island.ts';
 import type { Config } from './model.ts';
 import type { Point } from './path.ts';
-import { bandColors, tileKind, tileShapes } from './tiles.ts';
+import { bandColors, bandSign, tileKind, tileShapes } from './tiles.ts';
 
 const config = createRulesetConfig(40, 4) as unknown as Config;
 const geo = islandGeometry(600, 500, 12);
@@ -62,5 +62,25 @@ describe('island tiles (plan I-T1)', () => {
       else expect(c).toBeNull();
     });
     expect(new Set(byGroup.values()).size).toBe(6);
+  });
+
+  it.each([
+    [600, 500, 12],
+    [600, 390, 34],
+    [360, 560, 12],
+  ])('keeps the sign inside its band on a %i × %i canvas', (w, h, margin) => {
+    const g = islandGeometry(w, h, margin);
+    for (const s of tileShapes(g, config)) {
+      if (s.band === null) continue;
+      const [a, b, c, d] = s.band;
+      const depth = dist(
+        { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+        { x: (c.x + d.x) / 2, y: (c.y + d.y) / 2 },
+      );
+      const { centre, size } = bandSign(s.band, g.unit);
+      // The glyph is about 20 of the icon's 24 units.
+      expect((size * 20) / 24).toBeLessThanOrEqual(depth + 1e-6);
+      expect(inQuad(s.band, centre)).toBe(true);
+    }
   });
 });

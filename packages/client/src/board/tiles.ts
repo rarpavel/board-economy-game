@@ -23,7 +23,7 @@ const TINT = 0.36;
 /** Extra sand between tiles that are not of one group, as a share of the tile's length along the road. */
 const GROUP_GAP = 0.06;
 /** The sign's size as a share of the band's depth on screen, and its smallest size in canvas px. */
-const SIGN = 1.5;
+const SIGN = 1.1;
 const SIGN_MIN = 4;
 /** Where the sign sits along the band (0 start, 1 end): off the middle, which the level marks keep. */
 export const SIGN_AT = 0.22;
@@ -165,6 +165,21 @@ export function drawTiles(
   }
 }
 
+/** Where the sign of a band goes and its size (the icon's 24-unit box, its glyph about 20 of them) in canvas px. */
+export function bandSign(
+  band: Quad,
+  unit: number,
+): { readonly centre: Point; readonly size: number } {
+  const outer = mid(band[0], band[1]);
+  const inner = mid(band[2], band[3]);
+  const depth = Math.hypot(outer.x - inner.x, outer.y - inner.y);
+  const length = Math.hypot(band[1].x - band[0].x, band[1].y - band[0].y);
+  return {
+    centre: mid(lerp(band[0], band[1], SIGN_AT), lerp(band[3], band[2], SIGN_AT)),
+    size: Math.max(SIGN_MIN, Math.min(depth * SIGN, length * 0.4, 7 * unit)),
+  };
+}
+
 /**
  * The group's (or infrastructure's) sign in each band, in the card's cream: the group reads without colour too. Goes
  * into the cached island next to the cell icons.
@@ -178,13 +193,7 @@ export function drawBandSigns(into: Container, geo: IslandGeometry, config: Conf
     const nth = def.kind === 'infra' ? infra++ : 0;
     if (band === null || band === undefined) return;
     const name = cellIcon(def.kind, def.kind === 'property' ? def.group : null, nth);
-    const centre = mid(lerp(band[0], band[1], SIGN_AT), lerp(band[3], band[2], SIGN_AT));
-    const depth = Math.hypot(
-      mid(band[0], band[1]).x - mid(band[2], band[3]).x,
-      mid(band[0], band[1]).y - mid(band[2], band[3]).y,
-    );
-    const length = Math.hypot(band[1].x - band[0].x, band[1].y - band[0].y);
-    const size = Math.max(SIGN_MIN, Math.min(depth * SIGN, length * 0.4, 7 * geo.unit));
+    const { centre, size } = bandSign(band, geo.unit);
     const icon = new Graphics().svg(iconSvg(name, cream));
     icon.label = `band-sign-${i}`;
     icon.scale.set(size / 24);
