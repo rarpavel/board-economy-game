@@ -78,22 +78,27 @@ describe('Settings → «Рівень ботів»', () => {
       return Response.json({ level: 'intermediate', lock, effective: lock ?? 'intermediate' });
     });
     await render(f);
-    const select = host.querySelector<HTMLSelectElement>('[data-testid=bot-level-setting] select');
-    expect([...(select?.options ?? [])].map((o) => o.textContent)).toEqual([
+    const box = host.querySelector('[data-testid=bot-level-setting]');
+    const options = () => [...(box?.querySelectorAll<HTMLElement>('[role=option]') ?? [])];
+    const chosen = () => box?.querySelector('[role=option][aria-selected=true]')?.textContent;
+    expect(options().map((o) => o.textContent)).toEqual([
       'Авто за результатом',
       'Легкий',
       'Проміжний',
       'Середній',
     ]);
-    expect(select?.value).toBe('auto');
+    expect(chosen()).toBe('Авто за результатом');
     await act(async () => {
-      if (select === null) return;
-      select.value = 'medium';
-      select.dispatchEvent(new Event('change', { bubbles: true }));
+      box?.querySelector<HTMLElement>('[role=combobox]')?.click();
+    });
+    await act(async () => {
+      options()
+        .find((o) => o.textContent === 'Середній')
+        ?.click();
     });
     await flush();
     expect(lock).toBe('medium');
-    expect(select?.value).toBe('medium');
+    expect(chosen()).toBe('Середній');
   });
 
   it('hidden when the server does not answer', async () => {

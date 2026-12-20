@@ -58,6 +58,7 @@ import { cellIcon, iconSvg } from './icons.ts';
 import { LabelLayer } from './labels.ts';
 import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry, type Quad } from './island.ts';
 import { forwardPath, type Point } from './path.ts';
+import { bandColors, drawBandSigns, drawTiles, tileShapes } from './tiles.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
 import { drawSetFigure } from './pawnShapes.ts';
 import { DIE_PX, SUM_FONT_PX } from './sizes.ts';
@@ -92,6 +93,15 @@ const CARD_ROOM = 150;
 const GROUND_SHARPNESS = 1.5;
 /** Two pawns on one cell stand this far apart, in world units. */
 const PAWN_GAP = 9;
+/** Tap feedback (island audit M6): the picked tile and its building hop this high, in screen px, and back. */
+export const TAP_BOUNCE_PX = 3;
+export const TAP_BOUNCE_MS = 180;
+
+/** Lift of the tap bounce at `elapsedMs`, in screen px (negative = up): one half sine, 0 at both ends and after. */
+export function tapBounceLift(elapsedMs: number): number {
+  if (!(elapsedMs > 0) || elapsedMs >= TAP_BOUNCE_MS) return 0;
+  return -TAP_BOUNCE_PX * Math.sin((Math.PI * elapsedMs) / TAP_BOUNCE_MS);
+}
 
 /** Colours of the island; a pack with its own board (`environment`) replaces water, sand and plaza. */
 interface Palette {
@@ -136,6 +146,8 @@ export class BoardView {
   private readonly canvas: ICanvas;
   private readonly config: Config;
   private geo: IslandGeometry;
+  /** Painted tile tops (tiles.ts): the selection outline and mortgage marks follow them; the hit test keeps `geo`. */
+  private tops: readonly Quad[] = [];
   private readonly marks = new Graphics();
   /** The skin's water, ground, shore, centre and ornaments under everything (issue 117, Z19); empty without them. */
   private readonly env = new Container();
@@ -184,6 +196,8 @@ export class BoardView {
   private readonly spots = new Map<number, Point>();
   /** The cell each shown token stands on (or hops to): a tap on the figurine picks it (island audit H5). */
   private readonly tokenCells = new Map<number, number>();
+  /** The running tap bounce, if any. */
+  private bouncing: { cell: number; elapsed: number } | null = null;
   /** Skin-driven buildings over the grey marks (#79); null while no verified pack is loaded. */
   private diorama: DioramaLayer | null = null;
   private levels: readonly (0 | 1 | 2 | 3)[] = [];
@@ -303,6 +317,8 @@ export class BoardView {
   }
 
   private layout(width: number, height: number): void {
+    // A tap hop in flight lifts a building that the new layout replaces.
+    this.endBounce();
     this.geo = boardIsland(width, height);
     // The camera first: the magnifier and the selection are placed through its transform.
     this.camera.resize({ width, height });
@@ -366,12 +382,43 @@ export class BoardView {
   /** One frame of the camera; true while it still moves. */
   frame(dtMs: number): boolean {
     this.diorama?.step(dtMs);
+    const bouncing = this.stepBounce(dtMs);
     this.fx.step(dtMs);
     const moving = this.camera.step(dtMs);
     this.applyCamera();
     this.drawLens();
-    // A growing or shrinking building and live effects keep the motion queue awake, like the camera.
-    return moving || this.diorama?.busy === true || this.fx.busy;
+    // A growing or shrinking building, live effects and a tap hop keep the motion queue awake, like the camera.
+    return moving || bouncing || this.diorama?.busy === true || this.fx.busy;
+  }
+
+  /**
+   * Tap feedback (island audit M6): the picked cell's outline and building hop up a few px and back. Not in «Менше
+   * руху» or «Без анімацій». Returns whether it started; the caller runs frames until `frame()` reports idle.
+   */
+  bounce(cell: number): boolean {
+    this.endBounce();
+    if (this.mode !== 'normal' && this.mode !== 'fast') return false;
+    this.bouncing = { cell, elapsed: 0 };
+    return true;
+  }
+
+  private stepBounce(dtMs: number): boolean {
+    const b = this.bouncing;
+    if (b === null) return false;
+    b.elapsed += dtMs;
+    // Screen px into board px: the hop looks the same at any zoom.
+    const dy = tapBounceLift(b.elapsed) / Math.max(this.world.scale.y * this.display, 1e-6);
+    this.diorama?.lift(b.cell, dy);
+    this.selection.y = this.selected === b.cell ? dy : 0;
+    if (b.elapsed < TAP_BOUNCE_MS) return true;
+    this.endBounce();
+    return false;
+  }
+
+  private endBounce(): void {
+    if (this.bouncing !== null) this.diorama?.lift(this.bouncing.cell, 0);
+    this.bouncing = null;
+    this.selection.y = 0;
   }
 
   /** Camera on a token's cell, zoomed in, while the dice roll. */
@@ -389,6 +436,7 @@ export class BoardView {
   /** Animation mode (#89) and economy (D32: 30 fps). */
   setMotion(mode: MotionMode, economy: boolean): void {
     this.mode = mode;
+    if (mode !== 'normal' && mode !== 'fast') this.endBounce();
     this.fx.setLowPower(economy);
     this.camera.setMode(mode);
     this.app.ticker.maxFPS = economy ? ECONOMY_FPS : 0;
@@ -500,12 +548,13 @@ export class BoardView {
   /** Short names of the 32 cells (skin pack, viewer's language), each next to its own tile. */
   setNames(names: readonly string[]): void {
     this.cellNames = names;
-    const groups = this.groups();
+    // The label's group dot takes the band's colour (tiles.ts).
+    const colors = bandColors(this.config, this.groups());
     this.nameLayer.set(
       names.map((name, i) => ({
         name,
         kind: this.config.board[i]?.kind ?? '',
-        color: this.cellColor(i, groups),
+        color: colors[i] ?? null,
       })),
       this.geo,
       this.app.renderer.resolution / this.display,
@@ -607,7 +656,7 @@ export class BoardView {
   select(cell: number | null, magnify = false): void {
     this.selected = cell;
     const g = this.selection.clear();
-    const quad = cell === null ? undefined : this.geo.tiles[cell];
+    const quad = cell === null ? undefined : (this.tops[cell] ?? this.geo.tiles[cell]);
     if (quad !== undefined) {
       // An outline only: the cell's icon, flag and building stay as they are under it.
       g.poly(flat(quad), true)
@@ -973,18 +1022,6 @@ export class BoardView {
     }
   }
 
-  /** Colour of a cell's group or infrastructure, from the skin when it brings its own; null for corners and events. */
-  private cellColor(i: number, groups?: SkinManifest['groups']): number | null {
-    const def = this.config.board[i];
-    if (def === undefined) return null;
-    if (def.kind === 'property') {
-      return groups !== undefined
-        ? hexNumber(groups[def.group as keyof SkinManifest['groups']].color)
-        : colorNumber(`group-${def.group.toLowerCase()}`);
-    }
-    return def.kind === 'infra' ? colorNumber('infra') : null;
-  }
-
   /** Water, the island with its cliff, the plaza and a tile per cell, far tiles first. */
   private drawBase(
     g: Graphics,
@@ -1036,29 +1073,8 @@ export class BoardView {
       }
       this.drawPlaza(g, pal);
     }
-    const side = colorNumber('road-edge');
-    const top = colorNumber('road');
-    for (const i of geo.order) {
-      const quad = geo.tiles[i] as Quad;
-      const feet = geo.tileFeet[i] as Quad;
-      for (let a = 0; a < 4; a++) {
-        const b = (a + 1) % 4;
-        g.poly(
-          flat([quad[a] as Point, quad[b] as Point, feet[b] as Point, feet[a] as Point]),
-          true,
-        ).fill({
-          color: side,
-        });
-      }
-      const color = this.cellColor(i, groups);
-      g.poly(flat(quad), true)
-        .fill({ color: color === null ? top : mix(color, top, 0.14) })
-        .stroke({
-          width: color === null ? Math.max(1, 0.5 * u) : Math.max(1.6, 0.8 * u),
-          color: color ?? side,
-          join: 'round',
-        });
-    }
+    this.tops = tileShapes(geo, this.config).map((t) => t.top);
+    drawTiles(g, geo, this.config, groups);
   }
 
   /** The fair plaza of the base board: a well and three tents (B01); no deck and no dice lie on the board. */
@@ -1109,6 +1125,11 @@ export class BoardView {
     for (const c of this.icons.removeChildren()) c.destroy();
     const size = 9 * this.geo.unit;
     let infra = 0;
+    // The band's colours, so a cell's icon matches its band.
+    const colors = bandColors(
+      this.config,
+      this.skin === null ? undefined : (skinGroups(this.skin) ?? undefined),
+    );
     this.config.board.forEach((def, i) => {
       const nth = def.kind === 'infra' ? infra++ : 0;
       const built = this.diorama !== null && (def.kind === 'property' || def.kind === 'infra');
@@ -1119,16 +1140,14 @@ export class BoardView {
         nth,
         this.skin?.id,
       );
-      const color = this.cellColor(
-        i,
-        this.skin === null ? undefined : (skinGroups(this.skin) ?? undefined),
-      );
+      const color = colors[i] ?? null;
       const icon = new Graphics().svg(iconSvg(name, color ?? colorNumber('infra')));
       const p = this.cellCenter(i);
       icon.scale.set(size / 24);
       icon.position.set(p.x - size / 2, p.y - size / 2);
       this.icons.addChild(icon);
     });
+    drawBandSigns(this.icons, this.geo, this.config);
   }
 
   private drawMarks(c: CellView): void {
@@ -1137,7 +1156,7 @@ export class BoardView {
     const u = this.geo.unit;
     if (c.mortgaged) {
       // Mortgage: graphite hatching across the tile (Z18), not color alone.
-      const q = this.geo.tiles[c.index] as Quad;
+      const q = (this.tops[c.index] ?? this.geo.tiles[c.index]) as Quad;
       const at = (a: Point, b: Point, t: number): Point => ({
         x: a.x + (b.x - a.x) * t,
         y: a.y + (b.y - a.y) * t,
