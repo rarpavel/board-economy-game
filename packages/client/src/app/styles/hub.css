@@ -5,23 +5,6 @@
     flex-wrap: wrap;
     gap: var(--space-2);
   }
-  .settings-group select {
-    min-height: 44px;
-  }
-
-  .settings-group .volume {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-  .settings-group .volume button {
-    min-width: 44px;
-    min-height: 44px;
-  }
-  .settings-group input[type='checkbox'] {
-    min-width: 24px;
-    min-height: 24px;
-  }
   .clock {
     margin: 0;
     align-self: flex-start;
@@ -67,22 +50,162 @@
     flex-direction: column;
     align-items: flex-start;
   }
-  /* issue 120: «Сповіщення» is a fieldset so its switches are announced under the group name. */
-  .settings fieldset.settings-group {
-    border: 0;
+
+  /* Redesign S2 (mock «Налаштування»): sections as cards of rows; an icon and the name on the left, the control on the
+     right. The rows are also used in the match menu, so they are not scoped to .settings. */
+  .settings {
+    gap: var(--space-3);
+    background: linear-gradient(var(--surface-1), var(--surface-0) 160px);
+  }
+  .settings .rl-topbar {
+    margin-inline: calc(-1 * var(--space-2));
+  }
+  /* Issue 107: at 200 % the title wraps instead of an ellipsis (TopBar truncates by default). */
+  .settings .rl-topbar-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  /* «Приватність» and «Сповіщення» are fieldsets (issue 120: switches announced under the group name). */
+  .rl-set-sec {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
     margin: 0;
     padding: 0;
+    border: 0;
   }
-  .settings fieldset.settings-group > legend {
-    font-weight: 600;
-    padding: 0;
+  .rl-set-sec-title {
+    margin: 0;
+    padding: 0 var(--space-1);
+    font: 800 0.75rem/1.2 var(--font-ui);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
   }
-  .settings .settings-group > label,
-  .settings .settings-group > .volume {
-    min-height: 56px;
+  /* Legends do not take part in flex layout: the gap above the card comes from a margin. */
+  legend.rl-set-sec-title {
+    margin-bottom: var(--space-2);
+  }
+  .rl-set-card {
     display: flex;
+    flex-direction: column;
+    padding: 2px var(--space-3);
+    background: var(--card);
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-md);
+  }
+  .rl-set-card--more {
+    gap: var(--space-2);
+    padding-block: var(--space-3);
+  }
+  .rl-set-group {
+    display: flex;
+    flex-direction: column;
+  }
+  .rl-set-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: var(--space-3);
+    row-gap: var(--space-1);
+    min-height: 52px;
+    padding-block: 6px;
+    margin: 0;
+  }
+  /* One divider between rows, also across a group of rows (sound, animations) inside the card. */
+  .rl-set-card .rl-set-row {
+    border-top: 1.5px solid var(--line);
+  }
+  .rl-set-card > .rl-set-row:first-child,
+  .rl-set-card > :first-child > .rl-set-row:first-child {
+    border-top: 0;
+  }
+  .rl-set-name {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    font: var(--text-body-strong);
+    font-weight: 800;
+    color: var(--ink);
+  }
+  /* Issue 107: at 200 % a long name wraps instead of widening the row. */
+  .rl-set-name > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .rl-set-row--switch .rl-set-name {
+    display: flex;
+  }
+  .rl-set-name > .rl-icon {
+    flex: none;
+    color: var(--espresso-2);
+  }
+  .rl-set-control {
+    display: flex;
+    justify-content: flex-end;
+    margin-inline-start: auto;
+    min-width: 0;
+  }
+  /* The Select sits on the right at its own width (mock: «Середній ⌄»). */
+  .rl-set-control > .rl-select-field {
+    min-width: 9.5rem;
+  }
+  /* The switch row: the line B Switch is the whole row (its label is the hit area). */
+  .rl-set-row--switch {
+    padding-block: 0;
+  }
+  .rl-set-row--switch > .rl-form-row {
+    flex: 1;
+    min-height: 52px;
+  }
+  .rl-set-row--switch .rl-form-label {
+    min-width: 0;
+  }
+  /* Sliders with «−»/«+»: the name and the value on the first line, the control under them. */
+  .rl-set-row--wide > .rl-set-control {
+    flex: 1 0 100%;
+  }
+  .rl-set-value {
+    font: var(--text-label);
+    color: var(--ink-muted);
+  }
+  .rl-set-stepped {
     align-items: center;
     gap: var(--space-2);
+  }
+  .rl-set-stepped > .rl-form-field {
+    flex: 1;
+    min-width: 0;
+  }
+  .rl-set-step {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: var(--control-sm);
+    height: var(--control-sm);
+    padding: 0;
+    border: 2px solid var(--card);
+    border-radius: var(--r-sm);
+    background: linear-gradient(var(--cream-hi), var(--cream));
+    box-shadow: 0 3px 0 var(--cream-lip);
+    color: var(--espresso);
+  }
+  .rl-set-step:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--cream-lip);
+  }
+  .rl-set-step:disabled {
+    opacity: 0.45;
+  }
+  .rl-set-row--action {
+    justify-content: flex-start;
+  }
+  .rl-set-note {
+    font: var(--text-caption);
+    color: var(--ink-muted);
   }
   .play-option .tempo {
     display: flex;

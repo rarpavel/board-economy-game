@@ -47,7 +47,8 @@ export function Slider({
         <label htmlFor={id} className="rl-form-label">
           {label}
         </label>
-        {text === undefined ? null : (
+        {/* Hidden head: the value is already the input's aria-valuetext. */}
+        {text === undefined || hideLabel ? null : (
           <span className="rl-slider-value num" aria-hidden="true">
             {text}
           </span>
