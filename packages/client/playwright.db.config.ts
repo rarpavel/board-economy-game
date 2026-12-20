@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 /**
  * e2e against a game server with Postgres (DATABASE_URL) and the development stand-ins: the fake billing provider
- * (BILLING_FAKE=1), email codes kept for `/dev/last-email-code` (DEV_EMAIL_CODES=1) and the shop on. For flows the
+ * (BILLING_FAKE=1), email codes kept for `/dev/last-email-code` (DEV_EMAIL_CODES=1), `POST /dev/level` (DEV_PROGRESS=1) and the shop on. For flows the
  * memory-only server cannot run: the purchase with the fake provider, linking an email login (#237, #109).
  * Run: `pnpm --filter @rollisle/client e2e:db` (CI job `e2e-db`, nightly and on demand). Tests live in e2e-db/.
  */
@@ -41,6 +41,7 @@ export default defineConfig({
         PORT: String(DB_SERVER_PORT),
         BILLING_FAKE: '1',
         DEV_EMAIL_CODES: '1',
+        DEV_PROGRESS: '1',
         SHOP_ENABLED: 'true',
         WEB_ORIGIN: `http://127.0.0.1:${WEB_PORT}`,
       },

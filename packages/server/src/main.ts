@@ -9,6 +9,7 @@
  * Metrics (#74): with METRICS_PORT set, Prometheus metrics on that port at /metrics (internal, not routed publicly).
  * Errors (#74): with SENTRY_DSN set, caught errors and the ops events go to Sentry, scrubbed of personal data.
  */
+import { devProgressFromEnv } from './meta/dev-level.ts';
 import { randomBytes } from 'node:crypto';
 import { createAuth, OTP_EXPIRES_SEC } from './auth/auth.ts';
 import { emailSenderFromEnv } from './auth/email-sender.ts';
@@ -114,6 +115,8 @@ setInterval(prune, 60 * 60_000).unref();
 // set; without it only local play and e2e get one that writes the code to the log, production has no email login.
 // e2e (#237): DEV_EMAIL_CODES=1 keeps the last code per address for /dev/last-email-code; throws in production.
 const devEmailCodes = devEmailCodesFromEnv(process.env);
+// e2e (#112): DEV_PROGRESS=1 serves POST /dev/level; throws in production.
+const devProgress = devProgressFromEnv(process.env);
 const realEmailSender = emailSenderFromEnv(process.env, Math.ceil(OTP_EXPIRES_SEC / 60));
 const emailSender: EmailSender | null =
   realEmailSender ??
@@ -162,6 +165,7 @@ const server = createGameServer({
   logins: loginsOf(emailSender, socialLogins),
   authBaseURL: env('BETTER_AUTH_URL'),
   devEmailCodes,
+  devProgress,
 });
 // #120: the «Реванш разом» push from the results room.
 MatchRoom.push = db === null || pushTransport === null ? null : pushSender(db.db, pushTransport);
