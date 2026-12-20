@@ -1260,3 +1260,16 @@ html[data-motion='none'] .reaction-bubble {
 .cell-meta::first-letter {
   text-transform: uppercase;
 }
+
+/* Match journal (spec §14, UX v2 §8 row 11): the «Журнал» tab of the sheet, newest line first. */
+.match-journal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 40vh;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  overflow-y: auto;
+  list-style: none;
+  font: var(--text-caption);
+}

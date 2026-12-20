@@ -1285,6 +1285,22 @@ UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рі�
 | `ui.account.otherAccount` | Цей вхід уже належить іншому акаунту | This login already belongs to another account |
 | `ui.account.providerFailed` | Не вдалося увійти. Спробуй ще раз | Couldn't sign in. Try again |
 
+### 4.61 Журнал партії: ключі ✎ v1.5
+
+Рядки вкладки «Журнал» у шторці (spec §14 «Кожна подія дублюється текстом у журналі»; UX v2 §7.1 п. 6, §8 рядок 11) для подій, які не озвучує «План» і не показує тост; озвучені рядки й тости теж ідуть у журнал. Нік не відмінюємо, двокрапка як у UX v2 §7.2. Чернетка, прийнято за дорученням Pasha (20.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.log.bought` | Купівля → {nick}: {cell}, {amount} | Purchase → {nick}: {cell}, {amount} |
+| `ui.log.built` | {nick}: {cell}, рівень {level} | {nick}: {cell}, level {level} |
+| `ui.log.sold` | {nick}: {cell}, продано рівень {level} | {nick}: {cell}, level {level} sold |
+| `ui.log.mortgaged` | Застава → {nick}: {cell} | Mortgage → {nick}: {cell} |
+| `ui.log.redeemed` | Викуп → {nick}: {cell} | Redeem → {nick}: {cell} |
+| `ui.log.trade` | Обмін: {a} і {b} | Trade: {a} and {b} |
+| `ui.log.skipped` | Пропуск ходу: {nick} | Turn skipped: {nick} |
+| `ui.log.bankrupt` | Банкрутство: {nick} | Bankrupt: {nick} |
+| `ui.log.surrendered` | Здача: {nick} | Surrendered: {nick} |
+
 ### 4.34 Старий браузер і збій екрана ✎ v1.4
 
 Чернетка 🔵 за дорученням Pasha (17.12): банер — #128 рішення 3; екран збою — #128 рішення 1 (рядок «Збої клієнта» рахує перехоплені збої, тож гравцеві потрібен вихід замість порожньої сторінки), тексти чекають підтвердження Pasha разом з іншими 🔵. Банер показується лише нижче мінімальної версії збірки (Chrome/Edge 111, Firefox 114, Safari і iOS 16.4, Samsung Internet 22, Android 10), закривається і ніколи не заважає грі. Екран збою з'являється, коли інтерфейс впав; партія живе на сервері, тож перезавантаження повертає в неї.

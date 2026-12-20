@@ -27,6 +27,7 @@ import { AuctionCard } from '../match/AuctionCard.tsx';
 import { CardPanel, type DrawnCard } from '../match/CardPanel.tsx';
 import { ClockBar } from '../match/ClockBar.tsx';
 import { roleGain } from '../match/roleGain.ts';
+import { journalLine } from '../match/journal.ts';
 import { Results } from '../match/Results.tsx';
 import { ContextButton, DecisionCard } from '../ui/index.ts';
 import { ManagePanel } from '../match/ManagePanel.tsx';
@@ -289,15 +290,26 @@ export function MatchScreen({
   const skipping = useRef<{ cue: SfxId | null } | null>(null);
   /** issue 106: live announcements of UX v2 §7.2, paced by the announcer; a repeat gets a trailing space. */
   const [said, setSaid] = useState({ polite: '', assertive: '' });
-  /** The «План» Журнал: every spoken line, newest first. */
+  /** The match journal (spec §14): spoken lines, toasts and the other events as text, newest first. */
   const [journal, setJournal] = useState<readonly JournalLine[]>([]);
+  const log = useCallback((line: string): void => {
+    setJournal((j) => [{ id: (j[0]?.id ?? 0) + 1, text: line }, ...j.slice(0, JOURNAL_MAX - 1)]);
+  }, []);
+  /** A toast of the match itself (not a link or a share result): it goes into the journal too, each one. */
+  const showToast = useCallback(
+    (line: string): void => {
+      setToast(line);
+      log(line);
+    },
+    [log],
+  );
   const announcer = useRef<Announcer | null>(null);
   announcer.current ??= new Announcer({
     now: () => performance.now(),
     schedule: (fn, ms) => void window.setTimeout(fn, ms),
     speak: (level, line) => {
       setSaid((s) => ({ ...s, [level]: s[level] === line ? `${line}\u00a0` : line }));
-      setJournal((j) => [{ id: (j[0]?.id ?? 0) + 1, text: line }, ...j.slice(0, JOURNAL_MAX - 1)]);
+      log(line);
     },
   });
   useTimerSay(session, t, (say) => announcer.current?.push(say));
@@ -377,12 +389,12 @@ export function MatchScreen({
     };
     const play = ({ event: e, durationMs }: PlayedEvent): void => {
       const three = threeDoublesText(text.current.t, previous.current, e, seatRef.current);
-      if (three !== null) setToast(three);
+      if (three !== null) showToast(three);
       // D9: a toast each time the viewer's own role earns it something.
       const earned = latest.current === null ? null : roleGain(e, latest.current, config);
       if (earned !== null && earned.seat === seatRef.current) {
         const { t: tr, locale: loc } = text.current;
-        setToast(
+        showToast(
           tr('ui.role.gain', {
             'role.name': tr(`role.${earned.role}.name`),
             amount: formatAmount(loc, earned.amount),
@@ -416,6 +428,15 @@ export function MatchScreen({
           stepSec: step === undefined ? null : Math.round(step.msLeft / 1000),
         }),
       );
+      const line = journalLine(e, {
+        threeDoubles: three !== null,
+        t: text.current.t,
+        locale: text.current.locale,
+        cellName: (cell) =>
+          skinCellName(skinRef.current, cell, text.current.locale) ??
+          cellName(text.current.t, cell),
+      });
+      if (line !== null) log(line);
       if (e.type === 'MOVED' || e.type === 'TURN_STARTED') rolled.current = null;
       const sfx = sfxFor(e, { ...cues, me: seatRef.current });
       if (skipping.current === null) for (const id of sfx) audio().play(id);
@@ -466,9 +487,11 @@ export function MatchScreen({
         // «Торги на площі»: the bank bonus to the seller comes just before AUCTION_CLOSED.
         bonus.current = e.payload.to === seatRef.current ? e.payload.amount : null;
       } else if (e.type === 'TRADE_REJECTED' && e.payload.from === seatRef.current) {
-        setToast(text.current.t('ui.trade.rejected', { nick: String(playerOfSeat(e.payload.to)) }));
+        showToast(
+          text.current.t('ui.trade.rejected', { nick: String(playerOfSeat(e.payload.to)) }),
+        );
       } else if (e.type === 'TRADE_EXPIRED' && e.payload.from === seatRef.current) {
-        setToast(
+        showToast(
           text.current.t('ui.toast.timeout.offer', { nick: String(playerOfSeat(e.payload.to)) }),
         );
       } else if (e.type === 'AUCTION_CLOSED') {
@@ -476,7 +499,7 @@ export function MatchScreen({
         const { winner, amount } = e.payload;
         const sellerBonus = bonus.current;
         bonus.current = null;
-        setToast(
+        showToast(
           winner === null
             ? tr('ui.auction.unsold')
             : sellerBonus !== null
@@ -643,7 +666,7 @@ export function MatchScreen({
       skin: skinRef.current,
       locale: text.current.locale,
     });
-    if (line !== null) setToast(line);
+    if (line !== null) showToast(line);
   }, [session.lastNotice, state]);
   const seenRejection = useRef(session.lastRejection);
   useEffect(() => {
@@ -651,7 +674,7 @@ export function MatchScreen({
     if (r === null || r === seenRejection.current) return;
     seenRejection.current = r;
     const line = rejectionText(text.current.t, r.code);
-    if (line !== null) setToast(line);
+    if (line !== null) showToast(line);
   }, [session.lastRejection]);
 
   // #67: «Бот-підміна: {nick}» once when the substitute takes another player's seat.
@@ -662,7 +685,7 @@ export function MatchScreen({
     const seats = newTakeovers(prev, session.presence, seatRef.current);
     const first = seats[0];
     if (first !== undefined)
-      setToast(
+      showToast(
         text.current.t('ui.toast.botTakeover.others', { nick: String(playerOfSeat(first)) }),
       );
   }, [session.presence]);
@@ -911,7 +934,12 @@ export function MatchScreen({
             skin={skin}
           />
         )}
-      <MatchSheet state={state} config={config} me={session.welcome?.seat ?? null}>
+      <MatchSheet
+        state={state}
+        config={config}
+        me={session.welcome?.seat ?? null}
+        journal={journal}
+      >
         <ManagePanel
           session={session}
           send={send}
