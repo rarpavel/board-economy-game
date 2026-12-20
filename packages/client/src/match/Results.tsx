@@ -183,6 +183,8 @@ export function Results({
   const place = rows.find((r) => r.seat === you)?.place ?? null;
   const bankrupt = state.seats.some((s) => s.seat === you && s.status === 'bankrupt');
   const moving = mode === 'normal' || mode === 'fast';
+  // G5: a tap or a key ends the sequence at once, the count-up included (the buttons work from the first frame anyway).
+  const [skipped, setSkipped] = useState(false);
   useEffect(() => {
     // Once per results screen: first place wins, any other place loses; spectators hear nothing.
     const cue = resultCue(place);
@@ -210,7 +212,7 @@ export function Results({
   const closed = sec === 0;
   const shown = useCountUp(
     rows.map((r) => [r.capital.cash, r.capital.holdings, r.capital.levels, r.capital.pass]),
-    mode,
+    skipped ? 'none' : mode,
     wake,
   );
   const mine = rows.findIndex((r) => r.seat === you);
@@ -225,8 +227,6 @@ export function Results({
   const nick = (seat: number): string => String(playerOfSeat(seat));
   const layer = useRef<HTMLElement | null>(null);
   const { economy } = useMotionSettings();
-  // G5: a tap or a key ends the sequence at once (the buttons work from the first frame anyway).
-  const [skipped, setSkipped] = useState(false);
   const skip = (): void => setSkipped(true);
   const winScene =
     scene ?? (place === 1 && moving && !economy && !skipped ? <WinScene /> : undefined);

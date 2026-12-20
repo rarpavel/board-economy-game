@@ -18,7 +18,7 @@
       color-mix(in srgb, var(--espresso) 70%, transparent),
       color-mix(in srgb, var(--espresso) 90%, transparent)
     );
-    animation: rl-results-in 300ms var(--ease-out) backwards;
+    animation: rl-results-in calc(var(--dur-panel) * var(--seq-k, 1)) var(--ease-out) backwards;
   }
   .results-heading:focus {
     outline: none;
@@ -360,6 +360,14 @@
     animation: rl-results-rise calc(300ms * var(--seq-k)) var(--ease-out)
       calc(1100ms * var(--seq-k)) backwards;
   }
+  /* Rewards clack in turn (H4 step 6): role and league as the sheet lands, XP when it arrives */
+  .results[data-sequence='on'] .results-chip.honey {
+    animation: rl-results-clack calc(200ms * var(--seq-k)) var(--ease-out)
+      calc(1400ms * var(--seq-k)) backwards;
+  }
+  .results[data-sequence='on'] .results-chip.honey + .results-chip.honey {
+    animation-delay: calc(1550ms * var(--seq-k));
+  }
   .results[data-sequence='on'] .results-xp .plus {
     display: inline-block;
     animation: rl-results-clack calc(200ms * var(--seq-k)) var(--ease-out) backwards;
@@ -420,13 +428,8 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .results,
-    .results *,
-    .results-confetti {
-      animation: none !important;
-    }
-    .results-confetti {
-      display: none;
+    .results {
+      animation: none;
     }
   }
 }
