@@ -41,9 +41,11 @@ export interface BoardCanvasProps {
   readonly onTap?: (x: number, y: number) => void;
   /** CSS px that one canvas px takes, at first and whenever the slot changes size. */
   readonly onScale?: (cssPerCanvasPx: number) => void;
+  /** A mouse over the board (issue 103 decision 7): the point in canvas px and in the page (client px). */
+  readonly onHover?: (x: number, y: number, clientX: number, clientY: number) => void;
 }
 
-export function BoardCanvas({ onReady, onTap, onScale }: BoardCanvasProps) {
+export function BoardCanvas({ onReady, onTap, onScale, onHover }: BoardCanvasProps) {
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
 
@@ -95,6 +97,13 @@ export function BoardCanvas({ onReady, onTap, onScale }: BoardCanvasProps) {
       className="board-slot"
       aria-hidden="true"
       data-testid="board-slot"
+      onPointerMove={(e) => {
+        if (onHover === undefined || e.pointerType !== 'mouse') return;
+        const box = canvas.current?.getBoundingClientRect();
+        if (box === undefined || box.width === 0) return;
+        const k = WIDTH / box.width;
+        onHover((e.clientX - box.left) * k, (e.clientY - box.top) * k, e.clientX, e.clientY);
+      }}
       onClick={(e) => {
         const box = canvas.current?.getBoundingClientRect();
         if (box === undefined || box.width === 0) {

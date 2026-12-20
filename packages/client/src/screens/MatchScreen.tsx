@@ -183,6 +183,57 @@ export function MatchScreen({
     },
     [view],
   );
+  /**
+   * Issue 103 decision 7 (WCAG 1.4.13): on desktop a mouse over a cell shows its name next to the pointer. It stays
+   * while the pointer is over the board or the tip itself, Esc hides it until the pointer reaches another cell.
+   */
+  const boardWrap = useRef<HTMLDivElement>(null);
+  const [hoverTip, setHoverTip] = useState<{ cell: number; left: number; top: number } | null>(
+    null,
+  );
+  const tipDismissed = useRef<number | null>(null);
+  const onBoardHover = useCallback(
+    (x: number, y: number, clientX: number, clientY: number): void => {
+      const wrap = boardWrap.current;
+      const cell =
+        view === null || debug.current?.getAttribute('data-motion') === 'busy'
+          ? null
+          : view.pick(x, y);
+      // Esc keeps the tip away until the pointer reaches another cell (a gap between cells does not count).
+      if (cell !== null && cell !== tipDismissed.current) tipDismissed.current = null;
+      // The picked cell's card already names it.
+      if (
+        cell === null ||
+        wrap === null ||
+        cell === tipDismissed.current ||
+        cell === view?.selectedCell
+      ) {
+        setHoverTip((tip) => (tip === null ? tip : null));
+        return;
+      }
+      setHoverTip((tip) => {
+        if (tip?.cell === cell) return tip;
+        const r = wrap.getBoundingClientRect();
+        // Kept inside the board column, which clips (a tip is at most 240 px plus padding).
+        const left = Math.max(0, Math.min(clientX - r.left + 12, r.width - 260));
+        const top = Math.min(clientY - r.top + 16, r.height - 40);
+        return { cell, left, top };
+      });
+    },
+    [view],
+  );
+  useEffect(() => {
+    if (hoverTip === null) return;
+    // Capture phase: Esc dismisses only the tip, the board's own Esc (skip, close a picked cell) waits for the next one.
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      tipDismissed.current = hoverTip.cell;
+      setHoverTip(null);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [hoverTip]);
   const onBoardTap = useCallback(
     (x: number, y: number): void => {
       // While something plays, a tap fast-forwards it (issue 88 decision 5); on a still board it picks a cell.
@@ -192,6 +243,7 @@ export function MatchScreen({
       }
       if (view === null) return;
       const cell = x < 0 ? null : view.pick(x, y);
+      setHoverTip(null);
       pickCell(cell === view.selectedCell ? null : cell);
     },
     [view, pickCell],
@@ -534,6 +586,8 @@ export function MatchScreen({
             view.select(null);
             setPicked(null);
           }
+          // The board moves under a still mouse: the tip would name another cell.
+          setHoverTip(null);
           app.ticker.start();
           debug.current?.setAttribute('data-motion', 'busy');
         },
@@ -735,15 +789,16 @@ export function MatchScreen({
   const zoomBoard = useCallback(
     (factor: number): void => {
       view?.zoomBy(factor);
+      setHoverTip(null);
       easeCamera();
     },
     [view, easeCamera],
   );
   const centreBoard = useCallback((): void => {
     view?.overview();
+    setHoverTip(null);
     easeCamera();
   }, [view, easeCamera]);
-  const boardWrap = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = boardWrap.current;
     if (layout !== 'desktop' || el === null) return;
@@ -963,8 +1018,38 @@ export function MatchScreen({
         )}
         {layout !== 'desktop' && playOnCard}
         {board === null && <LoadingBoard />}
-        <div className="board-wrap" ref={boardWrap}>
-          <BoardCanvas onReady={onReady} onTap={onBoardTap} onScale={onScale} />
+        <div
+          className="board-wrap"
+          ref={boardWrap}
+          onPointerLeave={() => {
+            tipDismissed.current = null;
+            setHoverTip(null);
+          }}
+        >
+          <BoardCanvas
+            onReady={onReady}
+            onTap={onBoardTap}
+            onScale={onScale}
+            {...(layout === 'desktop' ? { onHover: onBoardHover } : {})}
+          />
+          {hoverTip !== null && (
+            <p
+              className="board-tip"
+              role="tooltip"
+              data-testid="board-tip"
+              style={{ left: hoverTip.left, top: hoverTip.top }}
+              // The tip may cover a cell: a click on it goes to the board under it.
+              onClick={(e) => {
+                const box = board?.app.canvas.getBoundingClientRect();
+                setHoverTip(null);
+                if (box === undefined || box.width === 0) return;
+                const k = board === null ? 1 : board.app.screen.width / box.width;
+                onBoardTap((e.clientX - box.left) * k, (e.clientY - box.top) * k);
+              }}
+            >
+              {skinCellName(skin, hoverTip.cell, locale) ?? cellName(t, hoverTip.cell)}
+            </p>
+          )}
           {layout === 'desktop' && view !== null && (
             <ZoomControls onZoom={zoomBoard} onCentre={centreBoard} />
           )}
