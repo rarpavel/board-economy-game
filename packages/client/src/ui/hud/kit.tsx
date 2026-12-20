@@ -1,12 +1,13 @@
 /**
- * UI kit section of line E (picked up by Kit.tsx through `./*\/kit.tsx`): capsules, money, HUD bar and dock in their states.
- * Icons from line A, copy from the catalogue.
+ * UI kit section of line E (picked up by Kit.tsx through `./*\/kit.tsx`): capsules, money, HUD bar, dock and cards in
+ * their states. Icons from line A, copy from the catalogue.
  */
 import { formatAmount } from '../../i18n/i18n.ts';
 import { useI18n } from '../../i18n/I18nProvider.tsx';
-import { ContextButton } from '../Button.tsx';
+import { Button, ContextButton } from '../Button.tsx';
 import { Icon } from '../icon/index.ts';
 import {
+  DecisionCard,
   Dock,
   DockSlot,
   DockStatus,
@@ -14,6 +15,7 @@ import {
   Money,
   PlayerChip,
   Portrait,
+  PropertyCard,
   TimerBar,
 } from './index.ts';
 
@@ -115,6 +117,45 @@ export function KitSection() {
           label="row out"
         />
       </div>
+      <div style={{ paddingTop: 34 }}>
+        <PropertyCard
+          label="property"
+          group="d"
+          kicker={t('ui.buy.number', { n: 20 })}
+          title="Kod-sloboda"
+          art="/icon.svg"
+          price={180}
+          priceNote={t('ui.buy.free', { price: formatAmount(locale, 180), level: 100 })}
+          rents={['r0', 'r1', 'r2', 'r3'].map((label, i) => ({
+            label,
+            amount: [14, 70, 170, 340][i] ?? 0,
+          }))}
+          currentRent={0}
+          rentsLabel={t('ui.buy.rents')}
+          foot={<Button>{t('ui.turn.toAuction')}</Button>}
+          footNote={<Money amount={1620} size="sm" />}
+        />
+      </div>
+      <DecisionCard
+        label="auction"
+        group="a"
+        icon={<Icon name="gavel" />}
+        kicker={t('ui.auction.title')}
+        title="Tsukrova lavka"
+        art="/icon.svg"
+        artSize="sm"
+        queue={t('ui.buy.infraCount', { n: 1, total: 3 })}
+        timer={<TimerBar left={0.46} light />}
+      >
+        <Money amount={108} size="xl" />
+      </DecisionCard>
+      <DecisionCard
+        label="trade"
+        tone="teal"
+        icon={<Icon name="trade" />}
+        title={t('ui.trade.open')}
+        close={{ label: 'close', icon: <Icon name="close" />, onClick: noop }}
+      />
       <Dock
         hero={<ContextButton>{t('ui.turn.roll')}</ContextButton>}
         timer={<TimerBar left={0.78} />}
