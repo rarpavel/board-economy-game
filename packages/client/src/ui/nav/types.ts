@@ -8,6 +8,8 @@ interface NavItemBase<T extends string> {
   /** Icon slot (line A `Icon`, 24 grid); drawn decorative (`aria-hidden`), the label names the item. */
   readonly icon?: ReactNode;
   readonly disabled?: boolean;
+  /** `data-testid` of the item's button (e2e hooks of the screens it opens). */
+  readonly testId?: string;
 }
 
 /** A badge is drawn `aria-hidden`, so it always comes with its screen reader text. */
