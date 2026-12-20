@@ -28,17 +28,22 @@ export function isPlaceholder(id: string): boolean {
 
 export function SkinArt({ id, className }: { id: string | undefined; className: string }) {
   const imageUrl = useContext(SkinArtContext);
-  const [loaded, setLoaded] = useState<{ id: string; url: string } | null>(null);
+  // Keyed by the pack's loader too: a URL of an unloaded pack is revoked and must not stay on screen.
+  const [loaded, setLoaded] = useState<{
+    from: SkinImageUrl;
+    id: string;
+    url: string;
+  } | null>(null);
   useEffect(() => {
     if (imageUrl === null || id === undefined || isPlaceholder(id)) return;
     let live = true;
     void imageUrl(id).then((url) => {
-      if (live && url !== null) setLoaded({ id, url });
+      if (live && url !== null) setLoaded({ from: imageUrl, id, url });
     });
     return () => {
       live = false;
     };
   }, [imageUrl, id]);
-  if (loaded === null || loaded.id !== id) return null;
+  if (loaded === null || loaded.from !== imageUrl || loaded.id !== id) return null;
   return <img className={className} src={loaded.url} alt="" aria-hidden="true" draggable={false} />;
 }

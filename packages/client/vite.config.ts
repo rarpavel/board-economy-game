@@ -1,4 +1,4 @@
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join, normalize, sep } from 'node:path';
 import { build, defineConfig, type Plugin } from 'vite';
 import { buildPack, throwawayKeys } from '@rollisle/skins/builder';
@@ -18,6 +18,24 @@ const TYPES: Readonly<Record<string, string>> = {
   '.webp': 'image/webp',
 };
 
+/** Drops the pack builds of dev servers that are no longer running (their process id is gone). */
+function removeStaleDevDists(): void {
+  const root = join(SKINS, 'dist', 'dev');
+  if (!existsSync(root)) return;
+  for (const name of readdirSync(root)) {
+    const pid = Number(name);
+    let alive = Number.isSafeInteger(pid) && pid > 0;
+    if (alive) {
+      try {
+        process.kill(pid, 0);
+      } catch (e) {
+        alive = (e as NodeJS.ErrnoException).code === 'EPERM';
+      }
+    }
+    if (!alive) rmSync(join(root, name), { recursive: true, force: true });
+  }
+}
+
 /**
  * Dev server only (#79): builds every skin pack with a throwaway key, serves it under `/skins/` and hands the
  * public key to the client as `__SKIN_DEV_KEY__`. Production builds carry no pack: they load published, signed
@@ -29,6 +47,7 @@ function skinsDev(): Plugin {
     // Not under Vitest, which also loads this config in serve mode.
     apply: (_config, env) => env.command === 'serve' && process.env['VITEST'] === undefined,
     async config() {
+      removeStaleDevDists();
       const keys = throwawayKeys();
       for (const dir of listPacks(join(SKINS, 'packs')))
         await buildPack(dir, DEV_DIST, keys.privateKey);

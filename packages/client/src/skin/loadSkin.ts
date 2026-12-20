@@ -100,7 +100,9 @@ export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null
 
   const imageUrls = new Map<string, Promise<string | null>>();
   const objectUrls: string[] = [];
+  let disposed = false;
   const imageUrl = (id: string): Promise<string | null> => {
+    if (disposed) return Promise.resolve(null);
     let p = imageUrls.get(id);
     if (p === undefined) {
       const place = output.assets[id];
@@ -110,6 +112,7 @@ export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null
           : fetchFile(place.file).then(
               (bytes) => {
                 const type = place.file.endsWith('.svg') ? 'image/svg+xml' : 'image/webp';
+                if (disposed) return null;
                 const url = URL.createObjectURL(new Blob([bytes], { type }));
                 objectUrls.push(url);
                 return url;
@@ -134,6 +137,7 @@ export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null
     rest,
     unload: () => {
       textures.clear();
+      disposed = true;
       imageUrls.clear();
       for (const url of objectUrls.splice(0)) URL.revokeObjectURL(url);
       void Assets.unload(cacheKeys.splice(0));
