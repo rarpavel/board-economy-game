@@ -97,6 +97,7 @@
   }
   .role-name {
     font: 800 1.125rem/1.375rem var(--font-display);
+    overflow-wrap: anywhere;
   }
   .role-character {
     color: var(--ink-muted);
@@ -110,6 +111,32 @@
     margin-top: var(--space-1);
     color: var(--ink-muted);
     font: 700 0.75rem/1rem var(--font-ui);
+  }
+
+  /* A narrow phone (two columns would cut the names): one character per row, as in the panel. */
+  @media (max-width: 399px) {
+    .role-cards {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .role-pick .role-card {
+      display: grid;
+      grid-template-columns: 64px minmax(0, 1fr);
+      column-gap: var(--space-3);
+      align-items: start;
+      justify-items: start;
+      padding: var(--space-3);
+      text-align: left;
+    }
+    .role-pick .role-card > * {
+      grid-column: 2;
+    }
+    .role-pick .role-card > .role-ring {
+      grid-column: 1;
+      grid-row: 1 / span 4;
+      width: 64px;
+      height: 64px;
+      margin: 0;
+    }
   }
 
   /* Desktop and phone landscape: a card in the panel, one character per row. */
