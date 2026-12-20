@@ -1,7 +1,8 @@
 name: CI
 # Actions minutes are limited, so a pull request runs only what its files can break (job `changes`), and the slow
 # suites (Playwright e2e, kill -9 with two browser tabs, the playtest images when deploy files are untouched) run
-# nightly on main. `gh workflow run ci.yml --ref <branch>` runs everything on a branch; its checks land on the
+# nightly on main. The scripted Playwright suite with the visual baselines (job e2e-scripted) runs on every pull
+# request that touches the client or what it renders. `gh workflow run ci.yml --ref <branch>` runs everything on a branch; its checks land on the
 # branch head, where auto-merge.yml sees them. Documentation-only pull requests start no CI at all.
 on:
   pull_request:
@@ -29,6 +30,7 @@ jobs:
       server: ${{ steps.files.outputs.server }}
       engine: ${{ steps.files.outputs.engine }}
       deploy: ${{ steps.files.outputs.deploy }}
+      client: ${{ steps.files.outputs.client }}
     steps:
       - id: files
         env:
@@ -38,7 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$PR" ]; then
-            for k in all code server engine deploy; do echo "$k=true" >> "$GITHUB_OUTPUT"; done
+            for k in all code server engine deploy client; do echo "$k=true" >> "$GITHUB_OUTPUT"; done
             exit 0
           fi
           files=$(mktemp)
@@ -56,6 +58,7 @@ jobs:
             echo "server=$(has "^packages/(engine|protocol|bots|skins|server)/|$shared")"
             echo "engine=$(has "^packages/engine/|^tools/|^golden/|$shared")"
             echo "deploy=$(has "^deploy/|^packages/server/(src/main\.ts|package\.json)$|$shared")"
+            echo "client=$(has "^packages/(client|engine|protocol|skins|server)/|$shared")"
           } >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
   check:
@@ -184,6 +187,34 @@ jobs:
       - run: pnpm --filter @rollisle/client e2e:restart
         env:
           CI: 'true'
+  e2e-scripted:
+    # The scripted Playwright suite (every roll 1 + 2): visual baselines of the match on phone, tablet and desktop,
+    # text-large 320×568 and 360×640@200 %, hints. It runs on every pull request that touches the client or what it
+    # renders, so parallel UI work cannot merge a red baseline; the full e2e stays nightly. About 3 minutes.
+    needs: changes
+    if: needs.changes.outputs.all == 'true' || needs.changes.outputs.client == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @rollisle/client exec playwright install --with-deps chromium
+      - run: pnpm --filter @rollisle/client exec playwright test --project=scripted --trace off
+        env:
+          CI: 'true'
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-scripted-results
+          path: packages/client/test-results/
+          retention-days: 7
+      - if: failure()
+        run: find packages/client/test-results -name error-context.md -exec sed -n '/# Page snapshot/,/# Test source/p' {} +
   e2e:
     # Client end to end (#46): Playwright drives the grey client against a real game server. Nightly and on demand.
     needs: changes
