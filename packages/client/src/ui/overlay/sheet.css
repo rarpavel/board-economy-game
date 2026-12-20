@@ -1,0 +1,168 @@
+/*
+ * Sheet over the scene (redesign line C): a panel from the bottom edge, rounded top corners r-xl, elevation e3; the
+ * header is a ribbon in the group colour for a property. Wider than a phone it stays a bottom sheet, 36 rem wide.
+ */
+@layer components {
+  .rl-sheet-wrap {
+    padding: 0;
+    align-items: end;
+    justify-items: center;
+    bottom: var(--rl-sheet-bottom, 0px);
+  }
+  .rl-sheet-wrap .rl-scrim {
+    bottom: calc(-1 * var(--rl-sheet-bottom, 0px));
+  }
+  /* Not modal: the free area around the sheet stays clickable. */
+  .rl-sheet-free {
+    pointer-events: none;
+  }
+  .rl-sheet-free .rl-sheetov {
+    pointer-events: auto;
+  }
+  .rl-sheetov {
+    position: relative;
+    width: min(100%, 36rem);
+    max-height: calc(100% - max(4.5rem, env(safe-area-inset-top) + 3.5rem));
+    display: flex;
+    flex-direction: column;
+    background: var(--surface-0);
+    color: var(--ink);
+    border-radius: var(--r-xl, var(--radius-lg)) var(--r-xl, var(--radius-lg)) 0 0;
+    box-shadow: var(--e3, var(--shadow-sheet));
+    overflow: hidden;
+    outline: none;
+    animation: rl-sheet-in var(--dur-panel, 260ms) var(--ease-out) both;
+    transition: transform var(--dur-fast, 140ms) var(--ease-out);
+  }
+  .rl-sheetov.tall {
+    height: calc(100% - max(4.5rem, env(safe-area-inset-top) + 3.5rem));
+  }
+  .rl-sheetov.dragging {
+    transition: none;
+  }
+  .rl-ov[data-state='closing'] .rl-sheetov {
+    animation: rl-sheet-out var(--dur-panel, 260ms) var(--ease-out) both;
+  }
+  .rl-sheetov-head {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 60px;
+    padding: var(--space-4) var(--space-4) var(--space-2);
+    touch-action: none;
+    cursor: grab;
+    flex: none;
+  }
+  .rl-grab {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 44px;
+    height: 5px;
+    margin-left: -22px;
+    border-radius: 9px;
+    background: var(--line-strong);
+    opacity: 0.5;
+  }
+  .rl-sheetov-title {
+    flex: 1;
+    min-width: 0;
+  }
+  .rl-sheetov-title h2 {
+    margin: 0;
+    font: 800 1.125rem/1.2 var(--font-display);
+    letter-spacing: -0.01em;
+  }
+  .rl-sheetov-title small {
+    display: inline-block;
+    margin-bottom: 3px;
+    padding: 2px 9px;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--ink-inverse) 24%, transparent);
+    font: 800 0.6875rem/1.2 var(--font-ui);
+  }
+  .rl-sheetov-meta {
+    flex: none;
+  }
+  /* Ribbon: the group colour, white text, a darker bottom edge. */
+  .rl-sheetov-head.rib {
+    color: var(--ink-inverse);
+    background: var(--rib, var(--infra));
+    border-bottom: 4px solid color-mix(in srgb, var(--ink) 22%, transparent);
+    padding-bottom: var(--space-3);
+  }
+  .rl-sheetov-head.rib .rl-grab {
+    background: var(--ink-inverse);
+  }
+  .rl-sheetov-head.rib .rl-ov-close {
+    background: color-mix(in srgb, var(--ink-inverse) 24%, transparent);
+    color: var(--ink-inverse);
+  }
+  .rl-sheetov-head.g-a {
+    --rib: var(--group-a);
+  }
+  .rl-sheetov-head.g-b {
+    --rib: var(--group-b);
+  }
+  .rl-sheetov-head.g-c {
+    --rib: var(--group-c);
+  }
+  .rl-sheetov-head.g-d {
+    --rib: var(--group-d);
+  }
+  .rl-sheetov-head.g-e {
+    --rib: var(--group-e);
+  }
+  .rl-sheetov-head.g-f {
+    --rib: var(--group-f);
+  }
+  .rl-sheetov-head.g-infra {
+    --rib: var(--infra);
+  }
+  .rl-sheetov-body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-2) var(--space-4) max(var(--space-4), env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .rl-sheetov-foot {
+    flex: none;
+    display: flex;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4) max(var(--space-3), env(safe-area-inset-bottom));
+    border-top: 1.5px solid var(--line);
+    background: var(--surface-0);
+  }
+  .rl-sheetov-foot > * {
+    flex: 1;
+  }
+
+  @keyframes rl-sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes rl-sheet-out {
+    to {
+      transform: translateY(100%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rl-sheetov,
+    .rl-ov[data-state='closing'] .rl-sheetov {
+      animation: none;
+      transition: none;
+    }
+  }
+  :root[data-motion='reduced'] .rl-sheetov,
+  :root[data-motion='none'] .rl-sheetov {
+    animation: none;
+    transition: none;
+  }
+}
