@@ -244,6 +244,7 @@ export const uk = {
   'ui.settings.shortcuts': 'Клавіші B («Будувати») і T («Обмін»)',
   'ui.settings.screenReader': 'Я користуюсь скрінрідером',
   'ui.settings.leftHand': 'Для лівої руки',
+  'ui.settings.textScale': 'Розмір тексту',
   'ui.a11y.slow': 'Таймери ×2',
   'ui.friends.invite': 'Запросити',
   'ui.friends.invited': 'Запрошення надіслано',

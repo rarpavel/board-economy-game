@@ -381,6 +381,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.plan.you': 'you',
   'ui.settings.shortcuts': 'Keys B (Build) and T (Trade)',
   'ui.settings.leftHand': 'Left-handed layout',
+  'ui.settings.textScale': 'Text size',
   'ui.settings.screenReader': 'I use a screen reader',
   'ui.a11y.slow': 'Timers ×2',
   'ui.friends.invite': 'Invite',

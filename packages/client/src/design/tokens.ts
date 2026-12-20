@@ -72,6 +72,13 @@ export function colorNumber(name: string): number {
   return Number.parseInt(v.slice(1), 16);
 }
 
+/** `16px` → `1rem`: type follows the root size, which the text scale sets (issue 107, WCAG 1.4.4). */
+export function toRem(px: string): string {
+  const m = /^(\d+(?:\.\d+)?)px$/.exec(px);
+  if (m === null) return px;
+  return `${Number((Number(m[1]) / 16).toFixed(4))}rem`;
+}
+
 /** `tokens.css`: every token as a CSS variable on :root, type styles as `font` shorthands. */
 export function tokensCss(): string {
   const lines: string[] = [];
@@ -85,7 +92,10 @@ export function tokensCss(): string {
   for (const [k, v] of Object.entries(timing)) add(k, v);
   for (const [k, v] of Object.entries(fontFamilies)) add(`font-${k}`, v);
   for (const s of typeStyles) {
-    add(`text-${s.name}`, `${s.fontWeight} ${s.fontSize}/${s.lineHeight} var(--font-${s.family})`);
+    add(
+      `text-${s.name}`,
+      `${s.fontWeight} ${toRem(s.fontSize)}/${toRem(s.lineHeight)} var(--font-${s.family})`,
+    );
   }
   return [
     `/* Generated from tokens.json by \`pnpm --filter @rollisle/client tokens\`. Do not edit. */`,

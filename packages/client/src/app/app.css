@@ -1,4 +1,8 @@
 /* Grey build: layout plus design tokens (tokens.css). No raw colors here: test no-raw-colors. */
+/* Issue 107: «Розмір тексту» multiplies the browser's own default size; all UI type is in rem. */
+html {
+  font-size: calc(100% * var(--text-scale, 1));
+}
 body {
   margin: 0;
   font: var(--text-body);
@@ -33,7 +37,7 @@ button {
   min-height: 44px;
   min-width: 44px;
   padding: 0 var(--space-4);
-  font: 700 16px/1.2 var(--font-ui);
+  font: 700 1rem/1.2 var(--font-ui);
   color: var(--ink);
   background: var(--card);
   border: 1.5px solid var(--line-strong);
@@ -50,7 +54,7 @@ button.primary {
   background: var(--primary);
   border: 0;
   padding: 0 var(--space-6);
-  font: 800 18px/1.2 var(--font-ui);
+  font: 800 1.125rem/1.2 var(--font-ui);
   box-shadow: var(--shadow-button);
 }
 button.primary:active {
@@ -126,7 +130,7 @@ form,
   border-radius: var(--radius-md);
   background: var(--honey-soft);
   color: var(--ink);
-  font: 700 14px/18px var(--font-ui);
+  font: 700 0.875rem/1.125rem var(--font-ui);
 }
 dialog {
   background: var(--card);
@@ -151,7 +155,7 @@ dialog::backdrop {
   color: var(--ink-muted);
 }
 .loading-board .wordmark {
-  font: 700 28px/1 var(--font-display);
+  font: 700 1.75rem/1 var(--font-display);
   color: var(--ink);
 }
 .loading-bar {
@@ -205,7 +209,7 @@ dialog::backdrop {
   outline-offset: 1px;
 }
 .players .nick {
-  font: 700 12px/16px var(--font-ui);
+  font: 700 0.75rem/1rem var(--font-ui);
   color: var(--ink-muted);
 }
 .players li[aria-current] .nick,
@@ -213,7 +217,7 @@ dialog::backdrop {
   color: var(--ink);
 }
 .players .cash {
-  font: 800 16px/18px var(--font-ui);
+  font: 800 1rem/1.125rem var(--font-ui);
   font-variant-numeric: tabular-nums;
 }
 .players .zapas,
@@ -222,7 +226,7 @@ dialog::backdrop {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 600 12px/16px var(--font-ui);
+  font: 600 0.75rem/1rem var(--font-ui);
   font-variant-numeric: tabular-nums;
   color: var(--ink-muted);
 }
@@ -410,12 +414,12 @@ dialog::backdrop {
   gap: var(--space-3);
 }
 .trade-columns dt {
-  font: 600 12px/16px var(--font-ui);
+  font: 600 0.75rem/1rem var(--font-ui);
   color: var(--ink-muted);
 }
 .trade-columns dd {
   margin: 0;
-  font: 700 16px/22px var(--font-ui);
+  font: 700 1rem/1.375rem var(--font-ui);
 }
 .trade-card p,
 .trade-open {
@@ -676,7 +680,7 @@ dialog::backdrop {
 /* #93 hub (M01, M02): brand mark, then the two ways to play as cards. */
 .home .wordmark {
   margin: 0;
-  font: 700 32px/1 var(--font-display);
+  font: 700 2rem/1 var(--font-display);
   color: var(--ink);
 }
 .play-option {
@@ -995,7 +999,7 @@ dialog::backdrop {
   min-width: 44px;
 }
 .reaction-row.emoji button {
-  font-size: 22px;
+  font-size: 1.375rem;
 }
 .players li {
   position: relative;
@@ -1145,7 +1149,7 @@ html[data-motion='none'] .reaction-bubble {
   background: var(--surface-2);
   color: var(--ink);
   box-shadow: 0 0 0 1.5px var(--ink);
-  font: 800 12px/1 var(--font-ui);
+  font: 800 0.75rem/1 var(--font-ui);
 }
 .league-av::before {
   content: attr(data-initials);
@@ -1293,8 +1297,8 @@ html[data-motion='none'] .reaction-bubble {
     row-gap: 0;
   }
   .cell-card .rl-card h3 {
-    font-size: 16px;
-    line-height: 22px;
+    font-size: 1rem;
+    line-height: 1.375rem;
   }
   .cell-card .rl-card .meta {
     flex-basis: 100%;
@@ -1429,7 +1433,7 @@ html[data-motion='none'] .reaction-bubble {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 700 16px/22px var(--font-ui);
+  font: 700 1rem/1.375rem var(--font-ui);
 }
 .screen.match.side-grid .players .cash {
   grid-column: 3;
@@ -1464,7 +1468,7 @@ html[data-motion='none'] .reaction-bubble {
     padding: var(--space-2);
   }
   .screen.match.side-grid .players .nick {
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 }
 /* The board's water fills its whole column (D01); the island sits in the middle of it. */
@@ -1522,7 +1526,7 @@ html[data-motion='none'] .reaction-bubble {
   padding: var(--space-2);
 }
 .screen.match.tablet.side-grid .players .nick {
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 /* A short wide tablet window (≥1024 × 500–639): the board fits its row both ways, as in phone landscape. */
 .screen.match.tablet.side-grid .board-wrap {
@@ -1722,11 +1726,11 @@ html[data-motion='none'] .reaction-bubble {
 }
 .screen.match.phonePortrait .players .rl-av .face {
   inset: 5px;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .screen.match.phonePortrait .players .cash {
-  font-size: 14px;
-  line-height: 16px;
+  font-size: 0.875rem;
+  line-height: 1rem;
 }
 .screen.match.phonePortrait .players li:not([data-open]) .nick,
 .screen.match.phonePortrait .players li:not([data-open]) .role:not([data-testid='slow']),
@@ -1756,4 +1760,25 @@ html[data-motion='none'] .reaction-bubble {
 .screen.match.phonePortrait .board-slot canvas {
   display: block;
   margin-inline: auto;
+}
+
+/* «Розмір тексту»: the slider between its «−» and «+». */
+.text-scale-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.text-scale-row input[type='range'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+}
+.text-scale-row button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.text-scale-row output {
+  min-width: 3.5em;
+  text-align: end;
+  font: var(--text-label);
 }
