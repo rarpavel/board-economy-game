@@ -117,6 +117,12 @@ export class GestureTracker {
     return [{ kind: 'tap', x: p.x, y: p.y }];
   }
 
+  /** Forget every pointer (a first finger down while some were never released: the page lost their pointerup). */
+  reset(): void {
+    this.pointers.clear();
+    this.dragged = false;
+  }
+
   /** The browser took the pointer (scroll, system gesture): it ends without a tap. */
   cancel(id: number): void {
     if (this.pointers.delete(id) && this.pointers.size > 0) this.dragged = true;

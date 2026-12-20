@@ -501,6 +501,50 @@ export class BoardView {
     else this.camera.lookAt(x, y, next);
   }
 
+  /**
+   * Island plan I-G1: the player drags the board by `dx`, `dy` canvas px; it follows at once. The magnifier closes (it
+   * would show a spot that has moved away).
+   */
+  panBy(dx: number, dy: number): void {
+    this.closeLens();
+    this.camera.panBy(dx, dy);
+    this.applyCamera();
+    this.redraw();
+  }
+
+  /**
+   * Island plan I-G1, audit H4: zoom by `factor` about canvas point (`x`, `y`), which keeps its spot of the board,
+   * within [1, MAX_MANUAL_ZOOM]. `immediate` for a pinch (the board follows the fingers); otherwise the camera eases
+   * there on the caller's frames (the wheel, a double tap).
+   */
+  zoomAt(factor: number, x: number, y: number, immediate: boolean): void {
+    this.closeLens();
+    this.camera.zoomAt(factor, x, y, MAX_MANUAL_ZOOM, immediate);
+    if (!immediate) return;
+    this.applyCamera();
+    this.redraw();
+  }
+
+  /** Island plan I-G1: a double tap zooms in on its point, or back to the whole board when already zoomed in. */
+  doubleTapAt(x: number, y: number): void {
+    const { zoom } = this.camera.aim;
+    if (zoom > 1.01) {
+      this.closeLens();
+      this.camera.overview();
+    } else this.zoomAt(ZOOM / zoom, x, y, false);
+  }
+
+  /** Whether the camera is zoomed in (or heading there): a drag then pans the board instead of the page. */
+  get zoomedIn(): boolean {
+    return this.camera.aim.zoom > 1.01;
+  }
+
+  private closeLens(): void {
+    if (this.lensAt === null) return;
+    this.lensAt = null;
+    this.lens.visible = false;
+  }
+
   /** Camera at its target now (a full state, rejoin). */
   snapCamera(): void {
     this.camera.snap();
@@ -545,7 +589,16 @@ export class BoardView {
     hideDice(this.dice);
   }
 
+  /** Told when the camera starts or stops being zoomed in (island plan I-G1: the slot's touch-action follows it). */
+  onZoomedChange: ((zoomedIn: boolean) => void) | null = null;
+  private wasZoomedIn = false;
+
   private applyCamera(): void {
+    const zoomedIn = this.zoomedIn;
+    if (zoomedIn !== this.wasZoomedIn) {
+      this.wasZoomedIn = zoomedIn;
+      this.onZoomedChange?.(zoomedIn);
+    }
     const t = this.camera.transform();
     this.world.scale.set(t.scale);
     this.world.position.set(t.x, t.y);

@@ -69,3 +69,13 @@ describe('island gestures (island plan I-G1)', () => {
     expect(g.count).toBe(0);
   });
 });
+
+describe('island gestures: lost pointers (island plan I-G1)', () => {
+  it('reset forgets a pointer whose pointerup never came, so the next tap is a tap again', () => {
+    const g = new GestureTracker();
+    g.down(1, p(0, 0));
+    g.reset();
+    g.down(2, p(10, 10));
+    expect(g.up(2, p(10, 10), 0)).toEqual([{ kind: 'tap', x: 10, y: 10 }]);
+  });
+});
