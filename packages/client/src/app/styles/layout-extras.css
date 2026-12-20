@@ -15,6 +15,10 @@
     /* Over the picked cell's card, which may reach this corner in a narrow column. */
     z-index: 2;
     display: flex;
+    /* Plan I-L2: in a narrow board column the labels' toggle wraps above the zoom buttons instead of pushing «+» out. */
+    flex-wrap: wrap-reverse;
+    justify-content: flex-end;
+    max-width: calc(100% - 2 * var(--space-2));
     gap: var(--space-1);
   }
   .zoom-controls button {
