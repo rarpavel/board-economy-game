@@ -5,6 +5,7 @@
  */
 import { appearanceMap } from '../profile/Worn.tsx';
 import { HintCard } from '../match/HintCard.tsx';
+import { useHintAnalytics } from '../match/hintAnalytics.ts';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Application } from 'pixi.js';
 import type { ClientIntent, WireEvent } from '@rollisle/protocol';
@@ -137,6 +138,7 @@ export function MatchScreen({
   const people = usePeople(session);
   // #95: the room sends no first game flag; this tab remembers the match it created with the preset.
   const firstGame = isFirstGame(sessionStorage, session.matchId);
+  useHintAnalytics(session, firstGame);
   const why = useWhy(session, feed, firstGame);
   const [board, setBoard] = useState<{
     app: Application;

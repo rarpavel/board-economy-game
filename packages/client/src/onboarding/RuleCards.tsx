@@ -2,17 +2,27 @@
  * Four rule cards in the waiting room (#95 decision 6, texts-v1 §4.3): only the member marked new (#68 «Новачок»,
  * D132) sees them, one at a time with «Назад» / «Далі» and «Готово» on the last.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { analytics } from '../analytics/instance.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { Button, ContextButton } from '../ui/index.ts';
 
 const CARDS = 4;
+const CARD_IDS = ['room_1', 'room_2', 'room_3', 'room_4'] as const;
 
 export function RuleCards({ limit }: { readonly limit: number }) {
   const { t } = useI18n();
   const [card, setCard] = useState(1);
   const [done, setDone] = useState(false);
+  // issue 100, texts-v1 §10 `rules_card_view`: each card once per waiting room (StrictMode runs effects twice).
+  const viewed = useRef(new Set<number>());
+  useEffect(() => {
+    const id = CARD_IDS[card - 1];
+    if (done || id === undefined || viewed.current.has(card)) return;
+    viewed.current.add(card);
+    analytics().track('rules_card_view', { card: id, action: 'view' });
+  }, [card, done]);
   if (done) return null;
   const last = card === CARDS;
   return (

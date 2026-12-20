@@ -13,6 +13,7 @@ import { Remind } from '../onboarding/Remind.tsx';
 import { App } from './App.tsx';
 import { callFromUrl, inviteFromUrl } from '../net/invite.ts';
 import { deviceStorage } from './storage.ts';
+import { isInAppBrowser } from '../onboarding/webview.ts';
 
 type Phase =
   | { readonly kind: 'blocked'; readonly until: number }
@@ -53,7 +54,22 @@ function appOpen(): void {
 function firstPhase(): Phase {
   const phase = phaseAtLaunch();
   appOpen();
+  inviteOpened(phase);
   return phase;
+}
+
+let inviteCounted = false;
+
+/** issue 100, D186: the invitee's side of the invite funnel, once per page (StrictMode builds the state twice). */
+function inviteOpened(phase: Phase): void {
+  const id = inviteFromUrl(location.pathname, location.search)?.inviteId ?? null;
+  if (id === null || phase.kind === 'blocked' || inviteCounted) return;
+  inviteCounted = true;
+  analytics().track('invite_opened', {
+    invite_id: id,
+    in_app_browser: isInAppBrowser(navigator.userAgent),
+    new_user: phase.kind === 'onboarding',
+  });
 }
 
 function useReturns(): void {
