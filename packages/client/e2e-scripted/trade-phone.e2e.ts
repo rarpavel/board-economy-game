@@ -1,0 +1,41 @@
+import { expect, test } from '@playwright/test';
+
+// Issue 105: on a phone the trade draft opens below the board. After «Обмін» it must come into view,
+// without horizontal scroll, at the default text size and at 200 %.
+for (const scale of ['100', '200']) {
+  test(`trade draft comes into view on a 360×640 phone at ${scale} %`, async ({ browser }) => {
+    test.setTimeout(90_000);
+    const context = await browser.newContext({ viewport: { width: 360, height: 640 } });
+    await context.addInitScript((v) => localStorage.setItem('rl.textScale', v), scale);
+    try {
+      const page = await context.newPage();
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Місця −' }).click();
+      await page.getByRole('button', { name: 'Місця −' }).click();
+      await page.getByRole('button', { name: 'Створити кімнату' }).click();
+      await page.getByRole('button', { name: 'Старт' }).click();
+      await page.locator('.role-card').first().click({ timeout: 20_000 });
+      const match = page.getByTestId('match');
+      await page.getByRole('button', { name: 'Кинути', exact: true }).click({ timeout: 20_000 });
+      await page.getByRole('button', { name: /^Купити за / }).click();
+      await page.getByRole('button', { name: 'Завершити хід' }).click({ timeout: 10_000 });
+      await expect(page.getByRole('button', { name: 'Кинути', exact: true })).toBeVisible({
+        timeout: 30_000,
+      });
+      await expect(match).toHaveAttribute('data-motion', 'idle');
+
+      await page.getByRole('button', { name: 'Обмін', exact: true }).click();
+      const draft = page.getByTestId('trade-draft');
+      await expect(draft).toBeVisible();
+      // Before the fix only the draft's top edge peeked in at the bottom of the screen.
+      await expect(draft).toBeInViewport({ ratio: 0.5 });
+      const overflow = await page.evaluate(() => {
+        const se = document.documentElement;
+        return se.scrollWidth - se.clientWidth;
+      });
+      expect(overflow).toBe(0);
+    } finally {
+      await context.close();
+    }
+  });
+}
