@@ -81,6 +81,7 @@ export interface BoardEvents {
   /** For `BoardCanvas`. */
   readonly onReady: (app: Application) => void;
   readonly onScale: (cssPerCanvasPx: number) => void;
+  readonly onResize: (width: number, height: number, resolution: number) => void;
   readonly onBoardTap: (x: number, y: number) => void;
   readonly onBoardHover: (x: number, y: number, clientX: number, clientY: number) => void;
   /** The pointer left the board: the tip goes, and a dismissed one may come back. */
@@ -246,6 +247,16 @@ export function useBoardEvents({
     board.view.setInset(px);
     queue.current?.wake();
   }, [board]);
+  const onResize = useCallback(
+    (width: number, height: number, resolution: number): void => {
+      if (view === null) return;
+      view.resize(width, height, resolution);
+      // The card inset is in board px of the old height: measured again.
+      lastInset.current = -1;
+      measureInset();
+    },
+    [view, measureInset],
+  );
   // Cards come and go with the session, so every render measures again (a few rects, no state change).
   useLayoutEffect(measureInset);
   useEffect(() => {
@@ -619,6 +630,7 @@ export function useBoardEvents({
     view,
     onReady,
     onScale,
+    onResize,
     onBoardTap,
     onBoardHover,
     onBoardLeave,

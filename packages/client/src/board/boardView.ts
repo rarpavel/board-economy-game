@@ -118,6 +118,14 @@ export function boardIsland(width: number, height: number): IslandGeometry {
   return islandGeometry(width, height, height / width >= PORTRAIT_ASPECT ? MARGIN : MARGIN_WIDE);
 }
 
+/** Where the two dice come to rest: bottom middle of the canvas. */
+function diceRest(width: number, height: number): DiceRoll['rest'] {
+  return [
+    { x: width / 2 - DIE * 0.65, y: height - DIE / 2 - 10 },
+    { x: width / 2 + DIE * 0.65, y: height - DIE / 2 - 4 },
+  ];
+}
+
 function flat(points: readonly Point[]): number[] {
   return points.flatMap((p) => [p.x, p.y]);
 }
@@ -138,7 +146,7 @@ export class BoardView {
   /** Kept apart from the app: destroy() may run after the app is gone. */
   private readonly canvas: ICanvas;
   private readonly config: Config;
-  private readonly geo: IslandGeometry;
+  private geo: IslandGeometry;
   /** Painted tile tops (tiles.ts): the selection outline and mortgage marks follow them; the hit test keeps `geo`. */
   private tops: readonly Quad[] = [];
   private readonly marks = new Graphics();
@@ -151,6 +159,12 @@ export class BoardView {
   /** `base` and `icons`, cached as one texture. */
   private readonly ground = new Container();
   private skin: SkinManifest | null = null;
+  /** The loaded pack's textures, kept to lay the pack out again after a resize. */
+  private skinTexture: ((id: string) => Texture | undefined) | null = null;
+  /** What the board last showed, kept to draw it again at a new size (`resize`). */
+  private state: State | null = null;
+  /** Cell each token stands on or hops to. */
+  private readonly cellOf = new Map<number, number>();
   /** Open water at the canvas edge (CSS hex), and who shows it around the canvas. */
   private water = '';
   private waterListener: ((css: string) => void) | null = null;
@@ -177,7 +191,7 @@ export class BoardView {
   private readonly screen = new Container();
   /** Shade under the cards that cover the board's bottom (island plan I-V2), under the dice and the magnifier. */
   private readonly vignette = new Graphics();
-  private readonly dice: DiceRoll;
+  private dice: DiceRoll;
   private readonly sumText: Text;
   readonly camera: Camera;
   /** Where each token stands or lands. */
@@ -208,10 +222,7 @@ export class BoardView {
     // than the canvas, because the camera zooms into it. No MSAA (island audit H1): the texture is already denser than
     // the canvas, and Pixi keeps a 4-sample renderbuffer of 35–47 MB alive for as long as the cache lives.
     this.ground.addChild(this.base, this.icons);
-    this.ground.cacheAsTexture({
-      resolution: groundCacheResolution(app.renderer.resolution, GROUND_SHARPNESS, width, height),
-      antialias: false,
-    });
+    this.cacheGround();
     this.world.addChild(
       this.ground,
       this.env,
@@ -252,19 +263,16 @@ export class BoardView {
       },
     });
     this.sumText.anchor.set(0.5);
-    this.sumText.position.set(width / 2, height - DIE - 30);
     const dieA = new Graphics();
     const dieB = new Graphics();
     this.screen.addChild(this.vignette, this.lens, dieA, dieB, this.sumText);
     this.dice = {
       dice: [dieA, dieB],
       sum: this.sumText,
-      rest: [
-        { x: width / 2 - DIE * 0.65, y: height - DIE / 2 - 10 },
-        { x: width / 2 + DIE * 0.65, y: height - DIE / 2 - 4 },
-      ],
+      rest: diceRest(width, height),
       drop: DIE * 3,
     };
+    this.sumText.position.set(width / 2, height - DIE - 30);
     clearDice(this.dice);
     // Island audit H2: a restored context brings back empty render textures. Pixi's own listener, added in app.init(),
     // has already recreated its GPU objects by the time this one runs.
@@ -272,6 +280,70 @@ export class BoardView {
     this.canvas.addEventListener?.('webglcontextrestored', this.onContextRestored);
     // The app does not auto-start its ticker (pixiApp.ts): draw now, then on change or while motion plays.
     app.render();
+  }
+
+  /** The island as one texture (it never changes between frames), sharper than the canvas: the camera zooms in. */
+  private cacheGround(): void {
+    const { width, height } = this.app.screen;
+    // No MSAA (island audit H1): the texture is already denser than the canvas.
+    this.ground.cacheAsTexture({
+      resolution: groundCacheResolution(
+        this.app.renderer.resolution,
+        GROUND_SHARPNESS,
+        width,
+        height,
+      ),
+      antialias: false,
+    });
+  }
+
+  /**
+   * Island plan I-R1: the canvas is `width` × `height` board px at `resolution` backing px per board px. A new
+   * resolution (the slot or the device pixel ratio changed) caches the island again at it; a new size (a phone turned
+   * sideways) lays the whole board out again: island, names, marks, buildings, tokens and dice.
+   */
+  resize(width: number, height: number, resolution: number): void {
+    const { width: w0, height: h0 } = this.app.screen;
+    const sized = width !== w0 || height !== h0;
+    const sharper = Math.abs(resolution - this.app.renderer.resolution) >= 0.01;
+    if (!sized && !sharper) return;
+    this.app.renderer.resize(width, height, resolution);
+    if (sharper) {
+      this.ground.cacheAsTexture(false);
+      this.cacheGround();
+      this.lensTexture.resize(LENS_R * 2, LENS_R * 2, resolution);
+      this.nameLayer.setPixelRatio(resolution / this.display);
+    }
+    if (sized) this.layout(width, height);
+    this.redraw();
+  }
+
+  private layout(width: number, height: number): void {
+    // A tap hop in flight lifts a building that the new layout replaces.
+    this.endBounce();
+    this.geo = boardIsland(width, height);
+    // The camera first: the magnifier and the selection are placed through its transform.
+    this.camera.resize({ width, height });
+    this.camera.snap();
+    this.applyCamera();
+    // Cleared on the old roll: a pending hide of its sum belongs to it (dice.ts keys the hold by the roll).
+    clearDice(this.dice);
+    this.dice = { ...this.dice, rest: diceRest(width, height) };
+    this.sumText.position.set(width / 2, height - DIE - 30);
+    drawVignette(this.vignette, width, height, this.camera.inset, colorNumber('ink'));
+    if (this.skin !== null && this.skinTexture !== null)
+      this.attachSkin(this.skin, this.skinTexture);
+    else {
+      this.base.clear();
+      this.drawBase(this.base);
+      this.drawIcons();
+      this.ground.updateCacheTexture();
+    }
+    this.setNames(this.cellNames);
+    if (this.state !== null) this.render(this.state);
+    for (const [player, g] of this.tokens) this.drawToken(g, player);
+    this.placeTokens(this.cellOf);
+    this.select(this.selected, this.lensAt !== null);
   }
 
   /** Draws the cached island (and the magnifier, through redraw) again into the new context's textures. */
@@ -683,6 +755,7 @@ export class BoardView {
 
   /** Owners, levels and mortgages of `state`, at once (public state comes from the server, not the queue). */
   render(state: State): void {
+    this.state = state;
     this.marks.clear();
     const cells = boardModel(state, this.config);
     for (const c of cells) this.drawMarks(c);
@@ -694,6 +767,7 @@ export class BoardView {
   /** Shows the buildings of a verified skin pack (#79) in the world layer, over the same board model. */
   attachSkin(skin: SkinManifest, texture: (id: string) => Texture | undefined): void {
     // Textures belong to the loaded pack, not to the layer: destroy the sprites only.
+    this.skinTexture = texture;
     this.diorama?.world.destroy({ children: true });
     this.diorama?.shadows.destroy({ children: true });
     this.diorama = new DioramaLayer(this.config, skin, (i) => this.cellCenter(i), texture);
@@ -835,6 +909,10 @@ export class BoardView {
 
   /** Puts every token on its cell (players not in the map leave the board); running hops are cut short. */
   placeTokens(positions: ReadonlyMap<number, number>): void {
+    if (positions !== this.cellOf) {
+      this.cellOf.clear();
+      for (const [player, cell] of positions) this.cellOf.set(player, cell);
+    }
     for (const g of this.tokens.values()) stopMotionOf(g);
     this.spots.clear();
     this.tokenCells.clear();
@@ -872,6 +950,7 @@ export class BoardView {
     mode: MotionMode = 'normal',
     onHop?: (index: number, pan: number) => void,
   ): Playing {
+    this.cellOf.set(player, to);
     const g = this.token(player);
     g.visible = true;
     dropMotionOf(g);
