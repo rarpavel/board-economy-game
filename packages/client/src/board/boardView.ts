@@ -56,7 +56,7 @@ import { BoardEffects, coinCount } from './effects.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { cellIcon, iconSvg } from './icons.ts';
-import { LabelLayer } from './labels.ts';
+import { LabelLayer, type LabelChip, type LabelMode } from './labels.ts';
 import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry, type Quad } from './island.ts';
 import { forwardPath, type Point } from './path.ts';
 import { bandColors, drawBandSigns, drawTiles, tileShapes } from './tiles.ts';
@@ -157,6 +157,7 @@ export class BoardView {
   /** Cell names next to their tiles (I-L1); shown when the cells are big enough to tell apart, always in the magnifier. */
   private readonly nameLayer: LabelLayer;
   private cellNames: readonly string[] = [];
+  private chips: readonly (LabelChip | null)[] = [];
   /** The selected cell: its tile in a double outline (graphite and white, like focus). */
   private readonly selection = new Graphics();
   private selected: number | null = null;
@@ -484,6 +485,7 @@ export class BoardView {
         name,
         kind: this.config.board[i]?.kind ?? '',
         color: colors[i] ?? null,
+        chip: this.chips[i] ?? null,
       })),
       this.geo,
       this.app.renderer.resolution / this.display,
@@ -492,6 +494,26 @@ export class BoardView {
         this.redraw();
       },
     );
+    this.applyCamera();
+    this.redraw();
+  }
+
+  /**
+   * Plan I-L2: the number on each cell (a free cell's price, someone else's rent), already in the viewer's format;
+   * null where there is none. Names are built again only when a number changed.
+   */
+  setChips(chips: readonly (LabelChip | null)[]): void {
+    const same =
+      chips.length === this.chips.length &&
+      chips.every((c, i) => c?.text === this.chips[i]?.text && c?.rent === this.chips[i]?.rent);
+    if (same) return;
+    this.chips = chips;
+    if (this.cellNames.length > 0) this.setNames(this.cellNames);
+  }
+
+  /** Plan I-L2: «Ціни / Назви / Чисто». */
+  setLabelMode(mode: LabelMode): void {
+    this.nameLayer.setMode(mode);
     this.applyCamera();
     this.redraw();
   }
@@ -624,7 +646,6 @@ export class BoardView {
   private drawLens(): void {
     if (this.lensAt === null) return;
     const { x, y, scale } = { x: this.world.x, y: this.world.y, scale: this.world.scale.x };
-    const shown = this.nameLayer.container.visible;
     this.world.scale.set(LENS_ZOOM);
     this.world.position.set(LENS_R - this.lensAt.x * LENS_ZOOM, LENS_R - this.lensAt.y * LENS_ZOOM);
     this.nameLayer.layout(
@@ -636,7 +657,8 @@ export class BoardView {
     this.app.renderer.render({ container: this.world, target: this.lensTexture, clear: true });
     this.world.scale.set(scale);
     this.world.position.set(x, y);
-    this.layoutNames(shown);
+    // Back to the main view's own layout: chips or full names by its zoom, as applyCamera picks.
+    this.layoutNames(this.display * scale >= LABELS_FROM);
   }
 
   private drawDie(g: Graphics, value: number, look = BASE_DICE): void {
