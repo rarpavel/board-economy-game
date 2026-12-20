@@ -10,7 +10,8 @@
  * Errors (#74): with SENTRY_DSN set, caught errors and the ops events go to Sentry, scrubbed of personal data.
  */
 import { randomBytes } from 'node:crypto';
-import { createAuth } from './auth/auth.ts';
+import { createAuth, OTP_EXPIRES_SEC } from './auth/auth.ts';
+import { emailSenderFromEnv } from './auth/email-sender.ts';
 import {
   devEmailCodesFromEnv,
   devEmailSender,
@@ -109,12 +110,20 @@ const prune = (): void => {
       .catch((e: unknown) => console.error('rate limit prune failed', (e as Error).message));
 };
 setInterval(prune, 60 * 60_000).unref();
-// #109: the providers whose keys are set (#209). Email codes need a sender; until EMAIL_* exists (#209) only local
-// play and e2e get one that writes the code to the log.
+// #109: the providers whose keys are set (#209). Email codes need a sender: EMAIL_* (Postmark, #209) wherever it is
+// set; without it only local play and e2e get one that writes the code to the log, production has no email login.
 // e2e (#237): DEV_EMAIL_CODES=1 keeps the last code per address for /dev/last-email-code; throws in production.
 const devEmailCodes = devEmailCodesFromEnv(process.env);
+const realEmailSender = emailSenderFromEnv(process.env, Math.ceil(OTP_EXPIRES_SEC / 60));
 const emailSender: EmailSender | null =
-  process.env['NODE_ENV'] === 'production' ? null : devEmailSender(console.log, devEmailCodes);
+  realEmailSender ??
+  (process.env['NODE_ENV'] === 'production' ? null : devEmailSender(console.log, devEmailCodes));
+if (devEmailCodes !== null && realEmailSender !== null)
+  console.warn(
+    'DEV_EMAIL_CODES=1 is ignored: EMAIL_* sends real letters, /dev/last-email-code stays empty',
+  );
+if (emailSender === null)
+  console.warn('email login off: no EMAIL_PROVIDER/EMAIL_POSTMARK_TOKEN/EMAIL_FROM');
 const socialLogins = socialLoginsFromEnv(process.env);
 const auth = createAuth({
   secret,
