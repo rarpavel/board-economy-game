@@ -3,6 +3,8 @@
  * follow the server state at once; tokens follow the event queue (#50), which plays domain events within a time
  * budget and never holds the server or the buttons back (Z23).
  */
+import { boardLooks } from '../board/looks.ts';
+import { colors } from '../design/tokens.ts';
 import { appearanceMap } from '../profile/Worn.tsx';
 import { HintCard } from '../match/HintCard.tsx';
 import { useHintAnalytics } from '../match/hintAnalytics.ts';
@@ -179,6 +181,16 @@ export function MatchScreen({
     if (view === null || config === null) return;
     view.setNames(config.board.map((_, i) => skinCellShortName(skin, i, locale) ?? ''));
   }, [view, config, skin, locale]);
+  // Issue 112: pawn colours and dice materials the seats wear.
+  useEffect(() => {
+    view?.setLooks(
+      boardLooks(
+        appearanceMap(session.appearance, 'seat'),
+        playerOfSeat,
+        (t) => colors[t] !== undefined,
+      ),
+    );
+  }, [view, session.appearance]);
   const pickCell = useCallback(
     (cell: number | null): void => {
       if (view === null) return;
@@ -526,6 +538,7 @@ export function MatchScreen({
           text.current.t(a === b ? 'ui.dice.double' : 'ui.dice.sum', sum),
           durationMs,
           q.currentMode === 'reduced',
+          playerOfSeat(e.payload.seat),
         );
       } else if (e.type === 'MOVED') {
         const player = playerOfSeat(e.payload.seat);

@@ -60,3 +60,8 @@ Final art for the 2 pawn sets (10 pawns) and 3 dice materials (Pasha + AI, art-t
 - Server: `MatchRoom.appearance` (set in `server.ts` with a DB: `appearanceOf`, so a refunded item is not shown) is read once in `onAuth`; a failed read lets the player in without an appearance. The room shows what the player wore when they joined; a change in «Вигляд» shows from the next join.
 - Client: `profile/Worn.tsx` (`FrameRing`, `WornTitle`, `appearanceMap`). Waiting room: ring + title under the name; match HUD (`PlayerPanel`): ring only, the title on the player card (avatar menu); results: the title in the player's row. No ring without a frame, so layouts and screenshot baselines without cosmetics do not change. Covered by jsdom tests; a Playwright check needs a DB-backed e2e (none without a DB yet).
 - Part 2b (open): pawn colour/set on the board and dice material for that player's rolls (the data already arrives in `appearance`), placeholder art for pawn sets and dice, `cosmetic_equip` analytics (#100).
+
+## Implementation notes (part 2b-1: pawn colour and dice material on the board)
+- Design tokens `cosmetic-pawn-<slug>` (5 pawn colours) and `cosmetic-dice-<slug>` / `-pip` (3 materials) in `tokens.json` (placeholder values made by the agent, decision 6); `board/looks.ts` maps item ids to them, and a test checks every catalogue item has its tokens and pips at ≥3:1 on the face.
+- `BoardView.setLooks`: the figure takes the pawn colour, the base keeps the seat's colour (D170); `roll(…, player)` draws the dice in the roller's material. An item this bundle has no token for shows the base look. Without cosmetics the board draws exactly as before.
+- Still open: pawn sets (placeholder silhouettes, decision 6), per-frame ring art, `cosmetic_equip` (#100).
