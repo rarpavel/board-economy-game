@@ -47,18 +47,6 @@
       grid-template-columns: 200px minmax(0, 1fr) clamp(360px, 28vw, 440px);
     }
   }
-  /* Issue 103 decision 3: role pick is a card in the panel on desktop, not a screen over the board (M10 is portrait). */
-  .screen.match.side-grid .role-pick,
-  .screen.match.phoneLandscape .role-pick {
-    position: static;
-    padding: 0;
-    overflow: visible;
-    background: none;
-  }
-  .screen.match.side-grid .role-cards,
-  .screen.match.phoneLandscape .role-cards {
-    grid-template-columns: minmax(0, 1fr);
-  }
   /* Issue 103 decision 2 (D01): on desktop the players are a column of rows: a 48 pt avatar over two lines, nick and
    cash on the first, role and «Запас» under them; a long nick is cut with its full text as a tooltip. */
   .screen.match.side-grid .players {
@@ -132,14 +120,15 @@
       font-size: 0.875rem;
     }
   }
-  /* The board's water fills its whole column (D01); the island sits in the middle of it. */
+  /* The board's water fills its whole column (D01); the island sits in the middle of it. --board-water is the canvas's
+   own open water (board/boardEvents.ts, island plan I-V2), so no band of another colour shows beside it. */
   .screen.match.side-grid .board-wrap,
   .screen.match.phoneLandscape .board-wrap {
     flex: 1 0 auto;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    background: var(--island-water);
+    background: var(--board-water, var(--island-water));
     border-radius: var(--radius-lg);
     overflow: hidden;
   }

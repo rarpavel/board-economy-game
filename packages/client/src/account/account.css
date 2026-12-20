@@ -1,0 +1,174 @@
+/*
+ * «Акаунт» in «Глина і мед 2.0» (UI redesign line S10): the profile block, linking a login by email or a provider,
+ * deleting, the hub's guest banner and the deletion banner. One clay button per step, the way back as a text
+ * button; provider buttons full width; the 6-digit code in a wide numeric field. Values only from tokens v2.
+ */
+@layer features {
+  .rl-account {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    background: var(--card);
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-lg);
+  }
+  .rl-account-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font: 800 1.125rem/1.3 var(--font-display);
+  }
+  .rl-account-head .rl-icon {
+    color: var(--teal);
+  }
+  .rl-account p {
+    margin: 0;
+  }
+  .rl-account h3 {
+    margin: 0;
+    font: var(--text-label);
+    color: var(--ink-muted);
+  }
+  .rl-account-state {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font: var(--text-body-strong);
+  }
+  .rl-account-state .rl-icon {
+    color: var(--success);
+  }
+  .rl-account-methods {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: var(--space-2);
+  }
+  .rl-account-methods li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--control-sm);
+    padding: 0 var(--space-3);
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--surface-0);
+    font: var(--text-body-strong);
+  }
+  .rl-account-methods li .rl-icon {
+    color: var(--success);
+  }
+  .rl-account > .rl-btn-text,
+  .rl-link > .rl-btn-text,
+  .rl-delete > .rl-btn-text {
+    align-self: center;
+  }
+
+  /* Linking a login: providers first, then «Або поштою» and the address. */
+  .rl-link {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+  }
+  .rl-link p {
+    margin: 0;
+  }
+  .rl-link-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    font: var(--text-label);
+    color: var(--ink-muted);
+  }
+  .rl-link-field input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: var(--control-sm);
+    font: var(--text-body-strong);
+    border-width: 2px;
+  }
+  .rl-link-field input[autocomplete='one-time-code'] {
+    text-align: center;
+    letter-spacing: 0.4em;
+    font: 800 1.5rem/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .rl-link-or {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--ink-muted);
+    font: var(--text-label);
+  }
+  .rl-link-or::before,
+  .rl-link-or::after {
+    content: '';
+    flex: 1;
+    border-top: 1.5px solid var(--line);
+  }
+  .rl-link .rl-cta,
+  .rl-delete .rl-cta,
+  .rl-account .rl-cta {
+    width: 100%;
+  }
+  .rl-socials {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .rl-socials .rl-btn2 {
+    width: 100%;
+    gap: var(--space-2);
+  }
+
+  /* Deleting: what goes, the waiver, «Видалити назавжди» in danger. */
+  .rl-delete {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border-radius: var(--r-md);
+    background: var(--danger-soft);
+  }
+  .rl-delete p {
+    margin: 0;
+  }
+
+  /* Hub: «Ти гість · Прив'язати вхід» as a teal pill, not a line of text. */
+  .rl-guest-banner {
+    margin: 0;
+    display: flex;
+    justify-content: center;
+  }
+  .rl-guest-banner .rl-btn2 {
+    min-height: var(--control-sm);
+    gap: var(--space-2);
+    border-radius: var(--r-pill);
+    border-color: var(--teal-lip);
+    background: linear-gradient(var(--teal-hi), var(--teal));
+    color: var(--ink-inverse);
+    box-shadow:
+      0 4px 0 var(--teal-lip),
+      var(--e1);
+  }
+
+  /* Deletion banner: a card with a danger edge; cancelling is the main action. */
+  .rl-deletion {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    border-top: 6px solid var(--danger);
+  }
+  .rl-deletion p {
+    margin: 0;
+  }
+  .rl-deletion .rl-cta {
+    width: 100%;
+  }
+  .rl-deletion .rl-btn-text {
+    align-self: center;
+  }
+}

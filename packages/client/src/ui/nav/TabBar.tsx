@@ -22,6 +22,7 @@ export function TabBar<T extends string>({ label, items, current, onSelect }: Ta
           key={item.id}
           type="button"
           className="rl-tabbar-item"
+          data-testid={item.testId}
           aria-current={item.id === current ? 'page' : undefined}
           disabled={item.disabled}
           onClick={() => onSelect(item.id)}

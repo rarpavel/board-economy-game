@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { loadPolicy, showOnline } from '../net/me.ts';
+import { SettingSwitch } from './SettingRow.tsx';
 
 export function OnlineStatusSetting({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch }) {
   const { t } = useI18n();
@@ -27,23 +28,19 @@ export function OnlineStatusSetting({ fetchFn = fetch }: { readonly fetchFn?: ty
 
   if (on === null) return null;
   return (
-    <div className="settings-group" data-testid="online-setting">
-      <label>
-        <input
-          type="checkbox"
-          checked={on}
-          disabled={busy}
-          onChange={(e) => {
-            const next = e.currentTarget.checked;
-            setBusy(true);
-            void showOnline(ENDPOINT, TOKENS, next, fetchFn).then((saved) => {
-              setBusy(false);
-              if (saved !== null) setOn(saved);
-            });
-          }}
-        />{' '}
-        {t('ui.settings.showOnline')}
-      </label>
-    </div>
+    <SettingSwitch
+      testId="online-setting"
+      icon="people"
+      label={t('ui.settings.showOnline')}
+      checked={on}
+      disabled={busy}
+      onChange={(next) => {
+        setBusy(true);
+        void showOnline(ENDPOINT, TOKENS, next, fetchFn).then((saved) => {
+          setBusy(false);
+          if (saved !== null) setOn(saved);
+        });
+      }}
+    />
   );
 }

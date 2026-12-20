@@ -26,6 +26,19 @@ export interface SoundSettings {
   readonly vibration: boolean;
 }
 
+type Vibrate = (pattern: number | readonly number[]) => void;
+
+/** Cues that also buzz (audit game feel H6): a warning and an incoming offer 40 ms, the win a short «ta-da». */
+export const SFX_HAPTICS: Partial<Record<SfxId, number | readonly number[]>> = {
+  'sfx.timer.warn': 40,
+  'sfx.trade.in': 40,
+  'sfx.win': [30, 60, 30],
+};
+
+/** Taps (redesign G6): the main action (CTA) 10 ms, any other control 5 ms. */
+export const TAP_HAPTIC_MS = 5;
+export const CONFIRM_HAPTIC_MS = 10;
+
 export const DEFAULT_SOUND: SoundSettings = { music: 50, effects: 80, on: true, vibration: true };
 
 export interface PlayOptions {
@@ -50,9 +63,9 @@ export class AudioEngine {
   private voices: Voice[] = [];
   private settings: SoundSettings = DEFAULT_SOUND;
   private mode: MotionMode = 'normal';
-  private readonly vibrate: ((ms: number) => void) | null;
+  private readonly vibrate: Vibrate | null;
 
-  constructor(make: () => AudioContext | null, vibrate: ((ms: number) => void) | null = null) {
+  constructor(make: () => AudioContext | null, vibrate: Vibrate | null = null) {
     this.make = make;
     this.vibrate = vibrate;
   }
@@ -99,10 +112,14 @@ export class AudioEngine {
     return this.voices.map((v) => v.id);
   }
 
+  /** A short buzz (or a pattern) for direct feedback, when the vibration switch is on. */
+  haptic(pattern: number | readonly number[]): void {
+    if (this.settings.vibration) this.vibrate?.(pattern);
+  }
+
   play(id: SfxId, opts: PlayOptions = {}): void {
-    if ((id === 'sfx.timer.warn' || id === 'sfx.trade.in') && this.settings.vibration) {
-      this.vibrate?.(40);
-    }
+    const buzz = SFX_HAPTICS[id];
+    if (buzz !== undefined) this.haptic(buzz);
     const ctx = this.ctx;
     const bus = this.effects;
     if (ctx === null || bus === null || ctx.state !== 'running') return;
@@ -204,15 +221,44 @@ export function audio(): AudioEngine {
     () =>
       typeof AudioContext === 'function' ? new AudioContext({ latencyHint: 'interactive' }) : null,
     typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function'
-      ? (ms) => void navigator.vibrate(ms)
+      ? (pattern) => void navigator.vibrate(typeof pattern === 'number' ? pattern : [...pattern])
       : null,
   );
   return engine;
 }
 
+/** The main action of a screen: the design-system CTA (`rl-cta`, ContextButton) and the older `button.primary`. */
+const CONFIRM_SELECTOR = 'button.primary, .rl-cta';
+/**
+ * Every control that answers a tap (redesign G6, audit game feel H6): buttons, tabs, switches, segments and list
+ * options. A switch or segment is a hidden native input inside its label: the label's click reaches the input as a
+ * second click, so the label itself is not listed and the input sounds once.
+ */
+const TAP_SELECTOR = [
+  'button',
+  'a[href]',
+  '[role=button]',
+  '[role=tab]',
+  '[role=option]',
+  '[role=combobox]',
+  '[role=menuitem]',
+  'input[type=checkbox]',
+  'input[type=radio]',
+].join(', ');
+
+/** Which tap a click is: the CTA confirm, a plain tap, or none (not a control, or a disabled one). */
+export function tapKind(target: EventTarget | null): 'confirm' | 'tap' | null {
+  if (!(target instanceof Element)) return null;
+  const control = target.closest(TAP_SELECTOR);
+  if (control === null) return null;
+  if (control.matches(':disabled') || control.getAttribute('aria-disabled') === 'true') return null;
+  return control.matches(CONFIRM_SELECTOR) ? 'confirm' : 'tap';
+}
+
 /**
  * Page wiring (#91 decision 7): the context starts on the first gesture (autoplay rules) and resumes when the page
- * comes back to the foreground; a main button press clicks quietly. Returns the cleanup.
+ * comes back to the foreground. Every control answers a tap with a quiet click and a light buzz; the main action with
+ * a lower «confirm» and a stronger buzz (redesign G6). Returns the cleanup.
  */
 export function installAudio(doc: Document, engine: AudioEngine = audio()): () => void {
   const unlock = (): void => engine.unlock();
@@ -220,10 +266,10 @@ export function installAudio(doc: Document, engine: AudioEngine = audio()): () =
     if (doc.visibilityState === 'visible') engine.unlock();
   };
   const tap = (e: Event): void => {
-    const target = e.target;
-    if (target instanceof Element && target.closest('button.primary') !== null) {
-      engine.play('sfx.ui.tap');
-    }
+    const kind = tapKind(e.target);
+    if (kind === null) return;
+    engine.play(kind === 'confirm' ? 'sfx.ui.confirm' : 'sfx.ui.tap');
+    engine.haptic(kind === 'confirm' ? CONFIRM_HAPTIC_MS : TAP_HAPTIC_MS);
   };
   doc.addEventListener('pointerdown', unlock, true);
   doc.addEventListener('keydown', unlock, true);

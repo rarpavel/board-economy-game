@@ -118,11 +118,6 @@
     color: var(--ink-muted);
   }
 
-  /* issue 110 «Друзі» from the hub, bottom-left near the thumb (UX v2 §4.0). */
-  .hub-foot {
-    display: flex;
-    justify-content: flex-start;
-  }
   .friend-row .grow {
     display: flex;
     flex-direction: column;

@@ -54,26 +54,4 @@
     display: block;
     margin-inline: auto;
   }
-
-  /* «Розмір тексту»: the slider between its «−» and «+». */
-  .text-scale-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-  }
-  .text-scale-row input[type='range'] {
-    flex: 1 1 auto;
-    min-width: 0;
-    min-height: 44px;
-  }
-  .text-scale-row button {
-    min-width: 44px;
-    min-height: 44px;
-  }
-  .text-scale-row output {
-    min-width: 3.5em;
-    text-align: end;
-    font: var(--text-label);
-  }
 }

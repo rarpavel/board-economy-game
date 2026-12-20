@@ -1,0 +1,246 @@
+/*
+ * First launch, the solo fork, «Нагадаємо» and the consent card in «Глина і мед 2.0» (UI redesign line S10). The
+ * steps stand on the island's water like a game's start screen: the wordmark above, one paper card per step with
+ * progress dots, one clay button. On a phone the card sits low, in thumb reach; from 520 px it is centred. Values only
+ * from tokens v2. The old `.onboarding`/`.onb-*` rules in hub.css no longer match these screens (cleanup in stage 6).
+ */
+@layer features {
+  /* `.screen` caps width at 720 px: the water fills the whole window. */
+  .screen.rl-onb {
+    min-height: 100dvh;
+    box-sizing: border-box;
+    justify-content: flex-end;
+    max-width: none;
+    background:
+      radial-gradient(
+        120% 60% at 50% 0%,
+        color-mix(in srgb, var(--card) 55%, transparent),
+        transparent 70%
+      ),
+      linear-gradient(var(--island-water), var(--island-water-deep));
+  }
+  .rl-onb-brand {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    font: 800 2.5rem/1 var(--font-display);
+    letter-spacing: -0.01em;
+    color: var(--ink-inverse);
+    text-shadow:
+      0 4px 0 var(--teal-lip),
+      0 10px 24px color-mix(in srgb, var(--espresso) 35%, transparent);
+  }
+  .rl-onb-card {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 440px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+    padding: var(--space-6) var(--space-4) var(--space-4);
+    border: 3px solid var(--card);
+    border-radius: var(--r-xl);
+    text-align: left;
+  }
+  @media (min-width: 520px) {
+    .screen.rl-onb {
+      justify-content: center;
+    }
+    .rl-onb-brand {
+      flex: 0 0 auto;
+      padding-bottom: var(--space-6);
+    }
+  }
+  .rl-onb-title {
+    margin: 0;
+    font: 800 1.5rem/1.2 var(--font-display);
+    color: var(--ink);
+  }
+  .rl-onb-title:focus {
+    outline: none;
+  }
+  .rl-onb-card .meta,
+  .rl-onb-card .hint {
+    margin: 0;
+  }
+
+  /* Progress of the counted steps (language, age, nick): the current one is a honey bar. */
+  .rl-onb-dots {
+    display: flex;
+    gap: 6px;
+    margin: 0;
+  }
+  .rl-onb-dots i {
+    width: 8px;
+    height: 8px;
+    border-radius: var(--r-pill);
+    background: var(--line);
+    transition: width var(--dur-base) var(--ease-spring);
+  }
+  .rl-onb-dots i.done {
+    background: var(--honey-lip);
+  }
+  .rl-onb-dots i.on {
+    width: 24px;
+    background: var(--honey);
+  }
+
+  /* Language: two big tiles; the system's language is pre-chosen and shows as honey with a check. */
+  .rl-onb-choices {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .rl-onb-choices .rl-btn2 {
+    min-height: var(--control-hero);
+    justify-content: space-between;
+    font: 800 1.0625rem/1.2 var(--font-display);
+    text-align: left;
+  }
+  .rl-onb-choices .rl-btn2[aria-pressed='true'] {
+    background: linear-gradient(var(--honey-hi), var(--honey));
+    border-color: var(--honey-lip);
+    box-shadow:
+      0 var(--lip) 0 var(--honey-lip),
+      var(--e2);
+  }
+
+  /* Age: month and year side by side, labels above, fields as tall as a button. */
+  .rl-onb-pair {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: var(--space-3);
+  }
+  .rl-onb-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+    font: var(--text-label);
+    color: var(--ink-muted);
+  }
+  .rl-onb-field select,
+  .rl-onb-field input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: var(--control-sm);
+    padding: 0 var(--space-3);
+    font: var(--text-body-strong);
+    color: var(--ink);
+    border-width: 2px;
+    border-radius: var(--r-sm);
+  }
+
+  /* Nick: the generated nick as a honey token, «Інший» beside it. */
+  .rl-onb-nick-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .rl-onb-token {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--r-md);
+    background: linear-gradient(var(--honey-hi), var(--honey));
+    border: 3px solid var(--honey-soft);
+    box-shadow: 0 4px 0 var(--honey-lip);
+    font: 800 1.25rem/1.3 var(--font-display);
+    color: var(--ink);
+    /* The whole nick stays readable on 360 px: it wraps rather than ending in «…». */
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 399px) {
+    .rl-onb-token {
+      font-size: 1.0625rem;
+    }
+  }
+  .rl-onb-nick-row .rl-btn2 {
+    flex: none;
+    gap: var(--space-1);
+  }
+  .rl-onb-card .notice {
+    margin: 0;
+  }
+  .rl-onb-card .rl-cta {
+    width: 100%;
+  }
+  .rl-onb-card .rl-btn-text {
+    align-self: center;
+  }
+
+  /* «Гра для 13+»: the card alone, no actions. */
+  .rl-onb-blocked {
+    font: var(--text-body-strong);
+    color: var(--ink);
+  }
+
+  /* The solo fork and «3 відмінності» on the hub (#95): a paper card with a teal top edge and two big answers. */
+  .rl-fork {
+    gap: var(--space-3);
+    border-top: 6px solid var(--teal);
+  }
+  .rl-fork h2 {
+    margin: 0;
+    font: 800 1.25rem/1.3 var(--font-display);
+  }
+  .rl-fork .rl-btn2 {
+    min-height: var(--control);
+    font: 800 1rem/1.2 var(--font-display);
+  }
+  .rl-fork .rl-btn-text {
+    align-self: center;
+  }
+  .rl-fork-diffs {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: var(--space-2);
+    counter-reset: rl-diff;
+  }
+  .rl-fork-diffs li {
+    counter-increment: rl-diff;
+    display: grid;
+    grid-template-columns: 32px 1fr;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-3);
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--surface-0);
+  }
+  .rl-fork-diffs li::before {
+    content: counter(rl-diff);
+    grid-row: span 2;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border-radius: var(--r-pill);
+    background: linear-gradient(var(--honey-hi), var(--honey));
+    box-shadow: 0 3px 0 var(--honey-lip);
+    font: 800 1rem/1 var(--font-display);
+    color: var(--ink);
+  }
+  .rl-fork-diffs strong {
+    font: var(--text-body-strong);
+  }
+  .rl-fork-diffs span {
+    font: var(--text-body);
+    color: var(--ink-muted);
+  }
+
+  /* Consent C24: two buttons of equal weight side by side (issue 100 decision 5). */
+  .rl-consent h2 {
+    margin: 0;
+    font: 800 1.125rem/1.3 var(--font-display);
+  }
+  .rl-consent-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+  }
+}

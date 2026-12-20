@@ -1,0 +1,105 @@
+/*
+ * «Скіни» (UI redesign S8, mockup «Скіни»): tiles in a grid, two on a phone, more as the screen widens; each tile is a
+ * preview over the name and the state button. The chosen item has a honey outline and a check; a locked one is
+ * greyed. Values only from the tokens.
+ */
+@layer features {
+  .screen.skins {
+    background: linear-gradient(var(--surface-1), var(--surface-0) 160px);
+  }
+  .screen.skins > .rl-topbar {
+    padding-inline: 0;
+    min-height: 52px;
+  }
+  .skins-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .skin-grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+    gap: var(--space-3);
+  }
+  @media (min-width: 720px) {
+    .skin-grid {
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    }
+  }
+  .skin-card {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface-0);
+    border: 3px solid var(--card);
+    border-radius: var(--r-lg);
+    box-shadow: var(--e3);
+    overflow: hidden;
+  }
+  .skin-card[data-selected] {
+    outline: 3px solid var(--honey);
+  }
+  .skin-card-art {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    background: var(--island-water);
+  }
+  .skin-card-art .skin-preview {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .skin-card[data-locked] .skin-preview {
+    filter: saturate(0.25) brightness(1.1);
+  }
+  .skin-card-mark {
+    position: absolute;
+    left: var(--space-2);
+    top: var(--space-2);
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--r-pill);
+    background: linear-gradient(var(--honey-hi), var(--honey));
+    color: var(--ink);
+    box-shadow: 0 3px 0 var(--honey-lip);
+  }
+  .skin-card-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-2) 10px 12px;
+  }
+  .skin-card-name {
+    font: var(--text-label);
+    font-weight: 800;
+    overflow-wrap: anywhere;
+  }
+  /* The state button sits at the bottom of the tile, so the buttons of a row line up. */
+  .skin-card-body > button:first-of-type,
+  .skin-card-body > .skin-card-note:first-of-type {
+    margin-top: auto;
+  }
+  .skin-card-body > button {
+    width: 100%;
+    gap: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding-inline: var(--space-2);
+    font-size: 0.875rem;
+    white-space: normal;
+  }
+  .skin-card-note {
+    font: var(--text-caption);
+    color: var(--ink-muted);
+    text-align: center;
+    min-height: 44px;
+    display: grid;
+    place-items: center;
+  }
+}

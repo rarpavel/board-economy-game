@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import type { Analytics } from '../analytics/analytics.ts';
 import { analytics } from '../analytics/instance.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { SettingSwitch } from './SettingRow.tsx';
 
 export function AnalyticsSetting({ api = analytics() }: { readonly api?: Analytics }) {
   const { t } = useI18n();
@@ -25,16 +26,16 @@ export function AnalyticsSetting({ api = analytics() }: { readonly api?: Analyti
 
   if (on === null) return null;
   return (
-    <fieldset className="settings-group" data-testid="privacy-settings">
-      <legend>{t('ui.settings.privacy')}</legend>
-      <label>
-        <input
-          type="checkbox"
-          data-testid="analytics-setting"
+    <fieldset className="rl-set-sec" data-testid="privacy-settings">
+      <legend className="rl-set-sec-title">{t('ui.settings.privacy')}</legend>
+      <div className="rl-set-card">
+        <SettingSwitch
+          icon="chat"
+          label={t('ui.settings.analytics')}
+          inputTestId="analytics-setting"
           checked={on}
           disabled={busy}
-          onChange={(e) => {
-            const next = e.currentTarget.checked;
+          onChange={(next) => {
             setBusy(true);
             setFailed(false);
             // Off stops this device at once; a failed save says so, and the next toggle tries again.
@@ -45,9 +46,8 @@ export function AnalyticsSetting({ api = analytics() }: { readonly api?: Analyti
               if (!ok) setFailed(true);
             });
           }}
-        />{' '}
-        {t('ui.settings.analytics')}
-      </label>
+        />
+      </div>
       {failed && (
         <p role="alert" className="notice">
           {t('ui.hub.noConnection')}
