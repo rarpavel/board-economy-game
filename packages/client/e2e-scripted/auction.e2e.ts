@@ -26,7 +26,13 @@ test('declining a purchase runs an auction to a result (scripted dice)', async (
     const card = page.getByTestId('auction');
     await expect(card.getByRole('heading', { name: 'Аукціон' })).toBeVisible();
     await card.getByRole('button', { name: /^Почати з / }).click();
-    await expect(page.getByText(/^(Ставка .+, \d|Продано: )/)).toBeVisible();
+    // The bid also lands in the journal and the polite live region: any visible copy will do (strict mode).
+    await expect(
+      page
+        .getByText(/^(Ставка .+, \d|Продано: )/)
+        .filter({ visible: true })
+        .first(),
+    ).toBeVisible();
     await expect(page.getByTestId('toast')).toHaveText(
       /^(Продано: .+ · .+|Ставок немає, об'єкт вільний)$/,
       { timeout: 30_000 },
