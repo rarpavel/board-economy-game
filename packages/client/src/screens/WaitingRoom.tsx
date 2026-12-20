@@ -1,15 +1,20 @@
 /**
- * Waiting room (ux-spec-v2 §6.2, D86; final look #93 decision 3, mockup R01): the code card with share, seats with
- * player colours and bots for free places, the «Новачок» badge (D132), room settings (#68: host edits, the others
- * read them) and the host's «Старт» at the bottom.
+ * Waiting room (ux-spec-v2 §6.2, D86; #93 decision 3, mockup R01; redesign «Глина і мед 2.0» line S7): the espresso
+ * code card with share and copy, seats as player rows (portrait in the player colour, «Ти» on the own row, a crown on
+ * the host, bots for free places), the «Новачок» chip (D132), room settings (#68: host edits, the others read them)
+ * with switches for the tempos, and the host's «Старт» in a bar at the bottom. Kicking asks in the redesign's modal.
  */
 import { RuleCards } from '../onboarding/RuleCards.tsx';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import type { Appearance, RoomSettingsInput, ServerMessage } from '@rollisle/protocol';
 import { FrameRing, WornTitle } from '../profile/Worn.tsx';
 import { seatRows } from '../net/session.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import { Avatar, Badge, Button, ContextButton } from '../ui/index.ts';
+import { Button, ContextButton } from '../ui/index.ts';
+import { Switch } from '../ui/forms/index.ts';
+import { Portrait } from '../ui/hud/index.ts';
+import { Icon } from '../ui/icon/index.ts';
+import { ConfirmModal } from '../ui/overlay/index.ts';
 import {
   LIMIT_CHOICES,
   realMin,
@@ -58,8 +63,8 @@ function SettingsPanel({
     text: (v: number) => string,
     key: 'limitMin' | 'stepSec' | 'reserveSec',
   ) => (
-    <label htmlFor={id}>
-      {label}{' '}
+    <label htmlFor={id} className="wr-setting">
+      <span>{label}</span>
       <select
         id={id}
         data-testid={id}
@@ -82,23 +87,20 @@ function SettingsPanel({
     value: boolean,
     key: 'calmPace' | 'learningPace' | 'noTimers',
   ) => (
-    <label htmlFor={id} className="tempo">
-      <input
-        id={id}
-        data-testid={id}
-        type="checkbox"
-        checked={value}
-        disabled={!editable}
-        onChange={(e) => onSettings({ [key]: e.target.checked })}
-      />
-      <strong>{label}</strong> <span>{desc}</span>
-    </label>
+    <Switch
+      testId={id}
+      label={label}
+      hint={desc === '' ? undefined : desc}
+      checked={value}
+      disabled={!editable}
+      onChange={(checked) => onSettings({ [key]: checked })}
+    />
   );
   return (
     <section
       aria-labelledby="settings-h"
       data-testid="room-settings"
-      className="rl-card room-settings"
+      className="wr-panel room-settings"
     >
       <h2 id="settings-h">{t('ui.room.settings')}</h2>
       {botLevel !== null && (
@@ -188,7 +190,6 @@ export function WaitingRoom({
     member === null ? undefined : appearance.get(member.slot);
   const amHost = lobby.host === lobby.you;
   const rows = seatRows(lobby);
-  const confirm = useRef<HTMLDialogElement>(null);
   const [kickSlot, setKickSlot] = useState<number | null>(null);
 
   const share = async (): Promise<void> => {
@@ -205,16 +206,18 @@ export function WaitingRoom({
 
   return (
     <main className="screen waiting-room">
-      <section aria-labelledby="code-h" className="rl-card room-code-card">
-        <div>
-          <h2 id="code-h">{t('ui.room.code')}</h2>
-          <p className="room-code" data-testid="room-code" lang="en">
-            {lobby.code}
-          </p>
-        </div>
+      <section aria-labelledby="code-h" className="wr-code">
+        <h2 id="code-h">{t('ui.room.code')}</h2>
+        <p className="room-code" data-testid="room-code" lang="en">
+          {lobby.code}
+        </p>
         <div className="room-code-actions">
-          <Button onClick={() => void share()}>{t('ui.room.share')}</Button>
-          <Button variant="text" onClick={() => void navigator.clipboard?.writeText(link)}>
+          <Button onClick={() => void share()}>
+            <Icon name="share" size={20} />
+            {t('ui.room.share')}
+          </Button>
+          <Button onClick={() => void navigator.clipboard?.writeText(link)}>
+            <Icon name="copy" size={20} />
             {t('ui.room.copy')}
           </Button>
         </div>
@@ -224,7 +227,7 @@ export function WaitingRoom({
         <RuleCards limit={lobby.settings.limitMin} />
       )}
 
-      <section aria-labelledby="seats-h">
+      <section aria-labelledby="seats-h" className="wr-panel">
         <h2 id="seats-h">{t('ui.room.seats')}</h2>
         <ol className="seats" data-testid="seats-list">
           {rows.map((row) => (
@@ -236,38 +239,35 @@ export function WaitingRoom({
               aria-current={row.isYou || undefined}
             >
               <FrameRing frame={worn(row.member)?.frame}>
-                <Avatar
+                <Portrait
                   player={row.index + 1}
                   initials={row.member === null ? t('ui.room.bot').slice(0, 1) : `${row.index + 1}`}
                   bot={row.member === null}
                 />
               </FrameRing>
               <span className="seat-name">
-                {row.member === null ? t('ui.room.bot') : `${row.index + 1}`}
+                <span className="seat-title">
+                  {row.member === null ? t('ui.room.bot') : `${row.index + 1}`}
+                  {row.isHost && <Icon name="crown" size={16} className="seat-host" />}
+                  {row.isYou && <span className="seat-you">{t('ui.hud.you')}</span>}
+                </span>
                 <WornTitle id={worn(row.member)?.title} />
               </span>
               {row.member?.newcomer === true && (
-                <span data-testid="newcomer">
-                  <Badge>{t('ui.room.newcomer')}</Badge>
+                <span className="seat-chip" data-testid="newcomer">
+                  {t('ui.room.newcomer')}
                 </span>
               )}
               {row.member !== null && paying.slots.includes(row.member.slot) && (
-                <span data-testid="seat-paying">
-                  <Badge>{t('ui.room.paying')}</Badge>
+                <span className="seat-chip" data-testid="seat-paying">
+                  {t('ui.room.paying')}
                 </span>
               )}
               {row.member !== null && !row.member.connected && (
-                <span className="dropped"> · {t('ui.banner.reconnecting')}</span>
+                <span className="dropped">{t('ui.banner.reconnecting')}</span>
               )}
               {amHost && row.member !== null && !row.isYou && (
-                <Button
-                  variant="text"
-                  className="kick"
-                  onClick={() => {
-                    setKickSlot(row.member?.slot ?? null);
-                    confirm.current?.showModal();
-                  }}
-                >
+                <Button className="kick" onClick={() => setKickSlot(row.member?.slot ?? null)}>
                   {t('ui.room.kick')}
                 </Button>
               )}
@@ -299,21 +299,19 @@ export function WaitingRoom({
         </Button>
       </div>
 
-      <dialog ref={confirm} aria-label={t('ui.room.kick')} onClose={() => setKickSlot(null)}>
-        <button
-          type="button"
-          data-testid="kick-confirm"
-          onClick={() => {
-            if (kickSlot !== null) onKick(kickSlot);
-            confirm.current?.close();
-          }}
-        >
-          {t('ui.room.kick')}
-        </button>
-        <button type="button" onClick={() => confirm.current?.close()}>
-          {t('ui.room.back')}
-        </button>
-      </dialog>
+      <ConfirmModal
+        open={kickSlot !== null}
+        title={t('ui.room.kick')}
+        confirmLabel={t('ui.room.kick')}
+        cancelLabel={t('ui.room.back')}
+        danger
+        testId="kick"
+        onConfirm={() => {
+          if (kickSlot !== null) onKick(kickSlot);
+          setKickSlot(null);
+        }}
+        onCancel={() => setKickSlot(null)}
+      />
     </main>
   );
 }
