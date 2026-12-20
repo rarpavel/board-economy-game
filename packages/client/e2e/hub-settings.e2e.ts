@@ -19,7 +19,8 @@ test('Settings: language switches at once and survives a reload, Esc goes back',
     await expect(page.getByTestId('sound-settings')).toBeVisible();
     await expect(page.getByTestId('motion-settings')).toBeVisible();
 
-    await page.getByLabel('Мова').selectOption('en');
+    await page.getByRole('combobox', { name: 'Мова' }).click();
+    await page.getByRole('option', { name: 'English' }).click();
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 
@@ -29,7 +30,8 @@ test('Settings: language switches at once and survives a reload, Esc goes back',
     await page.reload();
     await expect(page.getByRole('heading', { name: 'How do we play?' })).toBeVisible();
     await page.getByTestId('open-settings').click();
-    await page.getByLabel('Language').selectOption('system');
+    await page.getByRole('combobox', { name: 'Language' }).click();
+    await page.getByRole('option', { name: 'Same as system' }).click();
     await page.getByRole('button', { name: 'Назад' }).click();
     await expect(page.getByRole('heading', { name: 'Як граємо?' })).toBeVisible();
   } finally {
