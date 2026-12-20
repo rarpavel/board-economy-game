@@ -14,9 +14,11 @@ test('«Для лівої руки» puts the landscape panel and main button on
   const page = await context.newPage();
   await page.goto('/');
   await page.getByTestId('open-settings').click();
-  const toggle = page.getByRole('checkbox', { name: 'Для лівої руки' });
+  const toggle = page.getByRole('switch', { name: 'Для лівої руки' });
   await expect(toggle).not.toBeChecked();
-  await toggle.check();
+  // The switch input is visually hidden; the whole row is its label.
+  await page.getByTestId('left-hand-setting').click();
+  await expect(toggle).toBeChecked();
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Місця −' }).click();

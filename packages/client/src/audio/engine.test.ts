@@ -3,7 +3,14 @@
  * schedule, resume on a gesture and in the foreground, and the animation modes (decision 7).
  */
 import { describe, expect, it, vi } from 'vitest';
-import { DUCK_GAIN, DUCK_MS, MAX_VOICES, AudioEngine, installAudio } from './engine.ts';
+import {
+  DEFAULT_SOUND,
+  DUCK_GAIN,
+  DUCK_MS,
+  MAX_VOICES,
+  AudioEngine,
+  installAudio,
+} from './engine.ts';
 import { SFX_IDS, STATE_CUES, type SfxId } from './ids.ts';
 import { synthesize } from './synth.ts';
 
@@ -89,7 +96,7 @@ class Ctx {
   }
 }
 
-function setup(vibrate: ((ms: number) => void) | null = null) {
+function setup(vibrate: ((pattern: number | readonly number[]) => void) | null = null) {
   const ctx = new Ctx();
   const make = vi.fn(() => ctx as unknown as AudioContext);
   const e = new AudioEngine(make, vibrate);
@@ -260,5 +267,27 @@ describe('vibration and the default sounds', () => {
     const peak = a.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
     expect(peak).toBeGreaterThan(0.01);
     expect(peak).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('haptic (island audit M6)', () => {
+  it('buzzes only with the vibration switch on', () => {
+    const vibrate = vi.fn();
+    const { e } = setup(vibrate);
+    e.haptic(10);
+    expect(vibrate).toHaveBeenCalledWith(10);
+    e.setSettings({ ...DEFAULT_SOUND, vibration: false });
+    e.haptic(10);
+    expect(vibrate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('redesign G6: the win buzzes a pattern', () => {
+  it('sfx.win vibrates [30, 60, 30]; other cues without a haptic stay still', () => {
+    const vibrate = vi.fn();
+    const { e } = setup(vibrate);
+    e.play('sfx.buy');
+    e.play('sfx.win');
+    expect(vibrate.mock.calls).toEqual([[[30, 60, 30]]]);
   });
 });

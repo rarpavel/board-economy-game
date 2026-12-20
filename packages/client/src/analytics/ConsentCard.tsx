@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Button } from '../ui/index.ts';
+import '../onboarding/onboarding.css';
 import type { Analytics } from './analytics.ts';
 import { analytics } from './instance.ts';
 import { useConsent } from './useConsent.ts';
@@ -25,7 +26,7 @@ export function ConsentCard({
   if (hidden || consent !== 'pending') return null;
   return (
     <section
-      className="rl-card play-option fork-card"
+      className="rl-card play-option fork-card rl-consent"
       aria-labelledby="consent-h"
       data-testid="consent-card"
     >
@@ -36,23 +37,25 @@ export function ConsentCard({
           {t('ui.hub.noConnection')}
         </p>
       )}
-      <Button
-        disabled={busy}
-        data-testid="consent-agree"
-        onClick={() => {
-          setBusy(true);
-          setFailed(false);
-          void api.agree(true).then((ok) => {
-            setBusy(false);
-            if (!ok) setFailed(true);
-          });
-        }}
-      >
-        {t('ui.consent.agree')}
-      </Button>
-      <Button disabled={busy} data-testid="consent-later" onClick={() => api.later()}>
-        {t('ui.consent.later')}
-      </Button>
+      <div className="rl-consent-actions">
+        <Button
+          disabled={busy}
+          data-testid="consent-agree"
+          onClick={() => {
+            setBusy(true);
+            setFailed(false);
+            void api.agree(true).then((ok) => {
+              setBusy(false);
+              if (!ok) setFailed(true);
+            });
+          }}
+        >
+          {t('ui.consent.agree')}
+        </Button>
+        <Button disabled={busy} data-testid="consent-later" onClick={() => api.later()}>
+          {t('ui.consent.later')}
+        </Button>
+      </div>
     </section>
   );
 }

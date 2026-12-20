@@ -14,9 +14,19 @@ export interface SwitchProps {
   readonly hint?: ReactNode;
   readonly disabled?: boolean;
   readonly testId?: string;
+  /** Test id on the input itself, where a test reads `checked` (the row label carries `testId`). */
+  readonly inputTestId?: string;
 }
 
-export function Switch({ checked, onChange, label, hint, disabled = false, testId }: SwitchProps) {
+export function Switch({
+  checked,
+  onChange,
+  label,
+  hint,
+  disabled = false,
+  testId,
+  inputTestId,
+}: SwitchProps) {
   return (
     <label className="rl-form-row" data-testid={testId} data-disabled={disabled || undefined}>
       <span className="rl-form-text">
@@ -27,6 +37,7 @@ export function Switch({ checked, onChange, label, hint, disabled = false, testI
         type="checkbox"
         role="switch"
         className="rl-form-native"
+        data-testid={inputTestId}
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.currentTarget.checked)}

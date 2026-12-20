@@ -117,12 +117,13 @@ describe('effects from the journal (#91 acceptance)', () => {
     ]);
     const results = [1, 2, 4, null].map(resultCue);
     expect(results).toEqual(['sfx.win', 'sfx.lose', 'sfx.lose', null]);
-    // The main button (ui.tap) sounds from installAudio (install.test.ts).
+    // Taps (ui.tap, and ui.confirm on the main action) sound from installAudio (install.test.ts).
     const all = new Set<SfxId>([
       ...play(JOURNAL),
       ...fromUi,
       ...results.filter((id): id is SfxId => id !== null),
       'sfx.ui.tap',
+      'sfx.ui.confirm',
     ]);
     expect([...all].sort()).toEqual([...SFX_IDS].sort());
   });

@@ -2,20 +2,41 @@
  * Results (ux-spec-v2 §6.10, #56): places by capital with its parts and the gap to the leader, «Реванш» with the
  * count «2 з 3 готові · 0:14» (#93 decision 4, C19), and the way back to the hub. The capital counts up component
  * by component (#88, C15); in «Без анімацій» this is the table the final animation ends on, shown at once.
+ * UI redesign S6 (plan C6, texts-v1 §4.72): the moment of the win over the dimmed scene: the place large, the podium of
+ * the first three, the viewer's capital in tiles, then the details table and the actions; the place has no gender.
  */
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import { useEffect, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import type { Appearance, ServerMessage } from '@rollisle/protocol';
 import { WornTitle } from '../profile/Worn.tsx';
 import { audio } from '../audio/engine.ts';
 import { resultCue } from '../audio/cues.ts';
 import { useCountUp } from '../motion/countUp.ts';
 import type { MotionMode } from '../motion/timing.ts';
-import { resultRows } from './results.ts';
+import { clockText, resultRows } from './results.ts';
 import { recordMatchEnd } from '../onboarding/remind.ts';
 import type { WhyLines } from './why.ts';
+import { Money, Portrait } from '../ui/hud/index.ts';
+import { Icon } from '../ui/icon/index.ts';
+import {
+  loadRewards as loadRewardsDefault,
+  useMatchRewards,
+  type RewardsLoader,
+} from './rewards.ts';
+import type { MessageKey } from '../i18n/i18n.ts';
+import { WinScene } from './WinScene.tsx';
+import { useMotionSettings } from '../motion/settings.ts';
+import './results.css';
 
 /** «Перша гра» results (#95 decision 7, D67, D68). */
 export interface FirstGameResults {
@@ -54,7 +75,28 @@ export interface ResultsProps {
   readonly roleGain?: number | null;
   /** Issue 112 decision 5: what each seat wears; the title shows under the player in its row. */
   readonly appearance?: ReadonlyMap<number, Appearance>;
+  /** The match clock at the end («Партію завершено · 40:00»); without it the kicker says «Підсумки». */
+  readonly clockMs?: number | null;
+  /** Plan G5: the scene behind the podium; by default confetti for the viewer's first place (not in reduced motion or economy). */
+  readonly scene?: ReactNode;
+  /** Reads level, XP and weekly goals for the viewer; the server's by default (tests pass a stub). */
+  readonly loadRewards?: RewardsLoader;
 }
+
+/**
+ * G5 (game-feel H4): the sequence is ≤ 3.5 s and its CSS delays are written for «Звичайні»; «Швидкі» runs UI motion at
+ * ×0.6 (rule 4). The sound starts with the place's pop (200 ms); without motion it plays at once.
+ */
+const SEQUENCE_K: Readonly<Record<MotionMode, number>> = {
+  normal: 1,
+  fast: 0.6,
+  reduced: 1,
+  none: 1,
+};
+const POP_AT_MS = 200;
+
+/** Podium columns left to right: second, first, third (the winner in the middle). */
+const PODIUM_ORDER: Readonly<Record<number, number>> = { 1: 2, 2: 1, 3: 3 };
 
 /** Whole seconds left of the rematch window, counted from when the count arrived. */
 function useSecondsLeft(msLeft: number | null): number | null {
@@ -71,6 +113,40 @@ function useSecondsLeft(msLeft: number | null): number | null {
     return () => window.clearInterval(id);
   }, [msLeft]);
   return sec;
+}
+
+/**
+ * Elements that stay live while the results layer covers the match: kept overlay layers (toasts, popovers) and the
+ * match toast («Посилання скопійовано» after «Реванш разом»), which results.css lifts above the layer.
+ */
+const LIVE_OUTSIDE = '[data-rl-keep], [data-testid="toast"]';
+
+/**
+ * The results layer covers the whole match, so the rest of the page goes `inert` while it is shown: Tab and the screen
+ * reader stay on what can be seen (WCAG 2.4.11). Only branches holding the layer or a live element are walked into;
+ * an `inert` set by someone else is left alone. A modal opened later (its own layer at the end of <body>) is not touched.
+ */
+function useInertOutside(ref: RefObject<HTMLElement | null>): void {
+  useLayoutEffect(() => {
+    const layer = ref.current;
+    if (layer === null) return;
+    const keep = [layer, ...document.querySelectorAll(LIVE_OUTSIDE)];
+    const marked: Element[] = [];
+    const walk = (parent: Element): void => {
+      for (const child of Array.from(parent.children)) {
+        if (keep.includes(child)) continue;
+        if (keep.some((k) => child.contains(k))) walk(child);
+        else if (!child.hasAttribute('inert')) {
+          child.setAttribute('inert', '');
+          marked.push(child);
+        }
+      }
+    };
+    walk(document.body);
+    return () => {
+      for (const el of marked) el.removeAttribute('inert');
+    };
+  }, [ref]);
 }
 
 const NO_FRAMES = (): boolean => false;
@@ -93,6 +169,9 @@ export function Results({
   league = null,
   roleGain = null,
   appearance,
+  clockMs = null,
+  scene,
+  loadRewards = loadRewardsDefault,
 }: ResultsProps) {
   const { t, locale } = useI18n();
   const amount = (n: number): string => formatAmount(locale, n);
@@ -103,12 +182,22 @@ export function Results({
     .filter((c) => c.card !== null);
   const place = rows.find((r) => r.seat === you)?.place ?? null;
   const bankrupt = state.seats.some((s) => s.seat === you && s.status === 'bankrupt');
+  const moving = mode === 'normal' || mode === 'fast';
+  // G5: a tap or a key ends the sequence at once, the count-up included (the buttons work from the first frame anyway).
+  const [skipped, setSkipped] = useState(false);
   useEffect(() => {
     // Once per results screen: first place wins, any other place loses; spectators hear nothing.
     const cue = resultCue(place);
-    if (cue !== null) audio().play(cue);
+    let sound: number | undefined;
+    if (cue !== null) {
+      // G5: the sound starts with the place's pop; without motion it plays at once.
+      if (moving) sound = window.setTimeout(() => audio().play(cue), POP_AT_MS * SEQUENCE_K[mode]);
+      else audio().play(cue);
+    }
     // #94 «Нагадаємо»: a player's finished match restarts the 14-day count.
     if (place !== null) recordMatchEnd(localStorage, Date.now());
+    return () => window.clearTimeout(sound);
+    // Once per place: a motion setting changed while the screen is open does not replay the sound.
   }, [place]);
   const [voted, setVoted] = useState(false);
   const counted = you !== null && rematch !== null && rematch.ready.some((seat) => seat === you);
@@ -123,159 +212,345 @@ export function Results({
   const closed = sec === 0;
   const shown = useCountUp(
     rows.map((r) => [r.capital.cash, r.capital.holdings, r.capital.levels, r.capital.pass]),
-    mode,
+    skipped ? 'none' : mode,
     wake,
   );
+  const mine = rows.findIndex((r) => r.seat === you);
+  const me = rows[mine];
+  const [myCash = 0, myHoldings = 0, myLevels = 0, myPass = 0] = shown[mine] ?? [];
+  const heading =
+    place === null
+      ? t('ui.results.title')
+      : place === 1
+        ? t('ui.results.won')
+        : t('ui.results.placeTitle', { place });
+  const nick = (seat: number): string => String(playerOfSeat(seat));
+  const layer = useRef<HTMLElement | null>(null);
+  const { economy } = useMotionSettings();
+  const skip = (): void => setSkipped(true);
+  const winScene =
+    scene ?? (place === 1 && moving && !economy && !skipped ? <WinScene /> : undefined);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  useInertOutside(layer);
+  const rewards = useMatchRewards(you !== null, loadRewards);
+  // The layer opens over whatever had focus; focus starts on its heading.
+  useEffect(() => headingRef.current?.focus({ preventScroll: true }), []);
   return (
-    <section className="results" data-testid="results" aria-labelledby="results-title">
-      {/* Issue 105: six columns are wider than a phone; the table scrolls in its own box, not the page (WCAG 1.4.10). */}
-      <div className="results-table" tabIndex={0} role="group" aria-labelledby="results-title">
-        <table>
-          <caption id="results-title">{t('ui.results.capital')}</caption>
-          <thead>
-            <tr>
-              <th scope="col" />
-              <th scope="col">{t('ui.results.capital')}</th>
-              <th scope="col">{t('ui.results.cash')}</th>
-              <th scope="col">{t('ui.results.holdings')}</th>
-              <th scope="col">{t('ui.results.levels')}</th>
-              <th scope="col">{t('term.pass')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => {
-              const [cash = 0, holdings = 0, levels = 0, pass = 0] = shown[i] ?? [];
-              return (
-                <tr
-                  key={r.seat}
-                  data-testid="result-row"
-                  data-place={r.place}
-                  aria-current={r.seat === you ? 'true' : undefined}
-                >
-                  <th scope="row">
-                    {playerOfSeat(r.seat)} ·{' '}
-                    {r.gap === 0
-                      ? t('ui.results.leader', { place: String(r.place) })
-                      : t('ui.results.place', { place: String(r.place), amount: amount(r.gap) })}
-                    <WornTitle id={appearance?.get(r.seat)?.title} />
-                  </th>
-                  <td>{amount(cash + holdings + levels + pass)}</td>
-                  <td>{amount(cash)}</td>
-                  <td>{amount(holdings)}</td>
-                  <td>{amount(levels)}</td>
-                  <td>{amount(pass)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+    <section
+      ref={layer}
+      className="results"
+      data-testid="results"
+      aria-labelledby="results-title"
+      data-sequence={moving && !skipped ? 'on' : undefined}
+      style={{ '--seq-k': SEQUENCE_K[mode] } as CSSProperties}
+      onPointerDown={skip}
+      onKeyDown={skip}
+    >
+      <div className="results-stage" data-testid="results-stage">
+        {winScene !== undefined && (
+          <div className="results-scene" aria-hidden="true">
+            {winScene}
+          </div>
+        )}
+        {(clockMs !== null || you !== null) && (
+          <p className="results-kicker">
+            {clockMs === null
+              ? t('ui.results.title')
+              : t('ui.results.finished', { clock: clockText(clockMs) })}
+          </p>
+        )}
+        <h2
+          id="results-title"
+          ref={headingRef}
+          tabIndex={-1}
+          className="results-heading"
+          data-testid="results-heading"
+        >
+          {heading}
+        </h2>
+        {me !== undefined && me.gap > 0 && (
+          <p className="results-gap" data-testid="results-gap">
+            {t('ui.results.gap', { amount: amount(me.gap) })}
+          </p>
+        )}
+        <ol className="results-podium" data-testid="results-podium">
+          {rows.slice(0, 3).map((r, i) => {
+            const [cash = 0, holdings = 0, levels = 0, pass = 0] = shown[i] ?? [];
+            const total = cash + holdings + levels + pass;
+            const n = playerOfSeat(r.seat);
+            return (
+              <li
+                key={r.seat}
+                className={`results-pod${r.place === 1 ? ' first' : ''}${r.seat === you ? ' me' : ''}`}
+                style={{ order: PODIUM_ORDER[r.place] ?? r.place }}
+                data-testid="podium-place"
+                data-place={r.place}
+                aria-current={r.seat === you ? 'true' : undefined}
+              >
+                <span className="visually-hidden">
+                  {t('ui.results.other', {
+                    place: r.place,
+                    nick: nick(r.seat),
+                    amount: amount(r.capital.total),
+                  })}
+                </span>
+                <span className="who" aria-hidden="true">
+                  {r.place === 1 && <Icon name="crown" size={28} />}
+                  <Portrait player={n} initials={String(n)} size="lg" />
+                  <span className="nick">{r.seat === you ? t('ui.hud.you') : nick(r.seat)}</span>
+                </span>
+                <span className="step" aria-hidden="true">
+                  <span className="num">{r.place}</span>
+                  <Money amount={total} size="sm" />
+                </span>
+              </li>
+            );
+          })}
+        </ol>
       </div>
-      {roleGain !== null && (
-        <p role="status" className="results-league" data-testid="results-role">
-          {t('ui.results.role', { amount: amount(roleGain) })}
-        </p>
-      )}
-      {league !== null && (
-        <p role="status" className="results-league" data-testid="results-league">
-          {t('ui.results.league', { points: String(league) })}
-        </p>
-      )}
-      {cards.length > 0 && (
-        <ul className="results-people" data-testid="results-people">
-          {cards.map(({ seat, card }) => (
-            <li key={seat}>{card}</li>
-          ))}
-        </ul>
-      )}
-      {aside}
-      {firstGame !== null && bankrupt && firstGame.why !== null && (
-        <section className="rl-card why" data-testid="why" aria-labelledby="why-title">
-          <h2 id="why-title">{t('ui.why.title')}</h2>
-          {firstGame.why.payment !== null && (
-            <p>
-              {t('ui.why.payment', {
-                amount: amount(firstGame.why.payment.amount),
-                cell: firstGame.cellLabel(firstGame.why.payment.cell),
-                nick: String(playerOfSeat(firstGame.why.payment.owner)),
-              })}
+      <div className="results-body">
+        {me !== undefined && (
+          <section
+            className="results-mine"
+            data-testid="results-mine"
+            aria-labelledby="results-mine-title"
+          >
+            <h3 id="results-mine-title" className="results-mine-title">
+              <span>{t('ui.results.yourCapital')}</span>
+              <Money amount={myCash + myHoldings + myLevels + myPass} size="lg" />
+            </h3>
+            <dl className="results-tiles">
+              <div>
+                <dt>{t('ui.results.cash')}</dt>
+                <dd>{amount(myCash)}</dd>
+              </div>
+              <div>
+                <dt>{t('ui.results.holdings')}</dt>
+                <dd>{amount(myHoldings)}</dd>
+              </div>
+              <div>
+                <dt>{t('ui.results.levels')}</dt>
+                <dd>{amount(myLevels)}</dd>
+              </div>
+              {me.capital.pass > 0 && (
+                <div>
+                  <dt>{t('term.pass')}</dt>
+                  <dd>{amount(myPass)}</dd>
+                </div>
+              )}
+            </dl>
+          </section>
+        )}
+        <div className="results-chips">
+          {roleGain !== null && (
+            <p role="status" className="results-chip honey" data-testid="results-role">
+              {t('ui.results.role', { amount: amount(roleGain) })}
             </p>
           )}
-          <p>
-            {t('ui.why.cash', {
-              cash: amount(firstGame.why.cash),
-              assets: amount(firstGame.why.assets),
-            })}
-          </p>
-          <p>
-            {t(`ui.why.tip.${firstGame.why.tip}`, {
-              'rules.groupRentMult': config.groupRentMultiplier,
-            })}
-          </p>
-        </section>
-      )}
-      {firstGame !== null ? (
-        <div className="results-actions">
-          {bankrupt && (
+          {league !== null && (
+            <p role="status" className="results-chip honey" data-testid="results-league">
+              {t('ui.results.league', { points: String(league) })}
+            </p>
+          )}
+          {rows.slice(3).map((r) => (
+            <p key={r.seat} className="results-chip" data-testid="results-other">
+              {t('ui.results.other', {
+                place: r.place,
+                nick: nick(r.seat),
+                amount: amount(r.capital.total),
+              })}
+            </p>
+          ))}
+        </div>
+        {rewards !== null && (
+          <section className="results-xp" data-testid="results-xp" aria-labelledby="results-level">
+            <p className="results-xp-row">
+              <strong id="results-level">
+                {t('ui.profile.level', { n: rewards.progress.level })}
+              </strong>
+              {rewards.gained > 0 && (
+                <span className="plus" role="status" data-testid="results-xp-gained">
+                  {t('ui.results.xp', { n: rewards.gained })}
+                </span>
+              )}
+            </p>
+            {rewards.progress.next !== null && (
+              <span
+                className="bar"
+                role="img"
+                aria-label={t('ui.profile.xp', {
+                  xp: rewards.progress.xp,
+                  next: rewards.progress.next,
+                  level: rewards.progress.level + 1,
+                })}
+              >
+                <b
+                  style={{
+                    width: `${Math.min(100, Math.round((100 * rewards.progress.xp) / rewards.progress.next))}%`,
+                  }}
+                />
+              </span>
+            )}
+            {rewards.goal !== null && (
+              <p className="results-xp-row results-goal" data-testid="results-goal">
+                {rewards.goal.done && <Icon name="check" size={18} label={t('ui.goals.done')} />}
+                <span className="what">
+                  {t('ui.results.goal', { goal: t(`meta.goal.${rewards.goal.id}` as MessageKey) })}
+                </span>
+                <b className="num">
+                  {t('ui.goals.progress', {
+                    progress: rewards.goal.progress,
+                    target: rewards.goal.target,
+                  })}
+                </b>
+              </p>
+            )}
+          </section>
+        )}
+        {firstGame !== null && bankrupt && firstGame.why !== null && (
+          <section className="rl-card why" data-testid="why" aria-labelledby="why-title">
+            <h2 id="why-title">{t('ui.why.title')}</h2>
+            {firstGame.why.payment !== null && (
+              <p>
+                {t('ui.why.payment', {
+                  amount: amount(firstGame.why.payment.amount),
+                  cell: firstGame.cellLabel(firstGame.why.payment.cell),
+                  nick: String(playerOfSeat(firstGame.why.payment.owner)),
+                })}
+              </p>
+            )}
+            <p>
+              {t('ui.why.cash', {
+                cash: amount(firstGame.why.cash),
+                assets: amount(firstGame.why.assets),
+              })}
+            </p>
+            <p>
+              {t(`ui.why.tip.${firstGame.why.tip}`, {
+                'rules.groupRentMult': config.groupRentMultiplier,
+              })}
+            </p>
+          </section>
+        )}
+        {firstGame !== null ? (
+          <div className="results-actions">
+            {bankrupt && (
+              <button
+                type="button"
+                className="primary"
+                data-testid="new-game"
+                onClick={firstGame.onNewGame}
+              >
+                {t('ui.results.newGame')}
+              </button>
+            )}
             <button
               type="button"
-              className="primary"
-              data-testid="new-game"
-              onClick={firstGame.onNewGame}
+              className={bankrupt ? undefined : 'primary'}
+              data-testid="play-friends"
+              onClick={firstGame.onFriends}
             >
-              {t('ui.results.newGame')}
+              {t('ui.results.friends')}
             </button>
-          )}
-          <button
-            type="button"
-            className={bankrupt ? undefined : 'primary'}
-            data-testid="play-friends"
-            onClick={firstGame.onFriends}
-          >
-            {t('ui.results.friends')}
-          </button>
-          {!bankrupt && (
+            {!bankrupt && (
+              <button type="button" onClick={onLeave}>
+                {t('ui.room.toHub')}
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="results-actions">
+            {you !== null && onRematch !== undefined && (
+              <button
+                type="button"
+                className="primary"
+                data-testid="rematch"
+                aria-disabled={ready || closed}
+                aria-pressed={ready}
+                onClick={() => {
+                  if (ready || closed) return;
+                  setVoted(true);
+                  onRematch();
+                }}
+              >
+                {t('ui.results.rematch')}
+              </button>
+            )}
+            {rematch !== null && sec !== null && !closed && (
+              <p role="status" data-testid="rematch-count">
+                {t('ui.results.rematchCount', {
+                  ready: rematch.ready.length,
+                  of: rematch.of,
+                  sec: String(sec).padStart(2, '0'),
+                })}
+              </p>
+            )}
+            {onRematchTogether !== undefined && !closed && (
+              <button type="button" data-testid="rematch-together" onClick={onRematchTogether}>
+                {t('ui.rematchTogether.button')}
+              </button>
+            )}
             <button type="button" onClick={onLeave}>
               {t('ui.room.toHub')}
             </button>
-          )}
-        </div>
-      ) : (
-        <div className="results-actions">
-          {you !== null && onRematch !== undefined && (
-            <button
-              type="button"
-              className="primary"
-              data-testid="rematch"
-              aria-disabled={ready || closed}
-              aria-pressed={ready}
-              onClick={() => {
-                if (ready || closed) return;
-                setVoted(true);
-                onRematch();
-              }}
-            >
-              {t('ui.results.rematch')}
-            </button>
-          )}
-          {rematch !== null && sec !== null && !closed && (
-            <p role="status" data-testid="rematch-count">
-              {t('ui.results.rematchCount', {
-                ready: rematch.ready.length,
-                of: rematch.of,
-                sec: String(sec).padStart(2, '0'),
+          </div>
+        )}
+        {cards.length > 0 && (
+          <ul className="results-people" data-testid="results-people">
+            {cards.map(({ seat, card }) => (
+              <li key={seat}>{card}</li>
+            ))}
+          </ul>
+        )}
+        {aside}
+        {/* Issue 105: six columns are wider than a phone; the table scrolls in its own box, not the page (WCAG 1.4.10). */}
+        <div
+          className="results-table"
+          tabIndex={0}
+          role="group"
+          aria-labelledby="results-table-title"
+        >
+          <table>
+            <caption id="results-table-title">{t('ui.results.capital')}</caption>
+            <thead>
+              <tr>
+                <th scope="col" />
+                <th scope="col">{t('ui.results.capital')}</th>
+                <th scope="col">{t('ui.results.cash')}</th>
+                <th scope="col">{t('ui.results.holdings')}</th>
+                <th scope="col">{t('ui.results.levels')}</th>
+                <th scope="col">{t('term.pass')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => {
+                const [cash = 0, holdings = 0, levels = 0, pass = 0] = shown[i] ?? [];
+                return (
+                  <tr
+                    key={r.seat}
+                    data-testid="result-row"
+                    data-place={r.place}
+                    aria-current={r.seat === you ? 'true' : undefined}
+                  >
+                    <th scope="row">
+                      {playerOfSeat(r.seat)} ·{' '}
+                      {r.gap === 0
+                        ? t('ui.results.leader', { place: String(r.place) })
+                        : t('ui.results.place', { place: String(r.place), amount: amount(r.gap) })}
+                      <WornTitle id={appearance?.get(r.seat)?.title} />
+                    </th>
+                    <td>{amount(cash + holdings + levels + pass)}</td>
+                    <td>{amount(cash)}</td>
+                    <td>{amount(holdings)}</td>
+                    <td>{amount(levels)}</td>
+                    <td>{amount(pass)}</td>
+                  </tr>
+                );
               })}
-            </p>
-          )}
-          {onRematchTogether !== undefined && !closed && (
-            <button type="button" data-testid="rematch-together" onClick={onRematchTogether}>
-              {t('ui.rematchTogether.button')}
-            </button>
-          )}
-          <button type="button" onClick={onLeave}>
-            {t('ui.room.toHub')}
-          </button>
+            </tbody>
+          </table>
         </div>
-      )}
+      </div>
     </section>
   );
 }
