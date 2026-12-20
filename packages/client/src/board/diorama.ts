@@ -82,16 +82,84 @@ export function starY(
   return cellY + ((roofShare ?? 0) - ANCHOR_Y) * textureHeight * scale - STAR_GAP;
 }
 
-const roofCache = new WeakMap<Texture, number | null>();
+/** Side of a hit-mask block in texture px: 384 px art makes a 48 × 48 mask. */
+const MASK_BLOCK = 8;
+
+/** Which blocks of a texture hold part of the building: a coarse alpha mask for taps (island audit H5). */
+export interface AlphaMask {
+  readonly cols: number;
+  readonly rows: number;
+  /** Row-major, 1 where any pixel of the block is at or above the opaque alpha. */
+  readonly bits: Uint8Array;
+}
+
+/** Coarse alpha mask of an RGBA image in `block`-px squares (the last row and column may be partial). */
+export function alphaMask(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  block = MASK_BLOCK,
+  alpha = OPAQUE_ALPHA,
+): AlphaMask {
+  const cols = Math.ceil(width / block);
+  const rows = Math.ceil(height / block);
+  const bits = new Uint8Array(cols * rows);
+  for (let y = 0; y < height; y++) {
+    const row = Math.floor(y / block) * cols;
+    for (let x = 0; x < width; x++) {
+      if ((data[(y * width + x) * 4 + 3] ?? 0) >= alpha) bits[row + Math.floor(x / block)] = 1;
+    }
+  }
+  return { cols, rows, bits };
+}
+
+/** Whether a point at `u`, `v` (shares of the texture's width and height) falls on an opaque block. */
+export function maskHit(mask: AlphaMask, u: number, v: number): boolean {
+  if (!(u >= 0 && u < 1 && v >= 0 && v < 1)) return false;
+  return mask.bits[Math.floor(v * mask.rows) * mask.cols + Math.floor(u * mask.cols)] === 1;
+}
+
+/** A building as a tap sees it: its cell, its sprite's anchor point and size in board px, and its alpha mask. */
+export interface BuildingHitBox {
+  readonly cell: number;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly mask: AlphaMask;
+}
 
 /**
- * Roof row of a texture as a share of its height, read once from its pixels and cached. `null` where pixels cannot
- * be read (no DOM canvas, a resource that is not an image).
+ * The cell of the building drawn under board point `p`, nearest (lowest on screen) first and, on a tie, the later
+ * one, as the Y-sorted layer draws them; only opaque blocks count, so a tap through the art's transparent padding reaches what is behind.
  */
-function roofShare(tex: Texture): number | null {
-  const cached = roofCache.get(tex);
+export function buildingHit(boxes: readonly BuildingHitBox[], p: Point): number | null {
+  let best: BuildingHitBox | null = null;
+  for (const b of boxes) {
+    if (best !== null && b.y < best.y) continue;
+    const u = (p.x - b.x) / b.width + 0.5;
+    const v = (p.y - b.y) / b.height + ANCHOR_Y;
+    if (maskHit(b.mask, u, v)) best = b;
+  }
+  return best?.cell ?? null;
+}
+
+interface TextureAlpha {
+  /** Roof row as a share of the texture height; null for an empty texture. */
+  readonly roof: number | null;
+  readonly mask: AlphaMask;
+}
+
+const alphaCache = new WeakMap<Texture, TextureAlpha | null>();
+
+/**
+ * The roof row and hit mask of a texture, read once from its pixels and cached. `null` where pixels cannot be read
+ * (no DOM canvas, a resource that is not an image).
+ */
+function textureAlpha(tex: Texture): TextureAlpha | null {
+  const cached = alphaCache.get(tex);
   if (cached !== undefined) return cached;
-  let share: number | null = null;
+  let found: TextureAlpha | null = null;
   const res: unknown = tex.source.resource;
   const { x, y, width, height } = tex.frame;
   if (
@@ -109,15 +177,16 @@ function roofShare(tex: Texture): number | null {
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       if (ctx !== null) {
         ctx.drawImage(res, x, y, width, height, 0, 0, width, height);
-        const row = firstOpaqueRow(ctx.getImageData(0, 0, width, height).data, width, height);
-        share = row === null ? null : row / height;
+        const { data } = ctx.getImageData(0, 0, width, height);
+        const row = firstOpaqueRow(data, width, height);
+        found = { roof: row === null ? null : row / height, mask: alphaMask(data, width, height) };
       }
     } catch {
-      share = null;
+      found = null;
     }
   }
-  roofCache.set(tex, share);
-  return share;
+  alphaCache.set(tex, found);
+  return found;
 }
 
 interface Building {
@@ -211,6 +280,30 @@ export class DioramaLayer {
     }
   }
 
+  /**
+   * The cell of the building drawn under board point `p` (island audit H5): a tap on a house picks its own cell, not
+   * the tile behind it. Null off every building, and where a texture's pixels cannot be read.
+   */
+  buildingAt(p: Point): number | null {
+    const boxes: BuildingHitBox[] = [];
+    for (const [cell, b] of this.buildings) {
+      const tex = b.sprite.texture;
+      if (!b.sprite.visible || tex.width === 0) continue;
+      const mask = textureAlpha(tex)?.mask;
+      if (mask === undefined) continue;
+      const k = b.sprite.scale.x;
+      boxes.push({
+        cell,
+        x: b.sprite.x,
+        y: b.sprite.y,
+        width: tex.width * k,
+        height: tex.height * k,
+        mask,
+      });
+    }
+    return buildingHit(boxes, p);
+  }
+
   private indexOf(b: Building): number {
     for (const [i, x] of this.buildings) if (x === b) return i;
     return -1;
@@ -227,7 +320,7 @@ export class DioramaLayer {
     // D204: the third stage carries a star, on its own roof.
     b.star.visible = b.kind === 'property' && level === 3 && scale >= 1 && tex !== undefined;
     if (b.star.visible && tex !== undefined) {
-      b.star.y = starY(b.sprite.y, tex.height, base, roofShare(tex));
+      b.star.y = starY(b.sprite.y, tex.height, base, textureAlpha(tex)?.roof ?? null);
     }
   }
 }
