@@ -304,6 +304,9 @@ export const en: Partial<Record<MessageKey, string>> = {
     '{wins, plural, one {# win} other {# wins}} · {matches, plural, one {# game} other {# games}}',
   'ui.league.resets': 'Resets in {d} d {h} h',
   'ui.league.guest': 'Link a sign-in to compete with friends',
+  'ui.league.title': 'Weekly league',
+  'ui.league.rule':
+    'Per game with friends: 1st place 3 points, 2nd 2, the rest 1. Last place always 1.',
   'ui.league.summary.title': 'Week summary',
   'ui.league.summary.top':
     "You're #{place} among friends, {points, plural, one {# point} other {# points}}",
