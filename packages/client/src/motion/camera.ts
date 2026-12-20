@@ -235,7 +235,75 @@ export class Camera {
    */
   transform(): WorldTransform {
     const { width: w, height: h } = this.view;
-    const z = Math.max(1, this.az.value);
+    const f = this.frame();
+    /** Board of `size` on an axis whose visible part is [a, b]: centred if it fits, else covering it. */
+    const place = (a: number, b: number, size: number, look: number): number =>
+      size <= b - a
+        ? a + (b - a - size) / 2
+        : Math.max(Math.min((a + b) / 2 - look * f.scale, a), b - size);
+    return {
+      x: place(f.x0, f.x1, w * f.scale, this.ax.value),
+      y: place(f.y0, f.y1, h * f.scale, this.ay.value),
+      scale: f.scale,
+    };
+  }
+
+  /**
+   * The player drags the board by `dx`, `dy` view px (island plan I-G1): the look moves at once, no spring, and stays
+   * where it still moves the board. Following a token stops; the next camera cue takes over again (D28).
+   */
+  panBy(dx: number, dy: number): void {
+    const { scale } = this.frame();
+    this.follow = null;
+    const [x, y] = this.clampLook(this.ax.value - dx / scale, this.ay.value - dy / scale);
+    this.target = { ...this.target, x, y };
+    this.ax.value = x;
+    this.ay.value = y;
+    this.ax.speed = 0;
+    this.ay.speed = 0;
+  }
+
+  /**
+   * Zoom by `factor` about view point (`x`, `y`), which keeps the same spot of the board under it (a pinch, the wheel
+   * at the cursor, a double tap), within [1, `max`]. `immediate` (a pinch) moves the camera at once; otherwise it eases
+   * there from where it is heading, so two quick wheel notches make two full steps.
+   */
+  zoomAt(factor: number, x: number, y: number, max: number, immediate: boolean): void {
+    const t = this.transform();
+    const from = immediate ? this.az.value : this.target.zoom;
+    const zoom = Math.min(max, Math.max(1, from * factor));
+    // The board point under (x, y) now, and the look that keeps it there at the new zoom.
+    const wx = (x - t.x) / t.scale;
+    const wy = (y - t.y) / t.scale;
+    const f = this.frame(zoom);
+    let [lx, ly] = [wx + ((f.x0 + f.x1) / 2 - x) / f.scale, wy + ((f.y0 + f.y1) / 2 - y) / f.scale];
+    if (zoom <= 1) [lx, ly] = [this.view.width / 2, this.view.height / 2];
+    this.follow = null;
+    this.setTarget({ x: lx, y: ly, zoom });
+    if (immediate) {
+      this.az.value = zoom;
+      this.az.speed = 0;
+    }
+    [lx, ly] = this.clampLook(lx, ly, zoom);
+    this.target = { ...this.target, x: lx, y: ly };
+    if (immediate) {
+      this.ax.value = lx;
+      this.ay.value = ly;
+      this.ax.speed = 0;
+      this.ay.speed = 0;
+    }
+  }
+
+  /** Scale and visible part of the view at `zoom` (the current one by default), from the eased safe area and inset. */
+  private frame(zoom = this.az.value): {
+    scale: number;
+    x0: number;
+    x1: number;
+    y0: number;
+    y1: number;
+  } {
+    const { width: w, height: h } = this.view;
+    const z = Math.max(1, zoom);
     const slide = Math.min(Math.max((z - 1) / (ZOOM - 1), 0), 1);
     const [top, right, bottom, left] = SIDES.map((side) => Math.max(0, this.safe[side].value)) as [
       number,
@@ -244,21 +312,26 @@ export class Camera {
       number,
     ];
     const fit = Math.min(1, (w - left - right) / w, (h - top - bottom) / h);
-    const scale = fit * z;
-    const x0 = left;
-    const x1 = w - right;
-    const y0 = top;
-    const y1 = Math.min(h - bottom, h - Math.max(0, this.ai.value) * slide);
-    /** Board of `size` on an axis whose visible part is [a, b]: centred if it fits, else covering it. */
-    const place = (a: number, b: number, size: number, look: number): number =>
-      size <= b - a
-        ? a + (b - a - size) / 2
-        : Math.max(Math.min((a + b) / 2 - look * scale, a), b - size);
     return {
-      x: place(x0, x1, w * scale, this.ax.value),
-      y: place(y0, y1, h * scale, this.ay.value),
-      scale,
+      scale: fit * z,
+      x0: left,
+      x1: w - right,
+      y0: top,
+      y1: Math.min(h - bottom, h - Math.max(0, this.ai.value) * slide),
     };
+  }
+
+  /** A look kept where it still moves the board at `zoom`: past that the board edge holds and a drag would stick. */
+  private clampLook(x: number, y: number, zoom = this.az.value): [number, number] {
+    const { width: w, height: h } = this.view;
+    const f = this.frame(zoom);
+    // Where the board fits on an axis it stays centred there: the look keeps to the centre, never drifts off it.
+    const clamp = (a: number, b: number, size: number, look: number, centre: number): number => {
+      if (size <= b - a) return centre;
+      const mid = (a + b) / 2;
+      return Math.min(Math.max(look, (mid - a) / f.scale), (mid - b + size) / f.scale);
+    };
+    return [clamp(f.x0, f.x1, w * f.scale, x, w / 2), clamp(f.y0, f.y1, h * f.scale, y, h / 2)];
   }
 
   private retarget(): void {
