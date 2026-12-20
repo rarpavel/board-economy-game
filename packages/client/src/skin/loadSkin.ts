@@ -8,12 +8,17 @@ import type { SkinManifest } from '@rollisle/skins';
 import { verifiedManifest } from './verify.ts';
 
 /** The Ukrainian pack the dev server serves (vite.config.ts skinsDev): the release pack with the rendered building art. */
-export const DEV_SKIN_URL = '/skins/ua/1.0.0/';
+export const DEV_SKIN_URL = '/skins/ua/1.1.0/';
 
 export interface LoadedSkin {
   readonly manifest: SkinManifest;
   /** Texture of an asset id once its file is loaded. */
   texture(id: string): Texture | undefined;
+  /**
+   * Object URL of a single-file image asset (card art, a role portrait) for the DOM, verified like the rest; null
+   * when the pack has no such file or it does not verify. Revoked by `unload`.
+   */
+  imageUrl(id: string): Promise<string | null>;
   /** Resolves when every building asset is loaded (the first frame is loaded already). */
   readonly rest: Promise<void>;
   /** Frees the pack's textures and drops them from the PixiJS Assets cache. */
@@ -93,6 +98,32 @@ export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null
     return p;
   };
 
+  const imageUrls = new Map<string, Promise<string | null>>();
+  const objectUrls: string[] = [];
+  let disposed = false;
+  const imageUrl = (id: string): Promise<string | null> => {
+    if (disposed) return Promise.resolve(null);
+    let p = imageUrls.get(id);
+    if (p === undefined) {
+      const place = output.assets[id];
+      p =
+        place === undefined || place.sheet !== undefined
+          ? Promise.resolve(null)
+          : fetchFile(place.file).then(
+              (bytes) => {
+                const type = place.file.endsWith('.svg') ? 'image/svg+xml' : 'image/webp';
+                if (disposed) return null;
+                const url = URL.createObjectURL(new Blob([bytes], { type }));
+                objectUrls.push(url);
+                return url;
+              },
+              () => null,
+            );
+      imageUrls.set(id, p);
+    }
+    return p;
+  };
+
   await Promise.all(manifest.firstFrame.map(load));
   const others = Object.values(manifest.cells).flatMap((c) => [
     c.asset,
@@ -102,9 +133,13 @@ export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null
   return {
     manifest,
     texture: (id) => textures.get(id),
+    imageUrl,
     rest,
     unload: () => {
       textures.clear();
+      disposed = true;
+      imageUrls.clear();
+      for (const url of objectUrls.splice(0)) URL.revokeObjectURL(url);
       void Assets.unload(cacheKeys.splice(0));
     },
   };

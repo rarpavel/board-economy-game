@@ -24,6 +24,7 @@ import { formatAmount } from '../i18n/i18n.ts';
 import { TranslateProvider, useI18n } from '../i18n/I18nProvider.tsx';
 import { ActionBar } from '../match/ActionBar.tsx';
 import { AuctionCard } from '../match/AuctionCard.tsx';
+import { SkinArtProvider, type SkinImageUrl } from '../skin/SkinArt.tsx';
 import { CardPanel, type DrawnCard } from '../match/CardPanel.tsx';
 import { ClockBar } from '../match/ClockBar.tsx';
 import { roleGain } from '../match/roleGain.ts';
@@ -117,6 +118,8 @@ export function MatchScreen({
 }: MatchScreenProps) {
   const { t: catalogueT, locale } = useI18n();
   const [skin, setSkin] = useState<SkinManifest | null>(null);
+  /** Card art and portraits of the loaded pack for the DOM panels (#79 decision 1). */
+  const [skinImage, setSkinImage] = useState<SkinImageUrl | null>(null);
   // texts-v1 §9.1: `term.*` and `card.*` come from the room's pack (Штиль, Записки, «Улов дня»…) once it is loaded.
   const t = useMemo(
     () => withSkinTerms(catalogueT, skinTerms(skin, locale)),
@@ -274,6 +277,7 @@ export function MatchScreen({
         }
         view.attachSkin(skin.manifest, skin.texture);
         setSkin(skin.manifest);
+        setSkinImage(() => skin.imageUrl);
         await skin.rest;
         if (!cancelled) view.attachSkin(skin.manifest, skin.texture);
       })
@@ -282,6 +286,7 @@ export function MatchScreen({
       cancelled = true;
       unload?.();
       setSkin(null);
+      setSkinImage(null);
     };
   }, [view, skinUrl]);
 
@@ -965,5 +970,9 @@ export function MatchScreen({
       />
     </main>
   );
-  return <TranslateProvider t={t}>{screen}</TranslateProvider>;
+  return (
+    <TranslateProvider t={t}>
+      <SkinArtProvider imageUrl={skinImage}>{screen}</SkinArtProvider>
+    </TranslateProvider>
+  );
 }

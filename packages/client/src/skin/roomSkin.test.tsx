@@ -32,7 +32,7 @@ describe('room skin', () => {
     expect(packUrl('skin.island', PACKS)).toBe('/skins/island/1.0.0/');
     expect(packUrl('skin.test', PACKS)).toBe(DEV_SKIN_URL);
     expect(packUrl('skin.ua')).toBe(DEV_SKIN_URL);
-    expect(packUrl('skin.island')).toBe('/skins/island/1.0.0/');
+    expect(packUrl('skin.island')).toBe('/skins/island/1.1.0/');
     expect(packUrl('skin.test')).toBe(DEV_SKIN_URL);
     expect(drawable('skin.island', PACKS)).toBe(true);
     expect(drawable('skin.island')).toBe(true);
