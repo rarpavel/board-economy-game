@@ -9,7 +9,8 @@ import { deviceStorage } from '../app/storage.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { AccountApi } from '../net/account.ts';
 import { loadPolicy, type PlayerPolicy } from '../net/me.ts';
-import { Button } from '../ui/index.ts';
+import { Button, Icon } from '../ui/index.ts';
+import './account.css';
 
 export const GUEST_BANNER_KEY = 'rl.guestBannerAt';
 export const GUEST_BANNER_EVERY_MS = 3 * 24 * 60 * 60_000;
@@ -60,8 +61,9 @@ export function GuestBanner({
 
   if (!show) return null;
   return (
-    <p className="rl-banner hint" role="status">
-      <Button variant="text" data-testid="guest-banner" onClick={onOpen}>
+    <p className="rl-guest-banner" role="status">
+      <Button data-testid="guest-banner" onClick={onOpen}>
+        <Icon name="user" />
         {t('ui.account.guestBanner')}
       </Button>
     </p>

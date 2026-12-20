@@ -1,0 +1,332 @@
+/*
+ * «Профіль» in the redesign «Глина і мед 2.0» (UI redesign S9, mockup «Профіль»): espresso hero with the worn look,
+ * panels for goals, achievements and the wardrobe, wardrobe items as tiles. Colours only through tokens.
+ */
+@layer features {
+  .profile.rl-page {
+    gap: var(--space-3);
+  }
+  .profile.rl-page > .rl-topbar {
+    padding-inline: 0;
+    min-height: 0;
+  }
+
+  /* Hero: the worn look on espresso. */
+  .profile-hero {
+    border-radius: var(--r-lg);
+    padding: var(--space-4);
+    background: linear-gradient(var(--espresso-2), var(--espresso));
+    box-shadow: 0 5px 0 var(--hud-lip);
+    color: var(--on-espresso);
+  }
+  .profile-hero .appearance-preview {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .profile-hero-av {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 84px;
+    height: 84px;
+  }
+  .profile-hero-av .frame-ring {
+    transform: scale(1.6);
+  }
+  .profile-hero-text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+  .profile-hero .appearance-title {
+    flex-basis: auto;
+    font: 800 1.0625rem/1.25 var(--font-display);
+    color: var(--honey-hi);
+    overflow-wrap: anywhere;
+  }
+  .profile-hero .meta {
+    color: var(--on-espresso-muted);
+    font-weight: 700;
+  }
+
+  /* Level: honey pill, XP bar on espresso, the numbers under it. */
+  .profile-level {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin-top: var(--space-1);
+  }
+  .profile-level-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .profile-level-pill {
+    flex: none;
+    padding: 2px 9px;
+    border-radius: var(--r-pill);
+    background: linear-gradient(var(--honey-hi), var(--honey));
+    color: var(--ink);
+    font: 800 0.75rem/1.4 var(--font-display);
+  }
+  .profile-xp {
+    flex: 1;
+    display: block;
+    height: 8px;
+    border-radius: var(--r-pill);
+    background: var(--espresso-line);
+    overflow: hidden;
+  }
+  .profile-xp b {
+    display: block;
+    height: 100%;
+    background: var(--honey-hi);
+  }
+  .profile-xp-text {
+    font: 700 0.6875rem/1.3 var(--font-ui);
+    color: var(--on-espresso-muted);
+  }
+
+  /* Panels and their headings. */
+  .profile-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--card);
+  }
+  .profile-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .profile-panel-head .meta {
+    margin: 0;
+  }
+  .profile-sec,
+  .profile-sub {
+    margin: 0;
+    font: 800 0.75rem/1.3 var(--font-ui);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+  /* «з» in «4 з 18» must not turn into a «З» that reads like the digit 3. */
+  .profile-count {
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .profile-sub {
+    margin-block: var(--space-2) var(--space-1);
+    letter-spacing: 0.04em;
+  }
+
+  /* Weekly goals: name and count on one line, a honey bar under them. */
+  .goal-list,
+  .profile .ach-list,
+  .wardrobe {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .goal-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .goal {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .goal-line {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+  .goal-line strong {
+    flex: 1;
+    min-width: 0;
+    font-weight: 700;
+  }
+  .goal-count {
+    font-weight: 800;
+  }
+  .goal-done {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 2px var(--space-2);
+    border-radius: var(--r-pill);
+    background: var(--honey-soft);
+    color: var(--honey-ink);
+    font: 800 0.75rem/1.3 var(--font-ui);
+  }
+  .goal-bar {
+    display: block;
+    height: 8px;
+    border-radius: var(--r-pill);
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  .goal-bar b {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--honey), var(--honey-hi));
+  }
+  .goal[data-done='true'] .goal-bar b {
+    background: var(--honey);
+  }
+  .goal-replace {
+    align-self: flex-start;
+    min-height: 44px;
+  }
+
+  /* Achievements: a medal beside each one. */
+  .profile .ach {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding-block: var(--space-2);
+    border-bottom: 1px solid var(--line);
+  }
+  .profile .ach:last-child {
+    border-bottom: 0;
+  }
+  .profile .ach .grow {
+    flex: 1;
+    min-width: 0;
+  }
+  .ach-medal {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 3px solid var(--card);
+    border-radius: 50%;
+    background: linear-gradient(var(--honey-hi), var(--honey));
+    box-shadow: 0 3px 0 var(--honey-lip);
+    color: var(--ink);
+  }
+  .ach[data-open='false'] .ach-medal {
+    background: var(--surface-2);
+    box-shadow: 0 3px 0 var(--line-strong);
+    color: var(--ink-muted);
+  }
+  .ach[data-open='true'] .ach-state {
+    color: var(--honey-ink);
+    font-weight: 700;
+  }
+
+  /* Wardrobe: tiles with the look, the name and the state. */
+  .appearance .rl-tabs-tab {
+    padding-inline: var(--space-1);
+  }
+  .appearance .rl-nav-label {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.15;
+  }
+  .wardrobe {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
+    gap: var(--space-2);
+  }
+  .wardrobe-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) 6px 6px;
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--surface-1);
+    text-align: center;
+  }
+  .wardrobe-tile[data-state='chosen'] {
+    border-color: var(--honey);
+    box-shadow: 0 0 0 2px var(--honey-soft);
+    background: var(--card);
+  }
+  .wardrobe-name {
+    order: 1;
+    font: 800 0.8125rem/1.25 var(--font-ui);
+    hyphens: auto;
+  }
+  .wardrobe-look {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    color: var(--honey-ink);
+  }
+  .wardrobe-tile[data-state='level'] .wardrobe-look,
+  .wardrobe-tile[data-state='achievement'] .wardrobe-look {
+    filter: grayscale(0.7);
+    opacity: 0.7;
+  }
+  .wardrobe-pawn {
+    width: 26px;
+    height: 34px;
+    border: 2px solid var(--ink);
+    border-radius: 50% 50% 30% 30% / 40% 40% 25% 25%;
+  }
+  .wardrobe-die {
+    position: relative;
+    width: 34px;
+    height: 34px;
+    border: 2px solid var(--ink);
+    border-radius: 8px;
+  }
+  .wardrobe-die i {
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .wardrobe-die i:first-child {
+    top: 6px;
+    left: 6px;
+  }
+  .wardrobe-die i:last-child {
+    right: 6px;
+    bottom: 6px;
+  }
+  .wardrobe-state {
+    order: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: 100%;
+    min-height: 44px;
+    margin-top: auto;
+    padding: var(--space-1) 4px;
+    font: 800 0.6875rem/1.2 var(--font-ui);
+    white-space: normal;
+  }
+  .wardrobe-state.on {
+    border-color: var(--honey);
+    background: var(--honey-soft);
+    box-shadow: none;
+    color: var(--honey-ink);
+    cursor: default;
+  }
+  .wardrobe-state.locked {
+    border-color: transparent;
+    background: var(--surface-2);
+    box-shadow: none;
+    color: var(--ink-muted);
+    cursor: default;
+  }
+}

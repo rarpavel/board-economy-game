@@ -4,14 +4,16 @@
  * account whose session is older than 10 minutes confirms with an email code first. Either way this device then starts
  * over from the first-launch steps (age included), like a moved session.
  */
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { TOKENS } from '../app/endpoint.ts';
 import { deviceStorage } from '../app/storage.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { AccountApi } from '../net/account.ts';
 import { forgetOnboarded } from '../onboarding/state.ts';
-import { ContextButton } from '../ui/index.ts';
+import { Button, ContextButton } from '../ui/index.ts';
+import { Checkbox } from '../ui/forms/index.ts';
+import './account.css';
 import { LinkEmail } from './LinkEmail.tsx';
 
 /** The device forgets the player and goes back to the first-launch steps. */
@@ -31,7 +33,6 @@ export interface DeleteAccountProps {
 
 export function DeleteAccount({ api, guest, onCancel, done }: DeleteAccountProps) {
   const { t, locale } = useI18n();
-  const id = useId();
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [line, setLine] = useState<MessageKey | null>(null);
@@ -55,7 +56,7 @@ export function DeleteAccount({ api, guest, onCancel, done }: DeleteAccountProps
 
   if (scheduled !== null)
     return (
-      <div className="delete-account" data-testid="delete-scheduled">
+      <div className="delete-account rl-delete" data-testid="delete-scheduled">
         <p role="status">
           {t('ui.account.deleteScheduled', {
             date: new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(scheduled),
@@ -69,7 +70,7 @@ export function DeleteAccount({ api, guest, onCancel, done }: DeleteAccountProps
 
   if (reauth)
     return (
-      <div className="delete-account" data-testid="delete-reauth">
+      <div className="delete-account rl-delete" data-testid="delete-reauth">
         <p>{t('ui.account.deleteReauth')}</p>
         <LinkEmail
           api={api}
@@ -84,36 +85,30 @@ export function DeleteAccount({ api, guest, onCancel, done }: DeleteAccountProps
     );
 
   return (
-    <div className="delete-account" data-testid="delete-account">
+    <div className="delete-account rl-delete" data-testid="delete-account">
       <p>{t('ui.account.deleteLose')}</p>
       <p className="meta">{t('ui.account.deleteKeep')}</p>
-      <label className="waiver" htmlFor={id}>
-        <input
-          id={id}
-          type="checkbox"
-          data-testid="delete-agree"
-          checked={agreed}
-          onChange={(e) => setAgreed(e.currentTarget.checked)}
-        />{' '}
-        {t(guest ? 'ui.account.deleteAgreeGuest' : 'ui.account.deleteAgree')}
-      </label>
+      <Checkbox
+        testId="delete-agree"
+        checked={agreed}
+        onChange={setAgreed}
+        label={t(guest ? 'ui.account.deleteAgreeGuest' : 'ui.account.deleteAgree')}
+      />
       <p role="status" data-testid="delete-line">
         {line === null ? '' : t(line)}
       </p>
-      <div className="card-actions buy-actions">
-        <ContextButton
-          critical
-          busy={busy}
-          disabled={busy || !agreed}
-          onClick={() => void remove()}
-          data-testid="delete-forever"
-        >
-          {t('ui.account.deleteForever')}
-        </ContextButton>
-        <ContextButton onClick={onCancel} data-testid="delete-cancel">
-          {t('ui.shop.cancel')}
-        </ContextButton>
-      </div>
+      <ContextButton
+        critical
+        busy={busy}
+        disabled={busy || !agreed}
+        onClick={() => void remove()}
+        data-testid="delete-forever"
+      >
+        {t('ui.account.deleteForever')}
+      </ContextButton>
+      <Button variant="text" onClick={onCancel} data-testid="delete-cancel">
+        {t('ui.shop.cancel')}
+      </Button>
     </div>
   );
 }
