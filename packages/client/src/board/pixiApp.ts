@@ -1,6 +1,7 @@
 /**
  * PixiJS setup shared by every board view. Applies ADR 0007 F2: PixiJS's own AccessibilitySystem is removed, because
- * the DOM «План» layer is the only accessible view of the board.
+ * the DOM «План» layer is the only accessible view of the board. The EventSystem goes too: taps reach the board
+ * through the DOM (BoardCanvas), never through PixiJS pointer events.
  */
 // Loads every browser extension now instead of lazily inside app.init(), so the one below can be removed.
 import 'pixi.js/browser';
@@ -8,21 +9,38 @@ import {
   AccessibilitySystem,
   Application,
   CanvasRenderer,
+  EventSystem,
+  Ticker,
+  UPDATE_PRIORITY,
   WebGLRenderer,
   WebGPURenderer,
   extensions,
 } from 'pixi.js';
 
-let a11yRemoved = false;
+let unusedSystemsRemoved = false;
 
-function removePixiAccessibility(): void {
-  if (a11yRemoved) return;
+function removeUnusedPixiSystems(): void {
+  if (unusedSystemsRemoved) return;
   // extensions.remove() only drops what a loaded renderer has registered, so the renderers must be loaded first.
   for (const renderer of [WebGLRenderer, WebGPURenderer, CanvasRenderer]) {
     if (typeof renderer !== 'function') throw new Error('PixiJS renderer module not loaded');
   }
-  extensions.remove(AccessibilitySystem);
-  a11yRemoved = true;
+  extensions.remove(AccessibilitySystem, EventSystem);
+  unusedSystemsRemoved = true;
+}
+
+/**
+ * PixiJS's Ticker.system runs its own requestAnimationFrame loop for the renderer's scheduler (texture and resource
+ * GC), 60 times a second even on a still board (island audit 4, M1). It is stopped here and stepped on the board's
+ * own frames instead, so the board's ticker stays the one frame source (ADR 0004): whatever starts `app.ticker` (the
+ * motion queue, the camera, a future idle animation) also runs the scheduler, and an idle board requests no frames.
+ * GC then runs only while something draws, which is the only time there is anything new to collect.
+ */
+function stepSystemTickerOnBoardFrames(app: Application): void {
+  const system = Ticker.system;
+  system.autoStart = false;
+  system.stop();
+  app.ticker.add(() => system.update(performance.now()), undefined, UPDATE_PRIORITY.UTILITY);
 }
 
 export interface BoardAppOptions {
@@ -87,18 +105,49 @@ export function lowPowerHere(): boolean {
   return isLowPowerDevice(navigator as Navigator & { deviceMemory?: number });
 }
 
+/**
+ * Island audit H1: canvas MSAA only below 2 backing px per canvas px. From 2 up it shows only on the edges of tokens
+ * and flags, and costs about 11 MB of GPU memory and a third of the pixel work on a phone.
+ */
+export function canvasAntialias(resolution: number): boolean {
+  return resolution < 2;
+}
+
+/** The island cache's longest side, in texture px (island audit H1). */
+export const GROUND_CACHE_MAX_SIDE = 2048;
+
+/**
+ * Resolution of the island's cached texture: `sharpness` times the canvas's, because the camera zooms into it, capped
+ * at 4 and so that its longest side stays within GROUND_CACHE_MAX_SIDE.
+ */
+export function groundCacheResolution(
+  canvasResolution: number,
+  sharpness: number,
+  width: number,
+  height: number,
+): number {
+  return Math.min(
+    4,
+    canvasResolution * sharpness,
+    GROUND_CACHE_MAX_SIDE / Math.max(width, height, 1),
+  );
+}
+
 export async function createBoardApp(opts: BoardAppOptions): Promise<Application> {
-  removePixiAccessibility();
+  removeUnusedPixiSystems();
+  // Before init: the renderer's scheduler adds itself to Ticker.system there, which would start its loop.
+  Ticker.system.autoStart = false;
   const app = new Application();
+  const resolution = boardResolution(
+    window.devicePixelRatio * Math.max(1, opts.displayScale ?? 1),
+    isLowPowerDevice(navigator as Navigator & { deviceMemory?: number }),
+  );
   await app.init({
     width: opts.width,
     height: opts.height,
     background: opts.background,
-    antialias: true,
-    resolution: boardResolution(
-      window.devicePixelRatio * Math.max(1, opts.displayScale ?? 1),
-      isLowPowerDevice(navigator as Navigator & { deviceMemory?: number }),
-    ),
+    antialias: canvasAntialias(resolution),
+    resolution,
     // The canvas keeps its CSS size; only its backing store follows the resolution.
     autoDensity: true,
     preference: 'webgl',
@@ -110,5 +159,6 @@ export async function createBoardApp(opts: BoardAppOptions): Promise<Application
     app.destroy(true);
     throw new Error('PixiJS AccessibilitySystem is still active (ADR 0007 F2)');
   }
+  stepSystemTickerOnBoardFrames(app);
   return app;
 }

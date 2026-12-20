@@ -1,0 +1,92 @@
+/* Shared screen pieces: the screen column, steppers and action rows, notices, room code, seats, banners. Split from app.css (UI redesign stage 0). */
+@layer features {
+  /* Stage 0 of the UI redesign put the element defaults in layer base. These older buttons got their disabled and
+     focus look from those defaults, which out-ranked their own single-class rules; this keeps that look until the
+     redesign replaces them. New components style their own states in layer components. */
+  button:where(
+      .avatar-menu,
+      .link,
+      .text-button,
+      .role-card,
+      .rl-btn-text,
+      .rl-handle
+    ):focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--focus-inner);
+  }
+  button:where(.avatar-menu, .link, .text-button, .role-card, .rl-btn-text, .rl-handle):disabled,
+  button:where(
+      .avatar-menu,
+      .link,
+      .text-button,
+      .role-card,
+      .rl-btn-text,
+      .rl-handle
+    )[aria-disabled='true'] {
+    color: var(--ink-muted);
+    background: var(--surface-2);
+    border-color: var(--line);
+    box-shadow: none;
+    cursor: default;
+  }
+  .screen {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    /* Issue 104: viewport-fit=cover puts the page under the notch and the home indicator; controls stay out. */
+    padding: max(var(--space-4), env(safe-area-inset-top))
+      max(var(--space-4), env(safe-area-inset-right))
+      max(var(--space-4), env(safe-area-inset-bottom))
+      max(var(--space-4), env(safe-area-inset-left));
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  .stepper,
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .stepper output {
+    font: var(--text-money);
+    font-variant-numeric: tabular-nums;
+    min-width: 2ch;
+    text-align: center;
+  }
+  .notice {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    background: var(--honey-soft);
+    border-radius: var(--radius-md);
+  }
+  .room-code {
+    font: var(--text-money-xl);
+    font-family: var(--font-display);
+    letter-spacing: 0.2em;
+    margin: 0;
+  }
+  .seats {
+    margin: 0;
+    padding-left: var(--space-6);
+  }
+  .seats li {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    min-height: 44px;
+  }
+  .seats .dropped {
+    color: var(--ink-muted);
+  }
+  .banner {
+    margin: 0;
+    min-height: 40px;
+    padding: var(--space-2) var(--space-4);
+    text-align: center;
+    border-radius: var(--radius-md);
+    background: var(--honey-soft);
+    color: var(--ink);
+    font: 700 0.875rem/1.125rem var(--font-ui);
+  }
+}

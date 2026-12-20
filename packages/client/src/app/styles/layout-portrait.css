@@ -1,0 +1,79 @@
+/* Portrait phone budget at 360×560 (issue 105). Split from app.css (UI redesign stage 0). */
+@layer features {
+  /* Issue 105 / D207: portrait phone budget at 360×560. The avatar row is avatar and cash (62 pt: the avatar button keeps
+   its 44 pt target, D207 asks 56); the nick, role and «Запас» stay for the screen reader and show on a tap of the avatar), the board runs edge to edge so it is ≥300 pt. */
+  .screen.match.phonePortrait .players li {
+    gap: 2px;
+    padding: 0;
+  }
+  .screen.match.phonePortrait .players .frame-ring {
+    padding: 1px;
+  }
+  .screen.match.phonePortrait .players .rl-av {
+    width: 36px;
+    height: 36px;
+  }
+  .screen.match.phonePortrait .players .rl-av svg.ring {
+    width: 100%;
+    height: 100%;
+  }
+  .screen.match.phonePortrait .players .rl-av .face {
+    inset: 5px;
+    font-size: 0.75rem;
+  }
+  .screen.match.phonePortrait .players .cash {
+    font-size: 0.875rem;
+    line-height: 1rem;
+  }
+  .screen.match.phonePortrait .players li:not([data-open]) .nick,
+  .screen.match.phonePortrait .players li:not([data-open]) .role:not([data-testid='slow']),
+  .screen.match.phonePortrait .players li:not([data-open]) .zapas {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .screen.match.phoneLandscape .players li[data-open] {
+    flex-wrap: wrap;
+  }
+  .screen.match.phoneLandscape .players li[data-open] .nick,
+  .screen.match.phoneLandscape .players li[data-open] .role,
+  .screen.match.phoneLandscape .players li[data-open] .zapas {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+  .screen.match.phonePortrait .board-slot {
+    margin-inline: calc(-1 * var(--space-4));
+  }
+  .screen.match.phonePortrait .board-slot canvas {
+    display: block;
+    margin-inline: auto;
+  }
+
+  /* «Розмір тексту»: the slider between its «−» and «+». */
+  .text-scale-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .text-scale-row input[type='range'] {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 44px;
+  }
+  .text-scale-row button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .text-scale-row output {
+    min-width: 3.5em;
+    text-align: end;
+    font: var(--text-label);
+  }
+}

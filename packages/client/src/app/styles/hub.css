@@ -1,0 +1,241 @@
+/* Hub, Settings, role pick, waiting room, first launch. Split from app.css (UI redesign stage 0). */
+@layer features {
+  .settings-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .settings-group select {
+    min-height: 44px;
+  }
+
+  .settings-group .volume {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .settings-group .volume button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .settings-group input[type='checkbox'] {
+    min-width: 24px;
+    min-height: 24px;
+  }
+  .clock {
+    margin: 0;
+    align-self: flex-start;
+  }
+
+  /* #93 hub (M01, M02): brand mark, then the two ways to play as cards. */
+  .home .wordmark {
+    margin: 0;
+    font: 700 2rem/1 var(--font-display);
+    color: var(--ink);
+  }
+  .play-option {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .play-option h2,
+  .play-option .meta {
+    margin: 0;
+  }
+
+  /* #93 hub header and Settings (UX v2 §4.4): rows of 56 px, «Назад» on the left. */
+  .hub-head,
+  .settings-head {
+    display: flex;
+    /* Issue 107: at 320 px or large text the links go to the next line instead of widening the screen. */
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .settings-head h1 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .settings-head {
+    justify-content: flex-start;
+  }
+  .settings-head h1 {
+    margin: 0;
+  }
+  .settings .settings-group {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  /* issue 120: «Сповіщення» is a fieldset so its switches are announced under the group name. */
+  .settings fieldset.settings-group {
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .settings fieldset.settings-group > legend {
+    font-weight: 600;
+    padding: 0;
+  }
+  .settings .settings-group > label,
+  .settings .settings-group > .volume {
+    min-height: 56px;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .play-option .tempo {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+  }
+
+  /* #93 role pick (M10): over the board, two character cards side by side. */
+  .role-pick {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: max(var(--space-4), env(safe-area-inset-top))
+      max(var(--space-4), env(safe-area-inset-right))
+      max(var(--space-4), env(safe-area-inset-bottom))
+      max(var(--space-4), env(safe-area-inset-left));
+    overflow-y: auto;
+    background: var(--surface-0);
+  }
+  .role-pick header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .role-pick h2 {
+    margin: 0;
+    font: var(--text-title);
+  }
+  .role-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  .role-pick .role-card {
+    max-width: none;
+    padding: var(--space-3);
+    border: 2px solid var(--line);
+  }
+  .role-pick .role-card strong {
+    font: var(--text-body-strong);
+  }
+  .role-pick .role-card .meta {
+    color: var(--ink-muted);
+    font: var(--text-caption);
+  }
+
+  /* #93 waiting room (R01): code card, seat rows with player colours, settings card, «Старт» at the bottom. */
+  .room-code-card {
+    gap: var(--space-2);
+  }
+  .room-code-card h2 {
+    margin: 0;
+    color: var(--ink-muted);
+    font: var(--text-caption);
+  }
+  .room-code-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .waiting-room .seats {
+    padding-left: 0;
+    list-style: none;
+  }
+  .waiting-room .seats li {
+    min-height: 56px;
+    border-bottom: 1px solid var(--line);
+  }
+  .waiting-room .seats li[data-kind='bot'] .seat-name {
+    color: var(--ink-muted);
+  }
+  .waiting-room .seats .kick {
+    margin-left: auto;
+  }
+  .room-settings label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-height: 44px;
+  }
+  .room-settings label.tempo {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: var(--space-2);
+    align-items: center;
+  }
+  .room-settings label.tempo input {
+    grid-row: span 2;
+  }
+  .room-settings label.tempo span {
+    grid-column: 2;
+    color: var(--ink-muted);
+    font: var(--text-caption);
+  }
+  .room-settings select {
+    min-height: 44px;
+  }
+  .room-actions {
+    position: sticky;
+    bottom: env(safe-area-inset-bottom, 0px);
+    z-index: 2;
+    padding: var(--space-2) 0;
+    background: var(--surface-0);
+  }
+  .room-actions .rl-cta {
+    flex: 1;
+  }
+
+  /* #94 first launch (M14): one step per card, big targets. */
+  .onboarding {
+    min-height: 100dvh;
+    justify-content: center;
+  }
+  .onb-step {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+    text-align: left;
+  }
+  .onb-step h1 {
+    margin: 0;
+    font: var(--text-title);
+  }
+  .onb-step label {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    font: var(--text-label);
+  }
+  .onb-step select,
+  .onb-step input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 48px;
+    font: var(--text-body);
+  }
+  .onb-langs {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .onb-langs .rl-btn2 {
+    min-height: 56px;
+  }
+  .onb-nick {
+    margin: 0;
+    font: var(--text-money);
+  }
+}

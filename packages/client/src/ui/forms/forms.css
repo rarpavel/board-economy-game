@@ -1,0 +1,482 @@
+/*
+ * Form controls of the redesign «Глина і мед 2.0» (line B): switch, checkbox, segmented. Look follows the mock-up kit
+ * (ux-redesign/plan/project/rl.css: .switch, .check, .seg); values only from tokens v2 (names of rl.css), in `@layer components`. Native inputs stay in the DOM,
+ * visually hidden, so keyboard and screen readers work as the platform does; the drawn part shows state and focus.
+ */
+@layer components {
+  .rl-form-native {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    opacity: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .rl-form-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* A labelled row: the whole row is the hit area (≥44 pt) and fills the width of a flex column too. */
+  .rl-form-row {
+    position: relative;
+    display: flex;
+    align-self: stretch;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: var(--control-sm);
+    padding: var(--space-1) 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .rl-form-row--lead {
+    justify-content: flex-start;
+  }
+  .rl-form-row[data-disabled] {
+    cursor: default;
+    opacity: 0.5;
+  }
+  .rl-form-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .rl-form-row--lead .rl-form-text {
+    flex: 1;
+  }
+  .rl-form-label {
+    font: var(--text-body-strong);
+    color: var(--ink);
+  }
+  .rl-form-hint {
+    font: var(--text-caption);
+    color: var(--ink-muted);
+  }
+  .rl-form-field {
+    display: flex;
+    align-self: stretch;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  /* Switch: 52×32 track, 26 px knob; off = strong line (≥3:1 to the knob and the page), on = success. */
+  .rl-switch {
+    flex: none;
+    display: flex;
+    width: 52px;
+    height: 32px;
+    padding: 3px;
+    border-radius: var(--r-pill);
+    background: var(--line-strong);
+    box-shadow: inset 0 2px 3px color-mix(in srgb, var(--ink) 25%, transparent);
+    transition: background-color var(--dur-base) var(--ease-out);
+  }
+  .rl-switch::after {
+    content: '';
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--card);
+    box-shadow: 0 2px 0 var(--cream-lip);
+    transition:
+      transform var(--dur-base) var(--ease-out),
+      width var(--dur-press) var(--ease-out);
+  }
+  .rl-form-native:checked + .rl-switch {
+    background: var(--success);
+  }
+  .rl-form-native:checked + .rl-switch::after {
+    transform: translateX(20px);
+  }
+  .rl-form-row:active:not([data-disabled]) .rl-switch::after {
+    width: 30px;
+  }
+  .rl-form-row:active:not([data-disabled]) .rl-form-native:checked + .rl-switch::after {
+    transform: translateX(16px);
+  }
+
+  /* Forced colors (Windows High Contrast): backgrounds become Canvas, so draw the switch and the chosen segment with
+     system colours instead. */
+  @media (forced-colors: active) {
+    .rl-switch,
+    .rl-switch::after {
+      border: 1px solid CanvasText;
+    }
+    .rl-form-native:checked + .rl-switch,
+    .rl-form-native:checked + .rl-switch::after {
+      forced-color-adjust: none;
+      background: Highlight;
+      border-color: Highlight;
+    }
+    .rl-form-native:checked + .rl-switch::after {
+      background: HighlightText;
+    }
+    .rl-seg-item.on {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+
+  /* Checkbox: 26 px box with a drawn check. */
+  .rl-check {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: var(--r-xs);
+    border: 2px solid var(--line-strong);
+    background: var(--card);
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out);
+  }
+  .rl-check::after {
+    content: '';
+    width: 6px;
+    height: 12px;
+    margin-top: -3px;
+    border: solid var(--on-espresso);
+    border-width: 0 3px 3px 0;
+    border-radius: 1px;
+    transform: rotate(45deg) scale(0);
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
+  .rl-form-native:checked + .rl-check {
+    background: var(--clay);
+    border-color: var(--clay);
+  }
+  .rl-form-native:checked + .rl-check::after {
+    transform: rotate(45deg) scale(1);
+  }
+
+  /* Focus ring on the drawn part, as on every `.rl` control. */
+  .rl-form-native:focus-visible + .rl-switch,
+  .rl-form-native:focus-visible + .rl-check,
+  .rl-seg-item:has(.rl-form-native:focus-visible) {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--focus-inner);
+  }
+
+  /* Segmented: honey pill on a sunken track; `--hud` is the dark variant for the HUD. */
+  .rl-seg {
+    display: flex;
+    gap: var(--space-1);
+    padding: var(--space-1);
+    border-radius: var(--r-sm);
+    background: var(--surface-2);
+  }
+  .rl-seg[aria-disabled='true'] {
+    opacity: 0.5;
+  }
+  .rl-seg-item {
+    position: relative;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--control-sm);
+    padding: 0 var(--space-3);
+    border-radius: calc(var(--r-sm) - 3px);
+    font: var(--text-label);
+    color: var(--ink-muted);
+    text-align: center;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out);
+  }
+  .rl-seg[aria-disabled='true'] .rl-seg-item {
+    cursor: default;
+  }
+  .rl-seg-item.on {
+    color: var(--ink);
+    background: linear-gradient(var(--honey-hi), var(--honey));
+    box-shadow: 0 3px 0 var(--honey-lip);
+  }
+  .rl-seg--hud {
+    background: var(--espresso);
+  }
+  .rl-seg--hud .rl-seg-item {
+    color: var(--on-espresso-muted);
+  }
+  .rl-seg--hud .rl-seg-item.on {
+    color: var(--ink);
+  }
+  @media (hover: hover) {
+    .rl-seg:not([aria-disabled='true']) .rl-seg-item:not(.on):hover {
+      color: var(--ink);
+    }
+    .rl-seg--hud:not([aria-disabled='true']) .rl-seg-item:not(.on):hover {
+      color: var(--on-espresso);
+    }
+  }
+
+  /* Slider: 10 px sunken track, honey fill up to --fill, white knob with a honey rim and lip; the input is 44 pt tall. */
+  .rl-slider-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .rl-slider-value {
+    font: var(--text-label);
+    color: var(--ink-muted);
+  }
+  .rl-slider {
+    appearance: none;
+    width: 100%;
+    min-height: var(--control-sm);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .rl-slider:disabled {
+    cursor: default;
+  }
+  .rl-form-field[data-disabled] {
+    opacity: 0.5;
+  }
+  @media (forced-colors: active) {
+    .rl-slider {
+      forced-color-adjust: none;
+    }
+    .rl-slider::-webkit-slider-runnable-track {
+      background:
+        linear-gradient(90deg, Highlight, Highlight) 0 0 / var(--fill, 0%) 100% no-repeat,
+        Canvas;
+      border: 1px solid CanvasText;
+    }
+    .rl-slider::-moz-range-track {
+      background: Canvas;
+      border: 1px solid CanvasText;
+    }
+    .rl-slider::-moz-range-progress {
+      background: Highlight;
+    }
+    .rl-slider::-webkit-slider-thumb {
+      background: Canvas;
+      border-color: CanvasText;
+    }
+    .rl-slider::-moz-range-thumb {
+      background: Canvas;
+      border-color: CanvasText;
+    }
+  }
+  .rl-slider::-webkit-slider-runnable-track {
+    height: 10px;
+    border-radius: var(--r-pill);
+    background:
+      linear-gradient(90deg, var(--honey), var(--honey-hi)) 0 0 / var(--fill, 0%) 100% no-repeat,
+      var(--surface-2);
+    box-shadow: inset 0 1px 2px color-mix(in srgb, var(--ink) 20%, transparent);
+  }
+  .rl-slider::-moz-range-track {
+    height: 10px;
+    border-radius: var(--r-pill);
+    background: var(--surface-2);
+    box-shadow: inset 0 1px 2px color-mix(in srgb, var(--ink) 20%, transparent);
+  }
+  .rl-slider::-moz-range-progress {
+    height: 10px;
+    border-radius: var(--r-pill);
+    background: linear-gradient(90deg, var(--honey), var(--honey-hi));
+  }
+  .rl-slider::-webkit-slider-thumb {
+    appearance: none;
+    width: 26px;
+    height: 26px;
+    margin-top: -8px;
+    border-radius: 50%;
+    border: 3px solid var(--honey);
+    background: var(--card);
+    box-shadow: 0 3px 0 var(--honey-lip);
+    transition: transform var(--dur-press) var(--ease-out);
+  }
+  .rl-slider::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 3px solid var(--honey);
+    background: var(--card);
+    box-shadow: 0 3px 0 var(--honey-lip);
+  }
+  .rl-slider:active:not(:disabled)::-webkit-slider-thumb {
+    transform: scale(1.12);
+  }
+  .rl-slider:focus-visible {
+    outline: none;
+  }
+  .rl-slider:focus-visible::-webkit-slider-thumb {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .rl-slider:focus-visible::-moz-range-thumb {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  /* Select: a 44 pt field with a chevron; the list is a card over the content, below or above the field. */
+  .rl-select-field {
+    position: relative;
+  }
+  .rl-select {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-height: var(--control-sm);
+    padding: 0 var(--space-3);
+    border-radius: var(--r-sm);
+    border: 2px solid var(--line-strong);
+    background: var(--card);
+    font: var(--text-body-strong);
+    color: var(--ink);
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .rl-select[aria-disabled='true'] {
+    cursor: default;
+    opacity: 0.5;
+  }
+  .rl-select:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--focus-inner);
+  }
+  .rl-select[aria-expanded='true'] {
+    border-color: var(--clay);
+  }
+  .rl-select-value {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rl-select-chevron {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    margin-top: -4px;
+    border: solid var(--ink-muted);
+    border-width: 0 2.5px 2.5px 0;
+    transform: rotate(45deg);
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
+  .rl-select[aria-expanded='true'] .rl-select-chevron {
+    margin-top: 4px;
+    transform: rotate(-135deg);
+  }
+  .rl-select-list {
+    position: absolute;
+    inset-inline: 0;
+    top: calc(100% + var(--space-1));
+    z-index: var(--z-modal);
+    max-height: 15rem;
+    margin: 0;
+    padding: var(--space-1);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    list-style: none;
+    border-radius: var(--r-sm);
+    background: var(--card);
+    box-shadow: var(--e2);
+  }
+  .rl-select-list[hidden] {
+    display: none;
+  }
+  .rl-select-list--up {
+    top: auto;
+    bottom: calc(100% + var(--space-1));
+  }
+  .rl-select-option {
+    display: flex;
+    align-items: center;
+    min-height: var(--control-sm);
+    padding: 0 var(--space-3);
+    border-radius: var(--r-xs);
+    font: var(--text-body);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .rl-select-option.active {
+    background: var(--surface-2);
+  }
+  .rl-select-option[aria-selected='true'] {
+    font: var(--text-body-strong);
+    background: var(--honey-soft);
+  }
+  .rl-select-option[aria-selected='true'].active {
+    box-shadow: inset 0 0 0 2px var(--honey);
+  }
+
+  /* Number stepper: two 44 pt cream buttons with a lip around a display-font value. */
+  .rl-numstep-row {
+    display: flex;
+    align-self: stretch;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .rl-numstep {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .rl-numstep output {
+    min-width: 3ch;
+    text-align: center;
+    font: 800 1.0625rem/1 var(--font-display);
+    color: var(--ink);
+  }
+  .rl-numstep button {
+    display: grid;
+    place-items: center;
+    width: var(--control-sm);
+    min-width: var(--control-sm);
+    height: var(--control-sm);
+    min-height: var(--control-sm);
+    padding: 0;
+    border-radius: var(--r-sm);
+    border: 2px solid var(--card);
+    background: linear-gradient(var(--cream-hi), var(--cream));
+    box-shadow: 0 4px 0 var(--cream-lip);
+    font: 800 1.375rem/1 var(--font-ui);
+    color: var(--ink);
+    cursor: pointer;
+    transition:
+      transform var(--dur-press) var(--ease-out),
+      box-shadow var(--dur-press) var(--ease-out);
+  }
+  .rl-numstep button:active:not(:disabled, [aria-disabled='true']) {
+    transform: translateY(4px);
+    box-shadow: 0 0 0 var(--cream-lip);
+  }
+  .rl-numstep button:disabled,
+  .rl-numstep button[aria-disabled='true'] {
+    cursor: default;
+    color: var(--ink-muted);
+    background: var(--surface-2);
+    border-color: var(--surface-2);
+    box-shadow: none;
+  }
+  .rl-numstep button:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--focus-inner);
+  }
+}

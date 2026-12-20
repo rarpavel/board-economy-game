@@ -1,0 +1,506 @@
+/* Match screen: board place, players, turn bar, decision cards (buy, auction, trade, debt, event), results. Split from app.css (UI redesign stage 0). */
+@layer features {
+  /* C23: the board's place while it loads (600×390 board). */
+  .loading-board {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+    aspect-ratio: 600 / 390;
+    background: var(--surface-2);
+    border-radius: var(--radius-lg);
+    color: var(--ink-muted);
+  }
+  .loading-board .wordmark {
+    font: 700 1.75rem/1 var(--font-display);
+    color: var(--ink);
+  }
+  .loading-bar {
+    width: 50%;
+    height: 4px;
+    border-radius: var(--radius-pill);
+    background: linear-gradient(90deg, var(--honey-ink) 0 40%, var(--line) 40% 100%);
+    background-size: 250% 100%;
+    animation: loading-slide 1.2s ease-in-out infinite;
+  }
+  @keyframes loading-slide {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: 0 0;
+    }
+  }
+  .board-slot canvas {
+    max-width: 100%;
+    /* PixiJS writes the canvas's CSS height inline (autoDensity); narrowed by max-width it would squash the board. */
+    height: auto !important;
+  }
+  .players {
+    /* Design system PlayerBar, portrait: one row of 44 pt avatars, 5 fit in 328 px. */
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .players li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    width: 64px;
+    padding: var(--space-1) 0;
+    border-radius: var(--radius-md);
+  }
+  .players li[aria-current] {
+    background: var(--honey-soft);
+  }
+  /* #67: a dropped player is dimmed; the substitute's seat gets a dashed ring (the badge of mockup M13, grey). */
+  .players li[data-connected='false'] {
+    opacity: 0.55;
+  }
+  .players li[data-control='substitute'] {
+    outline: 2px dashed var(--ink-muted);
+    outline-offset: 1px;
+  }
+  .players .nick {
+    font: 700 0.75rem/1rem var(--font-ui);
+    color: var(--ink-muted);
+  }
+  .players li[aria-current] .nick,
+  .players li.you .nick {
+    color: var(--ink);
+  }
+  .players .cash {
+    font: 800 1rem/1.125rem var(--font-ui);
+    font-variant-numeric: tabular-nums;
+  }
+  .players .zapas,
+  .players .role {
+    max-width: 64px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 600 0.75rem/1rem var(--font-ui);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-muted);
+  }
+  .avatar .pole {
+    stroke: var(--ink);
+    stroke-width: 1.2;
+  }
+  .avatar .flag {
+    stroke: var(--ink);
+    stroke-width: 1;
+    stroke-linejoin: round;
+  }
+  .action-bar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+    min-height: 64px;
+  }
+  .action-bar .primary {
+    min-height: 64px;
+    min-width: 60%;
+  }
+  .action-bar .far {
+    margin-left: auto;
+  }
+  .action-bar .card-actions {
+    flex-wrap: nowrap;
+  }
+  .action-bar .card-actions .primary {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .action-bar .card-actions .far {
+    flex: none;
+  }
+  /* E04: «Сплатити» and the pass beside the roll; they wrap under it on a narrow phone. */
+  .action-bar .jail-actions {
+    flex-wrap: wrap;
+  }
+  /* #92 part c: the buy card (M04s) spans the bar; the turn's buttons sit at its bottom. */
+  .action-bar .rl-card {
+    flex: 1 1 100%;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .action-bar .status,
+  .action-bar .hint {
+    margin: 0;
+    color: var(--ink-muted);
+  }
+  .role-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    max-width: 280px;
+    padding: var(--space-3) var(--space-4);
+    white-space: normal;
+    text-align: left;
+    background: var(--card);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+  }
+  .role-card span {
+    font: var(--text-body);
+  }
+  .timer {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+  }
+  .timer svg {
+    position: absolute;
+    inset: 0;
+  }
+  .timer .track {
+    fill: none;
+    stroke: var(--surface-2);
+    stroke-width: 4;
+  }
+  .timer .fill {
+    fill: none;
+    stroke: var(--honey-ink);
+    stroke-width: 4;
+  }
+  .timer.critical .fill {
+    stroke: var(--danger);
+  }
+  .timer .sec {
+    font: var(--text-money);
+    font-variant-numeric: tabular-nums;
+  }
+  .auction-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .auction-card header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .auction-card h2,
+  .auction-card h3,
+  .auction-card p {
+    margin: 0;
+  }
+  .auction-card .hint,
+  .auction-card .status,
+  .auction-bidders {
+    color: var(--ink-muted);
+  }
+  .auction-high {
+    font: var(--text-money-xl);
+  }
+  .auction-bidders {
+    display: flex;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .auction-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .auction-bids {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  /* Z1 (#92 part c): decision cards and the turn's button stay over the bottom of the board, never scrolled away. */
+  .auction-card,
+  .action-bar,
+  .event-card.choice {
+    position: sticky;
+    bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+    z-index: 2;
+  }
+  .auction-row .far {
+    /* «Пас» ≥48 pt (#52, D172). */
+    min-width: 48px;
+    min-height: 48px;
+    margin-left: auto;
+  }
+  .toast:empty {
+    display: none;
+  }
+  .toast {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    background: var(--card);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+  }
+  .trade-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .trade-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  /* M06s: an incoming offer is a decision card (Z1), the two sides side by side. */
+  .trade-card.incoming {
+    position: sticky;
+    bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+    z-index: 2;
+  }
+  .trade-card h3,
+  .trade-columns {
+    margin: 0;
+  }
+  .trade-columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+  }
+  .trade-columns dt {
+    font: 600 0.75rem/1rem var(--font-ui);
+    color: var(--ink-muted);
+  }
+  .trade-columns dd {
+    margin: 0;
+    font: 700 1rem/1.375rem var(--font-ui);
+  }
+  .trade-card p,
+  .trade-open {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .trade-card .hint,
+  .trade-card .status,
+  .trade-open .hint {
+    color: var(--ink-muted);
+  }
+  .trade-sides {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+  }
+  .trade-side {
+    display: flex;
+    flex: 1 1 240px;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-md);
+  }
+  .trade-cells,
+  .trade-to,
+  .trade-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .trade-cells [aria-pressed='true'],
+  .trade-to [aria-checked='true'] {
+    outline: 2px solid var(--ink);
+  }
+  .trade-actions .far {
+    margin-left: auto;
+  }
+  .manage-panel,
+  .basket,
+  .debt-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .basket {
+    padding: var(--space-4);
+    background: var(--card);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+  }
+  /* M08s: own debt is a decision card that stays over the board (Z1, D130 puts it first). */
+  .debt-card {
+    position: sticky;
+    bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+    z-index: 3;
+  }
+  .debt-card h2 {
+    font: var(--text-money-xl);
+    font-variant-numeric: tabular-nums;
+  }
+  .debt-card progress {
+    width: 100%;
+    height: 8px;
+    accent-color: var(--honey-ink);
+  }
+  .debt-card header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .debt-card h2,
+  .manage-panel p {
+    margin: 0;
+  }
+  .manage-panel .hint,
+  .manage-panel .status {
+    color: var(--ink-muted);
+  }
+  .manage-buttons,
+  .match-menu,
+  .consequence {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .basket-group,
+  .property-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .basket-group li,
+  .property-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  /* Z10: steppers 44 pt. */
+  .stepper {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .stepper[aria-pressed='true'] {
+    outline: 2px solid var(--ink);
+  }
+  /* Destructive actions are 44 pt text buttons, ≥24 pt from the main action (ux-spec-v2 §2). */
+  .text-button {
+    min-height: 44px;
+    background: none;
+    border: none;
+    box-shadow: none;
+    text-decoration: underline;
+  }
+  .match-menu {
+    margin-top: var(--space-6);
+  }
+  .link {
+    min-height: 44px;
+    padding: 0;
+    background: none;
+    border: none;
+    box-shadow: none;
+    text-decoration: underline;
+  }
+  .clock,
+  .banner {
+    margin: 0;
+  }
+  .global-banner {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    background: var(--card);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+  }
+  .event-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+  }
+  /* E01: the effect line is the card's money, large and tabular. */
+  .event-card .effect {
+    font: var(--text-money-xl);
+    font-variant-numeric: tabular-nums;
+  }
+  .event-card header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .event-card h2,
+  .event-card p {
+    margin: 0;
+  }
+  .event-card.small {
+    font: var(--text-label);
+  }
+  .event-card .hint {
+    color: var(--ink-muted);
+  }
+  .choice-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+  }
+  .choice-option {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .choice-option button {
+    min-height: 48px;
+  }
+  .square-cells {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .chip {
+    min-height: 44px;
+    border-radius: var(--radius-pill);
+  }
+  .results table {
+    border-collapse: collapse;
+  }
+  .results th,
+  .results td {
+    padding: var(--space-2) var(--space-3);
+    text-align: right;
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .results th[scope='row'] {
+    text-align: left;
+  }
+  .results tr[aria-current='true'] {
+    font: var(--text-body-strong);
+  }
+  .results-table {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .results-table caption {
+    text-align: start;
+  }
+  .results-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+  }
+}

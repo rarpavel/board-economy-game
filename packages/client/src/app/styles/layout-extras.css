@@ -1,0 +1,39 @@
+/* Left hand, zoom buttons, hub panel (issues 103, 104). Split from app.css (UI redesign stage 0). */
+@layer features {
+  /* Issue 104 decision 2 (D30): «Для лівої руки» puts the panel and the main button on the left. */
+  .screen.match.phoneLandscape.left-hand {
+    grid-template-columns: clamp(300px, 38vw, 340px) auto minmax(0, 1fr);
+    grid-template-areas:
+      'panel clock players'
+      'panel board board';
+  }
+  /* Issue 103 decision 4: zoom buttons at the board's bottom right (≥44 px, visible labels). */
+  .zoom-controls {
+    position: absolute;
+    right: var(--space-2);
+    bottom: var(--space-2);
+    /* Over the picked cell's card, which may reach this corner in a narrow column. */
+    z-index: 2;
+    display: flex;
+    gap: var(--space-1);
+  }
+  .zoom-controls button {
+    box-shadow: var(--shadow-card);
+  }
+  /* Issue 103 decision 6: a hub screen as a 480 px panel on the right over the hub (≥768 px). */
+  .hub-panel {
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 10;
+    width: min(480px, 100vw);
+    overflow-y: auto;
+    background: var(--surface-0);
+    box-shadow: var(--shadow-card);
+  }
+  .hub-panel > .screen {
+    max-width: none;
+  }
+  .hub-panel h1:focus {
+    outline: none;
+  }
+}

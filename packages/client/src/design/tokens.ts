@@ -1,13 +1,19 @@
 /**
- * Design tokens of design system v1.1 (artifact DogUm4gciDv5NZgayfMRyV; `tokens.json` here is a verbatim copy of its
- * tokens file). Components take values only from here or from the CSS variables in `tokens.css`, which is generated
- * from the same file (`pnpm --filter @rollisle/client tokens`) and checked by a test.
+ * Design tokens v2 («Глина і мед 2.0», UI redesign plan stage 0), grown from design system v1.1 (artifact
+ * DogUm4gciDv5NZgayfMRyV): every v1 name keeps its value. Colors come in two layers: primitives (the raw palette) and
+ * semantic roles, whose value is either its own or a `{name}` reference to another color (a CSS `var(--name)`).
+ * Components take values only from here or from the CSS variables in `tokens.css`, which is generated from the same
+ * file (`pnpm --filter @rollisle/client tokens`) and checked by a test.
  */
 import source from './tokens.json';
 
 interface Token {
   readonly name: string;
   readonly value: string;
+}
+export type ColorLayer = 'primitive' | 'semantic';
+interface ColorToken extends Token {
+  readonly layer: string;
 }
 interface TypeStyle {
   readonly name: string;
@@ -16,7 +22,8 @@ interface TypeStyle {
   readonly fontWeight: number;
 }
 
-const colorList: readonly Token[] = source.color.tokens;
+const colorList: readonly ColorToken[] = source.color.tokens;
+const REF = /^\{([a-z0-9-]+)\}$/;
 const typeGroups: readonly {
   readonly family: string;
   readonly styles: readonly TypeStyle[];
@@ -31,11 +38,46 @@ const SELF_HOSTED: Readonly<Record<string, string>> = {
   ui: "'Manrope Variable'",
 };
 
-export const colors = byName(colorList);
+/** Raw values as written: a hex, an rgba() or a `{name}` reference. */
+const colorSource = byName(colorList);
+
+function resolve(name: string, seen: readonly string[] = []): string {
+  const v = colorSource[name];
+  if (v === undefined) throw new Error(`unknown color token ${[...seen, name].join(' → ')}`);
+  const ref = REF.exec(v)?.[1];
+  if (ref === undefined) return v;
+  if (seen.includes(ref)) throw new Error(`color token cycle ${[...seen, name, ref].join(' → ')}`);
+  return resolve(ref, [...seen, name]);
+}
+
+/** Every color by name, references resolved to the final value (PixiJS and contrast tests read these). */
+export const colors: Readonly<Record<string, string>> = Object.fromEntries(
+  colorList.map((t) => [t.name, resolve(t.name)]),
+);
+/** The name a semantic color points at, or undefined for a color with its own value. */
+export function colorRef(name: string): string | undefined {
+  return REF.exec(colorSource[name] ?? '')?.[1];
+}
+/** Names of the colors of one layer, in file order. */
+export function colorLayer(layer: ColorLayer): readonly string[] {
+  return colorList.filter((t) => t.layer === layer).map((t) => t.name);
+}
 export const space = byName(source.spacing.tokens);
 export const radius = byName(source.radius.tokens);
 export const shadow = byName(source.shadow.tokens);
 export const timing = byName(source.timing.tokens);
+export const elevation = byName(source.elevation.tokens);
+export const size = byName(source.size.tokens);
+export const zIndex = byName(source.z.tokens);
+/** Layout breakpoints in CSS px. TS only: CSS custom properties do not work inside @media. */
+export const breakpoint: Readonly<Record<string, number>> = Object.fromEntries(
+  source.breakpoint.tokens.map((t) => [t.name, Number.parseInt(t.value, 10)]),
+);
+export function bp(name: string): number {
+  const v = breakpoint[name];
+  if (v === undefined) throw new Error(`unknown breakpoint ${name}`);
+  return v;
+}
 export const fontFamilies: Readonly<Record<string, string>> = Object.fromEntries(
   Object.entries(source.type.families).map(([k, stack]) => [
     k,
@@ -79,17 +121,27 @@ export function toRem(px: string): string {
   return `${Number((Number(m[1]) / 16).toFixed(4))}rem`;
 }
 
+/** Cascade layers of the app's stylesheets, weakest first (UI redesign stage 0). Every stylesheet outside src/design
+ * wraps its rules in one of them; unlayered rules would beat them all. */
+export const CSS_LAYERS = ['base', 'components', 'features', 'overrides'] as const;
+
 /** `tokens.css`: every token as a CSS variable on :root, type styles as `font` shorthands. */
 export function tokensCss(): string {
   const lines: string[] = [];
   const add = (name: string, value: string): void => {
     lines.push(`  --${name}: ${value};`);
   };
-  for (const [k, v] of Object.entries(colors)) add(k, v);
+  for (const t of colorList) {
+    const ref = REF.exec(t.value)?.[1];
+    add(t.name, ref === undefined ? t.value : `var(--${ref})`);
+  }
   for (const [k, v] of Object.entries(space)) add(k, v);
   for (const [k, v] of Object.entries(radius)) add(k, v);
   for (const [k, v] of Object.entries(shadow)) add(k, v);
   for (const [k, v] of Object.entries(timing)) add(k, v);
+  for (const [k, v] of Object.entries(elevation)) add(k, v);
+  for (const [k, v] of Object.entries(size)) add(k, v);
+  for (const [k, v] of Object.entries(zIndex)) add(k, v);
   for (const [k, v] of Object.entries(fontFamilies)) add(`font-${k}`, v);
   for (const s of typeStyles) {
     add(
@@ -99,6 +151,8 @@ export function tokensCss(): string {
   }
   return [
     `/* Generated from tokens.json by \`pnpm --filter @rollisle/client tokens\`. Do not edit. */`,
+    `/* Cascade layers, weakest first. This file loads before every other stylesheet, so the order holds. */`,
+    `@layer ${CSS_LAYERS.join(', ')};`,
     ':root {',
     ...lines,
     '}',

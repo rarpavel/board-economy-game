@@ -20,6 +20,12 @@ type SkinCell = SkinManifest['cells'][string];
 export const BUILDING_WIDTH = 72;
 /** Smallest scale during growth and shrink. */
 const MIN_SCALE = 0.6;
+/** Sprite anchor height: the plot's ground line sits at 0.85 of the texture, on the cell centre. */
+const ANCHOR_Y = 0.85;
+/** Gap between the roof and the star's centre, in board px (the star's outer radius is 7). */
+const STAR_GAP = 6;
+/** Alpha (0–255) from which a pixel counts as part of the building, not its soft edge. */
+const OPAQUE_ALPHA = 16;
 
 /** Asset of a cell at a level: the plot at 0, upgrade stages 1–3 for objects; infrastructure has one; else none. */
 export function buildingAsset(
@@ -47,6 +53,71 @@ export function levelChangeFrame(
   const u = (k - 0.5) / 0.5;
   const ease = 1 - (1 - u) * (1 - u);
   return { level: to, scale: MIN_SCALE + (1 - MIN_SCALE) * ease };
+}
+
+/** First row of an RGBA image with a pixel at or above `alpha`, or `null` when the image is empty. */
+export function firstOpaqueRow(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  alpha = OPAQUE_ALPHA,
+): number | null {
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) if ((data[(y * width + x) * 4 + 3] ?? 0) >= alpha) return y;
+  }
+  return null;
+}
+
+/**
+ * Board y of the star's centre (D204): just above the roof of the shown building. `roofShare` is the roof's row as a
+ * share of the texture height (the art is padded: the roof sits at 0.2–0.55 of a 384 px stage-3 texture). Without
+ * it the star sits on the texture's top edge.
+ */
+export function starY(
+  cellY: number,
+  textureHeight: number,
+  scale: number,
+  roofShare: number | null,
+): number {
+  return cellY + ((roofShare ?? 0) - ANCHOR_Y) * textureHeight * scale - STAR_GAP;
+}
+
+const roofCache = new WeakMap<Texture, number | null>();
+
+/**
+ * Roof row of a texture as a share of its height, read once from its pixels and cached. `null` where pixels cannot
+ * be read (no DOM canvas, a resource that is not an image).
+ */
+function roofShare(tex: Texture): number | null {
+  const cached = roofCache.get(tex);
+  if (cached !== undefined) return cached;
+  let share: number | null = null;
+  const res: unknown = tex.source.resource;
+  const { x, y, width, height } = tex.frame;
+  if (
+    typeof document !== 'undefined' &&
+    width > 0 &&
+    height > 0 &&
+    ((typeof ImageBitmap !== 'undefined' && res instanceof ImageBitmap) ||
+      (typeof HTMLImageElement !== 'undefined' && res instanceof HTMLImageElement) ||
+      (typeof HTMLCanvasElement !== 'undefined' && res instanceof HTMLCanvasElement))
+  ) {
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (ctx !== null) {
+        ctx.drawImage(res, x, y, width, height, 0, 0, width, height);
+        const row = firstOpaqueRow(ctx.getImageData(0, 0, width, height).data, width, height);
+        share = row === null ? null : row / height;
+      }
+    } catch {
+      share = null;
+    }
+  }
+  roofCache.set(tex, share);
+  return share;
 }
 
 interface Building {
@@ -79,12 +150,12 @@ export class DioramaLayer {
       if (buildingAsset(def.kind, skinCell, 0) === null) return;
       const p = cellCenter(i);
       const sprite = new Sprite();
-      sprite.anchor.set(0.5, 0.85);
+      sprite.anchor.set(0.5, ANCHOR_Y);
       sprite.position.set(p.x, p.y);
       sprite.zIndex = p.y;
       sprite.label = skinCell?.a11y ?? `cell-${i}`;
       const star = starMark();
-      star.position.set(p.x, p.y - BUILDING_WIDTH * 0.9);
+      star.position.set(p.x, p.y);
       star.zIndex = p.y + 0.5;
       star.visible = false;
       this.world.addChild(sprite, star);
@@ -153,8 +224,11 @@ export class DioramaLayer {
     if (tex !== undefined && b.sprite.texture !== tex) b.sprite.texture = tex;
     const base = tex === undefined || tex.width === 0 ? 1 : BUILDING_WIDTH / tex.width;
     b.sprite.scale.set(base * scale);
-    // D204: the third stage carries a star.
-    b.star.visible = b.kind === 'property' && level === 3 && scale >= 1;
+    // D204: the third stage carries a star, on its own roof.
+    b.star.visible = b.kind === 'property' && level === 3 && scale >= 1 && tex !== undefined;
+    if (b.star.visible && tex !== undefined) {
+      b.star.y = starY(b.sprite.y, tex.height, base, roofShare(tex));
+    }
   }
 }
 

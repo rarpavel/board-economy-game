@@ -12,6 +12,8 @@ import {
   Sprite,
   Text,
   type Application,
+  type ICanvas,
+  WebGLRenderer,
   type Texture,
 } from 'pixi.js';
 import type { SkinManifest } from '@rollisle/skins';
@@ -37,6 +39,7 @@ import { forwardPath, type Point } from './path.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
 import { drawSetFigure } from './pawnShapes.ts';
 import { DIE_PX, SUM_FONT_PX } from './sizes.ts';
+import { groundCacheResolution } from './pixiApp.ts';
 
 /** Flag ≥ 13 px tall even when the 600 px canvas is shown at 360 px (Z18): 11 × 2 × 0.6. */
 const FLAG_SCALE = 2;
@@ -118,6 +121,8 @@ const PIPS: Readonly<Record<number, readonly number[]>> = {
 
 export class BoardView {
   private readonly app: Application;
+  /** Kept apart from the app: destroy() may run after the app is gone. */
+  private readonly canvas: ICanvas;
   private readonly config: Config;
   private geo: IslandGeometry;
   private readonly marks = new Graphics();
@@ -174,7 +179,8 @@ export class BoardView {
     this.drawBase(this.base);
     this.drawIcons();
     // The island never changes between frames: one texture instead of some two hundred polygons per frame. Sharper
-    // than the canvas, because the camera zooms into it.
+    // than the canvas, because the camera zooms into it. No MSAA (island audit H1): the texture is already denser than
+    // the canvas, and Pixi keeps a 4-sample renderbuffer of 35–47 MB alive for as long as the cache lives.
     this.ground.addChild(this.base, this.icons);
     this.cacheGround();
     this.world.addChild(
@@ -226,15 +232,26 @@ export class BoardView {
     };
     this.sumText.position.set(width / 2, height - DIE - 30);
     clearDice(this.dice);
+    // Island audit H2: a restored context brings back empty render textures. Pixi's own listener, added in app.init(),
+    // has already recreated its GPU objects by the time this one runs.
+    this.canvas = app.canvas;
+    this.canvas.addEventListener?.('webglcontextrestored', this.onContextRestored);
     // The app does not auto-start its ticker (pixiApp.ts): draw now, then on change or while motion plays.
     app.render();
   }
 
   /** The island as one texture (it never changes between frames), sharper than the canvas: the camera zooms in. */
   private cacheGround(): void {
+    const { width, height } = this.app.screen;
+    // No MSAA (island audit H1): the texture is already denser than the canvas.
     this.ground.cacheAsTexture({
-      resolution: Math.min(4, this.app.renderer.resolution * GROUND_SHARPNESS),
-      antialias: true,
+      resolution: groundCacheResolution(
+        this.app.renderer.resolution,
+        GROUND_SHARPNESS,
+        width,
+        height,
+      ),
+      antialias: false,
     });
   }
 
@@ -283,8 +300,18 @@ export class BoardView {
     this.select(this.selected, this.lensAt !== null);
   }
 
+  /** Draws the cached island (and the magnifier, through redraw) again into the new context's textures. */
+  private readonly onContextRestored = (): void => {
+    // Pixi 8.23 keeps texture units 16 and up bound from the lost context, so whatever the batcher puts there draws
+    // black on GPUs with more than 16 units (PixiJS issue 12336). The workaround from that issue; harmless once fixed.
+    if (this.app.renderer instanceof WebGLRenderer) this.app.renderer.texture.resetState();
+    this.ground.updateCacheTexture();
+    this.redraw();
+  };
+
   /** Drops the tokens' and dice motion; safe after the app was destroyed. */
   destroy(): void {
+    this.canvas.removeEventListener?.('webglcontextrestored', this.onContextRestored);
     this.lensTexture.destroy(true);
     for (const g of this.tokens.values()) dropMotionOf(g);
     for (const s of [...this.dice.dice, this.dice.sum]) dropMotionOf(s);

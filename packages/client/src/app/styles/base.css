@@ -1,0 +1,152 @@
+/* Element defaults under every screen: page, headings, buttons, fields, focus ring, dialog. Layer base: components and screens override them without a specificity race. Split from app.css (UI redesign stage 0). */
+@layer base {
+  html {
+    font-size: calc(100% * var(--text-scale, 1));
+  }
+  body {
+    margin: 0;
+    font: var(--text-body);
+    background: var(--surface-0);
+    color: var(--ink);
+  }
+  h1 {
+    font: var(--text-display);
+    margin: 0;
+  }
+  h2 {
+    font: var(--text-title);
+    margin: 0;
+  }
+  section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  /* Buttons (UI redesign stage 1, «Глина і мед 2.0»): a regular button is cream with a lip under it that it sinks
+     onto when pressed; the primary is clay. Sizes and borders are those of design system v1 (issue 92 part b), so no
+     control changes its height; the strong border keeps the 3:1 control edge. Disabled = grey, never a faded primary. */
+  button {
+    white-space: nowrap;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 var(--space-4);
+    font: 700 1rem/1.2 var(--font-ui);
+    color: var(--ink);
+    background: linear-gradient(var(--cream-hi), var(--cream));
+    border: 1.5px solid var(--line-strong);
+    border-radius: var(--radius-md);
+    box-shadow:
+      0 3px 0 var(--cream-lip),
+      var(--e1);
+    cursor: pointer;
+    transition:
+      transform var(--dur-press) var(--ease-out),
+      box-shadow var(--dur-press) var(--ease-out),
+      filter var(--dur-fast) var(--ease-out);
+  }
+  @media (hover: hover) {
+    button:hover:not(:disabled, [aria-disabled='true']) {
+      filter: brightness(1.04);
+    }
+  }
+  button:active:not(:disabled, [aria-disabled='true']) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--cream-lip);
+  }
+  button:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--focus-inner);
+  }
+  button.primary {
+    color: var(--ink-inverse);
+    background: linear-gradient(var(--clay-hi), var(--clay));
+    border: 0;
+    padding: 0 var(--space-6);
+    font: 800 1.125rem/1.2 var(--font-ui);
+    text-shadow: 0 1px 0 var(--clay-text-shadow);
+    box-shadow:
+      0 var(--lip) 0 var(--clay-lip),
+      var(--e2);
+  }
+  button.primary:active:not(:disabled, [aria-disabled='true']) {
+    transform: translateY(var(--lip));
+    background: var(--primary-pressed);
+    box-shadow: 0 0 0 transparent;
+  }
+  button:disabled,
+  button[aria-disabled='true'] {
+    color: var(--ink-muted);
+    background: var(--surface-2);
+    border-color: var(--line);
+    text-shadow: none;
+    box-shadow: 0 3px 0 var(--disabled-lip);
+    cursor: default;
+  }
+  /* Fields: white well with an inner shadow, 12 px corners (stage 1). */
+  input {
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    font: var(--text-body);
+    color: var(--ink);
+    background: var(--card);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-sm);
+    box-shadow: inset 0 2px 3px color-mix(in srgb, var(--espresso) 14%, transparent);
+  }
+  /* A select keeps its own size and padding (the line B Select replaces it); only its surface follows the fields. */
+  select {
+    color: var(--ink);
+    background-color: var(--card);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-sm);
+  }
+  input[type='checkbox'],
+  input[type='radio'],
+  input[type='range'] {
+    box-shadow: none;
+    accent-color: var(--clay);
+  }
+  input[type='checkbox']:focus-visible,
+  input[type='radio']:focus-visible,
+  input[type='range']:focus-visible {
+    box-shadow: 0 0 0 2px var(--focus-inner);
+  }
+  /* Design system: focus = double ring, focus 3 px outside and focus-inner 2 px inside. */
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--focus-inner);
+  }
+  /* A dialog is the cream paper over a scrim (stage 1): larger corners, the deepest elevation, a short rise in. */
+  dialog {
+    background: var(--card);
+    color: var(--ink);
+    border: none;
+    border-radius: var(--r-xl);
+    box-shadow: var(--e3);
+  }
+  /* rl-rise lives in ui.css. */
+  dialog[open] {
+    animation: rl-rise var(--dur-panel) var(--ease-spring) backwards;
+  }
+  dialog::backdrop {
+    background: var(--scrim);
+  }
+  form {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  /* Issue 107 decision 3: 320 px wide at 100 % without horizontal scroll; below 360 px a button's words wrap rather
+     than clip. */
+  @media (max-width: 359px) {
+    form > input {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    button {
+      white-space: normal;
+    }
+  }
+}

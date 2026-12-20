@@ -1,10 +1,11 @@
 /**
  * Diorama bench (#79 decision 5): a scripted sequence with no server, 5 tokens hopping, the slice group growing
  * 0→3 and back, 30 particles, on the real BoardView and the dev skin pack. Prints fps, p95 and max frame time and the
- * number of frames over 50 ms. `?seconds=N` (default 60). Open `/bench/diorama.html` on the device under test
+ * number of frames over 50 ms, with draw calls per drawn frame and texture memory (stable on any GPU, unlike the frame
+ * times). `?seconds=N` (default 60). Open `/bench/diorama.html` on the device under test
  * (`pnpm --filter @rollisle/client dev`); `pnpm --filter @rollisle/client bench` runs it headless as a guard.
  */
-import { Graphics } from 'pixi.js';
+import { Graphics, Ticker, type WebGLRenderer } from 'pixi.js';
 import { createRulesetConfig } from '@rollisle/engine';
 import { BoardView } from '../src/board/boardView.ts';
 import type { Config, State } from '../src/board/model.ts';
@@ -22,6 +23,13 @@ export interface BenchResult {
   readonly max: number;
   readonly over50: number;
   readonly lowPower: boolean;
+  readonly resolution: number;
+  /** Mean GL draw calls over the frames that drew. */
+  readonly drawsPerFrame: number;
+  /** Texture memory in MB (RGBA, plus a third for mipmaps) at the end of the run. */
+  readonly textureMB: number;
+  /** Steps of PixiJS's Ticker.system (texture GC scheduler) during the run: it runs on the board's frames only. */
+  readonly systemTicks: number;
 }
 
 const seconds = Number(new URLSearchParams(location.search).get('seconds') ?? '60');
@@ -31,6 +39,33 @@ const lowPower = isLowPowerDevice(navigator as Navigator & { deviceMemory?: numb
 const app = await createBoardApp({ width: 600, height: 390, background: colorNumber('surface-2') });
 document.getElementById('board')?.append(app.canvas);
 const view = new BoardView(app, config);
+
+let draws = 0;
+const gl = (app.renderer as WebGLRenderer).gl;
+for (const name of [
+  'drawElements',
+  'drawArrays',
+  'drawElementsInstanced',
+  'drawArraysInstanced',
+] as const) {
+  const original = gl[name].bind(gl) as (...args: unknown[]) => void;
+  (gl as unknown as Record<string, unknown>)[name] = (...args: unknown[]): void => {
+    draws += 1;
+    original(...args);
+  };
+}
+let systemTicks = 0;
+Ticker.system.add(() => {
+  systemTicks += 1;
+});
+
+function textureMB(): number {
+  let bytes = 0;
+  for (const t of (app.renderer as WebGLRenderer).texture.managedTextures) {
+    bytes += t.pixelWidth * t.pixelHeight * 4 * (t.mipLevelCount > 1 ? 4 / 3 : 1);
+  }
+  return Math.round((bytes / 2 ** 20) * 10) / 10;
+}
 
 const levels: (0 | 1 | 2 | 3)[] = config.board.map(() => 0);
 const state = (): State =>
@@ -69,7 +104,9 @@ const dots: Dot[] = [];
 let spawn = 0;
 
 const frameTimes: number[] = [];
+const frameDraws: number[] = [];
 let last = 0;
+let drawsAt = 0;
 let hopAt = 0;
 let growAt = 0;
 let step = 0;
@@ -134,14 +171,19 @@ function percentile(xs: readonly number[], p: number): number {
 
 const done = new Promise<BenchResult>((resolve) => {
   const raf = (now: number): void => {
-    if (last !== 0) frameTimes.push(now - last);
+    if (last !== 0) {
+      frameTimes.push(now - last);
+      frameDraws.push(draws - drawsAt);
+    }
     last = now;
+    drawsAt = draws;
     if (elapsed < seconds * 1000) {
       requestAnimationFrame(raf);
       return;
     }
     app.ticker.stop();
     const total = frameTimes.reduce((a, b) => a + b, 0);
+    const drawn = frameDraws.filter((d) => d > 0);
     resolve({
       seconds,
       frames: frameTimes.length,
@@ -150,6 +192,13 @@ const done = new Promise<BenchResult>((resolve) => {
       max: Math.round(Math.max(...frameTimes) * 10) / 10,
       over50: frameTimes.filter((f) => f > 50).length,
       lowPower,
+      resolution: app.renderer.resolution,
+      drawsPerFrame:
+        drawn.length === 0
+          ? 0
+          : Math.round((drawn.reduce((a, b) => a + b, 0) / drawn.length) * 10) / 10,
+      textureMB: textureMB(),
+      systemTicks,
     });
   };
   requestAnimationFrame(raf);
