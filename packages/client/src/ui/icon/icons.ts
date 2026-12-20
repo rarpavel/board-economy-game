@@ -1,6 +1,6 @@
 /**
- * Rollisle icon set (UI redesign «Глина і мед 2.0», line A): 41 stroke icons on a 24 grid, drawn with currentColor.
- * The shapes match the mockups' kit artboard. Each value is the inner SVG markup of one icon (path, circle and rect only).
+ * Rollisle icon set (UI redesign «Глина і мед 2.0», line A): 43 stroke icons on a 24 grid, drawn with currentColor.
+ * The first 41 match the mockups' kit artboard; coin (neutral, no currency sign, texts T1) and alert were added for money and warnings. Each value is the inner SVG markup of one icon (path, circle and rect only).
  */
 export const ICON_PATHS = {
   trade: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
@@ -47,6 +47,8 @@ export const ICON_PATHS = {
     '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17"/>',
   bulb: '<path d="M9 17h6M10 20h4M8 13a5.5 5.5 0 118 0c-.7.8-1 1.5-1 2.5H9c0-1-.3-1.7-1-2.5z"/>',
   zoom: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4M11 8.5v5M8.5 11h5"/>',
+  coin: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/>',
+  alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
   eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
 } as const;
 
