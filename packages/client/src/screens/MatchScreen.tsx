@@ -295,6 +295,14 @@ export function MatchScreen({
   const log = useCallback((line: string): void => {
     setJournal((j) => [{ id: (j[0]?.id ?? 0) + 1, text: line }, ...j.slice(0, JOURNAL_MAX - 1)]);
   }, []);
+  /** A toast of the match itself (not a link or a share result): it goes into the journal too, each one. */
+  const showToast = useCallback(
+    (line: string): void => {
+      setToast(line);
+      log(line);
+    },
+    [log],
+  );
   const announcer = useRef<Announcer | null>(null);
   announcer.current ??= new Announcer({
     now: () => performance.now(),
@@ -381,12 +389,12 @@ export function MatchScreen({
     };
     const play = ({ event: e, durationMs }: PlayedEvent): void => {
       const three = threeDoublesText(text.current.t, previous.current, e, seatRef.current);
-      if (three !== null) setToast(three);
+      if (three !== null) showToast(three);
       // D9: a toast each time the viewer's own role earns it something.
       const earned = latest.current === null ? null : roleGain(e, latest.current, config);
       if (earned !== null && earned.seat === seatRef.current) {
         const { t: tr, locale: loc } = text.current;
-        setToast(
+        showToast(
           tr('ui.role.gain', {
             'role.name': tr(`role.${earned.role}.name`),
             amount: formatAmount(loc, earned.amount),
@@ -421,6 +429,7 @@ export function MatchScreen({
         }),
       );
       const line = journalLine(e, {
+        threeDoubles: three !== null,
         t: text.current.t,
         locale: text.current.locale,
         cellName: (cell) =>
@@ -478,9 +487,11 @@ export function MatchScreen({
         // «Торги на площі»: the bank bonus to the seller comes just before AUCTION_CLOSED.
         bonus.current = e.payload.to === seatRef.current ? e.payload.amount : null;
       } else if (e.type === 'TRADE_REJECTED' && e.payload.from === seatRef.current) {
-        setToast(text.current.t('ui.trade.rejected', { nick: String(playerOfSeat(e.payload.to)) }));
+        showToast(
+          text.current.t('ui.trade.rejected', { nick: String(playerOfSeat(e.payload.to)) }),
+        );
       } else if (e.type === 'TRADE_EXPIRED' && e.payload.from === seatRef.current) {
-        setToast(
+        showToast(
           text.current.t('ui.toast.timeout.offer', { nick: String(playerOfSeat(e.payload.to)) }),
         );
       } else if (e.type === 'AUCTION_CLOSED') {
@@ -488,7 +499,7 @@ export function MatchScreen({
         const { winner, amount } = e.payload;
         const sellerBonus = bonus.current;
         bonus.current = null;
-        setToast(
+        showToast(
           winner === null
             ? tr('ui.auction.unsold')
             : sellerBonus !== null
@@ -655,7 +666,7 @@ export function MatchScreen({
       skin: skinRef.current,
       locale: text.current.locale,
     });
-    if (line !== null) setToast(line);
+    if (line !== null) showToast(line);
   }, [session.lastNotice, state]);
   const seenRejection = useRef(session.lastRejection);
   useEffect(() => {
@@ -663,7 +674,7 @@ export function MatchScreen({
     if (r === null || r === seenRejection.current) return;
     seenRejection.current = r;
     const line = rejectionText(text.current.t, r.code);
-    if (line !== null) setToast(line);
+    if (line !== null) showToast(line);
   }, [session.lastRejection]);
 
   // #67: «Бот-підміна: {nick}» once when the substitute takes another player's seat.
@@ -674,17 +685,16 @@ export function MatchScreen({
     const seats = newTakeovers(prev, session.presence, seatRef.current);
     const first = seats[0];
     if (first !== undefined)
-      setToast(
+      showToast(
         text.current.t('ui.toast.botTakeover.others', { nick: String(playerOfSeat(first)) }),
       );
   }, [session.presence]);
 
   useEffect(() => {
     if (toast === null) return;
-    log(toast);
     const id = window.setTimeout(() => setToast(null), TOAST_MS);
     return () => window.clearTimeout(id);
-  }, [toast, log]);
+  }, [toast]);
 
   const wakeMotion = useCallback((): boolean => {
     queue.current?.wake();

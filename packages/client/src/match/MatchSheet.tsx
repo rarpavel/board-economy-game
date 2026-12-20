@@ -90,7 +90,10 @@ export function MatchSheet({
         ]}
         // Own debt is a card of «Моє майно»: that tab is shown while it is open.
         tab={mustOpen ? 'property' : tab}
-        onTab={(id) => setTab(id === 'journal' ? 'journal' : 'property')}
+        // While the own debt holds the sheet on «Моє майно», the journal tab waits.
+        onTab={(id) => {
+          if (!mustOpen) setTab(id === 'journal' ? 'journal' : 'property');
+        }}
       >
         {/* Kept mounted when hidden: the panels hold their own state (basket, open cards). */}
         <div hidden={tab === 'journal' && !mustOpen}>{children}</div>

@@ -34,10 +34,6 @@ describe('journal lines', () => {
     expect(journalLine(ev('CARD_DRAWN', { seat: 0, card: '1' }), uk)).toBe('1: Путівник');
     expect(journalLine(ev('GLOBAL_DRAWN', { card: 'G1' }), uk)).toBe('Подія: Сезон відпусток');
     expect(journalLine(ev('CARD_DRAWN', { seat: 0, card: 'nope' }), uk)).toBeNull();
-    expect(journalLine(ev('AUCTION_CLOSED', { cell: 3, winner: 1, amount: 95 }), uk)).toBe(
-      'Продано: 2 · 95',
-    );
-    expect(journalLine(ev('AUCTION_CLOSED', { cell: 3, winner: null, amount: 0 }), uk)).toBeNull();
     expect(journalLine(ev('TRADE_ACCEPTED', { from: 0, to: 2 }), uk)).toBe('Обмін: 1 і 3');
     expect(journalLine(ev('ROUND_STARTED', { round: 4 }), uk)).toBe('Раунд 4');
   });
@@ -45,5 +41,9 @@ describe('journal lines', () => {
   it('events spoken by «План» or shown as toasts give no extra line', () => {
     expect(journalLine(ev('MONEY', { from: 0, to: 1, amount: 10, cause: 'rent' }), uk)).toBeNull();
     expect(journalLine(ev('TURN_STARTED', { seat: 0, turnId: 1 }), uk)).toBeNull();
+    // «Продано» and «Три дублі» are toasts, which join the journal themselves.
+    expect(journalLine(ev('AUCTION_CLOSED', { cell: 3, winner: 1, amount: 95 }), uk)).toBeNull();
+    expect(journalLine(ev('JAILED', { seat: 0 }), { ...uk, threeDoubles: true })).toBeNull();
+    expect(journalLine(ev('JAILED', { seat: 0 }), uk)).toMatch(/^1: /);
   });
 });

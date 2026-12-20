@@ -12,6 +12,8 @@ export interface JournalContext {
   readonly t: Translate;
   readonly locale: Locale;
   readonly cellName: (cell: number) => string;
+  /** The event sent the player to «Затримка» for three doubles: the toast already says so. */
+  readonly threeDoubles?: boolean;
 }
 
 const nick = (seat: unknown): string => String(playerOfSeat(Number(seat)));
@@ -50,12 +52,7 @@ export function journalLine(e: WireEvent, c: JournalContext): string | null {
       return c.t('ui.log.mortgaged', { nick: nick(p['seat']), cell: cell() });
     case 'REDEEMED':
       return c.t('ui.log.redeemed', { nick: nick(p['seat']), cell: cell() });
-    case 'AUCTION_CLOSED':
-      if (p['winner'] === null) return null;
-      return c.t('ui.auction.sold', {
-        nick: nick(p['winner']),
-        amount: formatAmount(c.locale, Number(p['amount'])),
-      });
+    // AUCTION_CLOSED: the «Продано» toast is the line.
     case 'CARD_DRAWN': {
       const title = cardTitle(c, p['card']);
       return title === null ? null : `${nick(p['seat'])}: ${title}`;
@@ -67,7 +64,7 @@ export function journalLine(e: WireEvent, c: JournalContext): string | null {
     case 'TRADE_ACCEPTED':
       return c.t('ui.log.trade', { a: nick(p['from']), b: nick(p['to']) });
     case 'JAILED':
-      return `${nick(p['seat'])}: ${c.t('term.jail')}`;
+      return c.threeDoubles === true ? null : `${nick(p['seat'])}: ${c.t('term.jail')}`;
     case 'TURN_SKIPPED':
       return c.t('ui.log.skipped', { nick: nick(p['seat']) });
     case 'BANKRUPT':
