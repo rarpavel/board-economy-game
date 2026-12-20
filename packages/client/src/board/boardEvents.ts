@@ -569,6 +569,7 @@ export function useBoardEvents({
   useEffect(() => {
     if (board === null || state === null) return;
     const view = board.view;
+    view.setViewer(seatRef.current === null ? null : playerOfSeat(seatRef.current));
     view.render(state);
     // Prices of free cells and rents of others' cells, in the viewer's number format (plan I-L2).
     view.setChips(
