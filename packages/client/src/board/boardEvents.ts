@@ -358,10 +358,13 @@ export function useBoardEvents({
           durationMs,
           q.currentMode === 'reduced',
           playerOfSeat(e.payload.seat),
+          played.seq,
         );
       } else if (e.type === 'MOVED') {
         const player = playerOfSeat(e.payload.seat);
         positions.current.set(player, e.payload.to);
+        // Island plan I-M4: the dice go once the token has landed (and the sum has had its time).
+        view.hideDice(durationMs);
         view.hop(
           player,
           e.payload.from,

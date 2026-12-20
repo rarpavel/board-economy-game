@@ -5,7 +5,7 @@
  */
 import { gsap } from 'gsap';
 import { motionNow, sleepMotion } from './clock.ts';
-import { DIE_STAGGER_MS, SUM_HOLD_MS, TIMING } from './timing.ts';
+import { DICE_POP_MS, DICE_POP_SCALE, DIE_STAGGER_MS, SUM_HOLD_MS, TIMING } from './timing.ts';
 
 /** A die or the sum label: a PixiJS container fits as it is. */
 export interface ScreenSprite {
@@ -61,6 +61,9 @@ export function clearDice(roll: DiceRoll): void {
   h.until = 0;
   for (const s of [...roll.dice, roll.sum]) {
     gsap.killTweensOf(s);
+    gsap.killTweensOf(s.scale);
+    s.scale.x = 1;
+    s.scale.y = 1;
     s.visible = false;
   }
 }
@@ -68,9 +71,15 @@ export function clearDice(roll: DiceRoll): void {
 /**
  * Plays a roll in `durationMs` (the queue's slot). The sum appears when the dice land and hides `SUM_HOLD_MS` later at
  * the earliest; with no time (skip, «Без анімацій») everything shows at once and the sum still holds. `calm` («Менше
- * руху») fades instead of moving.
+ * руху») fades instead of moving. `onTumble` gets the time into the roll on each of its frames (the board changes the
+ * faces with it), and the full duration once the dice land; with no time it is not called.
  */
-export function rollDice(roll: DiceRoll, durationMs: number, calm = false): void {
+export function rollDice(
+  roll: DiceRoll,
+  durationMs: number,
+  calm = false,
+  onTumble?: (elapsedMs: number) => void,
+): void {
   clearDice(roll);
   const [a, b] = roll.dice;
   const sec = durationMs / 1000;
@@ -94,7 +103,20 @@ export function rollDice(roll: DiceRoll, durationMs: number, calm = false): void
       const land = sec - stagger * (1 - k);
       tl.to(die, { x: at.x, duration: land, ease: 'power2.out' }, 0)
         .to(die, { y: at.y, duration: land, ease: 'bounce.out' }, 0)
-        .to(die, { rotation: 0, duration: land, ease: 'power3.out' }, 0);
+        .to(die, { rotation: 0, duration: land, ease: 'power3.out' }, 0)
+        // Island plan I-M4: a pop once it has landed.
+        .to(
+          die.scale,
+          {
+            x: DICE_POP_SCALE,
+            y: DICE_POP_SCALE,
+            duration: DICE_POP_MS / 2000,
+            yoyo: true,
+            repeat: 1,
+            ease: 'power2.out',
+          },
+          land,
+        );
     });
   } else {
     settle(a, roll.rest[0]);
@@ -115,20 +137,32 @@ export function rollDice(roll: DiceRoll, durationMs: number, calm = false): void
     roll.sum.visible = true;
     roll.sum.alpha = 1;
   }
+  if (sec > 0 && onTumble !== undefined) {
+    tl.eventCallback('onUpdate', () => onTumble(Math.min(durationMs, tl.time() * 1000)));
+    tl.call(() => onTumble(durationMs), [], sec);
+  }
   holdOf(roll).until = motionNow() + durationMs + SUM_HOLD_MS;
   sleepMotion();
 }
 
-/** Hides the dice and the sum, but not before the sum has been readable for `SUM_HOLD_MS`. */
-export function hideDice(roll: DiceRoll): void {
+/**
+ * Hides the dice and the sum, but not before the sum has been readable for `SUM_HOLD_MS`, and not before `afterMs`
+ * from now (island plan I-M4: once the token has landed).
+ */
+export function hideDice(roll: DiceRoll, afterMs = 0): void {
   const h = holdOf(roll);
   // Measured on the motion clock, so a skip (which ends every timeline) cannot cut the hold short.
-  const left = h.until - motionNow();
+  const left = Math.max(h.until - motionNow(), afterMs);
   if (left <= 0) {
     clearDice(roll);
     return;
   }
   h.hide?.kill();
-  h.hide = gsap.delayedCall(left / 1000, () => clearDice(roll));
+  h.hide = gsap.delayedCall(left / 1000, () => {
+    h.hide = null;
+    // A skip finishes this call early: the sum still keeps what is left of its hold.
+    if (h.until > motionNow()) hideDice(roll);
+    else clearDice(roll);
+  });
   sleepMotion();
 }
