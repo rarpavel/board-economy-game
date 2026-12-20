@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { colorNumber } from '../design/tokens.ts';
 import { hexNumber } from '../skin/palette.ts';
 import {
+  clayEdge,
   cssHex,
   drawCliff,
   drawVignette,
@@ -127,5 +128,17 @@ describe('vignette under the cards (I-V2)', () => {
     const g = new Graphics();
     drawVignette(g, 600, 390, 900, 0);
     expect(g.getLocalBounds().minY).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('clay figures (I-V1)', () => {
+  it('outlines a figure in a dark tone of its own colour, not black', () => {
+    for (let p = 1; p <= 5; p++) {
+      const c = colorNumber(`player-${p}`);
+      const edge = clayEdge(c);
+      expect(luminance(edge)).toBeLessThan(luminance(c) * 0.6);
+      expect(edge).not.toBe(0);
+      expect(saturation(edge)).toBeGreaterThan(0.2);
+    }
   });
 });
