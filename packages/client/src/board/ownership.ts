@@ -1,8 +1,8 @@
 /**
  * Who owns a tile, on the tile itself (plan I-T2, island audit H3): a strip of the owner's colour on the tile's inner
- * edge (the group band keeps the outer one), a honey outline on the viewer's own tiles, and one outline in the
- * owner's colour around a group that one player holds whole. Ownership is never colour alone: the flag shapes
- * (flags.ts) stay. Pure geometry here (`ownerStrip`, `heldRuns`, `runOutline`), unit-tested without WebGL.
+ * edge (the group band keeps the outer one), a honey outline on the viewer's own tiles, and one outline (honey for the
+ * viewer, else the owner's colour) around a group that one player holds whole. Ownership is never colour alone: the
+ * flag shapes (flags.ts) stay. Pure geometry here (`ownerStrip`, `heldRuns`, `runOutline`), unit-tested without WebGL.
  */
 import type { Graphics } from 'pixi.js';
 import { colorNumber } from '../design/tokens.ts';
@@ -91,25 +91,29 @@ export function drawOwnership(
       .lineTo(strip[1].x, strip[1].y)
       .stroke({ width: Math.max(1, 0.4 * unit), color: ink, alpha: 0.7 });
   }
-  for (const run of heldRuns(cells, config)) {
+  const runs = heldRuns(cells, config);
+  // The viewer's whole groups get one honey outline, not a honey outline per tile over the group's.
+  const mineInRuns = new Set(runs.filter((r) => r.owner === viewer).flatMap((r) => r.cells));
+  if (viewer !== null) {
+    for (const c of cells) {
+      const shape = shapes[c.index];
+      if (c.owner !== viewer || shape === undefined || mineInRuns.has(c.index)) continue;
+      g.poly(flat(shape.top), true).stroke({
+        width: Math.max(1.4, 0.7 * unit),
+        color: colorNumber('honey'),
+        join: 'round',
+      });
+    }
+  }
+  for (const run of runs) {
     const outline = flat(runOutline(shapes, run.cells));
     g.poly(outline, true)
       .stroke({ width: Math.max(3, 1.6 * unit), color: ink, join: 'round' })
       .poly(outline, true)
       .stroke({
         width: Math.max(1.6, 0.9 * unit),
-        color: colorNumber(`player-${run.owner}`),
+        color: colorNumber(run.owner === viewer ? 'honey' : `player-${run.owner}`),
         join: 'round',
       });
-  }
-  if (viewer === null) return;
-  for (const c of cells) {
-    const shape = shapes[c.index];
-    if (c.owner !== viewer || shape === undefined) continue;
-    g.poly(flat(shape.top), true).stroke({
-      width: Math.max(1.4, 0.7 * unit),
-      color: colorNumber('honey'),
-      join: 'round',
-    });
   }
 }

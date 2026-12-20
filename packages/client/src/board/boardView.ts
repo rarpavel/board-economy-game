@@ -218,8 +218,9 @@ export class BoardView {
     this.world.addChild(
       this.ground,
       this.env,
-      this.selection,
       this.marks,
+      // Over the owner marks, which follow the same tile edges.
+      this.selection,
       // Under the buildings (added before the tokens, `attachSkin`) and the tokens: a name never covers them.
       this.nameLayer.container,
       this.flags,
