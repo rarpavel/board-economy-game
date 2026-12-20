@@ -8,7 +8,7 @@ import { Container, Graphics } from 'pixi.js';
 import { GROUP_IDS, type SkinManifest } from '@rollisle/skins';
 import { colorNumber } from '../design/tokens.ts';
 import { hexNumber } from '../skin/palette.ts';
-import { mix } from './atmosphere.ts';
+import { faceLight, mix, shade } from './atmosphere.ts';
 import { cellIcon, iconSvg } from './icons.ts';
 import type { IslandGeometry, Quad } from './island.ts';
 import type { Config } from './model.ts';
@@ -140,13 +140,21 @@ export function drawTiles(
     const color = colors[i] ?? null;
     const kind = tileKind(config.board[i] as CellDef);
     const face = color === null ? toneOf(kind, road) : mix(color, road, TINT);
+    // Island plan I-V1: side faces lit from the left, like the cliff (atmosphere.ts).
+    const sideBase = color === null ? side : mix(color, side, 0.35);
+    const lit = shade(sideBase, 1.1);
+    const dark = mix(sideBase, ink, 0.72);
+    const c = mid(mid(top[0], top[1]), mid(top[2], top[3]));
     for (let a = 0; a < 4; a++) {
       const b = (a + 1) % 4;
-      g.poly(
-        flat([top[a] as Point, top[b] as Point, feet[b] as Point, feet[a] as Point]),
-        true,
-      ).fill({
-        color: color === null ? side : mix(color, side, 0.35),
+      const pa = top[a] as Point;
+      const pb = top[b] as Point;
+      let normal = { x: pb.y - pa.y, y: -(pb.x - pa.x) };
+      const m = mid(pa, pb);
+      if (normal.x * (m.x - c.x) + normal.y * (m.y - c.y) < 0)
+        normal = { x: -normal.x, y: -normal.y };
+      g.poly(flat([pa, pb, feet[b] as Point, feet[a] as Point]), true).fill({
+        color: mix(lit, dark, faceLight(normal)),
       });
     }
     g.poly(flat(top), true).fill({ color: face });

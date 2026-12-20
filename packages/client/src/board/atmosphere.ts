@@ -4,7 +4,7 @@
  * light from the left, the land is 12 % more saturated. Colours come from the base palette or the pack's own
  * `environment`, so every skin gets the same treatment.
  */
-import type { Graphics } from 'pixi.js';
+import { Graphics } from 'pixi.js';
 import type { IslandGeometry } from './island.ts';
 import type { Point } from './path.ts';
 
@@ -206,4 +206,40 @@ export function drawVignette(
       alpha: VIGNETTE_ALPHA * t * t,
     });
   }
+}
+
+/** Island plan I-V3: a corner's sign is this much bigger than a cell icon. */
+export const CORNER_SIGN = 1.45;
+
+/** Colour token of each corner's plaque (they differ, audit 1-art M1); null for every other cell. */
+export function cornerPlaque(kind: string): string | null {
+  switch (kind) {
+    case 'start':
+      return 'primary';
+    case 'jail':
+      return 'infra';
+    case 'fair':
+      return 'honey-lip';
+    case 'goToJail':
+      return 'teal';
+    default:
+      return null;
+  }
+}
+
+/** A raised round plaque (2:1 iso) `size` across at `p`: its edge in a dark tone, its top lit from the left. */
+export function drawPlaque(p: Point, size: number, unit: number, color: number): Graphics {
+  const rx = size / 2;
+  const ry = size / 4;
+  const lift = 1.6 * unit;
+  return new Graphics()
+    .ellipse(p.x + unit, p.y + lift * 0.7, rx * 1.04, ry * 1.04)
+    .fill({ color: clayEdge(color), alpha: 0.35 })
+    .ellipse(p.x, p.y, rx, ry)
+    .fill({ color: clayEdge(color) })
+    .ellipse(p.x, p.y - lift, rx, ry)
+    .fill({ color })
+    .stroke({ width: Math.max(1, 0.4 * unit), color: clayEdge(color) })
+    .ellipse(p.x - rx * 0.3, p.y - lift - ry * 0.3, rx * 0.45, ry * 0.4)
+    .fill({ color: shade(color, 1.25), alpha: 0.35 });
 }
