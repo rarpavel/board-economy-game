@@ -1,0 +1,204 @@
+/*
+ * Redesign line E part 2: decision card v2 and property card («Глина і мед 2.0», reference rl.css .cardx/.rib/.thumb/
+ * .tiles). The ribbon is a rounded gradient header with a kicker chip and the building preview breaking its edge, not a
+ * flat band over a deed list (trade dress, spec §14).
+ */
+@layer components {
+  .rl2-card {
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    background: var(--surface-0);
+    border: 3px solid var(--card);
+    border-radius: var(--r-lg);
+    box-shadow: var(--e3);
+    color: var(--ink);
+  }
+  /* The large preview breaks the top edge by 34 px: the card reserves that space itself. */
+  .rl2-card.has-art {
+    margin-top: 34px;
+  }
+  .rl2-card > .rib {
+    --tone: var(--espresso);
+    --tone-hi: var(--espresso-2);
+    min-height: 60px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    border-radius: calc(var(--r-lg) - 3px) calc(var(--r-lg) - 3px) 0 0;
+    border-bottom: 4px solid color-mix(in srgb, var(--tone) 70%, var(--ink));
+    background: linear-gradient(var(--tone-hi), var(--tone));
+    color: var(--ink-inverse);
+  }
+  .rl2-card > .rib.teal {
+    --tone: var(--teal);
+    --tone-hi: var(--teal-hi);
+  }
+  .rl2-card > .rib.clay {
+    --tone: var(--clay);
+    --tone-hi: var(--clay-hi);
+  }
+  .rl2-card > .rib.honey {
+    --tone: var(--honey);
+    --tone-hi: var(--honey-hi);
+    color: var(--ink);
+  }
+  .rl2-card > .rib.with-art {
+    padding-right: 116px;
+  }
+  .rl2-card .rib .icon {
+    display: inline-grid;
+    width: 24px;
+    height: 24px;
+    flex: none;
+  }
+  .rl2-card .rib .icon > svg {
+    width: 100%;
+    height: 100%;
+  }
+  .rl2-card .rib .heading {
+    flex: 1;
+    min-width: 0;
+  }
+  .rl2-card .rib .kicker {
+    display: inline-block;
+    margin-bottom: 3px;
+    padding: 2px 9px;
+    border-radius: var(--r-pill);
+    background: color-mix(in srgb, var(--ink) 22%, transparent);
+    font: 800 0.6875rem/1rem var(--font-ui);
+  }
+  .rl2-card .rib h3 {
+    margin: 0;
+    font: 800 1.125rem/1.375rem var(--font-display);
+    overflow-wrap: anywhere;
+  }
+  .rl2-card .rib .queue {
+    flex: none;
+    padding: 2px 9px;
+    border-radius: var(--r-pill);
+    background: var(--card);
+    color: var(--ink);
+    font: 800 0.6875rem/1rem var(--font-ui);
+    white-space: nowrap;
+  }
+  .rl2-card .rib .close {
+    appearance: none;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    margin: -6px -8px -6px 0;
+    padding: 0;
+    border: 2px solid var(--card);
+    border-radius: var(--r-sm);
+    background: linear-gradient(var(--cream-hi), var(--cream));
+    color: var(--espresso);
+    box-shadow: 0 3px 0 var(--cream-lip);
+    cursor: pointer;
+  }
+  .rl2-card .rib .close > svg {
+    width: 22px;
+    height: 22px;
+  }
+  .rl2-card .rib .close:active {
+    transform: translateY(3px);
+    box-shadow: none;
+  }
+  .rl2-card .rib .close:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  /* Building preview breaking the ribbon edge (lg) or sitting in it (sm). */
+  .rl2-thumb {
+    display: block;
+    width: 92px;
+    height: 92px;
+    flex: none;
+    overflow: hidden;
+    border: 4px solid var(--card);
+    border-radius: var(--r-md);
+    background: linear-gradient(var(--surface-1), var(--island-water));
+    box-shadow:
+      0 5px 0 var(--cream-lip),
+      var(--e2);
+  }
+  .rl2-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .rl2-card > .rl2-thumb {
+    position: absolute;
+    top: -34px;
+    right: 12px;
+  }
+  .rl2-thumb.sm {
+    width: 52px;
+    height: 52px;
+    border-width: 3px;
+    border-radius: var(--r-sm);
+    box-shadow: none;
+  }
+  .rl2-card > .body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px 14px;
+  }
+  .rl2-card > .body > .foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .rl2-card > .body > .foot > .note {
+    margin-left: auto;
+    font: 600 0.75rem/1rem var(--font-ui);
+    color: var(--ink-muted);
+  }
+
+  /* Property card body */
+  .rl2-prop-price {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .rl2-prop-price .note {
+    font: 700 0.875rem/1.25rem var(--font-ui);
+    color: var(--ink-muted);
+  }
+  .rl2-tiles {
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .rl2-tiles > li {
+    padding: 7px 4px;
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-sm);
+    background: var(--card);
+    text-align: center;
+    font: 800 1rem/1.25rem var(--font-ui);
+    font-variant-numeric: tabular-nums;
+    min-width: 0;
+  }
+  .rl2-tiles > li small {
+    display: block;
+    font: 700 0.65625rem/0.875rem var(--font-ui);
+    color: var(--ink-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rl2-tiles > li[aria-current='true'] {
+    background: var(--honey-soft);
+    border-color: var(--honey);
+  }
+}
