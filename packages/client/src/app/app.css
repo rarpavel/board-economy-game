@@ -1312,17 +1312,17 @@ html[data-motion='none'] .reaction-bubble {
   min-height: 0;
   overflow-y: auto;
 }
-.screen.match.desktop > .match-area.clock {
+.screen.match.desktop > .match-area--clock {
   grid-area: clock;
   overflow: visible;
 }
-.screen.match.desktop > .match-area.players {
+.screen.match.desktop > .match-area--players {
   grid-area: players;
 }
-.screen.match.desktop > .match-area.board {
+.screen.match.desktop > .match-area--board {
   grid-area: board;
 }
-.screen.match.desktop > .match-area.panel {
+.screen.match.desktop > .match-area--panel {
   grid-area: panel;
 }
 @media (max-width: 1279px) {

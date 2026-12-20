@@ -31,7 +31,8 @@ for (const [width, height] of [
     browser,
   }) => {
     test.setTimeout(90_000);
-    const page = await (await browser.newContext({ viewport: { width, height } })).newPage();
+    const context = await browser.newContext({ viewport: { width, height } });
+    const page = await context.newPage();
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/');
@@ -58,5 +59,6 @@ for (const [width, height] of [
     await noHorizontalScroll(page);
     await page.screenshot({ path: test.info().outputPath(`turn-${width}.png`) });
     expect(errors).toEqual([]);
+    await context.close();
   });
 }

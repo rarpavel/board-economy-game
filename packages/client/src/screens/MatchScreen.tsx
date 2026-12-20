@@ -797,7 +797,7 @@ export function MatchScreen({
   const screen = (
     <main className={`screen match ${layout}`} style={skinGroupVars(skin)}>
       {/* Issue 103: on desktop each area is a grid cell; elsewhere the areas are `display: contents`. */}
-      <div className="match-area clock">
+      <div className="match-area match-area--clock">
         {state !== null && (
           <ClockBar
             session={session}
@@ -806,7 +806,7 @@ export function MatchScreen({
           />
         )}
       </div>
-      <div className="match-area players">
+      <div className="match-area match-area--players">
         {state !== null && (
           <PlayerPanel
             state={state}
@@ -831,7 +831,7 @@ export function MatchScreen({
           />
         )}
       </div>
-      <div className="match-area board">
+      <div className="match-area match-area--board">
         {state !== null && config !== null && (
           <PlanLayer
             state={state}
@@ -921,7 +921,7 @@ export function MatchScreen({
           )}
         </div>
       </div>
-      <div className="match-area panel">
+      <div className="match-area match-area--panel">
         <CardPanel session={session} send={send} drawn={drawn} skin={skin} />
         <AuctionCard session={session} send={send} skin={skin} />
         <ActionBar session={session} send={send} skin={skin} firstGame={firstGame} />

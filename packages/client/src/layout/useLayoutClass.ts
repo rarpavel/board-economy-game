@@ -2,13 +2,13 @@
 import { useEffect, useState } from 'react';
 import { layoutClass, type LayoutClass } from './layoutClass.ts';
 
+/**
+ * The window size as CSS media queries see it (scrollbar included). Not `visualViewport` as decision 1 says: it
+ * leaves out a classic scrollbar (a 1024 px window would read ~1009 and never become desktop) and shrinks on pinch
+ * zoom, which must not switch the layout.
+ */
 function current(): LayoutClass {
-  const v = window.visualViewport;
-  return layoutClass(
-    v === null || v === undefined
-      ? { width: window.innerWidth, height: window.innerHeight }
-      : { width: v.width, height: v.height },
-  );
+  return layoutClass({ width: window.innerWidth, height: window.innerHeight });
 }
 
 export function useLayoutClass(): LayoutClass {
@@ -22,12 +22,9 @@ export function useLayoutClass(): LayoutClass {
         setLayout(current());
       });
     };
-    const v = window.visualViewport;
     window.addEventListener('resize', onResize);
-    v?.addEventListener('resize', onResize);
     return () => {
       window.removeEventListener('resize', onResize);
-      v?.removeEventListener('resize', onResize);
       if (frame !== 0) cancelAnimationFrame(frame);
     };
   }, []);
