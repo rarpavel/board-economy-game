@@ -3175,5 +3175,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       learningAuto: this.settings.learningAuto(this.lobby.hasNewcomer),
     });
     send(client, this.lobbyAppearanceMessage());
+    send(client, { type: 'lobbyBotLevel', level: this.lobbyBotLevel() });
+  }
+
+  /** #97 decision 5: the level `start` will give the bots, as the members stand now. */
+  private lobbyBotLevel(): BotLevel {
+    return this.preset ? 'easy' : roomBotLevel(this.lobby.list().map((m) => m.botLevel ?? null));
   }
 }
