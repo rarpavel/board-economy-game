@@ -33,6 +33,7 @@ import { hexNumber, skinGroups } from '../skin/palette.ts';
 import {
   cssHex,
   drawCliff,
+  drawVignette,
   drawWater,
   LAND_SATURATION,
   mix,
@@ -151,6 +152,8 @@ export class BoardView {
   private readonly world = new Container();
   /** Screen space: dice and their sum, never zoomed. */
   private readonly screen = new Container();
+  /** Shade under the cards that cover the board's bottom (island plan I-V2), under the dice and the magnifier. */
+  private readonly vignette = new Graphics();
   private readonly dice: DiceRoll;
   private readonly sumText: Text;
   readonly camera: Camera;
@@ -217,7 +220,7 @@ export class BoardView {
     this.sumText.position.set(width / 2, height - DIE - 30);
     const dieA = new Graphics();
     const dieB = new Graphics();
-    this.screen.addChild(this.lens, dieA, dieB, this.sumText);
+    this.screen.addChild(this.vignette, this.lens, dieA, dieB, this.sumText);
     this.dice = {
       dice: [dieA, dieB],
       sum: this.sumText,
@@ -300,6 +303,9 @@ export class BoardView {
   /** A decision card covers the bottom `px` of the board, in board px (Z1); the camera eases to keep its look above it. */
   setInset(px: number): void {
     this.camera.setInset(px);
+    const { width, height } = this.app.screen;
+    drawVignette(this.vignette, width, height, px, colorNumber('ink'));
+    this.redraw();
   }
 
   /** A token's place on the board canvas, in board px after the camera (null without that token). */

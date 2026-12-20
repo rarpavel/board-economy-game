@@ -6,12 +6,14 @@ import { hexNumber } from '../skin/palette.ts';
 import {
   cssHex,
   drawCliff,
+  drawVignette,
   drawWater,
   faceLight,
   LAND_SATURATION,
   luminance,
   saturate,
   shade,
+  VIGNETTE_FADE,
   waterTones,
 } from './atmosphere.ts';
 import { boardIsland } from './boardView.ts';
@@ -102,4 +104,28 @@ describe('island atmosphere (I-V2)', () => {
       expect(b.maxY).toBeLessThanOrEqual(h + 1);
     });
   }
+});
+
+describe('vignette under the cards (I-V2)', () => {
+  it('draws nothing when nothing covers the board', () => {
+    const g = new Graphics();
+    drawVignette(g, 600, 500, 0, 0);
+    expect(g.getLocalBounds().width).toBe(0);
+  });
+
+  it('shades from a little above the card down to the bottom edge, inside the canvas', () => {
+    const g = new Graphics();
+    drawVignette(g, 600, 500, 120, 0);
+    const b = g.getLocalBounds();
+    expect(b.minY).toBeCloseTo(500 - 120 - VIGNETTE_FADE, 0);
+    expect(b.maxY).toBeLessThanOrEqual(501);
+    expect(b.minX).toBe(0);
+    expect(b.maxX).toBe(600);
+  });
+
+  it('never reaches past the top for a card taller than the board', () => {
+    const g = new Graphics();
+    drawVignette(g, 600, 390, 900, 0);
+    expect(g.getLocalBounds().minY).toBeGreaterThanOrEqual(0);
+  });
 });

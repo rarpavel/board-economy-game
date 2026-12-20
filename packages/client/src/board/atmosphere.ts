@@ -172,3 +172,33 @@ export function drawCliff(g: Graphics, geo: IslandGeometry, lit: number, dark: n
     });
   }
 }
+
+/** The shade under a decision card reaches this many board px above the card's top. */
+export const VIGNETTE_FADE = 48;
+/** Darkest shade, at the board's bottom edge. */
+export const VIGNETTE_ALPHA = 0.38;
+const VIGNETTE_STEPS = 12;
+
+/**
+ * Island plan I-V2: a vignette under the cards and the dock that cover the bottom `covered` board px (Z1), so their
+ * edge reads against the island. In screen space (never zoomed); nothing when nothing covers the board.
+ */
+export function drawVignette(
+  g: Graphics,
+  width: number,
+  height: number,
+  covered: number,
+  color: number,
+): void {
+  g.clear();
+  if (covered <= 0) return;
+  const reach = Math.min(height, covered + VIGNETTE_FADE);
+  const band = reach / VIGNETTE_STEPS;
+  for (let k = 0; k < VIGNETTE_STEPS; k++) {
+    const t = (k + 1) / VIGNETTE_STEPS;
+    g.rect(0, height - reach + k * band, width, band + 0.5).fill({
+      color,
+      alpha: VIGNETTE_ALPHA * t * t,
+    });
+  }
+}
