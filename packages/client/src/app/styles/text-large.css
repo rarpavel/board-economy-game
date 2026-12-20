@@ -71,21 +71,9 @@
     background: var(--card);
   }
 
-  /* Issue 107 decision 3: 320 px wide at 100 % without horizontal scroll. */
-  @media (max-width: 359px) {
-    form > input {
-      flex: 1 1 auto;
-      min-width: 0;
-    }
-  }
+  /* Issue 107 decision 3: 320 px wide at 100 % without horizontal scroll (fields and buttons: base.css). */
   .action-bar .rl-card {
     min-width: 0;
-  }
-  /* Below 360 px a button's words wrap rather than clip. */
-  @media (max-width: 359px) {
-    button {
-      white-space: normal;
-    }
   }
   .volume {
     flex-wrap: wrap;

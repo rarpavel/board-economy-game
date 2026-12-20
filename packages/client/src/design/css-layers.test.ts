@@ -20,7 +20,11 @@ function cssFiles(dir: string): string[] {
   });
 }
 
-const stripComments = (css: string): string => css.replace(/\/\*[\s\S]*?\*\//g, '');
+/** Comments out, and braces inside quoted strings dropped, so `content: '{'` cannot fool the block parser. */
+const strip = (css: string): string =>
+  css
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/'[^'\n]*'|"[^"\n]*"/g, (q) => q.replace(/[{}]/g, ''));
 
 /** Top-level statements of a stylesheet: `@import …;`, `@layer name;` or a block with its body. */
 function topLevel(css: string): { head: string; body: string | null }[] {
@@ -55,7 +59,7 @@ const files = cssFiles(SRC).filter((f) => !relative(SRC, f).startsWith('design')
 
 describe('cascade layers', () => {
   it('tokens.css declares the layer order before anything else', () => {
-    const first = topLevel(stripComments(tokensCss()))[0];
+    const first = topLevel(strip(tokensCss()))[0];
     expect(first?.head).toBe(`@layer ${CSS_LAYERS.join(', ')}`);
   });
 
@@ -71,7 +75,7 @@ describe('cascade layers', () => {
   it.each(files.map((f) => [relative(SRC, f), f]))(
     '%s: only @import and known @layer blocks at the top level',
     (_, file) => {
-      const statements = topLevel(stripComments(readFileSync(file, 'utf8')));
+      const statements = topLevel(strip(readFileSync(file, 'utf8')));
       expect(statements.length).toBeGreaterThan(0);
       for (const s of statements) {
         if (s.body === null) {
@@ -84,15 +88,21 @@ describe('cascade layers', () => {
     },
   );
 
-  it('bare element selectors (button, input, dialog …) live only in layer base', () => {
+  it('bare element selectors (button, input, :focus-visible …) live only in layer base', () => {
+    /** Style rules inside a block, through nested @media/@supports (not @keyframes steps). */
+    const rules = (body: string): string[] =>
+      topLevel(body).flatMap((r) => {
+        if (r.body === null) return [];
+        if (r.head.startsWith('@keyframes')) return [];
+        if (r.head.startsWith('@')) return rules(r.body);
+        return r.head.split(',').map((sel) => sel.trim());
+      });
     const offenders = files.flatMap((file) =>
-      topLevel(stripComments(readFileSync(file, 'utf8')))
+      topLevel(strip(readFileSync(file, 'utf8')))
         .filter((s) => s.body !== null && s.head !== '@layer base')
-        .flatMap((s) => topLevel(s.body ?? ''))
-        .filter((r) => r.body !== null && !r.head.startsWith('@'))
-        .flatMap((r) => r.head.split(','))
-        .map((sel) => sel.trim())
-        .filter((sel) => /^[a-z][a-z0-9]*(?::[\w-]+(?:\([^)]*\))?|\[[^\]]*\])*$/.test(sel))
+        .flatMap((s) => rules(s.body ?? ''))
+        // No class, id or attribute: the rule reaches every such element, the new components' too.
+        .filter((sel) => !/[.#[]/.test(sel))
         .map((sel) => `${relative(SRC, file)}: ${sel}`),
     );
     expect(offenders).toEqual([]);

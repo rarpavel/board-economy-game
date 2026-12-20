@@ -1,5 +1,35 @@
 /* Shared screen pieces: the screen column, steppers and action rows, notices, room code, seats, banners. Split from app.css (UI redesign stage 0). */
 @layer features {
+  /* Stage 0 of the UI redesign put the element defaults in layer base. These older buttons got their disabled and
+     focus look from those defaults, which out-ranked their own single-class rules; this keeps that look until the
+     redesign replaces them. New components style their own states in layer components. */
+  button:where(
+      .avatar-menu,
+      .link,
+      .text-button,
+      .role-card,
+      .rl-btn-text,
+      .rl-handle
+    ):focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--focus-inner);
+  }
+  button:where(.avatar-menu, .link, .text-button, .role-card, .rl-btn-text, .rl-handle):disabled,
+  button:where(
+      .avatar-menu,
+      .link,
+      .text-button,
+      .role-card,
+      .rl-btn-text,
+      .rl-handle
+    )[aria-disabled='true'] {
+    color: var(--ink-muted);
+    background: var(--surface-2);
+    border-color: var(--line);
+    box-shadow: none;
+    cursor: default;
+  }
   .screen {
     display: flex;
     flex-direction: column;
