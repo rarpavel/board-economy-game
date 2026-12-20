@@ -4,6 +4,7 @@
  * and «Додати»: my code with copy / share, and a friend's code with the error lines of UX v2 §4.1.
  * «Ліга», recent players, block and report and room invites come in later parts. «Назад» and Esc go to the hub.
  */
+import { onTablistKey, tabIndexOf } from '../ui/tablist.ts';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
@@ -227,12 +228,18 @@ export function Friends({
         </Button>
         <h1>{t('ui.friends.title')}</h1>
       </header>
-      <div className="rl-sheettabs" role="tablist" aria-label={t('ui.friends.title')}>
+      <div
+        className="rl-sheettabs"
+        role="tablist"
+        aria-label={t('ui.friends.title')}
+        onKeyDown={onTablistKey(['friends', 'league'] as const, tab, setTab)}
+      >
         {(['friends', 'league'] as const).map((id) => (
           <button
             key={id}
             type="button"
             role="tab"
+            tabIndex={tabIndexOf(id === tab)}
             aria-selected={id === tab}
             data-testid={`tab-${id}`}
             onClick={() => setTab(id)}
