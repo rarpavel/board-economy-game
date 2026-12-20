@@ -1367,22 +1367,73 @@ html[data-motion='none'] .reaction-bubble {
 .screen.match.desktop .role-cards {
   grid-template-columns: minmax(0, 1fr);
 }
-/* Issue 103 decision 2: on desktop the players are a column of rows and the board fills its column. */
+/* Issue 103 decision 2 (D01): on desktop the players are a column of rows: a 48 pt avatar over two lines, nick and
+   cash on the first, role and «Запас» under them; a long nick is cut with its full text as a tooltip. */
 .screen.match.desktop .players {
   flex-direction: column;
   justify-content: flex-start;
   gap: var(--space-2);
 }
 .screen.match.desktop .players li {
-  flex-flow: row wrap;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
   align-items: center;
-  column-gap: var(--space-2);
+  column-gap: var(--space-3);
+  row-gap: 0;
   width: auto;
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+.screen.match.desktop .players li > :first-child {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+.screen.match.desktop .players li > * {
+  grid-column: 2 / -1;
+}
+.screen.match.desktop .players .nick {
+  grid-column: 2;
+  grid-row: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 16px/22px var(--font-ui);
+}
+.screen.match.desktop .players .cash {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+.screen.match.desktop .players .role {
+  grid-column: 2;
+}
+.screen.match.desktop .players .zapas {
+  grid-column: 3;
+  grid-row: 2;
+  justify-self: end;
 }
 .screen.match.desktop .players .zapas,
 .screen.match.desktop .players .role {
   max-width: none;
+  min-width: 0;
+}
+.screen.match.desktop .players .rl-av {
+  width: 48px;
+  height: 48px;
+}
+.screen.match.desktop .players .rl-av svg.ring {
+  width: 100%;
+  height: 100%;
+}
+/* The board's water fills its whole column (D01); the island sits in the middle of it. */
+.screen.match.desktop .board-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: var(--island-water);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
 }
 .screen.match.desktop .board-slot canvas {
   width: 100% !important;

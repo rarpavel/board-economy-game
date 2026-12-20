@@ -848,6 +848,13 @@ export function MatchScreen({
       />
     );
   };
+  const playOnCard = state?.status === 'playing' && session.playOn !== null && (
+    <DecisionCard testId="play-on" title={t('ui.playOn.text')}>
+      <div className="card-actions">
+        <ContextButton onClick={() => onPlayOn?.()}>{t('ui.playOn.continue')}</ContextButton>
+      </div>
+    </DecisionCard>
+  );
   // Children read the skin-aware `t` from context (useI18n), like this component.
   const screen = (
     <main className={`screen match ${layout}`} style={skinGroupVars(skin)}>
@@ -954,13 +961,7 @@ export function MatchScreen({
             }
           />
         )}
-        {state?.status === 'playing' && session.playOn !== null && (
-          <DecisionCard testId="play-on" title={t('ui.playOn.text')}>
-            <div className="card-actions">
-              <ContextButton onClick={() => onPlayOn?.()}>{t('ui.playOn.continue')}</ContextButton>
-            </div>
-          </DecisionCard>
-        )}
+        {layout !== 'desktop' && playOnCard}
         {board === null && <LoadingBoard />}
         <div className="board-wrap" ref={boardWrap}>
           <BoardCanvas onReady={onReady} onTap={onBoardTap} onScale={onScale} />
@@ -980,6 +981,8 @@ export function MatchScreen({
         </div>
       </div>
       <div className="match-area match-area--panel">
+        {/* Issue 103 decision 3: on desktop every decision card is in the panel, beside the board. */}
+        {layout === 'desktop' && playOnCard}
         <CardPanel session={session} send={send} drawn={drawn} skin={skin} />
         <AuctionCard session={session} send={send} skin={skin} />
         <ActionBar session={session} send={send} skin={skin} firstGame={firstGame} />

@@ -1,0 +1,35 @@
+/**
+ * Issue 103 decision 2 (D01): on desktop each player is a row with a 48 pt avatar, the nick cut with a tooltip,
+ * and the board's water fills its column.
+ */
+import { expect, test } from '@playwright/test';
+
+test('desktop player rows have 48 pt avatars and the board column is filled', async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Місця −' }).click();
+  await page.getByRole('button', { name: 'Місця −' }).click();
+  await page.getByRole('button', { name: 'Створити кімнату' }).click();
+  await page.getByRole('button', { name: 'Старт' }).click();
+  await page.locator('.role-card').first().click();
+
+  const row = page.getByTestId('player').first();
+  await expect(row).toBeVisible({ timeout: 20_000 });
+  const avatar = await row.locator('.rl-av').boundingBox();
+  expect(avatar?.width).toBe(48);
+  expect(avatar?.height).toBe(48);
+  const nick = row.locator('.nick');
+  await expect(nick).toHaveAttribute('title', (await nick.textContent()) ?? '');
+  // Avatar left, cash on the right of the same row.
+  const cash = await row.getByTestId('cash').boundingBox();
+  expect((cash?.x ?? 0) > (avatar?.x ?? 0) + 48).toBe(true);
+
+  const wrap = await page.locator('.board-wrap').boundingBox();
+  const canvas = await page.locator('.board-wrap canvas').boundingBox();
+  expect(wrap?.height ?? 0).toBeGreaterThan((canvas?.height ?? 0) + 100);
+  await context.close();
+});
