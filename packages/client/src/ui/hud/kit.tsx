@@ -1,10 +1,11 @@
 /**
  * UI kit section of line E (picked up by Kit.tsx through `./*\/kit.tsx`): capsules, money, HUD bar and dock in their states.
- * The glyph is a stand-in until the icon set of line A lands; copy comes from the catalogue.
+ * Icons from line A, copy from the catalogue.
  */
 import { formatAmount } from '../../i18n/i18n.ts';
 import { useI18n } from '../../i18n/I18nProvider.tsx';
 import { ContextButton } from '../Button.tsx';
+import { Icon } from '../icon/index.ts';
 import {
   Dock,
   DockSlot,
@@ -16,14 +17,6 @@ import {
   TimerBar,
 } from './index.ts';
 
-function Glyph() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
-      <circle cx="12" cy="12" r="7" />
-    </svg>
-  );
-}
-
 const NICKS = ['Prychal 3418', 'Hlib', 'Olia', 'Bot 4'];
 const noop = (): void => undefined;
 
@@ -32,7 +25,7 @@ export function KitSection() {
   const slots = (on?: string, off?: string) => (
     <>
       <DockSlot
-        icon={<Glyph />}
+        icon={<Icon name="home" />}
         label={t('ui.property.open')}
         badge={3}
         badgeLabel="3"
@@ -40,14 +33,14 @@ export function KitSection() {
         onClick={noop}
       />
       <DockSlot
-        icon={<Glyph />}
+        icon={<Icon name="build" />}
         label={t('ui.build.open')}
         unavailable={off === 'b'}
         onClick={noop}
       />
-      <DockSlot icon={<Glyph />} label={t('ui.trade.open')} kbd="T" onClick={noop} />
-      <DockSlot icon={<Glyph />} label={t('ui.plan.journal')} onClick={noop} />
-      <DockSlot icon={<Glyph />} label={t('ui.react.open')} onClick={noop} />
+      <DockSlot icon={<Icon name="trade" />} label={t('ui.trade.open')} kbd="T" onClick={noop} />
+      <DockSlot icon={<Icon name="log" />} label={t('ui.plan.journal')} onClick={noop} />
+      <DockSlot icon={<Icon name="chat" />} label={t('ui.react.open')} onClick={noop} />
     </>
   );
   return (
@@ -75,11 +68,11 @@ export function KitSection() {
         label={t('ui.plan.round', { round: 7 })}
         place={t('ui.sheet.place', { place: 2, amount: formatAmount(locale, 180) })}
         event="×2"
-        eventIcon={<Glyph />}
+        eventIcon={<Icon name="bolt" />}
         round={t('ui.plan.round', { round: 7 })}
         progress={0.58}
         clock="23:10"
-        menu={{ label: 'menu', icon: <Glyph />, onClick: noop, badge: 1 }}
+        menu={{ label: 'menu', icon: <Icon name="menu" />, onClick: noop, badge: 1 }}
       />
       <div role="list" className="kit-row" style={{ gap: 6, paddingTop: 10 }}>
         {NICKS.map((nick, i) => (
