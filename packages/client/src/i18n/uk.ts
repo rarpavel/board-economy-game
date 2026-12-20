@@ -115,6 +115,13 @@ export const uk = {
   'ui.settings.showOnline': 'Показувати, що я в мережі',
   'ui.break.text': 'Ти граєш уже 1,5 години. Час на перерву?',
   'ui.break.ok': 'Зрозуміло',
+  'ui.consent.title': 'Допоможеш зробити гру кращою?',
+  'ui.consent.text':
+    'Ми рахуємо, як минають партії: скільки триває гра, які підказки допомагають, чи повертаються гравці. Без ніку, пошти, віку й IP. Змінити рішення можна будь-коли в Налаштуваннях.',
+  'ui.consent.agree': 'Погодитися',
+  'ui.consent.later': 'Не зараз',
+  'ui.settings.privacy': 'Приватність',
+  'ui.settings.analytics': 'Надсилати статистику гри',
   'ui.settings.language': 'Мова',
   'ui.settings.language.system': 'Як у системі',
   'ui.settings.language.uk': 'Українська',

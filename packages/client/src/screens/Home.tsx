@@ -13,6 +13,7 @@ import {
   MIN_LIMIT_MIN,
   MIN_ROOM_SEATS,
   ROOM_CODE_LENGTH,
+  type EventProps,
 } from '@rollisle/protocol';
 import type { MessageKey } from '../i18n/i18n.ts';
 import type { RoomEnd } from '../net/connection.ts';
@@ -36,6 +37,8 @@ import { Fork, forkPending } from '../onboarding/Fork.tsx';
 import { CheckoutReturn, checkoutFromUrl } from '../shop/CheckoutReturn.tsx';
 import { GuestBanner } from '../account/GuestBanner.tsx';
 import { DeletionBanner } from '../account/DeletionBanner.tsx';
+import { ConsentCard } from '../analytics/ConsentCard.tsx';
+import { analytics } from '../analytics/instance.ts';
 import { Skins } from './Skins.tsx';
 import {
   DEFAULT_BOTS,
@@ -49,6 +52,9 @@ import {
 
 /** The game's name is the brand mark (no logo asset yet); it is not translated. */
 const BRAND = 'Rollisle';
+
+const trackFork = (e: EventProps<'onboarding_step'>): void =>
+  analytics().track('onboarding_step', e);
 
 const NOTICE: Record<RoomEnd, MessageKey> = {
   kicked: 'ui.room.kicked',
@@ -240,9 +246,11 @@ export function Home({
         <GuestBanner onOpen={() => setProfile(true)} />
         <h1>{t('ui.hub.howPlay')}</h1>
         <LeagueSummary />
+        <ConsentCard hidden={fork && onFirstGame !== undefined} />
 
         {fork && onFirstGame !== undefined && (
           <Fork
+            track={trackFork}
             onDone={(next) => {
               setFork(false);
               if (next === 'firstGame') onFirstGame();

@@ -6,7 +6,8 @@
  * step (issue 109): the age step has run by then, so the account inherits nothing it should not. Under 13 the player sees «Гра для 13+» and the device keeps only a «retry after» mark.
  */
 import { inviteFromUrl, reportBlocked } from '../net/invite.ts';
-import { useCallback, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { analytics } from '../analytics/instance.ts';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { localeStore } from '../i18n/localeSettings.ts';
@@ -33,6 +34,13 @@ type Step =
   | { readonly kind: 'signIn'; readonly nick: string | null };
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
+
+/** issue 100: the steps that texts-v1 §10 counts; their events wait on the device until consent. */
+const COUNTED: Partial<Record<Step['kind'], 'lang' | 'age' | 'nick'>> = {
+  lang: 'lang',
+  age: 'age',
+  nick: 'nick',
+};
 
 const NICK_ERROR: Record<Exclude<NickResult, { ok: true }>['error'], MessageKey> = {
   invalid: 'onb.nick.invalid',
@@ -74,6 +82,14 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
   const [claimError, setClaimError] = useState<MessageKey | null>(null);
   // Each new step moves focus to its heading, so a screen reader announces the new screen (UX v2 §6.1).
   const focusHeading = useCallback((el: HTMLHeadingElement | null) => el?.focus(), [step.kind]);
+  // StrictMode runs effects twice: the ref counts each shown step once.
+  const shown = useRef<Step['kind'] | null>(null);
+  useEffect(() => {
+    const counted = COUNTED[step.kind];
+    if (counted === undefined || shown.current === step.kind) return;
+    shown.current = step.kind;
+    analytics().track('onboarding_step', { step: counted, action: 'shown' });
+  }, [step.kind]);
 
   if (step.kind === 'blocked') return <AgeBlocked until={step.until} />;
 
@@ -89,6 +105,8 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
       // #99 decision 3, D148: the host of the invite learns only that someone cannot join; no body, nothing kept.
       const invite = inviteFromUrl(location.pathname, location.search)?.inviteId ?? null;
       if (invite !== null) reportBlocked(ENDPOINT, invite);
+      // D244: under 13 the buffered events go, and nothing of analytics stays on the device.
+      analytics().wipe();
       setStep({ kind: 'blocked', until: markBlocked(deviceStorage(), Date.now()) });
       return;
     }
@@ -100,6 +118,7 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
       const nick = await signInAfterAgeStep(ENDPOINT, TOKENS, { locale, minorUntil: until });
       // Issue 120 decision 7: the push card never shows by itself for 13–17.
       rememberAge(deviceStorage(), until);
+      analytics().track('onboarding_step', { step: 'age', action: 'done' });
       setStep({ kind: 'nick', nick });
     } catch {
       setFailed(true);
@@ -196,6 +215,7 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
                 aria-pressed={locale === l}
                 onClick={() => {
                   localeStore().set(l);
+                  analytics().track('onboarding_step', { step: 'lang', action: 'done' });
                   setStep({ kind: 'age' });
                 }}
               >
@@ -360,7 +380,14 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
               {t(nickError)}
             </p>
           )}
-          <ContextButton onClick={onDone}>{t('onb.next')}</ContextButton>
+          <ContextButton
+            onClick={() => {
+              analytics().track('onboarding_step', { step: 'nick', action: 'done' });
+              onDone();
+            }}
+          >
+            {t('onb.next')}
+          </ContextButton>
           <Button
             variant="text"
             data-testid="onb-sign-in"
@@ -379,7 +406,10 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
           <LinkEmail
             api={new AccountApi(ENDPOINT, TOKENS)}
             mode="signIn"
-            onLinked={onDone}
+            onLinked={() => {
+              analytics().track('onboarding_step', { step: 'nick', action: 'skip' });
+              onDone();
+            }}
             onCancel={() => setStep({ kind: 'nick', nick: step.nick })}
           />
         </section>

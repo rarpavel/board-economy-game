@@ -2,7 +2,8 @@
  * Before the app (#94): «Гра для 13+» while the age mark holds, the first-launch steps on a new device, then the app
  * (hub, or the room of an invite link: App reads `/r/CODE` or `?room=` only once it mounts, so the invitee onboards first, D129).
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { analytics } from '../analytics/instance.ts';
 import { AgeBlocked, Onboarding } from '../onboarding/Onboarding.tsx';
 import { blockedUntil } from '../onboarding/age.ts';
 import { markOnboarded, needsOnboarding } from '../onboarding/state.ts';
@@ -27,10 +28,14 @@ function anyInvite(): boolean {
   );
 }
 
-function firstPhase(): Phase {
+function phaseAtLaunch(): Phase {
   const until = blockedUntil(deviceStorage(), Date.now());
   if (until !== null) return { kind: 'blocked', until };
-  if (needsOnboarding(deviceStorage())) return { kind: 'onboarding' };
+  if (needsOnboarding(deviceStorage())) {
+    // issue 100: a new person may be starting here; events wait on the device until the age step and consent.
+    analytics().beginOnboarding();
+    return { kind: 'onboarding' };
+  }
   // An invite link goes straight to its room (D129): the reminder waits for a plain launch.
   if (!anyInvite() && shouldRemind(deviceStorage(), Date.now())) {
     return { kind: 'remind' };
@@ -38,8 +43,37 @@ function firstPhase(): Phase {
   return { kind: 'app' };
 }
 
+/** issue 100, texts-v1 §10: `app_open` on launch and on a return after ≥30 min; never while the age mark holds. */
+function appOpen(): void {
+  if (blockedUntil(deviceStorage(), Date.now()) !== null) return;
+  analytics().appOpen(anyInvite() ? 'invite' : 'direct');
+}
+
+/** The launch's `app_open` goes before the first screen's own events (children's effects run first). */
+function firstPhase(): Phase {
+  const phase = phaseAtLaunch();
+  appOpen();
+  return phase;
+}
+
+function useReturns(): void {
+  useEffect(() => {
+    const onVisibility = (): void => {
+      if (document.visibilityState === 'hidden') analytics().hidden();
+      else appOpen();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+}
+
 export function Gate() {
   const [phase, setPhase] = useState<Phase>(firstPhase);
+  useReturns();
+  useEffect(() => {
+    // The server's answer (another device, or the account signed in here) once the app opens.
+    if (phase.kind === 'app') void analytics().sync();
+  }, [phase.kind]);
   if (phase.kind === 'blocked') return <AgeBlocked until={phase.until} />;
   if (phase.kind === 'onboarding') {
     return (
