@@ -4,6 +4,7 @@
  * of the player who rolls. Absent or unknown ids give the base look (the player's colour, the card-white die).
  */
 import type { Appearance } from '@rollisle/protocol';
+import { PAWN_SETS } from './pawnShapes.ts';
 
 /** The token of a pawn colour item (`pawnColor.mint` → `cosmetic-pawn-mint`); null = the base look. */
 export function pawnToken(id: string | undefined): string | null {
@@ -26,9 +27,11 @@ export function diceLook(id: string | undefined): DiceLook {
     : { face: `cosmetic-dice-${slug}`, pip: `cosmetic-dice-${slug}-pip` };
 }
 
-/** What the board needs of each player (1–5): the figure token and the dice. */
+/** What the board needs of each player (1–5): the figure token, the pawn set and the dice. */
 export interface BoardLook {
   readonly pawn: string | null;
+  /** A pawn set this bundle draws (`pawnShapes.ts`); null = the base pawn. */
+  readonly pawnSet: string | null;
   readonly dice: DiceLook;
 }
 
@@ -43,11 +46,14 @@ export function boardLooks(
     const pawn = pawnToken(worn.pawnColor);
     const dice = diceLook(worn.diceMaterial);
     // A newer item this bundle has no token for shows as the base look rather than failing to draw.
+    const set = worn.pawnSet;
     const look = {
       pawn: pawn !== null && known(pawn) ? pawn : null,
+      pawnSet: set !== undefined && PAWN_SETS[set] !== undefined ? set : null,
       dice: known(dice.face) && known(dice.pip) ? dice : BASE_DICE,
     };
-    if (look.pawn !== null || look.dice !== BASE_DICE) out.set(playerOf(seat), look);
+    if (look.pawn !== null || look.pawnSet !== null || look.dice !== BASE_DICE)
+      out.set(playerOf(seat), look);
   }
   return out;
 }

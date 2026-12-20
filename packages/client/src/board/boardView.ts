@@ -35,6 +35,7 @@ import { cellIcon, iconSvg } from './icons.ts';
 import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry, type Quad } from './island.ts';
 import { forwardPath, type Point } from './path.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
+import { drawSetFigure } from './pawnShapes.ts';
 import { DIE_PX, SUM_FONT_PX } from './sizes.ts';
 
 /** Flag ≥ 13 px tall even when the 600 px canvas is shown at 360 px (Z18): 11 × 2 × 0.6. */
@@ -313,7 +314,8 @@ export class BoardView {
     const before = this.looks;
     this.looks = looks;
     for (const [player, g] of this.tokens) {
-      if (before.get(player)?.pawn !== looks.get(player)?.pawn) this.drawToken(g, player);
+      const [a, b] = [before.get(player), looks.get(player)];
+      if (a?.pawn !== b?.pawn || a?.pawnSet !== b?.pawnSet) this.drawToken(g, player);
     }
     this.redraw();
   }
@@ -922,17 +924,22 @@ export class BoardView {
     return g;
   }
 
-  /** The base always in the seat's colour (D170); the figure in the pawn colour the player wears (issue 112). */
+  /**
+   * The base always in the seat's colour (D170); the figure in the pawn colour the player wears, and the figure of
+   * their pawn set if they wear one (issue 112).
+   */
   private drawToken(g: Graphics, player: number): void {
     const s = this.geo.unit * PAWN;
+    const look = this.looks.get(player);
     const seat = colorNumber(`player-${player}`);
-    const fill = colorNumber(this.looks.get(player)?.pawn ?? `player-${player}`);
+    const fill = colorNumber(look?.pawn ?? `player-${player}`);
     const ink = { width: Math.max(1, 0.45 * s), color: colorNumber('ink') };
     g.clear()
       .ellipse(0, 0, 5 * s, 2.6 * s)
       .fill({ color: seat })
-      .stroke(ink)
-      .moveTo(-3.2 * s, -1 * s)
+      .stroke(ink);
+    if (look?.pawnSet != null && drawSetFigure(g, look.pawnSet, player, s, { fill, ink })) return;
+    g.moveTo(-3.2 * s, -1 * s)
       .quadraticCurveTo(-3.6 * s, -10 * s, 0, -11 * s)
       .quadraticCurveTo(3.6 * s, -10 * s, 3.2 * s, -1 * s)
       .closePath()

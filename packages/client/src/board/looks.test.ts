@@ -2,7 +2,9 @@
 import { COSMETICS } from '@rollisle/skins';
 import { describe, expect, it } from 'vitest';
 import { colors } from '../design/tokens.ts';
+import { Graphics } from 'pixi.js';
 import { BASE_DICE, boardLooks, diceLook, pawnToken } from './looks.ts';
+import { drawSetFigure, PAWN_SETS } from './pawnShapes.ts';
 
 const known = (t: string): boolean => colors[t] !== undefined;
 
@@ -44,18 +46,38 @@ describe('board looks (issue 112)', () => {
         [1, { title: 'title.housewarming' }],
         [2, { pawnColor: 'pawnColor.not-yet', diceMaterial: 'diceMaterial.not-yet' }],
         [3, { diceMaterial: 'diceMaterial.river-glass' }],
+        [4, { pawnSet: 'pawnSet.island-crafts' }],
+        [1, { title: 'title.housewarming', pawnSet: 'pawnSet.not-yet' }],
       ]),
       (seat) => seat + 1,
       known,
     );
-    expect([...looks.keys()]).toEqual([1, 4]);
+    expect([...looks.keys()]).toEqual([1, 4, 5]);
+    expect(looks.get(5)?.pawnSet).toBe('pawnSet.island-crafts');
     expect(looks.get(1)).toEqual({
       pawn: 'cosmetic-pawn-mint',
+      pawnSet: null,
       dice: { face: 'cosmetic-dice-oak', pip: 'cosmetic-dice-oak-pip' },
     });
     expect(looks.get(4)?.pawn).toBeNull();
     expect(pawnToken(undefined)).toBeNull();
     expect(pawnToken('frame.rope')).toBeNull();
     expect(diceLook(undefined)).toBe(BASE_DICE);
+  });
+
+  it('every pawn set of the catalogue has five placeholder figures that draw', () => {
+    const sets = COSMETICS.filter((i) => i.class === 'pawnSet' && i.source.kind !== 'base');
+    expect(sets.length).toBe(2);
+    const paint = { fill: 0x7cc8b0, ink: { width: 1, color: 0x2a2420 } };
+    for (const set of sets) {
+      expect(PAWN_SETS[set.id]).toHaveLength(5);
+      for (let player = 1; player <= 5; player++) {
+        const g = new Graphics();
+        expect(drawSetFigure(g, set.id, player, 1, paint)).toBe(true);
+        expect(g.bounds.height).toBeGreaterThan(8);
+        expect(g.bounds.maxY).toBeLessThanOrEqual(1);
+      }
+    }
+    expect(drawSetFigure(new Graphics(), 'pawnSet.base', 1, 1, paint)).toBe(false);
   });
 });
