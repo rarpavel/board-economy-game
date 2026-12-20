@@ -3,14 +3,14 @@
 Issue #95 (stage C). Spec status: agent-ready, 17.12.2026. **(прийнято за дорученням Pasha)** = decision taken by Claude on Pasha's delegation. No rule changes.
 
 ## Goal
-A new player starts a first solo match in one tap, tuned for learning: 20 minutes, 3 easy bots acting at 2 s, no turn timer, the Builder role given automatically, a goal card before the first roll, debt without a timer with the recommended step highlighted, and a first-game results screen that leads to playing with friends. Players who know similar games get «3 відмінності» instead. A newcomer in a room sees 4 rule cards while waiting.
+A new player starts a first solo match in one tap, tuned for learning: 20 minutes, 3 easy bots acting at 2 s (roll and end of turn at 0.7 s, D133 ✎ 20.12), no turn timer, the Builder role given automatically, a goal card before the first roll, debt without a timer with the recommended step highlighted, and a first-game results screen that leads to playing with friends. Players who know similar games get «3 відмінності» instead. A newcomer in a room sees 4 rule cards while waiting.
 
 ## Context
 - Spec §3 «Пресет «Перша гра»» (К6, D133, Р5-К4, D199, D176 one per account, D107, D144), «Стани гравця» (D118), §10 (D61 debt without timer and highlighted step in the first game), §13 (D66 goal card and fork, D67 results main button «Зіграти з друзями», D68 «Чому так сталося»), D156 (finished match; first game offered once, also to those whose first match was in a room; can be skipped).
 - UX v2 §6.1 (fork, first-game offer), §6.2 (4 rule cards with «Далі»/«Назад»), §6.3 («Твоя роль: Будівельник»), §6.9 (debt in the first game), §6.10 (first-game results).
 - texts-v1 §4.1 (`onb.fork.*`, `onb.first.*`), §4.2 goal card, §4.3 rule cards, §4.4 «3 відмінності», §4.7 «Чому так сталося»; `{limit}` rule of texts-v1 §4 (20 in the first game).
 - Missing screens C4–C6, C8–C10, C12, C13.
-- Code: server `deal.ts` (`matchSetup`, learning values), `match.ts` (`SYS_ROLE_OFFERS`), `room-bots.ts` (`BOT_DELAY_MS` 2000, easy bot), #68 «Без таймерів», solo pause and «Продовжити?»; #69 user columns (`finished_matches`).
+- Code: server `deal.ts` (`matchSetup`, learning values), `match.ts` (`SYS_ROLE_OFFERS`), `room-bots.ts` (`BOT_DELAY_MS` 2000, `BOT_ROUTINE_DELAY_MS` 700 since D133 ✎ 20.12, easy bot), #68 «Без таймерів», solo pause and «Продовжити?»; #69 user columns (`finished_matches`).
 
 ## Decisions
 1. **Preset is a room option** (протокол and DB, extra care; `PROTOCOL_VERSION` bump) (прийнято за дорученням Pasha): `CreateMatchOptions` gains `preset?: 'firstGame'`. The server accepts it only for a user with no first game yet (`users.first_game_at is null`) and `finished_matches = 0` or whose finished matches were all in rooms with other humans (D156); otherwise it rejects with `INVALID_MESSAGE`. The preset fixes: 4 seats (1 human + 3 easy bots), limit 20 min, human timers off with the clock and pause rules of «Без таймерів» (#68 rules 2–3, D224, D196), bot delay 2 s (D133), first auction rule unchanged. `first_game_at` (new nullable column, migration) is set when the match starts, so a crash or leave still uses it up (D176 «one per account»).

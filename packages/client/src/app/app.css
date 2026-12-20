@@ -15,6 +15,7 @@
 @import './styles/layout-landscape.css';
 @import './styles/layout-extras.css';
 @import './styles/layout-portrait.css';
+@import './styles/role-pick.css';
 @import './styles/text-large.css';
 
 /* issue 112 decision 6: placeholder ring of each frame of the catalogue; profile/frames.test.ts reads them here. */
