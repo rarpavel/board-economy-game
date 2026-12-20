@@ -14,6 +14,8 @@ import {
   type BotLevel,
   type BotLevelView,
 } from '../net/botLevel.ts';
+import { Select } from '../ui/forms/index.ts';
+import { SettingRow } from './SettingRow.tsx';
 
 const AUTO = 'auto';
 const CHOICES: readonly (typeof AUTO | BotLevel)[] = [AUTO, ...BOT_LEVELS];
@@ -43,22 +45,20 @@ export function BotLevelSetting({ fetchFn = fetch }: { readonly fetchFn?: typeof
     if (next !== null) setView(next);
   };
 
+  const label = t('ui.settings.botLevel');
   return (
-    <div className="settings-group" data-testid="bot-level-setting">
-      <label>
-        {t('ui.settings.botLevel')}{' '}
-        <select
-          value={view.lock ?? AUTO}
-          disabled={busy}
-          onChange={(e) => void pick(e.currentTarget.value)}
-        >
-          {CHOICES.map((v) => (
-            <option key={v} value={v}>
-              {t(`ui.settings.botLevel.${v}` as MessageKey)}
-            </option>
-          ))}
-        </select>
-      </label>
-    </div>
+    <SettingRow icon="bot" label={label} testId="bot-level-setting">
+      <Select
+        label={label}
+        hideLabel
+        value={view.lock ?? AUTO}
+        disabled={busy}
+        options={CHOICES.map((v) => ({
+          value: v,
+          label: t(`ui.settings.botLevel.${v}` as MessageKey),
+        }))}
+        onChange={(v) => void pick(v)}
+      />
+    </SettingRow>
   );
 }

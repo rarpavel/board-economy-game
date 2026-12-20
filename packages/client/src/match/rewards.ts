@@ -1,0 +1,82 @@
+/**
+ * Level, XP and the weekly goal on the results screen (UI redesign S6, artboard «Підсумки», texts-v1 §4.72). The room
+ * does not send XP: the server's meta worker adds it shortly after the match ends. So the screen reads the progress at
+ * once and again a few times; the growth of the running total is the «+N XP» of this match. When the worker counted the
+ * match before the first read (a reload into finished results, a slow first answer), only the level shows. Without a
+ * token, a database or an answer, nothing shows.
+ */
+import { useEffect, useState } from 'react';
+import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { loadGoals, type GoalView, type GoalsView } from '../net/goals.ts';
+import { loadProgressTotal, type ProgressTotal, type ProgressView } from '../net/progress.ts';
+
+export interface RewardsRead {
+  readonly progress: ProgressTotal | null;
+  readonly goals: GoalsView | null;
+}
+
+export type RewardsLoader = () => Promise<RewardsRead>;
+
+export interface MatchRewards {
+  readonly progress: ProgressView;
+  /** XP the running total grew by since the screen opened; 0 until the meta worker has counted the match. */
+  readonly gained: number;
+  readonly goal: GoalView | null;
+}
+
+/** Re-reads after the first one while nothing was gained yet (the meta worker polls every 2 s). */
+export const REWARDS_RECHECK_MS: readonly number[] = [3_000, 8_000];
+
+export const loadRewards: RewardsLoader = async () => {
+  const token = await TOKENS.get();
+  if (token === null) return { progress: null, goals: null };
+  const [progress, goals] = await Promise.all([
+    loadProgressTotal(ENDPOINT, token),
+    loadGoals(ENDPOINT, token),
+  ]);
+  return { progress, goals };
+};
+
+/** The goal a match moves: the first unfinished game goal, else the first game goal. */
+export function pickGoal(view: GoalsView | null): GoalView | null {
+  const game = view?.goals.filter((g) => g.group === 'game') ?? [];
+  return game.find((g) => !g.done) ?? game[0] ?? null;
+}
+
+export function useMatchRewards(enabled: boolean, load: RewardsLoader): MatchRewards | null {
+  const [rewards, setRewards] = useState<MatchRewards | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    let timer: number | undefined;
+    let base: number | null = null;
+    // The goal picked on the first read stays: one this match finished keeps its row and its check.
+    let slot: number | null = null;
+    const read = async (step: number): Promise<void> => {
+      let r: RewardsRead;
+      try {
+        r = await load();
+      } catch {
+        r = { progress: null, goals: null };
+      }
+      if (cancelled) return;
+      let gained = 0;
+      if (r.progress !== null) {
+        base ??= r.progress.xpTotal;
+        gained = Math.max(0, r.progress.xpTotal - base);
+        const goal = r.goals?.goals.find((g) => g.slot === slot) ?? pickGoal(r.goals);
+        slot ??= goal?.slot ?? null;
+        setRewards({ progress: r.progress.view, gained, goal });
+      }
+      const wait = REWARDS_RECHECK_MS[step];
+      if (gained === 0 && wait !== undefined)
+        timer = window.setTimeout(() => void read(step + 1), wait);
+    };
+    void read(0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [enabled, load]);
+  return rewards;
+}
