@@ -1,8 +1,9 @@
 /**
  * Bottom sheet (#92 part a, Z12): the handle is a 44 pt button with `aria-expanded` and the collapsed summary row; open, three
- * tab buttons of 44 pt switch the panel. Safe area at the bottom.
+ * tab buttons of 44 pt switch the panel, arrow keys move between them (issue 105). Safe area at the bottom.
  */
 import { useId, type ReactNode } from 'react';
+import { onTablistKey, tabIndexOf } from './tablist.ts';
 
 export interface SheetTab {
   readonly id: string;
@@ -48,13 +49,25 @@ export function Sheet({
       </button>
       <div id={panel} hidden={!open}>
         {tabs.length > 0 && (
-          <div className="rl-sheettabs" role="tablist">
+          <div
+            className="rl-sheettabs"
+            role="tablist"
+            aria-label={handleLabel}
+            onKeyDown={onTablistKey(
+              tabs.map((t) => t.id),
+              tab,
+              onTab,
+            )}
+          >
             {tabs.map((t) => (
               <button
                 key={t.id}
+                id={`${panel}-${t.id}`}
                 type="button"
                 role="tab"
                 aria-selected={t.id === tab}
+                aria-controls={`${panel}-panel`}
+                tabIndex={tabIndexOf(t.id === tab)}
                 onClick={() => onTab(t.id)}
               >
                 {t.label}
@@ -62,7 +75,13 @@ export function Sheet({
             ))}
           </div>
         )}
-        <div role={tabs.length > 0 ? 'tabpanel' : undefined}>{children}</div>
+        <div
+          id={`${panel}-panel`}
+          role={tabs.length > 0 ? 'tabpanel' : undefined}
+          aria-labelledby={tabs.length > 0 ? `${panel}-${tab}` : undefined}
+        >
+          {children}
+        </div>
       </div>
     </section>
   );

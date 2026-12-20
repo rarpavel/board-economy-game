@@ -7,6 +7,7 @@
  * A field the player does not have, and the client can draw, also offers «Спробувати з ботами» (D76, D208): one solo
  * match with bots on it, with a single-use trial token from the server (3 a day per skin).
  */
+import { onTablistKey, tabIndexOf } from '../ui/tablist.ts';
 import { useCallback, useEffect, useState } from 'react';
 import { COSMETICS, type CosmeticItem } from '@rollisle/skins';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
@@ -282,12 +283,18 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
       )}
       {view !== null && view !== 'loading' && (
         <>
-          <div className="rl-sheettabs" role="tablist" aria-label={t('ui.skins.title')}>
+          <div
+            className="rl-sheettabs"
+            role="tablist"
+            aria-label={t('ui.skins.title')}
+            onKeyDown={onTablistKey(SKIN_TABS, tab, setTab)}
+          >
             {SKIN_TABS.map((id) => (
               <button
                 key={id}
                 type="button"
                 role="tab"
+                tabIndex={tabIndexOf(id === tab)}
                 aria-selected={id === tab}
                 onClick={() => setTab(id)}
               >

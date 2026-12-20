@@ -4,6 +4,7 @@
  * rows, the reset countdown and, for a guest, the call to link a sign-in. The place shows only with 2+ people.
  * Mockup H02: «Ліга тижня» with the countdown beside it, the points rule under the tabs, an initials avatar per row.
  */
+import { onTablistKey, tabIndexOf } from '../ui/tablist.ts';
 import { useEffect, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -59,12 +60,18 @@ export function League({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch })
           </p>
         )}
       </div>
-      <div className="rl-sheettabs" role="tablist" aria-label={t('ui.league.tab.league')}>
+      <div
+        className="rl-sheettabs"
+        role="tablist"
+        aria-label={t('ui.league.tab.league')}
+        onKeyDown={onTablistKey(['week', 'all'] as const, tab, setTab)}
+      >
         {(['week', 'all'] as const).map((id) => (
           <button
             key={id}
             type="button"
             role="tab"
+            tabIndex={tabIndexOf(id === tab)}
             aria-selected={id === tab}
             onClick={() => setTab(id)}
           >

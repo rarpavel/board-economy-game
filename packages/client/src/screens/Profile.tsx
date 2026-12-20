@@ -3,6 +3,7 @@
  * Колір фішки / Кубики, a preview of the avatar with the frame ring and the title under it, and «Обрати»; then the
  * weekly goals (issue 114) and the achievements (issue 113). «Акаунт» (issue 109) closes the screen; level and history join with their APIs. «Назад» and Esc go to the hub.
  */
+import { onTablistKey, tabIndexOf } from '../ui/tablist.ts';
 import { useCallback, useEffect, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
@@ -135,12 +136,18 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
         )}
         {wardrobe !== null && wardrobe !== 'loading' && (
           <>
-            <div className="rl-sheettabs" role="tablist" aria-label={t('ui.appearance.title')}>
+            <div
+              className="rl-sheettabs"
+              role="tablist"
+              aria-label={t('ui.appearance.title')}
+              onKeyDown={onTablistKey(APPEARANCE_TABS, tab, setTab)}
+            >
               {APPEARANCE_TABS.map((id) => (
                 <button
                   key={id}
                   type="button"
                   role="tab"
+                  tabIndex={tabIndexOf(id === tab)}
                   aria-selected={id === tab}
                   onClick={() => setTab(id)}
                 >
