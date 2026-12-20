@@ -214,49 +214,6 @@
     min-height: 44px;
   }
 
-  /* #93 role pick (M10): over the board, two character cards side by side. */
-  .role-pick {
-    position: fixed;
-    inset: 0;
-    z-index: 5;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    padding: max(var(--space-4), env(safe-area-inset-top))
-      max(var(--space-4), env(safe-area-inset-right))
-      max(var(--space-4), env(safe-area-inset-bottom))
-      max(var(--space-4), env(safe-area-inset-left));
-    overflow-y: auto;
-    background: var(--surface-0);
-  }
-  .role-pick header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-  }
-  .role-pick h2 {
-    margin: 0;
-    font: var(--text-title);
-  }
-  .role-cards {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3);
-  }
-  .role-pick .role-card {
-    max-width: none;
-    padding: var(--space-3);
-    border: 2px solid var(--line);
-  }
-  .role-pick .role-card strong {
-    font: var(--text-body-strong);
-  }
-  .role-pick .role-card .meta {
-    color: var(--ink-muted);
-    font: var(--text-caption);
-  }
-
   /* #93 waiting room (R01): code card, seat rows with player colours, settings card, «Старт» at the bottom. */
   .room-code-card {
     gap: var(--space-2);

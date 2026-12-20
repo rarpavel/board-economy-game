@@ -152,9 +152,4 @@
     height: 96px;
     border-radius: var(--radius-md);
   }
-  .role-pick .role-card .role-portrait {
-    width: 64px;
-    height: 80px;
-    border-radius: var(--radius-md);
-  }
 }

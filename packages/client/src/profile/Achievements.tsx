@@ -1,12 +1,14 @@
 /**
  * «Досягнення · 12 з 30» of the profile (UX v2 §4.3 item 4, issue 116 decision 4): the three groups, each achievement
  * with its condition, the reward and either the unlock date or the progress. Open and locked differ in text and icon,
- * not only in opacity.
+ * not only in opacity. UI redesign S9 (mockup «Профіль»): a panel, each achievement with a medal (honey star when
+ * open, grey lock while locked).
  */
 import { achievementReward } from '@rollisle/skins';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { AchievementView } from '../net/achievements.ts';
+import { Icon } from '../ui/index.ts';
 
 const GROUPS = [
   ['G', 'game'],
@@ -19,34 +21,40 @@ export function Achievements({ list }: { readonly list: readonly AchievementView
   const open = list.filter((a) => a.unlockedAt !== null).length;
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
   return (
-    <section aria-labelledby="ach-h" className="achievements" data-testid="achievements">
-      <h2 id="ach-h">
-        {t('ui.ach.title')} · {t('ui.ach.count', { n: open, total: list.length })}
+    <section
+      aria-labelledby="ach-h"
+      className="achievements profile-panel"
+      data-testid="achievements"
+    >
+      <h2 id="ach-h" className="profile-sec">
+        {t('ui.ach.title')}
+        <span className="profile-count">
+          {' · '}
+          {t('ui.ach.count', { n: open, total: list.length })}
+        </span>
       </h2>
       {GROUPS.map(([prefix, group]) => {
         const items = list.filter((a) => a.id.startsWith(prefix));
         if (items.length === 0) return null;
         return (
           <div key={group} role="group" aria-label={t(`ui.ach.group.${group}`)}>
-            <h3>{t(`ui.ach.group.${group}`)}</h3>
+            <h3 className="profile-sub">{t(`ui.ach.group.${group}`)}</h3>
             <ul className="ach-list">
               {items.map((a) => {
                 const reward = achievementReward(a.id)?.name?.[locale] ?? null;
+                const isOpen = a.unlockedAt !== null;
                 return (
-                  <li
-                    key={a.id}
-                    className="rl-row"
-                    data-testid="achievement"
-                    data-open={a.unlockedAt !== null}
-                  >
-                    <span aria-hidden="true">{a.unlockedAt !== null ? '★' : '🔒'}</span>
+                  <li key={a.id} className="ach" data-testid="achievement" data-open={isOpen}>
+                    <span className="ach-medal" aria-hidden="true">
+                      <Icon name={isOpen ? 'star' : 'lock'} size={22} />
+                    </span>
                     <span className="grow">
                       <strong>{t(`meta.ach.${a.id}.name` as MessageKey)}</strong>
                       <span className="meta">{t(`meta.ach.${a.id}.desc` as MessageKey)}</span>
                       {reward !== null && (
                         <span className="meta">{t('ui.ach.reward', { name: reward })}</span>
                       )}
-                      <span className="meta">
+                      <span className="meta ach-state">
                         {a.unlockedAt !== null
                           ? t('ui.ach.unlocked', { date: date.format(new Date(a.unlockedAt)) })
                           : t('ui.ach.locked', { count: a.count, target: a.target })}
