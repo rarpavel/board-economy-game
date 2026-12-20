@@ -8,6 +8,7 @@ import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { equipItem, loadWardrobe, type Wardrobe } from '../net/appearance.ts';
+import { forgetUnowned } from '../skin/roomSkin.ts';
 import {
   APPEARANCE_TABS,
   wardrobeRows,
@@ -58,6 +59,8 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
         loadGoals(ENDPOINT, token, fetchFn),
       ]);
       if (!live) return;
+      // A refunded field stops being the field of the player's rooms (UX v2 «Повернення коштів»).
+      if (w !== null) forgetUnowned(w.owned);
       setWardrobe(w);
       setAchievements(a);
       setGoals(g);

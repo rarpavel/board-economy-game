@@ -6,6 +6,7 @@
  * Only a skin with a pack the client can draw is offered: a field the board would replace with another is not a
  * choice. A room skin without a pack here (an older bundle, a pack not yet shipped) falls back to the Ukrainian pack.
  */
+import { COSMETICS, type CosmeticItem } from '@rollisle/skins';
 import { deviceStorage } from '../app/storage.ts';
 import { DEV_SKIN_URL } from './loadSkin.ts';
 
@@ -52,6 +53,24 @@ export function setRoomSkinPref(
   } catch {
     // Private mode: the choice lasts for this page only.
   }
+}
+
+/**
+ * UX v2 «Повернення коштів», spec 129 decision 4: a field the player no longer has (refunded, charged back) stops being
+ * the field of their rooms, so the next room they host does not ask for it. Base fields are everyone's. Returns the
+ * field of the player's rooms after the check. `owned` comes from the server (`GET /api/items`).
+ */
+export function forgetUnowned(
+  owned: readonly string[],
+  storage: Pick<Storage, 'getItem' | 'setItem'> = deviceStorage(),
+  catalogue: readonly CosmeticItem[] = COSMETICS,
+  packs: Readonly<Record<string, string>> = PACKS,
+): string {
+  const skin = roomSkinPref(storage, packs);
+  const base = catalogue.some((i) => i.id === skin && i.source.kind === 'base');
+  if (base || owned.includes(skin)) return skin;
+  setRoomSkinPref(DEFAULT_ROOM_SKIN, storage);
+  return DEFAULT_ROOM_SKIN;
 }
 
 /** A solo start that asked the room for a skin and holds «Старт» until the room answers (`rejection` = the last one then). */
