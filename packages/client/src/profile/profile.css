@@ -35,6 +35,7 @@
     transform: scale(1.6);
   }
   .profile-hero-text {
+    flex: 1;
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
@@ -49,6 +50,44 @@
   .profile-hero .meta {
     color: var(--on-espresso-muted);
     font-weight: 700;
+  }
+
+  /* Level: honey pill, XP bar on espresso, the numbers under it. */
+  .profile-level {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin-top: var(--space-1);
+  }
+  .profile-level-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .profile-level-pill {
+    flex: none;
+    padding: 2px 9px;
+    border-radius: var(--r-pill);
+    background: linear-gradient(var(--honey-hi), var(--honey));
+    color: var(--ink);
+    font: 800 0.75rem/1.4 var(--font-display);
+  }
+  .profile-xp {
+    flex: 1;
+    display: block;
+    height: 8px;
+    border-radius: var(--r-pill);
+    background: var(--espresso-line);
+    overflow: hidden;
+  }
+  .profile-xp b {
+    display: block;
+    height: 100%;
+    background: var(--honey-hi);
+  }
+  .profile-xp-text {
+    font: 700 0.6875rem/1.3 var(--font-ui);
+    color: var(--on-espresso-muted);
   }
 
   /* Panels and their headings. */
