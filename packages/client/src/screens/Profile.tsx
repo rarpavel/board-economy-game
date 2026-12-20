@@ -2,8 +2,8 @@
  * «Профіль» from the hub (issue 116 decision 4): «Вигляд» (D182, issue 112 decision 4) with the tabs Рамка / Титул /
  * Колір фішки / Кубики, a preview of the avatar with the frame ring and the title under it, and «Обрати»; then the
  * weekly goals (issue 114) and the achievements (issue 113). «Акаунт» (issue 109) closes the screen; level and history join with their APIs. «Назад» and Esc go to the hub.
- * UI redesign S9 (mockup «Профіль»): espresso hero with the worn look, goals and achievements as panels, the wardrobe as
- * tiles with a preview of each look.
+ * UI redesign S9 (mockup «Профіль»): the order is now an espresso hero with the worn look, then goals and achievements
+ * as panels, then «Вигляд» with the wardrobe as tiles; a tile's preview falls back to the base look for an unknown token.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
@@ -18,7 +18,7 @@ import {
   type AppearanceTab,
   type WardrobeRow,
 } from '../profile/wardrobe.ts';
-import { Avatar, Icon, Tabs, TopBar } from '../ui/index.ts';
+import { Avatar, Icon, Tabs, TopBar, tabId } from '../ui/index.ts';
 import { diceLook, pawnToken } from '../board/looks.ts';
 import { loadAchievements, type AchievementView } from '../net/achievements.ts';
 import { Achievements } from '../profile/Achievements.tsx';
@@ -106,6 +106,7 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
   const worn = wardrobe === null || wardrobe === 'loading' ? {} : wardrobe.appearance;
   const title = wornName(worn.title, locale);
   const panelId = 'appearance-panel';
+  const tabPrefix = 'appearance';
   return (
     <main className="screen profile rl-page" data-testid="profile">
       <TopBar
@@ -114,7 +115,7 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
         backLabel={t('ui.room.back')}
         backIcon={<Icon name="back" />}
       />
-      <section className="profile-hero" aria-label={t('ui.appearance.title')}>
+      <div className="profile-hero">
         <div className="appearance-preview" data-testid="appearance-preview" aria-live="polite">
           <span className="profile-hero-av">
             <span className="frame-ring" data-frame={worn.frame ?? 'none'}>
@@ -135,7 +136,7 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
             </span>
           </span>
         </div>
-      </section>
+      </div>
       {goals !== null && (
         <Goals view={goals} busy={busy} onReplace={(slot) => void replace(slot)} />
       )}
@@ -161,8 +162,15 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
               value={tab}
               onChange={setTab}
               controls={panelId}
+              idPrefix={tabPrefix}
             />
-            <ul id={panelId} role="tabpanel" className="wardrobe" data-testid="wardrobe">
+            <ul
+              id={panelId}
+              role="tabpanel"
+              aria-labelledby={tabId(tabPrefix, tab)}
+              className="wardrobe"
+              data-testid="wardrobe"
+            >
               {wardrobeRows(tab, wardrobe, locale).map((row) => (
                 <li
                   key={row.id ?? 'standard'}
@@ -233,7 +241,10 @@ function WardrobeLook({ tab, id }: { readonly tab: AppearanceTab; readonly id: s
     const token = pawnToken(id ?? undefined);
     return (
       <span className="wardrobe-look" aria-hidden="true">
-        <span className="wardrobe-pawn" style={{ background: `var(--${token ?? 'player-1'})` }} />
+        <span
+          className="wardrobe-pawn"
+          style={{ background: `var(--${token ?? 'player-1'}, var(--player-1))` }}
+        />
       </span>
     );
   }
@@ -243,7 +254,10 @@ function WardrobeLook({ tab, id }: { readonly tab: AppearanceTab; readonly id: s
       <span className="wardrobe-look" aria-hidden="true">
         <span
           className="wardrobe-die"
-          style={{ background: `var(--${look.face})`, color: `var(--${look.pip})` }}
+          style={{
+            background: `var(--${look.face}, var(--card))`,
+            color: `var(--${look.pip}, var(--ink))`,
+          }}
         >
           <i />
           <i />
