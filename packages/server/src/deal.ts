@@ -110,6 +110,9 @@ export function matchSetup(seats: number, host: HostSettings = {}): MatchSetup {
     calm,
     noTimers: host.noTimers === true,
     personalSlow: [],
+    // D224: ×2 of the values without a tempo, or the tempo's own value when it is already larger.
+    slowStepMs: Math.max(settings.turnTimerSec, 2 * stepSec) * 1000,
+    slowReserveMs: Math.max(reserveSec, 2 * (host.reserveSec ?? base.reserveSec)) * 1000,
   };
   return { config: createRulesetConfig(limitMin, seats), settings, timing };
 }

@@ -59,8 +59,14 @@ export interface RoomTiming {
   readonly calm: boolean;
   /** «Без таймерів» (Р6-К5, D224): no step, «Запас», debt, card or jail timeouts, no emergency limit. */
   readonly noTimers: boolean;
-  /** D224 personal ×2 (#106): these seats get a double step and a double reserve. Empty until #106. */
+  /** D224 personal ×2 (#106): seats with a double step and a double reserve from the start. */
   readonly personalSlow: readonly SeatId[];
+  /**
+   * D224: the step and the reserve of a personal ×2 seat, ms: twice the values without a tempo, or the tempo's own
+   * value when it is larger (a slow tempo is not multiplied again). Absent = twice the room's values.
+   */
+  readonly slowStepMs?: number;
+  readonly slowReserveMs?: number;
 }
 
 /** Time per turn of the seat whose turn it is (D221, D219, D253). */
@@ -215,6 +221,13 @@ export class RoomTimers {
     else this.frozen.delete(seat);
   }
 
+  /** D224: the reserve of a personal ×2 seat, ms. */
+  private slowReserveMs(): number {
+    const timing = this.timing;
+    if (timing === null) return 0;
+    return timing.slowReserveMs ?? timing.reserveMs * 2;
+  }
+
   /** D209, D224: the seat has personal ×2 timers (from the room's timing or asked for during the match). */
   personalSlow(seat: SeatId): boolean {
     return this.timing?.personalSlow.includes(seat) === true || this.slowSeats.has(seat);
@@ -231,7 +244,7 @@ export class RoomTimers {
     this.slowSeats.add(seat);
     const timing = this.timing;
     if (timing !== null && !timing.noTimers && !this.emergencySeen && seat < this.zapas.length)
-      this.zapas[seat] = (this.zapas[seat] ?? 0) + timing.reserveMs;
+      this.zapas[seat] = (this.zapas[seat] ?? 0) + this.slowReserveMs() - timing.reserveMs;
     return true;
   }
 
@@ -257,10 +270,13 @@ export class RoomTimers {
     return this.friendTurns.get(seat)?.includes(turnId) === true;
   }
 
-  /** The seat's step is doubled now (D224 personal ×2, or a friend's first 2 turns, D65). */
-  private slowStep(s: MatchState, seat: SeatId): boolean {
-    if (this.personalSlow(seat)) return true;
-    return s.turn?.seat === seat && this.friendTurn(seat, s.turn.turnId);
+  /** The seat's step timer now, ms: personal ×2 (D224), doubled on a friend's first 2 turns (D65), or plain. */
+  private stepMsOf(s: MatchState, seat: SeatId): number {
+    const plain = this.settings.turnTimerSec * 1000;
+    const friend =
+      s.turn?.seat === seat && this.friendTurn(seat, s.turn.turnId) ? plain * 2 : plain;
+    if (!this.personalSlow(seat)) return friend;
+    return Math.max(friend, this.timing?.slowStepMs ?? plain * 2);
   }
 
   /** Counts a friend's own turn when it starts (D65). */
@@ -476,7 +492,8 @@ export class RoomTimers {
     if (timing === null || timing.noTimers) return;
     if (this.zapas.length === 0 && s.seats.length > 0) {
       this.zapas = s.seats.map(
-        (x) => timing.reserveMs * (this.personalSlow(x.seat) ? 2 : 1) + timing.bankMs,
+        (x) =>
+          (this.personalSlow(x.seat) ? this.slowReserveMs() : timing.reserveMs) + timing.bankMs,
       );
     }
     if (s.emergency && !this.emergencySeen) {
@@ -642,8 +659,7 @@ export class RoomTimers {
     if (top !== undefined) return null;
     const t = s.turn;
     if (t === null || t.phase === 'ended') return null;
-    const slow = this.slowStep(s, t.seat) ? 2 : 1;
-    const stepMs = st.turnTimerSec * 1000 * slow;
+    const stepMs = this.stepMsOf(s, t.seat);
     if (s.cardChoice !== null) {
       if (noTimers) return null;
       return {

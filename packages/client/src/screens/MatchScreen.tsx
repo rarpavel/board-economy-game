@@ -779,6 +779,7 @@ export function MatchScreen({
           you={session.welcome?.seat ?? null}
           zapas={zapasBySeat(session.timers)}
           presence={presenceBySeat(session.presence)}
+          slow={new Set(session.slowSeats)}
           bubbles={reactions.bubbles}
           muted={reactions.muted}
           onToggleMute={reactions.toggleMute}

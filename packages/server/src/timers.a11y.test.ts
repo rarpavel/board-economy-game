@@ -62,16 +62,30 @@ describe('a11yTempo: personal ×2 during the match', () => {
     expect(snap.slow).toEqual([]);
   });
 
-  it('a slow tempo is not multiplied again: the reserve grows by one reserve only (D224)', () => {
+  it('a slow tempo is not multiplied again (D224): the larger value, never ×4', () => {
+    // «Спокійний»: the step is already ×2, the reserve is not.
     const calm = table({ limitMin: 40, calmPace: true });
+    const plain = table({ limitMin: 40 });
+    expect(calm.setup.timing.slowStepMs).toBe(calm.setup.settings.turnTimerSec * 1000);
+    expect(calm.setup.timing.slowStepMs).toBe(plain.setup.timing.slowStepMs);
     const before = calm.zapas(0);
     calm.t.markSlow(0);
     expect(calm.zapas(0) - before).toBe(calm.setup.timing.reserveMs);
+    // «Навчальний»: step 60 s and reserve 120 s are already twice the defaults: nothing grows.
+    const learning = table({ limitMin: 40, learningPace: true });
+    expect(learning.setup.timing.slowStepMs).toBe(learning.setup.settings.turnTimerSec * 1000);
+    expect(learning.setup.timing.slowReserveMs).toBe(learning.setup.timing.reserveMs);
+    const was = learning.zapas(0);
+    learning.t.markSlow(0);
+    expect(learning.zapas(0)).toBe(was);
   });
 
   it('the next step timer of the seat is doubled (the first turn after the role pick)', () => {
-    const firstStep = (slowSeats: readonly SeatId[]): { seat: SeatId; ms: number } => {
-      const { m, t, now } = table();
+    const firstStep = (
+      slowSeats: readonly SeatId[],
+      host: HostSettings = { limitMin: 40 },
+    ): { seat: SeatId; ms: number } => {
+      const { m, t, now } = table(host);
       for (const seat of slowSeats) t.markSlow(seat);
       const rng = seededRng(9);
       let at = now;
@@ -100,5 +114,9 @@ describe('a11yTempo: personal ×2 during the match', () => {
     expect(other).toEqual(plain);
     expect(slow.seat).toBe(plain.seat);
     expect(slow.ms).toBe(plain.ms * 2);
+    // In «Спокійний темп» the step is already ×2: a slow seat keeps it (no ×4).
+    const calm = firstStep([], { limitMin: 40, calmPace: true });
+    expect(calm.ms).toBe(plain.ms * 2);
+    expect(firstStep([calm.seat], { limitMin: 40, calmPace: true }).ms).toBe(calm.ms);
   });
 });

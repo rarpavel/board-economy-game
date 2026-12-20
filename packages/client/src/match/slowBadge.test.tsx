@@ -5,8 +5,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { State } from '../board/model.ts';
 import { I18nProvider } from '../i18n/I18nProvider.tsx';
+import { applyMessage, emptySession } from '../net/session.ts';
 import { PlayerPanel } from './PlayerPanel.tsx';
-import { presenceBySeat } from './presence.ts';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -32,19 +32,14 @@ describe('slow mark of a seat', () => {
     host.remove();
   });
 
-  it('only on the seat the room marked', () => {
-    const presence = presenceBySeat({
-      type: 'presence',
-      seq: 1,
-      seats: [
-        { seat: 0, control: 'human', connected: true },
-        { seat: 1, control: 'human', connected: true, slow: true },
-      ],
-    });
+  it('only on the seats the room listed in `slow`', () => {
+    expect(emptySession('m1').slowSeats).toEqual([]);
+    const session = applyMessage(emptySession('m1'), { type: 'slow', seats: [1] });
+    expect(session.slowSeats).toEqual([1]);
     act(() =>
       root.render(
         <I18nProvider locale="uk">
-          <PlayerPanel state={state} you={0} presence={presence} />
+          <PlayerPanel state={state} you={0} slow={new Set(session.slowSeats)} />
         </I18nProvider>,
       ),
     );

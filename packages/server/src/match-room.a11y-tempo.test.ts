@@ -1,6 +1,7 @@
 /**
- * D209, D224 (spec 106 decision 6) on a real server: a member says `a11yTempo` for its seat; everyone's `presence`
- * marks that seat `slow`, its «Запас» grows by the reserve, and saying it again changes nothing.
+ * D209, D224 (spec 106 decision 6) on a real server: a member says `a11yTempo` for its seat; everyone gets `slow`
+ * with that seat, its «Запас» grows by the reserve, saying it again changes nothing, and a member who comes back
+ * gets the list again.
  */
 import type { Server } from '@colyseus/core';
 import { Client, type Room } from '@colyseus/sdk';
@@ -13,7 +14,7 @@ import { createGameServer, MATCH_ROOM } from './server.ts';
 type Msg = ServerMessage;
 const PORT = 45_000 + (process.pid % 1000);
 const ENDPOINT = `http://127.0.0.1:${PORT}`;
-const TYPES = ['lobby', 'welcome', 'state', 'presence', 'timers', 'rejected'];
+const TYPES = ['lobby', 'welcome', 'state', 'presence', 'timers', 'slow', 'rejected'];
 
 let server: Server;
 let auth: GameAuth;
@@ -98,17 +99,11 @@ it('the seat that asks gets ×2 for the rest of the match and everyone sees the 
   await until(() => last(b, 'presence'), 'presence');
   const before = await until(() => zapasOf(b, seatA), 'zapas');
   const other = zapasOf(b, 1 - seatA);
-  expect(last(b, 'presence')?.seats.some((s) => s.slow === true)).toBe(false);
+  expect(last(b, 'slow')).toBeUndefined();
 
   a.room.send(SEAT_MESSAGE, { type: 'a11yTempo' });
-  for (const p of [a, b]) {
-    const seats = await until(
-      () => last(p, 'presence')?.seats.find((s) => s.seat === seatA && s.slow === true),
-      'slow mark',
-    );
-    expect(seats.slow).toBe(true);
-    expect(last(p, 'presence')?.seats.find((s) => s.seat !== seatA)?.slow).toBeUndefined();
-  }
+  for (const p of [a, b])
+    expect(await until(() => last(p, 'slow'), 'slow')).toEqual({ type: 'slow', seats: [seatA] });
   // The reserve (60 s by default) is added once; the other seat's «Запас» is not touched.
   const after = await until(
     () => ((zapasOf(b, seatA) ?? 0) > before ? zapasOf(b, seatA) : undefined),
@@ -119,11 +114,21 @@ it('the seat that asks gets ×2 for the rest of the match and everyone sees the 
   expect(zapasOf(b, 1 - seatA)).toBe(other);
 
   // Sticky: a second ask sends nothing new.
-  const count = b.inbox.filter((m) => m.type === 'presence').length;
+  const count = b.inbox.filter((m) => m.type === 'slow').length;
   a.room.send(SEAT_MESSAGE, { type: 'a11yTempo' });
   await new Promise((r) => setTimeout(r, 200));
-  expect(b.inbox.filter((m) => m.type === 'presence').length).toBe(count);
+  expect(b.inbox.filter((m) => m.type === 'slow').length).toBe(count);
 
-  await a.room.leave();
+  // A member who comes back gets the list on join.
+  const roomId = b.room.roomId;
   await b.room.leave();
+  const back = track(
+    await client(tb).joinById(roomId, { protocolVersion: PROTOCOL_VERSION, matchId: roomId }),
+  );
+  expect(await until(() => last(back, 'slow'), 'slow again')).toEqual({
+    type: 'slow',
+    seats: [seatA],
+  });
+  await back.room.leave();
+  await a.room.leave();
 });
