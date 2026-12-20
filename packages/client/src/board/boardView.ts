@@ -598,7 +598,6 @@ export class BoardView {
   private drawLens(): void {
     if (this.lensAt === null) return;
     const { x, y, scale } = { x: this.world.x, y: this.world.y, scale: this.world.scale.x };
-    const shown = this.nameLayer.container.visible;
     this.world.scale.set(LENS_ZOOM);
     this.world.position.set(LENS_R - this.lensAt.x * LENS_ZOOM, LENS_R - this.lensAt.y * LENS_ZOOM);
     this.nameLayer.layout(
@@ -610,7 +609,8 @@ export class BoardView {
     this.app.renderer.render({ container: this.world, target: this.lensTexture, clear: true });
     this.world.scale.set(scale);
     this.world.position.set(x, y);
-    this.layoutNames(shown);
+    // Back to the main view's own layout: chips or full names by its zoom, as applyCamera picks.
+    this.layoutNames(this.display * scale >= LABELS_FROM);
   }
 
   private drawDie(g: Graphics, value: number, look = BASE_DICE): void {
