@@ -7,7 +7,8 @@ import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useEffect, useState, type ReactNode } from 'react';
-import type { ServerMessage } from '@rollisle/protocol';
+import type { Appearance, ServerMessage } from '@rollisle/protocol';
+import { WornTitle } from '../profile/Worn.tsx';
 import { audio } from '../audio/engine.ts';
 import { resultCue } from '../audio/cues.ts';
 import { useCountUp } from '../motion/countUp.ts';
@@ -51,6 +52,8 @@ export interface ResultsProps {
   readonly league?: number | null;
   /** D9: the money the viewer's role gave it («Роль: +N»); null or absent = no line. */
   readonly roleGain?: number | null;
+  /** Issue 112 decision 5: what each seat wears; the title shows under the player in its row. */
+  readonly appearance?: ReadonlyMap<number, Appearance>;
 }
 
 /** Whole seconds left of the rematch window, counted from when the count arrived. */
@@ -89,6 +92,7 @@ export function Results({
   aside,
   league = null,
   roleGain = null,
+  appearance,
 }: ResultsProps) {
   const { t, locale } = useI18n();
   const amount = (n: number): string => formatAmount(locale, n);
@@ -151,6 +155,7 @@ export function Results({
                   {r.gap === 0
                     ? t('ui.results.leader', { place: String(r.place) })
                     : t('ui.results.place', { place: String(r.place), amount: amount(r.gap) })}
+                  <WornTitle id={appearance?.get(r.seat)?.title} />
                 </th>
                 <td>{amount(cash + holdings + levels + pass)}</td>
                 <td>{amount(cash)}</td>

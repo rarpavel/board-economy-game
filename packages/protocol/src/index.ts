@@ -79,6 +79,7 @@ export {
 } from './room.ts';
 export { MAX_INTERRUPTS, MAX_VISIBLE_TRADES, ProjectedState } from './state.ts';
 export {
+  Appearance,
   MAX_EVENTS_PER_MESSAGE,
   PROTOCOL_REJECT_CODES,
   RejectionCode,

@@ -49,6 +49,10 @@ export interface RoomSession {
   readonly slowSeats: readonly number[];
   /** Issues 117/119: the board skin the host chose for this room (`roomSkin`); `skin.ua` until the room says. */
   readonly roomSkin: string;
+  /** Issue 112 decision 5: what the waiting-room members wear, by lobby slot (frame ring, title under the name). */
+  readonly lobbyAppearance: Msg<'lobbyAppearance'>['members'];
+  /** Issue 112 decision 5: what the human seats wear (frame ring; title on the player card and the results). */
+  readonly appearance: Msg<'appearance'>['seats'];
 }
 
 /** Reactions kept for bubbles: at most one per member per 2 s, so 8 covers a full room. */
@@ -80,6 +84,8 @@ export function emptySession(matchId: string): RoomSession {
     roleGain: null,
     slowSeats: [],
     roomSkin: 'skin.ua',
+    lobbyAppearance: [],
+    appearance: [],
   };
 }
 
@@ -171,6 +177,10 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
     case 'roleGain':
       // D9: the results line «Роль: +N».
       return { ...s, roleGain: msg.amount };
+    case 'lobbyAppearance':
+      return { ...s, lobbyAppearance: msg.members };
+    case 'appearance':
+      return { ...s, appearance: msg.seats };
   }
 }
 

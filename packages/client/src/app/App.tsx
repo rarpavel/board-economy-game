@@ -2,6 +2,7 @@
  * App shell (#46): hub → waiting room → match. Holds one room connection; everything the screens show comes from
  * parsed server messages through the session reducer.
  */
+import { appearanceMap } from '../profile/Worn.tsx';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { screenReaderOn } from '../settings/screenReader.ts';
 import type { ServerMessage, WireEvent } from '@rollisle/protocol';
@@ -588,6 +589,7 @@ export function App() {
           onKick={(slot) => conn.current?.sendHost({ type: 'kick', slot })}
           onSettings={(settings) => conn.current?.sendHost({ type: 'settings', settings })}
           paying={session.paying}
+          appearance={appearanceMap(session.lobbyAppearance, 'slot')}
           onLeave={leaveRoom}
         />
       )}

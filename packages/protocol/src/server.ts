@@ -87,6 +87,22 @@ const SeatToken = z
 /** A deploy label: the git SHA (7–40 hex digits), or `dev` locally. It becomes the path `/b/<build>/`. */
 export const ServerBuild = z.string().regex(/^(dev|[0-9a-f]{7,40})$/);
 
+/** #112 decision 5: a cosmetic item id of one class, as in the catalogue of `@rollisle/skins` (`frame.first-shore`). */
+const itemOf = (cls: string) => z.string().regex(new RegExp(`^${cls}\\.[a-z0-9-]{1,40}$`));
+
+/**
+ * #112 decision 5 (D182): what a player wears, as catalogue item ids; an empty slot is absent. Profile data: never in
+ * the engine state or the journal, and no user id, so spectators may see it.
+ */
+export const Appearance = z.strictObject({
+  frame: itemOf('frame').optional(),
+  title: itemOf('title').optional(),
+  pawnColor: itemOf('pawnColor').optional(),
+  diceMaterial: itemOf('diceMaterial').optional(),
+  pawnSet: itemOf('pawnSet').optional(),
+});
+export type Appearance = z.infer<typeof Appearance>;
+
 export const ServerMessage = z.discriminatedUnion('type', [
   /**
    * First join only: the member's lobby slot and the seat token for `joinById(matchId, { seatToken })` (ADR 0006).
@@ -337,6 +353,26 @@ export const ServerMessage = z.discriminatedUnion('type', [
    * gave nothing. Additive message (protocol 8): older clients ignore it.
    */
   z.strictObject({ type: z.literal('roleGain'), amount: z.int().min(1) }),
+  /**
+   * #112 decision 5 (D182): what the waiting-room members wear, by lobby slot, for the frame ring and the title under
+   * the nick. Sent to members with `lobby` whenever a member joins or leaves; a member the room has no appearance for
+   * is absent. Additive message (protocol 8): older clients ignore it.
+   */
+  z.strictObject({
+    type: z.literal('lobbyAppearance'),
+    members: z
+      .array(z.strictObject({ slot: LobbySlot, appearance: Appearance }))
+      .max(MAX_ROOM_SEATS),
+  }),
+  /**
+   * #112 decision 5 (D182): what the human seats wear, for the frame ring on the avatar and the title on the player
+   * card and the results (never in the match HUD). Sent to everyone, spectators too, at the start, on join and when a
+   * member comes back; a seat the room has no appearance for is absent. Additive message (protocol 8).
+   */
+  z.strictObject({
+    type: z.literal('appearance'),
+    seats: z.array(z.strictObject({ seat: SeatId, appearance: Appearance })).max(MAX_ROOM_SEATS),
+  }),
   /** The action was journaled at `seq`; a repeat of the same id gets the same answer (D18, D57). */
   z.strictObject({ type: z.literal('accepted'), clientActionId: ClientActionId, seq: NonNegInt }),
   /** The action was not applied. `clientActionId` is null when the envelope could not be read. */

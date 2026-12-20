@@ -25,6 +25,7 @@ import {
   HOST_MESSAGE,
   HostCommand,
   JoinByCodeOptions,
+  Appearance,
   JoinOptions,
   KICKED_CLOSE_CODE,
   PAYING_RELEASED_CLOSE_CODE,
@@ -237,12 +238,16 @@ export interface SeatUser {
   readonly tag?: number | null;
   /** #111 decision 5: this socket's device hash (device.ts); null = unknown. */
   readonly deviceHash?: string | null;
+  /** #112 decision 5: what the user wears (frame ring, title); absent = unknown (the wardrobe could not be read). */
+  readonly appearance?: Appearance;
 }
 
 function seatUserOf(client: Client): SeatUser | null {
   const a: unknown = client.auth;
   if (typeof a !== 'object' || a === null) return null;
-  const { userId, finishedMatches, botLevel, nick, tag, deviceHash } = a as Partial<SeatUser>;
+  const { userId, finishedMatches, botLevel, nick, tag, deviceHash, appearance } =
+    a as Partial<SeatUser>;
+  const worn = Appearance.safeParse(appearance);
   return typeof userId === 'string' &&
     (typeof finishedMatches === 'number' || finishedMatches === null)
     ? {
@@ -252,8 +257,33 @@ function seatUserOf(client: Client): SeatUser | null {
         ...(nick === undefined ? {} : { nick: typeof nick === 'string' ? nick : null }),
         ...(tag === undefined ? {} : { tag: typeof tag === 'number' ? tag : null }),
         deviceHash: typeof deviceHash === 'string' ? deviceHash : null,
+        ...(worn.success ? { appearance: worn.data } : {}),
       }
     : null;
+}
+
+/** #112: how long a join waits for the wardrobe before it goes on without it. */
+const WARDROBE_WAIT_MS = 500;
+
+/** #112: what the user wears; a cosmetic never keeps anyone out, so a storage error = unknown (logged). */
+async function wardrobeOf(userId: string): Promise<Appearance | null> {
+  const read = MatchRoom.appearance;
+  if (read === null) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    // A slow DB must not hold the join: past the wait the player comes in without an appearance.
+    const late = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), WARDROBE_WAIT_MS);
+    });
+    const got = await Promise.race([read(userId), late]);
+    const worn = Appearance.safeParse(got);
+    return got !== null && worn.success ? worn.data : null;
+  } catch (e) {
+    console.error('appearance read failed', (e as Error).message);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** #70: room creation per user (5 per 10 min); a storage error lets it through (logged). */
@@ -402,6 +432,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static checkouts: CheckoutRegistry = CHECKOUTS;
   /** #117 decision 5, #119 decision 6: which skins a host may give the room; without a DB the base skins only. */
   static skins: RoomSkins = roomSkins(null, catalogueOf(SHOP_ITEMS));
+  /** #112 decision 5: what a user wears (shop/appearance.ts appearanceOf); null = off (no DB): nobody shows any. */
+  static appearance: ((userId: string) => Promise<Appearance>) | null = null;
 
   /**
    * Runs at matchmaking, before a seat is reserved (spec #69 §5): the session token arrives as the Colyseus auth
@@ -446,6 +478,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       }
       // Matches are counted only where they are stored (#63); in memory the count says nothing (D132).
       const counted = MatchRoom.persistence !== null;
+      // A spectator's appearance is never shown, so it is not read.
+      const appearance = SpectateOptions.safeParse(options).success
+        ? null
+        : await wardrobeOf(user.id);
       return {
         userId: user.id,
         finishedMatches: counted ? user.finishedMatches : null,
@@ -454,6 +490,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         nick: user.minor ? null : user.nick,
         tag: user.tag,
         deviceHash: deviceHash(MatchRoom.deviceKey, context?.headers?.get('user-agent'), ip),
+        ...(appearance === null ? {} : { appearance }),
       };
     }
     if (SpectateOptions.safeParse(options).success) return true;
@@ -483,6 +520,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private codeJoins: Promise<void> = Promise.resolve();
   /** #110 decision 9: nick and tag of the users who joined this room (on this machine), for `players`. */
   private readonly people = new Map<string, { nick: string | null; tag: number | null }>();
+  /** #112 decision 5: what the users who joined this room wear, for `lobbyAppearance` and `appearance`. */
+  private readonly looks = new Map<string, Appearance>();
   /** #100 `via_invite`: waiting-room slots taken by the room code or its link (not the creator, not a rematch). */
   private readonly viaCode = new Set<number>();
   /** #100: a rematch room; its people's `finishedMatches` predate the match that just ended. */
@@ -1520,6 +1559,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (user === null) return;
     // #111 decision 5: the device of the user's latest socket; the start records it per seat.
     this.devices.set(user.userId, user.deviceHash ?? null);
+    if (user.appearance !== undefined) this.looks.set(user.userId, user.appearance);
     if (user.nick === undefined) return;
     // One bad entry would make the whole message fail the client's schema: an out-of-bounds nick shows as none.
     const nick =
@@ -1541,6 +1581,34 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         : [{ seat: seat as SeatId, userId, nick: person.nick, tag: person.tag }];
     });
     return { type: 'players', seats };
+  }
+
+  /** #112 decision 5: what the waiting-room members the room knows wear, by lobby slot. */
+  private lobbyAppearanceMessage(): Extract<Outgoing, { type: 'lobbyAppearance' }> {
+    const members = this.lobby.list().flatMap((m) => {
+      const worn = m.userId === null ? undefined : this.looks.get(m.userId);
+      return worn === undefined ? [] : [{ slot: m.slot, appearance: worn }];
+    });
+    return { type: 'lobbyAppearance', members };
+  }
+
+  /** #112 decision 5: what the human seats whose user the room knows wear (no user ids: spectators get it too). */
+  private appearanceMessage(): Extract<Outgoing, { type: 'appearance' }> {
+    const table = this.lobby.startedTable;
+    const seats = (table?.participants ?? []).flatMap((p, seat) => {
+      if (p.kind !== 'human') return [];
+      const userId = this.lobby.member(p.slot)?.userId ?? null;
+      const worn = userId === null ? undefined : this.looks.get(userId);
+      return worn === undefined ? [] : [{ seat: seat as SeatId, appearance: worn }];
+    });
+    return { type: 'appearance', seats };
+  }
+
+  /** `appearance` to every viewer, except `skip`. */
+  private broadcastAppearance(skip: Client | null = null): void {
+    if (this.match === null) return;
+    const msg = this.appearanceMessage();
+    for (const c of this.clients) if (c !== skip && this.viewerOf(c) !== null) send(c, msg);
   }
 
   /** `players` to every member with a seat (spectators never get user ids), except `skip`. */
@@ -2252,6 +2320,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     );
     for (const c of this.clients) this.sendWelcome(c);
     this.broadcastPlayers();
+    this.broadcastAppearance();
     try {
       this.reportStart(table, humans, botSeatList.length, host);
     } catch (e) {
@@ -3009,10 +3078,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (presence !== null) send(client, presence);
     const slow = this.slowMessage();
     if (slow.type === 'slow' && slow.seats.length > 0) send(client, slow);
+    send(client, this.appearanceMessage());
     if (viewer.kind === 'seat') {
       send(client, this.playersMessage());
-      // A member back (or new) during the match: the others learn who sits there.
+      // A member back (or new) during the match: the others learn who sits there and what they wear.
       this.broadcastPlayers(client);
+      this.broadcastAppearance(client);
     }
     this.sendTimers(client);
     if (this.writer?.paused === true) {
@@ -3073,5 +3144,6 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       settings: this.settings.effective(this.lobby.hasNewcomer, this.lobby.list().length),
       learningAuto: this.settings.learningAuto(this.lobby.hasNewcomer),
     });
+    send(client, this.lobbyAppearanceMessage());
   }
 }

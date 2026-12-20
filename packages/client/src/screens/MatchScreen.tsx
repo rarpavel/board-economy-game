@@ -3,6 +3,7 @@
  * follow the server state at once; tokens follow the event queue (#50), which plays domain events within a time
  * budget and never holds the server or the buttons back (Z23).
  */
+import { appearanceMap } from '../profile/Worn.tsx';
 import { HintCard } from '../match/HintCard.tsx';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Application } from 'pixi.js';
@@ -951,6 +952,7 @@ export function MatchScreen({
               ? { onRematchTogether: () => void rematchTogether() }
               : {})}
             person={(seat) => personCard(seat, false)}
+            appearance={appearanceMap(session.appearance, 'seat')}
           />
         )}
       </div>
@@ -1012,6 +1014,7 @@ export function MatchScreen({
             }
             league={session.leaguePoints}
             roleGain={session.roleGain}
+            appearance={appearanceMap(session.appearance, 'seat')}
             {...(together && onRematch !== undefined
               ? { onRematchTogether: () => void rematchTogether() }
               : {})}

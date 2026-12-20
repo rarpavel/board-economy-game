@@ -1060,6 +1060,12 @@ html[data-motion='none'] .reaction-bubble {
   flex-basis: 100%;
   font-weight: 700;
 }
+/* issue 112: another player's title under the name (waiting room, results, player card). */
+.worn-title {
+  display: block;
+  font: var(--text-caption);
+  color: var(--ink-muted);
+}
 .wardrobe {
   list-style: none;
   margin: var(--space-2) 0 0;

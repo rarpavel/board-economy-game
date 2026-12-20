@@ -5,7 +5,8 @@
  */
 import { RuleCards } from '../onboarding/RuleCards.tsx';
 import { useRef, useState } from 'react';
-import type { RoomSettingsInput, ServerMessage } from '@rollisle/protocol';
+import type { Appearance, RoomSettingsInput, ServerMessage } from '@rollisle/protocol';
+import { FrameRing, WornTitle } from '../profile/Worn.tsx';
 import { seatRows } from '../net/session.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Avatar, Badge, Button, ContextButton } from '../ui/index.ts';
@@ -28,6 +29,8 @@ export interface WaitingRoomProps {
   readonly onSettings?: (patch: Partial<RoomSettingsInput>) => void;
   /** Issue 237 (D208): members paying on the web, and whether the host's start waits for them. */
   readonly paying?: { readonly slots: readonly number[]; readonly startInMs: number | null };
+  /** Issue 112 decision 5: what each member wears, by lobby slot (frame ring, title under the name). */
+  readonly appearance?: ReadonlyMap<number, Appearance>;
 }
 
 function SettingsPanel({
@@ -158,6 +161,7 @@ function SettingsPanel({
 }
 
 const NOBODY_PAYING = { slots: [], startInMs: null } as const;
+const NOBODY_WEARS: ReadonlyMap<number, Appearance> = new Map();
 
 export function WaitingRoom({
   lobby,
@@ -167,8 +171,11 @@ export function WaitingRoom({
   onLeave,
   onSettings = () => undefined,
   paying = NOBODY_PAYING,
+  appearance = NOBODY_WEARS,
 }: WaitingRoomProps) {
   const { t } = useI18n();
+  const worn = (member: { readonly slot: number } | null): Appearance | undefined =>
+    member === null ? undefined : appearance.get(member.slot);
   const amHost = lobby.host === lobby.you;
   const rows = seatRows(lobby);
   const confirm = useRef<HTMLDialogElement>(null);
@@ -218,13 +225,16 @@ export function WaitingRoom({
               data-host={row.isHost || undefined}
               aria-current={row.isYou || undefined}
             >
-              <Avatar
-                player={row.index + 1}
-                initials={row.member === null ? t('ui.room.bot').slice(0, 1) : `${row.index + 1}`}
-                bot={row.member === null}
-              />
+              <FrameRing frame={worn(row.member)?.frame}>
+                <Avatar
+                  player={row.index + 1}
+                  initials={row.member === null ? t('ui.room.bot').slice(0, 1) : `${row.index + 1}`}
+                  bot={row.member === null}
+                />
+              </FrameRing>
               <span className="seat-name">
                 {row.member === null ? t('ui.room.bot') : `${row.index + 1}`}
+                <WornTitle id={worn(row.member)?.title} />
               </span>
               {row.member?.newcomer === true && (
                 <span data-testid="newcomer">
