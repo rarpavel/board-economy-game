@@ -75,20 +75,49 @@ export function boardResolution(devicePixelRatio: number, lowPower: boolean): nu
   return Math.min(Math.max(1, devicePixelRatio), lowPower ? 1.5 : 2);
 }
 
+/**
+ * Island audit H1: canvas MSAA only below 2 backing px per canvas px. From 2 up it shows only on the edges of tokens
+ * and flags, and costs about 11 MB of GPU memory and a third of the pixel work on a phone.
+ */
+export function canvasAntialias(resolution: number): boolean {
+  return resolution < 2;
+}
+
+/** The island cache's longest side, in texture px (island audit H1). */
+export const GROUND_CACHE_MAX_SIDE = 2048;
+
+/**
+ * Resolution of the island's cached texture: `sharpness` times the canvas's, because the camera zooms into it, capped
+ * at 4 and so that its longest side stays within GROUND_CACHE_MAX_SIDE.
+ */
+export function groundCacheResolution(
+  canvasResolution: number,
+  sharpness: number,
+  width: number,
+  height: number,
+): number {
+  return Math.min(
+    4,
+    canvasResolution * sharpness,
+    GROUND_CACHE_MAX_SIDE / Math.max(width, height, 1),
+  );
+}
+
 export async function createBoardApp(opts: BoardAppOptions): Promise<Application> {
   removeUnusedPixiSystems();
   // Before init: the renderer's scheduler adds itself to Ticker.system there, which would start its loop.
   Ticker.system.autoStart = false;
   const app = new Application();
+  const resolution = boardResolution(
+    window.devicePixelRatio * Math.max(1, opts.displayScale ?? 1),
+    isLowPowerDevice(navigator as Navigator & { deviceMemory?: number }),
+  );
   await app.init({
     width: opts.width,
     height: opts.height,
     background: opts.background,
-    antialias: true,
-    resolution: boardResolution(
-      window.devicePixelRatio * Math.max(1, opts.displayScale ?? 1),
-      isLowPowerDevice(navigator as Navigator & { deviceMemory?: number }),
-    ),
+    antialias: canvasAntialias(resolution),
+    resolution,
     // The canvas keeps its CSS size; only its backing store follows the resolution.
     autoDensity: true,
     preference: 'webgl',
