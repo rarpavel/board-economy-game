@@ -29,6 +29,19 @@ interface Axis {
   speed: number;
 }
 
+/**
+ * Island plan I-R3: board px along each edge of the canvas that the page's own chrome (HUD, dock, side panels) covers
+ * for good. The overview fits the whole board into what is left, and every look is centred there.
+ */
+export interface SafeArea {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+}
+
+export const NO_SAFE_AREA: SafeArea = { top: 0, right: 0, bottom: 0, left: 0 };
+
 /** Spring step small enough for stability whatever the frame time. */
 const SUB_STEP_MS = 8;
 /** Settled: within half a pixel and 0.5% zoom, too little to see. */
@@ -46,6 +59,8 @@ function spring(a: Axis, target: number, omega: number, dtMs: number): void {
   }
 }
 
+const SIDES = ['top', 'right', 'bottom', 'left'] as const;
+
 export class Camera {
   private view: Size;
   private readonly ax: Axis;
@@ -54,6 +69,14 @@ export class Camera {
   /** Board height covered from below by a decision card (Z1), in view px; eased like the zoom. */
   private readonly ai: Axis = { value: 0, speed: 0 };
   private insetTarget = 0;
+  /** The safe area's four sides, eased like the inset. */
+  private readonly safe = {
+    top: { value: 0, speed: 0 },
+    right: { value: 0, speed: 0 },
+    bottom: { value: 0, speed: 0 },
+    left: { value: 0, speed: 0 },
+  } satisfies Record<keyof SafeArea, Axis>;
+  private safeTarget: SafeArea = NO_SAFE_AREA;
   private target: Look;
   private follow: (() => { x: number; y: number }) | null = null;
   private mode: MotionMode = 'normal';
@@ -113,6 +136,28 @@ export class Camera {
     this.insetTarget = Math.min(Math.max(0, px), this.view.height * MAX_INSET);
   }
 
+  /**
+   * The page's chrome covers `area` of the canvas for good (island plan I-R3, redesign M1): the overview shrinks the
+   * board into the rest, looks are centred in it, and a zoomed board may slide under the chrome. Each pair of opposite
+   * sides keeps at least 15 % of the canvas.
+   */
+  setSafeArea(area: SafeArea): void {
+    const { width: w, height: h } = this.view;
+    const pair = (a: number, b: number, size: number): [number, number] => {
+      const [x, y] = [Math.max(0, a), Math.max(0, b)];
+      const k = x + y > size * MAX_INSET ? (size * MAX_INSET) / (x + y) : 1;
+      return [x * k, y * k];
+    };
+    const [left, right] = pair(area.left, area.right, w);
+    const [top, bottom] = pair(area.top, area.bottom, h);
+    this.safeTarget = { top, right, bottom, left };
+  }
+
+  /** The safe area the camera is heading to, in view px. */
+  get safeArea(): SafeArea {
+    return this.safeTarget;
+  }
+
   /** Board height a decision card covers from below, in view px (the target, not the eased value). */
   get inset(): number {
     return this.insetTarget;
@@ -126,6 +171,10 @@ export class Camera {
       [this.ay, this.target.y],
       [this.az, this.target.zoom],
       [this.ai, this.insetTarget],
+      [this.safe.top, this.safeTarget.top],
+      [this.safe.right, this.safeTarget.right],
+      [this.safe.bottom, this.safeTarget.bottom],
+      [this.safe.left, this.safeTarget.left],
     ] as const) {
       a.value = v;
       a.speed = 0;
@@ -147,6 +196,7 @@ export class Camera {
     spring(this.ay, this.target.y, omega, dtMs);
     spring(this.az, this.target.zoom, zoomOmega, dtMs);
     spring(this.ai, this.insetTarget, zoomOmega, dtMs);
+    for (const side of SIDES) spring(this.safe[side], this.safeTarget[side], zoomOmega, dtMs);
     return this.moving();
   }
 
@@ -158,7 +208,8 @@ export class Camera {
       near(this.ax, this.target.x, SETTLED_PX) &&
       near(this.ay, this.target.y, SETTLED_PX) &&
       near(this.az, this.target.zoom, SETTLED_ZOOM) &&
-      near(this.ai, this.insetTarget, SETTLED_PX)
+      near(this.ai, this.insetTarget, SETTLED_PX) &&
+      SIDES.every((side) => near(this.safe[side], this.safeTarget[side], SETTLED_PX))
     );
   }
 
@@ -175,15 +226,37 @@ export class Camera {
    * World container transform: centre the look in the visible part, never show past the board's top and side edges.
    * Without a card the bottom edge holds too; with one, a zoomed look may slide the board's bottom under the card
    * (Z1). The overview (zoom 1) keeps the whole board in place, top included: the slide grows with the zoom.
+   *
+   * With a safe area (I-R3) the visible part is the canvas less the chrome: the overview shrinks the board to fit in
+   * it, centred, and a zoomed board covers it, sliding under the chrome rather than showing past its own edges there.
+   * Without one this is the transform above.
    */
   transform(): WorldTransform {
     const { width: w, height: h } = this.view;
     const z = Math.max(1, this.az.value);
     const slide = Math.min(Math.max((z - 1) / (ZOOM - 1), 0), 1);
-    const visible = h - Math.max(0, this.ai.value) * slide;
-    const x = Math.max(Math.min(w / 2 - this.ax.value * z, 0), w - w * z);
-    const y = Math.max(Math.min(visible / 2 - this.ay.value * z, 0), visible - h * z);
-    return { x, y, scale: z };
+    const [top, right, bottom, left] = SIDES.map((side) => Math.max(0, this.safe[side].value)) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    const fit = Math.min(1, (w - left - right) / w, (h - top - bottom) / h);
+    const scale = fit * z;
+    const x0 = left;
+    const x1 = w - right;
+    const y0 = top;
+    const y1 = Math.min(h - bottom, h - Math.max(0, this.ai.value) * slide);
+    /** Board of `size` on an axis whose visible part is [a, b]: centred if it fits, else covering it. */
+    const place = (a: number, b: number, size: number, look: number): number =>
+      size <= b - a
+        ? a + (b - a - size) / 2
+        : Math.max(Math.min((a + b) / 2 - look * scale, a), b - size);
+    return {
+      x: place(x0, x1, w * scale, this.ax.value),
+      y: place(y0, y1, h * scale, this.ay.value),
+      scale,
+    };
   }
 
   private retarget(): void {

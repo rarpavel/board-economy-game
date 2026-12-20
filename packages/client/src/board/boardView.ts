@@ -17,7 +17,7 @@ import {
   type Texture,
 } from 'pixi.js';
 import type { SkinManifest } from '@rollisle/skins';
-import { Camera } from '../motion/camera.ts';
+import { Camera, type SafeArea } from '../motion/camera.ts';
 import { clearDice, hideDice, rollDice, type DiceRoll } from '../motion/dice.ts';
 import {
   dropMotionOf,
@@ -348,6 +348,14 @@ export class BoardView {
   /** A decision card covers the bottom `px` of the board, in board px (Z1); the camera eases to keep its look above it. */
   setInset(px: number): void {
     this.camera.setInset(px);
+  }
+
+  /**
+   * Island plan I-R3: the page's chrome covers `area` of the canvas for good, in board px; the camera eases so the
+   * overview fits the board into the rest and every look is centred there (`Camera.setSafeArea`).
+   */
+  setSafeArea(area: SafeArea): void {
+    this.camera.setSafeArea(area);
   }
 
   /** A token's place on the board canvas, in board px after the camera (null without that token). */
