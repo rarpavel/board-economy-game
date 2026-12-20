@@ -903,6 +903,8 @@ export function MatchScreen({
       />
     );
   };
+  // Issue 103/104: desktop and a phone held sideways keep every decision card in a panel beside the board.
+  const sidePanel = layout === 'desktop' || layout === 'phoneLandscape';
   const playOnCard = state?.status === 'playing' && session.playOn !== null && (
     <DecisionCard testId="play-on" title={t('ui.playOn.text')}>
       <div className="card-actions">
@@ -1016,7 +1018,7 @@ export function MatchScreen({
             }
           />
         )}
-        {layout !== 'desktop' && playOnCard}
+        {!sidePanel && playOnCard}
         {board === null && <LoadingBoard />}
         <div
           className="board-wrap"
@@ -1066,8 +1068,8 @@ export function MatchScreen({
         </div>
       </div>
       <div className="match-area match-area--panel">
-        {/* Issue 103 decision 3: on desktop every decision card is in the panel, beside the board. */}
-        {layout === 'desktop' && playOnCard}
+        {/* Issue 103 decision 3, 104 decision 1: every decision card is in the panel, beside the board. */}
+        {sidePanel && playOnCard}
         <CardPanel session={session} send={send} drawn={drawn} skin={skin} />
         <AuctionCard session={session} send={send} skin={skin} />
         <ActionBar session={session} send={send} skin={skin} firstGame={firstGame} />
