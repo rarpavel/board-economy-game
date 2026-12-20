@@ -147,22 +147,14 @@ export function Home({
     setLinked(null);
     setLeague(false);
   };
-  const sub: { label: string; close: () => void; el: ReactNode } | null = settings
-    ? {
-        label: t('ui.settings.title'),
-        close: () => setSettings(false),
-        el: <Settings onBack={() => setSettings(false)} />,
-      }
+  const sub: { label: string; el: ReactNode } | null = settings
+    ? { label: t('ui.settings.title'), el: <Settings onBack={() => setSettings(false)} /> }
     : profile
-      ? {
-          label: t('ui.profile.title'),
-          close: () => setProfile(false),
-          el: <Profile onBack={() => setProfile(false)} />,
-        }
+      ? { label: t('ui.profile.title'), el: <Profile onBack={() => setProfile(false)} /> }
       : skins
-        ? { label: t('ui.skins.title'), close: () => setSkins(false), el: skinsScreen() }
+        ? { label: t('ui.skins.title'), el: skinsScreen() }
         : friends
-          ? { label: t('ui.friends.title'), close: closeFriends, el: friendsScreen() }
+          ? { label: t('ui.friends.title'), el: friendsScreen() }
           : null;
   if (sub !== null && !wide) return sub.el;
 
@@ -204,11 +196,7 @@ export function Home({
 
   return (
     <>
-      {sub !== null && (
-        <HubPanel label={sub.label} onClose={sub.close}>
-          {sub.el}
-        </HubPanel>
-      )}
+      {sub !== null && <HubPanel label={sub.label}>{sub.el}</HubPanel>}
       <main className="screen home" {...(sub === null ? {} : { inert: true, 'aria-hidden': true })}>
         <header className="hub-head">
           <Button variant="text" data-testid="open-profile" onClick={() => setProfile(true)}>
