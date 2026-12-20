@@ -17,10 +17,20 @@ export function ZoomControls({
   const { t } = useI18n();
   return (
     <div className="zoom-controls" data-testid="zoom-controls">
-      <button type="button" aria-label={t('ui.zoom.in')} onClick={() => onZoom(ZOOM_STEP)}>
+      <button
+        type="button"
+        data-key="zoomIn"
+        aria-label={t('ui.zoom.in')}
+        onClick={() => onZoom(ZOOM_STEP)}
+      >
         +
       </button>
-      <button type="button" aria-label={t('ui.zoom.out')} onClick={() => onZoom(1 / ZOOM_STEP)}>
+      <button
+        type="button"
+        data-key="zoomOut"
+        aria-label={t('ui.zoom.out')}
+        onClick={() => onZoom(1 / ZOOM_STEP)}
+      >
         −
       </button>
       <button type="button" onClick={onCentre}>

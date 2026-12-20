@@ -60,7 +60,7 @@ const LABEL_GAP = 2;
 const LENS_R = 108;
 const LENS_ZOOM = 2.3;
 /** The closest the zoom buttons and the wheel go (issue 103 decision 4). */
-export const MAX_MANUAL_ZOOM = 3;
+export const MAX_MANUAL_ZOOM = 2;
 /** Gap between the cell and the magnifier, and the room the cell card takes at an edge, in canvas px. */
 const LENS_OFF = 26;
 const CARD_ROOM = 150;
@@ -285,10 +285,11 @@ export class BoardView {
 
   /**
    * Issue 103 decision 4: the player zooms by `factor` around the current look (1 = the whole board, at most
-   * MAX_MANUAL_ZOOM). The next turn's camera cue takes over again, as after a pinch.
+   * MAX_MANUAL_ZOOM, about what the cached island stays sharp for). The next turn's camera cue takes over again, as after a pinch.
    */
   zoomBy(factor: number): void {
-    const { x, y, zoom } = this.camera.look;
+    // From where the camera is heading, so two quick presses make two full steps.
+    const { x, y, zoom } = this.camera.aim;
     const next = Math.min(MAX_MANUAL_ZOOM, Math.max(1, zoom * factor));
     if (next === 1) this.camera.overview();
     else this.camera.lookAt(x, y, next);

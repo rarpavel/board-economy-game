@@ -708,27 +708,56 @@ export function MatchScreen({
     queue.current?.wake();
     return queue.current !== null;
   }, []);
-  /** Issue 103 decision 4: zoom buttons and the wheel move the camera; the motion queue runs its frames. */
+  /**
+   * Issue 103 decision 4: zoom buttons, keys and the wheel move the camera. While the motion queue plays it steps the
+   * camera; on a still board the camera eases on its own frames, outside the queue, so a picked cell and its card stay
+   * and the next tap picks a cell instead of skipping.
+   */
+  const easing = useRef(false);
+  const easeCamera = useCallback((): void => {
+    if (board === null || easing.current) return;
+    if (debug.current?.getAttribute('data-motion') === 'busy') return;
+    const { app, view: v } = board;
+    easing.current = true;
+    const step = (t: { deltaMS: number }): void => {
+      const busy = debug.current?.getAttribute('data-motion') === 'busy';
+      if (!busy && v.frame(t.deltaMS)) return;
+      easing.current = false;
+      app.ticker.remove(step);
+      if (!busy) {
+        app.ticker.stop();
+        app.render();
+      }
+    };
+    app.ticker.add(step);
+    app.ticker.start();
+  }, [board]);
   const zoomBoard = useCallback(
     (factor: number): void => {
       view?.zoomBy(factor);
-      wakeMotion();
+      easeCamera();
     },
-    [view, wakeMotion],
+    [view, easeCamera],
   );
   const centreBoard = useCallback((): void => {
     view?.overview();
-    wakeMotion();
-  }, [view, wakeMotion]);
+    easeCamera();
+  }, [view, easeCamera]);
   const boardWrap = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = boardWrap.current;
     if (layout !== 'desktop' || el === null) return;
     // Not passive: the wheel zooms the board instead of scrolling its column; Ctrl/Cmd + wheel stays the browser's.
+    // A trackpad sends many small deltas: they add up, and one step is taken per 100 px of scroll (a mouse notch).
+    let pending = 0;
     const onWheel = (e: WheelEvent): void => {
       if (e.ctrlKey || e.metaKey || e.deltaY === 0) return;
       e.preventDefault();
-      zoomBoard(e.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP);
+      pending += e.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? e.deltaY : e.deltaY * 40;
+      while (Math.abs(pending) >= 100) {
+        zoomBoard(pending < 0 ? ZOOM_STEP : 1 / ZOOM_STEP);
+        pending -= Math.sign(pending) * 100;
+      }
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);

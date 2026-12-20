@@ -1385,7 +1385,8 @@ html[data-motion='none'] .reaction-bubble {
   position: absolute;
   right: var(--space-2);
   bottom: var(--space-2);
-  z-index: 1;
+  /* Over the picked cell's card, which may reach this corner in a narrow column. */
+  z-index: 2;
   display: flex;
   gap: var(--space-1);
 }
