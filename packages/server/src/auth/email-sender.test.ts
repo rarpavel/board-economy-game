@@ -72,7 +72,7 @@ describe('postmark sender', () => {
     expect(call?.init.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it('throws on a refused letter so the code route fails instead of pretending it was sent', async () => {
+  it('throws on a refused letter (Better Auth logs it; the error holds no address)', async () => {
     const { fetchFn } = recorder(422, '{"ErrorCode":300,"Message":"Invalid To address: a@b.test"}');
     const send = postmarkEmailSender({ token: 'tok', from: 'f@x.test', minutes: 10, fetchFn });
     await expect(send('a@b.test', '111111', 'email-verification')).rejects.toThrow(

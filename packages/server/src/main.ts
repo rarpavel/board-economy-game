@@ -114,9 +114,14 @@ setInterval(prune, 60 * 60_000).unref();
 // set; without it only local play and e2e get one that writes the code to the log, production has no email login.
 // e2e (#237): DEV_EMAIL_CODES=1 keeps the last code per address for /dev/last-email-code; throws in production.
 const devEmailCodes = devEmailCodesFromEnv(process.env);
+const realEmailSender = emailSenderFromEnv(process.env, Math.ceil(OTP_EXPIRES_SEC / 60));
 const emailSender: EmailSender | null =
-  emailSenderFromEnv(process.env, OTP_EXPIRES_SEC / 60) ??
+  realEmailSender ??
   (process.env['NODE_ENV'] === 'production' ? null : devEmailSender(console.log, devEmailCodes));
+if (devEmailCodes !== null && realEmailSender !== null)
+  console.warn(
+    'DEV_EMAIL_CODES=1 is ignored: EMAIL_* sends real letters, /dev/last-email-code stays empty',
+  );
 if (emailSender === null)
   console.warn('email login off: no EMAIL_PROVIDER/EMAIL_POSTMARK_TOKEN/EMAIL_FROM');
 const socialLogins = socialLoginsFromEnv(process.env);

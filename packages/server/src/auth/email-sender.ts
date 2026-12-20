@@ -45,7 +45,11 @@ export interface PostmarkOptions {
   readonly timeoutMs?: number;
 }
 
-/** Sends one plain-text letter per code; throws on any non-2xx answer, a timeout or a network error. */
+/**
+ * Sends one plain-text letter per code; throws on any non-2xx answer, a timeout or a network error. Better Auth 1.7
+ * runs the sender through `runInBackgroundOrAwait`, which logs and swallows that error, so the code route still
+ * answers «sent»: the failure is visible only in the server log (status and ErrorCode, never the address or code).
+ */
 export function postmarkEmailSender(o: PostmarkOptions): EmailSender {
   const fetchFn: FetchFn = o.fetchFn ?? ((url, init) => fetch(url, init));
   return async (to, otp, kind) => {
@@ -73,7 +77,9 @@ export function postmarkEmailSender(o: PostmarkOptions): EmailSender {
       // Only Postmark's numeric ErrorCode: its Message can quote the recipient's address, which stays out of logs.
       const body = (await res.json().catch(() => null)) as { ErrorCode?: unknown } | null;
       const code = typeof body?.ErrorCode === 'number' ? body.ErrorCode : 'unknown';
-      throw new Error(`postmark answered ${res.status}, ErrorCode ${code}`);
+      const error = new Error(`postmark answered ${res.status}, ErrorCode ${code}`);
+      console.error('email code not sent:', error.message);
+      throw error;
     }
   };
 }
