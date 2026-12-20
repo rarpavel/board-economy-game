@@ -53,6 +53,11 @@ export function hasModal(): boolean {
   return stack.length > 0;
 }
 
+/** Re-applies `inert` after a non-modal layer was added under an open modal. */
+export function refreshInert(): void {
+  sync();
+}
+
 function sync(): void {
   const top = stack[stack.length - 1];
   for (const child of Array.from(document.body.children)) {

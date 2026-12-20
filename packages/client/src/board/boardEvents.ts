@@ -1,0 +1,528 @@
+/**
+ * The board's side of the match screen (island fix plan I-0b): the PixiJS view and its lifetime, the motion queue
+ * that plays domain events on it (#50, #88), the camera's inset under decision cards (Z1, #92), taps, hover tips,
+ * zoom and the wheel (issue 103). The screen keeps the text side of each event (toasts, journal, announcements,
+ * drawn cards) and passes it in as `onEvent`; everything here only moves the board, the camera and the sound.
+ */
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import type { Application } from 'pixi.js';
+import { audio } from '../audio/engine.ts';
+import { sfxFor, type CueContext } from '../audio/cues.ts';
+import { STATE_CUES, type SfxId } from '../audio/ids.ts';
+import type { PlayedEvent } from '../events/eventQueue.ts';
+import type { LayoutClass } from '../layout/layoutClass.ts';
+import { cameraCue } from '../motion/cues.ts';
+import { MotionQueue } from '../motion/queue.ts';
+import type { MotionSettings } from '../motion/settings.ts';
+import { OTHERS_FACTOR } from '../motion/timing.ts';
+import { BoardView } from './boardView.ts';
+import { BOARD_COVER_SELECTOR, coveredBottom } from './inset.ts';
+import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from './model.ts';
+import { ZOOM_STEP } from './ZoomControls.tsx';
+import type { WireEvent } from '@rollisle/protocol';
+
+/** Feed of `events` messages from the room connection. */
+export type EventFeed = (
+  listener: (seq: number, events: readonly WireEvent[]) => void,
+) => () => void;
+
+export interface Board {
+  readonly app: Application;
+  readonly view: BoardView;
+  readonly config: Config;
+}
+
+export interface HoverTip {
+  readonly cell: number;
+  readonly left: number;
+  readonly top: number;
+}
+
+export interface BoardEventsOptions {
+  readonly config: Config | null;
+  readonly state: State | null;
+  readonly feed: EventFeed;
+  /** A new welcome comes with a full state: queued events of before are stale. */
+  readonly welcome: unknown;
+  readonly layout: LayoutClass;
+  readonly motion: MotionSettings;
+  /** The viewer's seat (null for a spectator), read when an event plays. */
+  readonly seatRef: RefObject<number | null>;
+  /** Latest server state, read by queue callbacks. */
+  readonly latest: RefObject<State | null>;
+  /** The screen's side of a played event, called before the board moves for it. */
+  readonly onEvent: (played: PlayedEvent) => void;
+  /** The line under the dice: «Дубль!» or their sum, in the viewer's language. */
+  readonly diceLabel: (dice: readonly [number, number]) => string;
+}
+
+export interface BoardEvents {
+  readonly board: Board | null;
+  readonly view: BoardView | null;
+  /** For `BoardCanvas`. */
+  readonly onReady: (app: Application) => void;
+  readonly onScale: (cssPerCanvasPx: number) => void;
+  readonly onBoardTap: (x: number, y: number) => void;
+  readonly onBoardHover: (x: number, y: number, clientX: number, clientY: number) => void;
+  /** The pointer left the board: the tip goes, and a dismissed one may come back. */
+  readonly onBoardLeave: () => void;
+  /** The board column (tips are placed in it, the wheel zooms over it). */
+  readonly boardWrap: RefObject<HTMLDivElement | null>;
+  /** Test hook element: its `data-motion` says whether the board is playing (set without a React render). */
+  readonly debug: RefObject<HTMLParagraphElement | null>;
+  /** The cell picked on the board (tap): its card shows under the board, the magnifier over it on a phone (M15). */
+  readonly picked: number | null;
+  readonly hoverTip: HoverTip | null;
+  readonly hideTip: () => void;
+  readonly zoomBoard: (factor: number) => void;
+  readonly centreBoard: () => void;
+  /** Wakes the motion queue; false when there is none yet. */
+  readonly wakeMotion: () => boolean;
+}
+
+export function useBoardEvents({
+  config,
+  state,
+  feed,
+  welcome,
+  layout,
+  motion,
+  seatRef,
+  latest,
+  onEvent,
+  diceLabel,
+}: BoardEventsOptions): BoardEvents {
+  const [board, setBoard] = useState<Board | null>(null);
+  const view = board?.view ?? null;
+  const [picked, setPicked] = useState<number | null>(null);
+  /** Where the board shows each token while the queue plays. */
+  const positions = useRef(new Map<number, number>());
+  const onEventRef = useRef(onEvent);
+  onEventRef.current = onEvent;
+  const diceLabelRef = useRef(diceLabel);
+  diceLabelRef.current = diceLabel;
+  const motionRef = useRef(motion);
+  motionRef.current = motion;
+  const debug = useRef<HTMLParagraphElement>(null);
+
+  const onReady = useCallback(
+    (app: Application) => {
+      if (config !== null) setBoard({ app, view: new BoardView(app, config), config });
+    },
+    [config],
+  );
+  useEffect(() => () => view?.destroy(), [view]);
+  useEffect(() => setPicked(null), [view]);
+  const onScale = useCallback((k: number) => view?.setDisplayScale(k), [view]);
+
+  const pickCell = useCallback(
+    (cell: number | null): void => {
+      if (view === null) return;
+      view.select(
+        cell,
+        cell !== null && view.cellsSmall(window.matchMedia?.('(pointer: coarse)').matches ?? false),
+      );
+      setPicked(cell);
+    },
+    [view],
+  );
+  /**
+   * Issue 103 decision 7 (WCAG 1.4.13): on desktop a mouse over a cell shows its name next to the pointer. It stays
+   * while the pointer is over the board or the tip itself, Esc hides it until the pointer reaches another cell.
+   */
+  const boardWrap = useRef<HTMLDivElement>(null);
+  const [hoverTip, setHoverTip] = useState<HoverTip | null>(null);
+  const tipDismissed = useRef<number | null>(null);
+  const onBoardHover = useCallback(
+    (x: number, y: number, clientX: number, clientY: number): void => {
+      const wrap = boardWrap.current;
+      const cell =
+        view === null || debug.current?.getAttribute('data-motion') === 'busy'
+          ? null
+          : view.pick(x, y);
+      // Esc keeps the tip away until the pointer reaches another cell (a gap between cells does not count).
+      if (cell !== null && cell !== tipDismissed.current) tipDismissed.current = null;
+      // The picked cell's card already names it.
+      if (
+        cell === null ||
+        wrap === null ||
+        cell === tipDismissed.current ||
+        cell === view?.selectedCell
+      ) {
+        setHoverTip((tip) => (tip === null ? tip : null));
+        return;
+      }
+      setHoverTip((tip) => {
+        if (tip?.cell === cell) return tip;
+        const r = wrap.getBoundingClientRect();
+        // Kept inside the board column, which clips (a tip is at most 240 px plus padding).
+        const left = Math.max(0, Math.min(clientX - r.left + 12, r.width - 260));
+        const top = Math.min(clientY - r.top + 16, r.height - 40);
+        return { cell, left, top };
+      });
+    },
+    [view],
+  );
+  const hideTip = useCallback((): void => setHoverTip(null), []);
+  const onBoardLeave = useCallback((): void => {
+    tipDismissed.current = null;
+    setHoverTip(null);
+  }, []);
+  useEffect(() => {
+    if (hoverTip === null) return;
+    // Capture phase: Esc dismisses only the tip, the board's own Esc (skip, close a picked cell) waits for the next one.
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      tipDismissed.current = hoverTip.cell;
+      setHoverTip(null);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [hoverTip]);
+  const skipRef = useRef<(() => void) | null>(null);
+  const onBoardTap = useCallback(
+    (x: number, y: number): void => {
+      // While something plays, a tap fast-forwards it (issue 88 decision 5); on a still board it picks a cell.
+      if (debug.current?.getAttribute('data-motion') === 'busy') {
+        skipRef.current?.();
+        return;
+      }
+      if (view === null) return;
+      const cell = x < 0 ? null : view.pick(x, y);
+      setHoverTip(null);
+      pickCell(cell === view.selectedCell ? null : cell);
+    },
+    [view, pickCell],
+  );
+
+  const queue = useRef<MotionQueue | null>(null);
+  // Z1 (#92): a decision card over the bottom of the board pushes the camera's look into the strip above it.
+  const lastInset = useRef(-1);
+  const measureInset = useCallback((): void => {
+    if (board === null) return;
+    const px = coveredBottom(
+      board.app.canvas.getBoundingClientRect(),
+      [...document.querySelectorAll(BOARD_COVER_SELECTOR)].map((e) => e.getBoundingClientRect()),
+      board.app.screen.height,
+    );
+    if (Math.abs(px - lastInset.current) < 2) return;
+    lastInset.current = px;
+    board.view.setInset(px);
+    queue.current?.wake();
+  }, [board]);
+  // Cards come and go with the session, so every render measures again (a few rects, no state change).
+  useLayoutEffect(measureInset);
+  useEffect(() => {
+    // Scrolls of any inner list arrive here too (capture): one measure per frame at most.
+    let pending = 0;
+    const onChange = (): void => {
+      if (pending !== 0) return;
+      pending = requestAnimationFrame(() => {
+        pending = 0;
+        measureInset();
+      });
+    };
+    window.addEventListener('resize', onChange);
+    window.addEventListener('scroll', onChange, true);
+    return () => {
+      cancelAnimationFrame(pending);
+      window.removeEventListener('resize', onChange);
+      window.removeEventListener('scroll', onChange, true);
+    };
+  }, [measureInset]);
+  // Dev server only (e2e): where a seat's token and a cell are on the page, and what the board has picked.
+  useEffect(() => {
+    if (!import.meta.env.DEV || board === null) return;
+    const hooks = window as unknown as { __rollisleBoard?: unknown };
+    hooks.__rollisleBoard = {
+      cellOnPage: (cell: number): { x: number; y: number } | null => {
+        const p = board.view.cellOnBoard(cell);
+        if (p === null) return null;
+        const rect = board.app.canvas.getBoundingClientRect();
+        return {
+          x: rect.left + (p.x * rect.width) / board.app.screen.width,
+          y: rect.top + (p.y * rect.height) / board.app.screen.height,
+        };
+      },
+      magnified: (): boolean => board.view.magnified,
+      selectedCell: (): number | null => board.view.selectedCell,
+      tokenOnPage: (seat: number): { x: number; y: number } | null => {
+        const p = board.view.tokenOnBoard(playerOfSeat(seat));
+        if (p === null) return null;
+        const rect = board.app.canvas.getBoundingClientRect();
+        return {
+          x: rect.left + (p.x * rect.width) / board.app.screen.width,
+          y: rect.top + (p.y * rect.height) / board.app.screen.height,
+        };
+      },
+    };
+    return () => {
+      delete hooks.__rollisleBoard;
+    };
+  }, [board]);
+
+  /** Set while a skip flushes the queue: the last state cue among the flushed events (#91 decision 2). */
+  const skipping = useRef<{ cue: SfxId | null } | null>(null);
+  /** Seat whose turn the queue is playing: others' turns play ×0.7 (#88 decision 6). */
+  const turnSeat = useRef<number | null>(state?.turn?.seat ?? null);
+  useEffect(() => {
+    if (board === null) return;
+    const { app, view, config } = board;
+    const settle = (): void => {
+      const s = latest.current;
+      if (s === null) return;
+      positions.current = tokenPositions(s);
+      view.placeTokens(positions.current);
+      turnSeat.current = s.turn?.seat ?? null;
+      // Settled on someone else's turn (or no turn): the whole board; own turn keeps the zoom while deciding.
+      if (s.turn === null || s.turn.seat !== seatRef.current) view.overview();
+    };
+    const cues: CueContext = {
+      me: seatRef.current,
+      cashOf: (seat) => latest.current?.seats.find((x) => x.seat === seat)?.cash ?? 0,
+      groupComplete: (seat, cell) => {
+        const def = config.board[cell];
+        const cells = latest.current?.cells;
+        if (def?.kind !== 'property' || cells === undefined) return false;
+        return config.board.every(
+          (d, i) => d.kind !== 'property' || d.group !== def.group || cells[i]?.owner === seat,
+        );
+      },
+    };
+    const jump = (): void => {
+      // Skip (#88): sounds fade out in 50 ms with the motion.
+      audio().stopAll();
+      settle();
+      view.hideDice();
+      view.snapCamera();
+    };
+    const play = (played: PlayedEvent): void => {
+      onEventRef.current(played);
+      const { event: e, durationMs } = played;
+      if (e.type === 'TURN_STARTED') {
+        turnSeat.current = e.payload.seat;
+        view.hideDice();
+      }
+      const sfx = sfxFor(e, { ...cues, me: seatRef.current });
+      if (skipping.current === null) for (const id of sfx) audio().play(id);
+      else {
+        // Skip (#91 decision 2): flushed events stay silent, only the last state cue sounds once the queue is done.
+        const last = sfx.filter((id) => STATE_CUES.has(id)).at(-1);
+        if (last !== undefined) skipping.current.cue = last;
+      }
+      const cue = cameraCue(e, seatRef.current);
+      if (cue?.kind === 'focus') view.focusToken(playerOfSeat(cue.seat), cue.zoom);
+      else if (cue?.kind === 'follow') view.followToken(playerOfSeat(cue.seat), cue.zoom);
+      else if (cue?.kind === 'overview') view.overview();
+      if (e.type === 'DICE_ROLLED') {
+        view.roll(
+          e.payload.dice,
+          diceLabelRef.current(e.payload.dice),
+          durationMs,
+          q.currentMode === 'reduced',
+          playerOfSeat(e.payload.seat),
+        );
+      } else if (e.type === 'MOVED') {
+        const player = playerOfSeat(e.payload.seat);
+        positions.current.set(player, e.payload.to);
+        view.hop(
+          player,
+          e.payload.from,
+          e.payload.to,
+          durationMs,
+          true,
+          q.currentMode,
+          (index, pan) => audio().play('sfx.hop', { index, pan }),
+        );
+      } else if (e.type === 'UPGRADE_BUILT' || e.type === 'UPGRADE_SOLD') {
+        const to = e.payload.level as 0 | 1 | 2 | 3;
+        const from = Math.min(3, Math.max(0, to + (e.type === 'UPGRADE_BUILT' ? -1 : 1)));
+        view.changeLevel(e.payload.cell, from as 0 | 1 | 2 | 3, to, durationMs);
+      } else if (e.type === 'JAILED') {
+        positions.current.set(playerOfSeat(e.payload.seat), jailCell(config));
+        view.placeTokens(positions.current);
+      }
+    };
+    // The PixiJS ticker is the one frame source (ADR 0004): it runs only while the motion queue has something to play.
+    const frame = (t: { deltaMS: number }): void => queue.current?.tick(t.deltaMS);
+    app.ticker.add(frame);
+    const q = new MotionQueue(
+      { onPlay: play, onJump: jump, onIdle: settle },
+      {
+        start: () => {
+          // A picked cell and its magnifier would hang over the move; the tap and Esc now belong to the skip.
+          if (view.selectedCell !== null) {
+            view.select(null);
+            setPicked(null);
+          }
+          // The board moves under a still mouse: the tip would name another cell.
+          setHoverTip(null);
+          app.ticker.start();
+          debug.current?.setAttribute('data-motion', 'busy');
+        },
+        stop: () => {
+          app.ticker.stop();
+          app.render();
+          debug.current?.setAttribute('data-motion', 'idle');
+        },
+      },
+      {
+        mode: motionRef.current.mode,
+        factor: () =>
+          turnSeat.current !== null && turnSeat.current !== seatRef.current ? OTHERS_FACTOR : 1,
+        frame: (dt) => view.frame(dt),
+      },
+    );
+    queue.current = q;
+    const skip = (): void => {
+      audio().stopAll();
+      skipping.current = { cue: null };
+      try {
+        q.skip();
+      } finally {
+        const cue = skipping.current.cue;
+        skipping.current = null;
+        if (cue !== null) audio().play(cue);
+      }
+    };
+    skipRef.current = skip;
+    view.setMotion(motionRef.current.mode, motionRef.current.economy);
+    jump();
+    const unsubscribe = feed((seq, events) => q.push(seq, events));
+    // Tap on the board (not a control) or Esc fast-forwards to the final state (#88 decision 5).
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (
+        e.target instanceof Element &&
+        e.target.closest('[role="dialog"], input, select, textarea')
+      )
+        return;
+      if (view.selectedCell !== null && debug.current?.getAttribute('data-motion') !== 'busy') {
+        view.select(null);
+        setPicked(null);
+        return;
+      }
+      skip();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      unsubscribe();
+      q.dispose();
+      queue.current = null;
+      skipRef.current = null;
+      // BoardCanvas may have destroyed the app already (its cleanup runs first): then there is no ticker left.
+      app.ticker?.remove(frame);
+      app.ticker?.stop();
+    };
+  }, [board, feed]);
+
+  // #89: a new mode applies from the next event; the camera and the frame cap follow at once.
+  useEffect(() => {
+    queue.current?.setMode(motion.mode);
+    board?.view.setMotion(motion.mode, motion.economy);
+  }, [board, motion.mode, motion.economy]);
+
+  // A welcome comes with a full state (join, rejoin, server restore): queued events of before are stale.
+  useEffect(() => {
+    queue.current?.reset();
+    const s = latest.current;
+    turnSeat.current = s?.turn?.seat ?? null;
+    const v = board?.view;
+    if (v !== undefined) {
+      v.hideDice();
+      // A full state: the camera jumps to where that state puts it (overview unless it is this seat's turn).
+      if (s?.turn?.seat !== seatRef.current) v.overview();
+      v.snapCamera();
+    }
+  }, [welcome]);
+
+  useEffect(() => {
+    if (view === null || state === null) return;
+    view.render(state);
+    // With nothing queued (join, rejoin, a state without events) tokens follow the state directly.
+    if (queue.current === null || queue.current.isIdle) {
+      positions.current = tokenPositions(state);
+      view.placeTokens(positions.current);
+    }
+  }, [view, state]);
+
+  const wakeMotion = useCallback((): boolean => {
+    queue.current?.wake();
+    return queue.current !== null;
+  }, []);
+  /**
+   * Issue 103 decision 4: zoom buttons, keys and the wheel move the camera. While the motion queue plays it steps the
+   * camera; on a still board the camera eases on its own frames, outside the queue, so a picked cell and its card stay
+   * and the next tap picks a cell instead of skipping.
+   */
+  const easing = useRef(false);
+  const easeCamera = useCallback((): void => {
+    if (board === null || easing.current) return;
+    if (debug.current?.getAttribute('data-motion') === 'busy') return;
+    const { app, view: v } = board;
+    easing.current = true;
+    const step = (t: { deltaMS: number }): void => {
+      const busy = debug.current?.getAttribute('data-motion') === 'busy';
+      if (!busy && v.frame(t.deltaMS)) return;
+      easing.current = false;
+      app.ticker.remove(step);
+      if (!busy) {
+        app.ticker.stop();
+        app.render();
+      }
+    };
+    app.ticker.add(step);
+    app.ticker.start();
+  }, [board]);
+  const zoomBoard = useCallback(
+    (factor: number): void => {
+      view?.zoomBy(factor);
+      setHoverTip(null);
+      easeCamera();
+    },
+    [view, easeCamera],
+  );
+  const centreBoard = useCallback((): void => {
+    view?.overview();
+    setHoverTip(null);
+    easeCamera();
+  }, [view, easeCamera]);
+  useEffect(() => {
+    const el = boardWrap.current;
+    if (layout !== 'desktop' || el === null) return;
+    // Not passive: the wheel zooms the board instead of scrolling its column; Ctrl/Cmd + wheel stays the browser's.
+    // A trackpad sends many small deltas: they add up, and one step is taken per 100 px of scroll (a mouse notch).
+    let pending = 0;
+    const onWheel = (e: WheelEvent): void => {
+      if (e.ctrlKey || e.metaKey || e.deltaY === 0) return;
+      e.preventDefault();
+      pending += e.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? e.deltaY : e.deltaY * 40;
+      while (Math.abs(pending) >= 100) {
+        zoomBoard(pending < 0 ? ZOOM_STEP : 1 / ZOOM_STEP);
+        pending -= Math.sign(pending) * 100;
+      }
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [layout, zoomBoard]);
+
+  return {
+    board,
+    view,
+    onReady,
+    onScale,
+    onBoardTap,
+    onBoardHover,
+    onBoardLeave,
+    boardWrap,
+    debug,
+    picked,
+    hoverTip,
+    hideTip,
+    zoomBoard,
+    centreBoard,
+    wakeMotion,
+  };
+}
