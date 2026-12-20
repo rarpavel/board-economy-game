@@ -1,10 +1,13 @@
 /**
  * «Цілі тижня» of the profile (UX v2 §4.3 item 3, issue 116 decision 4, issue 114): three goals with progress as text,
  * «Виконано» when done, and «Замінити» on a «Гра» goal not done yet while the week's one replacement is left (M11).
+ * UI redesign S9 (mockup «Профіль»): a panel with the time left beside the title and a honey bar under each goal.
  */
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { GoalsView } from '../net/goals.ts';
+import { resetsIn } from '../net/league.ts';
+import { Icon } from '../ui/index.ts';
 
 export interface GoalsProps {
   readonly view: GoalsView;
@@ -13,26 +16,46 @@ export interface GoalsProps {
 }
 
 export function Goals({ view, busy, onReplace }: GoalsProps) {
-  const { t, locale } = useI18n();
-  const date = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+  const { t } = useI18n();
+  const left = resetsIn(Date.parse(view.resetsAt), Date.now());
   return (
-    <section aria-labelledby="goals-h" className="goals" data-testid="goals">
-      <h2 id="goals-h">{t('ui.goals.title')}</h2>
-      <p className="meta">{t('ui.goals.resets', { date: date.format(new Date(view.resetsAt)) })}</p>
-      <ul className="ach-list">
+    <section aria-labelledby="goals-h" className="goals profile-panel" data-testid="goals">
+      <div className="profile-panel-head">
+        <h2 id="goals-h" className="profile-sec">
+          {t('ui.goals.title')}
+        </h2>
+        <p className="meta">{t('ui.goals.left', { d: String(left.d), h: String(left.h) })}</p>
+      </div>
+      <ul className="goal-list">
         {view.goals.map((g) => (
-          <li key={g.slot} className="rl-row" data-testid="goal" data-done={g.done}>
-            <span aria-hidden="true">{g.done ? '✓' : '○'}</span>
-            <span className="grow">
+          <li key={g.slot} className="goal" data-testid="goal" data-done={g.done}>
+            <span className="goal-line">
               <strong>{t(`meta.goal.${g.id}` as MessageKey)}</strong>
-              <span className="meta">
-                {g.done
-                  ? t('ui.goals.done')
-                  : t('ui.goals.progress', { progress: g.progress, target: g.target })}
-              </span>
+              {g.done ? (
+                <span className="goal-done">
+                  <Icon name="check" size={16} />
+                  {t('ui.goals.done')}
+                </span>
+              ) : (
+                <span className="num goal-count">
+                  {t('ui.goals.progress', { progress: g.progress, target: g.target })}
+                </span>
+              )}
+            </span>
+            <span className="goal-bar" aria-hidden="true">
+              <b
+                style={{
+                  width: `${g.target > 0 ? Math.min(100, (100 * g.progress) / g.target) : 0}%`,
+                }}
+              />
             </span>
             {view.canReplace && g.group === 'game' && !g.done && (
-              <button type="button" aria-disabled={busy} onClick={() => !busy && onReplace(g.slot)}>
+              <button
+                type="button"
+                className="rl-btn-text goal-replace"
+                aria-disabled={busy}
+                onClick={() => !busy && onReplace(g.slot)}
+              >
                 {t('ui.goals.replace')}
               </button>
             )}
