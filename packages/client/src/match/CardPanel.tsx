@@ -31,9 +31,29 @@ type Seat = State['seats'][number]['seat'];
 
 /** A card someone drew, from the event queue. */
 export interface DrawnCard {
+  /** Seq of the action that drew it; the card's own move shares it. */
+  readonly seq?: number;
   readonly card: string;
   readonly seat: Seat | null;
   readonly round: number;
+  /** #13 (D141): the spare die, known once the card's move arrives; its line shows only then. */
+  readonly die?: number;
+}
+
+/**
+ * #13 (D141): the move of the drawing seat in the same action as the card is its spare die. The seq check keeps a
+ * later roll from filling it when the queue jumped past the card's own move.
+ */
+export function withSpareDie(
+  drawn: DrawnCard | null,
+  seq: number,
+  seat: Seat,
+  steps: number,
+  config: Config,
+): DrawnCard | null {
+  if (drawn === null || drawn.die !== undefined || drawn.seat !== seat || drawn.seq !== seq)
+    return drawn;
+  return cardDef(config, drawn.card)?.effect.type === 'extraDie' ? { ...drawn, die: steps } : drawn;
 }
 
 /** Catalogue key of a card string (`card.N.title|text|opt1|opt2`). */
@@ -68,6 +88,7 @@ export function effectText(
     case 'ui.card.pay':
       return t(line.key, { amount: formatAmount(locale, line.amount) });
     case 'ui.card.shift':
+    case 'ui.card.extraDie':
       return t(line.key, { n: line.n });
     case 'ui.card.moveTo':
       return t(line.key, { cell: cellName(t, line.cell, skin, locale) });
@@ -200,7 +221,14 @@ function DrawnView({
   const def = cardDef(config, drawn.card);
   if (def === null) return null;
   // A choice card's line comes from the option taken; #13's die shows with its move.
-  const line = def.effect.type === 'choice' ? null : effectLine(def.effect, drawn.round);
+  const line =
+    def.effect.type === 'extraDie'
+      ? drawn.die === undefined
+        ? null
+        : ({ key: 'ui.card.extraDie', n: drawn.die } as const)
+      : def.effect.type === 'choice'
+        ? null
+        : effectLine(def.effect, drawn.round);
   return (
     <section className="rl-card event-card" data-testid="event-card" data-card={drawn.card}>
       <DeckBadge deck={deckName(skin, locale, def.scope)}>
