@@ -57,6 +57,36 @@ export function boardResolution(devicePixelRatio: number, lowPower: boolean): nu
   return Math.min(Math.max(1, devicePixelRatio), lowPower ? 1.5 : 2);
 }
 
+/** Island plan I-R1: the most backing pixels the board canvas gets, and in low power (#79 decision 3). */
+export const PIXEL_BUDGET = 2_200_000;
+export const LOW_POWER_PIXEL_BUDGET = 1_500_000;
+
+/**
+ * Backing px per canvas px for a `width` × `height` canvas shown at `cssPerCanvasPx` CSS px per canvas px: sharp at
+ * the device's pixel ratio (capped as in `boardResolution`), never past the pixel budget, and lower where the page
+ * shows the canvas smaller than its own size only down to 1. Below 1 the canvas's own width and height would be under
+ * its size in canvas px, and where the page sizes the canvas from them (`width: auto`, phone landscape and tablet
+ * side grid) it would shrink with every measure and never grow back; the full-zone slot of redesign M1 lifts that.
+ */
+export function fittedResolution(
+  cssPerCanvasPx: number,
+  devicePixelRatio: number,
+  lowPower: boolean,
+  width: number,
+  height: number,
+): number {
+  const dpr = Math.min(Math.max(1, devicePixelRatio), lowPower ? 1.5 : 2);
+  const budget = Math.sqrt((lowPower ? LOW_POWER_PIXEL_BUDGET : PIXEL_BUDGET) / (width * height));
+  const wanted = dpr * (cssPerCanvasPx > 0 ? cssPerCanvasPx : 1);
+  // Two decimals: a sub-pixel change of the slot does not cache the island again.
+  return Math.round(Math.max(1, Math.min(wanted, budget)) * 100) / 100;
+}
+
+/** Whether this browser reports a weak device (`isLowPowerDevice`). */
+export function lowPowerHere(): boolean {
+  return isLowPowerDevice(navigator as Navigator & { deviceMemory?: number });
+}
+
 export async function createBoardApp(opts: BoardAppOptions): Promise<Application> {
   removePixiAccessibility();
   const app = new Application();

@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'react';
 import type { Application } from 'pixi.js';
 import { colorNumber } from '../design/tokens.ts';
 import { layoutClass } from '../layout/layoutClass.ts';
-import { createBoardApp } from './pixiApp.ts';
+import { createBoardApp, fittedResolution, lowPowerHere } from './pixiApp.ts';
 
 /** Canvas px; CSS scales the canvas to the slot, so the dice and marks keep their share of it (`sizes.ts`). */
 const WIDTH = 600;
@@ -15,6 +15,8 @@ const HEIGHT = 390;
 /** A phone in portrait has the height to spare: more water around the island, which a zoomed camera uses. */
 const HEIGHT_PORTRAIT = 500;
 const PORTRAIT_MAX_WIDTH = 519;
+/** A resize settles for this long before the board is laid out or cached again (island plan I-R1). */
+const RESIZE_SETTLE_MS = 150;
 
 /**
  * CSS px per canvas px of the board column on desktop (issue 103 decision 2: players 240 or 200, panel
@@ -48,26 +50,77 @@ export interface BoardCanvasProps {
   readonly onTap?: (x: number, y: number) => void;
   /** CSS px that one canvas px takes, at first and whenever the slot changes size. */
   readonly onScale?: (cssPerCanvasPx: number) => void;
+  /**
+   * Island plan I-R1: the canvas size in canvas px and its resolution (backing px per canvas px), at first and
+   * once a change of the slot, the window (a phone turned) or the device pixel ratio has settled.
+   */
+  readonly onResize?: (width: number, height: number, resolution: number) => void;
   /** A mouse over the board (issue 103 decision 7): the point in canvas px and in the page (client px). */
   readonly onHover?: (x: number, y: number, clientX: number, clientY: number) => void;
 }
 
-export function BoardCanvas({ onReady, onTap, onScale, onHover }: BoardCanvasProps) {
+export function BoardCanvas({ onReady, onTap, onScale, onResize, onHover }: BoardCanvasProps) {
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     const el = host.current;
-    if (el === null || onScale === undefined || typeof ResizeObserver === 'undefined') return;
+    if (el === null || typeof ResizeObserver === 'undefined') return;
+    if (onScale === undefined && onResize === undefined) return;
+    // Settles on animation frames: board/ keeps no timers of its own (diorama.test.ts).
+    let frame = 0;
+    let due = 0;
+    const wait = (now: number): void => {
+      if (now < due) {
+        frame = requestAnimationFrame(wait);
+        return;
+      }
+      frame = 0;
+      fit();
+    };
+    const fit = (): void => {
+      const w = canvas.current?.getBoundingClientRect().width ?? 0;
+      if (w <= 0) return;
+      const height = boardHeight(window.innerWidth);
+      onResize?.(
+        WIDTH,
+        height,
+        fittedResolution(w / WIDTH, window.devicePixelRatio, lowPowerHere(), WIDTH, height),
+      );
+    };
     const measure = (): void => {
       const w = canvas.current?.getBoundingClientRect().width ?? 0;
-      if (w > 0) onScale(w / WIDTH);
+      if (w > 0) onScale?.(w / WIDTH);
+      due = performance.now() + RESIZE_SETTLE_MS;
+      if (frame === 0) frame = requestAnimationFrame(wait);
     };
     const watch = new ResizeObserver(measure);
     watch.observe(el);
-    measure();
-    return () => watch.disconnect();
-  }, [onScale]);
+    // A phone turned sideways changes the canvas height even where the slot keeps its width.
+    window.addEventListener('resize', measure);
+    // The device pixel ratio changes with the browser zoom or a move to another screen.
+    let dpr: MediaQueryList | null = null;
+    const watchDpr = (): void => {
+      dpr?.removeEventListener('change', onDpr);
+      dpr = window.matchMedia?.(`(resolution: ${window.devicePixelRatio}dppx)`) ?? null;
+      dpr?.addEventListener('change', onDpr);
+    };
+    const onDpr = (): void => {
+      watchDpr();
+      measure();
+    };
+    watchDpr();
+    const w = canvas.current?.getBoundingClientRect().width ?? 0;
+    if (w > 0) onScale?.(w / WIDTH);
+    // At first (a new view) at once: the board starts at its fitted size.
+    fit();
+    return () => {
+      watch.disconnect();
+      window.removeEventListener('resize', measure);
+      dpr?.removeEventListener('change', onDpr);
+      cancelAnimationFrame(frame);
+    };
+  }, [onScale, onResize]);
 
   useEffect(() => {
     let app: Application | null = null;
