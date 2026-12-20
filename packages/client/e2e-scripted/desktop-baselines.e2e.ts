@@ -1,0 +1,71 @@
+/**
+ * Issue 103: visual baselines of the desktop layout at 1024×640, 1024×768 and 1440×900 (threshold as #92, 0.2%).
+ * The scripted server (every roll 1 + 2, host first) makes the states repeatable: role pick, the turn before the
+ * roll, the buy card on cell 3, the auction after declining, and the hub with the Settings panel. What changes on
+ * its own is hidden: the board canvas (software WebGL), the clock, timer rings and «Запас».
+ */
+import { expect, test, type Page } from '@playwright/test';
+
+/** Role portraits and card art come with the skin pack: wait until every picture on the page is there. */
+async function picturesLoaded(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    [...document.images].every((i) => i.complete && i.naturalWidth > 0),
+  );
+}
+
+const OPTIONS = { maxDiffPixelRatio: 0.002, animations: 'disabled' } as const;
+
+const STYLE = 'canvas, [data-testid="clock"], .timer, .zapas { visibility: hidden !important; }';
+
+for (const [width, height] of [
+  [1024, 640],
+  [1024, 768],
+  [1440, 900],
+] as const) {
+  const size = `${width}x${height}`;
+  test(`${width}×${height}: desktop states match their baselines`, async ({ browser }) => {
+    test.setTimeout(60_000);
+    const context = await browser.newContext({ viewport: { width, height } });
+    try {
+      const page = await context.newPage();
+      await page.goto('/');
+      await page.evaluate(() => document.fonts.ready);
+      await page.getByTestId('open-settings').click();
+      await expect(page.getByTestId('hub-panel')).toBeVisible();
+      await expect(page).toHaveScreenshot(`hub-settings-${size}.png`, OPTIONS);
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('hub-panel')).toHaveCount(0);
+
+      await page.getByRole('button', { name: 'Місця −' }).click();
+      await page.getByRole('button', { name: 'Місця −' }).click();
+      await page.getByRole('button', { name: 'Створити кімнату' }).click();
+      await page.getByRole('button', { name: 'Старт' }).click();
+      await page.addStyleTag({ content: STYLE });
+      await expect(page.getByTestId('role-pick')).toBeVisible({ timeout: 20_000 });
+      await expect(page.locator('.role-pick .role-portrait').first()).toBeVisible();
+      await picturesLoaded(page);
+      await expect(page).toHaveScreenshot(`role-pick-${size}.png`, OPTIONS);
+      await page.locator('.role-card').first().click();
+      const match = page.getByTestId('match');
+
+      const roll = page.getByRole('button', { name: 'Кинути', exact: true });
+      await expect(roll).toBeVisible({ timeout: 20_000 });
+      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(page).toHaveScreenshot(`roll-${size}.png`, OPTIONS);
+
+      await roll.click();
+      await expect(page.getByRole('button', { name: /^Купити за / })).toBeVisible();
+      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(page).toHaveScreenshot(`buy-${size}.png`, OPTIONS);
+
+      await page.getByRole('button', { name: 'На аукціон' }).click();
+      await expect(
+        page.getByTestId('auction').getByRole('heading', { name: 'Аукціон' }),
+      ).toBeVisible();
+      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(page).toHaveScreenshot(`auction-${size}.png`, OPTIONS);
+    } finally {
+      await context.close();
+    }
+  });
+}
