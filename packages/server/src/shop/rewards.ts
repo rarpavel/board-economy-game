@@ -8,6 +8,7 @@ import { sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import { eq } from 'drizzle-orm';
 import { entitlements, userProgress } from '../db/schema.ts';
+import { progressOf, type ProgressView } from '../meta/levels.ts';
 
 /** Inserts the level rewards of levels 2…`level` that the user lacks; returns how many were new. */
 export async function grantLevelRewards(
@@ -38,4 +39,13 @@ export async function healLevelRewards(db: Db, userId: string): Promise<void> {
     .from(userProgress)
     .where(eq(userProgress.userId, userId));
   if (p !== undefined && p.level > 1) await grantLevelRewards(db, userId, p.level);
+}
+
+/** The level view of «Профіль» (`GET /api/profile/progress`): a user without a progress row is at level 1. */
+export async function progressView(db: Db, userId: string): Promise<ProgressView> {
+  const [p] = await db
+    .select({ xpTotal: userProgress.xpTotal })
+    .from(userProgress)
+    .where(eq(userProgress.userId, userId));
+  return progressOf(p?.xpTotal ?? 0);
 }

@@ -17,7 +17,10 @@ import { createNewbieBot, POST_FIRST_GAME } from './newbie.ts';
 const PEOPLE = { roll: 0.4, buy: 1, card: 0.75 } as const;
 /** Seconds a person takes per purchase decision (#59 «people tempo»). */
 const HUMAN_SEC = 20;
-/** Room bots act 2 s after a decision reaches them (server BOT_DELAY_MS, D133). */
+/**
+ * Room bots act 2 s after a decision reaches them (server BOT_DELAY_MS, D133). Rolls and ends of turn take 0.7 s
+ * since D133 ✎ 20.12; with PEOPLE the gate charges a roll 2 s × 0.4 = 0.8 s and an end of turn nothing, close enough.
+ */
 const ROOM_BOT_SEC = 2;
 /** Report path, relative to this file. */
 export const REPORT_PATH = '../../../../docs/specs/98-bot-calibration-report.md';

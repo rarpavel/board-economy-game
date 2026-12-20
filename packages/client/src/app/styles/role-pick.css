@@ -1,0 +1,157 @@
+/*
+ * Role pick (#93, M10; redesign «Глина і мед 2.0» line S7). A decision card with a honey ribbon and two character cards.
+ * Phone portrait: the card sits in the middle of an espresso scene over the board. Desktop and phone landscape
+ * (issue 103 decision 3): the card is the panel's content and the characters stack, the portrait beside the text.
+ */
+@layer features {
+  .role-pick {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    display: grid;
+    /* safe: a card taller than the screen starts at the top and scrolls instead of losing its ribbon. */
+    align-content: safe center;
+    justify-items: center;
+    padding: max(var(--space-4), env(safe-area-inset-top))
+      max(var(--space-4), env(safe-area-inset-right))
+      max(var(--space-4), env(safe-area-inset-bottom))
+      max(var(--space-4), env(safe-area-inset-left));
+    overflow-y: auto;
+    background:
+      radial-gradient(
+        120% 70% at 50% 0%,
+        color-mix(in srgb, var(--honey) 18%, transparent),
+        transparent 70%
+      ),
+      var(--espresso);
+  }
+  .role-pick-card {
+    max-width: 560px;
+    animation: rl-rise var(--dur-panel) var(--ease-spring) backwards;
+  }
+  .role-pick-card > .rib .timer {
+    flex: none;
+    border-radius: 50%;
+    background: var(--card);
+  }
+  .role-pick-holdings {
+    margin: 0;
+    color: var(--ink-muted);
+    font: 600 0.8125rem/1.25rem var(--font-ui);
+  }
+  .role-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  .role-pick .role-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    padding: var(--space-4) var(--space-3);
+    border-radius: var(--r-md);
+    white-space: normal;
+    text-align: center;
+    font: inherit;
+  }
+  @media (hover: hover) {
+    .role-pick .role-card:hover:not([aria-disabled='true']) {
+      border-color: var(--honey-lip);
+    }
+  }
+  .role-ring {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 84px;
+    height: 84px;
+    margin-bottom: var(--space-2);
+    overflow: hidden;
+    border: 4px solid var(--honey);
+    border-radius: 50%;
+    background: var(--honey-soft);
+    box-shadow: 0 0 0 2px var(--card);
+  }
+  .role-initial {
+    color: var(--honey-ink);
+    font: 800 1.75rem/1 var(--font-display);
+  }
+  .role-ring .role-portrait {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 20%;
+  }
+  .role-simple {
+    padding: 2px 9px;
+    border-radius: var(--r-pill);
+    background: var(--teal);
+    color: var(--ink-inverse);
+    font: 800 0.6875rem/1rem var(--font-ui);
+  }
+  .role-name {
+    font: 800 1.125rem/1.375rem var(--font-display);
+  }
+  .role-character {
+    color: var(--ink-muted);
+    font: 600 0.75rem/1rem var(--font-ui);
+  }
+  .role-desc {
+    margin-top: var(--space-1);
+    font: 600 0.875rem/1.25rem var(--font-ui);
+  }
+  .role-tip {
+    margin-top: var(--space-1);
+    color: var(--ink-muted);
+    font: 700 0.75rem/1rem var(--font-ui);
+  }
+
+  /* Desktop and phone landscape: a card in the panel, one character per row. */
+  .screen.match.side-grid .role-pick,
+  .screen.match.phoneLandscape .role-pick {
+    position: static;
+    display: block;
+    padding: 0;
+    overflow: visible;
+    background: none;
+  }
+  .screen.match.side-grid .role-pick-card,
+  .screen.match.phoneLandscape .role-pick-card {
+    max-width: none;
+  }
+  .screen.match.side-grid .role-cards,
+  .screen.match.phoneLandscape .role-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .screen.match.side-grid .role-pick .role-card,
+  .screen.match.phoneLandscape .role-pick .role-card {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    column-gap: var(--space-3);
+    align-items: start;
+    justify-items: start;
+    padding: var(--space-3);
+    text-align: left;
+  }
+  .screen.match.side-grid .role-pick .role-card > *,
+  .screen.match.phoneLandscape .role-pick .role-card > * {
+    grid-column: 2;
+  }
+  .screen.match.side-grid .role-pick .role-card > .role-ring,
+  .screen.match.phoneLandscape .role-pick .role-card > .role-ring {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    width: 64px;
+    height: 64px;
+    margin: 0;
+  }
+  .screen.match.phoneLandscape .role-pick .role-card {
+    padding: var(--space-2) var(--space-3);
+  }
+}

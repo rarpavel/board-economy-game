@@ -15,7 +15,8 @@ import {
   type SocialResult,
 } from '../net/account.ts';
 import { runSocial as runSocialFlow } from '../net/social.ts';
-import { ContextButton } from '../ui/index.ts';
+import { Button, ContextButton } from '../ui/index.ts';
+import './account.css';
 import { SocialButtons, socialLine, useSocialProviders, type RunSocial } from './SocialButtons.tsx';
 
 export interface LinkEmailProps {
@@ -140,37 +141,39 @@ export function LinkEmail({
 
   if (step === 'exists')
     return (
-      <div className="link-email" data-testid="link-exists">
+      <div className="link-email rl-link" data-testid="link-exists">
         <p>{t('ui.account.exists')}</p>
         {status}
-        <div className="card-actions buy-actions">
-          <ContextButton
-            busy={busy}
-            onClick={() => {
-              if (existsVia === null) return void merge();
-              // The same provider again, as a sign-in: the server merges the guest into its account (D165).
-              const via = existsVia;
-              socialStart();
-              void (runSocial ?? runSocialFlow)(api, ENDPOINT, via, 'signIn').then((r) =>
-                socialDone(r, via),
-              );
-            }}
-            data-testid="link-continue"
-          >
-            {t('ui.account.continue')}
-          </ContextButton>
-          <ContextButton onClick={onCancel} data-testid="link-cancel">
-            {t('ui.shop.cancel')}
-          </ContextButton>
-        </div>
+        <ContextButton
+          busy={busy}
+          onClick={() => {
+            if (existsVia === null) return void merge();
+            // The same provider again, as a sign-in: the server merges the guest into its account (D165).
+            const via = existsVia;
+            socialStart();
+            void (runSocial ?? runSocialFlow)(api, ENDPOINT, via, 'signIn').then((r) =>
+              socialDone(r, via),
+            );
+          }}
+          data-testid="link-continue"
+        >
+          {t('ui.account.continue')}
+        </ContextButton>
+        <Button variant="text" onClick={onCancel} data-testid="link-cancel">
+          {t('ui.shop.cancel')}
+        </Button>
       </div>
     );
 
   if (step === 'code')
     return (
-      <form className="link-email" onSubmit={(e) => void confirm(e)} data-testid="link-code-step">
+      <form
+        className="link-email rl-link"
+        onSubmit={(e) => void confirm(e)}
+        data-testid="link-code-step"
+      >
         <p className="meta">{t('ui.account.codeSent', { email })}</p>
-        <label>
+        <label className="rl-link-field">
           {t('ui.account.code')}{' '}
           <input
             data-testid="link-code"
@@ -186,30 +189,33 @@ export function LinkEmail({
           />
         </label>
         {status}
-        <div className="card-actions buy-actions">
-          <ContextButton
-            busy={busy}
-            disabled={busy || !OTP_PATTERN.test(otp)}
-            onClick={() => void confirm()}
-            data-testid="link-confirm"
-          >
-            {t('ui.account.confirm')}
-          </ContextButton>
-          <ContextButton
-            onClick={() => {
-              setStep('email');
-              setLine(null);
-            }}
-            data-testid="link-other"
-          >
-            {t('ui.account.otherEmail')}
-          </ContextButton>
-        </div>
+        <ContextButton
+          busy={busy}
+          disabled={busy || !OTP_PATTERN.test(otp)}
+          onClick={() => void confirm()}
+          data-testid="link-confirm"
+        >
+          {t('ui.account.confirm')}
+        </ContextButton>
+        <Button
+          variant="text"
+          onClick={() => {
+            setStep('email');
+            setLine(null);
+          }}
+          data-testid="link-other"
+        >
+          {t('ui.account.otherEmail')}
+        </Button>
       </form>
     );
 
   return (
-    <form className="link-email" onSubmit={(e) => void send(e)} data-testid="link-email-step">
+    <form
+      className="link-email rl-link"
+      onSubmit={(e) => void send(e)}
+      data-testid="link-email-step"
+    >
       <SocialButtons
         api={api}
         providers={providers}
@@ -219,8 +225,8 @@ export function LinkEmail({
         onResult={socialDone}
         {...(runSocial === undefined ? {} : { run: runSocial })}
       />
-      {providers.length > 0 && <p className="meta">{t('ui.account.orEmail')}</p>}
-      <label>
+      {providers.length > 0 && <p className="rl-link-or">{t('ui.account.orEmail')}</p>}
+      <label className="rl-link-field">
         {t('ui.account.email')}{' '}
         <input
           data-testid="link-email"
@@ -236,19 +242,17 @@ export function LinkEmail({
         />
       </label>
       {status}
-      <div className="card-actions buy-actions">
-        <ContextButton
-          busy={busy}
-          disabled={busy || !plausibleEmail(email.trim())}
-          onClick={() => void send()}
-          data-testid="link-send"
-        >
-          {t('ui.account.sendCode')}
-        </ContextButton>
-        <ContextButton onClick={onCancel} data-testid="link-cancel">
-          {t('ui.shop.cancel')}
-        </ContextButton>
-      </div>
+      <ContextButton
+        busy={busy}
+        disabled={busy || !plausibleEmail(email.trim())}
+        onClick={() => void send()}
+        data-testid="link-send"
+      >
+        {t('ui.account.sendCode')}
+      </ContextButton>
+      <Button variant="text" onClick={onCancel} data-testid="link-cancel">
+        {t('ui.shop.cancel')}
+      </Button>
     </form>
   );
 }

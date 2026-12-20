@@ -2,8 +2,9 @@
  * «Профіль» from the hub (issue 116 decision 4): «Вигляд» (D182, issue 112 decision 4) with the tabs Рамка / Титул /
  * Колір фішки / Кубики, a preview of the avatar with the frame ring and the title under it, and «Обрати»; then the
  * weekly goals (issue 114) and the achievements (issue 113). «Акаунт» (issue 109) closes the screen; level and history join with their APIs. «Назад» and Esc go to the hub.
+ * UI redesign S9 (mockup «Профіль»): the order is now an espresso hero with the worn look, then goals and achievements
+ * as panels, then «Вигляд» with the wardrobe as tiles; a tile's preview falls back to the base look for an unknown token.
  */
-import { onTablistKey, tabIndexOf } from '../ui/tablist.ts';
 import { useCallback, useEffect, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
@@ -17,12 +18,15 @@ import {
   type AppearanceTab,
   type WardrobeRow,
 } from '../profile/wardrobe.ts';
-import { Avatar, Button } from '../ui/index.ts';
+import { Avatar, Icon, Tabs, TopBar, tabId } from '../ui/index.ts';
+import { diceLook, pawnToken } from '../board/looks.ts';
 import { loadAchievements, type AchievementView } from '../net/achievements.ts';
 import { Achievements } from '../profile/Achievements.tsx';
 import { loadGoals, replaceGoal, type GoalsView } from '../net/goals.ts';
 import { Goals } from '../profile/Goals.tsx';
+import { loadProgress, type ProgressView } from '../net/progress.ts';
 import { AccountSection } from '../account/AccountSection.tsx';
+import '../profile/profile.css';
 
 export interface ProfileProps {
   readonly onBack: () => void;
@@ -38,6 +42,7 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
   const [failed, setFailed] = useState(false);
   const [achievements, setAchievements] = useState<AchievementView[] | null>(null);
   const [goals, setGoals] = useState<GoalsView | null>(null);
+  const [progress, setProgress] = useState<ProgressView | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -54,10 +59,11 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
         if (live) setWardrobe(null);
         return;
       }
-      const [w, a, g] = await Promise.all([
+      const [w, a, g, p] = await Promise.all([
         loadWardrobe(ENDPOINT, token, fetchFn),
         loadAchievements(ENDPOINT, token, fetchFn),
         loadGoals(ENDPOINT, token, fetchFn),
+        loadProgress(ENDPOINT, token, fetchFn),
       ]);
       if (!live) return;
       // A refunded field stops being the field of the player's rooms (UX v2 «Повернення коштів»).
@@ -65,6 +71,7 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
       setWardrobe(w);
       setAchievements(a);
       setGoals(g);
+      setProgress(p);
     });
     return () => {
       live = false;
@@ -102,32 +109,47 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
 
   const worn = wardrobe === null || wardrobe === 'loading' ? {} : wardrobe.appearance;
   const title = wornName(worn.title, locale);
+  const panelId = 'appearance-panel';
+  const tabPrefix = 'appearance';
   return (
-    <main className="screen profile" data-testid="profile">
-      <header className="settings-head">
-        <Button variant="text" onClick={onBack}>
-          {t('ui.room.back')}
-        </Button>
-        <h1>{t('ui.profile.title')}</h1>
-      </header>
-      <section aria-labelledby="appearance-h" className="appearance">
-        <h2 id="appearance-h">{t('ui.appearance.title')}</h2>
+    <main className="screen profile rl-page" data-testid="profile">
+      <TopBar
+        title={t('ui.profile.title')}
+        onBack={onBack}
+        backLabel={t('ui.room.back')}
+        backIcon={<Icon name="back" />}
+      />
+      <div className="profile-hero">
         <div className="appearance-preview" data-testid="appearance-preview" aria-live="polite">
-          <span className="frame-ring" data-frame={worn.frame ?? 'none'}>
-            <Avatar player={1} initials="" />
-          </span>
-          <span className="meta">
-            {[worn.frame, worn.pawnColor, worn.diceMaterial]
-              .map((id) => wornName(id, locale))
-              .filter((n): n is string => n !== null)
-              .join(' · ')}
-          </span>
-          {title !== null && (
-            <span className="appearance-title" data-testid="appearance-title">
-              {title}
+          <span className="profile-hero-av">
+            <span className="frame-ring" data-frame={worn.frame ?? 'none'}>
+              <Avatar player={1} initials="" />
             </span>
-          )}
+          </span>
+          <span className="profile-hero-text">
+            {title !== null && (
+              <span className="appearance-title" data-testid="appearance-title">
+                {title}
+              </span>
+            )}
+            <span className="meta">
+              {[worn.frame, worn.pawnColor, worn.diceMaterial]
+                .map((id) => wornName(id, locale))
+                .filter((n): n is string => n !== null)
+                .join(' · ')}
+            </span>
+            {progress !== null && <Level view={progress} />}
+          </span>
         </div>
+      </div>
+      {goals !== null && (
+        <Goals view={goals} busy={busy} onReplace={(slot) => void replace(slot)} />
+      )}
+      {achievements !== null && <Achievements list={achievements} />}
+      <section aria-labelledby="appearance-h" className="appearance profile-panel">
+        <h2 id="appearance-h" className="profile-sec">
+          {t('ui.appearance.title')}
+        </h2>
         {wardrobe === 'loading' && <p role="status" className="meta" />}
         {wardrobe === null && (
           <p role="alert" className="notice" data-testid="appearance-offline">
@@ -136,52 +158,61 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
         )}
         {wardrobe !== null && wardrobe !== 'loading' && (
           <>
-            <div
-              className="rl-sheettabs"
-              role="tablist"
-              aria-label={t('ui.appearance.title')}
-              onKeyDown={onTablistKey(APPEARANCE_TABS, tab, setTab)}
+            <Tabs
+              label={t('ui.appearance.title')}
+              items={APPEARANCE_TABS.map((id) => ({
+                id,
+                label: t(`ui.appearance.tab.${id}` as MessageKey),
+              }))}
+              value={tab}
+              onChange={setTab}
+              controls={panelId}
+              idPrefix={tabPrefix}
+            />
+            <ul
+              id={panelId}
+              role="tabpanel"
+              aria-labelledby={tabId(tabPrefix, tab)}
+              className="wardrobe"
+              data-testid="wardrobe"
             >
-              {APPEARANCE_TABS.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  tabIndex={tabIndexOf(id === tab)}
-                  aria-selected={id === tab}
-                  onClick={() => setTab(id)}
-                >
-                  {t(`ui.appearance.tab.${id}` as MessageKey)}
-                </button>
-              ))}
-            </div>
-            <ul role="tabpanel" className="wardrobe" data-testid="wardrobe">
               {wardrobeRows(tab, wardrobe, locale).map((row) => (
-                <li key={row.id ?? 'standard'} className="rl-row" data-state={row.state.kind}>
-                  <span className="grow">{row.name ?? t('ui.appearance.default')}</span>
+                <li
+                  key={row.id ?? 'standard'}
+                  className="wardrobe-tile"
+                  data-state={row.state.kind}
+                >
+                  <span className="wardrobe-name">{row.name ?? t('ui.appearance.default')}</span>
+                  <WardrobeLook tab={tab} id={row.id} />
                   {row.state.kind === 'chosen' && (
-                    <button type="button" aria-disabled="true">
+                    <button type="button" className="wardrobe-state on" aria-disabled="true">
                       {t('ui.appearance.chosen')}
                     </button>
                   )}
                   {row.state.kind === 'choose' && (
-                    <button type="button" aria-disabled={busy} onClick={() => void choose(row)}>
+                    <button
+                      type="button"
+                      className="wardrobe-state"
+                      aria-disabled={busy}
+                      onClick={() => void choose(row)}
+                    >
                       {t('ui.appearance.choose')}
                     </button>
                   )}
                   {row.state.kind === 'level' && (
                     <button
                       type="button"
+                      className="wardrobe-state locked"
                       aria-disabled="true"
                       aria-label={t('ui.appearance.levelA11y', { n: row.state.level })}
                     >
-                      <span aria-hidden="true">🔒 </span>
+                      <Icon name="lock" size={14} />
                       {t('ui.appearance.level', { n: row.state.level })}
                     </button>
                   )}
                   {row.state.kind === 'achievement' && (
-                    <button type="button" aria-disabled="true">
-                      <span aria-hidden="true">🔒 </span>
+                    <button type="button" className="wardrobe-state locked" aria-disabled="true">
+                      <Icon name="lock" size={14} />
                       {t('ui.appearance.achievement')}
                     </button>
                   )}
@@ -196,11 +227,75 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
           </>
         )}
       </section>
-      {goals !== null && (
-        <Goals view={goals} busy={busy} onReplace={(slot) => void replace(slot)} />
-      )}
-      {achievements !== null && <Achievements list={achievements} />}
       <AccountSection />
     </main>
+  );
+}
+
+/** Level pill, XP bar and «240 / 600 XP до рівня 4» in the hero; level 30 has no next level, so only the pill. */
+function Level({ view }: { readonly view: ProgressView }) {
+  const { t } = useI18n();
+  const next = view.next;
+  return (
+    <span className="profile-level" data-testid="profile-level">
+      <span className="profile-level-row">
+        <span className="profile-level-pill">{t('ui.profile.level', { n: view.level })}</span>
+        {next !== null && (
+          <span className="profile-xp" aria-hidden="true">
+            <b style={{ width: `${Math.min(100, (100 * view.xp) / next)}%` }} />
+          </span>
+        )}
+      </span>
+      {next !== null && (
+        <span className="profile-xp-text num">
+          {t('ui.profile.xp', { xp: view.xp, next, level: view.level + 1 })}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Decorative look of a wardrobe tile: the frame around an avatar, the pawn colour, the die material. */
+function WardrobeLook({ tab, id }: { readonly tab: AppearanceTab; readonly id: string | null }) {
+  if (tab === 'frame')
+    return (
+      <span className="wardrobe-look" aria-hidden="true">
+        <span className="frame-ring" data-frame={id ?? 'none'}>
+          <Avatar player={1} initials="" />
+        </span>
+      </span>
+    );
+  if (tab === 'pawnColor') {
+    const token = pawnToken(id ?? undefined);
+    return (
+      <span className="wardrobe-look" aria-hidden="true">
+        <span
+          className="wardrobe-pawn"
+          style={{ background: `var(--${token ?? 'player-1'}, var(--player-1))` }}
+        />
+      </span>
+    );
+  }
+  if (tab === 'diceMaterial') {
+    const look = diceLook(id ?? undefined);
+    return (
+      <span className="wardrobe-look" aria-hidden="true">
+        <span
+          className="wardrobe-die"
+          style={{
+            background: `var(--${look.face}, var(--card))`,
+            color: `var(--${look.pip}, var(--ink))`,
+          }}
+        >
+          <i />
+          <i />
+        </span>
+      </span>
+    );
+  }
+  return (
+    <span className="wardrobe-look" aria-hidden="true">
+      <Icon name="crown" size={28} />
+    </span>
   );
 }
