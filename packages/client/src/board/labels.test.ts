@@ -1,6 +1,17 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { createRulesetConfig } from '@rollisle/engine';
 import { inQuad, islandGeometry } from './island.ts';
-import { labelAnchor, pillWidth, placeLabels, type LabelBox, type Placed } from './labels.ts';
+import {
+  labelAnchor,
+  labelRank,
+  leaderStart,
+  pillWidth,
+  placeLabels,
+  type LabelBox,
+  type Placed,
+} from './labels.ts';
 
 const geo = islandGeometry(600, 500, 12);
 const view = { width: 600, height: 500 };
@@ -104,6 +115,53 @@ describe('cell names (island plan I-L1)', () => {
     const crowd = Array.from({ length: 12 }, (_, cell) => ({ ...a, cell }));
     const spots = [...placeLabels(crowd, flat, view, 1).values()];
     expect(spots.filter((p) => p === null).length).toBeGreaterThan(0);
+  });
+
+  it('shows every name of a pack in the desktop and tablet overview', () => {
+    const config = createRulesetConfig(40, 4);
+    for (const pack of ['ua', 'island']) {
+      const file = join(import.meta.dirname, '../../../skins/packs', pack, '1.1.0/manifest.json');
+      const cells = (
+        JSON.parse(readFileSync(file, 'utf8')) as { cells: Record<string, { shortName: string }> }
+      ).cells;
+      for (const [w, h, margin, display] of [
+        [600, 390, 34, 1.2],
+        [600, 390, 34, 1],
+        [600, 500, 12, 1],
+      ] as const) {
+        const g = islandGeometry(w, h, margin);
+        const named = config.board.flatMap((c, cell) => {
+          const anchor = labelAnchor(g, cell);
+          const name = cells[String(cell)]?.shortName ?? '';
+          // Bold 12 px Manrope is under 7.5 px a character.
+          return c.kind === 'event' || c.kind === 'tax' || anchor === null
+            ? []
+            : [
+                {
+                  cell,
+                  anchor,
+                  w: pillWidth(name.length * 7.5, true),
+                  h: 18,
+                  rank: labelRank(c.kind === 'property' || c.kind === 'infra', anchor),
+                },
+              ];
+        });
+        named.sort((a, b) => a.rank - b.rank || a.cell - b.cell);
+        const spots = placeLabels(named, flat, { width: w, height: h }, display, g.tiles);
+        expect(
+          [...spots]
+            .filter(([, p]) => p === null)
+            .map(([c]) => `${pack} ${w}x${h}@${display} ${c}`),
+        ).toEqual([]);
+      }
+    }
+  });
+
+  it('draws a leader line only for a name pushed away from its tile, from the pill side nearest to it', () => {
+    const p = { x: 100, y: 100, w: 60, h: 18 };
+    expect(leaderStart(p, 130, 96, 8)).toBeNull();
+    expect(leaderStart(p, 130, 60, 8)).toEqual({ x: 130, y: 100 });
+    expect(leaderStart(p, 20, 150, 8)).toEqual({ x: 100, y: 118 });
   });
 
   it('leaves room for the group dot', () => {

@@ -7,7 +7,7 @@
  */
 import { BitmapFontManager, BitmapText, Cache, Container, Graphics } from 'pixi.js';
 import { colorNumber, fontFamilies } from '../design/tokens.ts';
-import type { IslandGeometry } from './island.ts';
+import { inQuad, type IslandGeometry, type Quad } from './island.ts';
 import type { Point } from './path.ts';
 
 /** Type size of a name in CSS px, whatever the zoom (plan I-L1: 11–12). */
@@ -20,6 +20,9 @@ const DOT_GAP = 4;
 /** Room between a tile's edge and its name, and between two names, in CSS px. */
 const EDGE_GAP = 3;
 const NAME_GAP = 2;
+/** A name further than this from its tile edge (CSS px) gets a leader line back to it, this wide. */
+const LEADER_FROM = 8;
+const LEADER_W = 1;
 /** A tile whose outer side faces up the screen more than this keeps its name under it, on the inner side. */
 const FACING_UP = -0.35;
 /** A direction component below this counts as none: the pill is centred on the edge point along that axis. */
@@ -93,15 +96,46 @@ export function pillOffset(dir: Point, w: number, h: number, gap: number): Point
 /**
  * Places the names for a camera `t` on a `view` (canvas px) where one canvas px is `display` CSS px. Each pill
  * touches its tile edge from outside, or stands a step further out or along the shore where a name placed before it
- * took that spot; one that finds no free spot inside the view is hidden (null). `boxes` come in priority order.
+ * took that spot, pushed back in at the view's edge. A cell out of frame or a name with no free spot left is hidden
+ * (null). `boxes` come in priority order. Spots off the `tiles` (where buildings, flags and level marks stand) come
+ * first; a name goes over a tile only where nothing else is left.
  */
 export function placeLabels(
   boxes: readonly LabelBox[],
   t: Transform,
   view: Size,
   display: number,
+  tiles: readonly Quad[] = [],
 ): Map<number, Placed | null> {
   const placed: Placed[] = [];
+  const quads = tiles.map((q) => {
+    const s = q.map((p) => ({ x: p.x * t.scale + t.x, y: p.y * t.scale + t.y })) as unknown as Quad;
+    const xs = s.map((p) => p.x);
+    const ys = s.map((p) => p.y);
+    return {
+      q: s,
+      x0: Math.min(...xs),
+      x1: Math.max(...xs),
+      y0: Math.min(...ys),
+      y1: Math.max(...ys),
+    };
+  });
+  /** Whether a pill keeps its corners and middle off every tile. */
+  const offTiles = (p: Placed): boolean =>
+    quads.every(
+      ({ q, x0, x1, y0, y1 }) =>
+        p.x > x1 ||
+        p.x + p.w < x0 ||
+        p.y > y1 ||
+        p.y + p.h < y0 ||
+        [
+          { x: p.x + 1, y: p.y + 1 },
+          { x: p.x + p.w - 1, y: p.y + 1 },
+          { x: p.x + 1, y: p.y + p.h - 1 },
+          { x: p.x + p.w - 1, y: p.y + p.h - 1 },
+          { x: p.x + p.w / 2, y: p.y + p.h / 2 },
+        ].every((c) => !inQuad(q, c)),
+    );
   const out = new Map<number, Placed | null>();
   const k = display > 0 ? 1 / display : 1;
   for (const b of boxes) {
@@ -118,33 +152,60 @@ export function placeLabels(
       w,
       h,
     });
-    // Next to the edge first; where a neighbour took that spot, a little further out or slid along the shore.
+    // Next to the edge first; where a neighbour took that spot, up to three rows further out, and half a pill or a
+    // whole one along the shore.
     const step = h + gap;
-    const tries = [
-      at(0, 0),
-      at(step, 0),
-      at(0, step),
-      at(0, -step),
-      at(step, step),
-      at(step, -step),
-    ];
+    const slide = (Math.abs(uy) * w + Math.abs(ux) * h) / 2 + gap;
+    const tries = [0, step, 2 * step, 3 * step].flatMap((along) =>
+      [0, 1, -1, 2, -2, 3, -3].map((n) => at(along, n * slide)),
+    );
+    const apart = (p: Placed, o: Placed): boolean =>
+      p.x + w + gap <= o.x ||
+      o.x + o.w + gap <= p.x ||
+      p.y + h + gap <= o.y ||
+      o.y + o.h + gap <= p.y;
     const fits = (p: Placed): boolean =>
       p.x >= 0 &&
       p.y >= 0 &&
       p.x + w <= view.width &&
       p.y + h <= view.height &&
-      placed.every(
-        (o) =>
-          p.x + w + gap <= o.x ||
-          o.x + o.w + gap <= p.x ||
-          p.y + h + gap <= o.y ||
-          o.y + o.h + gap <= p.y,
-      );
-    const spot = tries.find(fits) ?? null;
+      placed.every((o) => apart(p, o));
+    // At the canvas edge a name is pushed back in (the outer tiles of the overview sit close to it).
+    const clamp = (p: Placed): Placed => ({
+      ...p,
+      x: Math.min(Math.max(p.x, 0), view.width - w),
+      y: Math.min(Math.max(p.y, 0), view.height - h),
+    });
+    // Only a cell in frame keeps its name; one out of frame (a zoomed camera) has none.
+    const inFrame = ex >= 0 && ey >= 0 && ex <= view.width && ey <= view.height;
+    // Pushed in from the edge, a name still stays close enough to its tile to read as its own.
+    const near = (p: Placed): boolean =>
+      Math.hypot(p.x + w / 2 - ex, p.y + h / 2 - ey) <= w + 4 * step;
+    const spots = [...tries, ...tries.map(clamp)].filter((p) => near(p) && fits(p));
+    const spot = inFrame ? (spots.find(offTiles) ?? spots[0] ?? null) : null;
     if (spot !== null) placed.push(spot);
     out.set(b.cell, spot);
   }
   return out;
+}
+
+/**
+ * Order in the contest for space, lowest first: names hanging under the far tiles (the tightest row, between the
+ * tiles and the plaza), then the other properties and infrastructure, then corners (`grouped` false).
+ */
+export function labelRank(grouped: boolean, anchor: LabelAnchor): number {
+  if (!grouped) return 2;
+  return anchor.dir.y > 0 && Math.abs(anchor.dir.x) < STRAIGHT ? 0 : 1;
+}
+
+/**
+ * Where a leader line from a name pushed away from its tile starts: the point of the pill nearest to the tile edge
+ * point `(ex, ey)`, or null when the pill is within `min` of it anyway (all in canvas px).
+ */
+export function leaderStart(p: Placed, ex: number, ey: number, min: number): Point | null {
+  const x = Math.min(Math.max(ex, p.x), p.x + p.w);
+  const y = Math.min(Math.max(ey, p.y), p.y + p.h);
+  return Math.hypot(ex - x, ey - y) > min ? { x, y } : null;
 }
 
 /** Width of a name's pill in CSS px, for a text `textW` CSS px wide, with or without the group dot. */
@@ -155,7 +216,7 @@ export function pillWidth(textW: number, dot: boolean): number {
 interface Item {
   readonly box: LabelBox;
   readonly node: Container;
-  /** Cells first in the contest for space: properties and infrastructure before corners. */
+  /** Order in the contest for space (`labelRank`). */
   readonly rank: number;
 }
 
@@ -196,6 +257,9 @@ function ensureFont(pixelRatio: number): string {
 /** The names of the 32 cells as one layer of the board's world. */
 export class LabelLayer {
   readonly container = new Container();
+  /** Thin lines from a name pushed away from its tile back to the tile's edge. */
+  private readonly leaders = new Graphics();
+  private readonly nodes = new Container();
   private items: Item[] = [];
   private cells: readonly LabelCell[] = [];
   private pixelRatio = 1;
@@ -204,6 +268,7 @@ export class LabelLayer {
   constructor(geo: IslandGeometry) {
     this.geo = geo;
     this.container.label = 'names';
+    this.container.addChild(this.leaders, this.nodes);
   }
 
   /**
@@ -244,6 +309,7 @@ export class LabelLayer {
 
   /** Puts the names for a camera `t` on a `view` in canvas px; `shown` false hides them all. */
   layout(t: Transform, view: Size, display: number, shown: boolean): void {
+    if (this.container.destroyed) return;
     this.container.visible = shown;
     if (!shown) return;
     const spots = placeLabels(
@@ -251,16 +317,35 @@ export class LabelLayer {
       t,
       view,
       display,
+      this.geo.tiles,
     );
     // Canvas px to world units, and CSS px (the node's own units) to world units.
     const s = 1 / (display * t.scale);
+    const lines = this.leaders.clear();
+    const world = (x: number, y: number): Point => ({
+      x: (x - t.x) / t.scale,
+      y: (y - t.y) / t.scale,
+    });
     for (const { box, node } of this.items) {
       const p = spots.get(box.cell);
       node.visible = p != null;
       if (p == null) continue;
       node.scale.set(s);
-      node.position.set((p.x - t.x) / t.scale, (p.y - t.y) / t.scale);
+      const at = world(p.x, p.y);
+      node.position.set(at.x, at.y);
+      const edge = box.anchor.edge;
+      const from = leaderStart(
+        p,
+        edge.x * t.scale + t.x,
+        edge.y * t.scale + t.y,
+        LEADER_FROM / display,
+      );
+      if (from !== null) {
+        const a = world(from.x, from.y);
+        lines.moveTo(a.x, a.y).lineTo(edge.x, edge.y);
+      }
     }
+    lines.stroke({ width: s * LEADER_W, color: colorNumber('ink'), alpha: 0.45 });
   }
 
   destroy(): void {
@@ -268,7 +353,7 @@ export class LabelLayer {
   }
 
   private build(): void {
-    for (const c of this.container.removeChildren()) c.destroy({ children: true });
+    for (const c of this.nodes.removeChildren()) c.destroy({ children: true });
     const font = ensureFont(this.pixelRatio);
     const items: Item[] = [];
     this.cells.forEach((cell, i) => {
@@ -296,8 +381,12 @@ export class LabelLayer {
       node.label = `name-${i}`;
       node.addChild(pill, text);
       node.visible = false;
-      this.container.addChild(node);
-      items.push({ box: { cell: i, anchor, w, h }, node, rank: cell.color === null ? 1 : 0 });
+      this.nodes.addChild(node);
+      items.push({
+        box: { cell: i, anchor, w, h },
+        node,
+        rank: labelRank(cell.color !== null, anchor),
+      });
     });
     this.items = items.sort((a, b) => a.rank - b.rank || a.box.cell - b.box.cell);
   }

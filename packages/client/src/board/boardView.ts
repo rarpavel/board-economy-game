@@ -245,6 +245,8 @@ export class BoardView {
   destroy(): void {
     this.canvas.removeEventListener?.('webglcontextrestored', this.onContextRestored);
     this.lensTexture.destroy(true);
+    // Also stops a pending font load from laying the names out on a destroyed app.
+    this.nameLayer.destroy();
     for (const g of this.tokens.values()) dropMotionOf(g);
     for (const s of [...this.dice.dice, this.dice.sum]) dropMotionOf(s);
   }
