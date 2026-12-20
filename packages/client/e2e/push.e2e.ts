@@ -106,7 +106,8 @@ test('push texts follow the app language; Settings shows «Сповіщення�
     await expect(page.getByRole('group', { name: 'Сповіщення' })).toBeVisible();
     await expect(page.getByTestId('push-enable')).toHaveText('Увімкнути сповіщення');
 
-    await page.getByLabel('Мова').selectOption('en');
+    await page.getByRole('combobox', { name: 'Мова' }).click();
+    await page.getByRole('option', { name: 'English' }).click();
     await expect(page.getByTestId('push-enable')).toHaveText('Turn on notifications');
     await expect.poll(texts).toMatchObject({ friendInvite: '{nick} invites you to play' });
   } finally {

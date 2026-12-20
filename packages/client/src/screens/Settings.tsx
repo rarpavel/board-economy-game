@@ -1,18 +1,14 @@
 /**
- * Settings from the hub (#93 decision 1, UX v2 §4.4): language, sound (#91) and animations (#89). The sound and
- * animation groups are the same components as in the match menu, so both read one store. «Рівень ботів» is #97.
- * Rows that need features still to come (auto end of turn D40) land with those features. «Як грати» is the glossary (#96).
- * «Назад» and Esc go back to the hub (decision 6).
+ * Settings from the hub (#93 decision 1, UX v2 §4.4; redesign S2, mock «Налаштування»): cards by section (Звук, Гра,
+ * Доступність, then Сповіщення and Приватність, which hide themselves without a server answer), with the line B
+ * controls instead of the browser's. The sound and animation rows are the same components as in the match menu, so
+ * both read one store. «Рівень ботів» is #97. «Як грати» is the glossary (#96).
+ * «Назад» and Esc go back to the hub (decision 6); an open list takes its own Esc first.
  */
-import { useEffect } from 'react';
+import { useEffect, useId, type ReactNode } from 'react';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import {
-  LOCALE_CHOICES,
-  localeStore,
-  useLocaleChoice,
-  type LocaleChoice,
-} from '../i18n/localeSettings.ts';
+import { LOCALE_CHOICES, localeStore, useLocaleChoice } from '../i18n/localeSettings.ts';
 import { MotionSettings } from '../settings/MotionSettings.tsx';
 import { SoundSettings } from '../settings/SoundSettings.tsx';
 import { TransferSession } from '../settings/TransferSession.tsx';
@@ -26,11 +22,44 @@ import { ScreenReaderSetting } from '../settings/ScreenReaderSetting.tsx';
 import { LeftHandSetting } from '../settings/LeftHandSetting.tsx';
 import { TextScaleSetting } from '../settings/TextScaleSetting.tsx';
 import { ShortcutsSetting } from '../settings/ShortcutsSetting.tsx';
-import { Button } from '../ui/index.ts';
+import { SettingRow } from '../settings/SettingRow.tsx';
+import { Select } from '../ui/forms/index.ts';
+import { TopBar } from '../ui/nav/index.ts';
+
+function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
+  const id = useId();
+  return (
+    <section className="rl-set-sec" aria-labelledby={id}>
+      <h2 id={id} className="rl-set-sec-title">
+        {title}
+      </h2>
+      <div className="rl-set-card">{children}</div>
+    </section>
+  );
+}
+
+function LanguageSetting() {
+  const { t } = useI18n();
+  const choice = useLocaleChoice();
+  const label = t('ui.settings.language');
+  return (
+    <SettingRow icon="globe" label={label} testId="locale-settings">
+      <Select
+        label={label}
+        hideLabel
+        value={choice}
+        options={LOCALE_CHOICES.map((c) => ({
+          value: c,
+          label: t(`ui.settings.language.${c}` as MessageKey),
+        }))}
+        onChange={(c) => localeStore().set(c)}
+      />
+    </SettingRow>
+  );
+}
 
 export function Settings({ onBack }: { readonly onBack: () => void }) {
   const { t } = useI18n();
-  const choice = useLocaleChoice();
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') onBack();
@@ -41,40 +70,29 @@ export function Settings({ onBack }: { readonly onBack: () => void }) {
 
   return (
     <main className="screen settings" data-testid="settings">
-      <header className="settings-head">
-        <Button variant="text" onClick={onBack}>
-          {t('ui.room.back')}
-        </Button>
-        <h1>{t('ui.settings.title')}</h1>
-      </header>
-      <div className="settings-group" data-testid="locale-settings">
-        <label>
-          {t('ui.settings.language')}{' '}
-          <select
-            value={choice}
-            onChange={(e) => localeStore().set(e.currentTarget.value as LocaleChoice)}
-          >
-            {LOCALE_CHOICES.map((c) => (
-              <option key={c} value={c}>
-                {t(`ui.settings.language.${c}` as MessageKey)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <SoundSettings />
-      <MotionSettings />
-      <HintsSetting />
-      <BotLevelSetting />
+      <TopBar title={t('ui.settings.title')} onBack={onBack} backLabel={t('ui.room.back')} />
+      <Section title={t('ui.settings.sound')}>
+        <SoundSettings />
+      </Section>
+      <Section title={t('ui.settings.section.game')}>
+        <LanguageSetting />
+        <MotionSettings />
+        <HintsSetting />
+        <BotLevelSetting />
+        <ShortcutsSetting />
+        <OnlineStatusSetting />
+      </Section>
+      <Section title={t('ui.settings.section.a11y')}>
+        <TextScaleSetting />
+        <LeftHandSetting />
+        <ScreenReaderSetting />
+      </Section>
       <NotificationsSetting />
-      <OnlineStatusSetting />
       <AnalyticsSetting />
-      <ShortcutsSetting />
-      <ScreenReaderSetting />
-      <LeftHandSetting />
-      <TextScaleSetting />
-      <HowToPlay />
-      <TransferSession />
+      <div className="rl-set-card rl-set-card--more">
+        <HowToPlay />
+        <TransferSession />
+      </div>
     </main>
   );
 }

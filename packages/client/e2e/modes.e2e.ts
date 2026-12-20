@@ -37,8 +37,11 @@ for (const mode of ['reduced', 'none'] as const) {
       await page.locator('.role-card').first().click();
 
       const list = page.getByRole('combobox', { name: 'Анімації' });
-      await expect(list).toHaveValue('system');
-      await list.selectOption(mode);
+      const label = mode === 'reduced' ? 'Менше руху' : 'Без анімацій';
+      await expect(list).toContainText('Як у системі');
+      await list.click();
+      await page.getByRole('option', { name: label }).click();
+      await expect(list).toContainText(label);
       await expect(page.locator('html')).toHaveAttribute('data-motion', mode);
 
       const roll = page.getByRole('button', { name: 'Кинути', exact: true });
