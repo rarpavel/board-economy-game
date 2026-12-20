@@ -68,6 +68,8 @@ import { JOURNAL_MAX, PlanLayer, type JournalLine } from '../plan/PlanLayer.tsx'
 import { useWhy } from '../match/useWhy.ts';
 import { usePeople } from '../match/usePeople.ts';
 import { PushAsk } from '../push/PushAsk.tsx';
+import { BreakCard } from '../match/BreakCard.tsx';
+import { useBreakReminder } from '../match/useBreakReminder.ts';
 import { useYourTurnNotice } from '../push/useYourTurnNotice.ts';
 import { PersonActions, personName } from '../match/PersonActions.tsx';
 import { skinCellName, skinCellShortName } from '../match/buyCard.ts';
@@ -363,6 +365,8 @@ export function MatchScreen({
     },
     [log],
   );
+  /** Spec 121 decision 7 (13–17 only): a toast after 90 min of play, then a card on the next results. */
+  const rest = useBreakReminder(() => showToast(text.current.t('ui.break.text')));
   const announcer = useRef<Announcer | null>(null);
   announcer.current ??= new Announcer({
     now: () => performance.now(),
@@ -1000,7 +1004,12 @@ export function MatchScreen({
             rematch={session.rematch}
             {...(onRematch === undefined ? {} : { onRematch })}
             person={(seat) => personCard(seat, true)}
-            aside={<PushAsk withFriend={people.withFriend} />}
+            aside={
+              <>
+                {rest.card && <BreakCard onOk={rest.ackCard} />}
+                <PushAsk withFriend={people.withFriend} />
+              </>
+            }
             league={session.leaguePoints}
             roleGain={session.roleGain}
             {...(together && onRematch !== undefined

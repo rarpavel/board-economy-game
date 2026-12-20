@@ -11,12 +11,12 @@ export interface PlayerPolicy {
   readonly onlineLocked: boolean;
 }
 
-/** Null = no session or no answer; callers then keep the adult defaults the server would refuse anyway. */
-export async function loadPolicy(
+/** The raw `policy` object of `GET /api/me`; null = no session or no answer. */
+async function rawPolicy(
   endpoint: string,
   tokens: Pick<TokenStore, 'get'>,
-  fetchFn: typeof fetch = fetch,
-): Promise<PlayerPolicy | null> {
+  fetchFn: typeof fetch,
+): Promise<Record<string, unknown> | null> {
   try {
     const token = await tokens.get();
     if (token === null) return null;
@@ -24,13 +24,32 @@ export async function loadPolicy(
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) return null;
-    const p = ((await res.json().catch(() => null)) as { policy?: Record<string, unknown> } | null)
-      ?.policy;
-    if (typeof p !== 'object' || p === null) return null;
-    return { nudges: p['nudges'] !== false, onlineLocked: p['onlineStatus'] === 'off-locked' };
+    const p = ((await res.json().catch(() => null)) as { policy?: unknown } | null)?.policy;
+    return typeof p === 'object' && p !== null ? (p as Record<string, unknown>) : null;
   } catch {
     return null;
   }
+}
+
+/** Null = no session or no answer; callers then keep the adult defaults the server would refuse anyway. */
+export async function loadPolicy(
+  endpoint: string,
+  tokens: Pick<TokenStore, 'get'>,
+  fetchFn: typeof fetch = fetch,
+): Promise<PlayerPolicy | null> {
+  const p = await rawPolicy(endpoint, tokens, fetchFn);
+  if (p === null) return null;
+  return { nudges: p['nudges'] !== false, onlineLocked: p['onlineStatus'] === 'off-locked' };
+}
+
+/** Decision 7: minutes of continuous play before the break reminder (13–17); null = none or no answer. */
+export async function breakReminderMinutes(
+  endpoint: string,
+  tokens: Pick<TokenStore, 'get'>,
+  fetchFn: typeof fetch = fetch,
+): Promise<number | null> {
+  const m = (await rawPolicy(endpoint, tokens, fetchFn))?.['breakReminderMin'];
+  return Number.isSafeInteger(m) && (m as number) > 0 ? (m as number) : null;
 }
 
 /** `GET|PUT /api/profile/show-online` → `{ show }` (issue 110 decision 6); null = no answer or refused. */
