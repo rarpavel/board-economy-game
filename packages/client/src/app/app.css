@@ -697,9 +697,15 @@ dialog::backdrop {
 .hub-head,
 .settings-head {
   display: flex;
+  /* Issue 107: at 320 px or large text the links go to the next line instead of widening the screen. */
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+}
+.settings-head h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .settings-head {
   justify-content: flex-start;
@@ -1765,6 +1771,7 @@ html[data-motion='none'] .reaction-bubble {
 /* «Розмір тексту»: the slider between its «−» and «+». */
 .text-scale-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
@@ -1781,4 +1788,107 @@ html[data-motion='none'] .reaction-bubble {
   min-width: 3.5em;
   text-align: end;
   font: var(--text-label);
+}
+
+/* Issue 107 decision 2 (D172): from 150 % text, words wrap instead of widening the screen, button pairs stack in a
+   column, cards take the whole width and the avatar row is avatar and cash. */
+html[data-text-large] button:not(.avatar-menu, .rl-handle, .link),
+html[data-text-large] .rl-cta,
+html[data-text-large] .rl-btn2 {
+  white-space: normal;
+  height: auto;
+  padding-block: var(--space-2);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+html[data-text-large] .card-actions,
+html[data-text-large] .action-bar .card-actions,
+html[data-text-large] .actions,
+html[data-text-large] form {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+html[data-text-large] .action-bar .far {
+  margin-left: 0;
+}
+html[data-text-large] .card-actions > *,
+html[data-text-large] .actions > *,
+html[data-text-large] form > * {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+html[data-text-large] .rents {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+html[data-text-large] .stepper {
+  flex-wrap: wrap;
+}
+html[data-text-large] h1,
+html[data-text-large] h2,
+html[data-text-large] h3 {
+  overflow-wrap: anywhere;
+}
+html[data-text-large] .clock {
+  align-self: stretch;
+}
+/* A decision card taller than the screen stays over the board (Z1) and scrolls inside, so its buttons stay reachable. */
+html[data-text-large] .auction-card,
+html[data-text-large] .action-bar,
+html[data-text-large] .event-card.choice,
+html[data-text-large] .trade-card.incoming,
+html[data-text-large] .debt-card,
+html[data-text-large] .hint-card,
+html[data-text-large] .situation-card {
+  max-height: calc(100vh - 2 * var(--space-2));
+  max-height: calc(100dvh - 2 * var(--space-2));
+  overflow-y: auto;
+  /* Room for the focus ring and the button shadow inside the scroll box (WCAG 2.4.7). */
+  padding: 6px;
+}
+html[data-text-large] .action-bar {
+  background: var(--surface-0);
+  border-radius: var(--radius-lg);
+}
+/* The card's buttons stay at its bottom while the rest of it scrolls (the sheet never hides the main button, D172). */
+html[data-text-large] .rl-card .card-actions {
+  position: sticky;
+  bottom: 0;
+  padding-block: var(--space-2);
+  background: var(--card);
+}
+
+/* Issue 107 decision 3: 320 px wide at 100 % without horizontal scroll. */
+@media (max-width: 359px) {
+  form > input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+.action-bar .rl-card {
+  min-width: 0;
+}
+/* Below 360 px a button's words wrap rather than clip. */
+@media (max-width: 359px) {
+  button {
+    white-space: normal;
+  }
+}
+.volume {
+  flex-wrap: wrap;
+}
+/* Form controls do not inherit type by default: they follow the scale too. */
+html[data-text-large] select,
+html[data-text-large] input {
+  font-size: 1rem;
+}
+/* The room code stays on one line: large text caps it to the screen width instead of wrapping a code. */
+html[data-text-large] .room-code {
+  font-size: min(2rem, 11vw);
+  letter-spacing: 0.1em;
+}
+html[data-text-large] .room-code-actions {
+  flex-direction: column;
+  align-items: stretch;
 }
