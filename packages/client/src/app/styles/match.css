@@ -475,32 +475,4 @@
     min-height: 44px;
     border-radius: var(--radius-pill);
   }
-  .results table {
-    border-collapse: collapse;
-  }
-  .results th,
-  .results td {
-    padding: var(--space-2) var(--space-3);
-    text-align: right;
-    border-bottom: 1px solid var(--line-strong);
-  }
-  .results th[scope='row'] {
-    text-align: left;
-  }
-  .results tr[aria-current='true'] {
-    font: var(--text-body-strong);
-  }
-  .results-table {
-    max-width: 100%;
-    overflow-x: auto;
-  }
-  .results-table caption {
-    text-align: start;
-  }
-  .results-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    margin-top: var(--space-4);
-  }
 }
