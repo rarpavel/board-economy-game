@@ -14,6 +14,7 @@ import { parseArgs } from 'node:util';
 import { newHttpStats, openApp, visitHub, type HttpStats } from './hub.ts';
 import { guestToken, LoadPlayer, newStats, type PlayerStats } from './player.ts';
 import {
+  judgeHttp,
   judgeStep,
   markdownReport,
   NON_GAME_REJECTS,
@@ -186,7 +187,9 @@ export async function runStep(
       `http: ${http.httpMs.length} calls, p95 ${httpP95Ms?.toFixed(0) ?? '-'} ms, errors`,
       JSON.stringify(Object.fromEntries(http.httpErrors)),
     );
-  return { ...result, policyErrors: stats.policyErrors, httpErrors, httpP95Ms };
+  // Spec #127 decision 4: in the release scenario the HTTP calls are part of the step's verdict.
+  const judged = http === null ? result : judgeHttp(result, httpP95Ms, httpErrors);
+  return { ...judged, policyErrors: stats.policyErrors, httpErrors, httpP95Ms };
 }
 
 function writeReport(dir: string, title: string, steps: readonly StepResult[]): void {

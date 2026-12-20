@@ -184,6 +184,18 @@ export function judgeStep(s: StepInput): StepResult {
   return { ...r, failures, pass: failures.length === 0 };
 }
 
+/** Spec #127 decision 4: the `release` scenario's HTTP calls answer within p95 300 ms and never with an error. */
+export const HTTP_P95_LIMIT_MS = 300;
+
+export function judgeHttp(r: StepResult, httpP95Ms: number | null, httpErrors: number): StepResult {
+  const failures = [...r.failures];
+  if (httpP95Ms === null) failures.push('not measured: HTTP');
+  else if (httpP95Ms > HTTP_P95_LIMIT_MS)
+    failures.push(`HTTP p95 ms ${httpP95Ms.toFixed(1)} > ${HTTP_P95_LIMIT_MS}`);
+  if (httpErrors > 0) failures.push(`HTTP errors ${httpErrors}`);
+  return { ...r, failures, pass: failures.length === 0 };
+}
+
 /** Capacity = the largest passing step × 0.7 (decision 3); null when no step passed. */
 export function capacity(steps: readonly StepResult[]): number | null {
   let best: number | null = null;
