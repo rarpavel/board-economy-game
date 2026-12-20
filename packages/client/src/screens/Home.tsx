@@ -254,6 +254,10 @@ export function Home({
             onDone={(next) => {
               setFork(false);
               if (next === 'firstGame') onFirstGame();
+              else if (onSolo !== undefined) {
+                choose('bots');
+                onSolo(bots + 1, { noTimers, calmPace: calmPace && !noTimers });
+              }
             }}
           />
         )}
