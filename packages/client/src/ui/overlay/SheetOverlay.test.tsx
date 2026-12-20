@@ -144,3 +144,58 @@ describe('SheetOverlay', () => {
     expect(q('s')).toBeNull();
   });
 });
+
+describe('SheetOverlay under a modal', () => {
+  it('a free sheet opened while a modal is up is inert and leaves focus in the modal', () => {
+    function Both() {
+      const [sheet, setSheet] = useState(false);
+      return (
+        <>
+          <Modal
+            open
+            title="M"
+            testId="m2"
+            actions={
+              <button type="button" data-testid="go" onClick={() => setSheet(true)}>
+                go
+              </button>
+            }
+          />
+          <SheetOverlay
+            open={sheet}
+            onClose={() => setSheet(false)}
+            title="S"
+            closeLabel="Close"
+            modal={false}
+            testId="s2"
+          />
+        </>
+      );
+    }
+    act(() => root.render(<Both />));
+    act(() => q('go')?.click());
+    expect(q('s2')?.closest('.rl-layer')?.hasAttribute('inert')).toBe(true);
+    expect(q('m2')?.contains(document.activeElement)).toBe(true);
+  });
+
+  it('closing a free sheet after the player moved on keeps focus where it is', () => {
+    act(() => root.render(<Harness modal={false} />));
+    open();
+    const other = document.createElement('button');
+    document.body.appendChild(other);
+    try {
+      const close = q('s')?.querySelector('[aria-label="Close"]') as HTMLElement;
+      close.focus();
+      act(() => close.click());
+      expect(q('s')).toBeNull();
+      // Focus was in the sheet, so it goes back to the dock.
+      expect(document.activeElement).toBe(q('dock'));
+      open();
+      other.focus();
+      act(() => root.render(<></>));
+      expect(document.activeElement).toBe(other);
+    } finally {
+      other.remove();
+    }
+  });
+});

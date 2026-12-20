@@ -82,6 +82,12 @@ export function SheetOverlay({
     if (close) onClose();
   };
 
+  /** A cancelled gesture (system swipe, lost capture) never closes the sheet. */
+  const onCancel = (): void => {
+    start.current = null;
+    setDrag(0);
+  };
+
   if (container === null) return null;
   const ribbon = group !== undefined;
   return createPortal(
@@ -109,7 +115,7 @@ export function SheetOverlay({
           onPointerDown={onDown}
           onPointerMove={onMove}
           onPointerUp={onUp}
-          onPointerCancel={onUp}
+          onPointerCancel={onCancel}
         >
           <i className="rl-grab" aria-hidden="true" />
           <div className="rl-sheetov-title">

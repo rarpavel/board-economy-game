@@ -163,5 +163,6 @@
   :root[data-motion='reduced'] .rl-sheetov,
   :root[data-motion='none'] .rl-sheetov {
     animation: none;
+    transition: none;
   }
 }

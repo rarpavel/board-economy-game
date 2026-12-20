@@ -8,6 +8,7 @@ import {
   createLayer,
   focusFirst,
   hasModal,
+  refreshInert,
   isTopModal,
   popModal,
   pushModal,
@@ -28,9 +29,16 @@ export interface ModalLayer {
   readonly panelRef: RefObject<HTMLDivElement | null>;
 }
 
-function restoreFocus(opener: { current: Element | null }): void {
+/**
+ * Focus back to the opener. `free`: the layer of a non-modal sheet, whose page stayed live: only if focus is still in
+ * it (or lost), not if the player has moved on, e.g. to the next dock slot.
+ */
+function restoreFocus(opener: { current: Element | null }, free: HTMLElement | null): void {
   const back = opener.current;
   opener.current = null;
+  const active = document.activeElement;
+  if (free !== null && active !== null && active !== document.body && !free.contains(active))
+    return;
   if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true });
 }
 
@@ -52,16 +60,21 @@ export function useModalLayer(
   dismiss.current = onDismiss;
   /** The live layer, also while it animates out; a ref, so StrictMode's second effect run reuses it. */
   const layerRef = useRef<HTMLElement | null>(null);
+  const isModalLayer = useRef(modal);
+  isModalLayer.current = modal;
 
   // Open: a layer, the page inert, focus inside. Close: the page is live at once, the layer goes after the exit animation.
   useLayoutEffect(() => {
     if (!open) return;
-    opener.current = document.activeElement;
+    // A fresh open only: a re-run (StrictMode, `modal` changed) must not take an element inside the panel as opener.
+    if (layerRef.current === null) opener.current = document.activeElement;
     const layer = layerRef.current ?? createLayer(kind);
     layerRef.current = layer;
     setContainer(layer);
     setState('open');
     if (modal) pushModal(layer);
+    // Opened under a modal: inert like the rest of the page until that modal closes.
+    else refreshInert();
     return () => {
       popModal(layer);
       setState('closing');
@@ -71,13 +84,16 @@ export function useModalLayer(
   useEffect(() => {
     if (!open || container === null) return;
     const panel = panelRef.current;
-    if (panel !== null && !panel.contains(document.activeElement)) focusFirst(panel);
-  }, [open, container]);
+    if (panel === null || panel.contains(document.activeElement)) return;
+    // A free sheet opened under a modal must not take focus from it.
+    if (!modal && hasModal()) return;
+    focusFirst(panel);
+  }, [open, container, modal]);
 
   useEffect(() => {
     if (open || container === null) return;
     // After the commit: React puts focus back where it was before a commit, so a layout-phase focus would be undone.
-    restoreFocus(opener);
+    restoreFocus(opener, modal ? null : container);
     const done = (): void => {
       removeLayer(container);
       if (layerRef.current === container) layerRef.current = null;
@@ -89,7 +105,7 @@ export function useModalLayer(
     }
     const id = window.setTimeout(done, EXIT_MS[kind]);
     return () => window.clearTimeout(id);
-  }, [open, container, kind]);
+  }, [open, container, kind, modal]);
 
   // Unmounted while open or closing: nothing may stay inert.
   useEffect(
@@ -97,8 +113,9 @@ export function useModalLayer(
       const layer = layerRef.current;
       if (layer === null) return;
       layerRef.current = null;
+      const free = !isModalLayer.current;
       removeLayer(layer);
-      restoreFocus(opener);
+      restoreFocus(opener, free ? layer : null);
     },
     [],
   );

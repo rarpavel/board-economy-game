@@ -3,7 +3,7 @@
  * «Продано…») in one column at the top, under the HUD, so they never cover the decision card or the dock at the
  * bottom. At most `max` at once, the newest on top; a newer one pushes the oldest out. Each stays `duration` ms, the
  * timer waits while the pointer or focus is on it. One polite live region announces each new toast once; the stack
- * stays live under a modal. The top edge is `--rl-toast-top` (the match frame sets it to the HUD's bottom).
+ * stays live under a modal. The tone is a coloured dot only: the content must say it too («+120», «−80»). The top edge is `--rl-toast-top` (the match frame sets it to the HUD's bottom).
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -91,7 +91,9 @@ export function ToastStack({ toasts, onDismiss, label, testId }: ToastStackProps
 }
 
 function ToastView({ item, onDismiss }: { item: ToastItem; onDismiss: (id: number) => void }) {
-  const [held, setHeld] = useState(false);
+  const [hover, setHover] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const held = hover || focus;
   const left = useRef(item.duration);
   useEffect(() => {
     if (held) return;
@@ -106,10 +108,13 @@ function ToastView({ item, onDismiss }: { item: ToastItem; onDismiss: (id: numbe
     <li
       className={`rl-toastx ${item.tone}`}
       data-toast={item.id}
-      onPointerEnter={() => setHeld(true)}
-      onPointerLeave={() => setHeld(false)}
-      onFocus={() => setHeld(true)}
-      onBlur={() => setHeld(false)}
+      onPointerEnter={() => setHover(true)}
+      onPointerLeave={() => setHover(false)}
+      onFocus={() => setFocus(true)}
+      onBlur={(e) => {
+        if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget))
+          setFocus(false);
+      }}
     >
       {item.content}
     </li>
