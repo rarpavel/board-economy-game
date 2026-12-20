@@ -86,7 +86,6 @@ const PAWN_GAP = 9;
 
 /** Colours of the island; a pack with its own board (`environment`) replaces water, sand and plaza. */
 interface Palette {
-  readonly water: number;
   readonly deep: number;
   readonly sand: number;
   readonly cliff: number;
@@ -783,7 +782,6 @@ export class BoardView {
     );
     const tones = waterTones(water, sand, colorNumber('card'), colorNumber('ink'));
     const pal: Palette = {
-      water,
       deep:
         env === undefined ? colorNumber('island-water-deep') : mix(water, colorNumber('ink'), 0.82),
       sand,

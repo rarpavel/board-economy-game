@@ -136,20 +136,21 @@ export function drawWater(
       .quadraticCurveTo(x + 12 * u, y + 3 * u, x + 16 * u, y)
       .stroke({ width: Math.max(1, 0.8 * u), color: tones.ripple, cap: 'round' });
   }
+  // The island's shadow on open water, under the shoal so the shoal stays light.
+  g.poly(inside(geo.shadow, width, height), true).fill({ color: tones.deep, alpha: 0.28 });
   geo.shoal.forEach((ring, k) => {
     const color = tones.steps[k];
     if (color !== undefined) g.poly(inside(ring, width, height), true).fill({ color });
   });
-  // The island's shadow on the water, away from the light: two soft layers.
-  g.poly(inside(geo.shadow, width, height), true).fill({ color: tones.deep, alpha: 0.28 });
+  // A short contact shadow at the cliff's foot, cast to the right: the light comes from the left.
   g.poly(
     inside(
-      geo.cliff.map((p) => ({ x: p.x + 4 * u, y: p.y + 3 * u })),
+      geo.cliff.map((p) => ({ x: p.x + 5 * u, y: p.y + u })),
       width,
       height,
     ),
     true,
-  ).fill({ color: tones.deep, alpha: 0.45 });
+  ).fill({ color: tones.deep, alpha: 0.3 });
 }
 
 /** The cliff under the shore, a face per shore segment, lit from the left and dark on the right. */
