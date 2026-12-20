@@ -1,0 +1,307 @@
+/*
+ * «Друзі» and «Ліга» in the redesign «Глина і мед 2.0» (UI redesign S9): panels on the cream page, rows with an
+ * initials avatar, the friend code as a large display, the league with medals for places 1–3. Colours only through
+ * tokens. Selectors start at the screen or panel so they win over the older rules in social.css.
+ */
+@layer features {
+  .friends.rl-page {
+    gap: var(--space-3);
+  }
+  .friends.rl-page > .rl-topbar {
+    padding-inline: 0;
+    min-height: 0;
+  }
+  .friends .fr-note:empty {
+    display: none;
+  }
+
+  /* Panels and headings. */
+  .friends .fr-panel,
+  .friends .league-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-3);
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--card);
+  }
+  .friends .fr-sec {
+    margin: 0;
+    font: 800 0.75rem/1.3 var(--font-ui);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+  .friends h3.fr-sec {
+    margin-top: var(--space-2);
+  }
+  .friends .fr-incoming {
+    border-color: var(--honey);
+    background: var(--honey-soft);
+  }
+
+  /* Rows. */
+  .friends .fr-list,
+  .friends .league {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  ul.fr-panel.fr-list {
+    padding-block: var(--space-1);
+  }
+  .friends .fr-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    min-height: 56px;
+    padding-block: var(--space-2);
+    border-bottom: 1px solid var(--line);
+  }
+  .friends .fr-row:last-child {
+    border-bottom: 0;
+  }
+  .friends .fr-row .grow {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .friends .fr-nick {
+    font-weight: 800;
+    overflow-wrap: anywhere;
+  }
+  .friends .fr-row .meta[data-status='online'] {
+    color: var(--success);
+    font-weight: 700;
+  }
+  .fr-av {
+    position: relative;
+    flex: none;
+    display: inline-flex;
+  }
+  .friends .league-av {
+    width: 40px;
+    height: 40px;
+    background: linear-gradient(var(--cream-hi), var(--cream));
+    box-shadow:
+      0 0 0 2px var(--card),
+      0 3px 0 var(--cream-lip);
+    font-size: 0.8125rem;
+  }
+  .fr-av[data-online='true']::after {
+    content: '';
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--card);
+    border-radius: 50%;
+    background: var(--success);
+  }
+
+  /* Buttons of the rows and the code. */
+  .friends .fr-btn,
+  .friends .person-menu button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    font: 800 0.8125rem/1.2 var(--font-ui);
+  }
+  .friends .fr-btn.teal {
+    border-color: var(--teal);
+    background: linear-gradient(var(--teal-hi), var(--teal));
+    box-shadow: 0 3px 0 var(--teal-lip);
+    color: var(--ink-inverse);
+  }
+  .friends .fr-btn.teal:active:not([aria-disabled='true']) {
+    box-shadow: 0 1px 0 var(--teal-lip);
+  }
+  .friends .fr-more {
+    flex: none;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    font: 800 1.125rem/1 var(--font-ui);
+  }
+  .friends .person-menu {
+    padding: var(--space-2);
+    border-radius: var(--r-sm);
+    background: var(--surface-2);
+  }
+
+  /* Empty state. */
+  .friends .fr-empty {
+    align-items: center;
+    text-align: center;
+    padding-block: var(--space-6);
+  }
+  .friends .fr-empty p {
+    margin: 0;
+    max-width: 26rem;
+  }
+  .fr-empty-icon {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: linear-gradient(var(--teal-hi), var(--teal));
+    box-shadow: 0 4px 0 var(--teal-lip);
+    color: var(--ink-inverse);
+  }
+
+  /* «Додати»: my code, the friend's code. */
+  .friends .fr-code {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3);
+    border: 2px dashed var(--line-strong);
+    border-radius: var(--r-md);
+    background: var(--surface-1);
+  }
+  .fr-code-label {
+    flex-basis: 100%;
+    font: 800 0.75rem/1.3 var(--font-ui);
+    color: var(--ink-muted);
+  }
+  .fr-code-value {
+    flex: 1;
+    font: 800 1.75rem/1.1 var(--font-display);
+    letter-spacing: 0.12em;
+  }
+  .fr-code-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .friends .friends-add .code-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-2);
+  }
+  .fr-field {
+    flex: 1 1 10rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .friends .fr-input {
+    min-height: 48px;
+    padding: 0 var(--space-3);
+    border: 2px solid var(--line-strong);
+    border-radius: var(--r-sm);
+    background: var(--card);
+    font: 800 1.125rem/1 var(--font-ui);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .friends .fr-submit {
+    min-height: 48px;
+  }
+  .friends .friends-add #friend-line {
+    margin: 0;
+  }
+  .friends .friends-add #friend-line:empty {
+    display: none;
+  }
+
+  /* «Ліга». */
+  .friends .league-head {
+    align-items: center;
+  }
+  .friends .league-head h2 {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font: 800 1.0625rem/1.25 var(--font-display);
+  }
+  .friends .league-head h2 .rl-icon {
+    color: var(--honey-ink);
+  }
+  .league-resets {
+    padding: 2px var(--space-2);
+    border-radius: var(--r-pill);
+    background: var(--surface-2);
+    font: 800 0.75rem/1.4 var(--font-ui);
+    color: var(--ink-muted);
+  }
+  .friends .league-rule {
+    margin: var(--space-1) 0;
+  }
+  .friends .league-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 52px;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--r-sm);
+  }
+  .friends .league-row + .league-row {
+    margin-top: 2px;
+  }
+  .friends .league-row .place {
+    flex: none;
+    display: grid;
+    place-items: center;
+    min-width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    font: 800 0.875rem/1 var(--font-ui);
+    color: var(--ink-muted);
+  }
+  .friends .league-row[data-place='1'] .place {
+    background: linear-gradient(var(--honey-hi), var(--honey));
+    box-shadow: 0 2px 0 var(--honey-lip);
+    color: var(--ink);
+  }
+  .friends .league-row[data-place='2'] .place {
+    background: linear-gradient(var(--cream-hi), var(--cream));
+    box-shadow: 0 2px 0 var(--cream-lip);
+    color: var(--ink);
+  }
+  .friends .league-row[data-place='3'] .place {
+    background: linear-gradient(var(--clay-hi), var(--clay));
+    box-shadow: 0 2px 0 var(--clay-lip);
+    color: var(--ink-inverse);
+  }
+  .friends .league-row .league-av {
+    width: 36px;
+    height: 36px;
+  }
+  .friends .league-nick {
+    flex: 1;
+    min-width: 0;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  .friends .league-score {
+    font-weight: 800;
+    color: var(--honey-ink);
+    text-align: end;
+  }
+  .friends .league-row.me {
+    background: var(--honey-soft);
+    box-shadow: inset 0 0 0 2px var(--honey);
+    font-weight: 800;
+  }
+  .league-guest {
+    margin: var(--space-2) 0 0;
+    padding: var(--space-3);
+    border-radius: var(--r-sm);
+    background: var(--teal);
+    color: var(--ink-inverse);
+    font-weight: 700;
+  }
+}
