@@ -4,6 +4,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Icon } from './Icon.tsx';
+import { KitSection } from './kit.tsx';
 import { ICON_NAMES, ICON_PATHS } from './icons.ts';
 import { SPRITE_ID, ensureIconSprite, spriteMarkup, symbolId } from './sprite.ts';
 
@@ -100,5 +101,11 @@ describe('<Icon>', () => {
     expect(svg?.getAttribute('class')).toBe('rl-icon slot-icon');
     expect(svg?.style.width).toBe('1.75rem');
     expect(svg?.style.height).toBe('1.75rem');
+  });
+
+  it('kit section lists every icon', () => {
+    act(() => root.render(<KitSection />));
+    expect(host.querySelector('[data-testid="kit-icon"]')).not.toBeNull();
+    expect(host.querySelectorAll('.kit-icons use')).toHaveLength(41);
   });
 });
