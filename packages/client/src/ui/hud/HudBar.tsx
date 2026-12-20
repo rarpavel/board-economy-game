@@ -4,6 +4,7 @@
  * icon comes from the caller (texts-v1, icon set of line A).
  */
 import type { ReactNode } from 'react';
+import { share } from './Dock.tsx';
 
 export type PillTone = 'dark' | 'honey' | 'light';
 
@@ -11,15 +12,14 @@ export interface HudPillProps {
   readonly children: ReactNode;
   readonly tone?: PillTone;
   readonly icon?: ReactNode;
-  readonly label?: string;
   readonly className?: string;
   readonly testId?: string;
 }
 
-export function HudPill({ children, tone = 'dark', icon, label, className, testId }: HudPillProps) {
+export function HudPill({ children, tone = 'dark', icon, className, testId }: HudPillProps) {
   const cls = ['rl2-pill', tone === 'dark' ? '' : tone, className ?? ''].filter(Boolean).join(' ');
   return (
-    <span className={cls} aria-label={label} data-testid={testId}>
+    <span className={cls} data-testid={testId}>
       {icon !== undefined && (
         <span className="icon" aria-hidden="true">
           {icon}
@@ -38,6 +38,10 @@ export interface HudMenu {
   readonly expanded?: boolean;
   /** Count badge (unread, pending). */
   readonly badge?: number;
+  /** Spoken with the label when there is a badge; the bare count otherwise. */
+  readonly badgeLabel?: string;
+  /** What the button opens: the ☰ panel is a dialog unless it is an ARIA menu. */
+  readonly popup?: 'dialog' | 'menu';
 }
 
 export interface HudBarProps {
@@ -58,10 +62,6 @@ export interface HudBarProps {
   /** Landmark name, e.g. «Стан партії». */
   readonly label: string;
   readonly testId?: string;
-}
-
-function share(v: number): number {
-  return Math.min(1, Math.max(0, v));
 }
 
 export function HudBar({
@@ -100,8 +100,12 @@ export function HudBar({
       <button
         type="button"
         className="rl2-ibtn"
-        aria-label={menu.label}
-        aria-haspopup="menu"
+        aria-label={
+          menu.badge !== undefined && menu.badge > 0
+            ? `${menu.label}, ${menu.badgeLabel ?? String(menu.badge)}`
+            : menu.label
+        }
+        aria-haspopup={menu.popup ?? 'dialog'}
         aria-expanded={menu.expanded}
         onClick={menu.onClick}
       >

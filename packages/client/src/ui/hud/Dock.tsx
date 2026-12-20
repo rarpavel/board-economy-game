@@ -14,6 +14,11 @@ export interface TimerBarProps {
   readonly testId?: string;
 }
 
+/** Clamps a share to 0–1; NaN counts as empty. */
+export function share(v: number): number {
+  return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0;
+}
+
 /** Decorative: the seconds are spoken by the button or card that owns the timer. */
 export function TimerBar({ left, critical = false, light = false, testId }: TimerBarProps) {
   const cls = ['rl2-tbar', light ? 'light' : '', critical ? 'critical' : '']
@@ -21,7 +26,7 @@ export function TimerBar({ left, critical = false, light = false, testId }: Time
     .join(' ');
   return (
     <div className={cls} aria-hidden="true" data-testid={testId}>
-      <span style={{ width: `${Math.min(1, Math.max(0, left)) * 100}%` }} />
+      <span style={{ width: `${share(left) * 100}%` }} />
     </div>
   );
 }
@@ -39,7 +44,7 @@ export interface DockSlotProps {
   readonly unavailable?: boolean;
   readonly disabled?: boolean;
   readonly badge?: number;
-  /** Spoken with the label when there is a badge, e.g. «3 нових». */
+  /** Spoken with the label when there is a badge, e.g. «3 нових»; the bare count otherwise. */
   readonly badgeLabel?: string;
   /** Desktop key hint, e.g. «T». */
   readonly kbd?: string;
@@ -67,7 +72,7 @@ export function DockSlot({
       disabled={disabled}
       aria-pressed={pressed}
       aria-disabled={unavailable || undefined}
-      aria-label={hasBadge && badgeLabel !== undefined ? `${label}, ${badgeLabel}` : undefined}
+      aria-label={hasBadge ? `${label}, ${badgeLabel ?? String(badge)}` : undefined}
       aria-keyshortcuts={kbd}
       data-testid={testId}
     >
@@ -114,8 +119,8 @@ export function Dock({ hero, timer, slots, slotsLabel, flat = false, testId }: D
   return (
     <div className={flat ? 'rl2-dock flat' : 'rl2-dock'} data-testid={testId}>
       <div className="hero">
-        {hero}
-        {timer}
+        <div className="main">{hero}</div>
+        <div className="timer">{timer}</div>
       </div>
       {slots !== undefined && (
         <div className="slots" role="group" aria-label={slotsLabel}>

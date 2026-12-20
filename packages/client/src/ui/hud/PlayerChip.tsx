@@ -112,18 +112,20 @@ export function PlayerChip({
           {meLabel}
         </span>
       )}
-      {face}
-      {layout === 'row' ? (
-        <>
-          <span className="who">
-            {text}
-            {extra}
-          </span>
-          <Money amount={cash} />
-        </>
-      ) : (
-        text
-      )}
+      <span className="body" aria-hidden={onSelect === undefined ? undefined : true}>
+        {face}
+        {layout === 'row' ? (
+          <>
+            <span className="who">
+              {text}
+              {extra}
+            </span>
+            <Money amount={cash} />
+          </>
+        ) : (
+          text
+        )}
+      </span>
       {bot && botLabel !== undefined && (
         <span className="bot-badge" aria-hidden="true">
           {botLabel}

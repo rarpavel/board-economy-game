@@ -124,6 +124,8 @@ describe('PlayerChip', () => {
     expect($('.rl2-pl').getAttribute('aria-label')).toBeNull();
     act(() => hit.click());
     expect(onSelect).toHaveBeenCalledOnce();
+    // The summary is the only name: the visible text is not read a second time.
+    expect($('.rl2-pl > .body').getAttribute('aria-hidden')).toBe('true');
     expect(host.querySelectorAll('.rl2-money')).toHaveLength(1);
   });
 });
@@ -150,10 +152,24 @@ describe('HudBar', () => {
     expect($('.rl2-pill.honey').textContent).toBe('x2');
     const menu = $('button.rl2-ibtn');
     expect(menu.getAttribute('aria-label')).toBe('menu');
-    expect(menu.getAttribute('aria-haspopup')).toBe('menu');
+    expect(menu.getAttribute('aria-haspopup')).toBe('dialog');
     expect(menu.querySelector('.rl2-count')).toBeNull();
     act(() => menu.click());
     expect(onMenu).toHaveBeenCalledOnce();
+  });
+
+  it('speaks the menu badge and opens a menu when asked', () => {
+    render(
+      <HudBar
+        label="s"
+        round="R1"
+        progress={Number.NaN}
+        menu={{ label: 'm', icon: null, onClick: () => undefined, badge: 2, popup: 'menu' }}
+      />,
+    );
+    expect($('.rl2-hud .bar > span').style.width).toBe('0%');
+    expect($('.rl2-ibtn').getAttribute('aria-label')).toBe('m, 2');
+    expect($('.rl2-ibtn').getAttribute('aria-haspopup')).toBe('menu');
   });
 
   it('drops the bar without progress', () => {
@@ -186,9 +202,12 @@ describe('Dock', () => {
         />
       </>,
     );
-    expect($('[data-testid=mine] > .hero > button').textContent).toBe('roll');
+    expect($('[data-testid=mine] > .hero > .main > button').textContent).toBe('roll');
     expect($('[data-testid=mine] .rl2-tbar > span').style.width).toBe('0%');
     expect(host.querySelector('[data-testid=mine] .slots')).toBeNull();
+    // The timer row is there even without a timer, so the hero keeps its place.
+    expect($('[data-testid=theirs] > .hero > .timer').childElementCount).toBe(0);
+    expect($('[data-testid=theirs] > .hero > .main > .rl2-status').textContent).toBe('turn: B');
   });
 
   it('labels the slot group and shows the status politely', () => {
@@ -233,6 +252,11 @@ describe('DockSlot', () => {
     expect(b.getAttribute('aria-keyshortcuts')).toBe('M');
     expect(b.getAttribute('aria-pressed')).toBe('true');
     expect($('.rl2-count').textContent).toBe('3');
+  });
+
+  it('speaks the bare count without a badge label', () => {
+    render(<DockSlot icon={<svg />} label="Assets" badge={3} onClick={() => undefined} />);
+    expect($('button.rl2-slot').getAttribute('aria-label')).toBe('Assets, 3');
   });
 
   it('has no badge at zero and no name override without one', () => {
