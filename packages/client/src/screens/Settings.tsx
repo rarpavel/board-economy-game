@@ -20,6 +20,7 @@ import { HowToPlay } from '../glossary/HowToPlay.tsx';
 import { BotLevelSetting } from '../settings/BotLevelSetting.tsx';
 import { HintsSetting } from '../settings/HintsSetting.tsx';
 import { NotificationsSetting } from '../settings/NotificationsSetting.tsx';
+import { OnlineStatusSetting } from '../settings/OnlineStatusSetting.tsx';
 import { ScreenReaderSetting } from '../settings/ScreenReaderSetting.tsx';
 import { ShortcutsSetting } from '../settings/ShortcutsSetting.tsx';
 import { Button } from '../ui/index.ts';
@@ -63,6 +64,7 @@ export function Settings({ onBack }: { readonly onBack: () => void }) {
       <HintsSetting />
       <BotLevelSetting />
       <NotificationsSetting />
+      <OnlineStatusSetting />
       <ShortcutsSetting />
       <ScreenReaderSetting />
       <HowToPlay />

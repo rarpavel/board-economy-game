@@ -6,7 +6,7 @@
  * - `POST /api/friends/requests/{id}/accept|decline`, `DELETE /api/friends/{userId}`
  * - `GET  /api/friends/recent` → `{ players }` (last 10 matches)
  * - `POST /api/blocks` `{ userId }`, `POST /api/reports` `{ userId, kind, matchId? }`
- * - `PUT  /api/profile/show-online` `{ show }`
+ * - `GET|PUT /api/profile/show-online` → `{ show }` (Settings «Показувати, що я в мережі»; 13–17 always false)
  * - #110 decision 7: `POST /api/friends/{userId}/invite` `{ roomId }` (the caller sits in that waiting room) →
  *   `{ id }`; 403 `notMember`, 409 `{ refused: 'notFriends' | 'inMatch' | 'notWaiting' }`. `GET /api/inbox` →
  *   `{ requests, invites: [{ id, fromUserId, nick, tag, code, expiresAt }] }` (poll every 30 s while visible).
@@ -276,6 +276,11 @@ export async function handleFriends(
       const ok = await report(db, me, body.userId, body.kind, body.matchId ?? null, now);
       if (ok) void deps.analytics?.track(me, 'report', { target: body.kind }, now);
       return send(res, ok ? 200 : 404);
+    }
+    if (path === SHOW_ONLINE_PATH && method === 'GET') {
+      // D191, spec 121 decision 5: a 13–17 player's status is off whatever the column says.
+      const off = minorPolicy(user, now).onlineStatus === 'off-locked';
+      return send(res, 200, { show: !off && user.showOnline === true });
     }
     if (path === SHOW_ONLINE_PATH && method === 'PUT') {
       const body = await json(req, ShowBody);
