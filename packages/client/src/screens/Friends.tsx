@@ -3,6 +3,8 @@
  * «Відхилити», friend rows with the status as text (online first), «Видалити з друзів» behind «…», the empty state,
  * and «Додати»: my code with copy / share, and a friend's code with the error lines of UX v2 §4.1.
  * «Ліга», recent players, block and report and room invites come in later parts. «Назад» and Esc go to the hub.
+ * UI redesign S9: TopBar, segmented tabs with icons, friends as rows with an initials avatar (green dot when online),
+ * the empty state with an icon, «Мій код» as a large code with copy and share.
  */
 import { onTablistKey, tabIndexOf } from '../ui/tablist.ts';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
@@ -17,8 +19,9 @@ import {
   type RecentPlayer,
 } from '../net/friends.ts';
 import { normaliseCode } from '../net/connection.ts';
-import { Button } from '../ui/index.ts';
-import { League } from './League.tsx';
+import { Icon, TopBar } from '../ui/index.ts';
+import { initialsOf, League } from './League.tsx';
+import './friends.css';
 
 export interface FriendsProps {
   readonly onBack: () => void;
@@ -28,6 +31,8 @@ export interface FriendsProps {
   readonly onInvite?: (userId: string) => void;
   /** The weekly push opens `/league` (issue 115): the screen starts on «Ліга». */
   readonly tab?: 'friends' | 'league';
+  /** The screen switched its own tab (the hub's bar marks «Друзі» or «Ліга» to match). */
+  readonly onTab?: (tab: 'friends' | 'league') => void;
   readonly fetchFn?: typeof fetch;
 }
 
@@ -50,6 +55,7 @@ export function Friends({
   code: linked = null,
   onInvite,
   tab: firstTab = 'friends',
+  onTab,
   fetchFn = fetch,
 }: FriendsProps) {
   const { t } = useI18n();
@@ -60,7 +66,11 @@ export function Friends({
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [tab, setTab] = useState<'friends' | 'league'>(firstTab);
+  const [tab, setOwnTab] = useState<'friends' | 'league'>(firstTab);
+  const setTab = (next: 'friends' | 'league'): void => {
+    setOwnTab(next);
+    onTab?.(next);
+  };
   const [recent, setRecent] = useState<readonly RecentPlayer[]>([]);
   /** Block asks first (decision 5): the person whose confirmation is open. */
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -147,6 +157,7 @@ export function Friends({
       <>
         <button
           type="button"
+          className="fr-more"
           aria-expanded={menu === p.userId}
           aria-label={t('ui.react.player', { nick: name })}
           onClick={() => {
@@ -220,16 +231,23 @@ export function Friends({
     }
   };
 
+  const avatar = (nick: string, online = false) => (
+    <span className="fr-av" data-online={online} aria-hidden="true">
+      <span className="league-av" data-initials={initialsOf(nick)} />
+    </span>
+  );
+
   return (
-    <main className="screen friends" data-testid="friends">
-      <header className="settings-head">
-        <Button variant="text" onClick={onBack}>
-          {t('ui.room.back')}
-        </Button>
-        <h1>{t('ui.friends.title')}</h1>
-      </header>
+    <main className="screen friends rl-page" data-testid="friends">
+      <TopBar
+        title={t('ui.friends.title')}
+        onBack={onBack}
+        backLabel={t('ui.room.back')}
+        backIcon={<Icon name="back" />}
+      />
       <div
-        className="rl-sheettabs"
+        className="rl-tabs"
+        data-tone="surface"
         role="tablist"
         aria-label={t('ui.friends.title')}
         onKeyDown={onTablistKey(['friends', 'league'] as const, tab, setTab)}
@@ -239,16 +257,22 @@ export function Friends({
             key={id}
             type="button"
             role="tab"
+            className="rl-tabs-tab"
             tabIndex={tabIndexOf(id === tab)}
             aria-selected={id === tab}
             data-testid={`tab-${id}`}
             onClick={() => setTab(id)}
           >
-            {t(id === 'friends' ? 'ui.league.tab.friends' : 'ui.league.tab.league')}
+            <span className="rl-nav-icon" aria-hidden="true">
+              <Icon name={id === 'friends' ? 'people' : 'cup'} size={20} />
+            </span>
+            <span className="rl-nav-label">
+              {t(id === 'friends' ? 'ui.league.tab.friends' : 'ui.league.tab.league')}
+            </span>
           </button>
         ))}
       </div>
-      <p role="status" className="meta" data-testid="friends-note">
+      <p role="status" className="meta fr-note" data-testid="friends-note">
         {note === null ? '' : t(note)}
       </p>
       {tab === 'league' && <League fetchFn={fetchFn} />}
@@ -261,14 +285,22 @@ export function Friends({
       {tab === 'friends' && view !== null && view !== 'loading' && (
         <>
           {view.incoming.length > 0 && (
-            <section aria-labelledby="incoming-h" data-testid="incoming">
-              <h2 id="incoming-h">{t('ui.friends.incoming')}</h2>
-              <ul className="ach-list">
+            <section
+              aria-labelledby="incoming-h"
+              className="fr-panel fr-incoming"
+              data-testid="incoming"
+            >
+              <h2 id="incoming-h" className="fr-sec">
+                {t('ui.friends.incoming')}
+              </h2>
+              <ul className="fr-list">
                 {view.incoming.map((r) => (
-                  <li key={r.id} className="rl-row">
-                    <span className="grow">{withTag(r.nick, r.tag)}</span>
+                  <li key={r.id} className="fr-row">
+                    {avatar(r.nick)}
+                    <span className="grow fr-nick">{withTag(r.nick, r.tag)}</span>
                     <button
                       type="button"
+                      className="fr-btn teal"
                       aria-disabled={busy}
                       onClick={() =>
                         void act(() => api?.decide(r.id, true) ?? Promise.resolve(false))
@@ -278,6 +310,7 @@ export function Friends({
                     </button>
                     <button
                       type="button"
+                      className="fr-btn"
                       aria-disabled={busy}
                       onClick={() =>
                         void act(() => api?.decide(r.id, false) ?? Promise.resolve(false))
@@ -291,22 +324,33 @@ export function Friends({
             </section>
           )}
           {view.friends.length === 0 ? (
-            <p className="meta" data-testid="friends-empty">
-              {t('ui.friends.empty')}
-            </p>
+            <div className="fr-panel fr-empty">
+              <span className="fr-empty-icon" aria-hidden="true">
+                <Icon name="people" size={32} />
+              </span>
+              <p className="meta" data-testid="friends-empty">
+                {t('ui.friends.empty')}
+              </p>
+            </div>
           ) : (
-            <ul className="ach-list" data-testid="friend-list">
+            <ul className="fr-panel fr-list" data-testid="friend-list">
               {sortFriends(view.friends).map((f) => {
                 const s = status(f);
                 return (
-                  <li key={f.userId} className="rl-row friend-row" data-testid="friend">
+                  <li key={f.userId} className="fr-row friend-row" data-testid="friend">
+                    {avatar(f.nick, f.status.kind === 'online')}
                     <span className="grow">
-                      <strong>{withTag(f.nick, f.tag)}</strong>
-                      {s !== null && <span className="meta">{s}</span>}
+                      <strong className="fr-nick">{withTag(f.nick, f.tag)}</strong>
+                      {s !== null && (
+                        <span className="meta" data-status={f.status.kind}>
+                          {s}
+                        </span>
+                      )}
                     </span>
                     {onInvite !== undefined && f.status.kind !== 'inMatch' && (
                       <button
                         type="button"
+                        className="fr-btn teal"
                         data-testid="invite-friend"
                         onClick={() => onInvite(f.userId)}
                       >
@@ -319,41 +363,55 @@ export function Friends({
               })}
             </ul>
           )}
-          <section aria-labelledby="add-h" className="friends-add" data-testid="friends-add">
-            <h2 id="add-h">{t('ui.friends.add')}</h2>
-            <p>
-              {t('ui.friends.myCode')}: <strong data-testid="my-code">{view.code}</strong>
-            </p>
-            <div className="card-actions">
-              <button
-                type="button"
-                onClick={() =>
-                  void navigator.clipboard?.writeText(view.code).then(
-                    () => setCopied(true),
-                    () => setCopied(false),
-                  )
-                }
-              >
-                {copied ? t('ui.friends.copied') : t('ui.friends.copy')}
-              </button>
-              {typeof navigator.share === 'function' && (
+          <section
+            aria-labelledby="add-h"
+            className="fr-panel friends-add"
+            data-testid="friends-add"
+          >
+            <h2 id="add-h" className="fr-sec">
+              {t('ui.friends.add')}
+            </h2>
+            <div className="fr-code">
+              <span className="fr-code-label">{t('ui.friends.myCode')}</span>
+              <strong className="fr-code-value num" data-testid="my-code">
+                {view.code}
+              </strong>
+              <span className="fr-code-actions">
                 <button
                   type="button"
+                  className="fr-btn"
                   onClick={() =>
-                    void navigator
-                      .share({ url: `${location.origin}/f/${view.code}` })
-                      .catch(() => {})
+                    void navigator.clipboard?.writeText(view.code).then(
+                      () => setCopied(true),
+                      () => setCopied(false),
+                    )
                   }
                 >
-                  {t('ui.friends.share')}
+                  <Icon name={copied ? 'check' : 'copy'} size={18} />
+                  {copied ? t('ui.friends.copied') : t('ui.friends.copy')}
                 </button>
-              )}
+                {typeof navigator.share === 'function' && (
+                  <button
+                    type="button"
+                    className="fr-btn"
+                    onClick={() =>
+                      void navigator
+                        .share({ url: `${location.origin}/f/${view.code}` })
+                        .catch(() => {})
+                    }
+                  >
+                    <Icon name="share" size={18} />
+                    {t('ui.friends.share')}
+                  </button>
+                )}
+              </span>
             </div>
             <form onSubmit={(e) => void submit(e)} className="code-form">
-              <label>
-                {t('ui.friends.friendCode')}{' '}
+              <label className="fr-field">
+                <span className="fr-code-label">{t('ui.friends.friendCode')}</span>
                 <input
                   data-testid="friend-code"
+                  className="fr-input num"
                   value={code}
                   maxLength={8}
                   autoCapitalize="characters"
@@ -365,23 +423,25 @@ export function Friends({
                   }}
                 />
               </label>
-              <button type="submit" aria-disabled={busy}>
+              <button type="submit" className="fr-btn teal fr-submit" aria-disabled={busy}>
                 {t('ui.friends.add')}
               </button>
             </form>
-            <p id="friend-line" role="status" data-testid="friend-line">
+            <p id="friend-line" role="status" className="meta" data-testid="friend-line">
               {line === null ? '' : t(line)}
             </p>
             {recent.length > 0 && (
               <>
-                <h3>{t('ui.friends.recent')}</h3>
-                <ul className="ach-list" data-testid="recent">
+                <h3 className="fr-sec">{t('ui.friends.recent')}</h3>
+                <ul className="fr-list" data-testid="recent">
                   {recent.map((p) => (
-                    <li key={p.userId} className="rl-row friend-row" data-testid="recent-player">
-                      <span className="grow">{withTag(p.nick, p.tag)}</span>
+                    <li key={p.userId} className="fr-row friend-row" data-testid="recent-player">
+                      {avatar(p.nick)}
+                      <span className="grow fr-nick">{withTag(p.nick, p.tag)}</span>
                       {p.matchId !== null && (
                         <button
                           type="button"
+                          className="fr-btn"
                           aria-disabled={busy}
                           onClick={() => void addRecent(p.userId, p.matchId)}
                         >

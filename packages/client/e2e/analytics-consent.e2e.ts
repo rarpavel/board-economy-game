@@ -1,6 +1,6 @@
 /**
  * Issue 100 decisions 4–5 (D244): from app open to the hub nothing reaches `/api/events`; the consent card comes on the
- * hub once the solo fork is answered, and «Погодитися» sends the buffered events in order. The server's analytics
+ * hub once the solo fork is answered (here it was seen before), and «Погодитися» sends the buffered events in order. The server's analytics
  * routes are mocked here (they need the DB); `e2e-db` covers the server side.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -33,7 +33,17 @@ async function mockAnalytics(page: Page) {
 
 test('no event before consent; «Погодитися» sends the onboarding in order', async ({ browser }) => {
   const context = await browser.newContext({
-    storageState: { cookies: [], origins: [] },
+    // UI redesign S10: both answers of the solo fork start a match, so these tests skip it (as after a first offer
+    // seen before); its events and the card hidden while it is up are covered in Fork and ConsentCard unit tests.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: 'http://127.0.0.1:5183',
+          localStorage: [{ name: 'rl.firstOfferSeen', value: '1' }],
+        },
+      ],
+    },
     viewport: { width: 360, height: 640 },
   });
   const page = await context.newPage();
@@ -48,11 +58,7 @@ test('no event before consent; «Погодитися» sends the onboarding in 
     const nick = (await page.getByTestId('nick').textContent()) ?? '';
     expect(nick).not.toBe('');
     await page.getByRole('button', { name: 'Далі' }).click();
-    await expect(page.getByTestId('onb-fork')).toBeVisible();
-    // The first game is not interrupted: no card while the fork is up.
-    await expect(page.getByTestId('consent-card')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Так, покажи різницю' }).click();
-    await page.getByTestId('onb-diff').getByRole('button', { name: 'Грати' }).click();
+    await expect(page.getByTestId('onb-fork')).toHaveCount(0);
 
     const card = page.getByTestId('consent-card');
     await expect(card).toBeVisible();
@@ -71,11 +77,8 @@ test('no event before consent; «Погодитися» sends the onboarding in 
       'age:done',
       'nick:shown',
       'nick:done',
-      'fork:shown',
-      'fork:done',
     ]);
     expect(sent[0]?.props).toEqual({ is_new: true, days_since_last: null, entry: 'direct' });
-    expect(sent.at(-1)?.props['fork_answer']).toBe('yes');
     expect(counters).toEqual(['/api/counters/consent-granted']);
     // Never the nick or the birth answer (texts-v1 §10).
     expect(JSON.stringify(sent)).not.toContain(nick);
@@ -87,7 +90,17 @@ test('no event before consent; «Погодитися» sends the onboarding in 
 
 test('«Не зараз» wipes the buffer and nothing is sent later', async ({ browser }) => {
   const context = await browser.newContext({
-    storageState: { cookies: [], origins: [] },
+    // UI redesign S10: both answers of the solo fork start a match, so these tests skip it (as after a first offer
+    // seen before); its events and the card hidden while it is up are covered in Fork and ConsentCard unit tests.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: 'http://127.0.0.1:5183',
+          localStorage: [{ name: 'rl.firstOfferSeen', value: '1' }],
+        },
+      ],
+    },
     viewport: { width: 360, height: 640 },
   });
   const page = await context.newPage();
@@ -99,8 +112,6 @@ test('«Не зараз» wipes the buffer and nothing is sent later', async ({ 
     await page.getByTestId('birth-year').selectOption('2000');
     await page.getByRole('button', { name: 'Далі' }).click();
     await page.getByRole('button', { name: 'Далі' }).click();
-    await page.getByRole('button', { name: 'Так, покажи різницю' }).click();
-    await page.getByTestId('onb-diff').getByRole('button', { name: 'Грати' }).click();
     await page.getByTestId('consent-card').getByRole('button', { name: 'Не зараз' }).click();
     await expect(page.getByTestId('consent-card')).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem('rl.analytics.buffer'))).toBeNull();

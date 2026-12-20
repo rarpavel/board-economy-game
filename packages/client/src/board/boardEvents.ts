@@ -14,7 +14,7 @@ import type { LayoutClass } from '../layout/layoutClass.ts';
 import { cameraCue } from '../motion/cues.ts';
 import { MotionQueue } from '../motion/queue.ts';
 import type { MotionSettings } from '../motion/settings.ts';
-import { OTHERS_FACTOR } from '../motion/timing.ts';
+import { OTHERS_FACTOR, TIMING } from '../motion/timing.ts';
 import { BoardView } from './boardView.ts';
 import { BOARD_COVER_SELECTOR, coveredBottom } from './inset.ts';
 import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from './model.ts';
@@ -57,6 +57,18 @@ export interface BoardEventsOptions {
   readonly onEvent: (played: PlayedEvent) => void;
   /** The line under the dice: «Дубль!» or their sum, in the viewer's language. */
   readonly diceLabel: (dice: readonly [number, number]) => string;
+  /**
+   * Redesign G1 (island plan O1): where coins paid to `seat` land instead of its token, in viewport px like
+   * `clientX`/`clientY` and `getBoundingClientRect` (its money in the HUD); null or absent = the token. Read when a
+   * payment starts playing.
+   */
+  readonly coinTarget?: (seat: number) => { readonly x: number; readonly y: number } | null;
+  /**
+   * Coins of a payment to `seat` (null = the bank) have landed: a HUD counter may tick now. Also called at once when
+   * nothing flies («Без анімацій», a skip), so every played MONEY event lands at most once; payments cut off by a full
+   * state (welcome) do not land. A pulse only: the money shown always comes from the server state.
+   */
+  readonly onCoinsLanded?: (seat: number | null, amount: number) => void;
 }
 
 export interface BoardEvents {
@@ -94,6 +106,8 @@ export function useBoardEvents({
   latest,
   onEvent,
   diceLabel,
+  coinTarget,
+  onCoinsLanded,
 }: BoardEventsOptions): BoardEvents {
   const [board, setBoard] = useState<Board | null>(null);
   const view = board?.view ?? null;
@@ -106,6 +120,10 @@ export function useBoardEvents({
   diceLabelRef.current = diceLabel;
   const motionRef = useRef(motion);
   motionRef.current = motion;
+  const coinTargetRef = useRef(coinTarget);
+  coinTargetRef.current = coinTarget;
+  const onCoinsLandedRef = useRef(onCoinsLanded);
+  onCoinsLandedRef.current = onCoinsLanded;
   const debug = useRef<HTMLParagraphElement>(null);
 
   const onReady = useCallback(
@@ -134,6 +152,12 @@ export function useBoardEvents({
    * while the pointer is over the board or the tip itself, Esc hides it until the pointer reaches another cell.
    */
   const boardWrap = useRef<HTMLDivElement>(null);
+  // Island plan I-V2: the board's column shows the canvas's own open water (a pack brings its own).
+  useEffect(() => {
+    if (view === null) return;
+    view.onWater((css) => boardWrap.current?.style.setProperty('--board-water', css));
+    return () => view.onWater(null);
+  }, [view]);
   const [hoverTip, setHoverTip] = useState<HoverTip | null>(null);
   const tipDismissed = useRef<number | null>(null);
   const onBoardHover = useCallback(
@@ -300,6 +324,7 @@ export function useBoardEvents({
     const jump = (): void => {
       // Skip (#88): sounds fade out in 50 ms with the motion.
       audio().stopAll();
+      view.clearEffects();
       settle();
       view.hideDice();
       view.snapCamera();
@@ -349,6 +374,34 @@ export function useBoardEvents({
       } else if (e.type === 'JAILED') {
         positions.current.set(playerOfSeat(e.payload.seat), jailCell(config));
         view.placeTokens(positions.current);
+      } else if (e.type === 'MONEY') {
+        // Island plan I-M1: payments between players fill their slot; the bank's have none and fly over what follows.
+        const { from, to, amount } = e.payload;
+        const budget =
+          skipping.current !== null ? 0 : durationMs > 0 ? durationMs : TIMING[q.currentMode].rent;
+        view.payMoney(
+          from === null ? null : playerOfSeat(from),
+          to === null ? null : playerOfSeat(to),
+          amount,
+          budget,
+          () => onCoinsLandedRef.current?.(to, amount),
+        );
+      } else if (e.type === 'PROPERTY_BOUGHT' || e.type === 'AUCTION_CLOSED') {
+        const seat = e.type === 'PROPERTY_BOUGHT' ? e.payload.seat : e.payload.winner;
+        if (seat === null || skipping.current !== null) return;
+        const cell = e.payload.cell;
+        const def = config.board[cell];
+        const group =
+          def?.kind === 'property' && cues.groupComplete(seat, cell)
+            ? config.board.flatMap((d, i) =>
+                d.kind === 'property' && d.group === def.group ? [i] : [],
+              )
+            : [];
+        view.propertyTaken(cell, playerOfSeat(seat), group);
+      } else if (e.type === 'BANKRUPT' || e.type === 'SURRENDERED') {
+        const player = playerOfSeat(e.payload.seat);
+        positions.current.delete(player);
+        view.playerLeft(player, durationMs);
       }
     };
     // The PixiJS ticker is the one frame source (ADR 0004): it runs only while the motion queue has something to play.
@@ -382,11 +435,25 @@ export function useBoardEvents({
       },
     );
     queue.current = q;
+    view.setCoinTarget((player) => {
+      const target = coinTargetRef.current;
+      const seat = latest.current?.seats.find((x) => playerOfSeat(x.seat) === player)?.seat;
+      const p = target === undefined || seat === undefined ? null : target(seat);
+      if (p === null) return null;
+      // Page CSS px to canvas px, as `cellOnPage` the other way.
+      const rect = app.canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return null;
+      return {
+        x: ((p.x - rect.left) * app.screen.width) / rect.width,
+        y: ((p.y - rect.top) * app.screen.height) / rect.height,
+      };
+    });
     const skip = (): void => {
       audio().stopAll();
       skipping.current = { cue: null };
       try {
         q.skip();
+        view.clearEffects();
       } finally {
         const cue = skipping.current.cue;
         skipping.current = null;
@@ -439,6 +506,8 @@ export function useBoardEvents({
     const v = board?.view;
     if (v !== undefined) {
       v.hideDice();
+      // The full state already holds the money: in-flight payments do not land again.
+      v.clearEffects(false);
       // A full state: the camera jumps to where that state puts it (overview unless it is this seat's turn).
       if (s?.turn?.seat !== seatRef.current) v.overview();
       v.snapCamera();

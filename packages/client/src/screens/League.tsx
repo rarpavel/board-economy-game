@@ -3,6 +3,8 @@
  * and points (week) or wins and games (all time), the own row pinned at the bottom when it is past the visible
  * rows, the reset countdown and, for a guest, the call to link a sign-in. The place shows only with 2+ people.
  * Mockup H02: «Ліга тижня» with the countdown beside it, the points rule under the tabs, an initials avatar per row.
+ * UI redesign S9: a panel with a cup, the countdown as a chip, places 1–3 as honey, cream and clay medals, the own row
+ * in honey.
  */
 import { onTablistKey, tabIndexOf } from '../ui/tablist.ts';
 import { useEffect, useState } from 'react';
@@ -15,6 +17,8 @@ import {
   type LeagueTab,
   type LeagueView,
 } from '../net/league.ts';
+import { Icon } from '../ui/index.ts';
+import './friends.css';
 
 /** Rows shown before the own row is pinned below them (UX v2 §4.1). */
 const VISIBLE_ROWS = 10;
@@ -37,12 +41,17 @@ export function League({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch })
   }, [tab, fetchFn]);
 
   const row = (r: LeagueRow, places: boolean) => (
-    <li key={r.userId} className={`rl-row league-row${r.me ? ' me' : ''}`} data-testid="league-row">
+    <li
+      key={r.userId}
+      className={`league-row${r.me ? ' me' : ''}`}
+      data-testid="league-row"
+      data-place={places && r.place <= 3 ? r.place : undefined}
+    >
       {places && <span className="num place">{r.place}</span>}
       {/* Decorative: the initials come from CSS so the row's text stays «place nick points». */}
       <span className="league-av" aria-hidden="true" data-initials={initialsOf(r.nick)} />
-      <span className="grow">{r.nick}</span>
-      <span className="num">
+      <span className="grow league-nick">{r.nick}</span>
+      <span className="num league-score">
         {tab === 'week'
           ? t('ui.league.points', { n: r.points })
           : t('ui.league.wins', { wins: r.wins, matches: r.matches })}
@@ -51,17 +60,21 @@ export function League({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch })
   );
 
   return (
-    <section aria-labelledby="league-h" data-testid="league">
+    <section aria-labelledby="league-h" className="league-panel" data-testid="league">
       <div className="league-head">
-        <h2 id="league-h">{t('ui.league.title')}</h2>
+        <h2 id="league-h">
+          <Icon name="cup" size={22} />
+          {t('ui.league.title')}
+        </h2>
         {view !== null && view !== 'loading' && view.tab === 'week' && view.resetsAt !== null && (
-          <p className="meta" data-testid="league-resets">
+          <p className="league-resets" data-testid="league-resets">
             {t('ui.league.resets', mapStrings(resetsIn(view.resetsAt, Date.now())))}
           </p>
         )}
       </div>
       <div
-        className="rl-sheettabs"
+        className="rl-tabs"
+        data-tone="surface"
         role="tablist"
         aria-label={t('ui.league.tab.league')}
         onKeyDown={onTablistKey(['week', 'all'] as const, tab, setTab)}
@@ -71,11 +84,14 @@ export function League({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch })
             key={id}
             type="button"
             role="tab"
+            className="rl-tabs-tab"
             tabIndex={tabIndexOf(id === tab)}
             aria-selected={id === tab}
             onClick={() => setTab(id)}
           >
-            {t(id === 'week' ? 'ui.league.week' : 'ui.league.all')}
+            <span className="rl-nav-label">
+              {t(id === 'week' ? 'ui.league.week' : 'ui.league.all')}
+            </span>
           </button>
         ))}
       </div>
@@ -88,11 +104,11 @@ export function League({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch })
       {view !== null && view !== 'loading' && (
         <div role="tabpanel">
           {view.tab === 'week' && (
-            <p className="meta" data-testid="league-rule">
+            <p className="meta league-rule" data-testid="league-rule">
               {t('ui.league.rule')}
             </p>
           )}
-          <ol className="ach-list league" data-testid="league-rows">
+          <ol className="league" data-testid="league-rows">
             {(() => {
               const places = view.rows.length >= 2;
               const top = view.rows.slice(0, VISIBLE_ROWS);
@@ -107,7 +123,7 @@ export function League({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch })
             })()}
           </ol>
           {view.linkToCompete && (
-            <p className="rl-card note" data-testid="league-guest">
+            <p className="league-guest" data-testid="league-guest">
               {t('ui.league.guest')}
             </p>
           )}

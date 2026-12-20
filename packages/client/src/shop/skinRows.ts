@@ -44,7 +44,10 @@ function stateOf(item: CosmeticItem, view: ShopView): SkinRowState {
   if (has) {
     if (item.class === 'skin') return { kind: 'unlocked' };
     const slot = item.class === 'pawnSet' ? 'pawnSet' : 'diceMaterial';
-    return view.worn[slot] === item.id ? { kind: 'chosen' } : { kind: 'choose' };
+    const worn = view.worn[slot];
+    // Nothing worn (never chosen, or a refunded item the server no longer reports) is the standard look.
+    const chosen = worn === item.id || (worn === undefined && item.source.kind === 'base');
+    return chosen ? { kind: 'chosen' } : { kind: 'choose' };
   }
   if (item.price !== undefined) {
     if (!view.shopEnabled)
