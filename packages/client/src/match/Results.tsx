@@ -331,7 +331,7 @@ export function Results({
                 {t('ui.profile.level', { n: rewards.progress.level })}
               </strong>
               {rewards.gained > 0 && (
-                <span className="plus" data-testid="results-xp-gained">
+                <span className="plus" role="status" data-testid="results-xp-gained">
                   {t('ui.results.xp', { n: rewards.gained })}
                 </span>
               )}

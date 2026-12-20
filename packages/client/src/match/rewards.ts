@@ -1,8 +1,9 @@
 /**
  * Level, XP and the weekly goal on the results screen (UI redesign S6, artboard «Підсумки», texts-v1 §4.72). The room
  * does not send XP: the server's meta worker adds it shortly after the match ends. So the screen reads the progress at
- * once and again a few times; the growth of the running total is the «+N XP» of this match. Without a token, a
- * database or an answer, nothing shows.
+ * once and again a few times; the growth of the running total is the «+N XP» of this match. When the worker counted the
+ * match before the first read (a reload into finished results, a slow first answer), only the level shows. Without a
+ * token, a database or an answer, nothing shows.
  */
 import { useEffect, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
@@ -49,14 +50,23 @@ export function useMatchRewards(enabled: boolean, load: RewardsLoader): MatchRew
     let cancelled = false;
     let timer: number | undefined;
     let base: number | null = null;
+    // The goal picked on the first read stays: one this match finished keeps its row and its check.
+    let slot: number | null = null;
     const read = async (step: number): Promise<void> => {
-      const r = await load();
+      let r: RewardsRead;
+      try {
+        r = await load();
+      } catch {
+        r = { progress: null, goals: null };
+      }
       if (cancelled) return;
       let gained = 0;
       if (r.progress !== null) {
         base ??= r.progress.xpTotal;
         gained = Math.max(0, r.progress.xpTotal - base);
-        setRewards({ progress: r.progress.view, gained, goal: pickGoal(r.goals) });
+        const goal = r.goals?.goals.find((g) => g.slot === slot) ?? pickGoal(r.goals);
+        slot ??= goal?.slot ?? null;
+        setRewards({ progress: r.progress.view, gained, goal });
       }
       const wait = REWARDS_RECHECK_MS[step];
       if (gained === 0 && wait !== undefined)

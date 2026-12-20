@@ -115,6 +115,30 @@ describe('results: level, XP and the weekly goal', () => {
     expect(spectator).not.toHaveBeenCalled();
   });
 
+  it('a goal this match finished keeps its row with the check; a rejected read shows nothing', async () => {
+    const load = vi
+      .fn<RewardsLoader>()
+      .mockResolvedValueOnce(read(1000, 100, 2))
+      .mockResolvedValueOnce({
+        ...read(1120, 220, 3),
+        goals: {
+          ...goals(3),
+          goals: [
+            ...goals(3).goals,
+            { slot: 2, id: 'W02', group: 'game', target: 5, progress: 0, done: false },
+          ],
+        },
+      });
+    await render(0, load);
+    await act(async () => vi.advanceTimersByTimeAsync(REWARDS_RECHECK_MS[0] ?? 0));
+    expect(text('results-goal')).toContain('Заверши 3 партії');
+    expect(host.querySelector('[data-testid="results-goal"] [role="img"]')).not.toBeNull();
+    act(() => root.unmount());
+    root = createRoot(host);
+    await render(0, vi.fn<RewardsLoader>().mockRejectedValue(new Error('x')));
+    expect(host.querySelector('[data-testid="results-xp"]')).toBeNull();
+  });
+
   it('picks the first unfinished game goal', () => {
     expect(pickGoal(goals(1))?.id).toBe('W01');
     expect(pickGoal(null)).toBeNull();
