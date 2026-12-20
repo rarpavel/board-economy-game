@@ -68,3 +68,32 @@ for (const [width, height] of [
     await context.close();
   });
 }
+
+test('a match opened in portrait shows the whole board after turning sideways', async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Місця −' }).click();
+  await page.getByRole('button', { name: 'Місця −' }).click();
+  await page.getByRole('button', { name: 'Створити кімнату' }).click();
+  await page.getByRole('button', { name: 'Старт' }).click();
+  await page.locator('.role-card').first().click();
+  await expect(page.getByRole('button', { name: /^Кинути/ })).toBeVisible({ timeout: 60_000 });
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.locator('main.screen.match.phoneLandscape')).toBeVisible();
+  const canvas = await box(page.locator('.board-wrap canvas'));
+  const wrap = await box(page.locator('.board-wrap'));
+  // Inside its cell, not cut at the top or bottom.
+  expect(canvas.y).toBeGreaterThanOrEqual(wrap.y - 1);
+  expect(canvas.y + canvas.height).toBeLessThanOrEqual(wrap.y + wrap.height + 1);
+  expect(canvas.x + canvas.width).toBeLessThanOrEqual(wrap.x + wrap.width + 1);
+  await fitsTheScreen(page);
+  await context.close();
+});
