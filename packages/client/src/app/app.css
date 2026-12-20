@@ -1287,3 +1287,96 @@ html[data-motion='none'] .reaction-bubble {
   height: 80px;
   border-radius: var(--radius-md);
 }
+
+/* Issue 103: desktop (≥1024 × 640) match grid: players | board | decision panel; nothing covers the board. Elsewhere
+   the areas are not boxes, so the phone layout keeps its flow. */
+.match-area {
+  display: contents;
+}
+.screen.match.desktop {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr) clamp(360px, 28vw, 440px);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    'players clock panel'
+    'players board panel';
+  gap: var(--space-4);
+  max-width: none;
+  height: 100dvh;
+  box-sizing: border-box;
+}
+.screen.match.desktop > .match-area {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  overflow-y: auto;
+}
+.screen.match.desktop > .match-area.clock {
+  grid-area: clock;
+  overflow: visible;
+}
+.screen.match.desktop > .match-area.players {
+  grid-area: players;
+}
+.screen.match.desktop > .match-area.board {
+  grid-area: board;
+}
+.screen.match.desktop > .match-area.panel {
+  grid-area: panel;
+}
+@media (max-width: 1279px) {
+  .screen.match.desktop {
+    grid-template-columns: 200px minmax(0, 1fr) clamp(360px, 28vw, 440px);
+  }
+}
+/* Issue 103 decision 3: role pick is a card in the panel on desktop, not a screen over the board (M10 is portrait). */
+.screen.match.desktop .role-pick {
+  position: static;
+  padding: 0;
+  overflow: visible;
+  background: none;
+}
+.screen.match.desktop .role-cards {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* Issue 103 decision 2: on desktop the players are a column of rows and the board fills its column. */
+.screen.match.desktop .players {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: var(--space-2);
+}
+.screen.match.desktop .players li {
+  flex-flow: row wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  width: auto;
+  padding: var(--space-2);
+}
+.screen.match.desktop .players .zapas,
+.screen.match.desktop .players .role {
+  max-width: none;
+}
+.screen.match.desktop .board-slot canvas {
+  width: 100% !important;
+}
+/* Issue 103 decision 3: the panel already keeps every card beside the board; a sticky card there would cover the
+   controls under it while the panel scrolls (Z1 is a phone rule). */
+.screen.match.desktop .auction-card,
+.screen.match.desktop .action-bar,
+.screen.match.desktop .event-card.choice,
+.screen.match.desktop .trade-card.incoming,
+.screen.match.desktop .debt-card,
+.screen.match.desktop .hint-card,
+.screen.match.desktop .situation-card {
+  position: static;
+}
+/* Cards in a scrolling area keep their height (a flex column would shrink them under their content). */
+.screen.match.desktop > .match-area > * {
+  flex-shrink: 0;
+}
+/* The reactions button sits near the top of the desktop panel: its picker opens downwards there. */
+.screen.match.desktop .reaction-picker {
+  top: calc(100% + var(--space-2));
+  bottom: auto;
+}
