@@ -17,6 +17,7 @@ import { MotionSettings } from '../settings/MotionSettings.tsx';
 import { SoundSettings } from '../settings/SoundSettings.tsx';
 import { TransferSession } from '../settings/TransferSession.tsx';
 import { HowToPlay } from '../glossary/HowToPlay.tsx';
+import { AnalyticsSetting } from '../settings/AnalyticsSetting.tsx';
 import { BotLevelSetting } from '../settings/BotLevelSetting.tsx';
 import { HintsSetting } from '../settings/HintsSetting.tsx';
 import { NotificationsSetting } from '../settings/NotificationsSetting.tsx';
@@ -66,6 +67,7 @@ export function Settings({ onBack }: { readonly onBack: () => void }) {
       <BotLevelSetting />
       <NotificationsSetting />
       <OnlineStatusSetting />
+      <AnalyticsSetting />
       <ShortcutsSetting />
       <ScreenReaderSetting />
       <LeftHandSetting />

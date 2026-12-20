@@ -247,6 +247,13 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.settings.showOnline': "Show that I'm online",
   'ui.break.text': "You've been playing for 1.5 hours. Time for a break?",
   'ui.break.ok': 'Got it',
+  'ui.consent.title': 'Help us make the game better?',
+  'ui.consent.text':
+    'We count how matches go: how long they take, which hints help, whether players come back. No nick, email, age or IP. You can change your mind any time in Settings.',
+  'ui.consent.agree': 'Agree',
+  'ui.consent.later': 'Not now',
+  'ui.settings.privacy': 'Privacy',
+  'ui.settings.analytics': 'Send game statistics',
   'ui.settings.language': 'Language',
   'ui.settings.language.system': 'Same as system',
   'ui.settings.language.uk': 'Українська',

@@ -1,6 +1,6 @@
 /**
- * #94: first launch goes language → age → nick → hub; under 13 nothing reaches the server and the app opens on
- * «Гра для 13+» until the 24-hour mark passes.
+ * #94: first launch goes language → age → nick → hub; under 13 only an anonymous counter reaches the server (issue 100)
+ * and the app opens on «Гра для 13+» until the 24-hour mark passes.
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
@@ -43,13 +43,19 @@ test('13+: language, age, nick, then the hub; the guest is made after the age st
   }
 });
 
-test('under 13: «Гра для 13+», no server request, no token, only the retry mark', async ({
+test('under 13: «Гра для 13+», only the anonymous counter, no token, only the retry mark', async ({
   browser,
 }) => {
   const { page, close } = await freshDevice(browser);
   try {
     let api = 0;
+    // Issue 100 decision 4 (D244): one anonymous day counter, with the platform only, is the single request.
+    const counters: { url: string; body: unknown; auth: string | undefined }[] = [];
     page.on('request', (r) => {
+      if (r.url().endsWith('/api/counters/age-gate-blocked')) {
+        counters.push({ url: r.url(), body: r.postDataJSON(), auth: r.headers()['authorization'] });
+        return;
+      }
       if (r.url().includes('/api/') || r.url().includes(':2577')) api += 1;
     });
     await page.goto('/');
@@ -59,6 +65,9 @@ test('under 13: «Гра для 13+», no server request, no token, only the ret
     await page.getByTestId('birth-year').selectOption(year);
     await page.getByRole('button', { name: 'Далі' }).click();
     await expect(page.getByTestId('age-blocked')).toContainText('Гра для 13+');
+    await expect.poll(() => counters.length).toBe(1);
+    expect(counters[0]?.body).toEqual({ platform: 'web' });
+    expect(counters[0]?.auth).toBeUndefined();
 
     const stored = await page.evaluate(() => Object.keys(localStorage).sort());
     expect(stored).toEqual(['rl.ageRetryAfter', 'rl.locale']);
@@ -70,6 +79,7 @@ test('under 13: «Гра для 13+», no server request, no token, only the ret
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Мова гри' })).toBeVisible();
     expect(api).toBe(0);
+    expect(counters).toHaveLength(1);
   } finally {
     await close();
   }

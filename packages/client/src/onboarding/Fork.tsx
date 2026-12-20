@@ -3,7 +3,8 @@
  * offers the first game once; «Так, покажи різницю» shows «3 відмінності» (texts-v1 §4.4). Invite-link players skip
  * it (D129). On the hub, not between the steps, so the hub stays one tap away.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { EventProps } from '@rollisle/protocol';
 import { createRulesetConfig } from '@rollisle/engine';
 import { deviceStorage } from '../app/storage.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -48,7 +49,14 @@ export type ForkResult = 'firstGame' | 'hub';
 
 const DIFFS = [1, 2, 3] as const;
 
-export function Fork({ onDone }: { readonly onDone: (next: ForkResult) => void }) {
+export function Fork({
+  onDone,
+  track = () => undefined,
+}: {
+  readonly onDone: (next: ForkResult) => void;
+  /** issue 100: the fork's `onboarding_step` events. */
+  readonly track?: (e: EventProps<'onboarding_step'>) => void;
+}) {
   const { t, locale } = useI18n();
   const [step, setStep] = useState<'fork' | 'first' | 'diff'>('fork');
   const values = {
@@ -59,6 +67,17 @@ export function Fork({ onDone }: { readonly onDone: (next: ForkResult) => void }
     ),
   };
   const seen = (): void => forkSeen(deviceStorage());
+  // issue 100: the fork is the last onboarding step of texts-v1 §10 (StrictMode runs the effect twice: counted once).
+  const shown = useRef(false);
+  useEffect(() => {
+    if (shown.current) return;
+    shown.current = true;
+    track({ step: 'fork', action: 'shown' });
+  }, [track]);
+  const answer = (a: 'yes' | 'no'): void => {
+    track({ step: 'fork', action: 'done', fork_answer: a });
+    setStep(a === 'yes' ? 'diff' : 'first');
+  };
 
   if (step === 'fork') {
     return (
@@ -68,8 +87,8 @@ export function Fork({ onDone }: { readonly onDone: (next: ForkResult) => void }
         data-testid="onb-fork"
       >
         <h2 id="onb-fork">{t('onb.fork.q')}</h2>
-        <Button onClick={() => setStep('first')}>{t('onb.fork.no')}</Button>
-        <Button onClick={() => setStep('diff')}>{t('onb.fork.yes')}</Button>
+        <Button onClick={() => answer('no')}>{t('onb.fork.no')}</Button>
+        <Button onClick={() => answer('yes')}>{t('onb.fork.yes')}</Button>
       </section>
     );
   }
