@@ -103,6 +103,7 @@ import {
 import { tooManyRequests } from './http-guard.ts';
 import { FRIEND_DOUBLE_TURNS, RoomTimers } from './timers.ts';
 import { TradeGate } from './trade-gate.ts';
+import { TradeResults, type TradeResult } from './analytics/trade-results.ts';
 import { roleGains } from './role-gains.ts';
 import { RoomCodes } from './room-code.ts';
 import { metrics } from './metrics.ts';
@@ -768,6 +769,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private hintsSeen: MatchState | null = null;
   /** D231: the trade cooldown and the «same offer» block, checked here because the engine knows no time. */
   private tradeGate: TradeGate | null = null;
+  /** Issue 100 `trade_result`: the open offers and the last L04 buttons of this match. */
+  private tradeResults: TradeResults | null = null;
   private readonly hintPrefs = new Map<number, boolean>();
   private hintBots: { readonly level: BotLevel; readonly seats: ReadonlySet<SeatId> } | null = null;
   /** Journal entries up to this seq are queued for writing. */
@@ -1812,6 +1815,13 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.push(batches, [...notices, ...emergencyNotices(batches)]);
     this.sendHints(hinted.sends);
     if (this.friendFirstRolls.size > 0) this.reportFirstRolls(batches);
+    this.reportTrades(
+      this.tradeResults?.observe(
+        match.state,
+        batches.flatMap((b) => b.events),
+      ) ?? [],
+    );
+    this.tradeResults?.noteHints(hinted.sends);
     // #64: a finished match no longer needs to outlive its sockets; the room goes once the last player leaves
     // (onDispose flushes the writer first).
     if (match.state.status === 'finished') {
@@ -2257,6 +2267,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.startedAtMs = MatchRoom.now();
     this.timers = new RoomTimers(this.setup.settings, MatchRoom.now(), this.setup.timing);
     this.tradeGate = new TradeGate(this.setup.settings.tradeCooldownSec * 1000, this.match.state);
+    this.tradeResults = new TradeResults();
     // D120, #97: bots at the weakest human's level (lock, else ladder); solo = that human's level. A first game
     // always plays the easy bots (D133).
     const level: BotLevel = this.preset
@@ -2406,6 +2417,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.match = match;
     this.queuedSeq = match.state.seq;
     this.tradeGate = new TradeGate(this.setup.settings.tradeCooldownSec * 1000, match.state);
+    this.tradeResults = new TradeResults();
     // #96: the «Підказки» choice is not stored; after a restart hints are on, the ledger comes from the DB.
     this.startHints(
       humans.map((seat) => ({ seat, userId: users.get(seat) ?? null, hints: true })),
@@ -2590,6 +2602,24 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         this.friendFirstRolls.delete(e.payload.seat);
         MatchRoom.analytics?.inviteFirstRoll(friend.userId, friend.inviteId);
       }
+  }
+
+  /** Issue 100 `trade_result`: to the sender of each closed offer, if a person. */
+  private reportTrades(results: readonly TradeResult[]): void {
+    const analytics = MatchRoom.analytics;
+    if (analytics === null || results.length === 0) return;
+    const participants = this.lobby.startedTable?.participants ?? [];
+    for (const r of results) {
+      const p = participants[r.seat];
+      const userId = p?.kind === 'human' ? (this.lobby.member(p.slot)?.userId ?? null) : null;
+      if (userId === null) continue;
+      void analytics.track(userId, 'trade_result', {
+        match_id: this.roomId,
+        source: r.source,
+        counterparty: participants[r.to]?.kind === 'human' ? 'human' : 'bot',
+        result: r.result,
+      });
+    }
   }
 
   /** #100 `rematch`: the vote closed (started or not), for every person of the match (only if anyone could vote). */
