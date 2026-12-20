@@ -45,7 +45,7 @@ import {
 } from './fake-billing.ts';
 import { applyBillingEvent, checkoutOf, startCheckout } from './purchases.ts';
 import { CHECKOUTS, type CheckoutRegistry } from './checkout-registry.ts';
-import { healLevelRewards } from './rewards.ts';
+import { healLevelRewards, progressView } from './rewards.ts';
 import type { Catalogue } from './catalogue.ts';
 import {
   issueTrial,
@@ -66,6 +66,8 @@ export const WEBHOOK_PATH = /^\/api\/billing\/[^/]+\/webhook$/;
 export const FAKE_CHECKOUT_PATH = /^\/dev\/fake-checkout\/[^/]+(?:\/[a-z]+)?$/;
 export const APPEARANCE_PATH = '/api/profile/appearance';
 export const ACHIEVEMENTS_PATH = '/api/profile/achievements';
+/** UI redesign S9: level and XP of «Профіль» (`{ level, stars, xpTotal, xp, next }`). */
+export const PROGRESS_PATH = '/api/profile/progress';
 export const GOALS_PATH = '/api/goals';
 export const GOALS_REPLACE_PATH = '/api/goals/replace';
 export const LEAGUE_PATH = '/api/league';
@@ -384,6 +386,9 @@ export async function handleShop(
       const result = await replaceGoal(db, me, body.slot, now);
       if (result !== 'ok') return send(res, result === 'notGame' ? 400 : 409, { error: result });
       return send(res, 200, await goalsOf(db, me, now));
+    }
+    if (path === PROGRESS_PATH && method === 'GET') {
+      return send(res, 200, await progressView(db, me));
     }
     if (path === ACHIEVEMENTS_PATH && method === 'GET') {
       return send(res, 200, { achievements: await achievementsOf(db, me) });
