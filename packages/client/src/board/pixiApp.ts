@@ -29,6 +29,11 @@ export interface BoardAppOptions {
   readonly width: number;
   readonly height: number;
   readonly background: number;
+  /**
+   * CSS px per canvas px the board is expected to show at (issue 103: the desktop board column is wider than the
+   * 600 px canvas). Raises the backing store so a stretched board stays sharp; the DPR ≤ 2 cap still holds.
+   */
+  readonly displayScale?: number;
 }
 
 /**
@@ -61,7 +66,7 @@ export async function createBoardApp(opts: BoardAppOptions): Promise<Application
     background: opts.background,
     antialias: true,
     resolution: boardResolution(
-      window.devicePixelRatio,
+      window.devicePixelRatio * Math.max(1, opts.displayScale ?? 1),
       isLowPowerDevice(navigator as Navigator & { deviceMemory?: number }),
     ),
     // The canvas keeps its CSS size; only its backing store follows the resolution.

@@ -5,6 +5,7 @@
 import { useEffect, useRef } from 'react';
 import type { Application } from 'pixi.js';
 import { colorNumber } from '../design/tokens.ts';
+import { layoutClass } from '../layout/layoutClass.ts';
 import { createBoardApp } from './pixiApp.ts';
 
 /** Canvas px; CSS scales the canvas to the slot, so the dice and marks keep their share of it (`sizes.ts`). */
@@ -14,6 +15,17 @@ const HEIGHT = 390;
 /** A phone in portrait has the height to spare: more water around the island, which a zoomed camera uses. */
 const HEIGHT_PORTRAIT = 500;
 const PORTRAIT_MAX_WIDTH = 519;
+
+/**
+ * CSS px per canvas px of the board column on desktop (issue 103 decision 2: players 240 or 200, panel
+ * clamp(360, 28vw, 440), four 16 px gaps and paddings); 1 elsewhere, where the canvas is at most 600 px wide.
+ */
+export function desktopBoardScale(width: number, height: number): number {
+  if (layoutClass({ width, height }) !== 'desktop') return 1;
+  const players = width < 1280 ? 200 : 240;
+  const panel = Math.min(440, Math.max(360, width * 0.28));
+  return Math.max(1, (width - players - panel - 4 * 16) / WIDTH);
+}
 
 /** Canvas height for a viewport `width` CSS px wide. */
 export function boardHeight(width: number): number {
@@ -55,6 +67,7 @@ export function BoardCanvas({ onReady, onTap, onScale }: BoardCanvasProps) {
       width: WIDTH,
       height: boardHeight(window.innerWidth),
       background: colorNumber('island-water'),
+      displayScale: desktopBoardScale(window.innerWidth, window.innerHeight),
     }).then(
       (created) => {
         if (cancelled) {
