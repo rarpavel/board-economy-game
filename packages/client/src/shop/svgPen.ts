@@ -39,6 +39,12 @@ export class SvgPen {
   private x: number | null = null;
   private y: number | null = null;
 
+  /** A path start with nothing drawn from it yet; a closed shape or a new `moveTo` replaces it (as in PixiJS). */
+  private dropLoneMove(): void {
+    const tail = this.d[this.d.length - 1];
+    if (tail !== undefined && /^M[^A-Za-z]*$/.test(tail)) this.d.pop();
+  }
+
   private add(segment: string, x: number, y: number): this {
     this.d.push(segment);
     this.x = x;
@@ -48,6 +54,7 @@ export class SvgPen {
   }
 
   moveTo(x: number, y: number): this {
+    this.dropLoneMove();
     return this.add(`M${pt(x, y)}`, x, y);
   }
 
@@ -56,6 +63,7 @@ export class SvgPen {
   }
 
   quadraticCurveTo(cpx: number, cpy: number, x: number, y: number): this {
+    if (this.x === null || this.y === null) this.d.push(`M${pt(cpx, cpy)}`);
     return this.add(`Q${pt(cpx, cpy)} ${pt(x, y)}`, x, y);
   }
 
@@ -79,6 +87,7 @@ export class SvgPen {
   }
 
   ellipse(cx: number, cy: number, rx: number, ry: number): this {
+    this.dropLoneMove();
     this.d.push(
       `M${pt(cx - rx, cy)}A${r2(rx)} ${r2(ry)} 0 1 0 ${pt(cx + rx, cy)}A${r2(rx)} ${r2(ry)} 0 1 0 ${pt(cx - rx, cy)}Z`,
     );
@@ -93,6 +102,7 @@ export class SvgPen {
   }
 
   rect(x: number, y: number, w: number, h: number): this {
+    this.dropLoneMove();
     this.d.push(`M${pt(x, y)}h${r2(w)}v${r2(h)}h${r2(-w)}Z`);
     this.x = null;
     this.y = null;
@@ -101,6 +111,7 @@ export class SvgPen {
   }
 
   roundRect(x: number, y: number, w: number, h: number, radius: number): this {
+    this.dropLoneMove();
     const r = Math.min(radius, w / 2, h / 2);
     const a = `A${r2(r)} ${r2(r)} 0 0 1`;
     this.d.push(
@@ -118,6 +129,7 @@ export class SvgPen {
     for (let i = 0; i + 1 < points.length; i += 2)
       pairs.push(pt(points[i] ?? 0, points[i + 1] ?? 0));
     if (pairs.length === 0) return this;
+    this.dropLoneMove();
     this.d.push(`M${pairs.join('L')}${close ? 'Z' : ''}`);
     this.x = null;
     this.y = null;
@@ -127,14 +139,14 @@ export class SvgPen {
 
   /** The current path, or the one just painted when nothing was added since (PixiJS `_tick === 0`). */
   private take(kind: 'fill' | 'stroke'): string {
-    if (this.d.length === 0 && this.last !== null && this.last.kind !== kind) return this.last.d;
-    return this.d.join('');
+    const empty = this.d.every((seg) => /^M[^A-Za-z]*$/.test(seg));
+    if (empty && this.last !== null && this.last.kind !== kind) return this.last.d;
+    return empty ? '' : this.d.join('');
   }
 
+  /** A new path starts at the last point, as PixiJS `_initNextPathLocation` does. */
   private done(kind: 'fill' | 'stroke', d: string): this {
-    this.d = [];
-    this.x = null;
-    this.y = null;
+    this.d = this.x === null || this.y === null ? [] : [`M${pt(this.x, this.y)}`];
     this.last = { kind, d };
     return this;
   }

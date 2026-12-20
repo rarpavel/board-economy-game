@@ -42,6 +42,26 @@ describe('SvgPen', () => {
     expect(pen.shapes[0]?.d).toBe('M-4 0L-4 0A4 4 0 0 1 4 0Z');
   });
 
+  it('starts the next path at the last point after a paint, never with a bare curve', () => {
+    const pen = new SvgPen();
+    pen
+      .moveTo(0, 0)
+      .lineTo(2, 0)
+      .stroke({ width: 1, color: 0 })
+      .lineTo(2, 2)
+      .stroke({ width: 1, color: 0 })
+      .circle(5, 5, 1)
+      .fill({ color: 0 })
+      .quadraticCurveTo(1, 1, 2, 2)
+      .stroke({ width: 1, color: 0 });
+    expect(pen.shapes.map((p) => p.d)).toEqual([
+      'M0 0L2 0',
+      'M2 0L2 2',
+      'M4 5A1 1 0 1 0 6 5A1 1 0 1 0 4 5Z',
+      'M1 1Q1 1 2 2',
+    ]);
+  });
+
   it('draws every figure of every pawn set of the board', () => {
     const ink = { width: 1, color: 0 };
     for (const [id, figures] of Object.entries(PAWN_SETS)) {

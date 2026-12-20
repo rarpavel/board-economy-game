@@ -124,7 +124,7 @@ function pawnShapes(set: string, n: number): SvgShape[] {
     .ellipse(0, 0, 5 * s, 2.6 * s)
     .fill({ color: seat })
     .stroke(ink);
-  // The board's figures take a PixiJS Graphics; SvgPen records the part of its path API they use (svgPen.test.ts).
+  // The board's figures take a PixiJS Graphics; SvgPen records the part of its path API they use (skinPreview.test.tsx).
   if (!drawSetFigure(pen as unknown as Graphics, set, n, s, { fill: seat, ink }))
     pen
       .moveTo(-3.2 * s, -1 * s)
@@ -135,7 +135,9 @@ function pawnShapes(set: string, n: number): SvgShape[] {
       .stroke(ink)
       .circle(0, -13.5 * s, 3.2 * s)
       .fill({ color: seat })
-      .stroke(ink);
+      .stroke(ink)
+      .ellipse(-1.1 * s, -14.6 * s, 1 * s, 0.7 * s)
+      .fill({ color: colorNumber('focus-inner'), alpha: 0.6 });
   return pen.shapes;
 }
 
