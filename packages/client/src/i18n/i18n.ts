@@ -5,16 +5,21 @@
  * texts-v1 §6 placeholders carry dots (`{rules.fairDiscount}`, `{room.realMin}`, `{term.jail}`), which ICU argument
  * names do not allow, so dots in argument names become `__` when a message is compiled and in the values passed in.
  */
+import type { TERM_KEYS } from '@rollisle/skins';
 import { IntlMessageFormat } from 'intl-messageformat';
+import { fill, isSkinKey } from '../skin/terms.ts';
 import { en } from './en.ts';
-import { uk, type MessageKey } from './uk.ts';
+import { FALLBACK_SKIN_TERMS } from './skinFallback.ts';
+import { uk, type MessageKey as CatalogueKey } from './uk.ts';
 
 export type Locale = 'uk' | 'en';
 export const LOCALES: readonly Locale[] = ['uk', 'en'];
-export type { MessageKey };
+/** Skin-owned keys (texts-v1 §9.1): the room pack answers them, the default pack before it loads. */
+export type SkinKey = (typeof TERM_KEYS)[number] | `card.${string}`;
+export type MessageKey = CatalogueKey | SkinKey;
 export type MessageValues = Readonly<Record<string, string | number>>;
 
-const CATALOGUES: Readonly<Record<Locale, Partial<Record<MessageKey, string>>>> = { uk, en };
+const CATALOGUES: Readonly<Record<Locale, Partial<Record<CatalogueKey, string>>>> = { uk, en };
 
 /** D129: the system language is chosen first; anything but Ukrainian gets English. */
 export function detectLocale(languages: readonly string[]): Locale {
@@ -46,7 +51,7 @@ const ARG_NAME = /\{\s*([A-Za-z_][\w.]*)/g;
  * Every argument of a message mapped to its own `{name}`: a value the caller forgot shows as the placeholder instead
  * of throwing inside a render. `placeholders.test.ts` checks that callers can fill every message.
  */
-function placeholdersOf(key: MessageKey): Record<string, string> {
+function placeholdersOf(key: CatalogueKey): Record<string, string> {
   const names = [...uk[key].matchAll(ARG_NAME)].map((m) => m[1] ?? '');
   return Object.fromEntries(names.map((n) => [n.replaceAll('.', '__'), `{${n}}`]));
 }
@@ -54,10 +59,15 @@ function placeholdersOf(key: MessageKey): Record<string, string> {
 /** `catalogues` only for tests: a catalogue without a key shows the UK fallback. */
 export function createTranslator(
   locale: Locale,
-  catalogues: Readonly<Record<Locale, Partial<Record<MessageKey, string>>>> = CATALOGUES,
+  catalogues: Readonly<Record<Locale, Partial<Record<CatalogueKey, string>>>> = CATALOGUES,
 ): Translate {
-  const cache = new Map<MessageKey, IntlMessageFormat>();
-  return (key, values = {}) => {
+  const cache = new Map<CatalogueKey, IntlMessageFormat>();
+  return (anyKey, values = {}) => {
+    if (isSkinKey(anyKey)) {
+      const skin = FALLBACK_SKIN_TERMS[locale][anyKey] ?? FALLBACK_SKIN_TERMS.uk[anyKey] ?? anyKey;
+      return fill(skin, values);
+    }
+    const key = anyKey as CatalogueKey;
     let compiled = cache.get(key);
     if (compiled === undefined) {
       const fromLocale = catalogues[locale][key];

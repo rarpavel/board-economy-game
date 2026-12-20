@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./pack": "./src/pack.ts",
     "./public-key": "./src/public-key.ts",
-    "./builder": "./src/builder/index.ts"
+    "./builder": "./src/builder/index.ts",
+    "./packs/*": "./packs/*"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

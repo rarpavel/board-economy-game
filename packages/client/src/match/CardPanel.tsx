@@ -10,7 +10,8 @@ import type { SkinManifest } from '@rollisle/skins';
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount, type Locale, type Translate } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import { uk, type MessageKey } from '../i18n/uk.ts';
+import type { MessageKey } from '../i18n/i18n.ts';
+import { FALLBACK_SKIN_TERMS } from '../i18n/skinFallback.ts';
 import type { RoomSession } from '../net/session.ts';
 import {
   cardDef,
@@ -59,8 +60,8 @@ export function withSpareDie(
 /** Catalogue key of a card string (`card.N.title|text|opt1|opt2`). */
 export function cardKey(id: string, part: 'title' | 'text' | 'opt1' | 'opt2'): MessageKey {
   const key = `card.${id}.${part}`;
-  if (!(key in uk)) throw new Error(`no copy for ${key}`);
-  return key as MessageKey;
+  if (FALLBACK_SKIN_TERMS.uk[key] === undefined) throw new Error(`no copy for ${key}`);
+  return `card.${id}.${part}`;
 }
 
 /** A cell's name from the room's pack; before it loads, the start's term or the cell's number. */
