@@ -21,7 +21,10 @@ h2 {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-4);
+  /* Issue 104: viewport-fit=cover puts the page under the notch and the home indicator; controls stay out. */
+  padding: max(var(--space-4), env(safe-area-inset-top))
+    max(var(--space-4), env(safe-area-inset-right)) max(var(--space-4), env(safe-area-inset-bottom))
+    max(var(--space-4), env(safe-area-inset-left));
   max-width: 720px;
   margin: 0 auto;
 }
@@ -369,7 +372,7 @@ dialog::backdrop {
 .action-bar,
 .event-card.choice {
   position: sticky;
-  bottom: var(--space-2);
+  bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
   z-index: 2;
 }
 .auction-row .far {
@@ -401,7 +404,7 @@ dialog::backdrop {
 /* M06s: an incoming offer is a decision card (Z1), the two sides side by side. */
 .trade-card.incoming {
   position: sticky;
-  bottom: var(--space-2);
+  bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
   z-index: 2;
 }
 .trade-card h3,
@@ -478,7 +481,7 @@ dialog::backdrop {
 /* M08s: own debt is a decision card that stays over the board (Z1, D130 puts it first). */
 .debt-card {
   position: sticky;
-  bottom: var(--space-2);
+  bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
   z-index: 3;
 }
 .debt-card h2 {
@@ -749,7 +752,9 @@ dialog::backdrop {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-4);
+  padding: max(var(--space-4), env(safe-area-inset-top))
+    max(var(--space-4), env(safe-area-inset-right)) max(var(--space-4), env(safe-area-inset-bottom))
+    max(var(--space-4), env(safe-area-inset-left));
   overflow-y: auto;
   background: var(--surface-0);
 }
@@ -835,7 +840,7 @@ dialog::backdrop {
 }
 .room-actions {
   position: sticky;
-  bottom: 0;
+  bottom: env(safe-area-inset-bottom, 0px);
   z-index: 2;
   padding: var(--space-2) 0;
   background: var(--surface-0);
@@ -907,7 +912,8 @@ dialog::backdrop {
   gap: var(--space-2);
   max-width: 32rem;
   margin: 0 auto;
-  padding: 24px 16px;
+  padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   color: var(--ink);
 }
 /* #96: «Як грати», the 20 glossary terms as a definition list. */
@@ -927,7 +933,7 @@ dialog::backdrop {
 /* #96: the ledger hint, the lowest card of the queue (UX v2 §6.12), over the board like the others (Z1). */
 .hint-card {
   position: sticky;
-  bottom: var(--space-2);
+  bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
   z-index: 1;
   display: flex;
   flex-wrap: wrap;
@@ -1166,7 +1172,7 @@ html[data-motion='none'] .reaction-bubble {
 /* issue 99 «Твоя ситуація» for a friend who took a bot's seat: above the action bar like the hint card (Z1 inset). */
 .situation-card {
   position: sticky;
-  bottom: var(--space-2);
+  bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
   z-index: 1;
 }
 .situation-card h2,
@@ -1250,7 +1256,8 @@ html[data-motion='none'] .reaction-bubble {
 }
 .plan:focus-within {
   position: fixed;
-  inset: auto var(--space-3) var(--space-3) var(--space-3);
+  inset: auto max(var(--space-3), env(safe-area-inset-right))
+    max(var(--space-3), env(safe-area-inset-bottom)) max(var(--space-3), env(safe-area-inset-left));
   width: auto;
   height: auto;
   max-height: 50vh;
@@ -1696,6 +1703,10 @@ html[data-motion='none'] .reaction-bubble {
 .screen.match.phoneLandscape .action-bar .primary {
   min-width: min(200px, 100%);
 }
+/* Issue 104: a 300–340 px panel cannot hold the 200 px main button and a second one in a row: it wraps. */
+.screen.match.phoneLandscape .action-bar .card-actions {
+  flex-wrap: wrap;
+}
 /* The avatar row scrolls sideways, so a bubble above it would be cut: it shows beside the avatar instead. */
 .screen.match.phoneLandscape .players .reaction-bubble {
   top: 50%;
@@ -1891,7 +1902,9 @@ html[data-text-large] .debt-card,
 html[data-text-large] .hint-card,
 html[data-text-large] .situation-card {
   max-height: calc(100vh - 2 * var(--space-2));
-  max-height: calc(100dvh - 2 * var(--space-2));
+  max-height: calc(
+    100dvh - 2 * var(--space-2) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+  );
   overflow-y: auto;
   /* Room for the focus ring and the button shadow inside the scroll box (WCAG 2.4.7). */
   padding: 6px;
