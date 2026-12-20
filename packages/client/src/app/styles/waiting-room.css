@@ -1,0 +1,199 @@
+/*
+ * Waiting room (#93, R01; redesign «Глина і мед 2.0» line S7): the espresso code card, seat rows as player rows on a
+ * cream panel, the settings panel with switches, «Старт» in a bar at the bottom.
+ */
+@layer features {
+  .waiting-room {
+    padding-bottom: 0;
+  }
+
+  /* Code card: espresso, the code in honey display type. */
+  .wr-code {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-4) var(--space-6);
+    border-radius: var(--r-lg);
+    background:
+      radial-gradient(
+        120% 90% at 50% 0%,
+        color-mix(in srgb, var(--honey) 16%, transparent),
+        transparent 70%
+      ),
+      var(--espresso);
+    box-shadow: var(--e3);
+    color: var(--on-espresso);
+    text-align: center;
+    /* The dark focus ring would vanish on espresso: honey here. */
+    --focus: var(--honey-hi);
+    --focus-inner: var(--espresso);
+  }
+  .wr-code h2 {
+    margin: 0;
+    color: var(--on-espresso-muted);
+    font: 800 0.75rem/1rem var(--font-ui);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .room-code {
+    margin: 0;
+    color: var(--honey-hi);
+    font: var(--text-money-xl);
+    font-family: var(--font-display);
+    letter-spacing: 0.2em;
+    /* The letter spacing also follows the last letter: pull it back so the code sits in the middle. */
+    margin-right: -0.2em;
+  }
+  /* text-large.css narrows the spacing to 0.1em; the pull-back follows it. */
+  html[data-text-large] .room-code {
+    margin-right: -0.1em;
+  }
+  .room-code-actions {
+    display: flex;
+    align-self: stretch;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-3);
+    width: 100%;
+    max-width: 360px;
+    justify-self: center;
+  }
+  .room-code-actions .rl-btn2 {
+    /* Side by side where both fit; on a 320 px phone they wrap one under the other. */
+    flex: 1 1 128px;
+    padding: 0 var(--space-3);
+  }
+
+  /* Cream panels: seats and settings. */
+  .wr-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-lg);
+    background: var(--card);
+    box-shadow: var(--e1);
+  }
+  .wr-panel h2 {
+    margin: 0;
+    color: var(--ink-muted);
+    font: 800 0.75rem/1rem var(--font-ui);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* Seats: one player row per place. */
+  .waiting-room .seats {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .waiting-room .seats li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 60px;
+    padding: var(--space-2) var(--space-3);
+    border: 2px solid transparent;
+    border-radius: var(--r-md);
+    background: var(--surface-1);
+  }
+  .waiting-room .seats li[aria-current='true'] {
+    border-color: var(--honey);
+    background: var(--honey-soft);
+  }
+  .seat-name {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+  }
+  .seat-title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font: 800 1rem/1.25rem var(--font-ui);
+  }
+  .waiting-room .seats li[data-kind='bot'] .seat-title {
+    color: var(--ink-muted);
+  }
+  .seat-host {
+    color: var(--honey-ink);
+  }
+  .seat-you {
+    padding: 1px 8px;
+    border-radius: var(--r-pill);
+    background: var(--espresso);
+    color: var(--on-espresso);
+    font: 800 0.6875rem/1rem var(--font-ui);
+  }
+  .seat-chip {
+    flex: none;
+    padding: 2px 9px;
+    border-radius: var(--r-pill);
+    background: var(--teal);
+    color: var(--ink-inverse);
+    font: 800 0.6875rem/1rem var(--font-ui);
+  }
+  .waiting-room .seats .dropped {
+    color: var(--ink-muted);
+    font: 600 0.75rem/1rem var(--font-ui);
+  }
+  .waiting-room .seats .kick {
+    flex: none;
+    min-height: 44px;
+    margin-left: auto;
+    padding: 0 var(--space-3);
+    font-size: 0.875rem;
+  }
+
+  /* Settings: label and value in a row; the tempos are switches. */
+  .wr-setting {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-height: 48px;
+    font: var(--text-body-strong);
+  }
+  .wr-setting select {
+    min-height: 44px;
+    min-width: 112px;
+    border-radius: var(--r-sm);
+  }
+  .room-settings > p {
+    margin: 0;
+    color: var(--ink-muted);
+    font: 600 0.875rem/1.25rem var(--font-ui);
+  }
+  .room-settings > .banner {
+    color: var(--ink);
+  }
+  /* A guest reads the host's choices: the text stays at full contrast, only the switch looks inactive. */
+  .room-settings .rl-form-row[data-disabled] {
+    opacity: 1;
+  }
+  .room-settings .rl-form-row[data-disabled] .rl-switch {
+    opacity: 0.5;
+  }
+
+  /* «Старт» and «Вийти» in a bar that stays at the bottom while the room scrolls. */
+  .room-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0 calc(-1 * var(--space-4));
+    padding: var(--space-3) var(--space-4) max(var(--space-3), env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, var(--surface-0) 24%);
+  }
+  .room-actions .rl-cta {
+    flex: 1;
+  }
+}

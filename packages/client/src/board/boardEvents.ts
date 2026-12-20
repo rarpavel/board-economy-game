@@ -12,6 +12,7 @@ import { STATE_CUES, type SfxId } from '../audio/ids.ts';
 import type { PlayedEvent } from '../events/eventQueue.ts';
 import type { LayoutClass } from '../layout/layoutClass.ts';
 import { cameraCue } from '../motion/cues.ts';
+import { NO_SAFE_AREA, type SafeArea } from '../motion/camera.ts';
 import { MotionQueue } from '../motion/queue.ts';
 import type { MotionSettings } from '../motion/settings.ts';
 import { OTHERS_FACTOR, TIMING } from '../motion/timing.ts';
@@ -98,6 +99,11 @@ export interface BoardEvents {
   readonly centreBoard: () => void;
   /** Wakes the motion queue; false when there is none yet. */
   readonly wakeMotion: () => boolean;
+  /**
+   * Island plan I-R3, for the match layout (redesign M1): CSS px along each edge of the board canvas that the HUD, the
+   * dock or a side panel covers for good. The camera fits the overview and centres every look in the rest.
+   */
+  readonly setSafeArea: (cssPx: SafeArea) => void;
 }
 
 export function useBoardEvents({
@@ -247,15 +253,38 @@ export function useBoardEvents({
     board.view.setInset(px);
     queue.current?.wake();
   }, [board]);
+  /** The safe area as the page last gave it, in CSS px; board px follow the canvas's CSS size. */
+  const safeCss = useRef<SafeArea>(NO_SAFE_AREA);
+  const applySafeArea = useCallback((): boolean => {
+    if (board === null) return false;
+    const css = board.app.canvas.getBoundingClientRect().width;
+    if (css <= 0) return false;
+    const k = board.app.screen.width / css;
+    const a = safeCss.current;
+    board.view.setSafeArea({
+      top: a.top * k,
+      right: a.right * k,
+      bottom: a.bottom * k,
+      left: a.left * k,
+    });
+    return true;
+  }, [board]);
   const onResize = useCallback(
     (width: number, height: number, resolution: number): void => {
-      if (view === null) return;
-      view.resize(width, height, resolution);
+      if (board === null) return;
+      // The safe area first: a new size lays the board out and snaps the camera to it.
+      applySafeArea();
+      board.view.resize(width, height, resolution);
+      if (safeCss.current !== NO_SAFE_AREA) {
+        // Board px per CSS px may change without a new board size: the camera snaps to the converted safe area.
+        board.view.snapCamera();
+        if (!board.app.ticker.started) board.app.render();
+      }
       // The card inset is in board px of the old height: measured again.
       lastInset.current = -1;
       measureInset();
     },
-    [view, measureInset],
+    [board, measureInset, applySafeArea],
   );
   // Cards come and go with the session, so every render measures again (a few rects, no state change).
   useLayoutEffect(measureInset);
@@ -601,6 +630,29 @@ export function useBoardEvents({
     },
     [view, easeCamera],
   );
+  const setSafeArea = useCallback(
+    (cssPx: SafeArea): void => {
+      const a = safeCss.current;
+      if (
+        a.top === cssPx.top &&
+        a.right === cssPx.right &&
+        a.bottom === cssPx.bottom &&
+        a.left === cssPx.left
+      )
+        return;
+      safeCss.current = cssPx;
+      if (!applySafeArea()) return;
+      // While the queue plays it steps the camera; on a still board the camera eases on its own frames, so a picked
+      // cell and its card stay (waking an idle queue would start it and drop them).
+      if (debug.current?.getAttribute('data-motion') === 'busy') queue.current?.wake();
+      else easeCamera();
+    },
+    [applySafeArea, easeCamera],
+  );
+  // A new view starts without one: the page's last safe area applies to it too.
+  useEffect(() => {
+    if (safeCss.current !== NO_SAFE_AREA && applySafeArea()) board?.view.snapCamera();
+  }, [board, applySafeArea]);
   const centreBoard = useCallback((): void => {
     view?.overview();
     setHoverTip(null);
@@ -642,5 +694,6 @@ export function useBoardEvents({
     zoomBoard,
     centreBoard,
     wakeMotion,
+    setSafeArea,
   };
 }
