@@ -64,6 +64,7 @@ import { Announcer, announcement } from '../plan/announce.ts';
 import { useTimerSay } from '../plan/useTimerSay.ts';
 import { focusMainOnTurn, onMatchKey } from '../plan/matchKeys.ts';
 import { shortcutsOn } from '../settings/shortcuts.ts';
+import { useLeftHand } from '../settings/leftHand.ts';
 import { JOURNAL_MAX, PlanLayer, type JournalLine } from '../plan/PlanLayer.tsx';
 import { useWhy } from '../match/useWhy.ts';
 import { usePeople } from '../match/usePeople.ts';
@@ -905,6 +906,8 @@ export function MatchScreen({
   };
   // Issue 103/104: desktop and a phone held sideways keep every decision card in a panel beside the board.
   const sidePanel = layout === 'desktop' || layout === 'phoneLandscape';
+  // Issue 104 decision 2: «Для лівої руки» mirrors the landscape grid (portrait follows with issue 107).
+  const leftHand = useLeftHand();
   const playOnCard = state?.status === 'playing' && session.playOn !== null && (
     <DecisionCard testId="play-on" title={t('ui.playOn.text')}>
       <div className="card-actions">
@@ -914,7 +917,10 @@ export function MatchScreen({
   );
   // Children read the skin-aware `t` from context (useI18n), like this component.
   const screen = (
-    <main className={`screen match ${layout}`} style={skinGroupVars(skin)}>
+    <main
+      className={`screen match ${layout}${leftHand && layout === 'phoneLandscape' ? ' left-hand' : ''}`}
+      style={skinGroupVars(skin)}
+    >
       {/* Issue 103: on desktop each area is a grid cell; elsewhere the areas are `display: contents`. */}
       <div className="match-area match-area--clock">
         {state !== null && (
