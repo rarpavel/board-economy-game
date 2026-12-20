@@ -1,0 +1,105 @@
+/* Element defaults under every screen: page, headings, buttons, fields, focus ring, dialog. Layer base: components and screens override them without a specificity race. Split from app.css (UI redesign stage 0). */
+@layer base {
+  html {
+    font-size: calc(100% * var(--text-scale, 1));
+  }
+  body {
+    margin: 0;
+    font: var(--text-body);
+    background: var(--surface-0);
+    color: var(--ink);
+  }
+  h1 {
+    font: var(--text-display);
+    margin: 0;
+  }
+  h2 {
+    font: var(--text-title);
+    margin: 0;
+  }
+  section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  /* Buttons follow the design system (issue 92 part b): secondary = card with a strong border, primary = context
+   button with its physical shadow, disabled = grey, never a faded primary (contrast ≥ 4.5). */
+  button {
+    white-space: nowrap;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 var(--space-4);
+    font: 700 1rem/1.2 var(--font-ui);
+    color: var(--ink);
+    background: var(--card);
+    border: 1.5px solid var(--line-strong);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+  }
+  button:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--focus-inner);
+  }
+  button.primary {
+    color: var(--ink-inverse);
+    background: var(--primary);
+    border: 0;
+    padding: 0 var(--space-6);
+    font: 800 1.125rem/1.2 var(--font-ui);
+    box-shadow: var(--shadow-button);
+  }
+  button.primary:active {
+    background: var(--primary-pressed);
+    box-shadow: none;
+  }
+  button:disabled,
+  button[aria-disabled='true'] {
+    color: var(--ink-muted);
+    background: var(--surface-2);
+    border-color: var(--line);
+    box-shadow: none;
+    cursor: default;
+  }
+  input {
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    font: var(--text-body);
+    color: var(--ink);
+    background: var(--card);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+  }
+  /* Design system: focus = double ring, focus 3 px outside and focus-inner 2 px inside. */
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--focus-inner);
+  }
+  dialog {
+    background: var(--card);
+    color: var(--ink);
+    border: none;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+  }
+  dialog::backdrop {
+    background: var(--scrim);
+  }
+  form {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  /* Issue 107 decision 3: 320 px wide at 100 % without horizontal scroll; below 360 px a button's words wrap rather
+     than clip. */
+  @media (max-width: 359px) {
+    form > input {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    button {
+      white-space: normal;
+    }
+  }
+}

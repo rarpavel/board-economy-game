@@ -1,3 +1,5 @@
+// First import: tokens.css declares the cascade layer order before any other stylesheet (UI redesign stage 0).
+import './design/tokens.css';
 import { StrictMode, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CrashBoundary } from './app/CrashBoundary.tsx';
@@ -15,7 +17,6 @@ import { markOnboarded } from './onboarding/state.ts';
 import { applyTextScale, textScale, useTextScale } from './settings/textScale.ts';
 import '@fontsource-variable/manrope';
 import '@fontsource-variable/unbounded';
-import './design/tokens.css';
 import './app/app.css';
 
 /** #93: the language follows Settings (or the system) and switches the whole app at once. */

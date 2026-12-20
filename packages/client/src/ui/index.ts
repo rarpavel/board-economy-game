@@ -9,3 +9,6 @@ export { Banner, Toast, Delta } from './Banner.tsx';
 export { Sheet, type SheetTab } from './Sheet.tsx';
 export { Stepper } from './Stepper.tsx';
 export { ListRow } from './ListRow.tsx';
+// UI redesign stage 2: component groups, each in its own folder with its own barrel.
+export * from './icon/index.ts';
+export * from './nav/index.ts';

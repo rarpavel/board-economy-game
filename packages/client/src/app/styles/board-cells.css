@@ -1,0 +1,160 @@
+/* «План» layer, push steps, email binding, the board canvas, cell tooltip and card, journal, pack art. Split from app.css (UI redesign stage 0). */
+@layer features {
+  /* Issue 106: the «План» layer stays in the accessibility tree but out of sight until a control inside takes focus;
+   then it shows as a panel over the board for sighted keyboard players. */
+  .plan {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .plan:focus-within {
+    position: fixed;
+    inset: auto max(var(--space-3), env(safe-area-inset-right))
+      max(var(--space-3), env(safe-area-inset-bottom))
+      max(var(--space-3), env(safe-area-inset-left));
+    width: auto;
+    height: auto;
+    max-height: 50vh;
+    overflow: auto;
+    clip-path: none;
+    white-space: normal;
+    z-index: 30;
+    padding: var(--space-3);
+    background: var(--surface-1);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-card);
+  }
+  .plan [role='group'] {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .plan [role='group'] button {
+    text-align: left;
+    min-height: 44px;
+  }
+
+  /* issue 120: the 2 install steps for iPhone on the push card. */
+  .push-steps {
+    margin: 0;
+    padding-left: var(--space-4);
+  }
+
+  /* issue 109 «Прив'язка входу» by email inside the purchase card: label over a full-width field (D172: the field lifts
+   above the keyboard with the card). */
+  .link-email label {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .link-email input {
+    min-height: 44px;
+    font: inherit;
+  }
+  /* The canvas is 600×500 on a phone (BoardCanvas): the loading block keeps its place. */
+  @media (max-width: 519px) {
+    .loading-board {
+      aspect-ratio: 600 / 500;
+    }
+  }
+  /* Issue 103 decision 7: the name of the cell under the mouse (desktop). */
+  .board-tip {
+    position: absolute;
+    /* Over the zoom buttons. */
+    z-index: 3;
+    margin: 0;
+    max-width: 240px;
+    padding: var(--space-1) var(--space-2);
+    background: var(--card);
+    color: var(--ink);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-card);
+    font: var(--text-caption);
+  }
+  /* Card of the cell picked on the board (M15): over the board's far edge from the cell, taps go through to the board. */
+  .board-wrap {
+    position: relative;
+  }
+  .cell-card {
+    position: absolute;
+    left: var(--space-2);
+    right: var(--space-2);
+    z-index: 1;
+    max-width: 340px;
+    pointer-events: none;
+  }
+  .cell-card.at-top {
+    top: var(--space-2);
+  }
+  .cell-card.at-bottom {
+    bottom: var(--space-2);
+  }
+  .cell-card .rl-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+  }
+  .cell-card .rl-card > .rl-grp {
+    align-self: flex-start;
+  }
+  .cell-card .rl-card h3,
+  .cell-card .rl-card .meta {
+    margin: 0;
+  }
+  /* On a phone the card stays two lines tall, so the magnifier keeps its room; the rents are in the buy card and «План». */
+  @media (max-width: 519px) {
+    .cell-card .rents {
+      display: none;
+    }
+    .cell-card .rl-card {
+      flex-flow: row wrap;
+      align-items: center;
+      column-gap: var(--space-2);
+      row-gap: 0;
+    }
+    .cell-card .rl-card h3 {
+      font-size: 1rem;
+      line-height: 1.375rem;
+    }
+    .cell-card .rl-card .meta {
+      flex-basis: 100%;
+    }
+  }
+  /* The «План» line of the cell, starting with a capital. */
+  .cell-meta {
+    display: inline-block;
+  }
+  .cell-meta::first-letter {
+    text-transform: uppercase;
+  }
+
+  /* Match journal (spec §14, UX v2 §8 row 11): the «Журнал» tab of the sheet, newest line first. */
+  .match-journal {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    max-height: 40vh;
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    overflow-y: auto;
+    list-style: none;
+    font: var(--text-caption);
+  }
+
+  /* #79 decision 1: pack art in the event card (16:9 band) and the character portrait on the role card. */
+  .event-card .card-art {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: 96px;
+    border-radius: var(--radius-md);
+  }
+  .role-pick .role-card .role-portrait {
+    width: 64px;
+    height: 80px;
+    border-radius: var(--radius-md);
+  }
+}

@@ -1,0 +1,27 @@
+/* Icon of the Rollisle set: 24 grid, stroke 2.2 with round ends (strokes live on the sprite's symbols). */
+@layer components {
+  .rl-icon {
+    width: 1.5rem;
+    height: 1.5rem;
+    flex: none;
+    display: inline-block;
+    vertical-align: middle;
+    color: inherit;
+    overflow: visible;
+  }
+  .kit-icons {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+    gap: 0.75rem 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .kit-icons li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.6875rem;
+  }
+}

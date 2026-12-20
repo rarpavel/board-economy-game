@@ -1,0 +1,210 @@
+/* Reactions, profile appearance, titles, friends, «Твоя ситуація», league, avatars, player card. Split from app.css (UI redesign stage 0). */
+@layer features {
+  /* Read by screen readers only (issue 101 live announcement of reactions). */
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* issue 101: reactions button and picker (44 px targets), bubble at the sender's avatar for 2.5 s. */
+  .reactions {
+    position: relative;
+    margin-inline-start: auto;
+  }
+  .reaction-picker {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + var(--space-2));
+    z-index: 3;
+    width: min(340px, calc(100vw - 2 * var(--space-3)));
+    display: grid;
+    gap: var(--space-2);
+  }
+  .reaction-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+  .reaction-row button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .reaction-row.emoji button {
+    font-size: 1.375rem;
+  }
+  .players li {
+    position: relative;
+  }
+  .avatar-menu {
+    /* The 44 px avatar is the target; the button adds nothing to the layout (flex blockifies the avatar span). */
+    display: flex;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+  .reaction-bubble {
+    position: absolute;
+    top: calc(-1 * var(--space-2));
+    left: 50%;
+    transform: translate(-50%, -100%);
+    padding: var(--space-1) var(--space-2);
+    background: var(--card);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-card);
+    font: var(--text-caption);
+    white-space: nowrap;
+    z-index: 2;
+    animation: reaction-pop var(--dur-ui) var(--ease-out);
+  }
+  @keyframes reaction-pop {
+    from {
+      opacity: 0;
+      transform: translate(-50%, -80%);
+    }
+  }
+  html[data-motion='reduced'] .reaction-bubble,
+  html[data-motion='none'] .reaction-bubble {
+    animation-name: reaction-fade;
+  }
+  @keyframes reaction-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* issue 116 «Профіль → Вигляд» (D182): the frame is an outer 3 px ring around the avatar, outside the timer ring. */
+  .appearance-preview {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+  .appearance-title {
+    flex-basis: 100%;
+    font-weight: 700;
+  }
+  /* issue 112: another player's title under the name (waiting room, results, player card). */
+  .worn-title {
+    display: block;
+    font: var(--text-caption);
+    color: var(--ink-muted);
+  }
+  .wardrobe {
+    list-style: none;
+    margin: var(--space-2) 0 0;
+    padding: 0;
+  }
+  .wardrobe button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .ach-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .ach-list .grow {
+    display: flex;
+    flex-direction: column;
+  }
+  .ach-list [data-open='false'] strong {
+    color: var(--ink-muted);
+  }
+
+  /* issue 110 «Друзі» from the hub, bottom-left near the thumb (UX v2 §4.0). */
+  .hub-foot {
+    display: flex;
+    justify-content: flex-start;
+  }
+  .friend-row .grow {
+    display: flex;
+    flex-direction: column;
+  }
+  .friends-add .code-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  /* issue 99 «Твоя ситуація» for a friend who took a bot's seat: above the action bar like the hint card (Z1 inset). */
+  .situation-card {
+    position: sticky;
+    bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+    z-index: 1;
+  }
+  .situation-card h2,
+  .situation-card p {
+    margin: 0;
+  }
+
+  /* issue 115 «Ліга»: place, nick, points; the own row stands out by weight, not only colour. */
+  .league-row .place {
+    min-width: 2ch;
+  }
+  .league-row.me {
+    font-weight: 700;
+    background: var(--surface-2);
+  }
+  .league-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .league-head h2,
+  .league-head p {
+    margin: 0;
+  }
+  /* H02 initials avatar: neutral (player colours belong to seats in a match), text from data-initials. */
+  .league-av {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--surface-2);
+    color: var(--ink);
+    box-shadow: 0 0 0 1.5px var(--ink);
+    font: 800 0.75rem/1 var(--font-ui);
+  }
+  .league-av::before {
+    content: attr(data-initials);
+  }
+  .person-menu {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    flex-basis: 100%;
+  }
+  .friend-row {
+    flex-wrap: wrap;
+  }
+
+  /* Issue 110 decision 9: the person part of a player card (avatar menu, results list). */
+  .person-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .results-people {
+    list-style: none;
+    padding: 0;
+    margin: var(--space-3) 0 0;
+    display: grid;
+    gap: var(--space-2);
+  }
+  .person-note {
+    font: var(--text-caption);
+  }
+}

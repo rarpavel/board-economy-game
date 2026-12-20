@@ -1,0 +1,42 @@
+/* Old-browser note, crash screen, «Як грати». Split from app.css (UI redesign stage 0). */
+@layer features {
+  /* issue 128: old-browser note above the app; it scrolls away with the page and never covers play. */
+  .rl-old-browser {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: 8px 14px;
+    background: var(--honey-soft);
+    color: var(--ink);
+    font: var(--text-body);
+  }
+
+  /* issue 74: the screen after a crash of the interface. */
+  .rl-crash {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+    max-width: 32rem;
+    margin: 0 auto;
+    padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+      max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    color: var(--ink);
+  }
+  /* #96: «Як грати», the 20 glossary terms as a definition list. */
+  .glossary {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin: 0;
+  }
+  .glossary dt {
+    font: var(--text-label);
+  }
+  .glossary dd {
+    margin: 0;
+    color: var(--ink-muted);
+  }
+}
