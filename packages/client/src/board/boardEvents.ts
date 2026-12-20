@@ -131,6 +131,12 @@ export function useBoardEvents({
    * while the pointer is over the board or the tip itself, Esc hides it until the pointer reaches another cell.
    */
   const boardWrap = useRef<HTMLDivElement>(null);
+  // Island plan I-V2: the board's column shows the canvas's own open water (a pack brings its own).
+  useEffect(() => {
+    if (view === null) return;
+    view.onWater((css) => boardWrap.current?.style.setProperty('--board-water', css));
+    return () => view.onWater(null);
+  }, [view]);
   const [hoverTip, setHoverTip] = useState<HoverTip | null>(null);
   const tipDismissed = useRef<number | null>(null);
   const onBoardHover = useCallback(

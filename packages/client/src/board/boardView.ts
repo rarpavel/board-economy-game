@@ -30,6 +30,16 @@ import {
 import { ECONOMY_FPS, FADE_MS, MIN_HOP_MS, ZOOM, type MotionMode } from '../motion/timing.ts';
 import { colorNumber, fontFamilies } from '../design/tokens.ts';
 import { hexNumber, skinGroups } from '../skin/palette.ts';
+import {
+  cssHex,
+  drawCliff,
+  drawWater,
+  LAND_SATURATION,
+  mix,
+  saturate,
+  shade,
+  waterTones,
+} from './atmosphere.ts';
 import { DioramaLayer } from './diorama.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
@@ -84,13 +94,6 @@ interface Palette {
   readonly meadow: number;
 }
 
-/** `t` of `a` over `b`, per channel. */
-function mix(a: number, b: number, t: number): number {
-  const ch = (shift: number): number =>
-    Math.round(((a >> shift) & 255) * t + ((b >> shift) & 255) * (1 - t)) << shift;
-  return ch(16) | ch(8) | ch(0);
-}
-
 /** The island of a canvas, as `BoardView` lays it out. */
 export function boardIsland(width: number, height: number): IslandGeometry {
   return islandGeometry(width, height, height / width >= PORTRAIT_ASPECT ? MARGIN : MARGIN_WIDE);
@@ -127,6 +130,9 @@ export class BoardView {
   /** `base` and `icons`, cached as one texture. */
   private readonly ground = new Container();
   private skin: SkinManifest | null = null;
+  /** Open water at the canvas edge (CSS hex), and who shows it around the canvas. */
+  private water = '';
+  private waterListener: ((css: string) => void) | null = null;
   /** Cell names along the shore; shown when they are big enough to read, always inside the magnifier. */
   private readonly labels = new Container();
   /** The selected cell: its tile in a double outline (graphite and white, like focus). */
@@ -239,6 +245,22 @@ export class BoardView {
     this.ground.updateCacheTexture();
     this.redraw();
   };
+
+  /**
+   * `listener` gets the open water at the canvas edge (CSS `#rrggbb`) now and whenever a pack changes it, so the page
+   * around the canvas paints the same water (island audit 1-art: bands of another colour beside the board on desktop).
+   */
+  onWater(listener: ((css: string) => void) | null): void {
+    this.waterListener = listener;
+    if (listener !== null && this.water !== '') listener(this.water);
+  }
+
+  private setWater(color: number): void {
+    const css = cssHex(color);
+    if (css === this.water) return;
+    this.water = css;
+    this.waterListener?.(css);
+  }
 
   /** Drops the tokens' and dice motion; safe after the app was destroyed. */
   destroy(): void {
@@ -750,33 +772,33 @@ export class BoardView {
     const u = geo.unit;
     const { width, height } = this.app.screen;
     const water = env === undefined ? colorNumber('island-water') : hexNumber(env.water);
+    // Island plan I-V2: the land a little more saturated than its token or pack colour.
+    const land = (c: number): number => saturate(c, LAND_SATURATION);
+    const sand = land(env === undefined ? colorNumber('island-sand') : hexNumber(env.shore));
+    const cliff = land(
+      // A pack with its own board has a darker, stony shore face (Z19: the shore differs between skins).
+      env === undefined
+        ? colorNumber('island-cliff')
+        : mix(hexNumber(env.shore), colorNumber('ink'), 0.5),
+    );
+    const tones = waterTones(water, sand, colorNumber('card'), colorNumber('ink'));
     const pal: Palette = {
       water,
       deep:
         env === undefined ? colorNumber('island-water-deep') : mix(water, colorNumber('ink'), 0.82),
-      sand: env === undefined ? colorNumber('island-sand') : hexNumber(env.shore),
-      // A pack with its own board has a darker, stony shore face (Z19: the shore differs between skins).
-      cliff:
-        env === undefined
-          ? colorNumber('island-cliff')
-          : mix(hexNumber(env.shore), colorNumber('ink'), 0.5),
-      plaza: env === undefined ? colorNumber('road') : hexNumber(env.ground),
-      meadow: colorNumber('island-meadow'),
+      sand,
+      cliff,
+      plaza: land(env === undefined ? colorNumber('road') : hexNumber(env.ground)),
+      meadow: land(colorNumber('island-meadow')),
     };
-    // The camera never shows past the canvas edges, so the water is the canvas itself.
-    this.app.renderer.background.color = pal.water;
-    g.rect(0, 0, width, height).fill({ color: pal.water });
-    const ripple = mix(colorNumber('card'), pal.water, 0.45);
-    for (let k = 0; k < 9; k++) {
-      const x = ((k * 137) % width) * 1;
-      const y = (k * 89 + 40) % height;
-      g.moveTo(x, y)
-        .quadraticCurveTo(x + 4 * u, y - 3 * u, x + 8 * u, y)
-        .quadraticCurveTo(x + 12 * u, y + 3 * u, x + 16 * u, y)
-        .stroke({ width: Math.max(1, 0.8 * u), color: ripple, cap: 'round' });
-    }
-    g.poly(flat(geo.shadow), true).fill({ color: pal.deep, alpha: 0.35 });
-    g.poly(flat(geo.cliff), true).fill({ color: mix(pal.cliff, colorNumber('ink'), 0.8) });
+    // The camera never shows past the canvas edges, so the water is the canvas itself; the page around the canvas
+    // takes its open water too (no band of another colour beside it on desktop).
+    this.app.renderer.background.color = tones.deep;
+    this.setWater(tones.deep);
+    drawWater(g, geo, width, height, tones);
+    const face = mix(cliff, colorNumber('ink'), 0.8);
+    g.poly(flat(geo.cliff), true).fill({ color: face });
+    drawCliff(g, geo, shade(face, 1.12), mix(face, colorNumber('ink'), 0.62));
     g.poly(flat(geo.shore), true)
       .fill({ color: pal.sand })
       .stroke({ width: Math.max(1, 0.6 * u), color: pal.cliff, join: 'round' });

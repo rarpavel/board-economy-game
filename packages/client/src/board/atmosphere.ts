@@ -1,0 +1,173 @@
+/**
+ * Island plan I-V2 (island audit 1-art H6, «Інформація + вода і світло»): the island's atmosphere in code only, packs
+ * and buildings untouched. Water deepens away from the island with a light shoal along the shore, the cliff takes
+ * light from the left, the land is 12 % more saturated. Colours come from the base palette or the pack's own
+ * `environment`, so every skin gets the same treatment.
+ */
+import type { Graphics } from 'pixi.js';
+import type { IslandGeometry } from './island.ts';
+import type { Point } from './path.ts';
+
+/** Land (sand, shore, plaza, meadow) is this much more saturated than its token or pack colour (Pasha: +10–15 %). */
+export const LAND_SATURATION = 1.12;
+
+type Rgb = readonly [number, number, number];
+
+function channels(c: number): Rgb {
+  return [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+}
+
+function pack([r, g, b]: Rgb): number {
+  const ch = (v: number): number => Math.max(0, Math.min(255, Math.round(v)));
+  return (ch(r) << 16) | (ch(g) << 8) | ch(b);
+}
+
+/** `t` of `a` over `b`, per channel. */
+export function mix(a: number, b: number, t: number): number {
+  const [ar, ag, ab] = channels(a);
+  const [br, bg, bb] = channels(b);
+  return pack([ar * t + br * (1 - t), ag * t + bg * (1 - t), ab * t + bb * (1 - t)]);
+}
+
+/** Hue in turns, saturation and lightness in 0..1. */
+function toHsl(c: number): Rgb {
+  const [r, g, b] = channels(c).map((v) => v / 255) as unknown as Rgb;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h / 6, s, l];
+}
+
+function fromHsl([h, s, l]: Rgb): number {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const k = (n: number): number => (n + h * 12) % 12;
+  const f = (n: number): number => l - (c / 2) * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return pack([f(0) * 255, f(8) * 255, f(4) * 255]);
+}
+
+/** `color` with its HSL saturation times `k` (capped at 1). */
+export function saturate(color: number, k: number): number {
+  const [h, s, l] = toHsl(color);
+  return fromHsl([h, Math.min(1, s * k), l]);
+}
+
+/** `color` with its HSL lightness times `l` and saturation times `s` (both capped at 1). */
+export function shade(color: number, l: number, s = 1): number {
+  const [h, s0, l0] = toHsl(color);
+  return fromHsl([h, Math.min(1, s0 * s), Math.min(1, l0 * l)]);
+}
+
+/** WCAG relative luminance, 0..1. */
+export function luminance(color: number): number {
+  const lin = (v: number): number => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const [r, g, b] = channels(color);
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/** `#rrggbb` of a colour number, for CSS. */
+export function cssHex(color: number): string {
+  return `#${color.toString(16).padStart(6, '0')}`;
+}
+
+/** The water from the canvas edge in to the shore. */
+export interface WaterTones {
+  /** Open water at the canvas edge; the page around the canvas takes it too (`BoardView.onWater`). */
+  readonly deep: number;
+  /** The steps from open water to the shoal, outermost first, one per `IslandGeometry.shoal` ring. */
+  readonly steps: readonly number[];
+  /** Ripples on open water. */
+  readonly ripple: number;
+}
+
+/** Tones of `water` (the token or the pack's), with the shoal lightened towards `sand`. */
+export function waterTones(water: number, sand: number, foam: number, ink: number): WaterTones {
+  // Darker and a touch towards the ink, not a brighter cyan: pastel water keeps its hue at depth.
+  const deep = mix(shade(water, 0.7), ink, 0.88);
+  const shoal = mix(shade(water, 1.12), sand, 0.6);
+  return {
+    deep,
+    steps: [mix(water, deep, 0.45), water, mix(shoal, water, 0.5), shoal],
+    ripple: mix(foam, deep, 0.35),
+  };
+}
+
+/** Light comes from the left (and a little from the front): the cliff faces turned that way are lit. */
+const LIGHT: Point = { x: -0.8, y: 0.6 };
+
+/**
+ * How lit a face with the outward screen normal `n` is: 1 facing the light, 0 facing away from it. Faces turned
+ * towards the viewer stay between the two.
+ */
+export function faceLight(n: Point): number {
+  const l = Math.hypot(n.x, n.y) || 1;
+  return Math.max(0, Math.min(1, ((n.x * LIGHT.x + n.y * LIGHT.y) / l + 1) / 2));
+}
+
+/** `points` held inside the canvas: the cached island texture never grows past the canvas (island audit 4-perf). */
+function inside(points: readonly Point[], width: number, height: number): number[] {
+  return points.flatMap((p) => [
+    Math.max(0, Math.min(width, p.x)),
+    Math.max(0, Math.min(height, p.y)),
+  ]);
+}
+
+/** Open water over the whole canvas, its ripples, the steps of the shoal and the island's shadow on the water. */
+export function drawWater(
+  g: Graphics,
+  geo: IslandGeometry,
+  width: number,
+  height: number,
+  tones: WaterTones,
+): void {
+  const u = geo.unit;
+  g.rect(0, 0, width, height).fill({ color: tones.deep });
+  for (let k = 0; k < 9; k++) {
+    const x = (k * 137) % width;
+    const y = (k * 89 + 40) % height;
+    g.moveTo(x, y)
+      .quadraticCurveTo(x + 4 * u, y - 3 * u, x + 8 * u, y)
+      .quadraticCurveTo(x + 12 * u, y + 3 * u, x + 16 * u, y)
+      .stroke({ width: Math.max(1, 0.8 * u), color: tones.ripple, cap: 'round' });
+  }
+  geo.shoal.forEach((ring, k) => {
+    const color = tones.steps[k];
+    if (color !== undefined) g.poly(inside(ring, width, height), true).fill({ color });
+  });
+  // The island's shadow on the water, away from the light: two soft layers.
+  g.poly(inside(geo.shadow, width, height), true).fill({ color: tones.deep, alpha: 0.28 });
+  g.poly(
+    inside(
+      geo.cliff.map((p) => ({ x: p.x + 4 * u, y: p.y + 3 * u })),
+      width,
+      height,
+    ),
+    true,
+  ).fill({ color: tones.deep, alpha: 0.45 });
+}
+
+/** The cliff under the shore, a face per shore segment, lit from the left and dark on the right. */
+export function drawCliff(g: Graphics, geo: IslandGeometry, lit: number, dark: number): void {
+  const { shore, cliff, centre } = geo;
+  const n = shore.length;
+  for (let k = 0; k < n; k++) {
+    const a = shore[k] as Point;
+    const b = shore[(k + 1) % n] as Point;
+    const c = cliff[(k + 1) % n] as Point;
+    const d = cliff[k] as Point;
+    let normal = { x: b.y - a.y, y: -(b.x - a.x) };
+    const mid = { x: (a.x + b.x) / 2 - centre.x, y: (a.y + b.y) / 2 - centre.y };
+    if (normal.x * mid.x + normal.y * mid.y < 0) normal = { x: -normal.x, y: -normal.y };
+    // Faces turned away from the viewer are hidden under the shore's top.
+    if (normal.y <= 0) continue;
+    g.poly([a.x, a.y, b.x, b.y, c.x, c.y, d.x, d.y], true).fill({
+      color: mix(lit, dark, faceLight(normal)),
+    });
+  }
+}

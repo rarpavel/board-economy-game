@@ -132,14 +132,15 @@
       font-size: 0.875rem;
     }
   }
-  /* The board's water fills its whole column (D01); the island sits in the middle of it. */
+  /* The board's water fills its whole column (D01); the island sits in the middle of it. --board-water is the canvas's
+   own open water (board/boardEvents.ts, island plan I-V2), so no band of another colour shows beside it. */
   .screen.match.side-grid .board-wrap,
   .screen.match.phoneLandscape .board-wrap {
     flex: 1 0 auto;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    background: var(--island-water);
+    background: var(--board-water, var(--island-water));
     border-radius: var(--radius-lg);
     overflow: hidden;
   }
