@@ -23,10 +23,11 @@
     white-space: nowrap;
   }
 
-  /* A labelled row: the whole row is the hit area (≥44 pt). */
+  /* A labelled row: the whole row is the hit area (≥44 pt) and fills the width of a flex column too. */
   .rl-form-row {
     position: relative;
     display: flex;
+    align-self: stretch;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
@@ -60,6 +61,7 @@
   }
   .rl-form-field {
     display: flex;
+    align-self: stretch;
     flex-direction: column;
     gap: var(--space-2);
   }
