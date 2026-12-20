@@ -76,6 +76,11 @@
   --on-espresso: #ffffff;
   --on-espresso-muted: #d9c7b1;
   --hud: rgba(59, 42, 32, 0.9);
+  --disabled-lip: #cbbba3;
+  --sheen: rgba(255, 255, 255, 0.45);
+  --sheen-inset: rgba(255, 255, 255, 0.3);
+  --clay-text-shadow: rgba(90, 30, 5, 0.55);
+  --hud-lip: rgba(30, 18, 10, 0.5);
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;

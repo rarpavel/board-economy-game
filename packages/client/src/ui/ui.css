@@ -27,29 +27,44 @@
     box-shadow: 0 0 0 2px var(--focus-inner);
   }
 
-  /* Context button: one per screen, 64 pt. */
+  /* Context button: one per screen, 64 pt. Stage 1 of the redesign: the hero level, clay with a 7 px lip it sinks
+     onto when pressed. */
   .rl-cta {
     appearance: none;
     border: 0;
     min-height: 64px;
     padding: 0 24px;
-    border-radius: var(--radius-md);
-    background: var(--primary);
+    border-radius: var(--r-md);
+    background: linear-gradient(var(--clay-hi), var(--clay));
     color: var(--ink-inverse);
     font: 800 1.125rem/1 var(--font-ui);
-    box-shadow: var(--shadow-button);
+    text-shadow: 0 1.5px 0 var(--clay-text-shadow);
+    box-shadow:
+      0 var(--lip-hero) 0 var(--clay-lip),
+      var(--e3),
+      inset 0 2px 0 var(--sheen-inset);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 10px;
     cursor: pointer;
     position: relative;
-    transition: transform var(--dur-tap) var(--ease-out);
+    transition:
+      transform var(--dur-press) var(--ease-out),
+      box-shadow var(--dur-press) var(--ease-out),
+      filter var(--dur-fast) var(--ease-out);
   }
-  .rl-cta:active {
-    transform: translateY(2px);
-    background: var(--primary-pressed);
-    box-shadow: none;
+  @media (hover: hover) {
+    .rl-cta:hover:not(:disabled, [aria-disabled='true']) {
+      filter: brightness(1.05);
+    }
+  }
+  .rl-cta:active:not(:disabled, [aria-disabled='true']) {
+    transform: translateY(var(--lip-hero));
+    box-shadow:
+      0 0 0 transparent,
+      var(--e1);
+    filter: brightness(0.95);
   }
   .rl-cta .sub {
     font-weight: 600;
@@ -72,7 +87,8 @@
   .rl-cta[aria-disabled='true'] {
     background: var(--surface-2);
     color: var(--ink-muted);
-    box-shadow: none;
+    text-shadow: none;
+    box-shadow: 0 var(--lip-hero) 0 var(--disabled-lip);
     cursor: default;
   }
 
@@ -80,24 +96,63 @@
     appearance: none;
     min-height: 48px;
     padding: 0 18px;
-    border-radius: var(--radius-md);
-    background: var(--card);
+    border-radius: var(--r-md);
+    background: linear-gradient(var(--cream-hi), var(--cream));
     color: var(--ink);
     border: 1.5px solid var(--line-strong);
     font: 700 1rem/1 var(--font-ui);
+    box-shadow:
+      0 var(--lip) 0 var(--cream-lip),
+      var(--e2);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
+    transition:
+      transform var(--dur-press) var(--ease-out),
+      box-shadow var(--dur-press) var(--ease-out),
+      filter var(--dur-fast) var(--ease-out);
+  }
+  @media (hover: hover) {
+    .rl-btn2:hover:not(:disabled, [aria-disabled='true']) {
+      filter: brightness(1.03);
+    }
+  }
+  .rl-btn2:active:not(:disabled, [aria-disabled='true']) {
+    transform: translateY(var(--lip));
+    box-shadow:
+      0 0 0 transparent,
+      var(--e1);
   }
   .rl-btn2:disabled,
   .rl-btn2[aria-disabled='true'] {
     background: var(--surface-2);
     color: var(--ink-muted);
     border-color: var(--line);
+    box-shadow: 0 var(--lip) 0 var(--disabled-lip);
     cursor: default;
   }
+  /* Stage 1 reskin gave every button a lip, a shadow and a press. Transparent stage 2 buttons (nav items, HUD hit
+     areas and dock slots, the overlay close) draw their own pressed state, so they drop the global one here; their own
+     rules (same layer, more specific) still add shadows where they want one. */
+  .rl-tabbar-item,
+  .rl-sidenav-item,
+  .rl-tabs-tab,
+  .rl2-pl > .hit,
+  .rl2-slot,
+  .rl-ov-close {
+    box-shadow: none;
+    filter: none;
+  }
+  .rl-tabbar-item:active,
+  .rl-tabs-tab:active,
+  .rl2-pl > .hit:active,
+  .rl2-slot:active,
+  .rl-ov-close:active {
+    transform: none;
+  }
+
   .rl-btn-text {
     appearance: none;
     background: none;
@@ -106,6 +161,7 @@
     min-width: 44px;
     padding: 0 8px;
     color: var(--ink-muted);
+    box-shadow: none;
     font: 700 0.875rem/1 var(--font-ui);
     text-decoration: underline;
     text-underline-offset: 3px;
@@ -208,8 +264,9 @@
   /* Cards: decision card over the bottom of the board (Z1). */
   .rl-card {
     background: var(--card);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-card);
+    border-radius: var(--r-lg);
+    box-shadow: var(--e3);
+    animation: rl-rise var(--dur-base) var(--ease-spring) backwards;
     padding: 16px;
     border: 2px solid transparent;
   }
@@ -275,18 +332,21 @@
     gap: 10px;
     min-height: 40px;
     padding: 8px 14px;
-    border-radius: var(--radius-md);
-    background: var(--ink);
-    color: var(--ink-inverse);
+    border-radius: var(--r-md);
+    background: var(--espresso);
+    color: var(--on-espresso);
+    box-shadow: 0 3px 0 var(--hud-lip);
     font: 700 0.875rem/1.125rem var(--font-ui);
   }
   .rl-banner.hint {
     background: var(--honey-soft);
     color: var(--ink);
+    box-shadow: none;
   }
   .rl-banner.warn {
     background: var(--danger-soft);
     color: var(--ink);
+    box-shadow: none;
   }
   .rl-toast {
     display: inline-flex;
@@ -295,7 +355,8 @@
     padding: 8px 14px;
     border-radius: var(--radius-pill);
     background: var(--card);
-    box-shadow: var(--shadow-card);
+    box-shadow: var(--e2);
+    animation: rl-rise var(--dur-base) var(--ease-spring) backwards;
     font: 700 0.875rem/1.125rem var(--font-ui);
   }
   .rl-plus {
@@ -310,8 +371,8 @@
   /* Sheet: handle button 44 pt, three tab buttons 44 pt, safe area (Z12). */
   .rl-sheet {
     background: var(--surface-1);
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    box-shadow: var(--shadow-sheet);
+    border-radius: var(--r-xl) var(--r-xl) 0 0;
+    box-shadow: 0 -10px 30px color-mix(in srgb, var(--espresso) 30%, transparent);
     padding-bottom: max(8px, env(safe-area-inset-bottom));
   }
   .rl-handle {
@@ -323,6 +384,7 @@
     gap: 10px;
     border: 0;
     background: none;
+    box-shadow: none;
     padding: 0 12px;
     font: 700 0.875rem/1 var(--font-ui);
     color: var(--ink);
@@ -340,19 +402,24 @@
     gap: 4px;
     padding: 0 12px;
   }
+  /* Stage 1: the tabs are a segmented control; the open one is honey with its lip. */
   .rl-sheettabs button {
     flex: 1;
     min-height: 44px;
     border: 0;
     border-radius: 10px;
     background: var(--surface-2);
+    box-shadow: none;
     font: 700 0.875rem/1 var(--font-ui);
     color: var(--ink);
     cursor: pointer;
   }
   .rl-sheettabs button[aria-selected='true'] {
-    background: var(--card);
-    box-shadow: var(--shadow-card);
+    background: linear-gradient(var(--honey-hi), var(--honey));
+    box-shadow: 0 3px 0 var(--honey-lip);
+  }
+  .rl-sheettabs button[aria-selected='true']:active {
+    box-shadow: 0 1px 0 var(--honey-lip);
   }
 
   /* Stepper «−  value  +». */
@@ -366,15 +433,20 @@
     min-height: 44px;
     border-radius: var(--radius-md);
     border: 1.5px solid var(--line-strong);
-    background: var(--card);
+    background: linear-gradient(var(--cream-hi), var(--cream));
     color: var(--ink);
     font: 800 1.25rem/1 var(--font-ui);
+    box-shadow: 0 3px 0 var(--cream-lip);
     cursor: pointer;
+  }
+  .rl-stepper button:active:not(:disabled) {
+    box-shadow: 0 1px 0 var(--cream-lip);
   }
   .rl-stepper button:disabled {
     background: var(--surface-2);
     color: var(--ink-muted);
     border-color: var(--line);
+    box-shadow: 0 3px 0 var(--disabled-lip);
     cursor: default;
   }
   .rl-stepper output {
@@ -397,6 +469,14 @@
     flex: 1;
   }
 
+  /* Cards, toasts and dialogs rise in when they appear (stage 1). Only the entry, no fill afterwards, so the element
+     keeps no transform. «Менше руху» and «Без анімацій» drop it (app/styles/motion.css). */
+  @keyframes rl-rise {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.98);
+    }
+  }
   @keyframes rl-spin {
     to {
       transform: rotate(360deg);
