@@ -1904,3 +1904,7 @@ html[data-text-large] .room-code-actions {
 .screen.match.phonePortrait.left-hand .auction-row .far {
   margin-left: 0;
 }
+/* Issue 105: the trade draft scrolls into view on open; room below it for a sticky hint or situation card. */
+.screen.match:not(.side-grid):not(.phoneLandscape) .trade-draft {
+  scroll-margin-bottom: 8rem;
+}

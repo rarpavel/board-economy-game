@@ -5,7 +5,7 @@
  * (M06b). Holdings show as their cell number until skin names land.
  */
 import { onHintAction } from './hintAction.ts';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ClientIntent } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
@@ -358,6 +358,11 @@ function DraftCard({
   name,
 }: DraftProps) {
   const { t, locale } = useI18n();
+  // Issue 105: on a phone the draft opens below the board; it comes into view once, when it opens.
+  const draftRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    draftRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, []);
   const { draft } = editing;
   const check = checkDraft(state, config, draft);
   const pair = pairLimit(state, config, draft.from, draft.to);
@@ -438,7 +443,7 @@ function DraftCard({
   const blocked = check.problems.length > 0;
 
   return (
-    <div className="rl-card trade-card trade-draft" data-testid="trade-draft">
+    <div className="rl-card trade-card trade-draft" data-testid="trade-draft" ref={draftRef}>
       {recipients.length > 1 && (
         <div className="trade-to" role="radiogroup">
           {recipients.map((s) => (
