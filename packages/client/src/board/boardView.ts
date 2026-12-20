@@ -55,7 +55,7 @@ import { BoardEffects, coinCount } from './effects.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { cellIcon, iconSvg } from './icons.ts';
-import { LabelLayer } from './labels.ts';
+import { LabelLayer, type LabelChip, type LabelMode } from './labels.ts';
 import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry, type Quad } from './island.ts';
 import { forwardPath, type Point } from './path.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
@@ -144,6 +144,7 @@ export class BoardView {
   /** Cell names next to their tiles (I-L1); shown when the cells are big enough to tell apart, always in the magnifier. */
   private readonly nameLayer: LabelLayer;
   private cellNames: readonly string[] = [];
+  private chips: readonly (LabelChip | null)[] = [];
   /** The selected cell: its tile in a double outline (graphite and white, like focus). */
   private readonly selection = new Graphics();
   private selected: number | null = null;
@@ -436,6 +437,7 @@ export class BoardView {
         name,
         kind: this.config.board[i]?.kind ?? '',
         color: this.cellColor(i, groups),
+        chip: this.chips[i] ?? null,
       })),
       this.geo,
       this.app.renderer.resolution / this.display,
@@ -444,6 +446,26 @@ export class BoardView {
         this.redraw();
       },
     );
+    this.applyCamera();
+    this.redraw();
+  }
+
+  /**
+   * Plan I-L2: the number on each cell (a free cell's price, someone else's rent), already in the viewer's format;
+   * null where there is none. Names are built again only when a number changed.
+   */
+  setChips(chips: readonly (LabelChip | null)[]): void {
+    const same =
+      chips.length === this.chips.length &&
+      chips.every((c, i) => c?.text === this.chips[i]?.text && c?.rent === this.chips[i]?.rent);
+    if (same) return;
+    this.chips = chips;
+    if (this.cellNames.length > 0) this.setNames(this.cellNames);
+  }
+
+  /** Plan I-L2: «Ціни / Назви / Чисто». */
+  setLabelMode(mode: LabelMode): void {
+    this.nameLayer.setMode(mode);
     this.applyCamera();
     this.redraw();
   }
