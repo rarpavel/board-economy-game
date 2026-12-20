@@ -24,6 +24,7 @@ import { NotificationsSetting } from '../settings/NotificationsSetting.tsx';
 import { OnlineStatusSetting } from '../settings/OnlineStatusSetting.tsx';
 import { ScreenReaderSetting } from '../settings/ScreenReaderSetting.tsx';
 import { LeftHandSetting } from '../settings/LeftHandSetting.tsx';
+import { TextScaleSetting } from '../settings/TextScaleSetting.tsx';
 import { ShortcutsSetting } from '../settings/ShortcutsSetting.tsx';
 import { Button } from '../ui/index.ts';
 
@@ -71,6 +72,7 @@ export function Settings({ onBack }: { readonly onBack: () => void }) {
       <ShortcutsSetting />
       <ScreenReaderSetting />
       <LeftHandSetting />
+      <TextScaleSetting />
       <HowToPlay />
       <TransferSession />
     </main>

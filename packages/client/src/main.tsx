@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { StrictMode, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CrashBoundary } from './app/CrashBoundary.tsx';
 import { Gate } from './app/Gate.tsx';
@@ -12,6 +12,7 @@ import { deviceStorage } from './app/storage.ts';
 import { AccountApi } from './net/account.ts';
 import { resumeSocialReturn } from './net/social.ts';
 import { markOnboarded } from './onboarding/state.ts';
+import { applyTextScale, textScale, useTextScale } from './settings/textScale.ts';
 import '@fontsource-variable/manrope';
 import '@fontsource-variable/unbounded';
 import './design/tokens.css';
@@ -20,6 +21,9 @@ import './app/app.css';
 /** #93: the language follows Settings (or the system) and switches the whole app at once. */
 function Root() {
   const choice = useLocaleChoice();
+  // Issue 107: «Розмір тексту» scales the root font size (all UI type is in rem), on every screen incl. onboarding.
+  const scale = useTextScale();
+  useLayoutEffect(() => applyTextScale(scale, document.documentElement), [scale]);
   return (
     <I18nProvider locale={resolveLocale(choice, navigator.languages)}>
       <OldBrowserBanner />
@@ -40,6 +44,8 @@ if (import.meta.env.VITE_SENTRY_DSN) {
   );
 }
 
+// The saved scale before the first paint, so a reload does not jump from 100 %.
+applyTextScale(textScale(), document.documentElement);
 const root = document.getElementById('root');
 if (root === null) throw new Error('#root is missing in index.html');
 // Issue 109: a provider flow that ran in this window (its popup was blocked) left its result; claim it before the app
