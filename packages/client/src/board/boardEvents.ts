@@ -236,14 +236,20 @@ export function useBoardEvents({
   }, [board]);
   const onResize = useCallback(
     (width: number, height: number, resolution: number): void => {
-      if (view === null) return;
-      view.resize(width, height, resolution);
+      if (board === null) return;
+      // The safe area first: a new size lays the board out and snaps the camera to it.
       applySafeArea();
+      board.view.resize(width, height, resolution);
+      if (safeCss.current !== NO_SAFE_AREA) {
+        // Board px per CSS px may change without a new board size: the camera snaps to the converted safe area.
+        board.view.snapCamera();
+        if (!board.app.ticker.started) board.app.render();
+      }
       // The card inset is in board px of the old height: measured again.
       lastInset.current = -1;
       measureInset();
     },
-    [view, measureInset, applySafeArea],
+    [board, measureInset, applySafeArea],
   );
   // Cards come and go with the session, so every render measures again (a few rects, no state change).
   useLayoutEffect(measureInset);
@@ -530,9 +536,10 @@ export function useBoardEvents({
         return;
       safeCss.current = cssPx;
       if (!applySafeArea()) return;
-      // While the queue plays it steps the camera; on a still board the camera eases on its own frames.
-      queue.current?.wake();
-      easeCamera();
+      // While the queue plays it steps the camera; on a still board the camera eases on its own frames, so a picked
+      // cell and its card stay (waking an idle queue would start it and drop them).
+      if (debug.current?.getAttribute('data-motion') === 'busy') queue.current?.wake();
+      else easeCamera();
     },
     [applySafeArea, easeCamera],
   );

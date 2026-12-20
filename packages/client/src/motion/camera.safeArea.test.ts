@@ -21,6 +21,39 @@ describe('camera safe area (island plan I-R3)', () => {
     expect(settled(b).transform()).toEqual(settled(a).transform());
   });
 
+  it('without one it is the formula from before I-R3, at every zoom and card inset', () => {
+    for (const [x, y, zoom, inset] of [
+      [300, 250, 1, 0],
+      [80, 40, ZOOM, 0],
+      [520, 470, ZOOM, 120],
+      [300, 480, 2.4, 200],
+    ] as const) {
+      const cam = new Camera(VIEW);
+      cam.setInset(inset);
+      cam.lookAt(x, y, zoom);
+      const t = settled(cam).transform();
+      const { width: w, height: h } = VIEW;
+      const slide = Math.min(Math.max((zoom - 1) / (ZOOM - 1), 0), 1);
+      const visible = h - inset * slide;
+      expect(t.scale).toBe(zoom);
+      expect(t.x).toBeCloseTo(Math.max(Math.min(w / 2 - x * zoom, 0), w - w * zoom));
+      expect(t.y).toBeCloseTo(Math.max(Math.min(visible / 2 - y * zoom, 0), visible - h * zoom));
+    }
+  });
+
+  it('at the turn zoom with wide side panels the board still fits upright and stays centred that way', () => {
+    const cam = new Camera(VIEW);
+    cam.setSafeArea({ top: 0, right: 150, bottom: 0, left: 150 });
+    cam.lookAt(500, 450, ZOOM);
+    const t = settled(cam).transform();
+    expect(t.scale).toBeCloseTo(0.5 * ZOOM);
+    // 500 × 0.8 = 400 of 500 px: centred upright whatever the look's height.
+    expect(t.y).toBeCloseTo((500 - 500 * t.scale) / 2);
+    // Across it is wider than the 300 px between the panels: it covers them.
+    expect(t.x).toBeLessThanOrEqual(150);
+    expect(t.x + 600 * t.scale).toBeGreaterThanOrEqual(450);
+  });
+
   it('the overview fits the whole board into what the chrome leaves, centred there', () => {
     const cam = new Camera(VIEW);
     cam.setSafeArea({ top: 60, right: 0, bottom: 140, left: 0 });

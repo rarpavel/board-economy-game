@@ -228,7 +228,9 @@ export class Camera {
    * (Z1). The overview (zoom 1) keeps the whole board in place, top included: the slide grows with the zoom.
    *
    * With a safe area (I-R3) the visible part is the canvas less the chrome: the overview shrinks the board to fit in
-   * it, centred, and a zoomed board covers it, sliding under the chrome rather than showing past its own edges there.
+   * it, centred. Zoom is counted from that overview, so on an axis where the zoomed board still fits it stays centred
+   * there (the look is ignored on that axis); where it is larger it covers the visible part, sliding under the chrome
+   * rather than showing past its own edges.
    * Without one this is the transform above.
    */
   transform(): WorldTransform {
