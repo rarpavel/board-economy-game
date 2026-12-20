@@ -96,7 +96,7 @@ class Ctx {
   }
 }
 
-function setup(vibrate: ((ms: number) => void) | null = null) {
+function setup(vibrate: ((pattern: number | readonly number[]) => void) | null = null) {
   const ctx = new Ctx();
   const make = vi.fn(() => ctx as unknown as AudioContext);
   const e = new AudioEngine(make, vibrate);
@@ -279,5 +279,15 @@ describe('haptic (island audit M6)', () => {
     e.setSettings({ ...DEFAULT_SOUND, vibration: false });
     e.haptic(10);
     expect(vibrate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('redesign G6: the win buzzes a pattern', () => {
+  it('sfx.win vibrates [30, 60, 30]; other cues without a haptic stay still', () => {
+    const vibrate = vi.fn();
+    const { e } = setup(vibrate);
+    e.play('sfx.buy');
+    e.play('sfx.win');
+    expect(vibrate.mock.calls).toEqual([[[30, 60, 30]]]);
   });
 });
