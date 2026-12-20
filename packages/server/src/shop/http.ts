@@ -12,7 +12,7 @@
  * - `GET /api/shop/prices?country=&locale=` → `{ prices: { [tier]: { amountMinor, currency, taxIncluded } },
  *   items: { [itemId]: tier }, waiverRequired }` (waiver by the `/geo` country; unknown = true)
  * - `POST /api/billing/{provider}/webhook` → the provider's signed events (no session; bad signature 400)
- * - `GET /dev/fake-checkout/{sessionId}`, `POST …/{pay|fail|cancel|refund}` → the fake provider's page (BILLING_FAKE)
+ * - `GET /dev/fake-checkout/{sessionId}`, `POST …/{pay|fail|cancel|refund|return}` → the fake provider's page (BILLING_FAKE)
  * - `GET /api/profile/achievements` → all 30 with progress and unlock date (#113 decision 7)
  * - `GET|PUT /api/profile/appearance` `{ slot, itemId | null }` → «Профіль → Вигляд» (#112, D182)
  */
@@ -38,6 +38,7 @@ import {
 } from './billing.ts';
 import {
   FAKE_ACTIONS,
+  FAKE_RETURN,
   FakeBillingProvider,
   fakeCheckoutPage,
   isFakeSessionId,
@@ -250,6 +251,12 @@ export async function handleShop(
       if (fake[2] === undefined && method === 'GET') {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
         res.end(fakeCheckoutPage(sessionId));
+        return;
+      }
+      // «Return»: back to the shop before the confirmation lands (the slow path of decision 6); no webhook.
+      if (fake[2] === FAKE_RETURN && method === 'POST') {
+        res.writeHead(303, { location: returnUrl });
+        res.end();
         return;
       }
       const action = FAKE_ACTIONS.find((a) => a === fake[2]);
