@@ -64,6 +64,8 @@ describe('DecisionCard', () => {
     );
     expect($('[data-testid=lg] > .rl2-thumb img').getAttribute('src')).toBe('/l.png');
     expect($('[data-testid=lg] > .rib').classList).toContain('with-art');
+    expect($('[data-testid=lg]').classList).toContain('has-art');
+    expect($('[data-testid=sm]').classList).not.toContain('has-art');
     expect($('[data-testid=sm] > .rib > .rl2-thumb.sm img').getAttribute('src')).toBe('/s.png');
     expect($('[data-testid=sm] > .rib').classList).not.toContain('with-art');
   });

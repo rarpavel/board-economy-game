@@ -117,7 +117,7 @@ export function KitSection() {
           label="row out"
         />
       </div>
-      <div style={{ paddingTop: 34 }}>
+      <div>
         <PropertyCard
           label="property"
           group="d"

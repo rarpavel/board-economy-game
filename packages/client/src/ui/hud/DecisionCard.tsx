@@ -17,27 +17,27 @@ export interface CardClose {
 export interface DecisionCardProps {
   readonly title: ReactNode;
   /** Small chip over the title: type and place, e.g. «Аукціон · Поділля». */
-  readonly kicker?: ReactNode;
+  readonly kicker?: ReactNode | undefined;
   /** Group token suffix (`a`…`f`, `infra`) colours the ribbon; otherwise `tone`. */
   readonly group?: string | undefined;
-  readonly tone?: CardTone;
-  readonly icon?: ReactNode;
+  readonly tone?: CardTone | undefined;
+  readonly icon?: ReactNode | undefined;
   /** Building preview URL. */
   readonly art?: string | undefined;
-  /** `lg` breaks the ribbon edge (purchase), `sm` sits in the ribbon (auction). */
-  readonly artSize?: 'lg' | 'sm';
+  /** `lg` breaks the ribbon edge (purchase; the card adds 34 px on top for it), `sm` sits in the ribbon (auction). */
+  readonly artSize?: 'lg' | 'sm' | undefined;
   /** Queue position, e.g. «1 з 3»; hidden for a single card. */
   readonly queue?: string | undefined;
-  readonly close?: CardClose;
+  readonly close?: CardClose | undefined;
   /** Decision timer (a light TimerBar). */
-  readonly timer?: ReactNode;
+  readonly timer?: ReactNode | undefined;
   readonly children?: ReactNode;
   /** Secondary action row at the bottom: a button and an optional note. */
-  readonly foot?: ReactNode;
-  readonly footNote?: ReactNode;
+  readonly foot?: ReactNode | undefined;
+  readonly footNote?: ReactNode | undefined;
   /** Accessible name of the card region. */
   readonly label: string;
-  readonly testId?: string;
+  readonly testId?: string | undefined;
 }
 
 /** Ribbon colours of a group (`a`…`f`, `infra`): base and a lighter top. */
@@ -45,7 +45,7 @@ export function groupRibbon(group: string): CSSProperties {
   const base = group === 'infra' ? 'var(--infra)' : `var(--group-${group})`;
   return {
     '--tone': base,
-    '--tone-hi': `color-mix(in srgb, ${base} 82%, var(--card))`,
+    '--tone-hi': `color-mix(in srgb, ${base} 92%, var(--card))`,
   } as CSSProperties;
 }
 
@@ -83,7 +83,11 @@ export function DecisionCard({
     .filter(Boolean)
     .join(' ');
   return (
-    <section className="rl2-card" aria-label={label} data-testid={testId}>
+    <section
+      className={big ? 'rl2-card has-art' : 'rl2-card'}
+      aria-label={label}
+      data-testid={testId}
+    >
       <div className={ribCls} style={group === undefined ? undefined : groupRibbon(group)}>
         {icon !== undefined && (
           <span className="icon" aria-hidden="true">

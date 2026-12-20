@@ -14,6 +14,10 @@
     box-shadow: var(--e3);
     color: var(--ink);
   }
+  /* The large preview breaks the top edge by 34 px: the card reserves that space itself. */
+  .rl2-card.has-art {
+    margin-top: 34px;
+  }
   .rl2-card > .rib {
     --tone: var(--espresso);
     --tone-hi: var(--espresso-2);
@@ -62,7 +66,7 @@
     margin-bottom: 3px;
     padding: 2px 9px;
     border-radius: var(--r-pill);
-    background: color-mix(in srgb, var(--card) 24%, transparent);
+    background: color-mix(in srgb, var(--ink) 22%, transparent);
     font: 800 0.6875rem/1rem var(--font-ui);
   }
   .rl2-card .rib h3 {
@@ -115,7 +119,7 @@
     flex: none;
     overflow: hidden;
     border: 4px solid var(--card);
-    border-radius: 20px;
+    border-radius: var(--r-md);
     background: linear-gradient(var(--surface-1), var(--island-water));
     box-shadow:
       0 5px 0 var(--cream-lip),
@@ -136,7 +140,7 @@
     width: 52px;
     height: 52px;
     border-width: 3px;
-    border-radius: 14px;
+    border-radius: var(--r-sm);
     box-shadow: none;
   }
   .rl2-card > .body {
@@ -178,7 +182,7 @@
   .rl2-tiles > li {
     padding: 7px 4px;
     border: 1.5px solid var(--line);
-    border-radius: 14px;
+    border-radius: var(--r-sm);
     background: var(--card);
     text-align: center;
     font: 800 1rem/1.25rem var(--font-ui);

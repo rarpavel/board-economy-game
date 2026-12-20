@@ -32,7 +32,7 @@ export function RentTiles({ tiles, current = null, label }: RentTilesProps) {
       style={{ '--cols': String(Math.max(1, tiles.length)) } as CSSProperties}
     >
       {tiles.map((tile, i) => (
-        <li key={tile.label} aria-current={i === current ? 'true' : undefined}>
+        <li key={i} aria-current={i === current ? 'true' : undefined}>
           <small>{tile.label}</small>
           {formatAmount(locale, tile.amount)}
         </li>
@@ -46,7 +46,7 @@ export interface PropertyCardProps extends Omit<DecisionCardProps, 'children' | 
   /** Price (or nominal) under the coin. */
   readonly price: number;
   /** Status next to the price, e.g. «Вільний · рівень 100». */
-  readonly priceNote?: string;
+  readonly priceNote?: string | undefined;
   readonly rents: readonly RentTile[];
   readonly currentRent?: number | null;
   readonly rentsLabel: string;
