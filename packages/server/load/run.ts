@@ -3,7 +3,7 @@
  * report; `smoke` starts a local server (with DATABASE_URL when set) and plays a few matches, failing on any
  * non-game rejection, dropped socket or a run without accepted actions. Randomness only via crypto.
  *
- *   pnpm --filter @rollisle/server load:smoke
+ *   pnpm --filter @rollisle/server load:smoke [--scenario release]
  *   LOAD_TARGET=https://<staging>.fly.dev LOAD_METRICS=http://<machine>.vm.<app>.internal:9091/metrics \
  *     pnpm --filter @rollisle/server load:steps --max 800
  */
@@ -11,6 +11,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { newHttpStats, openApp, visitHub, type HttpStats } from './hub.ts';
 import { guestToken, LoadPlayer, newStats, type PlayerStats } from './player.ts';
 import {
   judgeStep,
@@ -38,7 +39,12 @@ async function scrape(url: string | null): Promise<Scrape> {
 
 interface RunningMatch {
   readonly players: LoadPlayer[];
+  /** Session tokens of the load clients (null = a server without auth). */
+  readonly tokens: (string | null)[];
 }
+
+/** `play` = the room only (#76); `release` = the full player path around it (#127 decision 2). */
+export type Scenario = 'play' | 'release';
 
 /**
  * Two load clients (host + one by code) and two room bots; every 10th match (the first of each ten) gets a spectator.
@@ -49,16 +55,16 @@ async function startMatch(
   n: number,
   stats: PlayerStats,
   thinkMs: readonly [number, number],
+  http: HttpStats | null,
 ): Promise<RunningMatch> {
   const players: LoadPlayer[] = [];
+  const tokens: (string | null)[] = [];
   const make = async (): Promise<LoadPlayer> => {
-    const p = new LoadPlayer({
-      endpoint,
-      token: await guestToken(endpoint, process.env['LOAD_ORIGIN'] ?? endpoint),
-      thinkMs,
-      stats,
-    });
+    const token = await guestToken(endpoint, process.env['LOAD_ORIGIN'] ?? endpoint);
+    if (http !== null && token !== null) await openApp(http, endpoint, token);
+    const p = new LoadPlayer({ endpoint, token, thinkMs, stats });
     players.push(p);
+    tokens.push(token);
     return p;
   };
   try {
@@ -73,7 +79,7 @@ async function startMatch(
     if (!host.started || !guest.started || host.matchId === null)
       throw new Error('match did not start');
     if (n % 10 === 0) await (await make()).spectate(host.matchId);
-    return { players };
+    return { players, tokens };
   } catch (e) {
     await Promise.all(players.map((p) => p.leave()));
     throw e;
@@ -97,10 +103,14 @@ export interface StepOptions {
   readonly vmMemoryBytes: number | null;
   /** Staging steps: a server metric that was not measured fails the step instead of passing it. */
   readonly requireServer: boolean;
+  readonly scenario?: Scenario;
 }
 
-export async function runStep(o: StepOptions): Promise<StepResult & { policyErrors: number }> {
+export async function runStep(
+  o: StepOptions,
+): Promise<StepResult & { policyErrors: number; httpErrors: number; httpP95Ms: number | null }> {
   const stats = newStats();
+  const http = o.scenario === 'release' ? newHttpStats() : null;
   const before = await scrape(o.metricsUrl);
   const t0 = performance.now();
   const peak = new Map<string, number>();
@@ -126,7 +136,7 @@ export async function runStep(o: StepOptions): Promise<StepResult & { policyErro
     const at = (spread * i) / o.matches;
     starts.push(
       sleep(at)
-        .then(() => startMatch(o.endpoint, i, stats, o.thinkMs))
+        .then(() => startMatch(o.endpoint, i, stats, o.thinkMs, http))
         .then(
           (m) => {
             running.push(m);
@@ -147,6 +157,12 @@ export async function runStep(o: StepOptions): Promise<StepResult & { policyErro
   keepPeaks(after);
   const sockets = running.reduce((n, m) => n + m.players.length, 0);
   await Promise.all(running.flatMap((m) => m.players.map((p) => p.leave())));
+  if (http !== null)
+    await Promise.all(
+      running.flatMap((m) =>
+        m.tokens.flatMap((tok) => (tok === null ? [] : [visitHub(http, o.endpoint, tok)])),
+      ),
+    );
   const result = judgeStep({
     matches: o.matches,
     sockets,
@@ -163,7 +179,14 @@ export async function runStep(o: StepOptions): Promise<StepResult & { policyErro
   });
   if (stats.firstPolicyError !== null) console.error('first policy error:', stats.firstPolicyError);
   console.log('rejects by code:', JSON.stringify(Object.fromEntries(stats.rejects)));
-  return { ...result, policyErrors: stats.policyErrors };
+  const httpErrors = http === null ? 0 : [...http.httpErrors.values()].reduce((a, b) => a + b, 0);
+  const httpP95Ms = http === null || http.httpMs.length === 0 ? null : p95(http.httpMs);
+  if (http !== null)
+    console.log(
+      `http: ${http.httpMs.length} calls, p95 ${httpP95Ms?.toFixed(0) ?? '-'} ms, errors`,
+      JSON.stringify(Object.fromEntries(http.httpErrors)),
+    );
+  return { ...result, policyErrors: stats.policyErrors, httpErrors, httpP95Ms };
 }
 
 function writeReport(dir: string, title: string, steps: readonly StepResult[]): void {
@@ -186,8 +209,16 @@ async function waitHealthy(endpoint: string, child: ChildProcess): Promise<void>
   throw new Error('server did not become healthy');
 }
 
-/** Smoke: local server, 5 matches, short think times. Fails only on what is never a game answer. */
-async function smoke(seconds: number): Promise<number> {
+const p95 = (xs: readonly number[]): number => {
+  const sorted = [...xs].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] ?? 0;
+};
+
+/**
+ * Smoke: local server, 5 matches, short think times. Fails only on what is never a game answer; the `release`
+ * scenario (#127) also fails on any error answer of the HTTP calls around the match.
+ */
+async function smoke(seconds: number, scenario: Scenario): Promise<number> {
   const port = 20_000 + (process.pid % 10_000);
   const metricsPort = port + 1;
   const endpoint = `http://127.0.0.1:${port}`;
@@ -212,13 +243,16 @@ async function smoke(seconds: number): Promise<number> {
       thinkMs: [200, 800],
       vmMemoryBytes: null,
       requireServer: false,
+      scenario,
     });
-    writeReport(join(import.meta.dirname, 'out', 'smoke'), 'Load smoke', [r]);
-    const bad = r.nonGameRejects + r.droppedSockets + r.policyErrors;
+    writeReport(join(import.meta.dirname, 'out', `smoke-${scenario}`), `Load smoke (${scenario})`, [
+      r,
+    ]);
+    const bad = r.nonGameRejects + r.droppedSockets + r.policyErrors + r.httpErrors;
     if (bad > 0 || r.actions === 0) {
       console.error(
         `load smoke failed: non-game rejects ${r.nonGameRejects}, dropped ${r.droppedSockets}, ` +
-          `policy errors ${r.policyErrors}, actions ${r.actions} (non-game codes: ${[...NON_GAME_REJECTS].join(', ')})`,
+          `policy errors ${r.policyErrors}, http errors ${r.httpErrors}, actions ${r.actions} (non-game codes: ${[...NON_GAME_REJECTS].join(', ')})`,
       );
       return 1;
     }
@@ -261,6 +295,7 @@ async function steps(args: {
       thinkMs: [2000, 8000],
       vmMemoryBytes: args.vmMb * 1024 * 1024,
       requireServer: true,
+      scenario,
     });
     results.push(r);
     if (!r.pass) break;
@@ -279,12 +314,16 @@ const { positionals, values } = parseArgs({
     max: { type: 'string', default: '800' },
     seconds: { type: 'string' },
     'vm-mb': { type: 'string' },
+    scenario: { type: 'string', default: 'play' },
   },
 });
 const mode = positionals[0];
 let code: number;
+if (values.scenario !== 'play' && values.scenario !== 'release')
+  throw new Error('--scenario play|release');
+const scenario: Scenario = values.scenario;
 if (mode === 'smoke') {
-  code = await smoke(Number(values.seconds ?? '90'));
+  code = await smoke(Number(values.seconds ?? '90'), scenario);
 } else if (mode === 'steps') {
   const target = process.env['LOAD_TARGET'];
   const metrics = process.env['LOAD_METRICS'];
@@ -302,7 +341,9 @@ if (mode === 'smoke') {
     vmMb,
   });
 } else {
-  console.error('usage: run.ts smoke|steps [--max N] [--seconds S] [--vm-mb MB]');
+  console.error(
+    'usage: run.ts smoke|steps [--max N] [--seconds S] [--vm-mb MB] [--scenario play|release]',
+  );
   code = 2;
 }
 process.exit(code);

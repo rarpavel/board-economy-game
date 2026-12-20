@@ -132,6 +132,12 @@ jobs:
         timeout-minutes: 3
         env:
           BETTER_AUTH_SECRET: ci-only-not-a-secret-0123456789abcdef
+      # #127 decision 2: the same with the HTTP calls around each match (me, config, consent, hub, analytics batch);
+      # also fails on any 4xx/5xx of those calls.
+      - run: pnpm --filter @rollisle/server load:smoke --seconds 60 --scenario release
+        timeout-minutes: 3
+        env:
+          BETTER_AUTH_SECRET: ci-only-not-a-secret-0123456789abcdef
   recovery:
     # Stage B gate (#65, D81): the real server is killed with SIGKILL mid-auction, mid-debt and mid-trade, then restores;
     # the grey client keeps playing in two tabs across it. Nightly and on demand (the server half also runs in `db`).
