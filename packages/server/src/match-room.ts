@@ -392,6 +392,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static botDelayMs = BOT_DELAY_MS;
   /** D133 ✎: a bot's roll or end of turn comes this long after the decision (never later than `botDelayMs`). */
   static botRoutineDelayMs = BOT_ROUTINE_DELAY_MS;
+
+  /** A bot delay slowed beyond D133 (tests that hold bots back) slows the routine moves too. */
+  private static routineDelayMs(): number {
+    return MatchRoom.botDelayMs > BOT_DELAY_MS ? MatchRoom.botDelayMs : MatchRoom.botRoutineDelayMs;
+  }
   /** Randomness of matches: the OS CSPRNG; only the e2e entry point (`e2e-main.ts`) swaps in a scripted one. */
   static rng: RoomRng = cryptoRng;
   /** SERVER_BUILD of this process (#72): sent in `build` after `welcome` and in the 426 answer. */
@@ -2294,7 +2299,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       humans,
       MatchRoom.botDelayMs,
       (seat) => this.substituteOf(seat),
-      MatchRoom.botRoutineDelayMs,
+      MatchRoom.routineDelayMs(),
     );
     const hostSlot = this.lobby.host;
     const hostSeat = table.participants.findIndex((p) => p.kind === 'human' && p.slot === hostSlot);
@@ -2417,7 +2422,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       humans,
       MatchRoom.botDelayMs,
       (seat) => this.substituteOf(seat),
-      MatchRoom.botRoutineDelayMs,
+      MatchRoom.routineDelayMs(),
     );
     this.match = match;
     this.queuedSeq = match.state.seq;
