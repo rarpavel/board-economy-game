@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { Graphics, Texture } from 'pixi.js';
+import { Graphics, Sprite, Texture } from 'pixi.js';
 import { createRulesetConfig } from '@rollisle/engine';
 import { SkinManifest } from '@rollisle/skins';
 import { describe, expect, it } from 'vitest';
@@ -201,5 +201,18 @@ describe('building hit test (island audit H5)', () => {
 
   it('without readable pixels (no DOM canvas) the layer leaves taps to the tiles', () => {
     expect(layer().buildingAt({ x: 10, y: 0 })).toBeNull();
+  });
+});
+
+describe('tap bounce lift (island audit M6)', () => {
+  it('raises and lowers a building with its star, and puts it back exactly', () => {
+    const l = layer();
+    const sprite = l.world.children.find((c) => c instanceof Sprite && c.x === propertyCell * 10);
+    const y0 = sprite?.y ?? 0;
+    l.lift(propertyCell, -3);
+    l.lift(propertyCell, -1);
+    expect(sprite?.y).toBeCloseTo(y0 - 1);
+    l.lift(propertyCell, 0);
+    expect(sprite?.y).toBe(y0);
   });
 });

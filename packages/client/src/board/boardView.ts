@@ -73,6 +73,15 @@ const CARD_ROOM = 150;
 const GROUND_SHARPNESS = 1.5;
 /** Two pawns on one cell stand this far apart, in world units. */
 const PAWN_GAP = 9;
+/** Tap feedback (island audit M6): the picked tile and its building hop this high, in screen px, and back. */
+export const TAP_BOUNCE_PX = 3;
+export const TAP_BOUNCE_MS = 180;
+
+/** Lift of the tap bounce at `elapsedMs`, in screen px (negative = up): one half sine, 0 at both ends and after. */
+export function tapBounceLift(elapsedMs: number): number {
+  if (!(elapsedMs > 0) || elapsedMs >= TAP_BOUNCE_MS) return 0;
+  return -TAP_BOUNCE_PX * Math.sin((Math.PI * elapsedMs) / TAP_BOUNCE_MS);
+}
 
 /** Colours of the island; a pack with its own board (`environment`) replaces water, sand and plaza. */
 interface Palette {
@@ -153,6 +162,9 @@ export class BoardView {
   private readonly spots = new Map<number, Point>();
   /** The cell each shown token stands on (or hops to): a tap on the figurine picks it (island audit H5). */
   private readonly tokenCells = new Map<number, number>();
+  /** The running tap bounce, if any. */
+  private bouncing: { cell: number; elapsed: number } | null = null;
+  private motionMode: MotionMode = 'normal';
   /** Skin-driven buildings over the grey marks (#79); null while no verified pack is loaded. */
   private diorama: DioramaLayer | null = null;
   private levels: readonly (0 | 1 | 2 | 3)[] = [];
@@ -253,11 +265,42 @@ export class BoardView {
   /** One frame of the camera; true while it still moves. */
   frame(dtMs: number): boolean {
     this.diorama?.step(dtMs);
+    const bouncing = this.stepBounce(dtMs);
     const moving = this.camera.step(dtMs);
     this.applyCamera();
     this.drawLens();
     // A growing or shrinking building keeps the motion queue awake, like the camera.
-    return moving || this.diorama?.busy === true;
+    return moving || bouncing || this.diorama?.busy === true;
+  }
+
+  /**
+   * Tap feedback (island audit M6): the picked cell's outline and building hop up a few px and back. Not in «Менше
+   * руху» or «Без анімацій». Returns whether it started; the caller runs frames until `frame()` reports idle.
+   */
+  bounce(cell: number): boolean {
+    this.endBounce();
+    if (this.motionMode !== 'normal' && this.motionMode !== 'fast') return false;
+    this.bouncing = { cell, elapsed: 0 };
+    return true;
+  }
+
+  private stepBounce(dtMs: number): boolean {
+    const b = this.bouncing;
+    if (b === null) return false;
+    b.elapsed += dtMs;
+    // Screen px into board px: the hop looks the same at any zoom.
+    const dy = tapBounceLift(b.elapsed) / Math.max(this.world.scale.y * this.display, 1e-6);
+    this.diorama?.lift(b.cell, dy);
+    this.selection.y = this.selected === b.cell ? dy : 0;
+    if (b.elapsed < TAP_BOUNCE_MS) return true;
+    this.endBounce();
+    return false;
+  }
+
+  private endBounce(): void {
+    if (this.bouncing !== null) this.diorama?.lift(this.bouncing.cell, 0);
+    this.bouncing = null;
+    this.selection.y = 0;
   }
 
   /** Camera on a token's cell, zoomed in, while the dice roll. */
@@ -274,6 +317,8 @@ export class BoardView {
 
   /** Animation mode (#89) and economy (D32: 30 fps). */
   setMotion(mode: MotionMode, economy: boolean): void {
+    this.motionMode = mode;
+    if (mode !== 'normal' && mode !== 'fast') this.endBounce();
     this.camera.setMode(mode);
     this.app.ticker.maxFPS = economy ? ECONOMY_FPS : 0;
   }

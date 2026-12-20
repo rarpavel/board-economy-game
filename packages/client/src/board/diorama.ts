@@ -195,6 +195,8 @@ interface Building {
   readonly kind: Config['board'][number]['kind'];
   readonly skin: SkinCell | undefined;
   level: Level;
+  /** Board px the building stands raised by (tap bounce); its sprite and star carry it. */
+  lift: number;
   anim: { from: Level; to: Level; elapsed: number; durationMs: number } | null;
 }
 
@@ -228,7 +230,15 @@ export class DioramaLayer {
       star.zIndex = p.y + 0.5;
       star.visible = false;
       this.world.addChild(sprite, star);
-      const b: Building = { sprite, star, kind: def.kind, skin: skinCell, level: 0, anim: null };
+      const b: Building = {
+        sprite,
+        star,
+        kind: def.kind,
+        skin: skinCell,
+        level: 0,
+        lift: 0,
+        anim: null,
+      };
       this.buildings.set(i, b);
       this.show(b, 0, 1);
     });
@@ -278,6 +288,16 @@ export class DioramaLayer {
         this.show(b, this.levels[this.indexOf(b)] ?? a.to, 1);
       }
     }
+  }
+
+  /** Raises a cell's building by `dy` board px (negative = up) over where it stands; 0 puts it back. */
+  lift(cell: number, dy: number): void {
+    const b = this.buildings.get(cell);
+    if (b === undefined || b.lift === dy) return;
+    const d = dy - b.lift;
+    b.sprite.y += d;
+    b.star.y += d;
+    b.lift = dy;
   }
 
   /**
