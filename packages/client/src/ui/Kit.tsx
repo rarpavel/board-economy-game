@@ -1,8 +1,13 @@
 /**
  * Every variant of the design-system components on one page (#92 decision 1, Storybook-free): `ui-kit.html`, opened by
  * the visual test in e2e/ui-kit.e2e.ts at 360 px wide. Copy comes from the catalogue like any screen.
+ *
+ * Kit v2 (UI redesign stage 0): the token swatches, then one section per component group of the redesign, picked up
+ * from `./<group>/kit.tsx` without editing this file. Such a file exports `KitSection` (no props) whose root is
+ * `<section className="kit-block" data-testid="kit-<group>">`; sections follow in the order of their folder names.
  */
-import { useState } from 'react';
+import { useState, type ComponentType } from 'react';
+import { KitTokens } from './KitTokens.tsx';
 import { formatAmount } from '../i18n/i18n.ts';
 import { BuyCard } from '../match/BuyCard.tsx';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -21,6 +26,15 @@ import {
   Stepper,
   Toast,
 } from './index.ts';
+
+interface KitModule {
+  readonly KitSection: ComponentType;
+}
+const SECTIONS: readonly (readonly [string, ComponentType])[] = Object.entries(
+  import.meta.glob<KitModule>('./*/kit.tsx', { eager: true }),
+)
+  .sort(([a], [b]) => a.localeCompare(b))
+  .map(([path, mod]) => [path, mod.KitSection] as const);
 
 export function Kit() {
   const { t, locale } = useI18n();
@@ -125,6 +139,10 @@ export function Kit() {
           onTab={setTab}
         />
       </section>
+      <KitTokens />
+      {SECTIONS.map(([path, Section]) => (
+        <Section key={path} />
+      ))}
     </main>
   );
 }
