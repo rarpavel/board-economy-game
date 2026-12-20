@@ -1,0 +1,220 @@
+/*
+ * Overlays of «Глина і мед 2.0» (redesign line C): scrim, Modal, Popover. Values come from tokens v2 (rl.css names),
+ * with v1 tokens as fallbacks until tokens v2 is in main. Blur only on the scrim, never on a panel.
+ */
+@layer components {
+  .rl-layer {
+    /* The container itself takes no room and no pointer; its overlay does. */
+    position: relative;
+    z-index: var(--z-modal, 30);
+  }
+  .rl-layer[data-rl-layer='sheet'] {
+    z-index: var(--z-sheet, 20);
+  }
+  .rl-layer[data-rl-layer='popover'] {
+    z-index: calc(var(--z-modal, 30) + 5);
+  }
+  .rl-layer[data-rl-layer='toast'] {
+    z-index: var(--z-toast, 40);
+  }
+
+  .rl-ov {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+      max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  .rl-scrim {
+    position: absolute;
+    inset: 0;
+    background: var(--scrim);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    animation: rl-ov-fade var(--dur-base, 220ms) var(--ease-out) both;
+  }
+  .rl-ov[data-state='closing'] {
+    pointer-events: none;
+  }
+  .rl-ov[data-state='closing'] .rl-scrim {
+    animation: rl-ov-fade-out var(--dur-base, 220ms) var(--ease-out) both;
+  }
+
+  /* Modal: a card in the middle, 3 px white rim, elevation e3. */
+  .rl-modal-wrap {
+    place-items: center;
+  }
+  .rl-modal {
+    position: relative;
+    width: min(100%, 26rem);
+    max-height: 100%;
+    overflow: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-6) var(--space-6) var(--space-4);
+    background: var(--surface-0);
+    color: var(--ink);
+    border: 3px solid var(--card);
+    border-radius: var(--r-lg, var(--radius-lg));
+    box-shadow: var(--e3, var(--shadow-card));
+    outline: none;
+    animation: rl-modal-in var(--dur-base, 220ms) var(--ease-spring, var(--ease-bounce)) both;
+  }
+  .rl-ov[data-state='closing'] .rl-modal {
+    animation: rl-modal-out var(--dur-base, 220ms) var(--ease-out) both;
+  }
+  .rl-modal-head {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+  .rl-modal-head h2 {
+    flex: 1;
+    margin: 0;
+    padding-top: 0.5rem;
+    font: 800 1.25rem/1.25 var(--font-display);
+    letter-spacing: -0.01em;
+  }
+  .rl-modal.danger .rl-modal-head h2 {
+    color: var(--danger);
+  }
+  .rl-modal-desc {
+    margin: 0;
+    color: var(--ink-muted);
+    font: 600 1rem/1.4 var(--font-ui);
+  }
+  .rl-modal-actions {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    justify-content: flex-end;
+    gap: var(--space-3);
+    margin-top: var(--space-2);
+  }
+  .rl-modal-actions > * {
+    flex: 1 1 9rem;
+    min-height: var(--control, 52px);
+  }
+  .rl-modal-actions .rl-ov-confirm {
+    min-height: var(--control, 52px);
+    font-size: 1rem;
+  }
+  .rl-modal-actions .rl-ov-danger {
+    color: var(--danger);
+    border-color: var(--danger);
+  }
+
+  /* ✕: 44 pt, the cross drawn with two bars. */
+  .rl-ov-close {
+    position: relative;
+    flex: none;
+    width: var(--control-sm, 44px);
+    height: var(--control-sm, 44px);
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-sm, var(--radius-md));
+    background: var(--surface-2);
+    color: var(--ink);
+    cursor: pointer;
+    margin: -0.25rem -0.5rem 0 0;
+  }
+  .rl-ov-close i::before,
+  .rl-ov-close i::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 18px;
+    height: 2.5px;
+    margin: -1.25px 0 0 -9px;
+    border-radius: 2px;
+    background: currentColor;
+    transform: rotate(45deg);
+  }
+  .rl-ov-close i::after {
+    transform: rotate(-45deg);
+  }
+  .rl-ov-close:hover {
+    background: var(--line);
+  }
+
+  /* Popover: a bubble with an arrow towards the anchor; fixed, placed by placePopover(). */
+  .rl-popover {
+    position: fixed;
+    max-width: min(20rem, calc(100vw - 16px));
+    padding: var(--space-3) var(--space-4);
+    background: var(--card);
+    color: var(--ink);
+    border: 2px solid var(--line);
+    border-radius: var(--r-md, var(--radius-md));
+    box-shadow: var(--e2, var(--shadow-card));
+    font: 600 0.875rem/1.35 var(--font-ui);
+    outline: none;
+    animation: rl-ov-fade var(--dur-fast, 140ms) var(--ease-out) both;
+  }
+  .rl-popover:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .rl-popover::after {
+    content: '';
+    position: absolute;
+    left: var(--arrow, 16px);
+    width: 12px;
+    height: 12px;
+    margin-left: -6px;
+    background: var(--card);
+    border: 2px solid var(--line);
+    transform: rotate(45deg);
+  }
+  .rl-popover[data-side='top']::after {
+    bottom: -8px;
+    border-top: 0;
+    border-left: 0;
+  }
+  .rl-popover[data-side='bottom']::after {
+    top: -8px;
+    border-bottom: 0;
+    border-right: 0;
+  }
+
+  @keyframes rl-ov-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes rl-ov-fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes rl-modal-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.96);
+    }
+  }
+  @keyframes rl-modal-out {
+    to {
+      opacity: 0;
+      transform: scale(0.98);
+    }
+  }
+
+  /* #89 «Менше руху» / «Без анімацій» and the OS setting: no movement, no keyframes (app.css also covers data-motion). */
+  @media (prefers-reduced-motion: reduce) {
+    .rl-scrim,
+    .rl-modal,
+    .rl-popover,
+    .rl-ov[data-state='closing'] .rl-scrim,
+    .rl-ov[data-state='closing'] .rl-modal {
+      animation: none;
+    }
+  }
+  :root[data-motion='reduced'] :is(.rl-scrim, .rl-modal, .rl-popover),
+  :root[data-motion='none'] :is(.rl-scrim, .rl-modal, .rl-popover) {
+    animation: none;
+  }
+}
