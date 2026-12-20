@@ -139,7 +139,9 @@ export function PlayerPanel({
                 {reactionText(bubble, t)}
               </span>
             )}
-            <span className="nick">{n}</span>
+            <span className="nick" title={String(n)}>
+              {n}
+            </span>
             <span className="cash" data-testid="cash">
               {formatAmount(locale, s.cash)}
             </span>
