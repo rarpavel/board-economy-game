@@ -1346,24 +1346,29 @@ html[data-motion='none'] .reaction-bubble {
   height: 100dvh;
   box-sizing: border-box;
 }
-.screen.match.desktop > .match-area {
+.screen.match.desktop > .match-area,
+.screen.match.phoneLandscape > .match-area {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   min-height: 0;
   overflow-y: auto;
 }
-.screen.match.desktop > .match-area--clock {
+.screen.match.desktop > .match-area--clock,
+.screen.match.phoneLandscape > .match-area--clock {
   grid-area: clock;
   overflow: visible;
 }
-.screen.match.desktop > .match-area--players {
+.screen.match.desktop > .match-area--players,
+.screen.match.phoneLandscape > .match-area--players {
   grid-area: players;
 }
-.screen.match.desktop > .match-area--board {
+.screen.match.desktop > .match-area--board,
+.screen.match.phoneLandscape > .match-area--board {
   grid-area: board;
 }
-.screen.match.desktop > .match-area--panel {
+.screen.match.desktop > .match-area--panel,
+.screen.match.phoneLandscape > .match-area--panel {
   grid-area: panel;
 }
 @media (max-width: 1279px) {
@@ -1372,13 +1377,15 @@ html[data-motion='none'] .reaction-bubble {
   }
 }
 /* Issue 103 decision 3: role pick is a card in the panel on desktop, not a screen over the board (M10 is portrait). */
-.screen.match.desktop .role-pick {
+.screen.match.desktop .role-pick,
+.screen.match.phoneLandscape .role-pick {
   position: static;
   padding: 0;
   overflow: visible;
   background: none;
 }
-.screen.match.desktop .role-cards {
+.screen.match.desktop .role-cards,
+.screen.match.phoneLandscape .role-cards {
   grid-template-columns: minmax(0, 1fr);
 }
 /* Issue 103 decision 2 (D01): on desktop the players are a column of rows: a 48 pt avatar over two lines, nick and
@@ -1455,7 +1462,8 @@ html[data-motion='none'] .reaction-bubble {
   }
 }
 /* The board's water fills its whole column (D01); the island sits in the middle of it. */
-.screen.match.desktop .board-wrap {
+.screen.match.desktop .board-wrap,
+.screen.match.phoneLandscape .board-wrap {
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
@@ -1475,17 +1483,143 @@ html[data-motion='none'] .reaction-bubble {
 .screen.match.desktop .trade-card.incoming,
 .screen.match.desktop .debt-card,
 .screen.match.desktop .hint-card,
-.screen.match.desktop .situation-card {
+.screen.match.desktop .situation-card,
+.screen.match.phoneLandscape .auction-card,
+.screen.match.phoneLandscape .action-bar,
+.screen.match.phoneLandscape .event-card.choice,
+.screen.match.phoneLandscape .trade-card.incoming,
+.screen.match.phoneLandscape .debt-card,
+.screen.match.phoneLandscape .hint-card,
+.screen.match.phoneLandscape .situation-card {
   position: static;
 }
 /* Cards in a scrolling area keep their height (a flex column would shrink them under their content). */
-.screen.match.desktop > .match-area > * {
+.screen.match.desktop > .match-area > *,
+.screen.match.phoneLandscape > .match-area > * {
   flex-shrink: 0;
 }
 /* The reactions button sits near the top of the desktop panel: its picker opens downwards there. */
-.screen.match.desktop .reaction-picker {
+.screen.match.desktop .reaction-picker,
+.screen.match.phoneLandscape .reaction-picker {
   top: calc(100% + var(--space-2));
   bottom: auto;
+}
+/* Issue 104 decision 1 (L01/L02): a phone held sideways (height < 500): a compact avatar row with the clock on top,
+   the board under it, the decision panel on the right; safe areas on every side (decision 3). */
+.screen.match.phoneLandscape {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) clamp(300px, 38vw, 340px);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    'clock players panel'
+    'board board panel';
+  gap: var(--space-2);
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  box-sizing: border-box;
+  padding: max(var(--space-2), env(safe-area-inset-top))
+    max(var(--space-2), env(safe-area-inset-right)) max(var(--space-2), env(safe-area-inset-bottom))
+    max(var(--space-2), env(safe-area-inset-left));
+}
+.screen.match.phoneLandscape > .match-area {
+  gap: var(--space-2);
+}
+.screen.match.phoneLandscape > .match-area--clock {
+  justify-content: center;
+}
+/* The clock and its chips (doubles, last round) in one line, so the avatar row stays one row high. */
+.screen.match.phoneLandscape > .match-area--clock {
+  flex-direction: row;
+  align-items: center;
+}
+.screen.match.phoneLandscape > .match-area--clock > * {
+  white-space: nowrap;
+}
+.screen.match.phoneLandscape > .match-area--players {
+  overflow: auto hidden;
+}
+/* Avatar and cash only; the nick and role stay for the screen reader (UX v2 §2 «при 150%+»). */
+.screen.match.phoneLandscape .players {
+  justify-content: flex-start;
+  gap: var(--space-2);
+}
+.screen.match.phoneLandscape .players li {
+  flex-direction: row;
+  width: auto;
+  gap: var(--space-1);
+  padding: 0 var(--space-2) 0 0;
+}
+.screen.match.phoneLandscape .players .nick,
+.screen.match.phoneLandscape .players .role:not([data-testid='slow']),
+.screen.match.phoneLandscape .players .zapas {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.screen.match.phoneLandscape > .match-area--players {
+  /* Room for the flag badge over the avatar's corner. */
+  padding-top: var(--space-1);
+}
+/* Role cards: the portrait beside the text, so two cards fit the short panel. */
+.screen.match.phoneLandscape .role-pick .role-card {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  column-gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-2) var(--space-3);
+}
+.screen.match.phoneLandscape .role-pick .role-card > * {
+  grid-column: 2;
+}
+.screen.match.phoneLandscape .role-pick .role-card > .role-portrait {
+  grid-column: 1;
+  grid-row: 1 / span 4;
+}
+/* Decision 1: the main button at the bottom right, under the thumb; the panel's other controls stay above it. */
+/* Role pick is the panel's whole content, from its top. */
+.screen.match.phoneLandscape > .match-area--panel > .action-bar:not(:has(.role-pick)) {
+  order: 1;
+  margin-top: auto;
+  /* A tall panel scrolls: the button stays in view at its bottom (it is last, so it covers nothing above it). */
+  position: sticky;
+  bottom: 0;
+  background: var(--surface-0);
+}
+.screen.match.phoneLandscape .action-bar .primary {
+  min-width: min(200px, 100%);
+}
+/* The avatar row scrolls sideways, so a bubble above it would be cut: it shows beside the avatar instead. */
+.screen.match.phoneLandscape .players .reaction-bubble {
+  top: 50%;
+  left: 100%;
+  transform: translate(var(--space-1), -50%);
+  animation: none;
+}
+/* The board fits its cell both ways: the canvas keeps its aspect within the cell (container units). */
+.screen.match.phoneLandscape .board-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.screen.match.phoneLandscape .board-slot {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+}
+/* The canvas keeps its own aspect (600×390, or 600×500 when the match opened in portrait) within the cell. */
+@supports (width: 1cqw) {
+  .screen.match.phoneLandscape .board-slot canvas {
+    width: auto !important;
+    height: auto !important;
+    max-width: 100cqw;
+    max-height: 100cqh;
+  }
 }
 /* Issue 103 decision 4: zoom buttons at the board's bottom right (≥44 px, visible labels). */
 .zoom-controls {
