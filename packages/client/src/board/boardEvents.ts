@@ -21,6 +21,9 @@ import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from 
 import { ZOOM_STEP } from './ZoomControls.tsx';
 import type { WireEvent } from '@rollisle/protocol';
 
+/** Island audit M6: the buzz of a tap on a cell (navigator.vibrate). */
+const TAP_HAPTIC_MS = 10;
+
 /** Feed of `events` messages from the room connection. */
 export type EventFeed = (
   listener: (seq: number, events: readonly WireEvent[]) => void,
@@ -205,6 +208,8 @@ export function useBoardEvents({
     return () => window.removeEventListener('keydown', onKey, true);
   }, [hoverTip]);
   const skipRef = useRef<(() => void) | null>(null);
+  /** Tap feedback on a newly picked cell; set below, once the camera's own frames exist. */
+  const tapFeedbackRef = useRef<((cell: number) => void) | null>(null);
   const onBoardTap = useCallback(
     (x: number, y: number): void => {
       // While something plays, a tap fast-forwards it (issue 88 decision 5); on a still board it picks a cell.
@@ -215,7 +220,9 @@ export function useBoardEvents({
       if (view === null) return;
       const cell = x < 0 ? null : view.pick(x, y);
       setHoverTip(null);
-      pickCell(cell === view.selectedCell ? null : cell);
+      const next = cell === view.selectedCell ? null : cell;
+      pickCell(next);
+      if (next !== null) tapFeedbackRef.current?.(next);
     },
     [view, pickCell],
   );
@@ -545,6 +552,17 @@ export function useBoardEvents({
     app.ticker.add(step);
     app.ticker.start();
   }, [board]);
+  // Island audit M6: a picked cell answers the tap with a hop, a quiet click and a 10 ms buzz.
+  useEffect(() => {
+    tapFeedbackRef.current = (cell: number): void => {
+      if (view?.bounce(cell) === true) easeCamera();
+      audio().play('sfx.ui.tap');
+      audio().haptic(TAP_HAPTIC_MS);
+    };
+    return () => {
+      tapFeedbackRef.current = null;
+    };
+  }, [view, easeCamera]);
   const zoomBoard = useCallback(
     (factor: number): void => {
       view?.zoomBy(factor);

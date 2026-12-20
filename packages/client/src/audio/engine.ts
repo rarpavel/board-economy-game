@@ -99,6 +99,11 @@ export class AudioEngine {
     return this.voices.map((v) => v.id);
   }
 
+  /** A short buzz for direct feedback (a tap on the board), when the vibration switch is on. */
+  haptic(ms: number): void {
+    if (this.settings.vibration) this.vibrate?.(ms);
+  }
+
   play(id: SfxId, opts: PlayOptions = {}): void {
     if ((id === 'sfx.timer.warn' || id === 'sfx.trade.in') && this.settings.vibration) {
       this.vibrate?.(40);
