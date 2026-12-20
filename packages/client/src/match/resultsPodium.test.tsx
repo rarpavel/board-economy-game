@@ -87,6 +87,23 @@ describe('results: the moment of the win', () => {
     render(null);
     expect(text('results-heading')).toBe('Підсумки');
     expect(host.querySelector('[data-testid="results-mine"]')).toBeNull();
+    expect(host.querySelector('.results-kicker')).toBeNull();
+  });
+
+  it('the rest of the page is inert under the layer, the match toast stays live; focus starts on the heading', () => {
+    const other = document.createElement('div');
+    const toast = document.createElement('p');
+    toast.dataset['testid'] = 'toast';
+    document.body.append(other, toast);
+    render(0);
+    expect(other.hasAttribute('inert')).toBe(true);
+    expect(toast.hasAttribute('inert')).toBe(false);
+    expect(host.hasAttribute('inert')).toBe(false);
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('results-heading');
+    act(() => root.render(<></>));
+    expect(other.hasAttribute('inert')).toBe(false);
+    other.remove();
+    toast.remove();
   });
 
   it('the podium holds the first three, the winner in the middle; the fourth is a chip', () => {

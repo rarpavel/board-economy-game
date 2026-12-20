@@ -8,7 +8,14 @@
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import { useEffect, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import type { Appearance, ServerMessage } from '@rollisle/protocol';
 import { WornTitle } from '../profile/Worn.tsx';
 import { audio } from '../audio/engine.ts';
@@ -85,6 +92,40 @@ function useSecondsLeft(msLeft: number | null): number | null {
   return sec;
 }
 
+/**
+ * Elements that stay live while the results layer covers the match: kept overlay layers (toasts, popovers) and the
+ * match toast («Посилання скопійовано» after «Реванш разом»), which results.css lifts above the layer.
+ */
+const LIVE_OUTSIDE = '[data-rl-keep], [data-testid="toast"]';
+
+/**
+ * The results layer covers the whole match, so the rest of the page goes `inert` while it is shown: Tab and the screen
+ * reader stay on what can be seen (WCAG 2.4.11). Only branches holding the layer or a live element are walked into;
+ * an `inert` set by someone else is left alone. A modal opened later (its own layer at the end of <body>) is not touched.
+ */
+function useInertOutside(ref: RefObject<HTMLElement | null>): void {
+  useLayoutEffect(() => {
+    const layer = ref.current;
+    if (layer === null) return;
+    const keep = [layer, ...document.querySelectorAll(LIVE_OUTSIDE)];
+    const marked: Element[] = [];
+    const walk = (parent: Element): void => {
+      for (const child of Array.from(parent.children)) {
+        if (keep.includes(child)) continue;
+        if (keep.some((k) => child.contains(k))) walk(child);
+        else if (!child.hasAttribute('inert')) {
+          child.setAttribute('inert', '');
+          marked.push(child);
+        }
+      }
+    };
+    walk(document.body);
+    return () => {
+      for (const el of marked) el.removeAttribute('inert');
+    };
+  }, [ref]);
+}
+
 const NO_FRAMES = (): boolean => false;
 /** How long a vote waits for the room's count before the button frees again. */
 const VOTE_ANSWER_MS = 3000;
@@ -150,20 +191,33 @@ export function Results({
         ? t('ui.results.won')
         : t('ui.results.placeTitle', { place });
   const nick = (seat: number): string => String(playerOfSeat(seat));
+  const layer = useRef<HTMLElement | null>(null);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  useInertOutside(layer);
+  // The layer opens over whatever had focus; focus starts on its heading.
+  useEffect(() => headingRef.current?.focus({ preventScroll: true }), []);
   return (
-    <section className="results" data-testid="results" aria-labelledby="results-title">
+    <section ref={layer} className="results" data-testid="results" aria-labelledby="results-title">
       <div className="results-stage" data-testid="results-stage">
         {scene !== undefined && (
           <div className="results-scene" aria-hidden="true">
             {scene}
           </div>
         )}
-        <p className="results-kicker">
-          {clockMs === null
-            ? t('ui.results.title')
-            : t('ui.results.finished', { clock: clockText(clockMs) })}
-        </p>
-        <h2 id="results-title" className="results-heading" data-testid="results-heading">
+        {(clockMs !== null || you !== null) && (
+          <p className="results-kicker">
+            {clockMs === null
+              ? t('ui.results.title')
+              : t('ui.results.finished', { clock: clockText(clockMs) })}
+          </p>
+        )}
+        <h2
+          id="results-title"
+          ref={headingRef}
+          tabIndex={-1}
+          className="results-heading"
+          data-testid="results-heading"
+        >
           {heading}
         </h2>
         {me !== undefined && me.gap > 0 && (

@@ -20,6 +20,24 @@
     );
     animation: rl-results-in var(--dur-panel) var(--ease-out) backwards;
   }
+  .results-heading:focus {
+    outline: none;
+  }
+  .results-heading:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 4px;
+    border-radius: var(--r-sm);
+  }
+  /* The match toast («Посилання скопійовано» after «Реванш разом») stays above the layer. */
+  body:has(.results) .toast:not(:empty) {
+    position: fixed;
+    z-index: calc(var(--z-modal) + 1);
+    left: 50%;
+    bottom: max(env(safe-area-inset-bottom), 16px);
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100% - 28px);
+  }
   .results-stage,
   .results-body {
     width: min(100%, 36rem);
