@@ -82,10 +82,15 @@ export function BoardCanvas({ onReady, onTap, onScale, onResize, onHover }: Boar
       const w = canvas.current?.getBoundingClientRect().width ?? 0;
       if (w <= 0) return;
       const height = boardHeight(window.innerWidth);
+      // Where the page sizes the canvas from its own backing size within a fixed cell (phone landscape, tablet side
+      // grid: `width: auto` up to the cell), the canvas may show smaller than the cell allows: sized for the cell, so
+      // it can grow back. Elsewhere the slot's height follows the canvas and this is the canvas width itself.
+      const slot = el.getBoundingClientRect();
+      const css = Math.max(w, Math.min(slot.width, (slot.height * WIDTH) / height));
       onResize?.(
         WIDTH,
         height,
-        fittedResolution(w / WIDTH, window.devicePixelRatio, lowPowerHere(), WIDTH, height),
+        fittedResolution(css / WIDTH, window.devicePixelRatio, lowPowerHere(), WIDTH, height),
       );
     };
     const measure = (): void => {
@@ -96,6 +101,8 @@ export function BoardCanvas({ onReady, onTap, onScale, onResize, onHover }: Boar
     };
     const watch = new ResizeObserver(measure);
     watch.observe(el);
+    // The canvas too: its CSS size may follow its backing size, which a resize changes.
+    if (canvas.current !== null) watch.observe(canvas.current);
     // A phone turned sideways changes the canvas height even where the slot keeps its width.
     window.addEventListener('resize', measure);
     // The device pixel ratio changes with the browser zoom or a move to another screen.

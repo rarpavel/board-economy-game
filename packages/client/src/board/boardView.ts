@@ -260,7 +260,14 @@ export class BoardView {
 
   private layout(width: number, height: number): void {
     this.geo = boardIsland(width, height);
+    // The camera first: the magnifier and the selection are placed through its transform.
     this.camera.resize({ width, height });
+    this.camera.snap();
+    this.applyCamera();
+    // Cleared on the old roll: a pending hide of its sum belongs to it (dice.ts keys the hold by the roll).
+    clearDice(this.dice);
+    this.dice = { ...this.dice, rest: diceRest(width, height) };
+    this.sumText.position.set(width / 2, height - DIE - 30);
     if (this.skin !== null && this.skinTexture !== null)
       this.attachSkin(this.skin, this.skinTexture);
     else {
@@ -273,12 +280,7 @@ export class BoardView {
     if (this.state !== null) this.render(this.state);
     for (const [player, g] of this.tokens) this.drawToken(g, player);
     this.placeTokens(this.cellOf);
-    this.dice = { ...this.dice, rest: diceRest(width, height) };
-    this.sumText.position.set(width / 2, height - DIE - 30);
-    clearDice(this.dice);
     this.select(this.selected, this.lensAt !== null);
-    this.camera.snap();
-    this.applyCamera();
   }
 
   /** Drops the tokens' and dice motion; safe after the app was destroyed. */
