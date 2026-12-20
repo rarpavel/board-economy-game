@@ -31,6 +31,8 @@ export interface WaitingRoomProps {
   readonly paying?: { readonly slots: readonly number[]; readonly startInMs: number | null };
   /** Issue 112 decision 5: what each member wears, by lobby slot (frame ring, title under the name). */
   readonly appearance?: ReadonlyMap<number, Appearance>;
+  /** Issue 97 decision 5: the room's bot level, read-only in the settings; null until the room says. */
+  readonly botLevel?: 'easy' | 'intermediate' | 'medium' | null;
 }
 
 function SettingsPanel({
@@ -38,11 +40,13 @@ function SettingsPanel({
   settings,
   editable,
   onSettings,
+  botLevel,
 }: {
   lobby: Lobby;
   settings: RoomSettingsInput;
   editable: boolean;
   onSettings: (patch: Partial<RoomSettingsInput>) => void;
+  botLevel: 'easy' | 'intermediate' | 'medium' | null;
 }) {
   const { t } = useI18n();
   const real = realMin(settings);
@@ -97,6 +101,11 @@ function SettingsPanel({
       className="rl-card room-settings"
     >
       <h2 id="settings-h">{t('ui.room.settings')}</h2>
+      {botLevel !== null && (
+        <p className="meta" data-testid="room-bot-level">
+          {t(`ui.hub.botLevel.${botLevel}`)}
+        </p>
+      )}
       {lobby.learningAuto === true && (
         <p className="banner" role="status" data-testid="learn-auto">
           {t('ui.banner.learnTempo')}{' '}
@@ -172,6 +181,7 @@ export function WaitingRoom({
   onSettings = () => undefined,
   paying = NOBODY_PAYING,
   appearance = NOBODY_WEARS,
+  botLevel = null,
 }: WaitingRoomProps) {
   const { t } = useI18n();
   const worn = (member: { readonly slot: number } | null): Appearance | undefined =>
@@ -272,6 +282,7 @@ export function WaitingRoom({
           settings={lobby.settings}
           editable={amHost}
           onSettings={onSettings}
+          botLevel={botLevel}
         />
       )}
 

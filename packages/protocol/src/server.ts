@@ -354,6 +354,15 @@ export const ServerMessage = z.discriminatedUnion('type', [
    */
   z.strictObject({ type: z.literal('roleGain'), amount: z.int().min(1) }),
   /**
+   * #97 decision 5: the level the bots of this room will play at (D120: the weakest member's level; easy in «Перша
+   * гра»), read-only in the waiting room's settings. Sent to members with `lobby`. Additive message: older clients
+   * ignore it.
+   */
+  z.strictObject({
+    type: z.literal('lobbyBotLevel'),
+    level: z.enum(['easy', 'intermediate', 'medium']),
+  }),
+  /**
    * #112 decision 5 (D182): what the waiting-room members wear, by lobby slot, for the frame ring and the title under
    * the nick. Sent to members with `lobby` whenever a member joins or leaves; a member the room has no appearance for
    * is absent. Additive message (protocol 8): older clients ignore it.

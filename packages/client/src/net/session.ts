@@ -51,6 +51,8 @@ export interface RoomSession {
   readonly roomSkin: string;
   /** Issue 112 decision 5: what the waiting-room members wear, by lobby slot (frame ring, title under the name). */
   readonly lobbyAppearance: Msg<'lobbyAppearance'>['members'];
+  /** Issue 97 decision 5: the level of this room's bots (`lobbyBotLevel`); null until the room says. */
+  readonly lobbyBotLevel: Msg<'lobbyBotLevel'>['level'] | null;
   /** Issue 112 decision 5: what the human seats wear (frame ring; title on the player card and the results). */
   readonly appearance: Msg<'appearance'>['seats'];
 }
@@ -85,6 +87,7 @@ export function emptySession(matchId: string): RoomSession {
     slowSeats: [],
     roomSkin: 'skin.ua',
     lobbyAppearance: [],
+    lobbyBotLevel: null,
     appearance: [],
   };
 }
@@ -179,6 +182,8 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       return { ...s, roleGain: msg.amount };
     case 'lobbyAppearance':
       return { ...s, lobbyAppearance: msg.members };
+    case 'lobbyBotLevel':
+      return { ...s, lobbyBotLevel: msg.level };
     case 'appearance':
       return { ...s, appearance: msg.seats };
   }

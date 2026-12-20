@@ -590,6 +590,7 @@ export function App() {
           onSettings={(settings) => conn.current?.sendHost({ type: 'settings', settings })}
           paying={session.paying}
           appearance={appearanceMap(session.lobbyAppearance, 'slot')}
+          botLevel={session.lobbyBotLevel}
           onLeave={leaveRoom}
         />
       )}
