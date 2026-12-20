@@ -24,6 +24,7 @@ import { loadAchievements, type AchievementView } from '../net/achievements.ts';
 import { Achievements } from '../profile/Achievements.tsx';
 import { loadGoals, replaceGoal, type GoalsView } from '../net/goals.ts';
 import { Goals } from '../profile/Goals.tsx';
+import { loadProgress, type ProgressView } from '../net/progress.ts';
 import { AccountSection } from '../account/AccountSection.tsx';
 import '../profile/profile.css';
 
@@ -41,6 +42,7 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
   const [failed, setFailed] = useState(false);
   const [achievements, setAchievements] = useState<AchievementView[] | null>(null);
   const [goals, setGoals] = useState<GoalsView | null>(null);
+  const [progress, setProgress] = useState<ProgressView | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -57,10 +59,11 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
         if (live) setWardrobe(null);
         return;
       }
-      const [w, a, g] = await Promise.all([
+      const [w, a, g, p] = await Promise.all([
         loadWardrobe(ENDPOINT, token, fetchFn),
         loadAchievements(ENDPOINT, token, fetchFn),
         loadGoals(ENDPOINT, token, fetchFn),
+        loadProgress(ENDPOINT, token, fetchFn),
       ]);
       if (!live) return;
       // A refunded field stops being the field of the player's rooms (UX v2 «Повернення коштів»).
@@ -68,6 +71,7 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
       setWardrobe(w);
       setAchievements(a);
       setGoals(g);
+      setProgress(p);
     });
     return () => {
       live = false;
@@ -134,6 +138,7 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
                 .filter((n): n is string => n !== null)
                 .join(' · ')}
             </span>
+            {progress !== null && <Level view={progress} />}
           </span>
         </div>
       </div>
@@ -224,6 +229,29 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
       </section>
       <AccountSection />
     </main>
+  );
+}
+
+/** Level pill, XP bar and «240 / 600 XP до рівня 4» in the hero; level 30 has no next level, so only the pill. */
+function Level({ view }: { readonly view: ProgressView }) {
+  const { t } = useI18n();
+  const next = view.next;
+  return (
+    <span className="profile-level" data-testid="profile-level">
+      <span className="profile-level-row">
+        <span className="profile-level-pill">{t('ui.profile.level', { n: view.level })}</span>
+        {next !== null && (
+          <span className="profile-xp" aria-hidden="true">
+            <b style={{ width: `${Math.min(100, (100 * view.xp) / next)}%` }} />
+          </span>
+        )}
+      </span>
+      {next !== null && (
+        <span className="profile-xp-text num">
+          {t('ui.profile.xp', { xp: view.xp, next, level: view.level + 1 })}
+        </span>
+      )}
+    </span>
   );
 }
 

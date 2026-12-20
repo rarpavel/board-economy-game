@@ -17,6 +17,8 @@ const BAND = TILE_HALF + 6;
 const PLAZA = -(TILE_HALF + 6);
 const SHADOW = TILE_HALF + 24;
 const CLIFF_DROP = 14;
+/** Steps of the shoal around the cliff's foot, outermost first (island plan I-V2). */
+const SHOAL = [SHORE + 26, SHORE + 17, SHORE + 9, SHORE + 3] as const;
 const LABEL_OUT = TILE_HALF + 21;
 const RING_POINTS = 180;
 
@@ -34,6 +36,8 @@ export interface IslandGeometry extends BoardGeometry {
   readonly cliff: readonly Point[];
   /** Darker water around the cliff. */
   readonly shadow: readonly Point[];
+  /** Rings of the shoal on the water at the cliff's foot, outermost first; they may reach past the canvas. */
+  readonly shoal: readonly (readonly Point[])[];
   /** Sand band the tiles stand on, and the plaza inside the road. */
   readonly band: readonly Point[];
   readonly plaza: readonly Point[];
@@ -109,6 +113,7 @@ export function islandGeometry(width: number, height: number, margin: number): I
     shore: shoreW.map(fit),
     cliff: cliffW.map(fit),
     shadow: shadowW.map(fit),
+    shoal: SHOAL.map((by) => ring(by).map((p) => fit({ x: p.x, y: p.y + CLIFF_DROP }))),
     band: ring(BAND).map(fit),
     plaza: ring(PLAZA).map(fit),
     labels: index.map((i) => fit(iso(off(seg * (i + 0.5), LABEL_OUT)))),

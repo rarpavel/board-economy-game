@@ -6,10 +6,13 @@ import { SkinManifest } from '@rollisle/skins';
 import { describe, expect, it } from 'vitest';
 import {
   buildingAsset,
+  alphaMask,
   BUILDING_WIDTH,
+  buildingHit,
   DioramaLayer,
   firstOpaqueRow,
   levelChangeFrame,
+  maskHit,
   starY,
 } from './diorama.ts';
 import type { Config } from './model.ts';
@@ -135,5 +138,68 @@ describe('diorama (#79)', () => {
       const src = readFileSync(`${dir}${f}`, 'utf8');
       expect(src, f).not.toMatch(/\bset(Interval|Timeout)\s*\(/);
     }
+  });
+});
+
+describe('building hit test (island audit H5)', () => {
+  /** A 4 × 4 RGBA image, opaque only where `rows` marks `#`. */
+  function image(rows: readonly string[]): Uint8ClampedArray {
+    const data = new Uint8ClampedArray(rows.length * (rows[0]?.length ?? 0) * 4);
+    rows.forEach((row, y) =>
+      [...row].forEach((c, x) => {
+        data[(y * row.length + x) * 4 + 3] = c === '#' ? 255 : c === '.' ? 8 : 0;
+      }),
+    );
+    return data;
+  }
+  // A building in the lower middle of a padded texture, like the 384² art: blank top and sides.
+  const house = alphaMask(image(['    ', ' #. ', ' ## ', '    ']), 4, 4, 1);
+
+  it('marks only blocks with an opaque pixel; soft edges below the alpha floor stay empty', () => {
+    expect([...house.bits]).toEqual([0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0]);
+    const coarse = alphaMask(image(['    ', ' #. ', ' ## ', '    ']), 4, 4, 2);
+    expect(coarse).toMatchObject({ cols: 2, rows: 2 });
+    expect([...coarse.bits]).toEqual([1, 0, 1, 1]);
+  });
+
+  it('hits opaque blocks only, never outside the texture', () => {
+    expect(maskHit(house, 0.3, 0.3)).toBe(true);
+    expect(maskHit(house, 0.6, 0.3)).toBe(false);
+    expect(maskHit(house, 0.1, 0.1)).toBe(false);
+    expect(maskHit(house, -0.1, 0.5)).toBe(false);
+    expect(maskHit(house, 0.5, 1)).toBe(false);
+  });
+
+  // Sprites anchored at (0.5, 0.85) on their cell centre, 40 px square: the opaque block (1,1) spans
+  // x ∈ [-10, 0), y ∈ [-24, -14) around the anchor.
+  const box = (cell: number, x: number, y: number) => ({
+    cell,
+    x,
+    y,
+    width: 40,
+    height: 40,
+    mask: house,
+  });
+
+  it('a tap on the house picks its own cell', () => {
+    expect(buildingHit([box(5, 100, 100)], { x: 95, y: 80 })).toBe(5);
+  });
+
+  it('a tap through the transparent padding picks nothing, so the tile behind gets it', () => {
+    expect(buildingHit([box(5, 100, 100)], { x: 95, y: 70 })).toBeNull();
+    expect(buildingHit([box(5, 100, 100)], { x: 115, y: 80 })).toBeNull();
+  });
+
+  it('where two houses overlap, the nearer one (lower on screen) wins, whatever the order', () => {
+    const far = box(4, 100, 100);
+    const near = box(6, 100, 104);
+    expect(buildingHit([far, near], { x: 95, y: 82 })).toBe(6);
+    expect(buildingHit([near, far], { x: 95, y: 82 })).toBe(6);
+    // Above the near house only the far one is opaque.
+    expect(buildingHit([near, far], { x: 95, y: 77 })).toBe(4);
+  });
+
+  it('without readable pixels (no DOM canvas) the layer leaves taps to the tiles', () => {
+    expect(layer().buildingAt({ x: 10, y: 0 })).toBeNull();
   });
 });

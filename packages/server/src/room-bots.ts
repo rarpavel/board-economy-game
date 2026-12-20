@@ -1,7 +1,9 @@
 /**
  * Bots in the room (spec v9 §12; D120, D133; issue #43). Bot seats answer what the room waits for from them with a
  * human-like delay: a bot notices a decision when the match reaches it and acts `delayMs` later (2 s per action,
- * the «Перша гра» tempo of D133). The intent goes through the same pipeline as a human's (`Match.submit`: dedup,
+ * D133). A routine move of its own turn, the roll or the end of the turn, comes `routineDelayMs` after it instead
+ * (0.7 s, D133 ✎ 20.12); anything else the bot does in those phases (build, mortgage, offer a trade, leave jail by
+ * paying) still waits the full delay. The intent goes through the same pipeline as a human's (`Match.submit`: dedup,
  * the room's dice and spare randomness, the engine); nothing about it is decided outside the engine.
  *
  * Pure model with an injected `now` (ms), like RoomTimers: the room calls `sync` after every change and `due` when
@@ -29,6 +31,8 @@ import type { Participant } from './lobby.ts';
 
 /** D133: bots act 2 s after the decision reaches them. */
 export const BOT_DELAY_MS = 2000;
+/** D133 ✎ 20.12: a bot's roll or end of turn comes 0.7 s after the decision reaches it. */
+export const BOT_ROUTINE_DELAY_MS = 700;
 /** One decision of one turn answered this many times in a row means a bot loop: it takes the safe default. */
 export const BOT_MAX_REPEAT = 40;
 
@@ -74,6 +78,16 @@ export type SubstituteOf = (seat: SeatId) => { readonly restricted: boolean } | 
 const SUBSTITUTE = createSubstituteBot({ restricted: false });
 const RESTRICTED = createSubstituteBot({ restricted: true });
 
+/** The seat's own turn before or after the roll: the decision a routine move answers. */
+function routinePhase(d: Decision): boolean {
+  return d.kind === 'turn' && (d.phase === 'preRoll' || d.phase === 'postRoll');
+}
+
+/** The routine moves of D133 ✎: roll, end the turn. */
+function routineIntent(i: ClientIntent): boolean {
+  return i.type === 'ROLL' || i.type === 'END_TURN';
+}
+
 interface Waiting {
   readonly key: string;
   readonly seat: SeatId;
@@ -84,21 +98,31 @@ export class RoomBots {
   private table: Table;
   private readonly bots: Map<SeatId, Bot>;
   private readonly delayMs: number;
+  private readonly routineDelayMs: number;
   /** When each waiting bot decision becomes due, by decision key. */
   private readyAt = new Map<string, number>();
+  /** When each waiting bot decision reached the bot (its delay counts from here), by decision key. */
+  private since = new Map<string, number>();
+  /** A non-routine move chosen in a routine phase, kept until the full delay has passed, by decision key. */
+  private held = new Map<string, RoomBotMove>();
   /** Per bot seat: the same decision of one turn answered this many times in a row. */
   private readonly repeats = new Map<SeatId, { key: string; count: number }>();
   private readonly substituteOf: SubstituteOf;
 
-  /** `substituteOf`: human seats a substitute plays now (#67), through the same delay and pipeline as bots. */
+  /**
+   * `substituteOf`: human seats a substitute plays now (#67), through the same delay and pipeline as bots.
+   * `routineDelayMs`: the delay of a roll or an end of turn (D133 ✎); the same as `delayMs` when left out.
+   */
   constructor(
     bots: ReadonlyMap<SeatId, Bot>,
     humans: readonly SeatId[],
     delayMs: number,
     substituteOf: SubstituteOf = () => null,
+    routineDelayMs: number = delayMs,
   ) {
     this.bots = new Map(bots);
     this.delayMs = delayMs;
+    this.routineDelayMs = Math.min(routineDelayMs, delayMs);
     this.substituteOf = substituteOf;
     // No accounts yet, so nobody is known as a newcomer (К6 needs the match history).
     this.table = { humans, newcomers: [] };
@@ -115,8 +139,8 @@ export class RoomBots {
   }
 
   /**
-   * A seat's decision keeps its moment while other seats act; it starts again after the bot's own move (2 s per
-   * action, D133) or when the seat is asked something else.
+   * A seat's decision keeps its moment while other seats act; it starts again after the bot's own move (D133) or
+   * when the seat is asked something else.
    */
   private waiting(state: MatchState): Waiting[] {
     const turn = state.turn?.turnId ?? -1;
@@ -130,14 +154,46 @@ export class RoomBots {
   }
 
   /**
-   * Notes the bot decisions the match waits for now and forgets the rest. A new one is due `delayMs` after
-   * `startAt`: the end of the server's animation window (D154), or now.
+   * Notes the bot decisions the match waits for now and forgets the rest. A new one is due `delayMs` (a routine
+   * phase: `routineDelayMs`) after `startAt`: the end of the server's animation window (D154), or now.
    */
   sync(state: MatchState, now: number, startAt = now): void {
-    const next = new Map<string, number>();
-    for (const w of this.waiting(state))
-      next.set(w.key, this.readyAt.get(w.key) ?? Math.max(now, startAt) + this.delayMs);
-    this.readyAt = next;
+    const ready = new Map<string, number>();
+    const since = new Map<string, number>();
+    const held = new Map<string, RoomBotMove>();
+    for (const w of this.waiting(state)) {
+      const from = this.since.get(w.key) ?? Math.max(now, startAt);
+      since.set(w.key, from);
+      const delay = routinePhase(w.decision) ? this.routineDelayMs : this.delayMs;
+      ready.set(w.key, this.readyAt.get(w.key) ?? from + delay);
+      const h = this.held.get(w.key);
+      if (h !== undefined) held.set(w.key, h);
+    }
+    this.readyAt = ready;
+    this.since = since;
+    this.held = held;
+  }
+
+  /** The decision is answered: its next one waits its delay again. */
+  private answered(key: string): void {
+    this.readyAt.delete(key);
+    this.since.delete(key);
+    this.held.delete(key);
+  }
+
+  /**
+   * D133 ✎: in a routine phase a roll or an end of turn goes now; any other move waits until the full delay since
+   * the decision reached the bot. Returns the move to make now, or null when it is held.
+   */
+  private settle(key: string, decision: Decision, m: RoomBotMove, now: number): RoomBotMove | null {
+    const at = (this.since.get(key) ?? now) + this.delayMs;
+    if (routinePhase(decision) && 'intent' in m && !routineIntent(m.intent) && now < at) {
+      this.held.set(key, m);
+      this.readyAt.set(key, at);
+      return null;
+    }
+    this.answered(key);
+    return m;
   }
 
   /** The earliest moment a bot acts, or null when no bot is waited for. */
@@ -164,13 +220,30 @@ export class RoomBots {
       const w = ready[i];
       if (w === undefined) return null;
       ready.splice(i, 1);
-      this.readyAt.delete(w.key);
+      const kept = this.held.get(w.key);
+      this.held.delete(w.key);
+      if (kept !== undefined && 'intent' in kept && isLegal(state, w.seat, kept.intent)) {
+        this.answered(w.key);
+        return kept;
+      }
       const sub = this.bots.has(w.seat) ? null : this.substituteOf(w.seat);
-      if (sub === null) return this.botMove(state, w, rng);
+      if (sub === null) {
+        const m = this.botMove(state, w, rng);
+        if (m === null) {
+          this.answered(w.key);
+          return null;
+        }
+        const out = this.settle(w.key, w.decision, m, now);
+        if (out !== null) return out;
+        continue;
+      }
       // #67: the substitute may leave a decision alone (a trade reply runs out by TTL; a restricted debtor's timer
       // stands); it is asked again after its delay, when the mode may have changed.
       const legal = legalOptions(state, w.seat, w.decision);
-      if (legal.length === 0) continue;
+      if (legal.length === 0) {
+        this.answered(w.key);
+        continue;
+      }
       let m: SubstituteMove;
       try {
         m = (sub.restricted ? RESTRICTED : SUBSTITUTE).plan(this.input(state, w, legal, rng));
@@ -179,11 +252,20 @@ export class RoomBots {
         m = { kind: 'act', intent: legal[0] as ClientIntent };
       }
       if (m.kind === 'act') {
-        if (isLegal(state, w.seat, m.intent)) return { seat: w.seat, intent: m.intent };
-        console.error(`substitute of seat ${w.seat}: illegal ${JSON.stringify(m.intent)}`);
-        return { seat: w.seat, intent: legal[0] as ClientIntent };
+        let intent = m.intent;
+        if (!isLegal(state, w.seat, intent)) {
+          console.error(`substitute of seat ${w.seat}: illegal ${JSON.stringify(intent)}`);
+          intent = legal[0] as ClientIntent;
+        }
+        const out = this.settle(w.key, w.decision, { seat: w.seat, intent }, now);
+        if (out !== null) return out;
+        continue;
       }
-      if (m.kind === 'timeout') return { seat: w.seat, debtDefault: true };
+      if (m.kind === 'timeout') {
+        this.answered(w.key);
+        return { seat: w.seat, debtDefault: true };
+      }
+      this.since.set(w.key, now);
       this.readyAt.set(w.key, now + this.delayMs);
     }
     return null;

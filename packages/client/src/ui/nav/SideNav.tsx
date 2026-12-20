@@ -35,6 +35,7 @@ export function SideNav<T extends string>({
             key={item.id}
             type="button"
             className="rl-sidenav-item"
+            data-testid={item.testId}
             aria-current={item.id === current ? 'page' : undefined}
             disabled={item.disabled}
             onClick={() => onSelect(item.id)}

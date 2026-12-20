@@ -4,7 +4,7 @@
  * and no hops; «Без анімацій» = the final state at once.
  */
 import type { GameEvent } from '../events/eventQueue.ts';
-import { FADE_MS, TIMING, hopTotal, type MotionMode } from './timing.ts';
+import { FADE_MS, LEAVE_MS, TIMING, hopTotal, type MotionMode } from './timing.ts';
 
 export function durationMs(e: GameEvent, mode: MotionMode): number {
   const t = TIMING[mode];
@@ -24,6 +24,10 @@ export function durationMs(e: GameEvent, mode: MotionMode): number {
     case 'CARD_DRAWN':
     case 'GLOBAL_DRAWN':
       return t.card;
+    case 'BANKRUPT':
+    case 'SURRENDERED':
+      // Island plan I-M1: the token melts away before the next event plays.
+      return LEAVE_MS[mode];
     default:
       return 0;
   }

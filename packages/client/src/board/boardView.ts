@@ -27,13 +27,35 @@ import {
   visibleHops,
   type Playing,
 } from '../motion/hop.ts';
-import { ECONOMY_FPS, FADE_MS, MIN_HOP_MS, ZOOM, type MotionMode } from '../motion/timing.ts';
-import { colorNumber, fontFamilies } from '../design/tokens.ts';
+import {
+  ECONOMY_FPS,
+  FADE_MS,
+  GROUP_WAVE_STAGGER_MS,
+  MIN_HOP_MS,
+  PURCHASE_FLASH_MS,
+  TILE_FLASH_MS,
+  ZOOM,
+  type MotionMode,
+} from '../motion/timing.ts';
+import { colorNumber } from '../design/tokens.ts';
 import { hexNumber, skinGroups } from '../skin/palette.ts';
+import {
+  cssHex,
+  drawCliff,
+  drawVignette,
+  drawWater,
+  LAND_SATURATION,
+  mix,
+  saturate,
+  shade,
+  waterTones,
+} from './atmosphere.ts';
 import { DioramaLayer } from './diorama.ts';
+import { BoardEffects, coinCount } from './effects.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { cellIcon, iconSvg } from './icons.ts';
+import { LabelLayer } from './labels.ts';
 import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry, type Quad } from './island.ts';
 import { forwardPath, type Point } from './path.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
@@ -52,15 +74,12 @@ const MARGIN_WIDE = 34;
 const PORTRAIT_ASPECT = 0.75;
 /** Cell names show once a canvas px is at least this many CSS px (camera zoom included). */
 const LABELS_FROM = 0.95;
-const LABEL_FONT = 11;
 /**
  * A cell smaller than this on screen gets the magnifier with its selection (UX v2 §2, D169): 44 pt under a finger,
  * less under a mouse, which a desktop's overview stays above (issue 103: no magnifier there).
  */
 const TAP_TARGET = 44;
 const CLICK_TARGET = 30;
-/** Names keep this many canvas px between them. */
-const LABEL_GAP = 2;
 /** Magnifier (M15): radius in canvas px and how much it enlarges the canvas. */
 const LENS_R = 108;
 const LENS_ZOOM = 2.3;
@@ -76,19 +95,11 @@ const PAWN_GAP = 9;
 
 /** Colours of the island; a pack with its own board (`environment`) replaces water, sand and plaza. */
 interface Palette {
-  readonly water: number;
   readonly deep: number;
   readonly sand: number;
   readonly cliff: number;
   readonly plaza: number;
   readonly meadow: number;
-}
-
-/** `t` of `a` over `b`, per channel. */
-function mix(a: number, b: number, t: number): number {
-  const ch = (shift: number): number =>
-    Math.round(((a >> shift) & 255) * t + ((b >> shift) & 255) * (1 - t)) << shift;
-  return ch(16) | ch(8) | ch(0);
 }
 
 /** The island of a canvas, as `BoardView` lays it out. */
@@ -127,8 +138,12 @@ export class BoardView {
   /** `base` and `icons`, cached as one texture. */
   private readonly ground = new Container();
   private skin: SkinManifest | null = null;
-  /** Cell names along the shore; shown when they are big enough to read, always inside the magnifier. */
-  private readonly labels = new Container();
+  /** Open water at the canvas edge (CSS hex), and who shows it around the canvas. */
+  private water = '';
+  private waterListener: ((css: string) => void) | null = null;
+  /** Cell names next to their tiles (I-L1); shown when the cells are big enough to tell apart, always in the magnifier. */
+  private readonly nameLayer: LabelLayer;
+  private cellNames: readonly string[] = [];
   /** The selected cell: its tile in a double outline (graphite and white, like focus). */
   private readonly selection = new Graphics();
   private selected: number | null = null;
@@ -146,14 +161,23 @@ export class BoardView {
   private readonly world = new Container();
   /** Screen space: dice and their sum, never zoomed. */
   private readonly screen = new Container();
+  /** Shade under the cards that cover the board's bottom (island plan I-V2), under the dice and the magnifier. */
+  private readonly vignette = new Graphics();
   private readonly dice: DiceRoll;
   private readonly sumText: Text;
   readonly camera: Camera;
   /** Where each token stands or lands. */
   private readonly spots = new Map<number, Point>();
+  /** The cell each shown token stands on (or hops to): a tap on the figurine picks it (island audit H5). */
+  private readonly tokenCells = new Map<number, number>();
   /** Skin-driven buildings over the grey marks (#79); null while no verified pack is loaded. */
   private diorama: DioramaLayer | null = null;
   private levels: readonly (0 | 1 | 2 | 3)[] = [];
+  /** Coins, flashes, dust and melting tokens (island plan I-M1), over the tokens. */
+  private readonly fx = new BoardEffects();
+  private mode: MotionMode = 'normal';
+  /** Where coins paid to a player land instead of the token: its money in the HUD (redesign G1), in canvas px. */
+  private coinTarget: ((player: number) => Point | null) | null = null;
 
   constructor(app: Application, config: Config) {
     this.app = app;
@@ -161,6 +185,7 @@ export class BoardView {
     const { width, height } = app.screen;
     this.geo = boardIsland(width, height);
     this.camera = new Camera({ width, height });
+    this.nameLayer = new LabelLayer(this.geo);
     this.drawBase(this.base);
     this.drawIcons();
     // The island never changes between frames: one texture instead of some two hundred polygons per frame. Sharper
@@ -176,8 +201,10 @@ export class BoardView {
       this.env,
       this.selection,
       this.marks,
+      // Under the buildings (added before the tokens, `attachSkin`) and the tokens: a name never covers them.
+      this.nameLayer.container,
       this.tokenLayer,
-      this.labels,
+      this.fx.layer,
     );
     app.stage.addChild(this.world, this.screen);
     this.lensTexture = RenderTexture.create({
@@ -212,7 +239,7 @@ export class BoardView {
     this.sumText.position.set(width / 2, height - DIE - 30);
     const dieA = new Graphics();
     const dieB = new Graphics();
-    this.screen.addChild(this.lens, dieA, dieB, this.sumText);
+    this.screen.addChild(this.vignette, this.lens, dieA, dieB, this.sumText);
     this.dice = {
       dice: [dieA, dieB],
       sum: this.sumText,
@@ -240,10 +267,28 @@ export class BoardView {
     this.redraw();
   };
 
+  /**
+   * `listener` gets the open water at the canvas edge (CSS `#rrggbb`) now and whenever a pack changes it, so the page
+   * around the canvas paints the same water (island audit 1-art: bands of another colour beside the board on desktop).
+   */
+  onWater(listener: ((css: string) => void) | null): void {
+    this.waterListener = listener;
+    if (listener !== null && this.water !== '') listener(this.water);
+  }
+
+  private setWater(color: number): void {
+    const css = cssHex(color);
+    if (css === this.water) return;
+    this.water = css;
+    this.waterListener?.(css);
+  }
+
   /** Drops the tokens' and dice motion; safe after the app was destroyed. */
   destroy(): void {
     this.canvas.removeEventListener?.('webglcontextrestored', this.onContextRestored);
     this.lensTexture.destroy(true);
+    // Also stops a pending font load from laying the names out on a destroyed app.
+    this.nameLayer.destroy();
     for (const g of this.tokens.values()) dropMotionOf(g);
     for (const s of [...this.dice.dice, this.dice.sum]) dropMotionOf(s);
   }
@@ -251,11 +296,12 @@ export class BoardView {
   /** One frame of the camera; true while it still moves. */
   frame(dtMs: number): boolean {
     this.diorama?.step(dtMs);
+    this.fx.step(dtMs);
     const moving = this.camera.step(dtMs);
     this.applyCamera();
     this.drawLens();
-    // A growing or shrinking building keeps the motion queue awake, like the camera.
-    return moving || this.diorama?.busy === true;
+    // A growing or shrinking building and live effects keep the motion queue awake, like the camera.
+    return moving || this.diorama?.busy === true || this.fx.busy;
   }
 
   /** Camera on a token's cell, zoomed in, while the dice roll. */
@@ -272,6 +318,8 @@ export class BoardView {
 
   /** Animation mode (#89) and economy (D32: 30 fps). */
   setMotion(mode: MotionMode, economy: boolean): void {
+    this.mode = mode;
+    this.fx.setLowPower(economy);
     this.camera.setMode(mode);
     this.app.ticker.maxFPS = economy ? ECONOMY_FPS : 0;
   }
@@ -279,6 +327,9 @@ export class BoardView {
   /** A decision card covers the bottom `px` of the board, in board px (Z1); the camera eases to keep its look above it. */
   setInset(px: number): void {
     this.camera.setInset(px);
+    const { width, height } = this.app.screen;
+    drawVignette(this.vignette, width, height, px, colorNumber('ink'));
+    this.redraw();
   }
 
   /** A token's place on the board canvas, in board px after the camera (null without that token). */
@@ -367,61 +418,33 @@ export class BoardView {
     const t = this.camera.transform();
     this.world.scale.set(t.scale);
     this.world.position.set(t.x, t.y);
-    this.labels.visible = this.display * t.scale >= LABELS_FROM;
+    this.layoutNames(this.display * t.scale >= LABELS_FROM);
   }
 
-  /** Short names of the 32 cells (skin pack, viewer's language), drawn outside the shore next to each tile. */
+  /** Names for the world as the camera shows it now. */
+  private layoutNames(shown: boolean): void {
+    const t = { scale: this.world.scale.x, x: this.world.x, y: this.world.y };
+    this.nameLayer.layout(t, this.app.screen, this.display, shown);
+  }
+
+  /** Short names of the 32 cells (skin pack, viewer's language), each next to its own tile. */
   setNames(names: readonly string[]): void {
-    for (const c of this.labels.removeChildren()) c.destroy({ children: true });
-    const placed: { x: number; y: number; w: number; h: number }[] = [];
-    const { centre } = this.geo;
-    names.forEach((name, i) => {
-      const at = this.geo.labels[i];
-      if (at === undefined || name === '') return;
-      const text = new Text({
-        text: name,
-        style: {
-          fontSize: LABEL_FONT,
-          fontWeight: '700',
-          fill: colorNumber('ink'),
-          fontFamily: fontFamilies['ui'] ?? 'system-ui',
-        },
-        resolution: 3,
-      });
-      text.anchor.set(0.5);
-      const w = text.width + 10;
-      const h = LABEL_FONT * 1.55;
-      const pill = new Graphics()
-        .roundRect(-w / 2, -h / 2, w, h, h / 2)
-        .fill({ color: colorNumber('card'), alpha: 0.88 });
-      const label = new Container();
-      label.label = `name-${i}`;
-      // Kept inside the canvas: the outermost names would otherwise be cut by its edge.
-      const { width, height } = this.app.screen;
-      const clamp = (p: Point): Point => ({
-        x: Math.min(Math.max(p.x, w / 2 + 1), width - w / 2 - 1),
-        y: Math.min(Math.max(p.y, h / 2 + 1), height - h / 2 - 1),
-      });
-      const hits = (p: Point): boolean =>
-        placed.some(
-          (o) =>
-            Math.abs(o.x - p.x) < (o.w + w) / 2 + LABEL_GAP &&
-            Math.abs(o.y - p.y) < (o.h + h) / 2 + LABEL_GAP,
-        );
-      // A name that would cover a neighbour's moves further out from the island, a few px at a time.
-      const out = Math.hypot(at.x - centre.x, at.y - centre.y) || 1;
-      const ux = (at.x - centre.x) / out;
-      const uy = (at.y - centre.y) / out;
-      const tries: Point[] = [
-        ...Array.from({ length: 9 }, (_, k) => ({ x: at.x + ux * k * 5, y: at.y + uy * k * 5 })),
-        ...[1, -1, 2, -2, 3, -3].map((k) => ({ x: at.x + ux * 10, y: at.y + k * (h + LABEL_GAP) })),
-      ];
-      const spot = tries.map(clamp).find((p) => !hits(p)) ?? clamp(at);
-      placed.push({ ...spot, w, h });
-      label.position.set(spot.x, spot.y);
-      label.addChild(pill, text);
-      this.labels.addChild(label);
-    });
+    this.cellNames = names;
+    const groups = this.groups();
+    this.nameLayer.set(
+      names.map((name, i) => ({
+        name,
+        kind: this.config.board[i]?.kind ?? '',
+        color: this.cellColor(i, groups),
+      })),
+      this.geo,
+      this.app.renderer.resolution / this.display,
+      () => {
+        this.applyCamera();
+        this.redraw();
+      },
+    );
+    this.applyCamera();
     this.redraw();
   }
 
@@ -429,6 +452,7 @@ export class BoardView {
   setDisplayScale(cssPerCanvasPx: number): void {
     if (!(cssPerCanvasPx > 0) || cssPerCanvasPx === this.display) return;
     this.display = cssPerCanvasPx;
+    this.nameLayer.setPixelRatio(this.app.renderer.resolution / cssPerCanvasPx);
     this.applyCamera();
     this.redraw();
   }
@@ -472,7 +496,8 @@ export class BoardView {
       const k = this.world.scale.x;
       p = { x: (x - this.world.x) / k, y: (y - this.world.y) / k };
     }
-    const exact = cellAt(this.geo, p);
+    // What is drawn on top wins: tokens, then buildings, both nearest first, then the tiles (island audit H5).
+    const exact = this.tokenAt(p) ?? this.diorama?.buildingAt(p) ?? cellAt(this.geo, p);
     if (exact !== null) return exact;
     let best: number | null = null;
     let bestD = this.geo.cellLength * 0.8;
@@ -484,6 +509,28 @@ export class BoardView {
       }
     });
     return best;
+  }
+
+  /** The cell of the token figurine drawn under board point `p`, nearest (lowest) first; null off every token. */
+  private tokenAt(p: Point): number | null {
+    let best: { cell: number; y: number } | null = null;
+    for (const [player, g] of this.tokens) {
+      const cell = this.tokenCells.get(player);
+      if (!g.visible || cell === undefined || (best !== null && g.y <= best.y)) continue;
+      const b = g.getLocalBounds();
+      const [sx, sy] = [g.scale.x, g.scale.y];
+      const [x0, x1] = [g.x + b.minX * sx, g.x + b.maxX * sx];
+      const [y0, y1] = [g.y + b.minY * sy, g.y + b.maxY * sy];
+      if (
+        p.x >= Math.min(x0, x1) &&
+        p.x <= Math.max(x0, x1) &&
+        p.y >= Math.min(y0, y1) &&
+        p.y <= Math.max(y0, y1)
+      ) {
+        best = { cell, y: g.y };
+      }
+    }
+    return best?.cell ?? null;
   }
 
   /** Selects a cell (null clears): its tile gets a double outline; `magnify` opens the magnifier over it (M15). */
@@ -529,14 +576,19 @@ export class BoardView {
   private drawLens(): void {
     if (this.lensAt === null) return;
     const { x, y, scale } = { x: this.world.x, y: this.world.y, scale: this.world.scale.x };
-    const names = this.labels.visible;
-    this.labels.visible = true;
+    const shown = this.nameLayer.container.visible;
     this.world.scale.set(LENS_ZOOM);
     this.world.position.set(LENS_R - this.lensAt.x * LENS_ZOOM, LENS_R - this.lensAt.y * LENS_ZOOM);
+    this.nameLayer.layout(
+      { scale: LENS_ZOOM, x: this.world.x, y: this.world.y },
+      { width: LENS_R * 2, height: LENS_R * 2 },
+      this.display,
+      true,
+    );
     this.app.renderer.render({ container: this.world, target: this.lensTexture, clear: true });
     this.world.scale.set(scale);
     this.world.position.set(x, y);
-    this.labels.visible = names;
+    this.layoutNames(shown);
   }
 
   private drawDie(g: Graphics, value: number, look = BASE_DICE): void {
@@ -583,6 +635,8 @@ export class BoardView {
     this.drawIcons();
     this.ground.updateCacheTexture();
     this.drawEnvironment(skin.environment, texture);
+    // The pack's group colours go into the names' dots too.
+    if (this.cellNames.length > 0) this.setNames(this.cellNames);
     this.redraw();
   }
 
@@ -591,7 +645,118 @@ export class BoardView {
    * motion queue keeps ticking while `frame()` reports it busy.
    */
   changeLevel(cell: number, from: 0 | 1 | 2 | 3, to: 0 | 1 | 2 | 3, durationMs: number): void {
-    this.diorama?.change(cell, from, to, durationMs);
+    // «Менше руху»: the stage changes at once and its tile lights up instead (island plan I-M3).
+    const still = this.mode === 'reduced';
+    this.diorama?.change(cell, from, to, still ? 0 : durationMs);
+    if (durationMs > 0 && this.diorama !== null) {
+      if (still) this.fx.flash(this.tile(cell), colorNumber('honey'), 0, TILE_FLASH_MS);
+      else if (to > from) this.fx.dust(this.cellCenter(cell), 7, colorNumber('island-sand'), 0);
+      else this.fx.dust(this.cellCenter(cell), 5, colorNumber('line-strong'), durationMs / 2);
+    }
+    this.redraw();
+  }
+
+  /**
+   * Money between players or with the bank (`null`), island plan I-M1: coins fly along an arc from the payer's token
+   * (or the plaza) to the payee's (or the plaza, or `coinTarget`), the last one landing within `budgetMs`; `landed`
+   * runs then. «Менше руху»: no flight, the payer's and the payee's places light up in turn. Nothing in «Без анімацій»
+   * or with no time (a skip), and then `landed` runs at once.
+   */
+  payMoney(
+    from: number | null,
+    to: number | null,
+    amount: number,
+    budgetMs: number,
+    landed?: () => void,
+  ): void {
+    if (this.mode === 'none' || budgetMs <= 0 || amount <= 0) {
+      landed?.();
+      return;
+    }
+    const a = this.moneyPoint(from, false);
+    const b = this.moneyPoint(to, true);
+    if (this.mode === 'reduced') {
+      this.fx.ring(a, colorNumber('honey'), 0, false, TILE_FLASH_MS);
+      this.fx.ring(b, colorNumber('honey'), TILE_FLASH_MS, false, TILE_FLASH_MS);
+      landed?.();
+    } else {
+      this.fx.coins(a, b, coinCount(amount, this.mode === 'fast'), budgetMs, landed);
+    }
+    this.wakeFrame();
+  }
+
+  /**
+   * A cell got its owner (purchase, auction), island plan I-M1: the tile flashes in the owner's colour and dust rises;
+   * with `group`, the cells of a completed group light up one after another.
+   */
+  propertyTaken(cell: number, player: number, group: readonly number[] = []): void {
+    if (this.mode === 'none') return;
+    const color = colorNumber(`player-${player}`);
+    this.fx.flash(this.tile(cell), color, 0, PURCHASE_FLASH_MS);
+    if (this.mode !== 'reduced') this.fx.dust(this.cellCenter(cell), 5, colorNumber('island-sand'));
+    // The wave goes over the rest of the group, after the bought cell's own flash.
+    group
+      .filter((c) => c !== cell)
+      .forEach((c, k) =>
+        this.fx.flash(
+          this.tile(c),
+          color,
+          TILE_FLASH_MS + k * GROUP_WAVE_STAGGER_MS,
+          PURCHASE_FLASH_MS,
+        ),
+      );
+    this.wakeFrame();
+  }
+
+  /** A player left (bankruptcy, surrender): the token squashes and melts over `durationMs`, then is gone. */
+  playerLeft(player: number, durationMs: number): void {
+    const g = this.tokens.get(player);
+    if (g === undefined || !g.visible) return;
+    stopMotionOf(g);
+    // «Менше руху» fades without squashing (a fade is not motion).
+    this.fx.melt(g, this.mode === 'none' ? 0 : durationMs, this.mode !== 'reduced');
+    this.wakeFrame();
+  }
+
+  /** Skip, jump: running effects end now and their landings run. `land` false for a full state (welcome). */
+  clearEffects(land = true): void {
+    this.fx.clear(land);
+    this.redraw();
+  }
+
+  /**
+   * Redesign G1: where coins paid to `player` land instead of its token (its money in the HUD), in canvas px; null
+   * for the token. The point is read when a payment starts.
+   */
+  setCoinTarget(target: ((player: number) => Point | null) | null): void {
+    this.coinTarget = target;
+  }
+
+  /** Live pooled effect objects (tests, bench). */
+  get effectParticles(): number {
+    return this.fx.particles;
+  }
+
+  /** The token of `player` (null = the bank's plaza) as a payer or a payee, in world px. */
+  private moneyPoint(player: number | null, payee: boolean): Point {
+    if (player === null) return this.geo.centre;
+    const screen = payee ? this.coinTarget?.(player) : null;
+    if (screen !== null && screen !== undefined) {
+      const k = this.world.scale.x;
+      return { x: (screen.x - this.world.x) / k, y: (screen.y - this.world.y) / k };
+    }
+    const g = this.tokens.get(player);
+    if (g === undefined || !g.visible) return this.geo.centre;
+    // From the pawn's chest, not its feet.
+    return { x: g.x, y: g.y - 8 * PAWN };
+  }
+
+  private tile(cell: number): readonly Point[] {
+    return this.geo.tiles[cell] ?? [];
+  }
+
+  /** Effects started outside the motion queue's frames still get theirs: the first one is drawn now. */
+  private wakeFrame(): void {
     this.redraw();
   }
 
@@ -599,14 +764,16 @@ export class BoardView {
   placeTokens(positions: ReadonlyMap<number, number>): void {
     for (const g of this.tokens.values()) stopMotionOf(g);
     this.spots.clear();
+    this.tokenCells.clear();
     const byCell = new Map<number, number[]>();
     for (const [player, cell] of [...positions].sort((a, b) => a[0] - b[0])) {
       byCell.set(cell, [...(byCell.get(cell) ?? []), player]);
     }
     for (const [cell, players] of byCell) {
-      players.forEach((player, k) =>
-        this.spots.set(player, this.tokenSpot(cell, k, players.length)),
-      );
+      players.forEach((player, k) => {
+        this.spots.set(player, this.tokenSpot(cell, k, players.length));
+        this.tokenCells.set(player, cell);
+      });
     }
     for (const [player, spot] of this.spots) {
       const g = this.token(player);
@@ -640,6 +807,7 @@ export class BoardView {
     const land = this.tokenSpot(to, 0, 1);
     const start = this.spots.get(player) ?? this.tokenSpot(from, 0, 1);
     this.spots.set(player, land);
+    this.tokenCells.set(player, to);
     const points = [
       start,
       ...path.slice(1, -1).map((c) => this.tokenSpot(c, 0, 1)),
@@ -750,33 +918,32 @@ export class BoardView {
     const u = geo.unit;
     const { width, height } = this.app.screen;
     const water = env === undefined ? colorNumber('island-water') : hexNumber(env.water);
+    // Island plan I-V2: the land a little more saturated than its token or pack colour.
+    const land = (c: number): number => saturate(c, LAND_SATURATION);
+    const sand = land(env === undefined ? colorNumber('island-sand') : hexNumber(env.shore));
+    const cliff = land(
+      // A pack with its own board has a darker, stony shore face (Z19: the shore differs between skins).
+      env === undefined
+        ? colorNumber('island-cliff')
+        : mix(hexNumber(env.shore), colorNumber('ink'), 0.5),
+    );
+    const tones = waterTones(water, sand, colorNumber('card'), colorNumber('ink'));
     const pal: Palette = {
-      water,
       deep:
         env === undefined ? colorNumber('island-water-deep') : mix(water, colorNumber('ink'), 0.82),
-      sand: env === undefined ? colorNumber('island-sand') : hexNumber(env.shore),
-      // A pack with its own board has a darker, stony shore face (Z19: the shore differs between skins).
-      cliff:
-        env === undefined
-          ? colorNumber('island-cliff')
-          : mix(hexNumber(env.shore), colorNumber('ink'), 0.5),
-      plaza: env === undefined ? colorNumber('road') : hexNumber(env.ground),
-      meadow: colorNumber('island-meadow'),
+      sand,
+      cliff,
+      plaza: land(env === undefined ? colorNumber('road') : hexNumber(env.ground)),
+      meadow: land(colorNumber('island-meadow')),
     };
-    // The camera never shows past the canvas edges, so the water is the canvas itself.
-    this.app.renderer.background.color = pal.water;
-    g.rect(0, 0, width, height).fill({ color: pal.water });
-    const ripple = mix(colorNumber('card'), pal.water, 0.45);
-    for (let k = 0; k < 9; k++) {
-      const x = ((k * 137) % width) * 1;
-      const y = (k * 89 + 40) % height;
-      g.moveTo(x, y)
-        .quadraticCurveTo(x + 4 * u, y - 3 * u, x + 8 * u, y)
-        .quadraticCurveTo(x + 12 * u, y + 3 * u, x + 16 * u, y)
-        .stroke({ width: Math.max(1, 0.8 * u), color: ripple, cap: 'round' });
-    }
-    g.poly(flat(geo.shadow), true).fill({ color: pal.deep, alpha: 0.35 });
-    g.poly(flat(geo.cliff), true).fill({ color: mix(pal.cliff, colorNumber('ink'), 0.8) });
+    // The camera never shows past the canvas edges, so the water is the canvas itself; the page around the canvas
+    // takes its open water too (no band of another colour beside it on desktop).
+    this.app.renderer.background.color = tones.deep;
+    this.setWater(tones.deep);
+    drawWater(g, geo, width, height, tones);
+    const face = mix(cliff, colorNumber('ink'), 0.8);
+    g.poly(flat(geo.cliff), true).fill({ color: face });
+    drawCliff(g, geo, shade(face, 1.12), mix(face, colorNumber('ink'), 0.62));
     g.poly(flat(geo.shore), true)
       .fill({ color: pal.sand })
       .stroke({ width: Math.max(1, 0.6 * u), color: pal.cliff, join: 'round' });

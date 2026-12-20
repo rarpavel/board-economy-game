@@ -1,7 +1,8 @@
 /**
  * The solo fork (#95 decision 4, D66, UX v2 §6.1): a card on the hub after the first-launch steps. «Ні, навчи мене»
- * offers the first game once; «Так, покажи різницю» shows «3 відмінності» (texts-v1 §4.4). Invite-link players skip
- * it (D129). On the hub, not between the steps, so the hub stays one tap away.
+ * starts the first game at once; «Так, покажи різницю» shows «3 відмінності» (texts-v1 §4.4), whose «Грати» starts a
+ * match against bots (UI redesign S10: one tap each instead of two, persona playtest H6). Invite-link players skip it
+ * (D129). On the hub, not between the steps, so the hub stays one tap away.
  */
 import { useEffect, useRef, useState } from 'react';
 import type { EventProps } from '@rollisle/protocol';
@@ -10,6 +11,7 @@ import { deviceStorage } from '../app/storage.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { bpPercent } from '../match/roleText.ts';
 import { Button, ContextButton } from '../ui/index.ts';
+import './onboarding.css';
 
 /** `{limit}` outside a match (texts-v1 §4) and the first game's limit (D133). */
 export const FIRST_GAME_LIMIT_MIN = 20;
@@ -25,6 +27,29 @@ export function markForkPending(storage: FlagStorage): void {
     if (storage.getItem(FIRST_OFFER_KEY) === null) storage.setItem(FORK_KEY, '1');
   } catch {
     // Private mode: no fork; the hub still offers «Проти ботів».
+  }
+}
+
+type ForkStep = 'fork' | 'diff';
+
+/**
+ * The step the fork shows: an answer given before is kept, so leaving the hub for «Налаштування» or «Скіни» and coming
+ * back does not ask again (persona playtest H6).
+ */
+export function forkStep(storage: FlagStorage): ForkStep {
+  try {
+    const v = storage.getItem(FORK_KEY);
+    return v === 'diff' ? v : 'fork';
+  } catch {
+    return 'fork';
+  }
+}
+
+function rememberAnswer(storage: FlagStorage, step: 'diff'): void {
+  try {
+    storage.setItem(FORK_KEY, step);
+  } catch {
+    // Private mode: the question may come again with the page.
   }
 }
 
@@ -45,7 +70,8 @@ function forkSeen(storage: FlagStorage): void {
   }
 }
 
-export type ForkResult = 'firstGame' | 'hub';
+/** `firstGame`: the «Перша гра» preset; `solo`: a match against bots with the hub's options («Грати» on «3 відмінності»). */
+export type ForkResult = 'firstGame' | 'solo';
 
 const DIFFS = [1, 2, 3] as const;
 
@@ -58,7 +84,7 @@ export function Fork({
   readonly track?: (e: EventProps<'onboarding_step'>) => void;
 }) {
   const { t, locale } = useI18n();
-  const [step, setStep] = useState<'fork' | 'first' | 'diff'>('fork');
+  const [step, setStep] = useState<ForkStep>(() => forkStep(deviceStorage()));
   const values = {
     limit: String(FIRST_GAME_LIMIT_MIN),
     'rules.tradeMinShare': bpPercent(
@@ -68,21 +94,28 @@ export function Fork({
   };
   const seen = (): void => forkSeen(deviceStorage());
   // issue 100: the fork is the last onboarding step of texts-v1 §10 (StrictMode runs the effect twice: counted once).
-  const shown = useRef(false);
+  const shown = useRef(step !== 'fork');
   useEffect(() => {
     if (shown.current) return;
     shown.current = true;
     track({ step: 'fork', action: 'shown' });
   }, [track]);
+  // «Ні, навчи мене» starts the first game at once: the answer already asked for it (S10, persona playtest H6).
   const answer = (a: 'yes' | 'no'): void => {
     track({ step: 'fork', action: 'done', fork_answer: a });
-    setStep(a === 'yes' ? 'diff' : 'first');
+    if (a === 'no') {
+      seen();
+      onDone('firstGame');
+      return;
+    }
+    rememberAnswer(deviceStorage(), 'diff');
+    setStep('diff');
   };
 
   if (step === 'fork') {
     return (
       <section
-        className="rl-card play-option fork-card"
+        className="rl-card play-option fork-card rl-fork"
         aria-labelledby="onb-fork"
         data-testid="onb-fork"
       >
@@ -92,45 +125,18 @@ export function Fork({
       </section>
     );
   }
-  if (step === 'first') {
-    return (
-      <section
-        className="rl-card play-option fork-card"
-        aria-labelledby="onb-first"
-        data-testid="onb-first"
-      >
-        <h2 id="onb-first">{t('onb.first.cta')}</h2>
-        <ContextButton
-          onClick={() => {
-            seen();
-            onDone('firstGame');
-          }}
-        >
-          {t('onb.first.cta')}
-        </ContextButton>
-        <Button
-          variant="text"
-          onClick={() => {
-            seen();
-            onDone('hub');
-          }}
-        >
-          {t('onb.first.skip')}
-        </Button>
-      </section>
-    );
-  }
   return (
     <section
-      className="rl-card play-option fork-card"
+      className="rl-card play-option fork-card rl-fork"
       aria-labelledby="onb-diff"
       data-testid="onb-diff"
     >
       <h2 id="onb-diff">{t('onb.diff.title')}</h2>
-      <ol className="onb-diff">
+      <ol className="rl-fork-diffs">
         {DIFFS.map((n) => (
           <li key={n}>
-            <strong>{t(`onb.diff.${n}.title`)}.</strong> {t(`onb.diff.${n}.text`, values)}
+            <strong>{t(`onb.diff.${n}.title`)}.</strong>{' '}
+            <span>{t(`onb.diff.${n}.text`, values)}</span>
           </li>
         ))}
       </ol>
@@ -138,7 +144,7 @@ export function Fork({
       <ContextButton
         onClick={() => {
           seen();
-          onDone('hub');
+          onDone('solo');
         }}
       >
         {t('onb.diff.play')}
