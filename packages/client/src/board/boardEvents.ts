@@ -12,14 +12,22 @@ import { STATE_CUES, type SfxId } from '../audio/ids.ts';
 import type { PlayedEvent } from '../events/eventQueue.ts';
 import type { LayoutClass } from '../layout/layoutClass.ts';
 import { cameraCue } from '../motion/cues.ts';
+import { NO_SAFE_AREA, type SafeArea } from '../motion/camera.ts';
 import { MotionQueue } from '../motion/queue.ts';
 import type { MotionSettings } from '../motion/settings.ts';
-import { OTHERS_FACTOR } from '../motion/timing.ts';
+import { OTHERS_FACTOR, TIMING } from '../motion/timing.ts';
+import { formatAmount } from '../i18n/i18n.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
 import { BoardView } from './boardView.ts';
+import { cellNumbers } from './chips.ts';
+import { labelMode, onLabelMode } from './labelMode.ts';
 import { BOARD_COVER_SELECTOR, coveredBottom } from './inset.ts';
 import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from './model.ts';
 import { ZOOM_STEP } from './ZoomControls.tsx';
 import type { WireEvent } from '@rollisle/protocol';
+
+/** Island audit M6: the buzz of a tap on a cell (navigator.vibrate). */
+const TAP_HAPTIC_MS = 10;
 
 /** Feed of `events` messages from the room connection. */
 export type EventFeed = (
@@ -54,6 +62,18 @@ export interface BoardEventsOptions {
   readonly onEvent: (played: PlayedEvent) => void;
   /** The line under the dice: «Дубль!» or their sum, in the viewer's language. */
   readonly diceLabel: (dice: readonly [number, number]) => string;
+  /**
+   * Redesign G1 (island plan O1): where coins paid to `seat` land instead of its token, in viewport px like
+   * `clientX`/`clientY` and `getBoundingClientRect` (its money in the HUD); null or absent = the token. Read when a
+   * payment starts playing.
+   */
+  readonly coinTarget?: (seat: number) => { readonly x: number; readonly y: number } | null;
+  /**
+   * Coins of a payment to `seat` (null = the bank) have landed: a HUD counter may tick now. Also called at once when
+   * nothing flies («Без анімацій», a skip), so every played MONEY event lands at most once; payments cut off by a full
+   * state (welcome) do not land. A pulse only: the money shown always comes from the server state.
+   */
+  readonly onCoinsLanded?: (seat: number | null, amount: number) => void;
 }
 
 export interface BoardEvents {
@@ -62,6 +82,7 @@ export interface BoardEvents {
   /** For `BoardCanvas`. */
   readonly onReady: (app: Application) => void;
   readonly onScale: (cssPerCanvasPx: number) => void;
+  readonly onResize: (width: number, height: number, resolution: number) => void;
   readonly onBoardTap: (x: number, y: number) => void;
   readonly onBoardHover: (x: number, y: number, clientX: number, clientY: number) => void;
   /** The pointer left the board: the tip goes, and a dismissed one may come back. */
@@ -78,6 +99,11 @@ export interface BoardEvents {
   readonly centreBoard: () => void;
   /** Wakes the motion queue; false when there is none yet. */
   readonly wakeMotion: () => boolean;
+  /**
+   * Island plan I-R3, for the match layout (redesign M1): CSS px along each edge of the board canvas that the HUD, the
+   * dock or a side panel covers for good. The camera fits the overview and centres every look in the rest.
+   */
+  readonly setSafeArea: (cssPx: SafeArea) => void;
 }
 
 export function useBoardEvents({
@@ -91,6 +117,8 @@ export function useBoardEvents({
   latest,
   onEvent,
   diceLabel,
+  coinTarget,
+  onCoinsLanded,
 }: BoardEventsOptions): BoardEvents {
   const [board, setBoard] = useState<Board | null>(null);
   const view = board?.view ?? null;
@@ -103,6 +131,10 @@ export function useBoardEvents({
   diceLabelRef.current = diceLabel;
   const motionRef = useRef(motion);
   motionRef.current = motion;
+  const coinTargetRef = useRef(coinTarget);
+  coinTargetRef.current = coinTarget;
+  const onCoinsLandedRef = useRef(onCoinsLanded);
+  onCoinsLandedRef.current = onCoinsLanded;
   const debug = useRef<HTMLParagraphElement>(null);
 
   const onReady = useCallback(
@@ -131,6 +163,12 @@ export function useBoardEvents({
    * while the pointer is over the board or the tip itself, Esc hides it until the pointer reaches another cell.
    */
   const boardWrap = useRef<HTMLDivElement>(null);
+  // Island plan I-V2: the board's column shows the canvas's own open water (a pack brings its own).
+  useEffect(() => {
+    if (view === null) return;
+    view.onWater((css) => boardWrap.current?.style.setProperty('--board-water', css));
+    return () => view.onWater(null);
+  }, [view]);
   const [hoverTip, setHoverTip] = useState<HoverTip | null>(null);
   const tipDismissed = useRef<number | null>(null);
   const onBoardHover = useCallback(
@@ -181,6 +219,8 @@ export function useBoardEvents({
     return () => window.removeEventListener('keydown', onKey, true);
   }, [hoverTip]);
   const skipRef = useRef<(() => void) | null>(null);
+  /** Tap feedback on a newly picked cell; set below, once the camera's own frames exist. */
+  const tapFeedbackRef = useRef<((cell: number) => void) | null>(null);
   const onBoardTap = useCallback(
     (x: number, y: number): void => {
       // While something plays, a tap fast-forwards it (issue 88 decision 5); on a still board it picks a cell.
@@ -191,7 +231,9 @@ export function useBoardEvents({
       if (view === null) return;
       const cell = x < 0 ? null : view.pick(x, y);
       setHoverTip(null);
-      pickCell(cell === view.selectedCell ? null : cell);
+      const next = cell === view.selectedCell ? null : cell;
+      pickCell(next);
+      if (next !== null) tapFeedbackRef.current?.(next);
     },
     [view, pickCell],
   );
@@ -211,6 +253,39 @@ export function useBoardEvents({
     board.view.setInset(px);
     queue.current?.wake();
   }, [board]);
+  /** The safe area as the page last gave it, in CSS px; board px follow the canvas's CSS size. */
+  const safeCss = useRef<SafeArea>(NO_SAFE_AREA);
+  const applySafeArea = useCallback((): boolean => {
+    if (board === null) return false;
+    const css = board.app.canvas.getBoundingClientRect().width;
+    if (css <= 0) return false;
+    const k = board.app.screen.width / css;
+    const a = safeCss.current;
+    board.view.setSafeArea({
+      top: a.top * k,
+      right: a.right * k,
+      bottom: a.bottom * k,
+      left: a.left * k,
+    });
+    return true;
+  }, [board]);
+  const onResize = useCallback(
+    (width: number, height: number, resolution: number): void => {
+      if (board === null) return;
+      // The safe area first: a new size lays the board out and snaps the camera to it.
+      applySafeArea();
+      board.view.resize(width, height, resolution);
+      if (safeCss.current !== NO_SAFE_AREA) {
+        // Board px per CSS px may change without a new board size: the camera snaps to the converted safe area.
+        board.view.snapCamera();
+        if (!board.app.ticker.started) board.app.render();
+      }
+      // The card inset is in board px of the old height: measured again.
+      lastInset.current = -1;
+      measureInset();
+    },
+    [board, measureInset, applySafeArea],
+  );
   // Cards come and go with the session, so every render measures again (a few rects, no state change).
   useLayoutEffect(measureInset);
   useEffect(() => {
@@ -293,6 +368,7 @@ export function useBoardEvents({
     const jump = (): void => {
       // Skip (#88): sounds fade out in 50 ms with the motion.
       audio().stopAll();
+      view.clearEffects();
       settle();
       view.hideDice();
       view.snapCamera();
@@ -342,6 +418,34 @@ export function useBoardEvents({
       } else if (e.type === 'JAILED') {
         positions.current.set(playerOfSeat(e.payload.seat), jailCell(config));
         view.placeTokens(positions.current);
+      } else if (e.type === 'MONEY') {
+        // Island plan I-M1: payments between players fill their slot; the bank's have none and fly over what follows.
+        const { from, to, amount } = e.payload;
+        const budget =
+          skipping.current !== null ? 0 : durationMs > 0 ? durationMs : TIMING[q.currentMode].rent;
+        view.payMoney(
+          from === null ? null : playerOfSeat(from),
+          to === null ? null : playerOfSeat(to),
+          amount,
+          budget,
+          () => onCoinsLandedRef.current?.(to, amount),
+        );
+      } else if (e.type === 'PROPERTY_BOUGHT' || e.type === 'AUCTION_CLOSED') {
+        const seat = e.type === 'PROPERTY_BOUGHT' ? e.payload.seat : e.payload.winner;
+        if (seat === null || skipping.current !== null) return;
+        const cell = e.payload.cell;
+        const def = config.board[cell];
+        const group =
+          def?.kind === 'property' && cues.groupComplete(seat, cell)
+            ? config.board.flatMap((d, i) =>
+                d.kind === 'property' && d.group === def.group ? [i] : [],
+              )
+            : [];
+        view.propertyTaken(cell, playerOfSeat(seat), group);
+      } else if (e.type === 'BANKRUPT' || e.type === 'SURRENDERED') {
+        const player = playerOfSeat(e.payload.seat);
+        positions.current.delete(player);
+        view.playerLeft(player, durationMs);
       }
     };
     // The PixiJS ticker is the one frame source (ADR 0004): it runs only while the motion queue has something to play.
@@ -375,11 +479,25 @@ export function useBoardEvents({
       },
     );
     queue.current = q;
+    view.setCoinTarget((player) => {
+      const target = coinTargetRef.current;
+      const seat = latest.current?.seats.find((x) => playerOfSeat(x.seat) === player)?.seat;
+      const p = target === undefined || seat === undefined ? null : target(seat);
+      if (p === null) return null;
+      // Page CSS px to canvas px, as `cellOnPage` the other way.
+      const rect = app.canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return null;
+      return {
+        x: ((p.x - rect.left) * app.screen.width) / rect.width,
+        y: ((p.y - rect.top) * app.screen.height) / rect.height,
+      };
+    });
     const skip = (): void => {
       audio().stopAll();
       skipping.current = { cue: null };
       try {
         q.skip();
+        view.clearEffects();
       } finally {
         const cue = skipping.current.cue;
         skipping.current = null;
@@ -432,21 +550,38 @@ export function useBoardEvents({
     const v = board?.view;
     if (v !== undefined) {
       v.hideDice();
+      // The full state already holds the money: in-flight payments do not land again.
+      v.clearEffects(false);
       // A full state: the camera jumps to where that state puts it (overview unless it is this seat's turn).
       if (s?.turn?.seat !== seatRef.current) v.overview();
       v.snapCamera();
     }
   }, [welcome]);
 
+  // Plan I-L2: the labels' density follows the toggle next to the camera buttons.
   useEffect(() => {
-    if (view === null || state === null) return;
+    if (view === null) return;
+    view.setLabelMode(labelMode());
+    return onLabelMode((m) => view.setLabelMode(m));
+  }, [view]);
+
+  const { locale } = useI18n();
+  useEffect(() => {
+    if (board === null || state === null) return;
+    const view = board.view;
     view.render(state);
+    // Prices of free cells and rents of others' cells, in the viewer's number format (plan I-L2).
+    view.setChips(
+      cellNumbers(state, board.config, seatRef.current).map((n) =>
+        n === null ? null : { text: formatAmount(locale, n.amount), rent: n.rent },
+      ),
+    );
     // With nothing queued (join, rejoin, a state without events) tokens follow the state directly.
     if (queue.current === null || queue.current.isIdle) {
       positions.current = tokenPositions(state);
       view.placeTokens(positions.current);
     }
-  }, [view, state]);
+  }, [board, state, locale]);
 
   const wakeMotion = useCallback((): boolean => {
     queue.current?.wake();
@@ -476,6 +611,17 @@ export function useBoardEvents({
     app.ticker.add(step);
     app.ticker.start();
   }, [board]);
+  // Island audit M6: a picked cell answers the tap with a hop, a quiet click and a 10 ms buzz.
+  useEffect(() => {
+    tapFeedbackRef.current = (cell: number): void => {
+      if (view?.bounce(cell) === true) easeCamera();
+      audio().play('sfx.ui.tap');
+      audio().haptic(TAP_HAPTIC_MS);
+    };
+    return () => {
+      tapFeedbackRef.current = null;
+    };
+  }, [view, easeCamera]);
   const zoomBoard = useCallback(
     (factor: number): void => {
       view?.zoomBy(factor);
@@ -484,6 +630,29 @@ export function useBoardEvents({
     },
     [view, easeCamera],
   );
+  const setSafeArea = useCallback(
+    (cssPx: SafeArea): void => {
+      const a = safeCss.current;
+      if (
+        a.top === cssPx.top &&
+        a.right === cssPx.right &&
+        a.bottom === cssPx.bottom &&
+        a.left === cssPx.left
+      )
+        return;
+      safeCss.current = cssPx;
+      if (!applySafeArea()) return;
+      // While the queue plays it steps the camera; on a still board the camera eases on its own frames, so a picked
+      // cell and its card stay (waking an idle queue would start it and drop them).
+      if (debug.current?.getAttribute('data-motion') === 'busy') queue.current?.wake();
+      else easeCamera();
+    },
+    [applySafeArea, easeCamera],
+  );
+  // A new view starts without one: the page's last safe area applies to it too.
+  useEffect(() => {
+    if (safeCss.current !== NO_SAFE_AREA && applySafeArea()) board?.view.snapCamera();
+  }, [board, applySafeArea]);
   const centreBoard = useCallback((): void => {
     view?.overview();
     setHoverTip(null);
@@ -513,6 +682,7 @@ export function useBoardEvents({
     view,
     onReady,
     onScale,
+    onResize,
     onBoardTap,
     onBoardHover,
     onBoardLeave,
@@ -524,5 +694,6 @@ export function useBoardEvents({
     zoomBoard,
     centreBoard,
     wakeMotion,
+    setSafeArea,
   };
 }

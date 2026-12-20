@@ -10,6 +10,8 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { PushApi, pushKey, type PushPrefSwitch, type PushPrefs } from '../net/push.ts';
 import { currentSubscription, disablePush, enablePush, pushSupported } from '../push/worker.ts';
 import { Button } from '../ui/index.ts';
+import type { IconName } from '../ui/icon/index.ts';
+import { SettingSwitch } from './SettingRow.tsx';
 
 type View =
   | { readonly kind: 'hidden' }
@@ -17,6 +19,11 @@ type View =
   | { readonly kind: 'on'; readonly prefs: PushPrefs };
 
 const SWITCHES: readonly PushPrefSwitch[] = ['yourTurn', 'friends', 'weekly'];
+const SWITCH_ICONS: Readonly<Record<PushPrefSwitch, IconName>> = {
+  yourTurn: 'dice',
+  friends: 'people',
+  weekly: 'cup',
+};
 
 export function NotificationsSetting() {
   const { t } = useI18n();
@@ -85,38 +92,41 @@ export function NotificationsSetting() {
   };
 
   return (
-    <fieldset className="settings-group" data-testid="push-settings">
-      <legend>{t('ui.settings.push')}</legend>
-      {view.kind === 'on' ? (
-        <>
-          {SWITCHES.map((name) => (
-            <label key={name}>
-              <input
-                type="checkbox"
-                data-testid={`push-${name}`}
+    <fieldset className="rl-set-sec" data-testid="push-settings">
+      <legend className="rl-set-sec-title">{t('ui.settings.push')}</legend>
+      <div className="rl-set-card">
+        {view.kind === 'on' ? (
+          <>
+            {SWITCHES.map((name) => (
+              <SettingSwitch
+                key={name}
+                icon={SWITCH_ICONS[name]}
+                label={t(`ui.settings.push.${name}`)}
+                inputTestId={`push-${name}`}
                 checked={view.prefs[name]}
                 disabled={busy}
-                onChange={(e) => void flip(name, e.currentTarget.checked)}
-              />{' '}
-              {t(`ui.settings.push.${name}`)}
-            </label>
-          ))}
-          <Button variant="text" disabled={busy} onClick={() => void turnOff()}>
-            {t('ui.settings.push.off')}
-          </Button>
-        </>
-      ) : view.note === 'blocked' ? (
-        <p className="meta" data-testid="push-blocked">
-          {t('ui.settings.push.blocked')}
-        </p>
-      ) : (
-        <>
-          <Button disabled={busy} onClick={() => void turnOn()} data-testid="push-enable">
-            {t('ui.settings.push.enable')}
-          </Button>
-          {view.note === 'failed' && <p role="status">{t('ui.settings.push.failed')}</p>}
-        </>
-      )}
+                onChange={(on) => void flip(name, on)}
+              />
+            ))}
+            <div className="rl-set-row rl-set-row--action">
+              <Button variant="text" disabled={busy} onClick={() => void turnOff()}>
+                {t('ui.settings.push.off')}
+              </Button>
+            </div>
+          </>
+        ) : view.note === 'blocked' ? (
+          <p className="rl-set-row rl-set-note" data-testid="push-blocked">
+            {t('ui.settings.push.blocked')}
+          </p>
+        ) : (
+          <div className="rl-set-row rl-set-row--action">
+            <Button disabled={busy} onClick={() => void turnOn()} data-testid="push-enable">
+              {t('ui.settings.push.enable')}
+            </Button>
+            {view.note === 'failed' && <p role="status">{t('ui.settings.push.failed')}</p>}
+          </div>
+        )}
+      </div>
     </fieldset>
   );
 }

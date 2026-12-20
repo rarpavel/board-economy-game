@@ -18,7 +18,7 @@
       color-mix(in srgb, var(--espresso) 70%, transparent),
       color-mix(in srgb, var(--espresso) 90%, transparent)
     );
-    animation: rl-results-in var(--dur-panel) var(--ease-out) backwards;
+    animation: rl-results-in calc(var(--dur-panel) * var(--seq-k, 1)) var(--ease-out) backwards;
   }
   .results-heading:focus {
     outline: none;
@@ -97,13 +97,6 @@
     flex-direction: column;
     align-items: center;
     gap: 6px;
-    animation: rl-results-rise var(--dur-panel) var(--ease-spring) backwards;
-  }
-  .results-pod[data-place='1'] {
-    animation-delay: 120ms;
-  }
-  .results-pod[data-place='3'] {
-    animation-delay: 60ms;
   }
   .results-pod .who {
     display: flex;
@@ -235,6 +228,51 @@
     color: var(--honey-ink);
   }
 
+  /* Level, XP of this match and the weekly goal */
+  .results-xp {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: var(--r-md);
+    background: var(--card);
+    box-shadow: var(--e1);
+  }
+  .results-xp-row {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font: 700 0.9375rem/1.3 var(--font-ui);
+  }
+  .results-xp-row > :first-child,
+  .results-xp .what {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .results-xp .plus {
+    font-weight: 800;
+    color: var(--success);
+    font-variant-numeric: tabular-nums;
+  }
+  .results-xp .bar {
+    display: block;
+    height: 10px;
+    border-radius: var(--r-pill);
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  .results-xp .bar > b {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(var(--honey-hi), var(--honey));
+    transition: width var(--dur-panel) var(--ease-out);
+  }
+  .results-goal .rl-icon {
+    color: var(--success);
+  }
+
   /* Actions: the main one is the hero button on its own row */
   .results-actions {
     display: flex;
@@ -295,6 +333,65 @@
     font: var(--text-body-strong);
   }
 
+  /*
+   * G5 win sequence (game-feel H4, ≤ 3.5 s, «Звичайні»; --seq-k = 0.6 in «Швидкі»): the place pops with the sound at
+   * 200 ms, the podium rises from the last place to the first, the sheet follows, confetti falls for a first place.
+   * Only while data-sequence is on: a tap ends it; «Менше руху» and «Без анімацій» never turn it on.
+   */
+  .results[data-sequence='on'] .results-heading {
+    animation: rl-results-pop calc(420ms * var(--seq-k)) var(--ease-bounce)
+      calc(200ms * var(--seq-k)) backwards;
+  }
+  .results[data-sequence='on'] :is(.results-kicker, .results-gap) {
+    animation: rl-results-in calc(220ms * var(--seq-k)) var(--ease-out) calc(450ms * var(--seq-k))
+      backwards;
+  }
+  .results[data-sequence='on'] .results-pod {
+    animation: rl-results-rise calc(260ms * var(--seq-k)) var(--ease-spring)
+      calc(700ms * var(--seq-k)) backwards;
+  }
+  .results[data-sequence='on'] .results-pod[data-place='2'] {
+    animation-delay: calc(820ms * var(--seq-k));
+  }
+  .results[data-sequence='on'] .results-pod[data-place='1'] {
+    animation-delay: calc(940ms * var(--seq-k));
+  }
+  .results[data-sequence='on'] .results-body {
+    animation: rl-results-rise calc(300ms * var(--seq-k)) var(--ease-out)
+      calc(1100ms * var(--seq-k)) backwards;
+  }
+  /* Rewards clack in turn (H4 step 6): role and league as the sheet lands, XP when it arrives */
+  .results[data-sequence='on'] .results-chip.honey {
+    animation: rl-results-clack calc(200ms * var(--seq-k)) var(--ease-out)
+      calc(1400ms * var(--seq-k)) backwards;
+  }
+  .results[data-sequence='on'] .results-chip.honey + .results-chip.honey {
+    animation-delay: calc(1550ms * var(--seq-k));
+  }
+  .results[data-sequence='on'] .results-xp .plus {
+    display: inline-block;
+    animation: rl-results-clack calc(200ms * var(--seq-k)) var(--ease-out) backwards;
+  }
+
+  /* Confetti: eight pieces, transform and opacity only */
+  .results-confetti {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  .results-confetti > i {
+    position: absolute;
+    top: 0;
+    left: var(--x);
+    width: 10px;
+    height: 14px;
+    border-radius: 2px;
+    background: var(--piece);
+    opacity: 0;
+    animation: rl-results-confetti calc(1200ms * var(--seq-k)) var(--ease-out)
+      calc((1000ms + var(--delay)) * var(--seq-k)) backwards;
+  }
+
   @keyframes rl-results-in {
     from {
       opacity: 0;
@@ -306,9 +403,32 @@
       transform: translateY(24px);
     }
   }
+  @keyframes rl-results-pop {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+  }
+  @keyframes rl-results-clack {
+    from {
+      transform: scale(1.15);
+    }
+  }
+  @keyframes rl-results-confetti {
+    from {
+      opacity: 1;
+      transform: translateY(-16px) rotate(0deg);
+    }
+    80% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+      transform: translateY(18rem) rotate(var(--spin));
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
-    .results,
-    .results-pod {
+    .results {
       animation: none;
     }
   }
