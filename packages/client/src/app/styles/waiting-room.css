@@ -51,6 +51,7 @@
   .room-code-actions {
     display: flex;
     align-self: stretch;
+    flex-wrap: wrap;
     justify-content: center;
     gap: var(--space-3);
     width: 100%;
@@ -58,8 +59,8 @@
     justify-self: center;
   }
   .room-code-actions .rl-btn2 {
-    flex: 1;
-    min-width: 0;
+    /* Side by side where both fit; on a 320 px phone they wrap one under the other. */
+    flex: 1 1 128px;
     padding: 0 var(--space-3);
   }
 
