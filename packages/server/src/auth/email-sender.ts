@@ -1,0 +1,106 @@
+/**
+ * The production email sender for sign-in codes (#109 decision 2, #209): Postmark's HTTP API, called with `fetch`
+ * (no SDK, AGENTS.md dependencies). Configured only from env: EMAIL_PROVIDER=postmark, EMAIL_POSTMARK_TOKEN (the
+ * server API token, a secret), EMAIL_FROM (a confirmed sender signature, `Rollisle <code@…>`). None set = no sender
+ * (email sign-in hidden, as before); a partial set fails the boot so a typo never ships silently.
+ *
+ * The letter is in both languages, Ukrainian first (the sender is called without the player's locale); the copy is
+ * texts-v1 §4.60 `email.code.*`.
+ */
+import type { EmailSender } from './logins.ts';
+
+type Env = Readonly<Record<string, string | undefined>>;
+type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
+
+export const POSTMARK_URL = 'https://api.postmarkapp.com/email';
+/** A code request must not hang the sign-in route; Postmark answers in well under a second. */
+export const EMAIL_TIMEOUT_MS = 10_000;
+
+/** texts-v1 §4.60 (`email.code.subject`, `email.code.body`); `{code}`, `{minutes}` filled in here. */
+export const EMAIL_CODE_TEXTS = {
+  subject: 'Rollisle: {code}',
+  uk: 'Твій код для входу в Rollisle: {code}. Він діє {minutes} хв. Якщо це не ти, просто проігноруй цей лист.',
+  en: 'Your Rollisle sign-in code: {code}. It works for {minutes} min. If this wasn’t you, just ignore this email.',
+} as const;
+
+export interface EmailCodeLetter {
+  readonly subject: string;
+  readonly text: string;
+}
+
+export function emailCodeLetter(otp: string, minutes: number): EmailCodeLetter {
+  const fill = (s: string): string =>
+    s.replaceAll('{code}', otp).replaceAll('{minutes}', String(minutes));
+  return {
+    subject: fill(EMAIL_CODE_TEXTS.subject),
+    text: `${fill(EMAIL_CODE_TEXTS.uk)}\n\n${fill(EMAIL_CODE_TEXTS.en)}\n`,
+  };
+}
+
+export interface PostmarkOptions {
+  readonly token: string;
+  readonly from: string;
+  readonly minutes: number;
+  readonly fetchFn?: FetchFn;
+  readonly timeoutMs?: number;
+}
+
+/** Sends one plain-text letter per code; throws on any non-2xx answer, a timeout or a network error. */
+export function postmarkEmailSender(o: PostmarkOptions): EmailSender {
+  const fetchFn: FetchFn = o.fetchFn ?? ((url, init) => fetch(url, init));
+  return async (to, otp, kind) => {
+    const letter = emailCodeLetter(otp, o.minutes);
+    const res = await fetchFn(POSTMARK_URL, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-Postmark-Server-Token': o.token,
+      },
+      body: JSON.stringify({
+        From: o.from,
+        To: to,
+        Subject: letter.subject,
+        TextBody: letter.text,
+        MessageStream: 'outbound',
+        Tag: `code-${kind}`,
+        TrackOpens: false,
+        TrackLinks: 'None',
+      }),
+      signal: AbortSignal.timeout(o.timeoutMs ?? EMAIL_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      // Only Postmark's numeric ErrorCode: its Message can quote the recipient's address, which stays out of logs.
+      const body = (await res.json().catch(() => null)) as { ErrorCode?: unknown } | null;
+      const code = typeof body?.ErrorCode === 'number' ? body.ErrorCode : 'unknown';
+      throw new Error(`postmark answered ${res.status}, ErrorCode ${code}`);
+    }
+  };
+}
+
+const val = (env: Env, k: string): string | null => {
+  const v = env[k]?.trim();
+  return v === undefined || v === '' ? null : v;
+};
+
+/** The configured sender, or null when no EMAIL_* is set. Throws on an incomplete or unknown configuration. */
+export function emailSenderFromEnv(
+  env: Env,
+  minutes: number,
+  fetchFn?: FetchFn,
+): EmailSender | null {
+  const provider = val(env, 'EMAIL_PROVIDER');
+  const token = val(env, 'EMAIL_POSTMARK_TOKEN');
+  const from = val(env, 'EMAIL_FROM');
+  if (provider === null && token === null && from === null) return null;
+  if (provider !== 'postmark')
+    throw new Error(`EMAIL_PROVIDER must be "postmark" (got ${provider ?? 'nothing'})`);
+  if (token === null || from === null)
+    throw new Error('EMAIL_PROVIDER=postmark needs EMAIL_POSTMARK_TOKEN and EMAIL_FROM');
+  return postmarkEmailSender({
+    token,
+    from,
+    minutes,
+    ...(fetchFn === undefined ? {} : { fetchFn }),
+  });
+}
