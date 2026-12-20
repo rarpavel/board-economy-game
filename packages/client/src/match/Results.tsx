@@ -27,6 +27,12 @@ import { recordMatchEnd } from '../onboarding/remind.ts';
 import type { WhyLines } from './why.ts';
 import { Money, Portrait } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
+import {
+  loadRewards as loadRewardsDefault,
+  useMatchRewards,
+  type RewardsLoader,
+} from './rewards.ts';
+import type { MessageKey } from '../i18n/i18n.ts';
 import './results.css';
 
 /** «Перша гра» results (#95 decision 7, D67, D68). */
@@ -70,6 +76,8 @@ export interface ResultsProps {
   readonly clockMs?: number | null;
   /** Plan G5: the win scene (animation) behind the podium; nothing by default. */
   readonly scene?: ReactNode;
+  /** Reads level, XP and weekly goals for the viewer; the server's by default (tests pass a stub). */
+  readonly loadRewards?: RewardsLoader;
 }
 
 /** Podium columns left to right: second, first, third (the winner in the middle). */
@@ -148,6 +156,7 @@ export function Results({
   appearance,
   clockMs = null,
   scene,
+  loadRewards = loadRewardsDefault,
 }: ResultsProps) {
   const { t, locale } = useI18n();
   const amount = (n: number): string => formatAmount(locale, n);
@@ -194,6 +203,7 @@ export function Results({
   const layer = useRef<HTMLElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   useInertOutside(layer);
+  const rewards = useMatchRewards(you !== null, loadRewards);
   // The layer opens over whatever had focus; focus starts on its heading.
   useEffect(() => headingRef.current?.focus({ preventScroll: true }), []);
   return (
@@ -314,6 +324,51 @@ export function Results({
             </p>
           ))}
         </div>
+        {rewards !== null && (
+          <section className="results-xp" data-testid="results-xp" aria-labelledby="results-level">
+            <p className="results-xp-row">
+              <strong id="results-level">
+                {t('ui.profile.level', { n: rewards.progress.level })}
+              </strong>
+              {rewards.gained > 0 && (
+                <span className="plus" data-testid="results-xp-gained">
+                  {t('ui.results.xp', { n: rewards.gained })}
+                </span>
+              )}
+            </p>
+            {rewards.progress.next !== null && (
+              <span
+                className="bar"
+                role="img"
+                aria-label={t('ui.profile.xp', {
+                  xp: rewards.progress.xp,
+                  next: rewards.progress.next,
+                  level: rewards.progress.level + 1,
+                })}
+              >
+                <b
+                  style={{
+                    width: `${Math.min(100, Math.round((100 * rewards.progress.xp) / rewards.progress.next))}%`,
+                  }}
+                />
+              </span>
+            )}
+            {rewards.goal !== null && (
+              <p className="results-xp-row results-goal" data-testid="results-goal">
+                {rewards.goal.done && <Icon name="check" size={18} label={t('ui.goals.done')} />}
+                <span className="what">
+                  {t('ui.results.goal', { goal: t(`meta.goal.${rewards.goal.id}` as MessageKey) })}
+                </span>
+                <b className="num">
+                  {t('ui.goals.progress', {
+                    progress: rewards.goal.progress,
+                    target: rewards.goal.target,
+                  })}
+                </b>
+              </p>
+            )}
+          </section>
+        )}
         {firstGame !== null && bankrupt && firstGame.why !== null && (
           <section className="rl-card why" data-testid="why" aria-labelledby="why-title">
             <h2 id="why-title">{t('ui.why.title')}</h2>
