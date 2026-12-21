@@ -708,7 +708,9 @@ export function useBoardEvents({
     view.setCoinTarget((player) => {
       const target = coinTargetRef.current;
       const seat = latest.current?.seats.find((x) => playerOfSeat(x.seat) === player)?.seat;
-      const p = target === undefined || seat === undefined ? null : target(seat);
+      // Re-audit r2 island 3 M1: only coins paid to me fly into my cash in the HUD; anyone else's go to their token.
+      if (seat === undefined || seat !== seatRef.current) return null;
+      const p = target === undefined ? null : target(seat);
       if (p === null) return null;
       // Page CSS px to canvas px, as `cellOnPage` the other way.
       const rect = app.canvas.getBoundingClientRect();
