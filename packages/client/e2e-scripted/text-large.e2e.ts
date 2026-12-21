@@ -5,6 +5,13 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { openPlay } from '../e2e/hub.ts';
+import { SETTLED } from './settled.ts';
+
+/**
+ * The move after a roll plays for a fixed span of motion time, which grows by at most MAX_FRAME_MS (100 ms) a frame:
+ * below 10 fps on a loaded CI runner its wall time passes 5 s (as in safe-area.e2e.ts, #493).
+ */
+const SETTLED = { timeout: 20_000 };
 
 async function check(page: Page, where: string): Promise<void> {
   const r = await page.evaluate(() => {
@@ -75,12 +82,12 @@ for (const [width, height, scale] of [
       const match = page.getByTestId('match');
       const roll = page.getByRole('button', { name: 'Кинути', exact: true });
       await expect(roll).toBeInViewport({ timeout: 20_000 });
-      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       await check(page, 'roll');
 
       await roll.click();
       const buy = page.getByRole('button', { name: /^Купити за / });
-      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       await expect(buy).toBeInViewport();
       await check(page, 'buy');
 
@@ -88,7 +95,7 @@ for (const [width, height, scale] of [
       await expect(
         page.getByTestId('auction').getByRole('heading', { name: 'Аукціон' }),
       ).toBeVisible();
-      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       await expect(page.getByRole('button', { name: 'Пас' })).toBeInViewport();
       await check(page, 'auction');
     } finally {

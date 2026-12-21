@@ -51,6 +51,7 @@ import { botPlaysForMe, newTakeovers, presenceBySeat } from '../match/presence.t
 import type { RoomSession } from '../net/session.ts';
 import { useMotionSettings } from '../motion/settings.ts';
 import { MotionSettings } from '../settings/MotionSettings.tsx';
+import { ScreenReaderSetting } from '../settings/ScreenReaderSetting.tsx';
 import { SoundSettings } from '../settings/SoundSettings.tsx';
 import { audio } from '../audio/engine.ts';
 import { useSoundSettings } from '../audio/settings.ts';
@@ -320,6 +321,7 @@ export function MatchScreen({
     debug,
     picked,
     pickCell,
+    previewCell,
     closePicked,
     hoverTip,
     hideTip,
@@ -596,6 +598,16 @@ export function MatchScreen({
   useDecisionCloses(frame, [cardSlotRef, dockRef], () => setSheetTab(null));
   /** The sheet the dock opened, or null (frame only; elsewhere the sheet keeps its own state). */
   const [sheetTab, setSheetTab] = useState<SheetTabId | null>(null);
+  /** Island plan I-A3: Enter on a «План» cell opens its card and moves focus into it. */
+  const [cardFocus, setCardFocus] = useState(0);
+  const pickFromPlan = useCallback(
+    (cell: number): void => {
+      pickCell(cell);
+      if (frame) setSheetTab(null);
+      setCardFocus((k) => k + 1);
+    },
+    [pickCell, frame],
+  );
   /** Island plan I-A2: a holdings row picks its cell; in the frame the sheet steps aside for the cell's card. */
   const pickFromList = useCallback(
     (cell: number): void => {
@@ -746,6 +758,7 @@ export function MatchScreen({
             playing={stillPlaying}
             onSurrender={() => send({ type: 'FORFEIT' })}
             onLeave={onLeave}
+            {...(onA11yTempo === undefined ? {} : { onA11yTempo })}
           />
         </div>
       ) : (
@@ -761,7 +774,8 @@ export function MatchScreen({
             zapas={zapasBySeat(session.timers)}
             skin={skin}
             journal={journal}
-            {...(onA11yTempo === undefined ? {} : { onOpen: onA11yTempo })}
+            onPreview={previewCell}
+            onPick={pickFromPlan}
           />
         )}
         <p className="visually-hidden" aria-live="polite" data-testid="say-polite">
@@ -868,6 +882,8 @@ export function MatchScreen({
               skin={skin}
               you={session.welcome?.seat ?? null}
               atTop={view?.cardAtTop(picked) ?? false}
+              focusKey={cardFocus}
+              onFocused={() => setCardFocus(0)}
             />
           )}
         </div>
@@ -889,6 +905,8 @@ export function MatchScreen({
                   you={session.welcome?.seat ?? null}
                   atTop={false}
                   onClose={closePicked}
+                  focusKey={cardFocus}
+                  onFocused={() => setCardFocus(0)}
                 />
               )}
               {playOnCard}
@@ -949,6 +967,9 @@ export function MatchScreen({
           {!frame && (
             <>
               <MotionSettings />
+              <ScreenReaderSetting
+                {...(onA11yTempo === undefined ? {} : { onTurnOn: onA11yTempo })}
+              />
               <SoundSettings />
               <HowToPlay config={config} />
             </>

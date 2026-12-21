@@ -5,6 +5,7 @@
  * Esc puts it away. In the phone's card slot (island plan I-G3) its close button does too; the rest of the card lets
  * taps through to the board under it, so a double tap or a drag on a cell it covers still reaches the island.
  */
+import { useEffect, useRef } from 'react';
 import type { SkinManifest } from '@rollisle/skins';
 import type { Config, State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
@@ -26,6 +27,8 @@ export function CellCard({
   you,
   atTop,
   onClose,
+  focusKey = 0,
+  onFocused,
 }: {
   state: State;
   config: Config;
@@ -36,9 +39,26 @@ export function CellCard({
   atTop: boolean;
   /** In the card slot over the dock (phone frame, I-G3): a close button puts it away. */
   onClose?: () => void;
+  /** Island plan I-A3: a new non-zero value (Enter in «План») moves keyboard focus into the card once. */
+  focusKey?: number;
+  /** Called once focus moved in: the owner sets `focusKey` back to 0, so a later pick (a tap) leaves focus alone. */
+  onFocused?: () => void;
 }) {
   const { t, locale } = useI18n();
   const n = (v: number): string => formatAmount(locale, v);
+  const box = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (focusKey === 0) return;
+    const el = box.current;
+    // Its first action, else the card itself: a screen reader reads the card's name and rents from there.
+    const first = el?.querySelector<HTMLElement>(
+      '.cell-actions button:not([aria-disabled="true"])',
+    );
+    if (first !== null && first !== undefined) first.focus();
+    else el?.focus();
+    onFocused?.();
+    // Only a new request moves focus: not a new cell or a re-render (`onFocused` is a fresh arrow each render).
+  }, [focusKey]);
   const input = cellInputs(state, config, you, { t, locale, skin })[cell];
   if (input === undefined) return null;
   const strings = { ...(locale === 'en' ? CELL_A11Y_EN : CELL_A11Y_UK), formatAmount: n };
@@ -59,6 +79,8 @@ export function CellCard({
           ];
   return (
     <div
+      ref={box}
+      tabIndex={-1}
       className={
         onClose === undefined ? `cell-card ${atTop ? 'at-top' : 'at-bottom'}` : 'cell-card in-slot'
       }

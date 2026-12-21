@@ -3,7 +3,8 @@
  * always mounted. Landmarks named by their `<h2>`: Стан партії, Гравці, Поле, Журнал (Дії and Моє майно are the
  * match panels themselves for now). The field is a group of 32 cell buttons with a roving tabindex, not a list (F5),
  * so a screen reader does not add «1 of 32» to a name that starts with the cell index. Hidden until a control inside
- * takes focus; then it shows as a panel for sighted keyboard players.
+ * takes focus; then it shows as a narrow strip beside the island for sighted keyboard players (island plan I-A3).
+ * A focused cell is outlined on the board and the camera comes to it; Enter opens its card and moves focus there.
  */
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { SkinManifest } from '@rollisle/skins';
@@ -33,8 +34,10 @@ export interface PlanLayerProps {
   readonly skin: SkinManifest | null;
   /** Everything the live regions said, newest first; `id` counts up, so a line keeps its node. */
   readonly journal: readonly JournalLine[];
-  /** D209 (issue 106 decision 6): focus came into «План»; the match asks the room for personal ×2 timers. */
-  readonly onOpen?: () => void;
+  /** Island plan I-A3: a cell button took focus (outline + camera) or focus left the field (null). */
+  readonly onPreview?: (cell: number | null) => void;
+  /** Island plan I-A3: Enter (or a click) on a cell button opens its card and moves focus into it. */
+  readonly onPick?: (cell: number) => void;
 }
 
 function Landmark({ title, children }: { title: string; children: ReactNode }) {
@@ -55,7 +58,8 @@ export function PlanLayer({
   zapas,
   skin,
   journal,
-  onOpen,
+  onPreview,
+  onPick,
 }: PlanLayerProps) {
   const { t, locale } = useI18n();
   const text = { t, locale, skin };
@@ -93,7 +97,7 @@ export function PlanLayer({
   };
 
   return (
-    <div className="plan" data-testid="plan" onFocus={onOpen}>
+    <div className="plan" data-testid="plan">
       <Landmark title={t('ui.plan.state')}>
         <ul>
           {timers !== null && (
@@ -141,13 +145,20 @@ export function PlanLayer({
           aria-label={t('ui.plan.field')}
           data-testid="plan-field"
           onKeyDown={onKey}
+          onBlur={(e) => {
+            if (!field.current?.contains(e.relatedTarget as Node | null)) onPreview?.(null);
+          }}
         >
           {cells.map((label, i) => (
             <button
               key={i}
               type="button"
               tabIndex={i === active ? 0 : -1}
-              onFocus={() => setActive(i)}
+              onFocus={() => {
+                setActive(i);
+                onPreview?.(i);
+              }}
+              onClick={() => onPick?.(i)}
             >
               {label}
             </button>

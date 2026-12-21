@@ -1,7 +1,8 @@
 /* «План» layer, push steps, email binding, the board canvas, cell tooltip and card, journal, pack art. Split from app.css (UI redesign stage 0). */
 @layer features {
   /* Issue 106: the «План» layer stays in the accessibility tree but out of sight until a control inside takes focus;
-   then it shows as a panel over the board for sighted keyboard players. */
+   then it shows for sighted keyboard players as a narrow strip beside the island (island plan I-A3): along the bottom
+   over the dock on a phone held upright, down the left edge when the screen is wider than tall. */
   .plan {
     position: absolute;
     width: 1px;
@@ -17,7 +18,7 @@
       max(var(--space-3), env(safe-area-inset-left));
     width: auto;
     height: auto;
-    max-height: 50vh;
+    max-height: 30vh;
     overflow: auto;
     clip-path: none;
     white-space: normal;
@@ -26,6 +27,15 @@
     background: var(--surface-1);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-card);
+  }
+  @media (min-aspect-ratio: 1/1) {
+    .plan:focus-within {
+      inset: max(var(--space-3), env(safe-area-inset-top)) auto
+        max(var(--space-3), env(safe-area-inset-bottom))
+        max(var(--space-3), env(safe-area-inset-left));
+      width: min(20rem, 34vw);
+      max-height: none;
+    }
   }
   .plan [role='group'] {
     display: grid;

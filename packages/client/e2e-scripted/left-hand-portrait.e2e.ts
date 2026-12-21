@@ -5,6 +5,13 @@
  */
 import { expect, test } from '@playwright/test';
 import { openPlay } from '../e2e/hub.ts';
+import { SETTLED } from './settled.ts';
+
+/**
+ * The move after a roll plays for a fixed span of motion time, which grows by at most MAX_FRAME_MS (100 ms) a frame:
+ * below 10 fps on a loaded CI runner its wall time passes 5 s (as in safe-area.e2e.ts, #493).
+ */
+const SETTLED = { timeout: 20_000 };
 
 test('360×640 left-handed: roll, buy and «Пас» on the left', async ({ browser }) => {
   test.setTimeout(60_000);
@@ -24,7 +31,7 @@ test('360×640 left-handed: roll, buy and «Пас» on the left', async ({ brow
 
     const roll = page.getByRole('button', { name: 'Кинути', exact: true });
     await expect(roll).toBeVisible({ timeout: 20_000 });
-    await expect(match).toHaveAttribute('data-motion', 'idle');
+    await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
     const rollBox = await roll.boundingBox();
     const timer = await page.locator('.action-bar .timer').first().boundingBox();
     if (rollBox === null || timer === null) throw new Error('no boxes');
@@ -34,14 +41,14 @@ test('360×640 left-handed: roll, buy and «Пас» on the left', async ({ brow
     await roll.click();
     const buy = page.getByRole('button', { name: /^Купити за / });
     await expect(buy).toBeVisible();
-    await expect(match).toHaveAttribute('data-motion', 'idle');
+    await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
     const buyBox = await buy.boundingBox();
     const toAuction = await page.getByRole('button', { name: 'На аукціон' }).boundingBox();
     if (buyBox === null || toAuction === null) throw new Error('no boxes');
     expect(buyBox.x + buyBox.width).toBeLessThanOrEqual(toAuction.x);
 
     await page.getByRole('button', { name: 'На аукціон' }).click();
-    await expect(match).toHaveAttribute('data-motion', 'idle');
+    await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
     const pass = await page.getByRole('button', { name: 'Пас' }).boundingBox();
     if (pass === null) throw new Error('no box');
     expect(pass.x).toBeLessThan(40);
