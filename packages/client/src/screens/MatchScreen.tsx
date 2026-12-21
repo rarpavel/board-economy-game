@@ -96,7 +96,7 @@ import { BreakCard } from '../match/BreakCard.tsx';
 import { useBreakReminder } from '../match/useBreakReminder.ts';
 import { useYourTurnNotice } from '../push/useYourTurnNotice.ts';
 import { PersonActions, personName } from '../match/PersonActions.tsx';
-import { skinCellName, skinCellShortName } from '../match/buyCard.ts';
+import { skinCellName, skinCellShortName, skinGroupName } from '../match/buyCard.ts';
 import { CellCard } from '../match/CellCard.tsx';
 import { cellName } from '../match/CardPanel.tsx';
 import { createBoardSignal, createMoneyFeed } from '../match/moneyFeed.ts';
@@ -469,7 +469,13 @@ export function MatchScreen({
   // Cell names along the shore: the pack's short names in the viewer's language.
   useEffect(() => {
     if (view === null || config === null) return;
-    view.setNames(config.board.map((_, i) => skinCellShortName(skin, i, locale) ?? ''));
+    view.setNames(
+      config.board.map((_, i) => skinCellShortName(skin, i, locale) ?? ''),
+      // Re-audit r3 i1 M1: «Назви» on a phone's overview show the groups' names.
+      config.board.map((def) =>
+        def.kind === 'property' ? (skinGroupName(skin, def.group, locale) ?? '') : '',
+      ),
+    );
   }, [view, config, skin, locale]);
   // Issue 112: pawn colours and dice materials the seats wear.
   useEffect(() => {
