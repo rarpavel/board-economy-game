@@ -25,8 +25,9 @@
   .hub-tabbar {
     position: sticky;
     bottom: 0;
-    /* Under a hub panel (z 10) on a tablet. */
-    z-index: calc(var(--z-hud) - 1);
+    /* Over a hub panel (z 10) on a tablet: the panel ends above the bar, the raised tile of the current tab overlaps
+       it (re-audit H8). */
+    z-index: calc(var(--z-hud) + 1);
   }
   .hub-shell-rail {
     flex-direction: row;
@@ -71,18 +72,12 @@
   }
 
   /* S1 hub as a scene (mockup «Хаб»): water to the edges, the island on the stage, the wordmark on top, then «Як
-     граємо?», the big «Грати» and two tiles above the tab bar. No art yet: the island is drawn with the board's
-     own tokens until a still of the diorama exists. */
+     граємо?», the big «Грати» and two tiles above the tab bar. The island is a still of the board (HubStage.tsx);
+     the page is the still's own water (`--hub-water`), so the picture has no edge. */
   .hub-home:not(.wide) {
     max-width: none;
     margin: 0;
-    background:
-      radial-gradient(
-        120% 80% at 50% 40%,
-        color-mix(in srgb, var(--cream-hi) 20%, transparent),
-        transparent 45%
-      ),
-      var(--island-water);
+    background: var(--hub-water, var(--island-water));
   }
   .hub-home:not(.wide) > * {
     width: 100%;
@@ -101,30 +96,31 @@
     flex-direction: column;
     gap: var(--space-3);
   }
-  /* The island: an oval of sand on its cliff, wider than tall whatever room the stage gets. */
+  /* The island still fills whatever room the stage gets, whole and centred; it floats a little (none with «Менше
+     руху» or «Без анімацій», motion.css). */
   .hub-stage {
+    position: relative;
     flex: 1 1 auto;
     min-height: 96px;
-    display: grid;
-    place-items: center;
     pointer-events: none;
   }
-  .hub-stage::before {
-    content: '';
-    width: min(86%, 420px);
-    max-height: 100%;
-    aspect-ratio: 1.6;
-    border-radius: 50%;
-    background: radial-gradient(
-      closest-side,
-      var(--island-meadow) 30%,
-      var(--island-sand) 34%,
-      var(--island-sand) 80%,
-      var(--island-cliff) 82%,
-      var(--island-cliff) 96%,
-      transparent 98%
-    );
-    box-shadow: 0 14px 0 -4px var(--island-water-deep);
+  .hub-island {
+    position: absolute;
+    /* Into the page's side padding on a phone: the still's edge is the page's water. */
+    inset: 0 calc(-1 * var(--space-3));
+    width: calc(100% + 2 * var(--space-3));
+    height: 100%;
+    object-fit: contain;
+    user-select: none;
+    animation: hub-island-float 7s ease-in-out infinite alternate;
+  }
+  @keyframes hub-island-float {
+    from {
+      transform: translateY(0);
+    }
+    to {
+      transform: translateY(-1.5%);
+    }
   }
   .hub-ask {
     margin: 0;
@@ -232,23 +228,16 @@
     /* The panel is placed on the right; the rest of the hub keeps its own column, so its rows don't stretch. */
     --hub-side-w: min(440px, 45%);
     padding-right: calc(var(--hub-side-w) + var(--space-6) * 2);
-    background:
-      radial-gradient(
-        120% 80% at 35% 45%,
-        color-mix(in srgb, var(--cream-hi) 20%, transparent),
-        transparent 45%
-      ),
-      var(--island-water);
+    background: var(--hub-water, var(--island-water));
   }
   .hub-home.wide {
     position: relative;
   }
+  /* The scene takes the room left under the wordmark and the cards in the left column, so a card (the first-launch
+     fork, a banner) pushes it down instead of lying under it (re-audit H8). */
   .hub-home.wide > .hub-stage {
-    position: absolute;
-    inset: 18% calc(var(--hub-side-w) + var(--space-6) * 2) 8% var(--space-6);
-  }
-  .hub-home.wide > :not(.hub-stage) {
-    position: relative;
+    flex: 1 1 auto;
+    min-height: 240px;
   }
   .hub-home.wide > .hub-side {
     position: absolute;

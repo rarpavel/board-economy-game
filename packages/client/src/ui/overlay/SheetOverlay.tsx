@@ -37,6 +37,8 @@ export interface SheetOverlayProps {
   readonly size?: 'auto' | 'tall';
   /** Pinned under the scrolling body (actions). */
   readonly footer?: ReactNode;
+  /** `side`: a panel at the screen's right edge under its opener, without the grab bar (desktop menu). */
+  readonly placement?: 'bottom' | 'side';
   readonly children?: ReactNode;
   readonly testId?: string | undefined;
 }
@@ -55,6 +57,7 @@ export function SheetOverlay({
   modal = true,
   size = 'auto',
   footer,
+  placement = 'bottom',
   children,
   testId,
 }: SheetOverlayProps) {
@@ -64,7 +67,8 @@ export function SheetOverlay({
   const start = useRef<{ y: number; id: number } | null>(null);
 
   const onDown = (e: ReactPointerEvent<HTMLElement>): void => {
-    // The ✕ and other controls in the header keep their own clicks.
+    // The ✕ and other controls in the header keep their own clicks; a side panel is not dragged.
+    if (placement === 'side') return;
     if (e.button !== 0 || (e.target as Element).closest('button') !== null) return;
     start.current = { y: e.clientY, id: e.pointerId };
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -91,7 +95,10 @@ export function SheetOverlay({
   if (container === null) return null;
   const ribbon = group !== undefined;
   return createPortal(
-    <div className={`rl-ov rl-sheet-wrap${modal ? '' : ' rl-sheet-free'}`} data-state={state}>
+    <div
+      className={`rl-ov rl-sheet-wrap${modal ? '' : ' rl-sheet-free'}${placement === 'side' ? ' rl-sheet-side' : ''}`}
+      data-state={state}
+    >
       {modal && (
         <div
           className="rl-scrim"
@@ -117,7 +124,7 @@ export function SheetOverlay({
           onPointerUp={onUp}
           onPointerCancel={onCancel}
         >
-          <i className="rl-grab" aria-hidden="true" />
+          {placement === 'bottom' && <i className="rl-grab" aria-hidden="true" />}
           <div className="rl-sheetov-title">
             {ribbon && eyebrow !== undefined && <small>{eyebrow}</small>}
             <h2 id={titleId}>{title}</h2>

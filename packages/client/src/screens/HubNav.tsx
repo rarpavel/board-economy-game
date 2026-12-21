@@ -4,6 +4,7 @@
  * mount points of the hub's tab screens: each one renders its screen component with an `onBack` that returns to
  * «Грати» (see Home). The ids are stable; e2e hooks keep the `open-*` test ids of the old hub links.
  */
+import { useLayoutEffect, useRef } from 'react';
 import { Icon, SideNav, TabBar, type NavItem } from '../ui/index.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 
@@ -52,10 +53,28 @@ interface HubNavProps {
   readonly onSelect: (tab: HubTab) => void;
 }
 
+/** The bar's height as `--hub-bar-h` on the root, so a hub panel on a tablet ends above the bar (re-audit H8). */
+const BAR_HEIGHT_VAR = '--hub-bar-h';
+
 export function HubTabBar({ current, onSelect }: HubNavProps) {
   const { t } = useI18n();
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el === null) return;
+    const root = document.documentElement.style;
+    const set = (): void => root.setProperty(BAR_HEIGHT_VAR, `${el.offsetHeight}px`);
+    set();
+    // The bar grows with «Розмір тексту» and the safe area.
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(set);
+    ro?.observe(el);
+    return () => {
+      ro?.disconnect();
+      root.removeProperty(BAR_HEIGHT_VAR);
+    };
+  }, []);
   return (
-    <div className="hub-tabbar">
+    <div className="hub-tabbar" ref={box}>
       <TabBar
         label={t('ui.nav.label')}
         items={useItems(BAR_ORDER)}
