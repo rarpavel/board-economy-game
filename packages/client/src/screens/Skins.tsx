@@ -9,7 +9,7 @@
  * UI redesign S8 (mockup «Скіни»): a grid of tiles, each with a preview (shop/SkinPreview.tsx), the name and the state
  * button; the chosen item has a honey outline.
  */
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { COSMETICS, type CosmeticItem } from '@rollisle/skins';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
@@ -24,9 +24,9 @@ import {
   type ShopOffer,
   type SkinTrial,
 } from '../net/shop.ts';
-import { skinName } from '../og/og.ts';
 import { drawable, forgetUnowned, roomSkinPref, setRoomSkinPref } from '../skin/roomSkin.ts';
 import { BuyCard } from '../shop/BuyCard.tsx';
+import { itemName } from '../shop/itemName.ts';
 import { SkinPreview } from '../shop/SkinPreview.tsx';
 import {
   SKIN_TABS,
@@ -67,6 +67,18 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
     offer: ShopOffer | null;
     country: string | null;
   }>({ catalogue: COSMETICS, offer: null, country: null });
+  const buyLayer = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  // The card takes focus when it opens; on close focus goes back to «Купити».
+  useEffect(() => {
+    if (buying === null) {
+      if (opener.current?.isConnected) opener.current.focus();
+      opener.current = null;
+      return;
+    }
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    buyLayer.current?.querySelector<HTMLElement>('input, button:not([disabled])')?.focus();
+  }, [buying]);
   /** UX v2 §4.2: the field of the player's rooms, sent to every room they host (skin/roomSkin.ts). */
   const [roomSkin, setRoomSkin] = useState(roomSkinPref);
 
@@ -113,19 +125,16 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape' && buying === null) onBack();
+      if (e.key !== 'Escape') return;
+      // Esc closes the confirmation card first, then the screen.
+      if (buying !== null) setBuying(null);
+      else onBack();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onBack, buying]);
 
-  const name = (row: SkinRow): string => {
-    const own = row.item.name?.[locale];
-    if (own !== undefined) return own;
-    if (row.item.class === 'skin') return skinName(t, row.item.id);
-    // The base pawn set and dice have no name of their own: they are the standard look (as in «Профіль → Вигляд»).
-    return row.item.source.kind === 'base' ? t('ui.appearance.default') : row.item.id;
-  };
+  const name = (row: SkinRow): string => itemName(t, locale, row.item);
 
   /** The tile's highlight: the worn pawn set or dice, or the field of the player's rooms. */
   const selected = (row: SkinRow): boolean =>
@@ -303,7 +312,7 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
         </p>
       )}
       {view !== null && view !== 'loading' && (
-        <>
+        <div className="skins-body" {...(buying !== null ? { inert: true } : {})}>
           <Tabs
             label={t('ui.skins.title')}
             items={tabs}
@@ -347,26 +356,35 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
               ))}
             </ul>
           </div>
-        </>
+        </div>
       )}
       {buying !== null && api !== null && (
-        <BuyCard
-          api={api}
-          itemId={buying.row.item.id}
-          name={name(buying.row)}
-          price={formatPrice(locale, buying.price)}
-          country={sale.country}
-          waiverRequired={sale.offer?.waiverRequired ?? true}
-          onClose={() => setBuying(null)}
-          onOwned={() => {
-            setBuying(null);
-            void load();
-          }}
-          onNotAllowed={() => {
-            setBuyAllowed(false);
-            setBuying(null);
-          }}
-        />
+        // Re-audit H10: over the screen above a scrim, not under the grid (it fell under the tab bar on a phone).
+        <div className="buy-layer" ref={buyLayer}>
+          <div
+            className="rl-scrim"
+            aria-hidden="true"
+            data-testid="buy-scrim"
+            onClick={() => setBuying(null)}
+          />
+          <BuyCard
+            api={api}
+            itemId={buying.row.item.id}
+            name={name(buying.row)}
+            price={formatPrice(locale, buying.price)}
+            country={sale.country}
+            waiverRequired={sale.offer?.waiverRequired ?? true}
+            onClose={() => setBuying(null)}
+            onOwned={() => {
+              setBuying(null);
+              void load();
+            }}
+            onNotAllowed={() => {
+              setBuyAllowed(false);
+              setBuying(null);
+            }}
+          />
+        </div>
       )}
       {toast !== null && (
         <Toast testId={toast === 'ui.skins.wantToast' ? 'want-toast' : 'skins-toast'}>

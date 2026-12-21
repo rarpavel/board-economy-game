@@ -1,16 +1,18 @@
 /**
  * UX v2 §5 step 3: our confirmation card before the provider's page (issue 237, spec 129 decisions 5, 6). Name, price
- * with tax, «Предмет працює всюди…», the 14-day waiver, «Оплатити» only after it, «Оплатити» and «Скасувати» the same size. A messenger's in-app browser gets «Відкрити в браузері» instead
+ * with tax, «Предмет працює всюди…», the 14-day waiver, «Оплатити» only after it, «Оплатити» and «Скасувати» the same size
+ * («Скасувати» in the quiet style). «Скіни» shows it over the screen (re-audit H10). A messenger's in-app browser gets «Відкрити в браузері» instead
  * of paying (D131). The checkout id is kept for the page the provider sends the buyer back to.
  */
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LinkEmail } from '../account/LinkEmail.tsx';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { AccountApi } from '../net/account.ts';
 import { checkoutUrl, geoCountry, type PurchaseStart, type ShopApi } from '../net/shop.ts';
 import { externalBrowserUrl, isInAppBrowser } from '../onboarding/webview.ts';
-import { ContextButton, DecisionCard } from '../ui/index.ts';
+import { Button, ContextButton, DecisionCard } from '../ui/index.ts';
+import { Checkbox } from '../ui/forms/index.ts';
 
 export interface BuyCardProps {
   readonly api: ShopApi;
@@ -48,7 +50,6 @@ export function BuyCard({
   account,
 }: BuyCardProps) {
   const { t, locale } = useI18n();
-  const id = useId();
   const [country, setCountry] = useState<string | null | undefined>(given);
   const [accepted, setAccepted] = useState(false);
   // A 422 asks for the waiver even where the prices said no (the country changed between the two answers).
@@ -123,16 +124,14 @@ export function BuyCard({
         <>
           {/* Decision 5: the list of EU states + GB lives on the server, which says whether to ask. */}
           {ask && (
-            <label className="waiver" htmlFor={id}>
-              <input
-                id={id}
-                type="checkbox"
-                data-testid="buy-waiver"
-                checked={accepted}
-                onChange={(e) => setAccepted(e.currentTarget.checked)}
-              />{' '}
-              {t('ui.shop.waiver')}
-            </label>
+            // Re-audit H10: the kit's checkbox (a 26 px box, the row is the hit area), not the system one.
+            <Checkbox
+              testId="buy-waiver-row"
+              inputTestId="buy-waiver"
+              checked={accepted}
+              onChange={setAccepted}
+              label={t('ui.shop.waiver')}
+            />
           )}
           {note === 'offline' && <p role="alert">{t('ui.hub.noConnection')}</p>}
           {note === 'linked' && (
@@ -154,9 +153,11 @@ export function BuyCard({
               {t('ui.shop.pay')}
             </ContextButton>
           )}
-          <ContextButton onClick={onClose} data-testid="buy-cancel">
+          {/* Same size as «Оплатити» (decision 6), but the quiet style: before the waiver it must not look like the
+              one live choice (re-audit H10). */}
+          <Button onClick={onClose} data-testid="buy-cancel">
             {t('ui.shop.cancel')}
-          </ContextButton>
+          </Button>
         </div>
       )}
     </DecisionCard>

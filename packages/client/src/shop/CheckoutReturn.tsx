@@ -4,12 +4,20 @@
  * only by the webhook, never here). Spinner after 300 ms; past 30 s «Оплата ще обробляється» and the poll goes on
  * slowly for 5 minutes (the item also shows by itself on the next visit to «Скіни»). Cancelled → back to the item
  * without a message; failed → «Оплата не пройшла. Гроші не списано» with «Спробувати ще».
+ * Re-audit H10: paid shows the item (its preview and name) under a top bar back to the hub, and «Обрати зараз» picks it
+ * (a field for the player's rooms, a pawn set or dice worn) before going to «Скіни».
  */
 import { useEffect, useRef, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { COSMETICS, type CosmeticItem } from '@rollisle/skins';
+import { equipItem } from '../net/appearance.ts';
 import { ShopApi } from '../net/shop.ts';
-import { ContextButton } from '../ui/index.ts';
+import { drawable, setRoomSkinPref } from '../skin/roomSkin.ts';
+import { ContextButton, Icon, TopBar } from '../ui/index.ts';
+import { itemName } from './itemName.ts';
+import { SkinPreview } from './SkinPreview.tsx';
+import '../screens/skins.css';
 
 export const CHECKOUT_PATH = /^\/shop\/checkout\/([0-9a-f-]{36})\/?$/;
 export const POLL_MS = 2_000;
@@ -40,8 +48,11 @@ export function CheckoutReturn({
   fetchFn = fetch,
   now = clock,
 }: CheckoutReturnProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [phase, setPhase] = useState<Phase>('waiting');
+  /** The bought item, from the purchase answer. */
+  const [itemId, setItemId] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
   const [spinner, setSpinner] = useState(false);
   const done = useRef(onDone);
   done.current = onDone;
@@ -57,6 +68,7 @@ export function CheckoutReturn({
       const poll = async (): Promise<void> => {
         const c = await api.checkout(checkoutId);
         if (!live) return;
+        if (c !== null) setItemId(c.itemId);
         if (c?.status === 'paid') return setPhase('paid');
         if (c?.status === 'failed') return setPhase('failed');
         if (c?.status === 'cancelled' || c?.status === 'expired') return done.current('skins');
@@ -74,6 +86,21 @@ export function CheckoutReturn({
     };
   }, [checkoutId, fetchFn, now]);
 
+  const item: CosmeticItem | undefined = COSMETICS.find((i) => i.id === itemId);
+
+  /** «Обрати зараз»: the bought field becomes the field of the player's rooms; a pawn set or dice is worn. */
+  const chooseNow = async (): Promise<void> => {
+    if (choosing) return;
+    if (item?.class === 'skin' && drawable(item.id)) setRoomSkinPref(item.id);
+    else if (item?.class === 'pawnSet' || item?.class === 'diceMaterial') {
+      setChoosing(true);
+      const token = await TOKENS.get();
+      // Not worn (offline): «Скіни» still shows the item with «Обрати».
+      if (token !== null) await equipItem(ENDPOINT, token, item.class, item.id, fetchFn);
+    }
+    onDone('skins');
+  };
+
   return (
     <main className="screen checkout" data-testid="checkout" data-phase={phase}>
       {phase === 'waiting' && (
@@ -89,8 +116,25 @@ export function CheckoutReturn({
       )}
       {phase === 'paid' && (
         <>
-          <h1>{t('ui.shop.success')}</h1>
-          <ContextButton onClick={() => onDone('skins')} data-testid="checkout-choose">
+          <TopBar
+            title={t('ui.shop.success')}
+            onBack={() => onDone('hub')}
+            backLabel={t('ui.room.back')}
+            backIcon={<Icon name="back" />}
+          />
+          {item !== undefined && (
+            <figure className="checkout-item">
+              <div className="skin-card-art">
+                <SkinPreview item={item} />
+              </div>
+              <figcaption className="skin-card-name">{itemName(t, locale, item)}</figcaption>
+            </figure>
+          )}
+          <ContextButton
+            busy={choosing}
+            onClick={() => void chooseNow()}
+            data-testid="checkout-choose"
+          >
             {t('ui.shop.chooseNow')}
           </ContextButton>
         </>
