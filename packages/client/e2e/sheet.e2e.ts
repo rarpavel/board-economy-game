@@ -4,11 +4,13 @@
  * «Майно» closes it. (Before M1 it was a 44 pt row under the board, open from 700 px high.)
  */
 import { expect, test, type Browser } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 async function match(browser: Browser, height: number) {
   const context = await browser.newContext({ viewport: { width: 360, height } });
   const page = await context.newPage();
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Створити кімнату' }).click();

@@ -3,6 +3,7 @@
  * «Таймери ×2» as soon as the match starts; a player without it gets it when focus first comes into «План».
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 test('D209: the screen reader setting marks the seat from the start of the match', async ({
   browser,
@@ -11,6 +12,7 @@ test('D209: the screen reader setting marks the seat from the start of the match
   await context.addInitScript(() => localStorage.setItem('rl.screenReader', '1'));
   const page = await context.newPage();
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Створити кімнату' }).click();
   await page.getByRole('button', { name: 'Старт' }).click();
   await expect(page.locator('[data-testid="player"].you [data-testid="slow"]')).toHaveText(
@@ -22,6 +24,7 @@ test('D209: the screen reader setting marks the seat from the start of the match
 test('D209: focus coming into «План» marks the seat', async ({ browser }) => {
   const page = await (await browser.newContext()).newPage();
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Створити кімнату' }).click();
   await page.getByRole('button', { name: 'Старт' }).click();
   await page.locator('.role-card').first().click();

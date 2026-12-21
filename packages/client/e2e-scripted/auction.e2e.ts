@@ -4,6 +4,7 @@
  * toast. Replaces the dice-luck loop of e2e/auction.e2e.ts, which can go a whole run without a free property.
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
 
 test('declining a purchase runs an auction to a result (scripted dice)', async ({ browser }) => {
   test.setTimeout(60_000);
@@ -13,6 +14,7 @@ test('declining a purchase runs an auction to a result (scripted dice)', async (
     const page = await context.newPage();
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/');
+    await openPlay(page);
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Створити кімнату' }).click();

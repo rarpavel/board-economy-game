@@ -3,6 +3,7 @@
  * results screen, see the count, and land in the same new match.
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 async function player(browser: Browser): Promise<{ page: Page; close: () => Promise<void> }> {
   const context = await browser.newContext();
@@ -27,6 +28,7 @@ test('two players press «Реванш» and land in the same new match', async 
   guest.page.on('pageerror', (e) => errors.push(e.message));
   try {
     await host.page.goto('/');
+    await openPlay(host.page);
     await host.page.getByRole('button', { name: 'Місця −' }).click();
     await host.page.getByRole('button', { name: 'Місця −' }).click();
     await host.page.getByRole('button', { name: 'Створити кімнату' }).click();
@@ -89,6 +91,7 @@ test('C14: the other person surrenders early, «Грати далі» closes the
   const guest = await player(browser);
   try {
     await host.page.goto('/');
+    await openPlay(host.page);
     await host.page.getByRole('button', { name: 'Місця −' }).click();
     await host.page.getByRole('button', { name: 'Створити кімнату' }).click();
     await expect(host.page.getByTestId('room-code')).toHaveText(/\S/);

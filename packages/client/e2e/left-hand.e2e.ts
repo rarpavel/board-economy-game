@@ -2,6 +2,7 @@
  * Issue 104 decision 2 (D30): «Для лівої руки» in Settings puts the landscape panel and the main button on the left.
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 test('«Для лівої руки» puts the landscape panel and main button on the left', async ({
   browser,
@@ -21,6 +22,7 @@ test('«Для лівої руки» puts the landscape panel and main button on
   await expect(toggle).toBeChecked();
   await page.keyboard.press('Escape');
 
+  await openPlay(page);
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Створити кімнату' }).click();
