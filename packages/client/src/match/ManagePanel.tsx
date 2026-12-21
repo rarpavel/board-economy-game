@@ -40,6 +40,8 @@ export interface ManagePanelProps {
   readonly skin?: SkinManifest | null;
   /** «Перша гра» (#95 decision 3, D61): the own debt card marks one recommended step. */
   readonly recommend?: boolean;
+  /** UI redesign M2: «Здатися» and «Вийти» live in the HUD menu (phone frame), not at the end of this panel. */
+  readonly exitInMenu?: boolean;
 }
 
 type Open = 'none' | 'build' | 'property' | 'surrender' | 'leave';
@@ -50,6 +52,7 @@ export function ManagePanel({
   onLeave,
   skin = null,
   recommend = false,
+  exitInMenu = false,
 }: ManagePanelProps) {
   const { t, locale } = useI18n();
   const state = session.state;
@@ -310,37 +313,39 @@ export function ManagePanel({
         />
       )}
 
-      <div className="match-menu">
-        {open === 'surrender' || open === 'leave' ? (
-          <div className="rl-card consequence" role="group">
-            <p>{open === 'surrender' ? t('ui.match.surrenderInfo') : t('ui.match.leaveInfo')}</p>
-            <button type="button" onClick={() => setOpen('none')}>
-              {t('ui.match.cancel')}
-            </button>
-            <button
-              type="button"
-              className="text-button"
-              onClick={() => {
-                if (open === 'surrender') {
-                  setOpen('none');
-                  act({ type: 'FORFEIT' });
-                } else onLeave();
-              }}
-            >
-              {open === 'surrender' ? t('ui.match.surrender') : t('ui.match.leave')}
-            </button>
-          </div>
-        ) : (
-          <>
-            <button type="button" className="text-button" onClick={() => setOpen('surrender')}>
-              {t('ui.match.surrender')}
-            </button>
-            <button type="button" className="text-button" onClick={() => setOpen('leave')}>
-              {t('ui.match.leave')}
-            </button>
-          </>
-        )}
-      </div>
+      {!exitInMenu && (
+        <div className="match-menu">
+          {open === 'surrender' || open === 'leave' ? (
+            <div className="rl-card consequence" role="group">
+              <p>{open === 'surrender' ? t('ui.match.surrenderInfo') : t('ui.match.leaveInfo')}</p>
+              <button type="button" onClick={() => setOpen('none')}>
+                {t('ui.match.cancel')}
+              </button>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  if (open === 'surrender') {
+                    setOpen('none');
+                    act({ type: 'FORFEIT' });
+                  } else onLeave();
+                }}
+              >
+                {open === 'surrender' ? t('ui.match.surrender') : t('ui.match.leave')}
+              </button>
+            </div>
+          ) : (
+            <>
+              <button type="button" className="text-button" onClick={() => setOpen('surrender')}>
+                {t('ui.match.surrender')}
+              </button>
+              <button type="button" className="text-button" onClick={() => setOpen('leave')}>
+                {t('ui.match.leave')}
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </section>
   );
 }

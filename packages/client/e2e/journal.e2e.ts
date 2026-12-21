@@ -21,17 +21,29 @@ test('the journal tab shows «Твій хід» and the own roll; «Моє ма�
   await expect(page.getByRole('tab', { name: 'Журнал' })).toHaveAttribute('aria-selected', 'true');
   const journal = page.getByTestId('journal');
   await expect(journal.locator('li').first()).toHaveText(/^Твій хід/);
-  await expect(page.getByRole('combobox', { name: 'Анімації' })).toBeHidden();
+  const manage = page.getByTestId('manage');
+  await expect(manage).toBeHidden();
 
-  // The own roll: «1: a і b, клітинка: …» goes on top.
+  // The own roll: «1: a і b, клітинка: …» goes on top. A buy card after the roll is a decision and closes the sheet
+  // (UI redesign M1); the dock's «Журнал» opens it again.
   await roll.click();
-  await expect(journal.locator('li').filter({ hasText: /^\d: \d і \d, клітинка: / })).toHaveCount(
-    1,
-    { timeout: 15_000 },
-  );
+  // Only the own player's lines: bots may roll after a random roll ends the turn, and a double rolls again.
+  const own = Number(await page.getByTestId('match').getAttribute('data-seat')) + 1;
+  const rolls = journal
+    .locator('li')
+    .filter({ hasText: new RegExp(`^${own}: \\d і \\d, клітинка: `) });
+  await expect(async () => {
+    if ((await journal.count()) === 0) await page.getByTestId('dock-journal').click();
+    await expect(rolls).not.toHaveCount(0, { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
 
-  await page.getByRole('tab', { name: 'Моє майно' }).click();
+  // «Моє майно» comes back: from its tab, or from the dock if a decision closed the sheet meanwhile.
+  await expect(async () => {
+    const tab = page.getByRole('tab', { name: 'Моє майно' });
+    if (await tab.isVisible()) await tab.click({ timeout: 1_000 });
+    else await page.getByTestId('dock-property').click({ timeout: 1_000 });
+    await expect(manage).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   await expect(journal).toHaveCount(0);
-  await expect(page.getByRole('combobox', { name: 'Анімації' })).toBeVisible();
   await context.close();
 });
