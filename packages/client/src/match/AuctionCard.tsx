@@ -257,7 +257,13 @@ function AuctionView({
         <button
           key={b.amount}
           type="button"
-          className={b.step === null ? 'primary' : bidsTarget === null ? 'bid' : 'primary bid'}
+          className={
+            b.step === null
+              ? 'rl-cta rl-cta-md'
+              : bidsTarget === null
+                ? 'bid'
+                : 'rl-cta rl-cta-md bid'
+          }
           aria-disabled={busy || !b.enabled}
           aria-label={
             b.step === null ? undefined : t('ui.auction.stepA11y', { amount: amount(b.amount) })

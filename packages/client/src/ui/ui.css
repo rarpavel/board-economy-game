@@ -82,6 +82,26 @@
     outline: 3px solid var(--danger);
     outline-offset: 3px;
   }
+  /* The same primary in a card or a row (Button variant primary, audit r2 H23): 44 pt, the regular lip and the padding
+     of a regular button, so «Купити за 70» fits beside «На аукціон» at 320 px. The screen may make it taller; the look
+     stays that of the context button. */
+  .rl-cta.rl-cta-md {
+    min-height: var(--control-sm);
+    padding: 0 var(--space-4);
+    font: 800 1.125rem/1.2 var(--font-ui);
+    white-space: nowrap;
+    box-shadow:
+      0 var(--lip) 0 var(--clay-lip),
+      var(--e2),
+      inset 0 2px 0 var(--sheen-inset);
+  }
+  .rl-cta.rl-cta-md:active:not(:disabled, [aria-disabled='true']) {
+    transform: translateY(var(--lip));
+  }
+  .rl-cta.rl-cta-md:disabled,
+  .rl-cta.rl-cta-md[aria-disabled='true'] {
+    box-shadow: 0 3px 0 var(--disabled-lip);
+  }
   /* Disabled: grey, not transparent (contrast ≥ 4.5, design round 2). */
   .rl-cta:disabled,
   .rl-cta[aria-disabled='true'] {
@@ -319,7 +339,6 @@
   .rl-card > header > .rl-grp {
     align-self: flex-start;
   }
-  .card-actions .primary,
   .card-actions .rl-cta {
     flex: 1 1 auto;
     min-width: 0;
