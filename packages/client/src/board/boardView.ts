@@ -437,6 +437,7 @@ export class BoardView {
     // Island audit H2: a restored context brings back empty render textures. Pixi's own listener, added in app.init(),
     // has already recreated its GPU objects by the time this one runs.
     this.canvas = app.canvas;
+    this.canvas.addEventListener?.('webglcontextlost', this.onContextLost);
     this.canvas.addEventListener?.('webglcontextrestored', this.onContextRestored);
     // The app does not auto-start its ticker (pixiApp.ts): draw now, then on change or while motion plays.
     app.render();
@@ -518,8 +519,19 @@ export class BoardView {
     this.select(this.selected);
   }
 
+  /** Re-audit r2 i4 L2: a lost context leaves the canvas white; it is marked so the page shows water there instead. */
+  private readonly onContextLost = (): void => this.markLost(true);
+
+  private markLost(lost: boolean): void {
+    const c = this.canvas;
+    if (typeof HTMLCanvasElement === 'undefined' || !(c instanceof HTMLCanvasElement)) return;
+    if (lost) c.dataset['contextLost'] = '';
+    else delete c.dataset['contextLost'];
+  }
+
   /** Draws the cached island again into the new context's texture. */
   private readonly onContextRestored = (): void => {
+    this.markLost(false);
     // Pixi 8.23 keeps texture units 16 and up bound from the lost context, so whatever the batcher puts there draws
     // black on GPUs with more than 16 units (PixiJS issue 12336). The workaround from that issue; harmless once fixed.
     if (this.app.renderer instanceof WebGLRenderer) this.app.renderer.texture.resetState();
@@ -546,6 +558,7 @@ export class BoardView {
   /** Drops the tokens' and dice motion; safe after the app was destroyed. */
   destroy(): void {
     this.gone = true;
+    this.canvas.removeEventListener?.('webglcontextlost', this.onContextLost);
     this.canvas.removeEventListener?.('webglcontextrestored', this.onContextRestored);
     this.lifeClock.destroy();
     this.unwatch?.();
