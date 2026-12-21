@@ -3118,6 +3118,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       const slot = this.slotBySession.get(client.sessionId);
       if (slot !== undefined) {
         this.sendLobby(client, slot);
+        this.sendLobbyDetails(client);
         send(client, { type: 'roomSkin', skin: this.skin });
         const paying = this.payingMessage();
         if (paying !== null && (paying.slots.length > 0 || paying.startInMs !== null))
@@ -3180,6 +3181,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       const slot = this.slotBySession.get(c.sessionId);
       if (slot !== undefined) this.sendLobby(c, slot);
     }
+    // Every member gets the room first, then what goes with it, so one member's extras never delay another's room.
+    for (const c of this.clients) if (this.slotBySession.has(c.sessionId)) this.sendLobbyDetails(c);
   }
 
   private sendLobby(client: Client, slot: number): void {
@@ -3197,6 +3200,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       settings: this.settings.effective(this.lobby.hasNewcomer, this.lobby.list().length),
       learningAuto: this.settings.learningAuto(this.lobby.hasNewcomer),
     });
+  }
+
+  /** What goes with `lobby`: appearance and nicks by slot (#112, round-3 u4 M3) and the bots' level (#97). */
+  private sendLobbyDetails(client: Client): void {
+    if (this.lobby.host === null || this.code === null) return;
     send(client, this.lobbyAppearanceMessage());
     send(client, this.lobbyNicksMessage());
     send(client, { type: 'lobbyBotLevel', level: this.lobbyBotLevel() });
