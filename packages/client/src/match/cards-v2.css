@@ -89,6 +89,31 @@
       padding-right: calc(16px + 52px);
     }
   }
+  /* Round 2 C5: on a phone held upright up to 700 px high the buy card is compact, so the island keeps a strip above it: no building
+     preview and no rent tiles (the picked cell's card shows the rents). */
+  @media (max-height: 700px) {
+    .screen.match.frame:not(.phoneLandscape) .buy-card.has-art {
+      margin-top: 0;
+    }
+    .screen.match.frame:not(.phoneLandscape) .buy-card.has-art > .rl2-thumb,
+    .screen.match.frame:not(.phoneLandscape) .buy-card .rl2-tiles {
+      display: none;
+    }
+    .screen.match.frame:not(.phoneLandscape)
+      .match-dock
+      .action-bar:has(> .buy-card)
+      > .buy-card
+      > .rib {
+      padding-right: calc(16px + 52px);
+    }
+    .screen.match.frame:not(.phoneLandscape)
+      .match-dock
+      .action-bar:has(> .buy-card.has-art)
+      > .timer {
+      top: var(--space-3);
+      right: var(--space-3);
+    }
+  }
   html[data-text-large] .buy-card.has-art {
     margin-top: 0;
   }
@@ -431,6 +456,18 @@
     from {
       opacity: 0;
       transform: scale(1.4);
+    }
+  }
+  /* Re-audit game feel M7: a card the board's play replaces goes down and out (useBoardHold `leaving`, 140 ms). */
+  .action-bar[data-leaving] > *,
+  .action-bar[data-leaving] > .rl2-card.rl-card,
+  .rl2-card.event-card.leaving {
+    animation: rl-cards-out calc(140ms * var(--cards-k, 1)) ease-in forwards;
+  }
+  @keyframes rl-cards-out {
+    to {
+      opacity: 0;
+      transform: translateY(8px);
     }
   }
   @keyframes rl-cards-in {

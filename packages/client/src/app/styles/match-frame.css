@@ -273,6 +273,16 @@
     line-height: 0;
   }
 
+  /* Round 2 C5: «+» and «−» never under a card. With room for one row they stand side by side; with less (a decision
+     card on a short phone) they step aside: a pinch still zooms, and the overview fits the island above the card. */
+  .screen.match.frame[data-zoom-room='row'] .zoom-buttons {
+    display: flex;
+    flex-direction: row-reverse;
+  }
+  .screen.match.frame[data-zoom-room='none'] .zoom-buttons {
+    display: none;
+  }
+
   /* Bottom: the card slot over the dock, both over the island's bottom. */
   .screen.match.frame > .match-area--panel {
     position: absolute;

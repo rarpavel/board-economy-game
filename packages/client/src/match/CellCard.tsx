@@ -5,7 +5,7 @@
  * Esc puts it away. In the phone's card slot (island plan I-G3) its close button does too; the rest of the card lets
  * taps through to the board under it, so a double tap or a drag on a cell it covers still reaches the island.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { SkinManifest } from '@rollisle/skins';
 import type { Config, State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
@@ -52,9 +52,25 @@ export function CellCard({
   const seatName = useSeatName();
   const n = (v: number): string => formatAmount(locale, v);
   const box = useRef<HTMLDivElement | null>(null);
+  /** Where keyboard focus came from when «План» moved it in (re-audit r2 island 2 M9): it goes back there. */
+  const opener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(
+    () => () => {
+      // The card goes away (Esc, «Закрити», a tap elsewhere) with focus in it or lost: back to the cell's button in
+      // «План», not to the top of the page (13 Tabs back to the plan).
+      const back = opener.current;
+      const now = document.activeElement;
+      if (back === null || !back.isConnected) return;
+      if (now === null || now === document.body || box.current?.contains(now) === true)
+        back.focus();
+    },
+    [],
+  );
   useEffect(() => {
     if (focusKey === 0) return;
     const el = box.current;
+    const from = document.activeElement;
+    opener.current = from instanceof HTMLElement && from !== document.body ? from : null;
     // Its first action, else the card itself: a screen reader reads the card's name and rents from there.
     const first = el?.querySelector<HTMLElement>(
       '.cell-actions button:not([aria-disabled="true"])',
