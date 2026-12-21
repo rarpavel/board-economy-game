@@ -686,7 +686,10 @@ export class BoardView {
       if (ground !== undefined && p !== null) this.drawGround(ground, p);
     }
     this.redraw();
-    this.life.setToken(player === null ? null : (this.tokens.get(player) ?? null));
+    this.life.setToken(
+      player === null ? null : (this.tokens.get(player) ?? null),
+      player === null ? null : (this.grounds.get(player) ?? null),
+    );
   }
 
   private updateLife(): void {
@@ -976,6 +979,7 @@ export class BoardView {
     if (!(cssPerCanvasPx > 0) || cssPerCanvasPx === this.display) return;
     this.display = cssPerCanvasPx;
     this.nameLayer.setPixelRatio(this.app.renderer.resolution / cssPerCanvasPx);
+    this.life.setScreen(cssPerCanvasPx);
     this.applyCamera();
     this.redraw();
   }
@@ -1806,6 +1810,7 @@ export class BoardView {
       this.drawGround(g, player);
       this.grounds.set(player, g);
       this.groundLayer.addChild(g);
+      if (player === this.activePlayer) this.life.setToken(this.tokens.get(player) ?? null, g);
     }
     return g;
   }
@@ -1914,11 +1919,21 @@ export class BoardView {
     this.app.renderer.background.color = tones.deep;
     this.setWater(tones.deep);
     drawWater(g, geo, width, height, tones);
-    this.life.setWater(geo.shoal[0] ?? geo.shadow, width, height, u, {
-      ripple: tones.ripple,
-      smoke: colorNumber('card'),
-      gull: colorNumber('ink'),
-    });
+    this.life.setWater(
+      geo.shoal[0] ?? geo.shadow,
+      width,
+      height,
+      u,
+      {
+        ripple: tones.ripple,
+        foam: colorNumber('card'),
+        smoke: colorNumber('card'),
+        gull: colorNumber('ink'),
+      },
+      [geo.shore, geo.cliff],
+      geo.shoal[geo.shoal.length - 1] ?? [],
+    );
+    this.life.setScreen(this.display);
     const face = mix(cliff, colorNumber('ink'), 0.8);
     g.poly(flat(geo.cliff), true).fill({ color: face });
     drawCliff(g, geo, shade(face, 1.12), mix(face, colorNumber('ink'), 0.62));
@@ -2127,7 +2142,7 @@ export class BoardView {
       g.label = `token-${player}`;
       this.tokens.set(player, g);
       this.tokenLayer.addChild(g);
-      if (player === this.activePlayer) this.life.setToken(g);
+      if (player === this.activePlayer) this.life.setToken(g, this.grounds.get(player) ?? null);
     }
     return g;
   }

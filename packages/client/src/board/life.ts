@@ -28,16 +28,32 @@ const RIPPLE_DRIFT_PX = 6;
 const RIPPLE_ALPHA_MIN = 0.25;
 const RIPPLE_ALPHA_MAX = 0.5;
 /** Ripples per layer (the cached island keeps its own 9 still ones). */
-const RIPPLES = 7;
+const RIPPLES = 9;
+/**
+ * Re-audit r2 H18: sizes of the motion on screen, in CSS px, whatever the canvas is scaled to (a phone's overview
+ * shows the board at about 0.6 CSS px per canvas px): ripples drift 14 px, are 2 px thick and 24 px long.
+ */
+const RIPPLE_DRIFT_CSS = 14;
+const RIPPLE_WIDTH_CSS = 2;
+const RIPPLE_LENGTH_CSS = 24;
+
+/** Re-audit r2 H18: foam along the cliff's foot breathes alpha 0.3 → 0.7 → 0.3 every 3 s, 3 CSS px wide. */
+const FOAM_PERIOD_MS = 3000;
+const FOAM_ALPHA_MIN = 0.3;
+const FOAM_ALPHA_MAX = 0.7;
+const FOAM_WIDTH_CSS = 3;
 
 /** Flags sway with a phase per cell. */
 const FLAG_PERIOD_MS = 1800;
 const FLAG_SKEW = 0.12;
 const FLAG_FOLD = 0.1;
 
-/** The active token breathes: scale.y 1 → 1.04 and back. */
+/** The active token breathes: scale.y 1 → 1.04 and back (`breath`'s default; the layer uses BREATH_DEPTH_LIFE). */
 const BREATH_PERIOD_MS = 1200;
 const BREATH_DEPTH = 0.04;
+/** Re-audit r2 H18: on the island it breathes 8 % deep, and the ring under it pulses alpha 0.55 → 1 with it. */
+const BREATH_DEPTH_LIFE = 0.08;
+const RING_ALPHA_MIN = 0.55;
 
 /** Smoke: a puff from each of up to SMOKE_ROOFS roofs, rising and fading. */
 const SMOKE_ROOFS = 3;
@@ -55,13 +71,17 @@ const GULL_FIRST_MS = 9000;
 const GULL_MS = 7000;
 const GULL_FLAP_MS = 520;
 
-/** Offset and alpha of ripple layer `layer` at time `t` ms. */
-export function rippleAt(t: number, layer: 0 | 1): { readonly dx: number; readonly alpha: number } {
+/** Offset and alpha of ripple layer `layer` at time `t` ms, drifting up to `drift` px either way. */
+export function rippleAt(
+  t: number,
+  layer: 0 | 1,
+  drift = RIPPLE_DRIFT_PX,
+): { readonly dx: number; readonly alpha: number } {
   const w = (TAU * t) / RIPPLE_PERIOD_MS[layer];
   const dir = layer === 0 ? 1 : -1;
   const a = (1 + Math.sin(w + layer * 1.7)) / 2;
   return {
-    dx: dir * RIPPLE_DRIFT_PX * Math.sin(w),
+    dx: dir * drift * Math.sin(w),
     alpha: RIPPLE_ALPHA_MIN + (RIPPLE_ALPHA_MAX - RIPPLE_ALPHA_MIN) * a,
   };
 }
@@ -75,9 +95,50 @@ export function flagSway(
   return { skew: FLAG_SKEW * Math.sin(w), scaleX: 1 - FLAG_FOLD * ((1 + Math.sin(w * 2)) / 2) };
 }
 
-/** scale.y of the breathing token at time `t` ms: 1 at rest, up to 1 + BREATH_DEPTH. */
-export function breath(t: number): number {
-  return 1 + (BREATH_DEPTH * (1 - Math.cos((TAU * t) / BREATH_PERIOD_MS))) / 2;
+/** scale.y of the breathing token at time `t` ms: 1 at rest, up to 1 + `depth`. */
+export function breath(t: number, depth = BREATH_DEPTH): number {
+  return 1 + (depth * (1 - Math.cos((TAU * t) / BREATH_PERIOD_MS))) / 2;
+}
+
+/** Alpha of the active token's ground (its ring) at time `t` ms: 1 at rest, down to RING_ALPHA_MIN with the breath. */
+export function ringPulse(t: number): number {
+  return 1 - ((1 - RING_ALPHA_MIN) * (1 - Math.cos((TAU * t) / BREATH_PERIOD_MS))) / 2;
+}
+
+/** Alpha of the foam along the cliff's foot at time `t` ms. */
+export function foamAlpha(t: number): number {
+  const a = (1 - Math.cos((TAU * t) / FOAM_PERIOD_MS)) / 2;
+  return FOAM_ALPHA_MIN + (FOAM_ALPHA_MAX - FOAM_ALPHA_MIN) * a;
+}
+
+/** Size in canvas px of `css` CSS px on screen at `cssPerPx`, never under `min` canvas px. */
+export function onScreen(css: number, cssPerPx: number, min: number): number {
+  return cssPerPx > 0 ? Math.max(min, css / cssPerPx) : min;
+}
+
+/**
+ * Runs of `ring` (a closed outline) that show on open water: no point inside any of `hidden` (the island's top and
+ * its cliff), so the foam never lies over the land.
+ */
+export function visibleRuns(
+  ring: readonly Point[],
+  hidden: readonly (readonly Point[])[],
+): Point[][] {
+  const shown = ring.map((p) => !hidden.some((h) => h.length > 2 && inside(h, p)));
+  const start = shown.indexOf(false);
+  if (start < 0) return ring.length > 1 ? [[...ring, ring[0] as Point]] : [];
+  const runs: Point[][] = [];
+  let run: Point[] = [];
+  for (let k = 1; k <= ring.length; k++) {
+    const i = (start + k) % ring.length;
+    if (shown[i] === true) run.push(ring[i] as Point);
+    else {
+      if (run.length > 1) runs.push(run);
+      run = [];
+    }
+  }
+  if (run.length > 1) runs.push(run);
+  return runs;
 }
 
 /** Wait before gull number `k` (0 = the first after the layer starts). */
@@ -129,6 +190,8 @@ interface Puff {
 
 export interface LifeColors {
   readonly ripple: number;
+  /** Re-audit r2 H18: the foam along the cliff's foot (the ripples' colour when absent). */
+  readonly foam?: number;
   readonly smoke: number;
   readonly gull: number;
 }
@@ -139,6 +202,19 @@ export class LifeLayer {
   /** Smoke and the gull, over the buildings and tokens. */
   readonly sky = new Container();
   private readonly ripples: [Container, Container] = [new Container(), new Container()];
+  /** Re-audit r2 H18: foam along the cliff's foot (apart from the ripples: never on open water). */
+  private readonly foam = new Graphics();
+  /** Where the water was laid out last (`setWater`), so a new screen scale draws it again. */
+  private shape: {
+    readonly land: readonly Point[];
+    readonly shore: readonly (readonly Point[])[];
+    readonly foam: readonly Point[];
+    readonly unit: number;
+  } | null = null;
+  /** CSS px per canvas px at the overview (`setScreen`); 0 = unknown, canvas sizes only. */
+  private css = 0;
+  private drift = RIPPLE_DRIFT_PX;
+  private ground: Container | null = null;
   private flags: ReadonlyMap<number, Container> = new Map();
   private token: Container | null = null;
   private roofs: () => readonly Point[] = () => [];
@@ -159,7 +235,7 @@ export class LifeLayer {
   constructor(lowPower = false) {
     this.water.label = 'life-water';
     this.sky.label = 'life-sky';
-    this.water.addChild(...this.ripples);
+    this.water.addChild(...this.ripples, this.foam);
     this.gull.visible = false;
     this.sky.addChild(this.gull);
     this.pool = new ParticlePool<Graphics>(
@@ -182,30 +258,24 @@ export class LifeLayer {
     this.smokeCap = lowPower ? SMOKE_CAP_LOW_POWER : SMOKE_CAP;
   }
 
-  /** Draws the ripples once, on open water outside `land`, in `colors.ripple`. */
+  /**
+   * Draws the ripples once, on open water outside `land`, in `colors.ripple`, and the foam along `foam` (the cliff's
+   * foot) where it shows past `shore` (the island's top and cliff outlines).
+   */
   setWater(
     land: readonly Point[],
     width: number,
     height: number,
     unit: number,
     colors: LifeColors,
+    shore: readonly (readonly Point[])[] = [],
+    foam: readonly Point[] = [],
   ): void {
     this.width = width;
     this.height = height;
     this.colors = colors;
-    const margin = 16 * unit;
-    this.ripples.forEach((layer, k) => {
-      for (const c of layer.removeChildren()) c.destroy();
-      const g = new Graphics();
-      for (const p of rippleSpots(land, width, height, RIPPLES, k as 0 | 1, margin)) {
-        const s = k === 0 ? unit : 0.8 * unit;
-        g.moveTo(p.x, p.y)
-          .quadraticCurveTo(p.x + 4 * s, p.y - 3 * s, p.x + 8 * s, p.y)
-          .quadraticCurveTo(p.x + 12 * s, p.y + 3 * s, p.x + 16 * s, p.y)
-          .stroke({ width: Math.max(1, 0.8 * unit), color: colors.ripple, cap: 'round' });
-      }
-      layer.addChild(g);
-    });
+    this.shape = { land, shore, foam, unit };
+    this.drawWater();
     this.gull
       .clear()
       .moveTo(-6 * unit, 0)
@@ -215,16 +285,68 @@ export class LifeLayer {
     this.apply(false);
   }
 
+  /**
+   * Re-audit r2 H18: CSS px per canvas px at the overview. Ripples and foam are sized and the ripples drift in CSS px
+   * on screen, so a phone that shows the board small still sees them; drawn again when it changes.
+   */
+  setScreen(cssPerPx: number): void {
+    if (!(cssPerPx > 0) || Math.abs(cssPerPx - this.css) < 0.01) return;
+    this.css = cssPerPx;
+    this.drawWater();
+    this.apply(false);
+  }
+
+  private drawWater(): void {
+    const shape = this.shape;
+    const colors = this.colors;
+    if (shape === null || colors === null) return;
+    const { land, unit } = shape;
+    const margin = 16 * unit;
+    const stroke = onScreen(RIPPLE_WIDTH_CSS, this.css, Math.max(1, 0.8 * unit));
+    const length = onScreen(RIPPLE_LENGTH_CSS, this.css, 16 * unit);
+    this.drift = onScreen(RIPPLE_DRIFT_CSS, this.css, RIPPLE_DRIFT_PX);
+    this.ripples.forEach((layer, k) => {
+      for (const c of layer.removeChildren()) c.destroy();
+      const g = new Graphics();
+      for (const p of rippleSpots(
+        land,
+        this.width,
+        this.height,
+        RIPPLES,
+        k as 0 | 1,
+        Math.max(margin, length),
+      )) {
+        const s = (k === 0 ? 1 : 0.8) * (length / 16);
+        g.moveTo(p.x, p.y)
+          .quadraticCurveTo(p.x + 4 * s, p.y - 3 * s, p.x + 8 * s, p.y)
+          .quadraticCurveTo(p.x + 12 * s, p.y + 3 * s, p.x + 16 * s, p.y)
+          .stroke({ width: stroke, color: colors.ripple, cap: 'round' });
+      }
+      layer.addChild(g);
+    });
+    this.foam.clear();
+    const width = onScreen(FOAM_WIDTH_CSS, this.css, 1.2 * unit);
+    for (const run of visibleRuns(shape.foam, shape.shore)) {
+      this.foam.poly(
+        run.flatMap((p) => [p.x, p.y]),
+        false,
+      );
+    }
+    this.foam.stroke({ width, color: colors.foam ?? colors.ripple, cap: 'round', join: 'round' });
+  }
+
   /** Owners' flag cloths, each pivoting on its pole top. */
   setFlags(flags: ReadonlyMap<number, Container>): void {
     this.flags = flags;
   }
 
-  /** The token whose turn it is; the one before stands at rest again. */
-  setToken(token: Container | null): void {
-    if (token === this.token) return;
+  /** The token whose turn it is, and its ground (shadow and ring); the one before stands at rest again. */
+  setToken(token: Container | null, ground: Container | null = null): void {
+    if (token === this.token && ground === this.ground) return;
     if (this.token !== null && !this.token.destroyed) this.token.scale.y = this.token.scale.x;
+    if (this.ground !== null && !this.ground.destroyed && this.breathing) this.ground.alpha = 1;
     this.token = token;
+    this.ground = ground;
   }
 
   /** Where smoke may rise (roof tops, tallest buildings first); asked again before every puff. */
@@ -252,18 +374,20 @@ export class LifeLayer {
       r.x = 0;
       r.alpha = RIPPLE_ALPHA_MIN;
     });
+    this.foam.alpha = FOAM_ALPHA_MIN;
     for (const f of this.flags.values()) {
       if (f.destroyed) continue;
       f.skew.x = 0;
       f.scale.x = 1;
     }
     if (this.token !== null && !this.token.destroyed) this.token.scale.y = this.token.scale.x;
+    if (this.breathing && this.ground !== null && !this.ground.destroyed) this.ground.alpha = 1;
     this.breathing = false;
   }
 
   private apply(still: boolean): void {
     this.ripples.forEach((r, k) => {
-      const { dx, alpha } = rippleAt(this.t, k as 0 | 1);
+      const { dx, alpha } = rippleAt(this.t, k as 0 | 1, this.drift);
       r.x = dx;
       r.alpha = alpha;
     });
@@ -273,13 +397,17 @@ export class LifeLayer {
       f.skew.x = skew;
       f.scale.x = scaleX;
     }
+    this.foam.alpha = foamAlpha(this.t);
     const token = this.token !== null && !this.token.destroyed ? this.token : null;
+    const ground = this.ground !== null && !this.ground.destroyed ? this.ground : null;
     if (still && token !== null && token.visible) {
-      token.scale.y = token.scale.x * breath(this.t);
+      token.scale.y = token.scale.x * breath(this.t, BREATH_DEPTH_LIFE);
+      if (ground !== null) ground.alpha = ringPulse(this.t);
       this.breathing = true;
     } else if (this.breathing) {
       // Something else moves the board now (camera, the queue): the token stands at its own height once.
       if (token !== null) token.scale.y = token.scale.x;
+      if (ground !== null) ground.alpha = 1;
       this.breathing = false;
     }
   }
