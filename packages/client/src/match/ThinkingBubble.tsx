@@ -19,15 +19,24 @@ export function ThinkingBubble({
   const el = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     let frame = 0;
+    /** Re-audit r3 u3 L6: a still token (the usual case while a bot thinks) writes no style each frame. */
+    let last = '';
     const place = (): void => {
       const node = el.current;
       const box = wrap.current?.getBoundingClientRect();
       const p = locate(seat);
       if (node !== null) {
-        if (p === null || box === undefined) node.style.visibility = 'hidden';
-        else {
-          node.style.visibility = '';
-          node.style.transform = `translate(${Math.round(p.x - box.left)}px, ${Math.round(p.y - box.top)}px)`;
+        const next =
+          p === null || box === undefined
+            ? 'hidden'
+            : `translate(${Math.round(p.x - box.left)}px, ${Math.round(p.y - box.top)}px)`;
+        if (next !== last) {
+          last = next;
+          if (next === 'hidden') node.style.visibility = 'hidden';
+          else {
+            node.style.visibility = '';
+            node.style.transform = next;
+          }
         }
       }
       frame = requestAnimationFrame(place);
