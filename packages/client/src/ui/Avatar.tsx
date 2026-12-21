@@ -35,6 +35,8 @@ export interface AvatarProps {
   readonly critical?: boolean;
   readonly bot?: boolean;
   readonly botLabel?: string;
+  /** Round-2 audit H7: the portrait on the face (the role's character from the pack); the initials until it loads. */
+  readonly src?: string | undefined;
 }
 
 export function Avatar({
@@ -44,6 +46,7 @@ export function Avatar({
   critical = false,
   bot = false,
   botLabel,
+  src,
 }: AvatarProps) {
   const c = SIZE / 2;
   return (
@@ -74,7 +77,7 @@ export function Avatar({
         className="face"
         style={{ background: `var(--player-${player})`, color: `var(--player-${player}-on)` }}
       >
-        {initials}
+        {src === undefined ? initials : <img src={src} alt="" draggable={false} />}
       </span>
       {bot && botLabel !== undefined && <span className="bot-badge">{botLabel}</span>}
       <span className="rl-flagbadge">
