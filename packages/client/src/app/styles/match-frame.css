@@ -499,7 +499,8 @@
     line-clamp: 2;
   }
 
-  /* Results and banners cover the frame and scroll in it. The results lift the board's layer over the HUD and the dock
+  /* Results and banners cover the frame and scroll in it. The results keep their own espresso dim (results.css): the
+     heading and the gap line are light text and need it (round 2, u3 H2 / u5 H1). The results lift the board's layer over the HUD and the dock
      (held sideways the dock is an opaque column, M4a). */
   .screen.match.frame > .match-area--board:has(.results) {
     z-index: var(--z-modal);
@@ -509,7 +510,6 @@
     inset: 0;
     z-index: var(--z-modal);
     overflow-y: auto;
-    background: var(--surface-1);
   }
   .screen.match.frame > .match-area--board > .banner {
     position: absolute;
