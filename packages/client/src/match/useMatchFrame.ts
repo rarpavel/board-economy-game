@@ -181,14 +181,15 @@ export function useDecisionCloses(
   on: boolean,
   boxes: readonly RefObject<HTMLElement | null>[],
   onArrive: () => void,
+  /** The cards counted: decision cards by default; round 2 H6 also watches the trade draft. */
+  selector: string = DECISION_SELECTOR,
 ): void {
   const arrive = useRef(onArrive);
   arrive.current = onArrive;
   useLayoutEffect(() => {
     if (!on) return;
     const els = boxes.map((b) => b.current).filter((e): e is HTMLElement => e !== null);
-    const count = (): number =>
-      els.reduce((n, e) => n + e.querySelectorAll(DECISION_SELECTOR).length, 0);
+    const count = (): number => els.reduce((n, e) => n + e.querySelectorAll(selector).length, 0);
     let last = count();
     const watch = new MutationObserver(() => {
       const n = count();
@@ -197,7 +198,7 @@ export function useDecisionCloses(
     });
     for (const e of els) watch.observe(e, { childList: true, subtree: true });
     return () => watch.disconnect();
-  }, [on, boxes.length]);
+  }, [on, boxes.length, selector]);
 }
 
 /**
