@@ -87,7 +87,13 @@ import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry } from './island
 import { DEFAULT_GESTURES } from './gestures.ts';
 import { forwardPath, type Point } from './path.ts';
 import { drawOwnership } from './ownership.ts';
-import { drawHighlights, drawPlusPips, groupSiblings, type Highlights } from './highlights.ts';
+import {
+  drawFlashes,
+  drawHighlights,
+  drawPlusPips,
+  groupSiblings,
+  type Highlights,
+} from './highlights.ts';
 import { buildingSpot, levelPips, pipEdge, tokenSpot } from './spots.ts';
 import { bandColors, drawBandSigns, drawTiles, tileShapes, type TileShape } from './tiles.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
@@ -247,6 +253,12 @@ export class BoardView {
   /** «+1»: the next pip of each cell picked for a level, over the tokens like the level pips. */
   private readonly plusPips = new Graphics();
   private highlights: Highlights | null = null;
+  /**
+   * Island plan I-A2: event marks until the next turn starts: where each token landed (D28: in others' turns the board
+   * marks, the camera stays) and the cell a rent was just paid for. Still marks: no frames, never busy.
+   */
+  private readonly flashLayer = new Graphics();
+  private readonly flashes = new Map<number, { color: number; player: number | null }>();
   /** Set by `destroy`: calls from React cleanups after that change nothing. */
   private gone = false;
   private selected: number | null = null;
@@ -355,6 +367,7 @@ export class BoardView {
       this.marks,
       // Over the owner marks: the dimmed tiles keep their owners readable through the veil.
       this.highlightLayer,
+      this.flashLayer,
       // Over the owner marks, which follow the same tile edges.
       this.selection,
       // Under the buildings (added before the tokens, `attachSkin`) and the tokens: a name never covers them.
@@ -1092,6 +1105,42 @@ export class BoardView {
   private drawHighlightLayers(): void {
     drawHighlights(this.highlightLayer, this.shapes, this.highlights, this.geo.unit);
     drawPlusPips(this.plusPips, this.shapes, this.highlights, this.levels);
+    drawFlashes(
+      this.flashLayer,
+      this.shapes,
+      [...this.flashes].map(([cell, f]) => ({ cell, color: f.color })),
+      this.geo.unit,
+    );
+  }
+
+  /** Island plan I-A2: `player`'s token landed on `cell`; its earlier landing mark goes. */
+  markLanding(cell: number, player: number): void {
+    if (this.gone || this.shapes[cell] === undefined) return;
+    for (const [c, f] of this.flashes) if (f.player === player) this.flashes.delete(c);
+    this.flashes.set(cell, { color: colorNumber(`player-${player}`), player });
+    this.drawHighlightLayers();
+    this.redraw();
+  }
+
+  /** Island plan I-A2: a rent was just paid for `cell`; marked in honey. */
+  markRent(cell: number): void {
+    if (this.gone || this.shapes[cell] === undefined) return;
+    this.flashes.set(cell, { color: colorNumber('honey'), player: null });
+    this.drawHighlightLayers();
+    this.redraw();
+  }
+
+  /** Clears the event marks (a new turn, a resync). */
+  clearMarks(): void {
+    if (this.gone || this.flashes.size === 0) return;
+    this.flashes.clear();
+    this.drawHighlightLayers();
+    this.redraw();
+  }
+
+  /** Cells with an event mark now (e2e and tests). */
+  get marked(): number[] {
+    return [...this.flashes.keys()];
   }
 
   /** The selected cell, or null. */
@@ -1282,6 +1331,7 @@ export class BoardView {
    * mine and others' turns alike. Not in «Без анімацій».
    */
   arrived(cell: number, player: number): void {
+    this.markLanding(cell, player);
     if (this.mode === 'none') return;
     this.fx.outline(this.tile(cell), colorNumber(`player-${player}`), 0, ARRIVAL_OUTLINE_MS);
     // Island plan I-M2: a puff of dust where the token lands (motion: not in «Менше руху»).
@@ -1348,6 +1398,7 @@ export class BoardView {
       g.position.set(land.x, land.y);
       playing = fadeIn(g, ms > 0 ? Math.max(ms, FADE_MS) : 0);
     } else playing = leapTo(g, start, land, ms, leapLift(start, land));
+    this.markLanding(to, player);
     this.redraw();
     return playing;
   }

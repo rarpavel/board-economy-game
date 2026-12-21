@@ -128,6 +128,8 @@ export interface BoardEvents {
   readonly picked: number | null;
   /** Puts the picked cell's card away (its close button or a swipe, I-G3), like a tap on the water. */
   readonly closePicked: () => void;
+  /** Picks a cell as a tap on it would (island plan I-A2: a holdings row; I-A3: the «План» list). */
+  readonly pickCell: (cell: number | null) => void;
   readonly hoverTip: HoverTip | null;
   readonly hideTip: () => void;
   readonly zoomBoard: (factor: number) => void;
@@ -441,6 +443,8 @@ export function useBoardEvents({
       selectedCell: (): number | null => board.view.selectedCell,
       /** Island plan I-A1: what the board highlights, or null. */
       highlighted: (): Highlights | null => board.view.highlighted,
+      /** Island plan I-A2: the cells with a landing or rent mark. */
+      marked: (): number[] => board.view.marked,
       /** The cell a tap at a page point would pick, or null (water, the plaza, off the canvas). */
       cellAtPage: (x: number, y: number): number | null => {
         const p = canvasPoint(board.app, x, y);
@@ -503,6 +507,7 @@ export function useBoardEvents({
       // Skip (#88): sounds fade out in 50 ms with the motion.
       audio().stopAll();
       view.clearEffects();
+      view.clearMarks();
       settle();
       view.hideDice();
       view.snapCamera();
@@ -521,6 +526,8 @@ export function useBoardEvents({
         turnSeat.current = e.payload.seat;
         view.setActivePlayer(playerOfSeat(e.payload.seat));
         view.hideDice();
+        // Island plan I-A2: the last turn's landing and rent marks go with it.
+        view.clearMarks();
       }
       const sfx = sfxFor(e, { ...cues, me: seatRef.current });
       if (skipping.current === null) {
@@ -549,6 +556,8 @@ export function useBoardEvents({
       } else if (e.type === 'MOVED') {
         const player = playerOfSeat(e.payload.seat);
         positions.current.set(player, e.payload.to);
+        // Island plan I-A2: with no time to hop (no animations) the landing mark comes at once; else when it lands.
+        if (durationMs === 0 && skipping.current === null) view.markLanding(e.payload.to, player);
         // Island plan I-M4: the dice go once the token has landed (and the sum has had its time).
         view.hideDice(durationMs);
         // Island plan I-M7: a card sends the token in one leap, not along the board.
@@ -593,7 +602,11 @@ export function useBoardEvents({
         // The building the rent is for hops once as the payer pays (island plan I-M3): the payer stands on it.
         if (e.payload.cause === 'rent' && from !== null && skipping.current === null) {
           const cell = positions.current.get(playerOfSeat(from));
-          if (cell !== undefined) view.bounce(cell);
+          if (cell !== undefined) {
+            view.bounce(cell);
+            // Island plan I-A2: the cell the rent was just paid for stays marked in honey until the next turn.
+            view.markRent(cell);
+          }
         }
         const budget =
           skipping.current !== null ? 0 : durationMs > 0 ? durationMs : TIMING[q.currentMode].rent;
@@ -979,6 +992,7 @@ export function useBoardEvents({
     boardWrap,
     debug,
     picked,
+    pickCell,
     closePicked,
     hoverTip,
     hideTip,
