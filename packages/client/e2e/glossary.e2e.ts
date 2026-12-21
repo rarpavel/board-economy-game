@@ -38,8 +38,8 @@ test('«Як грати» in the match menu', async ({ browser }) => {
     await page.getByRole('button', { name: 'Створити кімнату' }).click();
     await page.getByRole('button', { name: 'Старт' }).click();
     await page.locator('.role-card').first().click();
-    // UI redesign M1: on a phone held upright the dock's «Майно» opens the sheet.
-    await page.getByTestId('dock-property').click();
+    // UI redesign M2: on a phone held upright «Як грати» is in the HUD menu «☰».
+    await page.getByTestId('menu-open').click();
     await page.getByRole('button', { name: 'Як грати' }).click();
     await expect(page.locator('dl.glossary dt')).toHaveCount(20);
     await expect(page.locator('dl.glossary dd').nth(18)).toContainText('40');

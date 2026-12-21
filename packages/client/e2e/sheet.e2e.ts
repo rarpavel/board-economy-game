@@ -28,14 +28,17 @@ for (const height of [560, 760]) {
       await expect(slot).toHaveAttribute('aria-pressed', 'false');
       const box = await slot.boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-      await expect(page.getByRole('combobox', { name: 'Анімації' })).toBeHidden();
+      const manage = page.getByTestId('match-sheet').getByTestId('manage');
+      await expect(manage).toBeHidden();
       await slot.click();
       await expect(slot).toHaveAttribute('aria-pressed', 'true');
-      await expect(page.getByRole('combobox', { name: 'Анімації' })).toBeVisible();
-      await expect(page.getByRole('combobox', { name: 'Анімації' })).toBeInViewport();
+      await expect(manage).toBeVisible();
+      await expect(manage).toBeInViewport();
+      // M2: the settings live in the HUD menu, not in the sheet.
+      await expect(page.getByRole('combobox', { name: 'Анімації' })).toHaveCount(0);
       await page.getByTestId('match-sheet').getByRole('button', { name: 'Закрити' }).click();
       await expect(slot).toHaveAttribute('aria-pressed', 'false');
-      await expect(page.getByRole('combobox', { name: 'Анімації' })).toBeHidden();
+      await expect(manage).toBeHidden();
       // The page never scrolls: the frame is the screen.
       const scroll = await page.evaluate(
         () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
@@ -46,6 +49,32 @@ for (const height of [560, 760]) {
     }
   });
 }
+
+test('360×640: «☰» opens the menu with the settings; «Здатися» asks in a modal first', async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const { context, page } = await match(browser, 640);
+  try {
+    const open = page.getByTestId('menu-open');
+    await expect(open).toHaveAccessibleName('Меню');
+    expect((await open.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await open.click();
+    const menu = page.getByTestId('match-menu');
+    await expect(menu.getByRole('combobox', { name: 'Анімації' })).toBeVisible();
+    await expect(menu.getByTestId('label-density')).toBeVisible();
+    await menu.getByRole('button', { name: 'Здатися', exact: true }).click();
+    const ask = page.getByTestId('match-confirm');
+    await expect(ask).toContainText('майно піде на аукціон');
+    await page.getByTestId('match-confirm-cancel').click();
+    await expect(ask).toHaveCount(0);
+    await expect(page.getByTestId('results')).toHaveCount(0);
+    // The phone's zoom buttons stand in for a pinch.
+    await expect(page.getByTestId('zoom-buttons').getByRole('button')).toHaveCount(2);
+  } finally {
+    await context.close();
+  }
+});
 
 test('640×360 (phone held sideways, no frame yet): the sheet keeps its 44 pt row', async ({
   browser,
