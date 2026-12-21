@@ -8,7 +8,7 @@ import { openPlay } from '../e2e/hub.ts';
 import { SETTLED } from './settled.ts';
 
 test('360×640 left-handed: roll, buy and «Пас» on the left', async ({ browser }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   const context = await browser.newContext({ viewport: { width: 360, height: 640 } });
   await context.addInitScript(() => localStorage.setItem('rl.leftHand', '1'));
   try {

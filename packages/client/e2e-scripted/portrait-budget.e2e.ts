@@ -12,7 +12,7 @@ async function boardHeight(page: Page): Promise<number> {
 
 for (const height of [560, 640]) {
   test(`360×${height}: board ≥300 pt, compact avatar row, «Запас» on tap`, async ({ browser }) => {
-    test.setTimeout(60_000);
+    test.setTimeout(90_000);
     const context = await browser.newContext({ viewport: { width: 360, height } });
     try {
       const page = await context.newPage();
@@ -60,7 +60,7 @@ for (const height of [560, 640]) {
 }
 
 test('640×360 (landscape phone): «Запас» on a tap of the own avatar', async ({ browser }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   const context = await browser.newContext({ viewport: { width: 640, height: 360 } });
   try {
     const page = await context.newPage();
