@@ -8,7 +8,7 @@
  */
 import { onTablistKey, tabIndexOf } from '../ui/tablist.ts';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { ENDPOINT, hubToken } from '../app/endpoint.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import {
@@ -86,7 +86,7 @@ export function Friends({
 
   useEffect(() => {
     let live = true;
-    void TOKENS.get().then(async (token) => {
+    void hubToken(fetchFn).then(async (token) => {
       const a = token === null ? null : new FriendsApi(ENDPOINT, token, fetchFn);
       const [v, r] = a === null ? [null, null] : await Promise.all([a.load(), a.recent()]);
       if (!live) return;

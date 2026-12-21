@@ -461,6 +461,16 @@ export function useBoardEvents({
           y: rect.top + (p.y * rect.height) / board.app.screen.height,
         };
       },
+      /** Where a cell's building stands on the page (null without one): it must follow its tile on a resize. */
+      buildingOnPage: (cell: number): { x: number; y: number } | null => {
+        const p = board.view.buildingOnBoard(cell);
+        if (p === null) return null;
+        const rect = board.app.canvas.getBoundingClientRect();
+        return {
+          x: rect.left + (p.x * rect.width) / board.app.screen.width,
+          y: rect.top + (p.y * rect.height) / board.app.screen.height,
+        };
+      },
       /** The zoom the camera is at or heading to (1 = the whole board). */
       zoom: (): number => board.view.zoom,
       selectedCell: (): number | null => board.view.selectedCell,
@@ -468,6 +478,10 @@ export function useBoardEvents({
       highlighted: (): Highlights | null => board.view.highlighted,
       /** Island plan I-A2: the cells with a landing or rent mark. */
       marked: (): number[] => board.view.marked,
+      /** Re-audit r2 H19: the board's own power step and whether the island lives now. */
+      power: (): { step: number; life: boolean } => board.view.powerState,
+      /** Turns the board's own step down off or on (a test that needs life whatever the headless GL does). */
+      autoPower: (on: boolean): void => board.view.setAutoPower(on),
       /** The cell a tap at a page point would pick, or null (water, the plaza, off the canvas). */
       cellAtPage: (x: number, y: number): number | null => {
         const p = canvasPoint(board.app, x, y);
@@ -718,8 +732,10 @@ export function useBoardEvents({
     };
     skipRef.current = skip;
     view.setMotion(motionRef.current.mode, motionRef.current.economy);
-    // Island plan I-M5: a match's island lives while the board is still.
+    // Island plan I-M5: a match's island lives while the board is still; re-audit r2 H19: and steps down on its own
+    // on a device that cannot keep up.
     view.setLife(true);
+    view.setAutoPower(true);
     jump();
     const unsubscribe = feed((seq, events) => q.push(seq, events));
     // A tap on water or the plaza, or Esc, fast-forwards to the final state (#88 decision 5, island plan I-G4).
@@ -748,6 +764,18 @@ export function useBoardEvents({
       app.ticker?.stop();
     };
   }, [board, feed, pickCell]);
+
+  // Re-audit r2 H19: the island rests while the page under a modal or the results goes `inert` (ui/overlay/layers.ts,
+  // Results): nothing of it shows or answers then.
+  useEffect(() => {
+    if (board === null) return;
+    const canvas = board.app.canvas;
+    const check = (): void => board.view.setCovered('page', canvas.closest('[inert]') !== null);
+    check();
+    const watch = new MutationObserver(check);
+    watch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['inert'] });
+    return () => watch.disconnect();
+  }, [board]);
 
   // Island plan I-M8: the sea under a match, quiet on the music bus; silent while the tab is hidden.
   useEffect(() => {
