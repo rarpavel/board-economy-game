@@ -679,8 +679,19 @@
     width: min(100%, 36rem);
     margin-inline: auto;
   }
+  /* Round 2 (u4 M16): the dock's shade runs the screen's whole width, so the column is not a dark strip in the
+     middle; its controls keep the 36rem column. The players' chips grow to a tablet's size. */
   .screen.match.frame.tablet .match-dock {
-    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    border-image: linear-gradient(
+        color-mix(in srgb, var(--espresso) 0%, transparent),
+        color-mix(in srgb, var(--espresso) 72%, transparent) 30%,
+        color-mix(in srgb, var(--espresso) 92%, transparent)
+      )
+      fill 0 / 0 / 0 100vw;
+    background: none;
+  }
+  .screen.match.frame.tablet > .match-hud > .match-area--players {
+    zoom: 1.25;
   }
   .screen.match.frame.tablet .match-sheet.framed,
   .screen.match.frame.tablet .frame-reactions .reaction-picker {
