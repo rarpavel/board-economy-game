@@ -343,9 +343,13 @@ export class RoomTimers {
   sync(state: MatchState, now: number, events: readonly DomainEvent[] = [], holdMs = 0): void {
     this.accrue(now);
     const anim = animationMs(events) + holdMs;
-    if (anim > 0) this.animUntil = Math.max(this.animUntil, now) + anim;
-    const botAnim = botAnimationMs(events) + holdMs;
-    if (botAnim > 0) this.botAnimUntil = Math.max(this.botAnimUntil, now) + botAnim;
+    if (anim > 0) {
+      // D265: new events start playing once the clients have played the earlier ones. A bot may act before the D236
+      // window ends, so that window is not chained onto the old one (it would grow by ~2 s every bot turn).
+      const from = Math.max(now, this.botAnimUntil);
+      this.animUntil = Math.max(this.animUntil, from + anim);
+      this.botAnimUntil = from + botAnimationMs(events) + holdMs;
+    }
     const start = Math.max(now, this.animUntil);
     this.countFriendTurn(state);
     this.syncZapas(state);

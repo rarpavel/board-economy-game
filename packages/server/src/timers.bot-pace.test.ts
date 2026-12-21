@@ -35,4 +35,19 @@ describe('bot pace (D265)', () => {
     t.restartDecisions(now + 10);
     expect(t.botsMayActAt).toBe(0);
   });
+
+  it('bot turns in a row do not pile up the D236 window: it ends 4 s after the last roll starts playing', () => {
+    const rng = seededRng(3);
+    const setup = matchSetup(2, {});
+    const m = Match.start(dealStart(setup, ['p0', 'p1'], rng), rng);
+    let now = 1_000_000;
+    const t = new RoomTimers(setup.settings, now, setup.timing);
+    for (let turn = 0; turn < 5; turn++) {
+      t.sync(m.state, now, [ev('TURN_STARTED')]);
+      now = t.botsMayActAt + 700; // the routine delay (D133)
+      t.sync(m.state, now, [ev('DICE_ROLLED')]);
+      expect(t.animationEndsAt).toBe(now + 4000);
+      now = t.botsMayActAt + 700;
+    }
+  });
 });
