@@ -59,9 +59,10 @@ import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { cellIcon, iconSvg } from './icons.ts';
 import { LabelLayer, type LabelChip, type LabelMode } from './labels.ts';
-import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry, type Quad } from './island.ts';
+import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry } from './island.ts';
 import { forwardPath, type Point } from './path.ts';
 import { drawOwnership } from './ownership.ts';
+import { buildingSpot, levelPips, pipEdge, tileMiddle, tokenSpot } from './spots.ts';
 import { bandColors, drawBandSigns, drawTiles, tileShapes, type TileShape } from './tiles.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
 import { drawSetFigure } from './pawnShapes.ts';
@@ -172,7 +173,7 @@ export class BoardView {
   private readonly tokens = new Map<number, Graphics>();
   /** Issue 112: what each player (1–5) wears on the board; absent = the base look. */
   private looks: ReadonlyMap<number, BoardLook> = new Map();
-  private readonly tokenLayer = new Container();
+  private readonly tokenLayer = new Container({ sortableChildren: true });
   /** Board space: everything the camera moves and zooms (D4 «Для рушія»: world and screen apart). */
   private readonly world = new Container();
   /** Screen space: the shade and the magnifier, never zoomed. */
@@ -823,7 +824,7 @@ export class BoardView {
     this.skinTexture = texture;
     this.diorama?.world.destroy({ children: true });
     this.diorama?.shadows.destroy({ children: true });
-    this.diorama = new DioramaLayer(this.config, skin, (i) => this.cellCenter(i), texture);
+    this.diorama = new DioramaLayer(this.config, skin, (i) => this.buildingSpotOf(i), texture);
     this.world.addChildAt(this.diorama.world, this.world.getChildIndex(this.flags));
     // On the tiles, under the flags, level marks and names.
     this.world.addChildAt(this.diorama.shadows, this.world.getChildIndex(this.marks));
@@ -850,8 +851,8 @@ export class BoardView {
     this.diorama?.change(cell, from, to, still ? 0 : durationMs);
     if (durationMs > 0 && this.diorama !== null) {
       if (still) this.fx.flash(this.tile(cell), colorNumber('honey'), 0, TILE_FLASH_MS);
-      else if (to > from) this.fx.dust(this.cellCenter(cell), 7, colorNumber('island-sand'), 0);
-      else this.fx.dust(this.cellCenter(cell), 5, colorNumber('line-strong'), durationMs / 2);
+      else if (to > from) this.fx.dust(this.buildingSpotOf(cell), 7, colorNumber('island-sand'), 0);
+      else this.fx.dust(this.buildingSpotOf(cell), 5, colorNumber('line-strong'), durationMs / 2);
     }
     this.redraw();
   }
@@ -893,7 +894,8 @@ export class BoardView {
     if (this.mode === 'none') return;
     const color = colorNumber(`player-${player}`);
     this.fx.flash(this.tile(cell), color, 0, PURCHASE_FLASH_MS);
-    if (this.mode !== 'reduced') this.fx.dust(this.cellCenter(cell), 5, colorNumber('island-sand'));
+    if (this.mode !== 'reduced')
+      this.fx.dust(this.buildingSpotOf(cell), 5, colorNumber('island-sand'));
     // The wave goes over the rest of the group, after the bought cell's own flash.
     group
       .filter((c) => c !== cell)
@@ -982,6 +984,8 @@ export class BoardView {
     for (const [player, spot] of this.spots) {
       const g = this.token(player);
       g.position.set(spot.x, spot.y);
+      // The second row stands behind the first.
+      g.zIndex = spot.y;
       g.alpha = 1;
       g.visible = true;
     }
@@ -1055,9 +1059,17 @@ export class BoardView {
     return this.geo.cells[i] ?? { x: 0, y: 0 };
   }
 
+  /** Tokens stand on the tile's inner edge (the road), up to two rows (spots.ts). */
   private tokenSpot(cell: number, k: number, n: number): Point {
-    const p = this.cellCenter(cell);
-    return { x: p.x + (k - (n - 1) / 2) * PAWN_GAP * this.geo.unit, y: p.y };
+    const top = this.shapes[cell]?.top ?? this.geo.tiles[cell];
+    if (top === undefined) return this.cellCenter(cell);
+    return tokenSpot(top, k, n, PAWN_GAP * this.geo.unit);
+  }
+
+  /** Ground point of a cell's building, towards the tile's outer edge (spots.ts). */
+  private buildingSpotOf(i: number): Point {
+    const top = this.shapes[i]?.top;
+    return top === undefined ? this.cellCenter(i) : buildingSpot(top);
   }
 
   /** The pack's own centre piece and corner ornaments; its water and ground colours go into the island itself. */
@@ -1249,30 +1261,47 @@ export class BoardView {
     drawBandSigns(this.icons, this.geo, this.config);
   }
 
+  /** A lock badge (mortgage) centred on `p`, over the buildings. */
+  private drawLock(p: Point, u: number): void {
+    const f = this.flags;
+    const r = Math.max(6, 4.2 * u);
+    const ink = colorNumber('ink');
+    f.circle(p.x, p.y - r, r)
+      .fill({ color: colorNumber('card') })
+      .stroke({ width: 1.4, color: ink });
+    f.roundRect(p.x - r * 0.45, p.y - r * 1.05, r * 0.9, r * 0.7, r * 0.12).fill({ color: ink });
+    f.moveTo(p.x - r * 0.28, p.y - r * 1.05)
+      .arc(p.x, p.y - r * 1.05, r * 0.28, Math.PI, 0)
+      .stroke({
+        width: Math.max(1, r * 0.16),
+        color: ink,
+      });
+  }
+
   private drawMarks(c: CellView): void {
     const g = this.marks;
     const p = this.cellCenter(c.index);
     const u = this.geo.unit;
-    if (c.mortgaged) {
-      // Mortgage: graphite hatching across the tile (Z18), not color alone.
-      const q = (this.shapes[c.index]?.top ?? this.geo.tiles[c.index]) as Quad;
-      const at = (a: Point, b: Point, t: number): Point => ({
-        x: a.x + (b.x - a.x) * t,
-        y: a.y + (b.y - a.y) * t,
-      });
-      for (let k = 1; k < 6; k++) {
-        const from = at(q[0], q[1], k / 6);
-        const to = at(q[3], q[2], k / 6);
-        g.moveTo(from.x, from.y)
-          .lineTo(to.x, to.y)
-          .stroke({ width: Math.max(1.4, 0.7 * u), color: colorNumber('ink'), alpha: 0.8 });
-      }
+    const shape = this.shapes[c.index];
+    if (c.mortgaged && shape !== undefined) {
+      // Mortgage (island audit H8): the tile fades to grey and a lock badge stands over its building, instead of the
+      // hatching that was the loudest mark on the board. Not colour alone: the lock carries it.
+      g.poly(flat(shape.top), true).fill({ color: colorNumber('surface-2'), alpha: 0.72 });
+      this.drawLock(tileMiddle(shape.top), u);
     }
-    for (let l = 0; l < c.level; l++) {
-      // Level marks: 1–3 dots on the tile's near edge.
-      g.circle(p.x - 8 + l * 8, p.y + 5 * u, 3)
-        .fill({ color: colorNumber('ink') })
-        .stroke({ width: 1, color: colorNumber('focus-inner') });
+    if (c.level > 0 && shape?.band) {
+      // Level pips (island audit H4): three slots, the built ones filled, in the band or the owner strip, whichever is
+      // nearer the viewer: the building stands over the far one.
+      const { centres, radius } = levelPips(pipEdge(shape.top, shape.band));
+      centres.forEach((q, l) => {
+        g.circle(q.x, q.y, radius);
+        if (l < c.level) g.fill({ color: colorNumber('card') });
+        g.stroke({
+          width: Math.max(0.8, radius * 0.4),
+          color: colorNumber('ink'),
+          alpha: l < c.level ? 0.9 : 0.45,
+        });
+      });
     }
     if (c.owner !== null) {
       const f = this.flags;
