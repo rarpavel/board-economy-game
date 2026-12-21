@@ -1196,7 +1196,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     });
     // Everyone sees the seat played by a person now; due steps run with the new seats.
     timers.sync(match.state, now);
-    this.bots?.sync(match.state, now, timers.animationEndsAt);
+    this.bots?.sync(match.state, now, timers.botsMayActAt);
     this.presenceChanged();
     this.scheduleWake();
   }
@@ -1711,7 +1711,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         now,
         fresh.flatMap((b) => b.events),
       );
-      bots.sync(match.state, now, timers.animationEndsAt);
+      bots.sync(match.state, now, timers.botsMayActAt);
       // Synced: afterChange must not add their animation window again.
       fresh = [];
       if (now < this.timersRetryAt) break;
@@ -1720,7 +1720,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       if (presence !== null) {
         presenceMoved = presence.tick(now).length > 0 || presenceMoved;
         this.refreeze();
-        bots.sync(match.state, now, timers.animationEndsAt);
+        bots.sync(match.state, now, timers.botsMayActAt);
       }
       // D157, D223: no active human left, or all humans of a multi-human room gone for 2 min.
       const p =
@@ -1828,7 +1828,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       hinted.budgetMs,
     );
     this.refreeze();
-    this.bots?.sync(match.state, MatchRoom.now(), timers.animationEndsAt);
+    this.bots?.sync(match.state, MatchRoom.now(), timers.botsMayActAt);
     this.solo?.observe(this.waitsForPerson(match.state), MatchRoom.now());
     this.persist();
     this.scheduleWake();
@@ -1901,7 +1901,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         const now = MatchRoom.now();
         timers.restartDecisions(now);
         timers.sync(match.state, now);
-        this.bots?.sync(match.state, now, timers.animationEndsAt);
+        this.bots?.sync(match.state, now, timers.botsMayActAt);
         this.scheduleWake();
         this.notifyAll({ kind: 'resumed' });
         // #68: a solo pause that began or holds during the outage still stands.
@@ -1955,7 +1955,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     timers.stand(paused, now);
     if (!paused) {
       timers.sync(match.state, now);
-      this.bots?.sync(match.state, now, timers.animationEndsAt);
+      this.bots?.sync(match.state, now, timers.botsMayActAt);
       this.solo?.observe(this.waitsForPerson(match.state), now);
     }
     this.saveSolo(paused);
