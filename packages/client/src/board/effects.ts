@@ -127,6 +127,9 @@ export class BoardEffects {
       () => {
         const g = new Graphics();
         g.visible = false;
+        // Always batched: a tile outline with round joins passes Pixi's 400-vertex «auto» limit, and every
+        // unbatched effect would be a draw call of its own (island plan I-M6, diorama bench).
+        g.context.batchMode = 'batch';
         this.layer.addChild(g);
         return g;
       },
