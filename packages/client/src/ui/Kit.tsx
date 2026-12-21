@@ -48,6 +48,10 @@ export function Kit() {
         <ContextButton sub="Enter">{t('ui.turn.roll')}</ContextButton>
         <ContextButton>{t('ui.turn.buy', { amount: n(110) })}</ContextButton>
         <Button>{t('ui.turn.toAuction')}</Button>
+        <Button variant="primary">{t('ui.build.add')}</Button>
+        <Button variant="primary" aria-disabled>
+          {t('ui.debt.pay')}
+        </Button>
         <ContextButton busy>{t('ui.turn.end')}</ContextButton>
         <ContextButton critical sub="0:04">
           {t('ui.turn.end')}

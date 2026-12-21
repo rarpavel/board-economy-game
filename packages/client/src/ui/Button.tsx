@@ -1,6 +1,8 @@
 /**
  * Buttons of the design system (#92 part a): the context button (64 pt, one per screen, pending spinner, critical outline in
  * the last 5 s), the secondary button (48 pt) and the text button for destructive or minor actions (44 pt).
+ * Audit r2 H23: the primary is one look (`rl-cta`, clay with a lip) in two sizes: `hero` (the context button) and `md`
+ * (a primary inside a card or a row, 44 pt, smaller lip). There is no other primary class.
  */
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
@@ -37,12 +39,18 @@ export function ContextButton({
 
 export interface ButtonProps extends Native {
   readonly children: ReactNode;
-  readonly variant?: 'secondary' | 'text';
-  readonly className?: string;
+  readonly variant?: 'primary' | 'secondary' | 'text';
+  readonly className?: string | undefined;
 }
 
+const BASE: Readonly<Record<NonNullable<ButtonProps['variant']>, string>> = {
+  primary: 'rl-cta rl-cta-md',
+  secondary: 'rl-btn2',
+  text: 'rl-btn-text',
+};
+
 export function Button({ children, variant = 'secondary', className, ...rest }: ButtonProps) {
-  const base = variant === 'text' ? 'rl-btn-text' : 'rl-btn2';
+  const base = BASE[variant];
   return (
     <button type="button" className={[base, className ?? ''].filter(Boolean).join(' ')} {...rest}>
       {children}

@@ -13,7 +13,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useSeatName } from './seatNames.ts';
 import { CELL_A11Y_EN, CELL_A11Y_UK, cellA11yLabel } from '../plan/cellLabel.ts';
 import { cellInputs } from '../plan/planModel.ts';
-import { DecisionCard } from '../ui/index.ts';
+import { Button, DecisionCard } from '../ui/index.ts';
 import { CloseButton } from '../ui/overlay/index.ts';
 import { buyCardModel } from './buyCard.ts';
 import { requestCellAction } from './cellAction.ts';
@@ -196,13 +196,12 @@ function CellActions({
   return (
     <div className="cell-actions" data-testid="cell-actions">
       {build && (
-        <button
-          type="button"
-          className="primary"
+        <Button
+          variant="primary"
           onClick={() => requestHintAction({ kind: 'build', cell, from: 'card' })}
         >
           {t('ui.build.add')}
-        </button>
+        </Button>
       )}
       {h.mortgage !== null && (
         <button type="button" onClick={() => requestCellAction({ kind: 'mortgage', cell })}>

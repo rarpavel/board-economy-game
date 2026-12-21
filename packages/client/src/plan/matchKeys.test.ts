@@ -13,7 +13,7 @@ const clicks: string[] = [];
 
 beforeEach(() => {
   document.body.innerHTML = `
-    <section class="action-bar"><button class="primary" id="main">Кинути</button></section>
+    <section class="action-bar"><button class="rl-cta rl-cta-md" id="main">Кинути</button></section>
     <button data-key="build" id="build">Будувати</button>
     <button data-key="trade" id="trade">Обмін</button>
     <button id="other">Інше</button>

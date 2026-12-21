@@ -11,6 +11,9 @@
     overflow: hidden;
     box-sizing: border-box;
     background: var(--island-water);
+    /* Re-audit r2 island 2 M2: a pinch that starts on a card, the HUD or the dock zoomed the whole page ×5 and left it
+       there. The frame takes no browser pinch; the island zooms itself, text size is the game's own setting. */
+    touch-action: pan-x pan-y;
   }
 
   /* The island: the whole frame, under everything. */
@@ -226,6 +229,8 @@
     align-items: center;
     gap: var(--space-2);
     white-space: nowrap;
+    /* Steady width as the seconds tick, so the HUD chips beside it do not shift. */
+    font-variant-numeric: tabular-nums;
   }
   .screen.match .clock-bar {
     position: relative;
@@ -271,6 +276,16 @@
     padding: 0;
     border-radius: var(--r-pill);
     line-height: 0;
+  }
+
+  /* Round 2 C5: «+» and «−» never under a card. With room for one row they stand side by side; with less (a decision
+     card on a short phone) they step aside: a pinch still zooms, and the overview fits the island above the card. */
+  .screen.match.frame[data-zoom-room='row'] .zoom-buttons {
+    display: flex;
+    flex-direction: row-reverse;
+  }
+  .screen.match.frame[data-zoom-room='none'] .zoom-buttons {
+    display: none;
   }
 
   /* Bottom: the card slot over the dock, both over the island's bottom. */

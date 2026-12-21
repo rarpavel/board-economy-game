@@ -27,7 +27,16 @@
     animation: rl-cards-in calc(var(--dur-base) * var(--cards-k, 1)) var(--ease-out) backwards;
   }
 
-  /* Buy card: the main button spans the row, «На аукціон» with its gavel at the far edge. */
+  /* Buy card: the main button spans the row, «На аукціон» with its gavel at the far edge. The main button never shrinks
+     under its label: when both do not fit (320 px), «На аукціон» goes to a row of its own (audit r2 H23). */
+  @media (max-width: 359px) {
+    .action-bar .buy-card .card-actions {
+      flex-wrap: wrap;
+    }
+    .action-bar .buy-card .card-actions > .rl-cta {
+      flex: 1 0 auto;
+    }
+  }
   .buy-card .card-actions .far {
     display: inline-flex;
     align-items: center;
@@ -87,6 +96,31 @@
     }
     .screen.match.frame .match-dock .action-bar:has(> .buy-card) > .buy-card > .rib {
       padding-right: calc(16px + 52px);
+    }
+  }
+  /* Round 2 C5: on a phone held upright up to 700 px high the buy card is compact, so the island keeps a strip above it: no building
+     preview and no rent tiles (the picked cell's card shows the rents). */
+  @media (max-height: 700px) {
+    .screen.match.frame:not(.phoneLandscape) .buy-card.has-art {
+      margin-top: 0;
+    }
+    .screen.match.frame:not(.phoneLandscape) .buy-card.has-art > .rl2-thumb,
+    .screen.match.frame:not(.phoneLandscape) .buy-card .rl2-tiles {
+      display: none;
+    }
+    .screen.match.frame:not(.phoneLandscape)
+      .match-dock
+      .action-bar:has(> .buy-card)
+      > .buy-card
+      > .rib {
+      padding-right: calc(16px + 52px);
+    }
+    .screen.match.frame:not(.phoneLandscape)
+      .match-dock
+      .action-bar:has(> .buy-card.has-art)
+      > .timer {
+      top: var(--space-3);
+      right: var(--space-3);
     }
   }
   html[data-text-large] .buy-card.has-art {
@@ -254,7 +288,7 @@
     flex: 1 1 auto;
     min-width: 0;
   }
-  .rl2-card.auction-card .auction-bids > .primary:not(.bid) {
+  .rl2-card.auction-card .auction-bids > .rl-cta:not(.bid) {
     flex: 1 1 100%;
     min-height: 56px;
   }
@@ -271,7 +305,7 @@
     flex-wrap: wrap;
     gap: var(--space-2);
   }
-  .auction-bids.docked > .primary:not(.bid) {
+  .auction-bids.docked > .rl-cta:not(.bid) {
     flex: 1 1 100%;
     min-height: var(--control-hero);
   }

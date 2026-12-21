@@ -33,7 +33,7 @@ import { TimerRing } from './TimerRing.tsx';
 import { buyCardModel, skinCellName } from './buyCard.ts';
 import { rowTone, sheetRows, sheetSummary, type SheetRow } from './propertySheet.ts';
 import { cellName } from './CardPanel.tsx';
-import { Chip, DecisionCard } from '../ui/index.ts';
+import { Button, Chip, DecisionCard } from '../ui/index.ts';
 import { Segmented } from '../ui/forms/index.ts';
 import { DecisionCard as DecisionCardV2, Money } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
@@ -228,14 +228,13 @@ export function ManagePanel({
             {t('ui.debt.hint')}
           </p>
           <CardHint hint={session.hint} concept="L09" cardKey={`debt:${ownDebt.amount}`} />
-          <button
-            type="button"
-            className="primary"
+          <Button
+            variant="primary"
             aria-disabled={busy || mine.cash < ownDebt.amount}
             onClick={() => mine.cash >= ownDebt.amount && act({ type: 'DEBT_PAY' })}
           >
             {t('ui.debt.pay')}
-          </button>
+          </Button>
         </DecisionCardV2>
       )}
 
@@ -347,9 +346,8 @@ export function ManagePanel({
             </p>
           )}
           {basketChanged && <p className="hint">{t('ui.build.changed')}</p>}
-          <button
-            type="button"
-            className="primary"
+          <Button
+            variant="primary"
             aria-disabled={busy || basket.length === 0 || left < 0}
             onClick={() => {
               if (basket.length === 0 || left < 0) return;
@@ -358,7 +356,7 @@ export function ManagePanel({
             }}
           >
             {t('ui.build.confirm')}
-          </button>
+          </Button>
         </div>
       )}
 
