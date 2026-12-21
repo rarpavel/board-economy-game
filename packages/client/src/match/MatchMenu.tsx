@@ -27,6 +27,8 @@ export interface MatchMenuProps {
   readonly running?: boolean;
   /** The labels' density row; off where the board's own controls already show it (desktop zoom corner). */
   readonly withLabels?: boolean;
+  /** Desktop and a sideways tablet: the menu opens as a panel under «☰» at the right edge, not a bottom sheet. */
+  readonly side?: boolean;
   readonly onSurrender: () => void;
   readonly onLeave: () => void;
   /** Island plan I-A3 (О10, D224): «Я користуюсь скрінрідером» turned on in the match asks for the ×2 timers. */
@@ -38,6 +40,7 @@ export function MatchMenu({
   playing,
   running = playing,
   withLabels = true,
+  side = false,
   onSurrender,
   onLeave,
   onA11yTempo,
@@ -79,6 +82,7 @@ export function MatchMenu({
         title={t('ui.menu.open')}
         closeLabel={t('ui.menu.close')}
         size="tall"
+        placement={side ? 'side' : 'bottom'}
         testId="match-menu"
       >
         <Section title={t('ui.settings.sound')}>

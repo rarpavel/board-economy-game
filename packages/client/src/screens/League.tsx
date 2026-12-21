@@ -8,7 +8,7 @@
  */
 import { onTablistKey, tabIndexOf } from '../ui/tablist.ts';
 import { useEffect, useState } from 'react';
-import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { ENDPOINT, hubToken } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import {
   loadLeague,
@@ -31,7 +31,7 @@ export function League({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch })
   useEffect(() => {
     let live = true;
     setView('loading');
-    void TOKENS.get().then(async (token) => {
+    void hubToken(fetchFn).then(async (token) => {
       const v = token === null ? null : await loadLeague(ENDPOINT, token, tab, fetchFn);
       if (live) setView(v);
     });
