@@ -11,6 +11,7 @@ import {
   type Locator,
   type Page,
 } from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
 
 const MATCH_LIMIT_MIN = 15;
 const DEFAULT_LIMIT_MIN = 40;
@@ -67,6 +68,7 @@ test('two people and two bots play a 15-minute match to the results', async ({ b
   const guest = await newPlayer(browser);
   try {
     await host.page.goto('/');
+    await openPlay(host.page);
     const fewer = host.page.getByRole('button', { name: 'Ліміт партії −' });
     for (let m = DEFAULT_LIMIT_MIN; m > MATCH_LIMIT_MIN; m -= LIMIT_STEP_MIN) await fewer.click();
     await expect(host.page.getByTestId('limit')).toHaveText(`${MATCH_LIMIT_MIN} хв`);

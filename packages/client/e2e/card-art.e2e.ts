@@ -3,6 +3,7 @@
  * illustration on the event card.
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 test('role cards show portraits and an event card shows its art', async ({ browser }) => {
   test.setTimeout(170_000);
@@ -10,6 +11,7 @@ test('role cards show portraits and an event card shows its art', async ({ brows
   const page = await (await browser.newContext()).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Створити кімнату' }).click();

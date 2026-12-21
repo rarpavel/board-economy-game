@@ -1,5 +1,6 @@
 /** #68: room settings in the waiting room, seen by every member. */
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 async function newPlayer(browser: Browser): Promise<Page> {
   const context = await browser.newContext();
@@ -9,6 +10,7 @@ async function newPlayer(browser: Browser): Promise<Page> {
 test('#68: the host changes room settings and a second browser sees them', async ({ browser }) => {
   const host = await newPlayer(browser);
   await host.goto('/');
+  await openPlay(host);
   await host.getByRole('button', { name: 'Створити кімнату' }).click();
   const code = (await host.getByTestId('room-code').textContent())?.trim() ?? '';
   // Alone in the room the host may switch timers off (Р6-К5).
