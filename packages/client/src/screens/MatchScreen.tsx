@@ -614,9 +614,14 @@ export function MatchScreen({
   const [dockBids, setDockBids] = useState<HTMLDivElement | null>(null);
   useShowNewest(frame, [cardSlotRef, dockRef]);
   // A decision card that arrives (buy, auction, offer, choice) is never left under an open sheet: the sheet closes.
-  useDecisionCloses(frame, [cardSlotRef, dockRef], () => setSheetTab(null));
+  useDecisionCloses(frame, [cardSlotRef, dockRef], () => {
+    setSheetTab(null);
+    setReactionsOpen(false);
+  });
   /** The sheet the dock opened, or null (frame only; elsewhere the sheet keeps its own state). */
   const [sheetTab, setSheetTab] = useState<SheetTabId | null>(null);
+  /** Round 2 H2: the reactions picker the dock opened (frame only). */
+  const [reactionsOpen, setReactionsOpen] = useState(false);
   // Re-audit r2 H19: the open sheet lies over the island above the dock; the island rests under it.
   useEffect(() => {
     view?.setCovered('sheet', frame && sheetTab !== null);
@@ -712,6 +717,10 @@ export function MatchScreen({
           amount: formatAmount(locale, at.gap),
         });
   const canSendReaction = onReact !== undefined && canReact(state, me);
+  // A picker that goes away (the seat can no longer react) does not come back open.
+  useEffect(() => {
+    if (!canSendReaction) setReactionsOpen(false);
+  }, [canSendReaction]);
   // M2: «Здатися» in the match menu for a seat that still plays; «Вийти» for any seat while the match runs.
   const stillPlaying =
     state?.status === 'playing' && state.seats.some((s) => s.seat === me && s.status === 'active');
@@ -728,14 +737,28 @@ export function MatchScreen({
   );
   const actionBar = <ActionBar session={session} send={send} skin={skin} firstGame={firstGame} />;
   const reactionPicker =
-    onReact !== undefined && canSendReaction ? <ReactionPicker onReact={onReact} /> : null;
+    onReact !== undefined && canSendReaction ? (
+      <ReactionPicker
+        onReact={onReact}
+        {...(frame
+          ? {
+              open: reactionsOpen,
+              onOpenChange: (open: boolean) => {
+                setReactionsOpen(open);
+                // Round 2 H2: one panel over the island at a time, the picker or the sheet.
+                if (open) setSheetTab(null);
+              },
+            }
+          : {})}
+      />
+    ) : null;
   // M4c: on desktop and a sideways tablet the reactions sit under the journal (mock «Desktop»), not in «Обмін».
   const tradePanel = (
     <TradePanel
       session={session}
       send={send}
       skin={skin}
-      beside={sideGrid ? null : reactionPicker}
+      beside={sideGrid || frame ? null : reactionPicker}
     />
   );
   const hintCard = <HintCard session={session} />;
@@ -1031,16 +1054,22 @@ export function MatchScreen({
               >
                 <MatchDock
                   sheet={sheetTab}
-                  onSheet={(tab) => setSheetTab((open) => (open === tab ? null : tab))}
+                  onSheet={(tab) => {
+                    setReactionsOpen(false);
+                    setSheetTab((open) => (open === tab ? null : tab));
+                  }}
                   onBuild={() => {
                     setSheetTab('property');
                     setBuildAsked(true);
                   }}
                   tradeClosed={state?.status !== 'playing' || state.lastRound}
                   reactions={canSendReaction}
+                  reactionsOpen={reactionsOpen && reactionPicker !== null}
                 />
               </div>
             </div>
+            {/* Round 2 H2: the picker is out of the card slot (it scrolls and clips) and over the island. */}
+            {reactionPicker !== null && <div className="frame-reactions">{reactionPicker}</div>}
           </>
         ) : (
           <>
