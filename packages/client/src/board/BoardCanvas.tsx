@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import type { Application } from 'pixi.js';
 import { colorNumber } from '../design/tokens.ts';
 import { layoutClass } from '../layout/layoutClass.ts';
+import { onPowerStep } from './autoPower.ts';
 import { createBoardApp, fittedResolution, lowPowerHere } from './pixiApp.ts';
 
 /** Canvas px; CSS scales the canvas to the slot, so the dice and marks keep their share of it (`sizes.ts`). */
@@ -168,6 +169,8 @@ export function BoardCanvas({
       measure();
     };
     watchDpr();
+    // Re-audit r2 H19: the board stepped down on its own (autoPower.ts): fitted again at the low-power resolution.
+    const unwatchPower = onPowerStep(measure);
     const w = canvas.current?.getBoundingClientRect().width ?? 0;
     if (w > 0) onScale?.(w / WIDTH);
     // At first (a new view) at once: the board starts at its fitted size.
@@ -176,6 +179,7 @@ export function BoardCanvas({
       watch.disconnect();
       window.removeEventListener('resize', measure);
       dpr?.removeEventListener('change', onDpr);
+      unwatchPower();
       cancelAnimationFrame(frame);
     };
   }, [onScale, onResize]);
