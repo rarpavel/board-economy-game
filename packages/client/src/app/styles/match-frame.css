@@ -412,7 +412,7 @@
   /* Round 3 (u1 M3, u2 L1): on a narrow phone «Купити за 150» beside «На аукціон» did not fit its button: less
      side padding, and a label that still does not fit breaks into two balanced lines inside the 64 px button. */
   .screen.match.frame .action-bar .card-actions .rl-cta {
-    padding-inline: var(--space-3);
+    padding-inline: var(--space-2);
     white-space: normal;
     text-wrap: balance;
     line-height: 1.15;
