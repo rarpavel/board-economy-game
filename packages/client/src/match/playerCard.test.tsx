@@ -50,9 +50,11 @@ describe('compact player card (M3)', () => {
     );
   const li = (seat: number) => host.querySelector<HTMLLIElement>(`li[data-seat="${seat}"]`);
 
-  it('the own chip wears «Ти» and is named for the screen reader; only when compact', () => {
+  it('the own chip wears «Ти» and is named for the screen reader; the card only when compact', () => {
+    // M4b: the desktop row says «Ти» too; the «Запас» card stays a compact-only thing.
     render(false);
-    expect(host.querySelector('.you-tag')).toBeNull();
+    expect(li(0)?.querySelector('.you-tag')?.textContent).toBe('Ти');
+    expect(li(1)?.querySelector('.you-tag')).toBeNull();
     expect(host.querySelector('.player-more')).toBeNull();
     render(true);
     expect(li(0)?.querySelector('.you-tag')?.textContent).toBe('Ти');

@@ -4,6 +4,7 @@
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { openPlay } from './hub.ts';
+import { confirmExit } from './matchMenu.ts';
 
 async function player(browser: Browser): Promise<{ page: Page; close: () => Promise<void> }> {
   const context = await browser.newContext();
@@ -42,8 +43,7 @@ test('two players press «Реванш» and land in the same new match', async 
 
     // Surrender ends a match of two at once.
     await expect(guest.page.getByTestId('match')).toBeAttached({ timeout: 20_000 });
-    await guest.page.getByRole('button', { name: 'Здатися', exact: true }).click();
-    await guest.page.locator('.consequence').getByRole('button', { name: 'Здатися' }).click();
+    await confirmExit(guest.page, 'Здатися');
     await expect(host.page.getByTestId('results')).toBeVisible({ timeout: 20_000 });
     await expect(guest.page.getByTestId('results')).toBeVisible({ timeout: 20_000 });
     const matchOf = (page: Page): Promise<string | null> =>
@@ -103,8 +103,7 @@ test('C14: the other person surrenders early, «Грати далі» closes the
 
     // Two people and a bot: the match goes on after a surrender, and the one left is told why it still counts.
     await expect(guest.page.getByTestId('match')).toBeAttached({ timeout: 20_000 });
-    await guest.page.getByRole('button', { name: 'Здатися', exact: true }).click();
-    await guest.page.locator('.consequence').getByRole('button', { name: 'Здатися' }).click();
+    await confirmExit(guest.page, 'Здатися');
     const card = host.page.getByTestId('play-on');
     await expect(card).toContainText('Суперник вийшов', { timeout: 20_000 });
     await card.getByRole('button', { name: 'Грати далі' }).click();

@@ -5,6 +5,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { openPlay } from './hub.ts';
+import { openMenu } from './matchMenu.ts';
 
 test('D209: the screen reader setting marks the seat from the start of the match', async ({
   browser,
@@ -39,8 +40,12 @@ test('I-A3: «План» from the keyboard opens a card; only the setting in the
   await expect(page.getByTestId('cell-card')).toBeVisible();
   await expect(page.locator('.cell-card')).toBeFocused();
   await expect(page.getByTestId('slow')).toHaveCount(0);
-  // The switch input is visually hidden; the whole row is its label.
-  await page.getByTestId('screen-reader-setting').click();
+  // M4b: the setting lives in the match menu «☰» on desktop too. The switch input is visually hidden; the whole row is
+  // its label.
+  await page.keyboard.press('Escape');
+  await openMenu(page);
+  await page.getByTestId('match-menu').getByTestId('screen-reader-setting').click();
+  await page.keyboard.press('Escape');
   await expect(page.locator('[data-testid="player"].you [data-testid="slow"]')).toHaveText(
     'Таймери ×2',
   );
