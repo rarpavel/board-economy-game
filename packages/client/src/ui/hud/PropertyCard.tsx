@@ -45,7 +45,7 @@ export interface PropertyCardProps extends Omit<DecisionCardProps, 'tone'> {
   readonly group: string;
   /** Price (or nominal) under the coin. */
   readonly price: number;
-  /** Status next to the price, e.g. «Вільний · рівень 100». */
+  /** Status next to the price, e.g. «Вільний · рівень за 100». */
   readonly priceNote?: string | undefined;
   /** A second note at the far end of the price row, e.g. «Лишиться 1 730». */
   readonly priceAside?: string | undefined;
@@ -71,6 +71,10 @@ export function PropertyCard({
         {priceNote !== undefined && <span className="note">{priceNote}</span>}
         {priceAside !== undefined && <span className="note aside">{priceAside}</span>}
       </div>
+      {/* Round 2 u4 M2: the word «Рента» is seen, not only heard (the list keeps it as its name for screen readers). */}
+      <p className="rl2-tiles-cap" aria-hidden="true">
+        {rentsLabel}
+      </p>
       <RentTiles tiles={rents} current={currentRent} label={rentsLabel} />
       {children}
     </DecisionCard>

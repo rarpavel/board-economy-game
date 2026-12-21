@@ -12,6 +12,11 @@ export interface Say {
   readonly level: Politeness;
   /** Auction bids: at most one per 2 s (UX v2 §7.2). */
   readonly bid?: boolean;
+  /**
+   * Round 2 u4 M3: what the journal writes instead of `text`. A reminder of the clock is spoken but is not an event: null
+   * keeps «Залишилось 10 секунд» out, and «Твій хід. 32 секунди» is written as «Твій хід».
+   */
+  readonly journal?: string | null;
 }
 
 export interface SayContext {
@@ -84,6 +89,13 @@ export function announcement(e: WireEvent, c: SayContext): Say | null {
   }
 }
 
+/** Round 2 u4 M3: the journal marks the own turn as «Твій хід», without the seconds the voice reads out. */
+export function journalSay(e: WireEvent, say: Say | null, t: Translate): Say | null {
+  return say !== null && e.type === 'TURN_STARTED'
+    ? { ...say, journal: t('ui.a11y.say.yourTurnFree') }
+    : say;
+}
+
 /** Round-2 audit (u1 M9): the seat an announcement of `e` is about, for its flag in the journal. */
 export function announcementSeat(e: WireEvent): number | undefined {
   const p = e.payload as Record<string, unknown>;
@@ -103,7 +115,7 @@ export function announcementSeat(e: WireEvent): number | undefined {
 export function timerAnnouncement(t: Translate, prevMs: number, nextMs: number): Say | null {
   for (const sec of [5, 10]) {
     if (prevMs > sec * 1000 && nextMs <= sec * 1000 && nextMs > 0) {
-      return { level: 'assertive', text: t('ui.a11y.say.left', { sec }) };
+      return { level: 'assertive', journal: null, text: t('ui.a11y.say.left', { sec }) };
     }
   }
   return null;
@@ -118,8 +130,11 @@ export const POLITE_BACKLOG = 3;
 export interface AnnouncerDeps {
   readonly now: () => number;
   readonly schedule: (fn: () => void, ms: number) => void;
-  /** `seat`: the seat the line is about (journal flag), when the announcement names one. */
-  readonly speak: (level: Politeness, text: string, seat?: number) => void;
+  /**
+   * `seat`: the seat the line is about (journal flag), when the announcement names one. `journal`: the journal's own
+   * line for it, null for none (round 2 u4 M3).
+   */
+  readonly speak: (level: Politeness, text: string, seat?: number, journal?: string | null) => void;
 }
 
 /** One message per 500 ms per region; bids once per 2 s; a polite backlog of 3 keeps only the newest. */
@@ -170,7 +185,9 @@ export class Announcer {
     const next = queue.shift();
     if (next === undefined) return;
     this.last[level] = this.deps.now();
-    if (next.seat === undefined) this.deps.speak(level, next.say.text);
+    if (next.say.journal !== undefined)
+      this.deps.speak(level, next.say.text, next.seat, next.say.journal);
+    else if (next.seat === undefined) this.deps.speak(level, next.say.text);
     else this.deps.speak(level, next.say.text, next.seat);
     if (queue.length > 0) this.flush(level);
   }

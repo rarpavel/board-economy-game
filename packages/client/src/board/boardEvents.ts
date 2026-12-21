@@ -24,6 +24,7 @@ import { cellNumbers } from './chips.ts';
 import { GestureTracker, type GestureIntent } from './gestures.ts';
 import type { Highlights } from './highlights.ts';
 import { labelMode, onLabelMode } from './labelMode.ts';
+import { nameFontsInstalled } from './labels.ts';
 import { BOARD_COVER_SELECTOR, coveredBottom } from './inset.ts';
 import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from './model.ts';
 import { ZOOM_STEP } from './ZoomControls.tsx';
@@ -175,6 +176,9 @@ function showFinale(view: BoardView, s: State, shown: { current: boolean }): boo
   else view.overview();
   return true;
 }
+
+/** Page controls that stand over the board's names (re-audit r2 i2 L6). */
+const LABEL_BLOCKER_SELECTOR = '[data-testid=zoom-buttons], [data-testid=zoom-controls]';
 
 export function useBoardEvents({
   config,
@@ -437,6 +441,30 @@ export function useBoardEvents({
     });
     return true;
   }, [board]);
+  /** Re-audit r2 i2 L6: the zoom buttons over the board, in canvas px, for the names to keep off. */
+  const measureLabelBlockers = useCallback((): void => {
+    if (board === null) return;
+    const rect = board.app.canvas.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const k = board.app.screen.width / rect.width;
+    const rects = [...document.querySelectorAll(LABEL_BLOCKER_SELECTOR)]
+      .map((el) => el.getBoundingClientRect())
+      .filter(
+        (b) =>
+          b.width > 0 &&
+          b.right > rect.left &&
+          b.left < rect.right &&
+          b.bottom > rect.top &&
+          b.top < rect.bottom,
+      )
+      .map((b) => ({
+        x: (b.left - rect.left) * k,
+        y: (b.top - rect.top) * k,
+        w: b.width * k,
+        h: b.height * k,
+      }));
+    board.view.setLabelBlockers(rects);
+  }, [board]);
   const onResize = useCallback(
     (width: number, height: number, resolution: number): void => {
       if (board === null) return;
@@ -451,11 +479,13 @@ export function useBoardEvents({
       // The card inset is in board px of the old height: measured again.
       lastInset.current = -1;
       measureInset();
+      measureLabelBlockers();
     },
-    [board, measureInset, applySafeArea],
+    [board, measureInset, applySafeArea, measureLabelBlockers],
   );
   // Cards come and go with the session, so every render measures again (a few rects, no state change).
   useLayoutEffect(measureInset);
+  useLayoutEffect(measureLabelBlockers);
   useEffect(() => {
     // Scrolls of any inner list arrive here too (capture): one measure per frame at most.
     let pending = 0;
@@ -517,6 +547,8 @@ export function useBoardEvents({
       /** A cell step on the page in CSS px, and whether the names show in full (round 2 plan H13). */
       cellStep: (): number => board.view.cellStepCss,
       namesBig: (): boolean => board.view.namesBig,
+      /** Re-audit r2 i4 M2: the names' bitmap fonts installed now. */
+      nameFonts: (): string[] => nameFontsInstalled(),
       /** The zoom the camera is at or heading to (1 = the whole board). */
       zoom: (): number => board.view.zoom,
       selectedCell: (): number | null => board.view.selectedCell,

@@ -350,6 +350,24 @@ export class DioramaLayer {
     return false;
   }
 
+  /**
+   * Re-audit r2 i4 M6: the pack's other files arrived (`rest`): the plots and stages take their textures now, without
+   * a new layer (the board used to be built twice on every start).
+   */
+  refreshTextures(): void {
+    for (const b of this.buildings.values()) {
+      const id = buildingAsset(b.kind, b.skin, 0);
+      const tex = id === null ? undefined : this.texture(id);
+      b.plot.visible = tex !== undefined;
+      if (tex !== undefined && b.plot.texture !== tex) {
+        b.plot.texture = tex;
+        b.plot.scale.set(tex.width === 0 ? 1 : BUILDING_WIDTH / tex.width);
+      }
+      b.shadow.visible = b.plot.visible && b.kind === 'property';
+      if (b.anim === null) this.show(b, b.level, 1);
+    }
+  }
+
   /** Levels of every cell from the state, at once; a running animation keeps playing towards its target. */
   setLevels(levels: readonly Level[]): void {
     this.levels = levels;

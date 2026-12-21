@@ -120,6 +120,7 @@ export function placeLabels(
   display: number,
   tiles: readonly Quad[] = [],
   safe: SafeArea = NO_SAFE_AREA,
+  blocked: readonly Placed[] = [],
 ): Map<number, Placed | null> {
   const x0 = safe.left;
   const y0 = safe.top;
@@ -153,6 +154,14 @@ export function placeLabels(
           { x: p.x + p.w - 1, y: p.y + p.h - 1 },
           { x: p.x + p.w / 2, y: p.y + p.h / 2 },
         ].every((c) => !inQuad(q, c)),
+    );
+  /**
+   * Re-audit r2 i2 L6, i1 M7: whether a pill keeps off what stands over the names (the phone's zoom buttons, the
+   * tokens), in canvas px.
+   */
+  const clear = (p: Placed): boolean =>
+    blocked.every(
+      (o) => p.x + p.w <= o.x || o.x + o.w <= p.x || p.y + p.h <= o.y || o.y + o.h <= p.y,
     );
   const out = new Map<number, Placed | null>();
   const k = display > 0 ? 1 / display : 1;
@@ -196,7 +205,13 @@ export function placeLabels(
     const near = (p: Placed): boolean =>
       Math.hypot(p.x + w / 2 - ex, p.y + h / 2 - ey) <= w + 4 * step;
     const spots = [...tries, ...tries.map(clamp)].filter((p) => near(p) && fits(p));
-    const spot = inFrame ? (spots.find(offTiles) ?? spots[0] ?? null) : null;
+    const spot = inFrame
+      ? (spots.find((p) => offTiles(p) && clear(p)) ??
+        spots.find(offTiles) ??
+        spots.find(clear) ??
+        spots[0] ??
+        null)
+      : null;
     if (spot !== null) placed.push(spot);
     out.set(b.cell, spot);
   }
@@ -334,6 +349,32 @@ function ensureFont(pixelRatio: number): string {
   return name;
 }
 
+/**
+ * Re-audit r2 i4 M2: how many label layers draw with each installed font. A font none uses any more is uninstalled:
+ * a turn of the phone passes through a sharper font for a moment (up to ×4, a 2048² atlas with mipmaps), which used
+ * to stay for the rest of the match.
+ */
+const fontUsers = new Map<string, number>();
+
+function holdFont(name: string): void {
+  fontUsers.set(name, (fontUsers.get(name) ?? 0) + 1);
+}
+
+function dropFont(name: string): void {
+  const n = (fontUsers.get(name) ?? 0) - 1;
+  if (n > 0) {
+    fontUsers.set(name, n);
+    return;
+  }
+  fontUsers.delete(name);
+  BitmapFontManager.uninstall(name);
+}
+
+/** The names' bitmap fonts installed now (a dev hook checks that a turn of the phone leaves one). */
+export function nameFontsInstalled(): string[] {
+  return [1, 2, 3, 4].map((r) => fontName(r).name).filter((n) => Cache.has(`${n}-bitmap`));
+}
+
 /** The names of the 32 cells as one layer of the board's world. */
 export class LabelLayer {
   readonly container = new Container();
@@ -344,6 +385,8 @@ export class LabelLayer {
   private cells: readonly LabelCell[] = [];
   private mode: LabelMode = 'prices';
   private pixelRatio = 1;
+  /** The font this layer's names are drawn with (held in `fontUsers`). */
+  private font: string | null = null;
   private geo: IslandGeometry;
 
   constructor(geo: IslandGeometry) {
@@ -405,6 +448,7 @@ export class LabelLayer {
     display: number,
     big: boolean,
     safe: SafeArea = NO_SAFE_AREA,
+    blocked: readonly Placed[] = [],
   ): void {
     if (this.container.destroyed) return;
     const tags = this.items.map((i) => (big ? i.full : i.chip));
@@ -423,6 +467,7 @@ export class LabelLayer {
       display,
       this.geo.tiles,
       safe,
+      blocked,
     );
     // Canvas px to world units, and CSS px (the node's own units) to world units.
     const s = 1 / (display * t.scale);
@@ -483,6 +528,15 @@ export class LabelLayer {
 
   destroy(): void {
     this.container.destroy({ children: true });
+    this.useFont(null);
+  }
+
+  /** Holds `font` for this layer's names and lets go of the one they used before (its texts are gone by now). */
+  private useFont(font: string | null): void {
+    if (font === this.font) return;
+    if (font !== null) holdFont(font);
+    if (this.font !== null) dropFont(this.font);
+    this.font = font;
   }
 
   private build(): void {
@@ -492,6 +546,7 @@ export class LabelLayer {
       return;
     }
     const font = ensureFont(this.pixelRatio);
+    this.useFont(font);
     const items: Item[] = [];
     const runs = this.mode === 'prices' ? chipRuns(this.cells) : new Map<number, number[]>();
     this.cells.forEach((cell, i) => {
