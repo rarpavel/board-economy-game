@@ -265,6 +265,12 @@
     margin-right: 52px;
   }
 
+  /* The test hook paragraph has no box, but its margins (1em, 32 px at 200 % text) would lift the dock. */
+  .screen.match.frame .match-area--panel > .debug {
+    position: absolute;
+    margin: 0;
+  }
+
   /* Toasts sit under the HUD band. */
   .screen.match.frame .toast:not(:empty) {
     position: fixed;
