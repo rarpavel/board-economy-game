@@ -221,7 +221,7 @@ export function useDecisionCount(on: boolean, box: RefObject<HTMLElement | null>
   return count;
 }
 
-/** Board px of water kept between the island and the zoom row on desktop. */
+/** CSS px of water kept between the island and the zoom row on desktop. */
 const CONTROLS_GAP = 8;
 
 /**

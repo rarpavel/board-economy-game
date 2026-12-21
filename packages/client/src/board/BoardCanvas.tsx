@@ -134,9 +134,9 @@ export function BoardCanvas({
         return;
       }
       const height = boardHeight(window.innerWidth);
-      // Where the page sizes the canvas from its own backing size within a fixed cell (phone landscape, tablet side
-      // grid: `width: auto` up to the cell), the canvas may show smaller than the cell allows: sized for the cell, so
-      // it can grow back. Elsewhere the slot's height follows the canvas and this is the canvas width itself.
+      // Where a page sizes the canvas from its own backing size within a fixed cell (`width: auto` up to the cell), the
+      // canvas may show smaller than the cell allows: sized for the cell, so it can grow back. Elsewhere the slot's
+      // height follows the canvas and this is the canvas width itself. (Phone and side grid now use `fill`.)
       const css = Math.max(w, Math.min(slot.width, (slot.height * WIDTH) / height));
       onResize?.(
         WIDTH,
