@@ -130,6 +130,8 @@ export interface BoardEvents {
   readonly closePicked: () => void;
   /** Picks a cell as a tap on it would (island plan I-A2: a holdings row; I-A3: the «План» list). */
   readonly pickCell: (cell: number | null) => void;
+  /** Island plan I-A3: outlines a cell under «План» focus and brings the camera (null: back to the picked one). */
+  readonly previewCell: (cell: number | null) => void;
   readonly hoverTip: HoverTip | null;
   readonly hideTip: () => void;
   readonly zoomBoard: (factor: number) => void;
@@ -185,6 +187,8 @@ export function useBoardEvents({
   const [board, setBoard] = useState<Board | null>(null);
   const view = board?.view ?? null;
   const [picked, setPicked] = useState<number | null>(null);
+  /** The picked cell at once (a «План» blur right after Enter must not read the render before). */
+  const pickedNow = useRef<number | null>(null);
   /** Where the board shows each token while the queue plays. */
   const positions = useRef(new Map<number, number>());
   const onEventRef = useRef(onEvent);
@@ -212,7 +216,10 @@ export function useBoardEvents({
     [config],
   );
   useEffect(() => () => view?.destroy(), [view]);
-  useEffect(() => setPicked(null), [view]);
+  useEffect(() => {
+    pickedNow.current = null;
+    setPicked(null);
+  }, [view]);
   const onScale = useCallback((k: number) => view?.setDisplayScale(k), [view]);
 
   /** Runs the camera's frames on a still board; set below, once they exist. */
@@ -232,11 +239,27 @@ export function useBoardEvents({
           ? view.releaseFocus()
           : view.focusCell(cell, window.matchMedia?.('(pointer: coarse)').matches ?? false));
       if (moved) easeRef.current?.();
+      pickedNow.current = cell;
       setPicked(cell);
     },
     [view],
   );
   const closePicked = useCallback((): void => pickCell(null), [pickCell]);
+  /**
+   * Island plan I-A3: keyboard focus on a «План» cell outlines it and brings the camera, without its card; null goes
+   * back to the picked cell (or the whole board).
+   */
+  const previewCell = useCallback(
+    (cell: number | null): void => {
+      if (view === null) return;
+      const target = cell ?? pickedNow.current;
+      view.select(target);
+      if (debug.current?.getAttribute('data-motion') === 'busy') return;
+      const moved = target === null ? view.releaseFocus() : view.focusCell(target, false);
+      if (moved) easeRef.current?.();
+    },
+    [view],
+  );
   /**
    * Issue 103 decision 7 (WCAG 1.4.13): on desktop a mouse over a cell shows its name next to the pointer. It stays
    * while the pointer is over the board or the tip itself, Esc hides it until the pointer reaches another cell.
@@ -993,6 +1016,7 @@ export function useBoardEvents({
     debug,
     picked,
     pickCell,
+    previewCell,
     closePicked,
     hoverTip,
     hideTip,

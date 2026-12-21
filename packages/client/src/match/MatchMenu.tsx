@@ -13,6 +13,7 @@ import { Section } from '../settings/Section.tsx';
 import { MotionSettings } from '../settings/MotionSettings.tsx';
 import { SoundSettings } from '../settings/SoundSettings.tsx';
 import { SettingRow } from '../settings/SettingRow.tsx';
+import { ScreenReaderSetting } from '../settings/ScreenReaderSetting.tsx';
 import { Icon } from '../ui/icon/index.ts';
 import { ConfirmModal, SheetOverlay } from '../ui/overlay/index.ts';
 
@@ -24,9 +25,11 @@ export interface MatchMenuProps {
   readonly playing: boolean;
   readonly onSurrender: () => void;
   readonly onLeave: () => void;
+  /** Island plan I-A3 (О10, D224): «Я користуюсь скрінрідером» turned on in the match asks for the ×2 timers. */
+  readonly onA11yTempo?: () => void;
 }
 
-export function MatchMenu({ config, playing, onSurrender, onLeave }: MatchMenuProps) {
+export function MatchMenu({ config, playing, onSurrender, onLeave, onA11yTempo }: MatchMenuProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [ask, setAsk] = useState<Ask>('none');
@@ -74,6 +77,7 @@ export function MatchMenu({ config, playing, onSurrender, onLeave }: MatchMenuPr
             <LabelDensity />
           </SettingRow>
           <MotionSettings />
+          <ScreenReaderSetting {...(onA11yTempo === undefined ? {} : { onTurnOn: onA11yTempo })} />
         </Section>
         <div className="rl-set-card rl-set-card--more">
           <HowToPlay config={config} />
