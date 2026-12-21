@@ -84,7 +84,8 @@ export const LOW_POWER_PIXEL_BUDGET = 1_500_000;
  * the device's pixel ratio (capped as in `boardResolution`), never past the pixel budget, and lower where the page
  * shows the canvas smaller than its own size only down to 1. Below 1 the canvas's own width and height would be under
  * its size in canvas px, and where the page sizes the canvas from them (`width: auto`, phone landscape and tablet
- * side grid) it would shrink with every measure and never grow back; the full-zone slot of redesign M1 lifts that.
+ * side grid) it would shrink with every measure and never grow back. The full-screen slot of redesign M1 stretches
+ * the canvas to the slot whatever its own size, so it passes a lower `floor` (BoardCanvas `fill`).
  */
 export function fittedResolution(
   cssPerCanvasPx: number,
@@ -92,12 +93,13 @@ export function fittedResolution(
   lowPower: boolean,
   width: number,
   height: number,
+  floor = 1,
 ): number {
   const dpr = Math.min(Math.max(1, devicePixelRatio), lowPower ? 1.5 : 2);
   const budget = Math.sqrt((lowPower ? LOW_POWER_PIXEL_BUDGET : PIXEL_BUDGET) / (width * height));
   const wanted = dpr * (cssPerCanvasPx > 0 ? cssPerCanvasPx : 1);
   // Two decimals: a sub-pixel change of the slot does not cache the island again.
-  return Math.round(Math.max(1, Math.min(wanted, budget)) * 100) / 100;
+  return Math.round(Math.max(floor, Math.min(wanted, budget)) * 100) / 100;
 }
 
 /** Whether this browser reports a weak device (`isLowPowerDevice`). */

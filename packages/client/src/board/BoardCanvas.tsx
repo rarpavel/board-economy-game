@@ -46,6 +46,13 @@ const FILL_MIN = 300;
 const FILL_MAX = 1600;
 
 /**
+ * The full-screen slot stretches the canvas to itself (CSS 100 %), so its backing store may go below one px per canvas
+ * px: on a 360 pt phone at DPR 1 the tall canvas is drawn at the screen's own 360 px wide, not 600 (2.6 times fewer
+ * pixels than at 1, which a software renderer could not keep up with).
+ */
+export const FILL_MIN_RESOLUTION = 0.5;
+
+/**
  * Canvas height of a board that fills its slot (UI redesign M1: the match is the island under the HUD and the dock):
  * the slot's aspect at the fixed canvas width, so the canvas covers the slot without stretching.
  */
@@ -118,6 +125,7 @@ export function BoardCanvas({
           lowPowerHere(),
           WIDTH,
           h,
+          FILL_MIN_RESOLUTION,
         );
         onResize?.(WIDTH, h, res);
         return;
