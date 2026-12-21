@@ -35,11 +35,19 @@ import { roleGain } from '../match/roleGain.ts';
 import { journalLine } from '../match/journal.ts';
 import { Results } from '../match/Results.tsx';
 import { ContextButton, DecisionCard } from '../ui/index.ts';
+import { Tabs, tabId } from '../ui/nav/index.ts';
+import { activeDebt } from '../match/manage.ts';
+import { onHintAction } from '../match/hintAction.ts';
 import { ManagePanel } from '../match/ManagePanel.tsx';
 import { MatchSheet, placeOf, type SheetTabId } from '../match/MatchSheet.tsx';
 import { MatchDock, pressKey } from '../match/MatchDock.tsx';
 import { MatchMenu } from '../match/MatchMenu.tsx';
-import { useDecisionCloses, useMatchFrame, useShowNewest } from '../match/useMatchFrame.ts';
+import {
+  useDecisionCloses,
+  useDecisionCount,
+  useMatchFrame,
+  useShowNewest,
+} from '../match/useMatchFrame.ts';
 import { TradePanel } from '../match/TradePanel.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
 import { TurnBanner } from '../match/TurnBanner.tsx';
@@ -620,6 +628,44 @@ export function MatchScreen({
     const build = document.querySelector('[data-key="build"]');
     if (build?.getAttribute('aria-expanded') !== 'true') pressKey(document, 'build');
   }, [buildAsked, sheetTab]);
+  /** M4c (mock «Desktop»): the side panel's tab, «Хід / Моє майно / Обмін» (desktop and a sideways tablet). */
+  const [panelTab, setPanelTab] = useState<PanelTab>('turn');
+  const turnRef = useRef<HTMLDivElement>(null);
+  const tradeRef = useRef<HTMLDivElement>(null);
+  // Own debt and the fair's discount are cards of «Моє майно» (as the sheet opened for them), and so are the hints'
+  // basket and holdings buttons; a trade hint opens «Обмін».
+  const ownDebt =
+    state !== null &&
+    session.welcome?.seat != null &&
+    activeDebt(state)?.debtor === session.welcome.seat;
+  const fairNow =
+    state !== null &&
+    state.seats.find((s) => s.seat === session.welcome?.seat)?.fairDiscountThisTurn === true;
+  /** Decisions each tab holds: a tab that is not shown wears their number. */
+  const pending: Record<PanelTab, number> = {
+    turn: useDecisionCount(sideGrid, turnRef),
+    property: ownDebt ? 1 : 0,
+    trade: useDecisionCount(sideGrid, tradeRef),
+  };
+  const pendingRef = useRef(pending);
+  pendingRef.current = pending;
+  // A decision that arrives shows its tab (a card of the turn «Хід», an offer «Обмін», own debt «Моє майно»), unless
+  // the tab on screen still holds one: then the arriving one waits behind its tab's mark.
+  const showDecision = useCallback((tab: PanelTab): void => {
+    setPanelTab((on) => (on !== tab && pendingRef.current[on] > 0 ? on : tab));
+  }, []);
+  useDecisionCloses(sideGrid, [turnRef], () => showDecision('turn'));
+  useDecisionCloses(sideGrid, [tradeRef], () => showDecision('trade'));
+  useEffect(() => {
+    if (sideGrid && ownDebt) showDecision('property');
+  }, [sideGrid, ownDebt, showDecision]);
+  useEffect(() => {
+    if (sideGrid && fairNow) showDecision('property');
+  }, [sideGrid, fairNow, showDecision]);
+  useEffect(() => {
+    if (!sideGrid) return;
+    return onHintAction((a) => setPanelTab(a.kind === 'trade' ? 'trade' : 'property'));
+  }, [sideGrid]);
   const sheetControl = frame
     ? {
         open: sheetTab !== null,
@@ -662,14 +708,15 @@ export function MatchScreen({
     <AuctionCard session={session} send={send} skin={skin} bidsTarget={frame ? dockBids : null} />
   );
   const actionBar = <ActionBar session={session} send={send} skin={skin} firstGame={firstGame} />;
+  const reactionPicker =
+    onReact !== undefined && canSendReaction ? <ReactionPicker onReact={onReact} /> : null;
+  // M4c: on desktop and a sideways tablet the reactions sit under the journal (mock «Desktop»), not in «Обмін».
   const tradePanel = (
     <TradePanel
       session={session}
       send={send}
       skin={skin}
-      beside={
-        onReact !== undefined && canSendReaction ? <ReactionPicker onReact={onReact} /> : null
-      }
+      beside={sideGrid ? null : reactionPicker}
     />
   );
   const hintCard = <HintCard session={session} />;
@@ -686,6 +733,20 @@ export function MatchScreen({
         skin={skin}
       />
     );
+  const manage = (
+    <ManagePanel
+      session={session}
+      send={send}
+      onLeave={onLeave}
+      skin={skin}
+      recommend={firstGame}
+      exitInMenu
+      onHighlights={setHighlights}
+      listAlways
+      onPickCell={pickFromList}
+      pickedCell={picked}
+    />
+  );
   // M2: the settings, «Як грати», «Здатися» and «Вийти» live in «☰»; M4b: on desktop and a sideways tablet too.
   const matchMenu = (
     <MatchMenu
@@ -706,7 +767,7 @@ export function MatchScreen({
             session={session}
             state={state}
             extraRound={extraRoundFrom.current !== null && state.round >= extraRoundFrom.current}
-            withRound={frame}
+            withRound
           />
         )}
       </div>
@@ -739,6 +800,25 @@ export function MatchScreen({
             mode={motion.mode}
             wake={wakeMotion}
           />
+        )}
+        {/* M4c (mock «Desktop»): the journal under the players, newest first (spec §14). */}
+        {sideGrid && (
+          <section className="side-journal rl-card" aria-labelledby="side-journal-title">
+            <header>
+              <h2 id="side-journal-title">{t('ui.plan.journal')}</h2>
+              {state !== null && <span>{t('ui.card.round', { n: state.round })}</span>}
+            </header>
+            <ol className="match-journal" data-testid="journal">
+              {journal.length === 0 ? (
+                <li>{t('ui.plan.journalEmpty')}</li>
+              ) : (
+                journal.map((line) => <li key={line.id}>{line.text}</li>)
+              )}
+            </ol>
+          </section>
+        )}
+        {sideGrid && reactionPicker !== null && (
+          <div className="side-reactions">{reactionPicker}</div>
         )}
       </div>
     </>
@@ -891,10 +971,6 @@ export function MatchScreen({
         </div>
       </div>
       <div className="match-area match-area--panel">
-        {/* M4b (mock «Desktop»): «☰» heads the panel. */}
-        {!frame && <div className="panel-head">{matchMenu}</div>}
-        {/* Issue 103 decision 3, 104 decision 1: every decision card is in the panel, beside the board. */}
-        {sidePanel && !frame && playOnCard}
         {frame ? (
           <>
             {/* M1: one card slot over the dock; the dock holds the hero button and the five slots. */}
@@ -946,28 +1022,85 @@ export function MatchScreen({
           </>
         ) : (
           <>
-            {cardPanel}
-            {auctionCard}
+            {/* M4b–M4c (mock «Desktop»): the tabs and «☰» head the panel; the turn's main button stays at its foot. */}
+            <div className="panel-head">
+              <Tabs
+                label={t('ui.panel.tabs')}
+                items={PANEL_TABS.map((id) => {
+                  const label = t(PANEL_TAB_LABEL[id]);
+                  const n = id === panelTab ? 0 : pending[id];
+                  return n === 0
+                    ? { id, label, testId: `panel-tab-${id}` }
+                    : {
+                        id,
+                        label,
+                        testId: `panel-tab-${id}`,
+                        badge: n,
+                        badgeLabel: t('ui.dock.badgeA11y', { label, n }),
+                      };
+                })}
+                value={panelTab}
+                onChange={setPanelTab}
+                tone="hud"
+                idPrefix={PANEL_ID}
+              />
+              {matchMenu}
+            </div>
+            <div className="panel-body">
+              {/* Issue 103 decision 3, 104 decision 1: every decision card is in the panel, beside the board. The
+               panels stay mounted when hidden: they hold their own state (basket, draft, open cards). A key that
+               presses a button of a hidden panel («B», «T») shows that panel. */}
+              <div
+                ref={turnRef}
+                role="tabpanel"
+                aria-labelledby={tabId(PANEL_ID, 'turn')}
+                hidden={panelTab !== 'turn'}
+                data-testid="panel-turn"
+                tabIndex={0}
+                onClickCapture={() => setPanelTab('turn')}
+              >
+                {sidePanel && playOnCard}
+                {cardPanel}
+                {auctionCard}
+                {hintCard}
+                {situation}
+              </div>
+              <div
+                role="tabpanel"
+                aria-labelledby={tabId(PANEL_ID, 'property')}
+                hidden={panelTab !== 'property'}
+                data-testid="panel-property"
+                tabIndex={0}
+                onClickCapture={() => setPanelTab('property')}
+              >
+                {manage}
+              </div>
+              <div
+                ref={tradeRef}
+                role="tabpanel"
+                aria-labelledby={tabId(PANEL_ID, 'trade')}
+                hidden={panelTab !== 'trade'}
+                data-testid="panel-trade"
+                tabIndex={0}
+                onClickCapture={() => setPanelTab('trade')}
+              >
+                {tradePanel}
+              </div>
+            </div>
             {actionBar}
-            {tradePanel}
-            {hintCard}
-            {situation}
           </>
         )}
-        <MatchSheet state={state} config={config} me={me} journal={journal} control={sheetControl}>
-          <ManagePanel
-            session={session}
-            send={send}
-            onLeave={onLeave}
-            skin={skin}
-            recommend={firstGame}
-            exitInMenu
-            onHighlights={setHighlights}
-            listAlways={frame}
-            onPickCell={pickFromList}
-            pickedCell={picked}
-          />
-        </MatchSheet>
+        {frame && (
+          <MatchSheet
+            state={state}
+            config={config}
+            me={me}
+            journal={journal}
+            control={sheetControl}
+          >
+            {manage}
+          </MatchSheet>
+        )}
         <p className="toast" role="status" data-testid="toast">
           {toast}
         </p>
@@ -989,6 +1122,15 @@ export function MatchScreen({
     </TranslateProvider>
   );
 }
+
+type PanelTab = 'turn' | 'property' | 'trade';
+const PANEL_TABS: readonly PanelTab[] = ['turn', 'property', 'trade'];
+const PANEL_TAB_LABEL = {
+  turn: 'ui.panel.turn',
+  property: 'ui.property.open',
+  trade: 'ui.trade.open',
+} as const satisfies Record<PanelTab, string>;
+const PANEL_ID = 'match-panel';
 
 /** Redesign G1: the centre of `seat`'s cash in the HUD, in viewport px; null while it is not laid out. */
 function cashCentre(seat: number): { x: number; y: number } | null {
