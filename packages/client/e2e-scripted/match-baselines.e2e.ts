@@ -5,6 +5,7 @@
  * (software WebGL), the clock, timer rings and the avatars' «Запас».
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
 
 const OPTIONS = { maxDiffPixelRatio: 0.002, animations: 'disabled' } as const;
 
@@ -18,6 +19,7 @@ for (const height of [640, 560]) {
     try {
       const page = await context.newPage();
       await page.goto('/');
+      await openPlay(page);
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Створити кімнату' }).click();

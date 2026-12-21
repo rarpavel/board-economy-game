@@ -4,6 +4,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { DIE_PX, MIN_DIE_CSS_PX, MIN_SUM_CSS_PX, SUM_FONT_PX } from '../src/board/sizes.ts';
+import { openPlay } from './hub.ts';
 
 test('dice and sum readable at 360×640', async ({ browser }) => {
   test.setTimeout(120_000);
@@ -11,6 +12,7 @@ test('dice and sum readable at 360×640', async ({ browser }) => {
   try {
     const page = await context.newPage();
     await page.goto('/');
+    await openPlay(page);
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Створити кімнату' }).click();

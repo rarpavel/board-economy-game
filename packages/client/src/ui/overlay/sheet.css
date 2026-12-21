@@ -125,10 +125,14 @@
     min-height: 0;
     overflow: auto;
     overscroll-behavior: contain;
-    padding: var(--space-2) var(--space-4) max(var(--space-4), env(safe-area-inset-bottom));
+    padding: var(--space-2) var(--space-4) var(--space-4);
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+  }
+  /* Without a footer the scroll box itself ends above the home indicator, so no scrolled control sits in the inset. */
+  .rl-sheetov-body:last-child {
+    margin-bottom: env(safe-area-inset-bottom, 0px);
   }
   .rl-sheetov-foot {
     flex: none;

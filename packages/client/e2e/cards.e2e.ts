@@ -3,6 +3,7 @@
  * takes an option. «Затримка» and debts on the way are handled with their own buttons.
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 test('event cards show their title; a choice card takes an option', async ({ browser }) => {
   test.setTimeout(170_000);
@@ -10,6 +11,7 @@ test('event cards show their title; a choice card takes an option', async ({ bro
   const page = await (await browser.newContext()).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Створити кімнату' }).click();

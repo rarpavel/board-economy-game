@@ -3,6 +3,7 @@
  * comes back as a toast. Dice are the server's, so the host plays turns until a free property comes up.
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 test('declining a purchase runs an auction to a result', async ({ browser }) => {
   test.setTimeout(270_000);
@@ -10,6 +11,7 @@ test('declining a purchase runs an auction to a result', async ({ browser }) => 
   const page = await (await browser.newContext()).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Створити кімнату' }).click();

@@ -3,6 +3,7 @@
  * mode), the buttons already follow the server state: a press is sent at once and the server answers.
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 test('a button pressed while the turn still plays is sent at once', async ({ browser }) => {
   test.setTimeout(150_000);
@@ -12,6 +13,7 @@ test('a button pressed while the turn still plays is sent at once', async ({ bro
     const page = await context.newPage();
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/');
+    await openPlay(page);
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Створити кімнату' }).click();
