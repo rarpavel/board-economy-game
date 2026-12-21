@@ -164,6 +164,8 @@ export interface CardPanelProps {
   readonly drawn: DrawnCard | null;
   /** Skin pack for the deck names (#84); null until it loads. */
   readonly skin?: SkinManifest | null;
+  /** The global event shows elsewhere (the phone's HUD, `GlobalBanner`), not here. */
+  readonly globalApart?: boolean;
   /** Round 2 fix C1: `session.state` is the picture before the board's play; the choice's buttons wait for it. */
   readonly held?: boolean;
   /** Re-audit game feel M7: the held choice card is going out. */
@@ -194,29 +196,21 @@ export function CardPanel({
   send,
   drawn,
   skin = null,
+  globalApart = false,
   held = false,
   leaving = false,
 }: CardPanelProps) {
-  const { t, locale } = useI18n();
+  const { locale } = useI18n();
   const state = session.state;
   const config = session.welcome?.config ?? null;
   const me = session.welcome?.seat ?? null;
   if (state === null || config === null) return null;
 
   const choice = state.cardChoice;
-  const global = state.globalEvent;
-  const globalDef = global === null ? null : cardDef(config, global.cardId);
-  const globalLine = globalDef === null ? null : effectLine(globalDef.effect, state.round);
 
   return (
     <>
-      {global !== null && (
-        <p className="global-banner" data-testid="global-event" role="status">
-          <strong>{t(cardKey(global.cardId, 'title'))}</strong>
-          {globalLine !== null && <> · {effectText(t, locale, globalLine, skin)}</>} ·{' '}
-          {t('ui.card.lasting')}
-        </p>
-      )}
+      {!globalApart && <GlobalBanner session={session} skin={skin} />}
       {choice !== null ? (
         <ChoiceCard
           key={`${choice.seat}:${choice.cardId}:${state.seq}`}
@@ -243,6 +237,34 @@ export function CardPanel({
         )
       )}
     </>
+  );
+}
+
+/**
+ * The island's global event with its effect until the end of next round. Round 2 (u2 M3, plan decision 4): on a phone
+ * it is a line of the HUD, not a card of the slot, so it neither moves with the cards nor pushes the dock.
+ */
+export function GlobalBanner({
+  session,
+  skin = null,
+  className = 'global-banner',
+}: {
+  readonly session: RoomSession;
+  readonly skin?: SkinManifest | null;
+  readonly className?: string;
+}) {
+  const { t, locale } = useI18n();
+  const state = session.state;
+  const config = session.welcome?.config ?? null;
+  const global = state?.globalEvent ?? null;
+  if (state === null || config === null || global === null) return null;
+  const def = cardDef(config, global.cardId);
+  const line = def === null ? null : effectLine(def.effect, state.round);
+  return (
+    <p className={className} data-testid="global-event" role="status">
+      <strong>{t(cardKey(global.cardId, 'title'))}</strong>
+      {line !== null && <> · {effectText(t, locale, line, skin)}</>} · {t('ui.card.lasting')}
+    </p>
   );
 }
 

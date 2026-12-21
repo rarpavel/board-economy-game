@@ -169,6 +169,22 @@
     list-style: none;
     font: var(--text-caption);
   }
+  /* Round-2 audit (u1 M9): the seat's flag before its lines, own lines bold, rounds as dividers. */
+  .match-journal .journal-flag {
+    display: inline-block;
+    margin-inline-end: var(--space-1);
+    vertical-align: -1px;
+  }
+  .match-journal li[data-kind='mine'] {
+    font-weight: 700;
+  }
+  .match-journal li[data-kind='round'] {
+    margin-top: var(--space-1);
+    padding-top: var(--space-1);
+    border-top: 1px solid var(--line);
+    color: var(--ink-muted);
+    font-weight: 700;
+  }
 
   /* #79 decision 1: pack art in the event card (16:9 band) and the character portrait on the role card. */
   .event-card .card-art {

@@ -72,7 +72,7 @@ export function TradePanel({ session, send, skin = null, beside = null }: TradeP
             from: me,
             to: h.target as Seat,
             give: { ...EMPTY_BUNDLE, cash: h.cash, cells: h.give === null ? [] : [h.give] },
-            get: { ...EMPTY_BUNDLE, cells: [h.cell] },
+            get: { ...EMPTY_BUNDLE, cells: h.cell === null ? [] : [h.cell] },
           },
           counter: null,
         });

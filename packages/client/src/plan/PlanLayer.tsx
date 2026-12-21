@@ -21,6 +21,10 @@ import { fieldLabels, playerLine } from './planModel.ts';
 export interface JournalLine {
   readonly id: number;
   readonly text: string;
+  /** Round-2 audit (u1 M9): the seat the line is about (its flag and colour in the journal); none for the others. */
+  readonly seat?: number | null;
+  /** «Раунд N»: a divider between rounds in the journal. */
+  readonly round?: boolean;
 }
 
 /** Lines the journal keeps. */
