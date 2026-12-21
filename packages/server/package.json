@@ -35,7 +35,7 @@
     "@rollisle/protocol": "workspace:*",
     "@rollisle/skins": "workspace:*",
     "@sentry/node": "11.28.0",
-    "better-auth": "1.7.30",
+    "better-auth": "1.7.31",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1",
     "web-push": "3.6.7",
