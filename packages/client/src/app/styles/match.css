@@ -78,6 +78,66 @@
     font: 800 1rem/1.125rem var(--font-ui);
     font-variant-numeric: tabular-nums;
   }
+  /* Redesign G1: the cash counts to its new value (CashCounter), a signed delta floats up over it and the number
+     pulses in success or danger. The delta is out of the flow, so the HUD row keeps its height (camera safe area). */
+  .cash-wrap {
+    position: relative;
+    display: inline-flex;
+  }
+  .cash.pulse-plus,
+  .cash.pulse-minus {
+    animation: cash-pulse 240ms var(--ease-bounce);
+  }
+  .cash.pulse-plus {
+    --cash-tone: var(--success);
+  }
+  .cash.pulse-minus {
+    --cash-tone: var(--danger);
+  }
+  @keyframes cash-pulse {
+    0% {
+      color: var(--cash-tone);
+    }
+    40% {
+      transform: scale(1.12);
+      color: var(--cash-tone);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  .cash-delta {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    pointer-events: none;
+    white-space: nowrap;
+    font: 800 0.875rem/1 var(--font-ui);
+    font-variant-numeric: tabular-nums;
+    z-index: 2;
+    animation: cash-float 900ms linear forwards;
+  }
+  .cash-delta.plus {
+    color: var(--success);
+  }
+  .cash-delta.minus {
+    color: var(--danger);
+  }
+  /* Opaque for the first 500 of 900 ms, rising 14 px. «Менше руху» and «Без анімацій» drop every keyframe (motion.css):
+     there the delta stands still and CashCounter takes it away after CASH_DELTA_MS. */
+  @keyframes cash-float {
+    0% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    55% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-14px);
+    }
+  }
   .players .zapas,
   .players .role {
     max-width: 64px;

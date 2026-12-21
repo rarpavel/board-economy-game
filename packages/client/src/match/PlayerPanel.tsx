@@ -9,11 +9,13 @@ import type { Appearance, ReactionId } from '@rollisle/protocol';
 import { FrameRing, WornTitle } from '../profile/Worn.tsx';
 import { playerOfSeat, type State } from '../board/model.ts';
 import { reactionText } from '../reactions/reactions.ts';
-import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { SeatPresence } from './presence.ts';
 import { Avatar } from '../ui/index.ts';
 import { zapasText } from './zapas.ts';
+import { CashCounter } from './CashCounter.tsx';
+import type { MoneyFeed } from './moneyFeed.ts';
+import type { MotionMode } from '../motion/timing.ts';
 import { thinks } from './turnCue.ts';
 
 export function PlayerPanel({
@@ -31,6 +33,9 @@ export function PlayerPanel({
   person,
   appearance = new Map(),
   compact = false,
+  moneyFeed,
+  mode = 'none',
+  wake,
   thinking = null,
 }: {
   state: State;
@@ -58,13 +63,19 @@ export function PlayerPanel({
   appearance?: ReadonlyMap<number, Appearance>;
   /** D207: the phone row of avatar and cash, role and «Запас» on a tap of the avatar (own seat too). */
   compact?: boolean;
+  /** Redesign G1: landings of the board's coins on each seat's cash. */
+  moneyFeed?: MoneyFeed;
+  /** Redesign G1: how the cash counts («Без анімацій» by default: it shows at once). */
+  mode?: MotionMode;
+  /** Redesign G1: starts the motion clock's frames for the count; without it the cash shows at once. */
+  wake?: () => boolean;
   /**
    * UI redesign G2: the seat whose turn is playing on the board, when it is not the viewer's. A bot there (or a bot
    * standing in) shows «думає…» and `data-thinking`.
    */
   thinking?: number | null;
 }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const [menu, setMenu] = useState<number | null>(null);
   return (
     <ol className="players" data-testid="players">
@@ -168,9 +179,7 @@ export function PlayerPanel({
             <span className="nick" title={String(n)}>
               {n}
             </span>
-            <span className="cash" data-testid="cash">
-              {formatAmount(locale, s.cash)}
-            </span>
+            <CashCounter seat={s.seat} cash={s.cash} feed={moneyFeed} mode={mode} wake={wake} />
             {s.role !== null && <span className="role">{t(`role.${s.role}.name`)}</span>}
             {thinkingHere && (
               <span className="thinking" data-testid="thinking">
