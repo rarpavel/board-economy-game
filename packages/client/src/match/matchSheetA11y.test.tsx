@@ -153,3 +153,20 @@ describe('own roll closes the sheet on a short phone (re-audit r3 u3 L5)', () =>
     expect(sheet()?.hidden).toBe(false);
   });
 });
+
+describe('Esc stays the board’s when focus is elsewhere (re-audit r3 line E review)', () => {
+  it('focus outside the sheet and its slot: Esc leaves the sheet open and the event untouched', () => {
+    render(stateAt(0));
+    act(() => openOuter('property'));
+    const other = document.createElement('button');
+    document.body.append(other);
+    other.focus();
+    const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    act(() => {
+      other.dispatchEvent(e);
+    });
+    other.remove();
+    expect(e.defaultPrevented).toBe(false);
+    expect(sheet()?.hidden).toBe(false);
+  });
+});

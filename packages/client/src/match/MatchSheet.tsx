@@ -80,6 +80,8 @@ export function MatchSheet({
   const box = useRef<HTMLDivElement | null>(null);
   const controlRef = useRef(control);
   controlRef.current = control;
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
   // The fair's discount (E05) is a card inside: the sheet opens once when it arrives, and can be closed again.
   const fair =
     state !== null && me !== null
@@ -101,15 +103,19 @@ export function MatchSheet({
   const mustOpen = state !== null && me !== null && activeDebt(state)?.debtor === me;
   const shown = control !== undefined && open && !mustOpen;
   // Re-audit r3 u2 M4: like the other layers of the match, Esc puts the sheet away (not over a dialog, not one that a
-  // layer above already took); focus inside goes back to the dock's slot that opened it.
+  // layer above already took). Only with focus in the sheet or on the dock's slot that opened it: elsewhere Esc stays
+  // the board's (put a cell away, skip the walk). Focus goes back to that slot.
   useEffect(() => {
     if (!shown) return;
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape' || e.defaultPrevented || hasModal()) return;
+      const slot = document.querySelector<HTMLElement>(`[data-testid="dock-${tab}"]`);
+      const from = document.activeElement;
+      const inside = box.current?.contains(from) === true;
+      if (!inside && (slot === null || from !== slot)) return;
+      if (from instanceof HTMLElement && from.matches('input, select, textarea')) return;
       e.preventDefault();
-      if (box.current?.contains(document.activeElement) === true) {
-        document.querySelector<HTMLElement>(`[data-testid="dock-${tab}"]`)?.focus();
-      }
+      if (inside) slot?.focus();
       controlRef.current?.onClose();
     };
     document.addEventListener('keydown', onKey);
@@ -119,10 +125,8 @@ export function MatchSheet({
   useEffect(() => {
     if (!shown) return;
     const from = document.activeElement;
-    const fromDock =
-      from === null ||
-      from === document.body ||
-      (from instanceof HTMLElement && from.closest('[data-testid^="dock-"]') !== null);
+    // Not from `body`: the sheet also comes back when one's own debt ends, which nobody asked to focus.
+    const fromDock = from instanceof HTMLElement && from.closest('[data-testid^="dock-"]') !== null;
     if (!fromDock) return;
     box.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
     // Only on opening: a tab switch keeps focus where the tab list put it.
@@ -137,7 +141,12 @@ export function MatchSheet({
   useEffect(() => {
     if (ownRoll === lastRoll.current) return;
     lastRoll.current = ownRoll;
-    if (ownRoll !== null && window.innerHeight < SHEET_OPEN_FROM) controlRef.current?.onClose();
+    if (ownRoll === null || window.innerHeight >= SHEET_OPEN_FROM) return;
+    // Focus in the sheet would fall to the page when it hides: it goes to the dock's slot instead.
+    if (box.current?.contains(document.activeElement) === true) {
+      document.querySelector<HTMLElement>(`[data-testid="dock-${tabRef.current}"]`)?.focus();
+    }
+    controlRef.current?.onClose();
   }, [ownRoll]);
   const at = state !== null && config !== null && me !== null ? placeOf(state, config, me) : null;
   const summary =

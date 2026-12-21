@@ -49,11 +49,10 @@ export function SellLevel({
           ? t('ui.property.sellConfirm', { amount: amount(sell) })
           : t('ui.property.sell', { amount: amount(sell) })}
       </button>
-      {live && (
-        <span id={rentId} className="hint sell-rent">
-          {t('ui.property.sellRent', { from: amount(rent.from), to: amount(rent.to) })}
-        </span>
-      )}
+      {/* Always there and polite, so the armed state is announced: a name change of a focused button often is not. */}
+      <span id={rentId} className="hint sell-rent" aria-live="polite">
+        {live ? t('ui.property.sellRent', { from: amount(rent.from), to: amount(rent.to) }) : ''}
+      </span>
     </>
   );
 }

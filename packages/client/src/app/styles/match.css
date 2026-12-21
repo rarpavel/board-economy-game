@@ -697,6 +697,10 @@
     align-self: center;
     font-variant-numeric: tabular-nums;
   }
+  /* Empty while disarmed: out of the row's flow (no gap), but kept for the live region. */
+  .sell-rent:empty {
+    position: absolute;
+  }
   /* Destructive actions are 44 pt text buttons, ≥24 pt from the main action (ux-spec-v2 §2). */
   .text-button {
     min-height: 44px;
