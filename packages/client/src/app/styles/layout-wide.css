@@ -235,9 +235,6 @@
   .screen.match.side-grid > .match-area--panel > .action-bar {
     max-height: 60%;
     overflow-y: auto;
-    /* The hero button's lip and the cards' shadow inside the scroll box (audit r2 u1 H8: «Кинути» lost its lip). */
-    padding: 4px 4px 8px;
-    margin: -4px -4px -8px;
   }
   .screen.match.side-grid > .match-area--panel > .action-bar:empty {
     display: none;
@@ -332,6 +329,7 @@
     flex-wrap: nowrap;
     gap: var(--space-3);
     margin: 0;
+    /* Room for the hero button's lip inside the scroll box (audit r2 u1 H8: «Кинути» lost its lip). */
     padding: var(--space-3) var(--space-3) var(--space-4);
     background: var(--espresso);
   }
@@ -382,6 +380,7 @@
     z-index: 1;
     border-radius: 50%;
     background: var(--card);
+    color: var(--ink);
   }
   .screen.match.side-grid > .match-area--panel > .action-bar:has(> .buy-card.has-art) > .timer {
     top: calc(var(--space-3) + 34px + 8px);
@@ -399,14 +398,25 @@
     margin: 0;
   }
   /* The ring's seconds on the espresso foot (audit r2 u1 M11, the same dark-on-dark as the phone's dock). */
-  .screen.match.side-grid > .match-area--panel > .action-bar > .timer {
+  .screen.match.side-grid
+    > .match-area--panel
+    > .action-bar:not(:has(> .rl-card, > [data-testid='jail-card']))
+    > .timer {
     flex: none;
     color: var(--on-espresso);
   }
-  .screen.match.side-grid > .match-area--panel > .action-bar > .timer .track {
+  .screen.match.side-grid
+    > .match-area--panel
+    > .action-bar:not(:has(> .rl-card, > [data-testid='jail-card']))
+    > .timer
+    .track {
     stroke: color-mix(in srgb, var(--on-espresso) 25%, transparent);
   }
-  .screen.match.side-grid > .match-area--panel > .action-bar > .timer .fill {
+  .screen.match.side-grid
+    > .match-area--panel
+    > .action-bar:not(:has(> .rl-card, > [data-testid='jail-card']))
+    > .timer
+    .fill {
     stroke: var(--honey);
   }
   /* Others' turn and the wait for the roles: the status stands in the middle of the panel, not as a grey line at its
@@ -427,10 +437,24 @@
     flex: 0 0 auto;
     padding: 0;
   }
-  .screen.match.side-grid > .match-area--panel > .action-bar > .status:only-child {
+  .screen.match.side-grid
+    > .match-area--panel:has(> .panel-body > [data-testid='panel-turn']:not([hidden]):empty)
+    > .action-bar
+    > .status:only-child {
     flex: none;
     color: var(--ink-muted);
     font: var(--text-title);
+  }
+  /* A toast of the match lies over the panel's body under its head: in the flow it would push the foot off the card. */
+  .screen.match.side-grid > .match-area--panel {
+    position: relative;
+  }
+  .screen.match.side-grid > .match-area--panel > .toast:not(:empty) {
+    position: absolute;
+    top: calc(var(--control-sm, 44px) + 2 * var(--space-2) + var(--space-3));
+    right: var(--space-3);
+    left: var(--space-3);
+    z-index: 3;
   }
   /* The picked cell's card over the board's bottom edge stays above the zoom row, which draws over it. */
   .screen.match.side-grid .cell-card.at-bottom {
