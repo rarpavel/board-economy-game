@@ -4,8 +4,8 @@ import { defineConfig, devices } from '@playwright/test';
 /**
  * Re-audit r3 u5 M3: the UI kit's pixel baselines (e2e/ui-kit*.e2e.ts) on every pull request that touches the client,
  * so a change to a shared component fails its PR instead of the next night. The kit page needs no game server: one
- * Vite on its own port. Text renders with e2e/fonts/fonts.conf, not the machine's fontconfig, so the baselines made in
- * an agent's container hold on the GitHub runner. Run: `pnpm --filter @rollisle/client e2e:kit`
+ * Vite on its own port. Text renders with e2e/fonts/fonts.conf, not the machine's fontconfig, and a pinned hinting, so
+ * the baselines made in an agent's container hold on the GitHub runner. Run: `pnpm --filter @rollisle/client e2e:kit`
  * (`-- --update-snapshots=all` after a deliberate change of the kit's look).
  */
 const WEB_PORT = 5186;
@@ -23,7 +23,12 @@ export default defineConfig({
       name: 'kit',
       use: {
         ...devices['Desktop Chrome'],
-        launchOptions: { env: { ...process.env, FONTCONFIG_FILE } },
+        // The hinting is pinned too: a headless Chromium picked `full` on the runner and `none` here, which moved
+        // every glyph's advance (a 240 px button label came out 238 px on CI).
+        launchOptions: {
+          args: ['--font-render-hinting=full'],
+          env: { ...process.env, FONTCONFIG_FILE },
+        },
       },
     },
   ],
