@@ -283,6 +283,11 @@ export function useBoardEvents({
         view === null || debug.current?.getAttribute('data-motion') === 'busy'
           ? null
           : view.pick(x, y);
+      // Re-audit r2 island 2 L2: a cell under the mouse can be clicked, a zoomed board can be dragged.
+      const slot = wrap?.querySelector<HTMLElement>('[data-testid=board-slot]');
+      if (slot !== null && slot !== undefined && slot.style.cursor !== 'grabbing') {
+        slot.style.cursor = cell !== null ? 'pointer' : view?.zoomedIn === true ? 'grab' : '';
+      }
       // Esc keeps the tip away until the pointer reaches another cell (a gap between cells does not count).
       if (cell !== null && cell !== tipDismissed.current) tipDismissed.current = null;
       // The picked cell's card already names it.
@@ -996,8 +1001,16 @@ export function useBoardEvents({
       if (e.isPrimary) tracker.reset();
       tracker.down(e.pointerId, { x: e.clientX, y: e.clientY });
     };
+    /** Re-audit r2 island 2 L2: «grabbing» while the mouse drags the board; the next hover sets it again. */
+    const dragCursor = (on: boolean): void => {
+      const slot = el.querySelector<HTMLElement>('[data-testid=board-slot]');
+      if (slot === null) return;
+      if (on) slot.style.cursor = 'grabbing';
+      else if (slot.style.cursor === 'grabbing') slot.style.cursor = '';
+    };
     const onMove = (e: PointerEvent): void => {
       apply(tracker.move(e.pointerId, { x: e.clientX, y: e.clientY }));
+      if (e.pointerType === 'mouse' && tracker.dragging) dragCursor(true);
     };
     const onUp = (e: PointerEvent): void => {
       // A mouse has the wheel and the buttons: two quick clicks stay two clicks (pick, then close the card again).
@@ -1010,10 +1023,12 @@ export function useBoardEvents({
         swallowClick = true;
       }
       apply(intents.filter((i) => i.kind !== 'tap'));
+      dragCursor(false);
       syncTouch();
     };
     const onCancel = (e: PointerEvent): void => {
       tracker.cancel(e.pointerId);
+      dragCursor(false);
       syncTouch();
     };
     const onClick = (e: MouseEvent): void => {
