@@ -44,6 +44,8 @@ export function PlayerPanel({
   wake,
   thinking = null,
   skin = null,
+  onTrade,
+  holdings,
 }: {
   state: State;
   you: number | null;
@@ -83,6 +85,10 @@ export function PlayerPanel({
   thinking?: number | null;
   /** Round-2 audit H7 (u1 H6): the room's pack, for the role's portrait on each avatar. */
   skin?: SkinManifest | null;
+  /** Round-2 audit (u4 M5): the player card of another active seat opens a trade draft to it. */
+  onTrade?: (seat: number) => void;
+  /** Round-2 audit (u2 L6): how many properties each seat owns, for the player card of another seat. */
+  holdings?: ReadonlyMap<number, number>;
 }) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
@@ -164,6 +170,28 @@ export function PlayerPanel({
         const menuItems = (
           <>
             {menu === s.seat && <WornTitle id={worn?.title} />}
+            {menu === s.seat && s.seat !== you && holdings !== undefined && (
+              // Round-2 audit (u2 L6, u4 M5): what the player owns, and a trade with them.
+              <span className="holdings-count" data-testid="player-holdings">
+                {t('ui.player.holdings', { n: holdings.get(s.seat) ?? 0 })}
+              </span>
+            )}
+            {menu === s.seat &&
+              s.seat !== you &&
+              onTrade !== undefined &&
+              s.status === 'active' && (
+                <button
+                  type="button"
+                  className="rl-btn2 trade-with"
+                  data-testid="player-trade"
+                  onClick={() => {
+                    onTrade(s.seat);
+                    setMenu(null);
+                  }}
+                >
+                  {t('ui.trade.open')}
+                </button>
+              )}
             {menu === s.seat && onToggleMute !== undefined && s.seat !== you && (
               <button
                 type="button"

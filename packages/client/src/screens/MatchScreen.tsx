@@ -38,7 +38,7 @@ import { Results } from '../match/Results.tsx';
 import { ContextButton, DecisionCard } from '../ui/index.ts';
 import { Tabs, tabId } from '../ui/nav/index.ts';
 import { activeDebt } from '../match/manage.ts';
-import { onHintAction } from '../match/hintAction.ts';
+import { onHintAction, requestHintAction } from '../match/hintAction.ts';
 import { ManagePanel } from '../match/ManagePanel.tsx';
 import { MatchSheet, placeOf, type SheetTabId } from '../match/MatchSheet.tsx';
 import { MatchDock, pressKey } from '../match/MatchDock.tsx';
@@ -847,6 +847,20 @@ export function MatchScreen({
               ? { onRematchTogether: () => void rematchTogether() }
               : {})}
             person={(seat) => personCard(seat, false)}
+            holdings={holdingCounts(state)}
+            {...(stillPlaying
+              ? {
+                  onTrade: (seat: number) =>
+                    requestHintAction({
+                      kind: 'trade',
+                      target: seat,
+                      cell: null,
+                      cash: 0,
+                      give: null,
+                      from: 'card',
+                    }),
+                }
+              : {})}
             appearance={appearanceMap(session.appearance, 'seat')}
             moneyFeed={moneyFeed}
             mode={motion.mode}
@@ -1196,4 +1210,13 @@ function cashCentre(seat: number): { x: number; y: number } | null {
   const r = el?.getBoundingClientRect();
   if (r === undefined || r.width === 0) return null;
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+
+/** Round-2 audit (u2 L6): properties per seat, for the player card. */
+function holdingCounts(state: State): ReadonlyMap<number, number> {
+  const counts = new Map<number, number>();
+  for (const cell of state.cells) {
+    if (cell.owner !== null) counts.set(cell.owner, (counts.get(cell.owner) ?? 0) + 1);
+  }
+  return counts;
 }

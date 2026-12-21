@@ -193,8 +193,21 @@
     overflow: visible;
     clip-path: none;
   }
-  /* The nick is the seat number the chip already shows: said, not shown; the role is the card's title. */
-  .screen.match.frame .players .player-more > .nick {
+  /* Round-2 audit H7 (u1 M9): the card's title is the player's nick (the chip shows only the face), the role under it;
+     then what they own and the actions. */
+  .screen.match.frame .players li[data-open] > .player-more > .nick {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: hidden;
+    clip-path: none;
+    max-width: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: var(--text-title);
+    color: var(--ink);
+  }
+  .screen.match.frame .players li:not([data-open]) > .player-more > .nick {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -202,9 +215,9 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .screen.match.frame .players .player-more > .nick + .role {
-    font: var(--text-title);
-    color: var(--ink);
+  .players .holdings-count {
+    font: 600 0.75rem/1rem var(--font-ui);
+    color: var(--ink-muted);
   }
 
   /* M3 (plan H15): «Раунд 7 ▬ 23:10», the bar the share of the limit played; M4c: on desktop too. */
