@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { analytics } from '../analytics/instance.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { MessageKey } from '../i18n/i18n.ts';
-import { Button, ContextButton } from '../ui/index.ts';
+import { Button } from '../ui/index.ts';
 
 const CARDS = 4;
 const CARD_IDS = ['room_1', 'room_2', 'room_3', 'room_4'] as const;
@@ -40,9 +40,10 @@ export function RuleCards({ limit }: { readonly limit: number }) {
             {t('ui.room.back')}
           </Button>
         )}
-        <ContextButton onClick={() => (last ? setDone(true) : setCard((c) => c + 1))}>
+        {/* Round-3 audit u2 L9: one main action on the room screen («Старт»); paging the cards is a plain button. */}
+        <Button onClick={() => (last ? setDone(true) : setCard((c) => c + 1))}>
           {t(last ? 'onb.rules.done' : 'onb.next')}
-        </ContextButton>
+        </Button>
       </div>
     </section>
   );

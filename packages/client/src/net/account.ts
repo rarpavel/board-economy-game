@@ -93,22 +93,32 @@ export class AccountApi {
     guest: boolean;
     deletionAt: Date | null;
     nick: string | null;
+    /** Matches the server counted as finished (D132: 0 = a newcomer); null when it sent none. */
+    finishedMatches: number | null;
   } | null> {
     if ((await this.tokens.get()) === null) return null;
     const res = await this.call('/api/auth/get-session', 'GET');
     if (res === null || !res.ok) return null;
     const b = (await res.json().catch(() => null)) as {
-      user?: { isAnonymous?: unknown; deletionAt?: unknown; nick?: unknown };
+      user?: {
+        isAnonymous?: unknown;
+        deletionAt?: unknown;
+        nick?: unknown;
+        finishedMatches?: unknown;
+      };
     } | null;
     const anon = b?.user?.isAnonymous;
     if (anon !== true && anon !== false && anon !== null) return null;
     const raw = b?.user?.deletionAt;
     const at = typeof raw === 'string' ? new Date(raw) : null;
     const nick = b?.user?.nick;
+    const finished = b?.user?.finishedMatches;
     return {
       guest: anon === true,
       deletionAt: at !== null && !Number.isNaN(at.getTime()) ? at : null,
       nick: typeof nick === 'string' && nick.length > 0 && nick.length <= 64 ? nick : null,
+      finishedMatches:
+        Number.isSafeInteger(finished) && (finished as number) >= 0 ? (finished as number) : null,
     };
   }
 

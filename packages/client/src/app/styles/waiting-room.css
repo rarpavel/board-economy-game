@@ -228,8 +228,10 @@
     .waiting-room:has(> .rule-card) > .room-settings {
       grid-row: 2 / span 3;
     }
+    /* Round-3 audit u1 M9: the bar stays under the left column, so it never lies over the settings on the right. */
     .waiting-room > .room-actions {
-      grid-column: 1 / -1;
+      grid-column: 1;
+      grid-row: 5;
     }
   }
 }

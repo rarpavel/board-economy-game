@@ -12,7 +12,7 @@ import type {
   SystemAction,
 } from '@rollisle/engine';
 import { defaultSettings, type Rng } from '@rollisle/bots';
-import { defaultLimitMin } from '@rollisle/protocol';
+import { defaultLimitMin, learningLimitMin } from '@rollisle/protocol';
 import { shuffle } from './random.ts';
 import { POST_ZAPAS_MS, type RoomTiming } from './timers.ts';
 
@@ -46,8 +46,6 @@ export interface HostSettings {
  * the rest apply whenever it is on.
  */
 export const LEARNING = {
-  limitMin: 20,
-  limitMin5: 25,
   stepSec: 60,
   reserveSec: 120,
   auctionSec: 15,
@@ -70,9 +68,7 @@ export function resolveHost(
   host: HostSettings,
 ): { limitMin: number; stepSec: number; reserveSec: number } {
   const learning = host.learningPace === true;
-  const limitMin =
-    host.limitMin ??
-    (learning ? (seats === 5 ? LEARNING.limitMin5 : LEARNING.limitMin) : defaultLimitMin(seats));
+  const limitMin = host.limitMin ?? (learning ? learningLimitMin(seats) : defaultLimitMin(seats));
   const base = defaultSettings(limitMin);
   return {
     limitMin,

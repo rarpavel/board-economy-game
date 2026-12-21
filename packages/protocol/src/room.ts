@@ -37,6 +37,11 @@ export function defaultLimitMin(seats: number): number {
   return seats === 5 ? 25 : 40;
 }
 
+/** D143 «Навчальний темп»: the limit a room gets while a newcomer is in it: 20 min, 25 min on 5 players. */
+export function learningLimitMin(seats: number): number {
+  return seats === 5 ? 25 : 20;
+}
+
 export const CreateMatchOptions = z.strictObject({
   protocolVersion: z.int().min(1),
   /** Seats at the table, humans and bots together. */
