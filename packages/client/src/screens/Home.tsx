@@ -31,7 +31,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { loadBotLevel, type BotLevel } from '../net/botLevel.ts';
 import { Badge, Button, ContextButton, Icon } from '../ui/index.ts';
-import { Switch } from '../ui/forms/index.ts';
+import { Stepper, Switch } from '../ui/forms/index.ts';
 import { SheetOverlay } from '../ui/overlay/index.ts';
 import { Settings } from './Settings.tsx';
 import { HubRail, HubTabBar, SettingsButton, type HubTab } from './HubNav.tsx';
@@ -120,8 +120,6 @@ export function Home({
   const [seats, setSeats] = useState(4);
   const [limit, setLimit] = useState<number | null>(null);
   const shownLimit = limit ?? defaultLimitMin(seats);
-  const stepLimit = (d: number): void =>
-    setLimit(Math.min(MAX_LIMIT_MIN, Math.max(MIN_LIMIT_MIN, shownLimit + d)));
   const [code, setCode] = useState('');
   const codeInput = useRef<HTMLInputElement>(null);
   /** The «Грати» sheet of a phone (UI redesign S1). */
@@ -277,28 +275,16 @@ export function Home({
               {t(`ui.hub.botLevel.${botLevel}`)}
             </p>
           )}
-          <div className="stepper" role="group" aria-label={t('ui.hub.bots')}>
-            <span>{t('ui.hub.bots')}</span>
-            <button
-              type="button"
-              aria-label={`${t('ui.hub.bots')} −`}
-              aria-disabled={bots <= MIN_BOTS}
-              onClick={() => setBots((n) => Math.max(MIN_BOTS, n - 1))}
-            >
-              −
-            </button>
-            <output aria-live="polite" data-testid="bots">
-              {bots}
-            </output>
-            <button
-              type="button"
-              aria-label={`${t('ui.hub.bots')} +`}
-              aria-disabled={bots >= MAX_BOTS}
-              onClick={() => setBots((n) => Math.min(MAX_BOTS, n + 1))}
-            >
-              +
-            </button>
-          </div>
+          <Stepper
+            label={t('ui.hub.bots')}
+            downLabel={`${t('ui.hub.bots')} −`}
+            upLabel={`${t('ui.hub.bots')} +`}
+            value={bots}
+            min={MIN_BOTS}
+            max={MAX_BOTS}
+            onChange={setBots}
+            valueTestId="bots"
+          />
           <Switch
             testId="solo-notimers"
             checked={noTimers}
@@ -327,51 +313,29 @@ export function Home({
           {t('ui.hub.withFriends')} {last === 'friends' && <Badge>{t('ui.hub.lastChoice')}</Badge>}
         </h2>
         <p className="meta">{t('ui.hub.withFriendsDesc')}</p>
-        <div className="stepper" role="group" aria-label={t('ui.room.seats')}>
-          <span>{t('ui.room.seats')}</span>
-          <button
-            type="button"
-            aria-label={`${t('ui.room.seats')} −`}
-            aria-disabled={seats <= MIN_ROOM_SEATS}
-            onClick={() => setSeats((n) => Math.max(MIN_ROOM_SEATS, n - 1))}
-          >
-            −
-          </button>
-          <output aria-live="polite" data-testid="seats">
-            {seats}
-          </output>
-          <button
-            type="button"
-            aria-label={`${t('ui.room.seats')} +`}
-            aria-disabled={seats >= MAX_ROOM_SEATS}
-            onClick={() => setSeats((n) => Math.min(MAX_ROOM_SEATS, n + 1))}
-          >
-            +
-          </button>
-        </div>
+        <Stepper
+          label={t('ui.room.seats')}
+          downLabel={`${t('ui.room.seats')} −`}
+          upLabel={`${t('ui.room.seats')} +`}
+          value={seats}
+          min={MIN_ROOM_SEATS}
+          max={MAX_ROOM_SEATS}
+          onChange={setSeats}
+          valueTestId="seats"
+        />
         {/* ux-spec-v2 §6.2: host setting «Ліміт партії» 15–90 min in steps of 5, buttons not a slider. */}
-        <div className="stepper" role="group" aria-label={t('ui.room.limit')}>
-          <span>{t('ui.room.limit')}</span>
-          <button
-            type="button"
-            aria-label={`${t('ui.room.limit')} −`}
-            aria-disabled={shownLimit <= MIN_LIMIT_MIN}
-            onClick={() => stepLimit(-LIMIT_STEP_MIN)}
-          >
-            −
-          </button>
-          <output aria-live="polite" data-testid="limit">
-            {t('ui.room.limitValue', { limit: shownLimit })}
-          </output>
-          <button
-            type="button"
-            aria-label={`${t('ui.room.limit')} +`}
-            aria-disabled={shownLimit >= MAX_LIMIT_MIN}
-            onClick={() => stepLimit(LIMIT_STEP_MIN)}
-          >
-            +
-          </button>
-        </div>
+        <Stepper
+          label={t('ui.room.limit')}
+          downLabel={`${t('ui.room.limit')} −`}
+          upLabel={`${t('ui.room.limit')} +`}
+          value={shownLimit}
+          min={MIN_LIMIT_MIN}
+          max={MAX_LIMIT_MIN}
+          step={LIMIT_STEP_MIN}
+          onChange={setLimit}
+          format={(v) => t('ui.room.limitValue', { limit: v })}
+          valueTestId="limit"
+        />
         <Button
           variant="primary"
           disabled={busy}
