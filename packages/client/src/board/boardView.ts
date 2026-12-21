@@ -288,6 +288,7 @@ export class BoardView {
   /** Cell names next to their tiles (I-L1); shown when the cells are big enough to tell apart. */
   private readonly nameLayer: LabelLayer;
   private cellNames: readonly string[] = [];
+  private groupNames: readonly string[] = [];
   private chips: readonly (LabelChip | null)[] = [];
   /** The selected cell: its tile in a double outline (graphite and white, like focus). */
   private readonly selection = new Graphics();
@@ -1093,11 +1094,24 @@ export class BoardView {
       const b = g.getBounds();
       tokens.push({ x: b.x, y: b.y, w: b.width, h: b.height });
     }
+    // Re-audit r3 i1 M3/L1: and the buildings and their stars, which stand over the names.
+    const covers =
+      this.diorama?.covers().map((c) => ({
+        x: c.x * t.scale + t.x,
+        y: c.y * t.scale + t.y,
+        w: c.w * t.scale,
+        h: c.h * t.scale,
+      })) ?? [];
     // Names keep out of what the HUD, the rail and the side column cover for good (round 2 plan H13).
-    this.nameLayer.layout(t, this.app.screen, this.display, shown, this.camera.safeArea, [
-      ...this.labelBlockers,
-      ...tokens,
-    ]);
+    this.nameLayer.layout(
+      t,
+      this.app.screen,
+      this.display,
+      shown,
+      this.camera.safeArea,
+      [...this.labelBlockers, ...tokens, ...covers],
+      this.zoomedIn,
+    );
   }
 
   /**
@@ -1122,9 +1136,13 @@ export class BoardView {
     this.redraw();
   }
 
-  /** Short names of the 32 cells (skin pack, viewer's language), each next to its own tile. */
-  setNames(names: readonly string[]): void {
+  /**
+   * Short names of the 32 cells (skin pack, viewer's language), each next to its own tile; `groups` the names of
+   * their groups ('' where none), for «Назви» on a small board (re-audit r3 i1 M1).
+   */
+  setNames(names: readonly string[], groups: readonly string[] = this.groupNames): void {
     this.cellNames = names;
+    this.groupNames = groups;
     // The label's group dot takes the band's colour (tiles.ts).
     const colors = bandColors(this.config, this.groups());
     this.nameLayer.set(
@@ -1133,6 +1151,7 @@ export class BoardView {
         kind: this.config.board[i]?.kind ?? '',
         color: colors[i] ?? null,
         chip: this.chips[i] ?? null,
+        group: groups[i] ?? '',
       })),
       this.geo,
       this.app.renderer.resolution / this.display,

@@ -43,10 +43,7 @@ export function buyCardModel(
       cell,
       name,
       group: def.group,
-      groupName:
-        skin === null
-          ? null
-          : skinText(skin, locale, `group.${def.group}`, skin.groups[def.group].name),
+      groupName: skinGroupName(skin, def.group, locale),
       price: g.price,
       levelPrice: g.levelPrice,
       rents: [g.baseRent, ...config.levelRentMultipliers.map((m) => g.baseRent * m)],
@@ -91,6 +88,15 @@ export function skinCellName(
 }
 
 /** A cell's short name for the board (≤ 14 characters, texts-v1 §5.2), or null before a pack is loaded. */
+/** The pack's name of group `group` (`A`…`F`) in `locale`; null without a pack. */
+export function skinGroupName(
+  skin: SkinManifest | null,
+  group: keyof SkinManifest['groups'],
+  locale: Locale,
+): string | null {
+  return skin === null ? null : skinText(skin, locale, `group.${group}`, skin.groups[group].name);
+}
+
 export function skinCellShortName(
   skin: SkinManifest | null,
   cell: number,

@@ -43,6 +43,10 @@ const STAR_GAP = 6;
  * not alpha: a see-through plot showed its neighbours and the tile edges through it.
  */
 export const PLOT_BARE_TINT = 'island-sand';
+/** Share of BUILDING_WIDTH a building's art covers across (the rest is transparent padding), for `covers`. */
+const COVER_WIDTH = 0.8;
+/** The star's outer radius in board px, for `covers`. */
+const STAR_R = 7;
 /** Alpha (0–255) from which a pixel counts as part of the building, not its soft edge. */
 const OPAQUE_ALPHA = 16;
 
@@ -451,6 +455,28 @@ export class DioramaLayer {
       }
     }
     return buildingHit(boxes, p);
+  }
+
+  /**
+   * Re-audit r3 i1 M3/L1: what each building covers from its roof down to its ground line, and its star, in board px:
+   * the names find spots off them (the names lie under the buildings and were half hidden). The slab in front of the
+   * ground line stays free: a name may lie on its own tile there. Sides trimmed by the art's usual padding.
+   */
+  covers(): { x: number; y: number; w: number; h: number }[] {
+    const out: { x: number; y: number; w: number; h: number }[] = [];
+    for (const b of this.buildings.values()) {
+      const sprite = b.sprite.visible ? b.sprite : b.plot;
+      const tex = sprite.texture;
+      if (sprite.visible && tex.width > 0) {
+        const k = sprite.scale.y;
+        const top = starY(sprite.y, tex.height, k, textureAlpha(tex)?.roof ?? null) + STAR_GAP;
+        const w = BUILDING_WIDTH * COVER_WIDTH;
+        out.push({ x: sprite.x - w / 2, y: top, w, h: Math.max(0, sprite.y - top) });
+      }
+      if (b.star.visible)
+        out.push({ x: b.star.x - STAR_R, y: b.star.y - STAR_R, w: 2 * STAR_R, h: 2 * STAR_R });
+    }
+    return out;
   }
 
   /**
