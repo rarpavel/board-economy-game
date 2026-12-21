@@ -45,7 +45,7 @@ import {
   cssHex,
   drawPlaque,
   drawCliff,
-  drawVignette,
+  drawEdgeVignette,
   drawWater,
   LAND_SATURATION,
   mix,
@@ -59,6 +59,7 @@ import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { cellIcon, iconSvg } from './icons.ts';
 import { LabelLayer, type LabelChip, type LabelMode } from './labels.ts';
+import { LifeClock, LifeLayer } from './life.ts';
 import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry } from './island.ts';
 import { forwardPath, type Point } from './path.ts';
 import { drawOwnership } from './ownership.ts';
@@ -199,6 +200,19 @@ export class BoardView {
   private mode: MotionMode = 'normal';
   /** Where coins paid to a player land instead of the token: its money in the HUD (redesign G1), in canvas px. */
   private coinTarget: ((player: number) => Point | null) | null = null;
+  /** Island plan I-M5: ripples, swaying flags, the breathing active token, smoke and a gull on a still board. */
+  private readonly life = new LifeLayer();
+  private readonly lifeClock = new LifeClock((dt) => this.lifeFrame(dt));
+  /** The page asked for life (a match, not a bench); it runs only in «Звичайні» and «Швидкі» animations. */
+  private lifeWanted = false;
+  private lifeOn = false;
+  private economy = false;
+  /** Owners' flag cloths, one per cell, on their poles in `marks` (they sway with the life layer). */
+  private readonly flagLayer = new Container();
+  private readonly flagCloths = new Map<number, Graphics>();
+  private readonly flagPoles = new Map<number, Graphics>();
+  /** The player whose turn it is: their token breathes on a still board. */
+  private activePlayer: number | null = null;
 
   constructor(app: Application, config: Config) {
     this.app = app;
@@ -222,12 +236,21 @@ export class BoardView {
       this.selection,
       // Under the buildings (added before the tokens, `attachSkin`) and the tokens: a name never covers them.
       this.nameLayer.container,
-      this.flags,
+      // The poles (`flags`) and, over them, each flag's cloth apart, so the life layer can sway it.
+      this.flagLayer,
       this.tokenLayer,
       this.badges,
       this.dice.layer,
       this.fx.layer,
+      this.life.sky,
     );
+    // Over the cached island's water, under the skin's centre and everything standing on the island.
+    this.world.addChildAt(this.life.water, this.world.getChildIndex(this.ground) + 1);
+    this.life.water.visible = false;
+    this.life.sky.visible = false;
+    this.flagLayer.label = 'flags';
+    this.flagLayer.addChild(this.flags);
+    this.life.setRoofs(() => this.diorama?.roofs() ?? []);
     app.stage.addChild(this.world, this.screen);
     this.lensTexture = RenderTexture.create({
       width: LENS_R * 2,
@@ -303,7 +326,7 @@ export class BoardView {
     this.applyCamera();
     // The dice stand on the old plaza; the next roll places them on the new one.
     clearDice(this.dice.roll);
-    drawVignette(this.vignette, width, height, this.camera.inset, colorNumber('ink'));
+    this.shadeEdges();
     if (this.skin !== null && this.skinTexture !== null)
       this.attachSkin(this.skin, this.skinTexture);
     else {
@@ -348,6 +371,7 @@ export class BoardView {
   destroy(): void {
     this.canvas.removeEventListener?.('webglcontextrestored', this.onContextRestored);
     this.lensTexture.destroy(true);
+    this.lifeClock.destroy();
     // Also stops a pending font load from laying the names out on a destroyed app.
     this.nameLayer.destroy();
     for (const g of this.tokens.values()) dropMotionOf(g);
@@ -357,6 +381,7 @@ export class BoardView {
   /** One frame of the camera; true while it still moves. */
   frame(dtMs: number): boolean {
     this.diorama?.step(dtMs);
+    if (this.lifeOn) this.life.step(dtMs, false);
     const bouncing = this.stepBounce(dtMs);
     this.fx.step(dtMs);
     const moving = this.camera.step(dtMs);
@@ -415,14 +440,66 @@ export class BoardView {
     this.fx.setLowPower(economy);
     this.camera.setMode(mode);
     this.app.ticker.maxFPS = economy ? ECONOMY_FPS : 0;
+    this.economy = economy;
+    this.life.setLowPower(economy);
+    this.updateLife();
+  }
+
+  /**
+   * Island plan I-M5: the island lives on a still board (ADR 0004, amendment of 20.12.2026). Off by default, so a
+   * bench or a test sees a board that requests no frames when idle; never in «Менше руху» or «Без анімацій».
+   */
+  setLife(on: boolean): void {
+    this.lifeWanted = on;
+    this.updateLife();
+  }
+
+  /** Whose turn it is (null between turns): their token breathes while the board is still. */
+  setActivePlayer(player: number | null): void {
+    this.activePlayer = player;
+    this.life.setToken(player === null ? null : (this.tokens.get(player) ?? null));
+  }
+
+  private updateLife(): void {
+    const on = this.lifeWanted && (this.mode === 'normal' || this.mode === 'fast');
+    this.lifeClock.set(on, this.economy);
+    if (on === this.lifeOn) return;
+    this.lifeOn = on;
+    // Without life the moving ripples and the sky leave the scene: the cached island has its own still ripples.
+    this.life.water.visible = on;
+    this.life.sky.visible = on;
+    if (!on) {
+      this.life.rest();
+      this.redraw();
+    }
+  }
+
+  /** A frame of the slow life clock; the board's own ticker steps the layer itself while it runs. */
+  private lifeFrame(dtMs: number): void {
+    // The app may already be gone: BoardCanvas destroys it before the view (destroy() stops this clock).
+    if (this.app.ticker?.started !== false) return;
+    this.life.step(dtMs, true);
+    this.app.render();
   }
 
   /** A decision card covers the bottom `px` of the board, in board px (Z1); the camera eases to keep its look above it. */
   setInset(px: number): void {
     this.camera.setInset(px);
-    const { width, height } = this.app.screen;
-    drawVignette(this.vignette, width, height, px, colorNumber('ink'));
+    this.shadeEdges();
     this.redraw();
+  }
+
+  /** Island plan I-V2: the vignette under the page's chrome (safe area) and a decision card (inset). */
+  private shadeEdges(): void {
+    const { width, height } = this.app.screen;
+    const safe = this.camera.safeArea;
+    drawEdgeVignette(
+      this.vignette,
+      width,
+      height,
+      { ...safe, bottom: Math.max(safe.bottom, this.camera.inset) },
+      colorNumber('ink'),
+    );
   }
 
   /**
@@ -431,6 +508,8 @@ export class BoardView {
    */
   setSafeArea(area: SafeArea): void {
     this.camera.setSafeArea(area);
+    this.shadeEdges();
+    this.redraw();
   }
 
   /** A token's place on the board canvas, in board px after the camera (null without that token). */
@@ -724,7 +803,8 @@ export class BoardView {
       const cell = this.tokenCells.get(player);
       if (!g.visible || cell === undefined || (best !== null && g.y <= best.y)) continue;
       const b = g.getLocalBounds();
-      const [sx, sy] = [g.scale.x, g.scale.y];
+      // The rest height: the active token's breathing (I-M5) must not move what a still pointer is over.
+      const [sx, sy] = [g.scale.x, g.scale.x];
       const [x0, x1] = [g.x + b.minX * sx, g.x + b.maxX * sx];
       const [y0, y1] = [g.y + b.minY * sy, g.y + b.maxY * sy];
       if (
@@ -814,6 +894,7 @@ export class BoardView {
     this.marks.clear();
     this.flags.clear();
     this.badges.clear();
+    for (const g of [...this.flagCloths.values(), ...this.flagPoles.values()]) g.visible = false;
     const cells = boardModel(state, this.config);
     // Mortgaged tiles fade first, under the owner marks: a mortgaged tile still shows whose it is.
     for (const c of cells) {
@@ -825,6 +906,7 @@ export class BoardView {
     }
     drawOwnership(this.marks, this.shapes, cells, this.config, this.viewer, this.geo.unit);
     for (const c of cells) this.drawMarks(c);
+    this.life.setFlags(new Map([...this.flagCloths].filter(([, cloth]) => cloth.visible)));
     this.levels = cells.map((c) => c.level);
     this.diorama?.setLevels(this.levels);
     this.redraw();
@@ -837,7 +919,7 @@ export class BoardView {
     this.diorama?.world.destroy({ children: true });
     this.diorama?.shadows.destroy({ children: true });
     this.diorama = new DioramaLayer(this.config, skin, (i) => this.buildingSpotOf(i), texture);
-    this.world.addChildAt(this.diorama.world, this.world.getChildIndex(this.flags));
+    this.world.addChildAt(this.diorama.world, this.world.getChildIndex(this.flagLayer));
     // On the tiles, under the flags, level marks and names.
     this.world.addChildAt(this.diorama.shadows, this.world.getChildIndex(this.marks));
     this.diorama.setLevels(this.levels);
@@ -1160,6 +1242,11 @@ export class BoardView {
     this.app.renderer.background.color = tones.deep;
     this.setWater(tones.deep);
     drawWater(g, geo, width, height, tones);
+    this.life.setWater(geo.shoal[0] ?? geo.shadow, width, height, u, {
+      ripple: tones.ripple,
+      smoke: colorNumber('card'),
+      gull: colorNumber('ink'),
+    });
     const face = mix(cliff, colorNumber('ink'), 0.8);
     g.poly(flat(geo.cliff), true).fill({ color: face });
     drawCliff(g, geo, shade(face, 1.12), mix(face, colorNumber('ink'), 0.62));
@@ -1319,23 +1406,53 @@ export class BoardView {
       });
     }
     if (c.owner !== null) {
-      const f = this.flags;
       const ox = p.x + 4 * u;
       const oy = p.y - 30;
       const s = FLAG_SCALE;
       const ink = colorNumber('ink');
       const halo = colorNumber('focus-inner');
-      f.moveTo(ox + s, oy)
+      const { pole, cloth } = this.flagParts(c.index);
+      pole
+        .clear()
+        .moveTo(ox + s, oy)
         .lineTo(ox + s, oy + 11 * s)
         .stroke({ width: 4, color: halo })
         .moveTo(ox + s, oy)
         .lineTo(ox + s, oy + 11 * s)
         .stroke({ width: 1.6, color: ink });
-      const shape = flagShape(c.owner).flatMap((q) => [ox + q.x * s, oy + q.y * s]);
-      f.poly(shape, true)
+      pole.visible = true;
+      // The cloth hangs from the pole's top (its origin), so the life layer can sway it there.
+      const shape = flagShape(c.owner).flatMap((q) => [(q.x - 1) * s, q.y * s]);
+      cloth
+        .clear()
+        .poly(shape, true)
         .fill({ color: colorNumber(`player-${c.owner}`) })
         .stroke({ width: 1.4, color: ink });
+      cloth.position.set(ox + s, oy);
+      // Straight until the life layer sways it: a cloth hidden mid-sway may come back with life off.
+      cloth.skew.x = 0;
+      cloth.scale.x = 1;
+      cloth.visible = true;
     }
+  }
+
+  /**
+   * A cell's flag: its pole and, over it, its cloth. Small separate pieces batch with the tokens; the cloth sways with
+   * the life layer (I-M5).
+   */
+  private flagParts(cell: number): { readonly pole: Graphics; readonly cloth: Graphics } {
+    let cloth = this.flagCloths.get(cell);
+    let pole = this.flagPoles.get(cell);
+    if (cloth === undefined || pole === undefined) {
+      pole = new Graphics();
+      cloth = new Graphics();
+      pole.label = `flag-pole-${cell}`;
+      cloth.label = `flag-${cell}`;
+      this.flagPoles.set(cell, pole);
+      this.flagCloths.set(cell, cloth);
+      this.flagLayer.addChild(pole, cloth);
+    }
+    return { pole, cloth };
   }
 
   /** A pawn figurine on a base in the player's colour (B01, D182), its feet at the origin. */
@@ -1347,6 +1464,7 @@ export class BoardView {
       g.label = `token-${player}`;
       this.tokens.set(player, g);
       this.tokenLayer.addChild(g);
+      if (player === this.activePlayer) this.life.setToken(g);
     }
     return g;
   }

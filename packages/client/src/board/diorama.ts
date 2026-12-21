@@ -395,6 +395,33 @@ export class DioramaLayer {
     return buildingHit(boxes, p);
   }
 
+  /**
+   * Island plan I-M5: roof tops of the built-up properties (level 2 and up), tallest first, then by cell: where the
+   * life layer lets smoke rise. Empty while every building animates or none is built up.
+   */
+  roofs(): Point[] {
+    const tops: { readonly level: number; readonly cell: number; readonly at: Point }[] = [];
+    for (const [cell, b] of this.buildings) {
+      if (b.kind !== 'property' || b.level < 2 || b.anim !== null || !b.sprite.visible) continue;
+      const tex = b.sprite.texture;
+      if (tex.width === 0) continue;
+      const y = starY(
+        b.sprite.y,
+        tex.height,
+        BUILDING_WIDTH / tex.width,
+        textureAlpha(tex)?.roof ?? null,
+      );
+      // On the roof, right of the middle: the third stage's star stays clear of the smoke.
+      tops.push({
+        level: b.level,
+        cell,
+        at: { x: b.sprite.x + BUILDING_WIDTH * 0.18, y: y + STAR_GAP },
+      });
+    }
+    tops.sort((a, b) => b.level - a.level || a.cell - b.cell);
+    return tops.map((t) => t.at);
+  }
+
   private indexOf(b: Building): number {
     for (const [i, x] of this.buildings) if (x === b) return i;
     return -1;
