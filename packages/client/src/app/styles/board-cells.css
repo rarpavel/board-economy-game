@@ -95,6 +95,10 @@
     max-width: 340px;
     pointer-events: none;
   }
+  /* Its buttons take the tap themselves: «Заставити», «Хочу це» … (round 2, i2 H1). */
+  .cell-card .cell-actions {
+    pointer-events: auto;
+  }
   .cell-card.at-top {
     top: var(--space-2);
   }
