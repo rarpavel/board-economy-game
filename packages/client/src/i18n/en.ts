@@ -862,6 +862,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.cardQueue.pos': '{n} of {total}',
   'ui.cardQueue.a11y': 'Card {n} of {total}',
   'ui.cardQueue.next': 'Next in queue',
+  'ui.toasts.label': 'Match news',
   // texts-v1 §4.70 Картки рішень v2: купівля, аукціон, обмін
   'ui.buy.after': '{amount} left after buying',
   'ui.buy.groupAfter': '{group.name}: {n} of {total} after buying',
