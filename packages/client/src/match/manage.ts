@@ -150,6 +150,11 @@ export function buildGroups(state: State, config: Config, seat: Seat): BuildGrou
   return out;
 }
 
+/** Whether any cell of the seat's full groups can take a level now (re-audit r3 UI 3 M2: «Ярмарок» opens nothing else). */
+export function canBuildNow(state: State, config: Config, seat: Seat): boolean {
+  return buildGroups(state, config, seat).some((g) => g.rows.some((r) => r.block === null));
+}
+
 /** Cash from mortgaging a cell (50%, financier 60%, rounded down). */
 export function mortgageValue(state: State, config: Config, seat: Seat, cell: number): number {
   const fin = config.roles.financier;

@@ -564,7 +564,8 @@ export class RoomTimers {
     if (t === null || t.phase !== 'postRoll' || t.pendingExtraRoll || s.cardChoice !== null)
       return false;
     const seat = s.seats[t.seat];
-    if (seat === undefined || seat.fairDiscountThisTurn) return false;
+    // Re-audit r3 UI 3 M2: the «Ярмарок» discount alone is no action; the turn waits only if something can be built.
+    if (seat === undefined) return false;
     if (this.noActionsAt?.seq === s.seq) return this.noActionsAt.value;
     const by = t.seat;
     const seq = s.seq + 1;

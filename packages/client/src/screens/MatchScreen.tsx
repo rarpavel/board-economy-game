@@ -38,7 +38,7 @@ import { Results } from '../match/Results.tsx';
 import { Banner, Button, ContextButton } from '../ui/index.ts';
 import { ToastStack, useToastQueue } from '../ui/overlay/index.ts';
 import { Tabs, tabId } from '../ui/nav/index.ts';
-import { activeDebt, buildGroups } from '../match/manage.ts';
+import { activeDebt, buildGroups, canBuildNow } from '../match/manage.ts';
 import { onHintAction, requestHintAction } from '../match/hintAction.ts';
 import { ManagePanel } from '../match/ManagePanel.tsx';
 import { MatchSheet, placeOf, type SheetTabId } from '../match/MatchSheet.tsx';
@@ -749,7 +749,10 @@ export function MatchScreen({
     activeDebt(shownState)?.debtor === session.welcome.seat;
   const fairNow =
     shownState !== null &&
-    shownState.seats.find((s) => s.seat === session.welcome?.seat)?.fairDiscountThisTurn === true;
+    config !== null &&
+    session.welcome?.seat != null &&
+    shownState.seats.find((s) => s.seat === session.welcome?.seat)?.fairDiscountThisTurn === true &&
+    canBuildNow(shownState, config, session.welcome.seat);
   /** Decisions each tab holds: a tab that is not shown wears their number. */
   const pending: Record<PanelTab, number> = {
     turn: useDecisionCount(sideGrid, turnRef),
