@@ -16,7 +16,7 @@ import { TimerRing } from './TimerRing.tsx';
 import { RolePick } from './RolePick.tsx';
 import { BuyCard } from './BuyCard.tsx';
 import { CardHint } from './CardHint.tsx';
-import { DecisionCard } from '../ui/index.ts';
+import { Button, DecisionCard } from '../ui/index.ts';
 import { buyCardModel, type BuyCardModel } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
 import { nominalOf } from './trade.ts';
@@ -205,14 +205,9 @@ export function ActionBar({
         <DecisionCard testId="goal-card" title={t('ui.goal.title')}>
           <p>{t('ui.goal.text', { limit: config.limitMin })}</p>
           <div className="card-actions">
-            <button
-              type="button"
-              className="primary"
-              aria-disabled={busy}
-              onClick={() => act({ type: 'ROLL' })}
-            >
+            <Button variant="primary" aria-disabled={busy} onClick={() => act({ type: 'ROLL' })}>
               {t('ui.goal.roll')}
-            </button>
+            </Button>
           </div>
         </DecisionCard>
       )}
@@ -240,15 +235,15 @@ export function ActionBar({
         <p className="status">{t('ui.turn.other', { nick: seatName(offer.seat) })}</p>
       )}
       {own === null && offer.kind === 'roll' && (
-        <button
-          type="button"
+        <Button
+          variant="primary"
           // UI redesign G2: the first roll of the own turn flies in and breathes until pressed (match/turn.css).
-          className={offer.again ? 'primary' : 'primary turn-go'}
+          className={offer.again ? undefined : 'turn-go'}
           aria-disabled={busy}
           onClick={() => act({ type: 'ROLL' })}
         >
           {offer.again ? t('ui.turn.rollAgain') : t('ui.turn.roll')}
-        </button>
+        </Button>
       )}
       {offer.kind === 'jail' && (
         <DecisionCard
@@ -275,15 +270,14 @@ export function ActionBar({
                 {t('term.pass')}
               </button>
             )}
-            <button
-              type="button"
-              className="primary"
+            <Button
+              variant="primary"
               aria-disabled={busy}
               aria-describedby={offer.attempt >= offer.max ? 'jail-last' : undefined}
               onClick={() => act({ type: 'ROLL' })}
             >
               {t('ui.jail.roll')}
-            </button>
+            </Button>
           </div>
           {offer.attempt >= offer.max && (
             <span id="jail-last" className="hint">
@@ -302,15 +296,14 @@ export function ActionBar({
           }
           note={<CardHint hint={session.hint} concept="L01" cardKey={`buy:${offer.cell}`} />}
         >
-          <button
-            type="button"
-            className="primary"
+          <Button
+            variant="primary"
             aria-disabled={busy || offer.short > 0}
             aria-describedby={offer.short > 0 ? 'buy-short' : undefined}
             onClick={() => offer.short === 0 && act({ type: 'BUY' })}
           >
             {t('ui.turn.buy', { amount: formatAmount(locale, offer.price) })}
-          </button>
+          </Button>
           {offer.short > 0 && (
             <span id="buy-short" className="hint">
               {t('ui.turn.buyShort', { amount: formatAmount(locale, offer.short) })}

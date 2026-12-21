@@ -284,8 +284,8 @@ export function audio(): AudioEngine {
   return engine;
 }
 
-/** The main action of a screen: the design-system CTA (`rl-cta`, ContextButton) and the older `button.primary`. */
-const CONFIRM_SELECTOR = 'button.primary, .rl-cta';
+/** The main action of a screen: the design-system primary (`rl-cta`: ContextButton or Button variant primary). */
+const CONFIRM_SELECTOR = '.rl-cta';
 /**
  * Every control that answers a tap (redesign G6, audit game feel H6): buttons, tabs, switches, segments and list
  * options. A switch or segment is a hidden native input inside its label: the label's click reaches the input as a
