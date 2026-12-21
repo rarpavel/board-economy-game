@@ -51,5 +51,34 @@ export const STATE_CUES: ReadonlySet<SfxId> = new Set<SfxId>([
 /** Effects that duck the music by 6 dB for 400 ms (#91 decision 8). */
 export const DUCKING: ReadonlySet<SfxId> = new Set<SfxId>(['sfx.win', 'sfx.bankrupt', 'sfx.group']);
 
+/**
+ * Island plan I-M8 (island audit 3 H6): sounds of the island itself, synthesized in code like the kit's until packs
+ * ship samples (with redesign G6). Kept apart from SFX_IDS, the skin's effect table of #91: a landing, coins paid to
+ * the viewer (higher, with a bell) and by the viewer (lower, shorter), and the sea under a match on the music bus.
+ */
+export const ISLAND_SFX_IDS = [
+  'sfx.island.land',
+  'sfx.island.coins.in',
+  'sfx.island.coins.out',
+  'sfx.island.sea',
+] as const;
+
+export type IslandSfxId = (typeof ISLAND_SFX_IDS)[number];
+export type AnySfxId = SfxId | IslandSfxId;
+
+/** State cues among the island's sounds: money is state, so «Без анімацій» keeps them. */
+export const ISLAND_STATE_CUES: ReadonlySet<IslandSfxId> = new Set<IslandSfxId>([
+  'sfx.island.coins.in',
+  'sfx.island.coins.out',
+]);
+
+/** True for a cue about the state (#91 decision 7), of the kit or of the island. */
+export function isStateCue(id: AnySfxId): boolean {
+  return (
+    (STATE_CUES as ReadonlySet<string>).has(id) ||
+    (ISLAND_STATE_CUES as ReadonlySet<string>).has(id)
+  );
+}
+
 /** Sounds that make way first when the voice cap is reached. */
-export const DROPPABLE: ReadonlySet<SfxId> = new Set<SfxId>(['sfx.hop']);
+export const DROPPABLE: ReadonlySet<AnySfxId> = new Set<AnySfxId>(['sfx.hop', 'sfx.island.land']);

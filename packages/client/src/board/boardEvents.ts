@@ -7,8 +7,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { Application } from 'pixi.js';
 import { audio } from '../audio/engine.ts';
-import { sfxFor, type CueContext } from '../audio/cues.ts';
-import { STATE_CUES, type SfxId } from '../audio/ids.ts';
+import { islandCue, sfxFor, type CueContext } from '../audio/cues.ts';
+import { STATE_CUES, type AnySfxId } from '../audio/ids.ts';
 import type { GameEvent, PlayedEvent } from '../events/eventQueue.ts';
 import type { LayoutClass } from '../layout/layoutClass.ts';
 import { cameraCue } from '../motion/cues.ts';
@@ -210,6 +210,9 @@ export function useBoardEvents({
     return () => view.onWater(null);
   }, [view]);
   const [hoverTip, setHoverTip] = useState<HoverTip | null>(null);
+  // Read by the Esc listener below: a key pressed right after the tip shows finds it even before effects run (a live
+  // board keeps the main thread busy with frames, island plan I-M5). Cleared at once where the tip is put away.
+  const shownTip = useRef<HoverTip | null>(null);
   const tipDismissed = useRef<number | null>(null);
   const onBoardHover = useCallback(
     (x: number, y: number, clientX: number, clientY: number): void => {
@@ -227,6 +230,7 @@ export function useBoardEvents({
         cell === tipDismissed.current ||
         cell === view?.selectedCell
       ) {
+        shownTip.current = null;
         setHoverTip((tip) => (tip === null ? tip : null));
         return;
       }
@@ -241,35 +245,42 @@ export function useBoardEvents({
     },
     [view],
   );
-  const hideTip = useCallback((): void => setHoverTip(null), []);
-  const onBoardLeave = useCallback((): void => {
-    tipDismissed.current = null;
+  const hideTip = useCallback((): void => {
+    shownTip.current = null;
     setHoverTip(null);
   }, []);
+  const onBoardLeave = useCallback((): void => {
+    tipDismissed.current = null;
+    shownTip.current = null;
+    setHoverTip(null);
+  }, []);
+  shownTip.current = hoverTip;
   useEffect(() => {
-    if (hoverTip === null) return;
     // Capture phase: Esc dismisses only the tip, the board's own Esc (skip, close a picked cell) waits for the next one.
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const tip = shownTip.current;
+      if (tip === null || e.key !== 'Escape' || e.defaultPrevented) return;
       e.preventDefault();
-      tipDismissed.current = hoverTip.cell;
+      tipDismissed.current = tip.cell;
+      shownTip.current = null;
       setHoverTip(null);
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [hoverTip]);
+  }, []);
   const skipRef = useRef<(() => void) | null>(null);
   /** Tap feedback on a newly picked cell; set below, once the camera's own frames exist. */
   const tapFeedbackRef = useRef<((cell: number) => void) | null>(null);
   const onBoardTap = useCallback(
     (x: number, y: number): void => {
-      // While something plays, a tap fast-forwards it (issue 88 decision 5); on a still board it picks a cell.
-      if (debug.current?.getAttribute('data-motion') === 'busy') {
+      if (view === null) return;
+      const cell = x < 0 ? null : view.pick(x, y);
+      // Island plan I-G4 (audit H6): a tap on a cell always picks it, also while the board plays (others' turns are
+      // when players look around); a tap on water or the plaza fast-forwards what plays (issue 88 decision 5).
+      if (cell === null && debug.current?.getAttribute('data-motion') === 'busy') {
         skipRef.current?.();
         return;
       }
-      if (view === null) return;
-      const cell = x < 0 ? null : view.pick(x, y);
       setHoverTip(null);
       const next = cell === view.selectedCell ? null : cell;
       pickCell(next);
@@ -362,6 +373,11 @@ export function useBoardEvents({
       },
       magnified: (): boolean => board.view.magnified,
       selectedCell: (): number | null => board.view.selectedCell,
+      /** The cell a tap at a page point would pick, or null (water, the plaza, off the canvas). */
+      cellAtPage: (x: number, y: number): number | null => {
+        const p = canvasPoint(board.app, x, y);
+        return p === null ? null : board.view.pick(p.x, p.y);
+      },
       tokenOnPage: (seat: number): { x: number; y: number } | null => {
         const p = board.view.tokenOnBoard(playerOfSeat(seat));
         if (p === null) return null;
@@ -378,7 +394,7 @@ export function useBoardEvents({
   }, [board]);
 
   /** Set while a skip flushes the queue: the last state cue among the flushed events (#91 decision 2). */
-  const skipping = useRef<{ cue: SfxId | null } | null>(null);
+  const skipping = useRef<{ cue: AnySfxId | null } | null>(null);
   /** Seat whose turn the queue is playing: others' turns play ×0.7 (#88 decision 6). */
   const turnSeat = useRef<number | null>(state?.turn?.seat ?? null);
   /** The event played last: a MOVED right after a CARD_RESOLVED is a card move (durations.ts). */
@@ -431,11 +447,12 @@ export function useBoardEvents({
         view.hideDice();
       }
       const sfx = sfxFor(e, { ...cues, me: seatRef.current });
-      if (skipping.current === null) for (const id of sfx) audio().play(id);
-      else {
+      if (skipping.current === null) {
+        for (const id of sfx) audio().play(islandCue(id, e, seatRef.current));
+      } else {
         // Skip (#91 decision 2): flushed events stay silent, only the last state cue sounds once the queue is done.
         const last = sfx.filter((id) => STATE_CUES.has(id)).at(-1);
-        if (last !== undefined) skipping.current.cue = last;
+        if (last !== undefined) skipping.current.cue = islandCue(last, e, seatRef.current);
       }
       const cue = cameraCue(e, seatRef.current);
       if (cue?.kind === 'focus') view.focusToken(playerOfSeat(cue.seat), cue.zoom);
@@ -465,7 +482,14 @@ export function useBoardEvents({
             durationMs,
             true,
             q.currentMode,
-            (index, pan) => audio().play('sfx.hop', { index, pan }),
+            (index, pan) => {
+              // A skip ends the hop with progress(1), which fires every call it jumps over: stay silent (#91 decision 2).
+              if (skipping.current === null) audio().play('sfx.hop', { index, pan });
+            },
+            // Island plan I-M8: a dull thock when the token lands, from where it lands.
+            (pan) => {
+              if (skipping.current === null) audio().play('sfx.island.land', { pan });
+            },
           );
       } else if (e.type === 'UPGRADE_BUILT' || e.type === 'UPGRADE_SOLD') {
         const to = e.payload.level as 0 | 1 | 2 | 3;
@@ -518,11 +542,9 @@ export function useBoardEvents({
       { onPlay: play, onJump: jump, onIdle: settle },
       {
         start: () => {
-          // A picked cell and its magnifier would hang over the move; the tap and Esc now belong to the skip.
-          if (view.selectedCell !== null) {
-            view.select(null);
-            setPicked(null);
-          }
+          // Island plan I-G4: the picked cell and its card stay through the move; only the magnifier goes, as it would
+          // show a spot the camera moves away from. Esc now belongs to the skip.
+          if (view.magnified) view.select(view.selectedCell);
           // The board moves under a still mouse: the tip would name another cell.
           setHoverTip(null);
           app.ticker.start();
@@ -569,9 +591,11 @@ export function useBoardEvents({
     };
     skipRef.current = skip;
     view.setMotion(motionRef.current.mode, motionRef.current.economy);
+    // Island plan I-M5: a match's island lives while the board is still.
+    view.setLife(true);
     jump();
     const unsubscribe = feed((seq, events) => q.push(seq, events));
-    // Tap on the board (not a control) or Esc fast-forwards to the final state (#88 decision 5).
+    // A tap on water or the plaza, or Esc, fast-forwards to the final state (#88 decision 5, island plan I-G4).
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (
@@ -598,6 +622,18 @@ export function useBoardEvents({
       app.ticker?.stop();
     };
   }, [board, feed]);
+
+  // Island plan I-M8: the sea under a match, quiet on the music bus; silent while the tab is hidden.
+  useEffect(() => {
+    if (board === null) return;
+    const follow = (): void => audio().setSea(document.visibilityState === 'visible');
+    follow();
+    document.addEventListener('visibilitychange', follow);
+    return () => {
+      document.removeEventListener('visibilitychange', follow);
+      audio().setSea(false);
+    };
+  }, [board]);
 
   // #89: a new mode applies from the next event; the camera and the frame cap follow at once.
   useEffect(() => {
@@ -636,6 +672,7 @@ export function useBoardEvents({
     const view = board.view;
     view.setViewer(seatRef.current === null ? null : playerOfSeat(seatRef.current));
     view.render(state);
+    view.setActivePlayer(state.turn === null ? null : playerOfSeat(state.turn.seat));
     // Prices of free cells and rents of others' cells, in the viewer's number format (plan I-L2).
     view.setChips(
       cellNumbers(state, board.config, seatRef.current).map((n) =>
@@ -806,7 +843,10 @@ export function useBoardEvents({
       apply(tracker.move(e.pointerId, { x: e.clientX, y: e.clientY }));
     };
     const onUp = (e: PointerEvent): void => {
-      const intents = tracker.up(e.pointerId, { x: e.clientX, y: e.clientY }, e.timeStamp);
+      // A mouse has the wheel and the buttons: two quick clicks stay two clicks (pick, then close the card again).
+      const intents = tracker
+        .up(e.pointerId, { x: e.clientX, y: e.clientY }, e.timeStamp)
+        .filter((i) => i.kind !== 'doubleTap' || e.pointerType !== 'mouse');
       // While the board plays the gesture did nothing, so its click stays a tap (it skips).
       const busy = debug.current?.getAttribute('data-motion') === 'busy';
       if (!busy && (tracker.dragging || intents.some((i) => i.kind === 'doubleTap'))) {
