@@ -13,7 +13,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Sheet } from '../ui/index.ts';
 import { CloseButton } from '../ui/overlay/index.ts';
 import { hasModal } from '../ui/overlay/layers.ts';
-import { activeDebt } from './manage.ts';
+import { activeDebt, canBuildNow } from './manage.ts';
 import { capitalOf } from './results.ts';
 import type { JournalLine } from '../plan/PlanLayer.tsx';
 import { JournalList } from './JournalList.tsx';
@@ -83,9 +83,11 @@ export function MatchSheet({
   const tabRef = useRef(tab);
   tabRef.current = tab;
   // The fair's discount (E05) is a card inside: the sheet opens once when it arrives, and can be closed again.
+  // Re-audit r3 UI 3 M2: only when something can be built; without a full group there is nothing to open it for.
+  const mine = state?.seats.find((s) => s.seat === me);
   const fair =
-    state !== null && me !== null
-      ? state.seats.find((s) => s.seat === me)?.fairDiscountThisTurn === true
+    state !== null && config !== null && mine !== undefined
+      ? mine.fairDiscountThisTurn && canBuildNow(state, config, mine.seat)
       : false;
   useEffect(() => {
     if (fair) showRef.current('property');

@@ -117,6 +117,25 @@ export function animationMs(events: readonly DomainEvent[]): number {
   return sec * 1000;
 }
 
+/**
+ * D265 (re-audit r3 UI 3 H1): how long the clients play a bot's events, ms. Others' turns play at ×0.7 (client
+ * `OTHERS_FACTOR`): dice 900 + at most 1 500 of hops + 260 landing ≈ 1,9 s; a change of turn ≈ 0,6 s. A bot's delay
+ * (D133) counts from the end of this window, not from the D236 window, which still starts human timers and the
+ * auto-end (D114). Cards keep their D236 time: a person reads them.
+ */
+const BOT_ANIM_MS = { roll: 2000, card: ANIM.card * 1000, turnStart: 700 } as const;
+
+/** D265: the clients' playback of `events` when a bot acts next, ms. */
+export function botAnimationMs(events: readonly DomainEvent[]): number {
+  let ms = 0;
+  for (const e of events) {
+    if (e.type === 'DICE_ROLLED') ms += BOT_ANIM_MS.roll;
+    else if (e.type === 'CARD_DRAWN' || e.type === 'GLOBAL_DRAWN') ms += BOT_ANIM_MS.card;
+    else if (e.type === 'TURN_STARTED') ms += BOT_ANIM_MS.turnStart;
+  }
+  return ms;
+}
+
 /** What RoomTimers keeps across a restart (#63, #64): no absolute deadlines. */
 export interface TimersSnapshot {
   readonly clockMs: number;
@@ -156,6 +175,8 @@ export class RoomTimers {
   /** Trade offers: time left, counted only while not paused. */
   private readonly trades = new Map<OfferId, number>();
   private animUntil = 0;
+  /** D265: the end of the clients' playback, from which a bot's delay counts. */
+  private botAnimUntil = 0;
   private last: number;
   private clock = 0;
   private turnCharge = { turnId: -1, ms: 0 };
@@ -304,6 +325,11 @@ export class RoomTimers {
     return this.animUntil;
   }
 
+  /** D265: when the clients have played the last events, ms; a bot's delay (D133) counts from here. */
+  get botsMayActAt(): number {
+    return this.botAnimUntil;
+  }
+
   /** Match clock, ms (К8, D45). */
   get clockMs(): number {
     return this.clock;
@@ -317,7 +343,13 @@ export class RoomTimers {
   sync(state: MatchState, now: number, events: readonly DomainEvent[] = [], holdMs = 0): void {
     this.accrue(now);
     const anim = animationMs(events) + holdMs;
-    if (anim > 0) this.animUntil = Math.max(this.animUntil, now) + anim;
+    if (anim > 0) {
+      // D265: new events start playing once the clients have played the earlier ones. A bot may act before the D236
+      // window ends, so that window is not chained onto the old one (it would grow by ~2 s every bot turn).
+      const from = Math.max(now, this.botAnimUntil);
+      this.animUntil = Math.max(this.animUntil, from + anim);
+      this.botAnimUntil = from + botAnimationMs(events) + holdMs;
+    }
     const start = Math.max(now, this.animUntil);
     this.countFriendTurn(state);
     this.syncZapas(state);
@@ -532,7 +564,8 @@ export class RoomTimers {
     if (t === null || t.phase !== 'postRoll' || t.pendingExtraRoll || s.cardChoice !== null)
       return false;
     const seat = s.seats[t.seat];
-    if (seat === undefined || seat.fairDiscountThisTurn) return false;
+    // Re-audit r3 UI 3 M2: the «Ярмарок» discount alone is no action; the turn waits only if something can be built.
+    if (seat === undefined) return false;
     if (this.noActionsAt?.seq === s.seq) return this.noActionsAt.value;
     const by = t.seat;
     const seq = s.seq + 1;
@@ -831,6 +864,7 @@ export class RoomTimers {
     this.auction = null;
     this.pausedAuctions.clear();
     this.animUntil = 0;
+    this.botAnimUntil = 0;
     this.prev = null;
   }
 
