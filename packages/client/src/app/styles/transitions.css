@@ -20,10 +20,14 @@
   }
   /* The match and its loading place fade in; no movement, so the board's frame stays where layout put it. A match that
      opens on the role pick does not: its 10 s run from the server's start (D44) while the board is built, and a fade
-     stalled by that work left the cards transparent for up to 2 s (round 3 u4 M5). */
-  .screen.match:not(:has(.role-pick)),
+     stalled by that work left the cards transparent for up to 2 s (round 3 u4 M5). Its fade ends at once instead of
+     being taken away: a selector that dropped the animation would start it when the pick ends, a blink of the screen. */
+  .screen.match,
   .match-loading {
     animation: rl-fade-in 240ms var(--ease-out) backwards;
+  }
+  .screen.match:has(.role-pick) {
+    animation-duration: 0s;
   }
 
   /* Role pick (round 3 u4 M5): readable on its first frame. The scene does not fade and the characters are dealt by
