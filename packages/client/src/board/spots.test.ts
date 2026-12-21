@@ -36,10 +36,18 @@ describe('spots on a tile (plan I-T3)', () => {
         for (let j = i + 1; j < n; j++)
           expect(dist(spots[i] as Point, spots[j] as Point)).toBeGreaterThan(gap / 3);
       const inner = mid(top[2], top[3]);
-      const front = spots.slice(0, Math.min(n, ROW_MAX));
+      // Depth from the inner edge: q − inner = α·along + β·(middle − inner), solved for β.
+      const m = tileMiddle(top);
+      const al = {
+        x: mid(top[1], top[2]).x - mid(top[0], top[3]).x,
+        y: mid(top[1], top[2]).y - mid(top[0], top[3]).y,
+      };
+      const dv = { x: m.x - inner.x, y: m.y - inner.y };
+      const det = al.x * dv.y - al.y * dv.x;
+      const depth = (q: Point): number => (al.x * (q.y - inner.y) - al.y * (q.x - inner.x)) / det;
       for (const back of spots.slice(ROW_MAX))
-        for (const f of front)
-          expect(dist(back, inner)).toBeGreaterThan(dist(f, inner) - 1e-6 - gap);
+        for (const f of spots.slice(0, ROW_MAX))
+          expect(depth(back)).toBeGreaterThan(depth(f) + 0.3);
     }
   });
 

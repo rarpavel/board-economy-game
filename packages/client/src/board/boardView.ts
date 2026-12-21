@@ -62,7 +62,7 @@ import { LabelLayer, type LabelChip, type LabelMode } from './labels.ts';
 import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry } from './island.ts';
 import { forwardPath, type Point } from './path.ts';
 import { drawOwnership } from './ownership.ts';
-import { buildingSpot, levelPips, pipEdge, tileMiddle, tokenSpot } from './spots.ts';
+import { buildingSpot, levelPips, pipEdge, tokenSpot } from './spots.ts';
 import { bandColors, drawBandSigns, drawTiles, tileShapes, type TileShape } from './tiles.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
 import { drawSetFigure } from './pawnShapes.ts';
@@ -136,6 +136,8 @@ export class BoardView {
   private shapes: readonly TileShape[] = [];
   /** Owner flags, over the buildings (island audit H3): a building never hides whose it is. */
   private readonly flags = new Graphics();
+  /** Level pips and mortgage locks, over the tokens: a pawn standing on its cell never hides them. */
+  private readonly badges = new Graphics();
   /** The viewer's player number (null for a spectator): their tiles get a honey outline. */
   private viewer: number | null = null;
   private readonly marks = new Graphics();
@@ -222,6 +224,7 @@ export class BoardView {
       this.nameLayer.container,
       this.flags,
       this.tokenLayer,
+      this.badges,
       this.dice.layer,
       this.fx.layer,
     );
@@ -810,7 +813,16 @@ export class BoardView {
     this.state = state;
     this.marks.clear();
     this.flags.clear();
+    this.badges.clear();
     const cells = boardModel(state, this.config);
+    // Mortgaged tiles fade first, under the owner marks: a mortgaged tile still shows whose it is.
+    for (const c of cells) {
+      const shape = this.shapes[c.index];
+      if (c.mortgaged && shape !== undefined)
+        this.marks
+          .poly(flat(shape.top), true)
+          .fill({ color: colorNumber('surface-2'), alpha: 0.72 });
+    }
     drawOwnership(this.marks, this.shapes, cells, this.config, this.viewer, this.geo.unit);
     for (const c of cells) this.drawMarks(c);
     this.levels = cells.map((c) => c.level);
@@ -1015,6 +1027,8 @@ export class BoardView {
     const path = forwardPath(from, to);
     const land = this.tokenSpot(to, 0, 1);
     const start = this.spots.get(player) ?? this.tokenSpot(from, 0, 1);
+    // The moving token draws over the tokens it lands among (the layer sorts by depth, placeTokens).
+    this.token(player).zIndex = Number.MAX_SAFE_INTEGER;
     this.spots.set(player, land);
     this.tokenCells.set(player, to);
     const points = [
@@ -1263,7 +1277,7 @@ export class BoardView {
 
   /** A lock badge (mortgage) centred on `p`, over the buildings. */
   private drawLock(p: Point, u: number): void {
-    const f = this.flags;
+    const f = this.badges;
     const r = Math.max(6, 4.2 * u);
     const ink = colorNumber('ink');
     f.circle(p.x, p.y - r, r)
@@ -1279,24 +1293,25 @@ export class BoardView {
   }
 
   private drawMarks(c: CellView): void {
-    const g = this.marks;
     const p = this.cellCenter(c.index);
     const u = this.geo.unit;
     const shape = this.shapes[c.index];
     if (c.mortgaged && shape !== undefined) {
-      // Mortgage (island audit H8): the tile fades to grey and a lock badge stands over its building, instead of the
-      // hatching that was the loudest mark on the board. Not colour alone: the lock carries it.
-      g.poly(flat(shape.top), true).fill({ color: colorNumber('surface-2'), alpha: 0.72 });
-      this.drawLock(tileMiddle(shape.top), u);
+      // Mortgage (island audit H8): the tile has faded to grey (render) and a lock badge stands on its building's
+      // plot, left of the flag pole, instead of the hatching that was the loudest mark on the board. Not colour alone:
+      // the lock carries it.
+      const b = buildingSpot(shape.top);
+      this.drawLock({ x: b.x - 5 * u, y: b.y }, u);
     }
     if (c.level > 0 && shape?.band) {
       // Level pips (island audit H4): three slots, the built ones filled, in the band or the owner strip, whichever is
       // nearer the viewer: the building stands over the far one.
       const { centres, radius } = levelPips(pipEdge(shape.top, shape.band));
+      const pips = this.badges;
       centres.forEach((q, l) => {
-        g.circle(q.x, q.y, radius);
-        if (l < c.level) g.fill({ color: colorNumber('card') });
-        g.stroke({
+        pips.circle(q.x, q.y, radius);
+        if (l < c.level) pips.fill({ color: colorNumber('card') });
+        pips.stroke({
           width: Math.max(0.8, radius * 0.4),
           color: colorNumber('ink'),
           alpha: l < c.level ? 0.9 : 0.45,
