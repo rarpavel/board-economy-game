@@ -104,8 +104,128 @@
   .screen.match.frame .players li {
     background: color-mix(in srgb, var(--card) 88%, transparent);
   }
+  /* M3 (plan C3, mock HUD): the chip whose turn it is is honey with a honey ring; the own chip wears «Ти». No
+     transform: the open chip's card is fixed held sideways, and a transformed parent would be its frame. */
+  .screen.match.frame .players li {
+    position: relative;
+  }
   .screen.match.frame .players li[aria-current] {
     background: var(--honey-soft);
+    box-shadow:
+      0 0 0 2px var(--honey),
+      var(--e2);
+  }
+  .screen.match.frame .players li.you {
+    box-shadow: 0 0 0 2px var(--cream-hi);
+  }
+  .screen.match.frame .players li.you[aria-current] {
+    box-shadow:
+      0 0 0 2px var(--honey),
+      var(--e2);
+  }
+  .screen.match.frame .players .you-tag {
+    position: absolute;
+    top: -6px;
+    right: 2px;
+    z-index: 1;
+    padding: 0 var(--space-1);
+    border-radius: var(--r-pill);
+    background: var(--teal-hi);
+    color: var(--cream-hi);
+    font: 700 0.6875rem/1rem var(--font-ui);
+    pointer-events: none;
+  }
+
+  /* M3 (plan H16): the open chip's role, «Запас» and menu are a card under it; the row keeps its size. Closed, the card
+     is for the screen reader only. */
+  .screen.match.frame .players li:not([data-open]) > .player-more {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .screen.match.frame .players li[data-open] > .player-more {
+    position: absolute;
+    top: calc(100% + var(--space-2));
+    left: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+    width: max-content;
+    min-width: min(12rem, calc(100vw - 2 * var(--space-3)));
+    max-width: min(18rem, calc(100vw - 2 * var(--space-3)));
+    max-height: calc(100dvh - var(--rl-hud-h, 0px) - var(--rl-dock-h, 0px) - var(--space-4));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-3);
+    border-radius: var(--r-md);
+    background: var(--card);
+    color: var(--ink);
+    box-shadow: var(--e3);
+    text-align: start;
+  }
+  .screen.match.frame
+    .players
+    li:nth-child(n + 3):nth-last-child(-n + 2)[data-open]
+    > .player-more {
+    left: auto;
+    right: 0;
+  }
+  /* Five seats: the middle chip's card is centred under it. */
+  .screen.match.frame .players li:nth-child(3):nth-last-child(3)[data-open] > .player-more {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  /* A dropped player's chip is dimmed; its card over the board is not. */
+  .screen.match.frame .players li[data-connected='false'][data-open] {
+    opacity: 1;
+  }
+  .screen.match.frame .players li[data-open] > .player-more > :is(.role, .zapas) {
+    max-width: none;
+    white-space: normal;
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+  /* The nick is the seat number the chip already shows: said, not shown; the role is the card's title. */
+  .screen.match.frame .players .player-more > .nick {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .screen.match.frame .players .player-more > .nick + .role {
+    font: var(--text-title);
+    color: var(--ink);
+  }
+
+  /* M3 (plan H15): «Раунд 7 ▬ 23:10», the bar the share of the limit played. */
+  .screen.match.frame .clock.with-round {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    white-space: nowrap;
+  }
+  .screen.match.frame .clock-bar {
+    position: relative;
+    width: 2.5rem;
+    height: 4px;
+    border-radius: var(--r-pill);
+    background: color-mix(in srgb, var(--ink) 18%, transparent);
+    overflow: hidden;
+  }
+  .screen.match.frame .clock-bar > span {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: var(--honey);
   }
 
   /* M2: «+» and «−» under the HUD band's right end, over the water above the island rather than on its cells. */

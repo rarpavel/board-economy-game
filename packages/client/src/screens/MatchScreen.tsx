@@ -673,6 +673,7 @@ export function MatchScreen({
             session={session}
             state={state}
             extraRound={extraRoundFrom.current !== null && state.round >= extraRoundFrom.current}
+            withRound={frame}
           />
         )}
       </div>
@@ -782,6 +783,7 @@ export function MatchScreen({
             config={config}
             you={session.welcome?.seat ?? null}
             onLeave={onLeave}
+            clockMs={session.timers?.clockMs ?? null}
             wake={wakeMotion}
             mode={motion.mode}
             rematch={session.rematch}
