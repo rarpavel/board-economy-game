@@ -4,6 +4,7 @@
  */
 import type { GameEvent } from '../events/eventQueue.ts';
 import type { AnySfxId, SfxId } from './ids.ts';
+import { BUY_HAPTIC_MS, RENT_HAPTIC_MS } from './engine.ts';
 
 /** Coins are «big» from this amount or this share of the payer's cash (basis points). */
 export const BIG_COINS = 200;
@@ -78,6 +79,20 @@ export function islandCue(id: SfxId, e: GameEvent, me: number | null): AnySfxId 
   if (e.payload.to === me) return 'sfx.island.coins.in';
   if (e.payload.from === me) return 'sfx.island.coins.out';
   return id;
+}
+
+/**
+ * Redesign G1: the buzz of a played event for the viewer `me`, ms; null = none. Only the viewer's own money moves buzz:
+ * a cell the viewer bought or won at auction, and rent the viewer pays (others' money stays silent in the hand).
+ */
+export function hapticFor(e: GameEvent, me: number | null): number | null {
+  if (me === null) return null;
+  if (e.type === 'PROPERTY_BOUGHT') return e.payload.seat === me ? BUY_HAPTIC_MS : null;
+  if (e.type === 'AUCTION_CLOSED') return e.payload.winner === me ? BUY_HAPTIC_MS : null;
+  if (e.type === 'MONEY') {
+    return e.payload.cause === 'rent' && e.payload.from === me ? RENT_HAPTIC_MS : null;
+  }
+  return null;
 }
 
 /** The results screen: first place wins, any other place loses; a spectator (no place) hears nothing. */

@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { Application } from 'pixi.js';
 import { audio } from '../audio/engine.ts';
-import { islandCue, sfxFor, type CueContext } from '../audio/cues.ts';
+import { hapticFor, islandCue, sfxFor, type CueContext } from '../audio/cues.ts';
 import { STATE_CUES, type AnySfxId } from '../audio/ids.ts';
 import type { GameEvent, PlayedEvent } from '../events/eventQueue.ts';
 import type { LayoutClass } from '../layout/layoutClass.ts';
@@ -90,6 +90,13 @@ export interface BoardEventsOptions {
    */
   readonly onCoinsLanded?: (seat: number | null, amount: number) => void;
   /**
+   * Redesign G1: a payment from `seat` starts playing (its coins leave now), so a HUD counter may tick down with it.
+   * Called for every played MONEY event with a payer, skip included.
+   */
+  readonly onCoinsPaid?: (seat: number, amount: number) => void;
+  /** Redesign G1: the motion queue starts (true) or ends (false) playing; at false the board shows the newest state. */
+  readonly onBusy?: (busy: boolean) => void;
+  /**
    * Island plan I-M7: the plaza badge of a lasting global event, the pack's `card.N.badge` in the viewer's language;
    * null or absent = no badge.
    */
@@ -158,6 +165,8 @@ export function useBoardEvents({
   diceLabel,
   coinTarget,
   onCoinsLanded,
+  onCoinsPaid,
+  onBusy,
   globalBadge,
 }: BoardEventsOptions): BoardEvents {
   const [board, setBoard] = useState<Board | null>(null);
@@ -175,6 +184,10 @@ export function useBoardEvents({
   coinTargetRef.current = coinTarget;
   const onCoinsLandedRef = useRef(onCoinsLanded);
   onCoinsLandedRef.current = onCoinsLanded;
+  const onCoinsPaidRef = useRef(onCoinsPaid);
+  onCoinsPaidRef.current = onCoinsPaid;
+  const onBusyRef = useRef(onBusy);
+  onBusyRef.current = onBusy;
   const debug = useRef<HTMLParagraphElement>(null);
 
   const onReady = useCallback(
@@ -452,6 +465,9 @@ export function useBoardEvents({
       const sfx = sfxFor(e, { ...cues, me: seatRef.current });
       if (skipping.current === null) {
         for (const id of sfx) audio().play(islandCue(id, e, seatRef.current));
+        // Redesign G1: the viewer's own purchase and rent buzz in the hand.
+        const buzz = hapticFor(e, seatRef.current);
+        if (buzz !== null) audio().haptic(buzz);
       } else {
         // Skip (#91 decision 2): flushed events stay silent, only the last state cue sounds once the queue is done.
         const last = sfx.filter((id) => STATE_CUES.has(id)).at(-1);
@@ -513,6 +529,7 @@ export function useBoardEvents({
       } else if (e.type === 'MONEY') {
         // Island plan I-M1: payments between players fill their slot; the bank's have none and fly over what follows.
         const { from, to, amount } = e.payload;
+        if (from !== null) onCoinsPaidRef.current?.(from, amount);
         // The building the rent is for hops once as the payer pays (island plan I-M3): the payer stands on it.
         if (e.payload.cause === 'rent' && from !== null && skipping.current === null) {
           const cell = positions.current.get(playerOfSeat(from));
@@ -563,11 +580,13 @@ export function useBoardEvents({
           setHoverTip(null);
           app.ticker.start();
           debug.current?.setAttribute('data-motion', 'busy');
+          onBusyRef.current?.(true);
         },
         stop: () => {
           app.ticker.stop();
           app.render();
           debug.current?.setAttribute('data-motion', 'idle');
+          onBusyRef.current?.(false);
         },
       },
       {

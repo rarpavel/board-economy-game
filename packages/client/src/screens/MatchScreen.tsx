@@ -77,6 +77,7 @@ import { PersonActions, personName } from '../match/PersonActions.tsx';
 import { skinCellName, skinCellShortName } from '../match/buyCard.ts';
 import { CellCard } from '../match/CellCard.tsx';
 import { cellName } from '../match/CardPanel.tsx';
+import { createMoneyFeed } from '../match/moneyFeed.ts';
 
 export interface MatchScreenProps {
   readonly session: RoomSession;
@@ -299,6 +300,8 @@ export function MatchScreen({
       );
     }
   };
+  // Redesign G1: the board's money as it plays, for the HUD's cash counters.
+  const [moneyFeed] = useState(createMoneyFeed);
   const {
     board,
     view,
@@ -334,6 +337,11 @@ export function MatchScreen({
         sum: String(a + b),
       }),
     globalBadge: (cardId) => skinCardBadge(skin, cardId, locale),
+    // Redesign G1: coins paid to a seat fly into its cash in the HUD; the counter keeps the board's moment.
+    coinTarget: cashCentre,
+    onCoinsLanded: (seat, amount) => moneyFeed.landed(seat, amount),
+    onCoinsPaid: (seat, amount) => moneyFeed.paid(seat, amount),
+    onBusy: (busy) => moneyFeed.busy(busy),
   });
   // Cell names along the shore: the pack's short names in the viewer's language.
   useEffect(() => {
@@ -673,6 +681,9 @@ export function MatchScreen({
               : {})}
             person={(seat) => personCard(seat, false)}
             appearance={appearanceMap(session.appearance, 'seat')}
+            moneyFeed={moneyFeed}
+            mode={motion.mode}
+            wake={wakeMotion}
           />
         )}
       </div>
@@ -909,4 +920,14 @@ export function MatchScreen({
       <SkinArtProvider imageUrl={skinImage}>{screen}</SkinArtProvider>
     </TranslateProvider>
   );
+}
+
+/** Redesign G1: the centre of `seat`'s cash in the HUD, in viewport px; null while it is not laid out. */
+function cashCentre(seat: number): { x: number; y: number } | null {
+  const el = document.querySelector(
+    `[data-testid="player"][data-seat="${seat}"] [data-testid="cash"]`,
+  );
+  const r = el?.getBoundingClientRect();
+  if (r === undefined || r.width === 0) return null;
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }
