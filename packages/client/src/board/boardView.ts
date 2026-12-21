@@ -922,9 +922,12 @@ export class BoardView {
   /**
    * Spec D28 (round 2 plan H15): the board's own way back to the whole board (a turn settled, another player's turn).
    * A player who zoomed or panned in by hand keeps that view until «Центрувати», a double tap back or their own turn.
+   * A picked cell's zoom stays too while the camera still looks where the pick sent it (re-audit r3 i2 M6: the next
+   * bot event took it back in ~2 s under the open card); putting the card away goes back to the whole board.
    */
   autoOverview(): void {
     if (this.manualCamera && this.zoomedIn) return;
+    if (this.aimsAtFocus()) return;
     this.overview();
   }
 
