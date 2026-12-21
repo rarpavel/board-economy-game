@@ -153,6 +153,15 @@ export function Home({
   }, []);
   useWeekStart();
   const [fork, setFork] = useState(() => onFirstGame !== undefined && forkPending(deviceStorage()));
+  /**
+   * Round-3 audit u4 M6: a match started from the hub answers the fork too. Before, «3 відмінності» stayed pending when
+   * the player went through «Грати» instead of the card's own button, and came back after the match.
+   */
+  const closeFork = (): void => {
+    if (!fork) return;
+    forkSeen(deviceStorage());
+    setFork(false);
+  };
   /** #97 decision 5: the level the solo bots get, read again after Settings (the lock may have changed). */
   const [botLevel, setBotLevel] = useState<BotLevel | null>(null);
   // Round-3 audit u4 M7: «Грати» names the limit the solo room will really get (20 min for a newcomer, D143).
@@ -228,6 +237,7 @@ export function Home({
               onTry: (trial: SkinTrial) => {
                 // Back on the hub, which shows the room's start or why it failed.
                 setTab('play');
+                closeFork();
                 onTrySkin(trial);
               },
             })}
@@ -251,6 +261,7 @@ export function Home({
                 setTab('play');
                 setLinked(null);
                 choose('friends');
+                closeFork();
                 onInviteFriend(userId);
               },
             })}
@@ -258,15 +269,6 @@ export function Home({
     );
   }
 
-  /**
-   * Round-3 audit u4 M6: a match started from the hub answers the fork too. Before, «3 відмінності» stayed pending when
-   * the player went through «Грати» instead of the card's own button, and came back after the match.
-   */
-  const closeFork = (): void => {
-    if (!fork) return;
-    forkSeen(deviceStorage());
-    setFork(false);
-  };
   const startBots = (): void => {
     if (onSolo === undefined) return;
     closeFork();
@@ -534,6 +536,7 @@ export function Home({
             <InboxBanner
               onJoin={(c) => {
                 if (busy) return;
+                closeFork();
                 choose('friends');
                 onJoin(c);
               }}
