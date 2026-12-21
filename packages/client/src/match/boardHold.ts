@@ -7,7 +7,7 @@
  * gives way when the board rests, when it is skipped (a skip ends the play), after a cap when the board never gets to
  * it (a hidden tab stops the frames), and at once in «Без анімацій».
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LANDING_MS, TIMING, hopTotal, type MotionMode } from '../motion/timing.ts';
 import type { MoneyFeed } from './moneyFeed.ts';
 
@@ -51,19 +51,22 @@ export function exitMs(mode: MotionMode): number {
 
 /**
  * The value to show while the board plays: a new value that comes while the board is playing waits for it to rest,
- * or for `holdCapMs` from its arrival (each new value gets its own wait); one that comes while it rests shows at once.
- * After a wait the held picture first goes out for `exitMs`.
+ * or for `holdCapMs` from the start of the wait; one that comes while it rests shows at once. Values that come during a
+ * wait do not restart it (a burst of states must not hold the picture for good); after a wait gives way, the next new
+ * value waits again (a bot's next roll). After a wait the held picture first goes out for `exitMs`.
  */
 export function useBoardHold<T>(value: T, feed: MoneyFeed, mode: MotionMode): Held<T> {
   const playing = useBoardPlaying(feed);
   const [shown, setShown] = useState(value);
-  /** The value whose wait ran out while the board still played. */
-  const [gaveUp, setGaveUp] = useState<{ readonly value: T } | null>(null);
+  /** The current wait ran out while the board still played: the newest value shows. */
+  const [gaveUp, setGaveUp] = useState(false);
   /** The shown picture was held back: it goes out before the newest shows. */
   const [wasHeld, setWasHeld] = useState(false);
+  const latest = useRef(value);
+  latest.current = value;
   const cap = holdCapMs(mode);
   const exit = exitMs(mode);
-  const ready = !playing || cap === 0 || gaveUp?.value === value;
+  const ready = !playing || cap === 0 || gaveUp;
   const differs = shown !== value;
   const waiting = !ready && differs;
   const leaving = ready && differs && wasHeld && exit > 0;
@@ -71,19 +74,20 @@ export function useBoardHold<T>(value: T, feed: MoneyFeed, mode: MotionMode): He
   if (waiting && !wasHeld) setWasHeld(true);
   if (ready && differs && !leaving) setShown(value);
   if (!differs && wasHeld) setWasHeld(false);
+  if (!differs && gaveUp) setGaveUp(false);
   useEffect(() => {
     if (!waiting) return;
-    const id = window.setTimeout(() => setGaveUp({ value }), cap);
+    const id = window.setTimeout(() => setGaveUp(true), cap);
     return () => window.clearTimeout(id);
-  }, [waiting, value, cap]);
+  }, [waiting, cap]);
   useEffect(() => {
     if (!leaving) return;
     const id = window.setTimeout(() => {
-      setShown(value);
+      setShown(latest.current);
       setWasHeld(false);
     }, exit);
     return () => window.clearTimeout(id);
-  }, [leaving, value, exit]);
+  }, [leaving, exit]);
   if (ready && !leaving) return { shown: value, stale: false, leaving: false };
   return { shown, stale: differs, leaving };
 }

@@ -87,6 +87,22 @@ describe('the shown picture waits for the board (round 2 fix C1)', () => {
     expect(seen).toMatchObject({ shown: 'end', stale: true });
   });
 
+  it('counts the cap from the start of the wait: states that keep coming do not hold the picture for good', () => {
+    const feed = createMoneyFeed();
+    render('roll', feed);
+    act(() => feed.busy(true));
+    render('moved', feed);
+    act(() => vi.advanceTimersByTime(holdCapMs('normal') - 100));
+    render('buy', feed);
+    act(() => vi.advanceTimersByTime(100));
+    expect(seen.leaving).toBe(true);
+    // A state during the fade does not restart it either.
+    act(() => vi.advanceTimersByTime(exitMs('normal') - 1));
+    render('buy, timers', feed);
+    act(() => vi.advanceTimersByTime(1));
+    expect(seen).toMatchObject({ shown: 'buy, timers', stale: false });
+  });
+
   it('goes out without a fade in «Менше руху» and «Без анімацій»', () => {
     expect(exitMs('fast')).toBeLessThan(exitMs('normal'));
     expect(exitMs('reduced')).toBe(0);
