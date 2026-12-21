@@ -409,6 +409,8 @@ export function useBoardEvents({
       if (s === null) return;
       positions.current = tokenPositions(s);
       view.placeTokens(positions.current);
+      // Island plan I-M1: a flag held down for a purchase that never played (a state without its event) goes up.
+      view.releaseFlags();
       turnSeat.current = s.turn?.seat ?? null;
       // Island plan I-M7: a finished match stays on its winner, behind the results. Played here, once the tokens
       // stand where the state puts them (MATCH_ENDED itself has no slot, and the state may come after it).
@@ -501,6 +503,8 @@ export function useBoardEvents({
         // Island plan I-M7: the token leaps to «Затримка»; the cell's other tokens make room when the queue settles.
         if (durationMs > 0) view.leap(player, jailCell(config), durationMs);
         else view.placeTokens(positions.current);
+      } else if (e.type === 'MORTGAGED' || e.type === 'REDEEMED') {
+        if (skipping.current === null) view.mortgageChanged(e.payload.cell, e.type === 'MORTGAGED');
       } else if (e.type === 'ROLES_RESOLVED') {
         view.dropTokens(durationMs);
       } else if (e.type === 'GLOBAL_DRAWN') {
@@ -508,6 +512,11 @@ export function useBoardEvents({
       } else if (e.type === 'MONEY') {
         // Island plan I-M1: payments between players fill their slot; the bank's have none and fly over what follows.
         const { from, to, amount } = e.payload;
+        // The building the rent is for hops once as the payer pays (island plan I-M3): the payer stands on it.
+        if (e.payload.cause === 'rent' && from !== null && skipping.current === null) {
+          const cell = positions.current.get(playerOfSeat(from));
+          if (cell !== undefined) view.bounce(cell);
+        }
         const budget =
           skipping.current !== null ? 0 : durationMs > 0 ? durationMs : TIMING[q.currentMode].rent;
         view.payMoney(
@@ -683,6 +692,8 @@ export function useBoardEvents({
     if (queue.current === null || queue.current.isIdle) {
       positions.current = tokenPositions(state);
       view.placeTokens(positions.current);
+      // Nothing will play a purchase for this state: its new flags stand up now.
+      view.releaseFlags();
       // The finished state came after the queue had settled (MATCH_ENDED first): the finale plays now.
       if (!finaleShown.current) showFinale(view, state, finaleShown);
     }
