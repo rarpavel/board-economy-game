@@ -19,12 +19,12 @@ export function HubPanel({ label, children }: { label: string; children: ReactNo
       title.focus();
     }
     return () => {
-      // After the hub stops being inert (the same commit removes the attribute). Not when the rail swapped this panel
-      // for another one, which has already taken focus.
+      // After the hub stops being inert (the same commit removes the attribute). Only when focus went down with the
+      // panel (Esc, «Назад»): a rail or bar tap that swapped or closed the panel keeps its own focus.
       if (opener !== null)
         requestAnimationFrame(() => {
-          const next = document.querySelector('.hub-panel');
-          if (next !== null && next.contains(document.activeElement)) return;
+          const now = document.activeElement;
+          if (now !== null && now !== document.body && now.isConnected) return;
           if (opener.isConnected) opener.focus();
         });
     };
