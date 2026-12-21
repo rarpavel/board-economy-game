@@ -26,7 +26,8 @@ for (const [width, height] of [
 ] as const) {
   const size = `${width}x${height}`;
   test(`${width}×${height}: desktop states match their baselines`, async ({ browser }) => {
-    test.setTimeout(60_000);
+    // Many states, each waiting up to SETTLED for a still board: a loaded CI runner needs more than 60 s.
+    test.setTimeout(120_000);
     const context = await browser.newContext({ viewport: { width, height } });
     try {
       const page = await context.newPage();
