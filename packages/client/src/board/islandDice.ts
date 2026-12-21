@@ -153,9 +153,12 @@ export class IslandDice {
     }
   }
 
-  /** Per frame: one size on screen at any zoom, shadows on the ground under each die. */
-  frame(worldScale: number): void {
-    this.layer.scale.set(worldScale > 0 ? 1 / worldScale : 1);
+  /**
+   * Per frame: one size on screen at any zoom, shadows on the ground under each die. `gain` (≤ 1) shrinks the dice
+   * and the sum together where the island is small on screen (re-audit r2 u4 H4: a phone held sideways).
+   */
+  frame(worldScale: number, gain = 1): void {
+    this.layer.scale.set(worldScale > 0 ? gain / worldScale : gain);
     this.dice.forEach((die, k) => {
       const shadow = this.shadows[k] as Graphics;
       shadow.visible = die.visible;

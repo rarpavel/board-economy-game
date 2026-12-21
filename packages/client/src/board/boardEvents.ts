@@ -471,6 +471,8 @@ export function useBoardEvents({
           y: rect.top + (p.y * rect.height) / board.app.screen.height,
         };
       },
+      /** Re-audit r2 u4 H4: a die's size on the page, CSS px. */
+      diceCss: (): number => board.view.diceCss,
       /** The zoom the camera is at or heading to (1 = the whole board). */
       zoom: (): number => board.view.zoom,
       selectedCell: (): number | null => board.view.selectedCell,
