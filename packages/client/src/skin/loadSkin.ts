@@ -68,7 +68,8 @@ export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null
     try {
       // Re-audit r2 island 4 M5: raster atlases get mipmaps, so buildings drawn at a fraction of their size (overview,
       // phone) are filtered instead of shimmering; costs about a third more texture memory for those atlases. Nearest
-      // mip level, not a blend of two: trilinear doubled the long frames at DPR 2 in the software-GL bench.
+      // mip level, not a blend of two: trilinear doubled the long frames at DPR 2 in the software-GL bench. A match's
+      // board at full power switches its buildings to the blend (BoardView.applyMipmapFilter, re-audit r3 i4 M3).
       return await Assets.load<Texture>(
         svg
           ? { src: url, parser: 'svg' }
