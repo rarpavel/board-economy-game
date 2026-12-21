@@ -22,6 +22,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { BoardView } from './boardView.ts';
 import { cellNumbers } from './chips.ts';
 import { GestureTracker, type GestureIntent } from './gestures.ts';
+import type { Highlights } from './highlights.ts';
 import { labelMode, onLabelMode } from './labelMode.ts';
 import { BOARD_COVER_SELECTOR, coveredBottom } from './inset.ts';
 import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from './model.ts';
@@ -131,6 +132,8 @@ export interface BoardEvents {
    * dock or a side panel covers for good. The camera fits the overview and centres every look in the rest.
    */
   readonly setSafeArea: (cssPx: SafeArea) => void;
+  /** Island plan I-A1: the cells an action can take now, over a dimmed rest (null clears); kept across a new board. */
+  readonly setHighlights: (h: Highlights | null) => void;
 }
 
 /**
@@ -386,6 +389,8 @@ export function useBoardEvents({
       },
       magnified: (): boolean => board.view.magnified,
       selectedCell: (): number | null => board.view.selectedCell,
+      /** Island plan I-A1: what the board highlights, or null. */
+      highlighted: (): Highlights | null => board.view.highlighted,
       /** The cell a tap at a page point would pick, or null (water, the plaza, off the canvas). */
       cellAtPage: (x: number, y: number): number | null => {
         const p = canvasPoint(board.app, x, y);
@@ -782,6 +787,18 @@ export function useBoardEvents({
     },
     [view, easeCamera],
   );
+  const highlights = useRef<Highlights | null>(null);
+  const setHighlights = useCallback(
+    (h: Highlights | null): void => {
+      highlights.current = h;
+      view?.setHighlights(h);
+    },
+    [view],
+  );
+  // A new board (a resize to another layout, a skin) starts clean: give it what the panels asked for.
+  useEffect(() => {
+    if (highlights.current !== null) view?.setHighlights(highlights.current);
+  }, [view]);
   const setSafeArea = useCallback(
     (cssPx: SafeArea): void => {
       const a = safeCss.current;
@@ -939,5 +956,6 @@ export function useBoardEvents({
     centreBoard,
     wakeMotion,
     setSafeArea,
+    setHighlights,
   };
 }
