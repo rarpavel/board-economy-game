@@ -104,6 +104,11 @@ export const COIN_LAND_MS = 180;
 export const TILE_FLASH_MS = 200;
 /** A tile flashing in its new owner's colour (purchase, auction), and each tile of a completed group's wave. */
 export const PURCHASE_FLASH_MS = 400;
+/**
+ * Island plan I-M6 (island audit 3 H4): the cell a token lands on gets an outline in its player's colour for this long,
+ * on every turn, so a landing on someone else's turn reads without moving the camera (D28: others' turns only highlight).
+ */
+export const ARRIVAL_OUTLINE_MS = 600;
 /** A completed group flashes tile by tile. */
 export const GROUP_WAVE_STAGGER_MS = 80;
 /** Dust at a building's foot or a token's landing. */

@@ -27,6 +27,7 @@ import {
   type Playing,
 } from '../motion/hop.ts';
 import {
+  ARRIVAL_OUTLINE_MS,
   ECONOMY_FPS,
   FADE_MS,
   GROUP_WAVE_STAGGER_MS,
@@ -990,6 +991,16 @@ export class BoardView {
     this.wakeFrame();
   }
 
+  /**
+   * A token arrived on `cell` (island plan I-M6): the tile is outlined in its player's colour for ARRIVAL_OUTLINE_MS,
+   * mine and others' turns alike. Not in «Без анімацій».
+   */
+  arrived(cell: number, player: number): void {
+    if (this.mode === 'none') return;
+    this.fx.outline(this.tile(cell), colorNumber(`player-${player}`), 0, ARRIVAL_OUTLINE_MS);
+    this.wakeFrame();
+  }
+
   /** A player left (bankruptcy, surrender): the token squashes and melts over `durationMs`, then is gone. */
   playerLeft(player: number, durationMs: number): void {
     const g = this.tokens.get(player);
@@ -1104,6 +1115,7 @@ export class BoardView {
     if (mode === 'reduced') {
       stopMotionOf(g);
       g.position.set(land.x, land.y);
+      this.arrived(to, player);
       // Never shorter than FADE_MS (item 3), also on others' turns (×0.7) and while the queue catches up.
       const playing = fadeIn(g, durationMs > 0 ? Math.max(durationMs, FADE_MS) : 0);
       this.redraw();
@@ -1129,13 +1141,13 @@ export class BoardView {
             const x = g.getGlobalPosition().x;
             onHop(index, Math.max(-1, Math.min(1, (x - half) / half)));
           },
-      onLand === undefined
-        ? undefined
-        : () => {
-            const half = this.app.screen.width / 2;
-            const x = g.getGlobalPosition().x;
-            onLand(Math.max(-1, Math.min(1, (x - half) / half)));
-          },
+      () => {
+        this.arrived(to, player);
+        if (onLand === undefined) return;
+        const half = this.app.screen.width / 2;
+        const x = g.getGlobalPosition().x;
+        onLand(Math.max(-1, Math.min(1, (x - half) / half)));
+      },
     );
     this.redraw();
     return playing;

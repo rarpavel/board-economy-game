@@ -226,6 +226,21 @@ export class BoardEffects {
     this.live.push({ kind: 'glow', g, delay: delayMs, ms, peak: 0.6, grow: false, elapsed: 0 });
   }
 
+  /** A tile's outline (no fill) in `color` over a light edge, fading in and out: where a token arrived (I-M6). */
+  outline(quad: readonly Point[], color: number, delayMs: number, ms: number): void {
+    if (quad.length < 3) return;
+    const g = this.pool.acquire();
+    if (g === null) return;
+    const points = quad.flatMap((p) => [p.x, p.y]);
+    g.poly(points, true)
+      .stroke({ width: 5, color: colorNumber('focus-inner'), join: 'round' })
+      .poly(points, true)
+      .stroke({ width: 3, color, join: 'round' });
+    g.alpha = 0;
+    g.visible = true;
+    this.live.push({ kind: 'glow', g, delay: delayMs, ms, peak: 1, grow: false, elapsed: 0 });
+  }
+
   /** A ring at `at` that fades out, growing unless `grow` is false («Менше руху»). */
   ring(
     at: Point,
