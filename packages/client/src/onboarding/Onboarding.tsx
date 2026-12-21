@@ -339,51 +339,56 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
           <h1 id="onb-age" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.age.title')}
           </h1>
-          {/* UX v2 §6.1: two lists, not a wheel, so the keyboard and screen readers work as the platform does. */}
+          {/* UX v2 §6.1: two lists, not a wheel, so the keyboard and screen readers work as the platform does. They stay the
+              platform's own lists (its picker on a phone) in a field drawn like the kit's Select (round 2, u1 M1). */}
           <div className="rl-onb-pair">
             <label className="rl-onb-field">
               {t('onb.age.month')}
-              <select
-                data-testid="birth-month"
-                value={birth.month ?? ''}
-                onChange={(e) =>
-                  setBirth((b) => ({
-                    ...b,
-                    month: e.target.value === '' ? null : Number(e.target.value),
-                  }))
-                }
-              >
-                <option value="" disabled>
-                  {t('onb.age.month')}
-                </option>
-                {MONTHS.map((m) => (
-                  <option key={m} value={m}>
-                    {monthName(m)}
+              <span className="rl-onb-select">
+                <select
+                  data-testid="birth-month"
+                  value={birth.month ?? ''}
+                  onChange={(e) =>
+                    setBirth((b) => ({
+                      ...b,
+                      month: e.target.value === '' ? null : Number(e.target.value),
+                    }))
+                  }
+                >
+                  <option value="" disabled>
+                    {t('onb.age.month')}
                   </option>
-                ))}
-              </select>
+                  {MONTHS.map((m) => (
+                    <option key={m} value={m}>
+                      {monthName(m)}
+                    </option>
+                  ))}
+                </select>
+              </span>
             </label>
             <label className="rl-onb-field">
               {t('onb.age.year')}
-              <select
-                data-testid="birth-year"
-                value={birth.year ?? ''}
-                onChange={(e) =>
-                  setBirth((b) => ({
-                    ...b,
-                    year: e.target.value === '' ? null : Number(e.target.value),
-                  }))
-                }
-              >
-                <option value="" disabled>
-                  {t('onb.age.year')}
-                </option>
-                {yearChoices(new Date()).map((y) => (
-                  <option key={y} value={y}>
-                    {y}
+              <span className="rl-onb-select">
+                <select
+                  data-testid="birth-year"
+                  value={birth.year ?? ''}
+                  onChange={(e) =>
+                    setBirth((b) => ({
+                      ...b,
+                      year: e.target.value === '' ? null : Number(e.target.value),
+                    }))
+                  }
+                >
+                  <option value="" disabled>
+                    {t('onb.age.year')}
                   </option>
-                ))}
-              </select>
+                  {yearChoices(new Date()).map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+              </span>
             </label>
           </div>
           {failed && (
