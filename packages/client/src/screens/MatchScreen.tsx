@@ -438,7 +438,7 @@ export function MatchScreen({
         setSkin(skin.manifest);
         setSkinImage(() => skin.imageUrl);
         await skin.rest;
-        if (!cancelled) view.attachSkin(skin.manifest, skin.texture);
+        if (!cancelled) view.refreshSkinTextures();
       })
       .catch((e: unknown) => console.error('skin failed to load', e));
     return () => {
