@@ -5,7 +5,8 @@
  * someone else's debt, and «Здатися» / «Вийти» as text buttons behind a consequence card with «Скасувати».
  */
 import { onHintAction } from './hintAction.ts';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { onCellAction, type CellAction } from './cellAction.ts';
 import type { ClientIntent } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
@@ -28,9 +29,12 @@ import {
 import { bpPercent } from './roleText.ts';
 import { CardHint } from './CardHint.tsx';
 import { TimerRing } from './TimerRing.tsx';
-import { skinCellName } from './buyCard.ts';
+import { buyCardModel, skinCellName } from './buyCard.ts';
+import { rowTone, sheetRows, sheetSummary, type SheetRow } from './propertySheet.ts';
 import { cellName } from './CardPanel.tsx';
 import { Chip, DecisionCard } from '../ui/index.ts';
+import { Segmented } from '../ui/forms/index.ts';
+import { Money } from '../ui/hud/index.ts';
 
 type Seat = State['seats'][number]['seat'];
 
@@ -46,6 +50,11 @@ export interface ManagePanelProps {
   readonly exitInMenu?: boolean;
   /** Island plan I-A1: what the board should highlight for the open basket or the own debt (null clears). */
   readonly onHighlights?: (h: ActionHighlights | null) => void;
+  /**
+   * UI redesign S5: the panel lives in the «Майно» sheet that the dock opens, so the holdings show at once, without
+   * their own «Моє майно» toggle.
+   */
+  readonly listAlways?: boolean;
 }
 
 type Open = 'none' | 'build' | 'property' | 'surrender' | 'leave';
@@ -58,6 +67,7 @@ export function ManagePanel({
   recommend = false,
   exitInMenu = false,
   onHighlights,
+  listAlways = false,
 }: ManagePanelProps) {
   const { t, locale } = useI18n();
   const state = session.state;
@@ -109,6 +119,10 @@ export function ManagePanel({
     // `lit` is read through its key: a new object with the same cells is no change.
   }, [litKey, onHighlights]);
   useEffect(() => () => onHighlights?.(null), [onHighlights]);
+  // S5: the cell card's actions run through this panel's guards and its one pending action.
+  const cellAct = useRef<(a: CellAction) => void>(() => undefined);
+  useEffect(() => onCellAction((a) => cellAct.current(a)), []);
+  cellAct.current = () => undefined;
 
   if (state === null || config === null || me === null || state.status !== 'playing') return null;
   const mine = state.seats.find((s) => s.seat === me);
@@ -121,6 +135,15 @@ export function ManagePanel({
   };
   const debt = activeDebt(state);
   const mode = manageMode(state, me);
+  cellAct.current = (a) => {
+    const h = holdings(state, config, me).find((x) => x.cell === a.cell);
+    const cash = state.seats.find((s) => s.seat === me)?.cash ?? 0;
+    if (h === undefined || mode === 'none') return;
+    if (a.kind === 'mortgage' && h.mortgage !== null) act({ type: 'MORTGAGE', cell: a.cell });
+    else if (a.kind === 'sell' && h.sell !== null) act({ type: 'SELL_UPGRADE', cell: a.cell });
+    else if (a.kind === 'redeem' && mode === 'all' && h.redeem !== null && cash >= h.redeem)
+      act({ type: 'REDEEM', cell: a.cell });
+  };
 
   // Someone else's debt: one line, everything else waits (§6.9).
   const otherDebt =
@@ -224,6 +247,7 @@ export function ManagePanel({
           data-key="build"
           aria-expanded={open === 'build'}
           aria-disabled={mode !== 'all' || groups.length === 0}
+          aria-describedby={mode === 'all' && groups.length === 0 ? 'build-why' : undefined}
           onClick={() => {
             if (mode !== 'all' || groups.length === 0) return;
             setBasket([]);
@@ -233,14 +257,22 @@ export function ManagePanel({
         >
           {t('ui.build.open')}
         </button>
-        <button
-          type="button"
-          aria-expanded={open === 'property' || ownDebt !== null}
-          onClick={() => setOpen(open === 'property' ? 'none' : 'property')}
-        >
-          {t('ui.property.open')}
-        </button>
+        {!listAlways && (
+          <button
+            type="button"
+            aria-expanded={open === 'property' || ownDebt !== null}
+            onClick={() => setOpen(open === 'property' ? 'none' : 'property')}
+          >
+            {t('ui.property.open')}
+          </button>
+        )}
       </div>
+      {/* Plan M11: «Будувати» is never grey without a reason. */}
+      {mode === 'all' && groups.length === 0 && (
+        <p id="build-why" className="hint" data-testid="build-why">
+          {t('ui.build.needGroup')}
+        </p>
+      )}
 
       {open === 'build' && mode === 'all' && (
         <div className="basket" data-testid="basket">
@@ -316,7 +348,7 @@ export function ManagePanel({
         </div>
       )}
 
-      {(open === 'property' || ownDebt !== null) && (
+      {(listAlways || open === 'property' || ownDebt !== null) && (
         <PropertyList
           state={state}
           config={config}
@@ -324,7 +356,7 @@ export function ManagePanel({
           mode={mode}
           busy={busy}
           act={act}
-          label={label}
+          skin={skin}
           highlight={highlight}
           recommended={step?.cell ?? null}
         />
@@ -374,14 +406,18 @@ interface PropertyListProps {
   readonly mode: ReturnType<typeof manageMode>;
   readonly busy: boolean;
   readonly act: (action: ClientIntent) => void;
-  readonly label: (cell: number, level: number) => string;
+  readonly skin: SkinManifest | null;
   /** L08: the cell to mark, or null. */
   readonly highlight: number | null;
   /** #95: the debt step to recommend, or null. */
   readonly recommended: number | null;
 }
 
-/** «Моє майно»: in one's own debt only mortgage and level sale (§4.8). */
+/**
+ * «Моє майно» (UI redesign S5, artboard «Шторка „Моє майно“»): a summary chip, «Моє» or another player's holdings,
+ * one row per holding with its group stripe, «group n з total · рента», the price under a coin and, on own rows, the
+ * actions. In one's own debt only mortgage and level sale (§4.8); other players' rows are read-only.
+ */
 function PropertyList({
   state,
   config,
@@ -389,69 +425,129 @@ function PropertyList({
   mode,
   busy,
   act,
-  label,
+  skin,
   highlight,
   recommended,
 }: PropertyListProps) {
   const { t, locale } = useI18n();
+  const [whose, setWhose] = useState<string>(String(me));
+  const others = state.seats.filter((s) => s.seat !== me && s.status === 'active');
+  // A player who left the match (or went bankrupt) leaves the switch: back to «Моє».
+  const seat = others.some((s) => String(s.seat) === whose) ? (Number(whose) as Seat) : me;
+  const own = seat === me;
   const cash = state.seats.find((s) => s.seat === me)?.cash ?? 0;
   const amount = (n: number): string => formatAmount(locale, n);
   const off = mode === 'none' || busy;
+  const rows = sheetRows(state, config, seat);
+  const summary = sheetSummary(rows);
+  const actions = new Map(holdings(state, config, me).map((h) => [h.cell, h]));
+  const groupName = (row: SheetRow): string =>
+    row.group === null
+      ? t('ui.sheet.infra')
+      : (buyCardModel(config, row.cell, skin, locale)?.groupName ?? row.group);
   return (
-    <ul className="property-list" data-testid="property">
-      {holdings(state, config, me).map((h) => (
-        <li
-          key={h.cell}
-          data-cell={h.cell}
-          className={
-            h.cell === recommended
-              ? 'rl-row recommended'
-              : h.cell === highlight
-                ? 'rl-row marked'
-                : 'rl-row'
-          }
-          aria-current={h.cell === highlight || h.cell === recommended ? 'true' : undefined}
-          data-recommended={h.cell === recommended ? 'true' : undefined}
-        >
-          <span className="grow">
-            {label(h.cell, h.level)}
-            {h.cell === recommended && <Chip>{t('ui.debt.recommended')}</Chip>}
-          </span>
-          {h.mortgage !== null && (
-            <button
-              type="button"
-              aria-disabled={off}
-              onClick={() => !off && act({ type: 'MORTGAGE', cell: h.cell })}
+    <div className="holdings" data-testid="holdings">
+      <div className="holdings-head">
+        {others.length > 0 && (
+          <Segmented
+            value={String(seat)}
+            label={t('ui.sheet.whose')}
+            hideLabel
+            options={[
+              { value: String(me), label: t('ui.sheet.mine') },
+              ...others.map((s) => ({
+                value: String(s.seat),
+                label: String(playerOfSeat(s.seat)),
+              })),
+            ]}
+            onChange={setWhose}
+            testId="holdings-whose"
+          />
+        )}
+        <Chip>{t('ui.sheet.summary', { n: summary.count, amount: amount(summary.value) })}</Chip>
+      </div>
+      {rows.length === 0 && <p className="hint">{t('ui.sheet.none')}</p>}
+      <ul className="property-list" data-testid={own ? 'property' : 'property-other'}>
+        {rows.map((r) => {
+          const h = own ? actions.get(r.cell) : undefined;
+          const mark =
+            own && r.cell === recommended
+              ? 'recommended'
+              : own && r.cell === highlight
+                ? 'marked'
+                : '';
+          return (
+            <li
+              key={r.cell}
+              data-cell={r.cell}
+              data-group={rowTone(r)}
+              className={`rl-row holding ${mark}`.trim()}
+              aria-current={mark === '' ? undefined : 'true'}
+              data-recommended={mark === 'recommended' ? 'true' : undefined}
+              data-mortgaged={r.mortgaged ? 'true' : undefined}
             >
-              {t('ui.property.mortgage', { amount: amount(h.mortgage) })}
-            </button>
-          )}
-          {h.redeem !== null && (
-            <button
-              type="button"
-              aria-disabled={off || mode === 'debt' || cash < h.redeem}
-              onClick={() =>
-                !off &&
-                mode !== 'debt' &&
-                h.redeem !== null &&
-                cash >= h.redeem &&
-                act({ type: 'REDEEM', cell: h.cell })
-              }
-            >
-              {t('ui.property.redeem', { amount: amount(h.redeem) })}
-            </button>
-          )}
-          {h.sell !== null && (
-            <button
-              type="button"
-              aria-disabled={off}
-              onClick={() => !off && act({ type: 'SELL_UPGRADE', cell: h.cell })}
-            >
-              {t('ui.property.sell', { amount: amount(h.sell) })}
-            </button>
-          )}
-        </li>
-      ))}
-    </ul>
+              <span className="stripe" aria-hidden="true" />
+              <span className="grow">
+                <span className="holding-name">
+                  {skinCellName(skin, r.cell, locale) ?? cellName(t, r.cell)}
+                  {r.level > 0 && (
+                    <span className="pips" aria-hidden="true">
+                      {'●'.repeat(r.level)}
+                    </span>
+                  )}
+                  {mark === 'recommended' && <Chip>{t('ui.debt.recommended')}</Chip>}
+                </span>
+                <small>
+                  {t('ui.sheet.groupLine', {
+                    'group.name': groupName(r),
+                    n: r.have,
+                    total: r.total,
+                    amount: amount(r.rent),
+                  })}
+                </small>
+              </span>
+              <Money amount={r.price} />
+              {h !== undefined && (
+                <span className="holding-actions">
+                  {h.mortgage !== null && (
+                    <button
+                      type="button"
+                      aria-disabled={off}
+                      onClick={() => !off && act({ type: 'MORTGAGE', cell: h.cell })}
+                    >
+                      {t('ui.property.mortgage', { amount: amount(h.mortgage) })}
+                    </button>
+                  )}
+                  {h.redeem !== null && (
+                    <button
+                      type="button"
+                      aria-disabled={off || mode === 'debt' || cash < h.redeem}
+                      onClick={() =>
+                        !off &&
+                        mode !== 'debt' &&
+                        h.redeem !== null &&
+                        cash >= h.redeem &&
+                        act({ type: 'REDEEM', cell: h.cell })
+                      }
+                    >
+                      {t('ui.property.redeem', { amount: amount(h.redeem) })}
+                    </button>
+                  )}
+                  {h.sell !== null && (
+                    <button
+                      type="button"
+                      aria-disabled={off}
+                      onClick={() => !off && act({ type: 'SELL_UPGRADE', cell: h.cell })}
+                    >
+                      {t('ui.property.sell', { amount: amount(h.sell) })}
+                    </button>
+                  )}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

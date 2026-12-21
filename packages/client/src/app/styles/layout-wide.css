@@ -17,29 +17,24 @@
     height: 100dvh;
     box-sizing: border-box;
   }
-  .screen.match.side-grid > .match-area,
-  .screen.match.phoneLandscape > .match-area {
+  .screen.match.side-grid > .match-area {
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
     min-height: 0;
     overflow-y: auto;
   }
-  .screen.match.side-grid > .match-area--clock,
-  .screen.match.phoneLandscape > .match-area--clock {
+  .screen.match.side-grid > .match-area--clock {
     grid-area: clock;
     overflow: visible;
   }
-  .screen.match.side-grid > .match-area--players,
-  .screen.match.phoneLandscape > .match-area--players {
+  .screen.match.side-grid > .match-area--players {
     grid-area: players;
   }
-  .screen.match.side-grid > .match-area--board,
-  .screen.match.phoneLandscape > .match-area--board {
+  .screen.match.side-grid > .match-area--board {
     grid-area: board;
   }
-  .screen.match.side-grid > .match-area--panel,
-  .screen.match.phoneLandscape > .match-area--panel {
+  .screen.match.side-grid > .match-area--panel {
     grid-area: panel;
   }
   @media (max-width: 1279px) {
@@ -122,8 +117,7 @@
   }
   /* The board's water fills its whole column (D01); the island sits in the middle of it. --board-water is the canvas's
    own open water (board/boardEvents.ts, island plan I-V2), so no band of another colour shows beside it. */
-  .screen.match.side-grid .board-wrap,
-  .screen.match.phoneLandscape .board-wrap {
+  .screen.match.side-grid .board-wrap {
     flex: 1 0 auto;
     display: flex;
     flex-direction: column;
@@ -143,24 +137,15 @@
   .screen.match.side-grid .trade-card.incoming,
   .screen.match.side-grid .debt-card,
   .screen.match.side-grid .hint-card,
-  .screen.match.side-grid .situation-card,
-  .screen.match.phoneLandscape .auction-card,
-  .screen.match.phoneLandscape .action-bar,
-  .screen.match.phoneLandscape .event-card.choice,
-  .screen.match.phoneLandscape .trade-card.incoming,
-  .screen.match.phoneLandscape .debt-card,
-  .screen.match.phoneLandscape .hint-card,
-  .screen.match.phoneLandscape .situation-card {
+  .screen.match.side-grid .situation-card {
     position: static;
   }
   /* Cards in a scrolling area keep their height (a flex column would shrink them under their content). */
-  .screen.match.side-grid > .match-area > *,
-  .screen.match.phoneLandscape > .match-area > * {
+  .screen.match.side-grid > .match-area > * {
     flex-shrink: 0;
   }
   /* The reactions button sits near the top of the desktop panel: its picker opens downwards there. */
-  .screen.match.side-grid .reaction-picker,
-  .screen.match.phoneLandscape .reaction-picker {
+  .screen.match.side-grid .reaction-picker {
     top: calc(100% + var(--space-2));
     bottom: auto;
   }

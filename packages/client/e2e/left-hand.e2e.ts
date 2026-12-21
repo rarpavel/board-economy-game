@@ -32,11 +32,13 @@ test('«Для лівої руки» puts the landscape panel and main button on
   await expect(roll).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('main.screen.match.phoneLandscape.left-hand')).toBeVisible();
 
-  const board = await page.locator('.board-wrap canvas').boundingBox();
+  // UI redesign M4a: the island fills the screen under the decision column; the board is the canvas beside it.
+  const panel = await page.locator('.match-area--panel').boundingBox();
   const button = await roll.boundingBox();
-  if (board === null || button === null) throw new Error('no boxes');
-  // The button sits left of the board, in the lower part of the screen.
-  expect(button.x + button.width).toBeLessThanOrEqual(board.x);
+  if (panel === null || button === null) throw new Error('no boxes');
+  // The column is on the left, and the button sits in it, in the lower part of the screen.
+  expect(panel.x).toBeLessThanOrEqual(1);
+  expect(button.x + button.width).toBeLessThanOrEqual(panel.x + panel.width);
   expect(button.y + button.height).toBeGreaterThan(390 * 0.75);
   await context.close();
 });

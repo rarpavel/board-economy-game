@@ -104,7 +104,7 @@
   .cell-card .rl-card .meta {
     margin: 0;
   }
-  /* On a phone the card stays two lines tall, so the magnifier keeps its room; the rents are in the buy card and «План». */
+  /* On a phone the card stays two lines tall, so the island keeps its room; the rents are in the buy card and «План». */
   @media (max-width: 519px) {
     .cell-card .rents {
       display: none;

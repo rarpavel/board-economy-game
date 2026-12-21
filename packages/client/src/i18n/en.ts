@@ -869,6 +869,11 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.sheet.summary': '{n, plural, one {# property} other {# properties}} · {amount}',
   'ui.sheet.groupLine': '{group.name}: {n} of {total} · rent {amount}',
   'ui.sheet.mine': 'Mine',
+  // texts-v1 §4.74 Дії на полі і майно
+  'ui.sheet.infra': 'Infrastructure',
+  'ui.sheet.whose': 'Whose property',
+  'ui.sheet.none': 'Nothing yet',
+  'ui.cell.want': 'I want this',
   // texts-v1 §4.72 Підсумки з переможцем
   'ui.results.title': 'Results',
   'ui.results.finished': 'Match over · {clock}',
