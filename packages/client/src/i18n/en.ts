@@ -852,6 +852,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   // texts-v1 §4.70 Картки рішень v2: купівля, аукціон, обмін
   'ui.buy.after': '{amount} left after buying',
   'ui.buy.groupAfter': '{group.name}: {n} of {total} after buying',
+  'ui.buy.status': 'Free · level {level}',
+  'ui.buy.statusInfra': 'Free',
   'ui.auction.bidBy': 'Bid: {nick}',
   'ui.auction.state.in': 'still in',
   'ui.auction.state.leader': 'leading',

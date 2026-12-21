@@ -19,6 +19,7 @@ import { DecisionCard } from '../ui/index.ts';
 import { buyCardModel, type BuyCardModel } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
 import { nominalOf } from './trade.ts';
+import { Icon } from '../ui/icon/index.ts';
 
 export function cellPrice(config: Config, cell: number): number | null {
   const def = config.board[cell];
@@ -112,10 +113,12 @@ export function firstGameCard(
 /** The buy buttons sit inside the buy card (#92 part c); a cell without a card model keeps them bare. */
 function BuyFrame({
   model,
+  after,
   note,
   children,
 }: {
   model: BuyCardModel | null;
+  after: number | null;
   note: ReactNode;
   children: ReactNode;
 }) {
@@ -125,7 +128,7 @@ function BuyFrame({
       {children}
     </>
   ) : (
-    <BuyCard model={model} note={note}>
+    <BuyCard model={model} after={after} note={note}>
       {children}
     </BuyCard>
   );
@@ -266,6 +269,11 @@ export function ActionBar({ session, send, skin = null, firstGame = false }: Act
       {offer.kind === 'buy' && (
         <BuyFrame
           model={buyCardModel(config, offer.cell, skin, locale)}
+          after={
+            offer.short > 0
+              ? null
+              : (state.seats.find((s) => s.seat === me)?.cash ?? offer.price) - offer.price
+          }
           note={<CardHint hint={session.hint} concept="L01" cardKey={`buy:${offer.cell}`} />}
         >
           <button
@@ -289,6 +297,7 @@ export function ActionBar({ session, send, skin = null, firstGame = false }: Act
             aria-disabled={busy}
             onClick={() => act({ type: 'DECLINE_BUY' })}
           >
+            <Icon name="gavel" />
             {t('ui.turn.toAuction')}
           </button>
         </BuyFrame>

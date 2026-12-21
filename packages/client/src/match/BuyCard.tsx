@@ -1,25 +1,33 @@
 /**
- * Buy card (#92 part c, mockup M04s): a decision card over the bottom of the board (Z1) with the cell's group, number,
- * name, price and rents, and the turn's buttons below. Numbers come from the rules config, names from the skin pack.
+ * Buy card (#92 part c; UI redesign S3, plan screen «Купівля»): a property card v2 in the group colour with the cell's
+ * group and number in the kicker, its name, the building preview breaking the ribbon, the price under a coin, what stays
+ * in cash after buying, the rents as tiles and the turn's buttons below. Numbers come from the rules config, names and
+ * art from the skin pack. The ribbon is a rounded gradient header with a chip, not a deed's flat band (trade dress).
  */
 import type { ReactNode } from 'react';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import { DecisionCard } from '../ui/index.ts';
+import { PropertyCard } from '../ui/hud/index.ts';
+import { useSkinArtUrl } from '../skin/SkinArt.tsx';
 import type { BuyCardModel } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
+import './cards-v2.css';
 
 export function BuyCard({
   model,
+  after = null,
   note,
   children,
 }: {
   model: BuyCardModel;
+  /** Cash left after buying, when the viewer can pay; null hides the line. */
+  after?: number | null;
   /** A line above the buttons: the on-card hint L01 (#96). */
   note?: ReactNode;
   children?: ReactNode;
 }) {
   const { t, locale } = useI18n();
+  const art = useSkinArtUrl(model.art);
   const n = (v: number): string => formatAmount(locale, v);
   const title = model.name ?? cellName(t, model.cell);
   const labels =
@@ -31,33 +39,28 @@ export function BuyCard({
           t('ui.buy.base'),
           ...(model.stageNames ?? model.rents.slice(1).map((_, i) => String(i + 1))),
         ];
+  const number = t('ui.buy.number', { n: String(model.cell) });
   return (
-    <DecisionCard
+    <PropertyCard
+      className="rl-card buy-card"
       testId="buy-card"
       label={title}
       title={title}
+      kicker={model.groupName === null ? number : `${model.groupName} · ${number}`}
       group={model.group === null ? 'infra' : model.group.toLowerCase()}
-      groupLabel={
-        model.groupName === null
-          ? t('ui.buy.number', { n: String(model.cell) })
-          : `${model.groupName} · ${t('ui.buy.number', { n: String(model.cell) })}`
-      }
-      meta={
+      art={art}
+      price={model.price}
+      priceNote={
         model.levelPrice === null
-          ? t('ui.buy.freeInfra', { price: n(model.price) })
-          : t('ui.buy.free', { price: n(model.price), level: n(model.levelPrice) })
+          ? t('ui.buy.statusInfra')
+          : t('ui.buy.status', { level: n(model.levelPrice) })
       }
+      priceAside={after === null ? undefined : t('ui.buy.after', { amount: n(after) })}
+      rents={model.rents.map((amount, i) => ({ label: labels[i] ?? '', amount }))}
+      rentsLabel={t('ui.buy.rents')}
     >
-      <dl className="rents" aria-label={t('ui.buy.rents')}>
-        {model.rents.map((r, i) => (
-          <div key={i}>
-            <dt>{labels[i]}</dt>
-            <dd className="num">{n(r)}</dd>
-          </div>
-        ))}
-      </dl>
       {note}
       <div className="card-actions">{children}</div>
-    </DecisionCard>
+    </PropertyCard>
   );
 }

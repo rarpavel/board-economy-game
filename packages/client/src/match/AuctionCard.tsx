@@ -4,7 +4,7 @@
  * leader sees «Ти лідер», «Торги на площі» shows its cap and «Власник не ставить». The auctioneer sees who is still
  * bidding (§7). Bids carry `expectedHigh`, so a bid that lost a race is rejected, never misapplied.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ClientIntent } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
@@ -16,10 +16,15 @@ import { CardHint } from './CardHint.tsx';
 import { TimerRing } from './TimerRing.tsx';
 import { buyCardModel } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
-import { groupTone } from '../ui/index.ts';
+import { DecisionCard, Money, Portrait } from '../ui/hud/index.ts';
+import { Icon } from '../ui/icon/index.ts';
+import { useSkinArtUrl } from '../skin/SkinArt.tsx';
+import './cards-v2.css';
 
 /** D172: «Пас» ignores taps for this long after the card or the high bid changes. */
 export const PASS_GUARD_MS = 500;
+/** How long the «outbid» shake class stays on (the animation itself is 240 ms, CSS). */
+const OUTBID_MS = 400;
 
 export interface AuctionCardProps {
   readonly session: RoomSession;
@@ -81,6 +86,21 @@ function AuctionView({ session, state, config, auction, send, skin = null }: Vie
     return () => window.clearTimeout(id);
   }, [late]);
   useEffect(() => setGuardFrom(performance.now()), [high?.bid, high?.seat]);
+  // G7 (game feel M4): the card shakes once when someone outbids the viewer.
+  const [shake, setShake] = useState(false);
+  const prevHigh = useRef(high);
+  useEffect(() => {
+    const was = prevHigh.current;
+    prevHigh.current = high;
+    if (was !== null && me !== null && was.seat === me && high !== null && high.seat !== me) {
+      setShake(true);
+    }
+  }, [high?.bid, high?.seat]);
+  useEffect(() => {
+    if (!shake) return;
+    const id = window.setTimeout(() => setShake(false), OUTBID_MS);
+    return () => window.clearTimeout(id);
+  }, [shake]);
   useEffect(() => setTimersAt(performance.now()), [session.timers]);
 
   const busy = sentAt !== null && sentAt === state.seq;
@@ -94,60 +114,93 @@ function AuctionView({ session, state, config, auction, send, skin = null }: Vie
   const amount = (n: number): string => formatAmount(locale, n);
   const bidders = stillIn(auction);
 
-  // #92 part c (mockup M05s): group badge «Аукціон · group», the cell's name, nominal price, then the bid rows.
+  // S3 (plan screen «Аукціон»): a decision card v2 in the group colour, «Аукціон · group» as the heading chip over the
+  // cell's name and its building; the high bid large under the leader's portrait, the auctioneer's view of who is still
+  // in, then the bid row with «Пас» on the far edge.
   const card = buyCardModel(config, auction.cell, skin, locale);
-  const tone = groupTone(card?.group === null ? 'infra' : card?.group.toLowerCase());
+  const art = useSkinArtUrl(card?.art);
+  const group =
+    card === null ? undefined : card.group === null ? 'infra' : card.group.toLowerCase();
+  const nick = (seat: number): string =>
+    seat === me ? t('ui.hud.you') : String(playerOfSeat(seat));
   return (
-    <section
-      className="rl-card auction-card"
-      style={tone === undefined ? undefined : { borderColor: tone }}
-      aria-labelledby="auction-title"
-      data-testid="auction"
-      data-cell={auction.cell}
-    >
-      <header>
-        <h2
-          id="auction-title"
-          className="rl-grp"
-          style={tone === undefined ? undefined : { background: tone }}
-        >
+    <DecisionCard
+      className={`auction-card${shake ? ' outbid' : ''}`}
+      testId="auction"
+      label={t('ui.auction.title')}
+      group={group}
+      tone="clay"
+      icon={<Icon name="gavel" />}
+      art={art}
+      artSize="sm"
+      kicker={
+        <span role="heading" aria-level={2} id="auction-title">
           {t('ui.auction.title')}
           {card !== null && card.groupName !== null && <> · {card.groupName}</>}
-        </h2>
+        </span>
+      }
+      title={card?.name ?? cellName(t, auction.cell)}
+      foot={
+        me !== null ? (
+          <span className="cash">{t('ui.auction.cash', { amount: amount(cash) })}</span>
+        ) : undefined
+      }
+    >
+      <div className="auction-top">
+        {high !== null ? (
+          <div className="auction-lead" key={`${high.seat}:${high.bid}`}>
+            <Portrait player={playerOfSeat(high.seat)} initials={String(playerOfSeat(high.seat))} />
+            <div className="auction-bid">
+              <span className="by">{t('ui.auction.bidBy', { nick: nick(high.seat) })}</span>
+              <Money amount={high.bid} size="xl" />
+            </div>
+          </div>
+        ) : (
+          card !== null && (
+            <p className="meta">{t('ui.auction.nominal', { amount: amount(card.price) })}</p>
+          )
+        )}
         {deadline !== undefined && (
           <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="tick" />
         )}
-      </header>
-      <h3>{card?.name ?? cellName(t, auction.cell)}</h3>
-      {card !== null && (
-        <p className="meta">{t('ui.auction.nominal', { amount: amount(card.price) })}</p>
-      )}
-      {auction.maxBid !== null && (
-        <p className="hint">
-          {t('ui.auction.cap', { amount: amount(auction.maxBid) })} · {t('ui.auction.ownerOut')}
-        </p>
-      )}
+      </div>
       {high !== null && (
-        <p className="auction-high" aria-live="polite" data-testid="auction-high">
+        // The whole bid as one sentence for screen readers; the card shows it as portrait, name and amount.
+        <p className="auction-high visually-hidden" aria-live="polite" data-testid="auction-high">
           {t('ui.auction.high', {
             amount: amount(high.bid),
             nick: String(playerOfSeat(high.seat)),
           })}
         </p>
       )}
+      {auction.maxBid !== null && (
+        <p className="hint">
+          {t('ui.auction.cap', { amount: amount(auction.maxBid) })} · {t('ui.auction.ownerOut')}
+        </p>
+      )}
       <CardHint hint={session.hint} concept="L02" cardKey={`auction:${auction.cell}`} />
-      {late && <p className="hint">{t('ui.auction.late')}</p>}
+      {late && <p className="hint late">{t('ui.auction.late')}</p>}
       {bidders !== null && (
         <ul className="auction-bidders" data-testid="auction-bidders">
-          {bidders.map((s) => (
-            <li key={s}>
-              {playerOfSeat(s)} · {t('ui.auction.stillIn')}
-            </li>
-          ))}
+          {auction.eligible.map((s) => {
+            const state =
+              high?.seat === s ? 'leader' : bidders.includes(s) ? 'in' : ('passed' as const);
+            return (
+              <li key={s} className={state}>
+                <Portrait player={playerOfSeat(s)} initials={String(playerOfSeat(s))} size="sm" />
+                <span className="nick">{nick(s)}</span>
+                <span className="state">{t(`ui.auction.state.${state}`)}</span>
+              </li>
+            );
+          })}
         </ul>
       )}
-      {role.kind === 'leader' && <p className="status">{t('ui.auction.leader')}</p>}
-      {me !== null && <p className="meta">{t('ui.auction.cash', { amount: amount(cash) })}</p>}
+      {role.kind === 'leader' && (
+        <p className="status leader">
+          <Icon name="crown" />
+          {t('ui.auction.leader')}
+        </p>
+      )}
       {role.kind === 'bidder' && (
         <div className="auction-row">
           <div className="auction-bids">
@@ -155,8 +208,13 @@ function AuctionView({ session, state, config, auction, send, skin = null }: Vie
               <button
                 key={b.amount}
                 type="button"
-                className={b.step === null ? 'primary' : undefined}
+                className={b.step === null ? 'primary' : 'bid'}
                 aria-disabled={busy || !b.enabled}
+                aria-label={
+                  b.step === null
+                    ? undefined
+                    : t('ui.auction.stepA11y', { amount: amount(b.amount) })
+                }
                 aria-describedby={b.noCash ? 'auction-no-cash' : undefined}
                 data-amount={b.amount}
                 onClick={() => {
@@ -166,9 +224,14 @@ function AuctionView({ session, state, config, auction, send, skin = null }: Vie
                   }
                 }}
               >
-                {b.step === null
-                  ? t('ui.auction.start', { amount: amount(b.amount) })
-                  : t('ui.auction.step', { amount: amount(b.step) })}
+                {b.step === null ? (
+                  t('ui.auction.start', { amount: amount(b.amount) })
+                ) : (
+                  <>
+                    {t('ui.auction.step', { amount: amount(b.step) })}
+                    <small>{t('ui.auction.stepTotal', { amount: amount(b.amount) })}</small>
+                  </>
+                )}
               </button>
             ))}
           </div>
@@ -191,6 +254,6 @@ function AuctionView({ session, state, config, auction, send, skin = null }: Vie
           </button>
         </div>
       )}
-    </section>
+    </DecisionCard>
   );
 }

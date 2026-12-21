@@ -875,6 +875,8 @@ export const uk = {
   // texts-v1 §4.70 Картки рішень v2: купівля, аукціон, обмін
   'ui.buy.after': 'Лишиться {amount}',
   'ui.buy.groupAfter': '{group.name}: після купівлі {n} з {total}',
+  'ui.buy.status': 'Вільний · рівень {level}',
+  'ui.buy.statusInfra': 'Вільний',
   'ui.auction.bidBy': 'Ставка: {nick}',
   'ui.auction.state.in': 'у грі',
   'ui.auction.state.leader': 'лідер',
