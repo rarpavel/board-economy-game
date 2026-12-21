@@ -319,6 +319,7 @@ export function MatchScreen({
     boardWrap,
     debug,
     picked,
+    pickCell,
     closePicked,
     hoverTip,
     hideTip,
@@ -591,6 +592,14 @@ export function MatchScreen({
   useDecisionCloses(frame, [cardSlotRef, dockRef], () => setSheetTab(null));
   /** The sheet the dock opened, or null (frame only; elsewhere the sheet keeps its own state). */
   const [sheetTab, setSheetTab] = useState<SheetTabId | null>(null);
+  /** Island plan I-A2: a holdings row picks its cell; in the frame the sheet steps aside for the cell's card. */
+  const pickFromList = useCallback(
+    (cell: number): void => {
+      pickCell(cell);
+      if (frame) setSheetTab(null);
+    },
+    [pickCell, frame],
+  );
   /** «Будувати» opens «Моє майно» first; the build button inside is pressed once it is shown. */
   const [buildAsked, setBuildAsked] = useState(false);
   useEffect(() => {
@@ -673,6 +682,7 @@ export function MatchScreen({
             session={session}
             state={state}
             extraRound={extraRoundFrom.current !== null && state.round >= extraRoundFrom.current}
+            withRound={frame}
           />
         )}
       </div>
@@ -782,6 +792,7 @@ export function MatchScreen({
             config={config}
             you={session.welcome?.seat ?? null}
             onLeave={onLeave}
+            clockMs={session.timers?.clockMs ?? null}
             wake={wakeMotion}
             mode={motion.mode}
             rematch={session.rematch}
@@ -927,6 +938,8 @@ export function MatchScreen({
             exitInMenu={frame}
             onHighlights={setHighlights}
             listAlways={frame}
+            onPickCell={pickFromList}
+            pickedCell={picked}
           />
           {/* M2: in the frame these rows moved to the HUD menu «☰». */}
           {!frame && (

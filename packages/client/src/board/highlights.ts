@@ -97,3 +97,31 @@ export function drawPlusPips(
       .stroke({ width: Math.max(0.8, radius * 0.4), color: colorNumber('ink') });
   }
 }
+
+/** An event mark on one tile (island plan I-A2): a landing in the player's colour, a rent just paid. */
+export interface CellFlash {
+  readonly cell: number;
+  readonly color: number;
+}
+
+/** Event marks: a soft fill and a bold outline in the event's colour, over the action highlights. */
+export function drawFlashes(
+  g: Graphics,
+  shapes: readonly TileShape[],
+  flashes: readonly CellFlash[],
+  unit: number,
+): void {
+  g.clear();
+  const ink = colorNumber('ink');
+  const width = Math.max(2.5, unit * 1.1);
+  for (const f of flashes) {
+    const top = shapes[f.cell]?.top;
+    if (top === undefined) continue;
+    g.poly(flat(top), true)
+      .fill({ color: f.color, alpha: 0.22 })
+      .poly(flat(top), true)
+      .stroke({ width: width + 3, color: ink, join: 'round' })
+      .poly(flat(top), true)
+      .stroke({ width, color: f.color, join: 'round' });
+  }
+}

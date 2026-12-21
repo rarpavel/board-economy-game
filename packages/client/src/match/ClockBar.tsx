@@ -36,9 +36,14 @@ export interface ClockBarProps {
   readonly state: State;
   /** The round after the one in which the last round was called (D162). */
   readonly extraRound?: boolean;
+  /**
+   * UI redesign M3 (plan H15, mock HUD): the phone's pill «Раунд 7 ▬ 23:10», the bar the share of the limit played; the
+   * full «Годинник 23:10 з 40:00» is said to the screen reader.
+   */
+  readonly withRound?: boolean;
 }
 
-export function ClockBar({ session, state, extraRound = false }: ClockBarProps) {
+export function ClockBar({ session, state, extraRound = false, withRound = false }: ClockBarProps) {
   const { t } = useI18n();
   const timers = session.timers;
   const [receivedAt, setReceivedAt] = useState(() => performance.now());
@@ -69,6 +74,10 @@ export function ClockBar({ session, state, extraRound = false }: ClockBarProps) 
   }
   if (timers === null) return chip === false ? null : chip;
   const clock = Math.min(timers.limitMs, timers.clockMs + Math.max(0, now - receivedAt));
+  const clockLine = t('ui.match.clock', {
+    clock: clockText(clock),
+    limit: String(Math.round(timers.limitMs / 60000)),
+  });
   return (
     <>
       {banner !== null && (
@@ -76,12 +85,21 @@ export function ClockBar({ session, state, extraRound = false }: ClockBarProps) 
           {t(banner.key, banner.values)}
         </p>
       )}
-      <p className="rl-chip num clock" data-testid="clock">
-        {t('ui.match.clock', {
-          clock: clockText(clock),
-          limit: String(Math.round(timers.limitMs / 60000)),
-        })}
-      </p>
+      {withRound ? (
+        <p className="rl-chip num clock with-round" data-testid="clock">
+          <span aria-hidden="true">{t('ui.plan.round', { round: state.round })}</span>
+          <span className="clock-bar" aria-hidden="true">
+            <span style={{ width: `${(clock / Math.max(1, timers.limitMs)) * 100}%` }} />
+          </span>
+          <span aria-hidden="true">{clockText(clock)}</span>
+          <span className="visually-hidden">{t('ui.plan.round', { round: state.round })}</span>
+          <span className="visually-hidden">{clockLine}</span>
+        </p>
+      ) : (
+        <p className="rl-chip num clock" data-testid="clock">
+          {clockLine}
+        </p>
+      )}
       {chip}
     </>
   );
