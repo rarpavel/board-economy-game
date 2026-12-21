@@ -299,12 +299,15 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
 
   return (
     <main className="screen skins" data-testid="skins">
-      <TopBar
-        title={t('ui.skins.title')}
-        onBack={onBack}
-        backLabel={t('ui.room.back')}
-        backIcon={<Icon name="back" />}
-      />
+      {/* Inert with the list while the purchase card is open (no «Назад» behind the scrim). */}
+      <div className="skins-head" {...(buying !== null ? { inert: true } : {})}>
+        <TopBar
+          title={t('ui.skins.title')}
+          onBack={onBack}
+          backLabel={t('ui.room.back')}
+          backIcon={<Icon name="back" />}
+        />
+      </div>
       {view === 'loading' && <p role="status" className="meta" />}
       {view === null && (
         <p role="alert" className="notice" data-testid="skins-offline">
@@ -360,7 +363,13 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
       )}
       {buying !== null && api !== null && (
         // Re-audit H10: over the screen above a scrim, not under the grid (it fell under the tab bar on a phone).
-        <div className="buy-layer" ref={buyLayer}>
+        <div
+          className="buy-layer"
+          ref={buyLayer}
+          role="dialog"
+          aria-modal="true"
+          aria-label={name(buying.row)}
+        >
           <div
             className="rl-scrim"
             aria-hidden="true"
