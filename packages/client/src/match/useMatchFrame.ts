@@ -119,8 +119,7 @@ export function sideBands(
 const same = (a: SafeArea, b: SafeArea): boolean =>
   a.top === b.top && a.right === b.right && a.bottom === b.bottom && a.left === b.left;
 
-/** Width from which the upright frame is a tablet's (layout 'tablet' starts at 600 CSS px), and its side water. */
-const TABLET_MIN_W = 600;
+/** Side water of the upright frame on a tablet (the frame carries `.tablet` from layout 'tablet'). */
 const TABLET_SIDE = 32;
 
 export function useMatchFrame(
@@ -163,7 +162,7 @@ export function useMatchFrame(
           .map((e) => e.getBoundingClientRect());
         const bottom = cameraBottom(frameBox, bands.top, bands.bottom, over);
         // Round 2 (u4 M16): on a tablet held upright the island keeps some water at its sides.
-        const side = frameBox.width >= TABLET_MIN_W ? TABLET_SIDE : 0;
+        const side = el.classList.contains('tablet') ? TABLET_SIDE : 0;
         area = { top: bands.top, right: side, bottom, left: side };
         // The dock band stays the sheet's floor: the sheet covers the cards, it does not open above them.
         dockBand = bands.bottom;
