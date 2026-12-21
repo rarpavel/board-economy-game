@@ -11,6 +11,9 @@
     overflow: hidden;
     box-sizing: border-box;
     background: var(--island-water);
+    /* Re-audit r2 island 2 M2: a pinch that starts on a card, the HUD or the dock zoomed the whole page ×5 and left it
+       there. The frame takes no browser pinch; the island zooms itself, text size is the game's own setting. */
+    touch-action: pan-x pan-y;
   }
 
   /* The island: the whole frame, under everything. */
