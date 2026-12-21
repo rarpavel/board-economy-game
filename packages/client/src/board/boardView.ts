@@ -442,6 +442,9 @@ export class BoardView {
     // A picked cell's camera move is in the old size's board px.
     this.dropFocus();
     this.geo = boardIsland(width, height);
+    // Buildings, tokens and the selection stand on the tile shapes: they must be the new size's before `attachSkin`
+    // builds the buildings, or they keep the old canvas's spots (round 2 plan C3: houses in the sea after a turn).
+    this.shapes = tileShapes(this.geo, this.config);
     // The camera first: the selection is placed through its transform.
     this.camera.resize({ width, height });
     this.camera.setContent(islandContent(this.geo, width, height));
@@ -702,6 +705,14 @@ export class BoardView {
     if (c === undefined) return null;
     const k = this.world.scale.x;
     return { x: c.x * k + this.world.x, y: c.y * k + this.world.y };
+  }
+
+  /** Where a cell's building stands on the board canvas, in board px after the camera (null without one). */
+  buildingOnBoard(cell: number): { x: number; y: number } | null {
+    const p = this.diorama?.standOf(cell);
+    if (p === undefined || p === null) return null;
+    const k = this.world.scale.x;
+    return { x: p.x * k + this.world.x, y: p.y * k + this.world.y };
   }
 
   /** Camera back to the whole board. */
