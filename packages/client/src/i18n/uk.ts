@@ -651,7 +651,7 @@ export const uk = {
   'ui.card.globalPay': 'Кожен платить {pct} готівки, не більше {amount}',
   'ui.card.globalGet': 'Кожен отримує {amount}',
   'ui.card.lasting': 'До кінця наступного раунду',
-  'ui.card.default': 'За замовчуванням',
+  'ui.card.default': 'Обереться, коли мине час',
   'ui.card.hasPass': 'Пропуск уже є',
   'ui.card.lastRoundClosed': 'Закрито в Останньому раунді',
   'ui.card.intoDebt': 'Веде в борг',
@@ -890,7 +890,7 @@ export const uk = {
   // texts-v1 §4.70 Картки рішень v2: купівля, аукціон, обмін
   'ui.buy.after': 'Лишиться {amount}',
   'ui.buy.groupAfter': '{group.name}: після купівлі {n} з {total}',
-  'ui.buy.status': 'Вільний · рівень {level}',
+  'ui.buy.status': 'Вільний · рівень за {level}',
   'ui.buy.statusInfra': 'Вільний',
   'ui.auction.bidBy': 'Ставка: {nick}',
   'ui.auction.state.in': 'у грі',

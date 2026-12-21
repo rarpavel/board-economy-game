@@ -58,7 +58,7 @@ describe('buy card v2', () => {
       String(model.price),
     );
     expect(card?.querySelector('.rl2-prop-price .note')?.textContent).toBe(
-      `Вільний · рівень ${model.levelPrice ?? 0}`,
+      `Вільний · рівень за ${model.levelPrice ?? 0}`,
     );
     expect(card?.querySelector('.rl2-prop-price .note.aside')?.textContent).toBe(
       'Лишиться 1\u00a0730',

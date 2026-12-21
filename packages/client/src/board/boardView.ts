@@ -1465,6 +1465,14 @@ export class BoardView {
     this.redraw();
   }
 
+  /** The attached pack's other files arrived: its buildings take their textures (re-audit r2 i4 M6). */
+  refreshSkinTextures(): void {
+    if (this.diorama === null) return;
+    this.diorama.refreshTextures();
+    this.select(this.selected);
+    this.redraw();
+  }
+
   /**
    * UPGRADE_BUILT / UPGRADE_SOLD from the event queue: the building changes `from` → `to` over `durationMs`. The
    * motion queue keeps ticking while `frame()` reports it busy.

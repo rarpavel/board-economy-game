@@ -105,7 +105,8 @@
       margin-top: 0;
     }
     .screen.match.frame:not(.phoneLandscape) .buy-card.has-art > .rl2-thumb,
-    .screen.match.frame:not(.phoneLandscape) .buy-card .rl2-tiles {
+    .screen.match.frame:not(.phoneLandscape) .buy-card .rl2-tiles,
+    .screen.match.frame:not(.phoneLandscape) .buy-card .rl2-tiles-cap {
       display: none;
     }
     .screen.match.frame:not(.phoneLandscape)

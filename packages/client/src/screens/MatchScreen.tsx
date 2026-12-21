@@ -75,7 +75,7 @@ import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { createCallLink, createRematchLink } from '../net/invite.ts';
 import { callableSeats, rematchTogetherOpen } from '../match/callFriend.ts';
 import { Situation } from '../match/Situation.tsx';
-import { Announcer, announcement, announcementSeat } from '../plan/announce.ts';
+import { Announcer, announcement, announcementSeat, journalSay } from '../plan/announce.ts';
 import { useTimerSay } from '../plan/useTimerSay.ts';
 import { focusMainOnTurn, onMatchKey } from '../plan/matchKeys.ts';
 import { shortcutsOn } from '../settings/shortcuts.ts';
@@ -196,9 +196,9 @@ export function MatchScreen({
   announcer.current ??= new Announcer({
     now: () => performance.now(),
     schedule: (fn, ms) => void window.setTimeout(fn, ms),
-    speak: (level, line, seat) => {
+    speak: (level, line, seat, journal) => {
       setSaid((s) => ({ ...s, [level]: s[level] === line ? `${line}\u00a0` : line }));
-      log(line, { seat: seat ?? null });
+      if (journal !== null) log(journal ?? line, { seat: seat ?? null });
     },
   });
   useTimerSay(session, t, (say) => announcer.current?.push(say));
@@ -285,17 +285,21 @@ export function MatchScreen({
       (d) => d.seat !== null && d.seat === me && d.auto !== true,
     );
     announcer.current?.push(
-      announcement(e, {
-        me,
-        t: text.current.t,
-        locale: text.current.locale,
-        cellName: (cell) =>
-          skinCellName(skinRef.current, cell, text.current.locale) ??
-          cellName(text.current.t, cell),
-        dice: rolled.current,
-        name: text.current.name,
-        stepSec: step === undefined ? null : Math.round(step.msLeft / 1000),
-      }),
+      journalSay(
+        e,
+        announcement(e, {
+          me,
+          t: text.current.t,
+          locale: text.current.locale,
+          cellName: (cell) =>
+            skinCellName(skinRef.current, cell, text.current.locale) ??
+            cellName(text.current.t, cell),
+          dice: rolled.current,
+          name: text.current.name,
+          stepSec: step === undefined ? null : Math.round(step.msLeft / 1000),
+        }),
+        text.current.t,
+      ),
       announcementSeat(e),
     );
     const line = journalLine(e, {
@@ -438,7 +442,7 @@ export function MatchScreen({
         setSkin(skin.manifest);
         setSkinImage(() => skin.imageUrl);
         await skin.rest;
-        if (!cancelled) view.attachSkin(skin.manifest, skin.texture);
+        if (!cancelled) view.refreshSkinTextures();
       })
       .catch((e: unknown) => console.error('skin failed to load', e));
     return () => {
