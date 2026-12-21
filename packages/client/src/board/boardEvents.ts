@@ -538,7 +538,11 @@ export function useBoardEvents({
               )
             : [];
         view.propertyTaken(cell, playerOfSeat(seat), group);
+      } else if (e.type === 'TRADE_ACCEPTED') {
+        // Island plan I-M1: the cells that changed hands lower their old flags, the new ones go up after.
+        if (skipping.current === null) view.lowerFlags();
       } else if (e.type === 'BANKRUPT' || e.type === 'SURRENDERED') {
+        if (skipping.current === null) view.lowerFlags();
         const player = playerOfSeat(e.payload.seat);
         positions.current.delete(player);
         view.playerLeft(player, durationMs);
