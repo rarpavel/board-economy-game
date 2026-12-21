@@ -105,4 +105,33 @@
   .screen.match:not(.side-grid):not(.phoneLandscape) .trade-draft {
     scroll-margin-bottom: 8rem;
   }
+
+  /* A dock slot is 64 px wide: from 150 % text its caption would break mid-word («Майн о»). The icon stays, the
+     caption is left to the screen reader (the button's name). */
+  html[data-text-large] .rl2-slot > .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* M3 chips in the upright frame: from 150 % text four cash amounts no longer fit one row; two chips a row instead. */
+  html[data-text-large] .screen.match.frame:not(.phoneLandscape) .players {
+    flex-wrap: wrap;
+    row-gap: var(--space-3);
+  }
+  html[data-text-large] .screen.match.frame:not(.phoneLandscape) .players li {
+    flex: 1 1 calc(50% - var(--space-1));
+    width: auto;
+  }
+  /* G2's «думає…» pill would cover the grown cash: it sits at the chip's top right, beside the avatar. */
+  html[data-text-large] .screen.match.frame:not(.phoneLandscape) .players .thinking {
+    top: var(--space-1);
+    right: var(--space-1);
+    left: auto;
+    translate: none;
+    font-size: 0.75rem;
+  }
 }

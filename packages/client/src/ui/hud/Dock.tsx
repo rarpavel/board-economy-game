@@ -79,7 +79,7 @@ export function DockSlot({
       <span className="face" aria-hidden="true">
         {icon}
       </span>
-      <span>
+      <span className="label">
         {label}
         {kbd !== undefined && <kbd aria-hidden="true">{kbd}</kbd>}
       </span>
