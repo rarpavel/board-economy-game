@@ -1,11 +1,14 @@
 /**
- * #88: animation never blocks an action. While the board still plays the roll (dice and hops, ≥ 1.4 s in the normal
- * mode), the buttons already follow the server state: a press is sent at once and the server answers.
+ * #88, round 2 fix C1: animation never blocks an action, and the next decision shows once the board has played the
+ * roll, not before the dice land. While the board still plays the roll (dice and hops, ≥ 1.4 s in the normal mode)
+ * «Кинути» stays disabled; a skip (Esc) shows the next decision at once, and a press is sent at once.
  */
 import { expect, test } from '@playwright/test';
 import { openPlay } from './hub.ts';
 
-test('a button pressed while the turn still plays is sent at once', async ({ browser }) => {
+test('the next decision waits for the roll on the board, a skip shows it at once', async ({
+  browser,
+}) => {
   test.setTimeout(150_000);
   const context = await browser.newContext();
   try {
@@ -27,22 +30,24 @@ test('a button pressed while the turn still plays is sent at once', async ({ bro
     const seqBefore = Number(await match.getAttribute('data-seq'));
     await roll.click();
 
-    // The roll plays on the board...
+    // The roll plays on the board, and the next decision waits for it: «Кинути» stays, disabled.
     await expect(match).toHaveAttribute('data-motion', 'busy');
-    // ...and the next decision is already there: buy, roll again after a double, end the turn, or a card's option.
     const next = page
       .getByRole('button', { name: /^(Купити за .+|Кинути ще|Завершити хід)$/ })
       .or(page.getByTestId('choice-card').getByRole('button'))
       .first();
-    await next.waitFor({ timeout: 1_000 });
+    await expect(roll).toHaveAttribute('aria-disabled', 'true');
+    await expect(next).toBeHidden();
+    // A skip shows the final state, and the decision with it once the camera has eased there (well before the roll's
+    // own ≥ 1.4 s plus the camera).
+    await page.keyboard.press('Escape');
+    await next.waitFor({ timeout: 2_500 });
     const seqRolled = Number(await match.getAttribute('data-seq'));
     expect(seqRolled).toBeGreaterThan(seqBefore);
     await next.click({ timeout: 2_000 });
     await expect
       .poll(async () => Number(await match.getAttribute('data-seq')), { timeout: 5_000 })
       .toBeGreaterThan(seqRolled);
-    // The server took the action while the board was still playing the roll (dice and hops last ≥ 1.4 s).
-    expect(await match.getAttribute('data-motion')).toBe('busy');
     expect(errors).toEqual([]);
   } finally {
     await context.close();
