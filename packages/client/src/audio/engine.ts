@@ -194,6 +194,8 @@ export class AudioEngine {
       const sea = this.sea;
       if (sea === null) return;
       this.sea = null;
+      // Drop the fade-in still scheduled, or the gain climbs back up before it falls.
+      sea.gain.gain.cancelScheduledValues(now);
       sea.gain.gain.setValueAtTime(sea.gain.gain.value, now);
       sea.gain.gain.linearRampToValueAtTime(0, now + SEA_FADE_MS / 1000);
       sea.source.stop(now + SEA_FADE_MS / 1000);

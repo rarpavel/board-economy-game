@@ -8,7 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import type { Application } from 'pixi.js';
 import { audio } from '../audio/engine.ts';
 import { islandCue, sfxFor, type CueContext } from '../audio/cues.ts';
-import { STATE_CUES, type SfxId } from '../audio/ids.ts';
+import { STATE_CUES, type AnySfxId } from '../audio/ids.ts';
 import type { PlayedEvent } from '../events/eventQueue.ts';
 import type { LayoutClass } from '../layout/layoutClass.ts';
 import { cameraCue } from '../motion/cues.ts';
@@ -362,7 +362,7 @@ export function useBoardEvents({
   }, [board]);
 
   /** Set while a skip flushes the queue: the last state cue among the flushed events (#91 decision 2). */
-  const skipping = useRef<{ cue: SfxId | null } | null>(null);
+  const skipping = useRef<{ cue: AnySfxId | null } | null>(null);
   /** Seat whose turn the queue is playing: others' turns play ×0.7 (#88 decision 6). */
   const turnSeat = useRef<number | null>(state?.turn?.seat ?? null);
   useEffect(() => {
@@ -410,7 +410,7 @@ export function useBoardEvents({
       } else {
         // Skip (#91 decision 2): flushed events stay silent, only the last state cue sounds once the queue is done.
         const last = sfx.filter((id) => STATE_CUES.has(id)).at(-1);
-        if (last !== undefined) skipping.current.cue = last;
+        if (last !== undefined) skipping.current.cue = islandCue(last, e, seatRef.current);
       }
       const cue = cameraCue(e, seatRef.current);
       if (cue?.kind === 'focus') view.focusToken(playerOfSeat(cue.seat), cue.zoom);
@@ -437,9 +437,14 @@ export function useBoardEvents({
           durationMs,
           true,
           q.currentMode,
-          (index, pan) => audio().play('sfx.hop', { index, pan }),
+          (index, pan) => {
+            // A skip ends the hop with progress(1), which fires every call it jumps over: stay silent (#91 decision 2).
+            if (skipping.current === null) audio().play('sfx.hop', { index, pan });
+          },
           // Island plan I-M8: a dull thock when the token lands, from where it lands.
-          (pan) => audio().play('sfx.island.land', { pan }),
+          (pan) => {
+            if (skipping.current === null) audio().play('sfx.island.land', { pan });
+          },
         );
       } else if (e.type === 'UPGRADE_BUILT' || e.type === 'UPGRADE_SOLD') {
         const to = e.payload.level as 0 | 1 | 2 | 3;

@@ -66,8 +66,10 @@ export function sfxFor(e: GameEvent, c: CueContext): SfxId[] {
 }
 
 /**
- * Island plan I-M8 (island audit 3 H6): rent paid to the viewer and by the viewer are opposite feelings, so their coins
- * sound apart (higher with a bell, lower and shorter). Other cues, and coins between others, stay as they are.
+ * Island plan I-M8 (island audit 3 H6): money that reaches the viewer and money that leaves the viewer are opposite
+ * feelings, so their coins sound apart (higher with a bell, lower and shorter). This covers every MONEY event with a coin
+ * cue (rent, salary, taxes), small or big alike: for the viewer the direction matters more than the size. Other cues,
+ * and coins between others (which keep the small/big escalation), stay as they are.
  */
 export function islandCue(id: SfxId, e: GameEvent, me: number | null): AnySfxId {
   if (me === null || e.type !== 'MONEY' || (id !== 'sfx.coins.small' && id !== 'sfx.coins.big')) {
