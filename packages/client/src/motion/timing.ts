@@ -135,3 +135,34 @@ export const DICE_FINAL_MS = 120;
 /** After landing each die pops to DICE_POP_SCALE and back (a double flashes around them too). */
 export const DICE_POP_MS = 220;
 export const DICE_POP_SCALE = 1.18;
+
+/*
+ * Island events (island fix plan I-M7, island audit 3 H5, M6, M7).
+ */
+/**
+ * A card move and the way to «Затримка» (JAILED): one leap instead of hops, a queue slot of its own. «Менше руху»
+ * fades the token in on its cell (FADE_MS), as a move.
+ */
+export const LEAP_MS: Readonly<Record<MotionMode, number>> = {
+  normal: 650,
+  fast: 320,
+  reduced: FADE_MS,
+  none: 0,
+};
+/** Share of the leap spent rising; the fall is the rest. */
+export const LEAP_RISE = 0.42;
+/** Height of a leap at its top, in board px: LEAP_LIFT plus LEAP_LIFT_PER_PX of the distance. */
+export const LEAP_LIFT = 34;
+export const LEAP_LIFT_PER_PX = 0.18;
+/** The match starts (ROLES_RESOLVED): tokens drop onto the start one after another, from DROP_LIFT px above it. */
+export const DROP_MS = 300;
+export const DROP_STAGGER_MS = 110;
+export const DROP_LIFT = 70;
+/** A global event (GLOBAL_DRAWN): rings run out from the plaza over the island, one after another. */
+export const WAVE_RINGS = 3;
+export const WAVE_STAGGER_MS = 140;
+export const WAVE_RING_MS = 700;
+/** The end of the match (MATCH_ENDED): the camera goes to the winner's token, rings in their colour pulse around it. */
+export const FINALE_RINGS = 3;
+export const FINALE_STAGGER_MS = 260;
+export const FINALE_RING_MS = 620;

@@ -26,13 +26,23 @@ import {
   visibleHops,
   type Playing,
 } from '../motion/hop.ts';
+import { leapLift, leapTo } from '../motion/leap.ts';
 import {
+  DROP_LIFT,
+  DROP_MS,
+  DROP_STAGGER_MS,
   ECONOMY_FPS,
   FADE_MS,
+  FINALE_RING_MS,
+  FINALE_RINGS,
+  FINALE_STAGGER_MS,
   GROUP_WAVE_STAGGER_MS,
   MIN_HOP_MS,
   PURCHASE_FLASH_MS,
   TILE_FLASH_MS,
+  WAVE_RING_MS,
+  WAVE_RINGS,
+  WAVE_STAGGER_MS,
   ZOOM,
   type MotionMode,
 } from '../motion/timing.ts';
@@ -68,6 +78,7 @@ import { bandColors, drawBandSigns, drawTiles, tileShapes, type TileShape } from
 import { BASE_DICE, type BoardLook } from './looks.ts';
 import { drawSetFigure } from './pawnShapes.ts';
 import { diceAnchor, IslandDice } from './islandDice.ts';
+import { badgeAnchor, PlazaBadge } from './plazaBadge.ts';
 import { groundCacheResolution } from './pixiApp.ts';
 
 /** Flag ≥ 14 px tall even when the 600 px canvas is shown at 360 px (Z18, island audit H3): 11 × 2.2 × 0.6. */
@@ -185,6 +196,9 @@ export class BoardView {
   private readonly vignette = new Graphics();
   /** Dice on the plaza (island plan I-M4), in the world but one size on screen. */
   private readonly dice = new IslandDice();
+  /** Badge of a lasting global event on the plaza (island plan I-M7), under the tokens. */
+  private readonly badge = new PlazaBadge();
+  private badgeText: string | null = null;
   readonly camera: Camera;
   /** Where each token stands or lands. */
   private readonly spots = new Map<number, Point>();
@@ -238,6 +252,7 @@ export class BoardView {
       this.nameLayer.container,
       // The poles (`flags`) and, over them, each flag's cloth apart, so the life layer can sway it.
       this.flagLayer,
+      this.badge.layer,
       this.tokenLayer,
       this.badges,
       this.dice.layer,
@@ -326,6 +341,7 @@ export class BoardView {
     this.applyCamera();
     // The dice stand on the old plaza; the next roll places them on the new one.
     clearDice(this.dice.roll);
+    this.badge.show(this.badgeText, badgeAnchor(this.geo.centre, this.geo.plaza));
     this.shadeEdges();
     if (this.skin !== null && this.skinTexture !== null)
       this.attachSkin(this.skin, this.skinTexture);
@@ -681,6 +697,7 @@ export class BoardView {
     this.world.scale.set(t.scale);
     this.world.position.set(t.x, t.y);
     this.dice.frame(t.scale);
+    this.badge.frame(t.scale);
     this.layoutNames(this.display * t.scale >= LABELS_FROM);
   }
 
@@ -1011,6 +1028,118 @@ export class BoardView {
     stopMotionOf(g);
     // «Менше руху» fades without squashing (a fade is not motion).
     this.fx.melt(g, this.mode === 'none' ? 0 : durationMs, this.mode !== 'reduced');
+    this.wakeFrame();
+  }
+
+  /**
+   * A card move or the way to «Затримка» (island plan I-M7, island audit 3 H5): the token leaps from where it stands
+   * onto `to` in one high arc and squashes, instead of walking the board or appearing there. «Менше руху» fades it in
+   * on `to`; no time puts it there at once.
+   */
+  leap(player: number, to: number, durationMs: number): Playing {
+    this.cellOf.set(player, to);
+    const g = this.token(player);
+    g.visible = true;
+    stopMotionOf(g);
+    g.alpha = 1;
+    const land = this.tokenSpot(to, 0, 1);
+    const start = this.spots.get(player) ?? land;
+    this.spots.set(player, land);
+    this.tokenCells.set(player, to);
+    const ms = this.mode === 'none' ? 0 : durationMs;
+    let playing: Playing;
+    if (this.mode === 'reduced') {
+      g.position.set(land.x, land.y);
+      playing = fadeIn(g, ms > 0 ? Math.max(ms, FADE_MS) : 0);
+    } else playing = leapTo(g, start, land, ms, leapLift(start, land));
+    this.redraw();
+    return playing;
+  }
+
+  /**
+   * The match starts (island plan I-M7, island audit 3 M6): the shown tokens drop onto their spots one after another,
+   * in seat order, within `durationMs`. «Менше руху» fades them in together.
+   */
+  dropTokens(durationMs: number): void {
+    const shown = [...this.spots.keys()]
+      .sort((a, b) => a - b)
+      .flatMap((player) => {
+        const g = this.tokens.get(player);
+        const spot = this.spots.get(player);
+        return g === undefined || spot === undefined || !g.visible ? [] : [{ g, spot }];
+      });
+    if (shown.length === 0 || this.mode === 'none' || durationMs <= 0) return;
+    for (const { g, spot } of shown) {
+      stopMotionOf(g);
+      g.position.set(spot.x, spot.y);
+    }
+    if (this.mode === 'reduced') {
+      for (const { g } of shown) fadeIn(g, Math.max(durationMs, FADE_MS));
+    } else {
+      // The slot (durations.ts) is one drop plus the stagger; ×0.7 and «Швидкі» scale both alike.
+      const n = shown.length;
+      const share = DROP_STAGGER_MS / (DROP_MS + (n - 1) * DROP_STAGGER_MS);
+      const stagger = durationMs * share;
+      const each = durationMs - (n - 1) * stagger;
+      shown.forEach(({ g, spot }, k) =>
+        leapTo(g, { x: spot.x, y: spot.y - DROP_LIFT }, spot, each, 0, true, k * stagger),
+      );
+    }
+    this.redraw();
+  }
+
+  /**
+   * A global event was drawn (island plan I-M7): rings run out from the plaza over the island. «Менше руху»: one ring
+   * that does not grow.
+   */
+  globalWave(): void {
+    if (this.mode === 'none') return;
+    const c = this.geo.centre;
+    let reach = 0;
+    for (const q of this.geo.tiles)
+      for (const p of q) reach = Math.max(reach, Math.hypot(p.x - c.x, p.y - c.y));
+    const grow = this.mode !== 'reduced';
+    const rings = grow ? WAVE_RINGS : 1;
+    // A growing ring ends at 1.6 × its radius (effects.ts): the last one reaches the shore.
+    const end = grow ? 1.6 : 1;
+    for (let k = 0; k < rings; k++) {
+      const radius = (reach * (k + 1)) / rings / end;
+      this.fx.ring(c, colorNumber('honey'), k * WAVE_STAGGER_MS, grow, WAVE_RING_MS, radius);
+    }
+    this.wakeFrame();
+  }
+
+  /** The badge of the lasting global event on the plaza (the pack's `card.N.badge`); null takes it away. */
+  setGlobalBadge(label: string | null): void {
+    if (label === this.badgeText) return;
+    this.badgeText = label;
+    this.badge.show(label, badgeAnchor(this.geo.centre, this.geo.plaza));
+    this.redraw();
+  }
+
+  /** The plaza badge's text, '' when none is shown (tests, e2e). */
+  get globalBadge(): string {
+    return this.badge.label;
+  }
+
+  /**
+   * The match ended (island plan I-M7, island audit 3 M7): the camera goes to the winner's token and rings in their
+   * colour pulse around it, behind the results' podium (redesign G5 owns the confetti). The whole island without a
+   * winner on the board.
+   */
+  finale(player: number | null): void {
+    const g = player === null ? undefined : this.tokens.get(player);
+    if (player === null || g === undefined || !g.visible) {
+      this.camera.overview();
+      return;
+    }
+    this.focusToken(player);
+    if (this.mode === 'none') return;
+    const grow = this.mode !== 'reduced';
+    const at = { x: g.x, y: g.y - 8 * PAWN };
+    const color = colorNumber(`player-${player}`);
+    for (let k = 0; k < (grow ? FINALE_RINGS : 1); k++)
+      this.fx.ring(at, color, k * FINALE_STAGGER_MS, grow, FINALE_RING_MS, 14);
     this.wakeFrame();
   }
 

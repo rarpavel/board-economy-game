@@ -9,9 +9,10 @@ import type { Application } from 'pixi.js';
 import { audio } from '../audio/engine.ts';
 import { islandCue, sfxFor, type CueContext } from '../audio/cues.ts';
 import { STATE_CUES, type AnySfxId } from '../audio/ids.ts';
-import type { PlayedEvent } from '../events/eventQueue.ts';
+import type { GameEvent, PlayedEvent } from '../events/eventQueue.ts';
 import type { LayoutClass } from '../layout/layoutClass.ts';
 import { cameraCue } from '../motion/cues.ts';
+import { isCardMove } from '../motion/durations.ts';
 import { NO_SAFE_AREA, type SafeArea } from '../motion/camera.ts';
 import { MotionQueue } from '../motion/queue.ts';
 import type { MotionSettings } from '../motion/settings.ts';
@@ -88,6 +89,11 @@ export interface BoardEventsOptions {
    * state (welcome) do not land. A pulse only: the money shown always comes from the server state.
    */
   readonly onCoinsLanded?: (seat: number | null, amount: number) => void;
+  /**
+   * Island plan I-M7: the plaza badge of a lasting global event, the pack's `card.N.badge` in the viewer's language;
+   * null or absent = no badge.
+   */
+  readonly globalBadge?: (cardId: string) => string | null;
 }
 
 export interface BoardEvents {
@@ -120,6 +126,25 @@ export interface BoardEvents {
   readonly setSafeArea: (cssPx: SafeArea) => void;
 }
 
+/**
+ * Island plan I-M7, audit 3 M7: on a finished match the camera goes to the winner (`result.ranking[0]`); the first
+ * time with the finale's rings, afterwards only the camera. False while the match is not finished.
+ */
+function showFinale(view: BoardView, s: State, shown: { current: boolean }): boolean {
+  if (s.status !== 'finished') {
+    shown.current = false;
+    return false;
+  }
+  const winner = s.result?.ranking[0];
+  const player = winner === undefined ? null : playerOfSeat(winner);
+  if (!shown.current) {
+    shown.current = true;
+    view.finale(player);
+  } else if (player !== null) view.focusToken(player);
+  else view.overview();
+  return true;
+}
+
 export function useBoardEvents({
   config,
   state,
@@ -133,6 +158,7 @@ export function useBoardEvents({
   diceLabel,
   coinTarget,
   onCoinsLanded,
+  globalBadge,
 }: BoardEventsOptions): BoardEvents {
   const [board, setBoard] = useState<Board | null>(null);
   const view = board?.view ?? null;
@@ -371,6 +397,10 @@ export function useBoardEvents({
   const skipping = useRef<{ cue: AnySfxId | null } | null>(null);
   /** Seat whose turn the queue is playing: others' turns play ×0.7 (#88 decision 6). */
   const turnSeat = useRef<number | null>(state?.turn?.seat ?? null);
+  /** The event played last: a MOVED right after a CARD_RESOLVED is a card move (durations.ts). */
+  const prevPlayed = useRef<GameEvent | null>(null);
+  /** Island plan I-M7: the finale of this finished match has played (its rings show once). */
+  const finaleShown = useRef(false);
   useEffect(() => {
     if (board === null) return;
     const { app, view, config } = board;
@@ -380,6 +410,9 @@ export function useBoardEvents({
       positions.current = tokenPositions(s);
       view.placeTokens(positions.current);
       turnSeat.current = s.turn?.seat ?? null;
+      // Island plan I-M7: a finished match stays on its winner, behind the results. Played here, once the tokens
+      // stand where the state puts them (MATCH_ENDED itself has no slot, and the state may come after it).
+      if (showFinale(view, s, finaleShown)) return;
       // Settled on someone else's turn (or no turn): the whole board; own turn keeps the zoom while deciding.
       if (s.turn === null || s.turn.seat !== seatRef.current) view.overview();
     };
@@ -396,6 +429,7 @@ export function useBoardEvents({
       },
     };
     const jump = (): void => {
+      prevPlayed.current = null;
       // Skip (#88): sounds fade out in 50 ms with the motion.
       audio().stopAll();
       view.clearEffects();
@@ -404,6 +438,8 @@ export function useBoardEvents({
       view.snapCamera();
     };
     const play = (played: PlayedEvent): void => {
+      const before = prevPlayed.current;
+      prevPlayed.current = played.event;
       onEventRef.current(played);
       const { event: e, durationMs } = played;
       if (e.type === 'TURN_STARTED') {
@@ -436,29 +472,39 @@ export function useBoardEvents({
         positions.current.set(player, e.payload.to);
         // Island plan I-M4: the dice go once the token has landed (and the sum has had its time).
         view.hideDice(durationMs);
-        view.hop(
-          player,
-          e.payload.from,
-          e.payload.to,
-          durationMs,
-          true,
-          q.currentMode,
-          (index, pan) => {
-            // A skip ends the hop with progress(1), which fires every call it jumps over: stay silent (#91 decision 2).
-            if (skipping.current === null) audio().play('sfx.hop', { index, pan });
-          },
-          // Island plan I-M8: a dull thock when the token lands, from where it lands.
-          (pan) => {
-            if (skipping.current === null) audio().play('sfx.island.land', { pan });
-          },
-        );
+        // Island plan I-M7: a card sends the token in one leap, not along the board.
+        if (isCardMove(before, e)) view.leap(player, e.payload.to, durationMs);
+        else
+          view.hop(
+            player,
+            e.payload.from,
+            e.payload.to,
+            durationMs,
+            true,
+            q.currentMode,
+            (index, pan) => {
+              // A skip ends the hop with progress(1), which fires every call it jumps over: stay silent (#91 decision 2).
+              if (skipping.current === null) audio().play('sfx.hop', { index, pan });
+            },
+            // Island plan I-M8: a dull thock when the token lands, from where it lands.
+            (pan) => {
+              if (skipping.current === null) audio().play('sfx.island.land', { pan });
+            },
+          );
       } else if (e.type === 'UPGRADE_BUILT' || e.type === 'UPGRADE_SOLD') {
         const to = e.payload.level as 0 | 1 | 2 | 3;
         const from = Math.min(3, Math.max(0, to + (e.type === 'UPGRADE_BUILT' ? -1 : 1)));
         view.changeLevel(e.payload.cell, from as 0 | 1 | 2 | 3, to, durationMs);
       } else if (e.type === 'JAILED') {
-        positions.current.set(playerOfSeat(e.payload.seat), jailCell(config));
-        view.placeTokens(positions.current);
+        const player = playerOfSeat(e.payload.seat);
+        positions.current.set(player, jailCell(config));
+        // Island plan I-M7: the token leaps to «Затримка»; the cell's other tokens make room when the queue settles.
+        if (durationMs > 0) view.leap(player, jailCell(config), durationMs);
+        else view.placeTokens(positions.current);
+      } else if (e.type === 'ROLES_RESOLVED') {
+        view.dropTokens(durationMs);
+      } else if (e.type === 'GLOBAL_DRAWN') {
+        if (skipping.current === null) view.globalWave();
       } else if (e.type === 'MONEY') {
         // Island plan I-M1: payments between players fill their slot; the bank's have none and fly over what follows.
         const { from, to, amount } = e.payload;
@@ -598,6 +644,7 @@ export function useBoardEvents({
   // A welcome comes with a full state (join, rejoin, server restore): queued events of before are stale.
   useEffect(() => {
     queue.current?.reset();
+    prevPlayed.current = null;
     const s = latest.current;
     turnSeat.current = s?.turn?.seat ?? null;
     const v = board?.view;
@@ -606,7 +653,8 @@ export function useBoardEvents({
       // The full state already holds the money: in-flight payments do not land again.
       v.clearEffects(false);
       // A full state: the camera jumps to where that state puts it (overview unless it is this seat's turn).
-      if (s?.turn?.seat !== seatRef.current) v.overview();
+      // A finished match: the state effect below puts the camera on the winner.
+      if (s?.status !== 'finished' && s?.turn?.seat !== seatRef.current) v.overview();
       v.snapCamera();
     }
   }, [welcome]);
@@ -635,8 +683,18 @@ export function useBoardEvents({
     if (queue.current === null || queue.current.isIdle) {
       positions.current = tokenPositions(state);
       view.placeTokens(positions.current);
+      // The finished state came after the queue had settled (MATCH_ENDED first): the finale plays now.
+      if (!finaleShown.current) showFinale(view, state, finaleShown);
     }
   }, [board, state, locale]);
+  // Island plan I-M7: the lasting global event's badge on the plaza, while it lasts.
+  const globalCard = state?.globalEvent?.cardId ?? null;
+  useEffect(() => {
+    if (board === null) return;
+    board.view.setGlobalBadge(
+      globalCard === null || globalBadge === undefined ? null : globalBadge(globalCard),
+    );
+  }, [board, globalCard, globalBadge]);
 
   const wakeMotion = useCallback((): boolean => {
     queue.current?.wake();
