@@ -527,6 +527,19 @@
   .screen.match.frame .match-sheet.framed[hidden] {
     display: none;
   }
+  /* Round 2 (u3 M1): the sheet rises in like the trade draft and fades out; `display` waits for the fade. */
+  .screen.match.frame .match-sheet.framed {
+    transition:
+      opacity 140ms var(--ease-out),
+      display 140ms allow-discrete;
+  }
+  .screen.match.frame .match-sheet.framed[hidden] {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .screen.match.frame .match-sheet.framed:not([hidden]) > .rl-sheet {
+    animation: rl-rise var(--dur-base) var(--ease-spring) backwards;
+  }
   .screen.match.frame .match-sheet.framed > .rl-sheet {
     display: flex;
     flex-direction: column;
