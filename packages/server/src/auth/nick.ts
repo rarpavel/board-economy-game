@@ -25,7 +25,13 @@ const DENIED_DIGITS: ReadonlySet<string> = new Set(readDenylist().filter((e) => 
 /** Uniform integer in [0, n). */
 export type RandomInt = (n: number) => number;
 
-export function generateNick(locale: NickLocale, random: RandomInt = randomInt): string {
+/**
+ * Source of a generated nick's randomness. Only the e2e entry point (`e2e-main.ts`) swaps it, so the scripted
+ * Playwright baselines see the same guest nick on every run; `main.ts` keeps crypto.randomInt.
+ */
+export const nickRandom: { fn: RandomInt } = { fn: randomInt };
+
+export function generateNick(locale: NickLocale, random: RandomInt = nickRandom.fn): string {
   const nouns = locale === 'uk' ? NICK_NOUNS_UK : NICK_NOUNS_EN;
   const noun = nouns[random(nouns.length)] ?? nouns[0] ?? '';
   let digits: string;
