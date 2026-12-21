@@ -11,7 +11,7 @@
  */
 import { useCallback, useEffect, useId, useState } from 'react';
 import { COSMETICS, type CosmeticItem } from '@rollisle/skins';
-import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { ENDPOINT, TOKENS, hubToken } from '../app/endpoint.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { equipItem, loadWardrobe } from '../net/appearance.ts';
@@ -71,7 +71,7 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
   const [roomSkin, setRoomSkin] = useState(roomSkinPref);
 
   const load = useCallback(async (): Promise<void> => {
-    const token = await TOKENS.get();
+    const token = await hubToken(fetchFn);
     if (token === null) return setView(null);
     const shop = new ShopApi(ENDPOINT, TOKENS, fetchFn);
     const [wardrobe, config] = await Promise.all([
