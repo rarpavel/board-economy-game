@@ -40,9 +40,10 @@ const STAR_GAP = 6;
  * A plot with nothing built on it (level 0) is tinted with the sand, like unpainted clay. The plot art is the first
  * house on its yard and the first stage is the same house, so a plot in full colour made the first upgrade change
  * nothing on the island (round-2 audit, island-3 H1). The first upgrade grows the house on it in full colour. A tint,
- * not alpha: a see-through plot showed its neighbours and the tile edges through it.
+ * not alpha: a see-through plot showed its neighbours and the tile edges through it. Re-audit r3 i1 M2: the sand
+ * (L* 87) barely changed the art and a fresh island looked built up; unpainted clay (L* 71) reads as not built yet.
  */
-export const PLOT_BARE_TINT = 'island-sand';
+export const PLOT_BARE_TINT = 'island-plot-bare';
 /** Alpha (0–255) from which a pixel counts as part of the building, not its soft edge. */
 const OPAQUE_ALPHA = 16;
 
@@ -256,7 +257,7 @@ function textureAlpha(tex: Texture): TextureAlpha | null {
 }
 
 interface Building {
-  /** The level-0 art, under every stage; it never scales. Sand-tinted at level 0 (`PLOT_BARE_TINT`). */
+  /** The level-0 art, under every stage; it never scales. Clay-tinted at level 0 (`PLOT_BARE_TINT`). */
   readonly plot: Sprite;
   /** The plot's contact shadow: only under a built-up property. */
   readonly shadow: Graphics;
