@@ -866,6 +866,8 @@ export const uk = {
   'ui.dock.label': 'Дії ходу',
   'ui.panel.tabs': 'Панель ходу',
   'ui.panel.turn': 'Хід',
+  // texts-v1 §4.76 Імена гравців у партії
+  'ui.player.bot': 'Бот {n}',
   'ui.dock.property': 'Майно',
   'ui.dock.badgeA11y':
     '{label}: {n, plural, one {# нове} few {# нові} many {# нових} other {# нового}}',
