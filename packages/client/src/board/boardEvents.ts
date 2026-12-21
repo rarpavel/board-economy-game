@@ -786,6 +786,8 @@ export function useBoardEvents({
       // A full state: the camera jumps to where that state puts it (overview unless it is this seat's turn).
       // A finished match: the state effect below puts the camera on the winner.
       if (s?.status !== 'finished' && s?.turn?.seat !== seatRef.current) v.autoOverview();
+      // D28: a full state on the viewer's own turn (its TURN_STARTED will not play) gives the camera back.
+      else if (s?.turn?.seat === seatRef.current) v.releaseManualCamera();
       v.snapCamera();
     }
     onResyncRef.current?.();

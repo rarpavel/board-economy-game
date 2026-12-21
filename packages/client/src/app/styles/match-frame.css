@@ -237,10 +237,10 @@
     display: grid;
     gap: var(--space-2);
   }
-  .screen.match.frame .zoom-buttons > [data-key='zoomIn'] {
+  .screen.match.frame .zoom-buttons:has(> [data-testid='zoom-centre']) > [data-key='zoomIn'] {
     grid-area: 1 / 2;
   }
-  .screen.match.frame .zoom-buttons > [data-key='zoomOut'] {
+  .screen.match.frame .zoom-buttons:has(> [data-testid='zoom-centre']) > [data-key='zoomOut'] {
     grid-area: 2 / 2;
   }
   /* Round 2 plan H15: «Центрувати» beside «+», not under «−», where a decision card on a short phone would cover it. */

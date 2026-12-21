@@ -591,8 +591,9 @@ export class BoardView {
 
   /** Camera on a token's cell, zoomed in, while the dice roll. */
   focusToken(player: number, zoom: number = ZOOM): void {
-    // The turn's camera takes over from a picked cell's (I-G3).
+    // The turn's camera takes over from a picked cell's (I-G3), and from a manual one (D28: it moved the camera).
     this.dropFocus();
+    this.manualCamera = false;
     const g = this.tokens.get(player);
     if (g !== undefined) this.camera.lookAt(g.x, g.y, zoom);
   }
@@ -600,6 +601,7 @@ export class BoardView {
   /** Camera follows a (hopping) token, zoomed in. */
   followToken(player: number, zoom: number = ZOOM): void {
     this.dropFocus();
+    this.manualCamera = false;
     const g = this.tokens.get(player);
     if (g !== undefined) this.camera.track(() => ({ x: g.x, y: g.y }), zoom);
   }
@@ -751,7 +753,8 @@ export class BoardView {
    */
   panBy(dx: number, dy: number): void {
     this.focusWait = null;
-    this.manualCamera = true;
+    // At the whole board a drag is no view of its own to keep (the next overview puts the island back).
+    if (this.zoomedIn) this.manualCamera = true;
     this.camera.panBy(dx, dy);
     this.applyCamera();
     this.redraw();
@@ -766,6 +769,7 @@ export class BoardView {
     this.focusWait = null;
     this.manualCamera = true;
     this.camera.zoomAt(factor, x, y, MAX_MANUAL_ZOOM, immediate);
+    this.manualCamera = this.zoomedIn;
     if (!immediate) return;
     this.applyCamera();
     this.redraw();
