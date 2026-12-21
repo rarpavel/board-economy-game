@@ -84,7 +84,7 @@
     white-space: nowrap;
     font: 700 1rem/1.375rem var(--font-ui);
   }
-  .screen.match.side-grid .players .cash {
+  .screen.match.side-grid .players .cash-wrap {
     grid-column: 3;
     grid-row: 1;
     justify-self: end;

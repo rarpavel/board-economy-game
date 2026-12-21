@@ -195,3 +195,16 @@ export const MORTGAGE_FLASH_MS = 400;
 export const CROWN_RINGS = 2;
 export const CROWN_RING_MS = 600;
 export const CROWN_STAGGER_MS = 160;
+
+/*
+ * Money in the HUD (redesign G1, game-feel audit C2 steps 1–3): the cash counts to its new value, a signed delta
+ * floats up next to it and the number pulses. Coins from the board land on it first (island plan I-M1, `coinTarget`).
+ */
+/** Counting to the new cash: up to CASH_COUNT_BIG_FROM over CASH_COUNT_MS, more over CASH_COUNT_BIG_MS («Швидкі» × k). */
+export const CASH_COUNT_MS = 400;
+export const CASH_COUNT_BIG_MS = 700;
+export const CASH_COUNT_BIG_FROM = 200;
+/** Money that arrives waits this long for its coins to land, then counts anyway (no coins flew: a state alone). */
+export const CASH_WAIT_MS = 1500;
+/** The floating delta's life (its CSS keyframes run as long); then it is taken away, also where keyframes are off. */
+export const CASH_DELTA_MS = 900;

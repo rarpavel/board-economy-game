@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { Application } from 'pixi.js';
 import { audio } from '../audio/engine.ts';
-import { islandCue, sfxFor, type CueContext } from '../audio/cues.ts';
+import { hapticFor, islandCue, sfxFor, type CueContext } from '../audio/cues.ts';
 import { STATE_CUES, type AnySfxId } from '../audio/ids.ts';
 import type { GameEvent, PlayedEvent } from '../events/eventQueue.ts';
 import type { LayoutClass } from '../layout/layoutClass.ts';
@@ -452,6 +452,9 @@ export function useBoardEvents({
       const sfx = sfxFor(e, { ...cues, me: seatRef.current });
       if (skipping.current === null) {
         for (const id of sfx) audio().play(islandCue(id, e, seatRef.current));
+        // Redesign G1: the viewer's own purchase and rent buzz in the hand.
+        const buzz = hapticFor(e, seatRef.current);
+        if (buzz !== null) audio().haptic(buzz);
       } else {
         // Skip (#91 decision 2): flushed events stay silent, only the last state cue sounds once the queue is done.
         const last = sfx.filter((id) => STATE_CUES.has(id)).at(-1);
