@@ -6,25 +6,49 @@
 export type CashMoved = (delta: number) => void;
 export type BoardBusy = (busy: boolean) => void;
 
-export interface MoneyFeed {
+/** Whether some part of the board plays, with listeners for its start and end. */
+export interface BoardSignal {
+  /** It started (true) or ended (false). */
+  busy(busy: boolean): void;
+  /** True while it plays. */
+  readonly playing: boolean;
+  /** Listens for it starting and ending; returns the unsubscribe. */
+  onBusy(listener: BoardBusy): () => void;
+}
+
+export function createBoardSignal(): BoardSignal {
+  const listeners = new Set<BoardBusy>();
+  let playing = false;
+  return {
+    busy(busy) {
+      if (busy === playing) return;
+      playing = busy;
+      for (const l of listeners) l(busy);
+    },
+    get playing() {
+      return playing;
+    },
+    onBusy(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+export interface MoneyFeed extends BoardSignal {
   /** Coins of `amount` reached `seat` (null = the bank, which has no counter). */
   landed(seat: number | null, amount: number): void;
   /** A payment of `amount` from `seat` started playing. */
   paid(seat: number, amount: number): void;
-  /** The board started (true) or ended (false) playing. */
-  busy(busy: boolean): void;
-  /** True while the board plays. */
-  readonly playing: boolean;
   /** Listens for money moving at `seat` (signed); returns the unsubscribe. */
   subscribe(seat: number, listener: CashMoved): () => void;
-  /** Listens for the board starting and ending; returns the unsubscribe. */
-  onBusy(listener: BoardBusy): () => void;
 }
 
 export function createMoneyFeed(): MoneyFeed {
   const listeners = new Map<number, Set<CashMoved>>();
-  const busyListeners = new Set<BoardBusy>();
-  let playing = false;
+  const board = createBoardSignal();
   const move = (seat: number, delta: number): void => {
     for (const l of listeners.get(seat) ?? []) l(delta);
   };
@@ -35,26 +59,17 @@ export function createMoneyFeed(): MoneyFeed {
     paid(seat, amount) {
       if (amount > 0) move(seat, -amount);
     },
-    busy(busy) {
-      if (busy === playing) return;
-      playing = busy;
-      for (const l of busyListeners) l(busy);
-    },
+    busy: board.busy,
     get playing() {
-      return playing;
+      return board.playing;
     },
+    onBusy: board.onBusy,
     subscribe(seat, listener) {
       const set = listeners.get(seat) ?? new Set<CashMoved>();
       set.add(listener);
       listeners.set(seat, set);
       return () => {
         set.delete(listener);
-      };
-    },
-    onBusy(listener) {
-      busyListeners.add(listener);
-      return () => {
-        busyListeners.delete(listener);
       };
     },
   };

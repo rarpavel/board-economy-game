@@ -110,6 +110,11 @@ export interface BoardEventsOptions {
   /** Redesign G1: the motion queue starts (true) or ends (false) playing; at false the board shows the newest state. */
   readonly onBusy?: (busy: boolean) => void;
   /**
+   * Re-audit r3 (i3 M1): events came to play (true) or the last of them has played its slot (false). Earlier than the
+   * end of `onBusy`: the arrival outline, dust, bank coins and the camera still play after it.
+   */
+  readonly onEvents?: (playing: boolean) => void;
+  /**
    * Island plan I-M7: the plaza badge of a lasting global event, the pack's `card.N.badge` in the viewer's language;
    * null or absent = no badge.
    */
@@ -196,6 +201,7 @@ export function useBoardEvents({
   onCoinsLanded,
   onCoinsPaid,
   onBusy,
+  onEvents,
   globalBadge,
 }: BoardEventsOptions): BoardEvents {
   const [board, setBoard] = useState<Board | null>(null);
@@ -223,6 +229,8 @@ export function useBoardEvents({
   onCoinsPaidRef.current = onCoinsPaid;
   const onBusyRef = useRef(onBusy);
   onBusyRef.current = onBusy;
+  const onEventsRef = useRef(onEvents);
+  onEventsRef.current = onEvents;
   const debug = useRef<HTMLParagraphElement>(null);
 
   const onReady = useCallback(
@@ -585,6 +593,7 @@ export function useBoardEvents({
     if (board === null) return;
     const { app, view, config } = board;
     const settle = (): void => {
+      onEventsRef.current?.(false);
       const s = latest.current;
       if (s === null) return;
       positions.current = tokenPositions(s);
@@ -771,6 +780,8 @@ export function useBoardEvents({
           app.render();
           view.freeTexturePool();
           debug.current?.setAttribute('data-motion', 'idle');
+          // Events that never got a slot (none parsed) end with the frames.
+          onEventsRef.current?.(false);
           onBusyRef.current?.(false);
         },
       },
@@ -820,7 +831,10 @@ export function useBoardEvents({
     view.setLife(true);
     view.setAutoPower(true);
     jump();
-    const unsubscribe = feed((seq, events) => q.push(seq, events));
+    const unsubscribe = feed((seq, events) => {
+      if (events.length > 0) onEventsRef.current?.(true);
+      q.push(seq, events);
+    });
     // A tap on water or the plaza, or Esc, fast-forwards to the final state (#88 decision 5, island plan I-G4).
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
@@ -843,6 +857,7 @@ export function useBoardEvents({
       queue.current = null;
       // The queue goes without resting: what waited for the board (round 2 fix C1) must not wait for it any more.
       debug.current?.setAttribute('data-motion', 'idle');
+      onEventsRef.current?.(false);
       onBusyRef.current?.(false);
       skipRef.current = null;
       // BoardCanvas may have destroyed the app already (its cleanup runs first): then there is no ticker left.

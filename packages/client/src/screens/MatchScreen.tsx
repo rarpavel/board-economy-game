@@ -75,7 +75,13 @@ import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { createCallLink, createRematchLink } from '../net/invite.ts';
 import { callableSeats, rematchTogetherOpen } from '../match/callFriend.ts';
 import { Situation } from '../match/Situation.tsx';
-import { Announcer, announcement, announcementSeat, journalSay } from '../plan/announce.ts';
+import {
+  Announcer,
+  announcement,
+  announcementSeat,
+  journalSay,
+  type Say,
+} from '../plan/announce.ts';
 import { useTimerSay } from '../plan/useTimerSay.ts';
 import { focusMainOnTurn, onMatchKey } from '../plan/matchKeys.ts';
 import { shortcutsOn } from '../settings/shortcuts.ts';
@@ -93,7 +99,7 @@ import { PersonActions, personName } from '../match/PersonActions.tsx';
 import { skinCellName, skinCellShortName } from '../match/buyCard.ts';
 import { CellCard } from '../match/CellCard.tsx';
 import { cellName } from '../match/CardPanel.tsx';
-import { createMoneyFeed } from '../match/moneyFeed.ts';
+import { createBoardSignal, createMoneyFeed } from '../match/moneyFeed.ts';
 import { DecisionCard } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
 
@@ -234,13 +240,28 @@ export function MatchScreen({
   const motion = useMotionSettings();
   // Redesign G1: the board's money as it plays, for the HUD's cash counters.
   const [moneyFeed] = useState(createMoneyFeed);
-  // Round 2 fix C1: decisions, the turn's buttons, the fair's sheet and the results show what the board has played.
-  const hold = useBoardHold(state, moneyFeed, motion.mode);
+  // Re-audit r3 i3 M1: the board's events are still to play; its outlines, dust and coins after them do not hold cards.
+  const [boardEvents] = useState(createBoardSignal);
+  // Round 2 fix C1: decisions, the turn's buttons, the fair's sheet, the HUD and the results show what the board has
+  // played.
+  const hold = useBoardHold(state, boardEvents, motion.mode);
   const shownState = hold.shown;
   const shownSession = useMemo(
     () => (hold.stale ? { ...session, state: shownState } : session),
     [hold.stale, session, shownState],
   );
+  /**
+   * Re-audit r3 u3 M1: the HUD shows the held state, but each seat's cash stays live: its counter already follows the
+   * board's coins (redesign G1) and settles on the cash it has when the board stops.
+   */
+  const hudState = useMemo(() => {
+    if (!hold.stale || shownState === null || state === null) return shownState;
+    const cash = new Map(state.seats.map((x) => [x.seat, x.cash]));
+    return {
+      ...shownState,
+      seats: shownState.seats.map((x) => ({ ...x, cash: cash.get(x.seat) ?? x.cash })),
+    };
+  }, [hold.stale, shownState, state]);
   // F8: at «Твій хід» focus goes to the main action only from the page body or the action bar.
   const myTurn =
     shownState?.status === 'playing' &&
@@ -270,8 +291,20 @@ export function MatchScreen({
   const playedRound = useRef<number | null>(null);
   /** The extra round of an extended last round (D162), from its LAST_ROUND event; null when it was not extended. */
   const extraRoundFrom = useRef<number | null>(null);
+  /**
+   * Re-audit r3 u3 M1: «Гліб: 4 і 3, клітинка: 12» is said (and written in the journal) when the token lands, not when
+   * it sets off: at the next played event or when the board has played them all (a skip plays the rest at once).
+   */
+  const pendingMove = useRef<{ say: Say | null; seat: number | undefined } | null>(null);
+  const sayMove = (): void => {
+    const move = pendingMove.current;
+    if (move === null) return;
+    pendingMove.current = null;
+    announcer.current?.push(move.say, move.seat);
+  };
   /** The screen's side of a played event (toasts, journal, announcements, cards); the board moves in `useBoardEvents`. */
   const onEvent = ({ seq, event: e }: PlayedEvent): void => {
+    sayMove();
     // UI redesign G2: «Твій хід» and «думає…» follow the turn as the board plays it.
     setTurnCue((cue) => nextTurnCue(cue, e, seatRef.current));
     const three = threeDoublesText(
@@ -306,24 +339,23 @@ export function MatchScreen({
     const step = timersRef.current?.deadlines.find(
       (d) => d.seat !== null && d.seat === me && d.auto !== true,
     );
-    announcer.current?.push(
-      journalSay(
-        e,
-        announcement(e, {
-          me,
-          t: text.current.t,
-          locale: text.current.locale,
-          cellName: (cell) =>
-            skinCellName(skinRef.current, cell, text.current.locale) ??
-            cellName(text.current.t, cell),
-          dice: rolled.current,
-          name: text.current.name,
-          stepSec: step === undefined ? null : Math.round(step.msLeft / 1000),
-        }),
-        text.current.t,
-      ),
-      announcementSeat(e),
+    const say = journalSay(
+      e,
+      announcement(e, {
+        me,
+        t: text.current.t,
+        locale: text.current.locale,
+        cellName: (cell) =>
+          skinCellName(skinRef.current, cell, text.current.locale) ??
+          cellName(text.current.t, cell),
+        dice: rolled.current,
+        name: text.current.name,
+        stepSec: step === undefined ? null : Math.round(step.msLeft / 1000),
+      }),
+      text.current.t,
     );
+    if (e.type === 'MOVED') pendingMove.current = { say, seat: announcementSeat(e) };
+    else announcer.current?.push(say, announcementSeat(e));
     const line = journalLine(e, {
       threeDoubles: three !== null,
       name: text.current.name,
@@ -428,6 +460,11 @@ export function MatchScreen({
     onCoinsLanded: (seat, amount) => moneyFeed.landed(seat, amount),
     onCoinsPaid: (seat, amount) => moneyFeed.paid(seat, amount),
     onBusy: (busy) => moneyFeed.busy(busy),
+    onEvents: (playing) => {
+      // Re-audit r3 u3 M1: the last move's line once its token has landed (nothing played after it).
+      if (!playing) sayMove();
+      boardEvents.busy(playing);
+    },
   });
   // Cell names along the shore: the pack's short names in the viewer's language.
   useEffect(() => {
@@ -756,7 +793,9 @@ export function MatchScreen({
     buildGroups(state, config, me).length === 0;
   // The sheet's summary row gives way to the dock in the frame: the place by capital (D5) shows in the HUD band.
   const at =
-    frame && state !== null && config !== null && me !== null ? placeOf(state, config, me) : null;
+    frame && shownState !== null && config !== null && me !== null
+      ? placeOf(shownState, config, me)
+      : null;
   const placeLine =
     at === null
       ? null
@@ -764,11 +803,11 @@ export function MatchScreen({
         ? t('ui.hud.first')
         : t('ui.hud.place', { place: at.place, amount: formatAmount(locale, at.gap) });
   const placeSaid =
-    at === null || state === null
+    at === null || shownState === null
       ? null
       : t('ui.hud.placeA11y', {
           place: at.place,
-          players: state.seats.filter((s) => s.status === 'active').length,
+          players: shownState.seats.filter((s) => s.status === 'active').length,
           amount: formatAmount(locale, at.gap),
         });
   // Round 2 fix H17: a bot deciding on a still board shows it over its token.
@@ -898,20 +937,23 @@ export function MatchScreen({
   const hudAreas = (
     <>
       <div className="match-area match-area--clock">
-        {state !== null && (
+        {/* Re-audit r3 u3 M1: the doubles chip, the round and the turn ring follow the board, as the cards do. */}
+        {shownState !== null && (
           <ClockBar
             session={session}
-            state={state}
-            extraRound={extraRoundFrom.current !== null && state.round >= extraRoundFrom.current}
+            state={shownState}
+            extraRound={
+              extraRoundFrom.current !== null && shownState.round >= extraRoundFrom.current
+            }
             withRound
             doublesBadge={frame}
           />
         )}
       </div>
       <div className="match-area match-area--players">
-        {state !== null && (
+        {hudState !== null && (
           <PlayerPanel
-            state={state}
+            state={hudState}
             skin={skin}
             you={session.welcome?.seat ?? null}
             compact={frame}
@@ -923,7 +965,7 @@ export function MatchScreen({
             muted={reactions.muted}
             onToggleMute={reactions.toggleMute}
             callable={callableSeats(
-              state,
+              hudState,
               presenceBySeat(session.presence),
               session.welcome?.seat ?? null,
               firstGame,
@@ -933,7 +975,7 @@ export function MatchScreen({
               ? { onRematchTogether: () => void rematchTogether() }
               : {})}
             person={(seat) => personCard(seat, false)}
-            holdings={holdingCounts(state)}
+            holdings={holdingCounts(hudState)}
             {...(stillPlaying
               ? {
                   onTrade: (seat: number) =>
@@ -1140,8 +1182,17 @@ export function MatchScreen({
                 <span className="visually-hidden" aria-live="polite">
                   {t('ui.cardQueue.a11y', { n: slotQueue.pos, total: slotQueue.total })}
                 </span>
-                <Button onClick={slotQueue.next} data-testid="slot-queue-next">
-                  {t('ui.cardQueue.next')}
+                {/* Re-audit r3 u2 L12: the row says which card waits. */}
+                <Button
+                  onClick={slotQueue.next}
+                  data-testid="slot-queue-next"
+                  className="slot-queue-next"
+                >
+                  <span className="slot-queue-name">
+                    {slotQueue.nextName === null
+                      ? t('ui.cardQueue.next')
+                      : t('ui.cardQueue.nextNamed', { card: slotQueue.nextName })}
+                  </span>
                 </Button>
               </div>
             )}
