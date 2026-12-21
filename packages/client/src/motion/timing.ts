@@ -48,6 +48,14 @@ export const HOP_RISE = 0.45;
 /** Lift of a hop and of the last, higher hop, in board pixels (prototype 18 / 28 on its 720 px stage). */
 export const HOP_LIFT = 10;
 export const HOP_LIFT_LAST = 16;
+/**
+ * Island plan I-M2 (island audit 3 H3): a hop never rises less than this many CSS px, so it still reads in a phone's
+ * overview where the board is small; the lift grows by at most HOP_LIFT_MAX_GAIN for that.
+ */
+export const HOP_LIFT_MIN_CSS = 9;
+export const HOP_LIFT_MAX_GAIN = 1.6;
+/** Island plan I-M2: specks of dust where a token lands. */
+export const LAND_DUST = 4;
 
 /** Skip: the board shows the final state within this time (#88 decision 5). */
 export const SKIP_WITHIN_MS = 600;

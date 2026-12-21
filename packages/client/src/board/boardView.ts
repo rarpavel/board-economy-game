@@ -44,6 +44,10 @@ import {
   FLAG_RAISE_MS,
   FLAG_WAIT_MS,
   GROUP_WAVE_STAGGER_MS,
+  HOP_LIFT,
+  HOP_LIFT_MAX_GAIN,
+  HOP_LIFT_MIN_CSS,
+  LAND_DUST,
   GROW_OVERSHOOT,
   BUILD_GROW_END,
   MIN_HOP_MS,
@@ -222,6 +226,12 @@ export class BoardView {
   /** Issue 112: what each player (1–5) wears on the board; absent = the base look. */
   private looks: ReadonlyMap<number, BoardLook> = new Map();
   private readonly tokenLayer = new Container({ sortableChildren: true });
+  /**
+   * Island plan I-M2: under every token its ground (a soft shadow that stays down while the token hops, and the ring in
+   * its player's colour under the token whose turn it is), under all the tokens.
+   */
+  private readonly groundLayer = new Container({ label: 'token-grounds' });
+  private readonly grounds = new Map<number, Graphics>();
   /** Board space: everything the camera moves and zooms (D4 «Для рушія»: world and screen apart). */
   private readonly world = new Container();
   /** Screen space: the shade and the magnifier, never zoomed. */
@@ -311,6 +321,7 @@ export class BoardView {
       // The poles (`flags`) and, over them, each flag's cloth apart, so the life layer can sway it.
       this.flagLayer,
       this.badge.layer,
+      this.groundLayer,
       this.tokenLayer,
       this.badges,
       this.dice.layer,
@@ -412,6 +423,7 @@ export class BoardView {
     this.setNames(this.cellNames);
     if (this.state !== null) this.render(this.state);
     for (const [player, g] of this.tokens) this.drawToken(g, player);
+    for (const [player, g] of this.grounds) this.drawGround(g, player);
     this.placeTokens(this.cellOf);
     this.select(this.selected, this.lensAt !== null);
   }
@@ -460,6 +472,7 @@ export class BoardView {
     const raising = this.stepFlags(dtMs);
     const lowering = this.stepLowering(dtMs);
     this.fx.step(dtMs);
+    this.syncGrounds();
     const moving = this.camera.step(dtMs);
     this.applyCamera();
     this.drawLens();
@@ -562,7 +575,14 @@ export class BoardView {
 
   /** Whose turn it is (null between turns): their token breathes while the board is still. */
   setActivePlayer(player: number | null): void {
+    const was = this.activePlayer;
+    if (was === player) return;
     this.activePlayer = player;
+    for (const p of [was, player]) {
+      const ground = p === null ? undefined : this.grounds.get(p);
+      if (ground !== undefined && p !== null) this.drawGround(ground, p);
+    }
+    this.redraw();
     this.life.setToken(player === null ? null : (this.tokens.get(player) ?? null));
   }
 
@@ -992,7 +1012,14 @@ export class BoardView {
 
   /** The viewer's player number (null for a spectator), read by the next `render`. */
   setViewer(player: number | null): void {
+    const was = this.viewer;
     this.viewer = player;
+    if (was === player) return;
+    // Island plan I-M2: the viewer's token carries a small flag of their shape.
+    for (const p of [was, player]) {
+      const g = p === null ? undefined : this.tokens.get(p);
+      if (g !== undefined && p !== null) this.drawToken(g, p);
+    }
   }
 
   /** Owners, levels and mortgages of `state`, at once (public state comes from the server, not the queue). */
@@ -1158,6 +1185,14 @@ export class BoardView {
   arrived(cell: number, player: number): void {
     if (this.mode === 'none') return;
     this.fx.outline(this.tile(cell), colorNumber(`player-${player}`), 0, ARRIVAL_OUTLINE_MS);
+    // Island plan I-M2: a puff of dust where the token lands (motion: not in «Менше руху»).
+    if (this.mode !== 'reduced') {
+      this.fx.dust(
+        this.spots.get(player) ?? this.cellCenter(cell),
+        LAND_DUST,
+        colorNumber('island-sand'),
+      );
+    }
     this.wakeFrame();
   }
 
@@ -1205,6 +1240,10 @@ export class BoardView {
     this.spots.set(player, land);
     this.tokenCells.set(player, to);
     const ms = this.mode === 'none' ? 0 : durationMs;
+    // Island plan I-M2: the shadow waits on the landing spot, where the token is going to come down.
+    const ground = this.groundOf(player);
+    ground.position.set(land.x, land.y);
+    ground.scale.set(1);
     let playing: Playing;
     if (this.mode === 'reduced') {
       g.position.set(land.x, land.y);
@@ -1440,8 +1479,12 @@ export class BoardView {
       g.zIndex = spot.y;
       g.alpha = 1;
       g.visible = true;
+      const ground = this.groundOf(player);
+      ground.position.set(spot.x, spot.y);
+      ground.scale.set(1);
     }
     for (const [player, g] of this.tokens) if (!this.spots.has(player)) g.visible = false;
+    this.syncGrounds();
     this.redraw();
   }
 
@@ -1477,9 +1520,14 @@ export class BoardView {
       ...path.slice(1, -1).map((c) => this.tokenSpot(c, 0, 1)),
       ...(path.length > 1 ? [land] : []),
     ];
+    const ground = this.groundOf(player);
+    ground.visible = true;
+    ground.alpha = 1;
     if (mode === 'reduced') {
       stopMotionOf(g);
       g.position.set(land.x, land.y);
+      ground.position.set(land.x, land.y);
+      ground.scale.set(1);
       // Like the hop path, which never reaches its landing with no time (a skip's flush).
       if (durationMs > 0) this.arrived(to, player);
       // Never shorter than FADE_MS (item 3), also on others' turns (×0.7) and while the queue catches up.
@@ -1514,9 +1562,58 @@ export class BoardView {
         const x = g.getGlobalPosition().x;
         onLand(Math.max(-1, Math.min(1, (x - half) / half)));
       },
+      { ground, liftGain: this.hopLiftGain() },
     );
     this.redraw();
     return playing;
+  }
+
+  /**
+   * Island plan I-M2: how much higher a hop goes so that it rises at least HOP_LIFT_MIN_CSS on screen, at the zoom
+   * the camera is heading to (a phone's overview shows the board small).
+   */
+  private hopLiftGain(): number {
+    const look = this.camera.look.zoom;
+    const scale = this.camera.transform().scale * (this.camera.aim.zoom / (look > 0 ? look : 1));
+    const cssPerWorld = scale * this.display;
+    if (!(cssPerWorld > 0)) return 1;
+    return Math.min(HOP_LIFT_MAX_GAIN, Math.max(1, HOP_LIFT_MIN_CSS / (HOP_LIFT * cssPerWorld)));
+  }
+
+  /** A token's ground follows whether the token shows (a melting token takes its shadow with it). */
+  private syncGrounds(): void {
+    for (const [player, ground] of this.grounds) {
+      const g = this.tokens.get(player);
+      ground.visible = g?.visible === true;
+      ground.alpha = g?.alpha ?? 0;
+    }
+  }
+
+  private groundOf(player: number): Graphics {
+    let g = this.grounds.get(player);
+    if (g === undefined) {
+      g = new Graphics();
+      // The ring passes Pixi's 400-vertex «auto» batching limit on a big board: keep it in the batch (one draw).
+      g.context.batchMode = 'batch';
+      g.label = `ground-${player}`;
+      this.drawGround(g, player);
+      this.grounds.set(player, g);
+      this.groundLayer.addChild(g);
+    }
+    return g;
+  }
+
+  /** A soft shadow away from the light (from the left); the ring in the player's colour while it is their turn. */
+  private drawGround(g: Graphics, player: number): void {
+    const s = this.geo.unit * PAWN;
+    g.clear()
+      .ellipse(0.8 * s, 0.5 * s, 5.6 * s, 2.6 * s)
+      .fill({ color: colorNumber('ink'), alpha: 0.3 });
+    if (player !== this.activePlayer) return;
+    g.ellipse(0, 0, 7.4 * s, 3.6 * s)
+      .stroke({ width: 1.6 * s, color: colorNumber('focus-inner'), alpha: 0.9 })
+      .ellipse(0, 0, 7.4 * s, 3.6 * s)
+      .stroke({ width: 0.9 * s, color: colorNumber(`player-${player}`) });
   }
 
   private cellCenter(i: number): Point {
@@ -1816,6 +1913,8 @@ export class BoardView {
     let g = this.tokens.get(player);
     if (g === undefined) {
       g = new Graphics();
+      // My token's flag takes a phone-size token past the 400-vertex «auto» batching limit (island plan I-M2).
+      g.context.batchMode = 'batch';
       this.drawToken(g, player);
       g.label = `token-${player}`;
       this.tokens.set(player, g);
@@ -1823,6 +1922,30 @@ export class BoardView {
       if (player === this.activePlayer) this.life.setToken(g);
     }
     return g;
+  }
+
+  /**
+   * Island plan I-M2: «my token» carries a small flag of the viewer's own shape (the one on their tiles), stuck in the
+   * back of its base, so it is mine by shape, not only by colour.
+   */
+  private drawMine(g: Graphics, player: number, s: number): void {
+    const k = 0.7 * s;
+    const [x0, y0] = [4.4 * s, -0.4 * s];
+    const top = -19 * s;
+    const seat = colorNumber(`player-${player}`);
+    // A light edge first, so the pole and flag read against the figure and the ownership flags around.
+    const shape = flagShape(player).flatMap((q) => [x0 + (q.x - 1) * k, top + q.y * k]);
+    g.moveTo(x0, y0)
+      .lineTo(x0, top)
+      .stroke({ width: Math.max(2, 1.3 * s), color: colorNumber('focus-inner') })
+      .poly(shape, true)
+      .stroke({ width: Math.max(2, 1.2 * s), color: colorNumber('focus-inner') })
+      .moveTo(x0, y0)
+      .lineTo(x0, top)
+      .stroke({ width: Math.max(1, 0.5 * s), color: colorNumber('ink') })
+      .poly(shape, true)
+      .fill({ color: seat })
+      .stroke({ width: Math.max(1, 0.35 * s), color: clayEdge(seat) });
   }
 
   /**
@@ -1842,7 +1965,10 @@ export class BoardView {
       .stroke({ ...ink, color: clayEdge(seat) })
       .ellipse(1.2 * s, 0.5 * s, 3.4 * s, 1.5 * s)
       .fill({ color: clayEdge(seat), alpha: 0.35 });
-    if (look?.pawnSet != null && drawSetFigure(g, look.pawnSet, player, s, { fill, ink })) return;
+    if (look?.pawnSet != null && drawSetFigure(g, look.pawnSet, player, s, { fill, ink })) {
+      if (player === this.viewer) this.drawMine(g, player, s);
+      return;
+    }
     g.moveTo(-3.2 * s, -1 * s)
       .quadraticCurveTo(-3.6 * s, -10 * s, 0, -11 * s)
       .quadraticCurveTo(3.6 * s, -10 * s, 3.2 * s, -1 * s)
@@ -1861,5 +1987,6 @@ export class BoardView {
       .fill({ color: clayEdge(fill), alpha: 0.25 })
       .ellipse(-1.1 * s, -14.6 * s, 1 * s, 0.7 * s)
       .fill({ color: colorNumber('focus-inner'), alpha: 0.6 });
+    if (player === this.viewer) this.drawMine(g, player, s);
   }
 }

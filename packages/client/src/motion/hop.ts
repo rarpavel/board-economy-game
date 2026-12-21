@@ -73,6 +73,25 @@ export function visibleHops(cells: number, mode: MotionMode): number {
   return Math.ceil(cells / FAST_CELLS_PER_HOP);
 }
 
+/** Island plan I-M2: what moves with a hop besides the token. */
+export interface HopExtra {
+  /** Stays on the ground under the token (its shadow): it shrinks as the token rises. */
+  readonly ground?: Movable;
+  /** Lift factor (≥ 1): higher hops where the board is small on screen. */
+  readonly liftGain?: number;
+}
+
+/** A token's shadow shrinks to this scale at the top of a hop. */
+const GROUND_AT_TOP = 0.65;
+
+function placeGround(ground: Movable, p: Point, s: number): void {
+  ground.x = p.x;
+  ground.y = p.y;
+  const k = 1 - (1 - GROUND_AT_TOP) * s;
+  ground.scale.x = k;
+  ground.scale.y = k;
+}
+
 /** 0 → 1 → 0 over one hop: up fast until HOP_RISE, then down onto the cell. */
 function arc(f: number): number {
   if (f <= HOP_RISE) {
@@ -98,14 +117,18 @@ export function hopAlong(
   onHop?: (index: number) => void,
   /** The token touches its arrival cell (island plan I-M8: the landing sound). */
   onLand?: () => void,
+  extra: HopExtra = {},
 ): Playing {
   stopMotionOf(target);
   const end = points.at(-1);
   if (end === undefined) return DONE;
   const legs = points.length - 1;
+  const ground = extra.ground;
+  const gain = extra.liftGain ?? 1;
   if (legs < 1 || durationMs <= 0) {
     target.x = end.x;
     target.y = end.y;
+    if (ground !== undefined) placeGround(ground, end, 0);
     return DONE;
   }
   const count = Math.max(1, Math.min(legs, Math.round(hops)));
@@ -129,10 +152,11 @@ export function hopAlong(
     const h = Math.min(count - 1, Math.floor(progress.u * count));
     const f = progress.u >= 1 ? 1 : progress.u * count - h;
     const s = arc(f);
-    const lift = (h === count - 1 ? HOP_LIFT_LAST : HOP_LIFT) * s;
+    const lift = (h === count - 1 ? HOP_LIFT_LAST : HOP_LIFT) * gain * s;
     const p = at(h, f);
     target.x = p.x;
     target.y = p.y - lift;
+    if (ground !== undefined) placeGround(ground, p, s);
     target.scale.x = 1 + (STRETCH.x - 1) * s;
     target.scale.y = 1 + (STRETCH.y - 1) * s;
   };
