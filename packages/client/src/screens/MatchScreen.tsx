@@ -76,6 +76,7 @@ import { useLeftHand } from '../settings/leftHand.ts';
 import { JOURNAL_MAX, PlanLayer, type JournalLine } from '../plan/PlanLayer.tsx';
 import { useWhy } from '../match/useWhy.ts';
 import { usePeople } from '../match/usePeople.ts';
+import { SeatNamesProvider, seatNamer } from '../match/seatNames.ts';
 import { PushAsk } from '../push/PushAsk.tsx';
 import { BreakCard } from '../match/BreakCard.tsx';
 import { useBreakReminder } from '../match/useBreakReminder.ts';
@@ -138,6 +139,11 @@ export function MatchScreen({
   );
   const reactions = useReactions(session);
   const people = usePeople(session);
+  // Round-2 audit H7: seats by nick («Бот N» for a bot) in every line about a seat.
+  const name = useMemo(
+    () => seatNamer(session.players, presenceBySeat(session.presence), t),
+    [session.players, session.presence, t],
+  );
   // #95: the room sends no first game flag; this tab remembers the match it created with the preset.
   const firstGame = isFirstGame(sessionStorage, session.matchId);
   useHintAnalytics(session, firstGame);
@@ -145,8 +151,8 @@ export function MatchScreen({
   const [toast, setToast] = useState<string | null>(null);
   const [drawn, setDrawn] = useState<DrawnCard | null>(null);
   /** Translator for queue callbacks, which live longer than one render. */
-  const text = useRef({ t, locale });
-  text.current = { t, locale };
+  const text = useRef({ t, locale, name });
+  text.current = { t, locale, name };
   const seatRef = useRef<number | null>(null);
   seatRef.current = session.welcome?.seat ?? null;
   /** Bank bonus of «Торги на площі» paid to this seat, waiting for its AUCTION_CLOSED. */
@@ -225,7 +231,13 @@ export function MatchScreen({
   const onEvent = ({ seq, event: e }: PlayedEvent): void => {
     // UI redesign G2: «Твій хід» and «думає…» follow the turn as the board plays it.
     setTurnCue((cue) => nextTurnCue(cue, e, seatRef.current));
-    const three = threeDoublesText(text.current.t, previous.current, e, seatRef.current);
+    const three = threeDoublesText(
+      text.current.t,
+      previous.current,
+      e,
+      seatRef.current,
+      text.current.name,
+    );
     if (three !== null) showToast(three);
     // D9: a toast each time the viewer's own role earns it something.
     const earned =
@@ -258,11 +270,13 @@ export function MatchScreen({
           skinCellName(skinRef.current, cell, text.current.locale) ??
           cellName(text.current.t, cell),
         dice: rolled.current,
+        name: text.current.name,
         stepSec: step === undefined ? null : Math.round(step.msLeft / 1000),
       }),
     );
     const line = journalLine(e, {
       threeDoubles: three !== null,
+      name: text.current.name,
       t: text.current.t,
       locale: text.current.locale,
       cellName: (cell) =>
@@ -285,10 +299,10 @@ export function MatchScreen({
       // «Торги на площі»: the bank bonus to the seller comes just before AUCTION_CLOSED.
       bonus.current = e.payload.to === seatRef.current ? e.payload.amount : null;
     } else if (e.type === 'TRADE_REJECTED' && e.payload.from === seatRef.current) {
-      showToast(text.current.t('ui.trade.rejected', { nick: String(playerOfSeat(e.payload.to)) }));
+      showToast(text.current.t('ui.trade.rejected', { nick: text.current.name(e.payload.to) }));
     } else if (e.type === 'TRADE_EXPIRED' && e.payload.from === seatRef.current) {
       showToast(
-        text.current.t('ui.toast.timeout.offer', { nick: String(playerOfSeat(e.payload.to)) }),
+        text.current.t('ui.toast.timeout.offer', { nick: text.current.name(e.payload.to) }),
       );
     } else if (e.type === 'AUCTION_CLOSED') {
       const { t: tr, locale: loc } = text.current;
@@ -304,7 +318,7 @@ export function MatchScreen({
                 bonus: formatAmount(loc, sellerBonus),
               })
             : tr('ui.auction.sold', {
-                nick: String(playerOfSeat(winner)),
+                nick: text.current.name(winner),
                 amount: formatAmount(loc, amount),
               }),
       );
@@ -460,6 +474,7 @@ export function MatchScreen({
       cardOption: option,
       skin: skinRef.current,
       locale: text.current.locale,
+      name: text.current.name,
     });
     if (line !== null) showToast(line);
   }, [session.lastNotice, state]);
@@ -480,9 +495,7 @@ export function MatchScreen({
     const seats = newTakeovers(prev, session.presence, seatRef.current);
     const first = seats[0];
     if (first !== undefined)
-      showToast(
-        text.current.t('ui.toast.botTakeover.others', { nick: String(playerOfSeat(first)) }),
-      );
+      showToast(text.current.t('ui.toast.botTakeover.others', { nick: text.current.name(first) }));
   }, [session.presence]);
 
   useEffect(() => {
@@ -568,7 +581,7 @@ export function MatchScreen({
     return (
       <PersonActions
         person={p}
-        name={personName(p, String(playerOfSeat(seat)))}
+        name={personName(p, name(seat))}
         people={people}
         showName={showName}
         onBlocked={() => {
@@ -869,7 +882,7 @@ export function MatchScreen({
         <p className="visually-hidden" aria-live="polite" data-testid="reaction-live">
           {reactions.latest !== null &&
             t('ui.react.said', {
-              nick: String(playerOfSeat(reactions.latest.seat)),
+              nick: name(reactions.latest.seat),
               text: reactionText(reactions.latest.id, t),
             })}
         </p>
@@ -1118,7 +1131,9 @@ export function MatchScreen({
   );
   return (
     <TranslateProvider t={t}>
-      <SkinArtProvider imageUrl={skinImage}>{screen}</SkinArtProvider>
+      <SkinArtProvider imageUrl={skinImage}>
+        <SeatNamesProvider value={name}>{screen}</SeatNamesProvider>
+      </SkinArtProvider>
     </TranslateProvider>
   );
 }

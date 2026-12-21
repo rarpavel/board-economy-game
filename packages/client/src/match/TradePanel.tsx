@@ -8,9 +8,10 @@ import { onHintAction } from './hintAction.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ClientIntent } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
-import { playerOfSeat, type Config, type State } from '../board/model.ts';
+import type { Config, State } from '../board/model.ts';
 import { formatAmount, type Locale, type Translate } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { useSeatName } from './seatNames.ts';
 import type { RoomSession } from '../net/session.ts';
 import { bpPercent } from './roleText.ts';
 import { skinCellName } from './buyCard.ts';
@@ -48,6 +49,7 @@ interface Editing {
 
 export function TradePanel({ session, send, skin = null, beside = null }: TradePanelProps) {
   const { t, locale } = useI18n();
+  const seatName = useSeatName();
   const state = session.state;
   const config = session.welcome?.config ?? null;
   const me = (session.welcome?.seat ?? null) as Seat | null;
@@ -128,7 +130,7 @@ export function TradePanel({ session, send, skin = null, beside = null }: TradeP
       ))}
       {outgoing.map((o) => (
         <div key={o.id} className="rl-card trade-card" data-testid="trade-outgoing">
-          <h3>{t('ui.trade.sent', { nick: String(playerOfSeat(o.to)) })}</h3>
+          <h3>{t('ui.trade.sent', { nick: seatName(o.to) })}</h3>
           <OfferTerms offer={o} viewer={me} state={state} config={config} name={name} />
           <p className="status">
             {t('ui.trade.waiting')} ·{' '}
@@ -287,6 +289,7 @@ function Incoming({
   name,
 }: IncomingProps) {
   const { t } = useI18n();
+  const seatName = useSeatName();
   const wait = acceptWait(state, offer);
   const check = checkDraft(state, config, offer, true);
   const blocked = wait !== null || check.problems.length > 0;
@@ -298,21 +301,17 @@ function Incoming({
       role="group"
       aria-labelledby={`trade-${offer.id}`}
     >
-      <h3 id={`trade-${offer.id}`}>
-        {t('ui.trade.incoming', { nick: String(playerOfSeat(offer.from)) })}
-      </h3>
+      <h3 id={`trade-${offer.id}`}>{t('ui.trade.incoming', { nick: seatName(offer.from) })}</h3>
       {offer.version > 1 && <p className="hint">{t('ui.trade.changed')}</p>}
       <OfferTerms offer={offer} viewer={offer.to} state={state} config={config} name={name} />
       {groups.map((s) => (
         <p key={s} className="hint">
-          {t('ui.trade.groupWarn', { nick: String(playerOfSeat(s)) })}
+          {t('ui.trade.groupWarn', { nick: seatName(s) })}
         </p>
       ))}
       {wait?.kind === 'auction' && <p className="hint">{t('ui.trade.afterAuction')}</p>}
       {wait?.kind === 'debt' && (
-        <p className="hint">
-          {t('ui.trade.debtWait', { nick: String(playerOfSeat(wait.debtor)) })}
-        </p>
+        <p className="hint">{t('ui.trade.debtWait', { nick: seatName(wait.debtor) })}</p>
       )}
       <div className="trade-actions">
         <button
@@ -358,6 +357,7 @@ function DraftCard({
   name,
 }: DraftProps) {
   const { t, locale } = useI18n();
+  const seatName = useSeatName();
   // Issue 105: on a phone the draft opens below the board; it comes into view once, when it opens.
   const draftRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -456,7 +456,7 @@ function DraftCard({
                 onChange({ from: draft.from, to: s, give: EMPTY_BUNDLE, get: EMPTY_BUNDLE })
               }
             >
-              {playerOfSeat(s)}
+              {seatName(s)}
             </button>
           ))}
         </div>
@@ -488,7 +488,7 @@ function DraftCard({
       {pair.used >= pair.limit && (
         <p className="hint">
           {t('ui.trade.pairLimit', {
-            nick: String(playerOfSeat(draft.to)),
+            nick: seatName(draft.to),
             used: String(pair.used),
             limit: String(pair.limit),
           })}

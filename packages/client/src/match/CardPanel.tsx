@@ -10,6 +10,7 @@ import type { SkinManifest } from '@rollisle/skins';
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount, type Locale, type Translate } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { useSeatName } from './seatNames.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { FALLBACK_SKIN_TERMS } from '../i18n/skinFallback.ts';
 import type { RoomSession } from '../net/session.ts';
@@ -244,6 +245,7 @@ function DrawnView({
   me: number | null;
 }) {
   const { t, locale } = useI18n();
+  const seatName = useSeatName();
   const def = cardDef(config, drawn.card);
   if (def === null) return null;
   // A choice card's line comes from the option taken; #13's die shows with its move.
@@ -281,7 +283,7 @@ function DrawnView({
               initials={String(playerOfSeat(drawn.seat))}
               size="sm"
             />
-            {drawn.seat === me ? t('ui.hud.you') : playerOfSeat(drawn.seat)}
+            {drawn.seat === me ? t('ui.hud.you') : seatName(drawn.seat)}
           </p>
         )}
       </CardFace>
@@ -309,6 +311,7 @@ interface ChoiceProps {
 
 function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoiceProps) {
   const { t, locale } = useI18n();
+  const seatName = useSeatName();
   const [sent, setSent] = useState(false);
   const [picking, setPicking] = useState(false);
   const [timersAt, setTimersAt] = useState(() => performance.now());
@@ -357,7 +360,7 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoicePr
             initials={String(playerOfSeat(choice.seat))}
             size="sm"
           />
-          {playerOfSeat(choice.seat)}
+          {seatName(choice.seat)}
         </p>
       )}
       {mine && picking && square !== null ? (

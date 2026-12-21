@@ -1,6 +1,7 @@
 /**
- * Players (#49; design system PlayerBar, issue 92 part b): avatar = player color + own flag shape, seat number in place of a nick (nicks come with accounts,
- * D31), cash (public, К5), role and «Запас» (m:ss, D179, #66). The player whose turn it is gets `aria-current`.
+ * Players (#49; design system PlayerBar, issue 92 part b): avatar = player color + own flag shape, the seat's name
+ * (round-2 audit H7: the nick the room sent, «Бот N» for a bot; `seatNames.ts`), cash (public, К5), role and «Запас»
+ * (m:ss, D179, #66). The player whose turn it is gets `aria-current`.
  * Compact (phones, D207 / issue 105): the row shows avatar and cash; every avatar is a button, and the open one shows the
  * role and «Запас» («Запас» по тапу). UI redesign M3: the own chip wears «Ти», and the open chip's role, «Запас» and
  * menu are a card under it (`.player-more`) instead of widening the row; a tap elsewhere or Esc closes it.
@@ -11,6 +12,7 @@ import { FrameRing, WornTitle } from '../profile/Worn.tsx';
 import { playerOfSeat, type State } from '../board/model.ts';
 import { reactionText } from '../reactions/reactions.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { useSeatName } from './seatNames.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import type { SeatPresence } from './presence.ts';
 import { Avatar } from '../ui/index.ts';
@@ -78,6 +80,7 @@ export function PlayerPanel({
   thinking?: number | null;
 }) {
   const { t, locale } = useI18n();
+  const seatName = useSeatName();
   const [menu, setMenu] = useState<number | null>(null);
   const list = useRef<HTMLOListElement>(null);
   // M3: the compact chip's card lies over the board; a tap elsewhere or Esc closes it.
@@ -107,6 +110,7 @@ export function PlayerPanel({
     <ol className="players" data-testid="players" ref={list}>
       {state.seats.map((s) => {
         const n = playerOfSeat(s.seat);
+        const who = seatName(s.seat);
         const p = presence.get(s.seat);
         const bubble = bubbles.get(s.seat);
         const call = onCallFriend !== undefined && callable.has(s.seat);
@@ -132,11 +136,11 @@ export function PlayerPanel({
                           amount: formatAmount(locale, s.cash),
                         })
                       : t('ui.hud.chipA11y', {
-                          nick: t('ui.react.player', { nick: String(n) }),
+                          nick: who,
                           'role.name': t(`role.${s.role}.name`),
                           amount: formatAmount(locale, s.cash),
                         })
-                    : t('ui.react.player', { nick: String(n) })
+                    : who
                 }
                 aria-expanded={menu === s.seat}
                 onClick={() => setMenu(menu === s.seat ? null : s.seat)}
@@ -212,8 +216,8 @@ export function PlayerPanel({
         );
         const nickText = (
           <>
-            <span className="nick" title={String(n)}>
-              {n}
+            <span className="nick" title={who}>
+              {who}
             </span>
           </>
         );
@@ -262,7 +266,7 @@ export function PlayerPanel({
             data-thinking={thinkingHere ? 'true' : undefined}
             title={
               p?.control === 'substitute'
-                ? t('ui.toast.botTakeover.others', { nick: String(n) })
+                ? t('ui.toast.botTakeover.others', { nick: who })
                 : undefined
             }
             aria-current={state.turn?.seat === s.seat ? 'step' : undefined}

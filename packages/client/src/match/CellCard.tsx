@@ -10,6 +10,7 @@ import type { SkinManifest } from '@rollisle/skins';
 import type { Config, State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { useSeatName } from './seatNames.ts';
 import { CELL_A11Y_EN, CELL_A11Y_UK, cellA11yLabel } from '../plan/cellLabel.ts';
 import { cellInputs } from '../plan/planModel.ts';
 import { DecisionCard } from '../ui/index.ts';
@@ -45,6 +46,7 @@ export function CellCard({
   onFocused?: () => void;
 }) {
   const { t, locale } = useI18n();
+  const seatName = useSeatName();
   const n = (v: number): string => formatAmount(locale, v);
   const box = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -59,7 +61,7 @@ export function CellCard({
     onFocused?.();
     // Only a new request moves focus: not a new cell or a re-render (`onFocused` is a fresh arrow each render).
   }, [focusKey]);
-  const input = cellInputs(state, config, you, { t, locale, skin })[cell];
+  const input = cellInputs(state, config, you, { t, locale, skin, name: seatName })[cell];
   if (input === undefined) return null;
   const strings = { ...(locale === 'en' ? CELL_A11Y_EN : CELL_A11Y_UK), formatAmount: n };
   // «група Слобожанщина, вільно; тут: ти»: the template without the number and the name, which the title carries.

@@ -11,6 +11,7 @@ import type { SkinManifest } from '@rollisle/skins';
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { useSeatName } from './seatNames.ts';
 import type { RoomSession } from '../net/session.ts';
 import { activeAuction, auctionRole, stillIn, type Auction } from './auction.ts';
 import { CardHint } from './CardHint.tsx';
@@ -99,13 +100,14 @@ export function AuctionCard({ session, send, skin = null, bidsTarget = null }: A
 /** The leader and the price under the bid, for the live card and the stamp. */
 function Lead({ seat, bid, me }: { seat: number; bid: number; me: number | null }) {
   const { t } = useI18n();
+  const seatName = useSeatName();
   return (
     <div className="auction-lead" key={`${seat}:${bid}`}>
       <Portrait player={playerOfSeat(seat)} initials={String(playerOfSeat(seat))} />
       <div className="auction-bid">
         <span className="by">
           {t('ui.auction.bidBy', {
-            nick: seat === me ? t('ui.hud.you') : String(playerOfSeat(seat)),
+            nick: seat === me ? t('ui.hud.you') : seatName(seat),
           })}
         </span>
         <Money amount={bid} size="xl" />
@@ -180,6 +182,7 @@ function AuctionView({
   bidsTarget = null,
 }: ViewProps) {
   const { t, locale } = useI18n();
+  const seatName = useSeatName();
   const me = session.welcome?.seat ?? null;
   const cash = state.seats.find((s) => s.seat === me)?.cash ?? 0;
   /**
@@ -242,8 +245,7 @@ function AuctionView({
   const art = useSkinArtUrl(card?.art);
   const group =
     card === null ? undefined : card.group === null ? 'infra' : card.group.toLowerCase();
-  const nick = (seat: number): string =>
-    seat === me ? t('ui.hud.you') : String(playerOfSeat(seat));
+  const nick = (seat: number): string => (seat === me ? t('ui.hud.you') : seatName(seat));
   const options = role.kind === 'bidder' ? role.bids : [];
   const bids = (
     <div
@@ -343,7 +345,7 @@ function AuctionView({
         <p className="auction-high visually-hidden" aria-live="polite" data-testid="auction-high">
           {t('ui.auction.high', {
             amount: amount(high.bid),
-            nick: String(playerOfSeat(high.seat)),
+            nick: seatName(high.seat),
           })}
         </p>
       )}
