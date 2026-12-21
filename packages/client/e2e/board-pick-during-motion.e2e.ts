@@ -3,6 +3,7 @@
  * then, and a tap on water or the plaza still fast-forwards the motion.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 type Point = { x: number; y: number };
 
@@ -24,6 +25,7 @@ test('a picked cell survives the motion, a tap on a cell picks during it, water 
   try {
     const page = await context.newPage();
     await page.goto('/');
+    await openPlay(page);
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Створити кімнату' }).click();

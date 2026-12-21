@@ -319,6 +319,7 @@ export function MatchScreen({
     boardWrap,
     debug,
     picked,
+    closePicked,
     hoverTip,
     hideTip,
     zoomBoard,
@@ -575,12 +576,13 @@ export function MatchScreen({
   const sidePanel = sideGrid || layout === 'phoneLandscape';
   // Issue 104 decision 2: «Для лівої руки» mirrors the landscape grid (portrait follows with issue 107).
   const leftHand = useLeftHand();
-  // UI redesign M1 (plan decision 1): a phone held upright is one screen, the island under the HUD and the dock.
-  const frame = layout === 'phonePortrait';
+  // UI redesign M1 (plan decision 1): a phone is one screen, the island under the HUD and the dock. M4a: held sideways
+  // too, with the players as a rail on the left and the card slot and the dock as a column on the right.
+  const frame = layout === 'phonePortrait' || layout === 'phoneLandscape';
   const frameRef = useRef<HTMLElement>(null);
   const hudRef = useRef<HTMLDivElement>(null);
   const slotsRef = useRef<HTMLDivElement>(null);
-  useMatchFrame(frame, frameRef, hudRef, slotsRef, setSafeArea);
+  useMatchFrame(frame, frameRef, hudRef, slotsRef, setSafeArea, layout === 'phoneLandscape');
   const cardSlotRef = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
   const [dockBids, setDockBids] = useState<HTMLDivElement | null>(null);
@@ -843,7 +845,7 @@ export function MatchScreen({
             <ZoomControls onZoom={zoomBoard} onCentre={centreBoard} />
           )}
           {frame && view !== null && <ZoomButtons onZoom={zoomBoard} />}
-          {picked !== null && state !== null && config !== null && (
+          {!frame && picked !== null && state !== null && config !== null && (
             <CellCard
               state={state}
               config={config}
@@ -857,11 +859,23 @@ export function MatchScreen({
       </div>
       <div className="match-area match-area--panel">
         {/* Issue 103 decision 3, 104 decision 1: every decision card is in the panel, beside the board. */}
-        {sidePanel && playOnCard}
+        {sidePanel && !frame && playOnCard}
         {frame ? (
           <>
             {/* M1: one card slot over the dock; the dock holds the hero button and the five slots. */}
             <div className="card-slot" ref={cardSlotRef}>
+              {/* Island plan I-G3: the picked cell's card in the slot, the camera brings the cell above it. */}
+              {picked !== null && state !== null && config !== null && (
+                <CellCard
+                  state={state}
+                  config={config}
+                  cell={picked}
+                  skin={skin}
+                  you={session.welcome?.seat ?? null}
+                  atTop={false}
+                  onClose={closePicked}
+                />
+              )}
               {playOnCard}
               {cardPanel}
               {auctionCard}

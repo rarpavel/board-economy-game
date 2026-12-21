@@ -4,6 +4,7 @@
  * pans without picking.
  */
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 type Point = { x: number; y: number };
 
@@ -27,6 +28,7 @@ async function spread(page: Page): Promise<number> {
 
 async function startMatch(page: Page): Promise<void> {
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Створити кімнату' }).click();

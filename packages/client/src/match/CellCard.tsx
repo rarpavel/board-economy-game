@@ -2,7 +2,8 @@
  * Card of the cell picked on the board (artboard M15, UX v2 §2): its number, name, what it is, whose it is and its
  * rents. It reads like the cell's line in «План»: the same template of texts-v1 §7 with the name taken out into the
  * title, so the board and the screen reader say one thing. It only informs; a tap on the cell again, on the water or
- * Esc puts it away.
+ * Esc puts it away. In the phone's card slot (island plan I-G3) its close button does too; the rest of the card lets
+ * taps through to the board under it, so a double tap or a drag on a cell it covers still reaches the island.
  */
 import type { SkinManifest } from '@rollisle/skins';
 import type { Config, State } from '../board/model.ts';
@@ -11,6 +12,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { CELL_A11Y_EN, CELL_A11Y_UK, cellA11yLabel } from '../plan/cellLabel.ts';
 import { cellInputs } from '../plan/planModel.ts';
 import { DecisionCard } from '../ui/index.ts';
+import { CloseButton } from '../ui/overlay/index.ts';
 import { buyCardModel } from './buyCard.ts';
 import { requestCellAction } from './cellAction.ts';
 import { requestHintAction } from './hintAction.ts';
@@ -23,6 +25,7 @@ export function CellCard({
   skin,
   you,
   atTop,
+  onClose,
 }: {
   state: State;
   config: Config;
@@ -31,6 +34,8 @@ export function CellCard({
   you: number | null;
   /** Over the top edge of the board (the cell is in its lower half), else over the bottom edge. */
   atTop: boolean;
+  /** In the card slot over the dock (phone frame, I-G3): a close button puts it away. */
+  onClose?: () => void;
 }) {
   const { t, locale } = useI18n();
   const n = (v: number): string => formatAmount(locale, v);
@@ -53,7 +58,12 @@ export function CellCard({
             ...(model.stageNames ?? model.rents.slice(1).map((_, i) => String(i + 1))),
           ];
   return (
-    <div className={`cell-card ${atTop ? 'at-top' : 'at-bottom'}`}>
+    <div
+      className={
+        onClose === undefined ? `cell-card ${atTop ? 'at-top' : 'at-bottom'}` : 'cell-card in-slot'
+      }
+    >
+      {onClose !== undefined && <CloseButton label={t('ui.common.close')} onClick={onClose} />}
       <DecisionCard
         testId="cell-card"
         label={input.name}

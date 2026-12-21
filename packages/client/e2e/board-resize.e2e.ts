@@ -4,6 +4,7 @@
  * gives a sharper canvas, not a stretched one.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 interface Canvas {
   readonly backing: number;
@@ -20,6 +21,7 @@ async function canvas(page: Page): Promise<Canvas> {
 
 async function startMatch(page: Page): Promise<void> {
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Створити кімнату' }).click();

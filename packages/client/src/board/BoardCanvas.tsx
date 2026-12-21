@@ -41,8 +41,11 @@ export function boardHeight(width: number): number {
   return width <= PORTRAIT_MAX_WIDTH ? HEIGHT_PORTRAIT : HEIGHT;
 }
 
-/** Bounds of a `fill` canvas height in canvas px: a sliver or a very tall slot keeps a sane board. */
-const FILL_MIN = 300;
+/**
+ * Bounds of a `fill` canvas height in canvas px: a sliver or a very tall slot keeps a sane board. The lower one lets a
+ * phone held sideways (up to 2.5:1, M4a) keep the slot's aspect instead of stretching the island.
+ */
+const FILL_MIN = 240;
 const FILL_MAX = 1600;
 
 /**
