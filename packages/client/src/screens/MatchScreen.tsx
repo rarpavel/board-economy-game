@@ -877,6 +877,7 @@ export function MatchScreen({
             state={state}
             extraRound={extraRoundFrom.current !== null && state.round >= extraRoundFrom.current}
             withRound
+            doublesBadge={frame}
           />
         )}
       </div>

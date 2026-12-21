@@ -101,6 +101,20 @@
     min-height: 32px;
     padding-block: 0;
   }
+  /* Round 2 (u3 M4): the doubles in a row ride the clock's corner as a badge and take no room in the HUD's rows. */
+  .screen.match.frame > .match-hud > .match-area--clock {
+    position: relative;
+  }
+  .screen.match.frame .doubles-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    gap: 2px;
+    margin: 0;
+    padding: 0 6px;
+    box-shadow: 0 0 0 2px var(--espresso);
+    pointer-events: none;
+  }
   .screen.match.frame .players li {
     background: color-mix(in srgb, var(--card) 88%, transparent);
   }
@@ -347,6 +361,14 @@
     top: var(--space-3);
     right: var(--space-3);
     z-index: 1;
+  }
+  /* Round 2 (u1 M11): a ring on the dock's dark gradient, not on a card, says its seconds in light ink. */
+  .screen.match.frame:not(.phoneLandscape)
+    .match-dock
+    .action-bar:not(:has(> .rl-card, > [data-testid='jail-card']))
+    > .timer
+    .sec {
+    color: var(--on-espresso);
   }
   .screen.match.frame .match-dock .action-bar > .status {
     flex: 1 1 auto;
