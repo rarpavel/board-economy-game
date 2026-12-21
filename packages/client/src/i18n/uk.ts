@@ -884,6 +884,9 @@ export const uk = {
   'ui.trade.title': 'Обмін: {nick}',
   'ui.trade.with': 'З ким',
   'ui.trade.fair': 'Чесно',
+  'ui.trade.cash': 'Гроші',
+  'ui.trade.cashLess': 'Менше грошей',
+  'ui.trade.cashMore': 'Більше грошей',
   'ui.build.needGroup': 'Збери повну групу, щоб будувати',
   // texts-v1 §4.71 Шторка «Моє майно»
   'ui.sheet.summary':

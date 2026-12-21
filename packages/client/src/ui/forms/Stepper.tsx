@@ -21,6 +21,10 @@ export interface StepperProps {
   readonly hideLabel?: boolean;
   readonly disabled?: boolean;
   readonly testId?: string;
+  /** The value is a numeric text field as well (trade money: any amount, not only steps); typed values are clamped. */
+  readonly editable?: boolean;
+  /** `data-testid` of that field. */
+  readonly inputTestId?: string;
 }
 
 /** `value` moved by `delta` and kept within `min`–`max`. */
@@ -41,6 +45,8 @@ export function Stepper({
   hideLabel = false,
   disabled = false,
   testId,
+  editable = false,
+  inputTestId,
 }: StepperProps) {
   const labelId = useId();
   return (
@@ -60,9 +66,25 @@ export function Stepper({
         >
           <span aria-hidden="true">−</span>
         </button>
-        <output className="num" aria-live="polite">
-          {format(value)}
-        </output>
+        {editable ? (
+          <input
+            type="text"
+            inputMode="numeric"
+            className="num"
+            aria-labelledby={labelId}
+            disabled={disabled}
+            data-testid={inputTestId}
+            value={String(value)}
+            onChange={(e) => {
+              const n = Number(e.target.value.replace(/\D/g, '') || '0');
+              onChange(Math.min(max, Math.max(min, n)));
+            }}
+          />
+        ) : (
+          <output className="num" aria-live="polite">
+            {format(value)}
+          </output>
+        )}
         <button
           type="button"
           aria-label={upLabel}

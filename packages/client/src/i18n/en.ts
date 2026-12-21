@@ -861,6 +861,9 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.trade.title': 'Trade: {nick}',
   'ui.trade.with': 'With',
   'ui.trade.fair': 'Fair',
+  'ui.trade.cash': 'Cash',
+  'ui.trade.cashLess': 'Less cash',
+  'ui.trade.cashMore': 'More cash',
   'ui.build.needGroup': 'Complete a group to build',
   // texts-v1 §4.71 Шторка «Моє майно»
   'ui.sheet.summary': '{n, plural, one {# property} other {# properties}} · {amount}',
