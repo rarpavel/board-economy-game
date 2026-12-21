@@ -1,6 +1,6 @@
 /**
- * «Твій хід» (UI redesign G2, audit game feel H1): when the viewer's turn starts on the board, a banner rises over the
- * dock for TURN_BANNER_MS and the phone buzzes once (TURN_HAPTIC_MS, when vibration is on). The screen reader already
+ * «Твій хід» (UI redesign G2, audit game feel H1): when the viewer's turn starts on the board, a banner rises just above
+ * the dock for TURN_BANNER_MS and the phone buzzes once (TURN_HAPTIC_MS, when vibration is on). The screen reader already
  * hears «Твій хід» from the announcer, so the banner is hidden from it.
  */
 import { useEffect, useState } from 'react';

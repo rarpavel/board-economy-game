@@ -75,6 +75,11 @@ export interface BoardEventsOptions {
   readonly latest: RefObject<State | null>;
   /** The screen's side of a played event, called before the board moves for it. */
   readonly onEvent: (played: PlayedEvent) => void;
+  /**
+   * The queue dropped events without playing them (a jump after falling behind, a welcome's full state): the screen's
+   * own turn cues follow `latest` again (UI redesign G2).
+   */
+  readonly onResync?: () => void;
   /** The line under the dice: «Дубль!» or their sum, in the viewer's language. */
   readonly diceLabel: (dice: readonly [number, number]) => string;
   /**
@@ -155,6 +160,7 @@ export function useBoardEvents({
   seatRef,
   latest,
   onEvent,
+  onResync,
   diceLabel,
   coinTarget,
   onCoinsLanded,
@@ -167,6 +173,8 @@ export function useBoardEvents({
   const positions = useRef(new Map<number, number>());
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
+  const onResyncRef = useRef(onResync);
+  onResyncRef.current = onResync;
   const diceLabelRef = useRef(diceLabel);
   diceLabelRef.current = diceLabel;
   const motionRef = useRef(motion);
@@ -438,6 +446,11 @@ export function useBoardEvents({
       settle();
       view.hideDice();
       view.snapCamera();
+      // The dropped events held TURN_STARTED: the turn is the state's now.
+      const seat = latest.current?.turn?.seat ?? null;
+      turnSeat.current = seat;
+      view.setActivePlayer(seat === null ? null : playerOfSeat(seat));
+      onResyncRef.current?.();
     };
     const play = (played: PlayedEvent): void => {
       const before = prevPlayed.current;
@@ -672,6 +685,7 @@ export function useBoardEvents({
       if (s?.status !== 'finished' && s?.turn?.seat !== seatRef.current) v.overview();
       v.snapCamera();
     }
+    onResyncRef.current?.();
   }, [welcome]);
 
   // Plan I-L2: the labels' density follows the toggle next to the camera buttons.

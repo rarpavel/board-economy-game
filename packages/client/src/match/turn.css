@@ -3,7 +3,8 @@
  * animation (app/styles/motion.css): the banner then just shows and goes, the hero button stands still.
  */
 @layer features {
-  /* «Твій хід»: a honey pill over the dock (in the frame) or over the board's bottom edge, rising in and fading out. */
+  /* «Твій хід»: a honey pill just above the dock (in the frame) or over the board's bottom edge, rising in and fading
+     out. It stays in the board's layer: a decision card standing over the dock covers it. */
   .turn-banner {
     position: absolute;
     left: 50%;

@@ -44,7 +44,7 @@ import { useDecisionCloses, useMatchFrame, useShowNewest } from '../match/useMat
 import { TradePanel } from '../match/TradePanel.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
 import { TurnBanner } from '../match/TurnBanner.tsx';
-import { NO_TURN_CUE, nextTurnCue } from '../match/turnCue.ts';
+import { NO_TURN_CUE, nextTurnCue, resyncTurnCue } from '../match/turnCue.ts';
 import { zapasBanner, zapasBySeat } from '../match/zapas.ts';
 import { cardOptionLabel, noticeText, rejectionText, threeDoublesText } from '../match/toasts.ts';
 import { botPlaysForMe, newTakeovers, presenceBySeat } from '../match/presence.ts';
@@ -332,6 +332,14 @@ export function MatchScreen({
     seatRef,
     latest,
     onEvent,
+    onResync: () =>
+      setTurnCue((cue) =>
+        resyncTurnCue(
+          cue,
+          latest.current?.status === 'playing' ? (latest.current.turn?.seat ?? null) : null,
+          seatRef.current,
+        ),
+      ),
     diceLabel: ([a, b]) =>
       text.current.t(a === b ? 'ui.dice.double' : 'ui.dice.sum', {
         a: String(a),

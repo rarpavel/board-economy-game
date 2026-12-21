@@ -30,6 +30,22 @@ export function nextTurnCue(cue: TurnCueState, e: GameEvent, me: number | null):
   return cue;
 }
 
+/**
+ * After events were dropped unplayed (a jump, a welcome's full state): the turn is `seat`'s, as the state says. Coming
+ * from another seat's turn onto the viewer's own, the banner shows; a fresh join on the own turn shows none.
+ */
+export function resyncTurnCue(
+  cue: TurnCueState,
+  seat: number | null,
+  me: number | null,
+): TurnCueState {
+  if (seat === null) return cue.other === null ? cue : { ...cue, other: null };
+  if (me !== null && seat === me) {
+    return cue.other === null ? cue : { own: cue.own + 1, other: null };
+  }
+  return cue.other === seat ? cue : { ...cue, other: seat };
+}
+
 /** Seat controls that think on their own: a bot and a bot standing in for a player who left. */
 export function thinks(control: string | undefined): boolean {
   return control === 'bot' || control === 'substitute';
