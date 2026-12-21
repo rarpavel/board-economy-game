@@ -20,6 +20,7 @@ import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { BoardView } from './boardView.ts';
 import { cellNumbers } from './chips.ts';
+import { GestureTracker, type GestureIntent } from './gestures.ts';
 import { labelMode, onLabelMode } from './labelMode.ts';
 import { BOARD_COVER_SELECTOR, coveredBottom } from './inset.ts';
 import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from './model.ts';
@@ -28,6 +29,19 @@ import type { WireEvent } from '@rollisle/protocol';
 
 /** Island audit M6: the buzz of a tap on a cell (navigator.vibrate). */
 const TAP_HAPTIC_MS = 10;
+
+/** A page point in canvas px, or null outside the canvas (or before it has a size). */
+function canvasPoint(
+  app: Application,
+  clientX: number,
+  clientY: number,
+): { x: number; y: number } | null {
+  const box = app.canvas.getBoundingClientRect();
+  if (box.width === 0) return null;
+  const k = app.screen.width / box.width;
+  const [x, y] = [(clientX - box.left) * k, (clientY - box.top) * k];
+  return x < 0 || y < 0 || x > app.screen.width || y > app.screen.height ? null : { x, y };
+}
 
 /** Feed of `events` messages from the room connection. */
 export type EventFeed = (
@@ -398,10 +412,13 @@ export function useBoardEvents({
           durationMs,
           q.currentMode === 'reduced',
           playerOfSeat(e.payload.seat),
+          played.seq,
         );
       } else if (e.type === 'MOVED') {
         const player = playerOfSeat(e.payload.seat);
         positions.current.set(player, e.payload.to);
+        // Island plan I-M4: the dice go once the token has landed (and the sum has had its time).
+        view.hideDice(durationMs);
         view.hop(
           player,
           e.payload.from,
@@ -569,6 +586,7 @@ export function useBoardEvents({
   useEffect(() => {
     if (board === null || state === null) return;
     const view = board.view;
+    view.setViewer(seatRef.current === null ? null : playerOfSeat(seatRef.current));
     view.render(state);
     // Prices of free cells and rents of others' cells, in the viewer's number format (plan I-L2).
     view.setChips(
@@ -668,14 +686,103 @@ export function useBoardEvents({
       if (e.ctrlKey || e.metaKey || e.deltaY === 0) return;
       e.preventDefault();
       pending += e.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? e.deltaY : e.deltaY * 40;
+      // Island audit H4: about the cursor where it is over the canvas, else around the look as the buttons do.
+      const at = board === null ? null : canvasPoint(board.app, e.clientX, e.clientY);
       while (Math.abs(pending) >= 100) {
-        zoomBoard(pending < 0 ? ZOOM_STEP : 1 / ZOOM_STEP);
+        const factor = pending < 0 ? ZOOM_STEP : 1 / ZOOM_STEP;
+        if (at === null || board === null) zoomBoard(factor);
+        else {
+          board.view.zoomAt(factor, at.x, at.y, false);
+          setHoverTip(null);
+          easeCamera();
+        }
         pending -= Math.sign(pending) * 100;
       }
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [layout, zoomBoard]);
+  }, [layout, zoomBoard, board, easeCamera]);
+  /**
+   * Island plan I-G1 (audit C1, H4): a drag pans the board, two fingers pinch it about their midpoint, a double tap
+   * zooms in on its point or back out. A tap stays the slot's click (it picks a cell or skips); a click that ends a
+   * drag or a double tap is swallowed. While the board plays, the camera belongs to the motion.
+   */
+  useEffect(() => {
+    const el = boardWrap.current;
+    if (board === null || el === null) return;
+    const { app, view: v } = board;
+    const tracker = new GestureTracker();
+    let swallowClick = false;
+    const slotOf = (t: EventTarget | null): HTMLElement | null =>
+      t instanceof Element ? t.closest<HTMLElement>('[data-testid=board-slot]') : null;
+    // At the overview a vertical drag still scrolls the page; zoomed in, every drag is the board's (pinch always is).
+    const syncTouch = (): void => {
+      const slot = el.querySelector<HTMLElement>('[data-testid=board-slot]');
+      if (slot !== null) slot.style.touchAction = v.zoomedIn ? 'none' : 'pan-y';
+    };
+    const apply = (intents: readonly GestureIntent[]): void => {
+      if (intents.length === 0 || debug.current?.getAttribute('data-motion') === 'busy') return;
+      const box = app.canvas.getBoundingClientRect();
+      if (box.width === 0) return;
+      const k = app.screen.width / box.width;
+      for (const i of intents) {
+        if (i.kind === 'pan') v.panBy(i.dx * k, i.dy * k);
+        else if (i.kind === 'zoom') {
+          v.zoomAt(i.factor, (i.x - box.left) * k, (i.y - box.top) * k, true);
+        } else if (i.kind === 'doubleTap') {
+          v.doubleTapAt((i.x - box.left) * k, (i.y - box.top) * k);
+          easeCamera();
+        }
+      }
+      setHoverTip(null);
+    };
+    v.onZoomedChange = syncTouch;
+    const onDown = (e: PointerEvent): void => {
+      if (slotOf(e.target) === null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      swallowClick = false;
+      // A first finger: pointers still held from before lost their pointerup (unmount mid-touch, a stopped event).
+      if (e.isPrimary) tracker.reset();
+      tracker.down(e.pointerId, { x: e.clientX, y: e.clientY });
+    };
+    const onMove = (e: PointerEvent): void => {
+      apply(tracker.move(e.pointerId, { x: e.clientX, y: e.clientY }));
+    };
+    const onUp = (e: PointerEvent): void => {
+      const intents = tracker.up(e.pointerId, { x: e.clientX, y: e.clientY }, e.timeStamp);
+      // While the board plays the gesture did nothing, so its click stays a tap (it skips).
+      const busy = debug.current?.getAttribute('data-motion') === 'busy';
+      if (!busy && (tracker.dragging || intents.some((i) => i.kind === 'doubleTap'))) {
+        swallowClick = true;
+      }
+      apply(intents.filter((i) => i.kind !== 'tap'));
+      syncTouch();
+    };
+    const onCancel = (e: PointerEvent): void => {
+      tracker.cancel(e.pointerId);
+      syncTouch();
+    };
+    const onClick = (e: MouseEvent): void => {
+      if (!swallowClick) return;
+      swallowClick = false;
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    syncTouch();
+    el.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    // Capture: before the slot's own click handler.
+    el.addEventListener('click', onClick, true);
+    return () => {
+      if (v.onZoomedChange === syncTouch) v.onZoomedChange = null;
+      el.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      el.removeEventListener('click', onClick, true);
+    };
+  }, [board, easeCamera]);
 
   return {
     board,

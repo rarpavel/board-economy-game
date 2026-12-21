@@ -10,7 +10,6 @@ import {
   Graphics,
   RenderTexture,
   Sprite,
-  Text,
   type Application,
   type ICanvas,
   WebGLRenderer,
@@ -18,7 +17,7 @@ import {
 } from 'pixi.js';
 import type { SkinManifest } from '@rollisle/skins';
 import { Camera, type SafeArea } from '../motion/camera.ts';
-import { clearDice, hideDice, rollDice, type DiceRoll } from '../motion/dice.ts';
+import { clearDice, hideDice, rollDice } from '../motion/dice.ts';
 import {
   dropMotionOf,
   fadeIn,
@@ -62,14 +61,15 @@ import { cellIcon, iconSvg } from './icons.ts';
 import { LabelLayer, type LabelChip, type LabelMode } from './labels.ts';
 import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry, type Quad } from './island.ts';
 import { forwardPath, type Point } from './path.ts';
-import { bandColors, drawBandSigns, drawTiles, tileShapes } from './tiles.ts';
+import { drawOwnership } from './ownership.ts';
+import { bandColors, drawBandSigns, drawTiles, tileShapes, type TileShape } from './tiles.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
 import { drawSetFigure } from './pawnShapes.ts';
-import { DIE_PX, SUM_FONT_PX } from './sizes.ts';
+import { diceAnchor, IslandDice } from './islandDice.ts';
 import { groundCacheResolution } from './pixiApp.ts';
 
-/** Flag ≥ 13 px tall even when the 600 px canvas is shown at 360 px (Z18): 11 × 2 × 0.6. */
-const FLAG_SCALE = 2;
+/** Flag ≥ 14 px tall even when the 600 px canvas is shown at 360 px (Z18, island audit H3): 11 × 2.2 × 0.6. */
+const FLAG_SCALE = 2.2;
 /** Pawn size in world units of the design generator (`board.py`: figurine × 1.5). */
 const PAWN = 1.5;
 /** Canvas px left around the island (cliff included): little on a phone, room for the names on a wide canvas. */
@@ -121,28 +121,9 @@ export function boardIsland(width: number, height: number): IslandGeometry {
   return islandGeometry(width, height, height / width >= PORTRAIT_ASPECT ? MARGIN : MARGIN_WIDE);
 }
 
-/** Where the two dice come to rest: bottom middle of the canvas. */
-function diceRest(width: number, height: number): DiceRoll['rest'] {
-  return [
-    { x: width / 2 - DIE * 0.65, y: height - DIE / 2 - 10 },
-    { x: width / 2 + DIE * 0.65, y: height - DIE / 2 - 4 },
-  ];
-}
-
 function flat(points: readonly Point[]): number[] {
   return points.flatMap((p) => [p.x, p.y]);
 }
-const DIE = DIE_PX;
-const SUM_FONT = SUM_FONT_PX;
-/** Pips of a die face on a 3×3 grid (prototype `PIPS`). */
-const PIPS: Readonly<Record<number, readonly number[]>> = {
-  1: [4],
-  2: [0, 8],
-  3: [0, 4, 8],
-  4: [0, 2, 6, 8],
-  5: [0, 2, 4, 6, 8],
-  6: [0, 2, 3, 5, 6, 8],
-};
 
 export class BoardView {
   private readonly app: Application;
@@ -150,8 +131,12 @@ export class BoardView {
   private readonly canvas: ICanvas;
   private readonly config: Config;
   private geo: IslandGeometry;
-  /** Painted tile tops (tiles.ts): the selection outline and mortgage marks follow them; the hit test keeps `geo`. */
-  private tops: readonly Quad[] = [];
+  /** Painted tiles (tiles.ts): selection, mortgage and owner marks follow them; the hit test keeps `geo`. */
+  private shapes: readonly TileShape[] = [];
+  /** Owner flags, over the buildings (island audit H3): a building never hides whose it is. */
+  private readonly flags = new Graphics();
+  /** The viewer's player number (null for a spectator): their tiles get a honey outline. */
+  private viewer: number | null = null;
   private readonly marks = new Graphics();
   /** The skin's water, ground, shore, centre and ornaments under everything (issue 117, Z19); empty without them. */
   private readonly env = new Container();
@@ -190,12 +175,12 @@ export class BoardView {
   private readonly tokenLayer = new Container();
   /** Board space: everything the camera moves and zooms (D4 «Для рушія»: world and screen apart). */
   private readonly world = new Container();
-  /** Screen space: dice and their sum, never zoomed. */
+  /** Screen space: the shade and the magnifier, never zoomed. */
   private readonly screen = new Container();
   /** Shade under the cards that cover the board's bottom (island plan I-V2), under the dice and the magnifier. */
   private readonly vignette = new Graphics();
-  private dice: DiceRoll;
-  private readonly sumText: Text;
+  /** Dice on the plaza (island plan I-M4), in the world but one size on screen. */
+  private readonly dice = new IslandDice();
   readonly camera: Camera;
   /** Where each token stands or lands. */
   private readonly spots = new Map<number, Point>();
@@ -229,11 +214,14 @@ export class BoardView {
     this.world.addChild(
       this.ground,
       this.env,
-      this.selection,
       this.marks,
+      // Over the owner marks, which follow the same tile edges.
+      this.selection,
       // Under the buildings (added before the tokens, `attachSkin`) and the tokens: a name never covers them.
       this.nameLayer.container,
+      this.flags,
       this.tokenLayer,
+      this.dice.layer,
       this.fx.layer,
     );
     app.stage.addChild(this.world, this.screen);
@@ -255,28 +243,8 @@ export class BoardView {
     this.lens.addChild(hole, glass, rim);
     this.lens.label = 'lens';
     this.lens.visible = false;
-    this.sumText = new Text({
-      text: '',
-      style: {
-        fontSize: SUM_FONT,
-        fontWeight: '700',
-        fill: colorNumber('ink'),
-        fontFamily: 'system-ui',
-        stroke: { color: colorNumber('card'), width: 4 },
-      },
-    });
-    this.sumText.anchor.set(0.5);
-    const dieA = new Graphics();
-    const dieB = new Graphics();
-    this.screen.addChild(this.vignette, this.lens, dieA, dieB, this.sumText);
-    this.dice = {
-      dice: [dieA, dieB],
-      sum: this.sumText,
-      rest: diceRest(width, height),
-      drop: DIE * 3,
-    };
-    this.sumText.position.set(width / 2, height - DIE - 30);
-    clearDice(this.dice);
+    this.screen.addChild(this.vignette, this.lens);
+    clearDice(this.dice.roll);
     // Island audit H2: a restored context brings back empty render textures. Pixi's own listener, added in app.init(),
     // has already recreated its GPU objects by the time this one runs.
     this.canvas = app.canvas;
@@ -329,10 +297,8 @@ export class BoardView {
     this.camera.resize({ width, height });
     this.camera.snap();
     this.applyCamera();
-    // Cleared on the old roll: a pending hide of its sum belongs to it (dice.ts keys the hold by the roll).
-    clearDice(this.dice);
-    this.dice = { ...this.dice, rest: diceRest(width, height) };
-    this.sumText.position.set(width / 2, height - DIE - 30);
+    // The dice stand on the old plaza; the next roll places them on the new one.
+    clearDice(this.dice.roll);
     drawVignette(this.vignette, width, height, this.camera.inset, colorNumber('ink'));
     if (this.skin !== null && this.skinTexture !== null)
       this.attachSkin(this.skin, this.skinTexture);
@@ -381,7 +347,7 @@ export class BoardView {
     // Also stops a pending font load from laying the names out on a destroyed app.
     this.nameLayer.destroy();
     for (const g of this.tokens.values()) dropMotionOf(g);
-    for (const s of [...this.dice.dice, this.dice.sum]) dropMotionOf(s);
+    for (const s of [...this.dice.roll.dice, this.dice.roll.sum]) dropMotionOf(s);
   }
 
   /** One frame of the camera; true while it still moves. */
@@ -501,6 +467,50 @@ export class BoardView {
     else this.camera.lookAt(x, y, next);
   }
 
+  /**
+   * Island plan I-G1: the player drags the board by `dx`, `dy` canvas px; it follows at once. The magnifier closes (it
+   * would show a spot that has moved away).
+   */
+  panBy(dx: number, dy: number): void {
+    this.closeLens();
+    this.camera.panBy(dx, dy);
+    this.applyCamera();
+    this.redraw();
+  }
+
+  /**
+   * Island plan I-G1, audit H4: zoom by `factor` about canvas point (`x`, `y`), which keeps its spot of the board,
+   * within [1, MAX_MANUAL_ZOOM]. `immediate` for a pinch (the board follows the fingers); otherwise the camera eases
+   * there on the caller's frames (the wheel, a double tap).
+   */
+  zoomAt(factor: number, x: number, y: number, immediate: boolean): void {
+    this.closeLens();
+    this.camera.zoomAt(factor, x, y, MAX_MANUAL_ZOOM, immediate);
+    if (!immediate) return;
+    this.applyCamera();
+    this.redraw();
+  }
+
+  /** Island plan I-G1: a double tap zooms in on its point, or back to the whole board when already zoomed in. */
+  doubleTapAt(x: number, y: number): void {
+    const { zoom } = this.camera.aim;
+    if (zoom > 1.01) {
+      this.closeLens();
+      this.camera.overview();
+    } else this.zoomAt(ZOOM / zoom, x, y, false);
+  }
+
+  /** Whether the camera is zoomed in (or heading there): a drag then pans the board instead of the page. */
+  get zoomedIn(): boolean {
+    return this.camera.aim.zoom > 1.01;
+  }
+
+  private closeLens(): void {
+    if (this.lensAt === null) return;
+    this.lensAt = null;
+    this.lens.visible = false;
+  }
+
   /** Camera at its target now (a full state, rejoin). */
   snapCamera(): void {
     this.camera.snap();
@@ -523,8 +533,9 @@ export class BoardView {
   }
 
   /**
-   * Dice of a roll in the screen layer: tumble in `durationMs`, then the sum `label`. `player` (1–5) rolls them in
-   * the material they wear (issue 112).
+   * Dice of a roll on the plaza, on the side of `player`'s token (island plan I-M4): they tumble in `durationMs` with
+   * changing faces (a sequence from `seed`, the event's number), the thrown faces last, then the sum `label` on its
+   * plate; a double flashes. `player` (1–5) rolls them in the material they wear (issue 112).
    */
   roll(
     faces: readonly [number, number],
@@ -532,23 +543,61 @@ export class BoardView {
     durationMs: number,
     calm = false,
     player: number | null = null,
+    seed = 0,
   ): void {
     const look = (player === null ? undefined : this.looks.get(player)?.dice) ?? BASE_DICE;
-    faces.forEach((v, k) => this.drawDie(this.dice.dice[k] as Graphics, v, look));
-    this.sumText.text = label;
-    rollDice(this.dice, durationMs, calm);
+    const token = player === null ? undefined : this.tokens.get(player);
+    const at = diceAnchor(
+      this.geo.centre,
+      this.geo.plaza,
+      token === undefined || !token.visible ? null : { x: token.x, y: token.y },
+    );
+    const double = faces[0] === faces[1];
+    this.dice.start(at, faces, label, look, double);
+    // «Менше руху» and no time: the thrown faces at once.
+    const tumble = !calm && durationMs > 0;
+    this.dice.showFaces(seed, tumble ? 0 : durationMs, tumble ? durationMs : 0);
+    rollDice(
+      this.dice.roll,
+      durationMs,
+      calm,
+      tumble ? (ms) => this.dice.showFaces(seed, ms, durationMs) : undefined,
+    );
+    if (double && durationMs > 0 && this.mode !== 'none') {
+      // Around both dice: they keep one size on screen, so the ring's world radius follows the zoom.
+      const k = this.world.scale.x > 0 ? this.world.scale.x : 1;
+      this.fx.ring(
+        at,
+        colorNumber('primary'),
+        durationMs,
+        false,
+        PURCHASE_FLASH_MS,
+        IslandDice.SPAN / k,
+      );
+    }
+    this.dice.frame(this.world.scale.x);
     this.redraw();
   }
 
-  /** Dice and sum go away (after the sum's minimum hold). */
-  hideDice(): void {
-    hideDice(this.dice);
+  /** Dice and sum go away after the sum's minimum hold, and not before `afterMs` (the token landing). */
+  hideDice(afterMs = 0): void {
+    hideDice(this.dice.roll, afterMs);
   }
 
+  /** Told when the camera starts or stops being zoomed in (island plan I-G1: the slot's touch-action follows it). */
+  onZoomedChange: ((zoomedIn: boolean) => void) | null = null;
+  private wasZoomedIn = false;
+
   private applyCamera(): void {
+    const zoomedIn = this.zoomedIn;
+    if (zoomedIn !== this.wasZoomedIn) {
+      this.wasZoomedIn = zoomedIn;
+      this.onZoomedChange?.(zoomedIn);
+    }
     const t = this.camera.transform();
     this.world.scale.set(t.scale);
     this.world.position.set(t.x, t.y);
+    this.dice.frame(t.scale);
     this.layoutNames(this.display * t.scale >= LABELS_FROM);
   }
 
@@ -690,7 +739,7 @@ export class BoardView {
   select(cell: number | null, magnify = false): void {
     this.selected = cell;
     const g = this.selection.clear();
-    const quad = cell === null ? undefined : (this.tops[cell] ?? this.geo.tiles[cell]);
+    const quad = cell === null ? undefined : (this.shapes[cell]?.top ?? this.geo.tiles[cell]);
     if (quad !== undefined) {
       // An outline only: the cell's icon, flag and building stay as they are under it.
       g.poly(flat(quad), true)
@@ -744,31 +793,24 @@ export class BoardView {
     this.layoutNames(this.display * scale >= LABELS_FROM);
   }
 
-  private drawDie(g: Graphics, value: number, look = BASE_DICE): void {
-    const half = DIE / 2;
-    const cell = DIE / 4;
-    g.clear()
-      .roundRect(-half, -half, DIE, DIE, DIE / 6)
-      .fill({ color: colorNumber(look.face) })
-      .stroke({ width: 3, color: colorNumber('ink') });
-    for (const i of PIPS[value] ?? []) {
-      g.circle(((i % 3) - 1) * cell, (Math.floor(i / 3) - 1) * cell, DIE / 12).fill({
-        color: colorNumber(look.pip),
-      });
-    }
-  }
-
   /** Draws the current stage once, unless the running ticker draws the next frame anyway. */
   private redraw(): void {
     this.drawLens();
     if (!this.app.ticker.started) this.app.render();
   }
 
+  /** The viewer's player number (null for a spectator), read by the next `render`. */
+  setViewer(player: number | null): void {
+    this.viewer = player;
+  }
+
   /** Owners, levels and mortgages of `state`, at once (public state comes from the server, not the queue). */
   render(state: State): void {
     this.state = state;
     this.marks.clear();
+    this.flags.clear();
     const cells = boardModel(state, this.config);
+    drawOwnership(this.marks, this.shapes, cells, this.config, this.viewer, this.geo.unit);
     for (const c of cells) this.drawMarks(c);
     this.levels = cells.map((c) => c.level);
     this.diorama?.setLevels(this.levels);
@@ -782,7 +824,7 @@ export class BoardView {
     this.diorama?.world.destroy({ children: true });
     this.diorama?.shadows.destroy({ children: true });
     this.diorama = new DioramaLayer(this.config, skin, (i) => this.cellCenter(i), texture);
-    this.world.addChildAt(this.diorama.world, this.world.getChildIndex(this.tokenLayer));
+    this.world.addChildAt(this.diorama.world, this.world.getChildIndex(this.flags));
     // On the tiles, under the flags, level marks and names.
     this.world.addChildAt(this.diorama.shadows, this.world.getChildIndex(this.marks));
     this.diorama.setLevels(this.levels);
@@ -1110,7 +1152,7 @@ export class BoardView {
       }
       this.drawPlaza(g, pal);
     }
-    this.tops = tileShapes(geo, this.config).map((t) => t.top);
+    this.shapes = tileShapes(geo, this.config);
     drawTiles(g, geo, this.config, groups);
   }
 
@@ -1213,7 +1255,7 @@ export class BoardView {
     const u = this.geo.unit;
     if (c.mortgaged) {
       // Mortgage: graphite hatching across the tile (Z18), not color alone.
-      const q = (this.tops[c.index] ?? this.geo.tiles[c.index]) as Quad;
+      const q = (this.shapes[c.index]?.top ?? this.geo.tiles[c.index]) as Quad;
       const at = (a: Point, b: Point, t: number): Point => ({
         x: a.x + (b.x - a.x) * t,
         y: a.y + (b.y - a.y) * t,
@@ -1233,19 +1275,20 @@ export class BoardView {
         .stroke({ width: 1, color: colorNumber('focus-inner') });
     }
     if (c.owner !== null) {
+      const f = this.flags;
       const ox = p.x + 4 * u;
       const oy = p.y - 30;
       const s = FLAG_SCALE;
       const ink = colorNumber('ink');
       const halo = colorNumber('focus-inner');
-      g.moveTo(ox + s, oy)
+      f.moveTo(ox + s, oy)
         .lineTo(ox + s, oy + 11 * s)
         .stroke({ width: 4, color: halo })
         .moveTo(ox + s, oy)
         .lineTo(ox + s, oy + 11 * s)
         .stroke({ width: 1.6, color: ink });
       const shape = flagShape(c.owner).flatMap((q) => [ox + q.x * s, oy + q.y * s]);
-      g.poly(shape, true)
+      f.poly(shape, true)
         .fill({ color: colorNumber(`player-${c.owner}`) })
         .stroke({ width: 1.4, color: ink });
     }

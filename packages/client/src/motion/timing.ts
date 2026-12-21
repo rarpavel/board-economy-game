@@ -125,3 +125,13 @@ export const BUILD_GROW_END = 0.75;
 export const SQUAT_SCALE_Y = 0.85;
 export const GROW_FROM_Y = 0.3;
 export const GROW_OVERSHOOT = 2.2;
+
+/*
+ * Dice on the island (island fix plan I-M4, island audit 3 H2). The tumble keeps the `dice` slot of table T.
+ */
+/** A tumbling die shows a new face this often, and its thrown face only in the last DICE_FINAL_MS. */
+export const DICE_FACE_MS = 80;
+export const DICE_FINAL_MS = 120;
+/** After landing each die pops to DICE_POP_SCALE and back (a double flashes around them too). */
+export const DICE_POP_MS = 220;
+export const DICE_POP_SCALE = 1.18;

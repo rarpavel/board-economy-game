@@ -227,12 +227,19 @@ export class BoardEffects {
   }
 
   /** A ring at `at` that fades out, growing unless `grow` is false («Менше руху»). */
-  ring(at: Point, color: number, delayMs: number, grow: boolean, ms = COIN_LAND_MS): void {
+  ring(
+    at: Point,
+    color: number,
+    delayMs: number,
+    grow: boolean,
+    ms = COIN_LAND_MS,
+    radius = RING_R,
+  ): void {
     const g = this.pool.acquire();
     if (g === null) return;
-    g.circle(0, 0, RING_R)
+    g.circle(0, 0, radius)
       .stroke({ width: 4, color: colorNumber('focus-inner') })
-      .circle(0, 0, RING_R)
+      .circle(0, 0, radius)
       .stroke({ width: 2, color });
     g.position.set(at.x, at.y);
     g.scale.set(1);
