@@ -252,10 +252,8 @@ export function PlayerPanel({
           <>
             {zapas.has(s.seat) && (
               <span className="zapas" data-testid="zapas">
-                {compact
-                  ? // M3: in the chip's card the time says what it is.
-                    t('ui.plan.zapas', { time: zapasText(zapas.get(s.seat) ?? 0) })
-                  : zapasText(zapas.get(s.seat) ?? 0)}
+                {/* M3, round-2 audit u4 M8: the time says what it is, on the desktop row too. */}
+                {t('ui.plan.zapas', { time: zapasText(zapas.get(s.seat) ?? 0) })}
               </span>
             )}
           </>
