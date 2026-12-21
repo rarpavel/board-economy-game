@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 import { Container } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
-import { foamAlpha, LifeLayer, onScreen, ringPulse, rippleAt, visibleRuns } from './life.ts';
+import {
+  foamAlpha,
+  LifeLayer,
+  onScreen,
+  ringPulse,
+  rippleAt,
+  rippleSpots,
+  visibleRuns,
+} from './life.ts';
 import type { Point } from './path.ts';
 
 const COLORS = { ripple: 0x8899aa, foam: 0xffffff, smoke: 0xffffff, gull: 0x222222 };
@@ -62,12 +70,24 @@ describe('island life on a phone (re-audit r2 H18)', () => {
     const token = new Container();
     const ground = new Container();
     life.setToken(token, ground);
-    // 1750 + 7000 + 250 = 9000 ms, the top of a breath (every 1.2 s from 600).
-    life.step(250, true);
+    // A breath starts when the board settles: 600 ms in is its top.
+    life.step(600, true);
     expect(token.scale.y).toBeCloseTo(1.08, 6);
     expect(ground.alpha).toBeLessThan(0.7);
     life.rest();
     expect(token.scale.y).toBe(1);
     expect(ground.alpha).toBe(1);
+  });
+});
+
+describe('ripples off the land (re-audit r2 H18)', () => {
+  it('a long ripple that would drift over the island is not placed', () => {
+    const spots = rippleSpots(ISLAND, 600, 390, 40, 0, 16, { left: 25, right: 65 });
+    expect(spots.length).toBeGreaterThan(0);
+    for (const p of spots) {
+      for (const x of [p.x - 25, p.x, p.x + 65]) {
+        expect(x > 150 && x < 450 && p.y > 100 && p.y < 300).toBe(false);
+      }
+    }
   });
 });

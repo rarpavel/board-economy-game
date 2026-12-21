@@ -714,6 +714,8 @@ export class BoardView {
   private lifeFrame(dtMs: number): void {
     // The app may already be gone: BoardCanvas destroys it before the view (destroy() stops this clock).
     if (this.app.ticker?.started !== false) return;
+    // The camera's fit settles with the safe area: life sizes follow it while the board is still.
+    this.life.setScreen(this.cssPerWorldAtOverview());
     this.life.step(dtMs, true);
     this.app.render();
   }
@@ -979,7 +981,7 @@ export class BoardView {
     if (!(cssPerCanvasPx > 0) || cssPerCanvasPx === this.display) return;
     this.display = cssPerCanvasPx;
     this.nameLayer.setPixelRatio(this.app.renderer.resolution / cssPerCanvasPx);
-    this.life.setScreen(cssPerCanvasPx);
+    this.life.setScreen(this.cssPerWorldAtOverview());
     this.applyCamera();
     this.redraw();
   }
@@ -1779,6 +1781,12 @@ export class BoardView {
     return playing;
   }
 
+  /** Re-audit r2 H18: CSS px on screen per world px at the overview (zoom 1), safe area and inset included. */
+  private cssPerWorldAtOverview(): number {
+    const zoom = Math.max(1, this.camera.look.zoom);
+    return (this.camera.transform().scale / zoom) * this.display;
+  }
+
   /**
    * Island plan I-M2: how much higher a hop goes so that it rises at least HOP_LIFT_MIN_CSS on screen, at the zoom
    * the camera is heading to (a phone's overview shows the board small).
@@ -1933,7 +1941,7 @@ export class BoardView {
       [geo.shore, geo.cliff],
       geo.shoal[geo.shoal.length - 1] ?? [],
     );
-    this.life.setScreen(this.display);
+    this.life.setScreen(this.cssPerWorldAtOverview());
     const face = mix(cliff, colorNumber('ink'), 0.8);
     g.poly(flat(geo.cliff), true).fill({ color: face });
     drawCliff(g, geo, shade(face, 1.12), mix(face, colorNumber('ink'), 0.62));

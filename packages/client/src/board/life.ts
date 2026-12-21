@@ -169,13 +169,19 @@ export function rippleSpots(
   n: number,
   layer: 0 | 1,
   margin: number,
+  reach: { readonly left: number; readonly right: number } = { left: 0, right: 0 },
 ): Point[] {
   const spots: Point[] = [];
   for (let k = 0; spots.length < n && k < n * 40; k++) {
     const x = margin + ((k * 211 + layer * 97) % Math.max(1, width - 2 * margin));
     const y = margin + ((k * 127 + layer * 61 + 23) % Math.max(1, height - 2 * margin));
     const p = { x, y };
-    if (land.length > 2 && inside(land, p)) continue;
+    // The whole stroke, as far as it drifts either way, stays off the land (re-audit r2 H18: longer ripples).
+    if (
+      land.length > 2 &&
+      [p, { x: x - reach.left, y }, { x: x + reach.right, y }].some((q) => inside(land, q))
+    )
+      continue;
     if (spots.some((s) => Math.abs(s.x - x) < margin * 2 && Math.abs(s.y - y) < margin)) continue;
     spots.push(p);
   }
@@ -227,6 +233,8 @@ export class LifeLayer {
   private gullFlight = -1;
   private smokeCap = SMOKE_CAP;
   private breathing = false;
+  /** Time into the current breath: it starts from rest each time the board settles (no pop to mid-breath). */
+  private breathT = 0;
   private width = 0;
   private height = 0;
   private colors: LifeColors | null = null;
@@ -290,7 +298,8 @@ export class LifeLayer {
    * on screen, so a phone that shows the board small still sees them; drawn again when it changes.
    */
   setScreen(cssPerPx: number): void {
-    if (!(cssPerPx > 0) || Math.abs(cssPerPx - this.css) < 0.01) return;
+    // A few % either way (the camera's fit eases with the safe area) is not worth drawing the water again.
+    if (!(cssPerPx > 0) || Math.abs(cssPerPx - this.css) < 0.04 * this.css) return;
     this.css = cssPerPx;
     this.drawWater();
     this.apply(false);
@@ -315,6 +324,7 @@ export class LifeLayer {
         RIPPLES,
         k as 0 | 1,
         Math.max(margin, length),
+        { left: this.drift, right: length + this.drift },
       )) {
         const s = (k === 0 ? 1 : 0.8) * (length / 16);
         g.moveTo(p.x, p.y)
@@ -360,6 +370,8 @@ export class LifeLayer {
    */
   step(dt: number, still: boolean): void {
     this.t += dt;
+    // A breath starts from rest when the board settles (no pop to mid-breath), then runs on.
+    this.breathT = this.breathing ? this.breathT + dt : dt;
     this.apply(still);
     this.stepSmoke(dt);
     this.stepGull(dt);
@@ -401,8 +413,8 @@ export class LifeLayer {
     const token = this.token !== null && !this.token.destroyed ? this.token : null;
     const ground = this.ground !== null && !this.ground.destroyed ? this.ground : null;
     if (still && token !== null && token.visible) {
-      token.scale.y = token.scale.x * breath(this.t, BREATH_DEPTH_LIFE);
-      if (ground !== null) ground.alpha = ringPulse(this.t);
+      token.scale.y = token.scale.x * breath(this.breathT, BREATH_DEPTH_LIFE);
+      if (ground !== null) ground.alpha = ringPulse(this.breathT);
       this.breathing = true;
     } else if (this.breathing) {
       // Something else moves the board now (camera, the queue): the token stands at its own height once.
