@@ -89,6 +89,7 @@ export function levelPips(band: Quad): {
   return {
     centres: PIP_AT.map((t) => mid(lerp(band[0], band[1], t), lerp(band[3], band[2], t))),
     // Big enough to count on a phone's overview (round-2 audit, island-1 M3: 2–3 CSS px were lost).
-    radius: Math.max(2.2, Math.min(depth * 0.4, length * 0.075)),
+    // Never wider than the strip itself: on a small phone it is barely 3 px deep.
+    radius: Math.min(depth * 0.45, Math.max(2.2, Math.min(depth * 0.4, length * 0.075))),
   };
 }

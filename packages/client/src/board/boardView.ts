@@ -945,6 +945,9 @@ export class BoardView {
   /** Dice and sum go away after the sum's minimum hold, and not before `afterMs` (the token landing). */
   hideDice(afterMs = 0): void {
     hideDice(this.dice.roll, afterMs);
+    // Hidden at once (a resync, outside the queue): no frame follows to bring the names back.
+    this.dimNamesUnderDice();
+    this.redraw();
   }
 
   /** Told when the camera starts or stops being zoomed in (island plan I-G1: the slot's touch-action follows it). */
