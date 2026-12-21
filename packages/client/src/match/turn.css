@@ -1,0 +1,110 @@
+/*
+ * The own turn and others' turns (UI redesign G2, audit game feel H1/H2). «Менше руху» and «Без анімацій» stop every
+ * animation (app/styles/motion.css): the banner then just shows and goes, the hero button stands still.
+ */
+@layer features {
+  /* «Твій хід»: a honey pill over the dock (in the frame) or over the board's bottom edge, rising in and fading out. */
+  .turn-banner {
+    position: absolute;
+    left: 50%;
+    bottom: var(--space-4);
+    z-index: var(--z-hud);
+    margin: 0;
+    padding: var(--space-2) var(--space-6);
+    border-radius: 999px;
+    background: var(--honey);
+    color: var(--ink);
+    font: var(--text-title);
+    white-space: nowrap;
+    box-shadow: var(--shadow-card);
+    pointer-events: none;
+    transform: translateX(-50%);
+    animation: turn-banner 1600ms var(--ease-out) both;
+  }
+  .screen.match.frame .turn-banner {
+    position: fixed;
+    bottom: calc(var(--rl-dock-h, 0px) + var(--space-3));
+  }
+  @keyframes turn-banner {
+    0% {
+      opacity: 0;
+      transform: translate(-50%, 16px) scale(0.92);
+    }
+    20% {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+    }
+    80% {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -6px) scale(1);
+    }
+  }
+
+  /* The roll on the own turn: flies in from below once, then breathes every 2.4 s until it is pressed. */
+  .action-bar > button.turn-go {
+    animation:
+      turn-go-in 320ms var(--ease-bounce) both,
+      turn-go-breath 2400ms ease-in-out 320ms infinite;
+  }
+  .action-bar > button.turn-go[aria-disabled='true'] {
+    animation: none;
+  }
+  @keyframes turn-go-in {
+    from {
+      transform: translateY(16px) scale(0.92);
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes turn-go-breath {
+    0%,
+    70%,
+    100% {
+      transform: none;
+    }
+    85% {
+      transform: scale(1.03);
+    }
+  }
+
+  /* «думає…» beside a bot whose turn it is, also in the compact phone row (not a `.role`, which that row hides): it
+     fades in and out, 900 ms a cycle. */
+  .players .thinking {
+    font: var(--text-caption);
+    color: var(--ink-muted);
+    white-space: nowrap;
+    animation: turn-thinking 900ms ease-in-out infinite;
+  }
+  /* The phone rows have no room under the cash: a small pill over the avatar's foot instead. */
+  .screen.match.phonePortrait .players li[data-thinking],
+  .screen.match.phoneLandscape .players li[data-thinking] {
+    position: relative;
+  }
+  .screen.match.phonePortrait .players .thinking,
+  .screen.match.phoneLandscape .players .thinking {
+    position: absolute;
+    top: 30px;
+    left: 50%;
+    translate: -50% 0;
+    padding: 0 var(--space-1);
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--ink);
+    box-shadow: var(--shadow-card);
+    pointer-events: none;
+  }
+  @keyframes turn-thinking {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.45;
+    }
+  }
+}

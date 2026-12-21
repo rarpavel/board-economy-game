@@ -14,6 +14,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { SeatPresence } from './presence.ts';
 import { Avatar } from '../ui/index.ts';
 import { zapasText } from './zapas.ts';
+import { thinks } from './turnCue.ts';
 
 export function PlayerPanel({
   state,
@@ -30,6 +31,7 @@ export function PlayerPanel({
   person,
   appearance = new Map(),
   compact = false,
+  thinking = null,
 }: {
   state: State;
   you: number | null;
@@ -56,6 +58,11 @@ export function PlayerPanel({
   appearance?: ReadonlyMap<number, Appearance>;
   /** D207: the phone row of avatar and cash, role and «Запас» on a tap of the avatar (own seat too). */
   compact?: boolean;
+  /**
+   * UI redesign G2: the seat whose turn is playing on the board, when it is not the viewer's. A bot there (or a bot
+   * standing in) shows «думає…» and `data-thinking`.
+   */
+  thinking?: number | null;
 }) {
   const { t, locale } = useI18n();
   const [menu, setMenu] = useState<number | null>(null);
@@ -69,6 +76,7 @@ export function PlayerPanel({
         const together = onRematchTogether !== undefined && p?.control === 'bot';
         const card = s.seat !== you ? (person?.(s.seat) ?? null) : null;
         const worn = appearance.get(s.seat);
+        const thinkingHere = thinking === s.seat && s.seat !== you && thinks(p?.control);
         const hasMenu =
           compact ||
           (s.seat !== you && (onToggleMute !== undefined || call || together || card !== null));
@@ -80,6 +88,7 @@ export function PlayerPanel({
             data-status={s.status}
             data-control={p?.control}
             data-connected={p === undefined ? undefined : String(p.connected)}
+            data-thinking={thinkingHere ? 'true' : undefined}
             title={
               p?.control === 'substitute'
                 ? t('ui.toast.botTakeover.others', { nick: String(n) })
@@ -163,6 +172,11 @@ export function PlayerPanel({
               {formatAmount(locale, s.cash)}
             </span>
             {s.role !== null && <span className="role">{t(`role.${s.role}.name`)}</span>}
+            {thinkingHere && (
+              <span className="thinking" data-testid="thinking">
+                {t('ui.hud.thinking')}
+              </span>
+            )}
             {slow.has(s.seat) && (
               // D209: personal ×2 timers (screen reader or «План»), shown to everyone.
               <span className="role" data-testid="slow">

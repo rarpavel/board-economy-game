@@ -43,6 +43,8 @@ import { MatchMenu } from '../match/MatchMenu.tsx';
 import { useDecisionCloses, useMatchFrame, useShowNewest } from '../match/useMatchFrame.ts';
 import { TradePanel } from '../match/TradePanel.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
+import { TurnBanner } from '../match/TurnBanner.tsx';
+import { NO_TURN_CUE, nextTurnCue } from '../match/turnCue.ts';
 import { zapasBanner, zapasBySeat } from '../match/zapas.ts';
 import { cardOptionLabel, noticeText, rejectionText, threeDoublesText } from '../match/toasts.ts';
 import { botPlaysForMe, newTakeovers, presenceBySeat } from '../match/presence.ts';
@@ -209,11 +211,14 @@ export function MatchScreen({
     audio().setMode(motion.mode);
   }, [motion.mode]);
   const previous = useRef<GameEvent | null>(null);
+  const [turnCue, setTurnCue] = useState(NO_TURN_CUE);
   const playedRound = useRef<number | null>(null);
   /** The extra round of an extended last round (D162), from its LAST_ROUND event; null when it was not extended. */
   const extraRoundFrom = useRef<number | null>(null);
   /** The screen's side of a played event (toasts, journal, announcements, cards); the board moves in `useBoardEvents`. */
   const onEvent = ({ seq, event: e }: PlayedEvent): void => {
+    // UI redesign G2: «Твій хід» and «думає…» follow the turn as the board plays it.
+    setTurnCue((cue) => nextTurnCue(cue, e, seatRef.current));
     const three = threeDoublesText(text.current.t, previous.current, e, seatRef.current);
     if (three !== null) showToast(three);
     // D9: a toast each time the viewer's own role earns it something.
@@ -655,6 +660,7 @@ export function MatchScreen({
             state={state}
             you={session.welcome?.seat ?? null}
             compact={layout === 'phonePortrait' || layout === 'phoneLandscape'}
+            thinking={turnCue.other}
             zapas={zapasBySeat(session.timers)}
             presence={presenceBySeat(session.presence)}
             slow={new Set(session.slowSeats)}
@@ -783,6 +789,7 @@ export function MatchScreen({
         {!sidePanel && !frame && playOnCard}
         {board === null && <LoadingBoard />}
         <div className="board-wrap" ref={boardWrap} onPointerLeave={onBoardLeave}>
+          <TurnBanner own={turnCue.own} />
           <BoardCanvas
             fill={frame}
             onReady={onReady}
