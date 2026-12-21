@@ -184,10 +184,78 @@ export const VIGNETTE_FADE = 48;
 export const VIGNETTE_ALPHA = 0.38;
 const VIGNETTE_STEPS = 12;
 
+/** Board px the page covers along each edge of the canvas. */
+export interface CoveredEdges {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+}
+
 /**
- * Island plan I-V2: a vignette under the cards and the dock that cover the bottom `covered` board px (Z1), so their
- * edge reads against the island. In screen space (never zoomed); nothing when nothing covers the board.
+ * Island plan I-V2: a vignette under the chrome that covers the canvas's edges (I-R3 safe area: HUD on top, dock or a
+ * decision card below, side panels), so its edge reads against the island. Each covered edge fades in from
+ * `VIGNETTE_FADE` px past the chrome. In screen space (never zoomed); nothing on an edge nothing covers.
  */
+export function drawEdgeVignette(
+  g: Graphics,
+  width: number,
+  height: number,
+  covered: CoveredEdges,
+  color: number,
+): void {
+  g.clear();
+  const edge = (px: number, size: number, rect: (from: number, depth: number) => void): void => {
+    if (px <= 0) return;
+    const reach = Math.min(size, px + VIGNETTE_FADE);
+    const band = reach / VIGNETTE_STEPS;
+    for (let k = 0; k < VIGNETTE_STEPS; k++) {
+      const t = (k + 1) / VIGNETTE_STEPS;
+      rect(k * band, band + 0.5);
+      g.fill({ color, alpha: VIGNETTE_ALPHA * t * t });
+    }
+  };
+  // `from` counts from the inner end of the fade towards the edge; every band is held inside the canvas.
+  const reachOf = (px: number, size: number): number => Math.min(size, px + VIGNETTE_FADE);
+  const span = (a: number, b: number, size: number): [number, number] => {
+    const lo = Math.max(0, Math.min(a, b));
+    return [lo, Math.min(size, Math.max(a, b)) - lo];
+  };
+  edge(covered.bottom, height, (from, d) => {
+    const [y, h] = span(
+      height - reachOf(covered.bottom, height) + from,
+      height - reachOf(covered.bottom, height) + from + d,
+      height,
+    );
+    g.rect(0, y, width, h);
+  });
+  edge(covered.top, height, (from, d) => {
+    const [y, h] = span(
+      reachOf(covered.top, height) - from - d,
+      reachOf(covered.top, height) - from,
+      height,
+    );
+    g.rect(0, y, width, h);
+  });
+  edge(covered.left, width, (from, d) => {
+    const [x, w] = span(
+      reachOf(covered.left, width) - from - d,
+      reachOf(covered.left, width) - from,
+      width,
+    );
+    g.rect(x, 0, w, height);
+  });
+  edge(covered.right, width, (from, d) => {
+    const [x, w] = span(
+      width - reachOf(covered.right, width) + from,
+      width - reachOf(covered.right, width) + from + d,
+      width,
+    );
+    g.rect(x, 0, w, height);
+  });
+}
+
+/** The vignette under a decision card that covers the bottom `covered` board px (Z1) alone. */
 export function drawVignette(
   g: Graphics,
   width: number,
@@ -195,17 +263,7 @@ export function drawVignette(
   covered: number,
   color: number,
 ): void {
-  g.clear();
-  if (covered <= 0) return;
-  const reach = Math.min(height, covered + VIGNETTE_FADE);
-  const band = reach / VIGNETTE_STEPS;
-  for (let k = 0; k < VIGNETTE_STEPS; k++) {
-    const t = (k + 1) / VIGNETTE_STEPS;
-    g.rect(0, height - reach + k * band, width, band + 0.5).fill({
-      color,
-      alpha: VIGNETTE_ALPHA * t * t,
-    });
-  }
+  drawEdgeVignette(g, width, height, { top: 0, right: 0, bottom: covered, left: 0 }, color);
 }
 
 /** Island plan I-V3: a corner's sign is this much bigger than a cell icon. */
