@@ -145,11 +145,14 @@ const PORTRAIT_ASPECT = 0.75;
 /** Cell names show once a canvas px is at least this many CSS px (camera zoom included). */
 const LABELS_FROM = 0.95;
 /**
+ * Re-audit r2 u4 H4: a die is at most this many cell steps of the overview on the page (the step between cells 0 and
+ * 1). Above 1.5 so that desktops and upright phones, at 1.55–1.65 steps per die, keep their dice.
+ */
+const DICE_PER_STEP = 1.6;
+/**
  * Island plan I-G3 (D169 changed): a picked cell smaller than this on screen brings the camera in until it is this big,
  * as far as MAX_MANUAL_ZOOM goes: 44 pt under a finger, less under a mouse, which a desktop's overview stays above.
  */
-/** Re-audit r2 u4 H4: a die is at most this many cell steps of the overview on the page. */
-const DICE_PER_STEP = 1.5;
 const TAP_TARGET = 44;
 const CLICK_TARGET = 30;
 /** The closest the zoom buttons and the wheel go (issue 103 decision 4). */

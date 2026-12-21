@@ -154,7 +154,7 @@ export class IslandDice {
   }
 
   /**
-   * Per frame: one size on screen at any zoom, shadows on the ground under each die. `gain` (≤ 1) shrinks the dice
+   * Per frame: one size on screen at any zoom, shadows on the ground under each die. `gain` (the board keeps it ≤ 1) shrinks the dice
    * and the sum together where the island is small on screen (re-audit r2 u4 H4: a phone held sideways).
    */
   frame(worldScale: number, gain = 1): void {
