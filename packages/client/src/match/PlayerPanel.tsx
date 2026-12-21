@@ -293,6 +293,12 @@ export function PlayerPanel({
             ) : (
               <>
                 {face}
+                {s.seat === you && (
+                  // M4b: the desktop row says «Ти» too (after the avatar, which the grid places first).
+                  <span className="you-tag" aria-hidden="true">
+                    {t('ui.hud.you')}
+                  </span>
+                )}
                 {menuItems}
                 {marks}
                 {nickText}

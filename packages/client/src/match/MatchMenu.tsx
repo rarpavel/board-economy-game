@@ -1,8 +1,8 @@
 /**
  * UI redesign M2 (plan, decision 6): «☰» in the match HUD opens the menu with what is not part of a turn: sound,
  * the labels' density, animations, «Як грати», then «Здатися» and «Вийти». Each of the two asks first in a
- * ConfirmModal with its consequence (texts-v1 `ui.match.*Info`), in place of the inline consequence card. Only the
- * phone frame has it for now; the other layouts keep these rows in the sheet until M4.
+ * ConfirmModal with its consequence (texts-v1 `ui.match.*Info`), in place of the inline consequence card. Every layout
+ * has it since M4b: in the phone and tablet frame it sits in the HUD, on desktop and a sideways tablet it heads the panel.
  */
 import { useEffect, useState } from 'react';
 import type { Config } from '../board/model.ts';
@@ -21,15 +21,27 @@ type Ask = 'none' | 'surrender' | 'leave';
 
 export interface MatchMenuProps {
   readonly config: Config | null;
-  /** The own seat still plays: «Здатися» and «Вийти» are shown. */
+  /** The own seat still plays: «Здатися» is shown. */
   readonly playing: boolean;
+  /** The match still runs: «Вийти» is shown, also to a seat that is already out (default: as `playing`). */
+  readonly running?: boolean;
+  /** The labels' density row; off where the board's own controls already show it (desktop zoom corner). */
+  readonly withLabels?: boolean;
   readonly onSurrender: () => void;
   readonly onLeave: () => void;
   /** Island plan I-A3 (О10, D224): «Я користуюсь скрінрідером» turned on in the match asks for the ×2 timers. */
   readonly onA11yTempo?: () => void;
 }
 
-export function MatchMenu({ config, playing, onSurrender, onLeave, onA11yTempo }: MatchMenuProps) {
+export function MatchMenu({
+  config,
+  playing,
+  running = playing,
+  withLabels = true,
+  onSurrender,
+  onLeave,
+  onA11yTempo,
+}: MatchMenuProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [ask, setAsk] = useState<Ask>('none');
@@ -73,21 +85,25 @@ export function MatchMenu({ config, playing, onSurrender, onLeave, onA11yTempo }
           <SoundSettings />
         </Section>
         <Section title={t('ui.settings.section.game')}>
-          <SettingRow icon="text" label={labels} wide>
-            <LabelDensity />
-          </SettingRow>
+          {withLabels && (
+            <SettingRow icon="text" label={labels} wide>
+              <LabelDensity />
+            </SettingRow>
+          )}
           <MotionSettings />
           <ScreenReaderSetting {...(onA11yTempo === undefined ? {} : { onTurnOn: onA11yTempo })} />
         </Section>
         <div className="rl-set-card rl-set-card--more">
           <HowToPlay config={config} />
         </div>
-        {playing && (
+        {running && (
           <div className="match-menu-exit">
-            <button type="button" className="rl-btn2" onClick={() => setAsk('surrender')}>
-              <Icon name="flag" />
-              {t('ui.match.surrender')}
-            </button>
+            {playing && (
+              <button type="button" className="rl-btn2" onClick={() => setAsk('surrender')}>
+                <Icon name="flag" />
+                {t('ui.match.surrender')}
+              </button>
+            )}
             <button type="button" className="rl-btn2" onClick={() => setAsk('leave')}>
               <Icon name="exit" />
               {t('ui.match.leave')}
