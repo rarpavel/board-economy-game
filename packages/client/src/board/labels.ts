@@ -120,6 +120,7 @@ export function placeLabels(
   display: number,
   tiles: readonly Quad[] = [],
   safe: SafeArea = NO_SAFE_AREA,
+  blocked: readonly Placed[] = [],
 ): Map<number, Placed | null> {
   const x0 = safe.left;
   const y0 = safe.top;
@@ -153,6 +154,14 @@ export function placeLabels(
           { x: p.x + p.w - 1, y: p.y + p.h - 1 },
           { x: p.x + p.w / 2, y: p.y + p.h / 2 },
         ].every((c) => !inQuad(q, c)),
+    );
+  /**
+   * Re-audit r2 i2 L6, i1 M7: whether a pill keeps off what stands over the names (the phone's zoom buttons, the
+   * tokens), in canvas px.
+   */
+  const clear = (p: Placed): boolean =>
+    blocked.every(
+      (o) => p.x + p.w <= o.x || o.x + o.w <= p.x || p.y + p.h <= o.y || o.y + o.h <= p.y,
     );
   const out = new Map<number, Placed | null>();
   const k = display > 0 ? 1 / display : 1;
@@ -196,7 +205,13 @@ export function placeLabels(
     const near = (p: Placed): boolean =>
       Math.hypot(p.x + w / 2 - ex, p.y + h / 2 - ey) <= w + 4 * step;
     const spots = [...tries, ...tries.map(clamp)].filter((p) => near(p) && fits(p));
-    const spot = inFrame ? (spots.find(offTiles) ?? spots[0] ?? null) : null;
+    const spot = inFrame
+      ? (spots.find((p) => offTiles(p) && clear(p)) ??
+        spots.find(offTiles) ??
+        spots.find(clear) ??
+        spots[0] ??
+        null)
+      : null;
     if (spot !== null) placed.push(spot);
     out.set(b.cell, spot);
   }
@@ -433,6 +448,7 @@ export class LabelLayer {
     display: number,
     big: boolean,
     safe: SafeArea = NO_SAFE_AREA,
+    blocked: readonly Placed[] = [],
   ): void {
     if (this.container.destroyed) return;
     const tags = this.items.map((i) => (big ? i.full : i.chip));
@@ -451,6 +467,7 @@ export class LabelLayer {
       display,
       this.geo.tiles,
       safe,
+      blocked,
     );
     // Canvas px to world units, and CSS px (the node's own units) to world units.
     const s = 1 / (display * t.scale);

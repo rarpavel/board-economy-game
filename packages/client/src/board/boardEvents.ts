@@ -177,6 +177,9 @@ function showFinale(view: BoardView, s: State, shown: { current: boolean }): boo
   return true;
 }
 
+/** Page controls that stand over the board's names (re-audit r2 i2 L6). */
+const LABEL_BLOCKER_SELECTOR = '[data-testid=zoom-buttons], [data-testid=zoom-controls]';
+
 export function useBoardEvents({
   config,
   state,
@@ -438,6 +441,30 @@ export function useBoardEvents({
     });
     return true;
   }, [board]);
+  /** Re-audit r2 i2 L6: the zoom buttons over the board, in canvas px, for the names to keep off. */
+  const measureLabelBlockers = useCallback((): void => {
+    if (board === null) return;
+    const rect = board.app.canvas.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const k = board.app.screen.width / rect.width;
+    const rects = [...document.querySelectorAll(LABEL_BLOCKER_SELECTOR)]
+      .map((el) => el.getBoundingClientRect())
+      .filter(
+        (b) =>
+          b.width > 0 &&
+          b.right > rect.left &&
+          b.left < rect.right &&
+          b.bottom > rect.top &&
+          b.top < rect.bottom,
+      )
+      .map((b) => ({
+        x: (b.left - rect.left) * k,
+        y: (b.top - rect.top) * k,
+        w: b.width * k,
+        h: b.height * k,
+      }));
+    board.view.setLabelBlockers(rects);
+  }, [board]);
   const onResize = useCallback(
     (width: number, height: number, resolution: number): void => {
       if (board === null) return;
@@ -452,11 +479,13 @@ export function useBoardEvents({
       // The card inset is in board px of the old height: measured again.
       lastInset.current = -1;
       measureInset();
+      measureLabelBlockers();
     },
-    [board, measureInset, applySafeArea],
+    [board, measureInset, applySafeArea, measureLabelBlockers],
   );
   // Cards come and go with the session, so every render measures again (a few rects, no state change).
   useLayoutEffect(measureInset);
+  useLayoutEffect(measureLabelBlockers);
   useEffect(() => {
     // Scrolls of any inner list arrive here too (capture): one measure per frame at most.
     let pending = 0;
