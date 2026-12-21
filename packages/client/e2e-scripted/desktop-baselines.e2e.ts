@@ -6,6 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { openPlay } from '../e2e/hub.ts';
+import { SETTLED } from './settled.ts';
 
 /** Role portraits and card art come with the skin pack: wait until every picture on the page is there. */
 async function picturesLoaded(page: Page): Promise<void> {
@@ -52,19 +53,19 @@ for (const [width, height] of [
 
       const roll = page.getByRole('button', { name: 'Кинути', exact: true });
       await expect(roll).toBeVisible({ timeout: 20_000 });
-      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       await expect(page).toHaveScreenshot(`roll-${size}.png`, OPTIONS);
 
       await roll.click();
       await expect(page.getByRole('button', { name: /^Купити за / })).toBeVisible();
-      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       await expect(page).toHaveScreenshot(`buy-${size}.png`, OPTIONS);
 
       await page.getByRole('button', { name: 'На аукціон' }).click();
       await expect(
         page.getByTestId('auction').getByRole('heading', { name: 'Аукціон' }),
       ).toBeVisible();
-      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       await expect(page).toHaveScreenshot(`auction-${size}.png`, OPTIONS);
     } finally {
       await context.close();
