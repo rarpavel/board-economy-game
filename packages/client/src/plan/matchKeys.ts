@@ -17,10 +17,18 @@ const enabled = (el: Element | null): el is HTMLElement =>
   el.getAttribute('aria-disabled') !== 'true' &&
   !(el as HTMLButtonElement).disabled;
 
-/** The main action: the enabled primary button of the action bar. */
+/**
+ * Out of view (round 2 H6): a card waiting in the phone's slot queue, or one an open sheet keeps out of view. Enter
+ * never acts on what the player cannot see.
+ */
+const unseen = (el: HTMLElement): boolean =>
+  el.closest('[data-queued]') !== null ||
+  (typeof el.checkVisibility === 'function' && !el.checkVisibility({ visibilityProperty: true }));
+
+/** The main action: the enabled primary button of the action bar, when it is in view. */
 export function mainAction(doc: Document): HTMLElement | null {
   const all = doc.querySelectorAll('[data-key="main"], .action-bar button.primary');
-  for (const el of all) if (enabled(el)) return el;
+  for (const el of all) if (enabled(el) && !unseen(el)) return el;
   return null;
 }
 

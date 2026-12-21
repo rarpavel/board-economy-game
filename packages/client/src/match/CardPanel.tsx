@@ -164,6 +164,12 @@ export interface CardPanelProps {
   readonly drawn: DrawnCard | null;
   /** Skin pack for the deck names (#84); null until it loads. */
   readonly skin?: SkinManifest | null;
+  /** The global event shows elsewhere (the phone's HUD, `GlobalBanner`), not here. */
+  readonly globalApart?: boolean;
+  /** Round 2 fix C1: `session.state` is the picture before the board's play; the choice's buttons wait for it. */
+  readonly held?: boolean;
+  /** Re-audit game feel M7: the held choice card is going out. */
+  readonly leaving?: boolean;
 }
 
 /** Deck badge of a card (#92 part c, mockups E01/E02): «Чутки · раунд 4», «Чутки · вибери». */
@@ -185,27 +191,26 @@ function deckName(
   return skin.locales[locale]?.[key] ?? skin.terms[key];
 }
 
-export function CardPanel({ session, send, drawn, skin = null }: CardPanelProps) {
-  const { t, locale } = useI18n();
+export function CardPanel({
+  session,
+  send,
+  drawn,
+  skin = null,
+  globalApart = false,
+  held = false,
+  leaving = false,
+}: CardPanelProps) {
+  const { locale } = useI18n();
   const state = session.state;
   const config = session.welcome?.config ?? null;
   const me = session.welcome?.seat ?? null;
   if (state === null || config === null) return null;
 
   const choice = state.cardChoice;
-  const global = state.globalEvent;
-  const globalDef = global === null ? null : cardDef(config, global.cardId);
-  const globalLine = globalDef === null ? null : effectLine(globalDef.effect, state.round);
 
   return (
     <>
-      {global !== null && (
-        <p className="global-banner" data-testid="global-event" role="status">
-          <strong>{t(cardKey(global.cardId, 'title'))}</strong>
-          {globalLine !== null && <> · {effectText(t, locale, globalLine, skin)}</>} ·{' '}
-          {t('ui.card.lasting')}
-        </p>
-      )}
+      {!globalApart && <GlobalBanner session={session} skin={skin} />}
       {choice !== null ? (
         <ChoiceCard
           key={`${choice.seat}:${choice.cardId}:${state.seq}`}
@@ -216,6 +221,8 @@ export function CardPanel({ session, send, drawn, skin = null }: CardPanelProps)
           send={send}
           deck={deckName(skin, locale, 'personal')}
           skin={skin}
+          held={held}
+          leaving={leaving}
         />
       ) : (
         drawn !== null && (
@@ -230,6 +237,34 @@ export function CardPanel({ session, send, drawn, skin = null }: CardPanelProps)
         )
       )}
     </>
+  );
+}
+
+/**
+ * The island's global event with its effect until the end of next round. Round 2 (u2 M3, plan decision 4): on a phone
+ * it is a line of the HUD, not a card of the slot, so it neither moves with the cards nor pushes the dock.
+ */
+export function GlobalBanner({
+  session,
+  skin = null,
+  className = 'global-banner',
+}: {
+  readonly session: RoomSession;
+  readonly skin?: SkinManifest | null;
+  readonly className?: string;
+}) {
+  const { t, locale } = useI18n();
+  const state = session.state;
+  const config = session.welcome?.config ?? null;
+  const global = state?.globalEvent ?? null;
+  if (state === null || config === null || global === null) return null;
+  const def = cardDef(config, global.cardId);
+  const line = def === null ? null : effectLine(def.effect, state.round);
+  return (
+    <p className={className} data-testid="global-event" role="status">
+      <strong>{t(cardKey(global.cardId, 'title'))}</strong>
+      {line !== null && <> · {effectText(t, locale, line, skin)}</>} · {t('ui.card.lasting')}
+    </p>
   );
 }
 
@@ -307,9 +342,21 @@ interface ChoiceProps {
   readonly send: (action: ClientIntent) => void;
   readonly deck: string | null;
   readonly skin: SkinManifest | null;
+  readonly held: boolean;
+  readonly leaving: boolean;
 }
 
-function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoiceProps) {
+function ChoiceCard({
+  session,
+  state,
+  config,
+  mine,
+  send,
+  deck,
+  skin,
+  held,
+  leaving,
+}: ChoiceProps) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
   const [sent, setSent] = useState(false);
@@ -325,7 +372,7 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoicePr
   const cash = state.seats.find((s) => s.seat === choice.seat)?.cash ?? 0;
   const deadline = session.timers?.deadlines.find((d) => d.scope === 'cardChoice');
   const choose = (option: 0 | 1, cell?: number): void => {
-    if (sent) return;
+    if (sent || held) return;
     setSent(true);
     send(
       cell === undefined ? { type: 'CARD_CHOOSE', option } : { type: 'CARD_CHOOSE', option, cell },
@@ -338,7 +385,7 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoicePr
   // S3: the choice is a decision card v2 in honey with the deck chip over the title; the art and text in its body.
   return (
     <DecisionCard
-      className={mine ? 'event-card choice' : 'event-card small'}
+      className={`${mine ? 'event-card choice' : 'event-card small'}${leaving ? ' leaving' : ''}`}
       testId="choice-card"
       label={face.title}
       tone="honey"
@@ -346,13 +393,16 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoicePr
       kicker={<span data-testid="deck-badge">{badge}</span>}
       title={face.title}
     >
-      <div className="choice-top">
-        <SkinArt id={skin?.cards[choice.cardId]?.art} className="card-art" />
-        {face.text !== null && <p>{face.text}</p>}
-        {mine && deadline !== undefined && (
-          <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="warn" />
-        )}
-      </div>
+      {/* Round 2 fix H17: another seat's choice is a compact row (who, «думає…»), not the full card for seconds. */}
+      {mine && (
+        <div className="choice-top">
+          <SkinArt id={skin?.cards[choice.cardId]?.art} className="card-art" />
+          {face.text !== null && <p>{face.text}</p>}
+          {!held && deadline !== undefined && (
+            <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="warn" />
+          )}
+        </div>
+      )}
       {!mine && (
         <p className="hint who">
           <Portrait
@@ -361,6 +411,7 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoicePr
             size="sm"
           />
           {seatName(choice.seat)}
+          <span className="thinking">{t('ui.hud.thinking')}</span>
         </p>
       )}
       {mine && picking && square !== null ? (
@@ -369,7 +420,7 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoicePr
             const cap = squareCap(config, nominalOf(config, c) ?? 0, square.maxBidBp);
             return (
               <li key={c}>
-                <button type="button" aria-disabled={sent} onClick={() => choose(0, c)}>
+                <button type="button" aria-disabled={sent || held} onClick={() => choose(0, c)}>
                   {cellName(t, c, skin, locale)} ·{' '}
                   {effectText(t, locale, {
                     key: 'ui.card.squareAuction',
@@ -400,7 +451,7 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoicePr
                 <div key={k} className="choice-option">
                   <button
                     type="button"
-                    aria-disabled={sent || off}
+                    aria-disabled={sent || held || off}
                     aria-describedby={`${id}-note`}
                     onClick={() => {
                       if (off) return;
