@@ -35,7 +35,9 @@ for (const leftHand of [false, true]) {
       const passButton = card.getByRole('button', { name: 'Пас' });
       await expect(passButton).toBeVisible();
       const pass = await passButton.boundingBox();
-      const startBox = await start.boundingBox();
+      // The dock's hero row, whatever its first bid says by now: the bot may already have opened the auction, and
+      // then «Почати з …» is gone (CI «no boxes»).
+      const startBox = await dock.locator('.auction-bids.docked > button').first().boundingBox();
       if (pass === null || startBox === null) throw new Error('no boxes');
       expect(pass.x).toBeLessThan(40);
       // The card stays above the dock's hero row.
