@@ -142,8 +142,12 @@ const MARGIN = 12;
 const MARGIN_WIDE = 34;
 /** A portrait canvas is at least this tall for its width (`BoardCanvas`). */
 const PORTRAIT_ASPECT = 0.75;
-/** Cell names show once a canvas px is at least this many CSS px (camera zoom included). */
-const LABELS_FROM = 0.95;
+/**
+ * Cell names show once a cell step is at least this many CSS px on the page (round 2 plan H13: the camera's zoom and
+ * the canvas's scale both count; the canvas scale alone called a sideways phone's 25 px cells big and flooded the
+ * island with names). Between a sideways tablet's overview (38 px, numbers alone) and a 1280 desktop's (42 px, names).
+ */
+const NAMES_FROM_STEP = 40;
 /**
  * Re-audit r2 u4 H4: a die is at most this many cell steps of the overview on the page (the step between cells 0 and
  * 1). Above 1.5 so that desktops and upright phones, at 1.55–1.65 steps per die, keep their dice.
@@ -804,6 +808,16 @@ export class BoardView {
     return { x: p.x * k + this.world.x, y: p.y * k + this.world.y };
   }
 
+  /** A cell step on the page now, in CSS px (the camera and the canvas's scale both count). */
+  get cellStepCss(): number {
+    return this.geo.cellLength * this.display * this.world.scale.x;
+  }
+
+  /** Whether the names show as names now (else numbers alone or nothing, by the labels' mode). */
+  get namesBig(): boolean {
+    return this.cellStepCss >= NAMES_FROM_STEP;
+  }
+
   /** Camera back to the whole board. */
   overview(): void {
     this.focusWait = null;
@@ -962,13 +976,14 @@ export class BoardView {
     this.world.position.set(t.x, t.y);
     this.dice.frame(t.scale, this.diceGain());
     this.badge.frame(t.scale);
-    this.layoutNames(this.display * t.scale >= LABELS_FROM);
+    this.layoutNames(this.namesBig);
   }
 
   /** Names for the world as the camera shows it now. */
   private layoutNames(shown: boolean): void {
     const t = { scale: this.world.scale.x, x: this.world.x, y: this.world.y };
-    this.nameLayer.layout(t, this.app.screen, this.display, shown);
+    // Names keep out of what the HUD, the rail and the side column cover for good (round 2 plan H13).
+    this.nameLayer.layout(t, this.app.screen, this.display, shown, this.camera.safeArea);
   }
 
   /** Short names of the 32 cells (skin pack, viewer's language), each next to its own tile. */

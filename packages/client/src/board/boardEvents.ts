@@ -473,6 +473,9 @@ export function useBoardEvents({
       },
       /** Re-audit r2 u4 H4: a die's size on the page, CSS px. */
       diceCss: (): number => board.view.diceCss,
+      /** A cell step on the page in CSS px, and whether the names show in full (round 2 plan H13). */
+      cellStep: (): number => board.view.cellStepCss,
+      namesBig: (): boolean => board.view.namesBig,
       /** The zoom the camera is at or heading to (1 = the whole board). */
       zoom: (): number => board.view.zoom,
       selectedCell: (): number | null => board.view.selectedCell,
