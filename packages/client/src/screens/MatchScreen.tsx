@@ -46,6 +46,7 @@ import {
   useDecisionCloses,
   useDecisionCount,
   useMatchFrame,
+  useSideGridSafeArea,
   useShowNewest,
 } from '../match/useMatchFrame.ts';
 import { TradePanel } from '../match/TradePanel.tsx';
@@ -76,6 +77,7 @@ import { useLeftHand } from '../settings/leftHand.ts';
 import { JOURNAL_MAX, PlanLayer, type JournalLine } from '../plan/PlanLayer.tsx';
 import { useWhy } from '../match/useWhy.ts';
 import { usePeople } from '../match/usePeople.ts';
+import { SeatNamesProvider, seatNamer } from '../match/seatNames.ts';
 import { PushAsk } from '../push/PushAsk.tsx';
 import { BreakCard } from '../match/BreakCard.tsx';
 import { useBreakReminder } from '../match/useBreakReminder.ts';
@@ -138,6 +140,11 @@ export function MatchScreen({
   );
   const reactions = useReactions(session);
   const people = usePeople(session);
+  // Round-2 audit H7: seats by nick («Бот N» for a bot) in every line about a seat.
+  const name = useMemo(
+    () => seatNamer(session.players, presenceBySeat(session.presence), t),
+    [session.players, session.presence, t],
+  );
   // #95: the room sends no first game flag; this tab remembers the match it created with the preset.
   const firstGame = isFirstGame(sessionStorage, session.matchId);
   useHintAnalytics(session, firstGame);
@@ -145,8 +152,8 @@ export function MatchScreen({
   const [toast, setToast] = useState<string | null>(null);
   const [drawn, setDrawn] = useState<DrawnCard | null>(null);
   /** Translator for queue callbacks, which live longer than one render. */
-  const text = useRef({ t, locale });
-  text.current = { t, locale };
+  const text = useRef({ t, locale, name });
+  text.current = { t, locale, name };
   const seatRef = useRef<number | null>(null);
   seatRef.current = session.welcome?.seat ?? null;
   /** Bank bonus of «Торги на площі» paid to this seat, waiting for its AUCTION_CLOSED. */
@@ -225,7 +232,13 @@ export function MatchScreen({
   const onEvent = ({ seq, event: e }: PlayedEvent): void => {
     // UI redesign G2: «Твій хід» and «думає…» follow the turn as the board plays it.
     setTurnCue((cue) => nextTurnCue(cue, e, seatRef.current));
-    const three = threeDoublesText(text.current.t, previous.current, e, seatRef.current);
+    const three = threeDoublesText(
+      text.current.t,
+      previous.current,
+      e,
+      seatRef.current,
+      text.current.name,
+    );
     if (three !== null) showToast(three);
     // D9: a toast each time the viewer's own role earns it something.
     const earned =
@@ -258,11 +271,13 @@ export function MatchScreen({
           skinCellName(skinRef.current, cell, text.current.locale) ??
           cellName(text.current.t, cell),
         dice: rolled.current,
+        name: text.current.name,
         stepSec: step === undefined ? null : Math.round(step.msLeft / 1000),
       }),
     );
     const line = journalLine(e, {
       threeDoubles: three !== null,
+      name: text.current.name,
       t: text.current.t,
       locale: text.current.locale,
       cellName: (cell) =>
@@ -285,10 +300,10 @@ export function MatchScreen({
       // «Торги на площі»: the bank bonus to the seller comes just before AUCTION_CLOSED.
       bonus.current = e.payload.to === seatRef.current ? e.payload.amount : null;
     } else if (e.type === 'TRADE_REJECTED' && e.payload.from === seatRef.current) {
-      showToast(text.current.t('ui.trade.rejected', { nick: String(playerOfSeat(e.payload.to)) }));
+      showToast(text.current.t('ui.trade.rejected', { nick: text.current.name(e.payload.to) }));
     } else if (e.type === 'TRADE_EXPIRED' && e.payload.from === seatRef.current) {
       showToast(
-        text.current.t('ui.toast.timeout.offer', { nick: String(playerOfSeat(e.payload.to)) }),
+        text.current.t('ui.toast.timeout.offer', { nick: text.current.name(e.payload.to) }),
       );
     } else if (e.type === 'AUCTION_CLOSED') {
       const { t: tr, locale: loc } = text.current;
@@ -304,7 +319,7 @@ export function MatchScreen({
                 bonus: formatAmount(loc, sellerBonus),
               })
             : tr('ui.auction.sold', {
-                nick: String(playerOfSeat(winner)),
+                nick: text.current.name(winner),
                 amount: formatAmount(loc, amount),
               }),
       );
@@ -461,6 +476,7 @@ export function MatchScreen({
       cardOption: option,
       skin: skinRef.current,
       locale: text.current.locale,
+      name: text.current.name,
     });
     if (line !== null) showToast(line);
   }, [session.lastNotice, state]);
@@ -481,9 +497,7 @@ export function MatchScreen({
     const seats = newTakeovers(prev, session.presence, seatRef.current);
     const first = seats[0];
     if (first !== undefined)
-      showToast(
-        text.current.t('ui.toast.botTakeover.others', { nick: String(playerOfSeat(first)) }),
-      );
+      showToast(text.current.t('ui.toast.botTakeover.others', { nick: text.current.name(first) }));
   }, [session.presence]);
 
   useEffect(() => {
@@ -569,7 +583,7 @@ export function MatchScreen({
     return (
       <PersonActions
         person={p}
-        name={personName(p, String(playerOfSeat(seat)))}
+        name={personName(p, name(seat))}
         people={people}
         showName={showName}
         onBlocked={() => {
@@ -595,14 +609,24 @@ export function MatchScreen({
   const hudRef = useRef<HTMLDivElement>(null);
   const slotsRef = useRef<HTMLDivElement>(null);
   useMatchFrame(frame, frameRef, hudRef, slotsRef, setSafeArea, layout === 'phoneLandscape');
+  useSideGridSafeArea(sideGrid, boardWrap, setSafeArea);
   const cardSlotRef = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
   const [dockBids, setDockBids] = useState<HTMLDivElement | null>(null);
   useShowNewest(frame, [cardSlotRef, dockRef]);
   // A decision card that arrives (buy, auction, offer, choice) is never left under an open sheet: the sheet closes.
-  useDecisionCloses(frame, [cardSlotRef, dockRef], () => setSheetTab(null));
+  useDecisionCloses(frame, [cardSlotRef, dockRef], () => {
+    setSheetTab(null);
+    setReactionsOpen(false);
+  });
   /** The sheet the dock opened, or null (frame only; elsewhere the sheet keeps its own state). */
   const [sheetTab, setSheetTab] = useState<SheetTabId | null>(null);
+  /** Round 2 H2: the reactions picker the dock opened (frame only). */
+  const [reactionsOpen, setReactionsOpen] = useState(false);
+  // Re-audit r2 H19: the open sheet lies over the island above the dock; the island rests under it.
+  useEffect(() => {
+    view?.setCovered('sheet', frame && sheetTab !== null);
+  }, [view, frame, sheetTab]);
   /** Island plan I-A3: Enter on a «План» cell opens its card and moves focus into it. */
   const [cardFocus, setCardFocus] = useState(0);
   const pickFromPlan = useCallback(
@@ -694,6 +718,10 @@ export function MatchScreen({
           amount: formatAmount(locale, at.gap),
         });
   const canSendReaction = onReact !== undefined && canReact(state, me);
+  // A picker that goes away (the seat can no longer react) does not come back open.
+  useEffect(() => {
+    if (!canSendReaction) setReactionsOpen(false);
+  }, [canSendReaction]);
   // M2: «Здатися» in the match menu for a seat that still plays; «Вийти» for any seat while the match runs.
   const stillPlaying =
     state?.status === 'playing' && state.seats.some((s) => s.seat === me && s.status === 'active');
@@ -710,14 +738,28 @@ export function MatchScreen({
   );
   const actionBar = <ActionBar session={session} send={send} skin={skin} firstGame={firstGame} />;
   const reactionPicker =
-    onReact !== undefined && canSendReaction ? <ReactionPicker onReact={onReact} /> : null;
+    onReact !== undefined && canSendReaction ? (
+      <ReactionPicker
+        onReact={onReact}
+        {...(frame
+          ? {
+              open: reactionsOpen,
+              onOpenChange: (open: boolean) => {
+                setReactionsOpen(open);
+                // Round 2 H2: one panel over the island at a time, the picker or the sheet.
+                if (open) setSheetTab(null);
+              },
+            }
+          : {})}
+      />
+    ) : null;
   // M4c: on desktop and a sideways tablet the reactions sit under the journal (mock «Desktop»), not in «Обмін».
   const tradePanel = (
     <TradePanel
       session={session}
       send={send}
       skin={skin}
-      beside={sideGrid ? null : reactionPicker}
+      beside={sideGrid || frame ? null : reactionPicker}
     />
   );
   const hintCard = <HintCard session={session} />;
@@ -755,6 +797,7 @@ export function MatchScreen({
       playing={stillPlaying}
       running={state?.status === 'playing'}
       withLabels={layout !== 'desktop'}
+      side={sideGrid}
       onSurrender={() => send({ type: 'FORFEIT' })}
       onLeave={onLeave}
       {...(onA11yTempo === undefined ? {} : { onA11yTempo })}
@@ -870,7 +913,7 @@ export function MatchScreen({
         <p className="visually-hidden" aria-live="polite" data-testid="reaction-live">
           {reactions.latest !== null &&
             t('ui.react.said', {
-              nick: String(playerOfSeat(reactions.latest.seat)),
+              nick: name(reactions.latest.seat),
               text: reactionText(reactions.latest.id, t),
             })}
         </p>
@@ -928,7 +971,7 @@ export function MatchScreen({
         <div className="board-wrap" ref={boardWrap} onPointerLeave={onBoardLeave}>
           <TurnBanner own={turnCue.own} />
           <BoardCanvas
-            fill={frame}
+            fill={frame || sideGrid}
             onReady={onReady}
             onTap={onBoardTap}
             onScale={onScale}
@@ -967,6 +1010,8 @@ export function MatchScreen({
               skin={skin}
               you={session.welcome?.seat ?? null}
               atTop={view?.cardAtTop(picked) ?? false}
+              onClose={closePicked}
+              floating
               focusKey={cardFocus}
               onFocused={() => setCardFocus(0)}
             />
@@ -1012,16 +1057,22 @@ export function MatchScreen({
               >
                 <MatchDock
                   sheet={sheetTab}
-                  onSheet={(tab) => setSheetTab((open) => (open === tab ? null : tab))}
+                  onSheet={(tab) => {
+                    setReactionsOpen(false);
+                    setSheetTab((open) => (open === tab ? null : tab));
+                  }}
                   onBuild={() => {
                     setSheetTab('property');
                     setBuildAsked(true);
                   }}
                   tradeClosed={state?.status !== 'playing' || state.lastRound}
                   reactions={canSendReaction}
+                  reactionsOpen={reactionsOpen && reactionPicker !== null}
                 />
               </div>
             </div>
+            {/* Round 2 H2: the picker is out of the card slot (it scrolls and clips) and over the island. */}
+            {reactionPicker !== null && <div className="frame-reactions">{reactionPicker}</div>}
           </>
         ) : (
           <>
@@ -1121,7 +1172,9 @@ export function MatchScreen({
   );
   return (
     <TranslateProvider t={t}>
-      <SkinArtProvider imageUrl={skinImage}>{screen}</SkinArtProvider>
+      <SkinArtProvider imageUrl={skinImage}>
+        <SeatNamesProvider value={name}>{screen}</SeatNamesProvider>
+      </SkinArtProvider>
     </TranslateProvider>
   );
 }

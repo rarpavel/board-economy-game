@@ -18,13 +18,17 @@ import {
   COINS_FEW_UNTIL,
   COINS_MANY,
   COINS_MANY_FROM,
+  COINS_SMALL,
+  COINS_SMALL_UNTIL,
+  COINS_TINY,
+  COINS_TINY_UNTIL,
   DUST_MS,
 } from '../motion/timing.ts';
 import { ParticlePool } from './particles.ts';
 import type { Point } from './path.ts';
 
 /** Coin radius and the dust's, in board px. */
-const COIN_R = 5.5;
+export const COIN_R = 5.5;
 const DUST_R = 2.2;
 /** How far dust drifts, in board px. */
 const DUST_SPREAD = 14;
@@ -33,13 +37,20 @@ const RING_R = 9;
 /** Coin flips while it flies. */
 const COIN_TURNS = 1.5;
 
-/** Coins for a payment of `amount` (island audit 3 C2): 6 up to 100, 10 from 200, in between by the amount; «Швидкі» 4. */
+/**
+ * Coins for a payment of `amount` (island audit 3 C2): 2 up to 10 and 3 up to 20 (re-audit r2 L3), 6 up to 100, 10 from
+ * 200, in between by the amount; «Швидкі» at most 4.
+ */
 export function coinCount(amount: number, fast: boolean): number {
-  if (fast) return COINS_FAST;
-  if (amount <= COINS_FEW_UNTIL) return COINS_FEW;
-  if (amount >= COINS_MANY_FROM) return COINS_MANY;
-  const t = (amount - COINS_FEW_UNTIL) / (COINS_MANY_FROM - COINS_FEW_UNTIL);
-  return Math.round(COINS_FEW + (COINS_MANY - COINS_FEW) * t);
+  const n = ((): number => {
+    if (amount <= COINS_TINY_UNTIL) return COINS_TINY;
+    if (amount <= COINS_SMALL_UNTIL) return COINS_SMALL;
+    if (amount <= COINS_FEW_UNTIL) return COINS_FEW;
+    if (amount >= COINS_MANY_FROM) return COINS_MANY;
+    const t = (amount - COINS_FEW_UNTIL) / (COINS_MANY_FROM - COINS_FEW_UNTIL);
+    return Math.round(COINS_FEW + (COINS_MANY - COINS_FEW) * t);
+  })();
+  return fast ? Math.min(COINS_FAST, n) : n;
 }
 
 /**
@@ -82,6 +93,8 @@ type Fx =
       readonly to: Point;
       readonly lift: number;
       readonly delay: number;
+      /** Re-audit r2 M2: the coin's scale, so it keeps its size on screen. */
+      readonly size: number;
       readonly ms: number;
       elapsed: number;
       /** The last coin of a payment: where it lands a ring shows, and the payment's landing runs. */
@@ -158,7 +171,15 @@ export class BoardEffects {
    * `n` coins from `from` to `to` within `budgetMs`; `landed` runs once, when the last coin arrives (or at once when
    * no coin could be shown). Coins the pool cannot give are skipped; the landing still comes.
    */
-  coins(from: Point, to: Point, n: number, budgetMs: number, landed?: () => void): void {
+  coins(
+    from: Point,
+    to: Point,
+    n: number,
+    budgetMs: number,
+    landed?: () => void,
+    size = 1,
+    delayMs = 0,
+  ): void {
     const ms = coinFlightMs(n, budgetMs);
     const lift = arcLift(from, to);
     const coins: Graphics[] = [];
@@ -181,7 +202,8 @@ export class BoardEffects {
         from,
         to,
         lift,
-        delay: i * COIN_STAGGER_MS,
+        delay: delayMs + i * COIN_STAGGER_MS,
+        size,
         ms,
         elapsed: 0,
         landed: last ? (landed ?? noop) : null,
@@ -324,7 +346,10 @@ export class BoardEffects {
       // power2.in on the approach: the coin speeds up towards where it lands.
       const p = arcPoint(fx.from, fx.to, fx.lift, k * k);
       fx.g.position.set(p.x, p.y);
-      fx.g.scale.x = 0.35 + 0.65 * Math.abs(Math.cos(k * Math.PI * COIN_TURNS));
+      fx.g.scale.set(
+        fx.size * (0.35 + 0.65 * Math.abs(Math.cos(k * Math.PI * COIN_TURNS))),
+        fx.size,
+      );
     } else if (fx.kind === 'dust') {
       const e = 1 - (1 - k) * (1 - k);
       fx.g.position.set(fx.from.x + fx.dx * e, fx.from.y + fx.dy * e);

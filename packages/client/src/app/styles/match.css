@@ -298,7 +298,6 @@
   .trade-card {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
   }
   /* M06s: an incoming offer is a decision card (Z1), the two sides side by side. */
   .trade-card.incoming {
@@ -306,24 +305,160 @@
     bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
     z-index: 2;
   }
-  .trade-card h3,
+  /* UI redesign S4: «Даєш» / «Отримуєш» as two columns of tiles, money as a stepper (plan, artboard «Обмін»). */
+  .trade-card p,
   .trade-columns {
     margin: 0;
   }
-  .trade-columns {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-3);
+  .trade-card .hint {
+    color: var(--ink-muted);
   }
-  .trade-columns dt {
-    font: 600 0.75rem/1rem var(--font-ui);
+  .trade-card .trade-warn {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .trade-terms {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  /* Side by side on a 360 pt phone; one under the other when large text leaves no room. */
+  .trade-columns,
+  .trade-sides {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(8.25rem, 100%), 1fr));
+    gap: var(--space-2);
+  }
+  .trade-columns dt,
+  .trade-side > legend {
+    padding: 0;
+    font: 800 0.75rem/1rem var(--font-ui);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
     color: var(--ink-muted);
   }
   .trade-columns dd {
-    margin: 0;
-    font: 700 1rem/1.375rem var(--font-ui);
+    margin: var(--space-1) 0 0;
   }
-  .trade-card p,
+  .trade-side {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-2);
+    border: 0;
+    border-radius: var(--r-md);
+    background: color-mix(in srgb, var(--teal) 7%, var(--card));
+  }
+  .trade-side .rl-numstep-row,
+  .trade-side .rl-numstep {
+    min-width: 0;
+    gap: var(--space-1);
+  }
+  .trade-side .rl-numstep {
+    flex: 1 1 auto;
+  }
+  .trade-side .rl-numstep input.num {
+    flex: 1 1 auto;
+    width: 0;
+    min-width: 3ch;
+    padding: 0;
+  }
+  /* A narrow column (360 pt phone, side panel) has no room for 4 digits between the buttons: the field takes its own
+     row and the buttons share the one under it. */
+  .trade-side {
+    container-type: inline-size;
+  }
+  @container (max-width: 12rem) {
+    .trade-side .rl-numstep {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .trade-side .rl-numstep input.num {
+      grid-column: 1 / -1;
+      grid-row: 1;
+      width: auto;
+    }
+    .trade-side .rl-numstep button {
+      width: auto;
+    }
+  }
+  .trade-items {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .trade-cells {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  /* A holding: the group colour as a stripe on the left, «name · nominal». */
+  .trade-item {
+    display: flex;
+    align-items: stretch;
+    gap: var(--space-2);
+    min-height: var(--control-sm);
+    padding: 0 var(--space-2) 0 0;
+    overflow: hidden;
+    border: 2px solid var(--card);
+    border-radius: var(--r-sm);
+    background: var(--card);
+    color: var(--ink);
+    text-align: left;
+    font: 700 0.875rem/1.25rem var(--font-ui);
+  }
+  button.trade-item {
+    box-shadow: 0 3px 0 var(--cream-lip);
+  }
+  button.trade-item[aria-pressed='true'] {
+    border-color: var(--teal);
+    background: color-mix(in srgb, var(--teal) 12%, var(--card));
+  }
+  button.trade-item[aria-disabled='true'] {
+    color: var(--ink-muted);
+    box-shadow: none;
+  }
+  .trade-stripe {
+    flex: 0 0 0.5rem;
+    background: var(--tone, var(--honey));
+  }
+  .trade-item-text {
+    align-self: center;
+    padding: var(--space-1) 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .trade-values {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .trade-fair {
+    padding: 0.125rem var(--space-2);
+    border-radius: var(--r-pill);
+    background: color-mix(in srgb, var(--teal) 16%, var(--card));
+    color: var(--teal);
+    font: 800 0.75rem/1rem var(--font-ui);
+  }
+  .trade-actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .trade-actions-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2);
+  }
+  .trade-card .rl-cta {
+    width: 100%;
+  }
   .trade-open {
     margin: 0;
     display: flex;
@@ -331,38 +466,15 @@
     align-items: center;
     gap: var(--space-2);
   }
-  .trade-card .hint,
-  .trade-card .status,
-  .trade-open .hint {
-    color: var(--ink-muted);
-  }
-  .trade-sides {
+  /* Desktop tab «Обмін» at rest: one row per opponent, each opens a draft to them. */
+  .trade-partners {
+    flex-basis: 100%;
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-4);
-  }
-  .trade-side {
-    display: flex;
-    flex: 1 1 240px;
     flex-direction: column;
     gap: var(--space-2);
-    margin: 0;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-md);
   }
-  .trade-cells,
-  .trade-to,
-  .trade-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-  .trade-cells [aria-pressed='true'],
-  .trade-to [aria-checked='true'] {
-    outline: 2px solid var(--ink);
-  }
-  .trade-actions .far {
-    margin-left: auto;
+  .trade-open .hint {
+    color: var(--ink-muted);
   }
   .manage-panel,
   .basket,
@@ -594,7 +706,9 @@
   }
   .choice-options {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    /* minmax(0, …): a long option («Лишитися: +156») wraps inside its half instead of pushing the other out of the
+       card (round 2 audit u2 H4, a phone held sideways). */
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-3);
   }
   .choice-option {
@@ -604,6 +718,8 @@
   }
   .choice-option button {
     min-height: 48px;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .square-cells {
     display: flex;

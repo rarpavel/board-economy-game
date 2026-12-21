@@ -1,8 +1,9 @@
 /**
  * issue 101 decision 5: «Реакції» opens two rows, the 12 phrases and the 8 emoji (44 px targets, plain buttons so the
  * keyboard and screen readers work). After a send the button rests for 2 s, the room's limit (decision 2).
+ * Round 2 H2: Esc or a tap outside closes it; the page may hold the open state (the phone's dock slot shows it).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   EMOJI_IDS,
   QUICK_PHRASE_IDS,
@@ -10,12 +11,60 @@ import {
   type ReactionId,
 } from '@rollisle/protocol';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { hasModal } from '../ui/overlay/layers.ts';
 import { EMOJI_GLYPHS } from './reactions.ts';
 
-export function ReactionPicker({ onReact }: { readonly onReact: (id: ReactionId) => void }) {
+/** A press here opens or closes the picker itself (the phone's dock slot): not a tap outside. */
+const TOGGLES = '[data-testid="dock-reactions"]';
+
+export interface ReactionPickerProps {
+  readonly onReact: (id: ReactionId) => void;
+  /** Held by the page when given, with `onOpenChange`; else the picker holds it. */
+  readonly open?: boolean;
+  readonly onOpenChange?: (open: boolean) => void;
+}
+
+export function ReactionPicker({ onReact, open: held, onOpenChange }: ReactionPickerProps) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const open = held ?? own;
+  const change = useRef<(o: boolean) => void>(() => undefined);
+  change.current = (o: boolean): void => {
+    if (held === undefined) setOwn(o);
+    onOpenChange?.(o);
+  };
+  const setOpen = (o: boolean | ((was: boolean) => boolean)): void =>
+    change.current(typeof o === 'function' ? o(open) : o);
   const [resting, setResting] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent): void => {
+      // A dialog over it, or a layer that took this Esc first (the board's tip), keeps it open.
+      if (e.key !== 'Escape' || e.defaultPrevented || hasModal()) return;
+      e.preventDefault();
+      // Focus inside the picker goes back to what opened it: the dock's slot on a phone, else the button.
+      if (root.current?.contains(document.activeElement) === true) {
+        const back =
+          document.querySelector<HTMLElement>(TOGGLES) ??
+          root.current.querySelector<HTMLElement>('button[data-key="reactions"]');
+        back?.focus();
+      }
+      change.current(false);
+    };
+    const onDown = (e: PointerEvent): void => {
+      const at = e.target;
+      if (!(at instanceof Node) || root.current?.contains(at) === true) return;
+      if (at instanceof Element && at.closest(TOGGLES) !== null) return;
+      change.current(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onDown, true);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onDown, true);
+    };
+  }, [open]);
   useEffect(() => {
     if (!resting) return;
     const id = window.setTimeout(() => setResting(false), REACTION_INTERVAL_MS);
@@ -27,7 +76,7 @@ export function ReactionPicker({ onReact }: { readonly onReact: (id: ReactionId)
     setResting(true);
   };
   return (
-    <div className="reactions" data-testid="reactions">
+    <div className="reactions" data-testid="reactions" ref={root}>
       <button
         type="button"
         className="rl-btn2"

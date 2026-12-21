@@ -117,17 +117,34 @@
   }
   /* The board's water fills its whole column (D01); the island sits in the middle of it. --board-water is the canvas's
    own open water (board/boardEvents.ts, island plan I-V2), so no band of another colour shows beside it. */
+  /* Round 2 plan C4: the canvas covers the whole column (BoardCanvas `fill`, its height from the column's aspect), so a
+   zoomed camera never shows the island cut along the edges of a 600×390 box in the middle of it. */
   .screen.match.side-grid .board-wrap {
-    flex: 1 0 auto;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
+    flex: 1 1 auto;
+    min-height: 0;
     background: var(--board-water, var(--island-water));
     border-radius: var(--radius-lg);
     overflow: hidden;
   }
+  .screen.match.side-grid .board-slot {
+    position: absolute;
+    inset: 0;
+  }
+  /* While the board loads its placeholder lies over the column, so the canvas is created at the column's aspect. */
+  .screen.match.side-grid > .match-area--board {
+    position: relative;
+  }
+  .screen.match.side-grid .loading-board {
+    position: absolute;
+    inset: 0;
+    aspect-ratio: auto;
+    z-index: 1;
+  }
   .screen.match.side-grid .board-slot canvas {
+    display: block;
     width: 100% !important;
+    height: 100% !important;
+    max-width: none;
   }
   /* Issue 103 decision 3: the panel already keeps every card beside the board; a sticky card there would cover the
    controls under it while the panel scrolls (Z1 is a phone rule). */
@@ -169,27 +186,6 @@
   }
   .screen.match.tablet.side-grid .players .nick {
     font-size: 0.875rem;
-  }
-  /* A short wide tablet window (≥1024 × 500–639): the board fits its row both ways, as in phone landscape. */
-  .screen.match.tablet.side-grid .board-wrap {
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-  .screen.match.tablet.side-grid .board-slot {
-    flex: 1 1 auto;
-    min-height: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    container-type: size;
-  }
-  @supports (width: 1cqw) {
-    .screen.match.tablet.side-grid .board-slot canvas {
-      width: auto !important;
-      height: auto !important;
-      max-width: 100cqw;
-      max-height: 100cqh;
-    }
   }
   .screen.match.tablet:not(.side-grid) .board-slot canvas {
     width: 100% !important;
@@ -306,5 +302,166 @@
     color: var(--cream-hi);
     font: 700 0.6875rem/1rem var(--font-ui);
     pointer-events: none;
+  }
+
+  /* Audit r2 H11 (mock «Desktop»): the panel is one card, not loose controls on the page. The tabs and «☰» are its
+     espresso head, the tab's cards its cream body, the turn's main button its espresso foot. */
+  .screen.match.side-grid > .match-area--panel {
+    gap: 0;
+    border-radius: var(--r-xl);
+    background: var(--surface-0);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+  .screen.match.side-grid .panel-head {
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+    background: var(--espresso);
+  }
+  .screen.match.side-grid > .match-area--panel > .panel-body {
+    padding: var(--space-3);
+    margin: 0;
+  }
+  .screen.match.side-grid > .match-area--panel > .action-bar {
+    flex-wrap: nowrap;
+    gap: var(--space-3);
+    margin: 0;
+    /* Room for the hero button's lip inside the scroll box (audit r2 u1 H8: «Кинути» lost its lip). */
+    padding: var(--space-3) var(--space-3) var(--space-4);
+    background: var(--espresso);
+  }
+  /* The hero button spans the foot, the timer ring beside it (as in the phone's dock). */
+  .screen.match.side-grid > .match-area--panel > .action-bar > button {
+    flex: 1 1 auto;
+    min-height: var(--control-hero);
+  }
+  .screen.match.side-grid > .match-area--panel > .action-bar > .status {
+    flex: 1 1 auto;
+    color: var(--on-espresso);
+    text-align: center;
+  }
+  /* A card in the foot (role pick, buy, jail, first-game cards) while the turn's tab has nothing: the card stands at the
+     panel's top, as the mock's buy card does, instead of hanging at its foot under 500 px of empty cream; it keeps the
+     whole height, so the role pick is not cut at 1024×640. The cream body steps aside. */
+  .screen.match.side-grid
+    > .match-area--panel:has(> .panel-body > [data-testid='panel-turn']:not([hidden]):empty)
+    > .action-bar:has(> .rl-card, > .role-pick, > [data-testid='jail-card']) {
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    align-items: flex-start;
+    max-height: none;
+    background: var(--surface-0);
+  }
+  .screen.match.side-grid
+    > .match-area--panel:has(> .panel-body > [data-testid='panel-turn']:not([hidden]):empty):has(
+      > .action-bar > :is(.rl-card, .role-pick, [data-testid='jail-card'])
+    )
+    > .panel-body {
+    flex: 0 0 auto;
+    padding: 0;
+  }
+  /* With a card in the foot its timer ring sits in the card's top corner, as on the phone, not loose beside it. */
+  .screen.match.side-grid
+    > .match-area--panel
+    > .action-bar:has(> .rl-card, > [data-testid='jail-card']) {
+    position: relative;
+  }
+  .screen.match.side-grid
+    > .match-area--panel
+    > .action-bar:has(> .rl-card, > [data-testid='jail-card'])
+    > .timer {
+    position: absolute;
+    top: calc(var(--space-3) + var(--space-3));
+    right: calc(var(--space-3) + var(--space-3));
+    z-index: 1;
+    border-radius: 50%;
+    background: var(--card);
+    color: var(--ink);
+  }
+  .screen.match.side-grid > .match-area--panel > .action-bar:has(> .buy-card.has-art) > .timer {
+    top: calc(var(--space-3) + 34px + 8px);
+    right: calc(var(--space-3) + 12px + 92px + 8px);
+  }
+  /* «Твій хід» at the board's top edge: at the bottom it covered the zoom and labels controls, which wrap to two rows
+     in a narrow column (audit r2 u3 L2, i2 L1, u5 L4). */
+  .screen.match.side-grid .turn-banner {
+    top: var(--space-4);
+    bottom: auto;
+  }
+  /* The test hook paragraph has no box, but its margins would lift the foot off the panel's bottom. */
+  .screen.match.side-grid > .match-area--panel > .debug {
+    position: absolute;
+    margin: 0;
+  }
+  /* The ring's seconds on the espresso foot (audit r2 u1 M11, the same dark-on-dark as the phone's dock). */
+  .screen.match.side-grid
+    > .match-area--panel
+    > .action-bar:not(:has(> .rl-card, > [data-testid='jail-card']))
+    > .timer {
+    flex: none;
+    color: var(--on-espresso);
+  }
+  .screen.match.side-grid
+    > .match-area--panel
+    > .action-bar:not(:has(> .rl-card, > [data-testid='jail-card']))
+    > .timer
+    .track {
+    stroke: color-mix(in srgb, var(--on-espresso) 25%, transparent);
+  }
+  .screen.match.side-grid
+    > .match-area--panel
+    > .action-bar:not(:has(> .rl-card, > [data-testid='jail-card']))
+    > .timer
+    .fill {
+    stroke: var(--honey);
+  }
+  /* Others' turn and the wait for the roles: the status stands in the middle of the panel, not as a grey line at its
+     foot under an empty column (audit r2 u4 H8). */
+  .screen.match.side-grid
+    > .match-area--panel:has(> .panel-body > [data-testid='panel-turn']:not([hidden]):empty)
+    > .action-bar:has(> .status:only-child) {
+    flex: 1 1 auto;
+    justify-content: center;
+    max-height: none;
+    background: var(--surface-0);
+  }
+  .screen.match.side-grid
+    > .match-area--panel:has(> .panel-body > [data-testid='panel-turn']:not([hidden]):empty):has(
+      > .action-bar > .status:only-child
+    )
+    > .panel-body {
+    flex: 0 0 auto;
+    padding: 0;
+  }
+  .screen.match.side-grid
+    > .match-area--panel:has(> .panel-body > [data-testid='panel-turn']:not([hidden]):empty)
+    > .action-bar
+    > .status:only-child {
+    flex: none;
+    color: var(--ink-muted);
+    font: var(--text-title);
+  }
+  /* A toast of the match lies over the panel's body under its head: in the flow it would push the foot off the card. */
+  .screen.match.side-grid > .match-area--panel {
+    position: relative;
+  }
+  .screen.match.side-grid > .match-area--panel > .toast:not(:empty) {
+    position: absolute;
+    top: calc(var(--control-sm, 44px) + 2 * var(--space-2) + var(--space-3));
+    right: var(--space-3);
+    left: var(--space-3);
+    z-index: 3;
+  }
+  /* The picked cell's card over the board's bottom edge stays above the zoom row, which draws over it. */
+  .screen.match.side-grid .cell-card.at-bottom {
+    bottom: calc(var(--space-2) + 44px + var(--space-2));
+  }
+  /* «Купити за N» keeps its whole label in the 320 px panel of a sideways tablet: «На аукціон» wraps under it
+     instead (audit r2 u2 M1). */
+  .screen.match.side-grid .action-bar .card-actions {
+    flex-wrap: wrap;
+  }
+  .screen.match.side-grid .action-bar .card-actions .primary {
+    flex: 1 0 auto;
   }
 }

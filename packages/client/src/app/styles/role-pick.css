@@ -23,7 +23,8 @@
         color-mix(in srgb, var(--honey) 18%, transparent),
         transparent 70%
       ),
-      var(--espresso);
+      /* The island shows through (round 2 audit u1 M10): the roles are picked over the board they will play on. */
+        color-mix(in srgb, var(--espresso) 82%, transparent);
   }
   .role-pick-card {
     max-width: 560px;

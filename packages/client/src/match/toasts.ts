@@ -6,7 +6,8 @@
 import type { RejectionCode, ServerMessage } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
 import type { GameEvent } from '../events/eventQueue.ts';
-import { playerOfSeat, type Config, type State } from '../board/model.ts';
+import type { Config, State } from '../board/model.ts';
+import { seatNumber, type SeatNamer } from './seatNames.ts';
 import { formatAmount, type Locale, type MessageKey, type Translate } from '../i18n/i18n.ts';
 import { cardKey, cellName } from './CardPanel.tsx';
 import { cardDef, optionValues } from './cards.ts';
@@ -103,6 +104,8 @@ export interface NoticeContext {
   /** The room's pack and the viewer's locale for cell names; without them a cell shows as its number. */
   readonly skin?: SkinManifest | null;
   readonly locale?: Locale;
+  /** Round-2 audit H7: the seat's nick; the seat number without it. */
+  readonly name?: SeatNamer;
 }
 
 /**
@@ -115,7 +118,7 @@ export function noticeText(t: Translate, n: Notice, ctx: NoticeContext): string 
   // «Продовжити?» (#68).
   if (n.kind !== 'timeout') return null;
   const mine = n.seat !== null && n.seat === ctx.me;
-  const nick = n.seat === null ? '' : String(playerOfSeat(n.seat));
+  const nick = n.seat === null ? '' : (ctx.name ?? seatNumber)(n.seat);
   switch (n.scope) {
     case 'rolePick': {
       if (ctx.me === null || ctx.pickedRole) return null;
@@ -160,6 +163,7 @@ export function threeDoublesText(
   previous: GameEvent | null,
   e: GameEvent,
   me: number | null,
+  name: SeatNamer = seatNumber,
 ): string | null {
   if (e.type !== 'JAILED' || previous?.type !== 'DICE_ROLLED') return null;
   if (previous.payload.seat !== e.payload.seat) return null;
@@ -167,7 +171,7 @@ export function threeDoublesText(
   return e.payload.seat === me
     ? t('ui.toast.threeDoubles', { 'term.jail': jail })
     : t('ui.toast.threeDoubles.others', {
-        nick: String(playerOfSeat(e.payload.seat)),
+        nick: name(e.payload.seat),
         'term.jail': jail,
       });
 }

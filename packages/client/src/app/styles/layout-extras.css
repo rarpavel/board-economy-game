@@ -17,10 +17,11 @@
   .zoom-controls button {
     box-shadow: var(--shadow-card);
   }
-  /* Issue 103 decision 6: a hub screen as a 480 px panel on the right over the hub (≥768 px). */
+  /* Issue 103 decision 6: a hub screen as a 480 px panel on the right over the hub (≥768 px). On a tablet it ends
+     above the tab bar, which stays live (re-audit H8); a desktop has no bar and the variable is unset. */
   .hub-panel {
     position: fixed;
-    inset: 0 0 0 auto;
+    inset: 0 0 var(--hub-bar-h, 0px) auto;
     z-index: 10;
     width: min(480px, 100vw);
     overflow-y: auto;

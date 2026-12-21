@@ -3,7 +3,8 @@
  * 0→3 and back, and the board's own effects (island plan I-M1): two payments of 10 coins every 700 ms and a tile
  * flash with dust, about 30 pooled particles live, on the real BoardView and the dev skin pack. Prints fps, p95 and max frame time and the
  * number of frames over 50 ms, with draw calls per drawn frame and texture memory (stable on any GPU, unlike the frame
- * times). `?seconds=N` (default 60). Open `/bench/diorama.html` on the device under test
+ * times). `?seconds=N` (default 60); `?scene=phone` or `?scene=wide` for the match's own canvas with life on (see
+ * SCENES). Open `/bench/diorama.html` on the device under test
  * (`pnpm --filter @rollisle/client dev`); `pnpm --filter @rollisle/client bench` runs it headless as a guard.
  */
 import { Ticker, type WebGLRenderer } from 'pixi.js';
@@ -32,7 +33,19 @@ export interface BenchResult {
   readonly systemTicks: number;
 }
 
-const seconds = Number(new URLSearchParams(location.search).get('seconds') ?? '60');
+const params = new URLSearchParams(location.search);
+const seconds = Number(params.get('seconds') ?? '60');
+/**
+ * Re-audit r2 island 4 M4: the scene a player gets, not only the 600 × 390 slice. `?scene=phone`: a phone held
+ * upright, the canvas 600 × 1300 at resolution 1.3 (1.32 MP, as the match frame); `?scene=wide`: 600 × 390 at 3.07
+ * (2.2 MP, the pixel budget on a tablet or a desktop at DPR 2). Both with the island's life on, as in a match.
+ */
+const scene = params.get('scene');
+const SCENES: Record<string, { width: number; height: number; resolution: number }> = {
+  phone: { width: 600, height: 1300, resolution: 1.3 },
+  wide: { width: 600, height: 390, resolution: 3.07 },
+};
+const sized = scene === null ? undefined : SCENES[scene];
 const out = document.getElementById('result') as HTMLPreElement;
 const config = createRulesetConfig(40, 4) as unknown as Config;
 const lowPower = isLowPowerDevice(navigator as Navigator & { deviceMemory?: number });
@@ -62,6 +75,8 @@ Ticker.system.add(() => {
 function textureMB(): number {
   let bytes = 0;
   for (const t of (app.renderer as WebGLRenderer).texture.managedTextures) {
+    // A texture destroyed after a resize (the island cached again) leaves an empty slot in Pixi's list.
+    if ((t as typeof t | null) === null) continue;
     bytes += t.pixelWidth * t.pixelHeight * 4 * (t.mipLevelCount > 1 ? 4 / 3 : 1);
   }
   return Math.round((bytes / 2 ** 20) * 10) / 10;
@@ -87,8 +102,11 @@ if (key !== null) {
 const slice = config.board.flatMap((c, i) => (c.kind === 'property' && c.group === 'A' ? [i] : []));
 const positions = new Map<number, number>([1, 2, 3, 4, 5].map((p) => [p, p * 6]));
 view.placeTokens(positions);
+// The match's size, laid out after the skin as BoardCanvas does once the board is up.
+if (sized !== undefined) view.resize(sized.width, sized.height, sized.resolution);
 
 view.setMotion('normal', lowPower);
+if (sized !== undefined) view.setLife(true);
 let payAt = 0;
 let pays = 0;
 
@@ -160,6 +178,7 @@ const done = new Promise<BenchResult>((resolve) => {
       return;
     }
     app.ticker.stop();
+    view.setLife(false);
     const total = frameTimes.reduce((a, b) => a + b, 0);
     const drawn = frameDraws.filter((d) => d > 0);
     resolve({
