@@ -290,6 +290,7 @@
     min-height: 48px;
     margin-left: auto;
   }
+  /* The lobby's status line (App «Запрошення надіслано», cannot join); the match's toasts are the kit's stack. */
   .toast:empty {
     display: none;
   }

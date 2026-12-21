@@ -240,7 +240,8 @@ export function Friends({
   return (
     <main className="screen friends rl-page" data-testid="friends">
       <TopBar
-        title={t('ui.friends.title')}
+        // The open tab names the screen: «Ліга» is not under the heading «Друзі» (round 2, u1 L5 / u2 M5).
+        title={t(`ui.league.tab.${tab}`)}
         onBack={onBack}
         backLabel={t('ui.room.back')}
         backIcon={<Icon name="back" />}

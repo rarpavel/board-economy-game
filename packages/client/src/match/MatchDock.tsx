@@ -24,6 +24,8 @@ export interface MatchDockProps {
   readonly sheet: SheetTabId | null;
   readonly onSheet: (tab: SheetTabId) => void;
   readonly onBuild: () => void;
+  /** No full group to build on (round 2 u2 M5): the slot is grey; a tap still says why. */
+  readonly buildUnavailable?: boolean;
   /** Trades are closed (the last round) or the match is not playing: the slot is greyed (aria-disabled). */
   readonly tradeClosed: boolean;
   /** Reactions can be sent now (issue 101); no slot otherwise. */
@@ -36,6 +38,7 @@ export function MatchDock({
   sheet,
   onSheet,
   onBuild,
+  buildUnavailable = false,
   tradeClosed,
   reactions,
   reactionsOpen = false,
@@ -53,6 +56,7 @@ export function MatchDock({
       <DockSlot
         icon={<Icon name="build" />}
         label={t('ui.build.open')}
+        unavailable={buildUnavailable}
         onClick={onBuild}
         testId="dock-build"
       />

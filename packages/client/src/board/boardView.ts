@@ -135,6 +135,8 @@ function drawCloth(g: Graphics, owner: number): void {
     .fill({ color: colorNumber(`player-${owner}`) })
     .stroke({ width: 1.4, color: colorNumber('ink') });
 }
+/** How much the names and chips fade while the dice are out (0 none, 1 gone). */
+const NAMES_UNDER_DICE = 0.75;
 /** Pawn size in world units of the design generator (`board.py`: figurine × 1.5). */
 const PAWN = 1.5;
 /** Canvas px left around the island (cliff included): little on a phone, room for the names on a wide canvas. */
@@ -159,8 +161,11 @@ const DICE_PER_STEP = 1.6;
  */
 const TAP_TARGET = 44;
 const CLICK_TARGET = 30;
-/** The closest the zoom buttons and the wheel go (issue 103 decision 4). */
-export const MAX_MANUAL_ZOOM = 2;
+/**
+ * The closest the zoom buttons, the wheel and a pick go (issue 103 decision 4). Re-audit r2 i2 M3: ×2.4, not ×2, so a
+ * cell on the island's sides (the shortest steps) comes near a finger's 44 px when picked on a phone.
+ */
+export const MAX_MANUAL_ZOOM = 2.4;
 /** Resolution of the cached island over the canvas's own (the camera zooms in about twice). */
 const GROUND_SHARPNESS = 1.5;
 /** Two pawns on one cell stand this far apart, in world units. */
@@ -174,6 +179,19 @@ export function pickZoom(size: number, shown: number, aim: number, target: numbe
   if (!(size > 0) || size >= target) return null;
   // Screen size scales with the zoom.
   return Math.min(MAX_MANUAL_ZOOM, Math.max(aim, (shown * target) / size));
+}
+
+/**
+ * Re-audit r2 i2 M3: a cell's own step to its nearer neighbour along the road, in board px. The isometric view makes
+ * the island's sides shorter than `cellLength` (the step from cell 0 to 1), so a pick sized by that left them small.
+ */
+export function cellStep(cells: readonly { x: number; y: number }[], cell: number): number {
+  const n = cells.length;
+  const c = cells[cell];
+  const prev = cells[(cell + n - 1) % n];
+  const next = cells[(cell + 1) % n];
+  if (c === undefined || prev === undefined || next === undefined) return 0;
+  return Math.min(Math.hypot(c.x - prev.x, c.y - prev.y), Math.hypot(c.x - next.x, c.y - next.y));
 }
 
 /** Tap feedback (island audit M6): the picked tile and its building hop this high, in screen px, and back. */
@@ -578,6 +596,7 @@ export class BoardView {
     const lowering = this.stepLowering(dtMs);
     this.fx.step(dtMs);
     this.syncGrounds();
+    this.dimNamesUnderDice();
     const waiting = this.stepFocus(dtMs);
     const moving = this.camera.step(dtMs);
     this.applyCamera();
@@ -1006,9 +1025,23 @@ export class BoardView {
     this.redraw();
   }
 
+  /**
+   * The names and chips fade while the dice are out: they showed through and around the dice on the plaza, and the
+   * «Дубль!» plate stood over them (round-2 audit, island-1 L1, island-3 L5).
+   */
+  private dimNamesUnderDice(): void {
+    const out = Math.max(
+      ...[...this.dice.roll.dice, this.dice.roll.sum].map((s) => (s.visible ? s.alpha : 0)),
+    );
+    this.nameLayer.container.alpha = 1 - NAMES_UNDER_DICE * Math.min(1, Math.max(0, out));
+  }
+
   /** Dice and sum go away after the sum's minimum hold, and not before `afterMs` (the token landing). */
   hideDice(afterMs = 0): void {
     hideDice(this.dice.roll, afterMs);
+    // Hidden at once (a resync, outside the queue): no frame follows to bring the names back.
+    this.dimNamesUnderDice();
+    this.redraw();
   }
 
   /** Told when the camera starts or stops being zoomed in (island plan I-G1: the slot's touch-action follows it). */
@@ -1100,8 +1133,10 @@ export class BoardView {
     if (c === undefined) return false;
     // A new pick: whatever an earlier one left is not this cell's.
     this.dropFocus();
+    // Re-audit r2 i2 M3: a finger needs the cell's own step (the sides are the shortest); a mouse keeps the board's.
+    const step = coarsePointer ? cellStep(this.geo.cells, cell) : this.geo.cellLength;
     const next = pickZoom(
-      this.geo.cellLength * this.display * this.world.scale.x,
+      step * this.display * this.world.scale.x,
       this.camera.look.zoom,
       this.camera.aim.zoom,
       coarsePointer ? TAP_TARGET : CLICK_TARGET,
@@ -1249,13 +1284,13 @@ export class BoardView {
       // Island plan I-A1: the rest of its group gets a thin outline, so the picked cell shows its set.
       for (const i of groupSiblings(this.config, cell)) {
         const top = i === cell ? undefined : this.shapes[i]?.top;
+        // Ink under the white, like the picked cell's but thinner: a white line alone was lost on the cream tiles
+        // (round-2 audit, island-1 M6).
         if (top !== undefined)
-          g.poly(flat(top), true).stroke({
-            width: 1.5,
-            color: colorNumber('focus-inner'),
-            alpha: 0.85,
-            join: 'round',
-          });
+          g.poly(flat(top), true)
+            .stroke({ width: 3.5, color: colorNumber('ink'), alpha: 0.75, join: 'round' })
+            .poly(flat(top), true)
+            .stroke({ width: 1.5, color: colorNumber('focus-inner'), join: 'round' });
       }
       // An outline only: the cell's icon, flag and building stay as they are under it.
       g.poly(flat(quad), true)
