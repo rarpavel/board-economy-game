@@ -49,7 +49,11 @@ test('mortgage and redeem from «Моє майно», then leave the match', asy
     } else if (await pass.isVisible()) {
       await pass.click();
     } else if (await turnButton.first().isVisible()) {
-      await turnButton.first().click();
+      // Round 2 fix C1: the button stays disabled while the board plays the roll and then goes; a missed click retries.
+      await turnButton
+        .first()
+        .click({ timeout: 1000 })
+        .catch(() => undefined);
     }
     await page.waitForTimeout(250);
   }

@@ -5,11 +5,12 @@
  * Esc puts it away. In the phone's card slot (island plan I-G3) its close button does too; the rest of the card lets
  * taps through to the board under it, so a double tap or a drag on a cell it covers still reaches the island.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { SkinManifest } from '@rollisle/skins';
 import type { Config, State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { useSeatName } from './seatNames.ts';
 import { CELL_A11Y_EN, CELL_A11Y_UK, cellA11yLabel } from '../plan/cellLabel.ts';
 import { cellInputs } from '../plan/planModel.ts';
 import { DecisionCard } from '../ui/index.ts';
@@ -48,11 +49,28 @@ export function CellCard({
   onFocused?: () => void;
 }) {
   const { t, locale } = useI18n();
+  const seatName = useSeatName();
   const n = (v: number): string => formatAmount(locale, v);
   const box = useRef<HTMLDivElement | null>(null);
+  /** Where keyboard focus came from when «План» moved it in (re-audit r2 island 2 M9): it goes back there. */
+  const opener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(
+    () => () => {
+      // The card goes away (Esc, «Закрити», a tap elsewhere) with focus in it or lost: back to the cell's button in
+      // «План», not to the top of the page (13 Tabs back to the plan).
+      const back = opener.current;
+      const now = document.activeElement;
+      if (back === null || !back.isConnected) return;
+      if (now === null || now === document.body || box.current?.contains(now) === true)
+        back.focus();
+    },
+    [],
+  );
   useEffect(() => {
     if (focusKey === 0) return;
     const el = box.current;
+    const from = document.activeElement;
+    opener.current = from instanceof HTMLElement && from !== document.body ? from : null;
     // Its first action, else the card itself: a screen reader reads the card's name and rents from there.
     const first = el?.querySelector<HTMLElement>(
       '.cell-actions button:not([aria-disabled="true"])',
@@ -62,7 +80,7 @@ export function CellCard({
     onFocused?.();
     // Only a new request moves focus: not a new cell or a re-render (`onFocused` is a fresh arrow each render).
   }, [focusKey]);
-  const input = cellInputs(state, config, you, { t, locale, skin })[cell];
+  const input = cellInputs(state, config, you, { t, locale, skin, name: seatName })[cell];
   if (input === undefined) return null;
   const strings = { ...(locale === 'en' ? CELL_A11Y_EN : CELL_A11Y_UK), formatAmount: n };
   // «група Слобожанщина, вільно; тут: ти»: the template without the number and the name, which the title carries.

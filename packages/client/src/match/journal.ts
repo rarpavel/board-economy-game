@@ -4,7 +4,7 @@
  * join the journal where they are made. Nicks are not declined: the colon form as in UX v2 §7.2.
  */
 import type { WireEvent } from '@rollisle/protocol';
-import { playerOfSeat } from '../board/model.ts';
+import { seatNumber, type SeatNamer } from './seatNames.ts';
 import { formatAmount, type Locale, type Translate } from '../i18n/i18n.ts';
 import { cardKey } from './CardPanel.tsx';
 
@@ -14,9 +14,9 @@ export interface JournalContext {
   readonly cellName: (cell: number) => string;
   /** The event sent the player to «Затримка» for three doubles: the toast already says so. */
   readonly threeDoubles?: boolean;
+  /** Round-2 audit H7: the seat's nick; the seat number without it. */
+  readonly name?: SeatNamer;
 }
-
-const nick = (seat: unknown): string => String(playerOfSeat(Number(seat)));
 
 /** A card's title; a card without copy (never in a valid pack) gives no line rather than a broken screen. */
 function cardTitle(c: JournalContext, id: unknown): string | null {
@@ -30,6 +30,7 @@ function cardTitle(c: JournalContext, id: unknown): string | null {
 /** A journal line for `e`, or null when the event is spoken, shown as a toast, or not worth a line. */
 export function journalLine(e: WireEvent, c: JournalContext): string | null {
   const p = e.payload as Record<string, unknown>;
+  const nick = (seat: unknown): string => (c.name ?? seatNumber)(Number(seat));
   const cell = (): string => c.cellName(Number(p['cell']));
   switch (e.type) {
     case 'ROUND_STARTED':
@@ -71,6 +72,29 @@ export function journalLine(e: WireEvent, c: JournalContext): string | null {
       return c.t('ui.log.bankrupt', { nick: nick(p['seat']) });
     case 'SURRENDERED':
       return c.t('ui.log.surrendered', { nick: nick(p['seat']) });
+    default:
+      return null;
+  }
+}
+
+/**
+ * Round-2 audit (u1 M9): the seat a journal line of `e` is about, for its flag and colour; null for a line about no one
+ * seat (a round, a global card, a trade between two).
+ */
+export function journalSeat(e: WireEvent): number | null {
+  const seat = (e.payload as Record<string, unknown>)['seat'];
+  switch (e.type) {
+    case 'PROPERTY_BOUGHT':
+    case 'UPGRADE_BUILT':
+    case 'UPGRADE_SOLD':
+    case 'MORTGAGED':
+    case 'REDEEMED':
+    case 'CARD_DRAWN':
+    case 'JAILED':
+    case 'TURN_SKIPPED':
+    case 'BANKRUPT':
+    case 'SURRENDERED':
+      return typeof seat === 'number' ? seat : null;
     default:
       return null;
   }

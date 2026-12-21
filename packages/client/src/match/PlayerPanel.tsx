@@ -1,16 +1,20 @@
 /**
- * Players (#49; design system PlayerBar, issue 92 part b): avatar = player color + own flag shape, seat number in place of a nick (nicks come with accounts,
- * D31), cash (public, К5), role and «Запас» (m:ss, D179, #66). The player whose turn it is gets `aria-current`.
+ * Players (#49; design system PlayerBar, issue 92 part b): avatar = player color + own flag shape, the seat's name
+ * (round-2 audit H7: the nick the room sent, «Бот N» for a bot; `seatNames.ts`), cash (public, К5), role and «Запас»
+ * (m:ss, D179, #66). The player whose turn it is gets `aria-current`.
  * Compact (phones, D207 / issue 105): the row shows avatar and cash; every avatar is a button, and the open one shows the
  * role and «Запас» («Запас» по тапу). UI redesign M3: the own chip wears «Ти», and the open chip's role, «Запас» and
  * menu are a card under it (`.player-more`) instead of widening the row; a tap elsewhere or Esc closes it.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Appearance, ReactionId } from '@rollisle/protocol';
+import type { SkinManifest } from '@rollisle/skins';
+import { useSkinArtUrl } from '../skin/SkinArt.tsx';
 import { FrameRing, WornTitle } from '../profile/Worn.tsx';
 import { playerOfSeat, type State } from '../board/model.ts';
 import { reactionText } from '../reactions/reactions.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { useSeatName } from './seatNames.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import type { SeatPresence } from './presence.ts';
 import { Avatar } from '../ui/index.ts';
@@ -39,6 +43,9 @@ export function PlayerPanel({
   mode = 'none',
   wake,
   thinking = null,
+  skin = null,
+  onTrade,
+  holdings,
 }: {
   state: State;
   you: number | null;
@@ -76,8 +83,15 @@ export function PlayerPanel({
    * standing in) shows «думає…» and `data-thinking`.
    */
   thinking?: number | null;
+  /** Round-2 audit H7 (u1 H6): the room's pack, for the role's portrait on each avatar. */
+  skin?: SkinManifest | null;
+  /** Round-2 audit (u4 M5): the player card of another active seat opens a trade draft to it. */
+  onTrade?: (seat: number) => void;
+  /** Round-2 audit (u2 L6): how many properties each seat owns, for the player card of another seat. */
+  holdings?: ReadonlyMap<number, number>;
 }) {
   const { t, locale } = useI18n();
+  const seatName = useSeatName();
   const [menu, setMenu] = useState<number | null>(null);
   const list = useRef<HTMLOListElement>(null);
   // M3: the compact chip's card lies over the board; a tap elsewhere or Esc closes it.
@@ -107,6 +121,7 @@ export function PlayerPanel({
     <ol className="players" data-testid="players" ref={list}>
       {state.seats.map((s) => {
         const n = playerOfSeat(s.seat);
+        const who = seatName(s.seat);
         const p = presence.get(s.seat);
         const bubble = bubbles.get(s.seat);
         const call = onCallFriend !== undefined && callable.has(s.seat);
@@ -132,22 +147,22 @@ export function PlayerPanel({
                           amount: formatAmount(locale, s.cash),
                         })
                       : t('ui.hud.chipA11y', {
-                          nick: t('ui.react.player', { nick: String(n) }),
+                          nick: who,
                           'role.name': t(`role.${s.role}.name`),
                           amount: formatAmount(locale, s.cash),
                         })
-                    : t('ui.react.player', { nick: String(n) })
+                    : who
                 }
                 aria-expanded={menu === s.seat}
                 onClick={() => setMenu(menu === s.seat ? null : s.seat)}
               >
                 <FrameRing frame={worn?.frame}>
-                  <Avatar player={n} initials={String(n)} />
+                  <SeatAvatar player={n} role={s.role} skin={skin} />
                 </FrameRing>
               </button>
             ) : (
               <FrameRing frame={worn?.frame}>
-                <Avatar player={n} initials={String(n)} />
+                <SeatAvatar player={n} role={s.role} skin={skin} />
               </FrameRing>
             )}
           </>
@@ -155,6 +170,28 @@ export function PlayerPanel({
         const menuItems = (
           <>
             {menu === s.seat && <WornTitle id={worn?.title} />}
+            {menu === s.seat && s.seat !== you && holdings !== undefined && (
+              // Round-2 audit (u2 L6, u4 M5): what the player owns, and a trade with them.
+              <span className="holdings-count" data-testid="player-holdings">
+                {t('ui.player.holdings', { n: holdings.get(s.seat) ?? 0 })}
+              </span>
+            )}
+            {menu === s.seat &&
+              s.seat !== you &&
+              onTrade !== undefined &&
+              s.status === 'active' && (
+                <button
+                  type="button"
+                  className="rl-btn2 trade-with"
+                  data-testid="player-trade"
+                  onClick={() => {
+                    onTrade(s.seat);
+                    setMenu(null);
+                  }}
+                >
+                  {t('ui.trade.open')}
+                </button>
+              )}
             {menu === s.seat && onToggleMute !== undefined && s.seat !== you && (
               <button
                 type="button"
@@ -212,8 +249,8 @@ export function PlayerPanel({
         );
         const nickText = (
           <>
-            <span className="nick" title={String(n)}>
-              {n}
+            <span className="nick" title={who}>
+              {who}
             </span>
           </>
         );
@@ -243,10 +280,8 @@ export function PlayerPanel({
           <>
             {zapas.has(s.seat) && (
               <span className="zapas" data-testid="zapas">
-                {compact
-                  ? // M3: in the chip's card the time says what it is.
-                    t('ui.plan.zapas', { time: zapasText(zapas.get(s.seat) ?? 0) })
-                  : zapasText(zapas.get(s.seat) ?? 0)}
+                {/* M3, round-2 audit u4 M8: the time says what it is, on the desktop row too. */}
+                {t('ui.plan.zapas', { time: zapasText(zapas.get(s.seat) ?? 0) })}
               </span>
             )}
           </>
@@ -262,7 +297,7 @@ export function PlayerPanel({
             data-thinking={thinkingHere ? 'true' : undefined}
             title={
               p?.control === 'substitute'
-                ? t('ui.toast.botTakeover.others', { nick: String(n) })
+                ? t('ui.toast.botTakeover.others', { nick: who })
                 : undefined
             }
             aria-current={state.turn?.seat === s.seat ? 'step' : undefined}
@@ -314,4 +349,21 @@ export function PlayerPanel({
       })}
     </ol>
   );
+}
+
+/**
+ * Round-2 audit H7 (u1 H6): the face is the role's character from the pack, the one the role pick showed; the seat
+ * number (the pawn's flag) until a role is picked or the portrait loads.
+ */
+function SeatAvatar({
+  player,
+  role,
+  skin,
+}: {
+  player: number;
+  role: State['seats'][number]['role'];
+  skin: SkinManifest | null;
+}) {
+  const src = useSkinArtUrl(role === null ? undefined : skin?.roles[role]?.portrait);
+  return <Avatar player={player} initials={String(player)} src={src} />;
 }

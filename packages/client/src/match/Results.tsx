@@ -8,6 +8,7 @@
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { useSeatName } from './seatNames.ts';
 import {
   useEffect,
   useLayoutEffect,
@@ -224,7 +225,7 @@ export function Results({
       : place === 1
         ? t('ui.results.won')
         : t('ui.results.placeTitle', { place });
-  const nick = (seat: number): string => String(playerOfSeat(seat));
+  const nick = useSeatName();
   const layer = useRef<HTMLElement | null>(null);
   const { economy } = useMotionSettings();
   const skip = (): void => setSkipped(true);
@@ -415,7 +416,7 @@ export function Results({
                 {t('ui.why.payment', {
                   amount: amount(firstGame.why.payment.amount),
                   cell: firstGame.cellLabel(firstGame.why.payment.cell),
-                  nick: String(playerOfSeat(firstGame.why.payment.owner)),
+                  nick: nick(firstGame.why.payment.owner),
                 })}
               </p>
             )}
@@ -533,7 +534,7 @@ export function Results({
                     aria-current={r.seat === you ? 'true' : undefined}
                   >
                     <th scope="row">
-                      {playerOfSeat(r.seat)} ·{' '}
+                      {nick(r.seat)} ·{' '}
                       {r.gap === 0
                         ? t('ui.results.leader', { place: String(r.place) })
                         : t('ui.results.place', { place: String(r.place), amount: amount(r.gap) })}

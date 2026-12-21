@@ -36,7 +36,7 @@ test('a dropped player gets the substitute after 30 s and the seat back on retur
     // The guest's tab leaves the game page (the seat token stays in this tab's sessionStorage).
     await guest.goto('about:blank');
     await expect(guestRow).toHaveAttribute('data-connected', 'false', { timeout: 15_000 });
-    await expect(host.getByTestId('toast')).toHaveText(/^Бот-підміна: \d$/, { timeout: 45_000 });
+    await expect(host.getByTestId('toast')).toHaveText(/^Бот-підміна: .+$/, { timeout: 45_000 });
     await expect(guestRow).toHaveAttribute('data-control', 'substitute');
 
     // Coming back with the stored seat returns it (spec 67 rule 4): no banner for the guest.
