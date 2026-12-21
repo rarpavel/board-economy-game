@@ -45,7 +45,7 @@ import {
   cssHex,
   drawPlaque,
   drawCliff,
-  drawVignette,
+  drawEdgeVignette,
   drawWater,
   LAND_SATURATION,
   mix,
@@ -299,7 +299,7 @@ export class BoardView {
     this.applyCamera();
     // The dice stand on the old plaza; the next roll places them on the new one.
     clearDice(this.dice.roll);
-    drawVignette(this.vignette, width, height, this.camera.inset, colorNumber('ink'));
+    this.shadeEdges();
     if (this.skin !== null && this.skinTexture !== null)
       this.attachSkin(this.skin, this.skinTexture);
     else {
@@ -416,9 +416,21 @@ export class BoardView {
   /** A decision card covers the bottom `px` of the board, in board px (Z1); the camera eases to keep its look above it. */
   setInset(px: number): void {
     this.camera.setInset(px);
-    const { width, height } = this.app.screen;
-    drawVignette(this.vignette, width, height, px, colorNumber('ink'));
+    this.shadeEdges();
     this.redraw();
+  }
+
+  /** Island plan I-V2: the vignette under the page's chrome (safe area) and a decision card (inset). */
+  private shadeEdges(): void {
+    const { width, height } = this.app.screen;
+    const safe = this.camera.safeArea;
+    drawEdgeVignette(
+      this.vignette,
+      width,
+      height,
+      { ...safe, bottom: Math.max(safe.bottom, this.camera.inset) },
+      colorNumber('ink'),
+    );
   }
 
   /**
@@ -427,6 +439,8 @@ export class BoardView {
    */
   setSafeArea(area: SafeArea): void {
     this.camera.setSafeArea(area);
+    this.shadeEdges();
+    this.redraw();
   }
 
   /** A token's place on the board canvas, in board px after the camera (null without that token). */
