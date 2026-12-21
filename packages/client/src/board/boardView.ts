@@ -84,7 +84,7 @@ import { cellIcon, iconSvg } from './icons.ts';
 import { LabelLayer, type LabelChip, type LabelMode } from './labels.ts';
 import { FrameWatch, onPowerStep, powerStep, type PowerStep } from './autoPower.ts';
 import { LifeClock, LifeLayer } from './life.ts';
-import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry } from './island.ts';
+import { cellAt, islandGeometry, TILE_LIFT, tileCoreAt, type IslandGeometry } from './island.ts';
 import { DEFAULT_GESTURES } from './gestures.ts';
 import { forwardPath, type Point } from './path.ts';
 import { drawOwnership, heldRuns } from './ownership.ts';
@@ -1107,8 +1107,14 @@ export class BoardView {
   pick(x: number, y: number): number | null {
     const k = this.world.scale.x;
     const p: Point = { x: (x - this.world.x) / k, y: (y - this.world.y) / k };
-    // What is drawn on top wins: tokens, then buildings, both nearest first, then the tiles (island audit H5).
-    const exact = this.tokenAt(p) ?? this.diorama?.buildingAt(p) ?? cellAt(this.geo, p);
+    // The middle of a tile is that tile's whatever stands over it (round 2 plan H14: a neighbour's building or token
+    // covered it at a small cell step). Elsewhere what is drawn on top wins: tokens, then buildings, both nearest
+    // first, then the tiles (island audit H5).
+    const exact =
+      tileCoreAt(this.geo, p) ??
+      this.tokenAt(p) ??
+      this.diorama?.buildingAt(p) ??
+      cellAt(this.geo, p);
     if (exact !== null) return exact;
     let best: number | null = null;
     let bestD = this.geo.cellLength * 0.8;
