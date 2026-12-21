@@ -4,7 +4,7 @@
  */
 import { ON_CARD_CONCEPTS, type HintMessage } from '@rollisle/protocol';
 import type { Config } from '../board/model.ts';
-import { playerOfSeat } from '../board/model.ts';
+import { seatNumber, type SeatNamer } from './seatNames.ts';
 import { formatAmount, type Locale, type MessageKey } from '../i18n/i18n.ts';
 import type { HintAction } from './hintAction.ts';
 import { bpPercent } from './roleText.ts';
@@ -27,6 +27,8 @@ export function hintView(
   config: Config,
   locale: Locale,
   t: Translate,
+  /** Round-2 audit H7: the seat's nick; the seat number without it. */
+  name: SeatNamer = seatNumber,
 ): HintView | null {
   if (ON_CARD_CONCEPTS.includes(hint.concept)) return null;
   const money = (n: number): string => formatAmount(locale, n);
@@ -42,7 +44,7 @@ export function hintView(
       const view = plain('hint.L04', { 'rules.groupRentMult': config.groupRentMultiplier });
       const b = hint.params.button;
       if (b === null) return view;
-      const nick = String(playerOfSeat(b.target));
+      const nick = name(b.target);
       return b.kind === 'cash'
         ? {
             ...view,

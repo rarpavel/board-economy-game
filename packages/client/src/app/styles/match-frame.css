@@ -392,8 +392,28 @@
 
   /* The dock's «Обмін» and «Реакції» press these panel buttons; their own rows are not shown. */
   .screen.match.frame .trade-open > button[data-key='trade'],
+  .screen.match.frame .trade-open > .trade-partners,
   .screen.match.frame .reactions > button[data-key='reactions'] {
     display: none;
+  }
+
+  /* Round 2 H2: the reactions picker the dock opened lies over the island above the dock, where the sheet opens,
+     rather than in the card slot (it scrolls and would clip it under the island). The wrapper takes no room. It
+     stays in the panel's layer (the HUD's), over the island. */
+  .screen.match.frame .frame-reactions {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: visible;
+  }
+  .screen.match.frame .frame-reactions .reaction-picker {
+    position: fixed;
+    inset: auto var(--space-2) var(--rl-dock-h, 0px);
+    width: auto;
+    max-height: calc(100dvh - var(--rl-dock-h, 0px) - var(--rl-hud-h, 0px) - var(--space-2));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: 0;
   }
 
   /* The sheet the dock opened lies over the island above the dock, under the HUD band. */
@@ -554,7 +574,8 @@
   .screen.match.frame.tablet .match-dock {
     border-radius: var(--r-lg) var(--r-lg) 0 0;
   }
-  .screen.match.frame.tablet .match-sheet.framed {
+  .screen.match.frame.tablet .match-sheet.framed,
+  .screen.match.frame.tablet .frame-reactions .reaction-picker {
     right: 0;
     left: 0;
     width: min(100%, 36rem);

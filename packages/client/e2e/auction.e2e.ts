@@ -53,7 +53,7 @@ test('declining a purchase runs an auction to a result', async ({ browser }) => 
           await expect(
             page
               .getByTestId('auction-high')
-              .filter({ hasText: /^Ставка .+, \d/ })
+              .filter({ hasText: /^Ставка .+, .+/ })
               .or(toast.filter({ hasText: /^Продано: / }))
               .first(),
           ).toBeVisible();

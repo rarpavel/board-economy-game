@@ -10,6 +10,7 @@ import type { SkinManifest } from '@rollisle/skins';
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount, type Locale, type Translate } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { useSeatName } from './seatNames.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { FALLBACK_SKIN_TERMS } from '../i18n/skinFallback.ts';
 import type { RoomSession } from '../net/session.ts';
@@ -163,6 +164,8 @@ export interface CardPanelProps {
   readonly drawn: DrawnCard | null;
   /** Skin pack for the deck names (#84); null until it loads. */
   readonly skin?: SkinManifest | null;
+  /** Round 2 fix C1: `session.state` is the picture before the board's play; the choice's buttons wait for it. */
+  readonly held?: boolean;
 }
 
 /** Deck badge of a card (#92 part c, mockups E01/E02): «Чутки · раунд 4», «Чутки · вибери». */
@@ -184,7 +187,7 @@ function deckName(
   return skin.locales[locale]?.[key] ?? skin.terms[key];
 }
 
-export function CardPanel({ session, send, drawn, skin = null }: CardPanelProps) {
+export function CardPanel({ session, send, drawn, skin = null, held = false }: CardPanelProps) {
   const { t, locale } = useI18n();
   const state = session.state;
   const config = session.welcome?.config ?? null;
@@ -215,6 +218,7 @@ export function CardPanel({ session, send, drawn, skin = null }: CardPanelProps)
           send={send}
           deck={deckName(skin, locale, 'personal')}
           skin={skin}
+          held={held}
         />
       ) : (
         drawn !== null && (
@@ -244,6 +248,7 @@ function DrawnView({
   me: number | null;
 }) {
   const { t, locale } = useI18n();
+  const seatName = useSeatName();
   const def = cardDef(config, drawn.card);
   if (def === null) return null;
   // A choice card's line comes from the option taken; #13's die shows with its move.
@@ -281,7 +286,7 @@ function DrawnView({
               initials={String(playerOfSeat(drawn.seat))}
               size="sm"
             />
-            {drawn.seat === me ? t('ui.hud.you') : playerOfSeat(drawn.seat)}
+            {drawn.seat === me ? t('ui.hud.you') : seatName(drawn.seat)}
           </p>
         )}
       </CardFace>
@@ -305,10 +310,12 @@ interface ChoiceProps {
   readonly send: (action: ClientIntent) => void;
   readonly deck: string | null;
   readonly skin: SkinManifest | null;
+  readonly held: boolean;
 }
 
-function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoiceProps) {
+function ChoiceCard({ session, state, config, mine, send, deck, skin, held }: ChoiceProps) {
   const { t, locale } = useI18n();
+  const seatName = useSeatName();
   const [sent, setSent] = useState(false);
   const [picking, setPicking] = useState(false);
   const [timersAt, setTimersAt] = useState(() => performance.now());
@@ -322,7 +329,7 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoicePr
   const cash = state.seats.find((s) => s.seat === choice.seat)?.cash ?? 0;
   const deadline = session.timers?.deadlines.find((d) => d.scope === 'cardChoice');
   const choose = (option: 0 | 1, cell?: number): void => {
-    if (sent) return;
+    if (sent || held) return;
     setSent(true);
     send(
       cell === undefined ? { type: 'CARD_CHOOSE', option } : { type: 'CARD_CHOOSE', option, cell },
@@ -346,7 +353,7 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoicePr
       <div className="choice-top">
         <SkinArt id={skin?.cards[choice.cardId]?.art} className="card-art" />
         {face.text !== null && <p>{face.text}</p>}
-        {mine && deadline !== undefined && (
+        {mine && !held && deadline !== undefined && (
           <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="warn" />
         )}
       </div>
@@ -357,7 +364,7 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoicePr
             initials={String(playerOfSeat(choice.seat))}
             size="sm"
           />
-          {playerOfSeat(choice.seat)}
+          {seatName(choice.seat)}
         </p>
       )}
       {mine && picking && square !== null ? (
@@ -366,7 +373,7 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoicePr
             const cap = squareCap(config, nominalOf(config, c) ?? 0, square.maxBidBp);
             return (
               <li key={c}>
-                <button type="button" aria-disabled={sent} onClick={() => choose(0, c)}>
+                <button type="button" aria-disabled={sent || held} onClick={() => choose(0, c)}>
                   {cellName(t, c, skin, locale)} ·{' '}
                   {effectText(t, locale, {
                     key: 'ui.card.squareAuction',
@@ -397,7 +404,7 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoicePr
                 <div key={k} className="choice-option">
                   <button
                     type="button"
-                    aria-disabled={sent || off}
+                    aria-disabled={sent || held || off}
                     aria-describedby={`${id}-note`}
                     onClick={() => {
                       if (off) return;

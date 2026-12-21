@@ -500,6 +500,15 @@ export function Home({
       </SheetOverlay>
     </section>
   );
+  const landscape = layout === 'phoneLandscape';
+  const cards = (
+    <>
+      <DeletionBanner />
+      <GuestBanner onOpen={() => setTab('profile')} />
+      <LeagueSummary />
+      <ConsentCard hidden={fork && onFirstGame !== undefined} />
+    </>
+  );
   // One shell for every state, so the bar keeps its focus and the hub its scroll when a destination opens. Under a
   // panel only the hub's content is inert: the rail and the bar stay live (round 2 re-audit H8).
   const hidden = sub !== null && wide ? { inert: true, 'aria-hidden': true } : {};
@@ -519,7 +528,13 @@ export function Home({
           sub.el
         ) : (
           <main
-            className={wide ? 'screen home hub-home wide' : 'screen home hub-home'}
+            className={
+              wide
+                ? 'screen home hub-home wide'
+                : landscape
+                  ? 'screen home hub-home landscape'
+                  : 'screen home hub-home'
+            }
             style={{ '--hub-water': still.water } as CSSProperties}
             {...hidden}
           >
@@ -541,10 +556,7 @@ export function Home({
                 onJoin(c);
               }}
             />
-            <DeletionBanner />
-            <GuestBanner onOpen={() => setTab('profile')} />
-            <LeagueSummary />
-            <ConsentCard hidden={fork && onFirstGame !== undefined} />
+            {!landscape && cards}
 
             {fork && onFirstGame !== undefined && (
               <Fork
@@ -558,6 +570,8 @@ export function Home({
             )}
 
             {hubPlay}
+            {/* A phone on its side has room for «Грати» or for these cards, not both: «Грати» first (H12). */}
+            {landscape && cards}
           </main>
         )}
         {!rail && !(page && settings) && <HubTabBar current={current} onSelect={select} />}

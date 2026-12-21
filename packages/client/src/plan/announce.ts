@@ -3,7 +3,7 @@
  * and the queue that paces them. Pure apart from the injected clock and scheduler, so every row is unit-tested.
  */
 import type { WireEvent } from '@rollisle/protocol';
-import { playerOfSeat } from '../board/model.ts';
+import { seatNumber, type SeatNamer } from '../match/seatNames.ts';
 import { formatAmount, type Locale, type Translate } from '../i18n/i18n.ts';
 import type { Politeness } from './planLayer.ts';
 
@@ -23,12 +23,13 @@ export interface SayContext {
   readonly dice: readonly [number, number] | null;
   /** Seconds on the own step timer at «Твій хід», null without timers. */
   readonly stepSec: number | null;
+  /** Round-2 audit H7: the seat's nick; the seat number without it. */
+  readonly name?: SeatNamer;
 }
-
-const nick = (seat: number): string => String(playerOfSeat(seat));
 
 export function announcement(e: WireEvent, c: SayContext): Say | null {
   const p = e.payload as Record<string, unknown>;
+  const nick = c.name ?? seatNumber;
   const amount = (): string => formatAmount(c.locale, Number(p['amount']));
   switch (e.type) {
     case 'TURN_STARTED':
