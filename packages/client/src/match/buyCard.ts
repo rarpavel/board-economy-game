@@ -20,6 +20,8 @@ export interface BuyCardModel {
   readonly rents: readonly number[];
   /** Skin names of levels 1–3, or null before a pack is loaded. */
   readonly stageNames: readonly string[] | null;
+  /** Pack asset of the building preview (level 1 of a property, the infrastructure itself); absent before a pack. */
+  readonly art?: string | undefined;
 }
 
 /** A skin text in the viewer's locale: the pack's translation, else its UK text (texts-v1 §9.1). */
@@ -52,6 +54,7 @@ export function buyCardModel(
         skin === null
           ? null
           : skin.stageNames.map((uk, i) => skinText(skin, locale, `stage.${i + 1}`, uk)),
+      art: cellArt(skin, cell, 1),
     };
   }
   if (def?.kind === 'infra') {
@@ -64,9 +67,17 @@ export function buyCardModel(
       levelPrice: null,
       rents: config.infra.rentByCount,
       stageNames: null,
+      art: cellArt(skin, cell, 0),
     };
   }
   return null;
+}
+
+/** The pack's building of a cell at a level (0 = the cell's own asset), for a card preview. */
+function cellArt(skin: SkinManifest | null, cell: number, level: number): string | undefined {
+  const c = skin?.cells[String(cell)];
+  if (c === undefined) return undefined;
+  return level === 0 ? c.asset : (c.upgradeAssets?.[level - 1] ?? c.asset);
 }
 
 /** A cell's skin name in the viewer's locale, or null before a pack is loaded. */

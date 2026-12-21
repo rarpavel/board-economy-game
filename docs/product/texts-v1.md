@@ -1420,18 +1420,21 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 
 ### 4.70 Картки рішень v2: купівля, аукціон, обмін ✎ v1.6
 
-Нові рядки карток (план, екрани «Купівля», «Аукціон», «Обмін»): залишок після купівлі, прогрес групи, стани учасників аукціону, швидкі кроки ставки, заголовок обміну з ніком після двокрапки, без відмінювання. Чернетка, прийнято за дорученням Pasha (20.12).
+Нові рядки карток (план, екрани «Купівля», «Аукціон», «Обмін»): залишок після купівлі, прогрес групи, стани учасників аукціону, швидкі кроки ставки, заголовок обміну з ніком після двокрапки, без відмінювання. Чернетка, прийнято за дорученням Pasha (20.12). `ui.buy.status` / `ui.buy.statusInfra` (21.12, S3): рядок біля великої ціни, без повтору ціни, яку вже видно монетою. `ui.auction.stamp` (21.12, G7): штамп на закритому аукціоні перед тим, як картка зникне.
 
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.buy.after` | Лишиться {amount} | {amount} left after buying |
 | `ui.buy.groupAfter` | {group.name}: після купівлі {n} з {total} | {group.name}: {n} of {total} after buying |
+| `ui.buy.status` | Вільний · рівень {level} | Free · level {level} |
+| `ui.buy.statusInfra` | Вільний | Free |
 | `ui.auction.bidBy` | Ставка: {nick} | Bid: {nick} |
 | `ui.auction.state.in` | у грі | still in |
 | `ui.auction.state.leader` | лідер | leading |
 | `ui.auction.state.passed` | пас | passed |
 | `ui.auction.stepTotal` | = {amount} | = {amount} |
 | `ui.auction.stepA11y` | Підняти ставку до {amount} | Raise the bid to {amount} |
+| `ui.auction.stamp` | Продано | Sold |
 | `ui.trade.title` | Обмін: {nick} | Trade: {nick} |
 | `ui.trade.with` | З ким | With |
 | `ui.trade.fair` | Чесно | Fair |

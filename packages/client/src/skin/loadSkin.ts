@@ -15,8 +15,8 @@ export interface LoadedSkin {
   /** Texture of an asset id once its file is loaded. */
   texture(id: string): Texture | undefined;
   /**
-   * Object URL of a single-file image asset (card art, a role portrait) for the DOM, verified like the rest; null
-   * when the pack has no such file or it does not verify. Revoked by `unload`.
+   * Object URL of an image asset for the DOM (card art, a role portrait, or a building cut from its atlas), verified
+   * like the rest; null when the pack has no such asset or it does not verify. Revoked by `unload`.
    */
   imageUrl(id: string): Promise<string | null>;
   /** Resolves when every building asset is loaded (the first frame is loaded already). */
@@ -98,6 +98,31 @@ export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null
     return p;
   };
 
+  /**
+   * One frame of an atlas sheet as its own image (S3: the building preview on the buy and auction cards). The pack's
+   * atlases are neither rotated nor trimmed (packages/skins builder/atlas.ts), so a frame is a plain rectangle.
+   */
+  const sheets = new Map<string, Promise<{ image: ImageBitmap; data: SpritesheetData }>>();
+  const sheetFrame = async (file: string, sheet: string, id: string): Promise<Blob | null> => {
+    let s = sheets.get(sheet);
+    if (s === undefined) {
+      s = Promise.all([fetchFile(file), fetchFile(sheet)]).then(async ([img, json]) => ({
+        image: await createImageBitmap(new Blob([img], { type: 'image/webp' })),
+        data: JSON.parse(new TextDecoder().decode(json)) as SpritesheetData,
+      }));
+      sheets.set(sheet, s);
+    }
+    const { image, data } = await s;
+    const rect = data.frames[id]?.frame;
+    if (rect === undefined) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = rect.w;
+    canvas.height = rect.h;
+    const ctx = canvas.getContext('2d');
+    if (ctx === null) return null;
+    ctx.drawImage(image, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h);
+    return new Promise((resolve) => canvas.toBlob(resolve, 'image/webp'));
+  };
   const imageUrls = new Map<string, Promise<string | null>>();
   const objectUrls: string[] = [];
   let disposed = false;
@@ -106,19 +131,24 @@ export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null
     let p = imageUrls.get(id);
     if (p === undefined) {
       const place = output.assets[id];
+      const keep = (blob: Blob | null): string | null => {
+        if (disposed || blob === null) return null;
+        const url = URL.createObjectURL(blob);
+        objectUrls.push(url);
+        return url;
+      };
       p =
-        place === undefined || place.sheet !== undefined
+        place === undefined
           ? Promise.resolve(null)
-          : fetchFile(place.file).then(
-              (bytes) => {
-                const type = place.file.endsWith('.svg') ? 'image/svg+xml' : 'image/webp';
-                if (disposed) return null;
-                const url = URL.createObjectURL(new Blob([bytes], { type }));
-                objectUrls.push(url);
-                return url;
-              },
-              () => null,
-            );
+          : place.sheet === undefined
+            ? fetchFile(place.file).then(
+                (bytes) => {
+                  const type = place.file.endsWith('.svg') ? 'image/svg+xml' : 'image/webp';
+                  return keep(new Blob([bytes], { type }));
+                },
+                () => null,
+              )
+            : sheetFrame(place.file, place.sheet, id).then(keep, () => null);
       imageUrls.set(id, p);
     }
     return p;
@@ -138,6 +168,12 @@ export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null
     unload: () => {
       textures.clear();
       disposed = true;
+      for (const s of sheets.values())
+        void s.then(
+          ({ image }) => image.close(),
+          () => undefined,
+        );
+      sheets.clear();
       imageUrls.clear();
       for (const url of objectUrls.splice(0)) URL.revokeObjectURL(url);
       void Assets.unload(cacheKeys.splice(0));

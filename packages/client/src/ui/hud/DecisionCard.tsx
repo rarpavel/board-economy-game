@@ -38,6 +38,8 @@ export interface DecisionCardProps {
   /** Accessible name of the card region. */
   readonly label: string;
   readonly testId?: string | undefined;
+  /** Extra classes on the card root, e.g. a screen's own hooks (`buy-card`, `auction-card`). */
+  readonly className?: string | undefined;
 }
 
 /** Ribbon colours of a group (`a`…`f`, `infra`): base and a lighter top. */
@@ -73,6 +75,7 @@ export function DecisionCard({
   footNote,
   label,
   testId,
+  className,
 }: DecisionCardProps) {
   const big = art !== undefined && artSize === 'lg';
   const ribCls = [
@@ -84,7 +87,7 @@ export function DecisionCard({
     .join(' ');
   return (
     <section
-      className={big ? 'rl2-card has-art' : 'rl2-card'}
+      className={[big ? 'rl2-card has-art' : 'rl2-card', className].filter(Boolean).join(' ')}
       aria-label={label}
       data-testid={testId}
     >

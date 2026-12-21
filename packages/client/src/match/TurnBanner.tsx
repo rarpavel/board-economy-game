@@ -1,0 +1,28 @@
+/**
+ * «Твій хід» (UI redesign G2, audit game feel H1): when the viewer's turn starts on the board, a banner rises just above
+ * the dock for TURN_BANNER_MS and the phone buzzes once (TURN_HAPTIC_MS, when vibration is on). The screen reader already
+ * hears «Твій хід» from the announcer, so the banner is hidden from it.
+ */
+import { useEffect, useState } from 'react';
+import { audio } from '../audio/engine.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
+import { TURN_BANNER_MS, TURN_HAPTIC_MS } from './turnCue.ts';
+import './turn.css';
+
+export function TurnBanner({ own }: { readonly own: number }) {
+  const { t } = useI18n();
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (own === 0) return;
+    setShown(own);
+    audio().haptic(TURN_HAPTIC_MS);
+    const id = window.setTimeout(() => setShown(0), TURN_BANNER_MS);
+    return () => window.clearTimeout(id);
+  }, [own]);
+  if (shown === 0) return null;
+  return (
+    <p key={shown} className="turn-banner" aria-hidden="true" data-testid="turn-banner">
+      {t('ui.hud.yourTurn')}
+    </p>
+  );
+}
