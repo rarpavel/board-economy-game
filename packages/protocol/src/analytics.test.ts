@@ -118,6 +118,10 @@ const FIXTURES: Record<EventName, [unknown, unknown]> = {
   purchase: [sku, { ...sku, store: 'paypal' }],
   refund: [sku, { ...sku, store: '' }],
   discord_activity_start: [{ guild_size_bucket: '6-20' }, { guild_size_bucket: '7' }],
+  board_power: [
+    { step: 1, median_ms: 33, p95_ms: 41, capped: false },
+    { step: 3, median_ms: 33, p95_ms: 41, capped: false },
+  ],
 };
 
 const envelope = (name: string, props: unknown) => ({

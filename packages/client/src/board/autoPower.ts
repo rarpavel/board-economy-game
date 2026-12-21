@@ -14,6 +14,42 @@ export const AUTO_POWER_WINDOW_MS = 5000;
 export const AUTO_POWER_WARMUP_MS = 1000;
 /** A gap this long is a pause (another tab, a sleeping phone, a debugger), not a slow frame. */
 const PAUSE_MS = 1000;
+/**
+ * Re-audit r3 i4 M2: a browser that caps animation frames (iOS Low Power Mode: 30 fps) gives even gaps of 33 ms on a
+ * device that keeps up. A slow window whose median gap is at least this and whose p95 stays within CAP_SPREAD of it is
+ * such a cap, not a slow device.
+ */
+export const CAP_MIN_MS = 25;
+export const CAP_SPREAD = 1.25;
+
+/** What one window of frames said (re-audit r3 i4 M2: written to analytics, so the share of stepped-down boards is known). */
+export interface PowerWindow {
+  /** The session's step after this window. */
+  readonly step: PowerStep;
+  readonly medianMs: number;
+  readonly p95Ms: number;
+  /** The window was slow only because the browser capped the frame rate: no step taken. */
+  readonly capped: boolean;
+}
+
+export interface FrameWatchOptions {
+  /** Tell a browser's frame cap from a slow device (`CAP_MIN_MS`, `CAP_SPREAD`); off keeps the plain p95 rule. */
+  readonly capAware?: boolean;
+  /** Called once per window that decided something (a step, a cap, or a window that keeps up). */
+  readonly onWindow?: (w: PowerWindow) => void;
+}
+
+/** The median of `samples` (lower middle); 0 for none. */
+export function median(samples: readonly number[]): number {
+  if (samples.length === 0) return 0;
+  const sorted = [...samples].sort((a, b) => a - b);
+  return sorted[Math.floor((sorted.length - 1) / 2)] ?? 0;
+}
+
+/** Whether a slow window's gaps are a browser's frame cap: even and long (`CAP_MIN_MS`, `CAP_SPREAD`). */
+export function cappedWindow(medianMs: number, p95Ms: number): boolean {
+  return medianMs >= CAP_MIN_MS && p95Ms <= medianMs * CAP_SPREAD;
+}
 
 /** 0: full; 1: economy; 2: economy and no life. */
 export type PowerStep = 0 | 1 | 2;
@@ -45,10 +81,35 @@ function stepDown(): void {
   for (const l of [...listeners]) l(sessionStep);
 }
 
+/** The `board_power` analytics props for a window (texts-v1 §10), within the schema's bounds. */
+export function powerProps(w: PowerWindow): {
+  step: number;
+  median_ms: number;
+  p95_ms: number;
+  capped: boolean;
+} {
+  const ms = (v: number): number => Math.min(1000, Math.max(0, Math.round(v)));
+  return { step: w.step, median_ms: ms(w.medianMs), p95_ms: ms(w.p95Ms), capped: w.capped };
+}
+
+const windowListeners = new Set<(w: PowerWindow) => void>();
+
+/** Called with every window a match's board decided on (analytics listens, `powerAnalytics.ts`); returns the unsubscribe. */
+export function onPowerWindow(listener: (w: PowerWindow) => void): () => void {
+  windowListeners.add(listener);
+  return () => windowListeners.delete(listener);
+}
+
+/** A board tells what its window said. */
+export function reportPowerWindow(w: PowerWindow): void {
+  for (const l of [...windowListeners]) l(w);
+}
+
 /** Tests only: back to full power with no listeners. */
 export function resetPowerStep(): void {
   sessionStep = 0;
   listeners.clear();
+  windowListeners.clear();
 }
 
 /**
@@ -61,6 +122,11 @@ export class FrameWatch {
   private sum = 0;
   private warm = 0;
   private done = sessionStep === 2;
+  private readonly options: FrameWatchOptions;
+
+  constructor(options: FrameWatchOptions = {}) {
+    this.options = options;
+  }
 
   get watching(): boolean {
     return !this.done;
@@ -75,14 +141,26 @@ export class FrameWatch {
     this.gaps.push(gap);
     this.sum += gap;
     if (this.sum < AUTO_POWER_WINDOW_MS) return;
-    const slow = p95(this.gaps) > AUTO_POWER_P95_MS;
+    const p95Ms = p95(this.gaps);
+    const medianMs = median(this.gaps);
+    const slow = p95Ms > AUTO_POWER_P95_MS;
+    const capped = slow && this.options.capAware === true && cappedWindow(medianMs, p95Ms);
     this.gaps = [];
     this.sum = 0;
-    if (!slow) {
+    const report = (): void =>
+      this.options.onWindow?.({
+        step: sessionStep,
+        medianMs: Math.round(medianMs),
+        p95Ms: Math.round(p95Ms),
+        capped,
+      });
+    if (!slow || capped) {
       this.done = true;
+      report();
       return;
     }
     stepDown();
+    report();
     // The new step settles (a new resolution caches the island again) before the next window counts.
     this.warm = 0;
     this.done = sessionStep === 2;

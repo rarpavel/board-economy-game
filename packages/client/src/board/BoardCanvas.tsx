@@ -8,6 +8,7 @@ import { colorNumber } from '../design/tokens.ts';
 import { layoutClass } from '../layout/layoutClass.ts';
 import { onPowerStep } from './autoPower.ts';
 import { createBoardApp, fittedResolution, lowPowerHere } from './pixiApp.ts';
+import { wirePowerAnalytics } from './powerAnalytics.ts';
 
 /** Canvas px; CSS scales the canvas to the slot, so the dice and marks keep their share of it (`sizes.ts`). */
 const WIDTH = 600;
@@ -171,6 +172,8 @@ export function BoardCanvas({
     watchDpr();
     // Re-audit r2 H19: the board stepped down on its own (autoPower.ts): fitted again at the low-power resolution.
     const unwatchPower = onPowerStep(measure);
+    // Re-audit r3 i4 M2: what a match's board decides about its quality goes to analytics.
+    wirePowerAnalytics();
     const w = canvas.current?.getBoundingClientRect().width ?? 0;
     if (w > 0) onScale?.(w / WIDTH);
     // At first (a new view) at once: the board starts at its fitted size.

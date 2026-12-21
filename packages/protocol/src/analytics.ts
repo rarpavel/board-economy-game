@@ -156,6 +156,13 @@ export const EVENT_PROPS = {
   store_view: z.strictObject({ sku: ItemId, store: Store, price_tier: PriceTier }),
   purchase: z.strictObject({ sku: ItemId, store: Store, price_tier: PriceTier }),
   refund: z.strictObject({ sku: ItemId, store: Store, price_tier: PriceTier }),
+  // Re-audit r3 i4 M2: what a match's board decided about its own quality (client/src/board/autoPower.ts).
+  board_power: z.strictObject({
+    step: z.int().min(0).max(2),
+    median_ms: z.int().min(0).max(1000),
+    p95_ms: z.int().min(0).max(1000),
+    capped: z.boolean(),
+  }),
   discord_activity_start: z.strictObject({
     guild_size_bucket: z.enum(['1', '2-5', '6-20', '21-100', '100+']),
   }),
