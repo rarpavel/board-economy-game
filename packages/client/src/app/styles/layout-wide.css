@@ -27,6 +27,11 @@
   .screen.match.side-grid > .match-area--clock {
     grid-area: clock;
     overflow: visible;
+    /* Round 3 (i4 M1, u4 M14): «Дублів поспіль» stands beside the clock, not on a row of its own: the board's slot
+       keeps its height, so a double no longer rebuilds the island twice. */
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
   }
   .screen.match.side-grid > .match-area--players {
     grid-area: players;
@@ -62,7 +67,7 @@
   }
   .screen.match.side-grid .players li > :first-child {
     grid-column: 1;
-    grid-row: 1 / span 2;
+    grid-row: 1 / span 3;
   }
   .screen.match.side-grid .players li > * {
     grid-column: 1 / -1;
@@ -71,8 +76,10 @@
   .screen.match.side-grid .players .reaction-bubble {
     grid-column: auto;
   }
+  /* Round 3 (u1 M6): the nick and the role each take a whole line, the cash and «Запас» share the third; at 240 px
+     beside the cash the nick was «Компа…» and the role «Буді…». */
   .screen.match.side-grid .players .nick {
-    grid-column: 2;
+    grid-column: 2 / -1;
     grid-row: 1;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -80,16 +87,20 @@
     font: 700 1rem/1.375rem var(--font-ui);
   }
   .screen.match.side-grid .players .cash-wrap {
-    grid-column: 3;
-    grid-row: 1;
-    justify-self: end;
+    grid-column: 2;
+    grid-row: 3;
+    justify-self: start;
+    white-space: nowrap;
   }
   .screen.match.side-grid .players .role {
-    grid-column: 2;
+    grid-column: 2 / -1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .screen.match.side-grid .players .zapas {
     grid-column: 3;
-    grid-row: 2;
+    grid-row: 3;
     justify-self: end;
   }
   .screen.match.side-grid .players .zapas,
@@ -114,17 +125,14 @@
     .screen.match.side-grid .players .nick {
       font-size: 0.875rem;
     }
-    /* Round-2 audit H7: the nick takes the whole first line; cash (with its coin) moves down beside the role. */
-    .screen.match.side-grid .players .nick {
-      grid-column: 2 / -1;
-    }
-    .screen.match.side-grid .players .cash-wrap {
-      grid-row: 2;
-    }
+    /* Round-2 audit H7: in the 200 px column «Запас» takes a line of its own under the cash. */
     .screen.match.side-grid .players .zapas {
       grid-column: 2 / -1;
-      grid-row: 3;
+      grid-row: 4;
       justify-self: start;
+    }
+    .screen.match.side-grid .players li > :first-child {
+      grid-row: 1 / span 4;
     }
   }
   /* The board's water fills its whole column (D01); the island sits in the middle of it. --board-water is the canvas's
@@ -351,11 +359,19 @@
     color: var(--on-espresso);
     text-align: center;
   }
+  /* Round 3 (u2 M2): the island's event banner alone does not count as content of the turn's tab, so the buy card
+     stands at the panel's top whether an event runs or not; the banner heads the panel over it. */
+  .screen.match.side-grid [data-testid='panel-turn'] > .global-banner:only-child {
+    margin: var(--space-3);
+  }
   /* A card in the foot (role pick, buy, jail, first-game cards) while the turn's tab has nothing: the card stands at the
      panel's top, as the mock's buy card does, instead of hanging at its foot under 500 px of empty cream; it keeps the
      whole height, so the role pick is not cut at 1024×640. The cream body steps aside. */
   .screen.match.side-grid
-    > .match-area--panel:has(> .panel-body > [data-testid='panel-turn']:not([hidden]):empty)
+    > .match-area--panel:has(
+      > .panel-body > [data-testid='panel-turn']:not([hidden]):empty,
+      > .panel-body > [data-testid='panel-turn']:not([hidden]) > .global-banner:only-child
+    )
     > .action-bar:has(> .rl-card, > .role-pick, > [data-testid='jail-card']) {
     flex: 1 1 auto;
     flex-wrap: wrap;
@@ -365,9 +381,10 @@
     background: var(--surface-0);
   }
   .screen.match.side-grid
-    > .match-area--panel:has(> .panel-body > [data-testid='panel-turn']:not([hidden]):empty):has(
-      > .action-bar > :is(.rl-card, .role-pick, [data-testid='jail-card'])
-    )
+    > .match-area--panel:has(
+      > .panel-body > [data-testid='panel-turn']:not([hidden]):empty,
+      > .panel-body > [data-testid='panel-turn']:not([hidden]) > .global-banner:only-child
+    ):has(> .action-bar > :is(.rl-card, .role-pick, [data-testid='jail-card']))
     > .panel-body {
     flex: 0 0 auto;
     padding: 0;
@@ -430,7 +447,10 @@
   /* Others' turn and the wait for the roles: the status stands in the middle of the panel, not as a grey line at its
      foot under an empty column (audit r2 u4 H8). */
   .screen.match.side-grid
-    > .match-area--panel:has(> .panel-body > [data-testid='panel-turn']:not([hidden]):empty)
+    > .match-area--panel:has(
+      > .panel-body > [data-testid='panel-turn']:not([hidden]):empty,
+      > .panel-body > [data-testid='panel-turn']:not([hidden]) > .global-banner:only-child
+    )
     > .action-bar:has(> .status:only-child) {
     flex: 1 1 auto;
     justify-content: center;
@@ -438,15 +458,19 @@
     background: var(--surface-0);
   }
   .screen.match.side-grid
-    > .match-area--panel:has(> .panel-body > [data-testid='panel-turn']:not([hidden]):empty):has(
-      > .action-bar > .status:only-child
-    )
+    > .match-area--panel:has(
+      > .panel-body > [data-testid='panel-turn']:not([hidden]):empty,
+      > .panel-body > [data-testid='panel-turn']:not([hidden]) > .global-banner:only-child
+    ):has(> .action-bar > .status:only-child)
     > .panel-body {
     flex: 0 0 auto;
     padding: 0;
   }
   .screen.match.side-grid
-    > .match-area--panel:has(> .panel-body > [data-testid='panel-turn']:not([hidden]):empty)
+    > .match-area--panel:has(
+      > .panel-body > [data-testid='panel-turn']:not([hidden]):empty,
+      > .panel-body > [data-testid='panel-turn']:not([hidden]) > .global-banner:only-child
+    )
     > .action-bar
     > .status:only-child {
     flex: none;
@@ -463,6 +487,18 @@
   /* The picked cell's card over the board's bottom edge stays above the zoom row, which draws over it. */
   .screen.match.side-grid .cell-card.at-bottom {
     bottom: calc(var(--space-2) + 44px + var(--space-2));
+  }
+  /* Round 3 (u4 M1): a trade draft taller than the panel keeps «Надіслати» at the panel's bottom edge, over the
+     holdings that scroll under it (as in the phone's card slot, match-frame.css). */
+  .screen.match.side-grid .panel-body .trade-draft .rl2-card > .body > .foot {
+    position: sticky;
+    bottom: calc(-1 * var(--space-3));
+    z-index: 1;
+    margin: 0 -14px -14px;
+    padding: var(--space-2) 14px 14px;
+    border-radius: 0 0 var(--r-lg) var(--r-lg);
+    background: var(--surface-0);
+    box-shadow: 0 -10px 12px -10px color-mix(in srgb, var(--ink) 35%, transparent);
   }
   /* «Купити за N» keeps its whole label in the 320 px panel of a sideways tablet: «На аукціон» wraps under it
      instead (audit r2 u2 M1). */
