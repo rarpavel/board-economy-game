@@ -22,10 +22,32 @@ async function registration(): Promise<ServiceWorkerRegistration | null> {
   }
 }
 
+/**
+ * Shows and closes run one after another, in the order asked. Each takes a few async steps, so without this a close
+ * asked first (the cleanup of an effect run again: StrictMode, a remount on the own turn, a busy machine) could find
+ * the notice that the next show has just put up, and close it.
+ */
+let pending: Promise<void> = Promise.resolve();
+function inTurn(step: () => Promise<void>): void {
+  pending = pending.then(step, step).catch(() => undefined);
+}
+
 async function closeNotice(): Promise<void> {
   const reg = await registration();
   if (reg === null) return;
   for (const n of await reg.getNotifications({ tag: TAG }).catch(() => [])) n.close();
+}
+
+async function showNotice(text: string): Promise<void> {
+  const reg = await registration();
+  await reg
+    ?.showNotification(NOTICE_TITLE, {
+      body: text,
+      tag: TAG,
+      icon: '/icon-192.png',
+      data: { url: location.pathname + location.search },
+    })
+    .catch(() => undefined);
 }
 
 export function useYourTurnNotice(myTurn: boolean, text: string): void {
@@ -47,25 +69,14 @@ export function useYourTurnNotice(myTurn: boolean, text: string): void {
 
   useEffect(() => {
     if (!myTurn || !granted()) return;
-    if (document.visibilityState === 'hidden' && on.current) {
-      void registration().then((reg) =>
-        reg
-          ?.showNotification(NOTICE_TITLE, {
-            body: text,
-            tag: TAG,
-            icon: '/icon-192.png',
-            data: { url: location.pathname + location.search },
-          })
-          .catch(() => undefined),
-      );
-    }
+    if (document.visibilityState === 'hidden' && on.current) inTurn(() => showNotice(text));
     const onVisible = (): void => {
-      if (document.visibilityState === 'visible') void closeNotice();
+      if (document.visibilityState === 'visible') inTurn(closeNotice);
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       document.removeEventListener('visibilitychange', onVisible);
-      void closeNotice();
+      inTurn(closeNotice);
     };
   }, [myTurn, text]);
 }
