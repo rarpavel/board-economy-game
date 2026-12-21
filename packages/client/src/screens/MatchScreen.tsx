@@ -758,6 +758,7 @@ export function MatchScreen({
       playing={stillPlaying}
       running={state?.status === 'playing'}
       withLabels={layout !== 'desktop'}
+      side={sideGrid}
       onSurrender={() => send({ type: 'FORFEIT' })}
       onLeave={onLeave}
       {...(onA11yTempo === undefined ? {} : { onA11yTempo })}
