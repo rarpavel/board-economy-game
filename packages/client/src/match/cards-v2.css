@@ -89,6 +89,24 @@
       padding-right: calc(16px + 52px);
     }
   }
+  /* Round 2 C5: on a phone up to 700 px high the buy card is compact, so the island keeps a strip above it: no building
+     preview and no rent tiles (the picked cell's card shows the rents). */
+  @media (max-height: 700px) {
+    .screen.match.frame .buy-card.has-art {
+      margin-top: 0;
+    }
+    .screen.match.frame .buy-card.has-art > .rl2-thumb,
+    .screen.match.frame .buy-card .rl2-tiles {
+      display: none;
+    }
+    .screen.match.frame .match-dock .action-bar:has(> .buy-card) > .buy-card > .rib {
+      padding-right: calc(16px + 52px);
+    }
+    .screen.match.frame .match-dock .action-bar:has(> .buy-card.has-art) > .timer {
+      top: var(--space-3);
+      right: var(--space-3);
+    }
+  }
   html[data-text-large] .buy-card.has-art {
     margin-top: 0;
   }
