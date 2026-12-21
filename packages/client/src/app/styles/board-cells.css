@@ -115,7 +115,7 @@
     pointer-events: auto;
   }
   .cell-card:not(.in-slot):has(> .rl-ov-close) .rl-card {
-    padding-right: calc(var(--control-sm, 44px) + var(--space-2));
+    padding-right: calc(var(--control-sm) + var(--space-2));
   }
   .cell-card .rl-card {
     display: flex;

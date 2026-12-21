@@ -595,7 +595,7 @@
     z-index: 1;
   }
   .screen.match.frame .cell-card.in-slot .rl-card {
-    padding-right: calc(var(--control-sm, 44px) + var(--space-2));
+    padding-right: calc(var(--control-sm) + var(--space-2));
   }
   /* Large text (issue 107): the card keeps two to three lines, so the island keeps room above it for the picked cell.
      The group pill steps aside for the screen reader only: the card's border keeps the group's colour and its line

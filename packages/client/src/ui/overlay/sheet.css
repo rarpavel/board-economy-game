@@ -27,12 +27,12 @@
     flex-direction: column;
     background: var(--surface-0);
     color: var(--ink);
-    border-radius: var(--r-xl, var(--radius-lg)) var(--r-xl, var(--radius-lg)) 0 0;
-    box-shadow: var(--e3, var(--shadow-sheet));
+    border-radius: var(--r-xl) var(--r-xl) 0 0;
+    box-shadow: var(--e3);
     overflow: hidden;
     outline: none;
-    animation: rl-sheet-in var(--dur-panel, 260ms) var(--ease-out) both;
-    transition: transform var(--dur-fast, 140ms) var(--ease-out);
+    animation: rl-sheet-in var(--dur-panel) var(--ease-out) both;
+    transition: transform var(--dur-fast) var(--ease-out);
   }
   .rl-sheetov.tall {
     height: calc(100% - max(4.5rem, env(safe-area-inset-top) + 3.5rem));
@@ -41,7 +41,7 @@
     transition: none;
   }
   .rl-ov[data-state='closing'] .rl-sheetov {
-    animation: rl-sheet-out var(--dur-panel, 260ms) var(--ease-out) both;
+    animation: rl-sheet-out var(--dur-panel) var(--ease-out) both;
   }
   .rl-sheetov-head {
     position: relative;
@@ -162,7 +162,7 @@
     height: auto;
     max-height: calc(100% - 2 * var(--space-4));
     margin: var(--space-4);
-    border-radius: var(--r-xl, var(--radius-lg));
+    border-radius: var(--r-xl);
     animation-name: rl-side-in;
   }
   .rl-sheet-side[data-state='closing'] .rl-sheetov {

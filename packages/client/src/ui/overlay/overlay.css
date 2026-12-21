@@ -6,16 +6,16 @@
   .rl-layer {
     /* The container itself takes no room and no pointer; its overlay does. */
     position: relative;
-    z-index: var(--z-modal, 30);
+    z-index: var(--z-modal);
   }
   .rl-layer[data-rl-layer='sheet'] {
-    z-index: var(--z-sheet, 20);
+    z-index: var(--z-sheet);
   }
   .rl-layer[data-rl-layer='popover'] {
-    z-index: calc(var(--z-modal, 30) + 5);
+    z-index: calc(var(--z-modal) + 5);
   }
   .rl-layer[data-rl-layer='toast'] {
-    z-index: var(--z-toast, 40);
+    z-index: var(--z-toast);
   }
 
   .rl-ov {
@@ -31,13 +31,13 @@
     background: var(--scrim);
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
-    animation: rl-ov-fade var(--dur-base, 220ms) var(--ease-out) both;
+    animation: rl-ov-fade var(--dur-base) var(--ease-out) both;
   }
   .rl-ov[data-state='closing'] {
     pointer-events: none;
   }
   .rl-ov[data-state='closing'] .rl-scrim {
-    animation: rl-ov-fade-out var(--dur-base, 220ms) var(--ease-out) both;
+    animation: rl-ov-fade-out var(--dur-base) var(--ease-out) both;
   }
 
   /* Modal: a card in the middle, 3 px white rim, elevation e3. */
@@ -57,13 +57,13 @@
     background: var(--surface-0);
     color: var(--ink);
     border: 3px solid var(--card);
-    border-radius: var(--r-lg, var(--radius-lg));
-    box-shadow: var(--e3, var(--shadow-card));
+    border-radius: var(--r-lg);
+    box-shadow: var(--e3);
     outline: none;
-    animation: rl-modal-in var(--dur-base, 220ms) var(--ease-spring, var(--ease-bounce)) both;
+    animation: rl-modal-in var(--dur-base) var(--ease-spring) both;
   }
   .rl-ov[data-state='closing'] .rl-modal {
-    animation: rl-modal-out var(--dur-base, 220ms) var(--ease-out) both;
+    animation: rl-modal-out var(--dur-base) var(--ease-out) both;
   }
   .rl-modal-head {
     display: flex;
@@ -94,10 +94,10 @@
   }
   .rl-modal-actions > * {
     flex: 1 1 9rem;
-    min-height: var(--control, 52px);
+    min-height: var(--control);
   }
   .rl-modal-actions .rl-ov-confirm {
-    min-height: var(--control, 52px);
+    min-height: var(--control);
     font-size: 1rem;
   }
   .rl-modal-actions .rl-ov-danger {
@@ -109,12 +109,12 @@
   .rl-ov-close {
     position: relative;
     flex: none;
-    width: var(--control-sm, 44px);
-    height: var(--control-sm, 44px);
+    width: var(--control-sm);
+    height: var(--control-sm);
     min-height: 0;
     padding: 0;
     border: 0;
-    border-radius: var(--r-sm, var(--radius-md));
+    border-radius: var(--r-sm);
     background: var(--surface-2);
     color: var(--ink);
     cursor: pointer;
@@ -148,11 +148,11 @@
     background: var(--card);
     color: var(--ink);
     border: 2px solid var(--line);
-    border-radius: var(--r-md, var(--radius-md));
-    box-shadow: var(--e2, var(--shadow-card));
+    border-radius: var(--r-md);
+    box-shadow: var(--e2);
     font: 600 0.875rem/1.35 var(--font-ui);
     outline: none;
-    animation: rl-ov-fade var(--dur-fast, 140ms) var(--ease-out) both;
+    animation: rl-ov-fade var(--dur-fast) var(--ease-out) both;
   }
   .rl-popover:focus-visible {
     outline: 3px solid var(--focus);
