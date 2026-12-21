@@ -1,7 +1,8 @@
 /**
  * Issue 106 (UX v2 §7.2): «Залишилось 10 / 5 секунд» of this seat's own deadline, once each as the time crosses the
  * mark. Reads the room's last `timers` message; ticks only while this seat has a deadline (a role pick deadline with
- * no seat counts too). Auctions are left out: their time moves with every bid and the bid line already speaks.
+ * no seat counts too). Auctions are left out: their time moves with every bid and the bid line already speaks. The
+ * auto-end after the roll (D114) is left out too: the turn ends by itself, nothing runs out (round 2 fix H16).
  */
 import { useEffect, useRef } from 'react';
 import type { Translate } from '../i18n/i18n.ts';
@@ -20,8 +21,9 @@ export function useTimerSay(
   const own =
     me === null
       ? undefined
-      : (session.timers?.deadlines.find((d) => d.seat === me && d.scope !== 'auction') ??
-        session.timers?.deadlines.find((d) => d.seat === null && d.scope !== 'auction'));
+      : (session.timers?.deadlines.find(
+          (d) => d.seat === me && d.scope !== 'auction' && d.auto !== true,
+        ) ?? session.timers?.deadlines.find((d) => d.seat === null && d.scope !== 'auction'));
   const msLeft = own?.msLeft ?? null;
   const latest = useRef({ t, push });
   latest.current = { t, push };

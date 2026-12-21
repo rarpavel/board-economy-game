@@ -3,12 +3,15 @@
  * live apart (card queue, match sheet), so the request goes through this one-slot store.
  */
 export type HintAction =
-  /** L04: a trade draft to `target` asking for `cell`, paying `cash` or giving `give`. */
+  /**
+   * L04: a trade draft to `target` asking for `cell`, paying `cash` or giving `give`. Round-2 audit (u4 M5): the player
+   * card opens an empty draft to its seat (`cell` null).
+   */
   (
     | {
         readonly kind: 'trade';
         readonly target: number;
-        readonly cell: number;
+        readonly cell: number | null;
         readonly cash: number;
         readonly give: number | null;
       }

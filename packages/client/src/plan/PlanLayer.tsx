@@ -10,6 +10,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import type { SkinManifest } from '@rollisle/skins';
 import type { Config, State } from '../board/model.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { useSeatName } from '../match/seatNames.ts';
 import { cardKey } from '../match/CardPanel.tsx';
 import { placeOf } from '../match/MatchSheet.tsx';
 import { clockText } from '../match/results.ts';
@@ -20,6 +21,10 @@ import { fieldLabels, playerLine } from './planModel.ts';
 export interface JournalLine {
   readonly id: number;
   readonly text: string;
+  /** Round-2 audit (u1 M9): the seat the line is about (its flag and colour in the journal); none for the others. */
+  readonly seat?: number | null;
+  /** «Раунд N»: a divider between rounds in the journal. */
+  readonly round?: boolean;
 }
 
 /** Lines the journal keeps. */
@@ -62,7 +67,8 @@ export function PlanLayer({
   onPick,
 }: PlanLayerProps) {
   const { t, locale } = useI18n();
-  const text = { t, locale, skin };
+  const name = useSeatName();
+  const text = { t, locale, skin, name };
   const cells = fieldLabels(state, config, you, text);
   const [active, setActive] = useState(0);
   const field = useRef<HTMLDivElement | null>(null);

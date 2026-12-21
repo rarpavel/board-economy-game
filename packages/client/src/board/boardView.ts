@@ -46,6 +46,8 @@ import {
   HOP_LIFT,
   HOP_LIFT_MAX_GAIN,
   HOP_LIFT_MIN_CSS,
+  COIN_MIN_CSS,
+  COIN_OVERLAP_MS,
   LAND_DUST,
   GROW_OVERSHOOT,
   BUILD_GROW_END,
@@ -77,7 +79,7 @@ import {
   waterTones,
 } from './atmosphere.ts';
 import { DioramaLayer } from './diorama.ts';
-import { backOut, BoardEffects, coinCount } from './effects.ts';
+import { backOut, BoardEffects, COIN_R, coinCount } from './effects.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { cellIcon, iconSvg } from './icons.ts';
@@ -139,8 +141,12 @@ const MARGIN = 12;
 const MARGIN_WIDE = 34;
 /** A portrait canvas is at least this tall for its width (`BoardCanvas`). */
 const PORTRAIT_ASPECT = 0.75;
-/** Cell names show once a canvas px is at least this many CSS px (camera zoom included). */
-const LABELS_FROM = 0.95;
+/**
+ * Cell names show once a cell step is at least this many CSS px on the page (round 2 plan H13: the camera's zoom and
+ * the canvas's scale both count; the canvas scale alone called a sideways phone's 25 px cells big and flooded the
+ * island with names). Between a sideways tablet's overview (38 px, numbers alone) and a 1280 desktop's (42 px, names).
+ */
+const NAMES_FROM_STEP = 40;
 /**
  * Island plan I-G3 (D169 changed): a picked cell smaller than this on screen brings the camera in until it is this big,
  * as far as MAX_MANUAL_ZOOM goes: 44 pt under a finger, less under a mouse, which a desktop's overview stays above.
@@ -214,6 +220,9 @@ function flat(points: readonly Point[]): number[] {
 }
 
 /** What may lie over the board: the page gone `inert` under a modal or the results, or the match sheet (H19). */
+/** A coin grows at most this much to stay COIN_MIN_CSS wide on a small screen (re-audit r2 island 3 M2). */
+const COIN_MAX_GAIN = 2.5;
+
 export type BoardCover = 'page' | 'sheet';
 
 export class BoardView {
@@ -321,12 +330,16 @@ export class BoardView {
   private owners: readonly (number | null)[] = [];
   /** Skin-driven buildings over the grey marks (#79); null while no verified pack is loaded. */
   private diorama: DioramaLayer | null = null;
+  /** Spec D28: the player zoomed or panned by hand; the board's own overviews leave the camera alone. */
+  private manualCamera = false;
   private levels: readonly (0 | 1 | 2 | 3)[] = [];
   /** Coins, flashes, dust and melting tokens (island plan I-M1), over the tokens. */
   private readonly fx = new BoardEffects();
   private mode: MotionMode = 'normal';
   /** Where coins paid to a player land instead of the token: its money in the HUD (redesign G1), in canvas px. */
   private coinTarget: ((player: number) => Point | null) | null = null;
+  /** Payments started since the last frame (re-audit r2 L2: they go one after another). */
+  private paysThisFrame = 0;
   /** Island plan I-M5: ripples, swaying flags, the breathing active token, smoke and a gull on a still board. */
   private readonly life = new LifeLayer();
   private readonly lifeClock = new LifeClock(
@@ -531,6 +544,7 @@ export class BoardView {
 
   /** One frame of the camera; true while it still moves. */
   frame(dtMs: number): boolean {
+    this.paysThisFrame = 0;
     this.diorama?.step(dtMs);
     if (this.lifeOn) this.life.step(dtMs, false);
     const bouncing = this.stepBounce(dtMs);
@@ -620,8 +634,9 @@ export class BoardView {
 
   /** Camera on a token's cell, zoomed in, while the dice roll. */
   focusToken(player: number, zoom: number = ZOOM): void {
-    // The turn's camera takes over from a picked cell's (I-G3).
+    // The turn's camera takes over from a picked cell's (I-G3), and from a manual one (D28: it moved the camera).
     this.dropFocus();
+    this.manualCamera = false;
     const g = this.tokens.get(player);
     if (g !== undefined) this.camera.lookAt(g.x, g.y, zoom);
   }
@@ -629,6 +644,7 @@ export class BoardView {
   /** Camera follows a (hopping) token, zoomed in. */
   followToken(player: number, zoom: number = ZOOM): void {
     this.dropFocus();
+    this.manualCamera = false;
     const g = this.tokens.get(player);
     if (g !== undefined) this.camera.track(() => ({ x: g.x, y: g.y }), zoom);
   }
@@ -790,21 +806,52 @@ export class BoardView {
     return { x: p.x * k + this.world.x, y: p.y * k + this.world.y };
   }
 
-  /** Camera back to the whole board. */
+  /** A cell step on the page now, in CSS px (the camera and the canvas's scale both count). */
+  get cellStepCss(): number {
+    return this.geo.cellLength * this.display * this.world.scale.x;
+  }
+
+  /** Whether the names show as names now (else numbers alone or nothing, by the labels' mode). */
+  get namesBig(): boolean {
+    return this.cellStepCss >= NAMES_FROM_STEP;
+  }
+
+  /** Camera back to the whole board (also ends a manual camera, D28: «Центрувати»). */
   overview(): void {
+    this.manualCamera = false;
     this.focusWait = null;
     this.camera.overview();
   }
 
   /**
+   * Spec D28 (round 2 plan H15): the board's own way back to the whole board (a turn settled, another player's turn).
+   * A player who zoomed or panned in by hand keeps that view until «Центрувати», a double tap back or their own turn.
+   */
+  autoOverview(): void {
+    if (this.manualCamera && this.zoomedIn) return;
+    this.overview();
+  }
+
+  /** The viewer's own turn begins: the camera is the board's again (D28). */
+  releaseManualCamera(): void {
+    this.manualCamera = false;
+  }
+
+  /** Whether the player moved the camera by hand since the last «Центрувати» or own turn (D28). */
+  get manual(): boolean {
+    return this.manualCamera;
+  }
+
+  /**
    * Issue 103 decision 4: the player zooms by `factor` around the current look (1 = the whole board, at most
-   * MAX_MANUAL_ZOOM, about what the cached island stays sharp for). The next turn's camera cue takes over again, as after a pinch.
+   * MAX_MANUAL_ZOOM, about what the cached island stays sharp for). Spec D28: it stays until «Центрувати» or the own turn.
    */
   zoomBy(factor: number): void {
     this.focusWait = null;
     // From where the camera is heading, so two quick presses make two full steps.
     const { x, y, zoom } = this.camera.aim;
     const next = Math.min(MAX_MANUAL_ZOOM, Math.max(1, zoom * factor));
+    this.manualCamera = next !== 1;
     if (next === 1) this.camera.overview();
     else this.camera.lookAt(x, y, next);
   }
@@ -814,6 +861,8 @@ export class BoardView {
    */
   panBy(dx: number, dy: number): void {
     this.focusWait = null;
+    // At the whole board a drag is no view of its own to keep (the next overview puts the island back).
+    if (this.zoomedIn) this.manualCamera = true;
     this.camera.panBy(dx, dy);
     this.applyCamera();
     this.redraw();
@@ -826,7 +875,9 @@ export class BoardView {
    */
   zoomAt(factor: number, x: number, y: number, immediate: boolean): void {
     this.focusWait = null;
+    this.manualCamera = true;
     this.camera.zoomAt(factor, x, y, MAX_MANUAL_ZOOM, immediate);
+    this.manualCamera = this.zoomedIn;
     if (!immediate) return;
     this.applyCamera();
     this.redraw();
@@ -846,7 +897,7 @@ export class BoardView {
       this.applyCamera();
     }
     const { zoom } = this.camera.aim;
-    if (zoom > 1.01 && !fromPick) this.camera.overview();
+    if (zoom > 1.01 && !fromPick) this.overview();
     else this.zoomAt(Math.max(1, ZOOM / zoom), x, y, false);
   }
 
@@ -948,13 +999,14 @@ export class BoardView {
     this.world.position.set(t.x, t.y);
     this.dice.frame(t.scale);
     this.badge.frame(t.scale);
-    this.layoutNames(this.display * t.scale >= LABELS_FROM);
+    this.layoutNames(this.namesBig);
   }
 
   /** Names for the world as the camera shows it now. */
   private layoutNames(shown: boolean): void {
     const t = { scale: this.world.scale.x, x: this.world.x, y: this.world.y };
-    this.nameLayer.layout(t, this.app.screen, this.display, shown);
+    // Names keep out of what the HUD, the rail and the side column cover for good (round 2 plan H13).
+    this.nameLayer.layout(t, this.app.screen, this.display, shown, this.camera.safeArea);
   }
 
   /** Short names of the 32 cells (skin pack, viewer's language), each next to its own tile. */
@@ -1386,7 +1438,18 @@ export class BoardView {
       this.fx.ring(b, colorNumber('honey'), TILE_FLASH_MS, false, TILE_FLASH_MS);
       landed?.();
     } else {
-      this.fx.coins(a, b, coinCount(amount, this.mode === 'fast'), budgetMs, landed);
+      // Re-audit r2 island 3 L2: a second payment in the same frame (pass-go salary and rent) waits a beat.
+      const delay = this.paysThisFrame * COIN_OVERLAP_MS;
+      this.paysThisFrame += 1;
+      this.fx.coins(
+        a,
+        b,
+        coinCount(amount, this.mode === 'fast'),
+        budgetMs,
+        landed,
+        this.coinSize(),
+        delay,
+      );
     }
     this.wakeFrame();
   }
@@ -1810,6 +1873,15 @@ export class BoardView {
     );
     this.redraw();
     return playing;
+  }
+
+  /** Re-audit r2 island 3 M2: a coin's scale so it is at least COIN_MIN_CSS wide on screen at the camera's aim. */
+  private coinSize(): number {
+    const look = this.camera.look.zoom;
+    const scale = this.camera.transform().scale * (this.camera.aim.zoom / (look > 0 ? look : 1));
+    const cssPerWorld = scale * this.display;
+    if (!(cssPerWorld > 0)) return 1;
+    return Math.min(COIN_MAX_GAIN, Math.max(1, COIN_MIN_CSS / (2 * COIN_R * cssPerWorld)));
   }
 
   /** Re-audit r2 H18: CSS px on screen per world px at the overview (zoom 1), safe area and inset included. */

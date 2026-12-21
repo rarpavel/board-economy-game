@@ -26,14 +26,16 @@ test('the journal tab shows «Твій хід» and the own roll; «Моє ма�
   const manage = page.getByTestId('manage');
   await expect(manage).toBeHidden();
 
-  // The own roll: «1: a і b, клітинка: …» goes on top. A buy card after the roll is a decision and closes the sheet
+  // The own roll: «<own nick>: a і b, клітинка: …» goes on top. A buy card after the roll is a decision and closes the sheet
   // (UI redesign M1); the dock's «Журнал» opens it again.
   await roll.click();
   // Only the own player's lines: bots may roll after a random roll ends the turn, and a double rolls again.
-  const own = Number(await page.getByTestId('match').getAttribute('data-seat')) + 1;
+  // Round-2 audit H7: lines name the seat by its nick, the one the own chip shows.
+  const own = (await page.locator('[data-testid="player"].you .nick').textContent()) ?? '';
+  const escaped = own.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const rolls = journal
     .locator('li')
-    .filter({ hasText: new RegExp(`^${own}: \\d і \\d, клітинка: `) });
+    .filter({ hasText: new RegExp(`^${escaped}: \\d і \\d, клітинка: `) });
   await expect(async () => {
     if ((await journal.count()) === 0) await page.getByTestId('dock-journal').click();
     await expect(rolls).not.toHaveCount(0, { timeout: 1_000 });

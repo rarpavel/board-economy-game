@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { countTo } from '../motion/countUp.ts';
+import { Coin } from '../ui/hud/index.ts';
 import {
   CASH_COUNT_BIG_FROM,
   CASH_COUNT_BIG_MS,
@@ -152,6 +153,8 @@ export function CashCounter({
         data-cash={cash}
         key={`cash-${delta?.key ?? 0}`}
       >
+        {/* Round-2 audit H7 (u1 H6): cash reads as money, with the HUD's coin. */}
+        <Coin />
         {formatAmount(locale, shown)}
       </span>
       {delta !== null && (
