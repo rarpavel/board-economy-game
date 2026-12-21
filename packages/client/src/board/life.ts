@@ -355,10 +355,15 @@ export class LifeClock {
   private frame: number | null = null;
   /** When the last step ran (0 = none since the start). */
   private last = 0;
+  /** When the last animation frame came (0 = none since the start). */
+  private prev = 0;
   private readonly tick: (dt: number) => void;
+  private readonly onFrame: ((gap: number) => void) | undefined;
 
-  constructor(tick: (dt: number) => void) {
+  /** `onFrame` gets the gap since the previous animation frame on each one, never across a pause (auto power). */
+  constructor(tick: (dt: number) => void, onFrame?: (gap: number) => void) {
     this.tick = tick;
+    this.onFrame = onFrame;
   }
 
   get running(): boolean {
@@ -388,12 +393,17 @@ export class LifeClock {
     this.frame = null;
     if (this.on && !document.hidden) {
       this.last = 0;
+      this.prev = 0;
       this.frame = requestAnimationFrame(this.loop);
     }
   };
 
   private readonly loop = (now: number): void => {
     this.frame = requestAnimationFrame(this.loop);
+    if (this.prev !== 0) this.onFrame?.(now - this.prev);
+    this.prev = now;
+    // The frame's report may have switched life off (auto power): the layer has rested, nothing more steps it.
+    if (this.frame === null) return;
     // The first frame after a start or a hidden tab steps nothing: no jump after a pause.
     if (this.last === 0) {
       this.last = now;

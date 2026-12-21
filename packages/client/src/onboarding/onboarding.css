@@ -183,6 +183,17 @@
     gap: var(--space-3);
     border-top: 6px solid var(--teal);
   }
+  /* A hub card never grows past the hub column: long answers wrap instead of widening the page (round 2, u4 C1). */
+  .fork-card {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .fork-card .rl-btn2 {
+    white-space: normal;
+    text-wrap: balance;
+  }
   .rl-fork h2 {
     margin: 0;
     font: 800 1.25rem/1.3 var(--font-display);

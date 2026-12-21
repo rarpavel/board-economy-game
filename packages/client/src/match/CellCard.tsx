@@ -27,6 +27,7 @@ export function CellCard({
   you,
   atTop,
   onClose,
+  floating = false,
   focusKey = 0,
   onFocused,
 }: {
@@ -39,6 +40,8 @@ export function CellCard({
   atTop: boolean;
   /** In the card slot over the dock (phone frame, I-G3): a close button puts it away. */
   onClose?: () => void;
+  /** Over the board's edge with its close button (desktop, audit r2 i2 L5), not in the phone's card slot. */
+  floating?: boolean;
   /** Island plan I-A3: a new non-zero value (Enter in «План») moves keyboard focus into the card once. */
   focusKey?: number;
   /** Called once focus moved in: the owner sets `focusKey` back to 0, so a later pick (a tap) leaves focus alone. */
@@ -82,7 +85,9 @@ export function CellCard({
       ref={box}
       tabIndex={-1}
       className={
-        onClose === undefined ? `cell-card ${atTop ? 'at-top' : 'at-bottom'}` : 'cell-card in-slot'
+        onClose === undefined || floating
+          ? `cell-card ${atTop ? 'at-top' : 'at-bottom'}`
+          : 'cell-card in-slot'
       }
     >
       {onClose !== undefined && <CloseButton label={t('ui.common.close')} onClick={onClose} />}

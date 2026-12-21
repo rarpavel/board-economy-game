@@ -607,6 +607,10 @@ export function MatchScreen({
   const [sheetTab, setSheetTab] = useState<SheetTabId | null>(null);
   /** Round 2 H2: the reactions picker the dock opened (frame only). */
   const [reactionsOpen, setReactionsOpen] = useState(false);
+  // Re-audit r2 H19: the open sheet lies over the island above the dock; the island rests under it.
+  useEffect(() => {
+    view?.setCovered('sheet', frame && sheetTab !== null);
+  }, [view, frame, sheetTab]);
   /** Island plan I-A3: Enter on a «План» cell opens its card and moves focus into it. */
   const [cardFocus, setCardFocus] = useState(0);
   const pickFromPlan = useCallback(
@@ -987,6 +991,8 @@ export function MatchScreen({
               skin={skin}
               you={session.welcome?.seat ?? null}
               atTop={view?.cardAtTop(picked) ?? false}
+              onClose={closePicked}
+              floating
               focusKey={cardFocus}
               onFocused={() => setCardFocus(0)}
             />
