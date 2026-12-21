@@ -32,12 +32,19 @@ const click = (el: HTMLElement | null | undefined): void => {
   act(() => el?.click());
 };
 
-function renderMenu(playing: boolean) {
+function renderMenu(playing: boolean, running = playing, withLabels = true) {
   const onSurrender = vi.fn();
   const onLeave = vi.fn();
   act(() =>
     root.render(
-      <MatchMenu config={null} playing={playing} onSurrender={onSurrender} onLeave={onLeave} />,
+      <MatchMenu
+        config={null}
+        playing={playing}
+        running={running}
+        withLabels={withLabels}
+        onSurrender={onSurrender}
+        onLeave={onLeave}
+      />,
     ),
   );
   return { onSurrender, onLeave };
@@ -93,6 +100,23 @@ describe('MatchMenu', () => {
     if (menu === null) throw new Error('no menu');
     expect(button(menu, 'Здатися')).toBeUndefined();
     expect(button(menu, 'Вийти')).toBeUndefined();
+  });
+
+  it('a seat that is out of a running match can still leave, not surrender', () => {
+    const { onLeave } = renderMenu(false, true);
+    click(byTestId('menu-open'));
+    const menu = byTestId('match-menu');
+    if (menu === null) throw new Error('no menu');
+    expect(button(menu, 'Здатися')).toBeUndefined();
+    click(button(menu, 'Вийти'));
+    click(byTestId('match-confirm-confirm'));
+    expect(onLeave).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the labels row out where the board shows its own', () => {
+    renderMenu(true, true, false);
+    click(byTestId('menu-open'));
+    expect(byTestId('match-menu')?.querySelector('[data-testid="label-density"]')).toBeNull();
   });
 
   it('with motion on, focus goes back to «☰» after a confirmed «Здатися»', async () => {

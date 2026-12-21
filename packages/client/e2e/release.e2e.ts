@@ -7,13 +7,13 @@
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { openPlay } from './hub.ts';
+import { confirmExit } from './matchMenu.ts';
 
 const seqOf = async (page: Page): Promise<number> =>
   Number(await page.getByTestId('match').getAttribute('data-seq'));
 
 async function leaveMatch(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Вийти', exact: true }).click();
-  await page.locator('.consequence').getByRole('button', { name: 'Вийти' }).click();
+  await confirmExit(page, 'Вийти');
   await expect(page.getByRole('heading', { name: 'Як граємо?' })).toBeVisible();
 }
 

@@ -47,7 +47,7 @@ export interface ManagePanelProps {
   readonly skin?: SkinManifest | null;
   /** «Перша гра» (#95 decision 3, D61): the own debt card marks one recommended step. */
   readonly recommend?: boolean;
-  /** UI redesign M2: «Здатися» and «Вийти» live in the HUD menu (phone frame), not at the end of this panel. */
+  /** UI redesign M2/M4b: «Здатися» and «Вийти» live in the match menu «☰» (every layout), not at the end of this panel. */
   readonly exitInMenu?: boolean;
   /** Island plan I-A1: what the board should highlight for the open basket or the own debt (null clears). */
   readonly onHighlights?: (h: ActionHighlights | null) => void;

@@ -188,4 +188,49 @@
     width: 100% !important;
     max-width: none;
   }
+
+  /* UI redesign M4b (mock «Desktop»): «☰» heads the panel; the settings, «Як грати», «Здатися» and «Вийти» are in it. */
+  .screen.match.side-grid .panel-head {
+    display: flex;
+    justify-content: flex-end;
+  }
+  .screen.match.side-grid .match-menu-open {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-pill);
+    background: var(--espresso);
+    color: var(--on-espresso);
+    box-shadow: none;
+    line-height: 0;
+  }
+  /* The own row wears «Ти»; the row whose turn it is has a honey ring (plan C3). */
+  .screen.match.side-grid .players li {
+    position: relative;
+  }
+  /* Room for the tag over the first row and the ring at the column's edges (the column scrolls, so it clips). */
+  .screen.match.side-grid > .match-area--players {
+    padding: var(--space-2) 2px 2px;
+  }
+  .screen.match.side-grid .players li[aria-current] {
+    box-shadow: 0 0 0 2px var(--honey);
+  }
+  .screen.match.side-grid .players .you-tag {
+    position: absolute;
+    top: -6px;
+    right: var(--space-2);
+    grid-column: auto;
+    padding: 0 var(--space-1);
+    border-radius: var(--r-pill);
+    background: var(--teal-hi);
+    color: var(--cream-hi);
+    font: 700 0.6875rem/1rem var(--font-ui);
+    pointer-events: none;
+  }
 }

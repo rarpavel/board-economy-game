@@ -18,7 +18,6 @@ import { packUrl } from '../skin/roomSkin.ts';
 import { skinSource } from '../skin/source.ts';
 import { skinCardBadge, skinTerms, withSkinTerms } from '../skin/terms.ts';
 import { LoadingBoard } from '../match/LoadingBoard.tsx';
-import { HowToPlay } from '../glossary/HowToPlay.tsx';
 import type { SkinManifest } from '@rollisle/skins';
 import { playerOfSeat, type State } from '../board/model.ts';
 import type { GameEvent, PlayedEvent } from '../events/eventQueue.ts';
@@ -50,9 +49,6 @@ import { cardOptionLabel, noticeText, rejectionText, threeDoublesText } from '..
 import { botPlaysForMe, newTakeovers, presenceBySeat } from '../match/presence.ts';
 import type { RoomSession } from '../net/session.ts';
 import { useMotionSettings } from '../motion/settings.ts';
-import { MotionSettings } from '../settings/MotionSettings.tsx';
-import { ScreenReaderSetting } from '../settings/ScreenReaderSetting.tsx';
-import { SoundSettings } from '../settings/SoundSettings.tsx';
 import { audio } from '../audio/engine.ts';
 import { useSoundSettings } from '../audio/settings.ts';
 import type { ReactionId } from '@rollisle/protocol';
@@ -651,7 +647,7 @@ export function MatchScreen({
           amount: formatAmount(locale, at.gap),
         });
   const canSendReaction = onReact !== undefined && canReact(state, me);
-  // M2: «Здатися» and «Вийти» in the HUD menu, for a seat that still plays (as ManagePanel showed them).
+  // M2: «Здатися» in the match menu for a seat that still plays; «Вийти» for any seat while the match runs.
   const stillPlaying =
     state?.status === 'playing' && state.seats.some((s) => s.seat === me && s.status === 'active');
   const playOnCard = state?.status === 'playing' && session.playOn !== null && (
@@ -690,6 +686,18 @@ export function MatchScreen({
         skin={skin}
       />
     );
+  // M2: the settings, «Як грати», «Здатися» and «Вийти» live in «☰»; M4b: on desktop and a sideways tablet too.
+  const matchMenu = (
+    <MatchMenu
+      config={config}
+      playing={stillPlaying}
+      running={state?.status === 'playing'}
+      withLabels={layout !== 'desktop'}
+      onSurrender={() => send({ type: 'FORFEIT' })}
+      onLeave={onLeave}
+      {...(onA11yTempo === undefined ? {} : { onA11yTempo })}
+    />
+  );
   const hudAreas = (
     <>
       <div className="match-area match-area--clock">
@@ -753,13 +761,7 @@ export function MatchScreen({
               <span className="visually-hidden">{placeSaid}</span>
             </p>
           )}
-          <MatchMenu
-            config={config}
-            playing={stillPlaying}
-            onSurrender={() => send({ type: 'FORFEIT' })}
-            onLeave={onLeave}
-            {...(onA11yTempo === undefined ? {} : { onA11yTempo })}
-          />
+          {matchMenu}
         </div>
       ) : (
         hudAreas
@@ -889,6 +891,8 @@ export function MatchScreen({
         </div>
       </div>
       <div className="match-area match-area--panel">
+        {/* M4b (mock «Desktop»): «☰» heads the panel. */}
+        {!frame && <div className="panel-head">{matchMenu}</div>}
         {/* Issue 103 decision 3, 104 decision 1: every decision card is in the panel, beside the board. */}
         {sidePanel && !frame && playOnCard}
         {frame ? (
@@ -957,23 +961,12 @@ export function MatchScreen({
             onLeave={onLeave}
             skin={skin}
             recommend={firstGame}
-            exitInMenu={frame}
+            exitInMenu
             onHighlights={setHighlights}
             listAlways={frame}
             onPickCell={pickFromList}
             pickedCell={picked}
           />
-          {/* M2: in the frame these rows moved to the HUD menu «☰». */}
-          {!frame && (
-            <>
-              <MotionSettings />
-              <ScreenReaderSetting
-                {...(onA11yTempo === undefined ? {} : { onTurnOn: onA11yTempo })}
-              />
-              <SoundSettings />
-              <HowToPlay config={config} />
-            </>
-          )}
         </MatchSheet>
         <p className="toast" role="status" data-testid="toast">
           {toast}
