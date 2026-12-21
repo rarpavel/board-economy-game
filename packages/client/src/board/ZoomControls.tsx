@@ -4,6 +4,7 @@
  * them the labels' density (plan I-L2).
  */
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { Icon } from '../ui/icon/index.ts';
 import { LabelDensity } from './LabelDensity.tsx';
 
 /** One wheel notch or button press. */
@@ -35,8 +36,10 @@ export function ZoomControls({
       >
         −
       </button>
-      <button type="button" onClick={onCentre}>
-        {t('ui.zoom.centre')}
+      {/* Re-audit r3 i2 M3: a narrow board column (1024 px) shows the globe alone, so the row stays one row. */}
+      <button type="button" aria-label={t('ui.zoom.centre')} onClick={onCentre}>
+        <Icon name="globe" size={22} className="zoom-centre-icon" />
+        <span className="zoom-centre-text">{t('ui.zoom.centre')}</span>
       </button>
       <LabelDensity />
     </div>

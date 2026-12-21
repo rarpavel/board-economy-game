@@ -49,6 +49,8 @@ const SETTLED_PX = 0.5;
 const SETTLED_ZOOM = 0.005;
 /** A card never takes the whole board: some strip stays for the look. */
 const MAX_INSET = 0.85;
+/** Re-audit r3 i2 M1: share of the drawn board (or of the visible band) a drag may take past the band's edge. */
+const QUARTER = 0.25;
 
 function spring(a: Axis, target: number, omega: number, dtMs: number): void {
   for (let left = dtMs; left > 0; left -= SUB_STEP_MS) {
@@ -343,7 +345,34 @@ export class Camera {
       const mid = (a + b) / 2;
       return Math.min(Math.max(look, (mid - a) / f.scale), (mid - b + size) / f.scale);
     };
-    return [clamp(f.x0, f.x1, w * f.scale, x, w / 2), clamp(f.y0, f.y1, h * f.scale, y, h / 2)];
+    const look: [number, number] = [
+      clamp(f.x0, f.x1, w * f.scale, x, w / 2),
+      clamp(f.y0, f.y1, h * f.scale, y, h / 2),
+    ];
+    if (this.content === null) return look;
+    // Re-audit r3 i2 M1: a phone's canvas is the whole screen, mostly water around the island, so the view alone let a
+    // drag take the island under the dock (y 474–793 over a dock from 656) where no button brought it back. The drawn
+    // part keeps within the visible band, a quarter of itself out at most; bigger than the band, it covers all but
+    // a quarter of it.
+    const keep = (a: number, b: number, size: number, centre: number, l: number): number => {
+      const s = f.scale;
+      const half = Math.min(size, centre * 2) / 2;
+      const w0 = centre - half;
+      const w1 = centre + half;
+      const mid = (a + b) / 2;
+      const span = 2 * half * s;
+      const band = b - a;
+      const q = QUARTER * Math.min(span, band);
+      const [lo, hi] =
+        span <= band
+          ? [w1 - (b + q - mid) / s, w0 + (mid - a + q) / s]
+          : [w0 + (mid - a - q) / s, w1 - (b - q - mid) / s];
+      return lo <= hi ? Math.min(Math.max(l, lo), hi) : l;
+    };
+    return [
+      keep(f.x0, f.x1, this.content.width, w / 2, look[0]),
+      keep(f.y0, f.y1, this.content.height, h / 2, look[1]),
+    ];
   }
 
   private retarget(): void {

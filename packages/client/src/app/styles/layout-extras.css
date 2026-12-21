@@ -17,6 +17,28 @@
   .zoom-controls button {
     box-shadow: var(--shadow-card);
   }
+  .zoom-controls .zoom-centre-icon {
+    display: none;
+  }
+  /*
+   * Re-audit r3 i2 M3: at 1024 px the board column is 400 px wide and the controls took two rows over the picked
+   * cell's card, whose button no click reached. One row there («Центрувати» as the globe, its name kept for assistive
+   * tech), and the floating card at the bottom stands above that row.
+   */
+  @media (max-width: 1099px) {
+    .zoom-controls {
+      flex-wrap: nowrap;
+    }
+    .zoom-controls .zoom-centre-text {
+      display: none;
+    }
+    .zoom-controls .zoom-centre-icon {
+      display: inline-block;
+    }
+    .board-wrap:has(> .zoom-controls) > .cell-card.at-bottom:not(.in-slot) {
+      bottom: calc(var(--control-sm) + 2 * var(--space-2));
+    }
+  }
   /* Issue 103 decision 6: a hub screen as a 480 px panel on the right over the hub (≥768 px). On a tablet it ends
      above the tab bar, which stays live (re-audit H8); a desktop has no bar and the variable is unset. */
   .hub-panel {

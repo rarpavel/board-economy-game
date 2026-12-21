@@ -95,6 +95,13 @@
     max-width: 340px;
     pointer-events: none;
   }
+  /*
+   * Re-audit r3 i2 M1: in a phone's slot the card is its own panel, not a label over the board: a tap on its title
+   * picked the cell hidden under it and a swipe on it dragged the island under the dock.
+   */
+  .cell-card.in-slot {
+    pointer-events: auto;
+  }
   /* Its buttons take the tap themselves: «Заставити», «Хочу це» … (round 2, i2 H1). */
   .cell-card .cell-actions button {
     pointer-events: auto;
