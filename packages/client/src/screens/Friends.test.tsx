@@ -93,4 +93,16 @@ describe('«Друзі» (UX v2 §4.1, issue 110)', () => {
     act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
     expect(onBack).toHaveBeenCalled();
   });
+  it('titles the screen by the open tab: «Ліга» is not under «Друзі» (round 2, u1 L5)', async () => {
+    const fetchFn = vi.fn<typeof fetch>(async () =>
+      Response.json({ code: 'ABCD34', tag: 5, friends: [], incoming: [] }),
+    );
+    render(fetchFn);
+    await flush();
+    const title = (): string | null | undefined => host.querySelector('h1')?.textContent;
+    expect(title()).toBe('Друзі');
+    act(() => host.querySelectorAll<HTMLButtonElement>('[role=tab]')[1]?.click());
+    await flush();
+    expect(title()).toBe('Ліга');
+  });
 });
