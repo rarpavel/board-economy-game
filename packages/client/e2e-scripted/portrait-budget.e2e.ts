@@ -4,6 +4,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { openPlay } from '../e2e/hub.ts';
+import { SETTLED } from './settled.ts';
 
 async function boardHeight(page: Page): Promise<number> {
   return page.evaluate(() => document.querySelector('canvas')?.getBoundingClientRect().height ?? 0);
@@ -27,7 +28,7 @@ for (const height of [560, 640]) {
 
       const roll = page.getByRole('button', { name: 'Кинути', exact: true });
       await expect(roll).toBeVisible({ timeout: 20_000 });
-      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       expect(await boardHeight(page)).toBeGreaterThanOrEqual(300);
 
       const own = page.locator('[data-testid="player"].you');
@@ -43,14 +44,14 @@ for (const height of [560, 640]) {
 
       await roll.click();
       await expect(page.getByRole('button', { name: /^Купити за / })).toBeVisible();
-      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       expect(await boardHeight(page)).toBeGreaterThanOrEqual(300);
 
       await page.getByRole('button', { name: 'На аукціон' }).click();
       await expect(
         page.getByTestId('auction').getByRole('heading', { name: 'Аукціон' }),
       ).toBeVisible();
-      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       expect(await boardHeight(page)).toBeGreaterThanOrEqual(300);
     } finally {
       await context.close();
