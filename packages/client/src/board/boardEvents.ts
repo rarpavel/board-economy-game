@@ -471,6 +471,9 @@ export function useBoardEvents({
           y: rect.top + (p.y * rect.height) / board.app.screen.height,
         };
       },
+      /** A cell step on the page in CSS px, and whether the names show in full (round 2 plan H13). */
+      cellStep: (): number => board.view.cellStepCss,
+      namesBig: (): boolean => board.view.namesBig,
       /** The zoom the camera is at or heading to (1 = the whole board). */
       zoom: (): number => board.view.zoom,
       selectedCell: (): number | null => board.view.selectedCell,
@@ -760,6 +763,9 @@ export function useBoardEvents({
       unsubscribe();
       q.dispose();
       queue.current = null;
+      // The queue goes without resting: what waited for the board (round 2 fix C1) must not wait for it any more.
+      debug.current?.setAttribute('data-motion', 'idle');
+      onBusyRef.current?.(false);
       skipRef.current = null;
       // BoardCanvas may have destroyed the app already (its cleanup runs first): then there is no ticker left.
       app.ticker?.remove(frame);
