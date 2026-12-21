@@ -166,3 +166,17 @@ export const WAVE_RING_MS = 700;
 export const FINALE_RINGS = 3;
 export const FINALE_STAGGER_MS = 260;
 export const FINALE_RING_MS = 620;
+
+/*
+ * Island ownership motion, the rest of line М-а (island plan I-M1, I-M3 with I-T2/I-T3; audit 3 C2, H1).
+ */
+/** A bought cell's flag runs up its pole, the cloth unfolding with an overshoot. */
+export const FLAG_RAISE_MS = 420;
+/** A purchase played before the state that draws its flag waits this long for it. */
+export const FLAG_WAIT_MS = 1000;
+/** Mortgage and redemption: the tile flashes grey (honey on redemption) and a ring pops at the lock's spot. */
+export const MORTGAGE_FLASH_MS = 400;
+/** A third stage's light: rings of honey around the building when its star pops in. */
+export const CROWN_RINGS = 2;
+export const CROWN_RING_MS = 600;
+export const CROWN_STAGGER_MS = 160;
