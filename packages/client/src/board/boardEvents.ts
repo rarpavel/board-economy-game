@@ -314,6 +314,30 @@ export function useBoardEvents({
   );
 
   const queue = useRef<MotionQueue | null>(null);
+  /**
+   * Issue 103 decision 4: zoom buttons, keys and the wheel move the camera. While the motion queue plays it steps the
+   * camera; on a still board the camera eases on its own frames, outside the queue, so a picked cell and its card stay
+   * and the next tap picks a cell instead of skipping.
+   */
+  const easing = useRef(false);
+  const easeCamera = useCallback((): void => {
+    if (board === null || easing.current) return;
+    if (debug.current?.getAttribute('data-motion') === 'busy') return;
+    const { app, view: v } = board;
+    easing.current = true;
+    const step = (t: { deltaMS: number }): void => {
+      const busy = debug.current?.getAttribute('data-motion') === 'busy';
+      if (!busy && v.frame(t.deltaMS)) return;
+      easing.current = false;
+      app.ticker.remove(step);
+      if (!busy) {
+        app.ticker.stop();
+        app.render();
+      }
+    };
+    app.ticker.add(step);
+    app.ticker.start();
+  }, [board]);
   // Z1 (#92): a decision card over the bottom of the board pushes the camera's look into the strip above it.
   const lastInset = useRef(-1);
   const measureInset = useCallback((): void => {
@@ -326,8 +350,11 @@ export function useBoardEvents({
     if (Math.abs(px - lastInset.current) < 2) return;
     lastInset.current = px;
     board.view.setInset(px);
-    queue.current?.wake();
-  }, [board]);
+    // As with the safe area: on a still board the camera eases on its own frames. Waking an idle queue would mark the
+    // board busy, close the magnifier and hand the next Esc or tap on the water to the skip instead of the picked cell.
+    if (debug.current?.getAttribute('data-motion') === 'busy') queue.current?.wake();
+    else easeCamera();
+  }, [board, easeCamera]);
   /** The safe area as the page last gave it, in CSS px; board px follow the canvas's CSS size. */
   const safeCss = useRef<SafeArea>(NO_SAFE_AREA);
   const applySafeArea = useCallback((): boolean => {
@@ -758,30 +785,6 @@ export function useBoardEvents({
     queue.current?.wake();
     return queue.current !== null;
   }, []);
-  /**
-   * Issue 103 decision 4: zoom buttons, keys and the wheel move the camera. While the motion queue plays it steps the
-   * camera; on a still board the camera eases on its own frames, outside the queue, so a picked cell and its card stay
-   * and the next tap picks a cell instead of skipping.
-   */
-  const easing = useRef(false);
-  const easeCamera = useCallback((): void => {
-    if (board === null || easing.current) return;
-    if (debug.current?.getAttribute('data-motion') === 'busy') return;
-    const { app, view: v } = board;
-    easing.current = true;
-    const step = (t: { deltaMS: number }): void => {
-      const busy = debug.current?.getAttribute('data-motion') === 'busy';
-      if (!busy && v.frame(t.deltaMS)) return;
-      easing.current = false;
-      app.ticker.remove(step);
-      if (!busy) {
-        app.ticker.stop();
-        app.render();
-      }
-    };
-    app.ticker.add(step);
-    app.ticker.start();
-  }, [board]);
   // Island audit M6: a picked cell answers the tap with a hop, a quiet click and a 10 ms buzz.
   useEffect(() => {
     tapFeedbackRef.current = (cell: number): void => {
