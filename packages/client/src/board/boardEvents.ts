@@ -392,6 +392,7 @@ export function useBoardEvents({
       if (!busy) {
         app.ticker.stop();
         app.render();
+        v.freeTexturePool();
       }
     };
     app.ticker.add(step);
@@ -768,6 +769,7 @@ export function useBoardEvents({
         stop: () => {
           app.ticker.stop();
           app.render();
+          view.freeTexturePool();
           debug.current?.setAttribute('data-motion', 'idle');
           onBusyRef.current?.(false);
         },

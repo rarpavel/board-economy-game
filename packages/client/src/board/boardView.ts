@@ -13,6 +13,7 @@ import {
   type ICanvas,
   WebGLRenderer,
   type Texture,
+  TexturePool,
 } from 'pixi.js';
 import type { SkinManifest } from '@rollisle/skins';
 import { Camera, type SafeArea, type Size } from '../motion/camera.ts';
@@ -168,6 +169,8 @@ const CLICK_TARGET = 30;
 export const MAX_MANUAL_ZOOM = 2.4;
 /** Resolution of the cached island over the canvas's own (the camera zooms in about twice). */
 const GROUND_SHARPNESS = 1.5;
+/** Quiet time after the last resize before the texture pool is freed (re-audit r2 i4 M1). */
+const POOL_CLEAR_MS = 2000;
 /** Two pawns on one cell stand this far apart, in world units. */
 const PAWN_GAP = 9;
 /**
@@ -301,6 +304,9 @@ export class BoardView {
   private readonly flashes = new Map<number, { color: number; player: number | null }>();
   /** Set by `destroy`: calls from React cleanups after that change nothing. */
   private gone = false;
+  /** Frees the texture pool once the board's size settles (`resize`). */
+  /** When the board last changed size; null once the texture pool was freed after it (re-audit r2 i4 M1). */
+  private resizedAt: number | null = null;
   private selected: number | null = null;
   /** CSS px per canvas px: the page scales the canvas to its slot. */
   private display = 1;
@@ -496,6 +502,19 @@ export class BoardView {
     }
     if (sized) this.layout(width, height);
     this.redraw();
+    this.resizedAt = performance.now();
+  }
+
+  /**
+   * Re-audit r2 i4 M1: the island's old cache goes back to Pixi's texture pool, where it stayed for the whole match
+   * (8–21 MB on the first fit, more after a turn of the phone). The caller asks when the board comes to rest; the pool
+   * is freed once the size has settled for POOL_CLEAR_MS, because a card coming and going resizes the board several
+   * times in a row and the pool lets those resizes reuse one texture.
+   */
+  freeTexturePool(now: number = performance.now()): void {
+    if (this.gone || this.resizedAt === null || now - this.resizedAt < POOL_CLEAR_MS) return;
+    this.resizedAt = null;
+    TexturePool.clear();
   }
 
   private layout(width: number, height: number): void {
