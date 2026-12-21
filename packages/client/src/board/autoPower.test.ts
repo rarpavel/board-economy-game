@@ -99,4 +99,25 @@ describe('auto power (#79 decision 3, re-audit r2 H19)', () => {
     for (const g of gaps) expect(g).toBeLessThan(20);
     clock.destroy();
   });
+
+  it('a frame whose report switches life off steps nothing more', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    const ticks: number[] = [];
+    let off = false;
+    const clock: LifeClock = new LifeClock(
+      (dt) => ticks.push(dt),
+      () => {
+        if (off) clock.set(false, false);
+      },
+    );
+    clock.set(true, false);
+    vi.advanceTimersByTime(200);
+    const before = ticks.length;
+    expect(before).toBeGreaterThan(0);
+    off = true;
+    vi.advanceTimersByTime(200);
+    expect(ticks.length).toBe(before);
+    expect(clock.running).toBe(false);
+    clock.destroy();
+  });
 });

@@ -402,6 +402,8 @@ export class LifeClock {
     this.frame = requestAnimationFrame(this.loop);
     if (this.prev !== 0) this.onFrame?.(now - this.prev);
     this.prev = now;
+    // The frame's report may have switched life off (auto power): the layer has rested, nothing more steps it.
+    if (this.frame === null) return;
     // The first frame after a start or a hidden tab steps nothing: no jump after a pause.
     if (this.last === 0) {
       this.last = now;
