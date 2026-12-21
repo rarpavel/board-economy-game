@@ -211,6 +211,11 @@ export const ServerMessage = z.discriminatedUnion('type', [
           ]),
           seat: SeatId.nullable(),
           msLeft: NonNegInt,
+          /**
+           * D114: the turn ends by itself at this deadline (nothing left to do after the roll), so it is no warning of
+           * time running out (round 2 fix H16). Absent on any other deadline.
+           */
+          auto: z.literal(true).optional(),
         }),
       )
       .max(2),
