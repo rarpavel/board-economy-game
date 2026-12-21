@@ -854,6 +854,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.panel.turn': 'Turn',
   // texts-v1 §4.76 Імена гравців у партії
   'ui.player.bot': 'Bot {n}',
+  'ui.player.holdings': '{n, plural, one {# property} other {# properties}}',
   'ui.dock.property': 'Properties',
   'ui.dock.badgeA11y': '{label}: {n} new',
   'ui.dock.keyHint': 'Key {key}',

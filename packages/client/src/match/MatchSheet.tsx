@@ -15,6 +15,7 @@ import { CloseButton } from '../ui/overlay/index.ts';
 import { activeDebt } from './manage.ts';
 import { capitalOf } from './results.ts';
 import type { JournalLine } from '../plan/PlanLayer.tsx';
+import { JournalList } from './JournalList.tsx';
 
 /** Height from which the sheet starts open. */
 export const SHEET_OPEN_FROM = 700;
@@ -105,6 +106,7 @@ export function MatchSheet({
     <div
       className={control === undefined ? 'match-sheet' : 'match-sheet framed'}
       data-testid="match-sheet"
+      data-must-open={mustOpen ? '' : undefined}
       hidden={control !== undefined && !open && !mustOpen}
     >
       {/* Own debt holds the sheet open: no ✕ while it does. */}
@@ -129,15 +131,7 @@ export function MatchSheet({
       >
         {/* Kept mounted when hidden: the panels hold their own state (basket, open cards). */}
         <div hidden={tab === 'journal' && !mustOpen}>{children}</div>
-        {tab === 'journal' && !mustOpen && (
-          <ol className="match-journal" data-testid="journal">
-            {journal.length === 0 ? (
-              <li>{t('ui.plan.journalEmpty')}</li>
-            ) : (
-              journal.map((line) => <li key={line.id}>{line.text}</li>)
-            )}
-          </ol>
-        )}
+        {tab === 'journal' && !mustOpen && <JournalList journal={journal} you={me} />}
       </Sheet>
     </div>
   );

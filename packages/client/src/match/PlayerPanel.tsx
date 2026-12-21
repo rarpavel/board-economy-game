@@ -8,6 +8,8 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Appearance, ReactionId } from '@rollisle/protocol';
+import type { SkinManifest } from '@rollisle/skins';
+import { useSkinArtUrl } from '../skin/SkinArt.tsx';
 import { FrameRing, WornTitle } from '../profile/Worn.tsx';
 import { playerOfSeat, type State } from '../board/model.ts';
 import { EMOJI_ICONS, isEmoji, reactionText } from '../reactions/reactions.ts';
@@ -42,6 +44,9 @@ export function PlayerPanel({
   mode = 'none',
   wake,
   thinking = null,
+  skin = null,
+  onTrade,
+  holdings,
 }: {
   state: State;
   you: number | null;
@@ -79,6 +84,12 @@ export function PlayerPanel({
    * standing in) shows «думає…» and `data-thinking`.
    */
   thinking?: number | null;
+  /** Round-2 audit H7 (u1 H6): the room's pack, for the role's portrait on each avatar. */
+  skin?: SkinManifest | null;
+  /** Round-2 audit (u4 M5): the player card of another active seat opens a trade draft to it. */
+  onTrade?: (seat: number) => void;
+  /** Round-2 audit (u2 L6): how many properties each seat owns, for the player card of another seat. */
+  holdings?: ReadonlyMap<number, number>;
 }) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
@@ -147,12 +158,12 @@ export function PlayerPanel({
                 onClick={() => setMenu(menu === s.seat ? null : s.seat)}
               >
                 <FrameRing frame={worn?.frame}>
-                  <Avatar player={n} initials={String(n)} />
+                  <SeatAvatar player={n} role={s.role} skin={skin} />
                 </FrameRing>
               </button>
             ) : (
               <FrameRing frame={worn?.frame}>
-                <Avatar player={n} initials={String(n)} />
+                <SeatAvatar player={n} role={s.role} skin={skin} />
               </FrameRing>
             )}
           </>
@@ -160,6 +171,28 @@ export function PlayerPanel({
         const menuItems = (
           <>
             {menu === s.seat && <WornTitle id={worn?.title} />}
+            {menu === s.seat && s.seat !== you && holdings !== undefined && (
+              // Round-2 audit (u2 L6, u4 M5): what the player owns, and a trade with them.
+              <span className="holdings-count" data-testid="player-holdings">
+                {t('ui.player.holdings', { n: holdings.get(s.seat) ?? 0 })}
+              </span>
+            )}
+            {menu === s.seat &&
+              s.seat !== you &&
+              onTrade !== undefined &&
+              s.status === 'active' && (
+                <button
+                  type="button"
+                  className="rl-btn2 trade-with"
+                  data-testid="player-trade"
+                  onClick={() => {
+                    onTrade(s.seat);
+                    setMenu(null);
+                  }}
+                >
+                  {t('ui.trade.open')}
+                </button>
+              )}
             {menu === s.seat && onToggleMute !== undefined && s.seat !== you && (
               <button
                 type="button"
@@ -252,10 +285,8 @@ export function PlayerPanel({
           <>
             {zapas.has(s.seat) && (
               <span className="zapas" data-testid="zapas">
-                {compact
-                  ? // M3: in the chip's card the time says what it is.
-                    t('ui.plan.zapas', { time: zapasText(zapas.get(s.seat) ?? 0) })
-                  : zapasText(zapas.get(s.seat) ?? 0)}
+                {/* M3, round-2 audit u4 M8: the time says what it is, on the desktop row too. */}
+                {t('ui.plan.zapas', { time: zapasText(zapas.get(s.seat) ?? 0) })}
               </span>
             )}
           </>
@@ -323,4 +354,21 @@ export function PlayerPanel({
       })}
     </ol>
   );
+}
+
+/**
+ * Round-2 audit H7 (u1 H6): the face is the role's character from the pack, the one the role pick showed; the seat
+ * number (the pawn's flag) until a role is picked or the portrait loads.
+ */
+function SeatAvatar({
+  player,
+  role,
+  skin,
+}: {
+  player: number;
+  role: State['seats'][number]['role'];
+  skin: SkinManifest | null;
+}) {
+  const src = useSkinArtUrl(role === null ? undefined : skin?.roles[role]?.portrait);
+  return <Avatar player={player} initials={String(player)} src={src} />;
 }
