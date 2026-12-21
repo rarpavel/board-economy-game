@@ -45,6 +45,15 @@ export function cellRent(state: State, config: Config, cell: number): number {
   return ceilBp(base * mult, mod?.kind === 'propertyRentMult' ? [mod.multBp] : []);
 }
 
+/** Rent of a property if its level were `level` (the build basket and a level sale say what changes). */
+export function rentAtLevel(state: State, config: Config, cell: number, level: number): number {
+  const x = state.cells[cell];
+  if (x === undefined) return 0;
+  const lv = Math.max(0, Math.min(3, level)) as typeof x.level;
+  const cells = state.cells.map((c) => (c.index === cell ? { ...c, level: lv } : c));
+  return cellRent({ ...state, cells }, config, cell);
+}
+
 /** What the seat had when its debt opened. */
 export interface WhySnapshot {
   readonly cash: number;

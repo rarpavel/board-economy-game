@@ -12,6 +12,7 @@ import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Sheet } from '../ui/index.ts';
 import { CloseButton } from '../ui/overlay/index.ts';
+import { hasModal } from '../ui/overlay/layers.ts';
 import { activeDebt } from './manage.ts';
 import { capitalOf } from './results.ts';
 import type { JournalLine } from '../plan/PlanLayer.tsx';
@@ -76,6 +77,9 @@ export function MatchSheet({
   };
   const showRef = useRef(show);
   showRef.current = show;
+  const box = useRef<HTMLDivElement | null>(null);
+  const controlRef = useRef(control);
+  controlRef.current = control;
   // The fair's discount (E05) is a card inside: the sheet opens once when it arrives, and can be closed again.
   const fair =
     state !== null && me !== null
@@ -95,6 +99,46 @@ export function MatchSheet({
   );
   // Own debt is a decision card (Z1, D130): the sheet that holds it never stays collapsed over it.
   const mustOpen = state !== null && me !== null && activeDebt(state)?.debtor === me;
+  const shown = control !== undefined && open && !mustOpen;
+  // Re-audit r3 u2 M4: like the other layers of the match, Esc puts the sheet away (not over a dialog, not one that a
+  // layer above already took); focus inside goes back to the dock's slot that opened it.
+  useEffect(() => {
+    if (!shown) return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || e.defaultPrevented || hasModal()) return;
+      e.preventDefault();
+      if (box.current?.contains(document.activeElement) === true) {
+        document.querySelector<HTMLElement>(`[data-testid="dock-${tab}"]`)?.focus();
+      }
+      controlRef.current?.onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [shown, tab]);
+  // The dock opened it: focus goes to its open tab, so a screen reader lands in the sheet and Tab moves on inside it.
+  useEffect(() => {
+    if (!shown) return;
+    const from = document.activeElement;
+    const fromDock =
+      from === null ||
+      from === document.body ||
+      (from instanceof HTMLElement && from.closest('[data-testid^="dock-"]') !== null);
+    if (!fromDock) return;
+    box.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+    // Only on opening: a tab switch keeps focus where the tab list put it.
+  }, [shown]);
+  // u3 L5: on a short phone the open sheet covers the island; one's own roll puts it away so the token's walk shows.
+  const turn = state?.turn ?? null;
+  const ownRoll =
+    turn !== null && turn.seat === me && turn.rollsThisTurn > 0
+      ? `${turn.turnId}:${turn.rollsThisTurn}`
+      : null;
+  const lastRoll = useRef(ownRoll);
+  useEffect(() => {
+    if (ownRoll === lastRoll.current) return;
+    lastRoll.current = ownRoll;
+    if (ownRoll !== null && window.innerHeight < SHEET_OPEN_FROM) controlRef.current?.onClose();
+  }, [ownRoll]);
   const at = state !== null && config !== null && me !== null ? placeOf(state, config, me) : null;
   const summary =
     at === null
@@ -104,8 +148,12 @@ export function MatchSheet({
         : t('ui.sheet.place', { place: String(at.place), amount: formatAmount(locale, at.gap) });
   return (
     <div
+      ref={box}
       className={control === undefined ? 'match-sheet' : 'match-sheet framed'}
       data-testid="match-sheet"
+      // Non-modal on purpose (the board, «Кинути» and the dock stay live under it): a named region, not a dialog.
+      role="region"
+      aria-label={t('ui.sheet.toggle')}
       data-must-open={mustOpen ? '' : undefined}
       hidden={control !== undefined && !open && !mustOpen}
     >

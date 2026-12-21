@@ -916,6 +916,11 @@ export const uk = {
   'ui.sheet.whose': 'Чиє майно',
   'ui.sheet.none': 'Поки нічого',
   'ui.cell.want': 'Хочу це',
+  // texts-v1 §4.78 Продаж рівня, кошик і картка клітинки
+  'ui.property.sellConfirm': 'Так, продати · +{amount}',
+  'ui.property.sellRent': 'Рента {from} → {to}',
+  'ui.build.row': 'Рівень за {amount} · рента {from} → {to}',
+  'ui.cell.priceRent': 'Ціна {price} · рента {rent}',
   // texts-v1 §4.72 Підсумки з переможцем
   'ui.results.title': 'Підсумки',
   'ui.results.finished': 'Партію завершено · {clock}',
