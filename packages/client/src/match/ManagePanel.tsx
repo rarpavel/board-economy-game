@@ -33,6 +33,9 @@ import { TimerRing } from './TimerRing.tsx';
 import { buyCardModel, skinCellName } from './buyCard.ts';
 import { rowTone, sheetRows, sheetSummary, type SheetRow } from './propertySheet.ts';
 import { cellName } from './CardPanel.tsx';
+import { useArmed } from './useArmed.ts';
+import { SellLevel } from './SellLevel.tsx';
+import { cellRent, rentAtLevel } from './why.ts';
 import { Button, Chip } from '../ui/index.ts';
 import { Segmented } from '../ui/forms/index.ts';
 import { DecisionCard, Money } from '../ui/hud/index.ts';
@@ -303,11 +306,34 @@ export function ManagePanel({
                 const picked = basket.includes(r.cell);
                 const block = r.block;
                 const text = block === null ? null : blockText(block);
+                // Re-audit r3 u4 M8: what this level costs in the basket (the fair and the token go to the first
+                // cells) and what the rent becomes; a picked level shows as a new pip and its button takes it out.
+                const price = picked
+                  ? total -
+                    basketTotal(
+                      state,
+                      config,
+                      me,
+                      basket.filter((c) => c !== r.cell),
+                    )
+                  : basketTotal(state, config, me, [...basket, r.cell]) - total;
                 return (
-                  <li key={r.cell} className="rl-row">
+                  <li key={r.cell} className="rl-row" data-picked={picked ? '' : undefined}>
                     <span className="grow">
                       {label(r.cell, r.level)}
-                      {'○'.repeat(3 - r.level)}
+                      <span className="pips-after" aria-hidden="true">
+                        {picked && <span className="pip-new">●</span>}
+                        {'○'.repeat(Math.max(0, 3 - r.level - (picked ? 1 : 0)))}
+                      </span>
+                      {block === null && (
+                        <small className="basket-after" data-testid="basket-after">
+                          {t('ui.build.row', {
+                            amount: amount(price),
+                            from: amount(cellRent(state, config, r.cell)),
+                            to: amount(rentAtLevel(state, config, r.cell, r.level + 1)),
+                          })}
+                        </small>
+                      )}
                     </span>
                     {block?.kind !== 'max' && (
                       <button
@@ -326,7 +352,7 @@ export function ManagePanel({
                           );
                         }}
                       >
-                        +
+                        {picked ? '−' : '+'}
                       </button>
                     )}
                     {text !== null && (
@@ -339,32 +365,35 @@ export function ManagePanel({
               })}
             </ul>
           ))}
-          <p data-testid="basket-total">
-            {t('ui.build.basket', { n: basket.length, amount: amount(total) })}
-          </p>
-          <p className={left < 0 ? 'hint critical' : 'hint'}>
-            {left < 0 ? t('ui.build.noCash') : t('ui.build.left', { amount: amount(left) })}
-          </p>
-          {saving > 0 && mine.role !== null && (
-            <p className="hint">
-              {t('ui.build.role', {
-                'role.name': t(`role.${mine.role}.name`),
-                amount: amount(saving),
-              })}
+          {/* Re-audit r3 u4 M8: the sum and «Збудувати» stay at the sheet's bottom edge while the rows scroll. */}
+          <div className="basket-foot">
+            <p data-testid="basket-total">
+              {t('ui.build.basket', { n: basket.length, amount: amount(total) })}
             </p>
-          )}
-          {basketChanged && <p className="hint">{t('ui.build.changed')}</p>}
-          <Button
-            variant="primary"
-            aria-disabled={busy || basket.length === 0 || left < 0}
-            onClick={() => {
-              if (basket.length === 0 || left < 0) return;
-              act({ type: 'BUILD_BASKET', cells: [...basket].sort((a, b) => a - b) }, true);
-              setBasket([]);
-            }}
-          >
-            {t('ui.build.confirm')}
-          </Button>
+            <p className={left < 0 ? 'hint critical' : 'hint'}>
+              {left < 0 ? t('ui.build.noCash') : t('ui.build.left', { amount: amount(left) })}
+            </p>
+            {saving > 0 && mine.role !== null && (
+              <p className="hint">
+                {t('ui.build.role', {
+                  'role.name': t(`role.${mine.role}.name`),
+                  amount: amount(saving),
+                })}
+              </p>
+            )}
+            {basketChanged && <p className="hint">{t('ui.build.changed')}</p>}
+            <Button
+              variant="primary"
+              aria-disabled={busy || basket.length === 0 || left < 0}
+              onClick={() => {
+                if (basket.length === 0 || left < 0) return;
+                act({ type: 'BUILD_BASKET', cells: [...basket].sort((a, b) => a - b) }, true);
+                setBasket([]);
+              }}
+            >
+              {t('ui.build.confirm')}
+            </Button>
+          </div>
         </div>
       )}
 
@@ -460,6 +489,7 @@ function PropertyList({
   const { t, locale } = useI18n();
   const seatName = useSeatName();
   const [whose, setWhose] = useState<string>(String(me));
+  const sale = useArmed();
   const others = state.seats.filter((s) => s.seat !== me && s.status === 'active');
   // A player who left the match (or went bankrupt) leaves the switch: back to «Моє».
   const seat = others.some((s) => String(s.seat) === whose) ? (Number(whose) as Seat) : me;
@@ -576,13 +606,20 @@ function PropertyList({
                     </button>
                   )}
                   {h.sell !== null && (
-                    <button
-                      type="button"
-                      aria-disabled={off}
-                      onClick={() => !off && act({ type: 'SELL_UPGRADE', cell: h.cell })}
-                    >
-                      {t('ui.property.sell', { amount: amount(h.sell) })}
-                    </button>
+                    <SellLevel
+                      cell={h.cell}
+                      sell={h.sell}
+                      off={off}
+                      // In one's own debt the clock is running: one tap, as before (re-audit r3 u4 M4).
+                      ask={mode !== 'debt'}
+                      armed={sale.armed === h.cell}
+                      confirm={sale.confirm}
+                      rent={{
+                        from: cellRent(state, config, h.cell),
+                        to: rentAtLevel(state, config, h.cell, h.level - 1),
+                      }}
+                      onSell={() => act({ type: 'SELL_UPGRADE', cell: h.cell })}
+                    />
                   )}
                 </span>
               )}

@@ -130,10 +130,21 @@
   .cell-card .rl-card .meta {
     margin: 0;
   }
-  /* On a phone the card stays two lines tall, so the island keeps its room; the rents are in the buy card and «План». */
-  @media (max-width: 519px) {
+  /* Re-audit r3 u4 M9: the one-line price and rent stands in for the rents table where that does not fit. */
+  .cell-card .cell-sum {
+    display: none;
+    margin: 0;
+    flex-basis: 100%;
+    font-variant-numeric: tabular-nums;
+  }
+  /* On a phone (and a phone held sideways, u2 M3) the card stays short, so the island keeps its room and the card's
+     own buttons stay in its slot: the rents table gives way to one line, the full rents are in the buy card and «План». */
+  @media (max-width: 519px), (max-height: 479px) {
     .cell-card .rents {
       display: none;
+    }
+    .cell-card .cell-sum {
+      display: block;
     }
     .cell-card .rl-card {
       flex-flow: row wrap;

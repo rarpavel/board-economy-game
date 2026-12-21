@@ -891,6 +891,11 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.sheet.whose': 'Whose property',
   'ui.sheet.none': 'Nothing yet',
   'ui.cell.want': 'I want this',
+  // texts-v1 §4.78 Level sale, build basket and cell card
+  'ui.property.sellConfirm': 'Yes, sell · +{amount}',
+  'ui.property.sellRent': 'Rent {from} → {to}',
+  'ui.build.row': 'Level for {amount} · rent {from} → {to}',
+  'ui.cell.priceRent': 'Price {price} · rent {rent}',
   // texts-v1 §4.72 Підсумки з переможцем
   'ui.results.title': 'Results',
   'ui.results.finished': 'Match over · {clock}',
