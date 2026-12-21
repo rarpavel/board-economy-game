@@ -87,7 +87,6 @@ export function skinCellName(
   return skin === null || c === undefined ? null : skinText(skin, locale, `cell.${cell}`, c.name);
 }
 
-/** A cell's short name for the board (≤ 14 characters, texts-v1 §5.2), or null before a pack is loaded. */
 /** The pack's name of group `group` (`A`…`F`) in `locale`; null without a pack. */
 export function skinGroupName(
   skin: SkinManifest | null,
@@ -97,6 +96,7 @@ export function skinGroupName(
   return skin === null ? null : skinText(skin, locale, `group.${group}`, skin.groups[group].name);
 }
 
+/** A cell's short name for the board (≤ 14 characters, texts-v1 §5.2), or null before a pack is loaded. */
 export function skinCellShortName(
   skin: SkinManifest | null,
   cell: number,
