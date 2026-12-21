@@ -61,15 +61,43 @@
     gap: var(--space-1);
     padding: var(--space-1) var(--space-2);
   }
-  .screen.match.frame.phoneLandscape .players li:not([data-open]) .nick,
-  .screen.match.frame.phoneLandscape .players li:not([data-open]) .role:not([data-testid='slow']),
-  .screen.match.frame.phoneLandscape .players li:not([data-open]) .zapas {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  /* The open chip's card beside the rail, under the top row (the rail scrolls and would cut it). */
+  .screen.match.frame.phoneLandscape .players li[data-open] > .player-more,
+  .screen.match.frame.phoneLandscape
+    .players
+    li:nth-child(3):nth-last-child(3)[data-open]
+    > .player-more,
+  .screen.match.frame.phoneLandscape
+    .players
+    li:nth-child(n + 3):nth-last-child(-n + 2)[data-open]
+    > .player-more {
+    position: fixed;
+    top: calc(var(--rl-hud-h, 0px) + var(--space-2));
+    right: auto;
+    left: calc(var(--rl-rail-w, 0px) + var(--space-2));
+    max-height: calc(100dvh - var(--rl-hud-h, 0px) - var(--space-4));
+    max-width: min(
+      18rem,
+      calc(100vw - var(--rl-rail-w, 0px) - var(--rl-side-col) - var(--space-4))
+    );
+    min-width: min(
+      12rem,
+      calc(100vw - var(--rl-rail-w, 0px) - var(--rl-side-col) - var(--space-4))
+    );
+    transform: none;
+    overflow-y: auto;
+  }
+  .screen.match.frame.phoneLandscape.left-hand .players li[data-open] > .player-more,
+  .screen.match.frame.phoneLandscape.left-hand
+    .players
+    li:nth-child(3):nth-last-child(3)[data-open]
+    > .player-more,
+  .screen.match.frame.phoneLandscape.left-hand
+    .players
+    li:nth-child(n + 3):nth-last-child(-n + 2)[data-open]
+    > .player-more {
+    right: calc(var(--rl-rail-w, 0px) + var(--space-2));
+    left: auto;
   }
   /* A bubble over the avatar's top, inside the rail: the rail scrolls, so what sticks out of it would be cut. */
   .screen.match.frame.phoneLandscape .players .reaction-bubble {
@@ -162,6 +190,15 @@
   }
   .screen.match.frame.phoneLandscape .cell-card.at-bottom {
     bottom: max(var(--space-2), env(safe-area-inset-bottom));
+  }
+
+  /* G2's «Твій хід» over the middle of the board, between the rail and the column. */
+  .screen.match.frame.phoneLandscape .turn-banner {
+    left: calc(var(--rl-rail-w, 0px) + (100% - var(--rl-rail-w, 0px) - var(--rl-side-col)) / 2);
+    bottom: max(var(--space-3), env(safe-area-inset-bottom));
+  }
+  .screen.match.frame.phoneLandscape.left-hand .turn-banner {
+    left: calc(var(--rl-side-col) + (100% - var(--rl-rail-w, 0px) - var(--rl-side-col)) / 2);
   }
 
   /* «Для лівої руки» (issue 104 decision 2, D30): the column and the main button on the left, the rail on the right. */

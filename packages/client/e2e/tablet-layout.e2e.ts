@@ -1,6 +1,6 @@
 /**
  * Issue 105 decision 3: a tablet held sideways (1023×768) uses the desktop grid with narrower columns; held upright
- * (768×1024) the board spans the width above the cards.
+ * (768×1024) it plays in the phone's frame (UI redesign M4b): the island fills the screen under the HUD and the dock.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { openPlay } from './hub.ts';
@@ -38,7 +38,9 @@ test('1023×768: players, board and panel side by side', async ({ browser }) => 
   await context.close();
 });
 
-test('768×1024: the board spans the width above the cards', async ({ browser }) => {
+test('768×1024 (UI redesign M4b): the frame, the island under the HUD and the dock, nothing scrolls', async ({
+  browser,
+}) => {
   test.setTimeout(90_000);
   const context = await browser.newContext({
     viewport: { width: 768, height: 1024 },
@@ -46,13 +48,18 @@ test('768×1024: the board spans the width above the cards', async ({ browser })
   });
   const page = await context.newPage();
   await startMatch(page);
-  await expect(page.locator('main.screen.match.tablet')).toBeVisible();
+  await expect(page.locator('main.screen.match.tablet.frame')).toBeVisible();
   await expect(page.locator('main.screen.match.side-grid')).toHaveCount(0);
   const board = await page.locator('.board-wrap canvas').boundingBox();
-  const bar = await page.locator('.action-bar').boundingBox();
-  if (board === null || bar === null) throw new Error('no boxes');
+  if (board === null) throw new Error('no board');
   expect(board.width).toBeGreaterThan(700);
-  expect(bar.y).toBeGreaterThanOrEqual(board.y + board.height - 1);
+  await expect(page.getByRole('button', { name: /^Кинути/ })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId('dock-property')).toBeInViewport({ ratio: 1 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
+    ),
+  ).toBeLessThanOrEqual(0);
   await context.close();
 });
 

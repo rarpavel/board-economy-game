@@ -319,6 +319,7 @@ export function MatchScreen({
     boardWrap,
     debug,
     picked,
+    pickCell,
     closePicked,
     hoverTip,
     hideTip,
@@ -578,7 +579,11 @@ export function MatchScreen({
   const leftHand = useLeftHand();
   // UI redesign M1 (plan decision 1): a phone is one screen, the island under the HUD and the dock. M4a: held sideways
   // too, with the players as a rail on the left and the card slot and the dock as a column on the right.
-  const frame = layout === 'phonePortrait' || layout === 'phoneLandscape';
+  const frame =
+    layout === 'phonePortrait' ||
+    layout === 'phoneLandscape' ||
+    // UI redesign M4b: a tablet held upright plays in the phone's frame (mock «Tablet»), not a page that scrolls.
+    (layout === 'tablet' && !landscape);
   const frameRef = useRef<HTMLElement>(null);
   const hudRef = useRef<HTMLDivElement>(null);
   const slotsRef = useRef<HTMLDivElement>(null);
@@ -591,6 +596,14 @@ export function MatchScreen({
   useDecisionCloses(frame, [cardSlotRef, dockRef], () => setSheetTab(null));
   /** The sheet the dock opened, or null (frame only; elsewhere the sheet keeps its own state). */
   const [sheetTab, setSheetTab] = useState<SheetTabId | null>(null);
+  /** Island plan I-A2: a holdings row picks its cell; in the frame the sheet steps aside for the cell's card. */
+  const pickFromList = useCallback(
+    (cell: number): void => {
+      pickCell(cell);
+      if (frame) setSheetTab(null);
+    },
+    [pickCell, frame],
+  );
   /** «Будувати» opens «Моє майно» first; the build button inside is pressed once it is shown. */
   const [buildAsked, setBuildAsked] = useState(false);
   useEffect(() => {
@@ -673,6 +686,7 @@ export function MatchScreen({
             session={session}
             state={state}
             extraRound={extraRoundFrom.current !== null && state.round >= extraRoundFrom.current}
+            withRound={frame}
           />
         )}
       </div>
@@ -681,7 +695,7 @@ export function MatchScreen({
           <PlayerPanel
             state={state}
             you={session.welcome?.seat ?? null}
-            compact={layout === 'phonePortrait' || layout === 'phoneLandscape'}
+            compact={frame}
             thinking={turnCue.other}
             zapas={zapasBySeat(session.timers)}
             presence={presenceBySeat(session.presence)}
@@ -782,6 +796,7 @@ export function MatchScreen({
             config={config}
             you={session.welcome?.seat ?? null}
             onLeave={onLeave}
+            clockMs={session.timers?.clockMs ?? null}
             wake={wakeMotion}
             mode={motion.mode}
             rematch={session.rematch}
@@ -927,6 +942,8 @@ export function MatchScreen({
             exitInMenu={frame}
             onHighlights={setHighlights}
             listAlways={frame}
+            onPickCell={pickFromList}
+            pickedCell={picked}
           />
           {/* M2: in the frame these rows moved to the HUD menu «☰». */}
           {!frame && (
