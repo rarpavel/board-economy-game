@@ -30,7 +30,11 @@ const EDGE_GAP = 3;
 const NAME_GAP = 2;
 /** A name further than this from its tile edge (CSS px) gets a leader line back to it, this wide. */
 const LEADER_FROM = 8;
-const LEADER_W = 1;
+const LEADER_W = 1.5;
+/** The bracket along the tiles of a run of cells that share one number, in CSS px. */
+const BRACKET_W = 2.5;
+/** How far out from the tiles' edge the bracket runs, in CSS px: clear of the tiles' side faces. */
+const BRACKET_OUT = 7;
 /** A tile whose outer side faces up the screen more than this keeps its name under it, on the inner side. */
 const FACING_UP = -0.35;
 /** A direction component below this counts as none: the pill is centred on the edge point along that axis. */
@@ -223,6 +227,43 @@ export function pillWidth(textW: number, dot: boolean): number {
   return Math.ceil(textW + 2 * PAD_X + (dot ? DOT + DOT_GAP : 0));
 }
 
+/**
+ * Runs of neighbouring cells of one group (same colour) with the same number, by each of their cells: one chip says
+ * them all (round-2 audit, island-1 H2: «40, 40, 40» stood in a column and none read as its own tile's). A cell alone
+ * is its own run. Cells in road order; the board's last and first cells are not joined (a corner stands between).
+ */
+export function chipRuns(cells: readonly LabelCell[]): Map<number, number[]> {
+  const out = new Map<number, number[]>();
+  let run: number[] = [];
+  const same = (a: LabelCell | undefined, b: LabelCell | undefined): boolean =>
+    a?.chip != null &&
+    b?.chip != null &&
+    a.color !== null &&
+    a.color === b.color &&
+    a.chip.text === b.chip.text &&
+    a.chip.rent === b.chip.rent;
+  cells.forEach((cell, i) => {
+    if (cell.chip == null) {
+      run = [];
+      return;
+    }
+    if (run.length > 0 && same(cells[i - 1], cell)) run.push(i);
+    else run = [i];
+    out.set(i, run);
+  });
+  return out;
+}
+
+/** Where the one chip of a run hangs: half way between its first and last cell's edges, facing as its middle cell. */
+export function runAnchor(geo: IslandGeometry, run: readonly number[]): LabelAnchor | null {
+  const first = labelAnchor(geo, run[0] ?? -1);
+  const last = labelAnchor(geo, run[run.length - 1] ?? -1);
+  const middle = labelAnchor(geo, run[Math.floor((run.length - 1) / 2)] ?? -1);
+  if (first === null || last === null || middle === null) return null;
+  if (run.length === 1) return first;
+  return { edge: mid(first.edge, last.edge), dir: middle.dir };
+}
+
 /** A name or a chip, placed as one box. */
 interface Tag {
   readonly box: LabelBox;
@@ -232,8 +273,15 @@ interface Tag {
 interface Item {
   /** The name (with its number in «Ціни»), shown while the cells are big enough to tell apart. */
   readonly full: Tag;
-  /** «Ціни» on a small board (a phone's overview): the number alone. */
+  /**
+   * «Ціни» on a small board (a phone's overview): the number alone. Neighbouring cells of one group with the same
+   * number share one chip, on the first of them (round-2 audit, island-1 H2); the others have none.
+   */
   readonly chip: Tag | null;
+  /** Cells the chip stands for, in road order: this one, or the whole run it heads. */
+  readonly run: readonly number[];
+  /** Colour of the cell's group (leaders and brackets), null for corners. */
+  readonly color: number | null;
   /** Order in the contest for space (`labelRank`). */
   readonly rank: number;
 }
@@ -383,13 +431,39 @@ export class LabelLayer {
       x: (x - t.x) / t.scale,
       y: (y - t.y) / t.scale,
     });
-    for (const { box, node } of live) {
+    const ink = colorNumber('ink');
+    for (const item of this.items) {
+      const tag = big ? item.full : item.chip;
+      if (tag === null) continue;
+      const { box, node } = tag;
       const p = spots.get(box.cell);
       node.visible = p != null;
       if (p == null) continue;
       node.scale.set(s);
       const at = world(p.x, p.y);
       node.position.set(at.x, at.y);
+      // In the group's colour, so a line says whose tile it leads to (round-2 audit, island-1 H2).
+      const color = item.color ?? ink;
+      if (!big && item.run.length > 1) {
+        // One chip for a run of cells with one number: a bracket along their tiles.
+        const edges = item.run.flatMap((c) => {
+          const a = labelAnchor(this.geo, c);
+          return a === null
+            ? []
+            : [
+                {
+                  x: a.edge.x + a.dir.x * BRACKET_OUT * s,
+                  y: a.edge.y + a.dir.y * BRACKET_OUT * s,
+                },
+              ];
+        });
+        const [first, ...rest] = edges;
+        if (first !== undefined) {
+          lines.moveTo(first.x, first.y);
+          for (const e of rest) lines.lineTo(e.x, e.y);
+          lines.stroke({ width: s * BRACKET_W, color, cap: 'round', join: 'round' });
+        }
+      }
       const edge = box.anchor.edge;
       const from = leaderStart(
         p,
@@ -399,10 +473,12 @@ export class LabelLayer {
       );
       if (from !== null) {
         const a = world(from.x, from.y);
-        lines.moveTo(a.x, a.y).lineTo(edge.x, edge.y);
+        lines
+          .moveTo(a.x, a.y)
+          .lineTo(edge.x, edge.y)
+          .stroke({ width: s * LEADER_W, color, alpha: 0.9, cap: 'round' });
       }
     }
-    lines.stroke({ width: s * LEADER_W, color: colorNumber('ink'), alpha: 0.45 });
   }
 
   destroy(): void {
@@ -417,20 +493,28 @@ export class LabelLayer {
     }
     const font = ensureFont(this.pixelRatio);
     const items: Item[] = [];
+    const runs = this.mode === 'prices' ? chipRuns(this.cells) : new Map<number, number[]>();
     this.cells.forEach((cell, i) => {
       if (cell.name === '' || cell.kind === 'event' || cell.kind === 'tax') return;
       const anchor = labelAnchor(this.geo, i);
       if (anchor === null) return;
       const chip = this.mode === 'prices' ? (cell.chip ?? null) : null;
       const full = this.tag(`name-${i}`, font, cell.name, cell.color, chip, PILL_H);
+      const run = runs.get(i) ?? [i];
+      const head = run[0] === i;
       const short =
-        chip === null ? null : this.tag(`chip-${i}`, font, '', cell.color, chip, CHIP_H);
+        chip === null || !head ? null : this.tag(`chip-${i}`, font, '', cell.color, chip, CHIP_H);
       items.push({
         full: { box: { cell: i, anchor, w: full.w, h: PILL_H }, node: full.node },
         chip:
           short === null
             ? null
-            : { box: { cell: i, anchor, w: short.w, h: CHIP_H }, node: short.node },
+            : {
+                box: { cell: i, anchor: runAnchor(this.geo, run) ?? anchor, w: short.w, h: CHIP_H },
+                node: short.node,
+              },
+        run,
+        color: cell.color,
         rank: labelRank(cell.color !== null, anchor),
       });
     });
