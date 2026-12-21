@@ -39,6 +39,7 @@ import {
   FINALE_RING_MS,
   FINALE_RINGS,
   FINALE_STAGGER_MS,
+  FLAG_LOWER_MS,
   FLAG_RAISE_MS,
   FLAG_WAIT_MS,
   GROUP_WAVE_STAGGER_MS,
@@ -93,6 +94,28 @@ import { groundCacheResolution } from './pixiApp.ts';
 const FLAG_SCALE = 2.2;
 /** Flag pole height in flag units (× FLAG_SCALE board px). */
 const FLAG_POLE = 11;
+
+/** A flag pole from its top (`x`, `y`) down, with a light halo. */
+function drawPole(g: Graphics, x: number, y: number): void {
+  const bottom = y + FLAG_POLE * FLAG_SCALE;
+  g.clear()
+    .moveTo(x, y)
+    .lineTo(x, bottom)
+    .stroke({ width: 4, color: colorNumber('focus-inner') })
+    .moveTo(x, y)
+    .lineTo(x, bottom)
+    .stroke({ width: 1.6, color: colorNumber('ink') });
+}
+
+/** A player's flag cloth (its shape and colour), hanging from its origin at the pole top. */
+function drawCloth(g: Graphics, owner: number): void {
+  const s = FLAG_SCALE;
+  const shape = flagShape(owner).flatMap((q) => [(q.x - 1) * s, q.y * s]);
+  g.clear()
+    .poly(shape, true)
+    .fill({ color: colorNumber(`player-${owner}`) })
+    .stroke({ width: 1.4, color: colorNumber('ink') });
+}
 /** Pawn size in world units of the design generator (`board.py`: figurine × 1.5). */
 const PAWN = 1.5;
 /** Canvas px left around the island (cliff included): little on a phone, room for the names on a wide canvas. */
@@ -247,8 +270,18 @@ export class BoardView {
   private readonly flagLayer = new Container();
   private readonly flagCloths = new Map<number, Graphics>();
   private readonly flagPoles = new Map<number, Graphics>();
-  /** Board y of each flag's pole top, where its cloth hangs at rest. */
+  /** Board y of each flag's pole top, where its cloth hangs at rest, and the pole's x. */
   private readonly flagTops = new Map<number, number>();
+  private readonly flagXs = new Map<number, number>();
+  /**
+   * Island plan I-M1: cells that lost their owner with the state (bankruptcy, surrender, trade), with that owner: the
+   * old flag goes down when the event that took it plays (`lowerFlags`).
+   */
+  private readonly lost = new Map<number, number>();
+  /** ms left in which a state that drops owners lowers their flags at once (its event played first). */
+  private lowerArmedMs = 0;
+  /** Old flags going down their poles: a pole and a cloth of their own, gone at the end. */
+  private readonly lowering = new Map<number, { readonly g: Container; elapsed: number }>();
   /** The player whose turn it is: their token breathes on a still board. */
   private activePlayer: number | null = null;
 
@@ -424,12 +457,13 @@ export class BoardView {
     if (this.lifeOn) this.life.step(dtMs, false);
     const bouncing = this.stepBounce(dtMs);
     const raising = this.stepFlags(dtMs);
+    const lowering = this.stepLowering(dtMs);
     this.fx.step(dtMs);
     const moving = this.camera.step(dtMs);
     this.applyCamera();
     this.drawLens();
     // A growing or shrinking building, live effects and a tap hop keep the motion queue awake, like the camera.
-    return moving || bouncing || raising || this.diorama?.busy === true || this.fx.busy;
+    return moving || bouncing || raising || lowering || this.diorama?.busy === true || this.fx.busy;
   }
 
   /** Flags being raised: the cloth climbs from the pole's foot to its top and unfolds (scale.y, which life leaves). */
@@ -970,12 +1004,24 @@ export class BoardView {
     const cells = boardModel(state, this.config);
     // A cell that got an owner with this state: its flag waits for the purchase to raise it (not on the first state).
     if (this.owners.length > 0 && (this.mode === 'normal' || this.mode === 'fast')) {
-      for (const c of cells)
-        if (c.owner !== null && this.owners[c.index] == null && !this.raising.has(c.index))
-          this.heldFlags.add(c.index);
+      for (const c of cells) {
+        const was = this.owners[c.index] ?? null;
+        if (c.owner === was) continue;
+        // The old flag waits to go down with the event that took the cell; a new one waits to go up after it.
+        if (was !== null && !this.lowering.has(c.index)) this.lost.set(c.index, was);
+        if (c.owner !== null && !this.raising.has(c.index)) this.heldFlags.add(c.index);
+      }
     }
-    for (const c of cells) if (c.owner === null) this.heldFlags.delete(c.index);
+    for (const c of cells) {
+      if (c.owner === null) this.heldFlags.delete(c.index);
+      // Got back by the same owner before its flag went down: nothing to show.
+      if (c.owner !== null && c.owner === this.lost.get(c.index)) {
+        this.lost.delete(c.index);
+        this.heldFlags.delete(c.index);
+      }
+    }
     this.owners = cells.map((c) => c.owner);
+    if (this.lowerArmedMs > 0 && this.lost.size > 0) this.lowerFlags();
     // Mortgaged tiles fade first, under the owner marks: a mortgaged tile still shows whose it is.
     for (const c of cells) {
       const shape = this.shapes[c.index];
@@ -1246,14 +1292,76 @@ export class BoardView {
 
   /** The queue has settled: flags still held down for a purchase that never played go up at once. */
   releaseFlags(): void {
-    if (this.heldFlags.size === 0) return;
-    this.heldFlags.clear();
+    // Lost flags whose event never played go without motion; one going down keeps its cell's new flag held.
+    this.lost.clear();
+    const held = [...this.heldFlags].filter((cell) => !this.lowering.has(cell));
+    if (held.length === 0) return;
+    for (const cell of held) this.heldFlags.delete(cell);
     if (this.state !== null) this.render(this.state);
+  }
+
+  /**
+   * Bankruptcy, surrender or a trade played (island plan I-M1): the flags of the cells their owners lost slide down
+   * their poles and fade; a cell's new owner raises theirs after. Only in «Звичайні» and «Швидкі».
+   */
+  lowerFlags(): void {
+    if (this.mode !== 'normal' && this.mode !== 'fast') return;
+    if (this.lost.size === 0) {
+      // The event played before the state that takes the cells: that state lowers them when it comes.
+      this.lowerArmedMs = FLAG_WAIT_MS;
+      return;
+    }
+    this.lowerArmedMs = 0;
+    for (const [cell, owner] of this.lost) {
+      const x = this.flagXs.get(cell);
+      const top = this.flagTops.get(cell);
+      if (x === undefined || top === undefined) continue;
+      const ghost = new Container();
+      ghost.label = `flag-down-${cell}`;
+      const pole = new Graphics();
+      drawPole(pole, x, top);
+      const cloth = new Graphics();
+      drawCloth(cloth, owner);
+      cloth.position.set(x, top);
+      ghost.addChild(pole, cloth);
+      this.flagLayer.addChild(ghost);
+      this.lowering.set(cell, { g: ghost, elapsed: 0 });
+    }
+    this.lost.clear();
+    this.wakeFrame();
+  }
+
+  /** Old flags going down: the cloth slides to the pole's foot (ease-in) and folds, the whole flag fades at the end. */
+  private stepLowering(dtMs: number): boolean {
+    this.lowerArmedMs = Math.max(0, this.lowerArmedMs - dtMs);
+    for (const [cell, l] of this.lowering) {
+      l.elapsed += dtMs;
+      const k = Math.min(1, l.elapsed / FLAG_LOWER_MS);
+      const [, cloth] = l.g.children;
+      const top = this.flagTops.get(cell) ?? 0;
+      if (cloth !== undefined) {
+        cloth.y = top + k * k * FLAG_POLE * FLAG_SCALE;
+        cloth.scale.y = 1 - 0.7 * k;
+      }
+      l.g.alpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+      if (k < 1) continue;
+      l.g.destroy({ children: true });
+      this.lowering.delete(cell);
+      // The cell's new owner (a creditor, a trade) raises theirs now.
+      if (this.heldFlags.delete(cell)) {
+        this.raising.set(cell, { elapsed: 0, waited: 0 });
+        this.stepFlags(0);
+      }
+    }
+    return this.lowering.size > 0 || this.lowerArmedMs > 0;
   }
 
   /** Skip, jump: running effects end now and their landings run. `land` false for a full state (welcome). */
   clearEffects(land = true): void {
     this.fx.clear(land);
+    this.lost.clear();
+    this.lowerArmedMs = 0;
+    this.stepLowering(FLAG_LOWER_MS);
     this.stepFlags(FLAG_RAISE_MS);
     this.releaseFlags();
     this.redraw();
@@ -1655,28 +1763,14 @@ export class BoardView {
     if (c.owner !== null) {
       const ox = p.x + 4 * u;
       const oy = p.y - 30;
-      const s = FLAG_SCALE;
-      const ink = colorNumber('ink');
-      const halo = colorNumber('focus-inner');
       const { pole, cloth } = this.flagParts(c.index);
-      pole
-        .clear()
-        .moveTo(ox + s, oy)
-        .lineTo(ox + s, oy + FLAG_POLE * s)
-        .stroke({ width: 4, color: halo })
-        .moveTo(ox + s, oy)
-        .lineTo(ox + s, oy + FLAG_POLE * s)
-        .stroke({ width: 1.6, color: ink });
+      drawPole(pole, ox + FLAG_SCALE, oy);
       pole.visible = true;
       // The cloth hangs from the pole's top (its origin), so the life layer can sway it there.
-      const shape = flagShape(c.owner).flatMap((q) => [(q.x - 1) * s, q.y * s]);
-      cloth
-        .clear()
-        .poly(shape, true)
-        .fill({ color: colorNumber(`player-${c.owner}`) })
-        .stroke({ width: 1.4, color: ink });
-      cloth.position.set(ox + s, oy);
+      drawCloth(cloth, c.owner);
+      cloth.position.set(ox + FLAG_SCALE, oy);
       this.flagTops.set(c.index, oy);
+      this.flagXs.set(c.index, ox + FLAG_SCALE);
       // Straight until the life layer sways it: a cloth hidden mid-sway may come back with life off.
       cloth.skew.x = 0;
       cloth.scale.x = 1;

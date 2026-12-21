@@ -172,6 +172,8 @@ export const FINALE_RING_MS = 620;
  */
 /** A bought cell's flag runs up its pole, the cloth unfolding with an overshoot. */
 export const FLAG_RAISE_MS = 420;
+/** A lost cell's flag (bankruptcy, surrender, trade) slides down its pole and fades. */
+export const FLAG_LOWER_MS = 480;
 /** A purchase played before the state that draws its flag waits this long for it. */
 export const FLAG_WAIT_MS = 1000;
 /** Mortgage and redemption: the tile flashes grey (honey on redemption) and a ring pops at the lock's spot. */
