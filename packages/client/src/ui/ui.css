@@ -159,7 +159,6 @@
   .rl-tabbar-item,
   .rl-sidenav-item,
   .rl-tabs-tab,
-  .rl2-pl > .hit,
   .rl2-slot,
   .rl-ov-close {
     box-shadow: none;
@@ -167,7 +166,6 @@
   }
   .rl-tabbar-item:active,
   .rl-tabs-tab:active,
-  .rl2-pl > .hit:active,
   .rl2-slot:active,
   .rl-ov-close:active {
     transform: none;
@@ -259,28 +257,6 @@
     display: grid;
     place-items: center;
     box-shadow: 0 0 0 1.5px var(--ink);
-  }
-  .rl-pl {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    width: 60px;
-  }
-  .rl-pl .cash {
-    font: 800 1rem/1.125rem var(--font-ui);
-    font-variant-numeric: tabular-nums;
-  }
-  .rl-pl .nick {
-    font: 700 0.75rem/1rem var(--font-ui);
-    color: var(--ink-muted);
-    max-width: 60px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .rl-pl.active .nick {
-    color: var(--ink);
   }
   .rl-crit {
     color: var(--danger);
@@ -447,41 +423,7 @@
     box-shadow: 0 1px 0 var(--honey-lip);
   }
 
-  /* Stepper «−  value  +». */
-  .rl-stepper {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .rl-stepper button {
-    min-width: 44px;
-    min-height: 44px;
-    border-radius: var(--radius-md);
-    border: 1.5px solid var(--line-strong);
-    background: linear-gradient(var(--cream-hi), var(--cream));
-    color: var(--ink);
-    font: 800 1.25rem/1 var(--font-ui);
-    box-shadow: 0 3px 0 var(--cream-lip);
-    cursor: pointer;
-  }
-  .rl-stepper button:active:not(:disabled) {
-    box-shadow: 0 1px 0 var(--cream-lip);
-  }
-  .rl-stepper button:disabled {
-    background: var(--surface-2);
-    color: var(--ink-muted);
-    border-color: var(--line);
-    box-shadow: 0 3px 0 var(--disabled-lip);
-    cursor: default;
-  }
-  .rl-stepper output {
-    min-width: 56px;
-    text-align: center;
-    font: 800 1rem/1 var(--font-ui);
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* List row. */
+  /* List row (ManagePanel property rows, `li.rl-row`). */
   .rl-row {
     display: flex;
     align-items: center;

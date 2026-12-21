@@ -3,16 +3,8 @@ import './hud.css';
 import './cards.css';
 
 export { Coin, Money, type MoneyProps, type MoneySize } from './Money.tsx';
-export { PlayerChip, Portrait, type PlayerChipProps, type PortraitProps } from './PlayerChip.tsx';
-export { HudBar, HudPill, type HudBarProps, type HudMenu, type PillTone } from './HudBar.tsx';
-export {
-  Dock,
-  DockSlot,
-  DockStatus,
-  TimerBar,
-  type DockProps,
-  type DockSlotProps,
-} from './Dock.tsx';
+export { Portrait, type PortraitProps } from './Portrait.tsx';
+export { DockSlot, TimerBar, type DockSlotProps } from './Dock.tsx';
 export {
   CardArt,
   DecisionCard,

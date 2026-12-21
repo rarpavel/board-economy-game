@@ -20,12 +20,10 @@ import {
   ContextButton,
   DecisionCard,
   Delta,
-  ListRow,
-  PlayerChip,
   Sheet,
-  Stepper,
   Toast,
 } from './index.ts';
+import { Stepper } from './forms/index.ts';
 
 interface KitModule {
   readonly KitSection: ComponentType;
@@ -63,16 +61,12 @@ export function Kit() {
       <section data-testid="kit-players" className="kit-block">
         <Chip>23:10 / 40:00</Chip>
         <Badge>3</Badge>
-        <div role="list" className="kit-row">
+        <div className="kit-row">
           {[1, 2, 3, 4, 5].map((p) => (
-            <PlayerChip
+            <Avatar
               key={p}
               player={p}
               initials={`P${p}`}
-              nick={`P${p}`}
-              value={p === 4 ? '0:04' : n(1500 + p * 110)}
-              label={`P${p}`}
-              active={p === 1 || p === 4}
               timer={p === 1 ? 0.62 : p === 4 ? 0.15 : null}
               critical={p === 4}
               bot={p === 3}
@@ -80,7 +74,6 @@ export function Kit() {
             />
           ))}
         </div>
-        <Avatar player={2} initials="P2" />
       </section>
       <section data-testid="kit-cards" className="kit-block">
         <DecisionCard
@@ -90,11 +83,16 @@ export function Kit() {
           groupLabel="A"
         >
           <Stepper
-            value={n(bid)}
+            value={bid}
+            min={10}
+            max={1000}
+            step={10}
+            onChange={setBid}
+            label={t('ui.auction.title')}
+            hideLabel
             downLabel="−"
             upLabel="+"
-            onDown={() => setBid((b) => b - 10)}
-            onUp={() => setBid((b) => b + 10)}
+            format={n}
           />
         </DecisionCard>
         <DecisionCard title={t('ui.debt.collect', { amount: n(280) })} meta={t('ui.debt.hint')} />
@@ -125,10 +123,6 @@ export function Kit() {
         </Toast>
       </section>
       <section data-testid="kit-sheet" className="kit-block">
-        <div role="list">
-          <ListRow end={<span className="num">{n(110)}</span>}>A-1</ListRow>
-          <ListRow end={<span className="num">{n(220)}</span>}>B-2</ListRow>
-        </div>
         <Sheet
           open={open}
           onToggle={() => setOpen((o) => !o)}

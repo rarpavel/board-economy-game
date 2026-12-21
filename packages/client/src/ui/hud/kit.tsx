@@ -1,25 +1,14 @@
 /**
- * UI kit section of line E (picked up by Kit.tsx through `./*\/kit.tsx`): capsules, money, HUD bar, dock and cards in
- * their states. Icons from line A, copy from the catalogue.
+ * UI kit section of line E (picked up by Kit.tsx through `./*\/kit.tsx`): money, portraits, cards and the dock slots in
+ * their states, inside the match dock's own markup (`.rl2-dock` > `.slots`, as MatchScreen draws it). Icons from line A,
+ * copy from the catalogue.
  */
 import { formatAmount } from '../../i18n/i18n.ts';
 import { useI18n } from '../../i18n/I18nProvider.tsx';
-import { Button, ContextButton } from '../Button.tsx';
+import { Button } from '../Button.tsx';
 import { Icon } from '../icon/index.ts';
-import {
-  DecisionCard,
-  Dock,
-  DockSlot,
-  DockStatus,
-  HudBar,
-  Money,
-  PlayerChip,
-  Portrait,
-  PropertyCard,
-  TimerBar,
-} from './index.ts';
+import { DecisionCard, DockSlot, Money, Portrait, PropertyCard, TimerBar } from './index.ts';
 
-const NICKS = ['Prychal 3418', 'Hlib', 'Olia', 'Bot 4'];
 const noop = (): void => undefined;
 
 export function KitSection() {
@@ -66,57 +55,6 @@ export function KitSection() {
           />
         ))}
       </div>
-      <HudBar
-        label={t('ui.plan.round', { round: 7 })}
-        place={t('ui.sheet.place', { place: 2, amount: formatAmount(locale, 180) })}
-        event="×2"
-        eventIcon={<Icon name="bolt" />}
-        round={t('ui.plan.round', { round: 7 })}
-        progress={0.58}
-        clock="23:10"
-        menu={{ label: 'menu', icon: <Icon name="menu" />, onClick: noop, badge: 1 }}
-      />
-      <div role="list" className="kit-row" style={{ gap: 6, paddingTop: 10 }}>
-        {NICKS.map((nick, i) => (
-          <PlayerChip
-            key={nick}
-            player={i + 1}
-            nick={nick}
-            initials={`P${i + 1}`}
-            cash={1800 + i * 60}
-            sub={`role ${i + 1}`}
-            me={i === 0}
-            meLabel="Me"
-            turn={i === 0}
-            bot={i === 3}
-            botLabel="BOT"
-            label={nick}
-          />
-        ))}
-      </div>
-      <div role="list" style={{ display: 'grid', gap: 8 }}>
-        <PlayerChip
-          layout="row"
-          player={2}
-          nick={NICKS[1] ?? ''}
-          initials="P2"
-          cash={1860}
-          sub="role 2"
-          turn
-          label="row"
-          onSelect={noop}
-        />
-        <PlayerChip
-          layout="row"
-          player={3}
-          nick={NICKS[2] ?? ''}
-          initials="P3"
-          cash={0}
-          sub="out"
-          out
-          label="row out"
-        />
-      </div>
       <div>
         <PropertyCard
           label="property"
@@ -156,17 +94,13 @@ export function KitSection() {
         title={t('ui.trade.open')}
         close={{ label: 'close', icon: <Icon name="close" />, onClick: noop }}
       />
-      <Dock
-        hero={<ContextButton>{t('ui.turn.roll')}</ContextButton>}
-        timer={<TimerBar left={0.78} />}
-        slots={slots(undefined, 'b')}
-        slotsLabel="dock"
-      />
-      <Dock
-        hero={<DockStatus>{t('ui.turn.other', { nick: NICKS[1] ?? '' })}</DockStatus>}
-        slots={slots('p')}
-        slotsLabel="dock"
-      />
+      {[slots(undefined, 'b'), slots('p')].map((row, i) => (
+        <div key={i} className="rl2-dock">
+          <div className="slots" role="group" aria-label="dock">
+            {row}
+          </div>
+        </div>
+      ))}
     </section>
   );
 }

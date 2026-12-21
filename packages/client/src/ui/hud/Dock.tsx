@@ -1,7 +1,7 @@
 /**
- * Dock of the match (redesign line E, plan decisions 2–3; closes C2): the hero slot on a fixed place and height (the button
- * changes its text, never its position), an optional decision timer under it, and a row of slots (Майно, Будувати, Обмін,
- * Журнал, Реакції). When it is not your turn the hero slot shows a status instead of a button, same size.
+ * Dock parts of the match (redesign line E, plan decisions 2–3): the decision timer bar and the dock slots (Майно, Будувати,
+ * Обмін, Журнал, Реакції). The dock itself is the match frame's `.rl2-dock.match-dock` (MatchScreen, match-frame.css):
+ * audit r2 H23 removed the unused Dock/DockStatus wrappers instead of keeping a second dock that no screen showed.
  */
 import type { ReactNode } from 'react';
 
@@ -89,44 +89,5 @@ export function DockSlot({
         </span>
       )}
     </button>
-  );
-}
-
-/** Hero-slot status while another player acts, e.g. portrait + «Хід: Гліб · 0:18». */
-export function DockStatus({ children, testId }: { children: ReactNode; testId?: string }) {
-  return (
-    <div className="rl2-status" role="status" data-testid={testId}>
-      {children}
-    </div>
-  );
-}
-
-export interface DockProps {
-  /** The one hero button (the design-system context button), or a DockStatus. */
-  readonly hero: ReactNode;
-  /** Decision timer under the hero, or none. */
-  readonly timer?: ReactNode;
-  /** DockSlot buttons. */
-  readonly slots?: ReactNode;
-  /** Name of the slot group, e.g. «Дії». */
-  readonly slotsLabel?: string;
-  /** Without the dark gradient: inside a panel (desktop right panel, landscape column). */
-  readonly flat?: boolean;
-  readonly testId?: string;
-}
-
-export function Dock({ hero, timer, slots, slotsLabel, flat = false, testId }: DockProps) {
-  return (
-    <div className={flat ? 'rl2-dock flat' : 'rl2-dock'} data-testid={testId}>
-      <div className="hero">
-        <div className="main">{hero}</div>
-        <div className="timer">{timer}</div>
-      </div>
-      {slots !== undefined && (
-        <div className="slots" role="group" aria-label={slotsLabel}>
-          {slots}
-        </div>
-      )}
-    </div>
   );
 }
