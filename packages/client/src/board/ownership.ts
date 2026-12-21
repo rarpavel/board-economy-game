@@ -1,8 +1,10 @@
 /**
- * Who owns a tile, on the tile itself (plan I-T2, island audit H3): a strip of the owner's colour on the tile's inner
- * edge (the group band keeps the outer one), a honey outline on the viewer's own tiles, and one outline (honey for the
- * viewer, else the owner's colour) around a group that one player holds whole. Ownership is never colour alone: the
- * flag shapes (flags.ts) stay. Pure geometry here (`ownerStrip`, `heldRuns`, `runOutline`), unit-tested without WebGL.
+ * Who owns a tile, on the tile itself (plan I-T2, island audit H3): a narrow cant of the owner's colour along the
+ * tile's inner edge, a honey outline on the viewer's own tiles, and one outline (honey for the viewer, else the owner's
+ * colour) around a group that one player holds whole. Ownership is never colour alone: the flag shapes (flags.ts) stay.
+ * The inner edge strip itself (`ownerStrip`) carries the group's colour (tiles.ts), so a building over the outer band
+ * never leaves a tile without its group (round-2 audit, island-1 H3). Pure geometry here (`ownerStrip`, `ownerCant`,
+ * `heldRuns`, `runOutline`), unit-tested without WebGL.
  */
 import type { Graphics } from 'pixi.js';
 import { colorNumber } from '../design/tokens.ts';
@@ -11,8 +13,13 @@ import type { CellView, Config } from './model.ts';
 import type { Point } from './path.ts';
 import type { TileShape } from './tiles.ts';
 
-/** Share of the tile's depth (inner edge outwards) the owner's strip takes. */
+/** Share of the tile's depth (inner edge outwards) the inner edge strip takes: the group's colour and the level pips. */
 export const OWNER_DEPTH = 0.2;
+/**
+ * Share of the tile's depth the owner's cant takes, inside the inner strip. Narrow: the group's colour stays the tile's
+ * loudest colour, the owner reads from the cant, the flag's shape and the outlines (round-2 audit, island-1 H3).
+ */
+export const CANT_DEPTH = 0.08;
 
 function lerp(a: Point, b: Point, t: number): Point {
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
@@ -22,9 +29,14 @@ function flat(points: readonly Point[]): number[] {
   return points.flatMap((p) => [p.x, p.y]);
 }
 
-/** The owner's strip on a tile top (corners: outer start, outer end, inner end, inner start). */
+/** The inner edge strip of a tile top (corners: outer start, outer end, inner end, inner start). */
 export function ownerStrip(top: Quad): Quad {
   return [lerp(top[3], top[0], OWNER_DEPTH), lerp(top[2], top[1], OWNER_DEPTH), top[2], top[3]];
+}
+
+/** The owner's cant along the inner edge of a tile top, inside `ownerStrip` (same corner order). */
+export function ownerCant(top: Quad): Quad {
+  return [lerp(top[3], top[0], CANT_DEPTH), lerp(top[2], top[1], CANT_DEPTH), top[2], top[3]];
 }
 
 /**
@@ -69,8 +81,8 @@ export function runOutline(shapes: readonly TileShape[], cells: readonly number[
 }
 
 /**
- * Owner strips, the viewer's honey outlines and the outlines of groups held whole. `viewer` is the viewer's player
- * number (null for a spectator). Mortgaged tiles keep their strip: the mortgage has its own mark.
+ * Owner cants, the viewer's honey outlines and the outlines of groups held whole. `viewer` is the viewer's player
+ * number (null for a spectator). Mortgaged tiles keep their cant: the mortgage has its own mark.
  */
 export function drawOwnership(
   g: Graphics,
@@ -84,7 +96,7 @@ export function drawOwnership(
   for (const c of cells) {
     const shape = shapes[c.index];
     if (c.owner === null || shape === undefined) continue;
-    const strip = ownerStrip(shape.top);
+    const strip = ownerCant(shape.top);
     g.poly(flat(strip), true)
       .fill({ color: colorNumber(`player-${c.owner}`) })
       .moveTo(strip[0].x, strip[0].y)
