@@ -13,6 +13,8 @@ export const BUILDING_OUT = 0.3;
 const ROW_IN: readonly [number, number] = [0.6, 0.15];
 /** Most tokens in one row before a second row starts. */
 export const ROW_MAX = 3;
+/** How far from the tile's middle towards its end side the flag pole stands (0 middle, 1 the side). */
+const FLAG_ASIDE = 0.72;
 /** Level pips along the band (0 start, 1 end), clear of the group sign (tiles.ts `SIGN_AT`). */
 const PIP_AT: readonly number[] = [0.52, 0.68, 0.84];
 
@@ -32,6 +34,14 @@ export function tileMiddle(top: Quad): Point {
 /** Ground point of a tile's building: off the middle towards the outer edge, so the road stays free for tokens. */
 export function buildingSpot(top: Quad): Point {
   return lerp(tileMiddle(top), mid(top[0], top[1]), BUILDING_OUT);
+}
+
+/**
+ * Foot of a tile's flag pole: towards the tile's end side, off the middle where the building stands, so the flag marks
+ * the tile without standing on its building (round-2 audit, island-1 H4).
+ */
+export function flagSpot(top: Quad): Point {
+  return lerp(tileMiddle(top), mid(top[1], top[2]), FLAG_ASIDE);
 }
 
 /**
@@ -57,7 +67,7 @@ export function tokenSpot(top: Quad, k: number, n: number, gap: number): Point {
 }
 
 /**
- * The edge strip that carries the level pips: the group band (outer edge) or the owner strip (inner edge), whichever
+ * The edge strip that carries the level pips: the group band (outer edge) or the inner strip (`ownerStrip`), whichever
  * is lower on screen, i.e. nearer the viewer. The building stands on the tile and hides the far one.
  */
 export function pipEdge(top: Quad, band: Quad): Quad {
@@ -66,7 +76,7 @@ export function pipEdge(top: Quad, band: Quad): Quad {
   return y(band) >= y(strip) ? band : strip;
 }
 
-/** Centres of the three level pips in an edge strip (band or owner strip), and their radius in px. */
+/** Centres of the three level pips in an edge strip (band or inner strip), and their radius in px. */
 export function levelPips(band: Quad): {
   readonly centres: readonly Point[];
   readonly radius: number;

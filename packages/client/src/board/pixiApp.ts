@@ -16,6 +16,7 @@ import {
   WebGPURenderer,
   extensions,
 } from 'pixi.js';
+import { powerStep } from './autoPower.ts';
 
 let unusedSystemsRemoved = false;
 
@@ -102,9 +103,9 @@ export function fittedResolution(
   return Math.round(Math.max(floor, Math.min(wanted, budget)) * 100) / 100;
 }
 
-/** Whether this browser reports a weak device (`isLowPowerDevice`). */
+/** Whether this browser reports a weak device (`isLowPowerDevice`) or the board stepped down on its own (autoPower.ts). */
 export function lowPowerHere(): boolean {
-  return isLowPowerDevice(navigator as Navigator & { deviceMemory?: number });
+  return powerStep() >= 1 || isLowPowerDevice(navigator as Navigator & { deviceMemory?: number });
 }
 
 /**
@@ -142,7 +143,7 @@ export async function createBoardApp(opts: BoardAppOptions): Promise<Application
   const app = new Application();
   const resolution = boardResolution(
     window.devicePixelRatio * Math.max(1, opts.displayScale ?? 1),
-    isLowPowerDevice(navigator as Navigator & { deviceMemory?: number }),
+    lowPowerHere(),
   );
   await app.init({
     width: opts.width,

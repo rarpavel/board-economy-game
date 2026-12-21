@@ -12,6 +12,8 @@ export interface CheckboxProps {
   readonly hint?: ReactNode;
   readonly disabled?: boolean;
   readonly testId?: string;
+  /** On the native input, for a test that reads or sets `checked` (the row's `testId` is on the label). */
+  readonly inputTestId?: string;
 }
 
 export function Checkbox({
@@ -21,6 +23,7 @@ export function Checkbox({
   hint,
   disabled = false,
   testId,
+  inputTestId,
 }: CheckboxProps) {
   return (
     <label
@@ -33,6 +36,7 @@ export function Checkbox({
         className="rl-form-native"
         checked={checked}
         disabled={disabled}
+        data-testid={inputTestId}
         onChange={(e) => onChange(e.currentTarget.checked)}
       />
       <span className="rl-check" aria-hidden="true" />

@@ -1,17 +1,23 @@
 /**
- * Grey trades (ux-spec-v2 §6.7, #53): a draft with «Даєш» / «Отримуєш», at most one holding a side plus cash, the
- * «віддаєш · отримуєш (%)» line, the 67% rule, the price cap and the pair limit; one outgoing offer with «Скасувати»;
- * incoming offers with «Прийняти / Відхилити / Змінити», and a second tap when the trade completes or breaks a group
- * (M06b). Holdings show as their cell number until skin names land.
+ * Trades (ux-spec-v2 §6.7, #53; UI redesign S4): a draft with «Даєш» / «Отримуєш», at most one holding a side plus
+ * cash, the «віддаєш · отримуєш (%)» line with «Чесно», the 67% rule, the price cap and the pair limit; one outgoing
+ * offer with «Скасувати»; incoming offers with «Прийняти / Змінити / Відхилити», and a second tap when the trade
+ * completes or breaks a group (M06b). Each is a decision card v2 (teal ribbon) in the card slot; holdings are tiles in
+ * their group colour and money is a stepper that also takes a typed amount.
+ * Other panels open a filled draft through `requestHintAction({ kind: 'trade', … })` (hint L04, «Хочу це» on the board).
  */
 import { onHintAction } from './hintAction.ts';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { ClientIntent } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount, type Locale, type Translate } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { RoomSession } from '../net/session.ts';
+import { Button, ContextButton } from '../ui/index.ts';
+import { DecisionCard, Money, groupRibbon } from '../ui/hud/index.ts';
+import { Segmented, Stepper } from '../ui/forms/index.ts';
+import { Icon } from '../ui/icon/index.ts';
 import { bpPercent } from './roleText.ts';
 import { skinCellName } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
@@ -127,20 +133,24 @@ export function TradePanel({ session, send, skin = null, beside = null }: TradeP
         />
       ))}
       {outgoing.map((o) => (
-        <div key={o.id} className="rl-card trade-card" data-testid="trade-outgoing">
-          <h3>{t('ui.trade.sent', { nick: String(playerOfSeat(o.to)) })}</h3>
-          <OfferTerms offer={o} viewer={me} state={state} config={config} name={name} />
-          <p className="status">
-            {t('ui.trade.waiting')} ·{' '}
-            <button
-              type="button"
-              className="link"
-              aria-disabled={busy}
-              onClick={() => act({ type: 'TRADE_CANCEL', offerId: o.id })}
-            >
-              {t('ui.trade.cancel')}
-            </button>
-          </p>
+        <div key={o.id} className="trade-card" data-testid="trade-outgoing">
+          <DecisionCard
+            tone="teal"
+            icon={<Icon name="trade" />}
+            title={t('ui.trade.sent', { nick: String(playerOfSeat(o.to)) })}
+            label={t('ui.trade.sent', { nick: String(playerOfSeat(o.to)) })}
+            foot={
+              <Button
+                aria-disabled={busy}
+                onClick={() => act({ type: 'TRADE_CANCEL', offerId: o.id })}
+              >
+                {t('ui.trade.cancel')}
+              </Button>
+            }
+            footNote={t('ui.trade.waiting')}
+          >
+            <OfferTerms offer={o} viewer={me} state={state} config={config} name={name} />
+          </DecisionCard>
         </div>
       ))}
       {editing === null && outgoing.length === 0 && first !== undefined ? (
@@ -200,8 +210,10 @@ export function TradePanel({ session, send, skin = null, beside = null }: TradeP
 /** Name of a cell: the skin's, or its number before the pack loads. */
 type CellNamer = (cell: number) => string;
 
-function holdingLabel(config: Config, locale: Locale, name: CellNamer, cell: number): string {
-  return `${name(cell)} · ${formatAmount(locale, nominalOf(config, cell) ?? 0)}`;
+/** Group colour token of a holding (`a`…`f`, `infra`), as the decision cards use it. */
+function groupTokenOf(config: Config, cell: number): string {
+  const def = config.board[cell];
+  return def?.kind === 'property' ? def.group.toLowerCase() : 'infra';
 }
 
 /** The pass card as a trade item: its skin name and the value it counts for (D34: the fine). */
@@ -209,12 +221,47 @@ function passLabel(t: Translate, config: Config, locale: Locale): string {
   return `${t('term.pass')} · ${formatAmount(locale, config.jailFine)}`;
 }
 
-function BundleText({ b, config, name }: { b: Bundle; config: Config; name: CellNamer }) {
+/** A holding as a tile: the group colour as a stripe, «name · nominal». */
+function HoldingText({ config, name, cell }: { config: Config; name: CellNamer; cell: number }) {
+  const { locale } = useI18n();
+  return (
+    <>
+      <span className="trade-stripe" aria-hidden="true" />
+      <span className="trade-item-text">
+        {name(cell)} · {formatAmount(locale, nominalOf(config, cell) ?? 0)}
+      </span>
+    </>
+  );
+}
+
+function stripeStyle(config: Config, cell: number): CSSProperties {
+  return groupRibbon(groupTokenOf(config, cell));
+}
+
+/** One side of an offer, read only: holding tiles, the pass card and the cash. */
+function BundleItems({ b, config, name }: { b: Bundle; config: Config; name: CellNamer }) {
   const { t, locale } = useI18n();
-  const parts = [...b.cells.map((c) => holdingLabel(config, locale, name, c))];
-  if (b.jailPass === 1) parts.push(passLabel(t, config, locale));
-  if (b.cash > 0) parts.push(formatAmount(locale, b.cash));
-  return <span>{parts.join(' + ')}</span>;
+  const none = b.cells.length === 0 && b.jailPass === 0 && b.cash === 0;
+  return (
+    <ul className="trade-items">
+      {b.cells.map((c) => (
+        <li key={c} className="trade-item" style={stripeStyle(config, c)}>
+          <HoldingText config={config} name={name} cell={c} />
+        </li>
+      ))}
+      {b.jailPass === 1 && (
+        <li className="trade-item pass">
+          <span className="trade-stripe" aria-hidden="true" />
+          <span className="trade-item-text">{passLabel(t, config, locale)}</span>
+        </li>
+      )}
+      {(b.cash > 0 || none) && (
+        <li className="trade-cash">
+          <Money amount={b.cash} />
+        </li>
+      )}
+    </ul>
+  );
 }
 
 function OfferTerms({
@@ -242,13 +289,13 @@ function OfferTerms({
         <div>
           <dt>{t('ui.trade.give')}</dt>
           <dd>
-            <BundleText b={give} config={config} name={name} />
+            <BundleItems b={give} config={config} name={name} />
           </dd>
         </div>
         <div>
           <dt>{t('ui.trade.get')}</dt>
           <dd>
-            <BundleText b={get} config={config} name={name} />
+            <BundleItems b={get} config={config} name={name} />
           </dd>
         </div>
       </dl>
@@ -291,45 +338,49 @@ function Incoming({
   const check = checkDraft(state, config, offer, true);
   const blocked = wait !== null || check.problems.length > 0;
   const groups = groupChanges(state, config, offer);
+  const title = t('ui.trade.incoming', { nick: String(playerOfSeat(offer.from)) });
   return (
-    <div
-      className="rl-card trade-card incoming"
-      data-testid="trade-incoming"
-      role="group"
-      aria-labelledby={`trade-${offer.id}`}
-    >
-      <h3 id={`trade-${offer.id}`}>
-        {t('ui.trade.incoming', { nick: String(playerOfSeat(offer.from)) })}
-      </h3>
-      {offer.version > 1 && <p className="hint">{t('ui.trade.changed')}</p>}
-      <OfferTerms offer={offer} viewer={offer.to} state={state} config={config} name={name} />
-      {groups.map((s) => (
-        <p key={s} className="hint">
-          {t('ui.trade.groupWarn', { nick: String(playerOfSeat(s)) })}
-        </p>
-      ))}
-      {wait?.kind === 'auction' && <p className="hint">{t('ui.trade.afterAuction')}</p>}
-      {wait?.kind === 'debt' && (
-        <p className="hint">
-          {t('ui.trade.debtWait', { nick: String(playerOfSeat(wait.debtor)) })}
-        </p>
-      )}
-      <div className="trade-actions">
-        <button
-          type="button"
-          className="primary"
-          aria-disabled={busy || blocked}
-          onClick={() => !blocked && onAccept()}
-        >
-          {confirming ? t('ui.trade.confirm') : t('ui.trade.accept')}
-        </button>
-        <button type="button" aria-disabled={busy || state.lastRound} onClick={onCounter}>
-          {t('ui.trade.counter')}
-        </button>
-        <button type="button" className="secondary far" aria-disabled={busy} onClick={onReject}>
-          {t('ui.trade.reject')}
-        </button>
-      </div>
+    <div className="trade-card incoming" data-testid="trade-incoming">
+      <DecisionCard
+        tone="teal"
+        icon={<Icon name="trade" />}
+        kicker={offer.version > 1 ? t('ui.trade.changed') : undefined}
+        title={title}
+        label={title}
+      >
+        <OfferTerms offer={offer} viewer={offer.to} state={state} config={config} name={name} />
+        {groups.map((s) => (
+          <p key={s} className="hint trade-warn">
+            {t('ui.trade.groupWarn', { nick: String(playerOfSeat(s)) })}
+          </p>
+        ))}
+        {wait?.kind === 'auction' && <p className="hint">{t('ui.trade.afterAuction')}</p>}
+        {wait?.kind === 'debt' && (
+          <p className="hint">
+            {t('ui.trade.debtWait', { nick: String(playerOfSeat(wait.debtor)) })}
+          </p>
+        )}
+        <div className="trade-actions">
+          <ContextButton
+            className="trade-accept"
+            aria-disabled={busy || blocked}
+            onClick={() => !blocked && onAccept()}
+          >
+            {confirming ? t('ui.trade.confirm') : t('ui.trade.accept')}
+          </ContextButton>
+          <div className="trade-actions-row">
+            <Button
+              aria-disabled={busy || state.lastRound}
+              onClick={() => !busy && !state.lastRound && onCounter()}
+            >
+              {t('ui.trade.counter')}
+            </Button>
+            <Button aria-disabled={busy} onClick={onReject}>
+              {t('ui.trade.reject')}
+            </Button>
+          </div>
+        </div>
+      </DecisionCard>
     </div>
   );
 }
@@ -346,6 +397,9 @@ interface DraftProps {
   readonly name: CellNamer;
 }
 
+/** Steps of the money stepper; a typed amount can be anything. */
+const CASH_STEP = 10;
+
 function DraftCard({
   editing,
   state,
@@ -358,10 +412,13 @@ function DraftCard({
   name,
 }: DraftProps) {
   const { t, locale } = useI18n();
-  // Issue 105: on a phone the draft opens below the board; it comes into view once, when it opens.
+  // Issue 105: on a phone the draft opens below the board; it comes into view once, when it opens, from its title (in
+  // the match frame's card slot a draft taller than the slot would otherwise show its foot without the heading).
   const draftRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    draftRef.current?.scrollIntoView?.({ block: 'nearest' });
+    // After the frame's own «show the newest» scroll, which runs on the same change.
+    const id = requestAnimationFrame(() => draftRef.current?.scrollIntoView?.({ block: 'start' }));
+    return () => cancelAnimationFrame(id);
   }, []);
   const { draft } = editing;
   const check = checkDraft(state, config, draft);
@@ -388,6 +445,8 @@ function DraftCard({
               <button
                 key={c}
                 type="button"
+                className="trade-item"
+                style={stripeStyle(config, c)}
                 aria-pressed={picked}
                 aria-disabled={locked}
                 aria-describedby={locked ? `${id}-one` : undefined}
@@ -397,7 +456,7 @@ function DraftCard({
                   set({ ...b, cells: picked ? [] : [c] });
                 }}
               >
-                {holdingLabel(config, locale, name, c)}
+                <HoldingText config={config} name={name} cell={c} />
               </button>
             );
           })}
@@ -405,11 +464,13 @@ function DraftCard({
             // D34: the pass card of the hold is an item of a trade, at the fine's value.
             <button
               type="button"
+              className="trade-item pass"
               aria-pressed={b.jailPass === 1}
               data-testid={`${id}-pass`}
               onClick={() => set({ ...b, jailPass: b.jailPass === 1 ? 0 : 1 })}
             >
-              {passLabel(t, config, locale)}
+              <span className="trade-stripe" aria-hidden="true" />
+              <span className="trade-item-text">{passLabel(t, config, locale)}</span>
             </button>
           )}
         </div>
@@ -418,19 +479,18 @@ function DraftCard({
             {t('ui.trade.oneHolding')}
           </span>
         )}
-        <input
-          type="number"
-          inputMode="numeric"
+        <Stepper
+          value={b.cash}
           min={0}
           max={cash(owner)}
-          step={1}
-          aria-labelledby={id}
-          data-testid={`${id}-cash`}
-          value={b.cash}
-          onChange={(e) => {
-            const n = Math.max(0, Math.min(cash(owner), Math.trunc(Number(e.target.value) || 0)));
-            set({ ...b, cash: n });
-          }}
+          step={CASH_STEP}
+          onChange={(n) => set({ ...b, cash: n })}
+          label={t('ui.trade.cash')}
+          downLabel={t('ui.trade.cashLess')}
+          upLabel={t('ui.trade.cashMore')}
+          hideLabel
+          editable
+          inputTestId={`${id}-cash`}
         />
       </fieldset>
     );
@@ -441,73 +501,88 @@ function DraftCard({
       ? null
       : bundleValue(state, config, { ...EMPTY_BUNDLE, cells: [holding] });
   const blocked = check.problems.length > 0;
+  const fair =
+    check.giveValue + check.getValue > 0 && !check.problems.some((p) => p.kind === 'unfair');
+  const groups = groupChanges(state, config, draft);
+  const title = t('ui.trade.title', { nick: String(playerOfSeat(draft.to)) });
 
   return (
-    <div className="rl-card trade-card trade-draft" data-testid="trade-draft" ref={draftRef}>
-      {recipients.length > 1 && (
-        <div className="trade-to" role="radiogroup">
-          {recipients.map((s) => (
-            <button
-              key={s}
-              type="button"
-              role="radio"
-              aria-checked={s === draft.to}
-              onClick={() =>
-                onChange({ from: draft.from, to: s, give: EMPTY_BUNDLE, get: EMPTY_BUNDLE })
-              }
-            >
-              {playerOfSeat(s)}
-            </button>
-          ))}
+    <div className="trade-card trade-draft" data-testid="trade-draft" ref={draftRef}>
+      <DecisionCard
+        tone="teal"
+        icon={<Icon name="trade" />}
+        title={title}
+        label={title}
+        close={{ label: t('ui.trade.cancel'), icon: <Icon name="close" />, onClick: onClose }}
+        foot={
+          <ContextButton
+            className="trade-send"
+            aria-disabled={busy || blocked}
+            onClick={() => !blocked && !busy && onSend()}
+          >
+            {t('ui.trade.send')}
+          </ContextButton>
+        }
+      >
+        {recipients.length > 1 && (
+          <Segmented
+            label={t('ui.trade.with')}
+            value={String(draft.to)}
+            options={recipients.map((s) => ({ value: String(s), label: String(playerOfSeat(s)) }))}
+            onChange={(v) =>
+              onChange({
+                from: draft.from,
+                to: Number(v) as Seat,
+                give: EMPTY_BUNDLE,
+                get: EMPTY_BUNDLE,
+              })
+            }
+            testId="trade-to"
+          />
+        )}
+        <div className="trade-sides">
+          {side('give', draft.from, draft.to)}
+          {side('get', draft.to, draft.from)}
         </div>
-      )}
-      <div className="trade-sides">
-        {side('give', draft.from, draft.to)}
-        {side('get', draft.to, draft.from)}
-      </div>
-      <p className="hint" data-testid="trade-values">
-        {t('ui.trade.values', {
-          give: formatAmount(locale, check.giveValue),
-          get: formatAmount(locale, check.getValue),
-          pct: check.percent === null ? '—' : `${check.percent}%`,
-        })}
-      </p>
-      {holdingValue !== null && (
-        <p className="hint">
-          {t('ui.trade.cap', {
-            mult,
-            amount: formatAmount(locale, priceCap(config, holdingValue)),
-          })}
+        <p className="trade-values">
+          <span className="hint" data-testid="trade-values">
+            {t('ui.trade.values', {
+              give: formatAmount(locale, check.giveValue),
+              get: formatAmount(locale, check.getValue),
+              pct: check.percent === null ? '—' : `${check.percent}%`,
+            })}
+          </span>
+          {fair && <span className="trade-fair">{t('ui.trade.fair')}</span>}
         </p>
-      )}
-      {check.problems.some((p) => p.kind === 'unfair') && (
-        <p className="hint" data-testid="trade-unfair">
-          {t('ui.trade.unfair', { pct: minPct })}
-        </p>
-      )}
-      {pair.used >= pair.limit && (
-        <p className="hint">
-          {t('ui.trade.pairLimit', {
-            nick: String(playerOfSeat(draft.to)),
-            used: String(pair.used),
-            limit: String(pair.limit),
-          })}
-        </p>
-      )}
-      {state.lastRound && <p className="hint">{t('ui.trade.closed')}</p>}
-      <div className="trade-actions">
-        <button
-          type="button"
-          className="primary"
-          aria-disabled={busy || blocked}
-          onClick={() => !blocked && !busy && onSend()}
-        >
-          {t('ui.trade.send')}
-        </button>
-        <button type="button" className="secondary far" onClick={onClose}>
-          {t('ui.trade.cancel')}
-        </button>
-      </div>
+        {holdingValue !== null && (
+          <p className="hint">
+            {t('ui.trade.cap', {
+              mult,
+              amount: formatAmount(locale, priceCap(config, holdingValue)),
+            })}
+          </p>
+        )}
+        {check.problems.some((p) => p.kind === 'unfair') && (
+          <p className="hint" data-testid="trade-unfair">
+            {t('ui.trade.unfair', { pct: minPct })}
+          </p>
+        )}
+        {pair.used >= pair.limit && (
+          <p className="hint">
+            {t('ui.trade.pairLimit', {
+              nick: String(playerOfSeat(draft.to)),
+              used: String(pair.used),
+              limit: String(pair.limit),
+            })}
+          </p>
+        )}
+        {groups.map((s) => (
+          <p key={s} className="hint trade-warn">
+            {t('ui.trade.groupWarn', { nick: String(playerOfSeat(s)) })}
+          </p>
+        ))}
+        {state.lastRound && <p className="hint">{t('ui.trade.closed')}</p>}
+      </DecisionCard>
     </div>
   );
 }

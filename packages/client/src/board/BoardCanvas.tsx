@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import type { Application } from 'pixi.js';
 import { colorNumber } from '../design/tokens.ts';
 import { layoutClass } from '../layout/layoutClass.ts';
+import { onPowerStep } from './autoPower.ts';
 import { createBoardApp, fittedResolution, lowPowerHere } from './pixiApp.ts';
 
 /** Canvas px; CSS scales the canvas to the slot, so the dice and marks keep their share of it (`sizes.ts`). */
@@ -134,9 +135,9 @@ export function BoardCanvas({
         return;
       }
       const height = boardHeight(window.innerWidth);
-      // Where the page sizes the canvas from its own backing size within a fixed cell (phone landscape, tablet side
-      // grid: `width: auto` up to the cell), the canvas may show smaller than the cell allows: sized for the cell, so
-      // it can grow back. Elsewhere the slot's height follows the canvas and this is the canvas width itself.
+      // Where a page sizes the canvas from its own backing size within a fixed cell (`width: auto` up to the cell), the
+      // canvas may show smaller than the cell allows: sized for the cell, so it can grow back. Elsewhere the slot's
+      // height follows the canvas and this is the canvas width itself. (Phone and side grid now use `fill`.)
       const css = Math.max(w, Math.min(slot.width, (slot.height * WIDTH) / height));
       onResize?.(
         WIDTH,
@@ -168,6 +169,8 @@ export function BoardCanvas({
       measure();
     };
     watchDpr();
+    // Re-audit r2 H19: the board stepped down on its own (autoPower.ts): fitted again at the low-power resolution.
+    const unwatchPower = onPowerStep(measure);
     const w = canvas.current?.getBoundingClientRect().width ?? 0;
     if (w > 0) onScale?.(w / WIDTH);
     // At first (a new view) at once: the board starts at its fitted size.
@@ -176,6 +179,7 @@ export function BoardCanvas({
       watch.disconnect();
       window.removeEventListener('resize', measure);
       dpr?.removeEventListener('change', onDpr);
+      unwatchPower();
       cancelAnimationFrame(frame);
     };
   }, [onScale, onResize]);

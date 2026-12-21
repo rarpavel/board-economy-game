@@ -46,6 +46,7 @@ import {
   useDecisionCloses,
   useDecisionCount,
   useMatchFrame,
+  useSideGridSafeArea,
   useShowNewest,
 } from '../match/useMatchFrame.ts';
 import { TradePanel } from '../match/TradePanel.tsx';
@@ -594,6 +595,7 @@ export function MatchScreen({
   const hudRef = useRef<HTMLDivElement>(null);
   const slotsRef = useRef<HTMLDivElement>(null);
   useMatchFrame(frame, frameRef, hudRef, slotsRef, setSafeArea, layout === 'phoneLandscape');
+  useSideGridSafeArea(sideGrid, boardWrap, setSafeArea);
   const cardSlotRef = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
   const [dockBids, setDockBids] = useState<HTMLDivElement | null>(null);
@@ -602,6 +604,10 @@ export function MatchScreen({
   useDecisionCloses(frame, [cardSlotRef, dockRef], () => setSheetTab(null));
   /** The sheet the dock opened, or null (frame only; elsewhere the sheet keeps its own state). */
   const [sheetTab, setSheetTab] = useState<SheetTabId | null>(null);
+  // Re-audit r2 H19: the open sheet lies over the island above the dock; the island rests under it.
+  useEffect(() => {
+    view?.setCovered('sheet', frame && sheetTab !== null);
+  }, [view, frame, sheetTab]);
   /** Island plan I-A3: Enter on a «План» cell opens its card and moves focus into it. */
   const [cardFocus, setCardFocus] = useState(0);
   const pickFromPlan = useCallback(
@@ -754,6 +760,7 @@ export function MatchScreen({
       playing={stillPlaying}
       running={state?.status === 'playing'}
       withLabels={layout !== 'desktop'}
+      side={sideGrid}
       onSurrender={() => send({ type: 'FORFEIT' })}
       onLeave={onLeave}
       {...(onA11yTempo === undefined ? {} : { onA11yTempo })}
@@ -927,7 +934,7 @@ export function MatchScreen({
         <div className="board-wrap" ref={boardWrap} onPointerLeave={onBoardLeave}>
           <TurnBanner own={turnCue.own} />
           <BoardCanvas
-            fill={frame}
+            fill={frame || sideGrid}
             onReady={onReady}
             onTap={onBoardTap}
             onScale={onScale}
@@ -964,6 +971,8 @@ export function MatchScreen({
               skin={skin}
               you={session.welcome?.seat ?? null}
               atTop={view?.cardAtTop(picked) ?? false}
+              onClose={closePicked}
+              floating
               focusKey={cardFocus}
               onFocused={() => setCardFocus(0)}
             />

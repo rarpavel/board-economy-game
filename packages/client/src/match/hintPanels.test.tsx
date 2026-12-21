@@ -105,8 +105,8 @@ describe('hint buttons open the panels filled (issue 96)', () => {
 
     const draft = host.querySelector('[data-testid="trade-draft"]');
     expect(draft).not.toBeNull();
-    const to = draft?.querySelector('[role="radio"][aria-checked="true"]');
-    expect(to?.textContent).toBe('3');
+    const to = draft?.querySelector<HTMLInputElement>('[role="radiogroup"] input:checked');
+    expect(to?.closest('label')?.textContent).toBe('3');
     const [give, get] = [...(draft?.querySelectorAll('fieldset') ?? [])];
     expect(get?.querySelector('[data-cell="4"]')?.getAttribute('aria-pressed')).toBe('true');
     expect(give?.querySelector('[aria-pressed="true"][data-cell]')).toBeNull();
@@ -151,5 +151,60 @@ describe('hint buttons open the panels filled (issue 96)', () => {
     const picked = [...(basket?.querySelectorAll('button[data-cell][aria-pressed="true"]') ?? [])];
     expect(picked.map((b) => b.getAttribute('data-cell'))).toEqual(['3']);
     expect(host.querySelector('[data-testid="basket-total"]')?.textContent).toMatch(/^1 /);
+  });
+});
+
+/** Types `value` into a React-controlled field. */
+function type(input: HTMLInputElement | null | undefined, value: string): void {
+  if (input == null) throw new Error('no field');
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+  act(() => {
+    setter?.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+describe('trade draft card (UI redesign S4)', () => {
+  it('says «Чесно» once the sides are within 67%, and warns that the trade completes a group', () => {
+    const session = sessionOf(started({ 1: 0, 3: 0, 4: 2 }));
+    act(() =>
+      root.render(
+        <I18nProvider locale="uk">
+          <TradePanel session={session} send={() => {}} />
+        </I18nProvider>,
+      ),
+    );
+    act(() => requestHintAction({ kind: 'trade', target: 2, cell: 4, cash: 0, give: null }));
+    const draft = host.querySelector('[data-testid="trade-draft"]');
+    expect(draft?.querySelector('.trade-fair')).toBeNull();
+    expect(draft?.querySelector('[data-testid="trade-unfair"]')).not.toBeNull();
+    // Seat 0 (player 1) would hold all of group A.
+    expect(draft?.textContent).toContain('Обмін дасть: 1 · повна група');
+
+    const label = draft?.querySelector('[data-cell="4"]')?.textContent ?? '';
+    const nominal = label.split('·')[1]?.replace(/\D/g, '') ?? '';
+    type(draft?.querySelector<HTMLInputElement>('[data-testid="trade-give-cash"]'), nominal);
+    expect(draft?.querySelector('[data-testid="trade-values"]')?.textContent).toContain('(100%)');
+    expect(draft?.querySelector('.trade-fair')?.textContent).toBe('Чесно');
+    expect(draft?.querySelector('[data-testid="trade-unfair"]')).toBeNull();
+  });
+
+  it('steps the money by 10 and names the stepper buttons', () => {
+    const session = sessionOf(started({ 1: 0, 3: 0, 4: 2 }));
+    act(() =>
+      root.render(
+        <I18nProvider locale="uk">
+          <TradePanel session={session} send={() => {}} />
+        </I18nProvider>,
+      ),
+    );
+    act(() => requestHintAction({ kind: 'trade', target: 2, cell: 4, cash: 0, give: null }));
+    const give = host.querySelector('[data-testid="trade-draft"] fieldset');
+    const more = give?.querySelector<HTMLButtonElement>('button[aria-label="Більше грошей"]');
+    act(() => more?.click());
+    act(() => more?.click());
+    expect(give?.querySelector<HTMLInputElement>('[data-testid="trade-give-cash"]')?.value).toBe(
+      '20',
+    );
   });
 });
