@@ -28,7 +28,13 @@
   }
   .role-pick-card {
     max-width: 560px;
-    animation: rl-rise var(--dur-panel) var(--ease-spring) backwards;
+    /* Movement only, no fade: the countdown already runs (transitions.css, round 3 u4 M5). */
+    animation: rl-role-card-in var(--dur-panel) var(--ease-spring) backwards;
+  }
+  @keyframes rl-role-card-in {
+    from {
+      transform: translateY(12px) scale(0.98);
+    }
   }
   .role-pick-card > .rib .timer {
     flex: none;

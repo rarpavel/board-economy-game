@@ -23,7 +23,7 @@ import { playerOfSeat, type State } from '../board/model.ts';
 import type { GameEvent, PlayedEvent } from '../events/eventQueue.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { TranslateProvider, useI18n } from '../i18n/I18nProvider.tsx';
-import { ActionBar } from '../match/ActionBar.tsx';
+import { ActionBar, firstGameCard, offerFor } from '../match/ActionBar.tsx';
 import { AuctionCard } from '../match/AuctionCard.tsx';
 import { ZoomControls } from '../board/ZoomControls.tsx';
 import { ZoomButtons } from '../match/ZoomButtons.tsx';
@@ -897,6 +897,30 @@ export function MatchScreen({
     />
   );
   const hintCard = <HintCard session={session} />;
+  /**
+   * Re-audit r3 A6 (u1 M6): on desktop and a sideways tablet the «Хід» tab was 500 px of empty cream while the own turn
+   * waited on «Кинути» or «Завершити хід». It shows the card of the cell the viewer stands on, from the picture the
+   * board has played; any card of the turn (event, auction, hint) puts it away (layout-wide.css).
+   */
+  const turnOffer =
+    frame || shownState === null || config === null ? null : offerFor(shownState, config, me);
+  const turnIdle =
+    turnOffer !== null &&
+    shownState !== null &&
+    ((turnOffer.kind === 'roll' && firstGameCard(shownState, turnOffer, firstGame) === null) ||
+      turnOffer.kind === 'end');
+  const myCell = shownState?.seats.find((x) => x.seat === me)?.position ?? null;
+  const turnCell = turnIdle && shownState !== null && config !== null && myCell !== null && (
+    <CellCard
+      inPanel
+      state={shownState}
+      config={config}
+      cell={myCell}
+      skin={skin}
+      you={me}
+      atTop={false}
+    />
+  );
   const situation = session.calledIn &&
     state !== null &&
     config !== null &&
@@ -1303,6 +1327,7 @@ export function MatchScreen({
                 {auctionCard}
                 {hintCard}
                 {situation}
+                {turnCell}
               </div>
               <div
                 role="tabpanel"

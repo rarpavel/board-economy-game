@@ -32,6 +32,7 @@ import { skinCellName } from './buyCard.ts';
 import { bpPercent } from './roleText.ts';
 import { TimerRing } from './TimerRing.tsx';
 import { nominalOf } from './trade.ts';
+import { useReceivedAt } from './useReceivedAt.ts';
 
 type Seat = State['seats'][number]['seat'];
 
@@ -358,9 +359,8 @@ function ChoiceCard({
   const seatName = useSeatName();
   const [sent, setSent] = useState(false);
   const [picking, setPicking] = useState(false);
-  const [timersAt, setTimersAt] = useState(() => performance.now());
+  const timersAt = useReceivedAt(session.timers);
   useEffect(() => setSent(false), [session.lastRejection]);
-  useEffect(() => setTimersAt(performance.now()), [session.timers]);
 
   const choice = state.cardChoice;
   const def = choice === null ? null : cardDef(config, choice.cardId);

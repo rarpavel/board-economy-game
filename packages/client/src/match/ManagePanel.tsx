@@ -40,6 +40,7 @@ import { Button, Chip } from '../ui/index.ts';
 import { Segmented } from '../ui/forms/index.ts';
 import { DecisionCard, Money } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
+import { useReceivedAt } from './useReceivedAt.ts';
 
 type Seat = State['seats'][number]['seat'];
 
@@ -90,7 +91,7 @@ export function ManagePanel({
   const [sent, setSent] = useState<{ seq: number; basket: boolean } | null>(null);
   const [basketChanged, setBasketChanged] = useState(false);
   const [bankruptArmed, setBankruptArmed] = useState(false);
-  const [timersAt, setTimersAt] = useState(() => performance.now());
+  const timersAt = useReceivedAt(session.timers);
   /** L08 (#96 decision 4): the holding the hint names stays marked until the list closes. */
   const [highlight, setHighlight] = useState<number | null>(null);
   // #96: «Будувати» of a hint opens the basket with one level on its cell; «Моє майно» opens the holdings.
@@ -118,7 +119,6 @@ export function ManagePanel({
     setSent(null);
     // Only a new rejection counts, so `sent` is read, not watched.
   }, [session.lastRejection]);
-  useEffect(() => setTimersAt(performance.now()), [session.timers]);
   // I-A1: the board follows the basket and the own debt. Keyed by content, so a re-render without a change does
   // not redraw the board.
   const lit =

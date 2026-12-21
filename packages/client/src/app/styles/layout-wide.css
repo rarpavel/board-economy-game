@@ -500,4 +500,26 @@
   .screen.match.side-grid .action-bar .card-actions .rl-cta {
     flex: 1 0 auto;
   }
+  /* Re-audit r3 A6 (u1 M6): the own turn's quiet moment shows the cell the viewer stands on in the «Хід» tab, laid out
+     like the picked cell's card (board-cells.css) but in the panel's flow. Any card of the turn before it (an event, an
+     auction, a hint) takes the tab instead. */
+  .screen.match.side-grid [data-testid='panel-turn'] > :not(.global-banner) ~ .cell-card-panel {
+    display: none;
+  }
+  .screen.match.side-grid .cell-card-panel .rl-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3);
+  }
+  .screen.match.side-grid .cell-card-panel .rl-card > .rl-grp {
+    align-self: flex-start;
+  }
+  .screen.match.side-grid .cell-card-panel .rl-card h3,
+  .screen.match.side-grid .cell-card-panel .rl-card .meta {
+    margin: 0;
+  }
+  .screen.match.side-grid .cell-card-panel .cell-sum {
+    display: none;
+  }
 }

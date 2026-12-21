@@ -18,31 +18,30 @@
   .hub-panel > .screen {
     animation: rl-panel-in 240ms var(--ease-out) backwards;
   }
-  /* The match and its loading place fade in; no movement, so the board's frame stays where layout put it. */
-  .screen.match,
+  /* The match and its loading place fade in; no movement, so the board's frame stays where layout put it. A match that
+     opens on the role pick does not: its 10 s run from the server's start (D44) while the board is built, and a fade
+     stalled by that work left the cards transparent for up to 2 s (round 3 u4 M5). */
+  .screen.match:not(:has(.role-pick)),
   .match-loading {
     animation: rl-fade-in 240ms var(--ease-out) backwards;
   }
 
-  /* Role pick: the scene fades in, then the characters are dealt one by one (60 ms apart). */
-  .role-pick {
-    animation: rl-fade-in var(--dur-ui) var(--ease-out) backwards;
-  }
+  /* Role pick (round 3 u4 M5): readable on its first frame. The scene does not fade and the characters are dealt by
+     movement only (60 ms apart), so a main thread busy building the board delays the motion, never the text. */
   .role-cards > .role-card {
     animation: rl-role-in 320ms var(--ease-bounce) backwards;
-    animation-delay: var(--dur-fast);
     transition:
       transform 160ms var(--ease-out),
       opacity 160ms var(--ease-out);
   }
   .role-cards > .role-card:nth-child(2) {
-    animation-delay: calc(var(--dur-fast) + 60ms);
+    animation-delay: 60ms;
   }
   .role-cards > .role-card:nth-child(3) {
-    animation-delay: calc(var(--dur-fast) + 120ms);
+    animation-delay: 120ms;
   }
   .role-cards > .role-card:nth-child(4) {
-    animation-delay: calc(var(--dur-fast) + 180ms);
+    animation-delay: 180ms;
   }
   /* The tapped character steps forward while the pick is on its way; the other dims. */
   .role-pick .role-cards.has-pick > .role-card.picked[aria-disabled='true'] {
@@ -75,7 +74,6 @@
   }
   @keyframes rl-role-in {
     from {
-      opacity: 0;
       transform: translateY(20px) scale(0.94);
     }
   }
