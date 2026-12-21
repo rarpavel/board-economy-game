@@ -115,6 +115,13 @@ const cases: {
   },
 ];
 
+/**
+ * The buy card shows as the move starts, and the move then plays for a fixed span of motion time. Motion time grows by
+ * at most MAX_FRAME_MS (100 ms) a frame, so below 10 fps the move's wall time grows with the frame time: on a loaded CI
+ * runner the software-rendered landscape board took over 5 s (locally at 20× CPU throttle: 4.5 s, 34 frames).
+ */
+const SETTLED = { timeout: 20_000 };
+
 for (const c of cases) {
   test(`${c.name}: no control inside the safe-area inset`, async ({ browser }) => {
     test.setTimeout(90_000);
@@ -142,14 +149,14 @@ for (const c of cases) {
       await expect(page.getByRole('button', { name: 'Кинути', exact: true })).toBeVisible({
         timeout: 20_000,
       });
-      await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle');
+      await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle', SETTLED);
       expect(await controlsInInsets(page, c.insets), 'match').toEqual([]);
 
       // A sticky decision card at the bottom: the buy card after the roll.
       await page.getByRole('button', { name: 'Кинути', exact: true }).click();
       const buy = page.getByRole('button', { name: /^Купити за / });
       await expect(buy).toBeVisible({ timeout: 20_000 });
-      await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle');
+      await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle', SETTLED);
       await expect(buy).toBeInViewport();
       expect(await controlsInInsets(page, c.insets), 'buy card').toEqual([]);
       // The card's buttons fit across: neither the page nor the landscape panel scrolls sideways.
