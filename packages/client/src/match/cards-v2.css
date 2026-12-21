@@ -1,0 +1,495 @@
+/*
+ * UI redesign S3 + G7: the buy, auction and event cards on the decision card v2 (ui/hud cards.css) and their accents
+ * (audit game feel M1, M3, M4): the card rises in, a new high bid pops, an outbid card shakes, the event card flips in
+ * and its effect lands, the timer ring moves smoothly and pulses in its last seconds. Transform and opacity only;
+ * «Швидкі» runs them at 0.6 of the time; «Менше руху» and «Без анімацій» drop the keyframes (app/styles/motion.css).
+ */
+@layer features {
+  [data-motion='fast'] {
+    --cards-k: 0.6;
+  }
+
+  /* The buy card keeps `.rl-card` for the match frame's hooks; the v2 card draws its own frame and spacing. */
+  .rl2-card.rl-card {
+    padding: 0;
+    border: 3px solid var(--card);
+    background: var(--surface-0);
+  }
+  .action-bar > .rl2-card.rl-card,
+  .rl2-card.auction-card,
+  .rl2-card.event-card {
+    gap: 0;
+  }
+  .rl2-card.auction-card,
+  .rl2-card.event-card.choice,
+  .rl2-card.event-card.small,
+  .action-bar > .rl2-card.rl-card {
+    animation: rl-cards-in calc(var(--dur-base) * var(--cards-k, 1)) var(--ease-out) backwards;
+  }
+
+  /* Buy card: the main button spans the row, «На аукціон» with its gavel at the far edge. */
+  .buy-card .card-actions .far {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .buy-card .card-actions .far > svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: none;
+  }
+  /* The price large on the left, the status and what stays after buying stacked beside it (one band, not two). */
+  .buy-card .rl2-prop-price {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-3);
+  }
+  .buy-card .rl2-prop-price > .rl2-money {
+    grid-row: span 2;
+  }
+  .buy-card .rl2-prop-price > .note {
+    font: 700 0.8125rem/1.125rem var(--font-ui);
+  }
+  .buy-card .rl2-prop-price > .note.aside {
+    margin-left: 0;
+    color: var(--ink);
+  }
+  /* The pack's building sits small in its square frame: the preview shows it closer. */
+  .rl2-card .rl2-thumb > img {
+    transform: scale(1.9);
+    transform-origin: 50% 64%;
+  }
+  /* In the phone frame the timer ring sits in the ribbon, left of the building preview. */
+  .screen.match.frame .match-dock .action-bar:has(> .buy-card.has-art) > .timer {
+    top: calc(34px + 8px);
+    right: calc(12px + 92px + 8px);
+    border-radius: 50%;
+    background: var(--card);
+  }
+  .buy-card.has-art > .rib.with-art {
+    padding-right: calc(116px + 52px);
+  }
+  /* The shortest phones and large text: no preview, so the card does not grow 34 px over the island. */
+  @media (max-height: 600px) {
+    .buy-card.has-art {
+      margin-top: 0;
+    }
+    .buy-card.has-art > .rl2-thumb {
+      display: none;
+    }
+    .buy-card.has-art > .rib.with-art {
+      padding-right: 16px;
+    }
+    .screen.match.frame .match-dock .action-bar:has(> .buy-card.has-art) > .timer {
+      top: var(--space-3);
+      right: var(--space-3);
+    }
+    .screen.match.frame .match-dock .action-bar:has(> .buy-card) > .buy-card > .rib {
+      padding-right: calc(16px + 52px);
+    }
+  }
+  html[data-text-large] .buy-card.has-art {
+    margin-top: 0;
+  }
+  html[data-text-large] .buy-card.has-art > .rl2-thumb {
+    display: none;
+  }
+  html[data-text-large]
+    .screen.match.frame
+    .match-dock
+    .action-bar:has(> .buy-card)
+    > .buy-card
+    > .rib {
+    padding-right: calc(16px + 52px);
+  }
+  html[data-text-large]
+    .screen.match.frame
+    .match-dock
+    .action-bar:has(> .buy-card.has-art)
+    > .timer {
+    top: var(--space-3);
+    right: var(--space-3);
+  }
+
+  /* Auction: the leader and the high bid large, the ring beside them. */
+  .rl2-card.auction-card .rib .heading > .kicker > [role='heading'] {
+    font: inherit;
+  }
+  .auction-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: 44px;
+  }
+  .auction-top > .meta {
+    color: var(--ink-muted);
+    font: 700 0.875rem/1.25rem var(--font-ui);
+  }
+  .auction-lead {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    padding: 4px 12px 4px 4px;
+    border-radius: var(--r-pill);
+    position: relative;
+    isolation: isolate;
+  }
+  /* A short honey flash behind the new bid (opacity only). */
+  .auction-lead::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--honey-soft);
+    opacity: 0;
+    animation: rl-bid-flash calc(600ms * var(--cards-k, 1)) var(--ease-out);
+  }
+  .auction-lead > .rl2-portrait {
+    animation: rl-bid-hop calc(360ms * var(--cards-k, 1)) var(--ease-bounce);
+  }
+  .auction-bid {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .auction-bid > .by {
+    font: 800 0.75rem/1rem var(--font-ui);
+    color: var(--ink-muted);
+  }
+  .auction-bid > .rl2-money {
+    transform-origin: left center;
+    animation: rl-bid-pop calc(200ms * var(--cards-k, 1)) var(--ease-out);
+  }
+  .rl2-card.auction-card .hint.late {
+    color: var(--danger);
+    font-weight: 700;
+  }
+  /* Who is still in (the auctioneer's view): portrait, name and a state chip. */
+  .rl2-card.auction-card .auction-bidders {
+    display: flex;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .auction-bidders > li {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    color: var(--ink);
+    font: 800 0.6875rem/1rem var(--font-ui);
+  }
+  .auction-bidders > li > .nick {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .auction-bidders > li > .state {
+    padding: 1px 8px;
+    border-radius: var(--r-pill);
+    background: color-mix(in srgb, var(--success) 14%, var(--card));
+    color: var(--success);
+  }
+  .auction-bidders > li.leader > .state {
+    background: var(--honey-soft);
+    color: var(--honey-ink);
+  }
+  .auction-bidders > li.passed {
+    opacity: 0.5;
+  }
+  .auction-bidders > li.passed > .state {
+    background: var(--surface-2);
+    color: var(--ink-muted);
+  }
+  .rl2-card.auction-card .status.leader {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 4px 12px;
+    border-radius: var(--r-pill);
+    background: var(--honey-soft);
+    color: var(--honey-ink);
+    font: 800 0.875rem/1.25rem var(--font-ui);
+  }
+  .rl2-card.auction-card .status.leader > svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+  /* Raises: big clay keys with the new total under the step. */
+  .auction-bids > .bid {
+    flex: 1 1 0;
+    min-width: 3.5rem;
+    min-height: 56px;
+    padding: 4px var(--space-3);
+    flex-direction: column;
+    gap: 0;
+    font: 800 1.25rem/1.1 var(--font-ui);
+  }
+  .auction-bids > .bid {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .auction-bids > .bid > small {
+    font: 700 0.75rem/1rem var(--font-ui);
+    opacity: 0.9;
+  }
+  /* The opening bid spans the row; the raises share the next one with «Пас» at the far edge. */
+  .rl2-card.auction-card .auction-row {
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+  }
+  .rl2-card.auction-card .auction-bids {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .rl2-card.auction-card .auction-bids > .primary:not(.bid) {
+    flex: 1 1 100%;
+    min-height: 56px;
+  }
+  .rl2-card.auction-card .foot .cash {
+    font: 700 0.75rem/1rem var(--font-ui);
+    color: var(--ink-muted);
+  }
+  /* Phone held upright: the bids are the dock's hero row (opening bid across, raises under it); «Пас» in the card. */
+  .screen.match.frame .match-dock > .dock-bids:empty {
+    display: none;
+  }
+  .auction-bids.docked {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .auction-bids.docked > .primary:not(.bid) {
+    flex: 1 1 100%;
+    min-height: var(--control-hero);
+  }
+  .auction-bids.docked > .bid {
+    min-height: 64px;
+    border-radius: var(--r-lg);
+    font: 800 1.25rem/1.1 var(--font-ui);
+  }
+  .rl2-card.auction-card .foot > .pass {
+    min-width: 48px;
+    min-height: 48px;
+  }
+
+  /* G7 (game feel M4): «Продано» stamped on the closed auction for a moment; the card takes no taps. */
+  .auction-sold-wrap {
+    pointer-events: none;
+    /* Holds the live card's place (Z1, match.css) until it goes. */
+    position: sticky;
+    bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+    z-index: 2;
+  }
+  .screen.match.side-grid .auction-sold-wrap,
+  .screen.match.phoneLandscape .auction-sold-wrap {
+    position: static;
+  }
+  .rl2-card.auction-sold {
+    gap: 0;
+  }
+  .auction-sold .auction-top {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+  .auction-sold .auction-lead {
+    flex: none;
+    padding-right: 0;
+  }
+  .auction-stamp {
+    flex: none;
+    margin-left: auto;
+    padding: 2px 10px;
+    border: 3px solid var(--clay);
+    border-radius: var(--r-sm);
+    background: color-mix(in srgb, var(--card) 85%, transparent);
+    color: var(--clay);
+    font: 800 1.125rem/1.2 var(--font-display);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    rotate: -6deg;
+    animation: rl-stamp calc(260ms * var(--cards-k, 1)) var(--ease-bounce) backwards;
+  }
+
+  /* G7: someone took the viewer's lead. */
+  .rl2-card.auction-card.outbid {
+    /* The entry stays in the list, so taking `.outbid` off does not replay it. */
+    animation:
+      rl-cards-in calc(var(--dur-base) * var(--cards-k, 1)) var(--ease-out) backwards,
+      rl-outbid calc(240ms * var(--cards-k, 1)) linear;
+  }
+
+  /* Event card: dealt with its art on top, the effect as a token, a strip that runs out while it is held. */
+  .rl2-card.event-card.face {
+    position: relative;
+    overflow: hidden;
+    align-items: center;
+    padding: 0 0 var(--space-4);
+    gap: var(--space-2);
+    text-align: center;
+    transform-origin: 50% 100%;
+    rotate: -1.5deg;
+    animation: rl-card-flip calc(300ms * var(--cards-k, 1)) var(--ease-out) backwards;
+  }
+  .rl2-card.event-card.face > .card-art {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 9rem;
+    object-fit: cover;
+    border-radius: calc(var(--r-lg) - 3px) calc(var(--r-lg) - 3px) 0 0;
+  }
+  .rl2-card.event-card.face > .deck {
+    margin-top: var(--space-3);
+    background: var(--espresso);
+    color: var(--on-espresso);
+  }
+  .rl2-card.event-card.face > h2 {
+    margin: var(--space-1) var(--space-4) 0;
+    font: 800 1.25rem/1.5rem var(--font-display);
+  }
+  .rl2-card.event-card.face > p {
+    margin-inline: var(--space-4);
+  }
+  .rl2-card.event-card.face > .effect {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 14px;
+    border-radius: var(--r-pill);
+    background: var(--honey-soft);
+    color: var(--ink);
+    font: 800 1.25rem/1.5rem var(--font-display);
+    animation: rl-effect-in calc(220ms * var(--cards-k, 1)) var(--ease-bounce)
+      calc(150ms * var(--cards-k, 1)) backwards;
+  }
+  .rl2-card.event-card.face[data-tone='plus'] > .effect {
+    color: var(--success);
+  }
+  .rl2-card.event-card.face[data-tone='minus'] > .effect {
+    color: var(--danger);
+  }
+  .event-card .hint.who {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  /* 5 s = MatchScreen CARD_MS, how long a drawn card stays. */
+  .rl2-card.event-card.face > .event-life {
+    position: absolute;
+    inset: auto 0 0;
+    height: 4px;
+    background: var(--honey);
+    transform-origin: left center;
+    animation: rl-card-life 5s linear forwards;
+  }
+  /* Choice card: art, text and the ring in one row over the two options. */
+  .rl2-card.event-card.choice,
+  .rl2-card.event-card.small {
+    font: inherit;
+  }
+  .choice-top {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+  .choice-top > .card-art {
+    width: 5rem;
+    height: auto;
+    flex: none;
+    border-radius: var(--r-sm);
+  }
+  .choice-top > p {
+    flex: 1 1 auto;
+    margin: 0;
+  }
+  .choice-top > .timer {
+    margin-left: auto;
+    flex: none;
+  }
+
+  /* G7 (game feel M1): the ring moves smoothly and pulses once a second in its last five. */
+  .timer .fill {
+    transition: stroke-dashoffset 250ms linear;
+  }
+  .timer.critical {
+    animation: rl-timer-pulse 1s var(--ease-out) infinite;
+  }
+
+  @keyframes rl-stamp {
+    from {
+      opacity: 0;
+      transform: scale(1.4);
+    }
+  }
+  @keyframes rl-cards-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.98);
+    }
+  }
+  @keyframes rl-bid-pop {
+    from {
+      transform: scale(1.2);
+    }
+  }
+  @keyframes rl-bid-flash {
+    from {
+      opacity: 1;
+    }
+  }
+  @keyframes rl-bid-hop {
+    40% {
+      transform: translateY(-6px);
+    }
+  }
+  @keyframes rl-outbid {
+    25% {
+      transform: translateX(-4px);
+    }
+    50% {
+      transform: translateX(4px);
+    }
+    75% {
+      transform: translateX(-4px);
+    }
+  }
+  @keyframes rl-card-flip {
+    from {
+      opacity: 0;
+      transform: perspective(600px) rotateY(90deg);
+    }
+  }
+  @keyframes rl-effect-in {
+    from {
+      opacity: 0;
+      transform: scale(0.8);
+    }
+  }
+  @keyframes rl-card-life {
+    to {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes rl-timer-pulse {
+    0%,
+    30%,
+    100% {
+      transform: none;
+    }
+    15% {
+      transform: scale(1.08);
+    }
+  }
+}

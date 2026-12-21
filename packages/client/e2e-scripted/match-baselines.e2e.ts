@@ -5,6 +5,8 @@
  * (software WebGL), the clock, timer rings and the avatars' «Запас».
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
+import { SETTLED } from './settled.ts';
 
 const OPTIONS = { maxDiffPixelRatio: 0.002, animations: 'disabled' } as const;
 
@@ -18,6 +20,7 @@ for (const height of [640, 560]) {
     try {
       const page = await context.newPage();
       await page.goto('/');
+      await openPlay(page);
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Створити кімнату' }).click();
@@ -28,20 +31,20 @@ for (const height of [640, 560]) {
 
       const roll = page.getByRole('button', { name: 'Кинути', exact: true });
       await expect(roll).toBeVisible({ timeout: 20_000 });
-      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       await page.evaluate(() => document.fonts.ready);
       await expect(page).toHaveScreenshot(`roll-${height}.png`, OPTIONS);
 
       await roll.click();
       await expect(page.getByRole('button', { name: /^Купити за / })).toBeVisible();
-      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       await expect(page).toHaveScreenshot(`buy-${height}.png`, OPTIONS);
 
       await page.getByRole('button', { name: 'На аукціон' }).click();
       await expect(
         page.getByTestId('auction').getByRole('heading', { name: 'Аукціон' }),
       ).toBeVisible();
-      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       await expect(page).toHaveScreenshot(`auction-${height}.png`, OPTIONS);
     } finally {
       await context.close();

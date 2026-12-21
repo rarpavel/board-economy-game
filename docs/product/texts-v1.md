@@ -1420,18 +1420,21 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 
 ### 4.70 Картки рішень v2: купівля, аукціон, обмін ✎ v1.6
 
-Нові рядки карток (план, екрани «Купівля», «Аукціон», «Обмін»): залишок після купівлі, прогрес групи, стани учасників аукціону, швидкі кроки ставки, заголовок обміну з ніком після двокрапки, без відмінювання. Чернетка, прийнято за дорученням Pasha (20.12).
+Нові рядки карток (план, екрани «Купівля», «Аукціон», «Обмін»): залишок після купівлі, прогрес групи, стани учасників аукціону, швидкі кроки ставки, заголовок обміну з ніком після двокрапки, без відмінювання. Чернетка, прийнято за дорученням Pasha (20.12). `ui.buy.status` / `ui.buy.statusInfra` (21.12, S3): рядок біля великої ціни, без повтору ціни, яку вже видно монетою. `ui.auction.stamp` (21.12, G7): штамп на закритому аукціоні перед тим, як картка зникне.
 
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.buy.after` | Лишиться {amount} | {amount} left after buying |
 | `ui.buy.groupAfter` | {group.name}: після купівлі {n} з {total} | {group.name}: {n} of {total} after buying |
+| `ui.buy.status` | Вільний · рівень {level} | Free · level {level} |
+| `ui.buy.statusInfra` | Вільний | Free |
 | `ui.auction.bidBy` | Ставка: {nick} | Bid: {nick} |
 | `ui.auction.state.in` | у грі | still in |
 | `ui.auction.state.leader` | лідер | leading |
 | `ui.auction.state.passed` | пас | passed |
 | `ui.auction.stepTotal` | = {amount} | = {amount} |
 | `ui.auction.stepA11y` | Підняти ставку до {amount} | Raise the bid to {amount} |
+| `ui.auction.stamp` | Продано | Sold |
 | `ui.trade.title` | Обмін: {nick} | Trade: {nick} |
 | `ui.trade.with` | З ким | With |
 | `ui.trade.fair` | Чесно | Fair |
@@ -1499,6 +1502,26 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.crash.title` | Щось зламалось | Something broke |
 | `ui.crash.text` | Партія на сервері ціла. Перезавантаж сторінку, щоб повернутися в неї. | Your match is safe on the server. Reload the page to get back to it. |
 | `ui.crash.reload` | Перезавантажити | Reload |
+
+### 4.74 Дії на полі і майно ✎ v1.7
+
+Майно у шторці «Моє майно» й чуже майно (план редизайну S5, план острова I-A1): рядок інфраструктури бере назву замість групи, перемикач «Моє / гравці» має доступну назву, а на чужій клітинці картка пропонує обмін. Чернетка, прийнято за дорученням Pasha (21.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.sheet.infra` | Інфраструктура | Infrastructure |
+| `ui.sheet.whose` | Чиє майно | Whose property |
+| `ui.sheet.none` | Поки нічого | Nothing yet |
+| `ui.cell.want` | Хочу це | I want this |
+
+### 4.75 Права панель desktop ✎ v1.7
+
+Desktop і планшет горизонтально (каркас партії M4c, макет «Desktop»): права панель має вкладки «Хід / Моє майно / Обмін», ліва колонка під гравцями — журнал з наявними `ui.plan.journal` і `ui.card.round`. «Моє майно» і «Обмін» — наявні `ui.property.open`, `ui.trade.open`. Чернетка, прийнято за дорученням Pasha (21.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.panel.tabs` | Панель ходу | Turn panel |
+| `ui.panel.turn` | Хід | Turn |
 
 ## 5. Дані укр-скіна «Україна»
 

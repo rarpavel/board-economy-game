@@ -3,6 +3,8 @@
  * it. The scripted server puts the host on cell 3 (a free property) on the first roll, so the buy card opens there.
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
+import { SETTLED } from './settled.ts';
 
 for (const height of [560, 640]) {
   test(`360×${height}: the landing cell stays above the buy card`, async ({ browser }) => {
@@ -11,6 +13,7 @@ for (const height of [560, 640]) {
     try {
       const page = await context.newPage();
       await page.goto('/');
+      await openPlay(page);
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Створити кімнату' }).click();
@@ -19,7 +22,7 @@ for (const height of [560, 640]) {
       await page.getByRole('button', { name: 'Кинути', exact: true }).click({ timeout: 20_000 });
       const buy = page.getByRole('button', { name: /^Купити за / });
       await expect(buy).toBeVisible();
-      await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle');
+      await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle', SETTLED);
 
       const seat = Number(await page.getByTestId('match').getAttribute('data-seat'));
       // The buy card spans the sticky bar; the camera works against its top edge (the bar's timer ring sits above).

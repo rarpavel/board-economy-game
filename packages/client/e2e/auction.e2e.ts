@@ -3,6 +3,7 @@
  * comes back as a toast. Dice are the server's, so the host plays turns until a free property comes up.
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 test('declining a purchase runs an auction to a result', async ({ browser }) => {
   test.setTimeout(270_000);
@@ -10,6 +11,7 @@ test('declining a purchase runs an auction to a result', async ({ browser }) => 
   const page = await (await browser.newContext()).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Створити кімнату' }).click();
@@ -45,8 +47,17 @@ test('declining a purchase runs an auction to a result', async ({ browser }) => 
           .click({ timeout: 1000 })
           .then(() => true)
           .catch(() => false);
-        // The high bid shows in large text (or the bot already closed the auction).
-        if (bid) await expect(page.getByText(/^(Ставка .+, \d|Продано: )/)).toBeVisible();
+        // The high bid shows in large text (or the bot already closed the auction). The same words are also in the
+        // journal and the screen reader's line, so the card's own line and the toast are named, not any text.
+        if (bid) {
+          await expect(
+            page
+              .getByTestId('auction-high')
+              .filter({ hasText: /^Ставка .+, \d/ })
+              .or(toast.filter({ hasText: /^Продано: / }))
+              .first(),
+          ).toBeVisible();
+        }
       }
     } else if (await choice.first().isVisible()) {
       await choice

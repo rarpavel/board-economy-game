@@ -26,7 +26,8 @@ export function isPlaceholder(id: string): boolean {
   return id.startsWith('placeholder/');
 }
 
-export function SkinArt({ id, className }: { id: string | undefined; className: string }) {
+/** URL of a pack image once it loads and verifies; undefined before, without a provider or for a placeholder. */
+export function useSkinArtUrl(id: string | undefined): string | undefined {
   const imageUrl = useContext(SkinArtContext);
   // Keyed by the pack's loader too: a URL of an unloaded pack is revoked and must not stay on screen.
   const [loaded, setLoaded] = useState<{
@@ -44,6 +45,12 @@ export function SkinArt({ id, className }: { id: string | undefined; className: 
       live = false;
     };
   }, [imageUrl, id]);
-  if (loaded === null || loaded.from !== imageUrl || loaded.id !== id) return null;
-  return <img className={className} src={loaded.url} alt="" aria-hidden="true" draggable={false} />;
+  if (loaded === null || loaded.from !== imageUrl || loaded.id !== id) return undefined;
+  return loaded.url;
+}
+
+export function SkinArt({ id, className }: { id: string | undefined; className: string }) {
+  const url = useSkinArtUrl(id);
+  if (url === undefined) return null;
+  return <img className={className} src={url} alt="" aria-hidden="true" draggable={false} />;
 }

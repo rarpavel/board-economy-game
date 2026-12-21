@@ -3,12 +3,14 @@
  * remembered on the device and marked «Останній вибір» on the next visit.
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 test('«Проти ботів» starts a match with bots in one tap and is remembered', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 360, height: 640 } });
   try {
     const page = await context.newPage();
     await page.goto('/');
+    await openPlay(page);
     const options = page.locator('.play-option h2');
     await expect(options.first()).toContainText('Проти ботів');
     await page.getByRole('button', { name: 'Ботів −' }).click();
@@ -22,6 +24,7 @@ test('«Проти ботів» starts a match with bots in one tap and is remem
     await page.goto('/');
     await page.evaluate(() => sessionStorage.clear());
     await page.goto('/');
+    await openPlay(page);
     await expect(page.getByTestId('play-bots')).toContainText('Останній вибір');
   } finally {
     await context.close();

@@ -4,6 +4,7 @@
  * and «Реванш» can be reached. The six-column table scrolls in its own box on a phone, never the page.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
 
 async function check(page: Page, where: string): Promise<void> {
   const r = await page.evaluate(() => {
@@ -56,6 +57,7 @@ for (const s of sizes) {
     try {
       const page = await context.newPage();
       await page.goto('/');
+      await openPlay(page);
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Створити кімнату' }).click();

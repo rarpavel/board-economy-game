@@ -4,6 +4,7 @@
  * owns something.
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 test('draft a trade: one holding a side, the 67% rule, then send', async ({ browser }) => {
   // A turn with «Запас» can run past two minutes before the host owns something (dice are the server's).
@@ -12,6 +13,7 @@ test('draft a trade: one holding a side, the 67% rule, then send', async ({ brow
   const page = await (await browser.newContext()).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Створити кімнату' }).click();
@@ -51,10 +53,22 @@ test('draft a trade: one holding a side, the 67% rule, then send', async ({ brow
       await tap(turnButton.first());
     }
     await page.waitForTimeout(250);
+    // UI redesign M4c: on desktop «Обмін» is a tab of the side panel, with the «Обмін» button inside.
+    await page
+      .getByRole('tab', { name: 'Обмін' })
+      .click({ timeout: 1000 })
+      .catch(() => undefined);
     if (await page.getByRole('button', { name: 'Обмін', exact: true }).isVisible()) {
       await page.getByRole('button', { name: 'Обмін', exact: true }).click();
       owns = (await giveSide.locator('[data-cell]').count()) > 0;
       if (!owns) await draft.getByRole('button', { name: 'Скасувати' }).click();
+    }
+    // Back to «Хід», where the turn's cards are (choice, auction).
+    if (!owns) {
+      await page
+        .getByRole('tab', { name: 'Хід' })
+        .click({ timeout: 1000 })
+        .catch(() => undefined);
     }
   }
   expect(owns).toBe(true);

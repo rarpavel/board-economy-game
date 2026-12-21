@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { RESTART_SERVER_PORT } from '../playwright.restart.config.ts';
+import { openPlay } from '../e2e/hub.ts';
 
 const MAIN = fileURLToPath(new URL('../../server/src/main.ts', import.meta.url));
 // A machine id of its own: leftovers of other runs are not this machine's to restore at once.
@@ -60,6 +61,7 @@ test('kill -9 mid match: both tabs show the banner, rejoin and play on', async (
   const host = await newPlayer(browser);
   await host.goto('/');
   // Two seats, both people: no bot moves while the server is down.
+  await openPlay(host);
   await host.getByRole('button', { name: 'Місця −' }).click();
   await host.getByRole('button', { name: 'Місця −' }).click();
   await expect(host.getByTestId('seats')).toHaveText('2');

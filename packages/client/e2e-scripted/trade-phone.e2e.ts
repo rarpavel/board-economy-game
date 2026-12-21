@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
+import { SETTLED } from './settled.ts';
 
 // Issue 105: on a phone the trade draft opens below the board. After «Обмін» it must come into view,
 // without horizontal scroll, at the default text size and at 200 %.
@@ -10,6 +12,7 @@ for (const scale of ['100', '200']) {
     try {
       const page = await context.newPage();
       await page.goto('/');
+      await openPlay(page);
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Створити кімнату' }).click();
@@ -22,7 +25,7 @@ for (const scale of ['100', '200']) {
       await expect(page.getByRole('button', { name: 'Кинути', exact: true })).toBeVisible({
         timeout: 30_000,
       });
-      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
 
       await page.getByRole('button', { name: 'Обмін', exact: true }).click();
       const draft = page.getByTestId('trade-draft');

@@ -864,6 +864,8 @@ export const uk = {
   'ui.hud.chipYouA11y': 'Ти: {role.name}, готівка {amount}',
   // texts-v1 §4.69 Док і слот картки
   'ui.dock.label': 'Дії ходу',
+  'ui.panel.tabs': 'Панель ходу',
+  'ui.panel.turn': 'Хід',
   'ui.dock.property': 'Майно',
   'ui.dock.badgeA11y':
     '{label}: {n, plural, one {# нове} few {# нові} many {# нових} other {# нового}}',
@@ -875,12 +877,15 @@ export const uk = {
   // texts-v1 §4.70 Картки рішень v2: купівля, аукціон, обмін
   'ui.buy.after': 'Лишиться {amount}',
   'ui.buy.groupAfter': '{group.name}: після купівлі {n} з {total}',
+  'ui.buy.status': 'Вільний · рівень {level}',
+  'ui.buy.statusInfra': 'Вільний',
   'ui.auction.bidBy': 'Ставка: {nick}',
   'ui.auction.state.in': 'у грі',
   'ui.auction.state.leader': 'лідер',
   'ui.auction.state.passed': 'пас',
   'ui.auction.stepTotal': '= {amount}',
   'ui.auction.stepA11y': 'Підняти ставку до {amount}',
+  'ui.auction.stamp': 'Продано',
   'ui.trade.title': 'Обмін: {nick}',
   'ui.trade.with': 'З ким',
   'ui.trade.fair': 'Чесно',
@@ -893,6 +898,11 @@ export const uk = {
     "{n, plural, one {# об'єкт} few {# об'єкти} many {# об'єктів} other {# об'єкта}} · {amount}",
   'ui.sheet.groupLine': '{group.name}: {n} з {total} · рента {amount}',
   'ui.sheet.mine': 'Моє',
+  // texts-v1 §4.74 Дії на полі і майно
+  'ui.sheet.infra': 'Інфраструктура',
+  'ui.sheet.whose': 'Чиє майно',
+  'ui.sheet.none': 'Поки нічого',
+  'ui.cell.want': 'Хочу це',
   // texts-v1 §4.72 Підсумки з переможцем
   'ui.results.title': 'Підсумки',
   'ui.results.finished': 'Партію завершено · {clock}',

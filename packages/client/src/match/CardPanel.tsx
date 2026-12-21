@@ -23,6 +23,9 @@ import {
   type EffectLine,
 } from './cards.ts';
 import { SkinArt } from '../skin/SkinArt.tsx';
+import { DecisionCard, Portrait } from '../ui/hud/index.ts';
+import { Icon } from '../ui/icon/index.ts';
+import './cards-v2.css';
 import { skinCellName } from './buyCard.ts';
 import { bpPercent } from './roleText.ts';
 import { TimerRing } from './TimerRing.tsx';
@@ -120,24 +123,35 @@ export function effectText(
  * The pack's art, title and text; when title and text say the same (G2, G3, G4, G6, #11) only the title shows
  * (texts-v1 §5.6).
  */
+/** A card's text, or null when it says the same as the title (G2, G3, G4, G6, #11; texts-v1 §5.6). */
+function cardText(t: Translate, id: string): string | null {
+  const text = t(cardKey(id, 'text'));
+  return text.replace(/\.$/, '') === t(cardKey(id, 'title')) ? null : text;
+}
+
+function useCardText(id: string): { title: string; text: string | null } {
+  const { t } = useI18n();
+  return { title: t(cardKey(id, 'title')), text: cardText(t, id) };
+}
+
 function CardFace({
   id,
   skin,
+  badge,
   children,
 }: {
   id: string;
   skin: SkinManifest | null;
+  badge: ReactNode;
   children?: ReactNode;
 }) {
-  const { t } = useI18n();
-  const title = t(cardKey(id, 'title'));
-  const text = t(cardKey(id, 'text'));
-  const same = text.replace(/\.$/, '') === title;
+  const { title, text } = useCardText(id);
   return (
     <>
       <SkinArt id={skin?.cards[id]?.art} className="card-art" />
+      {badge}
       <h2>{title}</h2>
-      {!same && <p>{text}</p>}
+      {text !== null && <p>{text}</p>}
       {children}
     </>
   );
@@ -203,7 +217,16 @@ export function CardPanel({ session, send, drawn, skin = null }: CardPanelProps)
           skin={skin}
         />
       ) : (
-        drawn !== null && <DrawnView drawn={drawn} config={config} skin={skin} />
+        drawn !== null && (
+          // A new draw is a new card: the flip and the 5 s strip start again (the spare die keeps the same card).
+          <DrawnView
+            key={`${drawn.seq ?? ''}:${drawn.card}:${drawn.round}:${drawn.seat ?? ''}`}
+            drawn={drawn}
+            config={config}
+            skin={skin}
+            me={me}
+          />
+        )
       )}
     </>
   );
@@ -213,10 +236,12 @@ function DrawnView({
   drawn,
   config,
   skin,
+  me,
 }: {
   drawn: DrawnCard;
   config: Config;
   skin: SkinManifest | null;
+  me: number | null;
 }) {
   const { t, locale } = useI18n();
   const def = cardDef(config, drawn.card);
@@ -230,17 +255,46 @@ function DrawnView({
       : def.effect.type === 'choice'
         ? null
         : effectLine(def.effect, drawn.round);
+  // S3 (plan screen «Картка події»): a dealt card with its art on top, flipped in (G7), the effect as a token and a strip
+  // that runs out while the card is held (MatchScreen CARD_MS).
   return (
-    <section className="rl-card event-card" data-testid="event-card" data-card={drawn.card}>
-      <DeckBadge deck={deckName(skin, locale, def.scope)}>
-        {t('ui.card.round', { n: String(drawn.round) })}
-      </DeckBadge>
-      <CardFace id={drawn.card} skin={skin}>
+    <section
+      className="rl2-card event-card face"
+      data-testid="event-card"
+      data-card={drawn.card}
+      data-tone={line === null ? undefined : lineTone(line)}
+    >
+      <CardFace
+        id={drawn.card}
+        skin={skin}
+        badge={
+          <DeckBadge deck={deckName(skin, locale, def.scope)}>
+            {t('ui.card.round', { n: String(drawn.round) })}
+          </DeckBadge>
+        }
+      >
         {line !== null && <p className="effect">{effectText(t, locale, line, skin)}</p>}
-        {drawn.seat !== null && <p className="hint">{playerOfSeat(drawn.seat)}</p>}
+        {drawn.seat !== null && (
+          <p className="hint who">
+            <Portrait
+              player={playerOfSeat(drawn.seat)}
+              initials={String(playerOfSeat(drawn.seat))}
+              size="sm"
+            />
+            {drawn.seat === me ? t('ui.hud.you') : playerOfSeat(drawn.seat)}
+          </p>
+        )}
       </CardFace>
+      <span className="event-life" aria-hidden="true" />
     </section>
   );
+}
+
+/** Colour of the effect token: money in, money out, or neutral. */
+function lineTone(line: EffectLine): 'plus' | 'minus' | undefined {
+  if (line.key === 'ui.card.gain' || line.key === 'ui.card.globalGet') return 'plus';
+  if (line.key === 'ui.card.pay' || line.key === 'ui.card.globalPay') return 'minus';
+  return undefined;
 }
 
 interface ChoiceProps {
@@ -276,20 +330,36 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoicePr
   };
   const square = options[0].type === 'auctionOwnWithBonus' ? options[0] : null;
 
+  const face = { title: t(cardKey(choice.cardId, 'title')), text: cardText(t, choice.cardId) };
+  const badge = deck === null ? t('ui.card.choose') : `${deck} · ${t('ui.card.choose')}`;
+  // S3: the choice is a decision card v2 in honey with the deck chip over the title; the art and text in its body.
   return (
-    <section
-      className={mine ? 'rl-card event-card choice' : 'rl-card event-card small'}
-      data-testid="choice-card"
-      data-card={choice.cardId}
+    <DecisionCard
+      className={mine ? 'event-card choice' : 'event-card small'}
+      testId="choice-card"
+      label={face.title}
+      tone="honey"
+      icon={<Icon name="star" />}
+      kicker={<span data-testid="deck-badge">{badge}</span>}
+      title={face.title}
     >
-      <header>
-        <DeckBadge deck={deck}>{t('ui.card.choose')}</DeckBadge>
+      <div className="choice-top">
+        <SkinArt id={skin?.cards[choice.cardId]?.art} className="card-art" />
+        {face.text !== null && <p>{face.text}</p>}
         {mine && deadline !== undefined && (
           <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="warn" />
         )}
-      </header>
-      <CardFace id={choice.cardId} skin={skin} />
-      {!mine && <p className="hint">{playerOfSeat(choice.seat)}</p>}
+      </div>
+      {!mine && (
+        <p className="hint who">
+          <Portrait
+            player={playerOfSeat(choice.seat)}
+            initials={String(playerOfSeat(choice.seat))}
+            size="sm"
+          />
+          {playerOfSeat(choice.seat)}
+        </p>
+      )}
       {mine && picking && square !== null ? (
         <ul className="square-cells" data-testid="square-cells">
           {squareCells(state, config, choice.seat).map((c) => {
@@ -353,6 +423,6 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoicePr
           </div>
         )
       )}
-    </section>
+    </DecisionCard>
   );
 }

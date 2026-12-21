@@ -78,6 +78,66 @@
     font: 800 1rem/1.125rem var(--font-ui);
     font-variant-numeric: tabular-nums;
   }
+  /* Redesign G1: the cash counts to its new value (CashCounter), a signed delta floats up over it and the number
+     pulses in success or danger. The delta is out of the flow, so the HUD row keeps its height (camera safe area). */
+  .cash-wrap {
+    position: relative;
+    display: inline-flex;
+  }
+  .cash.pulse-plus,
+  .cash.pulse-minus {
+    animation: cash-pulse 240ms var(--ease-bounce);
+  }
+  .cash.pulse-plus {
+    --cash-tone: var(--success);
+  }
+  .cash.pulse-minus {
+    --cash-tone: var(--danger);
+  }
+  @keyframes cash-pulse {
+    0% {
+      color: var(--cash-tone);
+    }
+    40% {
+      transform: scale(1.12);
+      color: var(--cash-tone);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  .cash-delta {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    pointer-events: none;
+    white-space: nowrap;
+    font: 800 0.875rem/1 var(--font-ui);
+    font-variant-numeric: tabular-nums;
+    z-index: 2;
+    animation: cash-float 900ms linear forwards;
+  }
+  .cash-delta.plus {
+    color: var(--success);
+  }
+  .cash-delta.minus {
+    color: var(--danger);
+  }
+  /* Opaque for the first 500 of 900 ms, rising 14 px. «Менше руху» and «Без анімацій» drop every keyframe (motion.css):
+     there the delta stands still and CashCounter takes it away after CASH_DELTA_MS. */
+  @keyframes cash-float {
+    0% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    55% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-14px);
+    }
+  }
   .players .zapas,
   .players .role {
     max-width: 64px;
@@ -411,7 +471,7 @@
   }
   .manage-panel,
   .basket,
-  .debt-card {
+  .debt-card .body {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -428,8 +488,8 @@
     bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
     z-index: 3;
   }
-  .debt-card h2 {
-    font: var(--text-money-xl);
+  /* S5: the clay card's title is the sum to collect. */
+  .debt-card .rib h3 {
     font-variant-numeric: tabular-nums;
   }
   .debt-card progress {
@@ -437,12 +497,6 @@
     height: 8px;
     accent-color: var(--honey-ink);
   }
-  .debt-card header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .debt-card h2,
   .manage-panel p {
     margin: 0;
   }
@@ -466,6 +520,110 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  /* UI redesign S5: «Моє майно» rows with the group stripe, the summary chip and «Моє / гравці». */
+  .holdings {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .holdings-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .property-list .holding {
+    align-items: stretch;
+    padding: var(--space-2) var(--space-3);
+    background: var(--card);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-card);
+  }
+  .property-list .holding + .holding {
+    margin-top: var(--space-2);
+  }
+  .holding .stripe {
+    flex: 0 0 6px;
+    border-radius: 3px;
+    background: var(--stripe, var(--infra));
+  }
+  .holding[data-group='a'] {
+    --stripe: var(--group-a);
+  }
+  .holding[data-group='b'] {
+    --stripe: var(--group-b);
+  }
+  .holding[data-group='c'] {
+    --stripe: var(--group-c);
+  }
+  .holding[data-group='d'] {
+    --stripe: var(--group-d);
+  }
+  .holding[data-group='e'] {
+    --stripe: var(--group-e);
+  }
+  .holding[data-group='f'] {
+    --stripe: var(--group-f);
+  }
+  .holding .grow {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+  }
+  .holding-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    font-weight: 700;
+  }
+  /* Island plan I-A2: the name picks the cell on the board; the picked row keeps a honey edge. */
+  .holding-pick {
+    all: unset;
+    cursor: pointer;
+    min-height: 1.5rem;
+    border-radius: var(--radius-sm);
+    text-decoration: underline dotted var(--ink-muted);
+    text-underline-offset: 0.2em;
+  }
+  .holding-pick:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .holding[data-picked='true'] {
+    box-shadow: inset 0 0 0 2px var(--honey);
+  }
+  .holding small {
+    color: var(--ink-muted);
+  }
+  .holding .pips {
+    color: var(--honey-ink);
+    letter-spacing: 0.1em;
+  }
+  .holding[data-mortgaged='true'] .grow {
+    opacity: 0.7;
+  }
+  .holding > .rl2-money {
+    align-self: center;
+  }
+  .holding-actions {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  /* S5, I-A1: the cell card's actions under its rents. */
+  .cell-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+  }
+  .cell-actions button {
+    min-height: 44px;
   }
   .basket-group li,
   .property-list li {

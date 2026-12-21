@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { Application } from 'pixi.js';
 import { audio } from '../audio/engine.ts';
-import { islandCue, sfxFor, type CueContext } from '../audio/cues.ts';
+import { hapticFor, islandCue, sfxFor, type CueContext } from '../audio/cues.ts';
 import { STATE_CUES, type AnySfxId } from '../audio/ids.ts';
 import type { GameEvent, PlayedEvent } from '../events/eventQueue.ts';
 import type { LayoutClass } from '../layout/layoutClass.ts';
@@ -22,6 +22,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { BoardView } from './boardView.ts';
 import { cellNumbers } from './chips.ts';
 import { GestureTracker, type GestureIntent } from './gestures.ts';
+import type { Highlights } from './highlights.ts';
 import { labelMode, onLabelMode } from './labelMode.ts';
 import { BOARD_COVER_SELECTOR, coveredBottom } from './inset.ts';
 import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from './model.ts';
@@ -75,6 +76,11 @@ export interface BoardEventsOptions {
   readonly latest: RefObject<State | null>;
   /** The screen's side of a played event, called before the board moves for it. */
   readonly onEvent: (played: PlayedEvent) => void;
+  /**
+   * The queue dropped events without playing them (a jump after falling behind, a welcome's full state): the screen's
+   * own turn cues follow `latest` again (UI redesign G2).
+   */
+  readonly onResync?: () => void;
   /** The line under the dice: «Дубль!» or their sum, in the viewer's language. */
   readonly diceLabel: (dice: readonly [number, number]) => string;
   /**
@@ -89,6 +95,13 @@ export interface BoardEventsOptions {
    * state (welcome) do not land. A pulse only: the money shown always comes from the server state.
    */
   readonly onCoinsLanded?: (seat: number | null, amount: number) => void;
+  /**
+   * Redesign G1: a payment from `seat` starts playing (its coins leave now), so a HUD counter may tick down with it.
+   * Called for every played MONEY event with a payer, skip included.
+   */
+  readonly onCoinsPaid?: (seat: number, amount: number) => void;
+  /** Redesign G1: the motion queue starts (true) or ends (false) playing; at false the board shows the newest state. */
+  readonly onBusy?: (busy: boolean) => void;
   /**
    * Island plan I-M7: the plaza badge of a lasting global event, the pack's `card.N.badge` in the viewer's language;
    * null or absent = no badge.
@@ -111,8 +124,14 @@ export interface BoardEvents {
   readonly boardWrap: RefObject<HTMLDivElement | null>;
   /** Test hook element: its `data-motion` says whether the board is playing (set without a React render). */
   readonly debug: RefObject<HTMLParagraphElement | null>;
-  /** The cell picked on the board (tap): its card shows under the board, the magnifier over it on a phone (M15). */
+  /** The cell picked on the board (tap): its card shows over the board or in the card slot, the camera comes to it (I-G3). */
   readonly picked: number | null;
+  /** Puts the picked cell's card away (its close button or a swipe, I-G3), like a tap on the water. */
+  readonly closePicked: () => void;
+  /** Picks a cell as a tap on it would (island plan I-A2: a holdings row; I-A3: the «План» list). */
+  readonly pickCell: (cell: number | null) => void;
+  /** Island plan I-A3: outlines a cell under «План» focus and brings the camera (null: back to the picked one). */
+  readonly previewCell: (cell: number | null) => void;
   readonly hoverTip: HoverTip | null;
   readonly hideTip: () => void;
   readonly zoomBoard: (factor: number) => void;
@@ -124,6 +143,8 @@ export interface BoardEvents {
    * dock or a side panel covers for good. The camera fits the overview and centres every look in the rest.
    */
   readonly setSafeArea: (cssPx: SafeArea) => void;
+  /** Island plan I-A1: the cells an action can take now, over a dimmed rest (null clears); kept across a new board. */
+  readonly setHighlights: (h: Highlights | null) => void;
 }
 
 /**
@@ -155,18 +176,25 @@ export function useBoardEvents({
   seatRef,
   latest,
   onEvent,
+  onResync,
   diceLabel,
   coinTarget,
   onCoinsLanded,
+  onCoinsPaid,
+  onBusy,
   globalBadge,
 }: BoardEventsOptions): BoardEvents {
   const [board, setBoard] = useState<Board | null>(null);
   const view = board?.view ?? null;
   const [picked, setPicked] = useState<number | null>(null);
+  /** The picked cell at once (a «План» blur right after Enter must not read the render before). */
+  const pickedNow = useRef<number | null>(null);
   /** Where the board shows each token while the queue plays. */
   const positions = useRef(new Map<number, number>());
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
+  const onResyncRef = useRef(onResync);
+  onResyncRef.current = onResync;
   const diceLabelRef = useRef(diceLabel);
   diceLabelRef.current = diceLabel;
   const motionRef = useRef(motion);
@@ -175,6 +203,10 @@ export function useBoardEvents({
   coinTargetRef.current = coinTarget;
   const onCoinsLandedRef = useRef(onCoinsLanded);
   onCoinsLandedRef.current = onCoinsLanded;
+  const onCoinsPaidRef = useRef(onCoinsPaid);
+  onCoinsPaidRef.current = onCoinsPaid;
+  const onBusyRef = useRef(onBusy);
+  onBusyRef.current = onBusy;
   const debug = useRef<HTMLParagraphElement>(null);
 
   const onReady = useCallback(
@@ -184,17 +216,47 @@ export function useBoardEvents({
     [config],
   );
   useEffect(() => () => view?.destroy(), [view]);
-  useEffect(() => setPicked(null), [view]);
+  useEffect(() => {
+    pickedNow.current = null;
+    setPicked(null);
+  }, [view]);
   const onScale = useCallback((k: number) => view?.setDisplayScale(k), [view]);
 
+  /** Runs the camera's frames on a still board; set below, once they exist. */
+  const easeRef = useRef<(() => void) | null>(null);
   const pickCell = useCallback(
     (cell: number | null): void => {
       if (view === null) return;
-      view.select(
-        cell,
-        cell !== null && view.cellsSmall(window.matchMedia?.('(pointer: coarse)').matches ?? false),
-      );
+      view.select(cell);
+      // Island plan I-G3 (D169 changed): no magnifier; the camera comes to a cell too small to see, centred between the
+      // HUD and the dock (safe area; its card in the slot over the dock is under that centre on a phone held upright),
+      // and goes back to the whole board when the card is put away.
+      // While the board plays, the turn's camera keeps the token in view (I-G4: the pick only marks the cell).
+      const busy = debug.current?.getAttribute('data-motion') === 'busy';
+      const moved =
+        !busy &&
+        (cell === null
+          ? view.releaseFocus()
+          : view.focusCell(cell, window.matchMedia?.('(pointer: coarse)').matches ?? false));
+      if (moved) easeRef.current?.();
+      pickedNow.current = cell;
       setPicked(cell);
+    },
+    [view],
+  );
+  const closePicked = useCallback((): void => pickCell(null), [pickCell]);
+  /**
+   * Island plan I-A3: keyboard focus on a «План» cell outlines it and brings the camera, without its card; null goes
+   * back to the picked cell (or the whole board).
+   */
+  const previewCell = useCallback(
+    (cell: number | null): void => {
+      if (view === null) return;
+      const target = cell ?? pickedNow.current;
+      view.select(target);
+      if (debug.current?.getAttribute('data-motion') === 'busy') return;
+      const moved = target === null ? view.releaseFocus() : view.focusCell(target, false);
+      if (moved) easeRef.current?.();
     },
     [view],
   );
@@ -290,6 +352,31 @@ export function useBoardEvents({
   );
 
   const queue = useRef<MotionQueue | null>(null);
+  /**
+   * Issue 103 decision 4: zoom buttons, keys and the wheel move the camera. While the motion queue plays it steps the
+   * camera; on a still board the camera eases on its own frames, outside the queue, so a picked cell and its card stay
+   * and the next tap picks a cell instead of skipping.
+   */
+  const easing = useRef(false);
+  const easeCamera = useCallback((): void => {
+    if (board === null || easing.current) return;
+    if (debug.current?.getAttribute('data-motion') === 'busy') return;
+    const { app, view: v } = board;
+    easing.current = true;
+    const step = (t: { deltaMS: number }): void => {
+      const busy = debug.current?.getAttribute('data-motion') === 'busy';
+      if (!busy && v.frame(t.deltaMS)) return;
+      easing.current = false;
+      app.ticker.remove(step);
+      if (!busy) {
+        app.ticker.stop();
+        app.render();
+      }
+    };
+    app.ticker.add(step);
+    app.ticker.start();
+  }, [board]);
+  easeRef.current = easeCamera;
   // Z1 (#92): a decision card over the bottom of the board pushes the camera's look into the strip above it.
   const lastInset = useRef(-1);
   const measureInset = useCallback((): void => {
@@ -302,8 +389,11 @@ export function useBoardEvents({
     if (Math.abs(px - lastInset.current) < 2) return;
     lastInset.current = px;
     board.view.setInset(px);
-    queue.current?.wake();
-  }, [board]);
+    // As with the safe area: on a still board the camera eases on its own frames. Waking an idle queue would mark the
+    // board busy, and hand the next Esc or tap on the water to the skip instead of the picked cell.
+    if (debug.current?.getAttribute('data-motion') === 'busy') queue.current?.wake();
+    else easeCamera();
+  }, [board, easeCamera]);
   /** The safe area as the page last gave it, in CSS px; board px follow the canvas's CSS size. */
   const safeCss = useRef<SafeArea>(NO_SAFE_AREA);
   const applySafeArea = useCallback((): boolean => {
@@ -371,8 +461,13 @@ export function useBoardEvents({
           y: rect.top + (p.y * rect.height) / board.app.screen.height,
         };
       },
-      magnified: (): boolean => board.view.magnified,
+      /** The zoom the camera is at or heading to (1 = the whole board). */
+      zoom: (): number => board.view.zoom,
       selectedCell: (): number | null => board.view.selectedCell,
+      /** Island plan I-A1: what the board highlights, or null. */
+      highlighted: (): Highlights | null => board.view.highlighted,
+      /** Island plan I-A2: the cells with a landing or rent mark. */
+      marked: (): number[] => board.view.marked,
       /** The cell a tap at a page point would pick, or null (water, the plaza, off the canvas). */
       cellAtPage: (x: number, y: number): number | null => {
         const p = canvasPoint(board.app, x, y);
@@ -435,9 +530,15 @@ export function useBoardEvents({
       // Skip (#88): sounds fade out in 50 ms with the motion.
       audio().stopAll();
       view.clearEffects();
+      view.clearMarks();
       settle();
       view.hideDice();
       view.snapCamera();
+      // The dropped events held TURN_STARTED: the turn is the state's now.
+      const seat = latest.current?.turn?.seat ?? null;
+      turnSeat.current = seat;
+      view.setActivePlayer(seat === null ? null : playerOfSeat(seat));
+      onResyncRef.current?.();
     };
     const play = (played: PlayedEvent): void => {
       const before = prevPlayed.current;
@@ -448,10 +549,15 @@ export function useBoardEvents({
         turnSeat.current = e.payload.seat;
         view.setActivePlayer(playerOfSeat(e.payload.seat));
         view.hideDice();
+        // Island plan I-A2: the last turn's landing and rent marks go with it.
+        view.clearMarks();
       }
       const sfx = sfxFor(e, { ...cues, me: seatRef.current });
       if (skipping.current === null) {
         for (const id of sfx) audio().play(islandCue(id, e, seatRef.current));
+        // Redesign G1: the viewer's own purchase and rent buzz in the hand.
+        const buzz = hapticFor(e, seatRef.current);
+        if (buzz !== null) audio().haptic(buzz);
       } else {
         // Skip (#91 decision 2): flushed events stay silent, only the last state cue sounds once the queue is done.
         const last = sfx.filter((id) => STATE_CUES.has(id)).at(-1);
@@ -473,6 +579,8 @@ export function useBoardEvents({
       } else if (e.type === 'MOVED') {
         const player = playerOfSeat(e.payload.seat);
         positions.current.set(player, e.payload.to);
+        // Island plan I-A2: with no time to hop (no animations) the landing mark comes at once; else when it lands.
+        if (durationMs === 0 && skipping.current === null) view.markLanding(e.payload.to, player);
         // Island plan I-M4: the dice go once the token has landed (and the sum has had its time).
         view.hideDice(durationMs);
         // Island plan I-M7: a card sends the token in one leap, not along the board.
@@ -513,10 +621,15 @@ export function useBoardEvents({
       } else if (e.type === 'MONEY') {
         // Island plan I-M1: payments between players fill their slot; the bank's have none and fly over what follows.
         const { from, to, amount } = e.payload;
+        if (from !== null) onCoinsPaidRef.current?.(from, amount);
         // The building the rent is for hops once as the payer pays (island plan I-M3): the payer stands on it.
         if (e.payload.cause === 'rent' && from !== null && skipping.current === null) {
           const cell = positions.current.get(playerOfSeat(from));
-          if (cell !== undefined) view.bounce(cell);
+          if (cell !== undefined) {
+            view.bounce(cell);
+            // Island plan I-A2: the cell the rent was just paid for stays marked in honey until the next turn.
+            view.markRent(cell);
+          }
         }
         const budget =
           skipping.current !== null ? 0 : durationMs > 0 ? durationMs : TIMING[q.currentMode].rent;
@@ -556,18 +669,18 @@ export function useBoardEvents({
       { onPlay: play, onJump: jump, onIdle: settle },
       {
         start: () => {
-          // Island plan I-G4: the picked cell and its card stay through the move; only the magnifier goes, as it would
-          // show a spot the camera moves away from. Esc now belongs to the skip.
-          if (view.magnified) view.select(view.selectedCell);
+          // Island plan I-G4: the picked cell and its card stay through the move. Esc now belongs to the skip.
           // The board moves under a still mouse: the tip would name another cell.
           setHoverTip(null);
           app.ticker.start();
           debug.current?.setAttribute('data-motion', 'busy');
+          onBusyRef.current?.(true);
         },
         stop: () => {
           app.ticker.stop();
           app.render();
           debug.current?.setAttribute('data-motion', 'idle');
+          onBusyRef.current?.(false);
         },
       },
       {
@@ -618,8 +731,7 @@ export function useBoardEvents({
       )
         return;
       if (view.selectedCell !== null && debug.current?.getAttribute('data-motion') !== 'busy') {
-        view.select(null);
-        setPicked(null);
+        pickCell(null);
         return;
       }
       skip();
@@ -635,7 +747,7 @@ export function useBoardEvents({
       app.ticker?.remove(frame);
       app.ticker?.stop();
     };
-  }, [board, feed]);
+  }, [board, feed, pickCell]);
 
   // Island plan I-M8: the sea under a match, quiet on the music bus; silent while the tab is hidden.
   useEffect(() => {
@@ -672,6 +784,7 @@ export function useBoardEvents({
       if (s?.status !== 'finished' && s?.turn?.seat !== seatRef.current) v.overview();
       v.snapCamera();
     }
+    onResyncRef.current?.();
   }, [welcome]);
 
   // Plan I-L2: the labels' density follows the toggle next to the camera buttons.
@@ -720,30 +833,6 @@ export function useBoardEvents({
     queue.current?.wake();
     return queue.current !== null;
   }, []);
-  /**
-   * Issue 103 decision 4: zoom buttons, keys and the wheel move the camera. While the motion queue plays it steps the
-   * camera; on a still board the camera eases on its own frames, outside the queue, so a picked cell and its card stay
-   * and the next tap picks a cell instead of skipping.
-   */
-  const easing = useRef(false);
-  const easeCamera = useCallback((): void => {
-    if (board === null || easing.current) return;
-    if (debug.current?.getAttribute('data-motion') === 'busy') return;
-    const { app, view: v } = board;
-    easing.current = true;
-    const step = (t: { deltaMS: number }): void => {
-      const busy = debug.current?.getAttribute('data-motion') === 'busy';
-      if (!busy && v.frame(t.deltaMS)) return;
-      easing.current = false;
-      app.ticker.remove(step);
-      if (!busy) {
-        app.ticker.stop();
-        app.render();
-      }
-    };
-    app.ticker.add(step);
-    app.ticker.start();
-  }, [board]);
   // Island audit M6: a picked cell answers the tap with a hop, a quiet click and a 10 ms buzz.
   useEffect(() => {
     tapFeedbackRef.current = (cell: number): void => {
@@ -763,6 +852,18 @@ export function useBoardEvents({
     },
     [view, easeCamera],
   );
+  const highlights = useRef<Highlights | null>(null);
+  const setHighlights = useCallback(
+    (h: Highlights | null): void => {
+      highlights.current = h;
+      view?.setHighlights(h);
+    },
+    [view],
+  );
+  // A new board (a resize to another layout, a skin) starts clean: give it what the panels asked for.
+  useEffect(() => {
+    if (highlights.current !== null) view?.setHighlights(highlights.current);
+  }, [view]);
   const setSafeArea = useCallback(
     (cssPx: SafeArea): void => {
       const a = safeCss.current;
@@ -914,11 +1015,15 @@ export function useBoardEvents({
     boardWrap,
     debug,
     picked,
+    pickCell,
+    previewCell,
+    closePicked,
     hoverTip,
     hideTip,
     zoomBoard,
     centreBoard,
     wakeMotion,
     setSafeArea,
+    setHighlights,
   };
 }

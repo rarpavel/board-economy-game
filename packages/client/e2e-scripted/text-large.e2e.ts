@@ -4,6 +4,8 @@
  * no clipped button or heading, and the turn's main button in view. The scripted server (rolls 1 + 2) makes it repeatable.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
+import { SETTLED } from './settled.ts';
 
 async function check(page: Page, where: string): Promise<void> {
   const r = await page.evaluate(() => {
@@ -60,6 +62,7 @@ for (const [width, height, scale] of [
       await check(page, 'settings');
       await page.keyboard.press('Escape');
 
+      await openPlay(page);
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Створити кімнату' }).click();
@@ -73,12 +76,12 @@ for (const [width, height, scale] of [
       const match = page.getByTestId('match');
       const roll = page.getByRole('button', { name: 'Кинути', exact: true });
       await expect(roll).toBeInViewport({ timeout: 20_000 });
-      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       await check(page, 'roll');
 
       await roll.click();
       const buy = page.getByRole('button', { name: /^Купити за / });
-      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       await expect(buy).toBeInViewport();
       await check(page, 'buy');
 
@@ -86,7 +89,7 @@ for (const [width, height, scale] of [
       await expect(
         page.getByTestId('auction').getByRole('heading', { name: 'Аукціон' }),
       ).toBeVisible();
-      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       await expect(page.getByRole('button', { name: 'Пас' })).toBeInViewport();
       await check(page, 'auction');
     } finally {

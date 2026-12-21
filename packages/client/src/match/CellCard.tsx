@@ -2,8 +2,10 @@
  * Card of the cell picked on the board (artboard M15, UX v2 §2): its number, name, what it is, whose it is and its
  * rents. It reads like the cell's line in «План»: the same template of texts-v1 §7 with the name taken out into the
  * title, so the board and the screen reader say one thing. It only informs; a tap on the cell again, on the water or
- * Esc puts it away.
+ * Esc puts it away. In the phone's card slot (island plan I-G3) its close button does too; the rest of the card lets
+ * taps through to the board under it, so a double tap or a drag on a cell it covers still reaches the island.
  */
+import { useEffect, useRef } from 'react';
 import type { SkinManifest } from '@rollisle/skins';
 import type { Config, State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
@@ -11,7 +13,11 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { CELL_A11Y_EN, CELL_A11Y_UK, cellA11yLabel } from '../plan/cellLabel.ts';
 import { cellInputs } from '../plan/planModel.ts';
 import { DecisionCard } from '../ui/index.ts';
+import { CloseButton } from '../ui/overlay/index.ts';
 import { buyCardModel } from './buyCard.ts';
+import { requestCellAction } from './cellAction.ts';
+import { requestHintAction } from './hintAction.ts';
+import { buildGroups, holdings, manageMode } from './manage.ts';
 
 export function CellCard({
   state,
@@ -20,6 +26,9 @@ export function CellCard({
   skin,
   you,
   atTop,
+  onClose,
+  focusKey = 0,
+  onFocused,
 }: {
   state: State;
   config: Config;
@@ -28,9 +37,28 @@ export function CellCard({
   you: number | null;
   /** Over the top edge of the board (the cell is in its lower half), else over the bottom edge. */
   atTop: boolean;
+  /** In the card slot over the dock (phone frame, I-G3): a close button puts it away. */
+  onClose?: () => void;
+  /** Island plan I-A3: a new non-zero value (Enter in «План») moves keyboard focus into the card once. */
+  focusKey?: number;
+  /** Called once focus moved in: the owner sets `focusKey` back to 0, so a later pick (a tap) leaves focus alone. */
+  onFocused?: () => void;
 }) {
   const { t, locale } = useI18n();
   const n = (v: number): string => formatAmount(locale, v);
+  const box = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (focusKey === 0) return;
+    const el = box.current;
+    // Its first action, else the card itself: a screen reader reads the card's name and rents from there.
+    const first = el?.querySelector<HTMLElement>(
+      '.cell-actions button:not([aria-disabled="true"])',
+    );
+    if (first !== null && first !== undefined) first.focus();
+    else el?.focus();
+    onFocused?.();
+    // Only a new request moves focus: not a new cell or a re-render (`onFocused` is a fresh arrow each render).
+  }, [focusKey]);
   const input = cellInputs(state, config, you, { t, locale, skin })[cell];
   if (input === undefined) return null;
   const strings = { ...(locale === 'en' ? CELL_A11Y_EN : CELL_A11Y_UK), formatAmount: n };
@@ -50,7 +78,14 @@ export function CellCard({
             ...(model.stageNames ?? model.rents.slice(1).map((_, i) => String(i + 1))),
           ];
   return (
-    <div className={`cell-card ${atTop ? 'at-top' : 'at-bottom'}`}>
+    <div
+      ref={box}
+      tabIndex={-1}
+      className={
+        onClose === undefined ? `cell-card ${atTop ? 'at-top' : 'at-bottom'}` : 'cell-card in-slot'
+      }
+    >
+      {onClose !== undefined && <CloseButton label={t('ui.common.close')} onClick={onClose} />}
       <DecisionCard
         testId="cell-card"
         label={input.name}
@@ -73,7 +108,94 @@ export function CellCard({
             ))}
           </dl>
         )}
+        <CellActions state={state} config={config} cell={cell} you={you} />
       </DecisionCard>
+    </div>
+  );
+}
+
+/**
+ * UI redesign S5, island plan I-A1: what the viewer can do with the cell from its card. On an own holding: one more
+ * level (opens the basket with it), mortgage, redeem or a level sale, by the same checks as «Моє майно»; on someone
+ * else's: «Хочу це», a trade draft asking for it. Nothing for a spectator, a free cell or while management waits.
+ */
+function CellActions({
+  state,
+  config,
+  cell,
+  you,
+}: {
+  state: State;
+  config: Config;
+  cell: number;
+  you: number | null;
+}) {
+  const { t, locale } = useI18n();
+  const n = (v: number): string => formatAmount(locale, v);
+  const owner = state.cells[cell]?.owner ?? null;
+  const me = state.seats.find((s) => s.seat === you)?.seat ?? null;
+  if (me === null || owner === null || state.status !== 'playing') return null;
+  const mode = manageMode(state, me);
+  if (mode === 'none') return null;
+  if (owner !== me) {
+    if (mode !== 'all' || state.lastRound) return null;
+    return (
+      <div className="cell-actions">
+        <button
+          type="button"
+          data-testid="cell-want"
+          onClick={() =>
+            requestHintAction({
+              kind: 'trade',
+              target: owner,
+              cell,
+              cash: 0,
+              give: null,
+              from: 'card',
+            })
+          }
+        >
+          {t('ui.cell.want')}
+        </button>
+      </div>
+    );
+  }
+  const h = holdings(state, config, me).find((x) => x.cell === cell);
+  if (h === undefined) return null;
+  const cash = state.seats.find((s) => s.seat === me)?.cash ?? 0;
+  const build =
+    mode === 'all' &&
+    buildGroups(state, config, me).some((g) =>
+      g.rows.some((r) => r.cell === cell && r.block === null),
+    );
+  const redeem = mode === 'all' && h.redeem !== null && cash >= h.redeem ? h.redeem : null;
+  if (!build && h.mortgage === null && redeem === null && h.sell === null) return null;
+  return (
+    <div className="cell-actions" data-testid="cell-actions">
+      {build && (
+        <button
+          type="button"
+          className="primary"
+          onClick={() => requestHintAction({ kind: 'build', cell, from: 'card' })}
+        >
+          {t('ui.build.add')}
+        </button>
+      )}
+      {h.mortgage !== null && (
+        <button type="button" onClick={() => requestCellAction({ kind: 'mortgage', cell })}>
+          {t('ui.property.mortgage', { amount: n(h.mortgage) })}
+        </button>
+      )}
+      {redeem !== null && (
+        <button type="button" onClick={() => requestCellAction({ kind: 'redeem', cell })}>
+          {t('ui.property.redeem', { amount: n(redeem) })}
+        </button>
+      )}
+      {h.sell !== null && (
+        <button type="button" onClick={() => requestCellAction({ kind: 'sell', cell })}>
+          {t('ui.property.sell', { amount: n(h.sell) })}
+        </button>
+      )}
     </div>
   );
 }

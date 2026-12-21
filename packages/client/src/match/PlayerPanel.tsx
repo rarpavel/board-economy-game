@@ -2,18 +2,23 @@
  * Players (#49; design system PlayerBar, issue 92 part b): avatar = player color + own flag shape, seat number in place of a nick (nicks come with accounts,
  * D31), cash (public, К5), role and «Запас» (m:ss, D179, #66). The player whose turn it is gets `aria-current`.
  * Compact (phones, D207 / issue 105): the row shows avatar and cash; every avatar is a button, and the open one shows the
- * role and «Запас» («Запас» по тапу).
+ * role and «Запас» («Запас» по тапу). UI redesign M3: the own chip wears «Ти», and the open chip's role, «Запас» and
+ * menu are a card under it (`.player-more`) instead of widening the row; a tap elsewhere or Esc closes it.
  */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Appearance, ReactionId } from '@rollisle/protocol';
 import { FrameRing, WornTitle } from '../profile/Worn.tsx';
 import { playerOfSeat, type State } from '../board/model.ts';
 import { reactionText } from '../reactions/reactions.ts';
-import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { formatAmount } from '../i18n/i18n.ts';
 import type { SeatPresence } from './presence.ts';
 import { Avatar } from '../ui/index.ts';
 import { zapasText } from './zapas.ts';
+import { CashCounter } from './CashCounter.tsx';
+import type { MoneyFeed } from './moneyFeed.ts';
+import type { MotionMode } from '../motion/timing.ts';
+import { thinks } from './turnCue.ts';
 
 export function PlayerPanel({
   state,
@@ -30,6 +35,10 @@ export function PlayerPanel({
   person,
   appearance = new Map(),
   compact = false,
+  moneyFeed,
+  mode = 'none',
+  wake,
+  thinking = null,
 }: {
   state: State;
   you: number | null;
@@ -56,11 +65,46 @@ export function PlayerPanel({
   appearance?: ReadonlyMap<number, Appearance>;
   /** D207: the phone row of avatar and cash, role and «Запас» on a tap of the avatar (own seat too). */
   compact?: boolean;
+  /** Redesign G1: landings of the board's coins on each seat's cash. */
+  moneyFeed?: MoneyFeed;
+  /** Redesign G1: how the cash counts («Без анімацій» by default: it shows at once). */
+  mode?: MotionMode;
+  /** Redesign G1: starts the motion clock's frames for the count; without it the cash shows at once. */
+  wake?: () => boolean;
+  /**
+   * UI redesign G2: the seat whose turn is playing on the board, when it is not the viewer's. A bot there (or a bot
+   * standing in) shows «думає…» and `data-thinking`.
+   */
+  thinking?: number | null;
 }) {
   const { t, locale } = useI18n();
   const [menu, setMenu] = useState<number | null>(null);
+  const list = useRef<HTMLOListElement>(null);
+  // M3: the compact chip's card lies over the board; a tap elsewhere or Esc closes it.
+  useEffect(() => {
+    if (!compact || menu === null) return;
+    const away = (e: PointerEvent): void => {
+      const open = list.current?.querySelector(`[data-seat="${menu}"]`);
+      if (open != null && e.target instanceof Node && !open.contains(e.target)) setMenu(null);
+    };
+    const esc = (e: KeyboardEvent): void => {
+      // A dialog or the sheet over the chip takes its own Esc.
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]') !== null) return;
+      const open = list.current?.querySelector<HTMLElement>(`[data-seat="${menu}"]`);
+      const back = open?.contains(document.activeElement) === true;
+      setMenu(null);
+      if (back) open?.querySelector<HTMLElement>('.avatar-menu')?.focus();
+    };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [compact, menu]);
   return (
-    <ol className="players" data-testid="players">
+    <ol className="players" data-testid="players" ref={list}>
       {state.seats.map((s) => {
         const n = playerOfSeat(s.seat);
         const p = presence.get(s.seat);
@@ -69,31 +113,31 @@ export function PlayerPanel({
         const together = onRematchTogether !== undefined && p?.control === 'bot';
         const card = s.seat !== you ? (person?.(s.seat) ?? null) : null;
         const worn = appearance.get(s.seat);
+        const thinkingHere = thinking === s.seat && s.seat !== you && thinks(p?.control);
         const hasMenu =
           compact ||
           (s.seat !== you && (onToggleMute !== undefined || call || together || card !== null));
-        return (
-          <li
-            key={s.seat}
-            data-testid="player"
-            data-seat={s.seat}
-            data-status={s.status}
-            data-control={p?.control}
-            data-connected={p === undefined ? undefined : String(p.connected)}
-            title={
-              p?.control === 'substitute'
-                ? t('ui.toast.botTakeover.others', { nick: String(n) })
-                : undefined
-            }
-            aria-current={state.turn?.seat === s.seat ? 'step' : undefined}
-            className={s.seat === you ? 'you' : undefined}
-            data-open={menu === s.seat ? 'true' : undefined}
-          >
+        const face = (
+          <>
             {hasMenu ? (
               <button
                 type="button"
                 className="avatar-menu"
-                aria-label={t('ui.react.player', { nick: String(n) })}
+                aria-label={
+                  compact && s.role !== null
+                    ? // M3 (plan C3): who the chip is, said like the «Ти» tag shows it.
+                      s.seat === you
+                      ? t('ui.hud.chipYouA11y', {
+                          'role.name': t(`role.${s.role}.name`),
+                          amount: formatAmount(locale, s.cash),
+                        })
+                      : t('ui.hud.chipA11y', {
+                          nick: t('ui.react.player', { nick: String(n) }),
+                          'role.name': t(`role.${s.role}.name`),
+                          amount: formatAmount(locale, s.cash),
+                        })
+                    : t('ui.react.player', { nick: String(n) })
+                }
                 aria-expanded={menu === s.seat}
                 onClick={() => setMenu(menu === s.seat ? null : s.seat)}
               >
@@ -106,6 +150,10 @@ export function PlayerPanel({
                 <Avatar player={n} initials={String(n)} />
               </FrameRing>
             )}
+          </>
+        );
+        const menuItems = (
+          <>
             {menu === s.seat && <WornTitle id={worn?.title} />}
             {menu === s.seat && onToggleMute !== undefined && s.seat !== you && (
               <button
@@ -146,6 +194,10 @@ export function PlayerPanel({
               </button>
             )}
             {menu === s.seat && card}
+          </>
+        );
+        const marks = (
+          <>
             {muted.has(s.seat) && (
               <span className="muted-mark" role="img" aria-label={t('ui.react.muted')}>
                 🔇
@@ -156,23 +208,106 @@ export function PlayerPanel({
                 {reactionText(bubble, t)}
               </span>
             )}
+          </>
+        );
+        const nickText = (
+          <>
             <span className="nick" title={String(n)}>
               {n}
             </span>
-            <span className="cash" data-testid="cash">
-              {formatAmount(locale, s.cash)}
-            </span>
-            {s.role !== null && <span className="role">{t(`role.${s.role}.name`)}</span>}
+          </>
+        );
+        const roleText = (
+          <>{s.role !== null && <span className="role">{t(`role.${s.role}.name`)}</span>}</>
+        );
+        const thinkingText = (
+          <>
+            {thinkingHere && (
+              <span className="thinking" data-testid="thinking">
+                {t('ui.hud.thinking')}
+              </span>
+            )}
+          </>
+        );
+        const slowText = (
+          <>
             {slow.has(s.seat) && (
               // D209: personal ×2 timers (screen reader or «План»), shown to everyone.
               <span className="role" data-testid="slow">
                 {t('ui.a11y.slow')}
               </span>
             )}
+          </>
+        );
+        const zapasText_ = (
+          <>
             {zapas.has(s.seat) && (
               <span className="zapas" data-testid="zapas">
-                {zapasText(zapas.get(s.seat) ?? 0)}
+                {compact
+                  ? // M3: in the chip's card the time says what it is.
+                    t('ui.plan.zapas', { time: zapasText(zapas.get(s.seat) ?? 0) })
+                  : zapasText(zapas.get(s.seat) ?? 0)}
               </span>
+            )}
+          </>
+        );
+        return (
+          <li
+            key={s.seat}
+            data-testid="player"
+            data-seat={s.seat}
+            data-status={s.status}
+            data-control={p?.control}
+            data-connected={p === undefined ? undefined : String(p.connected)}
+            data-thinking={thinkingHere ? 'true' : undefined}
+            title={
+              p?.control === 'substitute'
+                ? t('ui.toast.botTakeover.others', { nick: String(n) })
+                : undefined
+            }
+            aria-current={state.turn?.seat === s.seat ? 'step' : undefined}
+            className={s.seat === you ? 'you' : undefined}
+            data-open={menu === s.seat ? 'true' : undefined}
+          >
+            {compact ? (
+              <>
+                {s.seat === you && (
+                  // UI redesign M3 (plan C3): the own chip says «Ти».
+                  <span className="you-tag" aria-hidden="true">
+                    {t('ui.hud.you')}
+                  </span>
+                )}
+                {face}
+                {marks}
+                <CashCounter seat={s.seat} cash={s.cash} feed={moneyFeed} mode={mode} wake={wake} />
+                {thinkingText}
+                {slowText}
+                {/* M3 (plan H16): the role, «Запас» and the menu open as a card under the chip, not in the row. */}
+                <div className="player-more" data-testid="player-more">
+                  {nickText}
+                  {roleText}
+                  {zapasText_}
+                  {menuItems}
+                </div>
+              </>
+            ) : (
+              <>
+                {face}
+                {s.seat === you && (
+                  // M4b: the desktop row says «Ти» too (after the avatar, which the grid places first).
+                  <span className="you-tag" aria-hidden="true">
+                    {t('ui.hud.you')}
+                  </span>
+                )}
+                {menuItems}
+                {marks}
+                {nickText}
+                <CashCounter seat={s.seat} cash={s.cash} feed={moneyFeed} mode={mode} wake={wake} />
+                {roleText}
+                {thinkingText}
+                {slowText}
+                {zapasText_}
+              </>
             )}
           </li>
         );

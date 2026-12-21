@@ -4,11 +4,13 @@
  * «Майно» closes it. (Before M1 it was a 44 pt row under the board, open from 700 px high.)
  */
 import { expect, test, type Browser } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 async function match(browser: Browser, height: number) {
   const context = await browser.newContext({ viewport: { width: 360, height } });
   const page = await context.newPage();
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Створити кімнату' }).click();
@@ -76,7 +78,7 @@ test('360×640: «☰» opens the menu with the settings; «Здатися» ask
   }
 });
 
-test('640×360 (phone held sideways, no frame yet): the sheet keeps its 44 pt row', async ({
+test('640×360 (phone held sideways, M4a): the dock in the right column opens the sheet there', async ({
   browser,
 }) => {
   test.setTimeout(90_000);
@@ -84,17 +86,48 @@ test('640×360 (phone held sideways, no frame yet): the sheet keeps its 44 pt ro
   const page = await context.newPage();
   try {
     await page.goto('/');
+    await openPlay(page);
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Створити кімнату' }).click();
     await page.getByRole('button', { name: 'Старт' }).click();
     await page.locator('.role-card').first().click();
-    const handle = page.getByRole('button', { name: /Майно і налаштування$/ });
-    await expect(handle).toHaveAttribute('aria-expanded', 'false');
-    expect((await handle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    await handle.click();
-    await expect(handle).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByTestId('dock-property')).toHaveCount(0);
+    const slot = page.getByTestId('dock-property');
+    await expect(slot).toHaveAttribute('aria-pressed', 'false');
+    expect((await slot.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const manage = page.getByTestId('match-sheet').getByTestId('manage');
+    await slot.click();
+    await expect(manage).toBeVisible();
+    await expect(manage).toBeInViewport();
+    await page.getByTestId('match-sheet').getByRole('button', { name: 'Закрити' }).click();
+    await expect(manage).toBeHidden();
+    const scroll = await page.evaluate(
+      () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
+    );
+    expect(scroll).toBeLessThanOrEqual(0);
+  } finally {
+    await context.close();
+  }
+});
+
+test('844×390 with four players (M4a): the rail shows every player, the main button stays in view', async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 } });
+  const page = await context.newPage();
+  try {
+    await page.goto('/');
+    await openPlay(page);
+    await page.getByRole('button', { name: 'Створити кімнату' }).click();
+    await page.getByRole('button', { name: 'Старт' }).click();
+    await page.locator('.role-card').first().click();
+    await expect(page.getByRole('button', { name: 'Кинути', exact: true })).toBeInViewport({
+      timeout: 60_000,
+    });
+    const players = page.locator('.match-area--players .players > li');
+    await expect(players).toHaveCount(4);
+    for (let i = 0; i < 4; i++) await expect(players.nth(i)).toBeInViewport({ ratio: 1 });
   } finally {
     await context.close();
   }

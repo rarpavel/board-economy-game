@@ -41,6 +41,10 @@ export const SFX_HAPTICS: Partial<Record<SfxId, number | readonly number[]>> = {
   'sfx.win': [30, 60, 30],
 };
 
+/** Money of the viewer's own (redesign G1): a purchase or a won auction 20 ms, rent the viewer pays 30 ms. */
+export const BUY_HAPTIC_MS = 20;
+export const RENT_HAPTIC_MS = 30;
+
 /** Taps (redesign G6): the main action (CTA) 10 ms, any other control 5 ms. */
 export const TAP_HAPTIC_MS = 5;
 export const CONFIRM_HAPTIC_MS = 10;

@@ -1,110 +1,243 @@
-/* Phone held sideways (issue 104). Split from app.css (UI redesign stage 0). */
+/* A phone held sideways (issue 104; UI redesign M4a, mock «Landscape»). It is the phone frame of M1
+   (match-frame.css), laid out sideways: the island fills the screen, the players are a rail on the left, the clock and
+   the place a row over the board's top, and the card slot with the dock a column on the right («Для лівої руки»: the
+   column on the left, the rail on the right). useMatchFrame measures the three and fits the island between them. */
 @layer features {
-  /* Issue 104 decision 1 (L01/L02): a phone held sideways (height < 500): a compact avatar row with the clock on top,
-   the board under it, the decision panel on the right; safe areas on every side (decision 3). */
-  .screen.match.phoneLandscape {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) clamp(300px, 38vw, 340px);
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas:
-      'clock players panel'
-      'board board panel';
-    gap: var(--space-2);
-    max-width: none;
-    height: 100vh;
+  .screen.match.frame.phoneLandscape {
+    --rl-side-col: clamp(320px, 42vw, 380px);
+  }
+
+  /* HUD: the rail spans the height on one side; the clock, the place and «☰» are a row over the board beside it, the
+     place wrapping under the clock where the row is too narrow (640×360). */
+  .screen.match.frame.phoneLandscape > .match-hud {
+    inset: 0 var(--rl-side-col) auto 0;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    padding: max(var(--space-2), env(safe-area-inset-top)) var(--space-2) var(--space-2)
+      calc(var(--rl-rail-w, 0px) + var(--space-2));
+    background: none;
+  }
+  .screen.match.frame.phoneLandscape > .match-hud > .match-area--players {
+    position: absolute;
+    top: 0;
+    bottom: auto;
+    left: 0;
     height: 100dvh;
+    flex: none;
+    flex-direction: column;
+    flex-wrap: nowrap;
     box-sizing: border-box;
-    padding: max(var(--space-2), env(safe-area-inset-top))
-      max(var(--space-2), env(safe-area-inset-right))
+    padding: max(var(--space-2), env(safe-area-inset-top)) 0
       max(var(--space-2), env(safe-area-inset-bottom))
       max(var(--space-2), env(safe-area-inset-left));
+    overflow: hidden auto;
   }
-  .screen.match.phoneLandscape > .match-area {
-    gap: var(--space-2);
-  }
-  .screen.match.phoneLandscape > .match-area--clock {
-    justify-content: center;
-  }
-  /* The clock and its chips (doubles, last round) in one line, so the avatar row stays one row high. */
-  .screen.match.phoneLandscape > .match-area--clock {
-    flex-direction: row;
-    align-items: center;
-  }
-  .screen.match.phoneLandscape > .match-area--clock > * {
+  .screen.match.frame.phoneLandscape > .match-hud > .match-area--clock {
+    order: 1;
+    flex-wrap: nowrap;
     white-space: nowrap;
   }
-  .screen.match.phoneLandscape > .match-area--players {
-    overflow: auto hidden;
+  .screen.match.frame.phoneLandscape .match-place {
+    order: 2;
+    white-space: nowrap;
   }
-  /* Avatar and cash only; the nick and role stay for the screen reader (UX v2 §2 «при 150%+»). */
-  .screen.match.phoneLandscape .players {
-    justify-content: flex-start;
+  .screen.match.frame.phoneLandscape .match-menu-open {
+    order: 3;
+    align-self: flex-start;
+    margin: 0 0 0 auto;
+  }
+
+  /* The rail: one card per player, the avatar over the cash; the nick and role stay for the screen reader (UX v2 §2). */
+  .screen.match.frame.phoneLandscape .players {
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
     gap: var(--space-2);
   }
-  .screen.match.phoneLandscape .players li {
-    flex-direction: row;
+  .screen.match.frame.phoneLandscape .players li {
+    flex-direction: column;
+    align-items: center;
     width: auto;
     gap: var(--space-1);
-    padding: 0 var(--space-2) 0 0;
+    padding: var(--space-1) var(--space-2);
   }
-  .screen.match.phoneLandscape .players .nick,
-  .screen.match.phoneLandscape .players .role:not([data-testid='slow']),
-  .screen.match.phoneLandscape .players .zapas {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  /* The open chip's card beside the rail, under the top row (the rail scrolls and would cut it). */
+  .screen.match.frame.phoneLandscape .players li[data-open] > .player-more,
+  .screen.match.frame.phoneLandscape
+    .players
+    li:nth-child(3):nth-last-child(3)[data-open]
+    > .player-more,
+  .screen.match.frame.phoneLandscape
+    .players
+    li:nth-child(n + 3):nth-last-child(-n + 2)[data-open]
+    > .player-more {
+    position: fixed;
+    top: calc(var(--rl-hud-h, 0px) + var(--space-2));
+    right: auto;
+    left: calc(var(--rl-rail-w, 0px) + var(--space-2));
+    max-height: calc(100dvh - var(--rl-hud-h, 0px) - var(--space-4));
+    max-width: min(
+      18rem,
+      calc(100vw - var(--rl-rail-w, 0px) - var(--rl-side-col) - var(--space-4))
+    );
+    min-width: min(
+      12rem,
+      calc(100vw - var(--rl-rail-w, 0px) - var(--rl-side-col) - var(--space-4))
+    );
+    transform: none;
+    overflow-y: auto;
   }
-  .screen.match.phoneLandscape > .match-area--players {
-    /* Room for the flag badge over the avatar's corner. */
-    padding-top: var(--space-1);
+  .screen.match.frame.phoneLandscape.left-hand .players li[data-open] > .player-more,
+  .screen.match.frame.phoneLandscape.left-hand
+    .players
+    li:nth-child(3):nth-last-child(3)[data-open]
+    > .player-more,
+  .screen.match.frame.phoneLandscape.left-hand
+    .players
+    li:nth-child(n + 3):nth-last-child(-n + 2)[data-open]
+    > .player-more {
+    right: calc(var(--rl-rail-w, 0px) + var(--space-2));
+    left: auto;
   }
-  /* Decision 1: the main button at the bottom right, under the thumb; the panel's other controls stay above it. */
-  /* Role pick is the panel's whole content, from its top. */
-  .screen.match.phoneLandscape > .match-area--panel > .action-bar:not(:has(.role-pick)) {
-    order: 1;
-    margin-top: auto;
-    /* A tall panel scrolls: the button stays in view at its bottom (it is last, so it covers nothing above it). */
-    position: sticky;
-    bottom: 0;
-    background: var(--surface-0);
-  }
-  .screen.match.phoneLandscape .action-bar .primary {
-    min-width: min(200px, 100%);
-  }
-  /* Issue 104: a 300–340 px panel cannot hold the 200 px main button and a second one in a row: it wraps. */
-  .screen.match.phoneLandscape .action-bar .card-actions {
-    flex-wrap: wrap;
-  }
-  /* The avatar row scrolls sideways, so a bubble above it would be cut: it shows beside the avatar instead. */
-  .screen.match.phoneLandscape .players .reaction-bubble {
-    top: 50%;
-    left: 100%;
-    transform: translate(var(--space-1), -50%);
+  /* A bubble over the avatar's top, inside the rail: the rail scrolls, so what sticks out of it would be cut. */
+  .screen.match.frame.phoneLandscape .players .reaction-bubble {
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
     animation: none;
   }
-  /* The board fits its cell both ways: the canvas keeps its aspect within the cell (container units). */
-  .screen.match.phoneLandscape .board-wrap {
-    flex: 1 1 auto;
-    min-height: 0;
+
+  /* The right column: the dock's slots on top, the card slot under them, the hero button at the bottom, under the
+     thumb (issue 104 decision 1). */
+  .screen.match.frame.phoneLandscape > .match-area--panel {
+    inset: 0 0 0 auto;
+    width: var(--rl-side-col);
+    max-height: none;
+    justify-content: flex-start;
+    gap: var(--space-2);
+    padding: max(var(--space-2), env(safe-area-inset-top))
+      max(var(--space-2), env(safe-area-inset-right))
+      max(var(--space-2), env(safe-area-inset-bottom)) var(--space-2);
+    box-sizing: border-box;
+    background: var(--espresso);
+    /* Opaque: a tap on its gaps must not pick a cell under it. */
+    pointer-events: auto;
   }
-  .screen.match.phoneLandscape .board-slot {
-    flex: 1 1 auto;
-    min-height: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    container-type: size;
+  .screen.match.frame.phoneLandscape .match-dock {
+    display: contents;
   }
-  /* The canvas keeps its own aspect (600×390, or 600×500 when the match opened in portrait) within the cell. */
-  @supports (width: 1cqw) {
-    .screen.match.phoneLandscape .board-slot canvas {
-      width: auto !important;
-      height: auto !important;
-      max-width: 100cqw;
-      max-height: 100cqh;
-    }
+  .screen.match.frame.phoneLandscape .match-dock > .slots {
+    order: -1;
+    flex: 0 0 auto;
+    padding: 0;
+  }
+  .screen.match.frame.phoneLandscape .card-slot {
+    order: 0;
+    flex: 1 1 auto;
+    padding: 0;
+  }
+  .screen.match.frame.phoneLandscape .card-slot:empty {
+    display: block;
+  }
+  .screen.match.frame.phoneLandscape .match-dock > .action-bar {
+    order: 1;
+    flex: 0 1 auto;
+    min-height: var(--control-hero);
+    max-height: 100%;
+    overflow-y: auto;
+  }
+  .screen.match.frame.phoneLandscape .match-dock > .action-bar:empty {
+    display: none;
+  }
+  /* The sheet the dock opened covers the right column under the slot row, so a second tap on its slot closes it. */
+  .screen.match.frame.phoneLandscape .match-sheet.framed {
+    inset: var(--rl-slots-h, 0px) 0 0 auto;
+    width: var(--rl-side-col);
+    max-height: none;
+    padding-top: var(--space-2);
+  }
+  .screen.match.frame.phoneLandscape .match-sheet.framed > .rl-sheet {
+    flex: 1 1 auto;
+    margin: 0 max(var(--space-2), env(safe-area-inset-right))
+      max(var(--space-2), env(safe-area-inset-bottom)) var(--space-2);
+  }
+
+  /* Two tabs and ✕ across a 320 px column. */
+  .screen.match.frame.phoneLandscape .match-sheet.framed .rl-sheettabs {
+    padding: 0;
+  }
+  .screen.match.frame.phoneLandscape .match-sheet.framed .rl-sheettabs button {
+    padding-inline: var(--space-2);
+    white-space: nowrap;
+  }
+
+  /* «+» and «−» beside the column, under the top row. */
+  .screen.match.frame.phoneLandscape .zoom-buttons {
+    right: calc(var(--rl-side-col) + var(--space-2));
+  }
+  .screen.match.frame.phoneLandscape .toast:not(:empty) {
+    right: calc(var(--rl-side-col) + var(--space-4));
+    left: calc(var(--rl-rail-w, 0px) + var(--space-4));
+  }
+  .screen.match.frame.phoneLandscape > .match-area--board > .banner {
+    left: calc(var(--rl-rail-w, 0px) + var(--space-2));
+    right: calc(var(--rl-side-col) + var(--space-2));
+  }
+  /* The picked cell's card between the rail and the column, clear of the bottom edge. */
+  .screen.match.frame.phoneLandscape .cell-card {
+    left: calc(var(--rl-rail-w, 0px) + var(--space-2));
+    max-width: min(340px, calc(100% - var(--rl-rail-w, 0px) - var(--rl-side-col) - var(--space-4)));
+  }
+  .screen.match.frame.phoneLandscape .cell-card.at-bottom {
+    bottom: max(var(--space-2), env(safe-area-inset-bottom));
+  }
+
+  /* G2's «Твій хід» over the middle of the board, between the rail and the column. */
+  .screen.match.frame.phoneLandscape .turn-banner {
+    left: calc(var(--rl-rail-w, 0px) + (100% - var(--rl-rail-w, 0px) - var(--rl-side-col)) / 2);
+    bottom: max(var(--space-3), env(safe-area-inset-bottom));
+  }
+  .screen.match.frame.phoneLandscape.left-hand .turn-banner {
+    left: calc(var(--rl-side-col) + (100% - var(--rl-rail-w, 0px) - var(--rl-side-col)) / 2);
+  }
+
+  /* «Для лівої руки» (issue 104 decision 2, D30): the column and the main button on the left, the rail on the right. */
+  .screen.match.frame.phoneLandscape.left-hand > .match-hud {
+    inset: 0 0 auto var(--rl-side-col);
+    padding-left: var(--space-2);
+    padding-right: calc(var(--rl-rail-w, 0px) + var(--space-2));
+  }
+  .screen.match.frame.phoneLandscape.left-hand > .match-hud > .match-area--players {
+    left: auto;
+    right: 0;
+    padding-left: 0;
+    padding-right: max(var(--space-2), env(safe-area-inset-right));
+  }
+  .screen.match.frame.phoneLandscape.left-hand > .match-area--panel {
+    inset: 0 auto 0 0;
+    padding-right: var(--space-2);
+    padding-left: max(var(--space-2), env(safe-area-inset-left));
+  }
+  .screen.match.frame.phoneLandscape.left-hand .match-sheet.framed {
+    inset: var(--rl-slots-h, 0px) auto 0 0;
+  }
+  .screen.match.frame.phoneLandscape.left-hand .match-sheet.framed > .rl-sheet {
+    margin-right: var(--space-2);
+    margin-left: max(var(--space-2), env(safe-area-inset-left));
+  }
+  .screen.match.frame.phoneLandscape.left-hand .toast:not(:empty) {
+    right: calc(var(--rl-rail-w, 0px) + var(--space-4));
+    left: calc(var(--rl-side-col) + var(--space-4));
+  }
+  .screen.match.frame.phoneLandscape.left-hand > .match-area--board > .banner {
+    right: calc(var(--rl-rail-w, 0px) + var(--space-2));
+    left: calc(var(--rl-side-col) + var(--space-2));
+  }
+  .screen.match.frame.phoneLandscape.left-hand .cell-card {
+    left: calc(var(--rl-side-col) + var(--space-2));
+  }
+  .screen.match.frame.phoneLandscape.left-hand .zoom-buttons {
+    right: auto;
+    left: calc(var(--rl-side-col) + var(--space-2));
   }
 }

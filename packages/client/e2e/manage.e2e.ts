@@ -1,8 +1,10 @@
 /**
- * #54: «Моє майно» mortgages and redeems a bought holding; «Вийти» sits behind a consequence card with «Скасувати».
+ * #54: «Моє майно» mortgages and redeems a bought holding; «Вийти» (in «☰» since UI redesign M4b) asks in a modal with «Скасувати».
  * Dice are the server's, so the host plays turns until it owns something.
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from './hub.ts';
+import { ask, confirmExit } from './matchMenu.ts';
 
 test('mortgage and redeem from «Моє майно», then leave the match', async ({ browser }) => {
   // A turn with «Запас» can run past two minutes before the host owns something (dice are the server's).
@@ -11,6 +13,7 @@ test('mortgage and redeem from «Моє майно», then leave the match', asy
   const page = await (await browser.newContext()).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Створити кімнату' }).click();
@@ -33,8 +36,9 @@ test('mortgage and redeem from «Моє майно», then leave the match', asy
       await buy.click();
       await expect(buy).toHaveCount(0);
       // Mortgage on one's own turn, outside any interrupt.
+      // UI redesign M4c: on desktop «Моє майно» is a tab of the side panel.
       if (!(await property.isVisible())) {
-        await page.getByRole('button', { name: 'Моє майно' }).click();
+        await page.getByRole('tab', { name: 'Моє майно' }).click();
       }
       if (await mortgage.first().isVisible()) break;
     } else if (await choice.first().isVisible()) {
@@ -66,14 +70,14 @@ test('mortgage and redeem from «Моє майно», then leave the match', asy
   ).toBeVisible();
 
   // «Вийти» asks first; «Скасувати» keeps the match.
-  await page.getByRole('button', { name: 'Вийти', exact: true }).click();
-  await expect(
-    page.getByText('Повернутися не можна, за тебе гратиме бот, місце останнє'),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Скасувати', exact: true }).click();
+  // UI redesign M4b: from «☰», in a modal.
+  await ask(page, 'Вийти');
+  await expect(page.getByTestId('match-confirm')).toContainText(
+    'Повернутися не можна, за тебе гратиме бот, місце останнє',
+  );
+  await page.getByTestId('match-confirm-cancel').click();
   await expect(page.getByTestId('match')).toBeAttached();
-  await page.getByRole('button', { name: 'Вийти', exact: true }).click();
-  await page.locator('.consequence').getByRole('button', { name: 'Вийти' }).click();
+  await confirmExit(page, 'Вийти');
   await expect(page.getByRole('button', { name: 'Створити кімнату' })).toBeVisible();
   expect(errors).toEqual([]);
 });

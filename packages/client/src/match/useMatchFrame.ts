@@ -1,12 +1,12 @@
 /**
- * Frame of the match on a phone held upright (UI redesign M1, plan decision 1): the screen is exactly the viewport, the
+ * Frame of the match on a phone (UI redesign M1, plan decision 1; held sideways from M4a): the screen is exactly the viewport, the
  * island fills it and the HUD and the dock lie over it. This measures the two bands and tells the rest of the page:
  * - `--rl-hud-h`, `--rl-dock-h` on the frame, for what is placed over the board (the cell card);
  * - `--rl-toast-top` (the HUD's bottom) and `--rl-sheet-bottom` (the dock's top) on the root, since toasts and sheets
  *   are portalled out of the frame;
  * - the camera's safe area, so the overview of the island sits in the part neither band covers.
  */
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { NO_SAFE_AREA, type SafeArea } from '../motion/camera.ts';
 
 /**
@@ -42,43 +42,97 @@ export function frameBands(
   return { top: Math.round(top), bottom: Math.round(bottom) };
 }
 
+type Box = Pick<DOMRect, 'top' | 'right' | 'bottom' | 'left'>;
+
+/**
+ * UI redesign M4a, a phone held sideways: the players are a rail on one side, the clock and the place a row over the
+ * board's top, and the card slot with the dock a column on the other side («Для лівої руки» swaps the sides). The
+ * island fits between them: each column bounds the side its middle is on.
+ */
+export function sideBands(
+  frame: Box,
+  rail: Box | null,
+  top: Box | null,
+  panel: Box | null,
+): SafeArea {
+  let left = 0;
+  let right = 0;
+  const middle = (frame.left + frame.right) / 2;
+  for (const b of [rail, panel]) {
+    if (b === null || b.right <= b.left) continue;
+    if ((b.left + b.right) / 2 < middle) left = Math.max(left, b.right - frame.left);
+    else right = Math.max(right, frame.right - b.left);
+  }
+  return {
+    top: top === null ? 0 : Math.round(Math.max(0, top.bottom - frame.top)),
+    right: Math.round(Math.max(0, right)),
+    bottom: 0,
+    left: Math.round(Math.max(0, left)),
+  };
+}
+
+const same = (a: SafeArea, b: SafeArea): boolean =>
+  a.top === b.top && a.right === b.right && a.bottom === b.bottom && a.left === b.left;
+
 export function useMatchFrame(
   on: boolean,
   frame: RefObject<HTMLElement | null>,
   hud: RefObject<HTMLElement | null>,
   dock: RefObject<HTMLElement | null>,
   setSafeArea: (cssPx: SafeArea) => void,
+  /** A phone held sideways (M4a): the bands are the rail, the top row and the right column. */
+  sideways = false,
 ): void {
   useLayoutEffect(() => {
     const el = frame.current;
     if (!on || el === null) return;
     const root = document.documentElement;
-    let last: FrameBands | null = null;
+    const box = (e: Element | null | undefined): DOMRect | null =>
+      e?.getBoundingClientRect() ?? null;
+    const rail = (): Element | null => hud.current?.querySelector('.match-area--players') ?? null;
+    // Held sideways the HUD box is the top row only: the rail inside it is out of the flow.
+    const topRow = (): Element | null => hud.current;
+    const panel = (): Element | null => el.querySelector(':scope > .match-area--panel');
+    let last: SafeArea | null = null;
+    let lastVars = '';
     const measure = (): void => {
-      const bands = frameBands(
-        el.getBoundingClientRect(),
-        hud.current?.getBoundingClientRect() ?? null,
-        dock.current?.getBoundingClientRect() ?? null,
-      );
-      if (last !== null && last.top === bands.top && last.bottom === bands.bottom) return;
-      last = bands;
-      el.style.setProperty('--rl-hud-h', `${bands.top}px`);
-      el.style.setProperty('--rl-dock-h', `${bands.bottom}px`);
-      root.style.setProperty('--rl-toast-top', `${bands.top + 8}px`);
-      root.style.setProperty('--rl-sheet-bottom', `${bands.bottom}px`);
-      setSafeArea({ top: bands.top, right: 0, bottom: bands.bottom, left: 0 });
+      const frameBox = el.getBoundingClientRect();
+      let area: SafeArea;
+      if (sideways) {
+        area = sideBands(frameBox, box(rail()), box(topRow()), box(panel()));
+      } else {
+        const bands = frameBands(frameBox, box(hud.current), box(dock.current));
+        area = { top: bands.top, right: 0, bottom: bands.bottom, left: 0 };
+      }
+      // Held sideways the HUD row sits beside the rail, whichever side it is on, and the sheet opens under the slots.
+      const slots = sideways ? box(dock.current) : null;
+      const vars = `${Math.round(box(rail())?.width ?? 0)}px ${slots === null ? 0 : Math.round(Math.max(0, slots.bottom - frameBox.top))}px`;
+      if (vars !== lastVars) {
+        lastVars = vars;
+        const [railW = '0px', slotsH = '0px'] = vars.split(' ');
+        el.style.setProperty('--rl-rail-w', railW);
+        el.style.setProperty('--rl-slots-h', slotsH);
+      }
+      if (last !== null && same(last, area)) return;
+      last = area;
+      el.style.setProperty('--rl-hud-h', `${area.top}px`);
+      el.style.setProperty('--rl-dock-h', `${area.bottom}px`);
+      root.style.setProperty('--rl-toast-top', `${area.top + 8}px`);
+      root.style.setProperty('--rl-sheet-bottom', `${area.bottom}px`);
+      setSafeArea(area);
     };
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(el);
-    if (hud.current !== null) watch.observe(hud.current);
-    if (dock.current !== null) watch.observe(dock.current);
+    for (const e of [hud.current, dock.current, rail(), topRow(), panel()]) {
+      if (e !== null) watch.observe(e);
+    }
     return () => {
       watch.disconnect();
       for (const v of ROOT_VARS) root.style.removeProperty(v);
       setSafeArea(NO_SAFE_AREA);
     };
-  }, [on, frame, hud, dock, setSafeArea]);
+  }, [on, frame, hud, dock, setSafeArea, sideways]);
 }
 
 /**
@@ -90,9 +144,19 @@ export function useShowNewest(on: boolean, boxes: readonly RefObject<HTMLElement
   useLayoutEffect(() => {
     if (!on) return;
     const els = boxes.map((b) => b.current).filter((e): e is HTMLElement => e !== null);
-    const heights = new Map(els.map((e) => [e, e.scrollHeight]));
+    // Held sideways (M4a) the dock's box is laid out away (`display: contents`) and its action bar scrolls itself.
+    const scrollers = (e: HTMLElement): HTMLElement[] => [
+      e,
+      ...Array.from(e.children).filter(
+        (c): c is HTMLElement =>
+          c instanceof HTMLElement && /auto|scroll/.test(getComputedStyle(c).overflowY),
+      ),
+    ];
+    const heights = new Map<HTMLElement, number>(
+      els.flatMap(scrollers).map((e) => [e, e.scrollHeight]),
+    );
     const check = (): void => {
-      for (const e of els) {
+      for (const e of els.flatMap(scrollers)) {
         const h = e.scrollHeight;
         if (h > (heights.get(e) ?? 0) && h > e.clientHeight) e.scrollTop = h;
         heights.set(e, h);
@@ -134,4 +198,25 @@ export function useDecisionCloses(
     for (const e of els) watch.observe(e, { childList: true, subtree: true });
     return () => watch.disconnect();
   }, [on, boxes.length]);
+}
+
+/**
+ * The number of decision cards in `box` (redesign M4c): the side panel marks a tab that holds one it does not show, and
+ * does not leave such a tab for another card.
+ */
+export function useDecisionCount(on: boolean, box: RefObject<HTMLElement | null>): number {
+  const [count, setCount] = useState(0);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!on || el === null) {
+      setCount(0);
+      return;
+    }
+    const recount = (): void => setCount(el.querySelectorAll(DECISION_SELECTOR).length);
+    recount();
+    const watch = new MutationObserver(recount);
+    watch.observe(el, { childList: true, subtree: true });
+    return () => watch.disconnect();
+  }, [on, box]);
+  return count;
 }

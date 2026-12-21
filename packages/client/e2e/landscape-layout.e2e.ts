@@ -1,8 +1,10 @@
 /**
- * Issue 104 decision 1 (L01/L02): a phone held sideways keeps the avatar row and clock on top, the board under them
- * and every decision in the right panel; nothing covers the board and the page does not scroll.
+ * Issue 104 decision 1 (L01/L02): a phone held sideways keeps every decision in the right panel; nothing covers the
+ * board and the page does not scroll. UI redesign M4a: the island fills the screen under the panel (the phone frame),
+ * so «the board» is the part of the canvas beside the panel, where the camera fits the island.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -10,6 +12,15 @@ async function box(l: Locator): Promise<Box> {
   const b = await l.boundingBox();
   if (b === null) throw new Error('no box');
   return b;
+}
+
+/** The canvas beside the decision column (the frame's canvas runs under the column). */
+async function boardBeside(page: Page): Promise<Box> {
+  const canvas = await box(page.locator('.board-wrap canvas'));
+  const panel = await box(page.locator('.match-area--panel'));
+  if (panel.x > canvas.x + canvas.width / 2) return { ...canvas, width: panel.x - canvas.x };
+  const left = panel.x + panel.width;
+  return { ...canvas, x: left, width: canvas.x + canvas.width - left };
 }
 
 function intersects(a: Box, b: Box): boolean {
@@ -37,6 +48,7 @@ for (const [width, height] of [
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/');
+    await openPlay(page);
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Створити кімнату' }).click();
@@ -47,13 +59,13 @@ for (const [width, height] of [
     await expect(canvas).toBeVisible({ timeout: 20_000 });
     const rolePick = page.getByTestId('role-pick');
     await expect(rolePick).toBeVisible();
-    expect(intersects(await box(rolePick), await box(canvas))).toBe(false);
+    expect(intersects(await box(rolePick), await boardBeside(page))).toBe(false);
     await fitsTheScreen(page);
 
     await page.locator('.role-card').first().click();
     const roll = page.getByRole('button', { name: /^Кинути/ });
     await expect(roll).toBeVisible({ timeout: 60_000 });
-    const board = await box(canvas);
+    const board = await boardBeside(page);
     const bar = await box(page.locator('.action-bar'));
     expect(intersects(bar, board)).toBe(false);
     // The board keeps at least half the height (at 640 its column width limits it).
@@ -79,6 +91,7 @@ test('a match opened in portrait shows the whole board after turning sideways', 
   });
   const page = await context.newPage();
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Створити кімнату' }).click();

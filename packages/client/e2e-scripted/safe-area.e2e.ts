@@ -4,6 +4,8 @@
  * match, in portrait and in landscape.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
+import { SETTLED } from './settled.ts';
 
 interface Insets {
   top: number;
@@ -124,6 +126,7 @@ for (const c of cases) {
       const page = await context.newPage();
       await setInsets(page, c.insets);
       await page.goto('/');
+      await openPlay(page);
       await expect(page.getByRole('button', { name: 'Створити кімнату' })).toBeVisible();
       expect(await controlsInInsets(page, c.insets), 'hub').toEqual([]);
 
@@ -140,14 +143,14 @@ for (const c of cases) {
       await expect(page.getByRole('button', { name: 'Кинути', exact: true })).toBeVisible({
         timeout: 20_000,
       });
-      await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle');
+      await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle', SETTLED);
       expect(await controlsInInsets(page, c.insets), 'match').toEqual([]);
 
       // A sticky decision card at the bottom: the buy card after the roll.
       await page.getByRole('button', { name: 'Кинути', exact: true }).click();
       const buy = page.getByRole('button', { name: /^Купити за / });
       await expect(buy).toBeVisible({ timeout: 20_000 });
-      await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle');
+      await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle', SETTLED);
       await expect(buy).toBeInViewport();
       expect(await controlsInInsets(page, c.insets), 'buy card').toEqual([]);
       // The card's buttons fit across: neither the page nor the landscape panel scrolls sideways.

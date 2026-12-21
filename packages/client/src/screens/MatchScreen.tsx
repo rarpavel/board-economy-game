@@ -18,7 +18,6 @@ import { packUrl } from '../skin/roomSkin.ts';
 import { skinSource } from '../skin/source.ts';
 import { skinCardBadge, skinTerms, withSkinTerms } from '../skin/terms.ts';
 import { LoadingBoard } from '../match/LoadingBoard.tsx';
-import { HowToPlay } from '../glossary/HowToPlay.tsx';
 import type { SkinManifest } from '@rollisle/skins';
 import { playerOfSeat, type State } from '../board/model.ts';
 import type { GameEvent, PlayedEvent } from '../events/eventQueue.ts';
@@ -36,20 +35,28 @@ import { roleGain } from '../match/roleGain.ts';
 import { journalLine } from '../match/journal.ts';
 import { Results } from '../match/Results.tsx';
 import { ContextButton, DecisionCard } from '../ui/index.ts';
+import { Tabs, tabId } from '../ui/nav/index.ts';
+import { activeDebt } from '../match/manage.ts';
+import { onHintAction } from '../match/hintAction.ts';
 import { ManagePanel } from '../match/ManagePanel.tsx';
 import { MatchSheet, placeOf, type SheetTabId } from '../match/MatchSheet.tsx';
 import { MatchDock, pressKey } from '../match/MatchDock.tsx';
 import { MatchMenu } from '../match/MatchMenu.tsx';
-import { useDecisionCloses, useMatchFrame, useShowNewest } from '../match/useMatchFrame.ts';
+import {
+  useDecisionCloses,
+  useDecisionCount,
+  useMatchFrame,
+  useShowNewest,
+} from '../match/useMatchFrame.ts';
 import { TradePanel } from '../match/TradePanel.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
+import { TurnBanner } from '../match/TurnBanner.tsx';
+import { NO_TURN_CUE, nextTurnCue, resyncTurnCue } from '../match/turnCue.ts';
 import { zapasBanner, zapasBySeat } from '../match/zapas.ts';
 import { cardOptionLabel, noticeText, rejectionText, threeDoublesText } from '../match/toasts.ts';
 import { botPlaysForMe, newTakeovers, presenceBySeat } from '../match/presence.ts';
 import type { RoomSession } from '../net/session.ts';
 import { useMotionSettings } from '../motion/settings.ts';
-import { MotionSettings } from '../settings/MotionSettings.tsx';
-import { SoundSettings } from '../settings/SoundSettings.tsx';
 import { audio } from '../audio/engine.ts';
 import { useSoundSettings } from '../audio/settings.ts';
 import type { ReactionId } from '@rollisle/protocol';
@@ -77,6 +84,7 @@ import { PersonActions, personName } from '../match/PersonActions.tsx';
 import { skinCellName, skinCellShortName } from '../match/buyCard.ts';
 import { CellCard } from '../match/CellCard.tsx';
 import { cellName } from '../match/CardPanel.tsx';
+import { createMoneyFeed } from '../match/moneyFeed.ts';
 
 export interface MatchScreenProps {
   readonly session: RoomSession;
@@ -209,11 +217,14 @@ export function MatchScreen({
     audio().setMode(motion.mode);
   }, [motion.mode]);
   const previous = useRef<GameEvent | null>(null);
+  const [turnCue, setTurnCue] = useState(NO_TURN_CUE);
   const playedRound = useRef<number | null>(null);
   /** The extra round of an extended last round (D162), from its LAST_ROUND event; null when it was not extended. */
   const extraRoundFrom = useRef<number | null>(null);
   /** The screen's side of a played event (toasts, journal, announcements, cards); the board moves in `useBoardEvents`. */
   const onEvent = ({ seq, event: e }: PlayedEvent): void => {
+    // UI redesign G2: «Твій хід» and «думає…» follow the turn as the board plays it.
+    setTurnCue((cue) => nextTurnCue(cue, e, seatRef.current));
     const three = threeDoublesText(text.current.t, previous.current, e, seatRef.current);
     if (three !== null) showToast(three);
     // D9: a toast each time the viewer's own role earns it something.
@@ -299,6 +310,8 @@ export function MatchScreen({
       );
     }
   };
+  // Redesign G1: the board's money as it plays, for the HUD's cash counters.
+  const [moneyFeed] = useState(createMoneyFeed);
   const {
     board,
     view,
@@ -311,12 +324,16 @@ export function MatchScreen({
     boardWrap,
     debug,
     picked,
+    pickCell,
+    previewCell,
+    closePicked,
     hoverTip,
     hideTip,
     zoomBoard,
     centreBoard,
     wakeMotion,
     setSafeArea,
+    setHighlights,
   } = useBoardEvents({
     config,
     state,
@@ -327,6 +344,14 @@ export function MatchScreen({
     seatRef,
     latest,
     onEvent,
+    onResync: () =>
+      setTurnCue((cue) =>
+        resyncTurnCue(
+          cue,
+          latest.current?.status === 'playing' ? (latest.current.turn?.seat ?? null) : null,
+          seatRef.current,
+        ),
+      ),
     diceLabel: ([a, b]) =>
       text.current.t(a === b ? 'ui.dice.double' : 'ui.dice.sum', {
         a: String(a),
@@ -334,6 +359,11 @@ export function MatchScreen({
         sum: String(a + b),
       }),
     globalBadge: (cardId) => skinCardBadge(skin, cardId, locale),
+    // Redesign G1: coins paid to a seat fly into its cash in the HUD; the counter keeps the board's moment.
+    coinTarget: cashCentre,
+    onCoinsLanded: (seat, amount) => moneyFeed.landed(seat, amount),
+    onCoinsPaid: (seat, amount) => moneyFeed.paid(seat, amount),
+    onBusy: (busy) => moneyFeed.busy(busy),
   });
   // Cell names along the shore: the pack's short names in the viewer's language.
   useEffect(() => {
@@ -553,19 +583,43 @@ export function MatchScreen({
   const sidePanel = sideGrid || layout === 'phoneLandscape';
   // Issue 104 decision 2: «Для лівої руки» mirrors the landscape grid (portrait follows with issue 107).
   const leftHand = useLeftHand();
-  // UI redesign M1 (plan decision 1): a phone held upright is one screen, the island under the HUD and the dock.
-  const frame = layout === 'phonePortrait';
+  // UI redesign M1 (plan decision 1): a phone is one screen, the island under the HUD and the dock. M4a: held sideways
+  // too, with the players as a rail on the left and the card slot and the dock as a column on the right.
+  const frame =
+    layout === 'phonePortrait' ||
+    layout === 'phoneLandscape' ||
+    // UI redesign M4b: a tablet held upright plays in the phone's frame (mock «Tablet»), not a page that scrolls.
+    (layout === 'tablet' && !landscape);
   const frameRef = useRef<HTMLElement>(null);
   const hudRef = useRef<HTMLDivElement>(null);
   const slotsRef = useRef<HTMLDivElement>(null);
-  useMatchFrame(frame, frameRef, hudRef, slotsRef, setSafeArea);
+  useMatchFrame(frame, frameRef, hudRef, slotsRef, setSafeArea, layout === 'phoneLandscape');
   const cardSlotRef = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
+  const [dockBids, setDockBids] = useState<HTMLDivElement | null>(null);
   useShowNewest(frame, [cardSlotRef, dockRef]);
   // A decision card that arrives (buy, auction, offer, choice) is never left under an open sheet: the sheet closes.
   useDecisionCloses(frame, [cardSlotRef, dockRef], () => setSheetTab(null));
   /** The sheet the dock opened, or null (frame only; elsewhere the sheet keeps its own state). */
   const [sheetTab, setSheetTab] = useState<SheetTabId | null>(null);
+  /** Island plan I-A3: Enter on a «План» cell opens its card and moves focus into it. */
+  const [cardFocus, setCardFocus] = useState(0);
+  const pickFromPlan = useCallback(
+    (cell: number): void => {
+      pickCell(cell);
+      if (frame) setSheetTab(null);
+      setCardFocus((k) => k + 1);
+    },
+    [pickCell, frame],
+  );
+  /** Island plan I-A2: a holdings row picks its cell; in the frame the sheet steps aside for the cell's card. */
+  const pickFromList = useCallback(
+    (cell: number): void => {
+      pickCell(cell);
+      if (frame) setSheetTab(null);
+    },
+    [pickCell, frame],
+  );
   /** «Будувати» opens «Моє майно» first; the build button inside is pressed once it is shown. */
   const [buildAsked, setBuildAsked] = useState(false);
   useEffect(() => {
@@ -574,6 +628,44 @@ export function MatchScreen({
     const build = document.querySelector('[data-key="build"]');
     if (build?.getAttribute('aria-expanded') !== 'true') pressKey(document, 'build');
   }, [buildAsked, sheetTab]);
+  /** M4c (mock «Desktop»): the side panel's tab, «Хід / Моє майно / Обмін» (desktop and a sideways tablet). */
+  const [panelTab, setPanelTab] = useState<PanelTab>('turn');
+  const turnRef = useRef<HTMLDivElement>(null);
+  const tradeRef = useRef<HTMLDivElement>(null);
+  // Own debt and the fair's discount are cards of «Моє майно» (as the sheet opened for them), and so are the hints'
+  // basket and holdings buttons; a trade hint opens «Обмін».
+  const ownDebt =
+    state !== null &&
+    session.welcome?.seat != null &&
+    activeDebt(state)?.debtor === session.welcome.seat;
+  const fairNow =
+    state !== null &&
+    state.seats.find((s) => s.seat === session.welcome?.seat)?.fairDiscountThisTurn === true;
+  /** Decisions each tab holds: a tab that is not shown wears their number. */
+  const pending: Record<PanelTab, number> = {
+    turn: useDecisionCount(sideGrid, turnRef),
+    property: ownDebt ? 1 : 0,
+    trade: useDecisionCount(sideGrid, tradeRef),
+  };
+  const pendingRef = useRef(pending);
+  pendingRef.current = pending;
+  // A decision that arrives shows its tab (a card of the turn «Хід», an offer «Обмін», own debt «Моє майно»), unless
+  // the tab on screen still holds one: then the arriving one waits behind its tab's mark.
+  const showDecision = useCallback((tab: PanelTab): void => {
+    setPanelTab((on) => (on !== tab && pendingRef.current[on] > 0 ? on : tab));
+  }, []);
+  useDecisionCloses(sideGrid, [turnRef], () => showDecision('turn'));
+  useDecisionCloses(sideGrid, [tradeRef], () => showDecision('trade'));
+  useEffect(() => {
+    if (sideGrid && ownDebt) showDecision('property');
+  }, [sideGrid, ownDebt, showDecision]);
+  useEffect(() => {
+    if (sideGrid && fairNow) showDecision('property');
+  }, [sideGrid, fairNow, showDecision]);
+  useEffect(() => {
+    if (!sideGrid) return;
+    return onHintAction((a) => setPanelTab(a.kind === 'trade' ? 'trade' : 'property'));
+  }, [sideGrid]);
   const sheetControl = frame
     ? {
         open: sheetTab !== null,
@@ -601,7 +693,7 @@ export function MatchScreen({
           amount: formatAmount(locale, at.gap),
         });
   const canSendReaction = onReact !== undefined && canReact(state, me);
-  // M2: «Здатися» and «Вийти» in the HUD menu, for a seat that still plays (as ManagePanel showed them).
+  // M2: «Здатися» in the match menu for a seat that still plays; «Вийти» for any seat while the match runs.
   const stillPlaying =
     state?.status === 'playing' && state.seats.some((s) => s.seat === me && s.status === 'active');
   const playOnCard = state?.status === 'playing' && session.playOn !== null && (
@@ -612,16 +704,19 @@ export function MatchScreen({
     </DecisionCard>
   );
   const cardPanel = <CardPanel session={session} send={send} drawn={drawn} skin={skin} />;
-  const auctionCard = <AuctionCard session={session} send={send} skin={skin} />;
+  const auctionCard = (
+    <AuctionCard session={session} send={send} skin={skin} bidsTarget={frame ? dockBids : null} />
+  );
   const actionBar = <ActionBar session={session} send={send} skin={skin} firstGame={firstGame} />;
+  const reactionPicker =
+    onReact !== undefined && canSendReaction ? <ReactionPicker onReact={onReact} /> : null;
+  // M4c: on desktop and a sideways tablet the reactions sit under the journal (mock «Desktop»), not in «Обмін».
   const tradePanel = (
     <TradePanel
       session={session}
       send={send}
       skin={skin}
-      beside={
-        onReact !== undefined && canSendReaction ? <ReactionPicker onReact={onReact} /> : null
-      }
+      beside={sideGrid ? null : reactionPicker}
     />
   );
   const hintCard = <HintCard session={session} />;
@@ -638,6 +733,32 @@ export function MatchScreen({
         skin={skin}
       />
     );
+  const manage = (
+    <ManagePanel
+      session={session}
+      send={send}
+      onLeave={onLeave}
+      skin={skin}
+      recommend={firstGame}
+      exitInMenu
+      onHighlights={setHighlights}
+      listAlways
+      onPickCell={pickFromList}
+      pickedCell={picked}
+    />
+  );
+  // M2: the settings, «Як грати», «Здатися» and «Вийти» live in «☰»; M4b: on desktop and a sideways tablet too.
+  const matchMenu = (
+    <MatchMenu
+      config={config}
+      playing={stillPlaying}
+      running={state?.status === 'playing'}
+      withLabels={layout !== 'desktop'}
+      onSurrender={() => send({ type: 'FORFEIT' })}
+      onLeave={onLeave}
+      {...(onA11yTempo === undefined ? {} : { onA11yTempo })}
+    />
+  );
   const hudAreas = (
     <>
       <div className="match-area match-area--clock">
@@ -646,6 +767,7 @@ export function MatchScreen({
             session={session}
             state={state}
             extraRound={extraRoundFrom.current !== null && state.round >= extraRoundFrom.current}
+            withRound
           />
         )}
       </div>
@@ -654,7 +776,8 @@ export function MatchScreen({
           <PlayerPanel
             state={state}
             you={session.welcome?.seat ?? null}
-            compact={layout === 'phonePortrait' || layout === 'phoneLandscape'}
+            compact={frame}
+            thinking={turnCue.other}
             zapas={zapasBySeat(session.timers)}
             presence={presenceBySeat(session.presence)}
             slow={new Set(session.slowSeats)}
@@ -673,7 +796,29 @@ export function MatchScreen({
               : {})}
             person={(seat) => personCard(seat, false)}
             appearance={appearanceMap(session.appearance, 'seat')}
+            moneyFeed={moneyFeed}
+            mode={motion.mode}
+            wake={wakeMotion}
           />
+        )}
+        {/* M4c (mock «Desktop»): the journal under the players, newest first (spec §14). */}
+        {sideGrid && (
+          <section className="side-journal rl-card" aria-labelledby="side-journal-title">
+            <header>
+              <h2 id="side-journal-title">{t('ui.plan.journal')}</h2>
+              {state !== null && <span>{t('ui.card.round', { n: state.round })}</span>}
+            </header>
+            <ol className="match-journal" data-testid="journal">
+              {journal.length === 0 ? (
+                <li>{t('ui.plan.journalEmpty')}</li>
+              ) : (
+                journal.map((line) => <li key={line.id}>{line.text}</li>)
+              )}
+            </ol>
+          </section>
+        )}
+        {sideGrid && reactionPicker !== null && (
+          <div className="side-reactions">{reactionPicker}</div>
         )}
       </div>
     </>
@@ -696,12 +841,7 @@ export function MatchScreen({
               <span className="visually-hidden">{placeSaid}</span>
             </p>
           )}
-          <MatchMenu
-            config={config}
-            playing={stillPlaying}
-            onSurrender={() => send({ type: 'FORFEIT' })}
-            onLeave={onLeave}
-          />
+          {matchMenu}
         </div>
       ) : (
         hudAreas
@@ -716,7 +856,8 @@ export function MatchScreen({
             zapas={zapasBySeat(session.timers)}
             skin={skin}
             journal={journal}
-            {...(onA11yTempo === undefined ? {} : { onOpen: onA11yTempo })}
+            onPreview={previewCell}
+            onPick={pickFromPlan}
           />
         )}
         <p className="visually-hidden" aria-live="polite" data-testid="say-polite">
@@ -751,6 +892,7 @@ export function MatchScreen({
             config={config}
             you={session.welcome?.seat ?? null}
             onLeave={onLeave}
+            clockMs={session.timers?.clockMs ?? null}
             wake={wakeMotion}
             mode={motion.mode}
             rematch={session.rematch}
@@ -783,6 +925,7 @@ export function MatchScreen({
         {!sidePanel && !frame && playOnCard}
         {board === null && <LoadingBoard />}
         <div className="board-wrap" ref={boardWrap} onPointerLeave={onBoardLeave}>
+          <TurnBanner own={turnCue.own} />
           <BoardCanvas
             fill={frame}
             onReady={onReady}
@@ -813,7 +956,7 @@ export function MatchScreen({
             <ZoomControls onZoom={zoomBoard} onCentre={centreBoard} />
           )}
           {frame && view !== null && <ZoomButtons onZoom={zoomBoard} />}
-          {picked !== null && state !== null && config !== null && (
+          {!frame && picked !== null && state !== null && config !== null && (
             <CellCard
               state={state}
               config={config}
@@ -821,17 +964,31 @@ export function MatchScreen({
               skin={skin}
               you={session.welcome?.seat ?? null}
               atTop={view?.cardAtTop(picked) ?? false}
+              focusKey={cardFocus}
+              onFocused={() => setCardFocus(0)}
             />
           )}
         </div>
       </div>
       <div className="match-area match-area--panel">
-        {/* Issue 103 decision 3, 104 decision 1: every decision card is in the panel, beside the board. */}
-        {sidePanel && playOnCard}
         {frame ? (
           <>
             {/* M1: one card slot over the dock; the dock holds the hero button and the five slots. */}
             <div className="card-slot" ref={cardSlotRef}>
+              {/* Island plan I-G3: the picked cell's card in the slot, the camera brings the cell above it. */}
+              {picked !== null && state !== null && config !== null && (
+                <CellCard
+                  state={state}
+                  config={config}
+                  cell={picked}
+                  skin={skin}
+                  you={session.welcome?.seat ?? null}
+                  atTop={false}
+                  onClose={closePicked}
+                  focusKey={cardFocus}
+                  onFocused={() => setCardFocus(0)}
+                />
+              )}
               {playOnCard}
               {cardPanel}
               {auctionCard}
@@ -840,6 +997,8 @@ export function MatchScreen({
               {situation}
             </div>
             <div className="rl2-dock match-dock" ref={dockRef}>
+              {/* Plan screen «Аукціон»: the bids take the hero row; «Пас» stays in the card. */}
+              <div className="dock-bids" ref={setDockBids} />
               {actionBar}
               <div
                 className="slots"
@@ -863,32 +1022,85 @@ export function MatchScreen({
           </>
         ) : (
           <>
-            {cardPanel}
-            {auctionCard}
+            {/* M4b–M4c (mock «Desktop»): the tabs and «☰» head the panel; the turn's main button stays at its foot. */}
+            <div className="panel-head">
+              <Tabs
+                label={t('ui.panel.tabs')}
+                items={PANEL_TABS.map((id) => {
+                  const label = t(PANEL_TAB_LABEL[id]);
+                  const n = id === panelTab ? 0 : pending[id];
+                  return n === 0
+                    ? { id, label, testId: `panel-tab-${id}` }
+                    : {
+                        id,
+                        label,
+                        testId: `panel-tab-${id}`,
+                        badge: n,
+                        badgeLabel: t('ui.dock.badgeA11y', { label, n }),
+                      };
+                })}
+                value={panelTab}
+                onChange={setPanelTab}
+                tone="hud"
+                idPrefix={PANEL_ID}
+              />
+              {matchMenu}
+            </div>
+            <div className="panel-body">
+              {/* Issue 103 decision 3, 104 decision 1: every decision card is in the panel, beside the board. The
+               panels stay mounted when hidden: they hold their own state (basket, draft, open cards). A key that
+               presses a button of a hidden panel («B», «T») shows that panel. */}
+              <div
+                ref={turnRef}
+                role="tabpanel"
+                aria-labelledby={tabId(PANEL_ID, 'turn')}
+                hidden={panelTab !== 'turn'}
+                data-testid="panel-turn"
+                tabIndex={0}
+                onClickCapture={() => setPanelTab('turn')}
+              >
+                {sidePanel && playOnCard}
+                {cardPanel}
+                {auctionCard}
+                {hintCard}
+                {situation}
+              </div>
+              <div
+                role="tabpanel"
+                aria-labelledby={tabId(PANEL_ID, 'property')}
+                hidden={panelTab !== 'property'}
+                data-testid="panel-property"
+                tabIndex={0}
+                onClickCapture={() => setPanelTab('property')}
+              >
+                {manage}
+              </div>
+              <div
+                ref={tradeRef}
+                role="tabpanel"
+                aria-labelledby={tabId(PANEL_ID, 'trade')}
+                hidden={panelTab !== 'trade'}
+                data-testid="panel-trade"
+                tabIndex={0}
+                onClickCapture={() => setPanelTab('trade')}
+              >
+                {tradePanel}
+              </div>
+            </div>
             {actionBar}
-            {tradePanel}
-            {hintCard}
-            {situation}
           </>
         )}
-        <MatchSheet state={state} config={config} me={me} journal={journal} control={sheetControl}>
-          <ManagePanel
-            session={session}
-            send={send}
-            onLeave={onLeave}
-            skin={skin}
-            recommend={firstGame}
-            exitInMenu={frame}
-          />
-          {/* M2: in the frame these rows moved to the HUD menu «☰». */}
-          {!frame && (
-            <>
-              <MotionSettings />
-              <SoundSettings />
-              <HowToPlay config={config} />
-            </>
-          )}
-        </MatchSheet>
+        {frame && (
+          <MatchSheet
+            state={state}
+            config={config}
+            me={me}
+            journal={journal}
+            control={sheetControl}
+          >
+            {manage}
+          </MatchSheet>
+        )}
         <p className="toast" role="status" data-testid="toast">
           {toast}
         </p>
@@ -909,4 +1121,23 @@ export function MatchScreen({
       <SkinArtProvider imageUrl={skinImage}>{screen}</SkinArtProvider>
     </TranslateProvider>
   );
+}
+
+type PanelTab = 'turn' | 'property' | 'trade';
+const PANEL_TABS: readonly PanelTab[] = ['turn', 'property', 'trade'];
+const PANEL_TAB_LABEL = {
+  turn: 'ui.panel.turn',
+  property: 'ui.property.open',
+  trade: 'ui.trade.open',
+} as const satisfies Record<PanelTab, string>;
+const PANEL_ID = 'match-panel';
+
+/** Redesign G1: the centre of `seat`'s cash in the HUD, in viewport px; null while it is not laid out. */
+function cashCentre(seat: number): { x: number; y: number } | null {
+  const el = document.querySelector(
+    `[data-testid="player"][data-seat="${seat}"] [data-testid="cash"]`,
+  );
+  const r = el?.getBoundingClientRect();
+  if (r === undefined || r.width === 0) return null;
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }

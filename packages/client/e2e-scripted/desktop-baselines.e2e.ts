@@ -5,6 +5,8 @@
  * its own is hidden: the board canvas (software WebGL), the clock, timer rings and «Запас».
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
+import { SETTLED } from './settled.ts';
 
 /** Role portraits and card art come with the skin pack: wait until every picture on the page is there. */
 async function picturesLoaded(page: Page): Promise<void> {
@@ -24,7 +26,8 @@ for (const [width, height] of [
 ] as const) {
   const size = `${width}x${height}`;
   test(`${width}×${height}: desktop states match their baselines`, async ({ browser }) => {
-    test.setTimeout(60_000);
+    // Many states, each waiting up to SETTLED for a still board: a loaded CI runner needs more than 60 s.
+    test.setTimeout(120_000);
     const context = await browser.newContext({ viewport: { width, height } });
     try {
       const page = await context.newPage();
@@ -36,6 +39,7 @@ for (const [width, height] of [
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('hub-panel')).toHaveCount(0);
 
+      await openPlay(page);
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Створити кімнату' }).click();
@@ -50,19 +54,19 @@ for (const [width, height] of [
 
       const roll = page.getByRole('button', { name: 'Кинути', exact: true });
       await expect(roll).toBeVisible({ timeout: 20_000 });
-      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       await expect(page).toHaveScreenshot(`roll-${size}.png`, OPTIONS);
 
       await roll.click();
       await expect(page.getByRole('button', { name: /^Купити за / })).toBeVisible();
-      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       await expect(page).toHaveScreenshot(`buy-${size}.png`, OPTIONS);
 
       await page.getByRole('button', { name: 'На аукціон' }).click();
       await expect(
         page.getByTestId('auction').getByRole('heading', { name: 'Аукціон' }),
       ).toBeVisible();
-      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       await expect(page).toHaveScreenshot(`auction-${size}.png`, OPTIONS);
     } finally {
       await context.close();

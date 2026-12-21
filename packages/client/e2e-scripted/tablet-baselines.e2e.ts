@@ -1,12 +1,14 @@
 /**
- * Issue 105: visual baselines of the tablet layout at 768×1024 (portrait: board on top, hub panel 480 px) and
- * 1023×768 (landscape: players, board and panel side by side), threshold as #92 (0.2%); the decision card never
- * intersects the board.
+ * Issue 105: visual baselines of the tablet layout at 768×1024 (portrait: from UI redesign M4b the phone's frame, hub
+ * panel 480 px) and 1023×768 (landscape: players, board and panel side by side), threshold as #92 (0.2%); held
+ * sideways the decision card never intersects the board, upright it lies over the island's bottom in view.
  * The scripted server (every roll 1 + 2, host first) makes the states repeatable: role pick, the turn before the
  * roll, the buy card on cell 3, the auction after declining, and the hub with the Settings panel. What changes on
  * its own is hidden: the board canvas (software WebGL), the clock, timer rings and «Запас».
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
+import { SETTLED } from './settled.ts';
 
 /** Role portraits and card art come with the skin pack: wait until every picture on the page is there. */
 async function picturesLoaded(page: Page): Promise<void> {
@@ -25,7 +27,8 @@ for (const [width, height] of [
 ] as const) {
   const size = `${width}x${height}`;
   test(`${width}×${height}: tablet states match their baselines`, async ({ browser }) => {
-    test.setTimeout(60_000);
+    // Many states, each waiting up to SETTLED for a still board: a loaded CI runner needs more than 60 s.
+    test.setTimeout(120_000);
     const context = await browser.newContext({ viewport: { width, height } });
     try {
       const page = await context.newPage();
@@ -37,6 +40,7 @@ for (const [width, height] of [
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('hub-panel')).toHaveCount(0);
 
+      await openPlay(page);
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Створити кімнату' }).click();
@@ -51,12 +55,12 @@ for (const [width, height] of [
 
       const roll = page.getByRole('button', { name: 'Кинути', exact: true });
       await expect(roll).toBeVisible({ timeout: 20_000 });
-      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       await expect(page).toHaveScreenshot(`roll-${size}.png`, OPTIONS);
 
       await roll.click();
       await expect(page.getByRole('button', { name: /^Купити за / })).toBeVisible();
-      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       await expect(page).toHaveScreenshot(`buy-${size}.png`, OPTIONS);
       const board = await page.locator('.board-wrap canvas').boundingBox();
       const card = await page.locator('.action-bar .rl-card').boundingBox();
@@ -66,13 +70,18 @@ for (const [width, height] of [
         card.y + card.height <= board.y + 1 ||
         card.x >= board.x + board.width - 1 ||
         card.x + card.width <= board.x + 1;
-      expect(apart, 'the buy card stays off the board').toBe(true);
+      if (width < height) {
+        // UI redesign M4b: upright the tablet plays in the frame; the card lies over the island's bottom, in view.
+        await expect(page.locator('.action-bar .rl-card')).toBeInViewport({ ratio: 1 });
+      } else {
+        expect(apart, 'the buy card stays off the board').toBe(true);
+      }
 
       await page.getByRole('button', { name: 'На аукціон' }).click();
       await expect(
         page.getByTestId('auction').getByRole('heading', { name: 'Аукціон' }),
       ).toBeVisible();
-      await expect(match).toHaveAttribute('data-motion', 'idle');
+      await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       await expect(page).toHaveScreenshot(`auction-${size}.png`, OPTIONS);
     } finally {
       await context.close();

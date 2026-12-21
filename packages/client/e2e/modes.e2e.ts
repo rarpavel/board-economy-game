@@ -3,6 +3,8 @@
  * (no moving CSS animation on the page) and survives a reload.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openPlay } from './hub.ts';
+import { openMenu } from './matchMenu.ts';
 
 /** Transform animations running on the page, sampled every 100 ms over `ms`: the most seen at once. */
 async function transformAnimations(page: Page, ms: number): Promise<number> {
@@ -30,19 +32,23 @@ for (const mode of ['reduced', 'none'] as const) {
       const page = await context.newPage();
       await page.goto('/');
       await expect(page.locator('html')).toHaveAttribute('data-motion', 'normal');
+      await openPlay(page);
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Створити кімнату' }).click();
       await page.getByRole('button', { name: 'Старт' }).click();
       await page.locator('.role-card').first().click();
 
-      const list = page.getByRole('combobox', { name: 'Анімації' });
+      await openMenu(page);
+      const list = page.getByTestId('match-menu').getByRole('combobox', { name: 'Анімації' });
       const label = mode === 'reduced' ? 'Менше руху' : 'Без анімацій';
       await expect(list).toContainText('Як у системі');
       await list.click();
       await page.getByRole('option', { name: label }).click();
       await expect(list).toContainText(label);
       await expect(page.locator('html')).toHaveAttribute('data-motion', mode);
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('match-menu')).toBeHidden();
 
       const roll = page.getByRole('button', { name: 'Кинути', exact: true });
       await roll.click({ timeout: 60_000 });

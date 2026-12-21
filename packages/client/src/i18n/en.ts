@@ -842,6 +842,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.hud.chipYouA11y': 'You: {role.name}, cash {amount}',
   // texts-v1 §4.69 Док і слот картки
   'ui.dock.label': 'Turn actions',
+  'ui.panel.tabs': 'Turn panel',
+  'ui.panel.turn': 'Turn',
   'ui.dock.property': 'Properties',
   'ui.dock.badgeA11y': '{label}: {n} new',
   'ui.dock.keyHint': 'Key {key}',
@@ -852,12 +854,15 @@ export const en: Partial<Record<MessageKey, string>> = {
   // texts-v1 §4.70 Картки рішень v2: купівля, аукціон, обмін
   'ui.buy.after': '{amount} left after buying',
   'ui.buy.groupAfter': '{group.name}: {n} of {total} after buying',
+  'ui.buy.status': 'Free · level {level}',
+  'ui.buy.statusInfra': 'Free',
   'ui.auction.bidBy': 'Bid: {nick}',
   'ui.auction.state.in': 'still in',
   'ui.auction.state.leader': 'leading',
   'ui.auction.state.passed': 'passed',
   'ui.auction.stepTotal': '= {amount}',
   'ui.auction.stepA11y': 'Raise the bid to {amount}',
+  'ui.auction.stamp': 'Sold',
   'ui.trade.title': 'Trade: {nick}',
   'ui.trade.with': 'With',
   'ui.trade.fair': 'Fair',
@@ -869,6 +874,11 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.sheet.summary': '{n, plural, one {# property} other {# properties}} · {amount}',
   'ui.sheet.groupLine': '{group.name}: {n} of {total} · rent {amount}',
   'ui.sheet.mine': 'Mine',
+  // texts-v1 §4.74 Дії на полі і майно
+  'ui.sheet.infra': 'Infrastructure',
+  'ui.sheet.whose': 'Whose property',
+  'ui.sheet.none': 'Nothing yet',
+  'ui.cell.want': 'I want this',
   // texts-v1 §4.72 Підсумки з переможцем
   'ui.results.title': 'Results',
   'ui.results.finished': 'Match over · {clock}',
