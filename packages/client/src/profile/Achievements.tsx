@@ -2,7 +2,7 @@
  * «Досягнення · 12 з 30» of the profile (UX v2 §4.3 item 4, issue 116 decision 4): the three groups, each achievement
  * with its condition, the reward and either the unlock date or the progress. Open and locked differ in text and icon,
  * not only in opacity. UI redesign S9 (mockup «Профіль»): a panel, each achievement with a medal (honey star when
- * open, grey lock while locked).
+ * open, grey lock while locked). Round 2: each group folds (`<details>`) to its name and «n з m».
  */
 import { achievementReward } from '@rollisle/skins';
 import type { MessageKey } from '../i18n/i18n.ts';
@@ -36,9 +36,17 @@ export function Achievements({ list }: { readonly list: readonly AchievementView
       {GROUPS.map(([prefix, group]) => {
         const items = list.filter((a) => a.id.startsWith(prefix));
         if (items.length === 0) return null;
+        const openInGroup = items.filter((a) => a.unlockedAt !== null).length;
+        // Round 2 (u1 M3, u2 L10): 30 achievements made the profile six screens long; each group folds to its name and
+        // count, and a tap opens it.
         return (
-          <div key={group} role="group" aria-label={t(`ui.ach.group.${group}`)}>
-            <h3 className="profile-sub">{t(`ui.ach.group.${group}`)}</h3>
+          <details key={group} className="ach-group" data-testid="ach-group">
+            <summary className="ach-group-sum">
+              <span className="profile-sub">{t(`ui.ach.group.${group}`)}</span>
+              <span className="profile-count">
+                {t('ui.ach.count', { n: openInGroup, total: items.length })}
+              </span>
+            </summary>
             <ul className="ach-list">
               {items.map((a) => {
                 const reward = achievementReward(a.id)?.name?.[locale] ?? null;
@@ -64,7 +72,7 @@ export function Achievements({ list }: { readonly list: readonly AchievementView
                 );
               })}
             </ul>
-          </div>
+          </details>
         );
       })}
     </section>
