@@ -318,7 +318,7 @@ export class BoardView {
   /** CSS px per canvas px: the page scales the canvas to its slot. */
   private display = 1;
   /** Where the camera went for the picked cell (I-G3); null once the player or a turn moved it elsewhere. */
-  private focusLook: { x: number; y: number; zoom: number } | null = null;
+  private focusLook: { cell: number; x: number; y: number; zoom: number } | null = null;
   /** A finger's pick waits out the double-tap window before the camera goes (I-G3): ms left, or null. */
   private focusWait: number | null = null;
   /** The look the camera left for the picked cell, which a double tap right after the pick goes back to. */
@@ -923,9 +923,14 @@ export class BoardView {
   /**
    * Spec D28 (round 2 plan H15): the board's own way back to the whole board (a turn settled, another player's turn).
    * A player who zoomed or panned in by hand keeps that view until «Центрувати», a double tap back or their own turn.
+   * A picked cell's zoom stays too while the camera still looks where the pick sent it (re-audit r3 i2 M6: the next
+   * bot event took it back in ~2 s under the open card); putting the card away goes back to the whole board. A pick
+   * put away or changed while the board played (no camera move then) holds nothing.
    */
   autoOverview(): void {
     if (this.manualCamera && this.zoomedIn) return;
+    if (this.selected !== null && this.focusLook?.cell === this.selected && this.aimsAtFocus())
+      return;
     this.overview();
   }
 
@@ -1249,7 +1254,7 @@ export class BoardView {
     if (next === null) return false;
     // The raised top of the tile, where its building and name are.
     const y = c.y - TILE_LIFT * this.geo.unit;
-    this.focusLook = { x: c.x, y, zoom: next };
+    this.focusLook = { cell, x: c.x, y, zoom: next };
     // Under a finger this tap may be the first of a double tap (I-G1), which zooms about its own point instead.
     if (coarsePointer) this.focusWait = DEFAULT_GESTURES.doubleTapMs;
     else this.camera.lookAt(c.x, y, next);
@@ -1261,7 +1266,7 @@ export class BoardView {
     const c = this.geo.cells[cell];
     if (c === undefined) return;
     const y = c.y - TILE_LIFT * this.geo.unit;
-    this.focusLook = { x: c.x, y, zoom };
+    this.focusLook = { cell, x: c.x, y, zoom };
     this.focusWait = wait;
     if (wait === null) this.camera.lookAt(c.x, y, zoom);
   }
