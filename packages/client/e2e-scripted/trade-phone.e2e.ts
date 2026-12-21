@@ -21,8 +21,12 @@ for (const scale of ['100', '200']) {
       const match = page.getByTestId('match');
       await page.getByRole('button', { name: 'Кинути', exact: true }).click({ timeout: 20_000 });
       await page.getByRole('button', { name: /^Купити за / }).click();
-      // Round 2 C1: «Завершити хід» stays disabled until the board has played the purchase.
-      await page.getByRole('button', { name: 'Завершити хід' }).click(SETTLED);
+      // Round 2 C1: «Завершити хід» stays disabled until the board has played the purchase. On a slow runner the 2 s
+      // auto-end (H16) can end the turn first and take the button away; the «Кинути» check below covers both.
+      const end = page.getByRole('button', { name: 'Завершити хід' });
+      await end.click(SETTLED).catch(async (e: unknown) => {
+        if ((await end.count()) > 0) throw e;
+      });
       await expect(page.getByRole('button', { name: 'Кинути', exact: true })).toBeVisible({
         timeout: 30_000,
       });

@@ -229,6 +229,8 @@
     align-items: center;
     gap: var(--space-2);
     white-space: nowrap;
+    /* Steady width as the seconds tick, so the HUD chips beside it do not shift. */
+    font-variant-numeric: tabular-nums;
   }
   .screen.match .clock-bar {
     position: relative;
