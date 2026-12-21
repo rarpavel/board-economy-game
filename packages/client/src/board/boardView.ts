@@ -82,6 +82,7 @@ import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { cellIcon, iconSvg } from './icons.ts';
 import { LabelLayer, type LabelChip, type LabelMode } from './labels.ts';
+import { FrameWatch, onPowerStep, powerStep, type PowerStep } from './autoPower.ts';
 import { LifeClock, LifeLayer } from './life.ts';
 import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry } from './island.ts';
 import { DEFAULT_GESTURES } from './gestures.ts';
@@ -209,6 +210,9 @@ function flat(points: readonly Point[]): number[] {
   return points.flatMap((p) => [p.x, p.y]);
 }
 
+/** What may lie over the board: the page gone `inert` under a modal or the results, or the match sheet (H19). */
+export type BoardCover = 'page' | 'sheet';
+
 export class BoardView {
   private readonly app: Application;
   /** Kept apart from the app: destroy() may run after the app is gone. */
@@ -322,11 +326,21 @@ export class BoardView {
   private coinTarget: ((player: number) => Point | null) | null = null;
   /** Island plan I-M5: ripples, swaying flags, the breathing active token, smoke and a gull on a still board. */
   private readonly life = new LifeLayer();
-  private readonly lifeClock = new LifeClock((dt) => this.lifeFrame(dt));
+  private readonly lifeClock = new LifeClock(
+    (dt) => this.lifeFrame(dt),
+    (gap) => this.watch?.frame(gap),
+  );
   /** The page asked for life (a match, not a bench); it runs only in «Звичайні» and «Швидкі» animations. */
   private lifeWanted = false;
   private lifeOn = false;
+  /** Economy as the player's settings ask (D32). */
   private economy = false;
+  /** #79 decision 3 / re-audit r2 H19: the board's own step down on a slow device (`setAutoPower`), 0 when off. */
+  private power: PowerStep = 0;
+  private watch: FrameWatch | null = null;
+  private unwatch: (() => void) | null = null;
+  /** Re-audit r2 H19: what lies over the whole board now (a modal or the results: 'page'; the match sheet: 'sheet'). */
+  private readonly covers = new Set<BoardCover>();
   /** Owners' flag cloths, one per cell, on their poles in `marks` (they sway with the life layer). */
   private readonly flagLayer = new Container();
   private readonly flagCloths = new Map<number, Graphics>();
@@ -500,6 +514,7 @@ export class BoardView {
     this.gone = true;
     this.canvas.removeEventListener?.('webglcontextrestored', this.onContextRestored);
     this.lifeClock.destroy();
+    this.unwatch?.();
     // Also stops a pending font load from laying the names out on a destroyed app.
     this.nameLayer.destroy();
     for (const g of this.tokens.values()) dropMotionOf(g);
@@ -609,10 +624,48 @@ export class BoardView {
   setMotion(mode: MotionMode, economy: boolean): void {
     this.mode = mode;
     if (mode !== 'normal' && mode !== 'fast') this.endBounce();
-    this.fx.setLowPower(economy);
     this.camera.setMode(mode);
-    this.app.ticker.maxFPS = economy ? ECONOMY_FPS : 0;
     this.economy = economy;
+    this.applyEconomy();
+  }
+
+  /**
+   * #79 decision 3, re-audit r2 H19: a match's board watches its own frames while the island lives and steps down on a
+   * slow device (autoPower.ts): economy first, then no life. Off by default, so a bench measures what it asks for.
+   */
+  setAutoPower(on: boolean): void {
+    this.unwatch?.();
+    this.unwatch = null;
+    this.watch = null;
+    this.power = 0;
+    if (on) {
+      this.watch = new FrameWatch();
+      this.power = powerStep();
+      this.unwatch = onPowerStep((step) => {
+        this.power = step;
+        this.applyEconomy();
+      });
+    }
+    this.applyEconomy();
+  }
+
+  /** What the board does now (dev server e2e and the bench read it): the auto step and whether the island lives. */
+  get powerState(): { readonly step: PowerStep; readonly life: boolean } {
+    return { step: this.power, life: this.lifeOn };
+  }
+
+  /** Re-audit r2 H19: something lies over the board (`by`: a modal or the results, or the match sheet); life rests. */
+  setCovered(by: BoardCover, covered: boolean): void {
+    if (covered === this.covers.has(by)) return;
+    if (covered) this.covers.add(by);
+    else this.covers.delete(by);
+    this.updateLife();
+  }
+
+  private applyEconomy(): void {
+    const economy = this.economy || this.power >= 1;
+    this.fx.setLowPower(economy);
+    this.app.ticker.maxFPS = economy ? ECONOMY_FPS : 0;
     this.life.setLowPower(economy);
     this.updateLife();
   }
@@ -640,8 +693,12 @@ export class BoardView {
   }
 
   private updateLife(): void {
-    const on = this.lifeWanted && (this.mode === 'normal' || this.mode === 'fast');
-    this.lifeClock.set(on, this.economy);
+    const on =
+      this.lifeWanted &&
+      this.covers.size === 0 &&
+      this.power < 2 &&
+      (this.mode === 'normal' || this.mode === 'fast');
+    this.lifeClock.set(on, this.economy || this.power >= 1);
     if (on === this.lifeOn) return;
     this.lifeOn = on;
     // Without life the moving ripples and the sky leave the scene: the cached island has its own still ripples.
