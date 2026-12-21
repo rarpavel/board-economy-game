@@ -332,6 +332,12 @@
     inset: auto;
     max-width: none;
   }
+  .screen.match.frame .card-slot:has(> .cell-card.in-slot) {
+    pointer-events: none;
+  }
+  .screen.match.frame .card-slot:has(> .cell-card.in-slot) > :not(.cell-card) {
+    pointer-events: auto;
+  }
   .screen.match.frame .cell-card.in-slot > .rl-ov-close {
     pointer-events: auto;
     position: absolute;

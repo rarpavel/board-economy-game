@@ -142,6 +142,17 @@ export const MAX_MANUAL_ZOOM = 2;
 const GROUND_SHARPNESS = 1.5;
 /** Two pawns on one cell stand this far apart, in world units. */
 const PAWN_GAP = 9;
+/**
+ * Island plan I-G3: the zoom a picked cell that is `size` CSS px on screen at the zoom shown now (`shown`) needs to be
+ * `target` px, never below where the camera already heads (`aim`) and at most MAX_MANUAL_ZOOM; null when it is big
+ * enough already (or has no size).
+ */
+export function pickZoom(size: number, shown: number, aim: number, target: number): number | null {
+  if (!(size > 0) || size >= target) return null;
+  // Screen size scales with the zoom.
+  return Math.min(MAX_MANUAL_ZOOM, Math.max(aim, (shown * target) / size));
+}
+
 /** Tap feedback (island audit M6): the picked tile and its building hop this high, in screen px, and back. */
 export const TAP_BOUNCE_PX = 3;
 export const TAP_BOUNCE_MS = 180;
@@ -239,6 +250,8 @@ export class BoardView {
   private focusWait: number | null = null;
   /** The look the camera left for the picked cell, which a double tap right after the pick goes back to. */
   private focusFrom: { x: number; y: number; zoom: number } | null = null;
+  /** Ms left of the double-tap window after the camera left `focusFrom`; past it a double tap is a double tap. */
+  private focusAfter = 0;
   private readonly tokens = new Map<number, Graphics>();
   /** Issue 112: what each player (1–5) wears on the board; absent = the base look. */
   private looks: ReadonlyMap<number, BoardLook> = new Map();
@@ -402,6 +415,8 @@ export class BoardView {
   private layout(width: number, height: number): void {
     // A tap hop in flight lifts a building that the new layout replaces.
     this.endBounce();
+    // A picked cell's camera move is in the old size's board px.
+    this.dropFocus();
     this.geo = boardIsland(width, height);
     // The camera first: the selection is placed through its transform.
     this.camera.resize({ width, height });
@@ -549,12 +564,15 @@ export class BoardView {
 
   /** Camera on a token's cell, zoomed in, while the dice roll. */
   focusToken(player: number, zoom: number = ZOOM): void {
+    // The turn's camera takes over from a picked cell's (I-G3).
+    this.dropFocus();
     const g = this.tokens.get(player);
     if (g !== undefined) this.camera.lookAt(g.x, g.y, zoom);
   }
 
   /** Camera follows a (hopping) token, zoomed in. */
   followToken(player: number, zoom: number = ZOOM): void {
+    this.dropFocus();
     const g = this.tokens.get(player);
     if (g !== undefined) this.camera.track(() => ({ x: g.x, y: g.y }), zoom);
   }
@@ -707,17 +725,14 @@ export class BoardView {
   doubleTapAt(x: number, y: number): void {
     // Island plan I-G3: the first tap of the two picked the cell and sent the camera to it (or is about to). That move
     // gives way: the double tap zooms in about its own point from where the board is shown now.
-    const fromPick = this.focusLook !== null && this.aimsAtFocus();
-    this.focusWait = null;
-    if (fromPick) {
-      this.focusLook = null;
-      // Back at once to what the fingers saw (the move has only begun), so the double tap's point stays under them.
-      const from = this.focusFrom;
-      if (from !== null) {
-        this.camera.lookAt(from.x, from.y, from.zoom);
-        this.camera.snap();
-        this.applyCamera();
-      }
+    const fromPick = this.aimsAtFocus() && (this.focusWait !== null || this.focusFrom !== null);
+    const from = this.focusFrom;
+    this.dropFocus();
+    // Back at once to what the fingers saw (the move has only begun), so the double tap's point stays under them.
+    if (fromPick && from !== null) {
+      this.camera.lookAt(from.x, from.y, from.zoom);
+      this.camera.snap();
+      this.applyCamera();
     }
     const { zoom } = this.camera.aim;
     if (zoom > 1.01 && !fromPick) this.camera.overview();
@@ -892,32 +907,47 @@ export class BoardView {
   focusCell(cell: number, coarsePointer: boolean): boolean {
     const c = this.geo.cells[cell];
     if (c === undefined) return false;
-    const { zoom } = this.camera.aim;
-    const shown = this.camera.look.zoom;
-    const size = this.geo.cellLength * this.display * this.world.scale.x;
-    const target = coarsePointer ? TAP_TARGET : CLICK_TARGET;
-    if (!(size > 0) || size >= target) return false;
-    // Screen size scales with the zoom: from the size at the zoom shown now to the zoom the target needs.
-    const next = Math.min(MAX_MANUAL_ZOOM, Math.max(zoom, (shown * target) / size));
+    // A new pick: whatever an earlier one left is not this cell's.
+    this.dropFocus();
+    const next = pickZoom(
+      this.geo.cellLength * this.display * this.world.scale.x,
+      this.camera.look.zoom,
+      this.camera.aim.zoom,
+      coarsePointer ? TAP_TARGET : CLICK_TARGET,
+    );
+    if (next === null) return false;
     // The raised top of the tile, where its building and name are.
     const y = c.y - TILE_LIFT * this.geo.unit;
     this.focusLook = { x: c.x, y, zoom: next };
     // Under a finger this tap may be the first of a double tap (I-G1), which zooms about its own point instead.
-    this.focusFrom = null;
     if (coarsePointer) this.focusWait = DEFAULT_GESTURES.doubleTapMs;
     else this.camera.lookAt(c.x, y, next);
     return true;
   }
 
+  /** Forgets a pick's camera move: pending, done or just begun (a camera cue, a new layout, a new pick). */
+  private dropFocus(): void {
+    this.focusLook = null;
+    this.focusWait = null;
+    this.focusFrom = null;
+    this.focusAfter = 0;
+  }
+
   /** Counts down a finger's pick (`focusCell`) and sends the camera once the double-tap window is over. */
   private stepFocus(dtMs: number): boolean {
-    if (this.focusWait === null) return false;
+    if (this.focusFrom !== null) {
+      // The window in which a second tap still makes the pick's tap a double tap.
+      this.focusAfter -= dtMs;
+      if (this.focusAfter <= 0) this.focusFrom = null;
+    }
+    if (this.focusWait === null) return this.focusFrom !== null;
     this.focusWait -= dtMs;
     const f = this.focusLook;
     if (this.focusWait > 0 && f !== null) return true;
     this.focusWait = null;
     if (f === null) return false;
     this.focusFrom = this.camera.look;
+    this.focusAfter = DEFAULT_GESTURES.doubleTapMs;
     this.camera.lookAt(f.x, f.y, f.zoom);
     return true;
   }

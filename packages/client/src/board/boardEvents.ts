@@ -196,12 +196,15 @@ export function useBoardEvents({
       if (view === null) return;
       view.select(cell);
       // Island plan I-G3 (D169 changed): no magnifier; the camera comes to a cell too small to see, centred between the
-      // HUD and the dock (safe area), clear of its card in the slot over the dock, and goes back to the whole board
-      // when the card is put away.
+      // HUD and the dock (safe area; its card in the slot over the dock is under that centre on a phone held upright),
+      // and goes back to the whole board when the card is put away.
+      // While the board plays, the turn's camera keeps the token in view (I-G4: the pick only marks the cell).
+      const busy = debug.current?.getAttribute('data-motion') === 'busy';
       const moved =
-        cell === null
+        !busy &&
+        (cell === null
           ? view.releaseFocus()
-          : view.focusCell(cell, window.matchMedia?.('(pointer: coarse)').matches ?? false);
+          : view.focusCell(cell, window.matchMedia?.('(pointer: coarse)').matches ?? false));
       if (moved) easeRef.current?.();
       setPicked(cell);
     },
