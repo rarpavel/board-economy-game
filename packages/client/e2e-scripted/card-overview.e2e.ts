@@ -75,3 +75,29 @@ for (const viewport of [
     }
   });
 }
+
+test('844×390: held sideways the buy card keeps its rents (it does not cover the island)', async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    hasTouch: true,
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto('/');
+    await openPlay(page);
+    await page.getByRole('button', { name: 'Місця −' }).click();
+    await page.getByRole('button', { name: 'Місця −' }).click();
+    await page.getByRole('button', { name: 'Створити кімнату' }).click();
+    await page.getByRole('button', { name: 'Старт' }).click();
+    await page.locator('.role-card').first().click({ timeout: 20_000 });
+    await page.getByRole('button', { name: 'Кинути', exact: true }).click({ timeout: 20_000 });
+    const card = page.getByTestId('buy-card');
+    await expect(card).toBeVisible({ timeout: 20_000 });
+    await expect(card.locator('.rl2-tiles')).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});

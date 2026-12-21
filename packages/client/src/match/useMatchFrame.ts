@@ -76,12 +76,14 @@ export function cameraBottom(
 
 /** Room the zoom buttons get between the HUD and the cards: a column, a row, or none (round 2 C5). */
 export type ZoomRoom = 'column' | 'row' | 'none';
-/** A 44 px button and its gaps. */
-const ZOOM_BUTTON = 52;
+/** The gap after each button and above the first. */
+const ZOOM_GAP = 8;
 
-export function zoomRoom(free: number): ZoomRoom {
-  if (free >= 2 * ZOOM_BUTTON + 8) return 'column';
-  if (free >= ZOOM_BUTTON + 8) return 'row';
+/** `button`: a zoom button's height in CSS px (44 at 100 % text). */
+export function zoomRoom(free: number, button = 44): ZoomRoom {
+  const one = button + ZOOM_GAP;
+  if (free >= 2 * one + ZOOM_GAP) return 'column';
+  if (free >= one + ZOOM_GAP) return 'row';
   return 'none';
 }
 
@@ -147,16 +149,24 @@ export function useMatchFrame(
         area = sideBands(frameBox, box(rail()), box(topRow()), box(panel()));
       } else {
         const bands = frameBands(frameBox, box(hud.current), box(dock.current));
-        const over = [...(panel()?.querySelectorAll(OVER_ISLAND) ?? [])].map((e) =>
-          e.getBoundingClientRect(),
-        );
+        // Cards an open sheet keeps out of view (visibility) do not count.
+        const over = [...(panel()?.querySelectorAll(OVER_ISLAND) ?? [])]
+          .filter(
+            (e) =>
+              typeof e.checkVisibility !== 'function' ||
+              e.checkVisibility({ visibilityProperty: true }),
+          )
+          .map((e) => e.getBoundingClientRect());
         const bottom = cameraBottom(frameBox, bands.top, bands.bottom, over);
         area = { top: bands.top, right: 0, bottom, left: 0 };
         // The dock band stays the sheet's floor: the sheet covers the cards, it does not open above them.
         dockBand = bands.bottom;
         // The buttons go by the cards' real top, not the camera's band (which may leave the cards over the island).
+        // A button grows with the text size (2.75rem).
+        const button = el.querySelector('.zoom-buttons > button')?.getBoundingClientRect().height;
         const room = zoomRoom(
           frameBox.height - bands.top - cameraBottom(frameBox, 0, bands.bottom, over, 0),
+          button === undefined || button === 0 ? 44 : button,
         );
         if (el.dataset['zoomRoom'] !== room) el.dataset['zoomRoom'] = room;
       }
@@ -186,8 +196,11 @@ export function useMatchFrame(
       if (e !== null) watch.observe(e);
     }
     // A card that takes the place of another of the same height (the slot queue) resizes nothing.
+    // A card's entrance (rl-cards-in) moves its box without a resize: the end of an animation measures again.
     const swaps = new MutationObserver(measure);
     const p = panel();
+    p?.addEventListener('animationend', measure);
+    p?.addEventListener('animationcancel', measure);
     if (!sideways && p !== null)
       swaps.observe(p, {
         childList: true,
@@ -198,6 +211,8 @@ export function useMatchFrame(
     return () => {
       watch.disconnect();
       swaps.disconnect();
+      p?.removeEventListener('animationend', measure);
+      p?.removeEventListener('animationcancel', measure);
       delete el.dataset['zoomRoom'];
       for (const v of ROOT_VARS) root.style.removeProperty(v);
       setSafeArea(NO_SAFE_AREA);
