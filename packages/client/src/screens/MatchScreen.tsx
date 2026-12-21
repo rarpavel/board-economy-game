@@ -317,6 +317,7 @@ export function MatchScreen({
     centreBoard,
     wakeMotion,
     setSafeArea,
+    setHighlights,
   } = useBoardEvents({
     config,
     state,
@@ -879,6 +880,7 @@ export function MatchScreen({
             skin={skin}
             recommend={firstGame}
             exitInMenu={frame}
+            onHighlights={setHighlights}
           />
           {/* M2: in the frame these rows moved to the HUD menu «☰». */}
           {!frame && (
