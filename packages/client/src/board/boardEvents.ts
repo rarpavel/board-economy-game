@@ -24,6 +24,7 @@ import { cellNumbers } from './chips.ts';
 import { GestureTracker, type GestureIntent } from './gestures.ts';
 import type { Highlights } from './highlights.ts';
 import { labelMode, onLabelMode } from './labelMode.ts';
+import { nameFontsInstalled } from './labels.ts';
 import { BOARD_COVER_SELECTOR, coveredBottom } from './inset.ts';
 import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from './model.ts';
 import { ZOOM_STEP } from './ZoomControls.tsx';
@@ -517,6 +518,8 @@ export function useBoardEvents({
       /** A cell step on the page in CSS px, and whether the names show in full (round 2 plan H13). */
       cellStep: (): number => board.view.cellStepCss,
       namesBig: (): boolean => board.view.namesBig,
+      /** Re-audit r2 i4 M2: the names' bitmap fonts installed now. */
+      nameFonts: (): string[] => nameFontsInstalled(),
       /** The zoom the camera is at or heading to (1 = the whole board). */
       zoom: (): number => board.view.zoom,
       selectedCell: (): number | null => board.view.selectedCell,
