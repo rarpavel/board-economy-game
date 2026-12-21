@@ -237,13 +237,14 @@ export function useBoardEvents({
   const tapFeedbackRef = useRef<((cell: number) => void) | null>(null);
   const onBoardTap = useCallback(
     (x: number, y: number): void => {
-      // While something plays, a tap fast-forwards it (issue 88 decision 5); on a still board it picks a cell.
-      if (debug.current?.getAttribute('data-motion') === 'busy') {
+      if (view === null) return;
+      const cell = x < 0 ? null : view.pick(x, y);
+      // Island plan I-G4 (audit H6): a tap on a cell always picks it, also while the board plays (others' turns are
+      // when players look around); a tap on water or the plaza fast-forwards what plays (issue 88 decision 5).
+      if (cell === null && debug.current?.getAttribute('data-motion') === 'busy') {
         skipRef.current?.();
         return;
       }
-      if (view === null) return;
-      const cell = x < 0 ? null : view.pick(x, y);
       setHoverTip(null);
       const next = cell === view.selectedCell ? null : cell;
       pickCell(next);
@@ -336,6 +337,11 @@ export function useBoardEvents({
       },
       magnified: (): boolean => board.view.magnified,
       selectedCell: (): number | null => board.view.selectedCell,
+      /** The cell a tap at a page point would pick, or null (water, the plaza, off the canvas). */
+      cellAtPage: (x: number, y: number): number | null => {
+        const p = canvasPoint(board.app, x, y);
+        return p === null ? null : board.view.pick(p.x, p.y);
+      },
       tokenOnPage: (seat: number): { x: number; y: number } | null => {
         const p = board.view.tokenOnBoard(playerOfSeat(seat));
         if (p === null) return null;
@@ -472,11 +478,9 @@ export function useBoardEvents({
       { onPlay: play, onJump: jump, onIdle: settle },
       {
         start: () => {
-          // A picked cell and its magnifier would hang over the move; the tap and Esc now belong to the skip.
-          if (view.selectedCell !== null) {
-            view.select(null);
-            setPicked(null);
-          }
+          // Island plan I-G4: the picked cell and its card stay through the move; only the magnifier goes, as it would
+          // show a spot the camera moves away from. Esc now belongs to the skip.
+          if (view.magnified) view.select(view.selectedCell);
           // The board moves under a still mouse: the tip would name another cell.
           setHoverTip(null);
           app.ticker.start();
@@ -525,7 +529,7 @@ export function useBoardEvents({
     view.setMotion(motionRef.current.mode, motionRef.current.economy);
     jump();
     const unsubscribe = feed((seq, events) => q.push(seq, events));
-    // Tap on the board (not a control) or Esc fast-forwards to the final state (#88 decision 5).
+    // A tap on water or the plaza, or Esc, fast-forwards to the final state (#88 decision 5, island plan I-G4).
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (
