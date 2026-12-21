@@ -9,6 +9,7 @@ import { BitmapFontManager, BitmapText, Cache, Container, Graphics } from 'pixi.
 import { colorNumber, fontFamilies } from '../design/tokens.ts';
 import { inQuad, type IslandGeometry, type Quad } from './island.ts';
 import type { Point } from './path.ts';
+import { NO_SAFE_AREA, type SafeArea } from '../motion/camera.ts';
 
 /** Type size of a name in CSS px, whatever the zoom (plan I-L1: 11–12). */
 export const LABEL_CSS = 12;
@@ -105,7 +106,8 @@ export function pillOffset(dir: Point, w: number, h: number, gap: number): Point
  * touches its tile edge from outside, or stands a step further out or along the shore where a name placed before it
  * took that spot, pushed back in at the view's edge. A cell out of frame or a name with no free spot left is hidden
  * (null). `boxes` come in priority order. Spots off the `tiles` (where buildings, flags and level marks stand) come
- * first; a name goes over a tile only where nothing else is left.
+ * first; a name goes over a tile only where nothing else is left. `safe` (canvas px along each edge) is covered by
+ * the page for good (HUD, rail, side column): the view's edge is where it ends.
  */
 export function placeLabels(
   boxes: readonly LabelBox[],
@@ -113,7 +115,12 @@ export function placeLabels(
   view: Size,
   display: number,
   tiles: readonly Quad[] = [],
+  safe: SafeArea = NO_SAFE_AREA,
 ): Map<number, Placed | null> {
+  const x0 = safe.left;
+  const y0 = safe.top;
+  const x1 = view.width - safe.right;
+  const y1 = view.height - safe.bottom;
   const placed: Placed[] = [];
   const quads = tiles.map((q) => {
     const s = q.map((p) => ({ x: p.x * t.scale + t.x, y: p.y * t.scale + t.y })) as unknown as Quad;
@@ -172,19 +179,15 @@ export function placeLabels(
       p.y + h + gap <= o.y ||
       o.y + o.h + gap <= p.y;
     const fits = (p: Placed): boolean =>
-      p.x >= 0 &&
-      p.y >= 0 &&
-      p.x + w <= view.width &&
-      p.y + h <= view.height &&
-      placed.every((o) => apart(p, o));
+      p.x >= x0 && p.y >= y0 && p.x + w <= x1 && p.y + h <= y1 && placed.every((o) => apart(p, o));
     // At the canvas edge a name is pushed back in (the outer tiles of the overview sit close to it).
     const clamp = (p: Placed): Placed => ({
       ...p,
-      x: Math.min(Math.max(p.x, 0), view.width - w),
-      y: Math.min(Math.max(p.y, 0), view.height - h),
+      x: Math.min(Math.max(p.x, x0), x1 - w),
+      y: Math.min(Math.max(p.y, y0), y1 - h),
     });
     // Only a cell in frame keeps its name; one out of frame (a zoomed camera) has none.
-    const inFrame = ex >= 0 && ey >= 0 && ex <= view.width && ey <= view.height;
+    const inFrame = ex >= x0 && ey >= y0 && ex <= x1 && ey <= y1;
     // Pushed in from the edge, a name still stays close enough to its tile to read as its own.
     const near = (p: Placed): boolean =>
       Math.hypot(p.x + w / 2 - ex, p.y + h / 2 - ey) <= w + 4 * step;
@@ -348,7 +351,13 @@ export class LabelLayer {
    * Puts the labels for a camera `t` on a `view` in canvas px. `big` says the cells are big enough to tell apart on
    * screen: names then, else (a phone's overview) the numbers alone in «Ціни» and nothing in «Назви».
    */
-  layout(t: Transform, view: Size, display: number, big: boolean): void {
+  layout(
+    t: Transform,
+    view: Size,
+    display: number,
+    big: boolean,
+    safe: SafeArea = NO_SAFE_AREA,
+  ): void {
     if (this.container.destroyed) return;
     const tags = this.items.map((i) => (big ? i.full : i.chip));
     const shown = this.mode !== 'clean' && (big || this.mode === 'prices');
@@ -365,6 +374,7 @@ export class LabelLayer {
       view,
       display,
       this.geo.tiles,
+      safe,
     );
     // Canvas px to world units, and CSS px (the node's own units) to world units.
     const s = 1 / (display * t.scale);
