@@ -35,18 +35,6 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .screen.match.phoneLandscape .players li[data-open] {
-    flex-wrap: wrap;
-  }
-  .screen.match.phoneLandscape .players li[data-open] .nick,
-  .screen.match.phoneLandscape .players li[data-open] .role,
-  .screen.match.phoneLandscape .players li[data-open] .zapas {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
-  }
   .screen.match.phonePortrait .board-slot {
     margin-inline: calc(-1 * var(--space-4));
   }
