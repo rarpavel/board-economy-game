@@ -38,8 +38,8 @@ const RING_R = 9;
 const COIN_TURNS = 1.5;
 
 /**
- * Coins for a payment of `amount` (island audit 3 C2): 2 up to 10 and 3 up to 20 (re-audit r2 L3), 6 up to 100, 10 from
- * 200, in between by the amount; «Швидкі» at most 4.
+ * Coins for a payment of `amount` (island audit 3 C2): 2 up to 10 and 3 up to 20 (re-audit r2 L3), 4 up to 100, 6 from
+ * 200, in between by the amount (re-audit r2 M2); «Швидкі» at most 3.
  */
 export function coinCount(amount: number, fast: boolean): number {
   const n = ((): number => {

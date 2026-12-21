@@ -101,7 +101,8 @@ export const COIN_STAGGER_MS = 35;
 /** A coin never flies faster than this, however short the slot («Швидкі», catch-up ×2). */
 export const COIN_FLIGHT_MIN_MS = 120;
 /**
- * Coins per payment: 6 up to COINS_FEW_UNTIL, 10 from COINS_MANY_FROM, in between by the amount; «Швидкі» 4. A small
+ * Coins per payment: 4 up to COINS_FEW_UNTIL, 6 from COINS_MANY_FROM, in between by the amount; «Швидкі» 3 (re-audit r2
+ * island 3 M2: fewer, bigger coins read better on a phone than a swarm of dots). A small
  * payment sends fewer (re-audit r2 island 3 L3: rent 6 and rent 100 were the same 6 coins): 2 up to COINS_TINY_UNTIL,
  * 3 up to COINS_SMALL_UNTIL.
  */
@@ -109,9 +110,9 @@ export const COINS_TINY = 2;
 export const COINS_TINY_UNTIL = 10;
 export const COINS_SMALL = 3;
 export const COINS_SMALL_UNTIL = 20;
-export const COINS_FEW = 6;
-export const COINS_MANY = 10;
-export const COINS_FAST = 4;
+export const COINS_FEW = 4;
+export const COINS_MANY = 6;
+export const COINS_FAST = 3;
 export const COINS_FEW_UNTIL = 100;
 export const COINS_MANY_FROM = 200;
 /** A coin is at least this wide on screen, in CSS px (re-audit r2 island 3 M2). */
