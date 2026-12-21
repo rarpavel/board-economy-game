@@ -271,7 +271,9 @@ export function MatchScreen({
     }
     if (e.type === 'DICE_ROLLED') rolled.current = e.payload.dice;
     const me = seatRef.current;
-    const step = timersRef.current?.deadlines.find((d) => d.seat !== null && d.seat === me);
+    const step = timersRef.current?.deadlines.find(
+      (d) => d.seat !== null && d.seat === me && d.auto !== true,
+    );
     announcer.current?.push(
       announcement(e, {
         me,

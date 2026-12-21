@@ -84,6 +84,8 @@ export interface Deadline {
   readonly scope: TimerScope;
   readonly seat: SeatId | null;
   readonly at: number;
+  /** D114: the 2 s auto-end, not a decision's time running out (round 2 fix H16). */
+  readonly auto?: true;
 }
 
 interface StepTimer {
@@ -343,6 +345,7 @@ export class RoomTimers {
           scope: st.scope,
           seat: st.seat,
           at: at === null ? st.at : st.at > this.last && st.at <= at ? st.at : at,
+          ...(st.auto === true ? { auto: true as const } : {}),
         });
       }
     }

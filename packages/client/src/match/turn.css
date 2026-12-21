@@ -108,4 +108,27 @@
       opacity: 0.45;
     }
   }
+
+  /* Round 2 fix H16 (D114): nothing left to do after the roll, the turn ends by itself. A neutral fill grows across
+     «Завершити хід» instead of the warning ring; «Менше руху» and «Без анімацій» stop it (the button just stays). */
+  .action-bar button.auto-end {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .auto-end-fill {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: color-mix(in srgb, currentColor 14%, transparent);
+    transform: scaleX(0);
+    transform-origin: left center;
+    pointer-events: none;
+    animation: auto-end-fill linear forwards;
+  }
+  @keyframes auto-end-fill {
+    to {
+      transform: scaleX(1);
+    }
+  }
 }

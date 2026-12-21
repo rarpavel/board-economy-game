@@ -21,6 +21,7 @@ import { buyCardModel, type BuyCardModel } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
 import { nominalOf } from './trade.ts';
 import { Icon } from '../ui/icon/index.ts';
+import './turn.css';
 
 export function cellPrice(config: Config, cell: number): number | null {
   const def = config.board[cell];
@@ -187,6 +188,7 @@ export function ActionBar({
         offer.kind !== 'pickRole' &&
         offer.kind !== 'waitRoles' &&
         offer.kind !== 'none' &&
+        deadline.auto !== true &&
         own === null && <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="warn" />}
       {own === 'role' && (
         // The room picks the Builder for the newcomer itself (#95 decision 2): nothing to choose here.
@@ -323,7 +325,21 @@ export function ActionBar({
         </BuyFrame>
       )}
       {offer.kind === 'end' && (
-        <button type="button" aria-disabled={busy} onClick={() => act({ type: 'END_TURN' })}>
+        <button
+          type="button"
+          className={deadline?.auto === true && !held ? 'auto-end' : undefined}
+          aria-disabled={busy}
+          onClick={() => act({ type: 'END_TURN' })}
+        >
+          {/* Round 2 fix H16 (D114): the turn ends by itself; a quiet fill across the button, not a warning ring. */}
+          {deadline?.auto === true && !held && (
+            <span
+              key={timersAt}
+              className="auto-end-fill"
+              aria-hidden="true"
+              style={{ animationDuration: `${deadline.msLeft}ms` }}
+            />
+          )}
           {t('ui.turn.end')}
         </button>
       )}
