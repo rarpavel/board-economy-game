@@ -3,7 +3,7 @@
  * file (and without a licence row) until a skin pack ships its own `sfx.*` files. Deterministic: the noise comes from a
  * fixed-seed generator, never from Math.random.
  */
-import type { SfxId } from './ids.ts';
+import type { AnySfxId, IslandSfxId, SfxId } from './ids.ts';
 
 type Wave = 'sine' | 'triangle' | 'square' | 'noise';
 
@@ -94,9 +94,65 @@ export const SOUNDS: Readonly<Record<SfxId, readonly Note[]>> = {
   'sfx.ui.confirm': [n(C5, 0, 60, 'sine', 0.14), n(G5, 20, 40, 'sine', 0.06)],
 };
 
+/** Island plan I-M8: the island's own short sounds (the sea is generated apart, `sea`). */
+export const ISLAND_SOUNDS: Readonly<
+  Record<Exclude<IslandSfxId, 'sfx.island.sea'>, readonly Note[]>
+> = {
+  // A dull «thock» of a clay pawn on a wooden tile: a low falling body, a short wooden knock, a breath of noise.
+  'sfx.island.land': [
+    n(130, 0, 110, 'sine', 0.45, -7),
+    n(G4, 0, 45, 'triangle', 0.16, -4),
+    n(0, 0, 30, 'noise', 0.12),
+  ],
+  // Paid to me: higher coins that end in a bell.
+  'sfx.island.coins.in': [
+    n(C6 * 1.5, 0, 50, 'square', 0.1),
+    n(C6 * 2, 45, 60, 'square', 0.09),
+    n(C6 * 2, 100, 420, 'sine', 0.2),
+    n(C6 * 3, 100, 260, 'sine', 0.06),
+  ],
+  // Paid by me: lower and shorter, no ring.
+  'sfx.island.coins.out': [n(G5, 0, 45, 'square', 0.11), n(E5, 40, 70, 'square', 0.09, -1)],
+};
+
+/** The sea's loop, in ms: long enough not to be heard as a loop, its swells dividing it evenly. */
+export const SEA_MS = 12_000;
+
+function notesOf(id: Exclude<AnySfxId, 'sfx.island.sea'>): readonly Note[] {
+  return id in ISLAND_SOUNDS
+    ? ISLAND_SOUNDS[id as keyof typeof ISLAND_SOUNDS]
+    : SOUNDS[id as SfxId];
+}
+
 /** Length of a sound in ms. */
-export function soundMs(id: SfxId): number {
-  return Math.max(...SOUNDS[id].map((x) => x.at + x.ms));
+export function soundMs(id: AnySfxId): number {
+  if (id === 'sfx.island.sea') return SEA_MS;
+  return Math.max(...notesOf(id).map((x) => x.at + x.ms));
+}
+
+/**
+ * The sea under a match (island audit 3 H6): brown noise that swells every 6 and 4 s, made to loop without a seam
+ * (its first half second crossfades with what would follow its end). Mono, peak below 1.
+ */
+function sea(sampleRate: number): Float32Array<ArrayBuffer> {
+  const len = Math.ceil((SEA_MS / 1000) * sampleRate);
+  const fade = Math.floor(0.5 * sampleRate);
+  const raw = new Float32Array(len + fade);
+  const rnd = noise(0x5ea);
+  let brown = 0;
+  for (let i = 0; i < raw.length; i++) {
+    brown = (brown + 0.02 * rnd()) / 1.02;
+    const t = i / sampleRate;
+    const swell =
+      0.35 + 0.4 * Math.sin((Math.PI * t) / 6) ** 2 + 0.25 * Math.sin((Math.PI * t) / 4) ** 2;
+    raw[i] = brown * 3.2 * swell;
+  }
+  const out = new Float32Array(len);
+  for (let i = 0; i < len; i++) {
+    const k = i < fade ? i / fade : 1;
+    out[i] = (raw[i] ?? 0) * k + (i < fade ? (raw[len + i] ?? 0) * (1 - k) : 0);
+  }
+  return out;
 }
 
 /** Fixed-seed generator for the noise (deterministic, no Math.random). */
@@ -123,8 +179,9 @@ function wave(kind: Wave, phase: number, rnd: () => number): number {
 }
 
 /** Mono samples of `id` at `sampleRate`, each note with a 5 ms attack and an exponential-like release. */
-export function synthesize(id: SfxId, sampleRate: number): Float32Array<ArrayBuffer> {
-  const notes = SOUNDS[id];
+export function synthesize(id: AnySfxId, sampleRate: number): Float32Array<ArrayBuffer> {
+  if (id === 'sfx.island.sea') return sea(sampleRate);
+  const notes = notesOf(id);
   const out = new Float32Array(Math.ceil((soundMs(id) / 1000) * sampleRate));
   const rnd = noise(0x5eed);
   for (const x of notes) {

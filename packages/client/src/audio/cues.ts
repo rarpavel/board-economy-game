@@ -3,7 +3,7 @@
  * motion timeline, so a sound starts with its motion; hops sound from the hop timeline itself (one per visible hop).
  */
 import type { GameEvent } from '../events/eventQueue.ts';
-import type { SfxId } from './ids.ts';
+import type { AnySfxId, SfxId } from './ids.ts';
 
 /** Coins are «big» from this amount or this share of the payer's cash (basis points). */
 export const BIG_COINS = 200;
@@ -63,6 +63,19 @@ export function sfxFor(e: GameEvent, c: CueContext): SfxId[] {
     default:
       return [];
   }
+}
+
+/**
+ * Island plan I-M8 (island audit 3 H6): rent paid to the viewer and by the viewer are opposite feelings, so their coins
+ * sound apart (higher with a bell, lower and shorter). Other cues, and coins between others, stay as they are.
+ */
+export function islandCue(id: SfxId, e: GameEvent, me: number | null): AnySfxId {
+  if (me === null || e.type !== 'MONEY' || (id !== 'sfx.coins.small' && id !== 'sfx.coins.big')) {
+    return id;
+  }
+  if (e.payload.to === me) return 'sfx.island.coins.in';
+  if (e.payload.from === me) return 'sfx.island.coins.out';
+  return id;
 }
 
 /** The results screen: first place wins, any other place loses; a spectator (no place) hears nothing. */
