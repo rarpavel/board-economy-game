@@ -23,10 +23,10 @@
   /*
    * Re-audit r3 i2 M3: at 1024 px the board column is 400 px wide and the controls took two rows over the picked
    * cell's card, whose button no click reached. One row there («Центрувати» as the globe, its name kept for assistive
-   * tech), and the floating card at the bottom stands above that row.
+   * tech), and the floating card at the bottom stands above that row. Text from 150 % does not fit one row: it wraps.
    */
   @media (max-width: 1099px) {
-    .zoom-controls {
+    :root:not([data-text-large]) .zoom-controls {
       flex-wrap: nowrap;
     }
     .zoom-controls .zoom-centre-text {

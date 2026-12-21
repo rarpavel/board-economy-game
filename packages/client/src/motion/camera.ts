@@ -267,7 +267,19 @@ export class Camera {
   panBy(dx: number, dy: number): void {
     const { scale } = this.frame();
     this.follow = null;
-    const [x, y] = this.clampLook(this.ax.value - dx / scale, this.ay.value - dy / scale);
+    const [cx, cy] = [this.ax.value, this.ay.value];
+    const [nx, ny] = [cx - dx / scale, cy - dy / scale];
+    const [kx, ky] = this.clampLook(cx, cy);
+    const [mx, my] = this.clampLook(nx, ny);
+    // A look that a cue or a pick left outside the band (they are not kept to it) comes back as the finger moves
+    // toward it and holds against a move away; it does not jump into the band at the first drag (review of r3 C1).
+    const toward = (cur: number, next: number, kept: number, moved: number): number => {
+      if (Math.abs(cur - kept) < 1e-6) return moved;
+      if (Math.sign(next - cur) !== Math.sign(kept - cur)) return cur;
+      return Math.abs(next - cur) < Math.abs(kept - cur) ? next : moved;
+    };
+    const x = toward(cx, nx, kx, mx);
+    const y = toward(cy, ny, ky, my);
     this.target = { ...this.target, x, y };
     this.ax.value = x;
     this.ay.value = y;

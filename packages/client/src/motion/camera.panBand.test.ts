@@ -46,4 +46,18 @@ describe('a drag keeps the island in the visible band', () => {
     const right = (390 / 2 + 195) * t.scale + t.x;
     expect(right).toBeGreaterThanOrEqual(390 - 390 / 4 - 0.5);
   });
+
+  it('a look a pick left outside the band does not jump at the first drag', () => {
+    for (const zoom of [1.6, 2.4]) {
+      const c = phone();
+      // A pick on the top row: lookAt is not kept to the band.
+      c.lookAt(195, 300, zoom);
+      c.snap();
+      const before = c.transform().y;
+      c.panBy(0, 1);
+      // The board follows the finger (1 px down) or holds; never a jump against it.
+      expect(c.transform().y - before).toBeGreaterThanOrEqual(-0.001);
+      expect(c.transform().y - before).toBeLessThanOrEqual(1.001);
+    }
+  });
 });
