@@ -513,4 +513,22 @@
     justify-content: center;
     gap: var(--space-2);
   }
+
+  /* M4b: a tablet held upright (mock «Tablet»): the same frame; the card slot, the hero button and the dock keep a
+     phone's reach in a column at the bottom instead of stretching across 820 px. */
+  .screen.match.frame.tablet > .match-area--panel {
+    right: 0;
+    left: 0;
+    width: min(100%, 36rem);
+    margin-inline: auto;
+  }
+  .screen.match.frame.tablet .match-dock {
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+  }
+  .screen.match.frame.tablet .match-sheet.framed {
+    right: 0;
+    left: 0;
+    width: min(100%, 36rem);
+    margin-inline: auto;
+  }
 }

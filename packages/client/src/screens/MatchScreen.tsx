@@ -579,7 +579,11 @@ export function MatchScreen({
   const leftHand = useLeftHand();
   // UI redesign M1 (plan decision 1): a phone is one screen, the island under the HUD and the dock. M4a: held sideways
   // too, with the players as a rail on the left and the card slot and the dock as a column on the right.
-  const frame = layout === 'phonePortrait' || layout === 'phoneLandscape';
+  const frame =
+    layout === 'phonePortrait' ||
+    layout === 'phoneLandscape' ||
+    // UI redesign M4b: a tablet held upright plays in the phone's frame (mock «Tablet»), not a page that scrolls.
+    (layout === 'tablet' && !landscape);
   const frameRef = useRef<HTMLElement>(null);
   const hudRef = useRef<HTMLDivElement>(null);
   const slotsRef = useRef<HTMLDivElement>(null);
@@ -691,7 +695,7 @@ export function MatchScreen({
           <PlayerPanel
             state={state}
             you={session.welcome?.seat ?? null}
-            compact={layout === 'phonePortrait' || layout === 'phoneLandscape'}
+            compact={frame}
             thinking={turnCue.other}
             zapas={zapasBySeat(session.timers)}
             presence={presenceBySeat(session.presence)}
