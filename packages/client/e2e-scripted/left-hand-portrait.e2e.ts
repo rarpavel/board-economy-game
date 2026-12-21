@@ -34,7 +34,7 @@ test('360×640 left-handed: roll, buy and «Пас» on the left', async ({ brow
 
     await roll.click();
     const buy = page.getByRole('button', { name: /^Купити за / });
-    await expect(buy).toBeVisible();
+    await expect(buy).toBeVisible(SETTLED);
     await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
     const buyBox = await buy.boundingBox();
     const toAuction = await page.getByRole('button', { name: 'На аукціон' }).boundingBox();

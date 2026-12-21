@@ -29,6 +29,12 @@ import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from 
 import { ZOOM_STEP } from './ZoomControls.tsx';
 import type { WireEvent } from '@rollisle/protocol';
 
+/** The seat an event is about when it plays a seat's own move (a roll, a move, «Затримка»), else null. */
+export function actingSeat(e: GameEvent): number | null {
+  if (e.type === 'DICE_ROLLED' || e.type === 'MOVED' || e.type === 'JAILED') return e.payload.seat;
+  return null;
+}
+
 /** Island audit M6: the buzz of a tap on a cell (navigator.vibrate). */
 const TAP_HAPTIC_MS = 10;
 
@@ -136,8 +142,12 @@ export interface BoardEvents {
   readonly hideTip: () => void;
   readonly zoomBoard: (factor: number) => void;
   readonly centreBoard: () => void;
+  /** Whether the camera is zoomed in (or heading there): «Центрувати» shows on the phone then (round 2 plan H15). */
+  readonly zoomedIn: boolean;
   /** Wakes the motion queue; false when there is none yet. */
   readonly wakeMotion: () => boolean;
+  /** Where a seat's token stands on the page (viewport px), or null without a board or token (round 2 fix H17). */
+  readonly tokenOnPage: (seat: number) => { readonly x: number; readonly y: number } | null;
   /**
    * Island plan I-R3, for the match layout (redesign M1): CSS px along each edge of the board canvas that the HUD, the
    * dock or a side panel covers for good. The camera fits the overview and centres every look in the rest.
@@ -191,6 +201,8 @@ export function useBoardEvents({
   const pickedNow = useRef<number | null>(null);
   /** Where the board shows each token while the queue plays. */
   const positions = useRef(new Map<number, number>());
+  /** Players whose leaving has played (a surrender's BANKRUPT does not melt the token again). */
+  const gone = useRef(new Set<number>());
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
   const onResyncRef = useRef(onResync);
@@ -447,6 +459,20 @@ export function useBoardEvents({
       window.removeEventListener('scroll', onChange, true);
     };
   }, [measureInset]);
+  const tokenOnPage = useCallback(
+    (seat: number): { x: number; y: number } | null => {
+      if (board === null) return null;
+      const p = board.view.tokenOnBoard(playerOfSeat(seat));
+      if (p === null) return null;
+      const rect = board.app.canvas.getBoundingClientRect();
+      if (rect.width === 0) return null;
+      return {
+        x: rect.left + (p.x * rect.width) / board.app.screen.width,
+        y: rect.top + (p.y * rect.height) / board.app.screen.height,
+      };
+    },
+    [board],
+  );
   // Dev server only (e2e): where a seat's token and a cell are on the page, and what the board has picked.
   useEffect(() => {
     if (!import.meta.env.DEV || board === null) return;
@@ -490,20 +516,12 @@ export function useBoardEvents({
         const p = canvasPoint(board.app, x, y);
         return p === null ? null : board.view.pick(p.x, p.y);
       },
-      tokenOnPage: (seat: number): { x: number; y: number } | null => {
-        const p = board.view.tokenOnBoard(playerOfSeat(seat));
-        if (p === null) return null;
-        const rect = board.app.canvas.getBoundingClientRect();
-        return {
-          x: rect.left + (p.x * rect.width) / board.app.screen.width,
-          y: rect.top + (p.y * rect.height) / board.app.screen.height,
-        };
-      },
+      tokenOnPage,
     };
     return () => {
       delete hooks.__rollisleBoard;
     };
-  }, [board]);
+  }, [board, tokenOnPage]);
 
   /** Set while a skip flushes the queue: the last state cue among the flushed events (#91 decision 2). */
   const skipping = useRef<{ cue: AnySfxId | null } | null>(null);
@@ -528,7 +546,7 @@ export function useBoardEvents({
       // stand where the state puts them (MATCH_ENDED itself has no slot, and the state may come after it).
       if (showFinale(view, s, finaleShown)) return;
       // Settled on someone else's turn (or no turn): the whole board; own turn keeps the zoom while deciding.
-      if (s.turn === null || s.turn.seat !== seatRef.current) view.overview();
+      if (s.turn === null || s.turn.seat !== seatRef.current) view.autoOverview();
     };
     const cues: CueContext = {
       me: seatRef.current,
@@ -564,6 +582,8 @@ export function useBoardEvents({
       const { event: e, durationMs } = played;
       if (e.type === 'TURN_STARTED') {
         turnSeat.current = e.payload.seat;
+        // Spec D28: a manual camera lasts until the viewer's own turn.
+        if (e.payload.seat === seatRef.current) view.releaseManualCamera();
         view.setActivePlayer(playerOfSeat(e.payload.seat));
         view.hideDice();
         // Island plan I-A2: the last turn's landing and rent marks go with it.
@@ -583,7 +603,7 @@ export function useBoardEvents({
       const cue = cameraCue(e, seatRef.current);
       if (cue?.kind === 'focus') view.focusToken(playerOfSeat(cue.seat), cue.zoom);
       else if (cue?.kind === 'follow') view.followToken(playerOfSeat(cue.seat), cue.zoom);
-      else if (cue?.kind === 'overview') view.overview();
+      else if (cue?.kind === 'overview') view.autoOverview();
       if (e.type === 'DICE_ROLLED') {
         view.roll(
           e.payload.dice,
@@ -676,6 +696,9 @@ export function useBoardEvents({
         if (skipping.current === null) view.lowerFlags();
         const player = playerOfSeat(e.payload.seat);
         positions.current.delete(player);
+        // Re-audit island 3 L4: a surrender is followed by its BANKRUPT; the token melts once.
+        if (gone.current.has(player)) return;
+        gone.current.add(player);
         view.playerLeft(player, durationMs);
       }
     };
@@ -702,8 +725,12 @@ export function useBoardEvents({
       },
       {
         mode: motionRef.current.mode,
-        factor: () =>
-          turnSeat.current !== null && turnSeat.current !== seatRef.current ? OTHERS_FACTOR : 1,
+        factor: (e) => {
+          // Re-audit island 3 L1: an event that names its seat (a roll, a move, a jump to «Затримка») plays at the
+          // speed of that seat, so the viewer's own roll never takes ×0.7 from a turn seat that is not caught up.
+          const seat = actingSeat(e) ?? turnSeat.current;
+          return seat !== null && seat !== seatRef.current ? OTHERS_FACTOR : 1;
+        },
         frame: (dt) => view.frame(dt),
       },
     );
@@ -817,7 +844,9 @@ export function useBoardEvents({
       v.clearEffects(false);
       // A full state: the camera jumps to where that state puts it (overview unless it is this seat's turn).
       // A finished match: the state effect below puts the camera on the winner.
-      if (s?.status !== 'finished' && s?.turn?.seat !== seatRef.current) v.overview();
+      if (s?.status !== 'finished' && s?.turn?.seat !== seatRef.current) v.autoOverview();
+      // D28: a full state on the viewer's own turn (its TURN_STARTED will not play) gives the camera back.
+      else if (s?.turn?.seat === seatRef.current) v.releaseManualCamera();
       v.snapCamera();
     }
     onResyncRef.current?.();
@@ -923,6 +952,7 @@ export function useBoardEvents({
   useEffect(() => {
     if (safeCss.current !== NO_SAFE_AREA && applySafeArea()) board?.view.snapCamera();
   }, [board, applySafeArea]);
+  const [zoomedIn, setZoomedIn] = useState(false);
   const centreBoard = useCallback((): void => {
     view?.overview();
     setHoverTip(null);
@@ -971,6 +1001,7 @@ export function useBoardEvents({
     const syncTouch = (): void => {
       const slot = el.querySelector<HTMLElement>('[data-testid=board-slot]');
       if (slot !== null) slot.style.touchAction = v.zoomedIn ? 'none' : 'pan-y';
+      setZoomedIn(v.zoomedIn);
     };
     const apply = (intents: readonly GestureIntent[]): void => {
       if (intents.length === 0 || debug.current?.getAttribute('data-motion') === 'busy') return;
@@ -1058,7 +1089,9 @@ export function useBoardEvents({
     hideTip,
     zoomBoard,
     centreBoard,
+    zoomedIn,
     wakeMotion,
+    tokenOnPage,
     setSafeArea,
     setHighlights,
   };

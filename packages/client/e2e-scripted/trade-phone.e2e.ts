@@ -21,7 +21,8 @@ for (const scale of ['100', '200']) {
       const match = page.getByTestId('match');
       await page.getByRole('button', { name: 'Кинути', exact: true }).click({ timeout: 20_000 });
       await page.getByRole('button', { name: /^Купити за / }).click();
-      await page.getByRole('button', { name: 'Завершити хід' }).click({ timeout: 10_000 });
+      // Round 2 C1: «Завершити хід» stays disabled until the board has played the purchase.
+      await page.getByRole('button', { name: 'Завершити хід' }).click(SETTLED);
       await expect(page.getByRole('button', { name: 'Кинути', exact: true })).toBeVisible({
         timeout: 30_000,
       });
