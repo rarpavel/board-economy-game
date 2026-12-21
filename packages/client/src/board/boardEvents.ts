@@ -473,6 +473,9 @@ export function useBoardEvents({
           y: rect.top + (p.y * rect.height) / board.app.screen.height,
         };
       },
+      /** A cell step on the page in CSS px, and whether the names show in full (round 2 plan H13). */
+      cellStep: (): number => board.view.cellStepCss,
+      namesBig: (): boolean => board.view.namesBig,
       /** The zoom the camera is at or heading to (1 = the whole board). */
       zoom: (): number => board.view.zoom,
       selectedCell: (): number | null => board.view.selectedCell,
