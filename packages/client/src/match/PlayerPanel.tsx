@@ -12,12 +12,13 @@ import type { SkinManifest } from '@rollisle/skins';
 import { useSkinArtUrl } from '../skin/SkinArt.tsx';
 import { FrameRing, WornTitle } from '../profile/Worn.tsx';
 import { playerOfSeat, type State } from '../board/model.ts';
-import { reactionText } from '../reactions/reactions.ts';
+import { EMOJI_ICONS, isEmoji, reactionText } from '../reactions/reactions.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useSeatName } from './seatNames.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import type { SeatPresence } from './presence.ts';
 import { Avatar } from '../ui/index.ts';
+import { Icon } from '../ui/icon/index.ts';
 import { zapasText } from './zapas.ts';
 import { CashCounter } from './CashCounter.tsx';
 import type { MoneyFeed } from './moneyFeed.ts';
@@ -237,12 +238,16 @@ export function PlayerPanel({
           <>
             {muted.has(s.seat) && (
               <span className="muted-mark" role="img" aria-label={t('ui.react.muted')}>
-                🔇
+                <Icon name="mute" size={16} />
               </span>
             )}
             {bubble !== undefined && (
               <span className="reaction-bubble" data-testid="reaction-bubble">
-                {reactionText(bubble, t)}
+                {isEmoji(bubble) ? (
+                  <Icon name={EMOJI_ICONS[bubble]} size={22} label={reactionText(bubble, t)} />
+                ) : (
+                  reactionText(bubble, t)
+                )}
               </span>
             )}
           </>

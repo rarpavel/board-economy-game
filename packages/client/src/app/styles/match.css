@@ -167,7 +167,7 @@
     gap: var(--space-4);
     min-height: 64px;
   }
-  .action-bar .primary {
+  .action-bar .rl-cta {
     min-height: 64px;
     min-width: 60%;
   }
@@ -177,7 +177,7 @@
   .action-bar .card-actions {
     flex-wrap: nowrap;
   }
-  .action-bar .card-actions .primary {
+  .action-bar .card-actions .rl-cta {
     flex: 1 1 auto;
     min-width: 0;
   }

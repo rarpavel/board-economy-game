@@ -298,7 +298,7 @@
   .screen.match.frame.phoneLandscape .action-bar .card-actions {
     flex-wrap: wrap;
   }
-  .screen.match.frame.phoneLandscape .action-bar .card-actions .primary {
+  .screen.match.frame.phoneLandscape .action-bar .card-actions .rl-cta {
     flex: 1 0 auto;
   }
 }

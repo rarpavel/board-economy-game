@@ -6,6 +6,9 @@
  */
 import { MatchRoom } from './match-room.ts';
 import { scriptedRng } from './random.ts';
+import { nickRandom } from './auth/nick.ts';
 
 MatchRoom.rng = scriptedRng();
+// The same guest nick on every run («{noun 7} 0007»): the visual baselines show it.
+nickRandom.fn = (n) => Math.min(7, n - 1);
 await import('./main.ts');

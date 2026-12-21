@@ -73,9 +73,14 @@ test('phone: double tap zooms in on its cell, a drag pans, a pinch zooms', async
   await page.waitForTimeout(100);
   await page.touchscreen.tap(c.x, c.y);
   await expect.poll(() => spread(page)).toBeGreaterThan(whole * 1.4);
-  expect(await hook(page, 'selectedCell()')).toBe(9);
-  const after = await cell(page, 9);
-  expect(Math.hypot(after.x - c.x, after.y - c.y)).toBeLessThan(4);
+  await expect.poll(() => hook(page, 'selectedCell()')).toBe(9);
+  // The zoom eases there: the cell is back under the finger once it settles (mid-ease it drifts 5–14 px).
+  await expect
+    .poll(async () => {
+      const after = await cell(page, 9);
+      return Math.hypot(after.x - c.x, after.y - c.y);
+    })
+    .toBeLessThan(4);
 
   await expect
     .poll(() => page.getByTestId('board-slot').evaluate((el) => el.style.touchAction))
@@ -108,7 +113,7 @@ test('phone: double tap zooms in on its cell, a drag pans, a pinch zooms', async
     ]);
   }
   await touch(cdp, 'touchEnd', []);
-  expect(await spread(page)).toBeGreaterThan(whole * 1.4);
+  await expect.poll(() => spread(page)).toBeGreaterThan(whole * 1.4);
   await context.close();
 });
 

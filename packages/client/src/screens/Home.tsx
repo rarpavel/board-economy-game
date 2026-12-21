@@ -30,7 +30,7 @@ import type { SkinTrial } from '../net/shop.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { loadBotLevel, type BotLevel } from '../net/botLevel.ts';
-import { Badge, ContextButton, Icon } from '../ui/index.ts';
+import { Badge, Button, ContextButton, Icon } from '../ui/index.ts';
 import { Switch } from '../ui/forms/index.ts';
 import { SheetOverlay } from '../ui/overlay/index.ts';
 import { Settings } from './Settings.tsx';
@@ -372,9 +372,8 @@ export function Home({
             +
           </button>
         </div>
-        <button
-          type="button"
-          className="primary"
+        <Button
+          variant="primary"
           disabled={busy}
           onClick={() => {
             choose('friends');
@@ -383,7 +382,7 @@ export function Home({
           }}
         >
           {notice === 'expired' ? t('ui.room.createNew') : t('ui.hub.createRoom')}
-        </button>
+        </Button>
         <h3 id="join-h">{t('ui.hub.enterCode')}</h3>
         <form onSubmit={submit} aria-labelledby="join-h" className="hub-code">
           <input
