@@ -184,6 +184,9 @@ export function useBoardEvents({
     return () => view.onWater(null);
   }, [view]);
   const [hoverTip, setHoverTip] = useState<HoverTip | null>(null);
+  // Read by the Esc listener below: a key pressed right after the tip shows finds it even before effects run (a live
+  // board keeps the main thread busy with frames, island plan I-M5). Cleared at once where the tip is put away.
+  const shownTip = useRef<HoverTip | null>(null);
   const tipDismissed = useRef<number | null>(null);
   const onBoardHover = useCallback(
     (x: number, y: number, clientX: number, clientY: number): void => {
@@ -201,6 +204,7 @@ export function useBoardEvents({
         cell === tipDismissed.current ||
         cell === view?.selectedCell
       ) {
+        shownTip.current = null;
         setHoverTip((tip) => (tip === null ? tip : null));
         return;
       }
@@ -215,23 +219,29 @@ export function useBoardEvents({
     },
     [view],
   );
-  const hideTip = useCallback((): void => setHoverTip(null), []);
-  const onBoardLeave = useCallback((): void => {
-    tipDismissed.current = null;
+  const hideTip = useCallback((): void => {
+    shownTip.current = null;
     setHoverTip(null);
   }, []);
+  const onBoardLeave = useCallback((): void => {
+    tipDismissed.current = null;
+    shownTip.current = null;
+    setHoverTip(null);
+  }, []);
+  shownTip.current = hoverTip;
   useEffect(() => {
-    if (hoverTip === null) return;
     // Capture phase: Esc dismisses only the tip, the board's own Esc (skip, close a picked cell) waits for the next one.
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const tip = shownTip.current;
+      if (tip === null || e.key !== 'Escape' || e.defaultPrevented) return;
       e.preventDefault();
-      tipDismissed.current = hoverTip.cell;
+      tipDismissed.current = tip.cell;
+      shownTip.current = null;
       setHoverTip(null);
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [hoverTip]);
+  }, []);
   const skipRef = useRef<(() => void) | null>(null);
   /** Tap feedback on a newly picked cell; set below, once the camera's own frames exist. */
   const tapFeedbackRef = useRef<((cell: number) => void) | null>(null);
@@ -523,6 +533,8 @@ export function useBoardEvents({
     };
     skipRef.current = skip;
     view.setMotion(motionRef.current.mode, motionRef.current.economy);
+    // Island plan I-M5: a match's island lives while the board is still.
+    view.setLife(true);
     jump();
     const unsubscribe = feed((seq, events) => q.push(seq, events));
     // Tap on the board (not a control) or Esc fast-forwards to the final state (#88 decision 5).
@@ -588,6 +600,7 @@ export function useBoardEvents({
     const view = board.view;
     view.setViewer(seatRef.current === null ? null : playerOfSeat(seatRef.current));
     view.render(state);
+    view.setActivePlayer(state.turn === null ? null : playerOfSeat(state.turn.seat));
     // Prices of free cells and rents of others' cells, in the viewer's number format (plan I-L2).
     view.setChips(
       cellNumbers(state, board.config, seatRef.current).map((n) =>
@@ -748,7 +761,10 @@ export function useBoardEvents({
       apply(tracker.move(e.pointerId, { x: e.clientX, y: e.clientY }));
     };
     const onUp = (e: PointerEvent): void => {
-      const intents = tracker.up(e.pointerId, { x: e.clientX, y: e.clientY }, e.timeStamp);
+      // A mouse has the wheel and the buttons: two quick clicks stay two clicks (pick, then close the card again).
+      const intents = tracker
+        .up(e.pointerId, { x: e.clientX, y: e.clientY }, e.timeStamp)
+        .filter((i) => i.kind !== 'doubleTap' || e.pointerType !== 'mouse');
       // While the board plays the gesture did nothing, so its click stays a tap (it skips).
       const busy = debug.current?.getAttribute('data-motion') === 'busy';
       if (!busy && (tracker.dragging || intents.some((i) => i.kind === 'doubleTap'))) {
