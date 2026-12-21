@@ -15,6 +15,15 @@ async function picturesLoaded(page: Page): Promise<void> {
   );
 }
 
+/**
+ * Round 2: the «Твій хід» banner comes and goes, and the players' portraits (H7) load after the HUD shows: wait for
+ * both, or a screenshot catches one of them half-way.
+ */
+async function steady(page: Page): Promise<void> {
+  await expect(page.getByTestId('turn-banner')).toHaveCount(0, SETTLED);
+  await picturesLoaded(page);
+}
+
 const OPTIONS = { maxDiffPixelRatio: 0.002, animations: 'disabled' } as const;
 
 const STYLE = 'canvas, [data-testid="clock"], .timer, .zapas { visibility: hidden !important; }';
@@ -55,11 +64,13 @@ for (const [width, height] of [
       const roll = page.getByRole('button', { name: 'Кинути', exact: true });
       await expect(roll).toBeVisible({ timeout: 20_000 });
       await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
+      await steady(page);
       await expect(page).toHaveScreenshot(`roll-${size}.png`, OPTIONS);
 
       await roll.click();
       await expect(page.getByRole('button', { name: /^Купити за / })).toBeVisible();
       await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
+      await steady(page);
       await expect(page).toHaveScreenshot(`buy-${size}.png`, OPTIONS);
 
       await page.getByRole('button', { name: 'На аукціон' }).click();
@@ -67,6 +78,7 @@ for (const [width, height] of [
         page.getByTestId('auction').getByRole('heading', { name: 'Аукціон' }),
       ).toBeVisible();
       await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
+      await steady(page);
       await expect(page).toHaveScreenshot(`auction-${size}.png`, OPTIONS);
     } finally {
       await context.close();

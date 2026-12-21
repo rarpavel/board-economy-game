@@ -102,6 +102,7 @@ import { bandColors, drawBandSigns, drawTiles, tileShapes, type TileShape } from
 import { BASE_DICE, type BoardLook } from './looks.ts';
 import { drawSetFigure } from './pawnShapes.ts';
 import { diceAnchor, IslandDice } from './islandDice.ts';
+import { DIE_PX, MIN_DIE_CSS_PX, MIN_SUM_CSS_PX, SUM_FONT_PX } from './sizes.ts';
 import { badgeAnchor, PlazaBadge } from './plazaBadge.ts';
 import { groundCacheResolution } from './pixiApp.ts';
 
@@ -147,6 +148,11 @@ const PORTRAIT_ASPECT = 0.75;
  * island with names). Between a sideways tablet's overview (38 px, numbers alone) and a 1280 desktop's (42 px, names).
  */
 const NAMES_FROM_STEP = 40;
+/**
+ * Re-audit r2 u4 H4: a die is at most this many cell steps of the overview on the page (the step between cells 0 and
+ * 1). Above 1.5 so that desktops and upright phones, at 1.55–1.65 steps per die, keep their dice.
+ */
+const DICE_PER_STEP = 1.6;
 /**
  * Island plan I-G3 (D169 changed): a picked cell smaller than this on screen brings the camera in until it is this big,
  * as far as MAX_MANUAL_ZOOM goes: 44 pt under a finger, less under a mouse, which a desktop's overview stays above.
@@ -972,10 +978,10 @@ export class BoardView {
         durationMs,
         false,
         PURCHASE_FLASH_MS,
-        IslandDice.SPAN / k,
+        (IslandDice.SPAN * this.diceGain()) / k,
       );
     }
-    this.dice.frame(this.world.scale.x);
+    this.dice.frame(this.world.scale.x, this.diceGain());
     this.redraw();
   }
 
@@ -997,7 +1003,7 @@ export class BoardView {
     const t = this.camera.transform();
     this.world.scale.set(t.scale);
     this.world.position.set(t.x, t.y);
-    this.dice.frame(t.scale);
+    this.dice.frame(t.scale, this.diceGain());
     this.badge.frame(t.scale);
     this.layoutNames(this.namesBig);
   }
@@ -1888,6 +1894,26 @@ export class BoardView {
     const cssPerWorld = scale * this.display;
     if (!(cssPerWorld > 0)) return 1;
     return Math.min(COIN_MAX_GAIN, Math.max(1, COIN_MIN_CSS / (2 * COIN_R * cssPerWorld)));
+  }
+
+  /**
+   * Re-audit r2 u4 H4: the dice keep one size on screen, DIE_PX canvas px, but a phone held sideways shows the whole
+   * island small, so two dice and the sum came out bigger than the island and lay over the players' rail. They are
+   * at most DICE_PER_STEP cell steps of the overview on the page, and never under the readable floor
+   * (MIN_DIE_CSS_PX, MIN_SUM_CSS_PX). 1 where the island is big enough.
+   */
+  private diceGain(): number {
+    const dieCss = DIE_PX * this.display;
+    if (!(dieCss > 0)) return 1;
+    const stepCss = this.geo.cellLength * this.cssPerWorldAtOverview();
+    if (!(stepCss > 0)) return 1;
+    const floor = Math.max(MIN_DIE_CSS_PX / dieCss, MIN_SUM_CSS_PX / (SUM_FONT_PX * this.display));
+    return Math.min(1, Math.max(floor, (DICE_PER_STEP * stepCss) / dieCss));
+  }
+
+  /** A die's size on the page, in CSS px (dev hook for e2e). */
+  get diceCss(): number {
+    return DIE_PX * this.display * this.diceGain();
   }
 
   /** Re-audit r2 H18: CSS px on screen per world px at the overview (zoom 1), safe area and inset included. */
