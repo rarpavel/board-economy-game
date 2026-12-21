@@ -864,6 +864,8 @@ export const uk = {
   'ui.hud.chipYouA11y': 'Ти: {role.name}, готівка {amount}',
   // texts-v1 §4.69 Док і слот картки
   'ui.dock.label': 'Дії ходу',
+  'ui.panel.tabs': 'Панель ходу',
+  'ui.panel.turn': 'Хід',
   'ui.dock.property': 'Майно',
   'ui.dock.badgeA11y':
     '{label}: {n, plural, one {# нове} few {# нові} many {# нових} other {# нового}}',

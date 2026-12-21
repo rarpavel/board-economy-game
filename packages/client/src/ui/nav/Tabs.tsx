@@ -62,6 +62,7 @@ export function Tabs<T extends string>({
             aria-controls={controls}
             tabIndex={tabIndexOf(item.id === focusable)}
             disabled={item.disabled}
+            data-testid={item.testId}
             onClick={() => onChange(item.id)}
           >
             <ItemBody item={item} />

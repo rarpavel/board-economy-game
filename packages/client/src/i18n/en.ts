@@ -842,6 +842,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.hud.chipYouA11y': 'You: {role.name}, cash {amount}',
   // texts-v1 §4.69 Док і слот картки
   'ui.dock.label': 'Turn actions',
+  'ui.panel.tabs': 'Turn panel',
+  'ui.panel.turn': 'Turn',
   'ui.dock.property': 'Properties',
   'ui.dock.badgeA11y': '{label}: {n} new',
   'ui.dock.keyHint': 'Key {key}',

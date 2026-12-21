@@ -144,10 +144,17 @@
   .screen.match.side-grid > .match-area > * {
     flex-shrink: 0;
   }
-  /* The reactions button sits near the top of the desktop panel: its picker opens downwards there. */
-  .screen.match.side-grid .reaction-picker {
-    top: calc(100% + var(--space-2));
-    bottom: auto;
+  /* M4c: the reactions button sits at the foot of the players column; its picker opens upwards over the board. */
+  .screen.match.side-grid .side-reactions > .reactions {
+    margin-inline-start: 0;
+  }
+  /* Fixed, so the players column (it scrolls) does not clip it; it rises from the column's foot. */
+  .screen.match.side-grid .side-reactions .reaction-picker {
+    position: fixed;
+    left: var(--space-4);
+    right: auto;
+    top: auto;
+    bottom: calc(var(--space-4) + 3.5rem);
   }
   /* Issue 105 decision 3: a tablet held sideways takes the desktop grid with narrower columns (players 168, panel
    320); held upright the board spans the width above the cards, as on a phone. */
@@ -190,9 +197,76 @@
   }
 
   /* UI redesign M4b (mock «Desktop»): «☰» heads the panel; the settings, «Як грати», «Здатися» and «Вийти» are in it. */
+  /* M4c (mock «Desktop»): tabs «Хід / Моє майно / Обмін» and «☰» on top, the tab's cards in the middle (they scroll),
+     the turn's main button at the foot. Only the middle scrolls, so nothing passes under the button. */
+  .screen.match.side-grid > .match-area--panel {
+    overflow: visible;
+  }
   .screen.match.side-grid .panel-head {
     display: flex;
-    justify-content: flex-end;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .screen.match.side-grid .panel-head > .rl-tabs {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  /* The tabs share the row by their labels, so «Моє майно» fits the 320 px panel of a sideways tablet. */
+  .screen.match.side-grid .panel-head .rl-tabs-tab {
+    flex: 1 1 auto;
+    padding-inline: 6px;
+  }
+  .screen.match.side-grid > .match-area--panel > .panel-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    /* Room for the focus ring and the cards' shadow inside the scroll box (WCAG 2.4.7). */
+    padding: 4px;
+    margin: -4px;
+  }
+  .screen.match.side-grid .panel-body > [role='tabpanel'] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  .screen.match.side-grid .panel-body > [role='tabpanel'][hidden] {
+    display: none;
+  }
+  .screen.match.side-grid > .match-area--panel > .action-bar {
+    max-height: 60%;
+    overflow-y: auto;
+  }
+  .screen.match.side-grid > .match-area--panel > .action-bar:empty {
+    display: none;
+  }
+  /* M4c: the journal under the players, filling the column (mock «Desktop»). */
+  .screen.match.side-grid .side-journal {
+    display: flex;
+    flex: 1 0 12rem;
+    flex-direction: column;
+    min-height: 12rem;
+    padding: 0;
+    overflow: hidden;
+  }
+  .screen.match.side-grid .side-journal > header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--line);
+  }
+  .screen.match.side-grid .side-journal h2 {
+    margin: 0;
+    font: var(--text-title);
+  }
+  .screen.match.side-grid .side-journal > header > span {
+    font: var(--text-caption);
+    color: var(--ink-muted);
+  }
+  .screen.match.side-grid .side-journal > .match-journal {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
   }
   .screen.match.side-grid .match-menu-open {
     display: grid;

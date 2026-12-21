@@ -36,8 +36,9 @@ test('mortgage and redeem from «Моє майно», then leave the match', asy
       await buy.click();
       await expect(buy).toHaveCount(0);
       // Mortgage on one's own turn, outside any interrupt.
+      // UI redesign M4c: on desktop «Моє майно» is a tab of the side panel.
       if (!(await property.isVisible())) {
-        await page.getByRole('button', { name: 'Моє майно' }).click();
+        await page.getByRole('tab', { name: 'Моє майно' }).click();
       }
       if (await mortgage.first().isVisible()) break;
     } else if (await choice.first().isVisible()) {

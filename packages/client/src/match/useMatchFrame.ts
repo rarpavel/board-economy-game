@@ -6,7 +6,7 @@
  *   are portalled out of the frame;
  * - the camera's safe area, so the overview of the island sits in the part neither band covers.
  */
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { NO_SAFE_AREA, type SafeArea } from '../motion/camera.ts';
 
 /**
@@ -198,4 +198,25 @@ export function useDecisionCloses(
     for (const e of els) watch.observe(e, { childList: true, subtree: true });
     return () => watch.disconnect();
   }, [on, boxes.length]);
+}
+
+/**
+ * The number of decision cards in `box` (redesign M4c): the side panel marks a tab that holds one it does not show, and
+ * does not leave such a tab for another card.
+ */
+export function useDecisionCount(on: boolean, box: RefObject<HTMLElement | null>): number {
+  const [count, setCount] = useState(0);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!on || el === null) {
+      setCount(0);
+      return;
+    }
+    const recount = (): void => setCount(el.querySelectorAll(DECISION_SELECTOR).length);
+    recount();
+    const watch = new MutationObserver(recount);
+    watch.observe(el, { childList: true, subtree: true });
+    return () => watch.disconnect();
+  }, [on, box]);
+  return count;
 }
