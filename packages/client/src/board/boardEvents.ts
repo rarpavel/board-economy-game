@@ -748,7 +748,10 @@ export function useBoardEvents({
       apply(tracker.move(e.pointerId, { x: e.clientX, y: e.clientY }));
     };
     const onUp = (e: PointerEvent): void => {
-      const intents = tracker.up(e.pointerId, { x: e.clientX, y: e.clientY }, e.timeStamp);
+      // A mouse has the wheel and the buttons: two quick clicks stay two clicks (pick, then close the card again).
+      const intents = tracker
+        .up(e.pointerId, { x: e.clientX, y: e.clientY }, e.timeStamp)
+        .filter((i) => i.kind !== 'doubleTap' || e.pointerType !== 'mouse');
       // While the board plays the gesture did nothing, so its click stays a tap (it skips).
       const busy = debug.current?.getAttribute('data-motion') === 'busy';
       if (!busy && (tracker.dragging || intents.some((i) => i.kind === 'doubleTap'))) {
