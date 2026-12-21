@@ -1,0 +1,41 @@
+/**
+ * The hub's scene (round 2 re-audit H9, plan «хаб = сцена»): a still of the island of the field the player picked
+ * for their rooms (`rl.roomSkin`), built up mid-match, on the same water. The stills are renders of the real board
+ * (BoardView with the pack, overview camera, names off), so the hub needs neither Pixi nor a pack to load. Their edge
+ * is open water: the hub paints the page in that colour, so the picture has no frame. Decorative: the hub's heading
+ * and buttons say everything.
+ */
+import { DEFAULT_ROOM_SKIN, roomSkinPref } from '../skin/roomSkin.ts';
+import islandStill from './hub/still-island.webp';
+import uaStill from './hub/still-ua.webp';
+
+interface Still {
+  readonly src: string;
+  /** The open water at the still's edge, as the board draws it (shaded pack water), for the page around it: a token. */
+  readonly water: string;
+}
+
+const STILLS: Readonly<Record<string, Still>> = {
+  [DEFAULT_ROOM_SKIN]: { src: uaStill, water: 'var(--hub-water-ua)' },
+  'skin.island': { src: islandStill, water: 'var(--hub-water-island)' },
+};
+
+/** The still of a room skin; a field without one shows the default field's. */
+export function hubStill(skin: string): Still {
+  return (
+    (Object.hasOwn(STILLS, skin) ? STILLS[skin] : undefined) ?? (STILLS[DEFAULT_ROOM_SKIN] as Still)
+  );
+}
+
+/** The still for this device's field choice, read on each render: «Скіни → Поле» changes it while the hub waits. */
+export function useHubStill(): Still {
+  return hubStill(roomSkinPref());
+}
+
+export function HubStage({ still }: { still: Still }) {
+  return (
+    <div className="hub-stage" aria-hidden="true">
+      <img className="hub-island" src={still.src} alt="" decoding="async" draggable={false} />
+    </div>
+  );
+}
