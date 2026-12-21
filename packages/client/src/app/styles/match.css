@@ -422,6 +422,94 @@
     padding: 0;
     list-style: none;
   }
+  /* UI redesign S5: «Моє майно» rows with the group stripe, the summary chip and «Моє / гравці». */
+  .holdings {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .holdings-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .property-list .holding {
+    align-items: stretch;
+    padding: var(--space-2) var(--space-3);
+    background: var(--card);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-card);
+  }
+  .property-list .holding + .holding {
+    margin-top: var(--space-2);
+  }
+  .holding .stripe {
+    flex: 0 0 6px;
+    border-radius: 3px;
+    background: var(--stripe, var(--infra));
+  }
+  .holding[data-group='a'] {
+    --stripe: var(--group-a);
+  }
+  .holding[data-group='b'] {
+    --stripe: var(--group-b);
+  }
+  .holding[data-group='c'] {
+    --stripe: var(--group-c);
+  }
+  .holding[data-group='d'] {
+    --stripe: var(--group-d);
+  }
+  .holding[data-group='e'] {
+    --stripe: var(--group-e);
+  }
+  .holding[data-group='f'] {
+    --stripe: var(--group-f);
+  }
+  .holding .grow {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+  }
+  .holding-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    font-weight: 700;
+  }
+  .holding small {
+    color: var(--ink-muted);
+  }
+  .holding .pips {
+    color: var(--honey-ink);
+    letter-spacing: 0.1em;
+  }
+  .holding[data-mortgaged='true'] .grow {
+    opacity: 0.7;
+  }
+  .holding > .rl2-money {
+    align-self: center;
+  }
+  .holding-actions {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  /* S5, I-A1: the cell card's actions under its rents. */
+  .cell-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+  }
+  .cell-actions button {
+    min-height: 44px;
+  }
   .basket-group li,
   .property-list li {
     display: flex;

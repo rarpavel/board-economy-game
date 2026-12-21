@@ -893,6 +893,11 @@ export const uk = {
     "{n, plural, one {# об'єкт} few {# об'єкти} many {# об'єктів} other {# об'єкта}} · {amount}",
   'ui.sheet.groupLine': '{group.name}: {n} з {total} · рента {amount}',
   'ui.sheet.mine': 'Моє',
+  // texts-v1 §4.74 Дії на полі і майно
+  'ui.sheet.infra': 'Інфраструктура',
+  'ui.sheet.whose': 'Чиє майно',
+  'ui.sheet.none': 'Поки нічого',
+  'ui.cell.want': 'Хочу це',
   // texts-v1 §4.72 Підсумки з переможцем
   'ui.results.title': 'Підсумки',
   'ui.results.finished': 'Партію завершено · {clock}',

@@ -4,17 +4,25 @@
  */
 export type HintAction =
   /** L04: a trade draft to `target` asking for `cell`, paying `cash` or giving `give`. */
-  | {
-      readonly kind: 'trade';
-      readonly target: number;
-      readonly cell: number;
-      readonly cash: number;
-      readonly give: number | null;
-    }
-  /** L06, L11: the build basket with one level on `cell`. */
-  | { readonly kind: 'build'; readonly cell: number }
-  /** L08: «Моє майно» with `cell` highlighted. */
-  | { readonly kind: 'property'; readonly cell: number };
+  (
+    | {
+        readonly kind: 'trade';
+        readonly target: number;
+        readonly cell: number;
+        readonly cash: number;
+        readonly give: number | null;
+      }
+    /** L06, L11: the build basket with one level on `cell`. */
+    | { readonly kind: 'build'; readonly cell: number }
+    /** L08: «Моє майно» with `cell` highlighted. */
+    | { readonly kind: 'property'; readonly cell: number }
+  ) & {
+    /**
+     * UI redesign S5: the cell card asks a panel the same way (`card`); only a hint's own button (no `from`) counts as
+     * a hint action in analytics.
+     */
+    readonly from?: 'card';
+  };
 
 type Listener = (action: HintAction) => void;
 const listeners = new Set<Listener>();

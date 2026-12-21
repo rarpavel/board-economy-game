@@ -69,6 +69,8 @@ export function useHintAnalytics(session: RoomSession, firstGame: boolean): void
       counted.add(hint);
       analytics().track('hint_shown', props());
     }
-    return onHintAction(() => analytics().track('hint_action', props()));
+    return onHintAction((a) => {
+      if (a.from !== 'card') analytics().track('hint_action', props());
+    });
   }, [hint, firstGame]);
 }
