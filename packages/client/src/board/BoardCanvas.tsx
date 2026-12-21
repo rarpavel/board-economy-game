@@ -41,6 +41,19 @@ export function boardHeight(width: number): number {
   return width <= PORTRAIT_MAX_WIDTH ? HEIGHT_PORTRAIT : HEIGHT;
 }
 
+/** Bounds of a `fill` canvas height in canvas px: a sliver or a very tall slot keeps a sane board. */
+const FILL_MIN = 300;
+const FILL_MAX = 1600;
+
+/**
+ * Canvas height of a board that fills its slot (UI redesign M1: the match is the island under the HUD and the dock):
+ * the slot's aspect at the fixed canvas width, so the canvas covers the slot without stretching.
+ */
+export function fillHeight(slotWidth: number, slotHeight: number): number {
+  if (slotWidth <= 0 || slotHeight <= 0) return HEIGHT_PORTRAIT;
+  return Math.round(Math.min(FILL_MAX, Math.max(FILL_MIN, (WIDTH * slotHeight) / slotWidth)));
+}
+
 export interface BoardCanvasProps {
   readonly onReady?: (app: Application) => void;
   /**
@@ -57,9 +70,24 @@ export interface BoardCanvasProps {
   readonly onResize?: (width: number, height: number, resolution: number) => void;
   /** A mouse over the board (issue 103 decision 7): the point in canvas px and in the page (client px). */
   readonly onHover?: (x: number, y: number, clientX: number, clientY: number) => void;
+  /**
+   * The canvas covers the whole slot (UI redesign M1, phone portrait): its height follows the slot's aspect and the
+   * page stretches it to the slot, instead of a fixed 600×390 or 600×500 board scaled to the width.
+   */
+  readonly fill?: boolean;
 }
 
-export function BoardCanvas({ onReady, onTap, onScale, onResize, onHover }: BoardCanvasProps) {
+export function BoardCanvas({
+  onReady,
+  onTap,
+  onScale,
+  onResize,
+  onHover,
+  fill = false,
+}: BoardCanvasProps) {
+  /** Read by the effects without making them run again: the page sets it once per layout. */
+  const filled = useRef(fill);
+  filled.current = fill;
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
 
@@ -81,11 +109,23 @@ export function BoardCanvas({ onReady, onTap, onScale, onResize, onHover }: Boar
     const fit = (): void => {
       const w = canvas.current?.getBoundingClientRect().width ?? 0;
       if (w <= 0) return;
+      const slot = el.getBoundingClientRect();
+      if (filled.current) {
+        const h = fillHeight(slot.width, slot.height);
+        const res = fittedResolution(
+          slot.width / WIDTH,
+          window.devicePixelRatio,
+          lowPowerHere(),
+          WIDTH,
+          h,
+        );
+        onResize?.(WIDTH, h, res);
+        return;
+      }
       const height = boardHeight(window.innerWidth);
       // Where the page sizes the canvas from its own backing size within a fixed cell (phone landscape, tablet side
       // grid: `width: auto` up to the cell), the canvas may show smaller than the cell allows: sized for the cell, so
       // it can grow back. Elsewhere the slot's height follows the canvas and this is the canvas width itself.
-      const slot = el.getBoundingClientRect();
       const css = Math.max(w, Math.min(slot.width, (slot.height * WIDTH) / height));
       onResize?.(
         WIDTH,
@@ -132,9 +172,13 @@ export function BoardCanvas({ onReady, onTap, onScale, onResize, onHover }: Boar
   useEffect(() => {
     let app: Application | null = null;
     let cancelled = false;
+    const slot = host.current?.getBoundingClientRect();
     void createBoardApp({
       width: WIDTH,
-      height: boardHeight(window.innerWidth),
+      height:
+        filled.current && slot !== undefined
+          ? fillHeight(slot.width, slot.height)
+          : boardHeight(window.innerWidth),
       background: colorNumber('island-water'),
       displayScale: desktopBoardScale(window.innerWidth, window.innerHeight),
     }).then(
@@ -161,7 +205,7 @@ export function BoardCanvas({ onReady, onTap, onScale, onResize, onHover }: Boar
   return (
     <div
       ref={host}
-      className="board-slot"
+      className={fill ? 'board-slot fill' : 'board-slot'}
       aria-hidden="true"
       data-testid="board-slot"
       onPointerMove={(e) => {

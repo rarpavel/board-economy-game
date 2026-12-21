@@ -16,7 +16,7 @@ import {
   type Texture,
 } from 'pixi.js';
 import type { SkinManifest } from '@rollisle/skins';
-import { Camera, type SafeArea } from '../motion/camera.ts';
+import { Camera, type SafeArea, type Size } from '../motion/camera.ts';
 import { clearDice, hideDice, rollDice } from '../motion/dice.ts';
 import {
   dropMotionOf,
@@ -121,6 +121,27 @@ export function boardIsland(width: number, height: number): IslandGeometry {
   return islandGeometry(width, height, height / width >= PORTRAIT_ASPECT ? MARGIN : MARGIN_WIDE);
 }
 
+/** Room past the outermost name anchor for its chip (labels.ts draws chips about this far from the anchor). */
+const LABEL_ROOM = 28;
+
+/**
+ * Size of the drawn island (shore, cliff and names), centred in the `width` × `height` canvas: what the camera's
+ * overview fits into the safe area (redesign M1), so a tall phone canvas's extra water is not counted.
+ */
+export function islandContent(geo: IslandGeometry, width: number, height: number): Size {
+  let dx = 0;
+  let dy = 0;
+  for (const p of [...geo.shore, ...geo.cliff]) {
+    dx = Math.max(dx, Math.abs(p.x - width / 2));
+    dy = Math.max(dy, Math.abs(p.y - height / 2));
+  }
+  for (const p of geo.labels) {
+    dx = Math.max(dx, Math.abs(p.x - width / 2) + LABEL_ROOM);
+    dy = Math.max(dy, Math.abs(p.y - height / 2) + LABEL_ROOM);
+  }
+  return { width: Math.min(width, 2 * dx), height: Math.min(height, 2 * dy) };
+}
+
 function flat(points: readonly Point[]): number[] {
   return points.flatMap((p) => [p.x, p.y]);
 }
@@ -203,6 +224,7 @@ export class BoardView {
     const { width, height } = app.screen;
     this.geo = boardIsland(width, height);
     this.camera = new Camera({ width, height });
+    this.camera.setContent(islandContent(this.geo, width, height));
     this.nameLayer = new LabelLayer(this.geo);
     this.drawBase(this.base);
     this.drawIcons();
@@ -295,6 +317,7 @@ export class BoardView {
     this.geo = boardIsland(width, height);
     // The camera first: the magnifier and the selection are placed through its transform.
     this.camera.resize({ width, height });
+    this.camera.setContent(islandContent(this.geo, width, height));
     this.camera.snap();
     this.applyCamera();
     // The dice stand on the old plaza; the next roll places them on the new one.

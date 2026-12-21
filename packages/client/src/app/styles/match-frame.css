@@ -1,0 +1,300 @@
+/* UI redesign M1 (plan decision 1, closes C1): a phone held upright plays on one screen of exactly 100dvh. The island
+   fills it; the HUD band (clock, players, place) lies over its top, the card slot and the dock over its bottom. Nothing
+   scrolls the page; a tall card scrolls in its own slot. The frame sets --rl-hud-h and --rl-dock-h (match/useMatchFrame.ts). */
+@layer features {
+  .screen.match.frame {
+    position: relative;
+    display: block;
+    height: 100dvh;
+    max-width: none;
+    padding: 0;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--island-water);
+  }
+
+  /* The island: the whole frame, under everything. */
+  .screen.match.frame > .match-area--board {
+    position: absolute;
+    inset: 0;
+    z-index: var(--z-scene);
+  }
+  .screen.match.frame .board-wrap,
+  .screen.match.frame .board-slot {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+  }
+  .screen.match.frame .board-slot canvas {
+    display: block;
+    /* The canvas has the slot's aspect (BoardCanvas `fill`, within its height bounds): stretched to it, nothing is distorted. */
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none;
+  }
+  .screen.match.frame .loading-board {
+    position: absolute;
+    inset: 0;
+    aspect-ratio: auto;
+    border-radius: 0;
+    z-index: 1;
+  }
+
+  /* HUD band over the island's top: the clock and the place on one row, the players under them. */
+  .screen.match.frame > .match-hud {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: var(--z-hud);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    padding: max(var(--space-2), env(safe-area-inset-top))
+      max(var(--space-3), env(safe-area-inset-right)) var(--space-2)
+      max(var(--space-3), env(safe-area-inset-left));
+    background: linear-gradient(
+      color-mix(in srgb, var(--espresso) 55%, transparent),
+      color-mix(in srgb, var(--espresso) 0%, transparent)
+    );
+    pointer-events: none;
+  }
+  .screen.match.frame > .match-hud > * {
+    pointer-events: auto;
+  }
+  .screen.match.frame > .match-hud > .match-area {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .screen.match.frame > .match-hud > .match-area--players {
+    order: 3;
+    flex: 1 0 100%;
+  }
+  .screen.match.frame .match-place {
+    order: 2;
+    margin: 0;
+  }
+  .screen.match.frame .match-hud .rl-chip {
+    min-height: 32px;
+    padding-block: 0;
+  }
+  .screen.match.frame .players li {
+    background: color-mix(in srgb, var(--card) 88%, transparent);
+  }
+  .screen.match.frame .players li[aria-current] {
+    background: var(--honey-soft);
+  }
+
+  /* Bottom: the card slot over the dock, both over the island's bottom. */
+  .screen.match.frame > .match-area--panel {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: var(--z-hud);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    max-height: calc(100% - var(--rl-hud-h, 0px));
+    pointer-events: none;
+  }
+  .screen.match.frame > .match-area--panel > * {
+    pointer-events: auto;
+  }
+  .screen.match.frame .card-slot {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 max(var(--space-3), env(safe-area-inset-right)) var(--space-2)
+      max(var(--space-3), env(safe-area-inset-left));
+    overscroll-behavior: contain;
+  }
+  .screen.match.frame .card-slot:empty {
+    display: none;
+  }
+  .screen.match.frame .match-dock {
+    /* Keeps its height unless a card in the bar is taller than the frame allows (large text): then it scrolls. */
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    gap: var(--space-3);
+    padding-top: var(--space-6);
+    padding-inline: max(var(--space-3), env(safe-area-inset-right))
+      max(var(--space-3), env(safe-area-inset-left));
+  }
+  /* The hero row: the turn's main button spans the dock; a timer ring keeps its place beside it. */
+  .screen.match.frame .match-dock .action-bar {
+    flex-wrap: nowrap;
+    gap: var(--space-3);
+    min-height: var(--control-hero);
+  }
+  .screen.match.frame .match-dock .action-bar > button {
+    flex: 1 1 auto;
+    min-height: var(--control-hero);
+  }
+  .screen.match.frame .match-dock .action-bar:has(.rl-card, .role-pick, [data-testid='jail-card']) {
+    flex-wrap: wrap;
+  }
+  /* With a card in the bar (buy, jail) its timer ring sits in the card's top corner, not over the island. */
+  .screen.match.frame .match-dock .action-bar:has(> .rl-card, > [data-testid='jail-card']) {
+    position: relative;
+  }
+  .screen.match.frame
+    .match-dock
+    .action-bar:has(> .rl-card, > [data-testid='jail-card'])
+    > .timer {
+    position: absolute;
+    top: var(--space-3);
+    right: var(--space-3);
+    z-index: 1;
+  }
+  .screen.match.frame .match-dock .action-bar > .status {
+    flex: 1 1 auto;
+    color: var(--on-espresso);
+    text-align: center;
+  }
+  .screen.match.frame .match-dock .action-bar:empty {
+    min-height: 0;
+  }
+  .screen.match.frame .match-dock .rl2-slot {
+    color: var(--on-espresso);
+  }
+
+  /* The shortest phones (360×560, D207) have no room for the slot row beside a decision that holds the turn: while
+     the buy, jail or role card is in the bar, or an auction, a choice or an incoming offer is in the slot, the slots
+     step aside and come back with the plain hero button. Waiting cards (an offer sent, others' events) keep them. */
+  @media (max-height: 600px) {
+    .screen.match.frame
+      .match-dock:has(
+        > .action-bar > .rl-card,
+        > .action-bar > .role-pick,
+        > .action-bar > [data-testid='jail-card']
+      )
+      > .slots,
+    .screen.match.frame
+      .match-area--panel:has(
+        > .card-slot .auction-card,
+        > .card-slot .event-card.choice,
+        > .card-slot .trade-card.incoming,
+        > .card-slot .trade-draft
+      )
+      .match-dock
+      > .slots {
+      display: none;
+    }
+    .screen.match.frame .match-dock:has(> .action-bar > .rl-card) {
+      padding-top: var(--space-2);
+    }
+  }
+
+  /* Large text (issue 107) needs the same room on any phone. */
+  html[data-text-large]
+    .screen.match.frame
+    .match-dock:has(
+      > .action-bar > .rl-card,
+      > .action-bar > .role-pick,
+      > .action-bar > [data-testid='jail-card']
+    )
+    > .slots,
+  html[data-text-large]
+    .screen.match.frame
+    .match-area--panel:has(
+      > .card-slot .auction-card,
+      > .card-slot .event-card.choice,
+      > .card-slot .trade-card.incoming,
+      > .card-slot .trade-draft
+    )
+    .match-dock
+    > .slots {
+    display: none;
+  }
+  html[data-text-large] .screen.match.frame .match-dock:has(> .action-bar > .rl-card) {
+    padding-top: var(--space-2);
+  }
+
+  /* Large text (issue 107): the card slot and the dock scroll as a whole, so a card does not scroll inside itself. */
+  .screen.match.frame .card-slot > *,
+  .screen.match.frame .match-dock > .action-bar {
+    max-height: none;
+    overflow-y: visible;
+  }
+  .screen.match.frame .match-dock > .action-bar {
+    background: none;
+  }
+
+  /* The dock's «Обмін» and «Реакції» press these panel buttons; their own rows are not shown. */
+  .screen.match.frame .trade-open > button[data-key='trade'],
+  .screen.match.frame .reactions > button[data-key='reactions'] {
+    display: none;
+  }
+
+  /* The sheet the dock opened lies over the island above the dock, under the HUD band. */
+  .screen.match.frame .match-sheet.framed {
+    position: fixed;
+    inset: auto 0 var(--rl-dock-h, 0px);
+    z-index: var(--z-sheet);
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - var(--rl-dock-h, 0px) - var(--rl-hud-h, 0px));
+  }
+  .screen.match.frame .match-sheet.framed[hidden] {
+    display: none;
+  }
+  .screen.match.frame .match-sheet.framed > .rl-sheet {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--space-3) var(--space-4) var(--space-3);
+    border-radius: var(--r-xl);
+    margin: 0 var(--space-2);
+  }
+  .screen.match.frame .match-sheet.framed .rl-handle {
+    display: none;
+  }
+  .screen.match.frame .match-sheet.framed > .rl-ov-close {
+    position: absolute;
+    top: var(--space-2);
+    right: var(--space-3);
+    z-index: 1;
+  }
+  .screen.match.frame .match-sheet.framed .rl-sheettabs {
+    margin-right: 52px;
+  }
+
+  /* Toasts sit under the HUD band. */
+  .screen.match.frame .toast:not(:empty) {
+    position: fixed;
+    top: var(--rl-toast-top, var(--space-4));
+    left: var(--space-4);
+    right: var(--space-4);
+    z-index: var(--z-toast);
+  }
+
+  /* The picked cell's card stays clear of the two bands. */
+  .screen.match.frame .cell-card.at-top {
+    top: calc(var(--rl-hud-h, 0px) + var(--space-2));
+  }
+  .screen.match.frame .cell-card.at-bottom {
+    bottom: calc(var(--rl-dock-h, 0px) + var(--space-2));
+  }
+
+  /* Results and banners cover the frame and scroll in it. */
+  .screen.match.frame .results {
+    position: absolute;
+    inset: 0;
+    z-index: var(--z-modal);
+    overflow-y: auto;
+    background: var(--surface-1);
+  }
+  .screen.match.frame > .match-area--board > .banner {
+    position: absolute;
+    top: calc(var(--rl-hud-h, 0px) + var(--space-2));
+    left: var(--space-3);
+    right: var(--space-3);
+    z-index: var(--z-hud);
+  }
+}

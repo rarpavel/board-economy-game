@@ -6,11 +6,12 @@
  * Two tabs (UX v2 §8 row 11): «Моє майно» with the panels, «Журнал» with every event as text, newest first (spec §14).
  */
 import { onHintAction } from './hintAction.ts';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Config, State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Sheet } from '../ui/index.ts';
+import { CloseButton } from '../ui/overlay/index.ts';
 import { activeDebt } from './manage.ts';
 import { capitalOf } from './results.ts';
 import type { JournalLine } from '../plan/PlanLayer.tsx';
@@ -30,11 +31,25 @@ export function placeOf(state: State, config: Config, me: number): { place: numb
   return { place: mine < 0 ? totals.length + 1 : mine + 1, gap: Math.max(0, lead - own) };
 }
 
+export type SheetTabId = 'property' | 'journal';
+
+/**
+ * UI redesign M1: on a phone held upright the dock opens the sheet (slots «Майно» and «Журнал») and it lies over the
+ * board above the dock, closed at first; its summary row gives way to a ✕.
+ */
+export interface SheetControl {
+  readonly open: boolean;
+  readonly tab: SheetTabId;
+  readonly onOpen: (tab: SheetTabId) => void;
+  readonly onClose: () => void;
+}
+
 export function MatchSheet({
   state,
   config,
   me,
   journal = [],
+  control,
   children,
 }: {
   state: State | null;
@@ -42,29 +57,38 @@ export function MatchSheet({
   me: number | null;
   /** The match journal, newest first. */
   journal?: readonly JournalLine[];
+  /** Open state and tab held by the page (the match frame's dock); the sheet keeps its own without it. */
+  control?: SheetControl | undefined;
   children: ReactNode;
 }) {
   const { t, locale } = useI18n();
-  const [open, setOpen] = useState(() => window.innerHeight >= SHEET_OPEN_FROM);
-  const [tab, setTab] = useState<'property' | 'journal'>('property');
+  const [ownOpen, setOwnOpen] = useState(() => window.innerHeight >= SHEET_OPEN_FROM);
+  const [ownTab, setOwnTab] = useState<SheetTabId>('property');
+  const open = control?.open ?? ownOpen;
+  const tab = control?.tab ?? ownTab;
+  const show = (to: SheetTabId): void => {
+    if (control !== undefined) control.onOpen(to);
+    else {
+      setOwnOpen(true);
+      setOwnTab(to);
+    }
+  };
+  const showRef = useRef(show);
+  showRef.current = show;
   // The fair's discount (E05) is a card inside: the sheet opens once when it arrives, and can be closed again.
   const fair =
     state !== null && me !== null
       ? state.seats.find((s) => s.seat === me)?.fairDiscountThisTurn === true
       : false;
   useEffect(() => {
-    if (fair) {
-      setOpen(true);
-      setTab('property');
-    }
+    if (fair) showRef.current('property');
   }, [fair]);
   // #96: a hint button for the basket or «Моє майно» opens the sheet that holds them.
   useEffect(
     () =>
       onHintAction((a) => {
         if (a.kind === 'trade') return;
-        setOpen(true);
-        setTab('property');
+        showRef.current('property');
       }),
     [],
   );
@@ -78,10 +102,18 @@ export function MatchSheet({
         ? t('ui.sheet.leader')
         : t('ui.sheet.place', { place: String(at.place), amount: formatAmount(locale, at.gap) });
   return (
-    <div className="match-sheet" data-testid="match-sheet">
+    <div
+      className={control === undefined ? 'match-sheet' : 'match-sheet framed'}
+      data-testid="match-sheet"
+      hidden={control !== undefined && !open && !mustOpen}
+    >
+      {/* Own debt holds the sheet open: no ✕ while it does. */}
+      {control !== undefined && !mustOpen && (
+        <CloseButton label={t('ui.common.close')} onClick={control.onClose} />
+      )}
       <Sheet
         open={open || mustOpen}
-        onToggle={() => setOpen((o) => !o)}
+        onToggle={() => (control === undefined ? setOwnOpen((o) => !o) : control.onClose())}
         summary={summary}
         handleLabel={t('ui.sheet.toggle')}
         tabs={[
@@ -92,7 +124,7 @@ export function MatchSheet({
         tab={mustOpen ? 'property' : tab}
         // While the own debt holds the sheet on «Моє майно», the journal tab waits.
         onTab={(id) => {
-          if (!mustOpen) setTab(id === 'journal' ? 'journal' : 'property');
+          if (!mustOpen) show(id === 'journal' ? 'journal' : 'property');
         }}
       >
         {/* Kept mounted when hidden: the panels hold their own state (basket, open cards). */}

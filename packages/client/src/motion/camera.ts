@@ -77,6 +77,8 @@ export class Camera {
     left: { value: 0, speed: 0 },
   } satisfies Record<keyof SafeArea, Axis>;
   private safeTarget: SafeArea = NO_SAFE_AREA;
+  /** The drawn board's size, centred in the view; the whole view when null. */
+  private content: Size | null = null;
   private target: Look;
   private follow: (() => { x: number; y: number }) | null = null;
   private mode: MotionMode = 'normal';
@@ -151,6 +153,14 @@ export class Camera {
     const [left, right] = pair(area.left, area.right, w);
     const [top, bottom] = pair(area.top, area.bottom, h);
     this.safeTarget = { top, right, bottom, left };
+  }
+
+  /**
+   * The board's drawn part is `size`, centred in the view (redesign M1: a phone's full-screen canvas has water above
+   * and below the island). The overview fits this part, not the whole view, into the safe area; null is the view.
+   */
+  setContent(size: Size | null): void {
+    this.content = size;
   }
 
   /** The safe area the camera is heading to, in view px. */
@@ -311,7 +321,9 @@ export class Camera {
       number,
       number,
     ];
-    const fit = Math.min(1, (w - left - right) / w, (h - top - bottom) / h);
+    const cw = Math.min(w, this.content?.width ?? w);
+    const ch = Math.min(h, this.content?.height ?? h);
+    const fit = Math.min(1, (w - left - right) / cw, (h - top - bottom) / ch);
     return {
       scale: fit * z,
       x0: left,
