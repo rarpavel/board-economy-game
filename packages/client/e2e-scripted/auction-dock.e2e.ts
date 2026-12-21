@@ -9,7 +9,7 @@ for (const leftHand of [false, true]) {
   test(`360×640${leftHand ? ' left-handed' : ''}: bids in the dock, «Пас» in the card`, async ({
     browser,
   }) => {
-    test.setTimeout(60_000);
+    test.setTimeout(90_000);
     const context = await browser.newContext({ viewport: { width: 360, height: 640 } });
     if (leftHand) await context.addInitScript(() => localStorage.setItem('rl.leftHand', '1'));
     try {
@@ -27,7 +27,9 @@ for (const leftHand of [false, true]) {
       const dock = page.locator('.match-dock');
       const card = page.getByTestId('auction');
       await expect(card.getByRole('heading', { name: 'Аукціон' })).toBeVisible();
-      const start = dock.getByRole('button', { name: /^Почати з / });
+      // The hero row's first bid: «Почати з …» until someone bids, then «Підняти ставку до …» (a bot can bid first on a
+      // slow runner, after the round 2 C1 hold).
+      const start = dock.getByRole('button', { name: /^(Почати з|Підняти ставку до) / }).first();
       await expect(start).toBeInViewport();
       await expect(dock.getByRole('button', { name: /^Підняти ставку до / }).first()).toBeVisible();
       await expect(card.getByRole('button', { name: /^Почати з / })).toHaveCount(0);
