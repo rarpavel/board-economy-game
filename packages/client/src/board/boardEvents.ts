@@ -136,6 +136,8 @@ export interface BoardEvents {
   readonly hideTip: () => void;
   readonly zoomBoard: (factor: number) => void;
   readonly centreBoard: () => void;
+  /** Whether the camera is zoomed in (or heading there): «Центрувати» shows on the phone then (round 2 plan H15). */
+  readonly zoomedIn: boolean;
   /** Wakes the motion queue; false when there is none yet. */
   readonly wakeMotion: () => boolean;
   /**
@@ -530,7 +532,7 @@ export function useBoardEvents({
       // stand where the state puts them (MATCH_ENDED itself has no slot, and the state may come after it).
       if (showFinale(view, s, finaleShown)) return;
       // Settled on someone else's turn (or no turn): the whole board; own turn keeps the zoom while deciding.
-      if (s.turn === null || s.turn.seat !== seatRef.current) view.overview();
+      if (s.turn === null || s.turn.seat !== seatRef.current) view.autoOverview();
     };
     const cues: CueContext = {
       me: seatRef.current,
@@ -566,6 +568,8 @@ export function useBoardEvents({
       const { event: e, durationMs } = played;
       if (e.type === 'TURN_STARTED') {
         turnSeat.current = e.payload.seat;
+        // Spec D28: a manual camera lasts until the viewer's own turn.
+        if (e.payload.seat === seatRef.current) view.releaseManualCamera();
         view.setActivePlayer(playerOfSeat(e.payload.seat));
         view.hideDice();
         // Island plan I-A2: the last turn's landing and rent marks go with it.
@@ -585,7 +589,7 @@ export function useBoardEvents({
       const cue = cameraCue(e, seatRef.current);
       if (cue?.kind === 'focus') view.focusToken(playerOfSeat(cue.seat), cue.zoom);
       else if (cue?.kind === 'follow') view.followToken(playerOfSeat(cue.seat), cue.zoom);
-      else if (cue?.kind === 'overview') view.overview();
+      else if (cue?.kind === 'overview') view.autoOverview();
       if (e.type === 'DICE_ROLLED') {
         view.roll(
           e.payload.dice,
@@ -819,7 +823,9 @@ export function useBoardEvents({
       v.clearEffects(false);
       // A full state: the camera jumps to where that state puts it (overview unless it is this seat's turn).
       // A finished match: the state effect below puts the camera on the winner.
-      if (s?.status !== 'finished' && s?.turn?.seat !== seatRef.current) v.overview();
+      if (s?.status !== 'finished' && s?.turn?.seat !== seatRef.current) v.autoOverview();
+      // D28: a full state on the viewer's own turn (its TURN_STARTED will not play) gives the camera back.
+      else if (s?.turn?.seat === seatRef.current) v.releaseManualCamera();
       v.snapCamera();
     }
     onResyncRef.current?.();
@@ -925,6 +931,7 @@ export function useBoardEvents({
   useEffect(() => {
     if (safeCss.current !== NO_SAFE_AREA && applySafeArea()) board?.view.snapCamera();
   }, [board, applySafeArea]);
+  const [zoomedIn, setZoomedIn] = useState(false);
   const centreBoard = useCallback((): void => {
     view?.overview();
     setHoverTip(null);
@@ -973,6 +980,7 @@ export function useBoardEvents({
     const syncTouch = (): void => {
       const slot = el.querySelector<HTMLElement>('[data-testid=board-slot]');
       if (slot !== null) slot.style.touchAction = v.zoomedIn ? 'none' : 'pan-y';
+      setZoomedIn(v.zoomedIn);
     };
     const apply = (intents: readonly GestureIntent[]): void => {
       if (intents.length === 0 || debug.current?.getAttribute('data-motion') === 'busy') return;
@@ -1060,6 +1068,7 @@ export function useBoardEvents({
     hideTip,
     zoomBoard,
     centreBoard,
+    zoomedIn,
     wakeMotion,
     setSafeArea,
     setHighlights,

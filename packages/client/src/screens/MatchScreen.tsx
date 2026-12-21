@@ -29,17 +29,19 @@ import { ZoomControls } from '../board/ZoomControls.tsx';
 import { ZoomButtons } from '../match/ZoomButtons.tsx';
 import { useLandscape, useLayoutClass } from '../layout/useLayoutClass.ts';
 import { SkinArtProvider, type SkinImageUrl } from '../skin/SkinArt.tsx';
-import { CardPanel, withSpareDie, type DrawnCard } from '../match/CardPanel.tsx';
+import { CardPanel, GlobalBanner, withSpareDie, type DrawnCard } from '../match/CardPanel.tsx';
 import { ClockBar } from '../match/ClockBar.tsx';
 import { roleGain } from '../match/roleGain.ts';
-import { journalLine } from '../match/journal.ts';
+import { journalLine, journalSeat } from '../match/journal.ts';
+import { JournalList } from '../match/JournalList.tsx';
 import { Results } from '../match/Results.tsx';
-import { ContextButton, DecisionCard } from '../ui/index.ts';
+import { Button, ContextButton, DecisionCard } from '../ui/index.ts';
 import { Tabs, tabId } from '../ui/nav/index.ts';
 import { activeDebt } from '../match/manage.ts';
-import { onHintAction } from '../match/hintAction.ts';
+import { onHintAction, requestHintAction } from '../match/hintAction.ts';
 import { ManagePanel } from '../match/ManagePanel.tsx';
 import { MatchSheet, placeOf, type SheetTabId } from '../match/MatchSheet.tsx';
+import { useSlotQueue } from '../match/slotQueue.ts';
 import { MatchDock, pressKey } from '../match/MatchDock.tsx';
 import { MatchMenu } from '../match/MatchMenu.tsx';
 import {
@@ -70,7 +72,7 @@ import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { createCallLink, createRematchLink } from '../net/invite.ts';
 import { callableSeats, rematchTogetherOpen } from '../match/callFriend.ts';
 import { Situation } from '../match/Situation.tsx';
-import { Announcer, announcement } from '../plan/announce.ts';
+import { Announcer, announcement, announcementSeat } from '../plan/announce.ts';
 import { useTimerSay } from '../plan/useTimerSay.ts';
 import { focusMainOnTurn, onMatchKey } from '../plan/matchKeys.ts';
 import { shortcutsOn } from '../settings/shortcuts.ts';
@@ -169,9 +171,15 @@ export function MatchScreen({
   const [said, setSaid] = useState({ polite: '', assertive: '' });
   /** The match journal (spec §14): spoken lines, toasts and the other events as text, newest first. */
   const [journal, setJournal] = useState<readonly JournalLine[]>([]);
-  const log = useCallback((line: string): void => {
-    setJournal((j) => [{ id: (j[0]?.id ?? 0) + 1, text: line }, ...j.slice(0, JOURNAL_MAX - 1)]);
-  }, []);
+  const log = useCallback(
+    (line: string, about: { seat?: number | null; round?: boolean } = {}): void => {
+      setJournal((j) => [
+        { id: (j[0]?.id ?? 0) + 1, text: line, ...about },
+        ...j.slice(0, JOURNAL_MAX - 1),
+      ]);
+    },
+    [],
+  );
   /** A toast of the match itself (not a link or a share result): it goes into the journal too, each one. */
   const showToast = useCallback(
     (line: string): void => {
@@ -186,9 +194,9 @@ export function MatchScreen({
   announcer.current ??= new Announcer({
     now: () => performance.now(),
     schedule: (fn, ms) => void window.setTimeout(fn, ms),
-    speak: (level, line) => {
+    speak: (level, line, seat) => {
       setSaid((s) => ({ ...s, [level]: s[level] === line ? `${line}\u00a0` : line }));
-      log(line);
+      log(line, { seat: seat ?? null });
     },
   });
   useTimerSay(session, t, (say) => announcer.current?.push(say));
@@ -284,6 +292,7 @@ export function MatchScreen({
         name: text.current.name,
         stepSec: step === undefined ? null : Math.round(step.msLeft / 1000),
       }),
+      announcementSeat(e),
     );
     const line = journalLine(e, {
       threeDoubles: three !== null,
@@ -293,7 +302,7 @@ export function MatchScreen({
       cellName: (cell) =>
         skinCellName(skinRef.current, cell, text.current.locale) ?? cellName(text.current.t, cell),
     });
-    if (line !== null) log(line);
+    if (line !== null) log(line, { seat: journalSeat(e), round: e.type === 'ROUND_STARTED' });
     if (e.type === 'MOVED' || e.type === 'TURN_STARTED') rolled.current = null;
     if (e.type === 'MOVED') {
       // #13 (D141): the move right after the card is its spare die; the card's line shows it.
@@ -354,6 +363,7 @@ export function MatchScreen({
     hideTip,
     zoomBoard,
     centreBoard,
+    zoomedIn,
     wakeMotion,
     setSafeArea,
     setHighlights,
@@ -618,6 +628,9 @@ export function MatchScreen({
   useMatchFrame(frame, frameRef, hudRef, slotsRef, setSafeArea, layout === 'phoneLandscape');
   useSideGridSafeArea(sideGrid, boardWrap, setSafeArea);
   const cardSlotRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  // Round 2 H6: one card of the slot in view, the others behind «1 з 2 · Далі в черзі».
+  const slotQueue = useSlotQueue(frame, panelRef);
   const dockRef = useRef<HTMLDivElement>(null);
   const [dockBids, setDockBids] = useState<HTMLDivElement | null>(null);
   useShowNewest(frame, [cardSlotRef, dockRef]);
@@ -626,6 +639,8 @@ export function MatchScreen({
     setSheetTab(null);
     setReactionsOpen(false);
   });
+  // Round 2 H6 (u2 M4): a trade draft (the dock, «T», a hint) opens in the slot, which an open sheet keeps out of view.
+  useDecisionCloses(frame, [cardSlotRef], () => setSheetTab(null), '.trade-draft');
   /** The sheet the dock opened, or null (frame only; elsewhere the sheet keeps its own state). */
   const [sheetTab, setSheetTab] = useState<SheetTabId | null>(null);
   /** Round 2 H2: the reactions picker the dock opened (frame only). */
@@ -739,8 +754,16 @@ export function MatchScreen({
       </div>
     </DecisionCard>
   );
+  // Round 2 (u2 M3): on a phone the global event is a line of the HUD, not a card of the slot.
   const cardPanel = (
-    <CardPanel session={shownSession} held={hold.stale} send={send} drawn={drawn} skin={skin} />
+    <CardPanel
+      session={shownSession}
+      held={hold.stale}
+      send={send}
+      drawn={drawn}
+      skin={skin}
+      globalApart={frame}
+    />
   );
   const auctionCard = (
     <AuctionCard session={session} send={send} skin={skin} bidsTarget={frame ? dockBids : null} />
@@ -836,6 +859,7 @@ export function MatchScreen({
         {state !== null && (
           <PlayerPanel
             state={state}
+            skin={skin}
             you={session.welcome?.seat ?? null}
             compact={frame}
             thinking={turnCue.other}
@@ -856,6 +880,20 @@ export function MatchScreen({
               ? { onRematchTogether: () => void rematchTogether() }
               : {})}
             person={(seat) => personCard(seat, false)}
+            holdings={holdingCounts(state)}
+            {...(stillPlaying
+              ? {
+                  onTrade: (seat: number) =>
+                    requestHintAction({
+                      kind: 'trade',
+                      target: seat,
+                      cell: null,
+                      cash: 0,
+                      give: null,
+                      from: 'card',
+                    }),
+                }
+              : {})}
             appearance={appearanceMap(session.appearance, 'seat')}
             moneyFeed={moneyFeed}
             mode={motion.mode}
@@ -869,13 +907,7 @@ export function MatchScreen({
               <h2 id="side-journal-title">{t('ui.plan.journal')}</h2>
               {state !== null && <span>{t('ui.card.round', { n: state.round })}</span>}
             </header>
-            <ol className="match-journal" data-testid="journal">
-              {journal.length === 0 ? (
-                <li>{t('ui.plan.journalEmpty')}</li>
-              ) : (
-                journal.map((line) => <li key={line.id}>{line.text}</li>)
-              )}
-            </ol>
+            <JournalList journal={journal} you={session.welcome?.seat ?? null} />
           </section>
         )}
         {sideGrid && reactionPicker !== null && (
@@ -903,6 +935,7 @@ export function MatchScreen({
             </p>
           )}
           {matchMenu}
+          <GlobalBanner session={shownSession} skin={skin} className="global-banner hud-global" />
         </div>
       ) : (
         hudAreas
@@ -1016,7 +1049,9 @@ export function MatchScreen({
           {layout === 'desktop' && view !== null && (
             <ZoomControls onZoom={zoomBoard} onCentre={centreBoard} />
           )}
-          {frame && view !== null && <ZoomButtons onZoom={zoomBoard} />}
+          {frame && view !== null && (
+            <ZoomButtons onZoom={zoomBoard} onCentre={centreBoard} zoomed={zoomedIn} />
+          )}
           {!frame && picked !== null && state !== null && config !== null && (
             <CellCard
               state={state}
@@ -1033,9 +1068,27 @@ export function MatchScreen({
           )}
         </div>
       </div>
-      <div className="match-area match-area--panel">
+      <div className="match-area match-area--panel" ref={panelRef}>
         {frame ? (
           <>
+            {slotQueue.total > 1 && (
+              <div
+                className="slot-queue"
+                role="group"
+                aria-label={t('ui.cardQueue.a11y', { n: slotQueue.pos, total: slotQueue.total })}
+                data-testid="slot-queue"
+              >
+                <span className="rl-chip" aria-hidden="true">
+                  {t('ui.cardQueue.pos', { n: slotQueue.pos, total: slotQueue.total })}
+                </span>
+                <span className="visually-hidden" aria-live="polite">
+                  {t('ui.cardQueue.a11y', { n: slotQueue.pos, total: slotQueue.total })}
+                </span>
+                <Button onClick={slotQueue.next} data-testid="slot-queue-next">
+                  {t('ui.cardQueue.next')}
+                </Button>
+              </div>
+            )}
             {/* M1: one card slot over the dock; the dock holds the hero button and the five slots. */}
             <div className="card-slot" ref={cardSlotRef}>
               {/* Island plan I-G3: the picked cell's card in the slot, the camera brings the cell above it. */}
@@ -1211,4 +1264,13 @@ function cashCentre(seat: number): { x: number; y: number } | null {
   const r = el?.getBoundingClientRect();
   if (r === undefined || r.width === 0) return null;
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+
+/** Round-2 audit (u2 L6): properties per seat, for the player card. */
+function holdingCounts(state: State): ReadonlyMap<number, number> {
+  const counts = new Map<number, number>();
+  for (const cell of state.cells) {
+    if (cell.owner !== null) counts.set(cell.owner, (counts.get(cell.owner) ?? 0) + 1);
+  }
+  return counts;
 }
