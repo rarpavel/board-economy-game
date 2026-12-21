@@ -125,6 +125,49 @@ describe('Stepper', () => {
   });
 });
 
+describe('Stepper, editable', () => {
+  function Typed() {
+    const [v, setV] = useState(30);
+    return (
+      <Stepper
+        label="Cash"
+        value={v}
+        min={0}
+        max={500}
+        step={10}
+        onChange={setV}
+        downLabel="Less"
+        upLabel="More"
+        editable
+        inputTestId="cash"
+      />
+    );
+  }
+
+  it('takes a typed amount, clamped and digits only, and is named by the label', () => {
+    render(<Typed />);
+    const input = host.querySelector<HTMLInputElement>('[data-testid="cash"]');
+    expect(document.getElementById(input?.getAttribute('aria-labelledby') ?? '')?.textContent).toBe(
+      'Cash',
+    );
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    const type = (value: string): void =>
+      act(() => {
+        setter?.call(input, value);
+        input?.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    type('183');
+    expect(input?.value).toBe('183');
+    type('9000');
+    expect(input?.value).toBe('500');
+    type('1a2');
+    expect(input?.value).toBe('12');
+    const [, up] = host.querySelectorAll('button');
+    click(up);
+    expect(input?.value).toBe('22');
+  });
+});
+
 describe('typeaheadIndex', () => {
   const labels = ['Auto', 'Easy', 'Expert', 'Medium'];
   it('finds the next label with the prefix, wrapping, and keeps the match for a longer query', () => {

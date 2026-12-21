@@ -1438,6 +1438,9 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.trade.title` | Обмін: {nick} | Trade: {nick} |
 | `ui.trade.with` | З ким | With |
 | `ui.trade.fair` | Чесно | Fair |
+| `ui.trade.cash` | Гроші | Cash |
+| `ui.trade.cashLess` | Менше грошей | Less cash |
+| `ui.trade.cashMore` | Більше грошей | More cash |
 | `ui.build.needGroup` | Збери повну групу, щоб будувати | Complete a group to build |
 
 ### 4.71 Шторка «Моє майно» ✎ v1.6
