@@ -184,6 +184,9 @@ export function useBoardEvents({
     return () => view.onWater(null);
   }, [view]);
   const [hoverTip, setHoverTip] = useState<HoverTip | null>(null);
+  // Read by the Esc listener below: a key pressed right after the tip shows finds it even before effects run (a live
+  // board keeps the main thread busy with frames, island plan I-M5). Cleared at once where the tip is put away.
+  const shownTip = useRef<HoverTip | null>(null);
   const tipDismissed = useRef<number | null>(null);
   const onBoardHover = useCallback(
     (x: number, y: number, clientX: number, clientY: number): void => {
@@ -201,6 +204,7 @@ export function useBoardEvents({
         cell === tipDismissed.current ||
         cell === view?.selectedCell
       ) {
+        shownTip.current = null;
         setHoverTip((tip) => (tip === null ? tip : null));
         return;
       }
@@ -215,14 +219,15 @@ export function useBoardEvents({
     },
     [view],
   );
-  const hideTip = useCallback((): void => setHoverTip(null), []);
-  const onBoardLeave = useCallback((): void => {
-    tipDismissed.current = null;
+  const hideTip = useCallback((): void => {
+    shownTip.current = null;
     setHoverTip(null);
   }, []);
-  // Read by the Esc listener below: a key pressed right after the tip shows finds it even before effects run (a live
-  // board keeps the main thread busy with frames, island plan I-M5).
-  const shownTip = useRef<HoverTip | null>(null);
+  const onBoardLeave = useCallback((): void => {
+    tipDismissed.current = null;
+    shownTip.current = null;
+    setHoverTip(null);
+  }, []);
   shownTip.current = hoverTip;
   useEffect(() => {
     // Capture phase: Esc dismisses only the tip, the board's own Esc (skip, close a picked cell) waits for the next one.

@@ -48,9 +48,9 @@ for (const economy of [false, true]) {
     expect(r.resolution).toBe(2);
     expect(r.lifeFps).toBeGreaterThan(fps * 0.6);
     expect(r.lifeFps).toBeLessThanOrEqual(fps + 1);
-    // Animation frames keep coming at the display rate; only every 2nd (4th in «Економія») steps and draws.
+    // Animation frames keep coming at the display rate (60 Hz headless); only some of them step and draw.
     expect(r.rafPerSecond).toBeLessThan(65);
-    expect(r.frameP95).toBeLessThanOrEqual(Math.max(8, BASELINE.frameP95 * 1.2));
+    expect(r.frameP95).toBeLessThanOrEqual(Math.max(6, BASELINE.frameP95 * 1.2));
     expect(r.drawsPerFrame).toBeLessThanOrEqual(BASELINE.drawsPerFrame * 1.2);
     expect(idleFrames).toBe(0);
   });

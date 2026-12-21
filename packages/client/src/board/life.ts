@@ -150,6 +150,7 @@ export class LifeLayer {
   private gullAt = 0;
   private gullFlight = -1;
   private smokeCap = SMOKE_CAP;
+  private breathing = false;
   private width = 0;
   private height = 0;
   private colors: LifeColors | null = null;
@@ -257,6 +258,7 @@ export class LifeLayer {
       f.scale.x = 1;
     }
     if (this.token !== null && !this.token.destroyed) this.token.scale.y = this.token.scale.x;
+    this.breathing = false;
   }
 
   private apply(still: boolean): void {
@@ -271,8 +273,14 @@ export class LifeLayer {
       f.skew.x = skew;
       f.scale.x = scaleX;
     }
-    if (still && this.token !== null && !this.token.destroyed && this.token.visible) {
-      this.token.scale.y = this.token.scale.x * breath(this.t);
+    const token = this.token !== null && !this.token.destroyed ? this.token : null;
+    if (still && token !== null && token.visible) {
+      token.scale.y = token.scale.x * breath(this.t);
+      this.breathing = true;
+    } else if (this.breathing) {
+      // Something else moves the board now (camera, the queue): the token stands at its own height once.
+      if (token !== null) token.scale.y = token.scale.x;
+      this.breathing = false;
     }
   }
 

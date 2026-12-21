@@ -102,6 +102,20 @@ describe('island life (island plan I-M5)', () => {
     expect(token.scale.y).toBe(1);
   });
 
+  it('stands a breathing token up once when the camera or the queue takes the frames over', () => {
+    const life = new LifeLayer();
+    const token = new Container();
+    life.setToken(token);
+    life.step(300, true);
+    expect(token.scale.y).toBeGreaterThan(1);
+    life.step(33, false);
+    expect(token.scale.y).toBe(1);
+    // A hop owns the scale now: life leaves it alone.
+    token.scale.y = 0.8;
+    life.step(33, false);
+    expect(token.scale.y).toBe(0.8);
+  });
+
   it('smoke rises from at most 3 roofs and fades within the pool cap; a gull crosses and leaves', () => {
     const life = new LifeLayer(true);
     life.setWater(ISLAND, 600, 390, 1, COLORS);

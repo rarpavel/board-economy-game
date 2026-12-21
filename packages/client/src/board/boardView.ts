@@ -1371,6 +1371,9 @@ export class BoardView {
         .fill({ color: colorNumber(`player-${c.owner}`) })
         .stroke({ width: 1.4, color: ink });
       cloth.position.set(ox + s, oy);
+      // Straight until the life layer sways it: a cloth hidden mid-sway may come back with life off.
+      cloth.skew.x = 0;
+      cloth.scale.x = 1;
       cloth.visible = true;
     }
   }
