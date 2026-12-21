@@ -220,3 +220,58 @@ export function useDecisionCount(on: boolean, box: RefObject<HTMLElement | null>
   }, [on, box]);
   return count;
 }
+
+/** CSS px of water kept between the island and the zoom row on desktop. */
+const CONTROLS_GAP = 8;
+
+/**
+ * Round 2 plan C4, desktop and a tablet held sideways: the canvas covers the whole board column, and the zoom row lies
+ * over its bottom. The overview keeps the island above that row (CSS px from the column's bottom; 0 without the row).
+ */
+export function controlsBand(
+  wrap: Pick<DOMRect, 'bottom'>,
+  controls: Pick<DOMRect, 'top' | 'height'> | null,
+): number {
+  if (controls === null || controls.height <= 0) return 0;
+  return Math.round(Math.max(0, wrap.bottom - controls.top + CONTROLS_GAP));
+}
+
+/** The side grid's safe area: the board column less its zoom row (`controlsBand`). */
+export function useSideGridSafeArea(
+  on: boolean,
+  wrap: RefObject<HTMLElement | null>,
+  setSafeArea: (cssPx: SafeArea) => void,
+): void {
+  useLayoutEffect(() => {
+    const el = wrap.current;
+    if (!on || el === null) return;
+    let last = -1;
+    const controls = (): Element | null => el.querySelector(':scope > .zoom-controls');
+    const measure = (): void => {
+      const bottom = controlsBand(
+        el.getBoundingClientRect(),
+        controls()?.getBoundingClientRect() ?? null,
+      );
+      if (bottom === last) return;
+      last = bottom;
+      setSafeArea({ top: 0, right: 0, bottom, left: 0 });
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    // The zoom row mounts with the view, after the column.
+    const added = new MutationObserver(() => {
+      const c = controls();
+      if (c !== null) watch.observe(c);
+      measure();
+    });
+    added.observe(el, { childList: true });
+    const c = controls();
+    if (c !== null) watch.observe(c);
+    return () => {
+      watch.disconnect();
+      added.disconnect();
+      setSafeArea(NO_SAFE_AREA);
+    };
+  }, [on, wrap, setSafeArea]);
+}

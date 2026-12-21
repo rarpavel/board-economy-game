@@ -46,6 +46,7 @@ import {
   useDecisionCloses,
   useDecisionCount,
   useMatchFrame,
+  useSideGridSafeArea,
   useShowNewest,
 } from '../match/useMatchFrame.ts';
 import { TradePanel } from '../match/TradePanel.tsx';
@@ -594,6 +595,7 @@ export function MatchScreen({
   const hudRef = useRef<HTMLDivElement>(null);
   const slotsRef = useRef<HTMLDivElement>(null);
   useMatchFrame(frame, frameRef, hudRef, slotsRef, setSafeArea, layout === 'phoneLandscape');
+  useSideGridSafeArea(sideGrid, boardWrap, setSafeArea);
   const cardSlotRef = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
   const [dockBids, setDockBids] = useState<HTMLDivElement | null>(null);
@@ -932,7 +934,7 @@ export function MatchScreen({
         <div className="board-wrap" ref={boardWrap} onPointerLeave={onBoardLeave}>
           <TurnBanner own={turnCue.own} />
           <BoardCanvas
-            fill={frame}
+            fill={frame || sideGrid}
             onReady={onReady}
             onTap={onBoardTap}
             onScale={onScale}

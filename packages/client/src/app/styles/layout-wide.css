@@ -117,17 +117,34 @@
   }
   /* The board's water fills its whole column (D01); the island sits in the middle of it. --board-water is the canvas's
    own open water (board/boardEvents.ts, island plan I-V2), so no band of another colour shows beside it. */
+  /* Round 2 plan C4: the canvas covers the whole column (BoardCanvas `fill`, its height from the column's aspect), so a
+   zoomed camera never shows the island cut along the edges of a 600×390 box in the middle of it. */
   .screen.match.side-grid .board-wrap {
-    flex: 1 0 auto;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
+    flex: 1 1 auto;
+    min-height: 0;
     background: var(--board-water, var(--island-water));
     border-radius: var(--radius-lg);
     overflow: hidden;
   }
+  .screen.match.side-grid .board-slot {
+    position: absolute;
+    inset: 0;
+  }
+  /* While the board loads its placeholder lies over the column, so the canvas is created at the column's aspect. */
+  .screen.match.side-grid > .match-area--board {
+    position: relative;
+  }
+  .screen.match.side-grid .loading-board {
+    position: absolute;
+    inset: 0;
+    aspect-ratio: auto;
+    z-index: 1;
+  }
   .screen.match.side-grid .board-slot canvas {
+    display: block;
     width: 100% !important;
+    height: 100% !important;
+    max-width: none;
   }
   /* Issue 103 decision 3: the panel already keeps every card beside the board; a sticky card there would cover the
    controls under it while the panel scrolls (Z1 is a phone rule). */
@@ -169,27 +186,6 @@
   }
   .screen.match.tablet.side-grid .players .nick {
     font-size: 0.875rem;
-  }
-  /* A short wide tablet window (≥1024 × 500–639): the board fits its row both ways, as in phone landscape. */
-  .screen.match.tablet.side-grid .board-wrap {
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-  .screen.match.tablet.side-grid .board-slot {
-    flex: 1 1 auto;
-    min-height: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    container-type: size;
-  }
-  @supports (width: 1cqw) {
-    .screen.match.tablet.side-grid .board-slot canvas {
-      width: auto !important;
-      height: auto !important;
-      max-width: 100cqw;
-      max-height: 100cqh;
-    }
   }
   .screen.match.tablet:not(.side-grid) .board-slot canvas {
     width: 100% !important;
