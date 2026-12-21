@@ -480,7 +480,13 @@ export class BoardView {
   private layout(width: number, height: number): void {
     // A tap hop in flight lifts a building that the new layout replaces.
     this.endBounce();
-    // A picked cell's camera move is in the old size's board px.
+    // A picked cell's camera move is in the old size's board px: it goes with the cell to the new layout, or the card's
+    // close (`releaseFocus`) would leave the camera zoomed in (a card that comes or goes can resize the slot).
+    const f = this.focusLook;
+    const kept =
+      f !== null && this.selected !== null && this.aimsAtFocus(f)
+        ? { cell: this.selected, zoom: f.zoom, wait: this.focusWait }
+        : null;
     this.dropFocus();
     this.geo = boardIsland(width, height);
     // Buildings, tokens and the selection stand on the tile shapes: they must be the new size's before `attachSkin`
@@ -489,6 +495,7 @@ export class BoardView {
     // The camera first: the selection is placed through its transform.
     this.camera.resize({ width, height });
     this.camera.setContent(islandContent(this.geo, width, height));
+    if (kept !== null) this.keepFocus(kept.cell, kept.zoom, kept.wait);
     this.camera.snap();
     this.applyCamera();
     // The dice stand on the old plaza; the next roll places them on the new one.
@@ -1095,7 +1102,17 @@ export class BoardView {
     return true;
   }
 
-  /** Forgets a pick's camera move: pending, done or just begun (a camera cue, a new layout, a new pick). */
+  /** A picked cell's camera move again after a new layout: the same zoom, at the cell's new spot. */
+  private keepFocus(cell: number, zoom: number, wait: number | null): void {
+    const c = this.geo.cells[cell];
+    if (c === undefined) return;
+    const y = c.y - TILE_LIFT * this.geo.unit;
+    this.focusLook = { x: c.x, y, zoom };
+    this.focusWait = wait;
+    if (wait === null) this.camera.lookAt(c.x, y, zoom);
+  }
+
+  /** Forgets a pick's camera move: pending, done or just begun (a camera cue, a new pick). */
   private dropFocus(): void {
     this.focusLook = null;
     this.focusWait = null;
