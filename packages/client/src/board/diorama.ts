@@ -475,7 +475,8 @@ export class DioramaLayer {
     b.level = level;
     if (b.kind === 'property') {
       // Infrastructure has no levels: its art stays at full strength.
-      b.plot.tint = level === 0 ? colorNumber(PLOT_BARE_TINT) : 0xffffff;
+      // White is no tint: the art as painted.
+      b.plot.tint = level === 0 ? colorNumber(PLOT_BARE_TINT) : 'white';
       b.shadow.visible = b.plot.visible && level > 0;
     }
     // Level 0 is the plot itself; infrastructure and stages without art of their own show the plot alone.
