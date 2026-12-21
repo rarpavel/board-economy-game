@@ -47,6 +47,14 @@ describe('a capped browser (re-audit r3 i4 M2)', () => {
     expect(seen[0]).toMatchObject({ step: 1, capped: false });
   });
 
+  it('even gaps slower than a 30 fps cap still step down', () => {
+    const seen: PowerWindow[] = [];
+    const watch = new FrameWatch({ capAware: true, onWindow: (w) => seen.push(w) });
+    feed(watch, () => 50, AUTO_POWER_WARMUP_MS + AUTO_POWER_WINDOW_MS + 100);
+    expect(powerStep()).toBe(1);
+    expect(seen[0]).toMatchObject({ step: 1, capped: false, medianMs: 50 });
+  });
+
   it('a board without capAware keeps the plain p95 rule', () => {
     const watch = new FrameWatch();
     feed(watch, () => 33, AUTO_POWER_WARMUP_MS + AUTO_POWER_WINDOW_MS + 40);
@@ -70,6 +78,7 @@ describe('helpers', () => {
     expect(cappedWindow(33, 36)).toBe(true);
     expect(cappedWindow(33, 60)).toBe(false);
     expect(cappedWindow(18, 21)).toBe(false);
+    expect(cappedWindow(50, 52)).toBe(false);
   });
 
   it('analytics props stay within the schema', () => {

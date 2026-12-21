@@ -16,10 +16,12 @@ export const AUTO_POWER_WARMUP_MS = 1000;
 const PAUSE_MS = 1000;
 /**
  * Re-audit r3 i4 M2: a browser that caps animation frames (iOS Low Power Mode: 30 fps) gives even gaps of 33 ms on a
- * device that keeps up. A slow window whose median gap is at least this and whose p95 stays within CAP_SPREAD of it is
- * such a cap, not a slow device.
+ * device that keeps up. A slow window whose median gap is between CAP_MIN_MS and CAP_MAX_MS and whose p95 stays within
+ * CAP_SPREAD of it is such a cap, not a slow device; even gaps longer than a 30 fps frame are a slow GPU locked to the
+ * display's refresh steps, which still steps down.
  */
 export const CAP_MIN_MS = 25;
+export const CAP_MAX_MS = 36;
 export const CAP_SPREAD = 1.25;
 
 /** What one window of frames said (re-audit r3 i4 M2: written to analytics, so the share of stepped-down boards is known). */
@@ -46,9 +48,9 @@ export function median(samples: readonly number[]): number {
   return sorted[Math.floor((sorted.length - 1) / 2)] ?? 0;
 }
 
-/** Whether a slow window's gaps are a browser's frame cap: even and long (`CAP_MIN_MS`, `CAP_SPREAD`). */
+/** Whether a slow window's gaps are a browser's 30 fps frame cap: even, about 33 ms (`CAP_MIN_MS`…`CAP_MAX_MS`, `CAP_SPREAD`). */
 export function cappedWindow(medianMs: number, p95Ms: number): boolean {
-  return medianMs >= CAP_MIN_MS && p95Ms <= medianMs * CAP_SPREAD;
+  return medianMs >= CAP_MIN_MS && medianMs <= CAP_MAX_MS && p95Ms <= medianMs * CAP_SPREAD;
 }
 
 /** 0: full; 1: economy; 2: economy and no life. */
