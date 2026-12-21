@@ -72,5 +72,7 @@ describe('island/0.3.0 building art', () => {
     expect(r.budget.errors).toEqual([]);
     // Room for the client bundle (#79 measures about 1 MB) and later card and role art.
     expect(r.budget.total).toBeLessThan(1024 * 1024);
-  });
+    // A full pack build encodes the WebP atlas sheets: 1.6 s alone, 5.75 s on CI next to the other packages' tests
+    // (`pnpm -r test` runs them at once), past Vitest's 5 s default.
+  }, 30_000);
 });
