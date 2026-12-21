@@ -28,11 +28,10 @@
     outline-offset: 4px;
     border-radius: var(--r-sm);
   }
-  /* The match toasts («Посилання скопійовано» after «Реванш разом») stay above the layer at its foot, under the
-     thumb that tapped. Their stack is its own layer, over this one (--z-toast). */
+  /* The match toasts («Посилання скопійовано» after «Реванш разом») stay above the layer at its top, clear of the
+     actions at the sheet's foot. Their stack is its own layer, over this one (--z-toast). */
   body:has(.results) .rl-toasts {
-    top: auto;
-    bottom: max(env(safe-area-inset-bottom), 16px);
+    top: max(env(safe-area-inset-top), 16px);
   }
   .results-stage,
   .results-body {

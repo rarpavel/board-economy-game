@@ -117,8 +117,8 @@ function useSecondsLeft(msLeft: number | null): number | null {
 }
 
 /**
- * Elements that stay live while the results layer covers the match: kept overlay layers (toasts, popovers) and the
- * match toast («Посилання скопійовано» after «Реванш разом»), which results.css lifts above the layer.
+ * Elements that stay live while the results layer covers the match: kept overlay layers (the match's toast stack with
+ * «Посилання скопійовано» after «Реванш разом», popovers) and any other status line marked as the toast.
  */
 const LIVE_OUTSIDE = '[data-rl-keep], [data-testid="toast"]';
 
