@@ -61,7 +61,8 @@ export function forkPending(storage: FlagStorage): boolean {
   }
 }
 
-function forkSeen(storage: FlagStorage): void {
+/** The fork is answered for good (its own buttons, or a match started from the hub). */
+export function forkSeen(storage: FlagStorage): void {
   try {
     storage.removeItem(FORK_KEY);
     storage.setItem(FIRST_OFFER_KEY, '1');

@@ -14,6 +14,7 @@ import { diceLook } from '../board/looks.ts';
 import { drawSetFigure } from '../board/pawnShapes.ts';
 import { colorNumber } from '../design/tokens.ts';
 import { SvgPen, type SvgShape } from './svgPen.ts';
+import { fieldStill } from '../screens/HubStage.tsx';
 
 type GroupId = keyof typeof groups;
 
@@ -72,6 +73,15 @@ function slotOf(i: number): readonly [number, number] {
 
 function FieldPreview({ skin }: { skin: string }) {
   const c = fieldColors(skin);
+  // Round-3 audit u1 M8: a field with a hub still shows its own island, the render the hub uses, not a scheme.
+  const still = fieldStill(skin);
+  if (still !== null)
+    return (
+      <svg className="skin-preview" viewBox={`0 0 ${W} ${H}`} aria-hidden="true" focusable="false">
+        <rect width={W} height={H} fill={still.water} />
+        <image href={still.src} width={W} height={H} preserveAspectRatio="xMidYMid slice" />
+      </svg>
+    );
   return (
     <svg className="skin-preview" viewBox={`0 0 ${W} ${H}`} aria-hidden="true" focusable="false">
       <rect width={W} height={H} fill={c.water} />

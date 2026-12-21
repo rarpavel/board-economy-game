@@ -29,6 +29,7 @@ import { friendFromUrl, leagueFromUrl } from '../net/invite.ts';
 import type { SkinTrial } from '../net/shop.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { soloLimitMin, useNewcomer } from './soloLimit.ts';
 import { loadBotLevel, type BotLevel } from '../net/botLevel.ts';
 import { Badge, Banner, Button, ContextButton, Icon } from '../ui/index.ts';
 import { Stepper, Switch } from '../ui/forms/index.ts';
@@ -43,7 +44,7 @@ import { InboxBanner } from './InboxBanner.tsx';
 import { useWeekStart } from '../profile/useWeekStart.ts';
 import { LeagueSummary } from './LeagueSummary.tsx';
 import { deviceStorage } from '../app/storage.ts';
-import { Fork, forkPending } from '../onboarding/Fork.tsx';
+import { Fork, forkPending, forkSeen } from '../onboarding/Fork.tsx';
 import { CheckoutReturn, checkoutFromUrl } from '../shop/CheckoutReturn.tsx';
 import { GuestBanner } from '../account/GuestBanner.tsx';
 import { DeletionBanner } from '../account/DeletionBanner.tsx';
@@ -154,6 +155,9 @@ export function Home({
   const [fork, setFork] = useState(() => onFirstGame !== undefined && forkPending(deviceStorage()));
   /** #97 decision 5: the level the solo bots get, read again after Settings (the lock may have changed). */
   const [botLevel, setBotLevel] = useState<BotLevel | null>(null);
+  // Round-3 audit u4 M7: «Грати» names the limit the solo room will really get (20 min for a newcomer, D143).
+  const newcomer = useNewcomer();
+  const soloLimit = soloLimitMin(bots + 1, newcomer);
   const soloOffered = onSolo !== undefined;
   useEffect(() => {
     if (!soloOffered || settings) return;
@@ -169,6 +173,7 @@ export function Home({
   const submit = (e: FormEvent): void => {
     e.preventDefault();
     if (valid === null || busy) return;
+    closeFork();
     choose('friends');
     setPlaySheet(false);
     onJoin(valid);
@@ -253,8 +258,18 @@ export function Home({
     );
   }
 
+  /**
+   * Round-3 audit u4 M6: a match started from the hub answers the fork too. Before, «3 відмінності» stayed pending when
+   * the player went through «Грати» instead of the card's own button, and came back after the match.
+   */
+  const closeFork = (): void => {
+    if (!fork) return;
+    forkSeen(deviceStorage());
+    setFork(false);
+  };
   const startBots = (): void => {
     if (onSolo === undefined) return;
+    closeFork();
     choose('bots');
     // Back on the hub, so a failed start shows its notice there instead of behind the sheet.
     setPlaySheet(false);
@@ -270,6 +285,9 @@ export function Home({
             {t('ui.hub.vsBots')} {last === 'bots' && <Badge>{t('ui.hub.lastChoice')}</Badge>}
           </h2>
           <p className="meta">{t('ui.hub.vsBotsDesc')}</p>
+          <p className="meta" data-testid="solo-limit">
+            {t('ui.room.limitValue', { limit: soloLimit })}
+          </p>
           {botLevel !== null && (
             <p className="meta" data-testid="solo-bot-level">
               {t(`ui.hub.botLevel.${botLevel}`)}
@@ -340,6 +358,7 @@ export function Home({
           variant="primary"
           disabled={busy}
           onClick={() => {
+            closeFork();
             choose('friends');
             setPlaySheet(false);
             onCreate(seats, limit);
@@ -375,7 +394,7 @@ export function Home({
   const summary =
     last === 'friends'
       ? t('ui.hub.withFriends')
-      : `${t('ui.hub.vsBots')} · ${t('ui.hub.lastSummary', { bots, limit: defaultLimitMin(bots + 1) })}`;
+      : `${t('ui.hub.vsBots')} · ${t('ui.hub.lastSummary', { bots, limit: soloLimit })}`;
   const hubPlay = wide ? (
     <>
       <HubStage still={still} />
@@ -491,13 +510,13 @@ export function Home({
           sub.el
         ) : (
           <main
-            className={
+            className={`${
               wide
                 ? 'screen home hub-home wide'
                 : landscape
                   ? 'screen home hub-home landscape'
                   : 'screen home hub-home'
-            }
+            }${fork && onFirstGame !== undefined ? ' forking' : ''}`}
             style={{ '--hub-water': still.water } as CSSProperties}
             {...hidden}
           >

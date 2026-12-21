@@ -571,4 +571,24 @@
     margin: 0;
     font: var(--text-money);
   }
+
+  /* Round-3 audit u1 M4, u4 M11, u4 L19: while the first-run question is on a low phone, «Грати» stays above the tab
+     bar. Upright: the island steps aside for the card (it is back once the card is answered). On its side: the two
+     answers go in one row and «Як граємо?» waits, the question above already asks it. */
+  @media (max-height: 700px) {
+    .hub-home.forking:not(.wide, .landscape) .hub-stage {
+      display: none;
+    }
+  }
+  .hub-home.landscape.forking .rl-fork[data-testid='onb-fork'] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--space-3);
+  }
+  .hub-home.landscape.forking .rl-fork[data-testid='onb-fork'] h2 {
+    grid-column: 1 / -1;
+  }
+  .hub-home.landscape.forking .hub-ask {
+    display: none;
+  }
 }
