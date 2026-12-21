@@ -116,8 +116,11 @@ export function canvasAntialias(resolution: number): boolean {
   return resolution < 2;
 }
 
-/** The island cache's longest side, in texture px (island audit H1). */
-export const GROUND_CACHE_MAX_SIDE = 2048;
+/**
+ * The island cache's longest side, in texture px (island audit H1). Under 2048 (re-audit r2 i4 M1): Pixi rounds the
+ * cache's bounds up and the texture pool takes the next power of two, so exactly 2048 became a 4096 texture.
+ */
+export const GROUND_CACHE_MAX_SIDE = 2040;
 
 /**
  * Resolution of the island's cached texture: `sharpness` times the canvas's, because the camera zooms into it, capped
