@@ -266,3 +266,37 @@ export function recommendDebtStep(state: State, config: Config, seat: Seat): Deb
   if (sell !== undefined) return { kind: 'sell', cell: sell.cell };
   return null;
 }
+
+/** What the board highlights for the open management view (island plan I-A1); null when nothing is open. */
+export interface ActionHighlights {
+  readonly mode: 'build' | 'debt';
+  readonly cells: readonly number[];
+  readonly plus?: readonly number[];
+}
+
+/**
+ * Island plan I-A1: with the build basket open, the cells that can take a level now (and the basket as «+1»); in the
+ * seat's own debt, the holdings that can still raise cash (mortgage or a level sale). The same checks grey the
+ * buttons of the panel, so the board and the list never disagree.
+ */
+export function actionHighlights(
+  state: State,
+  config: Config,
+  seat: Seat,
+  view: { readonly build: boolean; readonly basket: readonly number[] },
+): ActionHighlights | null {
+  const mode = manageMode(state, seat);
+  if (mode === 'debt') {
+    const cells = holdings(state, config, seat)
+      .filter((h) => h.mortgage !== null || h.sell !== null)
+      .map((h) => h.cell);
+    return { mode: 'debt', cells };
+  }
+  if (mode === 'all' && view.build) {
+    const cells = buildGroups(state, config, seat).flatMap((g) =>
+      g.rows.filter((r) => r.block === null).map((r) => r.cell),
+    );
+    return { mode: 'build', cells, plus: view.basket };
+  }
+  return null;
+}

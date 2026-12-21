@@ -171,6 +171,9 @@
     font: 700 0.875rem/1.25rem var(--font-ui);
     color: var(--ink-muted);
   }
+  .rl2-prop-price .note.aside {
+    margin-left: auto;
+  }
   .rl2-tiles {
     display: grid;
     grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));

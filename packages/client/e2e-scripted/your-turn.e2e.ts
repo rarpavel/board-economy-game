@@ -4,6 +4,7 @@
  * `document.visibilityState`, which a headless page cannot change on its own.
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
 
 // The headless shell always reports notifications as denied; the full Chromium honours a granted permission.
 test.use({ channel: 'chromium' });
@@ -29,6 +30,7 @@ test('«Твій хід» shows while the tab is hidden and closes when it is ba
         return (await reg.getNotifications({ tag: 'yourTurn' })).map((n) => n.body);
       });
 
+    await openPlay(page);
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Створити кімнату' }).click();

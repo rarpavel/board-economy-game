@@ -3,6 +3,7 @@
  * locale.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 async function cyrillic(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -32,6 +33,7 @@ test('EN: the hub, Friends and a solo match show no Cyrillic', async ({ browser 
     await page.getByTestId('open-friends').click();
     expect(await cyrillic(page)).toEqual([]);
     await page.keyboard.press('Escape');
+    await openPlay(page);
     await page.getByRole('button', { name: 'Create a room' }).click();
     await expect(page.getByTestId('room-code')).toBeVisible();
     await page.getByTestId('set-notimers').click();

@@ -1,8 +1,10 @@
 /**
  * Issue 107 decision 4 (M6): «Для лівої руки» mirrors the portrait turn: «Кинути» at the left edge with the timer
- * on its right, the buy card's main button on the left, and «Пас» on the left of the auction row.
+ * on its right, the buy card's main button on the left, and «Пас» on the left of the auction card (its bids are the
+ * dock's hero row since S3 part 2, see auction-dock.e2e.ts).
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
 
 test('360×640 left-handed: roll, buy and «Пас» on the left', async ({ browser }) => {
   test.setTimeout(60_000);
@@ -11,6 +13,7 @@ test('360×640 left-handed: roll, buy and «Пас» on the left', async ({ brow
   try {
     const page = await context.newPage();
     await page.goto('/');
+    await openPlay(page);
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Створити кімнату' }).click();

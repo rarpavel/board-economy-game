@@ -87,6 +87,7 @@ import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry } from './island
 import { DEFAULT_GESTURES } from './gestures.ts';
 import { forwardPath, type Point } from './path.ts';
 import { drawOwnership } from './ownership.ts';
+import { drawHighlights, drawPlusPips, groupSiblings, type Highlights } from './highlights.ts';
 import { buildingSpot, levelPips, pipEdge, tokenSpot } from './spots.ts';
 import { bandColors, drawBandSigns, drawTiles, tileShapes, type TileShape } from './tiles.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
@@ -241,6 +242,13 @@ export class BoardView {
   private chips: readonly (LabelChip | null)[] = [];
   /** The selected cell: its tile in a double outline (graphite and white, like focus). */
   private readonly selection = new Graphics();
+  /** Island plan I-A1: the veil over tiles an action cannot take and the outlines of those it can. */
+  private readonly highlightLayer = new Graphics();
+  /** «+1»: the next pip of each cell picked for a level, over the tokens like the level pips. */
+  private readonly plusPips = new Graphics();
+  private highlights: Highlights | null = null;
+  /** Set by `destroy`: calls from React cleanups after that change nothing. */
+  private gone = false;
   private selected: number | null = null;
   /** CSS px per canvas px: the page scales the canvas to its slot. */
   private display = 1;
@@ -345,6 +353,8 @@ export class BoardView {
       this.ground,
       this.env,
       this.marks,
+      // Over the owner marks: the dimmed tiles keep their owners readable through the veil.
+      this.highlightLayer,
       // Over the owner marks, which follow the same tile edges.
       this.selection,
       // Under the buildings (added before the tokens, `attachSkin`) and the tokens: a name never covers them.
@@ -355,6 +365,7 @@ export class BoardView {
       this.groundLayer,
       this.tokenLayer,
       this.badges,
+      this.plusPips,
       this.dice.layer,
       this.fx.layer,
       this.life.sky,
@@ -470,6 +481,7 @@ export class BoardView {
 
   /** Drops the tokens' and dice motion; safe after the app was destroyed. */
   destroy(): void {
+    this.gone = true;
     this.canvas.removeEventListener?.('webglcontextrestored', this.onContextRestored);
     this.lifeClock.destroy();
     // Also stops a pending font load from laying the names out on a destroyed app.
@@ -1038,7 +1050,18 @@ export class BoardView {
     this.selected = cell;
     const g = this.selection.clear();
     const quad = cell === null ? undefined : (this.shapes[cell]?.top ?? this.geo.tiles[cell]);
-    if (quad !== undefined) {
+    if (quad !== undefined && cell !== null) {
+      // Island plan I-A1: the rest of its group gets a thin outline, so the picked cell shows its set.
+      for (const i of groupSiblings(this.config, cell)) {
+        const top = i === cell ? undefined : this.shapes[i]?.top;
+        if (top !== undefined)
+          g.poly(flat(top), true).stroke({
+            width: 1.5,
+            color: colorNumber('focus-inner'),
+            alpha: 0.85,
+            join: 'round',
+          });
+      }
       // An outline only: the cell's icon, flag and building stay as they are under it.
       g.poly(flat(quad), true)
         .stroke({ width: 5, color: colorNumber('ink'), join: 'round' })
@@ -1046,6 +1069,29 @@ export class BoardView {
         .stroke({ width: 2, color: colorNumber('focus-inner'), join: 'round' });
     }
     this.redraw();
+  }
+
+  /**
+   * Island plan I-A1: the cells an action can take now (`cells`, outlined in the mode's colour) over a dimmed rest, and
+   * the cells picked for one more level (`plus`). Null clears. The match layer decides which cells qualify.
+   */
+  setHighlights(h: Highlights | null): void {
+    // A panel may clear its highlights as the match screen unmounts, after the app is gone.
+    if (this.gone) return;
+    this.highlights =
+      h === null || (h.cells.length === 0 && (h.plus ?? []).length === 0) ? null : h;
+    this.drawHighlightLayers();
+    this.redraw();
+  }
+
+  /** What the board highlights now (e2e and tests). */
+  get highlighted(): Highlights | null {
+    return this.highlights;
+  }
+
+  private drawHighlightLayers(): void {
+    drawHighlights(this.highlightLayer, this.shapes, this.highlights, this.geo.unit);
+    drawPlusPips(this.plusPips, this.shapes, this.highlights, this.levels);
   }
 
   /** The selected cell, or null. */
@@ -1114,6 +1160,7 @@ export class BoardView {
     for (const c of cells) this.drawMarks(c);
     this.life.setFlags(new Map([...this.flagCloths].filter(([, cloth]) => cloth.visible)));
     this.levels = cells.map((c) => c.level);
+    drawPlusPips(this.plusPips, this.shapes, this.highlights, this.levels);
     this.diorama?.setLevels(this.levels);
     this.redraw();
   }
@@ -1783,6 +1830,7 @@ export class BoardView {
       this.drawPlaza(g, pal);
     }
     this.shapes = tileShapes(geo, this.config);
+    this.drawHighlightLayers();
     drawTiles(g, geo, this.config, groups);
   }
 

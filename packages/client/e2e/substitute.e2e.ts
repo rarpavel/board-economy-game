@@ -3,6 +3,7 @@
  * seat badge; coming back returns the seat. (Real time: the 30 s of D161 are not shortened here.)
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 async function newPlayer(browser: Browser): Promise<Page> {
   const context = await browser.newContext();
@@ -17,6 +18,7 @@ test('a dropped player gets the substitute after 30 s and the seat back on retur
   const guest = await newPlayer(browser);
   try {
     await host.goto('/');
+    await openPlay(host);
     await host.getByRole('button', { name: 'Створити кімнату' }).click();
     const code = (await host.getByTestId('room-code').textContent())?.trim() ?? '';
     await guest.goto(`/?room=${code}`);

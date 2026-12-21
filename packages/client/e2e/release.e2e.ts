@@ -6,6 +6,7 @@
  * docs/specs/128-release-checklist.md, implementation notes).
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 const seqOf = async (page: Page): Promise<number> =>
   Number(await page.getByTestId('match').getAttribute('data-seq'));
@@ -41,6 +42,7 @@ test('@release new device: onboarding, a turn against bots, then a room by code 
     await expect(page.getByTestId('old-browser')).toHaveCount(0);
 
     // Against bots: role, then this seat's turn moves the journal.
+    await openPlay(page);
     await page.getByTestId('solo-notimers').check();
     await page.getByRole('button', { name: 'Почати з ботами' }).click();
     await page.locator('.role-card').first().click({ timeout: 20_000 });
@@ -53,6 +55,7 @@ test('@release new device: onboarding, a turn against bots, then a room by code 
     await leaveMatch(page);
 
     // A room by code with a second browser.
+    await openPlay(page);
     await page.getByRole('button', { name: 'Створити кімнату' }).click();
     const code = (await page.getByTestId('room-code').textContent())?.trim() ?? '';
     expect(code).toMatch(/^[A-Z0-9]{6}$/);
@@ -60,6 +63,7 @@ test('@release new device: onboarding, a turn against bots, then a room by code 
     const friend = await friendContext.newPage();
     friend.on('pageerror', (e) => errors.push(e.message));
     await friend.goto('/');
+    await openPlay(friend);
     await friend.getByRole('textbox', { name: 'Код кімнати' }).fill(code);
     await friend.getByRole('button', { name: 'Ввести код' }).click();
     await expect(friend.getByTestId('room-code')).toHaveText(code);

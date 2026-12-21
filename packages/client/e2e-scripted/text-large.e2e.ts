@@ -4,6 +4,7 @@
  * no clipped button or heading, and the turn's main button in view. The scripted server (rolls 1 + 2) makes it repeatable.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
 
 async function check(page: Page, where: string): Promise<void> {
   const r = await page.evaluate(() => {
@@ -60,6 +61,7 @@ for (const [width, height, scale] of [
       await check(page, 'settings');
       await page.keyboard.press('Escape');
 
+      await openPlay(page);
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Створити кімнату' }).click();
