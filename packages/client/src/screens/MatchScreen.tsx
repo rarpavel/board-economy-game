@@ -36,7 +36,9 @@ import { journalLine } from '../match/journal.ts';
 import { Results } from '../match/Results.tsx';
 import { ContextButton, DecisionCard } from '../ui/index.ts';
 import { ManagePanel } from '../match/ManagePanel.tsx';
-import { MatchSheet } from '../match/MatchSheet.tsx';
+import { MatchSheet, placeOf, type SheetTabId } from '../match/MatchSheet.tsx';
+import { MatchDock, pressKey } from '../match/MatchDock.tsx';
+import { useDecisionCloses, useMatchFrame, useShowNewest } from '../match/useMatchFrame.ts';
 import { TradePanel } from '../match/TradePanel.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
 import { zapasBanner, zapasBySeat } from '../match/zapas.ts';
@@ -312,6 +314,7 @@ export function MatchScreen({
     zoomBoard,
     centreBoard,
     wakeMotion,
+    setSafeArea,
   } = useBoardEvents({
     config,
     state,
@@ -548,6 +551,54 @@ export function MatchScreen({
   const sidePanel = sideGrid || layout === 'phoneLandscape';
   // Issue 104 decision 2: «Для лівої руки» mirrors the landscape grid (portrait follows with issue 107).
   const leftHand = useLeftHand();
+  // UI redesign M1 (plan decision 1): a phone held upright is one screen, the island under the HUD and the dock.
+  const frame = layout === 'phonePortrait';
+  const frameRef = useRef<HTMLElement>(null);
+  const hudRef = useRef<HTMLDivElement>(null);
+  const slotsRef = useRef<HTMLDivElement>(null);
+  useMatchFrame(frame, frameRef, hudRef, slotsRef, setSafeArea);
+  const cardSlotRef = useRef<HTMLDivElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  useShowNewest(frame, [cardSlotRef, dockRef]);
+  // A decision card that arrives (buy, auction, offer, choice) is never left under an open sheet: the sheet closes.
+  useDecisionCloses(frame, [cardSlotRef, dockRef], () => setSheetTab(null));
+  /** The sheet the dock opened, or null (frame only; elsewhere the sheet keeps its own state). */
+  const [sheetTab, setSheetTab] = useState<SheetTabId | null>(null);
+  /** «Будувати» opens «Моє майно» first; the build button inside is pressed once it is shown. */
+  const [buildAsked, setBuildAsked] = useState(false);
+  useEffect(() => {
+    if (!buildAsked || sheetTab !== 'property') return;
+    setBuildAsked(false);
+    const build = document.querySelector('[data-key="build"]');
+    if (build?.getAttribute('aria-expanded') !== 'true') pressKey(document, 'build');
+  }, [buildAsked, sheetTab]);
+  const sheetControl = frame
+    ? {
+        open: sheetTab !== null,
+        tab: sheetTab ?? 'property',
+        onOpen: (tab: SheetTabId) => setSheetTab(tab),
+        onClose: () => setSheetTab(null),
+      }
+    : undefined;
+  const me = session.welcome?.seat ?? null;
+  // The sheet's summary row gives way to the dock in the frame: the place by capital (D5) shows in the HUD band.
+  const at =
+    frame && state !== null && config !== null && me !== null ? placeOf(state, config, me) : null;
+  const placeLine =
+    at === null
+      ? null
+      : at.place === 1
+        ? t('ui.hud.first')
+        : t('ui.hud.place', { place: at.place, amount: formatAmount(locale, at.gap) });
+  const placeSaid =
+    at === null || state === null
+      ? null
+      : t('ui.hud.placeA11y', {
+          place: at.place,
+          players: state.seats.filter((s) => s.status === 'active').length,
+          amount: formatAmount(locale, at.gap),
+        });
+  const canSendReaction = onReact !== undefined && canReact(state, me);
   const playOnCard = state?.status === 'playing' && session.playOn !== null && (
     <DecisionCard testId="play-on" title={t('ui.playOn.text')}>
       <div className="card-actions">
@@ -555,13 +606,35 @@ export function MatchScreen({
       </div>
     </DecisionCard>
   );
-  // Children read the skin-aware `t` from context (useI18n), like this component.
-  const screen = (
-    <main
-      className={`screen match ${layout}${sideGrid ? ' side-grid' : ''}${leftHand && (layout === 'phoneLandscape' || layout === 'phonePortrait') ? ' left-hand' : ''}`}
-      style={skinGroupVars(skin)}
-    >
-      {/* Issue 103: on desktop each area is a grid cell; elsewhere the areas are `display: contents`. */}
+  const cardPanel = <CardPanel session={session} send={send} drawn={drawn} skin={skin} />;
+  const auctionCard = <AuctionCard session={session} send={send} skin={skin} />;
+  const actionBar = <ActionBar session={session} send={send} skin={skin} firstGame={firstGame} />;
+  const tradePanel = (
+    <TradePanel
+      session={session}
+      send={send}
+      skin={skin}
+      beside={
+        onReact !== undefined && canSendReaction ? <ReactionPicker onReact={onReact} /> : null
+      }
+    />
+  );
+  const hintCard = <HintCard session={session} />;
+  const situation = session.calledIn &&
+    state !== null &&
+    config !== null &&
+    session.welcome !== null &&
+    session.welcome.seat !== null && (
+      <Situation
+        state={state}
+        config={config}
+        seat={session.welcome.seat}
+        clockMs={session.timers?.clockMs ?? 0}
+        skin={skin}
+      />
+    );
+  const hudAreas = (
+    <>
       <div className="match-area match-area--clock">
         {state !== null && (
           <ClockBar
@@ -598,6 +671,30 @@ export function MatchScreen({
           />
         )}
       </div>
+    </>
+  );
+  // Children read the skin-aware `t` from context (useI18n), like this component.
+  const screen = (
+    <main
+      ref={frameRef}
+      className={`screen match ${layout}${sideGrid ? ' side-grid' : ''}${frame ? ' frame' : ''}${leftHand && (layout === 'phoneLandscape' || layout === 'phonePortrait') ? ' left-hand' : ''}`}
+      style={skinGroupVars(skin)}
+    >
+      {/* Issue 103: on desktop each area is a grid cell; elsewhere the areas are `display: contents`. M1: in the frame the
+       clock and the players are the HUD band over the island. */}
+      {frame ? (
+        <div className="match-hud" ref={hudRef}>
+          {hudAreas}
+          {placeLine !== null && (
+            <p className="rl-chip match-place" data-testid="hud-place">
+              <span aria-hidden="true">{placeLine}</span>
+              <span className="visually-hidden">{placeSaid}</span>
+            </p>
+          )}
+        </div>
+      ) : (
+        hudAreas
+      )}
       <div className="match-area match-area--board">
         {state !== null && config !== null && (
           <PlanLayer
@@ -672,10 +769,11 @@ export function MatchScreen({
             }
           />
         )}
-        {!sidePanel && playOnCard}
+        {!sidePanel && !frame && playOnCard}
         {board === null && <LoadingBoard />}
         <div className="board-wrap" ref={boardWrap} onPointerLeave={onBoardLeave}>
           <BoardCanvas
+            fill={frame}
             onReady={onReady}
             onTap={onBoardTap}
             onScale={onScale}
@@ -718,39 +816,50 @@ export function MatchScreen({
       <div className="match-area match-area--panel">
         {/* Issue 103 decision 3, 104 decision 1: every decision card is in the panel, beside the board. */}
         {sidePanel && playOnCard}
-        <CardPanel session={session} send={send} drawn={drawn} skin={skin} />
-        <AuctionCard session={session} send={send} skin={skin} />
-        <ActionBar session={session} send={send} skin={skin} firstGame={firstGame} />
-        <TradePanel
-          session={session}
-          send={send}
-          skin={skin}
-          beside={
-            onReact !== undefined && canReact(state, session.welcome?.seat ?? null) ? (
-              <ReactionPicker onReact={onReact} />
-            ) : null
-          }
-        />
-        <HintCard session={session} />
-        {session.calledIn &&
-          state !== null &&
-          config !== null &&
-          session.welcome !== null &&
-          session.welcome.seat !== null && (
-            <Situation
-              state={state}
-              config={config}
-              seat={session.welcome.seat}
-              clockMs={session.timers?.clockMs ?? 0}
-              skin={skin}
-            />
-          )}
-        <MatchSheet
-          state={state}
-          config={config}
-          me={session.welcome?.seat ?? null}
-          journal={journal}
-        >
+        {frame ? (
+          <>
+            {/* M1: one card slot over the dock; the dock holds the hero button and the five slots. */}
+            <div className="card-slot" ref={cardSlotRef}>
+              {playOnCard}
+              {cardPanel}
+              {auctionCard}
+              {tradePanel}
+              {hintCard}
+              {situation}
+            </div>
+            <div className="rl2-dock match-dock" ref={dockRef}>
+              {actionBar}
+              <div
+                className="slots"
+                role="group"
+                aria-label={t('ui.dock.label')}
+                ref={slotsRef}
+                data-testid="dock-slots"
+              >
+                <MatchDock
+                  sheet={sheetTab}
+                  onSheet={(tab) => setSheetTab((open) => (open === tab ? null : tab))}
+                  onBuild={() => {
+                    setSheetTab('property');
+                    setBuildAsked(true);
+                  }}
+                  tradeClosed={state?.status !== 'playing' || state.lastRound}
+                  reactions={canSendReaction}
+                />
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            {cardPanel}
+            {auctionCard}
+            {actionBar}
+            {tradePanel}
+            {hintCard}
+            {situation}
+          </>
+        )}
+        <MatchSheet state={state} config={config} me={me} journal={journal} control={sheetControl}>
           <ManagePanel
             session={session}
             send={send}

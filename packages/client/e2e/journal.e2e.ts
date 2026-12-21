@@ -16,7 +16,9 @@ test('the journal tab shows «Твій хід» and the own roll; «Моє ма�
 
   const roll = page.getByRole('button', { name: 'Кинути', exact: true });
   await expect(roll).toBeVisible({ timeout: 60_000 });
-  await page.getByRole('tab', { name: 'Журнал' }).click();
+  // UI redesign M1: the dock's «Журнал» opens the sheet on its journal tab.
+  await page.getByTestId('dock-journal').click();
+  await expect(page.getByRole('tab', { name: 'Журнал' })).toHaveAttribute('aria-selected', 'true');
   const journal = page.getByTestId('journal');
   await expect(journal.locator('li').first()).toHaveText(/^Твій хід/);
   await expect(page.getByRole('combobox', { name: 'Анімації' })).toBeHidden();

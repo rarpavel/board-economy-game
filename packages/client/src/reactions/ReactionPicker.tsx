@@ -31,6 +31,7 @@ export function ReactionPicker({ onReact }: { readonly onReact: (id: ReactionId)
       <button
         type="button"
         className="rl-btn2"
+        data-key="reactions"
         aria-expanded={open}
         aria-controls="reaction-picker"
         disabled={resting}
