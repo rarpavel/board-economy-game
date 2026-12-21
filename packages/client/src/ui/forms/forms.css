@@ -39,9 +39,16 @@
   .rl-form-row--lead {
     justify-content: flex-start;
   }
+  /* Disabled = grey, never faded (base.css; re-audit u5 M6): muted text, a grey track that still shows on/off. */
   .rl-form-row[data-disabled] {
     cursor: default;
-    opacity: 0.5;
+    color: var(--ink-muted);
+  }
+  .rl-form-row[data-disabled] .rl-switch {
+    background: var(--disabled-lip);
+  }
+  .rl-form-row[data-disabled] .rl-form-native:checked + .rl-switch {
+    background: var(--line-strong);
   }
   .rl-form-text {
     display: flex;
@@ -174,9 +181,6 @@
     border-radius: var(--r-sm);
     background: var(--surface-2);
   }
-  .rl-seg[aria-disabled='true'] {
-    opacity: 0.5;
-  }
   .rl-seg-item {
     position: relative;
     flex: 1;
@@ -197,6 +201,12 @@
   }
   .rl-seg[aria-disabled='true'] .rl-seg-item {
     cursor: default;
+    color: var(--line-strong);
+  }
+  .rl-seg[aria-disabled='true'] .rl-seg-item.on {
+    color: var(--ink-muted);
+    background: var(--card);
+    box-shadow: 0 3px 0 var(--disabled-lip);
   }
   .rl-seg-item.on {
     color: var(--ink);
@@ -247,7 +257,7 @@
     cursor: default;
   }
   .rl-form-field[data-disabled] {
-    opacity: 0.5;
+    color: var(--ink-muted);
   }
   @media (forced-colors: active) {
     .rl-slider {
@@ -351,7 +361,9 @@
   }
   .rl-select[aria-disabled='true'] {
     cursor: default;
-    opacity: 0.5;
+    border-color: var(--disabled-lip);
+    background: var(--surface-2);
+    color: var(--ink-muted);
   }
   .rl-select:focus-visible {
     outline: 3px solid var(--focus);
