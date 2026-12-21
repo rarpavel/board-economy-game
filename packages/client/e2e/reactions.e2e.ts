@@ -60,7 +60,7 @@ test('a phrase reaches the other player in their language; mute hides it', async
         .getByRole('img', { name: 'Reactions muted' }),
     ).toBeVisible({ timeout: 20_000 });
     await open.click();
-    await host.page.getByRole('button', { name: 'Party' }).click();
+    await host.page.getByRole('button', { name: 'Свято' }).click();
     await expect(open).toBeDisabled();
     await expect(open).toBeEnabled({ timeout: 5_000 });
     await expect(
