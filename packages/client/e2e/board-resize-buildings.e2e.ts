@@ -1,5 +1,5 @@
 /**
- * Round 2 audit u4 C2: after a phone or tablet is turned, the buildings stood where the old canvas had its tiles
+ * Round 2 plan C3 (audit u4 C2): after a phone or tablet is turned, the buildings stood where the old canvas had its tiles
  * (in the sea, or none at all) until a reload. Each building must stay on its own tile through a turn and back.
  */
 import { expect, test, type Page } from '@playwright/test';

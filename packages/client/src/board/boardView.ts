@@ -443,7 +443,7 @@ export class BoardView {
     this.dropFocus();
     this.geo = boardIsland(width, height);
     // Buildings, tokens and the selection stand on the tile shapes: they must be the new size's before `attachSkin`
-    // builds the buildings, or they keep the old canvas's spots (round 2 audit u4 C2: houses in the sea after a turn).
+    // builds the buildings, or they keep the old canvas's spots (round 2 plan C3: houses in the sea after a turn).
     this.shapes = tileShapes(this.geo, this.config);
     // The camera first: the selection is placed through its transform.
     this.camera.resize({ width, height });
