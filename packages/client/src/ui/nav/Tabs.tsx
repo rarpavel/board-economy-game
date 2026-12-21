@@ -16,8 +16,8 @@ export interface TabsProps<T extends string> {
   readonly value: T;
   readonly onChange: (id: T) => void;
   readonly tone?: 'surface' | 'hud';
-  /** Id of the panel the tabs switch (`aria-controls`). */
-  readonly controls?: string;
+  /** Id of the panel the tabs switch (`aria-controls`), or one panel id per tab. */
+  readonly controls?: string | ((id: T) => string);
   /** Prefix of the tab ids; a generated one by default. */
   readonly idPrefix?: string;
 }
@@ -59,7 +59,7 @@ export function Tabs<T extends string>({
             role="tab"
             className="rl-tabs-tab"
             aria-selected={selected}
-            aria-controls={controls}
+            aria-controls={typeof controls === 'function' ? controls(item.id) : controls}
             tabIndex={tabIndexOf(item.id === focusable)}
             disabled={item.disabled}
             data-testid={item.testId}
