@@ -27,6 +27,7 @@ import { TranslateProvider, useI18n } from '../i18n/I18nProvider.tsx';
 import { ActionBar } from '../match/ActionBar.tsx';
 import { AuctionCard } from '../match/AuctionCard.tsx';
 import { ZoomControls } from '../board/ZoomControls.tsx';
+import { ZoomButtons } from '../match/ZoomButtons.tsx';
 import { useLandscape, useLayoutClass } from '../layout/useLayoutClass.ts';
 import { SkinArtProvider, type SkinImageUrl } from '../skin/SkinArt.tsx';
 import { CardPanel, withSpareDie, type DrawnCard } from '../match/CardPanel.tsx';
@@ -38,6 +39,7 @@ import { ContextButton, DecisionCard } from '../ui/index.ts';
 import { ManagePanel } from '../match/ManagePanel.tsx';
 import { MatchSheet, placeOf, type SheetTabId } from '../match/MatchSheet.tsx';
 import { MatchDock, pressKey } from '../match/MatchDock.tsx';
+import { MatchMenu } from '../match/MatchMenu.tsx';
 import { useDecisionCloses, useMatchFrame, useShowNewest } from '../match/useMatchFrame.ts';
 import { TradePanel } from '../match/TradePanel.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
@@ -599,6 +601,9 @@ export function MatchScreen({
           amount: formatAmount(locale, at.gap),
         });
   const canSendReaction = onReact !== undefined && canReact(state, me);
+  // M2: «Здатися» and «Вийти» in the HUD menu, for a seat that still plays (as ManagePanel showed them).
+  const stillPlaying =
+    state?.status === 'playing' && state.seats.some((s) => s.seat === me && s.status === 'active');
   const playOnCard = state?.status === 'playing' && session.playOn !== null && (
     <DecisionCard testId="play-on" title={t('ui.playOn.text')}>
       <div className="card-actions">
@@ -691,6 +696,12 @@ export function MatchScreen({
               <span className="visually-hidden">{placeSaid}</span>
             </p>
           )}
+          <MatchMenu
+            config={config}
+            playing={stillPlaying}
+            onSurrender={() => send({ type: 'FORFEIT' })}
+            onLeave={onLeave}
+          />
         </div>
       ) : (
         hudAreas
@@ -801,6 +812,7 @@ export function MatchScreen({
           {layout === 'desktop' && view !== null && (
             <ZoomControls onZoom={zoomBoard} onCentre={centreBoard} />
           )}
+          {frame && view !== null && <ZoomButtons onZoom={zoomBoard} />}
           {picked !== null && state !== null && config !== null && (
             <CellCard
               state={state}
@@ -866,10 +878,16 @@ export function MatchScreen({
             onLeave={onLeave}
             skin={skin}
             recommend={firstGame}
+            exitInMenu={frame}
           />
-          <MotionSettings />
-          <SoundSettings />
-          <HowToPlay config={config} />
+          {/* M2: in the frame these rows moved to the HUD menu «☰». */}
+          {!frame && (
+            <>
+              <MotionSettings />
+              <SoundSettings />
+              <HowToPlay config={config} />
+            </>
+          )}
         </MatchSheet>
         <p className="toast" role="status" data-testid="toast">
           {toast}

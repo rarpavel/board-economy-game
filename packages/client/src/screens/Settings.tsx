@@ -26,7 +26,14 @@ import { SettingRow } from '../settings/SettingRow.tsx';
 import { Select } from '../ui/forms/index.ts';
 import { TopBar } from '../ui/nav/index.ts';
 
-function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
+/** A titled card of settings rows; the match menu (redesign M2) uses the same cards. */
+export function Section({
+  title,
+  children,
+}: {
+  readonly title: string;
+  readonly children: ReactNode;
+}) {
   const id = useId();
   return (
     <section className="rl-set-sec" aria-labelledby={id}>

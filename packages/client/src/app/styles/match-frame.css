@@ -67,13 +67,35 @@
     align-items: center;
     gap: var(--space-2);
   }
+  /* The players fill the second row beside «☰». */
   .screen.match.frame > .match-hud > .match-area--players {
     order: 3;
-    flex: 1 0 100%;
+    flex: 1 0 calc(100% - max(44px, 2.75rem) - var(--space-2));
+    min-width: 0;
   }
   .screen.match.frame .match-place {
     order: 2;
     margin: 0;
+  }
+  /* M2: «☰» at the players row's right end. */
+  .screen.match.frame .match-menu-open {
+    order: 4;
+    align-self: flex-start;
+    display: grid;
+    place-items: center;
+    /* 44 px at 100 % text, growing with it as the icon does (rem). */
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0 0 0 auto;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-pill);
+    background: color-mix(in srgb, var(--espresso) 72%, transparent);
+    color: var(--on-espresso);
+    box-shadow: none;
+    line-height: 0;
   }
   .screen.match.frame .match-hud .rl-chip {
     min-height: 32px;
@@ -84,6 +106,29 @@
   }
   .screen.match.frame .players li[aria-current] {
     background: var(--honey-soft);
+  }
+
+  /* M2: «+» and «−» under the HUD band's right end, over the water above the island rather than on its cells. */
+  .screen.match.frame .zoom-buttons {
+    position: absolute;
+    right: max(var(--space-3), env(safe-area-inset-right));
+    top: calc(var(--rl-hud-h, 0px) + var(--space-2));
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .screen.match.frame .zoom-buttons > button {
+    display: grid;
+    place-items: center;
+    /* 44 px at 100 % text, growing with it as the icon does (rem). */
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: var(--r-pill);
+    line-height: 0;
   }
 
   /* Bottom: the card slot over the dock, both over the island's bottom. */
@@ -302,5 +347,29 @@
     left: var(--space-3);
     right: var(--space-3);
     z-index: var(--z-hud);
+  }
+
+  /* M2: the app's connection banners (App.tsx, before <main>) lie over the HUD instead of pushing the frame down. */
+  .banner:has(~ .screen.match.frame) {
+    position: fixed;
+    top: max(var(--space-2), env(safe-area-inset-top));
+    left: var(--space-3);
+    right: var(--space-3);
+    z-index: var(--z-toast);
+  }
+
+  /* M2: the menu's «Здатися» and «Вийти» at its end. */
+  .match-menu-exit {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+  }
+  .match-menu-exit > button {
+    flex: 1 1 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
   }
 }
