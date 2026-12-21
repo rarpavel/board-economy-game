@@ -9,9 +9,10 @@ import { useEffect, useRef, useState } from 'react';
 import { onCellAction, type CellAction } from './cellAction.ts';
 import type { ClientIntent } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
-import { playerOfSeat, type Config, type State } from '../board/model.ts';
+import type { Config, State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { useSeatName } from './seatNames.ts';
 import type { RoomSession } from '../net/session.ts';
 import {
   actionHighlights,
@@ -77,6 +78,7 @@ export function ManagePanel({
   pickedCell = null,
 }: ManagePanelProps) {
   const { t, locale } = useI18n();
+  const seatName = useSeatName();
   const state = session.state;
   const config = session.welcome?.config ?? null;
   const me = (session.welcome?.seat ?? null) as Seat | null;
@@ -157,7 +159,7 @@ export function ManagePanel({
     debt !== null && debt.debtor !== me ? (
       <p className="status" data-testid="debt-other">
         {t('ui.debt.other', {
-          nick: String(playerOfSeat(debt.debtor)),
+          nick: seatName(debt.debtor),
           amount: amount(debt.amount),
         })}
       </p>
@@ -450,6 +452,7 @@ function PropertyList({
   picked,
 }: PropertyListProps) {
   const { t, locale } = useI18n();
+  const seatName = useSeatName();
   const [whose, setWhose] = useState<string>(String(me));
   const others = state.seats.filter((s) => s.seat !== me && s.status === 'active');
   // A player who left the match (or went bankrupt) leaves the switch: back to «Моє».
@@ -478,7 +481,7 @@ function PropertyList({
               { value: String(me), label: t('ui.sheet.mine') },
               ...others.map((s) => ({
                 value: String(s.seat),
-                label: String(playerOfSeat(s.seat)),
+                label: seatName(s.seat),
               })),
             ]}
             onChange={setWhose}

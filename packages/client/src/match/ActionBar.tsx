@@ -6,9 +6,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { SkinManifest } from '@rollisle/skins';
 import type { ClientIntent } from '@rollisle/protocol';
-import { playerOfSeat, type Config, type State } from '../board/model.ts';
+import type { Config, State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { useSeatName } from './seatNames.ts';
 import type { RoomSession } from '../net/session.ts';
 import { roleValues, type RoleId } from './roleText.ts';
 import { TimerRing } from './TimerRing.tsx';
@@ -20,6 +21,7 @@ import { buyCardModel, type BuyCardModel } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
 import { nominalOf } from './trade.ts';
 import { Icon } from '../ui/icon/index.ts';
+import './turn.css';
 
 export function cellPrice(config: Config, cell: number): number | null {
   const def = config.board[cell];
@@ -96,6 +98,13 @@ export interface ActionBarProps {
   readonly skin?: SkinManifest | null;
   /** «Перша гра» (#95 decisions 2 and 5): the role card instead of the role pick, the goal card on the first roll. */
   readonly firstGame?: boolean;
+  /**
+   * Round 2 fix C1: `session.state` is the picture before the board's play, newer than it waits; its buttons stay
+   * disabled and the deadline ring hides until the board has played the newest state.
+   */
+  readonly held?: boolean;
+  /** Re-audit game feel M7: the held picture is going out; its card and buttons fade down. */
+  readonly leaving?: boolean;
 }
 
 /** The first game's own card over the main button, if any. */
@@ -134,8 +143,16 @@ function BuyFrame({
   );
 }
 
-export function ActionBar({ session, send, skin = null, firstGame = false }: ActionBarProps) {
+export function ActionBar({
+  session,
+  send,
+  skin = null,
+  firstGame = false,
+  held = false,
+  leaving = false,
+}: ActionBarProps) {
   const { t, locale } = useI18n();
+  const seatName = useSeatName();
   const state = session.state;
   const config = session.welcome?.config ?? null;
   const me = session.welcome?.seat ?? null;
@@ -149,7 +166,7 @@ export function ActionBar({ session, send, skin = null, firstGame = false }: Act
   if (state === null || config === null) return null;
   const offer = offerFor(state, config, me);
   const own = firstGameCard(state, offer, firstGame);
-  const busy = sentAt !== null && sentAt === state.seq;
+  const busy = held || (sentAt !== null && sentAt === state.seq);
   const act = (action: ClientIntent): void => {
     if (busy) return;
     setSentAt(state.seq);
@@ -161,13 +178,21 @@ export function ActionBar({ session, send, skin = null, firstGame = false }: Act
     session.timers?.deadlines.find((d) => d.seat === null);
 
   return (
-    <section className="action-bar" aria-live="polite" data-testid="action-bar">
+    <section
+      className="action-bar"
+      aria-live="polite"
+      aria-busy={held || undefined}
+      data-leaving={leaving || undefined}
+      data-testid="action-bar"
+    >
       {deadline !== undefined &&
+        !held &&
         deadline.scope !== 'auction' &&
         offer.kind !== 'otherTurn' &&
         offer.kind !== 'pickRole' &&
         offer.kind !== 'waitRoles' &&
         offer.kind !== 'none' &&
+        deadline.auto !== true &&
         own === null && <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="warn" />}
       {own === 'role' && (
         // The room picks the Builder for the newcomer itself (#95 decision 2): nothing to choose here.
@@ -212,7 +237,7 @@ export function ActionBar({ session, send, skin = null, firstGame = false }: Act
         <p className="status">{t('ui.role.waiting')}</p>
       )}
       {offer.kind === 'otherTurn' && (
-        <p className="status">{t('ui.turn.other', { nick: String(playerOfSeat(offer.seat)) })}</p>
+        <p className="status">{t('ui.turn.other', { nick: seatName(offer.seat) })}</p>
       )}
       {own === null && offer.kind === 'roll' && (
         <button
@@ -304,7 +329,21 @@ export function ActionBar({ session, send, skin = null, firstGame = false }: Act
         </BuyFrame>
       )}
       {offer.kind === 'end' && (
-        <button type="button" aria-disabled={busy} onClick={() => act({ type: 'END_TURN' })}>
+        <button
+          type="button"
+          className={deadline?.auto === true && !held ? 'auto-end' : undefined}
+          aria-disabled={busy}
+          onClick={() => act({ type: 'END_TURN' })}
+        >
+          {/* Round 2 fix H16 (D114): the turn ends by itself; a quiet fill across the button, not a warning ring. */}
+          {deadline?.auto === true && !held && (
+            <span
+              key={timersAt}
+              className="auto-end-fill"
+              aria-hidden="true"
+              style={{ animationDuration: `${deadline.msLeft}ms` }}
+            />
+          )}
           {t('ui.turn.end')}
         </button>
       )}

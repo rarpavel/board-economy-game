@@ -17,7 +17,10 @@ import './cards-v2.css';
 function previewShown(): boolean {
   if (typeof window === 'undefined') return true;
   if (document.documentElement.hasAttribute('data-text-large')) return false;
-  return !(window.matchMedia?.('(max-height: 600px)').matches ?? false);
+  if (window.matchMedia?.('(max-height: 600px)').matches ?? false) return false;
+  // Round 2 C5: the phone frame held upright up to 700 px high keeps the buy card compact.
+  const frame = document.querySelector('.screen.match.frame:not(.phoneLandscape)') !== null;
+  return !(frame && (window.matchMedia?.('(max-height: 700px)').matches ?? false));
 }
 
 export function BuyCard({

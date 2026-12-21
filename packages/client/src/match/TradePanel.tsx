@@ -10,9 +10,10 @@ import { onHintAction } from './hintAction.ts';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { ClientIntent } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
-import { playerOfSeat, type Config, type State } from '../board/model.ts';
+import type { Config, State } from '../board/model.ts';
 import { formatAmount, type Locale, type Translate } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { useSeatName } from './seatNames.ts';
 import type { RoomSession } from '../net/session.ts';
 import { Button, ContextButton } from '../ui/index.ts';
 import { DecisionCard, Money, groupRibbon } from '../ui/hud/index.ts';
@@ -54,6 +55,7 @@ interface Editing {
 
 export function TradePanel({ session, send, skin = null, beside = null }: TradePanelProps) {
   const { t, locale } = useI18n();
+  const seatName = useSeatName();
   const state = session.state;
   const config = session.welcome?.config ?? null;
   const me = (session.welcome?.seat ?? null) as Seat | null;
@@ -70,7 +72,7 @@ export function TradePanel({ session, send, skin = null, beside = null }: TradeP
             from: me,
             to: h.target as Seat,
             give: { ...EMPTY_BUNDLE, cash: h.cash, cells: h.give === null ? [] : [h.give] },
-            get: { ...EMPTY_BUNDLE, cells: [h.cell] },
+            get: { ...EMPTY_BUNDLE, cells: h.cell === null ? [] : [h.cell] },
           },
           counter: null,
         });
@@ -137,8 +139,8 @@ export function TradePanel({ session, send, skin = null, beside = null }: TradeP
           <DecisionCard
             tone="teal"
             icon={<Icon name="trade" />}
-            title={t('ui.trade.sent', { nick: String(playerOfSeat(o.to)) })}
-            label={t('ui.trade.sent', { nick: String(playerOfSeat(o.to)) })}
+            title={t('ui.trade.sent', { nick: seatName(o.to) })}
+            label={t('ui.trade.sent', { nick: seatName(o.to) })}
             foot={
               <Button
                 aria-disabled={busy}
@@ -168,6 +170,17 @@ export function TradePanel({ session, send, skin = null, beside = null }: TradeP
             <span id="trades-closed" className="hint">
               {t('ui.trade.closed')}
             </span>
+          )}
+          {/* Wide screens show the tab at rest: a draft straight to each opponent fills it (round 2, u2 L8).
+              The phone frame hides this row; its dock opens the draft through the button above. */}
+          {!state.lastRound && (
+            <div className="trade-partners" role="group" aria-label={t('ui.trade.with')}>
+              {others.map((s) => (
+                <Button key={s.seat} variant="secondary" onClick={() => startDraft(s.seat)}>
+                  {t('ui.trade.title', { nick: seatName(s.seat) })}
+                </Button>
+              ))}
+            </div>
           )}
           {beside}
         </div>
@@ -334,11 +347,12 @@ function Incoming({
   name,
 }: IncomingProps) {
   const { t } = useI18n();
+  const seatName = useSeatName();
   const wait = acceptWait(state, offer);
   const check = checkDraft(state, config, offer, true);
   const blocked = wait !== null || check.problems.length > 0;
   const groups = groupChanges(state, config, offer);
-  const title = t('ui.trade.incoming', { nick: String(playerOfSeat(offer.from)) });
+  const title = t('ui.trade.incoming', { nick: seatName(offer.from) });
   return (
     <div className="trade-card incoming" data-testid="trade-incoming">
       <DecisionCard
@@ -351,14 +365,12 @@ function Incoming({
         <OfferTerms offer={offer} viewer={offer.to} state={state} config={config} name={name} />
         {groups.map((s) => (
           <p key={s} className="hint trade-warn">
-            {t('ui.trade.groupWarn', { nick: String(playerOfSeat(s)) })}
+            {t('ui.trade.groupWarn', { nick: seatName(s) })}
           </p>
         ))}
         {wait?.kind === 'auction' && <p className="hint">{t('ui.trade.afterAuction')}</p>}
         {wait?.kind === 'debt' && (
-          <p className="hint">
-            {t('ui.trade.debtWait', { nick: String(playerOfSeat(wait.debtor)) })}
-          </p>
+          <p className="hint">{t('ui.trade.debtWait', { nick: seatName(wait.debtor) })}</p>
         )}
         <div className="trade-actions">
           <ContextButton
@@ -412,6 +424,7 @@ function DraftCard({
   name,
 }: DraftProps) {
   const { t, locale } = useI18n();
+  const seatName = useSeatName();
   // Issue 105: on a phone the draft opens below the board; it comes into view once, when it opens, from its title (in
   // the match frame's card slot a draft taller than the slot would otherwise show its foot without the heading).
   const draftRef = useRef<HTMLDivElement>(null);
@@ -504,7 +517,7 @@ function DraftCard({
   const fair =
     check.giveValue + check.getValue > 0 && !check.problems.some((p) => p.kind === 'unfair');
   const groups = groupChanges(state, config, draft);
-  const title = t('ui.trade.title', { nick: String(playerOfSeat(draft.to)) });
+  const title = t('ui.trade.title', { nick: seatName(draft.to) });
 
   return (
     <div className="trade-card trade-draft" data-testid="trade-draft" ref={draftRef}>
@@ -528,7 +541,7 @@ function DraftCard({
           <Segmented
             label={t('ui.trade.with')}
             value={String(draft.to)}
-            options={recipients.map((s) => ({ value: String(s), label: String(playerOfSeat(s)) }))}
+            options={recipients.map((s) => ({ value: String(s), label: seatName(s) }))}
             onChange={(v) =>
               onChange({
                 from: draft.from,
@@ -570,7 +583,7 @@ function DraftCard({
         {pair.used >= pair.limit && (
           <p className="hint">
             {t('ui.trade.pairLimit', {
-              nick: String(playerOfSeat(draft.to)),
+              nick: seatName(draft.to),
               used: String(pair.used),
               limit: String(pair.limit),
             })}
@@ -578,7 +591,7 @@ function DraftCard({
         )}
         {groups.map((s) => (
           <p key={s} className="hint trade-warn">
-            {t('ui.trade.groupWarn', { nick: String(playerOfSeat(s)) })}
+            {t('ui.trade.groupWarn', { nick: seatName(s) })}
           </p>
         ))}
         {state.lastRound && <p className="hint">{t('ui.trade.closed')}</p>}

@@ -285,4 +285,41 @@
     grid-template-columns: 1fr 1fr;
     gap: var(--space-3);
   }
+
+  /* A phone on its side (under 500 px high, wider than tall: layoutClass «phoneLandscape»): the wordmark on the left,
+     the step card on the right, both centred, so the card and its button fit the first screen (round 2, H12). */
+  @media (orientation: landscape) and (max-height: 499.98px) {
+    .screen.rl-onb {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 440px);
+      align-items: center;
+      align-content: center;
+      justify-content: center;
+      column-gap: var(--space-6);
+      padding-block: max(var(--space-2), env(safe-area-inset-top))
+        max(var(--space-2), env(safe-area-inset-bottom));
+    }
+    .rl-onb-brand {
+      padding-bottom: 0;
+      font-size: 2rem;
+    }
+    .rl-onb-card {
+      gap: var(--space-2);
+      padding: var(--space-4);
+    }
+  }
+  @media (orientation: landscape) and (max-height: 340px) {
+    .rl-onb-card {
+      padding: var(--space-3);
+    }
+  }
+  /* 568 × 320: no room for the wordmark beside the card; the card takes the row. */
+  @media (orientation: landscape) and (max-height: 499.98px) and (max-width: 599.98px) {
+    .screen.rl-onb {
+      grid-template-columns: minmax(0, 440px);
+    }
+    .rl-onb-brand {
+      display: none;
+    }
+  }
 }

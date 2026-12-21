@@ -5,6 +5,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { openPlay } from '../e2e/hub.ts';
+import { SETTLED } from './settled.ts';
 
 test('declining a purchase runs an auction to a result (scripted dice)', async ({ browser }) => {
   test.setTimeout(60_000);
@@ -22,7 +23,8 @@ test('declining a purchase runs an auction to a result (scripted dice)', async (
     await page.locator('.role-card').first().click();
 
     await page.getByRole('button', { name: 'Кинути', exact: true }).click({ timeout: 20_000 });
-    await expect(page.getByRole('button', { name: /^Купити за / })).toBeVisible();
+    // Round 2 C1: the buy card shows once the board has played the roll (or after the hold cap on a slow runner).
+    await expect(page.getByRole('button', { name: /^Купити за / })).toBeVisible(SETTLED);
     await page.getByRole('button', { name: 'На аукціон' }).click();
 
     const card = page.getByTestId('auction');
@@ -31,7 +33,7 @@ test('declining a purchase runs an auction to a result (scripted dice)', async (
     // The bid also lands in the journal and the polite live region: any visible copy will do (strict mode).
     await expect(
       page
-        .getByText(/^(Ставка .+, \d|Продано: )/)
+        .getByText(/^(Ставка .+, .+|Продано: )/)
         .filter({ visible: true })
         .first(),
     ).toBeVisible();

@@ -3,7 +3,7 @@
  * and the queue that paces them. Pure apart from the injected clock and scheduler, so every row is unit-tested.
  */
 import type { WireEvent } from '@rollisle/protocol';
-import { playerOfSeat } from '../board/model.ts';
+import { seatNumber, type SeatNamer } from '../match/seatNames.ts';
 import { formatAmount, type Locale, type Translate } from '../i18n/i18n.ts';
 import type { Politeness } from './planLayer.ts';
 
@@ -23,12 +23,13 @@ export interface SayContext {
   readonly dice: readonly [number, number] | null;
   /** Seconds on the own step timer at «Твій хід», null without timers. */
   readonly stepSec: number | null;
+  /** Round-2 audit H7: the seat's nick; the seat number without it. */
+  readonly name?: SeatNamer;
 }
-
-const nick = (seat: number): string => String(playerOfSeat(seat));
 
 export function announcement(e: WireEvent, c: SayContext): Say | null {
   const p = e.payload as Record<string, unknown>;
+  const nick = c.name ?? seatNumber;
   const amount = (): string => formatAmount(c.locale, Number(p['amount']));
   switch (e.type) {
     case 'TURN_STARTED':
@@ -83,6 +84,21 @@ export function announcement(e: WireEvent, c: SayContext): Say | null {
   }
 }
 
+/** Round-2 audit (u1 M9): the seat an announcement of `e` is about, for its flag in the journal. */
+export function announcementSeat(e: WireEvent): number | undefined {
+  const p = e.payload as Record<string, unknown>;
+  const key =
+    e.type === 'MOVED' || e.type === 'BID_PLACED'
+      ? 'seat'
+      : e.type === 'MONEY'
+        ? 'to'
+        : e.type === 'TRADE_OFFERED' || e.type === 'TRADE_COUNTERED'
+          ? 'from'
+          : null;
+  const seat = key === null ? null : p[key];
+  return typeof seat === 'number' ? seat : undefined;
+}
+
 /** «Залишилось 10 / 5 секунд» of the own timer, once each as the time crosses the mark (not every second). */
 export function timerAnnouncement(t: Translate, prevMs: number, nextMs: number): Say | null {
   for (const sec of [5, 10]) {
@@ -102,13 +118,17 @@ export const POLITE_BACKLOG = 3;
 export interface AnnouncerDeps {
   readonly now: () => number;
   readonly schedule: (fn: () => void, ms: number) => void;
-  readonly speak: (level: Politeness, text: string) => void;
+  /** `seat`: the seat the line is about (journal flag), when the announcement names one. */
+  readonly speak: (level: Politeness, text: string, seat?: number) => void;
 }
 
 /** One message per 500 ms per region; bids once per 2 s; a polite backlog of 3 keeps only the newest. */
 export class Announcer {
   private readonly deps: AnnouncerDeps;
-  private readonly waiting: Record<Politeness, string[]> = { polite: [], assertive: [] };
+  private readonly waiting: Record<Politeness, { say: Say; seat: number | undefined }[]> = {
+    polite: [],
+    assertive: [],
+  };
   private readonly last: Record<Politeness, number> = {
     polite: -Infinity,
     assertive: -Infinity,
@@ -120,7 +140,8 @@ export class Announcer {
     this.deps = deps;
   }
 
-  push(say: Say | null): void {
+  /** `seat`: the seat the line is about, handed on to `speak` for the journal. */
+  push(say: Say | null, seat?: number): void {
     if (say === null) return;
     const now = this.deps.now();
     if (say.bid === true) {
@@ -128,7 +149,7 @@ export class Announcer {
       this.lastBid = now;
     }
     const queue = this.waiting[say.level];
-    queue.push(say.text);
+    queue.push({ say, seat });
     if (say.level === 'polite' && queue.length >= POLITE_BACKLOG) queue.splice(0, queue.length - 1);
     this.flush(say.level);
   }
@@ -146,10 +167,11 @@ export class Announcer {
       }, wait);
       return;
     }
-    const text = queue.shift();
-    if (text === undefined) return;
+    const next = queue.shift();
+    if (next === undefined) return;
     this.last[level] = this.deps.now();
-    this.deps.speak(level, text);
+    if (next.seat === undefined) this.deps.speak(level, next.say.text);
+    else this.deps.speak(level, next.say.text, next.seat);
     if (queue.length > 0) this.flush(level);
   }
 }

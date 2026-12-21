@@ -100,12 +100,24 @@ export const COIN_FLIGHT_MS = 450;
 export const COIN_STAGGER_MS = 35;
 /** A coin never flies faster than this, however short the slot («Швидкі», catch-up ×2). */
 export const COIN_FLIGHT_MIN_MS = 120;
-/** Coins per payment: 6 up to COINS_FEW_UNTIL, 10 from COINS_MANY_FROM, in between by the amount; «Швидкі» 4. */
+/**
+ * Coins per payment: 6 up to COINS_FEW_UNTIL, 10 from COINS_MANY_FROM, in between by the amount; «Швидкі» 4. A small
+ * payment sends fewer (re-audit r2 island 3 L3: rent 6 and rent 100 were the same 6 coins): 2 up to COINS_TINY_UNTIL,
+ * 3 up to COINS_SMALL_UNTIL.
+ */
+export const COINS_TINY = 2;
+export const COINS_TINY_UNTIL = 10;
+export const COINS_SMALL = 3;
+export const COINS_SMALL_UNTIL = 20;
 export const COINS_FEW = 6;
 export const COINS_MANY = 10;
 export const COINS_FAST = 4;
 export const COINS_FEW_UNTIL = 100;
 export const COINS_MANY_FROM = 200;
+/** A coin is at least this wide on screen, in CSS px (re-audit r2 island 3 M2). */
+export const COIN_MIN_CSS = 9;
+/** Two payments that start in the same frame: the second waits this long (re-audit r2 island 3 L2). */
+export const COIN_OVERLAP_MS = 150;
 /** Ring where the last coin lands. */
 export const COIN_LAND_MS = 180;
 /** «Менше руху»'s highlight of payer and payee in turn, and of a tile whose building changes. */
