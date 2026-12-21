@@ -16,6 +16,7 @@ import { zapasText } from './zapas.ts';
 import { CashCounter } from './CashCounter.tsx';
 import type { MoneyFeed } from './moneyFeed.ts';
 import type { MotionMode } from '../motion/timing.ts';
+import { thinks } from './turnCue.ts';
 
 export function PlayerPanel({
   state,
@@ -35,6 +36,7 @@ export function PlayerPanel({
   moneyFeed,
   mode = 'none',
   wake,
+  thinking = null,
 }: {
   state: State;
   you: number | null;
@@ -67,6 +69,11 @@ export function PlayerPanel({
   mode?: MotionMode;
   /** Redesign G1: starts the motion clock's frames for the count; without it the cash shows at once. */
   wake?: () => boolean;
+  /**
+   * UI redesign G2: the seat whose turn is playing on the board, when it is not the viewer's. A bot there (or a bot
+   * standing in) shows «думає…» and `data-thinking`.
+   */
+  thinking?: number | null;
 }) {
   const { t } = useI18n();
   const [menu, setMenu] = useState<number | null>(null);
@@ -80,6 +87,7 @@ export function PlayerPanel({
         const together = onRematchTogether !== undefined && p?.control === 'bot';
         const card = s.seat !== you ? (person?.(s.seat) ?? null) : null;
         const worn = appearance.get(s.seat);
+        const thinkingHere = thinking === s.seat && s.seat !== you && thinks(p?.control);
         const hasMenu =
           compact ||
           (s.seat !== you && (onToggleMute !== undefined || call || together || card !== null));
@@ -91,6 +99,7 @@ export function PlayerPanel({
             data-status={s.status}
             data-control={p?.control}
             data-connected={p === undefined ? undefined : String(p.connected)}
+            data-thinking={thinkingHere ? 'true' : undefined}
             title={
               p?.control === 'substitute'
                 ? t('ui.toast.botTakeover.others', { nick: String(n) })
@@ -172,6 +181,11 @@ export function PlayerPanel({
             </span>
             <CashCounter seat={s.seat} cash={s.cash} feed={moneyFeed} mode={mode} wake={wake} />
             {s.role !== null && <span className="role">{t(`role.${s.role}.name`)}</span>}
+            {thinkingHere && (
+              <span className="thinking" data-testid="thinking">
+                {t('ui.hud.thinking')}
+              </span>
+            )}
             {slow.has(s.seat) && (
               // D209: personal ×2 timers (screen reader or «План»), shown to everyone.
               <span className="role" data-testid="slow">

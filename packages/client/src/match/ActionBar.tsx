@@ -214,7 +214,8 @@ export function ActionBar({ session, send, skin = null, firstGame = false }: Act
       {own === null && offer.kind === 'roll' && (
         <button
           type="button"
-          className="primary"
+          // UI redesign G2: the first roll of the own turn flies in and breathes until pressed (match/turn.css).
+          className={offer.again ? 'primary' : 'primary turn-go'}
           aria-disabled={busy}
           onClick={() => act({ type: 'ROLL' })}
         >
