@@ -111,7 +111,8 @@ export function pillOffset(dir: Point, w: number, h: number, gap: number): Point
  * took that spot, pushed back in at the view's edge. A cell out of frame or a name with no free spot left is hidden
  * (null). `boxes` come in priority order. Spots off the `tiles` (where buildings, flags and level marks stand) come
  * first; a name goes over a tile only where nothing else is left. `safe` (canvas px along each edge) is covered by
- * the page for good (HUD, rail, side column): the view's edge is where it ends.
+ * the page for good (HUD, rail, side column): the view's edge is where it ends. `onTile` (a zoomed camera, names in
+ * full): a name lies on its own tile or right at its edge, off `blocked`, or hides.
  */
 export function placeLabels(
   boxes: readonly LabelBox[],
@@ -121,6 +122,7 @@ export function placeLabels(
   tiles: readonly Quad[] = [],
   safe: SafeArea = NO_SAFE_AREA,
   blocked: readonly Placed[] = [],
+  onTile = false,
 ): Map<number, Placed | null> {
   const x0 = safe.left;
   const y0 = safe.top;
@@ -204,14 +206,30 @@ export function placeLabels(
     // Pushed in from the edge, a name still stays close enough to its tile to read as its own.
     const near = (p: Placed): boolean =>
       Math.hypot(p.x + w / 2 - ex, p.y + h / 2 - ey) <= w + 4 * step;
-    const spots = [...tries, ...tries.map(clamp)].filter((p) => near(p) && fits(p));
-    const spot = inFrame
-      ? (spots.find((p) => offTiles(p) && clear(p)) ??
+    let spot: Placed | null;
+    if (!inFrame) spot = null;
+    else if (onTile) {
+      // Re-audit r3 i1 M3: zoomed in, a name lies on its own tile (on its inner band, in front of the building) or right
+      // at its edge, a row further out at most; a name with none of these free hides instead of drifting into a
+      // list on the plaza or under a building.
+      const own: Placed = {
+        x: ex - ux * (h / 2 + EDGE_GAP * k) - w / 2,
+        y: ey - uy * (h / 2 + EDGE_GAP * k) - h / 2,
+        w,
+        h,
+      };
+      const close = [0, step].flatMap((along) => [0, 1, -1].map((n) => at(along, n * slide)));
+      const candidates = [own, ...close, ...close.map(clamp)].filter((p) => fits(p) && clear(p));
+      spot = candidates.find((p) => p === own || offTiles(p)) ?? candidates[0] ?? null;
+    } else {
+      const spots = [...tries, ...tries.map(clamp)].filter((p) => near(p) && fits(p));
+      spot =
+        spots.find((p) => offTiles(p) && clear(p)) ??
         spots.find(offTiles) ??
         spots.find(clear) ??
         spots[0] ??
-        null)
-      : null;
+        null;
+    }
     if (spot !== null) placed.push(spot);
     out.set(b.cell, spot);
   }
@@ -290,7 +308,8 @@ interface Item {
   readonly full: Tag;
   /**
    * «Ціни» on a small board (a phone's overview): the number alone. Neighbouring cells of one group with the same
-   * number share one chip, on the first of them (round-2 audit, island-1 H2); the others have none.
+   * number share one chip, on the first of them (round-2 audit, island-1 H2); the others have none. «Назви»: the
+   * group's name, on its first cell.
    */
   readonly chip: Tag | null;
   /** Cells the chip stands for, in road order: this one, or the whole run it heads. */
@@ -315,11 +334,30 @@ export interface LabelCell {
   readonly color: number | null;
   /** Its number, null where there is none (the viewer's own cell, a mortgage, a corner). */
   readonly chip?: LabelChip | null;
+  /** Name of the cell's group (properties only): «Назви» on a small board show one per group. */
+  readonly group?: string;
+}
+
+/**
+ * Re-audit r3 i1 M1: the cells of each group by their first cell, in road order, for «Назви» on a small board (the
+ * overview of a phone): one group name with a bracket along its tiles instead of nothing at all.
+ */
+export function groupRuns(cells: readonly LabelCell[]): Map<number, number[]> {
+  const byName = new Map<string, number[]>();
+  cells.forEach((cell, i) => {
+    if (cell.kind !== 'property' || cell.group === undefined || cell.group === '') return;
+    const run = byName.get(cell.group);
+    if (run === undefined) byName.set(cell.group, [i]);
+    else run.push(i);
+  });
+  const out = new Map<number, number[]>();
+  for (const run of byName.values()) for (const c of run) out.set(c, run);
+  return out;
 }
 
 /**
  * Density of the island's labels (plan I-L2): numbers and names, names only, or nothing. With «Ціни» a board too
- * small for names (a phone's overview) shows the numbers alone.
+ * small for names (a phone's overview) shows the numbers alone, with «Назви» the groups' names (re-audit r3 i1 M1).
  */
 export type LabelMode = 'prices' | 'names' | 'clean';
 
@@ -440,7 +478,8 @@ export class LabelLayer {
 
   /**
    * Puts the labels for a camera `t` on a `view` in canvas px. `big` says the cells are big enough to tell apart on
-   * screen: names then, else (a phone's overview) the numbers alone in «Ціни» and nothing in «Назви».
+   * screen: names then, on their tiles while `zoomed`; else (a phone's overview) the numbers alone in «Ціни» and the
+   * groups' names in «Назви».
    */
   layout(
     t: Transform,
@@ -449,10 +488,11 @@ export class LabelLayer {
     big: boolean,
     safe: SafeArea = NO_SAFE_AREA,
     blocked: readonly Placed[] = [],
+    zoomed = false,
   ): void {
     if (this.container.destroyed) return;
     const tags = this.items.map((i) => (big ? i.full : i.chip));
-    const shown = this.mode !== 'clean' && (big || this.mode === 'prices');
+    const shown = this.mode !== 'clean';
     this.container.visible = shown;
     for (const i of this.items) {
       i.full.node.visible = false;
@@ -468,6 +508,7 @@ export class LabelLayer {
       this.geo.tiles,
       safe,
       blocked,
+      big && zoomed,
     );
     // Canvas px to world units, and CSS px (the node's own units) to world units.
     const s = 1 / (display * t.scale);
@@ -548,7 +589,7 @@ export class LabelLayer {
     const font = ensureFont(this.pixelRatio);
     this.useFont(font);
     const items: Item[] = [];
-    const runs = this.mode === 'prices' ? chipRuns(this.cells) : new Map<number, number[]>();
+    const runs = this.mode === 'prices' ? chipRuns(this.cells) : groupRuns(this.cells);
     this.cells.forEach((cell, i) => {
       if (cell.name === '' || cell.kind === 'event' || cell.kind === 'tax') return;
       const anchor = labelAnchor(this.geo, i);
@@ -557,15 +598,27 @@ export class LabelLayer {
       const full = this.tag(`name-${i}`, font, cell.name, cell.color, chip, PILL_H);
       const run = runs.get(i) ?? [i];
       const head = run[0] === i;
-      const short =
-        chip === null || !head ? null : this.tag(`chip-${i}`, font, '', cell.color, chip, CHIP_H);
+      // «Ціни»: the number alone; «Назви»: the group's name, on its first cell (re-audit r3 i1 M1).
+      const group = this.mode === 'names' && runs.has(i) ? (cell.group ?? '') : '';
+      const short = !head
+        ? null
+        : chip !== null
+          ? this.tag(`chip-${i}`, font, '', cell.color, chip, CHIP_H)
+          : group !== ''
+            ? this.tag(`group-${i}`, font, group, cell.color, null, PILL_H)
+            : null;
       items.push({
         full: { box: { cell: i, anchor, w: full.w, h: PILL_H }, node: full.node },
         chip:
           short === null
             ? null
             : {
-                box: { cell: i, anchor: runAnchor(this.geo, run) ?? anchor, w: short.w, h: CHIP_H },
+                box: {
+                  cell: i,
+                  anchor: runAnchor(this.geo, run) ?? anchor,
+                  w: short.w,
+                  h: chip !== null ? CHIP_H : PILL_H,
+                },
                 node: short.node,
               },
         run,

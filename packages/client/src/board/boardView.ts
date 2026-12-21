@@ -90,6 +90,7 @@ import {
   FrameWatch,
   onPowerStep,
   powerStep,
+  reportPowerWindow,
   type PowerStep,
 } from './autoPower.ts';
 import { LifeClock, LifeLayer } from './life.ts';
@@ -294,6 +295,7 @@ export class BoardView {
   /** Cell names next to their tiles (I-L1); shown when the cells are big enough to tell apart. */
   private readonly nameLayer: LabelLayer;
   private cellNames: readonly string[] = [];
+  private groupNames: readonly string[] = [];
   private chips: readonly (LabelChip | null)[] = [];
   /** The selected cell: its tile in a double outline (graphite and white, like focus). */
   private readonly selection = new Graphics();
@@ -317,7 +319,7 @@ export class BoardView {
   /** CSS px per canvas px: the page scales the canvas to its slot. */
   private display = 1;
   /** Where the camera went for the picked cell (I-G3); null once the player or a turn moved it elsewhere. */
-  private focusLook: { x: number; y: number; zoom: number } | null = null;
+  private focusLook: { cell: number; x: number; y: number; zoom: number } | null = null;
   /** A finger's pick waits out the double-tap window before the camera goes (I-G3): ms left, or null. */
   private focusWait: number | null = null;
   /** The look the camera left for the picked cell, which a double tap right after the pick goes back to. */
@@ -382,7 +384,10 @@ export class BoardView {
   private readonly life = new LifeLayer();
   private readonly lifeClock = new LifeClock(
     (dt) => this.lifeFrame(dt),
-    (gap) => this.watch?.frame(gap),
+    // Re-audit r3 i4 M2: frames count once the pack is on the board, not while the skin loads and the board is built.
+    (gap) => {
+      if (this.diorama !== null) this.watch?.frame(gap);
+    },
   );
   /** The page asked for life (a match, not a bench); it runs only in «Звичайні» and «Швидкі» animations. */
   private lifeWanted = false;
@@ -740,7 +745,7 @@ export class BoardView {
     this.watch = null;
     this.power = 0;
     if (on) {
-      this.watch = new FrameWatch();
+      this.watch = new FrameWatch({ capAware: true, onWindow: reportPowerWindow });
       this.power = powerStep();
       this.unwatch = onPowerStep((step) => {
         this.power = step;
@@ -922,9 +927,14 @@ export class BoardView {
   /**
    * Spec D28 (round 2 plan H15): the board's own way back to the whole board (a turn settled, another player's turn).
    * A player who zoomed or panned in by hand keeps that view until «Центрувати», a double tap back or their own turn.
+   * A picked cell's zoom stays too while the camera still looks where the pick sent it (re-audit r3 i2 M6: the next
+   * bot event took it back in ~2 s under the open card); putting the card away goes back to the whole board. A pick
+   * put away or changed while the board played (no camera move then) holds nothing.
    */
   autoOverview(): void {
     if (this.manualCamera && this.zoomedIn) return;
+    if (this.selected !== null && this.focusLook?.cell === this.selected && this.aimsAtFocus())
+      return;
     this.overview();
   }
 
@@ -1126,11 +1136,24 @@ export class BoardView {
       const b = g.getBounds();
       tokens.push({ x: b.x, y: b.y, w: b.width, h: b.height });
     }
+    // Re-audit r3 i1 M3/L1: and the buildings and their stars, which stand over the names.
+    const covers =
+      this.diorama?.covers().map((c) => ({
+        x: c.x * t.scale + t.x,
+        y: c.y * t.scale + t.y,
+        w: c.w * t.scale,
+        h: c.h * t.scale,
+      })) ?? [];
     // Names keep out of what the HUD, the rail and the side column cover for good (round 2 plan H13).
-    this.nameLayer.layout(t, this.app.screen, this.display, shown, this.camera.safeArea, [
-      ...this.labelBlockers,
-      ...tokens,
-    ]);
+    this.nameLayer.layout(
+      t,
+      this.app.screen,
+      this.display,
+      shown,
+      this.camera.safeArea,
+      [...this.labelBlockers, ...tokens, ...covers],
+      this.zoomedIn,
+    );
   }
 
   /**
@@ -1155,9 +1178,13 @@ export class BoardView {
     this.redraw();
   }
 
-  /** Short names of the 32 cells (skin pack, viewer's language), each next to its own tile. */
-  setNames(names: readonly string[]): void {
+  /**
+   * Short names of the 32 cells (skin pack, viewer's language), each next to its own tile; `groups` the names of
+   * their groups ('' where none), for «Назви» on a small board (re-audit r3 i1 M1).
+   */
+  setNames(names: readonly string[], groups: readonly string[] = this.groupNames): void {
     this.cellNames = names;
+    this.groupNames = groups;
     // The label's group dot takes the band's colour (tiles.ts).
     const colors = bandColors(this.config, this.groups());
     this.nameLayer.set(
@@ -1166,6 +1193,7 @@ export class BoardView {
         kind: this.config.board[i]?.kind ?? '',
         color: colors[i] ?? null,
         chip: this.chips[i] ?? null,
+        group: groups[i] ?? '',
       })),
       this.geo,
       this.app.renderer.resolution / this.display,
@@ -1230,7 +1258,7 @@ export class BoardView {
     if (next === null) return false;
     // The raised top of the tile, where its building and name are.
     const y = c.y - TILE_LIFT * this.geo.unit;
-    this.focusLook = { x: c.x, y, zoom: next };
+    this.focusLook = { cell, x: c.x, y, zoom: next };
     // Under a finger this tap may be the first of a double tap (I-G1), which zooms about its own point instead.
     if (coarsePointer) this.focusWait = DEFAULT_GESTURES.doubleTapMs;
     else this.camera.lookAt(c.x, y, next);
@@ -1242,7 +1270,7 @@ export class BoardView {
     const c = this.geo.cells[cell];
     if (c === undefined) return;
     const y = c.y - TILE_LIFT * this.geo.unit;
-    this.focusLook = { x: c.x, y, zoom };
+    this.focusLook = { cell, x: c.x, y, zoom };
     this.focusWait = wait;
     if (wait === null) this.camera.lookAt(c.x, y, zoom);
   }

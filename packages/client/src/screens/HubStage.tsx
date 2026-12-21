@@ -20,6 +20,11 @@ const STILLS: Readonly<Record<string, Still>> = {
   'skin.island': { src: islandStill, water: 'var(--hub-water-island)' },
 };
 
+/** The still of a field that has one (round-3 audit u1 M8: «Скіни» shows it on the field's tile); null otherwise. */
+export function fieldStill(skin: string): Still | null {
+  return (Object.hasOwn(STILLS, skin) ? STILLS[skin] : undefined) ?? null;
+}
+
 /** The still of a room skin; a field without one shows the default field's. */
 export function hubStill(skin: string): Still {
   return (

@@ -55,7 +55,7 @@ async function startMatch(page: Page): Promise<void> {
   });
 }
 
-test('phone: a tapped cell comes up above its card in the slot; the card lets taps through', async ({
+test('phone: a tapped cell comes up above its card in the slot; the card takes its own taps', async ({
   browser,
 }) => {
   test.setTimeout(120_000);
@@ -86,13 +86,15 @@ test('phone: a tapped cell comes up above its card in the slot; the card lets ta
   const step = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
   expect(step(up, await cell(page, 10))).toBeGreaterThan(1.5 * step(before, next0));
 
-  // The card's body lets a tap through to the board; its close button does not.
+  // Re-audit r3 i2 M1: the card in the slot takes a tap on its body itself (a tap on its title used to pick the cell
+  // hidden under it, a swipe on it dragged the island under the dock).
   const close = card.locator('..').getByRole('button', { name: 'Закрити' });
-  const hit = await page.evaluate(
-    ([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.tagName ?? '',
+  const inCard = await page.evaluate(
+    ([x, y]) =>
+      document.elementFromPoint(x ?? 0, y ?? 0)?.closest('[data-testid=cell-card]') !== null,
     [(box?.x ?? 0) + 20, (box?.y ?? 0) + (box?.height ?? 0) / 2],
   );
-  expect(hit).toBe('CANVAS');
+  expect(inCard).toBe(true);
   await close.tap();
   await expect(card).toHaveCount(0);
   await expect.poll(() => hook<number>(page, 'zoom()')).toBe(1);

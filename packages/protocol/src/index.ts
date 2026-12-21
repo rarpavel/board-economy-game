@@ -66,6 +66,7 @@ export {
   MIN_ROOM_SEATS,
   MIN_STEP_SEC,
   defaultLimitMin,
+  learningLimitMin,
   REPLACED_CLOSE_CODE,
   SERVER_MOVING_CLOSE_CODE,
   ROOM_CODE_ALPHABET,

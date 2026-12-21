@@ -640,8 +640,8 @@
     margin: 0;
   }
 
-  /* Island plan I-G3: the picked cell's card is the slot's first card; the camera centres the cell above it. Taps go
-     through it to the board (a double tap or a drag on a cell it covers), except on its close button. */
+  /* Island plan I-G3: the picked cell's card is the slot's first card; the camera centres the cell above it. It takes
+     its own taps (re-audit r3 i2 M1, board-cells.css). */
   .screen.match.frame .card-slot .cell-card.in-slot {
     position: relative;
     inset: auto;
