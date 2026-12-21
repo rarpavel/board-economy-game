@@ -38,6 +38,9 @@ test('desktop player rows have 48 pt avatars and the board column is filled', as
 
   const wrap = await page.locator('.board-wrap').boundingBox();
   const canvas = await page.locator('.board-wrap canvas').boundingBox();
-  expect(wrap?.height ?? 0).toBeGreaterThan((canvas?.height ?? 0) + 100);
+  // Round 2 plan C4: the canvas itself covers the column (no 600×390 box in the middle of the water).
+  expect(wrap?.height ?? 0).toBeGreaterThan(600);
+  expect(Math.abs((canvas?.height ?? 0) - (wrap?.height ?? 0))).toBeLessThan(2);
+  expect(Math.abs((canvas?.width ?? 0) - (wrap?.width ?? 0))).toBeLessThan(2);
   await context.close();
 });
