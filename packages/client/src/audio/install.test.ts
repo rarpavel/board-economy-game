@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * #91 and redesign G6: installAudio in a real DOM. Every control answers a tap: the main action (`.rl-cta`,
- * `button.primary`) with `sfx.ui.confirm` and a 10 ms buzz, any other button, tab, switch, segment or list option with
+ * `Button variant="primary"`) with `sfx.ui.confirm` and a 10 ms buzz, any other button, tab, switch, segment or list option with
  * `sfx.ui.tap` and 5 ms; plain text and disabled controls stay silent. A context that cannot be created (browser
  * limit) leaves the game silent instead of throwing from a document listener.
  */
@@ -19,7 +19,7 @@ describe('installAudio', () => {
   it('the main action sounds ui.confirm, other controls ui.tap, text and disabled controls nothing', () => {
     const { e, play, vibrate } = engine();
     document.body.innerHTML = `
-      <button class="primary"><span id="inner">Кинути</span></button>
+      <button class="rl-cta rl-cta-md"><span id="inner">Кинути</span></button>
       <button class="rl-cta" id="cta">Грати</button>
       <button id="other">Інше</button>
       <div role="tab" id="tab">Журнал</div>

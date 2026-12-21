@@ -137,6 +137,26 @@ export function inQuad(q: Quad, p: Point): boolean {
   return true;
 }
 
+/**
+ * Share of a tile, about its middle, that belongs to that tile before anything drawn over it (round 2 plan H14): at a
+ * small cell step a neighbour's building or token covers the middle of a tile, and a tap there must still pick it.
+ */
+export const TILE_CORE = 0.6;
+
+/** The cell whose tile's core (`TILE_CORE` of it, about its middle) is under a canvas point; null elsewhere. */
+export function tileCoreAt(geo: IslandGeometry, p: Point, core = TILE_CORE): number | null {
+  for (let k = geo.order.length - 1; k >= 0; k--) {
+    const i = geo.order[k] as number;
+    const q = geo.tiles[i] as Quad;
+    const cx = (q[0].x + q[1].x + q[2].x + q[3].x) / 4;
+    const cy = (q[0].y + q[1].y + q[2].y + q[3].y) / 4;
+    const f = (v: Point): Point => ({ x: cx + (v.x - cx) * core, y: cy + (v.y - cy) * core });
+    const shrunk: Quad = [f(q[0]), f(q[1]), f(q[2]), f(q[3])];
+    if (inQuad(shrunk, p)) return i;
+  }
+  return null;
+}
+
 /** The cell whose tile is under a canvas point, nearest first; null on water, sand or the plaza. */
 export function cellAt(geo: IslandGeometry, p: Point): number | null {
   for (let k = geo.order.length - 1; k >= 0; k--) {
