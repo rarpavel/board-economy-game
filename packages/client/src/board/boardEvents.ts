@@ -507,6 +507,8 @@ export function useBoardEvents({
           y: rect.top + (p.y * rect.height) / board.app.screen.height,
         };
       },
+      /** Re-audit r2 u4 H4: a die's size on the page, CSS px. */
+      diceCss: (): number => board.view.diceCss,
       /** A cell step on the page in CSS px, and whether the names show in full (round 2 plan H13). */
       cellStep: (): number => board.view.cellStepCss,
       namesBig: (): boolean => board.view.namesBig,
