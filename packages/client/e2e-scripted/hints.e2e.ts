@@ -3,6 +3,7 @@
  * (D61), and on 360×560 the landing cell still stays above the taller card (Z1, #92).
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
 
 test('the first buy card shows L01 and keeps the landing cell in view', async ({ browser }) => {
   test.setTimeout(60_000);
@@ -12,6 +13,7 @@ test('the first buy card shows L01 and keeps the landing cell in view', async ({
     await page.goto('/');
     await page.evaluate(() => localStorage.setItem('rl.hints', '1'));
     await page.reload();
+    await openPlay(page);
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Створити кімнату' }).click();

@@ -3,6 +3,7 @@
  * and the board's water fills its column.
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 test('desktop player rows have 48 pt avatars and the board column is filled', async ({
   browser,
@@ -11,6 +12,7 @@ test('desktop player rows have 48 pt avatars and the board column is filled', as
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Створити кімнату' }).click();

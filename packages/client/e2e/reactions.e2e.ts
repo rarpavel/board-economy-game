@@ -3,6 +3,7 @@
  * the button rests 2 s; a muted seat's reactions stay hidden, through a reload of the same match.
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 async function player(
   browser: Browser,
@@ -26,6 +27,7 @@ test('a phrase reaches the other player in their language; mute hides it', async
   const guest = await player(browser, 'en-US');
   try {
     await host.page.goto('/');
+    await openPlay(host.page);
     await host.page.getByRole('button', { name: 'Місця −' }).click();
     await host.page.getByRole('button', { name: 'Місця −' }).click();
     await host.page.getByRole('button', { name: 'Створити кімнату' }).click();

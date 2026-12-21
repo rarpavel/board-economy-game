@@ -4,6 +4,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { DB_SERVER_PORT } from '../playwright.db.config.ts';
+import { openPlay } from '../e2e/hub.ts';
 
 const API = `http://127.0.0.1:${DB_SERVER_PORT}`;
 
@@ -19,6 +20,7 @@ test('@shop the server has the shop on and offers email login; the hub loads', a
   expect(config.logins).toContain('email');
 
   await page.goto('/');
+  await openPlay(page);
   await expect(page.getByRole('button', { name: 'Створити кімнату' })).toBeVisible({
     timeout: 20_000,
   });

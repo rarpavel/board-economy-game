@@ -4,6 +4,7 @@
  * no magnifier. A second tap on the cell or Esc puts the card away.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
 
 interface Hooks {
   cellOnPage: (cell: number) => { x: number; y: number } | null;
@@ -21,6 +22,7 @@ const hooks = (page: Page, call: string): Promise<unknown> =>
 
 async function startMatch(page: Page): Promise<void> {
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Створити кімнату' }).click();
