@@ -106,6 +106,7 @@ export function MatchSheet({
     <div
       className={control === undefined ? 'match-sheet' : 'match-sheet framed'}
       data-testid="match-sheet"
+      data-must-open={mustOpen ? '' : undefined}
       hidden={control !== undefined && !open && !mustOpen}
     >
       {/* Own debt holds the sheet open: no ✕ while it does. */}

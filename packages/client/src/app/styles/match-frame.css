@@ -341,23 +341,68 @@
     color: var(--on-espresso);
   }
 
+  /* Round 2 H6: one card of the slot and the bar in view; the others wait (match/slotQueue.ts). */
+  .screen.match.frame .match-area--panel [data-queued] {
+    display: none !important;
+  }
+  .screen.match.frame .slot-queue {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: 0 max(var(--space-3), env(safe-area-inset-right)) var(--space-2)
+      max(var(--space-3), env(safe-area-inset-left));
+  }
+  .screen.match.frame .slot-queue > .rl-chip {
+    font-variant-numeric: tabular-nums;
+  }
+  /* The sheet and the cards (u2 M4): an open sheet keeps the cards out of view rather than half under it; closing it
+     brings them back as they were. Not the sheet that own debt holds open: a trade in the slot is a way out (edge-cases 12, 45). */
+  .screen.match.frame
+    .match-area--panel:has(> .match-sheet.framed:not([hidden], [data-must-open]))
+    :is(
+      .slot-queue,
+      .card-slot,
+      .action-bar > .rl-card,
+      .action-bar > .role-pick,
+      .action-bar > [data-testid='jail-card']
+    ) {
+    visibility: hidden;
+  }
+
+  /* Round 2 (u2 M3, plan decision 4): the global event is the HUD's last line, two lines at most; the screen reader
+     reads it whole. */
+  .screen.match.frame > .match-hud > .hud-global {
+    order: 5;
+    flex: 1 0 100%;
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--r-md);
+    font: 500 0.8125rem/1.125rem var(--font-ui);
+    box-shadow: var(--e2);
+  }
+
   /* The shortest phones (360×560, D207) have no room for the slot row beside a decision that holds the turn: while
      the buy, jail or role card is in the bar, or an auction, a choice or an incoming offer is in the slot, the slots
      step aside and come back with the plain hero button. Waiting cards (an offer sent, others' events) keep them. */
   @media (max-height: 600px) {
     .screen.match.frame
       .match-dock:has(
-        > .action-bar > .rl-card,
-        > .action-bar > .role-pick,
-        > .action-bar > [data-testid='jail-card']
+        > .action-bar > .rl-card:not([data-queued]),
+        > .action-bar > .role-pick:not([data-queued]),
+        > .action-bar > [data-testid='jail-card']:not([data-queued])
       )
       > .slots,
     .screen.match.frame
       .match-area--panel:has(
-        > .card-slot .auction-card,
-        > .card-slot .event-card.choice,
-        > .card-slot .trade-card.incoming,
-        > .card-slot .trade-draft
+        > .card-slot .auction-card:not([data-queued]),
+        > .card-slot .event-card.choice:not([data-queued]),
+        > .card-slot .trade-card.incoming:not([data-queued]),
+        > .card-slot .trade-draft:not([data-queued])
       )
       .match-dock
       > .slots {
@@ -372,18 +417,18 @@
   html[data-text-large]
     .screen.match.frame
     .match-dock:has(
-      > .action-bar > .rl-card,
-      > .action-bar > .role-pick,
-      > .action-bar > [data-testid='jail-card']
+      > .action-bar > .rl-card:not([data-queued]),
+      > .action-bar > .role-pick:not([data-queued]),
+      > .action-bar > [data-testid='jail-card']:not([data-queued])
     )
     > .slots,
   html[data-text-large]
     .screen.match.frame
     .match-area--panel:has(
-      > .card-slot .auction-card,
-      > .card-slot .event-card.choice,
-      > .card-slot .trade-card.incoming,
-      > .card-slot .trade-draft
+      > .card-slot .auction-card:not([data-queued]),
+      > .card-slot .event-card.choice:not([data-queued]),
+      > .card-slot .trade-card.incoming:not([data-queued]),
+      > .card-slot .trade-draft:not([data-queued])
     )
     .match-dock
     > .slots {

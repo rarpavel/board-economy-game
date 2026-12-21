@@ -29,18 +29,19 @@ import { ZoomControls } from '../board/ZoomControls.tsx';
 import { ZoomButtons } from '../match/ZoomButtons.tsx';
 import { useLandscape, useLayoutClass } from '../layout/useLayoutClass.ts';
 import { SkinArtProvider, type SkinImageUrl } from '../skin/SkinArt.tsx';
-import { CardPanel, withSpareDie, type DrawnCard } from '../match/CardPanel.tsx';
+import { CardPanel, GlobalBanner, withSpareDie, type DrawnCard } from '../match/CardPanel.tsx';
 import { ClockBar } from '../match/ClockBar.tsx';
 import { roleGain } from '../match/roleGain.ts';
 import { journalLine, journalSeat } from '../match/journal.ts';
 import { JournalList } from '../match/JournalList.tsx';
 import { Results } from '../match/Results.tsx';
-import { ContextButton, DecisionCard } from '../ui/index.ts';
+import { Button, ContextButton, DecisionCard } from '../ui/index.ts';
 import { Tabs, tabId } from '../ui/nav/index.ts';
 import { activeDebt } from '../match/manage.ts';
 import { onHintAction, requestHintAction } from '../match/hintAction.ts';
 import { ManagePanel } from '../match/ManagePanel.tsx';
 import { MatchSheet, placeOf, type SheetTabId } from '../match/MatchSheet.tsx';
+import { useSlotQueue } from '../match/slotQueue.ts';
 import { MatchDock, pressKey } from '../match/MatchDock.tsx';
 import { MatchMenu } from '../match/MatchMenu.tsx';
 import {
@@ -626,6 +627,9 @@ export function MatchScreen({
   useMatchFrame(frame, frameRef, hudRef, slotsRef, setSafeArea, layout === 'phoneLandscape');
   useSideGridSafeArea(sideGrid, boardWrap, setSafeArea);
   const cardSlotRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  // Round 2 H6: one card of the slot in view, the others behind «1 з 2 · Далі в черзі».
+  const slotQueue = useSlotQueue(frame, panelRef);
   const dockRef = useRef<HTMLDivElement>(null);
   const [dockBids, setDockBids] = useState<HTMLDivElement | null>(null);
   useShowNewest(frame, [cardSlotRef, dockRef]);
@@ -634,6 +638,8 @@ export function MatchScreen({
     setSheetTab(null);
     setReactionsOpen(false);
   });
+  // Round 2 H6 (u2 M4): a trade draft (the dock, «T», a hint) opens in the slot, which an open sheet keeps out of view.
+  useDecisionCloses(frame, [cardSlotRef], () => setSheetTab(null), '.trade-draft');
   /** The sheet the dock opened, or null (frame only; elsewhere the sheet keeps its own state). */
   const [sheetTab, setSheetTab] = useState<SheetTabId | null>(null);
   /** Round 2 H2: the reactions picker the dock opened (frame only). */
@@ -747,8 +753,16 @@ export function MatchScreen({
       </div>
     </DecisionCard>
   );
+  // Round 2 (u2 M3): on a phone the global event is a line of the HUD, not a card of the slot.
   const cardPanel = (
-    <CardPanel session={shownSession} held={hold.stale} send={send} drawn={drawn} skin={skin} />
+    <CardPanel
+      session={shownSession}
+      held={hold.stale}
+      send={send}
+      drawn={drawn}
+      skin={skin}
+      globalApart={frame}
+    />
   );
   const auctionCard = (
     <AuctionCard session={session} send={send} skin={skin} bidsTarget={frame ? dockBids : null} />
@@ -920,6 +934,7 @@ export function MatchScreen({
             </p>
           )}
           {matchMenu}
+          <GlobalBanner session={shownSession} skin={skin} className="global-banner hud-global" />
         </div>
       ) : (
         hudAreas
@@ -1050,9 +1065,27 @@ export function MatchScreen({
           )}
         </div>
       </div>
-      <div className="match-area match-area--panel">
+      <div className="match-area match-area--panel" ref={panelRef}>
         {frame ? (
           <>
+            {slotQueue.total > 1 && (
+              <div
+                className="slot-queue"
+                role="group"
+                aria-label={t('ui.cardQueue.a11y', { n: slotQueue.pos, total: slotQueue.total })}
+                data-testid="slot-queue"
+              >
+                <span className="rl-chip" aria-hidden="true">
+                  {t('ui.cardQueue.pos', { n: slotQueue.pos, total: slotQueue.total })}
+                </span>
+                <span className="visually-hidden" aria-live="polite">
+                  {t('ui.cardQueue.a11y', { n: slotQueue.pos, total: slotQueue.total })}
+                </span>
+                <Button onClick={slotQueue.next} data-testid="slot-queue-next">
+                  {t('ui.cardQueue.next')}
+                </Button>
+              </div>
+            )}
             {/* M1: one card slot over the dock; the dock holds the hero button and the five slots. */}
             <div className="card-slot" ref={cardSlotRef}>
               {/* Island plan I-G3: the picked cell's card in the slot, the camera brings the cell above it. */}
