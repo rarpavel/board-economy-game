@@ -622,6 +622,8 @@ export function MatchScreen({
     setSheetTab(null);
     setReactionsOpen(false);
   });
+  // Round 2 H6 (u2 M4): a trade draft (the dock, «T», a hint) opens in the slot, which an open sheet keeps out of view.
+  useDecisionCloses(frame, [cardSlotRef], () => setSheetTab(null), '.trade-draft');
   /** The sheet the dock opened, or null (frame only; elsewhere the sheet keeps its own state). */
   const [sheetTab, setSheetTab] = useState<SheetTabId | null>(null);
   /** Round 2 H2: the reactions picker the dock opened (frame only). */
@@ -1036,6 +1038,9 @@ export function MatchScreen({
                 <span className="rl-chip" aria-hidden="true">
                   {t('ui.cardQueue.pos', { n: slotQueue.pos, total: slotQueue.total })}
                 </span>
+                <span className="visually-hidden" aria-live="polite">
+                  {t('ui.cardQueue.a11y', { n: slotQueue.pos, total: slotQueue.total })}
+                </span>
                 <Button onClick={slotQueue.next} data-testid="slot-queue-next">
                   {t('ui.cardQueue.next')}
                 </Button>
@@ -1088,7 +1093,6 @@ export function MatchScreen({
                   tradeClosed={state?.status !== 'playing' || state.lastRound}
                   reactions={canSendReaction}
                   reactionsOpen={reactionsOpen && reactionPicker !== null}
-                  onTrade={() => setSheetTab(null)}
                 />
               </div>
             </div>

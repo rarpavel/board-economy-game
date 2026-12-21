@@ -344,9 +344,9 @@
     font-variant-numeric: tabular-nums;
   }
   /* The sheet and the cards (u2 M4): an open sheet keeps the cards out of view rather than half under it; closing it
-     brings them back as they were. */
+     brings them back as they were. Not the sheet that own debt holds open: a trade in the slot is a way out (edge-cases 12, 45). */
   .screen.match.frame
-    .match-area--panel:has(> .match-sheet.framed:not([hidden]))
+    .match-area--panel:has(> .match-sheet.framed:not([hidden], [data-must-open]))
     :is(
       .slot-queue,
       .card-slot,
@@ -379,17 +379,17 @@
   @media (max-height: 600px) {
     .screen.match.frame
       .match-dock:has(
-        > .action-bar > .rl-card,
-        > .action-bar > .role-pick,
-        > .action-bar > [data-testid='jail-card']
+        > .action-bar > .rl-card:not([data-queued]),
+        > .action-bar > .role-pick:not([data-queued]),
+        > .action-bar > [data-testid='jail-card']:not([data-queued])
       )
       > .slots,
     .screen.match.frame
       .match-area--panel:has(
-        > .card-slot .auction-card,
-        > .card-slot .event-card.choice,
-        > .card-slot .trade-card.incoming,
-        > .card-slot .trade-draft
+        > .card-slot .auction-card:not([data-queued]),
+        > .card-slot .event-card.choice:not([data-queued]),
+        > .card-slot .trade-card.incoming:not([data-queued]),
+        > .card-slot .trade-draft:not([data-queued])
       )
       .match-dock
       > .slots {
@@ -404,18 +404,18 @@
   html[data-text-large]
     .screen.match.frame
     .match-dock:has(
-      > .action-bar > .rl-card,
-      > .action-bar > .role-pick,
-      > .action-bar > [data-testid='jail-card']
+      > .action-bar > .rl-card:not([data-queued]),
+      > .action-bar > .role-pick:not([data-queued]),
+      > .action-bar > [data-testid='jail-card']:not([data-queued])
     )
     > .slots,
   html[data-text-large]
     .screen.match.frame
     .match-area--panel:has(
-      > .card-slot .auction-card,
-      > .card-slot .event-card.choice,
-      > .card-slot .trade-card.incoming,
-      > .card-slot .trade-draft
+      > .card-slot .auction-card:not([data-queued]),
+      > .card-slot .event-card.choice:not([data-queued]),
+      > .card-slot .trade-card.incoming:not([data-queued]),
+      > .card-slot .trade-draft:not([data-queued])
     )
     .match-dock
     > .slots {

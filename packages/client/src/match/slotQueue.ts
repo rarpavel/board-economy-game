@@ -18,6 +18,8 @@ export const SLOT_CARDS =
 /** Cards the player opened: theirs to read now. */
 const OPENED = '.cell-card, .trade-draft';
 
+const FOCUSABLE = 'button:not([disabled]), [href], input, select, textarea, [tabindex="0"]';
+
 /** The attribute that keeps a waiting card out of view (match-frame.css). */
 export const QUEUED = 'data-queued';
 
@@ -83,13 +85,25 @@ export function useSlotQueue(on: boolean, panel: RefObject<HTMLElement | null>):
     const seen = arrival.current;
     const run = (): void => {
       const els = [...el.querySelectorAll(SLOT_CARDS)];
+      // A card React draws again (a choice card on each room update) keeps its place: same test id, the old one gone.
+      const gone = new Map<string, number>();
+      for (const e of cards.current) {
+        const id = e.getAttribute('data-testid');
+        if (id !== null && !e.isConnected) gone.set(id, seen.get(e) ?? 0);
+      }
       let fresh = false;
       for (const e of els) {
         if (seen.has(e)) continue;
+        const again = gone.get(e.getAttribute('data-testid') ?? '');
+        if (again !== undefined) {
+          seen.set(e, again);
+          continue;
+        }
         seen.set(e, ++arrivals.current);
-        fresh = true;
+        // A new decision, or a card the player opened, is a new look at the slot: the turn back to an older one ends.
+        // A card that only informs waits behind the player's choice.
+        if (e.matches(DECISION_SELECTOR) || e.matches(OPENED)) fresh = true;
       }
-      // A new card is a new look at the slot: the player's turn back to an older one ends.
       if (fresh) chosen.current = null;
       els.sort((a, b) => (seen.get(a) ?? 0) - (seen.get(b) ?? 0));
       cards.current = els;
@@ -100,10 +114,17 @@ export function useSlotQueue(on: boolean, panel: RefObject<HTMLElement | null>):
         })),
         chosen.current,
       );
+      // Focus in a card that steps out of view goes to the card shown (round 2 H6, a11y).
+      const active = document.activeElement;
+      let lost = false;
       els.forEach((e, i) => {
         if (i === shown) e.removeAttribute(QUEUED);
-        else if (!e.hasAttribute(QUEUED)) e.setAttribute(QUEUED, '');
+        else if (!e.hasAttribute(QUEUED)) {
+          if (active !== null && e.contains(active)) lost = true;
+          e.setAttribute(QUEUED, '');
+        }
       });
+      if (lost) els[shown]?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
       setView((v) =>
         v.pos === shown + 1 && v.total === els.length ? v : { pos: shown + 1, total: els.length },
       );

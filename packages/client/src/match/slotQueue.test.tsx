@@ -79,11 +79,32 @@ describe('useSlotQueue', () => {
     expect(shown(buy)).toBe(true);
     expect(shown(draft)).toBe(false);
     expect([queue.pos, queue.total]).toEqual([1, 2]);
-    // A hint that comes now does not take the place of the decision.
+    // A hint that comes now waits behind the player's choice.
     const hint = await add('.card-slot', '<aside class="hint-card"></aside>');
     expect(shown(hint)).toBe(false);
-    expect(shown(draft)).toBe(true);
+    expect(shown(buy)).toBe(true);
     expect(queue.total).toBe(3);
+    // A card drawn again (same test id, the old one gone) keeps its place and the choice.
+    const choice = await add(
+      '.card-slot',
+      '<div class="event-card choice" data-testid="choice-card"></div>',
+    );
+    expect(shown(choice)).toBe(true);
+    await act(async () => queue.next());
+    expect(shown(choice)).toBe(false);
+    const shownBefore = [buy, draft, hint].find(shown);
+    await act(async () => {
+      const again = document.createElement('div');
+      again.className = 'event-card choice';
+      again.setAttribute('data-testid', 'choice-card');
+      choice.replaceWith(again);
+      await Promise.resolve();
+    });
+    expect(shownBefore !== undefined && shown(shownBefore)).toBe(true);
+    await act(async () => {
+      host.querySelector('[data-testid="choice-card"]')?.remove();
+      await Promise.resolve();
+    });
     await act(async () => {
       draft.remove();
       buy.remove();

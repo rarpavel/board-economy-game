@@ -71,6 +71,20 @@ for (const viewport of [
       await page.getByTestId('dock-trade').click();
       await expect(page.getByTestId('match-sheet')).toBeHidden();
       await expect(draft).toBeVisible();
+
+      // So does «T» from the keyboard; Enter does not press the buy card waiting behind the draft.
+      await draft.getByRole('button', { name: 'Скасувати' }).click();
+      await page.getByTestId('dock-journal').click();
+      await expect(page.getByTestId('match-sheet')).toBeVisible();
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await page.keyboard.press('KeyT');
+      await expect(page.getByTestId('match-sheet')).toBeHidden();
+      await expect(draft).toBeVisible();
+      await expect(buy).toBeHidden();
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await page.keyboard.press('Enter');
+      await expect(draft).toBeVisible();
+      await expect(page.getByTestId('slot-queue')).toContainText('2 з 2');
     } finally {
       await context.close();
     }
