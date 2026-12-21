@@ -832,10 +832,12 @@ export class BoardView {
   }
 
   /**
-   * Island plan I-G1: the player drags the board by `dx`, `dy` canvas px; it follows at once.
+   * Island plan I-G1: the player drags the board by `dx`, `dy` canvas px; it follows at once. At the overview the
+   * whole board is in view and a drag moves nothing (re-audit r2 island 2 M7: a vertical drag left it 20 px off).
    */
   panBy(dx: number, dy: number): void {
     this.focusWait = null;
+    if (!this.zoomedIn) return;
     this.camera.panBy(dx, dy);
     this.applyCamera();
     this.redraw();
