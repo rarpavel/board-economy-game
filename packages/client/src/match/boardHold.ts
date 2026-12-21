@@ -4,15 +4,16 @@
  * хід» or «Кинути ще» tell the roll before the dice land, and «Кинути» comes while a bot's dice still roll.
  *
  * Only the showing waits; what the server allows does not (D4 H4): the held picture keeps its buttons disabled, and it
- * gives way when the board rests, when it is skipped (a skip ends the play), after a cap when the board never gets to
+ * gives way when the board has played its events (re-audit r3 i3 M1: not when the last outline, dust or coin fades,
+ * those play on under the new picture), when it is skipped (a skip ends the play), after a cap when the board never gets to
  * it (a hidden tab stops the frames), and at once in «Без анімацій».
  */
 import { useEffect, useRef, useState } from 'react';
 import { LANDING_MS, TIMING, hopTotal, type MotionMode } from '../motion/timing.ts';
-import type { MoneyFeed } from './moneyFeed.ts';
+import type { BoardSignal } from './moneyFeed.ts';
 
-/** True while the board plays (the motion queue runs). */
-export function useBoardPlaying(feed: MoneyFeed): boolean {
+/** True while `feed` says the board plays. */
+export function useBoardPlaying(feed: BoardSignal): boolean {
   const [playing, setPlaying] = useState(feed.playing);
   useEffect(() => {
     setPlaying(feed.playing);
@@ -55,7 +56,7 @@ export function exitMs(mode: MotionMode): number {
  * wait do not restart it (a burst of states must not hold the picture for good); after a wait gives way, the next new
  * value waits again (a bot's next roll). After a wait the held picture first goes out for `exitMs`.
  */
-export function useBoardHold<T>(value: T, feed: MoneyFeed, mode: MotionMode): Held<T> {
+export function useBoardHold<T>(value: T, feed: BoardSignal, mode: MotionMode): Held<T> {
   const playing = useBoardPlaying(feed);
   const [shown, setShown] = useState(value);
   /** The current wait ran out while the board still played: the newest value shows. */

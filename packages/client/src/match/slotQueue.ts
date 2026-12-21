@@ -7,6 +7,10 @@
  * to with «Далі в черзі», while it is there; else the newest card that asks for a decision or that the player opened
  * (a picked cell, a trade draft); else the newest card. Each new card is shown first, unless it only informs (a hint,
  * a drawn event) and a decision is up. The queue does not decide when a card shows (line B), only where.
+ *
+ * Re-audit r3 (i2 M5, u4 M10): a cell picked on the board while a decision is up waits behind the decision (a tap that
+ * looks at the island must not hide «Купити» while its timer runs); a trade draft the player opened («Хочу це») is
+ * still shown first, decision or not. The row names the card «далі» turns to (u2 L12).
  */
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { DECISION_SELECTOR } from './useMatchFrame.ts';
@@ -15,8 +19,11 @@ import { DECISION_SELECTOR } from './useMatchFrame.ts';
 export const SLOT_CARDS =
   '.card-slot > :not(.trade-panel), .card-slot > .trade-panel > .trade-card, .action-bar > .rl-card, .action-bar > .role-pick, .action-bar > [data-testid="jail-card"]';
 
-/** Cards the player opened: theirs to read now. */
-const OPENED = '.cell-card, .trade-draft';
+/** A card the player opened on purpose: theirs to read now. */
+const OPENED = '.trade-draft';
+
+/** A cell picked on the board: shown first unless a decision is up. */
+const PICKED = '.cell-card';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input, select, textarea, [tabindex="0"]';
 
@@ -54,22 +61,36 @@ export function shownCard(cards: readonly SlotCard[], chosen: number | null): nu
   return best;
 }
 
+/** A card's name for the queue row: its heading. */
+export function cardName(card: Element): string | null {
+  const text = card.querySelector('h2, h3')?.textContent?.trim() ?? '';
+  return text === '' ? null : text;
+}
+
 export interface SlotQueue {
   /** 1-based place of the shown card, by arrival. */
   readonly pos: number;
   readonly total: number;
+  /** The name of the card «далі» shows; null when it has no heading. */
+  readonly nextName: string | null;
   /** Shows the next card (by arrival, round). */
   readonly next: () => void;
 }
 
-const NONE: SlotQueue = { pos: 0, total: 0, next: () => undefined };
+const NONE: SlotQueue = { pos: 0, total: 0, nextName: null, next: () => undefined };
+
+interface View {
+  readonly pos: number;
+  readonly total: number;
+  readonly nextName: string | null;
+}
 
 /**
  * Keeps one card of the frame's panel in view (the rest get `data-queued`) and tells the page the queue's place and
  * size for its «1 з 2» row. Off outside the frame.
  */
 export function useSlotQueue(on: boolean, panel: RefObject<HTMLElement | null>): SlotQueue {
-  const [view, setView] = useState<{ pos: number; total: number }>({ pos: 0, total: 0 });
+  const [view, setView] = useState<View>({ pos: 0, total: 0, nextName: null });
   const chosen = useRef<number | null>(null);
   /** The panel's cards in order of arrival, as last laid out; empty while off. */
   const cards = useRef<Element[]>([]);
@@ -79,12 +100,15 @@ export function useSlotQueue(on: boolean, panel: RefObject<HTMLElement | null>):
   useLayoutEffect(() => {
     const el = panel.current;
     if (!on || el === null) {
-      setView({ pos: 0, total: 0 });
+      setView({ pos: 0, total: 0, nextName: null });
       return;
     }
     const seen = arrival.current;
     const run = (): void => {
       const els = [...el.querySelectorAll(SLOT_CARDS)];
+      const decisionUp = els.some((e) => e.matches(DECISION_SELECTOR));
+      const urgent = (e: Element): boolean =>
+        e.matches(DECISION_SELECTOR) || e.matches(OPENED) || (!decisionUp && e.matches(PICKED));
       // A card React draws again (a choice card on each room update) keeps its place: same test id, the old one gone.
       const gone = new Map<string, number>();
       for (const e of cards.current) {
@@ -102,7 +126,7 @@ export function useSlotQueue(on: boolean, panel: RefObject<HTMLElement | null>):
         seen.set(e, ++arrivals.current);
         // A new decision, or a card the player opened, is a new look at the slot: the turn back to an older one ends.
         // A card that only informs waits behind the player's choice.
-        if (e.matches(DECISION_SELECTOR) || e.matches(OPENED)) fresh = true;
+        if (urgent(e)) fresh = true;
       }
       if (fresh) chosen.current = null;
       els.sort((a, b) => (seen.get(a) ?? 0) - (seen.get(b) ?? 0));
@@ -110,7 +134,7 @@ export function useSlotQueue(on: boolean, panel: RefObject<HTMLElement | null>):
       const shown = shownCard(
         els.map((e) => ({
           arrived: seen.get(e) ?? 0,
-          urgent: e.matches(DECISION_SELECTOR) || e.matches(OPENED),
+          urgent: urgent(e),
         })),
         chosen.current,
       );
@@ -125,8 +149,12 @@ export function useSlotQueue(on: boolean, panel: RefObject<HTMLElement | null>):
         }
       });
       if (lost) els[shown]?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+      const after = els.length < 2 ? undefined : els[(shown + 1) % els.length];
+      const nextName = after === undefined ? null : cardName(after);
       setView((v) =>
-        v.pos === shown + 1 && v.total === els.length ? v : { pos: shown + 1, total: els.length },
+        v.pos === shown + 1 && v.total === els.length && v.nextName === nextName
+          ? v
+          : { pos: shown + 1, total: els.length, nextName },
       );
     };
     apply.current = run;
