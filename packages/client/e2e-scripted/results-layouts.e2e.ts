@@ -69,6 +69,9 @@ for (const s of sizes) {
       if ((await handle.count()) > 0 && (await handle.getAttribute('aria-expanded')) === 'false') {
         await handle.click();
       }
+      // UI redesign M1: on a phone held upright the sheet opens from the dock's «Майно».
+      const dock = page.getByTestId('dock-property');
+      if ((await dock.count()) > 0) await dock.click();
       await page.getByRole('button', { name: 'Здатися', exact: true }).click();
       await page.locator('.consequence').getByRole('button', { name: 'Здатися' }).click();
       const results = page.getByTestId('results');
