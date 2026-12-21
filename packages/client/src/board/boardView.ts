@@ -83,7 +83,7 @@ import { backOut, BoardEffects, COIN_R, coinCount } from './effects.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { cellIcon, iconSvg } from './icons.ts';
-import { LabelLayer, type LabelChip, type LabelMode } from './labels.ts';
+import { LabelLayer, type LabelChip, type LabelMode, type Placed } from './labels.ts';
 import { FrameWatch, onPowerStep, powerStep, type PowerStep } from './autoPower.ts';
 import { LifeClock, LifeLayer } from './life.ts';
 import { cellAt, islandGeometry, TILE_LIFT, tileCoreAt, type IslandGeometry } from './island.ts';
@@ -313,6 +313,8 @@ export class BoardView {
   /** Ms left of the double-tap window after the camera left `focusFrom`; past it a double tap is a double tap. */
   private focusAfter = 0;
   private readonly tokens = new Map<number, Graphics>();
+  /** Page controls over the board, in canvas px (`setLabelBlockers`). */
+  private labelBlockers: readonly Placed[] = [];
   /** Issue 112: what each player (1–5) wears on the board; absent = the base look. */
   private looks: ReadonlyMap<number, BoardLook> = new Map();
   private readonly tokenLayer = new Container({ sortableChildren: true });
@@ -1065,8 +1067,40 @@ export class BoardView {
   /** Names for the world as the camera shows it now. */
   private layoutNames(shown: boolean): void {
     const t = { scale: this.world.scale.x, x: this.world.x, y: this.world.y };
+    // Re-audit r2 i1 M7: the tokens stand over the names; a name finds a spot beside them where there is one.
+    const tokens: Placed[] = [];
+    for (const g of this.tokens.values()) {
+      if (!g.visible) continue;
+      const b = g.getBounds();
+      tokens.push({ x: b.x, y: b.y, w: b.width, h: b.height });
+    }
     // Names keep out of what the HUD, the rail and the side column cover for good (round 2 plan H13).
-    this.nameLayer.layout(t, this.app.screen, this.display, shown, this.camera.safeArea);
+    this.nameLayer.layout(t, this.app.screen, this.display, shown, this.camera.safeArea, [
+      ...this.labelBlockers,
+      ...tokens,
+    ]);
+  }
+
+  /**
+   * Re-audit r2 i2 L6: page controls over the board (the phone's «+ / −»), in canvas px; the names find spots off them.
+   */
+  setLabelBlockers(rects: readonly Placed[]): void {
+    const same =
+      rects.length === this.labelBlockers.length &&
+      rects.every((r, i) => {
+        const o = this.labelBlockers[i];
+        return (
+          o !== undefined &&
+          Math.abs(o.x - r.x) < 1 &&
+          Math.abs(o.y - r.y) < 1 &&
+          Math.abs(o.w - r.w) < 1 &&
+          Math.abs(o.h - r.h) < 1
+        );
+      });
+    if (same) return;
+    this.labelBlockers = rects;
+    this.layoutNames(this.namesBig);
+    this.redraw();
   }
 
   /** Short names of the 32 cells (skin pack, viewer's language), each next to its own tile. */
