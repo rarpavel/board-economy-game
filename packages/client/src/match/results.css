@@ -287,6 +287,15 @@
     min-height: var(--control-hero);
     font-size: 1.125rem;
   }
+  /* Round 2 (u2 M8): when the sheet runs past the screen's bottom the actions stay on it, «Реванш» in reach. */
+  .results-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin-inline: -14px;
+    padding: 8px 14px max(env(safe-area-inset-bottom), 16px);
+    background: var(--surface-1);
+  }
   .results-actions > [role='status'] {
     flex-basis: 100%;
     margin: -4px 0 0;
@@ -301,7 +310,15 @@
     max-width: 100%;
     overflow-x: auto;
     border-radius: var(--r-md);
-    background: var(--card);
+    /* Round 2 (u4 M10): a soft shade at the edge that has more columns past it, so the cut reads as «scroll». */
+    background:
+      linear-gradient(to right, var(--card) 30%, transparent) left / 2.5rem 100% no-repeat local,
+      linear-gradient(to left, var(--card) 30%, transparent) right / 2.5rem 100% no-repeat local,
+      linear-gradient(to right, color-mix(in srgb, var(--ink) 16%, transparent), transparent) left /
+        0.875rem 100% no-repeat scroll,
+      linear-gradient(to left, color-mix(in srgb, var(--ink) 16%, transparent), transparent) right /
+        0.875rem 100% no-repeat scroll,
+      var(--card);
   }
   .results-table caption {
     text-align: start;
@@ -390,6 +407,50 @@
     opacity: 0;
     animation: rl-results-confetti calc(1200ms * var(--seq-k)) var(--ease-out)
       calc((1000ms + var(--delay)) * var(--seq-k)) backwards;
+  }
+
+  /* Round 2 (u2 M8): a short screen keeps the moment smaller, so the sheet starts on the first screen. */
+  @media (max-height: 760px) {
+    .results-heading {
+      margin-top: 6px;
+      font-size: 1.75rem;
+    }
+    .results-podium {
+      margin-top: 6px;
+    }
+    .results-pod .step {
+      min-height: 3rem;
+    }
+    .results-pod[data-place='2'] .step {
+      min-height: 3.75rem;
+    }
+    .results-pod.first .step {
+      min-height: 4.75rem;
+    }
+  }
+  /* Held sideways the moment and the sheet stand side by side; the sheet scrolls on its own, its actions at its foot. */
+  @media (max-height: 520px) and (min-width: 600px) {
+    .results {
+      flex-direction: row;
+      align-items: flex-start;
+      justify-content: center;
+      overflow: hidden;
+      padding-inline: max(env(safe-area-inset-left), 14px) max(env(safe-area-inset-right), 14px);
+    }
+    .results-stage {
+      width: min(45%, 24rem);
+      max-height: 100%;
+      overflow: hidden auto;
+    }
+    .results-body {
+      width: min(55%, 30rem);
+      max-height: 100%;
+      overflow: hidden auto;
+      overscroll-behavior: contain;
+    }
+    .results-actions {
+      padding-bottom: 14px;
+    }
   }
 
   @keyframes rl-results-in {
