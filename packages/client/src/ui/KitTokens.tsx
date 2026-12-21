@@ -11,7 +11,7 @@ function Swatch({ name }: { readonly name: string }) {
     <li className="kit-swatch">
       <span className="chip" style={{ background: `var(--${name})` }} />
       <code>{name}</code>
-      {ref !== undefined && <code className="ref">→ {ref}</code>}
+      {ref !== undefined && <code className="ref">= {ref}</code>}
     </li>
   );
 }

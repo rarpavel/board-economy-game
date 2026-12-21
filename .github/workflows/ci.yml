@@ -243,6 +243,8 @@ jobs:
           name: e2e-kit-results
           path: packages/client/test-results/
           retention-days: 7
+      - if: failure()
+        run: find packages/client/test-results -name '*-actual.png' | sort | head -4 | while read f; do echo "=== $f"; base64 -w0 "$f"; echo; done
   e2e:
     # Client end to end (#46): Playwright drives the grey client against a real game server. Nightly and on demand.
     needs: changes
