@@ -1,7 +1,7 @@
 /**
- * Issue 105: visual baselines of the tablet layout at 768×1024 (portrait: board on top, hub panel 480 px) and
- * 1023×768 (landscape: players, board and panel side by side), threshold as #92 (0.2%); the decision card never
- * intersects the board.
+ * Issue 105: visual baselines of the tablet layout at 768×1024 (portrait: from UI redesign M4b the phone's frame, hub
+ * panel 480 px) and 1023×768 (landscape: players, board and panel side by side), threshold as #92 (0.2%); held
+ * sideways the decision card never intersects the board, upright it lies over the island's bottom in view.
  * The scripted server (every roll 1 + 2, host first) makes the states repeatable: role pick, the turn before the
  * roll, the buy card on cell 3, the auction after declining, and the hub with the Settings panel. What changes on
  * its own is hidden: the board canvas (software WebGL), the clock, timer rings and «Запас».
@@ -68,7 +68,12 @@ for (const [width, height] of [
         card.y + card.height <= board.y + 1 ||
         card.x >= board.x + board.width - 1 ||
         card.x + card.width <= board.x + 1;
-      expect(apart, 'the buy card stays off the board').toBe(true);
+      if (width < height) {
+        // UI redesign M4b: upright the tablet plays in the frame; the card lies over the island's bottom, in view.
+        await expect(page.locator('.action-bar .rl-card')).toBeInViewport({ ratio: 1 });
+      } else {
+        expect(apart, 'the buy card stays off the board').toBe(true);
+      }
 
       await page.getByRole('button', { name: 'На аукціон' }).click();
       await expect(
