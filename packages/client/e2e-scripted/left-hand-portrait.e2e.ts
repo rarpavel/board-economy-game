@@ -7,12 +7,6 @@ import { expect, test } from '@playwright/test';
 import { openPlay } from '../e2e/hub.ts';
 import { SETTLED } from './settled.ts';
 
-/**
- * The move after a roll plays for a fixed span of motion time, which grows by at most MAX_FRAME_MS (100 ms) a frame:
- * below 10 fps on a loaded CI runner its wall time passes 5 s (as in safe-area.e2e.ts, #493).
- */
-const SETTLED = { timeout: 20_000 };
-
 test('360×640 left-handed: roll, buy and «Пас» on the left', async ({ browser }) => {
   test.setTimeout(60_000);
   const context = await browser.newContext({ viewport: { width: 360, height: 640 } });
