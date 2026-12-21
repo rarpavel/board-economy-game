@@ -169,6 +169,8 @@ const CLICK_TARGET = 30;
 export const MAX_MANUAL_ZOOM = 2.4;
 /** Resolution of the cached island over the canvas's own (the camera zooms in about twice). */
 const GROUND_SHARPNESS = 1.5;
+/** Quiet time after the last resize before the texture pool is freed (re-audit r2 i4 M1). */
+const POOL_CLEAR_MS = 2000;
 /** Two pawns on one cell stand this far apart, in world units. */
 const PAWN_GAP = 9;
 /**
@@ -302,6 +304,8 @@ export class BoardView {
   private readonly flashes = new Map<number, { color: number; player: number | null }>();
   /** Set by `destroy`: calls from React cleanups after that change nothing. */
   private gone = false;
+  /** Frees the texture pool once the board's size settles (`resize`). */
+  private poolTimer: ReturnType<typeof setTimeout> | null = null;
   private selected: number | null = null;
   /** CSS px per canvas px: the page scales the canvas to its slot. */
   private display = 1;
@@ -496,8 +500,13 @@ export class BoardView {
     if (sized) this.layout(width, height);
     this.redraw();
     // Re-audit r2 i4 M1: the island's old cache went back to Pixi's texture pool, where it stayed for the whole match
-    // (8–21 MB on the first fit, more after a turn of the phone). Nothing else here takes it again: freed now.
-    TexturePool.clear();
+    // (8–21 MB on the first fit, more after a turn of the phone). Freed once the size settles: a card coming and going
+    // resizes the board several times in a row, and the pool lets those resizes reuse one texture.
+    if (this.poolTimer !== null) clearTimeout(this.poolTimer);
+    this.poolTimer = setTimeout(() => {
+      this.poolTimer = null;
+      if (!this.gone) TexturePool.clear();
+    }, POOL_CLEAR_MS);
   }
 
   private layout(width: number, height: number): void {
@@ -580,6 +589,7 @@ export class BoardView {
   /** Drops the tokens' and dice motion; safe after the app was destroyed. */
   destroy(): void {
     this.gone = true;
+    if (this.poolTimer !== null) clearTimeout(this.poolTimer);
     this.canvas.removeEventListener?.('webglcontextlost', this.onContextLost);
     this.canvas.removeEventListener?.('webglcontextrestored', this.onContextRestored);
     this.lifeClock.destroy();
