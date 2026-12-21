@@ -862,6 +862,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.cardQueue.pos': '{n} of {total}',
   'ui.cardQueue.a11y': 'Card {n} of {total}',
   'ui.cardQueue.next': 'Next in queue',
+  'ui.cardQueue.nextNamed': 'Next: {card}',
   'ui.toasts.label': 'Match news',
   // texts-v1 §4.70 Картки рішень v2: купівля, аукціон, обмін
   'ui.buy.after': '{amount} left after buying',
@@ -891,6 +892,11 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.sheet.whose': 'Whose property',
   'ui.sheet.none': 'Nothing yet',
   'ui.cell.want': 'I want this',
+  // texts-v1 §4.78 Level sale, build basket and cell card
+  'ui.property.sellConfirm': 'Yes, sell · +{amount}',
+  'ui.property.sellRent': 'Rent {from} → {to}',
+  'ui.build.row': 'Level for {amount} · rent {from} → {to}',
+  'ui.cell.priceRent': 'Price {price} · rent {rent}',
   // texts-v1 §4.72 Підсумки з переможцем
   'ui.results.title': 'Results',
   'ui.results.finished': 'Match over · {clock}',

@@ -79,13 +79,19 @@ import {
   shade,
   waterTones,
 } from './atmosphere.ts';
-import { DioramaLayer } from './diorama.ts';
+import { buildingAsset, DioramaLayer } from './diorama.ts';
 import { backOut, BoardEffects, COIN_R, coinCount } from './effects.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { cellIcon, iconSvg } from './icons.ts';
 import { LabelLayer, type LabelChip, type LabelMode, type Placed } from './labels.ts';
-import { FrameWatch, onPowerStep, powerStep, type PowerStep } from './autoPower.ts';
+import {
+  buildingMipmapFilter,
+  FrameWatch,
+  onPowerStep,
+  powerStep,
+  type PowerStep,
+} from './autoPower.ts';
 import { LifeClock, LifeLayer } from './life.ts';
 import { cellAt, islandGeometry, TILE_LIFT, tileCoreAt, type IslandGeometry } from './island.ts';
 import { DEFAULT_GESTURES } from './gestures.ts';
@@ -104,7 +110,7 @@ import { BASE_DICE, type BoardLook } from './looks.ts';
 import { drawSetFigure } from './pawnShapes.ts';
 import { diceAnchor, IslandDice } from './islandDice.ts';
 import { DIE_PX, MIN_DIE_CSS_PX, MIN_SUM_CSS_PX, SUM_FONT_PX } from './sizes.ts';
-import { badgeAnchor, PlazaBadge } from './plazaBadge.ts';
+import { badgeAnchor, badgeGain, PlazaBadge } from './plazaBadge.ts';
 import { groundCacheResolution } from './pixiApp.ts';
 
 /**
@@ -763,7 +769,31 @@ export class BoardView {
     this.fx.setLowPower(economy);
     this.app.ticker.maxFPS = economy ? ECONOMY_FPS : 0;
     this.life.setLowPower(economy);
+    this.applyMipmapFilter();
     this.updateLife();
+  }
+
+  /**
+   * Re-audit r3 i4 M3: the nearest mip level made a phone's overview buildings soft (windows and roof lines gone);
+   * a match's board at full power blends two levels (`buildingMipmapFilter`). The art stays as painted: filtering only.
+   */
+  private applyMipmapFilter(): void {
+    const texture = this.skinTexture;
+    if (texture === null || this.skin === null) return;
+    const filter = buildingMipmapFilter(this.watch !== null, this.power, this.economy);
+    const seen = new Set<unknown>();
+    for (const [i, def] of this.config.board.entries()) {
+      const cell = this.skin.cells[String(i)];
+      for (const level of [0, 1, 2, 3] as const) {
+        const id = buildingAsset(def.kind, cell, level);
+        const source = id === null ? undefined : texture(id)?.source;
+        if (source === undefined || seen.has(source)) continue;
+        seen.add(source);
+        if (!source.autoGenerateMipmaps || source.style.mipmapFilter === filter) continue;
+        source.style.mipmapFilter = filter;
+        source.style.update();
+      }
+    }
   }
 
   /**
@@ -1080,7 +1110,10 @@ export class BoardView {
     this.world.scale.set(t.scale);
     this.world.position.set(t.x, t.y);
     this.dice.frame(t.scale, this.diceGain());
-    this.badge.frame(t.scale);
+    this.badge.frame(
+      t.scale,
+      badgeGain(this.display, this.geo.cellLength * this.cssPerWorldAtOverview()),
+    );
     this.layoutNames(this.namesBig);
   }
 
@@ -1522,6 +1555,7 @@ export class BoardView {
     this.world.addChildAt(this.diorama.shadows, this.world.getChildIndex(this.marks));
     this.diorama.setLevels(this.levels);
     this.skin = skin;
+    this.applyMipmapFilter();
     this.select(this.selected);
     this.base.clear();
     this.drawBase(this.base, skinGroups(skin) ?? undefined, skin.environment);
@@ -1537,6 +1571,7 @@ export class BoardView {
   refreshSkinTextures(): void {
     if (this.diorama === null) return;
     this.diorama.refreshTextures();
+    this.applyMipmapFilter();
     this.select(this.selected);
     this.redraw();
   }

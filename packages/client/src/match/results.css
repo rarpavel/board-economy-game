@@ -14,9 +14,10 @@
     align-items: center;
     gap: var(--space-3);
     padding: max(env(safe-area-inset-top), 18px) 14px max(env(safe-area-inset-bottom), 16px);
+    /* Round 3 (u1 M1, u5 M2): dense from the top, so the match's HUD under the heading does not show through. */
     background: linear-gradient(
-      color-mix(in srgb, var(--espresso) 70%, transparent),
-      color-mix(in srgb, var(--espresso) 90%, transparent)
+      color-mix(in srgb, var(--espresso) 94%, transparent),
+      color-mix(in srgb, var(--espresso) 97%, transparent)
     );
     animation: rl-results-in calc(var(--dur-panel) * var(--seq-k, 1)) var(--ease-out) backwards;
   }
@@ -37,6 +38,12 @@
   .results-body {
     width: min(100%, 36rem);
     flex: none;
+  }
+  /* Round 3 (u1 M10, u4 L9): from a tablet up the sheet is wide enough for the six columns, so the table is whole. */
+  @media (min-width: 768px) and (min-height: 521px) {
+    .results-body {
+      width: min(100%, 44rem);
+    }
   }
 
   /* The moment: kicker, the place large, the gap, the podium */
@@ -59,7 +66,8 @@
     border-radius: var(--r-pill);
     background: linear-gradient(var(--honey-hi), var(--honey));
     box-shadow: 0 3px 0 var(--honey-lip);
-    color: var(--honey-ink);
+    /* Round 3 (u5 L2): --honey-ink on the honey gradient was 3.0–4.3:1; the dark ink reads at 7:1 and more. */
+    color: var(--ink);
     font: 800 0.8125rem/1.3 var(--font-ui);
   }
   .results-heading {
@@ -309,10 +317,10 @@
     background:
       linear-gradient(to right, var(--card) 30%, transparent) left / 2.5rem 100% no-repeat local,
       linear-gradient(to left, var(--card) 30%, transparent) right / 2.5rem 100% no-repeat local,
-      linear-gradient(to right, color-mix(in srgb, var(--ink) 16%, transparent), transparent) left /
-        0.875rem 100% no-repeat scroll,
-      linear-gradient(to left, color-mix(in srgb, var(--ink) 16%, transparent), transparent) right /
-        0.875rem 100% no-repeat scroll,
+      linear-gradient(to right, color-mix(in srgb, var(--ink) 28%, transparent), transparent) left /
+        1.25rem 100% no-repeat scroll,
+      linear-gradient(to left, color-mix(in srgb, var(--ink) 28%, transparent), transparent) right /
+        1.25rem 100% no-repeat scroll,
       var(--card);
   }
   .results-table caption {
@@ -340,6 +348,9 @@
   }
   .results th[scope='row'] {
     text-align: left;
+    /* Round 3 (u1 M10): the long «nick · place · gap» wraps, so the number columns keep the width. */
+    min-width: 7rem;
+    white-space: normal;
   }
   .results tr[aria-current='true'] {
     font: var(--text-body-strong);

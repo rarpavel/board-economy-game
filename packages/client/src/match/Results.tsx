@@ -5,7 +5,7 @@
  * UI redesign S6 (plan C6, texts-v1 §4.72): the moment of the win over the dimmed scene: the place large, the podium of
  * the first three, the viewer's capital in tiles, then the details table and the actions; the place has no gender.
  */
-import { playerOfSeat, type Config, type State } from '../board/model.ts';
+import type { Config, State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useSeatName } from './seatNames.ts';
@@ -28,7 +28,8 @@ import { clockText, resultRows } from './results.ts';
 import { recordMatchEnd } from '../onboarding/remind.ts';
 import type { WhyLines } from './why.ts';
 import { Button } from '../ui/index.ts';
-import { Money, Portrait } from '../ui/hud/index.ts';
+import { Money } from '../ui/hud/index.ts';
+import { SeatPortrait } from './SeatPortrait.tsx';
 import { Icon } from '../ui/icon/index.ts';
 import {
   loadRewards as loadRewardsDefault,
@@ -279,7 +280,6 @@ export function Results({
           {rows.slice(0, 3).map((r, i) => {
             const [cash = 0, holdings = 0, levels = 0, pass = 0] = shown[i] ?? [];
             const total = cash + holdings + levels + pass;
-            const n = playerOfSeat(r.seat);
             return (
               <li
                 key={r.seat}
@@ -298,7 +298,7 @@ export function Results({
                 </span>
                 <span className="who" aria-hidden="true">
                   {r.place === 1 && <Icon name="crown" size={28} />}
-                  <Portrait player={n} initials={String(n)} size="lg" />
+                  <SeatPortrait seat={r.seat} size="lg" />
                   <span className="nick">{r.seat === you ? t('ui.hud.you') : nick(r.seat)}</span>
                 </span>
                 <span className="step" aria-hidden="true">

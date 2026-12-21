@@ -45,6 +45,19 @@ function stepDown(): void {
   for (const l of [...listeners]) l(sessionStep);
 }
 
+/**
+ * Re-audit r3 i4 M3: how the buildings' mip levels are filtered. A blend of two levels ('linear') keeps a phone's
+ * overview buildings sharp and is cheap on a GPU, but doubled the long frames in software GL: only a match's board
+ * (`auto`, it watches its frames) at full power and without economy blends.
+ */
+export function buildingMipmapFilter(
+  auto: boolean,
+  step: PowerStep,
+  economy: boolean,
+): 'linear' | 'nearest' {
+  return auto && step === 0 && !economy ? 'linear' : 'nearest';
+}
+
 /** Tests only: back to full power with no listeners. */
 export function resetPowerStep(): void {
   sessionStep = 0;

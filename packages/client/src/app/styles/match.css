@@ -658,6 +658,49 @@
   .stepper[aria-pressed='true'] {
     outline: 2px solid var(--ink);
   }
+  /* Re-audit r3 u4 M8: a picked level is a new honey pip; the row says what it costs and what the rent becomes. */
+  .basket .pips-after {
+    letter-spacing: 0.1em;
+  }
+  .basket .pip-new {
+    color: var(--honey);
+  }
+  .basket-after {
+    display: block;
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .basket-group li[data-picked] .basket-after {
+    color: var(--honey-ink);
+    font-weight: 700;
+  }
+  /* The sum and «Збудувати» stay at the bottom edge of the sheet while the rows scroll under them. */
+  .basket-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-4));
+    padding: var(--space-2) var(--space-4) var(--space-4);
+    background: var(--card);
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    box-shadow: 0 -1px 0 var(--line);
+  }
+  /* Re-audit r3 u4 M4: «Продати рівень» armed for its second tap is clay, with the rent it leaves beside it. */
+  .sell-armed {
+    color: var(--clay);
+    box-shadow: inset 0 0 0 2px var(--clay);
+  }
+  .sell-rent {
+    align-self: center;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Empty while disarmed: out of the row's flow (no gap), but kept for the live region. */
+  .sell-rent:empty {
+    position: absolute;
+  }
   /* Destructive actions are 44 pt text buttons, ≥24 pt from the main action (ux-spec-v2 §2). */
   .text-button {
     min-height: 44px;

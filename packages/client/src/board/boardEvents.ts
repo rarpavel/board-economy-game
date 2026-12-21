@@ -110,6 +110,11 @@ export interface BoardEventsOptions {
   /** Redesign G1: the motion queue starts (true) or ends (false) playing; at false the board shows the newest state. */
   readonly onBusy?: (busy: boolean) => void;
   /**
+   * Re-audit r3 (i3 M1): events came to play (true) or the last of them has played its slot (false). Earlier than the
+   * end of `onBusy`: the arrival outline, dust, bank coins and the camera still play after it.
+   */
+  readonly onEvents?: (playing: boolean) => void;
+  /**
    * Island plan I-M7: the plaza badge of a lasting global event, the pack's `card.N.badge` in the viewer's language;
    * null or absent = no badge.
    */
@@ -196,6 +201,7 @@ export function useBoardEvents({
   onCoinsLanded,
   onCoinsPaid,
   onBusy,
+  onEvents,
   globalBadge,
 }: BoardEventsOptions): BoardEvents {
   const [board, setBoard] = useState<Board | null>(null);
@@ -223,6 +229,8 @@ export function useBoardEvents({
   onCoinsPaidRef.current = onCoinsPaid;
   const onBusyRef = useRef(onBusy);
   onBusyRef.current = onBusy;
+  const onEventsRef = useRef(onEvents);
+  onEventsRef.current = onEvents;
   const debug = useRef<HTMLParagraphElement>(null);
 
   const onReady = useCallback(
@@ -585,6 +593,7 @@ export function useBoardEvents({
     if (board === null) return;
     const { app, view, config } = board;
     const settle = (): void => {
+      onEventsRef.current?.(false);
       const s = latest.current;
       if (s === null) return;
       positions.current = tokenPositions(s);
@@ -771,6 +780,8 @@ export function useBoardEvents({
           app.render();
           view.freeTexturePool();
           debug.current?.setAttribute('data-motion', 'idle');
+          // Events that never got a slot (none parsed) end with the frames.
+          onEventsRef.current?.(false);
           onBusyRef.current?.(false);
         },
       },
@@ -820,7 +831,10 @@ export function useBoardEvents({
     view.setLife(true);
     view.setAutoPower(true);
     jump();
-    const unsubscribe = feed((seq, events) => q.push(seq, events));
+    const unsubscribe = feed((seq, events) => {
+      if (events.length > 0) onEventsRef.current?.(true);
+      q.push(seq, events);
+    });
     // A tap on water or the plaza, or Esc, fast-forwards to the final state (#88 decision 5, island plan I-G4).
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
@@ -843,6 +857,7 @@ export function useBoardEvents({
       queue.current = null;
       // The queue goes without resting: what waited for the board (round 2 fix C1) must not wait for it any more.
       debug.current?.setAttribute('data-motion', 'idle');
+      onEventsRef.current?.(false);
       onBusyRef.current?.(false);
       skipRef.current = null;
       // BoardCanvas may have destroyed the app already (its cleanup runs first): then there is no ticker left.
@@ -1072,8 +1087,10 @@ export function useBoardEvents({
     };
     v.onZoomedChange = syncTouch;
     const onDown = (e: PointerEvent): void => {
-      if (slotOf(e.target) === null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      // Re-audit r3 island 2 H1: a touch drag ends without a click, so its swallow flag waited for the next click
+      // anywhere in the wrap («−», «Центрувати», a card button) and ate it. Any new press starts clean.
       swallowClick = false;
+      if (slotOf(e.target) === null || (e.pointerType === 'mouse' && e.button !== 0)) return;
       // A first finger: pointers still held from before lost their pointerup (unmount mid-touch, a stopped event).
       if (e.isPrimary) tracker.reset();
       tracker.down(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1090,6 +1107,9 @@ export function useBoardEvents({
       if (e.pointerType === 'mouse' && tracker.dragging) dragCursor(true);
     };
     const onUp = (e: PointerEvent): void => {
+      // Re-audit r3 island 2 H1: a release that did not start on the board (a tap on «−», «Центрувати», a card
+      // button) is not a gesture; the last drag's flag must not swallow its click.
+      if (!tracker.has(e.pointerId)) return;
       // A mouse has the wheel and the buttons: two quick clicks stay two clicks (pick, then close the card again).
       const intents = tracker
         .up(e.pointerId, { x: e.clientX, y: e.clientY }, e.timeStamp)
@@ -1109,7 +1129,8 @@ export function useBoardEvents({
       syncTouch();
     };
     const onClick = (e: MouseEvent): void => {
-      if (!swallowClick) return;
+      // Only the board's own click ends a gesture; a key press on a button in the wrap has no press before it.
+      if (!swallowClick || slotOf(e.target) === null) return;
       swallowClick = false;
       e.stopPropagation();
       e.preventDefault();

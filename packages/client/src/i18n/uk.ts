@@ -886,6 +886,7 @@ export const uk = {
   'ui.cardQueue.pos': '{n} з {total}',
   'ui.cardQueue.a11y': 'Картка {n} з {total}',
   'ui.cardQueue.next': 'Далі в черзі',
+  'ui.cardQueue.nextNamed': 'Далі: {card}',
   'ui.toasts.label': 'Події партії',
   // texts-v1 §4.70 Картки рішень v2: купівля, аукціон, обмін
   'ui.buy.after': 'Лишиться {amount}',
@@ -916,6 +917,11 @@ export const uk = {
   'ui.sheet.whose': 'Чиє майно',
   'ui.sheet.none': 'Поки нічого',
   'ui.cell.want': 'Хочу це',
+  // texts-v1 §4.78 Продаж рівня, кошик і картка клітинки
+  'ui.property.sellConfirm': 'Так, продати · +{amount}',
+  'ui.property.sellRent': 'Рента {from} → {to}',
+  'ui.build.row': 'Рівень за {amount} · рента {from} → {to}',
+  'ui.cell.priceRent': 'Ціна {price} · рента {rent}',
   // texts-v1 §4.72 Підсумки з переможцем
   'ui.results.title': 'Підсумки',
   'ui.results.finished': 'Партію завершено · {clock}',

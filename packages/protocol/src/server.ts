@@ -379,6 +379,22 @@ export const ServerMessage = z.discriminatedUnion('type', [
       .max(MAX_ROOM_SEATS),
   }),
   /**
+   * Round-3 audit u4 M3: the waiting-room members' nicks by lobby slot, for the seat rows. Sent to members with
+   * `lobby`; a member whose user the room does not know is absent. `nick` is null for a 13–17 player (D191, the
+   * player's own client shows their own nick). Additive message: older clients ignore it.
+   */
+  z.strictObject({
+    type: z.literal('lobbyNicks'),
+    members: z
+      .array(
+        z.strictObject({
+          slot: LobbySlot,
+          nick: z.string().min(1).max(MAX_PLAYER_NICK).nullable(),
+        }),
+      )
+      .max(MAX_ROOM_SEATS),
+  }),
+  /**
    * #112 decision 5 (D182): what the human seats wear, for the frame ring on the avatar and the title on the player
    * card and the results (never in the match HUD). Sent to everyone, spectators too, at the start, on join and when a
    * member comes back; a seat the room has no appearance for is absent. Additive message (protocol 8).
