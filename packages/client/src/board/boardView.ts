@@ -46,6 +46,8 @@ import {
   HOP_LIFT,
   HOP_LIFT_MAX_GAIN,
   HOP_LIFT_MIN_CSS,
+  COIN_MIN_CSS,
+  COIN_OVERLAP_MS,
   LAND_DUST,
   GROW_OVERSHOOT,
   BUILD_GROW_END,
@@ -77,7 +79,7 @@ import {
   waterTones,
 } from './atmosphere.ts';
 import { DioramaLayer } from './diorama.ts';
-import { backOut, BoardEffects, coinCount } from './effects.ts';
+import { backOut, BoardEffects, COIN_R, coinCount } from './effects.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { cellIcon, iconSvg } from './icons.ts';
@@ -214,6 +216,9 @@ function flat(points: readonly Point[]): number[] {
 }
 
 /** What may lie over the board: the page gone `inert` under a modal or the results, or the match sheet (H19). */
+/** A coin grows at most this much to stay COIN_MIN_CSS wide on a small screen (re-audit r2 island 3 M2). */
+const COIN_MAX_GAIN = 2.5;
+
 export type BoardCover = 'page' | 'sheet';
 
 export class BoardView {
@@ -327,6 +332,8 @@ export class BoardView {
   private mode: MotionMode = 'normal';
   /** Where coins paid to a player land instead of the token: its money in the HUD (redesign G1), in canvas px. */
   private coinTarget: ((player: number) => Point | null) | null = null;
+  /** Payments started since the last frame (re-audit r2 L2: they go one after another). */
+  private paysThisFrame = 0;
   /** Island plan I-M5: ripples, swaying flags, the breathing active token, smoke and a gull on a still board. */
   private readonly life = new LifeLayer();
   private readonly lifeClock = new LifeClock(
@@ -531,6 +538,7 @@ export class BoardView {
 
   /** One frame of the camera; true while it still moves. */
   frame(dtMs: number): boolean {
+    this.paysThisFrame = 0;
     this.diorama?.step(dtMs);
     if (this.lifeOn) this.life.step(dtMs, false);
     const bouncing = this.stepBounce(dtMs);
@@ -1386,7 +1394,18 @@ export class BoardView {
       this.fx.ring(b, colorNumber('honey'), TILE_FLASH_MS, false, TILE_FLASH_MS);
       landed?.();
     } else {
-      this.fx.coins(a, b, coinCount(amount, this.mode === 'fast'), budgetMs, landed);
+      // Re-audit r2 island 3 L2: a second payment in the same frame (pass-go salary and rent) waits a beat.
+      const delay = this.paysThisFrame * COIN_OVERLAP_MS;
+      this.paysThisFrame += 1;
+      this.fx.coins(
+        a,
+        b,
+        coinCount(amount, this.mode === 'fast'),
+        budgetMs,
+        landed,
+        this.coinSize(),
+        delay,
+      );
     }
     this.wakeFrame();
   }
@@ -1810,6 +1829,15 @@ export class BoardView {
     );
     this.redraw();
     return playing;
+  }
+
+  /** Re-audit r2 island 3 M2: a coin's scale so it is at least COIN_MIN_CSS wide on screen at the camera's aim. */
+  private coinSize(): number {
+    const look = this.camera.look.zoom;
+    const scale = this.camera.transform().scale * (this.camera.aim.zoom / (look > 0 ? look : 1));
+    const cssPerWorld = scale * this.display;
+    if (!(cssPerWorld > 0)) return 1;
+    return Math.min(COIN_MAX_GAIN, Math.max(1, COIN_MIN_CSS / (2 * COIN_R * cssPerWorld)));
   }
 
   /** Re-audit r2 H18: CSS px on screen per world px at the overview (zoom 1), safe area and inset included. */
