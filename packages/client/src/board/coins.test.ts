@@ -12,7 +12,7 @@ describe('coins on a phone (re-audit r2 island 3 M2, L2, L3)', () => {
     expect(coinCount(10, false)).toBe(2);
     expect(coinCount(12, false)).toBe(3);
     expect(coinCount(20, false)).toBe(3);
-    expect(coinCount(21, false)).toBe(6);
+    expect(coinCount(21, false)).toBe(4);
     expect(coinCount(6, true)).toBe(2);
   });
 

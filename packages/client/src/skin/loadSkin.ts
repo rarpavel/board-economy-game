@@ -66,7 +66,18 @@ export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null
     const url = URL.createObjectURL(blob);
     cacheKeys.push(url);
     try {
-      return await Assets.load<Texture>({ src: url, parser: svg ? 'svg' : 'texture' });
+      // Re-audit r2 island 4 M5: raster atlases get mipmaps, so buildings drawn at a fraction of their size (overview,
+      // phone) are filtered instead of shimmering; costs about a third more texture memory for those atlases. Nearest
+      // mip level, not a blend of two: trilinear doubled the long frames at DPR 2 in the software-GL bench.
+      return await Assets.load<Texture>(
+        svg
+          ? { src: url, parser: 'svg' }
+          : {
+              src: url,
+              parser: 'texture',
+              data: { autoGenerateMipmaps: true, mipmapFilter: 'nearest' },
+            },
+      );
     } finally {
       URL.revokeObjectURL(url);
     }

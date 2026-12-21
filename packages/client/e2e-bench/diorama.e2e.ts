@@ -19,11 +19,12 @@ interface Baseline {
  * Headless Chromium (software GL), CPU ×4, 15 s, three runs in the dev container. over50 is taken at the worst run.
  * DPR 1 (17.12.2026): ~54 fps, p95 33.3 ms (vsync-quantised: every other frame), 1–2 frames over 50 ms (texture upload
  * at start). DPR 2 (20.12.2026): 27–35 fps, p95 33.4–50.1 ms, 3–24 frames over 50 ms; both: 9 draw calls per frame,
- * 22.1 MB (DPR 1) and 29 MB (DPR 2) of textures.
+ * 22.1 MB (DPR 1) and 29 MB (DPR 2) of textures. 21.12.2026 (re-audit r2 island 4 M5, approved by Pasha): skin atlases
+ * get mipmaps, +6.7 MB → 28.8 MB (DPR 1) and 35.6 MB (DPR 2).
  */
 const BASELINES: Record<1 | 2, Baseline> = {
-  1: { p95: 33.3, over50: 2, drawsPerFrame: 9, textureMB: 22.1 },
-  2: { p95: 50.1, over50: 24, drawsPerFrame: 9, textureMB: 29 },
+  1: { p95: 33.3, over50: 2, drawsPerFrame: 9, textureMB: 28.8 },
+  2: { p95: 50.1, over50: 24, drawsPerFrame: 9, textureMB: 35.6 },
 };
 const SECONDS = 15;
 /** How long the finished bench, with the board's ticker stopped, is watched for animation frames. */

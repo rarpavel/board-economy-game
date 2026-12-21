@@ -15,10 +15,11 @@ interface Baseline {
  * Headless Chromium (software GL), CPU ×4, 15 s, three runs in the dev container (21.12.2026): 8.1 draw calls per
  * frame in both; textures 31.9 MB (phone) and 51.9 MB (wide; it counts the island cached at the bench's first size
  * too, re-audit r2 island 4 M1). Frame times are not a device verdict: phone 21–23 fps (p95 50–67 ms), wide 10–12 fps
- * (p95 100–133 ms), against 50 and 32 fps of the 600 × 390 slice at DPR 1 and 2.
+ * (p95 100–133 ms), against 50 and 32 fps of the 600 × 390 slice at DPR 1 and 2. Same day, skin atlases with mipmaps
+ * (re-audit r2 island 4 M5): phone 38.4 MB; wide measured 36.8 MB after the cache fix (#548), baseline kept.
  */
 const BASELINES: Record<'phone' | 'wide', Baseline> = {
-  phone: { drawsPerFrame: 8.1, textureMB: 31.9 },
+  phone: { drawsPerFrame: 8.1, textureMB: 38.4 },
   wide: { drawsPerFrame: 8.1, textureMB: 51.9 },
 };
 const SECONDS = 15;
