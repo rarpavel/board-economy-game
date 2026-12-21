@@ -64,3 +64,29 @@ export function useCountUp(rows: Table, mode: MotionMode, wake: () => boolean): 
   }, [key, mode]);
   return shown;
 }
+
+/**
+ * Redesign G1: one number counting from `from` to `to` over `ms` (power3.out, on the motion clock), as the HUD's cash
+ * does; `onUpdate` gets the shown integer on every frame and `to` at the end. Returns a stop function that shows `to`.
+ */
+export function countTo(
+  from: number,
+  to: number,
+  ms: number,
+  onUpdate: (shown: number) => void,
+): () => void {
+  const value = { v: from };
+  const tween = gsap.to(value, {
+    v: to,
+    duration: ms / 1000,
+    ease: 'power3.out',
+    data: KEEP,
+    onUpdate: () => onUpdate(Math.round(value.v)),
+    onComplete: () => onUpdate(to),
+  });
+  sleepMotion();
+  return () => {
+    tween.progress(1);
+    tween.kill();
+  };
+}

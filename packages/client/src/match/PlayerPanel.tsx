@@ -68,7 +68,7 @@ export function PlayerPanel({
   /** Redesign G1: starts the motion clock's frames for the count; without it the cash shows at once. */
   wake?: () => boolean;
 }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const [menu, setMenu] = useState<number | null>(null);
   return (
     <ol className="players" data-testid="players">

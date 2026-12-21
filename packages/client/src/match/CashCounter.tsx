@@ -6,11 +6,10 @@
  * element keeps `data-testid="cash"` and only the number; the delta is a sibling hidden from screen readers (the cash
  * itself is read).
  */
-import { gsap } from 'gsap';
 import { useEffect, useRef, useState } from 'react';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import { KEEP, sleepMotion } from '../motion/clock.ts';
+import { countTo } from '../motion/countUp.ts';
 import {
   CASH_COUNT_BIG_FROM,
   CASH_COUNT_BIG_MS,
@@ -55,8 +54,8 @@ export function CashCounter({
   const [delta, setDelta] = useState<Delta | null>(null);
   const target = useRef<CashTarget | null>(null);
   target.current ??= new CashTarget(cash);
-  const counter = useRef({ value: cash });
-  const tween = useRef<gsap.core.Tween | null>(null);
+  const shownRef = useRef(cash);
+  const stopCount = useRef<(() => void) | null>(null);
   const keys = useRef(0);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const deltaTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -78,22 +77,19 @@ export function CashCounter({
       deltaTimer.current = null;
       setDelta((d) => (d?.key === key ? null : d));
     }, CASH_DELTA_MS);
-    tween.current?.progress(1).kill();
+    // A count still running ends at its own value; the new one starts from there.
+    stopCount.current?.();
+    stopCount.current = null;
+    const put = (n: number): void => {
+      shownRef.current = n;
+      setShown(n);
+    };
     const ms = cashCountMs(change, modeRef.current);
     if (ms === 0 || wakeRef.current?.() !== true) {
-      counter.current.value = value;
-      setShown(value);
+      put(value);
       return;
     }
-    tween.current = gsap.to(counter.current, {
-      value,
-      duration: ms / 1000,
-      ease: 'power3.out',
-      data: KEEP,
-      onUpdate: () => setShown(Math.round(counter.current.value)),
-      onComplete: () => setShown(value),
-    });
-    sleepMotion();
+    stopCount.current = countTo(shownRef.current, value, ms, put);
   });
 
   const armSettle = useRef((): void => {
@@ -128,7 +124,7 @@ export function CashCounter({
     () => () => {
       if (settleTimer.current !== null) clearTimeout(settleTimer.current);
       if (deltaTimer.current !== null) clearTimeout(deltaTimer.current);
-      tween.current?.kill();
+      stopCount.current?.();
     },
     [],
   );
