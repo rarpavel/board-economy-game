@@ -40,11 +40,25 @@ export class MotionQueue {
   private readonly frame: (dtMs: number) => boolean;
   private running = false;
   private mode: MotionMode;
+  /** The event played last, for the slot of the next one. */
+  private last: GameEvent | null = null;
 
   constructor(listener: QueueListener, driver: MotionDriver, options: MotionQueueOptions = {}) {
     this.mode = options.mode ?? 'normal';
-    this.queue = new EventQueue(listener, 'normal', options.factor, (e) =>
-      durationMs(e, this.mode),
+    // The slot of a move depends on the event played before it (a card move leaps, island plan I-M7).
+    const played: QueueListener = {
+      ...listener,
+      onPlay: (p) => {
+        this.last = p.event;
+        listener.onPlay(p);
+      },
+      onJump: () => {
+        this.last = null;
+        listener.onJump();
+      },
+    };
+    this.queue = new EventQueue(played, 'normal', options.factor, (e) =>
+      durationMs(e, this.mode, this.last),
     );
     this.driver = driver;
     this.frame = options.frame ?? (() => false);
@@ -68,6 +82,7 @@ export class MotionQueue {
   /** A full state replaced everything: queued events are stale and running motion jumps to its end. */
   reset(): void {
     this.queue.reset();
+    this.last = null;
     finishMotion();
   }
 

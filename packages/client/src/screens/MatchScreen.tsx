@@ -16,7 +16,7 @@ import { loadSkin } from '../skin/loadSkin.ts';
 import { skinGroupVars } from '../skin/palette.ts';
 import { packUrl } from '../skin/roomSkin.ts';
 import { skinSource } from '../skin/source.ts';
-import { skinTerms, withSkinTerms } from '../skin/terms.ts';
+import { skinCardBadge, skinTerms, withSkinTerms } from '../skin/terms.ts';
 import { LoadingBoard } from '../match/LoadingBoard.tsx';
 import { HowToPlay } from '../glossary/HowToPlay.tsx';
 import type { SkinManifest } from '@rollisle/skins';
@@ -328,6 +328,7 @@ export function MatchScreen({
         b: String(b),
         sum: String(a + b),
       }),
+    globalBadge: (cardId) => skinCardBadge(skin, cardId, locale),
   });
   // Cell names along the shore: the pack's short names in the viewer's language.
   useEffect(() => {

@@ -54,3 +54,21 @@ export function withSkinTerms(t: Translate, terms: SkinTerms | null): Translate 
     return own === undefined ? t(key, values) : fill(own, values);
   };
 }
+
+/**
+ * A lasting card's badge line (`card.N.badge`, texts-v1 §9.1) in the viewer's locale: its translation, its UK text
+ * for UK; null without a pack or a badge. The plaza badge of a global event (island plan I-M7) shows it.
+ */
+export function skinCardBadge(
+  skin: SkinTextSource | null,
+  cardId: string,
+  locale: Locale,
+): string | null {
+  if (skin === null) return null;
+  const k = `card.${cardId}.badge`;
+  const v =
+    locale === 'uk'
+      ? (skin.locales.uk?.[k] ?? skin.cards[cardId]?.badge)
+      : skin.locales[locale]?.[k];
+  return v ?? null;
+}

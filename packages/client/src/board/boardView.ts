@@ -26,14 +26,32 @@ import {
   visibleHops,
   type Playing,
 } from '../motion/hop.ts';
+import { leapLift, leapTo } from '../motion/leap.ts';
 import {
   ARRIVAL_OUTLINE_MS,
+  CROWN_RING_MS,
+  CROWN_RINGS,
+  CROWN_STAGGER_MS,
+  DROP_LIFT,
+  DROP_MS,
+  DROP_STAGGER_MS,
   ECONOMY_FPS,
   FADE_MS,
+  FINALE_RING_MS,
+  FINALE_RINGS,
+  FINALE_STAGGER_MS,
+  FLAG_RAISE_MS,
+  FLAG_WAIT_MS,
   GROUP_WAVE_STAGGER_MS,
+  GROW_OVERSHOOT,
+  BUILD_GROW_END,
   MIN_HOP_MS,
+  MORTGAGE_FLASH_MS,
   PURCHASE_FLASH_MS,
   TILE_FLASH_MS,
+  WAVE_RING_MS,
+  WAVE_RINGS,
+  WAVE_STAGGER_MS,
   ZOOM,
   type MotionMode,
 } from '../motion/timing.ts';
@@ -55,23 +73,27 @@ import {
   waterTones,
 } from './atmosphere.ts';
 import { DioramaLayer } from './diorama.ts';
-import { BoardEffects, coinCount } from './effects.ts';
+import { backOut, BoardEffects, coinCount } from './effects.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { cellIcon, iconSvg } from './icons.ts';
 import { LabelLayer, type LabelChip, type LabelMode } from './labels.ts';
 import { LifeClock, LifeLayer } from './life.ts';
-import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry, type Quad } from './island.ts';
+import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry } from './island.ts';
 import { forwardPath, type Point } from './path.ts';
 import { drawOwnership } from './ownership.ts';
+import { buildingSpot, levelPips, pipEdge, tokenSpot } from './spots.ts';
 import { bandColors, drawBandSigns, drawTiles, tileShapes, type TileShape } from './tiles.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
 import { drawSetFigure } from './pawnShapes.ts';
 import { diceAnchor, IslandDice } from './islandDice.ts';
+import { badgeAnchor, PlazaBadge } from './plazaBadge.ts';
 import { groundCacheResolution } from './pixiApp.ts';
 
 /** Flag ≥ 14 px tall even when the 600 px canvas is shown at 360 px (Z18, island audit H3): 11 × 2.2 × 0.6. */
 const FLAG_SCALE = 2.2;
+/** Flag pole height in flag units (× FLAG_SCALE board px). */
+const FLAG_POLE = 11;
 /** Pawn size in world units of the design generator (`board.py`: figurine × 1.5). */
 const PAWN = 1.5;
 /** Canvas px left around the island (cliff included): little on a phone, room for the names on a wide canvas. */
@@ -137,6 +159,8 @@ export class BoardView {
   private shapes: readonly TileShape[] = [];
   /** Owner flags, over the buildings (island audit H3): a building never hides whose it is. */
   private readonly flags = new Graphics();
+  /** Level pips and mortgage locks, over the tokens: a pawn standing on its cell never hides them. */
+  private readonly badges = new Graphics();
   /** The viewer's player number (null for a spectator): their tiles get a honey outline. */
   private viewer: number | null = null;
   private readonly marks = new Graphics();
@@ -174,7 +198,7 @@ export class BoardView {
   private readonly tokens = new Map<number, Graphics>();
   /** Issue 112: what each player (1–5) wears on the board; absent = the base look. */
   private looks: ReadonlyMap<number, BoardLook> = new Map();
-  private readonly tokenLayer = new Container();
+  private readonly tokenLayer = new Container({ sortableChildren: true });
   /** Board space: everything the camera moves and zooms (D4 «Для рушія»: world and screen apart). */
   private readonly world = new Container();
   /** Screen space: the shade and the magnifier, never zoomed. */
@@ -183,6 +207,9 @@ export class BoardView {
   private readonly vignette = new Graphics();
   /** Dice on the plaza (island plan I-M4), in the world but one size on screen. */
   private readonly dice = new IslandDice();
+  /** Badge of a lasting global event on the plaza (island plan I-M7), under the tokens. */
+  private readonly badge = new PlazaBadge();
+  private badgeText: string | null = null;
   readonly camera: Camera;
   /** Where each token stands or lands. */
   private readonly spots = new Map<number, Point>();
@@ -190,6 +217,18 @@ export class BoardView {
   private readonly tokenCells = new Map<number, number>();
   /** The running tap bounce, if any. */
   private bouncing: { cell: number; elapsed: number } | null = null;
+  /**
+   * Flags running up their poles (island plan I-M1 with I-T2): cell → ms since the purchase played. A raise whose
+   * flag the state has not drawn yet waits for it (up to FLAG_WAIT_MS) and starts then.
+   */
+  private readonly raising = new Map<number, { elapsed: number; waited: number }>();
+  /**
+   * Cells whose new owner came with the state before their purchase played: their flag stays down (hidden) until the
+   * purchase raises it, or the queue settles (`releaseFlags`).
+   */
+  private readonly heldFlags = new Set<number>();
+  /** Owner of each cell at the last render, to tell a new owner. */
+  private owners: readonly (number | null)[] = [];
   /** Skin-driven buildings over the grey marks (#79); null while no verified pack is loaded. */
   private diorama: DioramaLayer | null = null;
   private levels: readonly (0 | 1 | 2 | 3)[] = [];
@@ -209,6 +248,8 @@ export class BoardView {
   private readonly flagLayer = new Container();
   private readonly flagCloths = new Map<number, Graphics>();
   private readonly flagPoles = new Map<number, Graphics>();
+  /** Board y of each flag's pole top, where its cloth hangs at rest. */
+  private readonly flagTops = new Map<number, number>();
   /** The player whose turn it is: their token breathes on a still board. */
   private activePlayer: number | null = null;
 
@@ -236,7 +277,9 @@ export class BoardView {
       this.nameLayer.container,
       // The poles (`flags`) and, over them, each flag's cloth apart, so the life layer can sway it.
       this.flagLayer,
+      this.badge.layer,
       this.tokenLayer,
+      this.badges,
       this.dice.layer,
       this.fx.layer,
       this.life.sky,
@@ -323,6 +366,7 @@ export class BoardView {
     this.applyCamera();
     // The dice stand on the old plaza; the next roll places them on the new one.
     clearDice(this.dice.roll);
+    this.badge.show(this.badgeText, badgeAnchor(this.geo.centre, this.geo.plaza));
     this.shadeEdges();
     if (this.skin !== null && this.skinTexture !== null)
       this.attachSkin(this.skin, this.skinTexture);
@@ -380,12 +424,43 @@ export class BoardView {
     this.diorama?.step(dtMs);
     if (this.lifeOn) this.life.step(dtMs, false);
     const bouncing = this.stepBounce(dtMs);
+    const raising = this.stepFlags(dtMs);
     this.fx.step(dtMs);
     const moving = this.camera.step(dtMs);
     this.applyCamera();
     this.drawLens();
     // A growing or shrinking building, live effects and a tap hop keep the motion queue awake, like the camera.
-    return moving || bouncing || this.diorama?.busy === true || this.fx.busy;
+    return moving || bouncing || raising || this.diorama?.busy === true || this.fx.busy;
+  }
+
+  /** Flags being raised: the cloth climbs from the pole's foot to its top and unfolds (scale.y, which life leaves). */
+  private stepFlags(dtMs: number): boolean {
+    for (const [cell, r] of this.raising) {
+      const cloth = this.flagCloths.get(cell);
+      const top = this.flagTops.get(cell);
+      const drawn = cloth !== undefined && top !== undefined && this.owners[cell] != null;
+      if (!drawn && r.waited + dtMs < FLAG_WAIT_MS && dtMs < FLAG_RAISE_MS) {
+        // The purchase played before the state that draws its flag.
+        r.waited += dtMs;
+        continue;
+      }
+      const t = r.elapsed + dtMs;
+      if (cloth !== undefined) cloth.visible = drawn;
+      if (cloth === undefined || top === undefined || !drawn || t >= FLAG_RAISE_MS) {
+        this.raising.delete(cell);
+        if (cloth !== undefined && top !== undefined) {
+          cloth.y = top;
+          cloth.scale.y = 1;
+        }
+        continue;
+      }
+      r.elapsed = t;
+      const k = t / FLAG_RAISE_MS;
+      const climb = 1 - (1 - k) * (1 - k);
+      cloth.y = top + (1 - climb) * FLAG_POLE * FLAG_SCALE;
+      cloth.scale.y = Math.max(0.05, backOut(k, GROW_OVERSHOOT));
+    }
+    return this.raising.size > 0;
   }
 
   /**
@@ -678,6 +753,7 @@ export class BoardView {
     this.world.scale.set(t.scale);
     this.world.position.set(t.x, t.y);
     this.dice.frame(t.scale);
+    this.badge.frame(t.scale);
     this.layoutNames(this.display * t.scale >= LABELS_FROM);
   }
 
@@ -890,8 +966,25 @@ export class BoardView {
     this.state = state;
     this.marks.clear();
     this.flags.clear();
+    this.badges.clear();
     for (const g of [...this.flagCloths.values(), ...this.flagPoles.values()]) g.visible = false;
     const cells = boardModel(state, this.config);
+    // A cell that got an owner with this state: its flag waits for the purchase to raise it (not on the first state).
+    if (this.owners.length > 0 && (this.mode === 'normal' || this.mode === 'fast')) {
+      for (const c of cells)
+        if (c.owner !== null && this.owners[c.index] == null && !this.raising.has(c.index))
+          this.heldFlags.add(c.index);
+    }
+    for (const c of cells) if (c.owner === null) this.heldFlags.delete(c.index);
+    this.owners = cells.map((c) => c.owner);
+    // Mortgaged tiles fade first, under the owner marks: a mortgaged tile still shows whose it is.
+    for (const c of cells) {
+      const shape = this.shapes[c.index];
+      if (c.mortgaged && shape !== undefined)
+        this.marks
+          .poly(flat(shape.top), true)
+          .fill({ color: colorNumber('surface-2'), alpha: 0.72 });
+    }
     drawOwnership(this.marks, this.shapes, cells, this.config, this.viewer, this.geo.unit);
     for (const c of cells) this.drawMarks(c);
     this.life.setFlags(new Map([...this.flagCloths].filter(([, cloth]) => cloth.visible)));
@@ -906,7 +999,7 @@ export class BoardView {
     this.skinTexture = texture;
     this.diorama?.world.destroy({ children: true });
     this.diorama?.shadows.destroy({ children: true });
-    this.diorama = new DioramaLayer(this.config, skin, (i) => this.cellCenter(i), texture);
+    this.diorama = new DioramaLayer(this.config, skin, (i) => this.buildingSpotOf(i), texture);
     this.world.addChildAt(this.diorama.world, this.world.getChildIndex(this.flagLayer));
     // On the tiles, under the flags, level marks and names.
     this.world.addChildAt(this.diorama.shadows, this.world.getChildIndex(this.marks));
@@ -933,8 +1026,23 @@ export class BoardView {
     this.diorama?.change(cell, from, to, still ? 0 : durationMs);
     if (durationMs > 0 && this.diorama !== null) {
       if (still) this.fx.flash(this.tile(cell), colorNumber('honey'), 0, TILE_FLASH_MS);
-      else if (to > from) this.fx.dust(this.cellCenter(cell), 7, colorNumber('island-sand'), 0);
-      else this.fx.dust(this.cellCenter(cell), 5, colorNumber('line-strong'), durationMs / 2);
+      else if (to > from) {
+        this.fx.dust(this.buildingSpotOf(cell), 7, colorNumber('island-sand'), 0);
+        // A third stage lights up: rings of honey around it as its star pops in (island plan I-M3).
+        if (to === 3) {
+          const at = this.buildingSpotOf(cell);
+          const lit = { x: at.x, y: at.y - 10 * this.geo.unit };
+          for (let k = 0; k < CROWN_RINGS; k++)
+            this.fx.ring(
+              lit,
+              colorNumber('honey'),
+              durationMs * BUILD_GROW_END + k * CROWN_STAGGER_MS,
+              true,
+              CROWN_RING_MS,
+              12 * this.geo.unit,
+            );
+        }
+      } else this.fx.dust(this.buildingSpotOf(cell), 5, colorNumber('line-strong'), durationMs / 2);
     }
     this.redraw();
   }
@@ -976,7 +1084,13 @@ export class BoardView {
     if (this.mode === 'none') return;
     const color = colorNumber(`player-${player}`);
     this.fx.flash(this.tile(cell), color, 0, PURCHASE_FLASH_MS);
-    if (this.mode !== 'reduced') this.fx.dust(this.cellCenter(cell), 5, colorNumber('island-sand'));
+    if (this.mode !== 'reduced') {
+      this.fx.dust(this.buildingSpotOf(cell), 5, colorNumber('island-sand'));
+      // The new owner's flag runs up its pole (I-T2's flag), from its foot.
+      this.heldFlags.delete(cell);
+      this.raising.set(cell, { elapsed: 0, waited: 0 });
+      this.stepFlags(0);
+    }
     // The wave goes over the rest of the group, after the bought cell's own flash.
     group
       .filter((c) => c !== cell)
@@ -1001,6 +1115,24 @@ export class BoardView {
     this.wakeFrame();
   }
 
+  /**
+   * A cell was mortgaged or redeemed (island plan I-M1 with I-T3's grey tile and lock): the tile flashes grey, or honey
+   * on redemption, and a ring pops at the lock's spot. Not in «Без анімацій»; «Менше руху» keeps the flash only.
+   */
+  mortgageChanged(cell: number, mortgaged: boolean): void {
+    if (this.mode === 'none') return;
+    const color = colorNumber(mortgaged ? 'line-strong' : 'honey');
+    this.fx.flash(this.tile(cell), color, 0, MORTGAGE_FLASH_MS);
+    if (this.mode !== 'reduced') {
+      const b = this.buildingSpotOf(cell);
+      const u = this.geo.unit;
+      // The lock's own centre and size (drawLock).
+      const r = Math.max(6, 4.2 * u);
+      this.fx.ring({ x: b.x - 5 * u, y: b.y - r }, color, 0, true, MORTGAGE_FLASH_MS, r * 1.2);
+    }
+    this.wakeFrame();
+  }
+
   /** A player left (bankruptcy, surrender): the token squashes and melts over `durationMs`, then is gone. */
   playerLeft(player: number, durationMs: number): void {
     const g = this.tokens.get(player);
@@ -1011,9 +1143,130 @@ export class BoardView {
     this.wakeFrame();
   }
 
+  /**
+   * A card move or the way to «Затримка» (island plan I-M7, island audit 3 H5): the token leaps from where it stands
+   * onto `to` in one high arc and squashes, instead of walking the board or appearing there. «Менше руху» fades it in
+   * on `to`; no time puts it there at once.
+   */
+  leap(player: number, to: number, durationMs: number): Playing {
+    this.cellOf.set(player, to);
+    const g = this.token(player);
+    g.visible = true;
+    stopMotionOf(g);
+    g.alpha = 1;
+    const land = this.tokenSpot(to, 0, 1);
+    const start = this.spots.get(player) ?? land;
+    this.spots.set(player, land);
+    this.tokenCells.set(player, to);
+    const ms = this.mode === 'none' ? 0 : durationMs;
+    let playing: Playing;
+    if (this.mode === 'reduced') {
+      g.position.set(land.x, land.y);
+      playing = fadeIn(g, ms > 0 ? Math.max(ms, FADE_MS) : 0);
+    } else playing = leapTo(g, start, land, ms, leapLift(start, land));
+    this.redraw();
+    return playing;
+  }
+
+  /**
+   * The match starts (island plan I-M7, island audit 3 M6): the shown tokens drop onto their spots one after another,
+   * in seat order, within `durationMs`. «Менше руху» fades them in together.
+   */
+  dropTokens(durationMs: number): void {
+    const shown = [...this.spots.keys()]
+      .sort((a, b) => a - b)
+      .flatMap((player) => {
+        const g = this.tokens.get(player);
+        const spot = this.spots.get(player);
+        return g === undefined || spot === undefined || !g.visible ? [] : [{ g, spot }];
+      });
+    if (shown.length === 0 || this.mode === 'none' || durationMs <= 0) return;
+    for (const { g, spot } of shown) {
+      stopMotionOf(g);
+      g.position.set(spot.x, spot.y);
+    }
+    if (this.mode === 'reduced') {
+      for (const { g } of shown) fadeIn(g, Math.max(durationMs, FADE_MS));
+    } else {
+      // The slot (durations.ts) is one drop plus the stagger; ×0.7 and «Швидкі» scale both alike.
+      const n = shown.length;
+      const share = DROP_STAGGER_MS / (DROP_MS + (n - 1) * DROP_STAGGER_MS);
+      const stagger = durationMs * share;
+      const each = durationMs - (n - 1) * stagger;
+      shown.forEach(({ g, spot }, k) =>
+        leapTo(g, { x: spot.x, y: spot.y - DROP_LIFT }, spot, each, 0, true, k * stagger),
+      );
+    }
+    this.redraw();
+  }
+
+  /**
+   * A global event was drawn (island plan I-M7): rings run out from the plaza over the island. «Менше руху»: one ring
+   * that does not grow.
+   */
+  globalWave(): void {
+    if (this.mode === 'none') return;
+    const c = this.geo.centre;
+    let reach = 0;
+    for (const q of this.geo.tiles)
+      for (const p of q) reach = Math.max(reach, Math.hypot(p.x - c.x, p.y - c.y));
+    const grow = this.mode !== 'reduced';
+    const rings = grow ? WAVE_RINGS : 1;
+    // A growing ring ends at 1.6 × its radius (effects.ts): the last one reaches the shore.
+    const end = grow ? 1.6 : 1;
+    for (let k = 0; k < rings; k++) {
+      const radius = (reach * (k + 1)) / rings / end;
+      this.fx.ring(c, colorNumber('honey'), k * WAVE_STAGGER_MS, grow, WAVE_RING_MS, radius);
+    }
+    this.wakeFrame();
+  }
+
+  /** The badge of the lasting global event on the plaza (the pack's `card.N.badge`); null takes it away. */
+  setGlobalBadge(label: string | null): void {
+    if (label === this.badgeText) return;
+    this.badgeText = label;
+    this.badge.show(label, badgeAnchor(this.geo.centre, this.geo.plaza));
+    this.redraw();
+  }
+
+  /** The plaza badge's text, '' when none is shown (tests, e2e). */
+  get globalBadge(): string {
+    return this.badge.label;
+  }
+
+  /**
+   * The match ended (island plan I-M7, island audit 3 M7): the camera goes to the winner's token and rings in their
+   * colour pulse around it, behind the results' podium (redesign G5 owns the confetti). The whole island without a
+   * winner on the board.
+   */
+  finale(player: number | null): void {
+    const g = player === null ? undefined : this.tokens.get(player);
+    if (player === null || g === undefined || !g.visible) {
+      this.camera.overview();
+      return;
+    }
+    this.focusToken(player);
+    if (this.mode === 'none') return;
+    const grow = this.mode !== 'reduced';
+    const at = { x: g.x, y: g.y - 8 * PAWN };
+    const color = colorNumber(`player-${player}`);
+    for (let k = 0; k < (grow ? FINALE_RINGS : 1); k++)
+      this.fx.ring(at, color, k * FINALE_STAGGER_MS, grow, FINALE_RING_MS, 14);
+    this.wakeFrame();
+  }
+
+  /** The queue has settled: flags still held down for a purchase that never played go up at once. */
+  releaseFlags(): void {
+    if (this.heldFlags.size === 0) return;
+    this.heldFlags.clear();
+    if (this.state !== null) this.render(this.state);
+  }
+
   /** Skip, jump: running effects end now and their landings run. `land` false for a full state (welcome). */
   clearEffects(land = true): void {
     this.fx.clear(land);
+    this.stepFlags(FLAG_RAISE_MS);
+    this.releaseFlags();
     this.redraw();
   }
 
@@ -1075,6 +1328,8 @@ export class BoardView {
     for (const [player, spot] of this.spots) {
       const g = this.token(player);
       g.position.set(spot.x, spot.y);
+      // The second row stands behind the first.
+      g.zIndex = spot.y;
       g.alpha = 1;
       g.visible = true;
     }
@@ -1105,6 +1360,8 @@ export class BoardView {
     const path = forwardPath(from, to);
     const land = this.tokenSpot(to, 0, 1);
     const start = this.spots.get(player) ?? this.tokenSpot(from, 0, 1);
+    // The moving token draws over the tokens it lands among (the layer sorts by depth, placeTokens).
+    this.token(player).zIndex = Number.MAX_SAFE_INTEGER;
     this.spots.set(player, land);
     this.tokenCells.set(player, to);
     const points = [
@@ -1158,9 +1415,17 @@ export class BoardView {
     return this.geo.cells[i] ?? { x: 0, y: 0 };
   }
 
+  /** Tokens stand on the tile's inner edge (the road), up to two rows (spots.ts). */
   private tokenSpot(cell: number, k: number, n: number): Point {
-    const p = this.cellCenter(cell);
-    return { x: p.x + (k - (n - 1) / 2) * PAWN_GAP * this.geo.unit, y: p.y };
+    const top = this.shapes[cell]?.top ?? this.geo.tiles[cell];
+    if (top === undefined) return this.cellCenter(cell);
+    return tokenSpot(top, k, n, PAWN_GAP * this.geo.unit);
+  }
+
+  /** Ground point of a cell's building, towards the tile's outer edge (spots.ts). */
+  private buildingSpotOf(i: number): Point {
+    const top = this.shapes[i]?.top;
+    return top === undefined ? this.cellCenter(i) : buildingSpot(top);
   }
 
   /** The pack's own centre piece and corner ornaments; its water and ground colours go into the island itself. */
@@ -1357,30 +1622,48 @@ export class BoardView {
     drawBandSigns(this.icons, this.geo, this.config);
   }
 
+  /** A lock badge (mortgage) centred on `p`, over the buildings. */
+  private drawLock(p: Point, u: number): void {
+    const f = this.badges;
+    const r = Math.max(6, 4.2 * u);
+    const ink = colorNumber('ink');
+    f.circle(p.x, p.y - r, r)
+      .fill({ color: colorNumber('card') })
+      .stroke({ width: 1.4, color: ink });
+    f.roundRect(p.x - r * 0.45, p.y - r * 1.05, r * 0.9, r * 0.7, r * 0.12).fill({ color: ink });
+    f.moveTo(p.x - r * 0.28, p.y - r * 1.05)
+      .arc(p.x, p.y - r * 1.05, r * 0.28, Math.PI, 0)
+      .stroke({
+        width: Math.max(1, r * 0.16),
+        color: ink,
+      });
+  }
+
   private drawMarks(c: CellView): void {
-    const g = this.marks;
     const p = this.cellCenter(c.index);
     const u = this.geo.unit;
-    if (c.mortgaged) {
-      // Mortgage: graphite hatching across the tile (Z18), not color alone.
-      const q = (this.shapes[c.index]?.top ?? this.geo.tiles[c.index]) as Quad;
-      const at = (a: Point, b: Point, t: number): Point => ({
-        x: a.x + (b.x - a.x) * t,
-        y: a.y + (b.y - a.y) * t,
-      });
-      for (let k = 1; k < 6; k++) {
-        const from = at(q[0], q[1], k / 6);
-        const to = at(q[3], q[2], k / 6);
-        g.moveTo(from.x, from.y)
-          .lineTo(to.x, to.y)
-          .stroke({ width: Math.max(1.4, 0.7 * u), color: colorNumber('ink'), alpha: 0.8 });
-      }
+    const shape = this.shapes[c.index];
+    if (c.mortgaged && shape !== undefined) {
+      // Mortgage (island audit H8): the tile has faded to grey (render) and a lock badge stands on its building's
+      // plot, left of the flag pole, instead of the hatching that was the loudest mark on the board. Not colour alone:
+      // the lock carries it.
+      const b = buildingSpot(shape.top);
+      this.drawLock({ x: b.x - 5 * u, y: b.y }, u);
     }
-    for (let l = 0; l < c.level; l++) {
-      // Level marks: 1–3 dots on the tile's near edge.
-      g.circle(p.x - 8 + l * 8, p.y + 5 * u, 3)
-        .fill({ color: colorNumber('ink') })
-        .stroke({ width: 1, color: colorNumber('focus-inner') });
+    if (c.level > 0 && shape?.band) {
+      // Level pips (island audit H4): three slots, the built ones filled, in the band or the owner strip, whichever is
+      // nearer the viewer: the building stands over the far one.
+      const { centres, radius } = levelPips(pipEdge(shape.top, shape.band));
+      const pips = this.badges;
+      centres.forEach((q, l) => {
+        pips.circle(q.x, q.y, radius);
+        if (l < c.level) pips.fill({ color: colorNumber('card') });
+        pips.stroke({
+          width: Math.max(0.8, radius * 0.4),
+          color: colorNumber('ink'),
+          alpha: l < c.level ? 0.9 : 0.45,
+        });
+      });
     }
     if (c.owner !== null) {
       const ox = p.x + 4 * u;
@@ -1392,10 +1675,10 @@ export class BoardView {
       pole
         .clear()
         .moveTo(ox + s, oy)
-        .lineTo(ox + s, oy + 11 * s)
+        .lineTo(ox + s, oy + FLAG_POLE * s)
         .stroke({ width: 4, color: halo })
         .moveTo(ox + s, oy)
-        .lineTo(ox + s, oy + 11 * s)
+        .lineTo(ox + s, oy + FLAG_POLE * s)
         .stroke({ width: 1.6, color: ink });
       pole.visible = true;
       // The cloth hangs from the pole's top (its origin), so the life layer can sway it there.
@@ -1406,10 +1689,12 @@ export class BoardView {
         .fill({ color: colorNumber(`player-${c.owner}`) })
         .stroke({ width: 1.4, color: ink });
       cloth.position.set(ox + s, oy);
+      this.flagTops.set(c.index, oy);
       // Straight until the life layer sways it: a cloth hidden mid-sway may come back with life off.
       cloth.skew.x = 0;
       cloth.scale.x = 1;
-      cloth.visible = true;
+      // Held down until its purchase plays (render), unless it is already going up.
+      cloth.visible = !this.heldFlags.has(c.index) || this.raising.has(c.index);
     }
   }
 

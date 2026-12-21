@@ -53,7 +53,7 @@ export function buildingAsset(
 
 /**
  * Scale and which level to show at `t` ∈ [0, 1] of a level change: the old building shrinks in the first half, the
- * new one grows in the second (ease-out). A sale plays this; a build plays `buildFrame`.
+ * new one grows in the second (ease-out). Builds play `buildFrame` and sales `saleFrame` (I-M3).
  */
 export function levelChangeFrame(
   from: Level,
@@ -88,6 +88,30 @@ export function buildFrame(
       ? backOut((k - BUILD_GROW_END) / (1 - BUILD_GROW_END), GROW_OVERSHOOT)
       : 0;
   return { level: to, scaleY, star };
+}
+
+/**
+ * A sale at `t` ∈ [0, 1] of its slot (island plan I-M3): only the height changes, like a build backwards. The old
+ * stage sinks to GROW_FROM_Y in the first half (ease-in, its star shrinking away), then the lower stage rises from
+ * SQUAT_SCALE_Y to its height (ease-out). The stage stays on its plot.
+ */
+export function saleFrame(
+  from: Level,
+  to: Level,
+  t: number,
+): { readonly level: Level; readonly scaleY: number; readonly star: number } {
+  const k = Math.min(1, Math.max(0, t));
+  if (k < 0.5) {
+    const u = k / 0.5;
+    return {
+      level: from,
+      scaleY: 1 - (1 - GROW_FROM_Y) * u * u,
+      star: from === 3 ? 1 - u : 0,
+    };
+  }
+  const u = (k - 0.5) / 0.5;
+  const ease = 1 - (1 - u) * (1 - u);
+  return { level: to, scaleY: SQUAT_SCALE_Y + (1 - SQUAT_SCALE_Y) * ease, star: 0 };
 }
 
 /** First row of an RGBA image with a pixel at or above `alpha`, or `null` when the image is empty. */
@@ -346,8 +370,8 @@ export class DioramaLayer {
         const f = buildFrame(a.from, a.to, t);
         this.show(b, f.level, 1, f.scaleY, f.star);
       } else {
-        const f = levelChangeFrame(a.from, a.to, t);
-        this.show(b, f.level, f.scale);
+        const f = saleFrame(a.from, a.to, t);
+        this.show(b, f.level, 1, f.scaleY, f.star);
       }
       if (a.elapsed >= a.durationMs) {
         b.anim = null;
@@ -450,10 +474,12 @@ export class DioramaLayer {
       (still || (star !== undefined && star > 0));
     b.star.scale.set(star ?? 1);
     if (b.star.visible && roof !== undefined) {
+      // On the roof as it stands now: a sinking stage (sale) carries its star down with it.
+      const sy = roof === tex ? scaleY : 1;
       b.star.y = starY(
         b.sprite.y,
         roof.height,
-        roof.width === 0 ? 1 : BUILDING_WIDTH / roof.width,
+        (roof.width === 0 ? 1 : BUILDING_WIDTH / roof.width) * sy,
         textureAlpha(roof)?.roof ?? null,
       );
     }
