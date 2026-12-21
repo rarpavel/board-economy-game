@@ -93,7 +93,8 @@ test('a picked cell keeps its zoom through the bot turn while its card is open',
   expect(lowest).toBeGreaterThan(1.1);
   await expect(card).toBeVisible();
 
-  // The card put away: the whole board again.
+  // The card put away: the whole board again (Esc skips the board's motion while it plays).
+  await expect(match).toHaveAttribute('data-motion', 'idle', { timeout: 20_000 });
   await page.keyboard.press('Escape');
   await expect(card).toHaveCount(0);
   await expect.poll(() => zoom(page)).toBeLessThan(1.01);
