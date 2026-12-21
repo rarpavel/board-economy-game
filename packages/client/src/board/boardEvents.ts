@@ -446,6 +446,7 @@ export function useBoardEvents({
       const { event: e, durationMs } = played;
       if (e.type === 'TURN_STARTED') {
         turnSeat.current = e.payload.seat;
+        view.setActivePlayer(playerOfSeat(e.payload.seat));
         view.hideDice();
       }
       const sfx = sfxFor(e, { ...cues, me: seatRef.current });
@@ -662,6 +663,7 @@ export function useBoardEvents({
     turnSeat.current = s?.turn?.seat ?? null;
     const v = board?.view;
     if (v !== undefined) {
+      v.setActivePlayer(s?.turn == null ? null : playerOfSeat(s.turn.seat));
       v.hideDice();
       // The full state already holds the money: in-flight payments do not land again.
       v.clearEffects(false);
@@ -685,7 +687,10 @@ export function useBoardEvents({
     const view = board.view;
     view.setViewer(seatRef.current === null ? null : playerOfSeat(seatRef.current));
     view.render(state);
-    view.setActivePlayer(state.turn === null ? null : playerOfSeat(state.turn.seat));
+    // The turn as the board plays it (the state is already ahead while the queue still hops the last move), island
+    // plan I-M2: the ring and the breathing move on with TURN_STARTED, not before.
+    const seat = state.turn === null ? null : (turnSeat.current ?? state.turn.seat);
+    view.setActivePlayer(seat === null ? null : playerOfSeat(seat));
     // Prices of free cells and rents of others' cells, in the viewer's number format (plan I-L2).
     view.setChips(
       cellNumbers(state, board.config, seatRef.current).map((n) =>
