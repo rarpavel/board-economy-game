@@ -56,6 +56,10 @@ export interface ManagePanelProps {
    * their own «Моє майно» toggle.
    */
   readonly listAlways?: boolean;
+  /** Island plan I-A2: a holdings row picks its cell on the board (its card, the camera). */
+  readonly onPickCell?: (cell: number) => void;
+  /** Island plan I-A2: the cell picked on the board; its row shows it. */
+  readonly pickedCell?: number | null;
 }
 
 type Open = 'none' | 'build' | 'property' | 'surrender' | 'leave';
@@ -69,6 +73,8 @@ export function ManagePanel({
   exitInMenu = false,
   onHighlights,
   listAlways = false,
+  onPickCell,
+  pickedCell = null,
 }: ManagePanelProps) {
   const { t, locale } = useI18n();
   const state = session.state;
@@ -365,6 +371,8 @@ export function ManagePanel({
           skin={skin}
           highlight={highlight}
           recommended={step?.cell ?? null}
+          onPick={onPickCell}
+          picked={pickedCell}
         />
       )}
 
@@ -417,6 +425,10 @@ interface PropertyListProps {
   readonly highlight: number | null;
   /** #95: the debt step to recommend, or null. */
   readonly recommended: number | null;
+  /** Island plan I-A2: picks the row's cell on the board. */
+  readonly onPick: ((cell: number) => void) | undefined;
+  /** Island plan I-A2: the cell picked on the board, or null. */
+  readonly picked: number | null;
 }
 
 /**
@@ -434,6 +446,8 @@ function PropertyList({
   skin,
   highlight,
   recommended,
+  onPick,
+  picked,
 }: PropertyListProps) {
   const { t, locale } = useI18n();
   const [whose, setWhose] = useState<string>(String(me));
@@ -447,6 +461,7 @@ function PropertyList({
   const rows = sheetRows(state, config, seat);
   const summary = sheetSummary(rows);
   const actions = new Map(holdings(state, config, me).map((h) => [h.cell, h]));
+  const name = (cell: number): string => skinCellName(skin, cell, locale) ?? cellName(t, cell);
   const groupName = (row: SheetRow): string =>
     row.group === null
       ? t('ui.sheet.infra')
@@ -491,11 +506,23 @@ function PropertyList({
               aria-current={mark === '' ? undefined : 'true'}
               data-recommended={mark === 'recommended' ? 'true' : undefined}
               data-mortgaged={r.mortgaged ? 'true' : undefined}
+              data-picked={r.cell === picked ? 'true' : undefined}
             >
               <span className="stripe" aria-hidden="true" />
               <span className="grow">
                 <span className="holding-name">
-                  {skinCellName(skin, r.cell, locale) ?? cellName(t, r.cell)}
+                  {onPick === undefined ? (
+                    name(r.cell)
+                  ) : (
+                    <button
+                      type="button"
+                      className="holding-pick"
+                      aria-pressed={r.cell === picked}
+                      onClick={() => onPick(r.cell)}
+                    >
+                      {name(r.cell)}
+                    </button>
+                  )}
                   {r.level > 0 && (
                     <span className="pips" aria-hidden="true">
                       {'●'.repeat(r.level)}
