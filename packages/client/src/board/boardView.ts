@@ -314,6 +314,8 @@ export class BoardView {
   private owners: readonly (number | null)[] = [];
   /** Skin-driven buildings over the grey marks (#79); null while no verified pack is loaded. */
   private diorama: DioramaLayer | null = null;
+  /** Spec D28: the player zoomed or panned by hand; the board's own overviews leave the camera alone. */
+  private manualCamera = false;
   private levels: readonly (0 | 1 | 2 | 3)[] = [];
   /** Coins, flashes, dust and melting tokens (island plan I-M1), over the tokens. */
   private readonly fx = new BoardEffects();
@@ -704,21 +706,42 @@ export class BoardView {
     return { x: c.x * k + this.world.x, y: c.y * k + this.world.y };
   }
 
-  /** Camera back to the whole board. */
+  /** Camera back to the whole board (also ends a manual camera, D28: «Центрувати»). */
   overview(): void {
+    this.manualCamera = false;
     this.focusWait = null;
     this.camera.overview();
   }
 
   /**
+   * Spec D28 (round 2 plan H15): the board's own way back to the whole board (a turn settled, another player's turn).
+   * A player who zoomed or panned in by hand keeps that view until «Центрувати», a double tap back or their own turn.
+   */
+  autoOverview(): void {
+    if (this.manualCamera && this.zoomedIn) return;
+    this.overview();
+  }
+
+  /** The viewer's own turn begins: the camera is the board's again (D28). */
+  releaseManualCamera(): void {
+    this.manualCamera = false;
+  }
+
+  /** Whether the player moved the camera by hand since the last «Центрувати» or own turn (D28). */
+  get manual(): boolean {
+    return this.manualCamera;
+  }
+
+  /**
    * Issue 103 decision 4: the player zooms by `factor` around the current look (1 = the whole board, at most
-   * MAX_MANUAL_ZOOM, about what the cached island stays sharp for). The next turn's camera cue takes over again, as after a pinch.
+   * MAX_MANUAL_ZOOM, about what the cached island stays sharp for). Spec D28: it stays until «Центрувати» or the own turn.
    */
   zoomBy(factor: number): void {
     this.focusWait = null;
     // From where the camera is heading, so two quick presses make two full steps.
     const { x, y, zoom } = this.camera.aim;
     const next = Math.min(MAX_MANUAL_ZOOM, Math.max(1, zoom * factor));
+    this.manualCamera = next !== 1;
     if (next === 1) this.camera.overview();
     else this.camera.lookAt(x, y, next);
   }
@@ -728,6 +751,7 @@ export class BoardView {
    */
   panBy(dx: number, dy: number): void {
     this.focusWait = null;
+    this.manualCamera = true;
     this.camera.panBy(dx, dy);
     this.applyCamera();
     this.redraw();
@@ -740,6 +764,7 @@ export class BoardView {
    */
   zoomAt(factor: number, x: number, y: number, immediate: boolean): void {
     this.focusWait = null;
+    this.manualCamera = true;
     this.camera.zoomAt(factor, x, y, MAX_MANUAL_ZOOM, immediate);
     if (!immediate) return;
     this.applyCamera();
@@ -760,7 +785,7 @@ export class BoardView {
       this.applyCamera();
     }
     const { zoom } = this.camera.aim;
-    if (zoom > 1.01 && !fromPick) this.camera.overview();
+    if (zoom > 1.01 && !fromPick) this.overview();
     else this.zoomAt(Math.max(1, ZOOM / zoom), x, y, false);
   }
 

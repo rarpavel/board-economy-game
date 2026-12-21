@@ -331,6 +331,7 @@ export function MatchScreen({
     hideTip,
     zoomBoard,
     centreBoard,
+    zoomedIn,
     wakeMotion,
     setSafeArea,
     setHighlights,
@@ -955,7 +956,9 @@ export function MatchScreen({
           {layout === 'desktop' && view !== null && (
             <ZoomControls onZoom={zoomBoard} onCentre={centreBoard} />
           )}
-          {frame && view !== null && <ZoomButtons onZoom={zoomBoard} />}
+          {frame && view !== null && (
+            <ZoomButtons onZoom={zoomBoard} onCentre={centreBoard} zoomed={zoomedIn} />
+          )}
           {!frame && picked !== null && state !== null && config !== null && (
             <CellCard
               state={state}
