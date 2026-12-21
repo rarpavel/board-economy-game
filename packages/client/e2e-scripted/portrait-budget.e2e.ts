@@ -43,7 +43,7 @@ for (const height of [560, 640]) {
       await expect(own.getByTestId('zapas')).not.toBeInViewport();
 
       await roll.click();
-      await expect(page.getByRole('button', { name: /^Купити за / })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Купити за / })).toBeVisible(SETTLED);
       await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       expect(await boardHeight(page)).toBeGreaterThanOrEqual(300);
 
