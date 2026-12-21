@@ -139,6 +139,12 @@ export default defineConfig({
   },
   // #72: deploys build the client twice, for `/` and for its own copy at `/b/<build>/` (VITE_BASE).
   base: process.env['VITE_BASE'] ?? '/',
-  server: { port: 5173, strictPort: true },
+  server: {
+    port: 5173,
+    strictPort: true,
+    // The match screen is a lazy chunk with most of the client behind it (board, Pixi, motion). Transformed on the
+    // first visit instead, it held a busy machine's tab on «Готуємо поле…» for seconds (e2e under parallel load).
+    warmup: { clientFiles: ['./src/screens/MatchScreen.tsx'] },
+  },
   preview: { port: 4173, strictPort: true },
 });
