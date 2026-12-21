@@ -349,6 +349,35 @@
   .screen.match.frame .cell-card.in-slot .rl-card {
     padding-right: calc(var(--control-sm, 44px) + var(--space-2));
   }
+  /* Large text (issue 107): the card keeps two to three lines, so the island keeps room above it for the picked cell.
+     The group pill steps aside for the screen reader only: the card's border keeps the group's colour and its line
+     names the group; the name takes one line and the line at most two. */
+  html[data-text-large] .screen.match.frame .cell-card.in-slot .rl-card {
+    position: relative;
+    padding-block: var(--space-1);
+  }
+  html[data-text-large] .screen.match.frame .cell-card.in-slot .rl-card > .rl-grp {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  html[data-text-large] .screen.match.frame .cell-card.in-slot .rl-card h3 {
+    flex-basis: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  html[data-text-large] .screen.match.frame .cell-card.in-slot .rl-card .meta {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
 
   /* Results and banners cover the frame and scroll in it. The results lift the board's layer over the HUD and the dock
      (held sideways the dock is an opaque column, M4a). */
