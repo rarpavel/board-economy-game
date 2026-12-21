@@ -325,12 +325,29 @@
     z-index: var(--z-toast);
   }
 
-  /* The picked cell's card stays clear of the two bands. */
-  .screen.match.frame .cell-card.at-top {
-    top: calc(var(--rl-hud-h, 0px) + var(--space-2));
+  /* Island plan I-G3: the picked cell's card is the slot's first card; the camera centres the cell above it. Taps go
+     through it to the board (a double tap or a drag on a cell it covers), except on its close button. */
+  .screen.match.frame .card-slot .cell-card.in-slot {
+    position: relative;
+    inset: auto;
+    max-width: none;
   }
-  .screen.match.frame .cell-card.at-bottom {
-    bottom: calc(var(--rl-dock-h, 0px) + var(--space-2));
+  .screen.match.frame .card-slot:has(> .cell-card.in-slot) {
+    pointer-events: none;
+  }
+  .screen.match.frame .card-slot:has(> .cell-card.in-slot) > :not(.cell-card) {
+    pointer-events: auto;
+  }
+  .screen.match.frame .cell-card.in-slot > .rl-ov-close {
+    pointer-events: auto;
+    position: absolute;
+    top: var(--space-1);
+    right: var(--space-1);
+    margin: 0;
+    z-index: 1;
+  }
+  .screen.match.frame .cell-card.in-slot .rl-card {
+    padding-right: calc(var(--control-sm, 44px) + var(--space-2));
   }
 
   /* Results and banners cover the frame and scroll in it. The results lift the board's layer over the HUD and the dock

@@ -8,7 +8,6 @@
 import {
   Container,
   Graphics,
-  RenderTexture,
   Sprite,
   type Application,
   type ICanvas,
@@ -85,6 +84,7 @@ import { cellIcon, iconSvg } from './icons.ts';
 import { LabelLayer, type LabelChip, type LabelMode } from './labels.ts';
 import { LifeClock, LifeLayer } from './life.ts';
 import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry } from './island.ts';
+import { DEFAULT_GESTURES } from './gestures.ts';
 import { forwardPath, type Point } from './path.ts';
 import { drawOwnership } from './ownership.ts';
 import { drawHighlights, drawPlusPips, groupSiblings, type Highlights } from './highlights.ts';
@@ -132,23 +132,28 @@ const PORTRAIT_ASPECT = 0.75;
 /** Cell names show once a canvas px is at least this many CSS px (camera zoom included). */
 const LABELS_FROM = 0.95;
 /**
- * A cell smaller than this on screen gets the magnifier with its selection (UX v2 §2, D169): 44 pt under a finger,
- * less under a mouse, which a desktop's overview stays above (issue 103: no magnifier there).
+ * Island plan I-G3 (D169 changed): a picked cell smaller than this on screen brings the camera in until it is this big,
+ * as far as MAX_MANUAL_ZOOM goes: 44 pt under a finger, less under a mouse, which a desktop's overview stays above.
  */
 const TAP_TARGET = 44;
 const CLICK_TARGET = 30;
-/** Magnifier (M15): radius in canvas px and how much it enlarges the canvas. */
-const LENS_R = 108;
-const LENS_ZOOM = 2.3;
 /** The closest the zoom buttons and the wheel go (issue 103 decision 4). */
 export const MAX_MANUAL_ZOOM = 2;
-/** Gap between the cell and the magnifier, and the room the cell card takes at an edge, in canvas px. */
-const LENS_OFF = 26;
-const CARD_ROOM = 150;
 /** Resolution of the cached island over the canvas's own (the camera zooms in about twice). */
 const GROUND_SHARPNESS = 1.5;
 /** Two pawns on one cell stand this far apart, in world units. */
 const PAWN_GAP = 9;
+/**
+ * Island plan I-G3: the zoom a picked cell that is `size` CSS px on screen at the zoom shown now (`shown`) needs to be
+ * `target` px, never below where the camera already heads (`aim`) and at most MAX_MANUAL_ZOOM; null when it is big
+ * enough already (or has no size).
+ */
+export function pickZoom(size: number, shown: number, aim: number, target: number): number | null {
+  if (!(size > 0) || size >= target) return null;
+  // Screen size scales with the zoom.
+  return Math.min(MAX_MANUAL_ZOOM, Math.max(aim, (shown * target) / size));
+}
+
 /** Tap feedback (island audit M6): the picked tile and its building hop this high, in screen px, and back. */
 export const TAP_BOUNCE_PX = 3;
 export const TAP_BOUNCE_MS = 180;
@@ -231,7 +236,7 @@ export class BoardView {
   /** Open water at the canvas edge (CSS hex), and who shows it around the canvas. */
   private water = '';
   private waterListener: ((css: string) => void) | null = null;
-  /** Cell names next to their tiles (I-L1); shown when the cells are big enough to tell apart, always in the magnifier. */
+  /** Cell names next to their tiles (I-L1); shown when the cells are big enough to tell apart. */
   private readonly nameLayer: LabelLayer;
   private cellNames: readonly string[] = [];
   private chips: readonly (LabelChip | null)[] = [];
@@ -247,10 +252,14 @@ export class BoardView {
   private selected: number | null = null;
   /** CSS px per canvas px: the page scales the canvas to its slot. */
   private display = 1;
-  /** Magnifier in the screen layer, drawn from the world into a texture. */
-  private readonly lens = new Container();
-  private readonly lensTexture: RenderTexture;
-  private lensAt: Point | null = null;
+  /** Where the camera went for the picked cell (I-G3); null once the player or a turn moved it elsewhere. */
+  private focusLook: { x: number; y: number; zoom: number } | null = null;
+  /** A finger's pick waits out the double-tap window before the camera goes (I-G3): ms left, or null. */
+  private focusWait: number | null = null;
+  /** The look the camera left for the picked cell, which a double tap right after the pick goes back to. */
+  private focusFrom: { x: number; y: number; zoom: number } | null = null;
+  /** Ms left of the double-tap window after the camera left `focusFrom`; past it a double tap is a double tap. */
+  private focusAfter = 0;
   private readonly tokens = new Map<number, Graphics>();
   /** Issue 112: what each player (1–5) wears on the board; absent = the base look. */
   private looks: ReadonlyMap<number, BoardLook> = new Map();
@@ -263,9 +272,9 @@ export class BoardView {
   private readonly grounds = new Map<number, Graphics>();
   /** Board space: everything the camera moves and zooms (D4 «Для рушія»: world and screen apart). */
   private readonly world = new Container();
-  /** Screen space: the shade and the magnifier, never zoomed. */
+  /** Screen space: the shade, never zoomed. */
   private readonly screen = new Container();
-  /** Shade under the cards that cover the board's bottom (island plan I-V2), under the dice and the magnifier. */
+  /** Shade under the cards that cover the board's bottom (island plan I-V2), under the dice. */
   private readonly vignette = new Graphics();
   /** Dice on the plaza (island plan I-M4), in the world but one size on screen. */
   private readonly dice = new IslandDice();
@@ -369,25 +378,7 @@ export class BoardView {
     this.flagLayer.addChild(this.flags);
     this.life.setRoofs(() => this.diorama?.roofs() ?? []);
     app.stage.addChild(this.world, this.screen);
-    this.lensTexture = RenderTexture.create({
-      width: LENS_R * 2,
-      height: LENS_R * 2,
-      resolution: app.renderer.resolution,
-      antialias: true,
-    });
-    const glass = new Sprite(this.lensTexture);
-    glass.anchor.set(0.5);
-    const hole = new Graphics().circle(0, 0, LENS_R).fill({ color: colorNumber('ink') });
-    glass.mask = hole;
-    const rim = new Graphics()
-      .circle(0, 0, LENS_R)
-      .stroke({ width: 5, color: colorNumber('focus-inner') })
-      .circle(0, 0, LENS_R + 2.5)
-      .stroke({ width: 2, color: colorNumber('ink') });
-    this.lens.addChild(hole, glass, rim);
-    this.lens.label = 'lens';
-    this.lens.visible = false;
-    this.screen.addChild(this.vignette, this.lens);
+    this.screen.addChild(this.vignette);
     clearDice(this.dice.roll);
     // Island audit H2: a restored context brings back empty render textures. Pixi's own listener, added in app.init(),
     // has already recreated its GPU objects by the time this one runs.
@@ -426,7 +417,6 @@ export class BoardView {
     if (sharper) {
       this.ground.cacheAsTexture(false);
       this.cacheGround();
-      this.lensTexture.resize(LENS_R * 2, LENS_R * 2, resolution);
       this.nameLayer.setPixelRatio(resolution / this.display);
     }
     if (sized) this.layout(width, height);
@@ -436,8 +426,10 @@ export class BoardView {
   private layout(width: number, height: number): void {
     // A tap hop in flight lifts a building that the new layout replaces.
     this.endBounce();
+    // A picked cell's camera move is in the old size's board px.
+    this.dropFocus();
     this.geo = boardIsland(width, height);
-    // The camera first: the magnifier and the selection are placed through its transform.
+    // The camera first: the selection is placed through its transform.
     this.camera.resize({ width, height });
     this.camera.setContent(islandContent(this.geo, width, height));
     this.camera.snap();
@@ -459,10 +451,10 @@ export class BoardView {
     for (const [player, g] of this.tokens) this.drawToken(g, player);
     for (const [player, g] of this.grounds) this.drawGround(g, player);
     this.placeTokens(this.cellOf);
-    this.select(this.selected, this.lensAt !== null);
+    this.select(this.selected);
   }
 
-  /** Draws the cached island (and the magnifier, through redraw) again into the new context's textures. */
+  /** Draws the cached island again into the new context's texture. */
   private readonly onContextRestored = (): void => {
     // Pixi 8.23 keeps texture units 16 and up bound from the lost context, so whatever the batcher puts there draws
     // black on GPUs with more than 16 units (PixiJS issue 12336). The workaround from that issue; harmless once fixed.
@@ -491,7 +483,6 @@ export class BoardView {
   destroy(): void {
     this.gone = true;
     this.canvas.removeEventListener?.('webglcontextrestored', this.onContextRestored);
-    this.lensTexture.destroy(true);
     this.lifeClock.destroy();
     // Also stops a pending font load from laying the names out on a destroyed app.
     this.nameLayer.destroy();
@@ -508,11 +499,19 @@ export class BoardView {
     const lowering = this.stepLowering(dtMs);
     this.fx.step(dtMs);
     this.syncGrounds();
+    const waiting = this.stepFocus(dtMs);
     const moving = this.camera.step(dtMs);
     this.applyCamera();
-    this.drawLens();
     // A growing or shrinking building, live effects and a tap hop keep the motion queue awake, like the camera.
-    return moving || bouncing || raising || lowering || this.diorama?.busy === true || this.fx.busy;
+    return (
+      moving ||
+      waiting ||
+      bouncing ||
+      raising ||
+      lowering ||
+      this.diorama?.busy === true ||
+      this.fx.busy
+    );
   }
 
   /** Flags being raised: the cloth climbs from the pole's foot to its top and unfolds (scale.y, which life leaves). */
@@ -577,12 +576,15 @@ export class BoardView {
 
   /** Camera on a token's cell, zoomed in, while the dice roll. */
   focusToken(player: number, zoom: number = ZOOM): void {
+    // The turn's camera takes over from a picked cell's (I-G3).
+    this.dropFocus();
     const g = this.tokens.get(player);
     if (g !== undefined) this.camera.lookAt(g.x, g.y, zoom);
   }
 
   /** Camera follows a (hopping) token, zoomed in. */
   followToken(player: number, zoom: number = ZOOM): void {
+    this.dropFocus();
     const g = this.tokens.get(player);
     if (g !== undefined) this.camera.track(() => ({ x: g.x, y: g.y }), zoom);
   }
@@ -689,13 +691,9 @@ export class BoardView {
     return { x: c.x * k + this.world.x, y: c.y * k + this.world.y };
   }
 
-  /** Whether the magnifier is open. */
-  get magnified(): boolean {
-    return this.lensAt !== null;
-  }
-
   /** Camera back to the whole board. */
   overview(): void {
+    this.focusWait = null;
     this.camera.overview();
   }
 
@@ -704,6 +702,7 @@ export class BoardView {
    * MAX_MANUAL_ZOOM, about what the cached island stays sharp for). The next turn's camera cue takes over again, as after a pinch.
    */
   zoomBy(factor: number): void {
+    this.focusWait = null;
     // From where the camera is heading, so two quick presses make two full steps.
     const { x, y, zoom } = this.camera.aim;
     const next = Math.min(MAX_MANUAL_ZOOM, Math.max(1, zoom * factor));
@@ -712,11 +711,10 @@ export class BoardView {
   }
 
   /**
-   * Island plan I-G1: the player drags the board by `dx`, `dy` canvas px; it follows at once. The magnifier closes (it
-   * would show a spot that has moved away).
+   * Island plan I-G1: the player drags the board by `dx`, `dy` canvas px; it follows at once.
    */
   panBy(dx: number, dy: number): void {
-    this.closeLens();
+    this.focusWait = null;
     this.camera.panBy(dx, dy);
     this.applyCamera();
     this.redraw();
@@ -728,7 +726,7 @@ export class BoardView {
    * there on the caller's frames (the wheel, a double tap).
    */
   zoomAt(factor: number, x: number, y: number, immediate: boolean): void {
-    this.closeLens();
+    this.focusWait = null;
     this.camera.zoomAt(factor, x, y, MAX_MANUAL_ZOOM, immediate);
     if (!immediate) return;
     this.applyCamera();
@@ -737,22 +735,30 @@ export class BoardView {
 
   /** Island plan I-G1: a double tap zooms in on its point, or back to the whole board when already zoomed in. */
   doubleTapAt(x: number, y: number): void {
+    // Island plan I-G3: the first tap of the two picked the cell and sent the camera to it (or is about to). That move
+    // gives way: the double tap zooms in about its own point from where the board is shown now.
+    const fromPick = this.aimsAtFocus() && (this.focusWait !== null || this.focusFrom !== null);
+    const from = this.focusFrom;
+    this.dropFocus();
+    // Back at once to what the fingers saw (the move has only begun), so the double tap's point stays under them.
+    if (fromPick && from !== null) {
+      this.camera.lookAt(from.x, from.y, from.zoom);
+      this.camera.snap();
+      this.applyCamera();
+    }
     const { zoom } = this.camera.aim;
-    if (zoom > 1.01) {
-      this.closeLens();
-      this.camera.overview();
-    } else this.zoomAt(ZOOM / zoom, x, y, false);
+    if (zoom > 1.01 && !fromPick) this.camera.overview();
+    else this.zoomAt(Math.max(1, ZOOM / zoom), x, y, false);
+  }
+
+  /** The zoom the camera is at or heading to (1 = the whole board). */
+  get zoom(): number {
+    return this.camera.aim.zoom;
   }
 
   /** Whether the camera is zoomed in (or heading there): a drag then pans the board instead of the page. */
   get zoomedIn(): boolean {
     return this.camera.aim.zoom > 1.01;
-  }
-
-  private closeLens(): void {
-    if (this.lensAt === null) return;
-    this.lensAt = null;
-    this.lens.visible = false;
   }
 
   /** Camera at its target now (a full state, rejoin). */
@@ -904,45 +910,103 @@ export class BoardView {
     this.redraw();
   }
 
-  /** Whether a cell is too small on screen to hit with a finger: its selection then comes with the magnifier. */
-  cellsSmall(coarsePointer: boolean): boolean {
-    const size = this.geo.cellLength * this.display * this.world.scale.x;
-    return size < (coarsePointer ? TAP_TARGET : CLICK_TARGET);
+  /**
+   * Island plan I-G3 (audit H3, D169 changed): the camera comes to a picked cell that is smaller on screen than a
+   * finger (`coarsePointer`) or a mouse needs, zoomed until it is big enough (at most MAX_MANUAL_ZOOM), and centres it
+   * in the part of the board that the chrome and the cards leave (safe area and inset). True when the camera moves:
+   * the caller runs its frames. A cell big enough already stays where it is.
+   */
+  focusCell(cell: number, coarsePointer: boolean): boolean {
+    const c = this.geo.cells[cell];
+    if (c === undefined) return false;
+    // A new pick: whatever an earlier one left is not this cell's.
+    this.dropFocus();
+    const next = pickZoom(
+      this.geo.cellLength * this.display * this.world.scale.x,
+      this.camera.look.zoom,
+      this.camera.aim.zoom,
+      coarsePointer ? TAP_TARGET : CLICK_TARGET,
+    );
+    if (next === null) return false;
+    // The raised top of the tile, where its building and name are.
+    const y = c.y - TILE_LIFT * this.geo.unit;
+    this.focusLook = { x: c.x, y, zoom: next };
+    // Under a finger this tap may be the first of a double tap (I-G1), which zooms about its own point instead.
+    if (coarsePointer) this.focusWait = DEFAULT_GESTURES.doubleTapMs;
+    else this.camera.lookAt(c.x, y, next);
+    return true;
+  }
+
+  /** Forgets a pick's camera move: pending, done or just begun (a camera cue, a new layout, a new pick). */
+  private dropFocus(): void {
+    this.focusLook = null;
+    this.focusWait = null;
+    this.focusFrom = null;
+    this.focusAfter = 0;
+  }
+
+  /** Counts down a finger's pick (`focusCell`) and sends the camera once the double-tap window is over. */
+  private stepFocus(dtMs: number): boolean {
+    if (this.focusFrom !== null) {
+      // The window in which a second tap still makes the pick's tap a double tap.
+      this.focusAfter -= dtMs;
+      if (this.focusAfter <= 0) this.focusFrom = null;
+    }
+    if (this.focusWait === null) return this.focusFrom !== null;
+    this.focusWait -= dtMs;
+    const f = this.focusLook;
+    if (this.focusWait > 0 && f !== null) return true;
+    this.focusWait = null;
+    if (f === null) return false;
+    this.focusFrom = this.camera.look;
+    this.focusAfter = DEFAULT_GESTURES.doubleTapMs;
+    this.camera.lookAt(f.x, f.y, f.zoom);
+    return true;
   }
 
   /**
-   * Whether the card of a picked cell goes over the top edge of the board (else the bottom one): away from the cell
-   * and, with the magnifier open, away from the magnifier, which stands above the cell or, near the top, below it.
+   * Island plan I-G3: the picked cell's card was put away. The camera goes back to the whole board if it still looks
+   * where `focusCell` sent it (a drag, a zoom or a turn since then keeps what they did). True when the camera moves.
+   */
+  releaseFocus(): boolean {
+    const f = this.focusLook;
+    this.focusLook = null;
+    if (f === null) return false;
+    if (this.focusWait !== null) {
+      // The camera has not gone yet.
+      this.focusWait = null;
+      return false;
+    }
+    if (!this.aimsAtFocus(f)) return false;
+    this.camera.overview();
+    return true;
+  }
+
+  /** Whether the camera still heads where `focusCell` sent it (or waits to, under a finger). */
+  private aimsAtFocus(f = this.focusLook): boolean {
+    if (f === null) return false;
+    if (this.focusWait !== null) return true;
+    const { x, y, zoom } = this.camera.aim;
+    return Math.abs(x - f.x) <= 0.5 && Math.abs(y - f.y) <= 0.5 && Math.abs(zoom - f.zoom) <= 0.001;
+  }
+
+  /**
+   * Whether the card of a picked cell goes over the top edge of the board (else the bottom one), away from the cell;
+   * a layout that keeps the card in a slot of its own (the phone frame, M1) does not ask.
    */
   cardAtTop(cell: number): boolean {
     const y = (this.geo.cells[cell]?.y ?? 0) * this.world.scale.y + this.world.y;
-    const { height } = this.app.screen;
     // A decision card covers the bottom of the board (Z1): the cell card never goes under it.
     if (this.camera.inset > 0) return true;
-    if (this.lensAt === null) return y > height / 2;
-    const lens = LENS_R * 2 + LENS_OFF;
-    if (y - LENS_OFF - LENS_R >= LENS_R + 4) {
-      // The magnifier stands above the cell: the card over it if it fits there, or if the cell is at the bottom.
-      return y - lens >= CARD_ROOM || y > height - CARD_ROOM;
-    }
-    return y + lens > height - CARD_ROOM;
+    return y > this.app.screen.height / 2;
   }
 
   /**
-   * The cell at a canvas point: through the magnifier where it covers the point, else on the board, with a finger's
-   * tolerance around the tiles. Null on water, the plaza or outside.
+   * The cell at a canvas point, with a finger's tolerance around the tiles. Null on water, the plaza or outside.
    */
   pick(x: number, y: number): number | null {
-    let p: Point;
-    if (this.lensAt !== null && Math.hypot(x - this.lens.x, y - this.lens.y) <= LENS_R) {
-      p = {
-        x: this.lensAt.x + (x - this.lens.x) / LENS_ZOOM,
-        y: this.lensAt.y + (y - this.lens.y) / LENS_ZOOM,
-      };
-    } else {
-      const k = this.world.scale.x;
-      p = { x: (x - this.world.x) / k, y: (y - this.world.y) / k };
-    }
+    const k = this.world.scale.x;
+    const p: Point = { x: (x - this.world.x) / k, y: (y - this.world.y) / k };
     // What is drawn on top wins: tokens, then buildings, both nearest first, then the tiles (island audit H5).
     const exact = this.tokenAt(p) ?? this.diorama?.buildingAt(p) ?? cellAt(this.geo, p);
     if (exact !== null) return exact;
@@ -981,8 +1045,8 @@ export class BoardView {
     return best?.cell ?? null;
   }
 
-  /** Selects a cell (null clears): its tile gets a double outline; `magnify` opens the magnifier over it (M15). */
-  select(cell: number | null, magnify = false): void {
+  /** Selects a cell (null clears): its tile gets a double outline. */
+  select(cell: number | null): void {
     this.selected = cell;
     const g = this.selection.clear();
     const quad = cell === null ? undefined : (this.shapes[cell]?.top ?? this.geo.tiles[cell]);
@@ -1003,21 +1067,6 @@ export class BoardView {
         .stroke({ width: 5, color: colorNumber('ink'), join: 'round' })
         .poly(flat(quad), true)
         .stroke({ width: 2, color: colorNumber('focus-inner'), join: 'round' });
-    }
-    const c = cell === null || !magnify ? undefined : this.geo.cells[cell];
-    this.lensAt = c === undefined ? null : { x: c.x, y: c.y - TILE_LIFT * this.geo.unit };
-    this.lens.visible = this.lensAt !== null;
-    if (this.lensAt !== null) {
-      // Above the cell where there is room, below it otherwise; never off the canvas.
-      const { width, height } = this.app.screen;
-      const k = this.world.scale.x;
-      const sx = this.lensAt.x * k + this.world.x;
-      const sy = this.lensAt.y * k + this.world.y;
-      const above = sy - LENS_R - LENS_OFF;
-      this.lens.position.set(
-        Math.min(Math.max(sx, LENS_R + 4), width - LENS_R - 4),
-        above >= LENS_R + 4 ? above : Math.min(sy + LENS_R + LENS_OFF, height - LENS_R - 4),
-      );
     }
     this.redraw();
   }
@@ -1054,28 +1103,8 @@ export class BoardView {
     return this.skin === null ? undefined : (skinGroups(this.skin) ?? undefined);
   }
 
-  /** Redraws the magnifier's picture from the world as it is now, names included. */
-  private drawLens(): void {
-    if (this.lensAt === null) return;
-    const { x, y, scale } = { x: this.world.x, y: this.world.y, scale: this.world.scale.x };
-    this.world.scale.set(LENS_ZOOM);
-    this.world.position.set(LENS_R - this.lensAt.x * LENS_ZOOM, LENS_R - this.lensAt.y * LENS_ZOOM);
-    this.nameLayer.layout(
-      { scale: LENS_ZOOM, x: this.world.x, y: this.world.y },
-      { width: LENS_R * 2, height: LENS_R * 2 },
-      this.display,
-      true,
-    );
-    this.app.renderer.render({ container: this.world, target: this.lensTexture, clear: true });
-    this.world.scale.set(scale);
-    this.world.position.set(x, y);
-    // Back to the main view's own layout: chips or full names by its zoom, as applyCamera picks.
-    this.layoutNames(this.display * scale >= LABELS_FROM);
-  }
-
   /** Draws the current stage once, unless the running ticker draws the next frame anyway. */
   private redraw(): void {
-    this.drawLens();
     if (!this.app.ticker.started) this.app.render();
   }
 
@@ -1148,7 +1177,7 @@ export class BoardView {
     this.world.addChildAt(this.diorama.shadows, this.world.getChildIndex(this.marks));
     this.diorama.setLevels(this.levels);
     this.skin = skin;
-    this.select(this.selected, this.lensAt !== null);
+    this.select(this.selected);
     this.base.clear();
     this.drawBase(this.base, skinGroups(skin) ?? undefined, skin.environment);
     this.drawIcons();
