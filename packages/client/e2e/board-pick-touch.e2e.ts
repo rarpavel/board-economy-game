@@ -5,6 +5,7 @@
  * card away and takes the camera back to the whole board.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 type Point = { x: number; y: number };
 
@@ -48,6 +49,7 @@ test('phone: a tapped cell comes up above its card in the slot; the card lets ta
   });
   const page = await context.newPage();
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Створити кімнату' }).click();
