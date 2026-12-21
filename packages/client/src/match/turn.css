@@ -15,7 +15,7 @@
     border-radius: 999px;
     background: var(--honey);
     color: var(--ink);
-    font: var(--text-title);
+    font: 700 1.125rem/1.625rem var(--font-display);
     white-space: nowrap;
     box-shadow: var(--shadow-card);
     pointer-events: none;

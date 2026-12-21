@@ -37,7 +37,8 @@
     border-radius: var(--r-md);
     background: linear-gradient(var(--clay-hi), var(--clay));
     color: var(--ink-inverse);
-    font: 800 1.125rem/1 var(--font-ui);
+    /* Re-audit u1 M12: what «shouts» in the match (hero buttons, sums, «Твій хід») is Unbounded. */
+    font: 700 1.0625rem/1 var(--font-display);
     text-shadow: 0 1.5px 0 var(--clay-text-shadow);
     box-shadow:
       0 var(--lip-hero) 0 var(--clay-lip),
@@ -88,7 +89,7 @@
   .rl-cta.rl-cta-md {
     min-height: var(--control-sm);
     padding: 0 var(--space-4);
-    font: 800 1.125rem/1.2 var(--font-ui);
+    font: 700 1rem/1.2 var(--font-display);
     white-space: nowrap;
     box-shadow:
       0 var(--lip) 0 var(--clay-lip),

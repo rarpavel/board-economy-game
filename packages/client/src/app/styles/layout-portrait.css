@@ -21,9 +21,11 @@
     inset: 5px;
     font-size: 0.75rem;
   }
+  /* Unbounded is wider than Manrope (u1 M12): a step smaller so «1 800» and its coin stay on one line in a 64 pt tile. */
   .screen.match.phonePortrait .players .cash {
-    font-size: 0.875rem;
+    font-size: 0.75rem;
     line-height: 1rem;
+    white-space: nowrap;
   }
   .screen.match.phonePortrait .players li:not([data-open]) .nick,
   .screen.match.phonePortrait .players li:not([data-open]) .role:not([data-testid='slow']),
