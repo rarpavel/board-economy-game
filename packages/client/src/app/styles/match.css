@@ -699,7 +699,9 @@
   }
   .choice-options {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    /* minmax(0, …): a long option («Лишитися: +156») wraps inside its half instead of pushing the other out of the
+       card (round 2 audit u2 H4, a phone held sideways). */
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-3);
   }
   .choice-option {
@@ -709,6 +711,8 @@
   }
   .choice-option button {
     min-height: 48px;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .square-cells {
     display: flex;
