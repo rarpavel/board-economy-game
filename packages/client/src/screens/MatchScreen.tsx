@@ -54,6 +54,7 @@ import { PlayerPanel } from '../match/PlayerPanel.tsx';
 import { TurnBanner } from '../match/TurnBanner.tsx';
 import { NO_TURN_CUE, nextTurnCue, resyncTurnCue, thinks } from '../match/turnCue.ts';
 import { useBoardHold, useBoardPlaying } from '../match/boardHold.ts';
+import { activeAuction } from '../match/auction.ts';
 import { ThinkingBubble } from '../match/ThinkingBubble.tsx';
 import { zapasBanner, zapasBySeat } from '../match/zapas.ts';
 import { cardOptionLabel, noticeText, rejectionText, threeDoublesText } from '../match/toasts.ts';
@@ -764,11 +765,14 @@ export function MatchScreen({
   const auctionCard = (
     <AuctionCard session={session} send={send} skin={skin} bidsTarget={frame ? dockBids : null} />
   );
+  // The auction card follows the live state (its bids run on their own timers): while it is open, the action bar does
+  // not hold the buy card that led to it, so the two never share the dock.
+  const auctionLive = state !== null && activeAuction(state) !== null;
   const actionBar = (
     <ActionBar
-      session={shownSession}
-      held={hold.stale}
-      leaving={hold.leaving}
+      session={auctionLive ? session : shownSession}
+      held={!auctionLive && hold.stale}
+      leaving={!auctionLive && hold.leaving}
       send={send}
       skin={skin}
       firstGame={firstGame}
