@@ -333,7 +333,11 @@
     bottom: calc(var(--rl-dock-h, 0px) + var(--space-2));
   }
 
-  /* Results and banners cover the frame and scroll in it. */
+  /* Results and banners cover the frame and scroll in it. The results lift the board's layer over the HUD and the dock
+     (held sideways the dock is an opaque column, M4a). */
+  .screen.match.frame > .match-area--board:has(.results) {
+    z-index: var(--z-modal);
+  }
   .screen.match.frame .results {
     position: absolute;
     inset: 0;
