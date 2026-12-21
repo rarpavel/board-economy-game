@@ -1114,7 +1114,8 @@ export function useBoardEvents({
       syncTouch();
     };
     const onClick = (e: MouseEvent): void => {
-      if (!swallowClick) return;
+      // Only the board's own click ends a gesture; a key press on a button in the wrap has no press before it.
+      if (!swallowClick || slotOf(e.target) === null) return;
       swallowClick = false;
       e.stopPropagation();
       e.preventDefault();
