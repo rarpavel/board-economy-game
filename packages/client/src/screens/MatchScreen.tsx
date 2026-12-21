@@ -36,8 +36,9 @@ import { journalLine, journalSeat } from '../match/journal.ts';
 import { JournalList } from '../match/JournalList.tsx';
 import { Results } from '../match/Results.tsx';
 import { Button, ContextButton, DecisionCard } from '../ui/index.ts';
+import { ToastStack, useToastQueue } from '../ui/overlay/index.ts';
 import { Tabs, tabId } from '../ui/nav/index.ts';
-import { activeDebt } from '../match/manage.ts';
+import { activeDebt, buildGroups } from '../match/manage.ts';
 import { onHintAction, requestHintAction } from '../match/hintAction.ts';
 import { ManagePanel } from '../match/ManagePanel.tsx';
 import { MatchSheet, placeOf, type SheetTabId } from '../match/MatchSheet.tsx';
@@ -114,8 +115,6 @@ export interface MatchScreenProps {
   readonly onNewGame?: () => void;
 }
 
-/** How long a result toast stays up. */
-const TOAST_MS = 3000;
 /** How long a drawn event card stays up. */
 const CARD_MS = 5000;
 
@@ -154,7 +153,8 @@ export function MatchScreen({
   const firstGame = isFirstGame(sessionStorage, session.matchId);
   useHintAnalytics(session, firstGame);
   const why = useWhy(session, feed, firstGame);
-  const [toast, setToast] = useState<string | null>(null);
+  /** Round 2 (u3 M2 / u5 H5): the match's news in the kit's stack, up to three at once, each entering. */
+  const { toasts, push: pushToast, dismiss: dismissToast } = useToastQueue();
   const [drawn, setDrawn] = useState<DrawnCard | null>(null);
   /** Translator for queue callbacks, which live longer than one render. */
   const text = useRef({ t, locale, name });
@@ -185,10 +185,10 @@ export function MatchScreen({
   /** A toast of the match itself (not a link or a share result): it goes into the journal too, each one. */
   const showToast = useCallback(
     (line: string): void => {
-      setToast(line);
+      pushToast(line);
       log(line);
     },
-    [log],
+    [log, pushToast],
   );
   /** Spec 121 decision 7 (13–17 only): a toast after 90 min of play, then a card on the next results. */
   const rest = useBreakReminder(() => showToast(text.current.t('ui.break.text')));
@@ -522,12 +522,6 @@ export function MatchScreen({
       showToast(text.current.t('ui.toast.botTakeover.others', { nick: text.current.name(first) }));
   }, [session.presence]);
 
-  useEffect(() => {
-    if (toast === null) return;
-    const id = window.setTimeout(() => setToast(null), TOAST_MS);
-    return () => window.clearTimeout(id);
-  }, [toast]);
-
   /** issue 99 «Покликати друга»: a one-time link to this bot seat, shared or copied. */
   const callFriend = useCallback(
     async (seat: number): Promise<void> => {
@@ -540,7 +534,7 @@ export function MatchScreen({
       );
       const say = text.current.t;
       if ('refused' in result) {
-        setToast(
+        pushToast(
           say(result.refused === 'notCallable' ? 'ui.call.notCallable' : 'ui.hub.noConnection'),
         );
         return;
@@ -554,11 +548,11 @@ export function MatchScreen({
         () => false,
       );
       // Without a clipboard the link itself is the toast, so it can still be copied by hand.
-      setToast(
+      pushToast(
         copied === true ? say('ui.call.copied', { n: String(playerOfSeat(seat)) }) : result.link,
       );
     },
-    [session.matchId],
+    [session.matchId, pushToast],
   );
   /** «Реванш разом» (D19): the same share-or-copy as «Покликати друга», a link for the rematch of this match. */
   const rematchTogether = useCallback(async (): Promise<void> => {
@@ -570,7 +564,7 @@ export function MatchScreen({
     );
     const say = text.current.t;
     if ('refused' in result) {
-      setToast(
+      pushToast(
         say(
           result.refused === 'notInvitable'
             ? 'ui.rematchTogether.notInvitable'
@@ -587,8 +581,8 @@ export function MatchScreen({
       () => true,
       () => false,
     );
-    setToast(copied === true ? say('ui.rematchTogether.copied') : result.link);
-  }, [session.matchId]);
+    pushToast(copied === true ? say('ui.rematchTogether.copied') : result.link);
+  }, [session.matchId, pushToast]);
   const together =
     state !== null &&
     rematchTogetherOpen(
@@ -727,6 +721,13 @@ export function MatchScreen({
       }
     : undefined;
   const me = session.welcome?.seat ?? null;
+  /** Round 2 (u2 M5 / u4 M6): with no full group «Будувати» in the dock is grey and says why, not the same sheet. */
+  const noGroup =
+    state !== null &&
+    config !== null &&
+    me !== null &&
+    state.status === 'playing' &&
+    buildGroups(state, config, me).length === 0;
   // The sheet's summary row gives way to the dock in the frame: the place by capital (D5) shows in the HUD band.
   const at =
     frame && state !== null && config !== null && me !== null ? placeOf(state, config, me) : null;
@@ -870,6 +871,7 @@ export function MatchScreen({
             state={state}
             extraRound={extraRoundFrom.current !== null && state.round >= extraRoundFrom.current}
             withRound
+            doublesBadge={frame}
           />
         )}
       </div>
@@ -1151,9 +1153,14 @@ export function MatchScreen({
                     setSheetTab((open) => (open === tab ? null : tab));
                   }}
                   onBuild={() => {
+                    if (noGroup) {
+                      pushToast(t('ui.build.needGroup'));
+                      return;
+                    }
                     setSheetTab('property');
                     setBuildAsked(true);
                   }}
+                  buildUnavailable={noGroup}
                   tradeClosed={state?.status !== 'playing' || state.lastRound}
                   reactions={canSendReaction}
                   reactionsOpen={reactionsOpen && reactionPicker !== null}
@@ -1244,9 +1251,13 @@ export function MatchScreen({
             {manage}
           </MatchSheet>
         )}
-        <p className="toast" role="status" data-testid="toast">
-          {toast}
-        </p>
+        <ToastStack
+          toasts={toasts}
+          onDismiss={dismissToast}
+          label={t('ui.toasts.label')}
+          testId="toasts"
+          newestTestId="toast"
+        />
         <p
           ref={debug}
           className="debug"

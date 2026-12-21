@@ -3,6 +3,8 @@
    the place a row over the board's top, and the card slot with the dock a column on the right («Для лівої руки»: the
    column on the left, the rail on the right). useMatchFrame measures the three and fits the island between them. */
 @layer features {
+  /* On the root too: the toast stack, a layer at the end of <body>, steps clear of the column by it. */
+  :root:has(.screen.match.frame.phoneLandscape),
   .screen.match.frame.phoneLandscape {
     --rl-side-col: clamp(320px, 42vw, 380px);
   }
@@ -194,9 +196,12 @@
   .screen.match.frame.phoneLandscape .zoom-buttons {
     right: calc(var(--rl-side-col) + var(--space-2));
   }
-  .screen.match.frame.phoneLandscape .toast:not(:empty) {
+  /* The match's toast stack (its own layer at the end of <body>) between the rail and the column. */
+  body:has(.screen.match.frame.phoneLandscape) .rl-toasts {
     right: calc(var(--rl-side-col) + var(--space-4));
     left: calc(var(--rl-rail-w, 0px) + var(--space-4));
+    width: auto;
+    transform: none;
   }
   .screen.match.frame.phoneLandscape > .match-area--board > .banner {
     left: calc(var(--rl-rail-w, 0px) + var(--space-2));
@@ -244,7 +249,7 @@
     margin-right: var(--space-2);
     margin-left: max(var(--space-2), env(safe-area-inset-left));
   }
-  .screen.match.frame.phoneLandscape.left-hand .toast:not(:empty) {
+  body:has(.screen.match.frame.phoneLandscape.left-hand) .rl-toasts {
     right: calc(var(--rl-rail-w, 0px) + var(--space-4));
     left: calc(var(--rl-side-col) + var(--space-4));
   }

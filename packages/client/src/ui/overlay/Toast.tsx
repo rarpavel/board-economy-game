@@ -64,9 +64,11 @@ export interface ToastStackProps {
   /** Accessible name of the region, e.g. «Події партії». */
   readonly label: string;
   readonly testId?: string | undefined;
+  /** Test id of the newest toast only, so a test reads the latest news as it did with a single toast. */
+  readonly newestTestId?: string | undefined;
 }
 
-export function ToastStack({ toasts, onDismiss, label, testId }: ToastStackProps) {
+export function ToastStack({ toasts, onDismiss, label, testId, newestTestId }: ToastStackProps) {
   const [container, setContainer] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     const layer = createLayer('toast', true);
@@ -82,15 +84,28 @@ export function ToastStack({ toasts, onDismiss, label, testId }: ToastStackProps
       aria-label={label}
       data-testid={testId}
     >
-      {toasts.map((t) => (
-        <ToastView key={t.id} item={t} onDismiss={onDismiss} />
+      {toasts.map((t, i) => (
+        <ToastView
+          key={t.id}
+          item={t}
+          onDismiss={onDismiss}
+          testId={i === 0 ? newestTestId : undefined}
+        />
       ))}
     </ol>,
     container,
   );
 }
 
-function ToastView({ item, onDismiss }: { item: ToastItem; onDismiss: (id: number) => void }) {
+function ToastView({
+  item,
+  onDismiss,
+  testId,
+}: {
+  item: ToastItem;
+  onDismiss: (id: number) => void;
+  testId: string | undefined;
+}) {
   const [hover, setHover] = useState(false);
   const [focus, setFocus] = useState(false);
   const held = hover || focus;
@@ -108,6 +123,7 @@ function ToastView({ item, onDismiss }: { item: ToastItem; onDismiss: (id: numbe
     <li
       className={`rl-toastx ${item.tone}`}
       data-toast={item.id}
+      data-testid={testId}
       onPointerEnter={() => setHover(true)}
       onPointerLeave={() => setHover(false)}
       onFocus={() => setFocus(true)}

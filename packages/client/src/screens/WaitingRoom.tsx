@@ -11,7 +11,7 @@ import { FrameRing, WornTitle } from '../profile/Worn.tsx';
 import { seatRows } from '../net/session.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Button, ContextButton } from '../ui/index.ts';
-import { Switch } from '../ui/forms/index.ts';
+import { Select, Switch } from '../ui/forms/index.ts';
 import { Portrait } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
 import { ConfirmModal } from '../ui/overlay/index.ts';
@@ -55,6 +55,7 @@ function SettingsPanel({
 }) {
   const { t } = useI18n();
   const real = realMin(settings);
+  // Round 2 re-audit u5 M1 / u4 M4: the kit's Select, not the browser's (a guest reads it disabled).
   const select = (
     id: string,
     label: string,
@@ -63,22 +64,16 @@ function SettingsPanel({
     text: (v: number) => string,
     key: 'limitMin' | 'stepSec' | 'reserveSec',
   ) => (
-    <label htmlFor={id} className="wr-setting">
-      <span>{label}</span>
-      <select
-        id={id}
-        data-testid={id}
-        value={value}
+    <div className="wr-setting">
+      <Select
+        testId={id}
+        label={label}
+        value={String(value)}
         disabled={!editable}
-        onChange={(e) => onSettings({ [key]: Number(e.target.value) })}
-      >
-        {withValue(choices, value).map((v) => (
-          <option key={v} value={v}>
-            {text(v)}
-          </option>
-        ))}
-      </select>
-    </label>
+        options={withValue(choices, value).map((v) => ({ value: String(v), label: text(v) }))}
+        onChange={(v) => onSettings({ [key]: Number(v) })}
+      />
+    </div>
   );
   const check = (
     id: string,
@@ -223,11 +218,7 @@ export function WaitingRoom({
         </div>
       </section>
 
-      {rows.find((r) => r.isYou)?.member?.newcomer === true && lobby.settings !== undefined && (
-        <RuleCards limit={lobby.settings.limitMin} />
-      )}
-
-      <section aria-labelledby="seats-h" className="wr-panel">
+      <section aria-labelledby="seats-h" className="wr-panel wr-seats">
         <h2 id="seats-h">{t('ui.room.seats')}</h2>
         <ol className="seats" data-testid="seats-list">
           {rows.map((row) => (
@@ -276,6 +267,12 @@ export function WaitingRoom({
         </ol>
       </section>
 
+      {/* Re-audit u2 M9: the seats come right under the code; the newcomer's rule cards and the settings follow (a
+          second column from 768 px). */}
+      {rows.find((r) => r.isYou)?.member?.newcomer === true && lobby.settings !== undefined && (
+        <RuleCards limit={lobby.settings.limitMin} />
+      )}
+
       {lobby.settings !== undefined && (
         <SettingsPanel
           lobby={lobby}
@@ -294,9 +291,8 @@ export function WaitingRoom({
 
       <div className="actions room-actions">
         {amHost && <ContextButton onClick={onStart}>{t('ui.room.start')}</ContextButton>}
-        <Button variant="text" onClick={onLeave}>
-          {t('ui.room.leave')}
-        </Button>
+        {/* Re-audit u5 L1: a button beside «Старт», not an underlined link. */}
+        <Button onClick={onLeave}>{t('ui.room.leave')}</Button>
       </div>
 
       <ConfirmModal

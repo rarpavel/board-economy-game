@@ -32,6 +32,13 @@
       background-position: 0 0;
     }
   }
+  /* Re-audit r2 i4 L2: a lost WebGL context paints the canvas white; water shows there until it is restored. */
+  .board-slot:has(> canvas[data-context-lost]) {
+    background: var(--island-water);
+  }
+  .board-slot canvas[data-context-lost] {
+    visibility: hidden;
+  }
   .board-slot canvas {
     max-width: 100%;
     /* PixiJS writes the canvas's CSS height inline (autoDensity); narrowed by max-width it would squash the board. */
@@ -283,6 +290,7 @@
     min-height: 48px;
     margin-left: auto;
   }
+  /* The lobby's status line (App «Запрошення надіслано», cannot join); the match's toasts are the kit's stack. */
   .toast:empty {
     display: none;
   }

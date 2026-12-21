@@ -11,6 +11,7 @@ import type { Config } from '../board/model.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { Button } from '../ui/index.ts';
+import { Modal } from '../ui/overlay/index.ts';
 
 const TERMS = Array.from({ length: 20 }, (_, i) => i + 1);
 const DEFAULT_SEATS = 4;
@@ -18,7 +19,17 @@ const DEFAULT_SEATS = 4;
 const ROOM_DEBT_SEC = 45;
 const ROOM_POST_SPARE_TURN_SEC = 12;
 
-export function HowToPlay({ config = null }: { readonly config?: Config | null }) {
+export function HowToPlay({
+  config = null,
+  dialog = false,
+}: {
+  readonly config?: Config | null;
+  /**
+   * Round 2 (u2 L2): the terms open in their own dialog over the match menu, so the menu stays short and «Здатися» /
+   * «Вийти» stay in reach. Settings keeps the disclosure in place.
+   */
+  readonly dialog?: boolean;
+}) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const listId = useId();
@@ -29,20 +40,33 @@ export function HowToPlay({ config = null }: { readonly config?: Config | null }
     'room.debtSec': ROOM_DEBT_SEC,
     'room.postSpareTurnSec': ROOM_POST_SPARE_TURN_SEC,
   };
+  const terms = (
+    <dl id={listId} className="glossary" aria-label={t('ui.glossary.title')}>
+      {TERMS.map((n) => (
+        <div key={n} className="glossary-row">
+          <dt>{t(`gloss.${n}.term` as MessageKey)}</dt>
+          <dd>{t(`gloss.${n}.text` as MessageKey, params)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
   return (
     <div className="settings-group how-to-play" data-testid="how-to-play">
       <Button aria-expanded={open} aria-controls={listId} onClick={() => setOpen((o) => !o)}>
         {t('ui.settings.howToPlay')}
       </Button>
-      {open && (
-        <dl id={listId} className="glossary" aria-label={t('ui.glossary.title')}>
-          {TERMS.map((n) => (
-            <div key={n} className="glossary-row">
-              <dt>{t(`gloss.${n}.term` as MessageKey)}</dt>
-              <dd>{t(`gloss.${n}.text` as MessageKey, params)}</dd>
-            </div>
-          ))}
-        </dl>
+      {dialog ? (
+        <Modal
+          open={open}
+          onClose={() => setOpen(false)}
+          title={t('ui.glossary.title')}
+          closeLabel={t('ui.common.close')}
+          testId="glossary-dialog"
+        >
+          {terms}
+        </Modal>
+      ) : (
+        open && terms
       )}
     </div>
   );

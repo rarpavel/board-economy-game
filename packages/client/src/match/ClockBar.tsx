@@ -8,6 +8,7 @@ import type { State } from '../board/model.ts';
 import type { MessageKey, MessageValues } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { RoomSession } from '../net/session.ts';
+import { Icon } from '../ui/icon/Icon.tsx';
 import { clockText } from './results.ts';
 
 /** The banner over the clock and its values; null while only the clock shows (texts-v1 §4.9). */
@@ -41,9 +42,20 @@ export interface ClockBarProps {
    * full «Годинник 23:10 з 40:00» is said to the screen reader.
    */
   readonly withRound?: boolean;
+  /**
+   * Round 2 (u3 M4): in the phone frame the doubles show as a badge on the clock's corner, so the HUD keeps its rows
+   * when they come and go; the full «Дублів поспіль: N» is said to the screen reader.
+   */
+  readonly doublesBadge?: boolean;
 }
 
-export function ClockBar({ session, state, extraRound = false, withRound = false }: ClockBarProps) {
+export function ClockBar({
+  session,
+  state,
+  extraRound = false,
+  withRound = false,
+  doublesBadge = false,
+}: ClockBarProps) {
   const { t } = useI18n();
   const timers = session.timers;
   const [receivedAt, setReceivedAt] = useState(() => performance.now());
@@ -57,11 +69,19 @@ export function ClockBar({ session, state, extraRound = false, withRound = false
   if (state.status !== 'playing') return null;
   const banner = clockBanner(state, timers?.turnBudgetMs ?? null, extraRound);
   const doubles = doublesInRow(state);
-  const chip = doubles > 0 && (
-    <p className="rl-chip num clock" data-testid="doubles">
-      {t('ui.chip.doubles', { n: doubles })}
-    </p>
-  );
+  const chip =
+    doubles > 0 &&
+    (doublesBadge ? (
+      <p className="rl-badge num doubles-badge" data-testid="doubles">
+        <Icon name="dice" size={14} />
+        <span aria-hidden="true">{doubles}</span>
+        <span className="visually-hidden">{t('ui.chip.doubles', { n: doubles })}</span>
+      </p>
+    ) : (
+      <p className="rl-chip num clock" data-testid="doubles">
+        {t('ui.chip.doubles', { n: doubles })}
+      </p>
+    ));
   if (state.lastRound && banner !== null) {
     return (
       <>

@@ -98,7 +98,7 @@ export function MatchMenu({
           <ScreenReaderSetting {...(onA11yTempo === undefined ? {} : { onTurnOn: onA11yTempo })} />
         </Section>
         <div className="rl-set-card rl-set-card--more">
-          <HowToPlay config={config} />
+          <HowToPlay config={config} dialog />
         </div>
         {running && (
           <div className="match-menu-exit">
