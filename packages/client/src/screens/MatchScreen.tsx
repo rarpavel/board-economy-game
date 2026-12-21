@@ -230,6 +230,18 @@ export function MatchScreen({
     () => (hold.stale ? { ...session, state: shownState } : session),
     [hold.stale, session, shownState],
   );
+  /**
+   * Re-audit r3 u3 M1: the HUD shows the held state, but each seat's cash stays live: its counter already follows the
+   * board's coins (redesign G1) and settles on the cash it has when the board stops.
+   */
+  const hudState = useMemo(() => {
+    if (!hold.stale || shownState === null || state === null) return shownState;
+    const cash = new Map(state.seats.map((x) => [x.seat, x.cash]));
+    return {
+      ...shownState,
+      seats: shownState.seats.map((x) => ({ ...x, cash: cash.get(x.seat) ?? x.cash })),
+    };
+  }, [hold.stale, shownState, state]);
   // F8: at «Твій хід» focus goes to the main action only from the page body or the action bar.
   const myTurn =
     shownState?.status === 'playing' &&
@@ -919,9 +931,9 @@ export function MatchScreen({
         )}
       </div>
       <div className="match-area match-area--players">
-        {shownState !== null && (
+        {hudState !== null && (
           <PlayerPanel
-            state={shownState}
+            state={hudState}
             skin={skin}
             you={session.welcome?.seat ?? null}
             compact={frame}
@@ -933,7 +945,7 @@ export function MatchScreen({
             muted={reactions.muted}
             onToggleMute={reactions.toggleMute}
             callable={callableSeats(
-              shownState,
+              hudState,
               presenceBySeat(session.presence),
               session.welcome?.seat ?? null,
               firstGame,
@@ -943,7 +955,7 @@ export function MatchScreen({
               ? { onRematchTogether: () => void rematchTogether() }
               : {})}
             person={(seat) => personCard(seat, false)}
-            holdings={holdingCounts(shownState)}
+            holdings={holdingCounts(hudState)}
             {...(stillPlaying
               ? {
                   onTrade: (seat: number) =>
