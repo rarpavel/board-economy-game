@@ -555,15 +555,6 @@
     margin: 0;
   }
 
-  /* Toasts sit under the HUD band. */
-  .screen.match.frame .toast:not(:empty) {
-    position: fixed;
-    top: var(--rl-toast-top, var(--space-4));
-    left: var(--space-4);
-    right: var(--space-4);
-    z-index: var(--z-toast);
-  }
-
   /* Island plan I-G3: the picked cell's card is the slot's first card; the camera centres the cell above it. Taps go
      through it to the board (a double tap or a drag on a cell it covers), except on its close button. */
   .screen.match.frame .card-slot .cell-card.in-slot {

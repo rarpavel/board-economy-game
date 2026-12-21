@@ -453,16 +453,12 @@
     color: var(--ink-muted);
     font: var(--text-title);
   }
-  /* A toast of the match lies over the panel's body under its head: in the flow it would push the foot off the card. */
   .screen.match.side-grid > .match-area--panel {
     position: relative;
   }
-  .screen.match.side-grid > .match-area--panel > .toast:not(:empty) {
-    position: absolute;
-    top: calc(var(--control-sm, 44px) + 2 * var(--space-2) + var(--space-3));
-    right: var(--space-3);
-    left: var(--space-3);
-    z-index: 3;
+  /* The match's toast stack (its own layer at the end of <body>) at the screen's top, over the board's water. */
+  body:has(.screen.match.side-grid) .rl-toasts {
+    top: max(var(--space-4), env(safe-area-inset-top));
   }
   /* The picked cell's card over the board's bottom edge stays above the zoom row, which draws over it. */
   .screen.match.side-grid .cell-card.at-bottom {

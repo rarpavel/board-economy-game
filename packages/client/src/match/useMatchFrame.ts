@@ -16,7 +16,7 @@ import { NO_SAFE_AREA, type SafeArea } from '../motion/camera.ts';
 export const HERO_ROW = 80;
 
 /** Root variables the frame owns while it is up. */
-const ROOT_VARS = ['--rl-toast-top', '--rl-sheet-bottom'] as const;
+const ROOT_VARS = ['--rl-toast-top', '--rl-sheet-bottom', '--rl-rail-w'] as const;
 
 export interface FrameBands {
   /** CSS px from the frame's top to the HUD's bottom. */
@@ -177,6 +177,8 @@ export function useMatchFrame(
         lastVars = vars;
         const [railW = '0px', slotsH = '0px'] = vars.split(' ');
         el.style.setProperty('--rl-rail-w', railW);
+        // The toast stack is a layer at the end of <body>: it steps clear of the rail by the root's copy.
+        root.style.setProperty('--rl-rail-w', railW);
         el.style.setProperty('--rl-slots-h', slotsH);
       }
       const band = dockBand ?? area.bottom;

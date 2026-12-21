@@ -28,15 +28,11 @@
     outline-offset: 4px;
     border-radius: var(--r-sm);
   }
-  /* The match toast («Посилання скопійовано» after «Реванш разом») stays above the layer. */
-  body:has(.results) .toast:not(:empty) {
-    position: fixed;
-    z-index: calc(var(--z-modal) + 1);
-    left: 50%;
+  /* The match toasts («Посилання скопійовано» after «Реванш разом») stay above the layer at its foot, under the
+     thumb that tapped. Their stack is its own layer, over this one (--z-toast). */
+  body:has(.results) .rl-toasts {
+    top: auto;
     bottom: max(env(safe-area-inset-bottom), 16px);
-    transform: translateX(-50%);
-    width: max-content;
-    max-width: calc(100% - 28px);
   }
   .results-stage,
   .results-body {

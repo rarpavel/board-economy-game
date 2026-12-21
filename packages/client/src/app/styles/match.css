@@ -283,16 +283,6 @@
     min-height: 48px;
     margin-left: auto;
   }
-  .toast:empty {
-    display: none;
-  }
-  .toast {
-    margin: 0;
-    padding: var(--space-3) var(--space-4);
-    background: var(--card);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-card);
-  }
   .trade-panel {
     display: flex;
     flex-direction: column;
