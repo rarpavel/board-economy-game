@@ -8,6 +8,8 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Appearance, ReactionId } from '@rollisle/protocol';
+import type { SkinManifest } from '@rollisle/skins';
+import { useSkinArtUrl } from '../skin/SkinArt.tsx';
 import { FrameRing, WornTitle } from '../profile/Worn.tsx';
 import { playerOfSeat, type State } from '../board/model.ts';
 import { reactionText } from '../reactions/reactions.ts';
@@ -41,6 +43,7 @@ export function PlayerPanel({
   mode = 'none',
   wake,
   thinking = null,
+  skin = null,
 }: {
   state: State;
   you: number | null;
@@ -78,6 +81,8 @@ export function PlayerPanel({
    * standing in) shows «думає…» and `data-thinking`.
    */
   thinking?: number | null;
+  /** Round-2 audit H7 (u1 H6): the room's pack, for the role's portrait on each avatar. */
+  skin?: SkinManifest | null;
 }) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
@@ -146,12 +151,12 @@ export function PlayerPanel({
                 onClick={() => setMenu(menu === s.seat ? null : s.seat)}
               >
                 <FrameRing frame={worn?.frame}>
-                  <Avatar player={n} initials={String(n)} />
+                  <SeatAvatar player={n} role={s.role} skin={skin} />
                 </FrameRing>
               </button>
             ) : (
               <FrameRing frame={worn?.frame}>
-                <Avatar player={n} initials={String(n)} />
+                <SeatAvatar player={n} role={s.role} skin={skin} />
               </FrameRing>
             )}
           </>
@@ -318,4 +323,21 @@ export function PlayerPanel({
       })}
     </ol>
   );
+}
+
+/**
+ * Round-2 audit H7 (u1 H6): the face is the role's character from the pack, the one the role pick showed; the seat
+ * number (the pawn's flag) until a role is picked or the portrait loads.
+ */
+function SeatAvatar({
+  player,
+  role,
+  skin,
+}: {
+  player: number;
+  role: State['seats'][number]['role'];
+  skin: SkinManifest | null;
+}) {
+  const src = useSkinArtUrl(role === null ? undefined : skin?.roles[role]?.portrait);
+  return <Avatar player={player} initials={String(player)} src={src} />;
 }

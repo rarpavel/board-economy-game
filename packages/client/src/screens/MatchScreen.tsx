@@ -818,6 +818,7 @@ export function MatchScreen({
         {state !== null && (
           <PlayerPanel
             state={state}
+            skin={skin}
             you={session.welcome?.seat ?? null}
             compact={frame}
             thinking={turnCue.other}
