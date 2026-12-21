@@ -2070,6 +2070,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         scope: d.scope,
         seat: d.seat,
         msLeft: Math.max(0, Math.floor(d.at - now)),
+        ...(d.auto === true ? { auto: true as const } : {}),
       })),
       zapas: timers.zapasLeft(),
       turnBudgetMs: timers.turnBudgetMs,

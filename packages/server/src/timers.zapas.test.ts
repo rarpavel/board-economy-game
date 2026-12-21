@@ -305,7 +305,7 @@ describe('auto-end after the roll (D114, D155)', () => {
     const z0 = h.zapas(seat);
     h.submit(seat, { type: 'ROLL' });
     const end = h.t.animationEndsAt + 2_000;
-    expect(h.t.deadlines()).toEqual([{ scope: 'turnStep', seat, at: end }]);
+    expect(h.t.deadlines()).toEqual([{ scope: 'turnStep', seat, at: end, auto: true }]);
     h.at(end - 1);
     expect(h.t.due(h.m.state, h.now, h.rng)).toBeNull();
     h.at(end);
