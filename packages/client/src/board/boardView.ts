@@ -28,6 +28,9 @@ import {
 } from '../motion/hop.ts';
 import { leapLift, leapTo } from '../motion/leap.ts';
 import {
+  CROWN_RING_MS,
+  CROWN_RINGS,
+  CROWN_STAGGER_MS,
   DROP_LIFT,
   DROP_MS,
   DROP_STAGGER_MS,
@@ -36,8 +39,13 @@ import {
   FINALE_RING_MS,
   FINALE_RINGS,
   FINALE_STAGGER_MS,
+  FLAG_RAISE_MS,
+  FLAG_WAIT_MS,
   GROUP_WAVE_STAGGER_MS,
+  GROW_OVERSHOOT,
+  BUILD_GROW_END,
   MIN_HOP_MS,
+  MORTGAGE_FLASH_MS,
   PURCHASE_FLASH_MS,
   TILE_FLASH_MS,
   WAVE_RING_MS,
@@ -64,7 +72,7 @@ import {
   waterTones,
 } from './atmosphere.ts';
 import { DioramaLayer } from './diorama.ts';
-import { BoardEffects, coinCount } from './effects.ts';
+import { backOut, BoardEffects, coinCount } from './effects.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { cellIcon, iconSvg } from './icons.ts';
@@ -83,6 +91,8 @@ import { groundCacheResolution } from './pixiApp.ts';
 
 /** Flag ≥ 14 px tall even when the 600 px canvas is shown at 360 px (Z18, island audit H3): 11 × 2.2 × 0.6. */
 const FLAG_SCALE = 2.2;
+/** Flag pole height in flag units (× FLAG_SCALE board px). */
+const FLAG_POLE = 11;
 /** Pawn size in world units of the design generator (`board.py`: figurine × 1.5). */
 const PAWN = 1.5;
 /** Canvas px left around the island (cliff included): little on a phone, room for the names on a wide canvas. */
@@ -206,6 +216,18 @@ export class BoardView {
   private readonly tokenCells = new Map<number, number>();
   /** The running tap bounce, if any. */
   private bouncing: { cell: number; elapsed: number } | null = null;
+  /**
+   * Flags running up their poles (island plan I-M1 with I-T2): cell → ms since the purchase played. A raise whose
+   * flag the state has not drawn yet waits for it (up to FLAG_WAIT_MS) and starts then.
+   */
+  private readonly raising = new Map<number, { elapsed: number; waited: number }>();
+  /**
+   * Cells whose new owner came with the state before their purchase played: their flag stays down (hidden) until the
+   * purchase raises it, or the queue settles (`releaseFlags`).
+   */
+  private readonly heldFlags = new Set<number>();
+  /** Owner of each cell at the last render, to tell a new owner. */
+  private owners: readonly (number | null)[] = [];
   /** Skin-driven buildings over the grey marks (#79); null while no verified pack is loaded. */
   private diorama: DioramaLayer | null = null;
   private levels: readonly (0 | 1 | 2 | 3)[] = [];
@@ -225,6 +247,8 @@ export class BoardView {
   private readonly flagLayer = new Container();
   private readonly flagCloths = new Map<number, Graphics>();
   private readonly flagPoles = new Map<number, Graphics>();
+  /** Board y of each flag's pole top, where its cloth hangs at rest. */
+  private readonly flagTops = new Map<number, number>();
   /** The player whose turn it is: their token breathes on a still board. */
   private activePlayer: number | null = null;
 
@@ -399,12 +423,43 @@ export class BoardView {
     this.diorama?.step(dtMs);
     if (this.lifeOn) this.life.step(dtMs, false);
     const bouncing = this.stepBounce(dtMs);
+    const raising = this.stepFlags(dtMs);
     this.fx.step(dtMs);
     const moving = this.camera.step(dtMs);
     this.applyCamera();
     this.drawLens();
     // A growing or shrinking building, live effects and a tap hop keep the motion queue awake, like the camera.
-    return moving || bouncing || this.diorama?.busy === true || this.fx.busy;
+    return moving || bouncing || raising || this.diorama?.busy === true || this.fx.busy;
+  }
+
+  /** Flags being raised: the cloth climbs from the pole's foot to its top and unfolds (scale.y, which life leaves). */
+  private stepFlags(dtMs: number): boolean {
+    for (const [cell, r] of this.raising) {
+      const cloth = this.flagCloths.get(cell);
+      const top = this.flagTops.get(cell);
+      const drawn = cloth !== undefined && top !== undefined && this.owners[cell] != null;
+      if (!drawn && r.waited + dtMs < FLAG_WAIT_MS && dtMs < FLAG_RAISE_MS) {
+        // The purchase played before the state that draws its flag.
+        r.waited += dtMs;
+        continue;
+      }
+      const t = r.elapsed + dtMs;
+      if (cloth !== undefined) cloth.visible = drawn;
+      if (cloth === undefined || top === undefined || !drawn || t >= FLAG_RAISE_MS) {
+        this.raising.delete(cell);
+        if (cloth !== undefined && top !== undefined) {
+          cloth.y = top;
+          cloth.scale.y = 1;
+        }
+        continue;
+      }
+      r.elapsed = t;
+      const k = t / FLAG_RAISE_MS;
+      const climb = 1 - (1 - k) * (1 - k);
+      cloth.y = top + (1 - climb) * FLAG_POLE * FLAG_SCALE;
+      cloth.scale.y = Math.max(0.05, backOut(k, GROW_OVERSHOOT));
+    }
+    return this.raising.size > 0;
   }
 
   /**
@@ -913,6 +968,14 @@ export class BoardView {
     this.badges.clear();
     for (const g of [...this.flagCloths.values(), ...this.flagPoles.values()]) g.visible = false;
     const cells = boardModel(state, this.config);
+    // A cell that got an owner with this state: its flag waits for the purchase to raise it (not on the first state).
+    if (this.owners.length > 0 && (this.mode === 'normal' || this.mode === 'fast')) {
+      for (const c of cells)
+        if (c.owner !== null && this.owners[c.index] == null && !this.raising.has(c.index))
+          this.heldFlags.add(c.index);
+    }
+    for (const c of cells) if (c.owner === null) this.heldFlags.delete(c.index);
+    this.owners = cells.map((c) => c.owner);
     // Mortgaged tiles fade first, under the owner marks: a mortgaged tile still shows whose it is.
     for (const c of cells) {
       const shape = this.shapes[c.index];
@@ -962,8 +1025,23 @@ export class BoardView {
     this.diorama?.change(cell, from, to, still ? 0 : durationMs);
     if (durationMs > 0 && this.diorama !== null) {
       if (still) this.fx.flash(this.tile(cell), colorNumber('honey'), 0, TILE_FLASH_MS);
-      else if (to > from) this.fx.dust(this.buildingSpotOf(cell), 7, colorNumber('island-sand'), 0);
-      else this.fx.dust(this.buildingSpotOf(cell), 5, colorNumber('line-strong'), durationMs / 2);
+      else if (to > from) {
+        this.fx.dust(this.buildingSpotOf(cell), 7, colorNumber('island-sand'), 0);
+        // A third stage lights up: rings of honey around it as its star pops in (island plan I-M3).
+        if (to === 3) {
+          const at = this.buildingSpotOf(cell);
+          const lit = { x: at.x, y: at.y - 10 * this.geo.unit };
+          for (let k = 0; k < CROWN_RINGS; k++)
+            this.fx.ring(
+              lit,
+              colorNumber('honey'),
+              durationMs * BUILD_GROW_END + k * CROWN_STAGGER_MS,
+              true,
+              CROWN_RING_MS,
+              12 * this.geo.unit,
+            );
+        }
+      } else this.fx.dust(this.buildingSpotOf(cell), 5, colorNumber('line-strong'), durationMs / 2);
     }
     this.redraw();
   }
@@ -1005,8 +1083,13 @@ export class BoardView {
     if (this.mode === 'none') return;
     const color = colorNumber(`player-${player}`);
     this.fx.flash(this.tile(cell), color, 0, PURCHASE_FLASH_MS);
-    if (this.mode !== 'reduced')
+    if (this.mode !== 'reduced') {
       this.fx.dust(this.buildingSpotOf(cell), 5, colorNumber('island-sand'));
+      // The new owner's flag runs up its pole (I-T2's flag), from its foot.
+      this.heldFlags.delete(cell);
+      this.raising.set(cell, { elapsed: 0, waited: 0 });
+      this.stepFlags(0);
+    }
     // The wave goes over the rest of the group, after the bought cell's own flash.
     group
       .filter((c) => c !== cell)
@@ -1018,6 +1101,24 @@ export class BoardView {
           PURCHASE_FLASH_MS,
         ),
       );
+    this.wakeFrame();
+  }
+
+  /**
+   * A cell was mortgaged or redeemed (island plan I-M1 with I-T3's grey tile and lock): the tile flashes grey, or honey
+   * on redemption, and a ring pops at the lock's spot. Not in «Без анімацій»; «Менше руху» keeps the flash only.
+   */
+  mortgageChanged(cell: number, mortgaged: boolean): void {
+    if (this.mode === 'none') return;
+    const color = colorNumber(mortgaged ? 'line-strong' : 'honey');
+    this.fx.flash(this.tile(cell), color, 0, MORTGAGE_FLASH_MS);
+    if (this.mode !== 'reduced') {
+      const b = this.buildingSpotOf(cell);
+      const u = this.geo.unit;
+      // The lock's own centre and size (drawLock).
+      const r = Math.max(6, 4.2 * u);
+      this.fx.ring({ x: b.x - 5 * u, y: b.y - r }, color, 0, true, MORTGAGE_FLASH_MS, r * 1.2);
+    }
     this.wakeFrame();
   }
 
@@ -1143,9 +1244,18 @@ export class BoardView {
     this.wakeFrame();
   }
 
+  /** The queue has settled: flags still held down for a purchase that never played go up at once. */
+  releaseFlags(): void {
+    if (this.heldFlags.size === 0) return;
+    this.heldFlags.clear();
+    if (this.state !== null) this.render(this.state);
+  }
+
   /** Skip, jump: running effects end now and their landings run. `land` false for a full state (welcome). */
   clearEffects(land = true): void {
     this.fx.clear(land);
+    this.stepFlags(FLAG_RAISE_MS);
+    this.releaseFlags();
     this.redraw();
   }
 
@@ -1552,10 +1662,10 @@ export class BoardView {
       pole
         .clear()
         .moveTo(ox + s, oy)
-        .lineTo(ox + s, oy + 11 * s)
+        .lineTo(ox + s, oy + FLAG_POLE * s)
         .stroke({ width: 4, color: halo })
         .moveTo(ox + s, oy)
-        .lineTo(ox + s, oy + 11 * s)
+        .lineTo(ox + s, oy + FLAG_POLE * s)
         .stroke({ width: 1.6, color: ink });
       pole.visible = true;
       // The cloth hangs from the pole's top (its origin), so the life layer can sway it there.
@@ -1566,10 +1676,12 @@ export class BoardView {
         .fill({ color: colorNumber(`player-${c.owner}`) })
         .stroke({ width: 1.4, color: ink });
       cloth.position.set(ox + s, oy);
+      this.flagTops.set(c.index, oy);
       // Straight until the life layer sways it: a cloth hidden mid-sway may come back with life off.
       cloth.skew.x = 0;
       cloth.scale.x = 1;
-      cloth.visible = true;
+      // Held down until its purchase plays (render), unless it is already going up.
+      cloth.visible = !this.heldFlags.has(c.index) || this.raising.has(c.index);
     }
   }
 
