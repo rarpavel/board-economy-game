@@ -168,6 +168,8 @@ export interface CardPanelProps {
   readonly globalApart?: boolean;
   /** Round 2 fix C1: `session.state` is the picture before the board's play; the choice's buttons wait for it. */
   readonly held?: boolean;
+  /** Re-audit game feel M7: the held choice card is going out. */
+  readonly leaving?: boolean;
 }
 
 /** Deck badge of a card (#92 part c, mockups E01/E02): «Чутки · раунд 4», «Чутки · вибери». */
@@ -196,6 +198,7 @@ export function CardPanel({
   skin = null,
   globalApart = false,
   held = false,
+  leaving = false,
 }: CardPanelProps) {
   const { locale } = useI18n();
   const state = session.state;
@@ -219,6 +222,7 @@ export function CardPanel({
           deck={deckName(skin, locale, 'personal')}
           skin={skin}
           held={held}
+          leaving={leaving}
         />
       ) : (
         drawn !== null && (
@@ -339,9 +343,20 @@ interface ChoiceProps {
   readonly deck: string | null;
   readonly skin: SkinManifest | null;
   readonly held: boolean;
+  readonly leaving: boolean;
 }
 
-function ChoiceCard({ session, state, config, mine, send, deck, skin, held }: ChoiceProps) {
+function ChoiceCard({
+  session,
+  state,
+  config,
+  mine,
+  send,
+  deck,
+  skin,
+  held,
+  leaving,
+}: ChoiceProps) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
   const [sent, setSent] = useState(false);
@@ -370,7 +385,7 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin, held }: Ch
   // S3: the choice is a decision card v2 in honey with the deck chip over the title; the art and text in its body.
   return (
     <DecisionCard
-      className={mine ? 'event-card choice' : 'event-card small'}
+      className={`${mine ? 'event-card choice' : 'event-card small'}${leaving ? ' leaving' : ''}`}
       testId="choice-card"
       label={face.title}
       tone="honey"
@@ -378,13 +393,16 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin, held }: Ch
       kicker={<span data-testid="deck-badge">{badge}</span>}
       title={face.title}
     >
-      <div className="choice-top">
-        <SkinArt id={skin?.cards[choice.cardId]?.art} className="card-art" />
-        {face.text !== null && <p>{face.text}</p>}
-        {mine && !held && deadline !== undefined && (
-          <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="warn" />
-        )}
-      </div>
+      {/* Round 2 fix H17: another seat's choice is a compact row (who, «думає…»), not the full card for seconds. */}
+      {mine && (
+        <div className="choice-top">
+          <SkinArt id={skin?.cards[choice.cardId]?.art} className="card-art" />
+          {face.text !== null && <p>{face.text}</p>}
+          {!held && deadline !== undefined && (
+            <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="warn" />
+          )}
+        </div>
+      )}
       {!mine && (
         <p className="hint who">
           <Portrait
@@ -393,6 +411,7 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin, held }: Ch
             size="sm"
           />
           {seatName(choice.seat)}
+          <span className="thinking">{t('ui.hud.thinking')}</span>
         </p>
       )}
       {mine && picking && square !== null ? (
