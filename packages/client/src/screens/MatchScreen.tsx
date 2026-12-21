@@ -1154,7 +1154,7 @@ export function MatchScreen({
                   }}
                   onBuild={() => {
                     if (noGroup) {
-                      setToast(t('ui.build.needGroup'));
+                      pushToast(t('ui.build.needGroup'));
                       return;
                     }
                     setSheetTab('property');
