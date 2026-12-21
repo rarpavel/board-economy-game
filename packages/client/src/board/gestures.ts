@@ -51,6 +51,11 @@ export class GestureTracker {
     return this.pointers.size;
   }
 
+  /** Whether this pointer went down on the board (a release elsewhere is not the board's gesture). */
+  has(id: number): boolean {
+    return this.pointers.has(id);
+  }
+
   /** Whether the current contact has turned into a pan or a pinch. */
   get dragging(): boolean {
     return this.dragged;

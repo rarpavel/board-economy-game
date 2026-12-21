@@ -1072,8 +1072,10 @@ export function useBoardEvents({
     };
     v.onZoomedChange = syncTouch;
     const onDown = (e: PointerEvent): void => {
-      if (slotOf(e.target) === null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      // Re-audit r3 island 2 H1: a touch drag ends without a click, so its swallow flag waited for the next click
+      // anywhere in the wrap («−», «Центрувати», a card button) and ate it. Any new press starts clean.
       swallowClick = false;
+      if (slotOf(e.target) === null || (e.pointerType === 'mouse' && e.button !== 0)) return;
       // A first finger: pointers still held from before lost their pointerup (unmount mid-touch, a stopped event).
       if (e.isPrimary) tracker.reset();
       tracker.down(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1090,6 +1092,9 @@ export function useBoardEvents({
       if (e.pointerType === 'mouse' && tracker.dragging) dragCursor(true);
     };
     const onUp = (e: PointerEvent): void => {
+      // Re-audit r3 island 2 H1: a release that did not start on the board (a tap on «−», «Центрувати», a card
+      // button) is not a gesture; the last drag's flag must not swallow its click.
+      if (!tracker.has(e.pointerId)) return;
       // A mouse has the wheel and the buttons: two quick clicks stay two clicks (pick, then close the card again).
       const intents = tracker
         .up(e.pointerId, { x: e.clientX, y: e.clientY }, e.timeStamp)
