@@ -90,6 +90,7 @@ import {
   FrameWatch,
   onPowerStep,
   powerStep,
+  reportPowerWindow,
   type PowerStep,
 } from './autoPower.ts';
 import { LifeClock, LifeLayer } from './life.ts';
@@ -383,7 +384,10 @@ export class BoardView {
   private readonly life = new LifeLayer();
   private readonly lifeClock = new LifeClock(
     (dt) => this.lifeFrame(dt),
-    (gap) => this.watch?.frame(gap),
+    // Re-audit r3 i4 M2: frames count once the pack is on the board, not while the skin loads and the board is built.
+    (gap) => {
+      if (this.diorama !== null) this.watch?.frame(gap);
+    },
   );
   /** The page asked for life (a match, not a bench); it runs only in «Звичайні» and «Швидкі» animations. */
   private lifeWanted = false;
@@ -741,7 +745,7 @@ export class BoardView {
     this.watch = null;
     this.power = 0;
     if (on) {
-      this.watch = new FrameWatch();
+      this.watch = new FrameWatch({ capAware: true, onWindow: reportPowerWindow });
       this.power = powerStep();
       this.unwatch = onPowerStep((step) => {
         this.power = step;
