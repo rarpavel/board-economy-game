@@ -112,7 +112,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.card.extraDie': "Neighbour's die: {n} · {n, plural, one {+# space} other {+# spaces}}",
   'ui.card.moveTo': 'Move to: {cell}',
   'ui.card.lasting': 'Until the end of next round',
-  'ui.card.default': 'Default',
+  'ui.card.default': 'Picked when time runs out',
   'ui.jail.title': '{term.jail}',
   'ui.jail.pay': 'Pay {rules.jailFine}',
   'ui.jail.last': 'No double: {rules.jailFine} fine and move',
@@ -866,7 +866,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   // texts-v1 §4.70 Картки рішень v2: купівля, аукціон, обмін
   'ui.buy.after': '{amount} left after buying',
   'ui.buy.groupAfter': '{group.name}: {n} of {total} after buying',
-  'ui.buy.status': 'Free · level {level}',
+  'ui.buy.status': 'Free · {level} per level',
   'ui.buy.statusInfra': 'Free',
   'ui.auction.bidBy': 'Bid: {nick}',
   'ui.auction.state.in': 'still in',
