@@ -7,6 +7,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { openPlay } from '../e2e/hub.ts';
+import { SETTLED } from './settled.ts';
 
 interface Hooks {
   cellOnPage: (cell: number) => { x: number; y: number } | null;
@@ -50,7 +51,7 @@ async function startMatch(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Кинути', exact: true })).toBeVisible({
     timeout: 20_000,
   });
-  await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle');
+  await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle', SETTLED);
 }
 
 for (const [width, height, phone] of [

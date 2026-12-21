@@ -4,6 +4,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { openPlay } from '../e2e/hub.ts';
+import { SETTLED } from './settled.ts';
 
 test('the first buy card shows L01 and keeps the landing cell in view', async ({ browser }) => {
   test.setTimeout(60_000);
@@ -23,7 +24,7 @@ test('the first buy card shows L01 and keeps the landing cell in view', async ({
     await expect(page.getByRole('button', { name: /^Купити за / })).toBeVisible();
     const line = page.getByTestId('buy-card').getByTestId('card-hint');
     await expect(line).toHaveText('Купи, і рента з інших піде тобі');
-    await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle');
+    await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle', SETTLED);
 
     const seat = Number(await page.getByTestId('match').getAttribute('data-seat'));
     const card = await page.getByTestId('action-bar').locator('.rl-card').boundingBox();
