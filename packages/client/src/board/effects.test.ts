@@ -16,13 +16,14 @@ const A = { x: 0, y: 100 };
 const B = { x: 200, y: 100 };
 
 describe('board effects (island plan I-M1)', () => {
-  it('sends 6 coins up to 100, 10 from 200, in between by the amount; 4 in «Швидкі»', () => {
-    expect(coinCount(40, false)).toBe(6);
-    expect(coinCount(100, false)).toBe(6);
-    expect(coinCount(150, false)).toBe(8);
-    expect(coinCount(200, false)).toBe(10);
-    expect(coinCount(5000, false)).toBe(10);
-    expect(coinCount(5000, true)).toBe(4);
+  // Re-audit r2 island 3 M2 (Pasha approved changing this test, 21.12): fewer, bigger coins; was 6 / 10 / 4.
+  it('sends 4 coins up to 100, 6 from 200, in between by the amount; at most 3 in «Швидкі»', () => {
+    expect(coinCount(40, false)).toBe(4);
+    expect(coinCount(100, false)).toBe(4);
+    expect(coinCount(150, false)).toBe(5);
+    expect(coinCount(200, false)).toBe(6);
+    expect(coinCount(5000, false)).toBe(6);
+    expect(coinCount(5000, true)).toBe(3);
   });
 
   it('fits the last coin into the rent slot: 450 ms flights in 700 ms, shorter in «Швидкі», never under the floor', () => {
