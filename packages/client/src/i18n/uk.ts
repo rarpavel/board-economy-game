@@ -886,6 +886,7 @@ export const uk = {
   'ui.cardQueue.pos': '{n} з {total}',
   'ui.cardQueue.a11y': 'Картка {n} з {total}',
   'ui.cardQueue.next': 'Далі в черзі',
+  'ui.cardQueue.nextNamed': 'Далі: {card}',
   'ui.toasts.label': 'Події партії',
   // texts-v1 §4.70 Картки рішень v2: купівля, аукціон, обмін
   'ui.buy.after': 'Лишиться {amount}',
