@@ -1154,13 +1154,13 @@ export class BoardView {
       // Island plan I-A1: the rest of its group gets a thin outline, so the picked cell shows its set.
       for (const i of groupSiblings(this.config, cell)) {
         const top = i === cell ? undefined : this.shapes[i]?.top;
+        // Ink under the white, like the picked cell's but thinner: a white line alone was lost on the cream tiles
+        // (round-2 audit, island-1 M6).
         if (top !== undefined)
-          g.poly(flat(top), true).stroke({
-            width: 1.5,
-            color: colorNumber('focus-inner'),
-            alpha: 0.85,
-            join: 'round',
-          });
+          g.poly(flat(top), true)
+            .stroke({ width: 3.5, color: colorNumber('ink'), alpha: 0.75, join: 'round' })
+            .poly(flat(top), true)
+            .stroke({ width: 1.5, color: colorNumber('focus-inner'), join: 'round' });
       }
       // An outline only: the cell's icon, flag and building stay as they are under it.
       g.poly(flat(quad), true)
