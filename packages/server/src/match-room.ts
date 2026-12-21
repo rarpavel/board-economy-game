@@ -527,7 +527,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private creatorJoined = false;
   /** #110 decision 5: code joins wait for each other's block check, so two blocked people cannot slip in at once. */
   private codeJoins: Promise<void> = Promise.resolve();
-  /** #110 decision 9: nick and tag of the users who joined this room (on this machine), for `players`. */
+  /** #110 decision 9: nick and tag of the users who joined this room (on this machine), for `players`, `lobbyNicks`. */
   private readonly people = new Map<string, { nick: string | null; tag: number | null }>();
   /** #112 decision 5: what the users who joined this room wear, for `lobbyAppearance` and `appearance`. */
   private readonly looks = new Map<string, Appearance>();
@@ -1592,6 +1592,18 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         : [{ seat: seat as SeatId, userId, nick: person.nick, tag: person.tag }];
     });
     return { type: 'players', seats };
+  }
+
+  /**
+   * Round-3 audit u4 M3: the waiting-room members' nicks by lobby slot (null for a 13–17 player, D191). A member whose
+   * user the room does not know is absent.
+   */
+  private lobbyNicksMessage(): Extract<Outgoing, { type: 'lobbyNicks' }> {
+    const members = this.lobby.list().flatMap((m) => {
+      const person = m.userId === null ? undefined : this.people.get(m.userId);
+      return person === undefined ? [] : [{ slot: m.slot, nick: person.nick }];
+    });
+    return { type: 'lobbyNicks', members };
   }
 
   /** #112 decision 5: what the waiting-room members the room knows wear, by lobby slot. */
@@ -3186,6 +3198,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       learningAuto: this.settings.learningAuto(this.lobby.hasNewcomer),
     });
     send(client, this.lobbyAppearanceMessage());
+    send(client, this.lobbyNicksMessage());
     send(client, { type: 'lobbyBotLevel', level: this.lobbyBotLevel() });
   }
 
