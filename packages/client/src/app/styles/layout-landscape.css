@@ -166,13 +166,19 @@
   .screen.match.frame.phoneLandscape .frame-reactions .reaction-picker {
     inset: var(--rl-slots-h, 0px) max(var(--space-2), env(safe-area-inset-right))
       max(var(--space-2), env(safe-area-inset-bottom)) auto;
-    width: calc(var(--rl-side-col) - 2 * var(--space-2));
+    /* Within the column, whose outer padding is the notch's inset. */
+    width: calc(
+      var(--rl-side-col) - var(--space-2) - max(var(--space-2), env(safe-area-inset-right))
+    );
     max-height: none;
     box-sizing: border-box;
   }
   .screen.match.frame.phoneLandscape.left-hand .frame-reactions .reaction-picker {
     inset: var(--rl-slots-h, 0px) auto max(var(--space-2), env(safe-area-inset-bottom))
       max(var(--space-2), env(safe-area-inset-left));
+    width: calc(
+      var(--rl-side-col) - var(--space-2) - max(var(--space-2), env(safe-area-inset-left))
+    );
   }
 
   /* Two tabs and ✕ across a 320 px column. */

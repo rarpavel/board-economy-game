@@ -11,6 +11,7 @@ import {
   type ReactionId,
 } from '@rollisle/protocol';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { hasModal } from '../ui/overlay/layers.ts';
 import { EMOJI_GLYPHS } from './reactions.ts';
 
 /** A press here opens or closes the picker itself (the phone's dock slot): not a tap outside. */
@@ -39,7 +40,8 @@ export function ReactionPicker({ onReact, open: held, onOpenChange }: ReactionPi
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape') return;
+      // A dialog over it, or a layer that took this Esc first (the board's tip), keeps it open.
+      if (e.key !== 'Escape' || e.defaultPrevented || hasModal()) return;
       e.preventDefault();
       // Focus inside the picker goes back to what opened it: the dock's slot on a phone, else the button.
       if (root.current?.contains(document.activeElement) === true) {

@@ -698,6 +698,10 @@ export function MatchScreen({
           amount: formatAmount(locale, at.gap),
         });
   const canSendReaction = onReact !== undefined && canReact(state, me);
+  // A picker that goes away (the seat can no longer react) does not come back open.
+  useEffect(() => {
+    if (!canSendReaction) setReactionsOpen(false);
+  }, [canSendReaction]);
   // M2: «Здатися» in the match menu for a seat that still plays; «Вийти» for any seat while the match runs.
   const stillPlaying =
     state?.status === 'playing' && state.seats.some((s) => s.seat === me && s.status === 'active');
