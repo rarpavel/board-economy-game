@@ -4,12 +4,12 @@
  * ConfirmModal with its consequence (texts-v1 `ui.match.*Info`), in place of the inline consequence card. Only the
  * phone frame has it for now; the other layouts keep these rows in the sheet until M4.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Config } from '../board/model.ts';
 import { LabelDensity } from '../board/LabelDensity.tsx';
 import { HowToPlay } from '../glossary/HowToPlay.tsx';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import { Section } from '../screens/Settings.tsx';
+import { Section } from '../settings/Section.tsx';
 import { MotionSettings } from '../settings/MotionSettings.tsx';
 import { SoundSettings } from '../settings/SoundSettings.tsx';
 import { SettingRow } from '../settings/SettingRow.tsx';
@@ -31,10 +31,17 @@ export function MatchMenu({ config, playing, onSurrender, onLeave }: MatchMenuPr
   const [open, setOpen] = useState(false);
   const [ask, setAsk] = useState<Ask>('none');
   const labels = t('ui.board.labels');
+  // The modal closes first and gives focus back to the sheet; the sheet closes on the next render and gives it to «☰».
+  const [closeSheet, setCloseSheet] = useState(false);
+  useEffect(() => {
+    if (!closeSheet) return;
+    setCloseSheet(false);
+    setOpen(false);
+  }, [closeSheet]);
   const confirm = (): void => {
     const what = ask;
     setAsk('none');
-    setOpen(false);
+    setCloseSheet(true);
     if (what === 'surrender') onSurrender();
     else if (what === 'leave') onLeave();
   };

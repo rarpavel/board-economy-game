@@ -94,4 +94,19 @@ describe('MatchMenu', () => {
     expect(button(menu, 'Здатися')).toBeUndefined();
     expect(button(menu, 'Вийти')).toBeUndefined();
   });
+
+  it('with motion on, focus goes back to «☰» after a confirmed «Здатися»', async () => {
+    document.documentElement.dataset['motion'] = 'normal';
+    renderMenu(true);
+    const open = byTestId('menu-open');
+    act(() => open?.focus());
+    click(open);
+    const menu = byTestId('match-menu');
+    if (menu === null) throw new Error('no menu');
+    click(button(menu, 'Здатися'));
+    click(byTestId('match-confirm-confirm'));
+    await act(() => new Promise((r) => setTimeout(r, 400)));
+    expect(byTestId('match-menu')).toBeNull();
+    expect(document.activeElement).toBe(open);
+  });
 });

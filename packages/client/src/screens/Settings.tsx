@@ -5,7 +5,7 @@
  * both read one store. «Рівень ботів» is #97. «Як грати» is the glossary (#96).
  * «Назад» and Esc go back to the hub (decision 6); an open list takes its own Esc first.
  */
-import { useEffect, useId, type ReactNode } from 'react';
+import { useEffect } from 'react';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { LOCALE_CHOICES, localeStore, useLocaleChoice } from '../i18n/localeSettings.ts';
@@ -23,27 +23,9 @@ import { LeftHandSetting } from '../settings/LeftHandSetting.tsx';
 import { TextScaleSetting } from '../settings/TextScaleSetting.tsx';
 import { ShortcutsSetting } from '../settings/ShortcutsSetting.tsx';
 import { SettingRow } from '../settings/SettingRow.tsx';
+import { Section } from '../settings/Section.tsx';
 import { Select } from '../ui/forms/index.ts';
 import { TopBar } from '../ui/nav/index.ts';
-
-/** A titled card of settings rows; the match menu (redesign M2) uses the same cards. */
-export function Section({
-  title,
-  children,
-}: {
-  readonly title: string;
-  readonly children: ReactNode;
-}) {
-  const id = useId();
-  return (
-    <section className="rl-set-sec" aria-labelledby={id}>
-      <h2 id={id} className="rl-set-sec-title">
-        {title}
-      </h2>
-      <div className="rl-set-card">{children}</div>
-    </section>
-  );
-}
 
 function LanguageSetting() {
   const { t } = useI18n();

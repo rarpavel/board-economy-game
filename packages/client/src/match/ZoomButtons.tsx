@@ -1,5 +1,5 @@
 /**
- * UI redesign M2: the phone frame's «+» and «−» at the island's right edge, the alternative to a pinch (WCAG 2.5.7),
+ * UI redesign M2: the phone frame's «+» and «−» under the HUD band's right end, the alternative to a pinch (WCAG 2.5.7),
  * with the same step and `data-key`s as the desktop camera buttons (board/ZoomControls.tsx). The labels' density
  * sits in the HUD menu there.
  */
