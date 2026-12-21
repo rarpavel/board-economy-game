@@ -7,6 +7,7 @@
  * its own is hidden: the board canvas (software WebGL), the clock, timer rings and «Запас».
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
 
 /** Role portraits and card art come with the skin pack: wait until every picture on the page is there. */
 async function picturesLoaded(page: Page): Promise<void> {
@@ -37,6 +38,7 @@ for (const [width, height] of [
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('hub-panel')).toHaveCount(0);
 
+      await openPlay(page);
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Створити кімнату' }).click();

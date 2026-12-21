@@ -3,6 +3,7 @@
  * it. The scripted server puts the host on cell 3 (a free property) on the first roll, so the buy card opens there.
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
 
 for (const height of [560, 640]) {
   test(`360×${height}: the landing cell stays above the buy card`, async ({ browser }) => {
@@ -11,6 +12,7 @@ for (const height of [560, 640]) {
     try {
       const page = await context.newPage();
       await page.goto('/');
+      await openPlay(page);
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Місця −' }).click();
       await page.getByRole('button', { name: 'Створити кімнату' }).click();

@@ -3,6 +3,7 @@
  * and every decision in the right panel; nothing covers the board and the page does not scroll.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -37,6 +38,7 @@ for (const [width, height] of [
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/');
+    await openPlay(page);
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Створити кімнату' }).click();
@@ -79,6 +81,7 @@ test('a match opened in portrait shows the whole board after turning sideways', 
   });
   const page = await context.newPage();
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Створити кімнату' }).click();

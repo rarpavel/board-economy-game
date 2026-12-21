@@ -1,5 +1,6 @@
 /** #69: each browser profile is one guest; the token survives a reload and is shared by the tabs of the profile. */
 import { expect, test } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 const token = (page: import('@playwright/test').Page): Promise<string | null> =>
   page.evaluate(() => localStorage.getItem('rollisle.session'));
@@ -10,6 +11,7 @@ test('first launch makes a guest; reload and a second tab keep it; another profi
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Створити кімнату' }).click();
   const code = (await page.getByTestId('room-code').textContent())?.trim() ?? '';
   expect(code).toMatch(/^[A-Z0-9]{6}$/);

@@ -3,6 +3,7 @@
  * reload, and playing a turn with sound on raises no page error (Web Audio starts on the first gesture).
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 test('effects volume from the match menu, kept after reload', async ({ browser }) => {
   test.setTimeout(120_000);
@@ -12,6 +13,7 @@ test('effects volume from the match menu, kept after reload', async ({ browser }
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/');
+    await openPlay(page);
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Створити кімнату' }).click();

@@ -3,9 +3,11 @@
  * (768×1024) the board spans the width above the cards.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 async function startMatch(page: Page): Promise<void> {
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Створити кімнату' }).click();

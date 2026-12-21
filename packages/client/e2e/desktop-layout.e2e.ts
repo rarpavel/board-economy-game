@@ -3,6 +3,7 @@
  * board canvas; no horizontal scroll.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 async function box(l: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
   const b = await l.boundingBox();
@@ -36,6 +37,7 @@ for (const [width, height] of [
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/');
+    await openPlay(page);
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Місця −' }).click();
     await page.getByRole('button', { name: 'Створити кімнату' }).click();

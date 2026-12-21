@@ -3,6 +3,7 @@
  * the waiting room of that code, with no solo fork. The address bar drops the invite, so a reload does not join again.
  */
 import { expect, test } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 test('an invite link onboards a new device straight into its waiting room', async ({ browser }) => {
   const hostContext = await browser.newContext();
@@ -14,6 +15,7 @@ test('an invite link onboards a new device straight into its waiting room', asyn
   try {
     const host = await hostContext.newPage();
     await host.goto('/');
+    await openPlay(host);
     await host.getByRole('button', { name: 'Створити кімнату' }).click();
     const code = (await host.getByTestId('room-code').textContent())?.trim() ?? '';
     expect(code).toMatch(/^[A-Z0-9]{6}$/);
