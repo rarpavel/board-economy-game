@@ -32,11 +32,14 @@ for (const height of [640, 560]) {
       const roll = page.getByRole('button', { name: 'Кинути', exact: true });
       await expect(roll).toBeVisible({ timeout: 20_000 });
       await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
+      // «Твій хід» (G2) can come after the board rests since round 2 C1: let it go before the picture.
+      await expect(page.getByTestId('turn-banner')).toHaveCount(0, SETTLED);
       await page.evaluate(() => document.fonts.ready);
       await expect(page).toHaveScreenshot(`roll-${height}.png`, OPTIONS);
 
       await roll.click();
-      await expect(page.getByRole('button', { name: /^Купити за / })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Купити за / })).toBeVisible(SETTLED);
+      await expect(page.getByTestId('turn-banner')).toHaveCount(0, SETTLED);
       await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       await expect(page).toHaveScreenshot(`buy-${height}.png`, OPTIONS);
 
