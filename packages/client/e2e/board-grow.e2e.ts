@@ -3,6 +3,7 @@
  * window, tablet side grid), a narrower window and back gives the board its full size again.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openPlay } from './hub.ts';
 
 async function cssWidth(page: Page): Promise<number> {
   return page
@@ -17,6 +18,7 @@ test('a short wide window: narrower and back, the board grows back to its cell',
   const context = await browser.newContext({ viewport: { width: 1280, height: 600 } });
   const page = await context.newPage();
   await page.goto('/');
+  await openPlay(page);
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Місця −' }).click();
   await page.getByRole('button', { name: 'Створити кімнату' }).click();
