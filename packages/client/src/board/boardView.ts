@@ -305,7 +305,8 @@ export class BoardView {
   /** Set by `destroy`: calls from React cleanups after that change nothing. */
   private gone = false;
   /** Frees the texture pool once the board's size settles (`resize`). */
-  private poolTimer: ReturnType<typeof setTimeout> | null = null;
+  /** When the board last changed size; null once the texture pool was freed after it (re-audit r2 i4 M1). */
+  private resizedAt: number | null = null;
   private selected: number | null = null;
   /** CSS px per canvas px: the page scales the canvas to its slot. */
   private display = 1;
@@ -499,14 +500,19 @@ export class BoardView {
     }
     if (sized) this.layout(width, height);
     this.redraw();
-    // Re-audit r2 i4 M1: the island's old cache went back to Pixi's texture pool, where it stayed for the whole match
-    // (8–21 MB on the first fit, more after a turn of the phone). Freed once the size settles: a card coming and going
-    // resizes the board several times in a row, and the pool lets those resizes reuse one texture.
-    if (this.poolTimer !== null) clearTimeout(this.poolTimer);
-    this.poolTimer = setTimeout(() => {
-      this.poolTimer = null;
-      if (!this.gone) TexturePool.clear();
-    }, POOL_CLEAR_MS);
+    this.resizedAt = performance.now();
+  }
+
+  /**
+   * Re-audit r2 i4 M1: the island's old cache goes back to Pixi's texture pool, where it stayed for the whole match
+   * (8–21 MB on the first fit, more after a turn of the phone). The caller asks when the board comes to rest; the pool
+   * is freed once the size has settled for POOL_CLEAR_MS, because a card coming and going resizes the board several
+   * times in a row and the pool lets those resizes reuse one texture.
+   */
+  freeTexturePool(now: number = performance.now()): void {
+    if (this.gone || this.resizedAt === null || now - this.resizedAt < POOL_CLEAR_MS) return;
+    this.resizedAt = null;
+    TexturePool.clear();
   }
 
   private layout(width: number, height: number): void {
@@ -589,7 +595,6 @@ export class BoardView {
   /** Drops the tokens' and dice motion; safe after the app was destroyed. */
   destroy(): void {
     this.gone = true;
-    if (this.poolTimer !== null) clearTimeout(this.poolTimer);
     this.canvas.removeEventListener?.('webglcontextlost', this.onContextLost);
     this.canvas.removeEventListener?.('webglcontextrestored', this.onContextRestored);
     this.lifeClock.destroy();
