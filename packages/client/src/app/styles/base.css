@@ -23,7 +23,7 @@
     gap: var(--space-2);
   }
   /* Buttons (UI redesign stage 1, «Глина і мед 2.0»): a regular button is cream with a lip under it that it sinks
-     onto when pressed; the primary is clay. Sizes and borders are those of design system v1 (issue 92 part b), so no
+     onto when pressed; the primary is clay and lives only in ui.css (`.rl-cta`, audit r2 H23). Sizes and borders are those of design system v1 (issue 92 part b), so no
      control changes its height; the strong border keeps the 3:1 control edge. Disabled = grey, never a faded primary. */
   button {
     white-space: nowrap;
@@ -57,22 +57,6 @@
     outline: 3px solid var(--focus);
     outline-offset: 2px;
     box-shadow: 0 0 0 2px var(--focus-inner);
-  }
-  button.primary {
-    color: var(--ink-inverse);
-    background: linear-gradient(var(--clay-hi), var(--clay));
-    border: 0;
-    padding: 0 var(--space-6);
-    font: 800 1.125rem/1.2 var(--font-ui);
-    text-shadow: 0 1px 0 var(--clay-text-shadow);
-    box-shadow:
-      0 var(--lip) 0 var(--clay-lip),
-      var(--e2);
-  }
-  button.primary:active:not(:disabled, [aria-disabled='true']) {
-    transform: translateY(var(--lip));
-    background: var(--primary-pressed);
-    box-shadow: 0 0 0 transparent;
   }
   button:disabled,
   button[aria-disabled='true'] {

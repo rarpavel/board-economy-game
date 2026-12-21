@@ -27,6 +27,7 @@ import type { MotionMode } from '../motion/timing.ts';
 import { clockText, resultRows } from './results.ts';
 import { recordMatchEnd } from '../onboarding/remind.ts';
 import type { WhyLines } from './why.ts';
+import { Button } from '../ui/index.ts';
 import { Money, Portrait } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
 import {
@@ -436,18 +437,13 @@ export function Results({
         {firstGame !== null ? (
           <div className="results-actions">
             {bankrupt && (
-              <button
-                type="button"
-                className="primary"
-                data-testid="new-game"
-                onClick={firstGame.onNewGame}
-              >
+              <Button variant="primary" data-testid="new-game" onClick={firstGame.onNewGame}>
                 {t('ui.results.newGame')}
-              </button>
+              </Button>
             )}
             <button
               type="button"
-              className={bankrupt ? undefined : 'primary'}
+              className={bankrupt ? undefined : 'rl-cta rl-cta-md'}
               data-testid="play-friends"
               onClick={firstGame.onFriends}
             >
@@ -462,9 +458,8 @@ export function Results({
         ) : (
           <div className="results-actions">
             {you !== null && onRematch !== undefined && (
-              <button
-                type="button"
-                className="primary"
+              <Button
+                variant="primary"
                 data-testid="rematch"
                 aria-disabled={ready || closed}
                 aria-pressed={ready}
@@ -475,7 +470,7 @@ export function Results({
                 }}
               >
                 {t('ui.results.rematch')}
-              </button>
+              </Button>
             )}
             {rematch !== null && sec !== null && !closed && (
               <p role="status" data-testid="rematch-count">

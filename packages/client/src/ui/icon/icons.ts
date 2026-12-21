@@ -1,6 +1,8 @@
 /**
- * Rollisle icon set (UI redesign «Глина і мед 2.0», line A): 43 stroke icons on a 24 grid, drawn with currentColor.
- * The first 41 match the mockups' kit artboard; coin (neutral, no currency sign, texts T1) and alert were added for money and warnings. Each value is the inner SVG markup of one icon (path, circle and rect only).
+ * Rollisle icon set (UI redesign «Глина і мед 2.0», line A): 52 stroke icons on a 24 grid, drawn with currentColor.
+ * The first 41 match the mockups' kit artboard; coin (neutral, no currency sign, texts T1) and alert were added for money and warnings,
+ * eye for the board overview, and the 8 reactions plus mute replace system emoji (round-2 audit u1 M7, u5 L1).
+ * Each value is the inner SVG markup of one icon (path, circle and rect only).
  */
 export const ICON_PATHS = {
   trade: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
@@ -50,6 +52,19 @@ export const ICON_PATHS = {
   coin: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/>',
   alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
   eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  mute: '<path d="M4 10v4h3l5 4V6L7 10zM16 9.5l5 5M21 9.5l-5 5"/>',
+  thumbsUp:
+    '<path d="M7 11v9H4v-9zM7 11l4-7c1.6 0 2.6 1.2 2.1 3L12.4 10H18a2 2 0 012 2.4l-1.3 6A2 2 0 0116.7 20H7"/>',
+  clap: '<path d="M8 12V6a1.5 1.5 0 013 0v5M11 11V5a1.5 1.5 0 013 0v6M14 11V7a1.5 1.5 0 013 0v8a6 6 0 01-6 6c-3 0-4-2-6-6l-1-2a1.5 1.5 0 012.5-1.5L8 13"/><path d="M19.5 4.5L21 3M20 8h1.8M17.5 3.5V2"/>',
+  smile: '<circle cx="12" cy="12" r="8.5"/><path d="M9 10h.01M15 10h.01M8.5 14a4 4 0 007 0"/>',
+  wow: '<circle cx="12" cy="12" r="8.5"/><path d="M9 9.5h.01M15 9.5h.01"/><circle cx="12" cy="15" r="2"/>',
+  sweat:
+    '<circle cx="11" cy="13" r="7.5"/><path d="M8.5 11.5h.01M13.5 11.5h.01M8.5 15.5h5M19.5 3c1 1.4 1.5 2.3 1.5 3a1.5 1.5 0 01-3 0c0-.7.5-1.6 1.5-3z"/>',
+  think:
+    '<circle cx="12" cy="12" r="8.5"/><path d="M8 8.5l2.5-1M9.5 11h.01M15 10.5h.01M9.5 16l5-1.5"/>',
+  party:
+    '<path d="M4 20l4-11 7 7zM6.5 13.5l4 4"/><path d="M14 3v2M18.5 5.5L17 7M21 10h-2M12.5 8l1.5-1.5"/>',
+  pray: '<path d="M12 4v10M12 4c-1.5 0-2 1-2 2.5V12l-4 4v4h4l2-3M12 4c1.5 0 2 1 2 2.5V12l4 4v4h-4l-2-3"/>',
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

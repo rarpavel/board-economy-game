@@ -282,7 +282,7 @@
   .results-actions > * {
     flex: 1 1 8rem;
   }
-  .results-actions > .primary {
+  .results-actions > .rl-cta {
     flex-basis: 100%;
     min-height: var(--control-hero);
     font-size: 1.125rem;

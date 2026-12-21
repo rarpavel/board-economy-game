@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { FriendsApi, type InboxInvite } from '../net/friends.ts';
+import { Button } from '../ui/index.ts';
 
 export const INBOX_POLL_MS = 30_000;
 
@@ -71,9 +72,8 @@ export function InboxBanner({ onJoin, fetchFn = fetch }: InboxBannerProps) {
           : t('ui.inbox.invite', { nick: withTag(first.nick, first.tag) })}
       </p>
       <div className="card-actions">
-        <button
-          type="button"
-          className="primary"
+        <Button
+          variant="primary"
           aria-disabled={busy}
           onClick={() => {
             if (api === null || busy) return;
@@ -87,7 +87,7 @@ export function InboxBanner({ onJoin, fetchFn = fetch }: InboxBannerProps) {
           }}
         >
           {t('ui.inbox.join')}
-        </button>
+        </Button>
         <button
           type="button"
           aria-disabled={busy}

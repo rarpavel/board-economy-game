@@ -16,9 +16,9 @@ const r = (seat: Reaction['seat'], id: Reaction['id'], receivedAt: number) => ({
 });
 
 describe('reactions (issue 101)', () => {
-  it('phrases in the receiver locale, emoji as glyphs', () => {
+  it('phrases and emoji names in the receiver locale', () => {
     expect(reactionText('qp.gg', (k) => `<${k}>`)).toBe('<qp.gg>');
-    expect(reactionText('em.party', (k) => `<${k}>`)).toBe('🎉');
+    expect(reactionText('em.party', (k) => `<${k}>`)).toBe('<em.party>');
   });
 
   it('the newest bubble per seat for 2.5 s, muted seats left out', () => {
