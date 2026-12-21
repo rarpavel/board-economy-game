@@ -1,6 +1,6 @@
 /**
  * The tiles of the island (plan I-T1, island audit C2 and M8): a band of the group's colour on the tile's outer edge
- * with the group's sign in it, the rest of the tile tinted with the same colour, the tiles of one group joined and a
+ * with the group's sign in it, a narrower strip of it on the inner edge, the rest of the tile tinted with the same colour, the tiles of one group joined and a
  * strip of sand between groups. Corners, events and taxes each have their own tone. The geometry is pure numbers
  * (`tileShapes`), unit-tested without WebGL; `drawTiles` and `drawBandSigns` paint it into the cached island.
  */
@@ -13,6 +13,7 @@ import { cellIcon, iconSvg } from './icons.ts';
 import type { IslandGeometry, Quad } from './island.ts';
 import type { Config } from './model.ts';
 import type { Point } from './path.ts';
+import { ownerStrip } from './ownership.ts';
 import { separated } from './tileColors.ts';
 
 type CellDef = Config['board'][number];
@@ -158,7 +159,12 @@ export function drawTiles(
       });
     }
     g.poly(flat(top), true).fill({ color: face });
-    if (band !== null && color !== null) g.poly(flat(band), true).fill({ color });
+    if (band !== null && color !== null) {
+      g.poly(flat(band), true).fill({ color });
+      // The group's colour on the inner edge too (round-2 audit, island-1 H3): a building stands over the outer band
+      // on the far side of the island, and the owner's cant (ownership.ts) is narrow, so the group still reads.
+      g.poly(flat(ownerStrip(top)), true).fill({ color });
+    }
     g.poly(flat(top), true).stroke({
       width: Math.max(1, 0.5 * u),
       color: color === null ? mix(face, ink, 0.6) : mix(color, ink, 0.75),

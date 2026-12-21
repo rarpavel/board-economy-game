@@ -211,7 +211,9 @@ export function drawEdgeVignette(
     const band = reach / VIGNETTE_STEPS;
     for (let k = 0; k < VIGNETTE_STEPS; k++) {
       const t = (k + 1) / VIGNETTE_STEPS;
-      rect(k * band, band + 0.5);
+      // Bands meet edge to edge: an overlap doubles the shade along a seam, and where a side meets the bottom the
+      // seams cross into a grid of dark lines on the water (round-2 audit, island-1 H5 / island-4 M3).
+      rect(k * band, band);
       g.fill({ color, alpha: VIGNETTE_ALPHA * t * t });
     }
   };
