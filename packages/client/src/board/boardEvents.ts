@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { Application } from 'pixi.js';
 import { audio } from '../audio/engine.ts';
-import { islandCue, sfxFor, type CueContext } from '../audio/cues.ts';
+import { hapticFor, islandCue, sfxFor, type CueContext } from '../audio/cues.ts';
 import { STATE_CUES, type AnySfxId } from '../audio/ids.ts';
 import type { GameEvent, PlayedEvent } from '../events/eventQueue.ts';
 import type { LayoutClass } from '../layout/layoutClass.ts';
@@ -22,6 +22,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { BoardView } from './boardView.ts';
 import { cellNumbers } from './chips.ts';
 import { GestureTracker, type GestureIntent } from './gestures.ts';
+import type { Highlights } from './highlights.ts';
 import { labelMode, onLabelMode } from './labelMode.ts';
 import { BOARD_COVER_SELECTOR, coveredBottom } from './inset.ts';
 import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from './model.ts';
@@ -90,6 +91,13 @@ export interface BoardEventsOptions {
    */
   readonly onCoinsLanded?: (seat: number | null, amount: number) => void;
   /**
+   * Redesign G1: a payment from `seat` starts playing (its coins leave now), so a HUD counter may tick down with it.
+   * Called for every played MONEY event with a payer, skip included.
+   */
+  readonly onCoinsPaid?: (seat: number, amount: number) => void;
+  /** Redesign G1: the motion queue starts (true) or ends (false) playing; at false the board shows the newest state. */
+  readonly onBusy?: (busy: boolean) => void;
+  /**
    * Island plan I-M7: the plaza badge of a lasting global event, the pack's `card.N.badge` in the viewer's language;
    * null or absent = no badge.
    */
@@ -124,6 +132,8 @@ export interface BoardEvents {
    * dock or a side panel covers for good. The camera fits the overview and centres every look in the rest.
    */
   readonly setSafeArea: (cssPx: SafeArea) => void;
+  /** Island plan I-A1: the cells an action can take now, over a dimmed rest (null clears); kept across a new board. */
+  readonly setHighlights: (h: Highlights | null) => void;
 }
 
 /**
@@ -158,6 +168,8 @@ export function useBoardEvents({
   diceLabel,
   coinTarget,
   onCoinsLanded,
+  onCoinsPaid,
+  onBusy,
   globalBadge,
 }: BoardEventsOptions): BoardEvents {
   const [board, setBoard] = useState<Board | null>(null);
@@ -175,6 +187,10 @@ export function useBoardEvents({
   coinTargetRef.current = coinTarget;
   const onCoinsLandedRef = useRef(onCoinsLanded);
   onCoinsLandedRef.current = onCoinsLanded;
+  const onCoinsPaidRef = useRef(onCoinsPaid);
+  onCoinsPaidRef.current = onCoinsPaid;
+  const onBusyRef = useRef(onBusy);
+  onBusyRef.current = onBusy;
   const debug = useRef<HTMLParagraphElement>(null);
 
   const onReady = useCallback(
@@ -373,6 +389,8 @@ export function useBoardEvents({
       },
       magnified: (): boolean => board.view.magnified,
       selectedCell: (): number | null => board.view.selectedCell,
+      /** Island plan I-A1: what the board highlights, or null. */
+      highlighted: (): Highlights | null => board.view.highlighted,
       /** The cell a tap at a page point would pick, or null (water, the plaza, off the canvas). */
       cellAtPage: (x: number, y: number): number | null => {
         const p = canvasPoint(board.app, x, y);
@@ -452,6 +470,9 @@ export function useBoardEvents({
       const sfx = sfxFor(e, { ...cues, me: seatRef.current });
       if (skipping.current === null) {
         for (const id of sfx) audio().play(islandCue(id, e, seatRef.current));
+        // Redesign G1: the viewer's own purchase and rent buzz in the hand.
+        const buzz = hapticFor(e, seatRef.current);
+        if (buzz !== null) audio().haptic(buzz);
       } else {
         // Skip (#91 decision 2): flushed events stay silent, only the last state cue sounds once the queue is done.
         const last = sfx.filter((id) => STATE_CUES.has(id)).at(-1);
@@ -513,6 +534,7 @@ export function useBoardEvents({
       } else if (e.type === 'MONEY') {
         // Island plan I-M1: payments between players fill their slot; the bank's have none and fly over what follows.
         const { from, to, amount } = e.payload;
+        if (from !== null) onCoinsPaidRef.current?.(from, amount);
         // The building the rent is for hops once as the payer pays (island plan I-M3): the payer stands on it.
         if (e.payload.cause === 'rent' && from !== null && skipping.current === null) {
           const cell = positions.current.get(playerOfSeat(from));
@@ -563,11 +585,13 @@ export function useBoardEvents({
           setHoverTip(null);
           app.ticker.start();
           debug.current?.setAttribute('data-motion', 'busy');
+          onBusyRef.current?.(true);
         },
         stop: () => {
           app.ticker.stop();
           app.render();
           debug.current?.setAttribute('data-motion', 'idle');
+          onBusyRef.current?.(false);
         },
       },
       {
@@ -763,6 +787,18 @@ export function useBoardEvents({
     },
     [view, easeCamera],
   );
+  const highlights = useRef<Highlights | null>(null);
+  const setHighlights = useCallback(
+    (h: Highlights | null): void => {
+      highlights.current = h;
+      view?.setHighlights(h);
+    },
+    [view],
+  );
+  // A new board (a resize to another layout, a skin) starts clean: give it what the panels asked for.
+  useEffect(() => {
+    if (highlights.current !== null) view?.setHighlights(highlights.current);
+  }, [view]);
   const setSafeArea = useCallback(
     (cssPx: SafeArea): void => {
       const a = safeCss.current;
@@ -920,5 +956,6 @@ export function useBoardEvents({
     centreBoard,
     wakeMotion,
     setSafeArea,
+    setHighlights,
   };
 }

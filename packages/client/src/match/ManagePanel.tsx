@@ -13,6 +13,7 @@ import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { RoomSession } from '../net/session.ts';
 import {
+  actionHighlights,
   activeDebt,
   basketTotal,
   buildGroups,
@@ -21,6 +22,7 @@ import {
   liquidationValue,
   manageMode,
   recommendDebtStep,
+  type ActionHighlights,
   type BuildBlock,
 } from './manage.ts';
 import { bpPercent } from './roleText.ts';
@@ -42,6 +44,8 @@ export interface ManagePanelProps {
   readonly recommend?: boolean;
   /** UI redesign M2: «Здатися» and «Вийти» live in the HUD menu (phone frame), not at the end of this panel. */
   readonly exitInMenu?: boolean;
+  /** Island plan I-A1: what the board should highlight for the open basket or the own debt (null clears). */
+  readonly onHighlights?: (h: ActionHighlights | null) => void;
 }
 
 type Open = 'none' | 'build' | 'property' | 'surrender' | 'leave';
@@ -53,6 +57,7 @@ export function ManagePanel({
   skin = null,
   recommend = false,
   exitInMenu = false,
+  onHighlights,
 }: ManagePanelProps) {
   const { t, locale } = useI18n();
   const state = session.state;
@@ -92,6 +97,18 @@ export function ManagePanel({
     // Only a new rejection counts, so `sent` is read, not watched.
   }, [session.lastRejection]);
   useEffect(() => setTimersAt(performance.now()), [session.timers]);
+  // I-A1: the board follows the basket and the own debt. Keyed by content, so a re-render without a change does
+  // not redraw the board.
+  const lit =
+    state === null || config === null || me === null
+      ? null
+      : actionHighlights(state, config, me, { build: open === 'build', basket });
+  const litKey = JSON.stringify(lit);
+  useEffect(() => {
+    onHighlights?.(lit);
+    // `lit` is read through its key: a new object with the same cells is no change.
+  }, [litKey, onHighlights]);
+  useEffect(() => () => onHighlights?.(null), [onHighlights]);
 
   if (state === null || config === null || me === null || state.status !== 'playing') return null;
   const mine = state.seats.find((s) => s.seat === me);
