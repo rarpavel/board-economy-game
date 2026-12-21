@@ -17,7 +17,7 @@ import {
   type LeagueTab,
   type LeagueView,
 } from '../net/league.ts';
-import { Icon } from '../ui/index.ts';
+import { Banner, Icon } from '../ui/index.ts';
 import './friends.css';
 
 /** Rows shown before the own row is pinned below them (UX v2 §4.1). */
@@ -97,9 +97,9 @@ export function League({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch })
       </div>
       {view === 'loading' && <p role="status" className="meta" />}
       {view === null && (
-        <p role="alert" className="notice" data-testid="league-offline">
+        <Banner tone="hint" role="alert" testId="league-offline">
           {t('ui.hub.noConnection')}
-        </p>
+        </Banner>
       )}
       {view !== null && view !== 'loading' && (
         <div role="tabpanel">

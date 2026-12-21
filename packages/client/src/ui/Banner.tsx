@@ -4,15 +4,25 @@ import type { ReactNode } from 'react';
 export function Banner({
   children,
   tone = 'system',
+  role = 'status',
+  className,
+  id,
   testId,
 }: {
-  children: ReactNode;
+  children?: ReactNode;
   tone?: 'system' | 'hint' | 'warn';
+  /** `alert` for an error the player must hear now («Немає зв'язку»), `status` otherwise. */
+  role?: 'status' | 'alert';
+  /** A screen's own hook for placing it (`banner` in the match frame); the look stays the banner's. */
+  className?: string;
+  id?: string;
   testId?: string;
 }) {
-  const cls = tone === 'system' ? 'rl-banner' : `rl-banner ${tone}`;
+  const cls = ['rl-banner', tone === 'system' ? '' : tone, className ?? '']
+    .filter(Boolean)
+    .join(' ');
   return (
-    <p className={cls} role="status" data-testid={testId}>
+    <p className={cls} role={role} id={id} data-testid={testId}>
       {children}
     </p>
   );

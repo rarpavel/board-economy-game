@@ -8,7 +8,7 @@ import { deviceStorage } from '../app/storage.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { requestTransferCode, type TransferResult } from '../net/sessionTransfer.ts';
 import { forgetOnboarded } from '../onboarding/state.ts';
-import { Button } from '../ui/index.ts';
+import { Banner, Button } from '../ui/index.ts';
 
 export function TransferSession() {
   const { t, locale } = useI18n();
@@ -61,9 +61,9 @@ export function TransferSession() {
         </p>
       )}
       {result?.ok === false && (
-        <p role="alert" className="notice">
+        <Banner tone="hint" role="alert">
           {t(result.error === 'rate' ? 'ui.settings.transfer.rate' : 'ui.hub.noConnection')}
-        </p>
+        </Banner>
       )}
     </div>
   );

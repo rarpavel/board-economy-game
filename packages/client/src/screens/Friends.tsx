@@ -19,7 +19,7 @@ import {
   type RecentPlayer,
 } from '../net/friends.ts';
 import { normaliseCode } from '../net/connection.ts';
-import { Icon, TopBar } from '../ui/index.ts';
+import { Banner, Icon, TopBar } from '../ui/index.ts';
 import { initialsOf, League } from './League.tsx';
 import './friends.css';
 
@@ -278,9 +278,9 @@ export function Friends({
       {tab === 'league' && <League fetchFn={fetchFn} />}
       {tab === 'friends' && view === 'loading' && <p role="status" className="meta" />}
       {tab === 'friends' && view === null && (
-        <p role="alert" className="notice" data-testid="friends-offline">
+        <Banner tone="hint" role="alert" testId="friends-offline">
           {t('ui.hub.noConnection')}
-        </p>
+        </Banner>
       )}
       {tab === 'friends' && view !== null && view !== 'loading' && (
         <>

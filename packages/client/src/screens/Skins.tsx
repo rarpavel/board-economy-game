@@ -36,7 +36,7 @@ import {
   type SkinRow,
   type SkinTab,
 } from '../shop/skinRows.ts';
-import { Button, Icon, Tabs, Toast, TopBar, tabId } from '../ui/index.ts';
+import { Banner, Button, Icon, Tabs, Toast, TopBar, tabId } from '../ui/index.ts';
 import './skins.css';
 
 const TOAST_MS = 4_000;
@@ -309,9 +309,9 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
       </div>
       {view === 'loading' && <p role="status" className="meta" />}
       {view === null && (
-        <p role="alert" className="notice" data-testid="skins-offline">
+        <Banner tone="hint" role="alert" testId="skins-offline">
           {t('ui.hub.noConnection')}
-        </p>
+        </Banner>
       )}
       {view !== null && view !== 'loading' && (
         <div className="skins-body" {...(buying !== null ? { inert: true } : {})}>

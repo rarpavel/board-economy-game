@@ -7,6 +7,7 @@ import type { Analytics } from '../analytics/analytics.ts';
 import { analytics } from '../analytics/instance.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { SettingSwitch } from './SettingRow.tsx';
+import { Banner } from '../ui/index.ts';
 
 export function AnalyticsSetting({ api = analytics() }: { readonly api?: Analytics }) {
   const { t } = useI18n();
@@ -49,9 +50,9 @@ export function AnalyticsSetting({ api = analytics() }: { readonly api?: Analyti
         />
       </div>
       {failed && (
-        <p role="alert" className="notice">
+        <Banner tone="hint" role="alert">
           {t('ui.hub.noConnection')}
-        </p>
+        </Banner>
       )}
     </fieldset>
   );

@@ -35,7 +35,7 @@ import { roleGain } from '../match/roleGain.ts';
 import { journalLine, journalSeat } from '../match/journal.ts';
 import { JournalList } from '../match/JournalList.tsx';
 import { Results } from '../match/Results.tsx';
-import { Button, ContextButton } from '../ui/index.ts';
+import { Banner, Button, ContextButton } from '../ui/index.ts';
 import { Tabs, tabId } from '../ui/nav/index.ts';
 import { activeDebt } from '../match/manage.ts';
 import { onHintAction, requestHintAction } from '../match/hintAction.ts';
@@ -996,16 +996,16 @@ export function MatchScreen({
         </p>
         {state?.status === 'playing' &&
           botPlaysForMe(session.presence, session.welcome?.seat ?? null) && (
-            <p className="banner bot-plays" role="status">
+            <Banner tone="hint" className="banner bot-plays">
               <button type="button" data-testid="im-back" onClick={onImBack}>
                 {t('ui.banner.botPlays')}
               </button>
-            </p>
+            </Banner>
           )}
         {state?.status === 'playing' && zapasLine !== null && (
-          <p className="banner" role="status" data-testid="zapas-banner">
+          <Banner tone="hint" className="banner" testId="zapas-banner">
             {t(zapasLine.key, { sec: zapasLine.sec })}
-          </p>
+          </Banner>
         )}
         {state?.status === 'finished' && shownState?.status === 'finished' && config !== null && (
           <Results

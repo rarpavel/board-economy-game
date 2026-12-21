@@ -30,7 +30,7 @@ import type { SkinTrial } from '../net/shop.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { loadBotLevel, type BotLevel } from '../net/botLevel.ts';
-import { Badge, Button, ContextButton, Icon } from '../ui/index.ts';
+import { Badge, Banner, Button, ContextButton, Icon } from '../ui/index.ts';
 import { Stepper, Switch } from '../ui/forms/index.ts';
 import { SheetOverlay } from '../ui/overlay/index.ts';
 import { Settings } from './Settings.tsx';
@@ -508,9 +508,9 @@ export function Home({
               {!rail && <SettingsButton onClick={() => setSettings(true)} />}
             </header>
             {notice !== null && (
-              <p role="alert" className="notice" data-testid="notice">
+              <Banner tone="hint" role="alert" testId="notice">
                 {t(NOTICE[notice])}
-              </p>
+              </Banner>
             )}
             <InboxBanner
               onJoin={(c) => {
