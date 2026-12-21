@@ -37,7 +37,7 @@ import { JournalList } from '../match/JournalList.tsx';
 import { Results } from '../match/Results.tsx';
 import { Button, ContextButton, DecisionCard } from '../ui/index.ts';
 import { Tabs, tabId } from '../ui/nav/index.ts';
-import { activeDebt } from '../match/manage.ts';
+import { activeDebt, buildGroups } from '../match/manage.ts';
 import { onHintAction, requestHintAction } from '../match/hintAction.ts';
 import { ManagePanel } from '../match/ManagePanel.tsx';
 import { MatchSheet, placeOf, type SheetTabId } from '../match/MatchSheet.tsx';
@@ -727,6 +727,13 @@ export function MatchScreen({
       }
     : undefined;
   const me = session.welcome?.seat ?? null;
+  /** Round 2 (u2 M5 / u4 M6): with no full group «Будувати» in the dock is grey and says why, not the same sheet. */
+  const noGroup =
+    state !== null &&
+    config !== null &&
+    me !== null &&
+    state.status === 'playing' &&
+    buildGroups(state, config, me).length === 0;
   // The sheet's summary row gives way to the dock in the frame: the place by capital (D5) shows in the HUD band.
   const at =
     frame && state !== null && config !== null && me !== null ? placeOf(state, config, me) : null;
@@ -1151,9 +1158,14 @@ export function MatchScreen({
                     setSheetTab((open) => (open === tab ? null : tab));
                   }}
                   onBuild={() => {
+                    if (noGroup) {
+                      setToast(t('ui.build.needGroup'));
+                      return;
+                    }
                     setSheetTab('property');
                     setBuildAsked(true);
                   }}
+                  buildUnavailable={noGroup}
                   tradeClosed={state?.status !== 'playing' || state.lastRound}
                   reactions={canSendReaction}
                   reactionsOpen={reactionsOpen && reactionPicker !== null}
