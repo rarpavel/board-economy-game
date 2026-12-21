@@ -67,7 +67,7 @@
   }
   .screen.match.side-grid .players li > :first-child {
     grid-column: 1;
-    grid-row: 1 / span 3;
+    grid-row: 1 / span 4;
   }
   .screen.match.side-grid .players li > * {
     grid-column: 1 / -1;
@@ -98,10 +98,11 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* «Запас» on a line of its own: beside a five-digit cash it would run into it. */
   .screen.match.side-grid .players .zapas {
-    grid-column: 3;
-    grid-row: 3;
-    justify-self: end;
+    grid-column: 2 / -1;
+    grid-row: 4;
+    justify-self: start;
   }
   .screen.match.side-grid .players .zapas,
   .screen.match.side-grid .players .role {
@@ -124,15 +125,6 @@
     }
     .screen.match.side-grid .players .nick {
       font-size: 0.875rem;
-    }
-    /* Round-2 audit H7: in the 200 px column «Запас» takes a line of its own under the cash. */
-    .screen.match.side-grid .players .zapas {
-      grid-column: 2 / -1;
-      grid-row: 4;
-      justify-self: start;
-    }
-    .screen.match.side-grid .players li > :first-child {
-      grid-row: 1 / span 4;
     }
   }
   /* The board's water fills its whole column (D01); the island sits in the middle of it. --board-water is the canvas's

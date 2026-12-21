@@ -120,14 +120,18 @@
   }
   .screen.match.frame .doubles-badge {
     position: absolute;
-    top: 50%;
-    right: var(--space-2);
-    transform: translateY(-50%);
+    top: -6px;
+    right: -6px;
     gap: 2px;
     margin: 0;
     padding: 0 6px;
     box-shadow: 0 0 0 2px var(--espresso);
     pointer-events: none;
+  }
+  .screen.match.frame > .match-hud > .match-area--clock:has(> .clock.with-round) > .doubles-badge {
+    top: 50%;
+    right: var(--space-2);
+    transform: translateY(-50%);
   }
   .screen.match.frame .players li {
     background: color-mix(in srgb, var(--card) 88%, transparent);
@@ -528,7 +532,9 @@
   html[data-text-large] .screen.match.frame .match-dock:has(> .action-bar > .rl-card) {
     padding-top: var(--space-2);
   }
-  html[data-text-large] .screen.match.frame .match-dock {
+  html[data-text-large] .screen.match.frame .match-dock,
+  .screen.match.frame
+    .match-dock:has(> .action-bar > :is(.rl-card, .role-pick, [data-testid='jail-card'])) {
     flex-shrink: 1;
   }
 
@@ -731,7 +737,8 @@
     --rl-zoom-col: calc(-1 * var(--space-2));
   }
   /* A tablet held upright has room for the stack in the middle, clear of the buttons at its right edge. */
-  body:has(.screen.match.frame.tablet:not(.phoneLandscape)) .rl-toasts {
+  body:has(.screen.match.frame.tablet:not(.phoneLandscape)) .rl-toasts,
+  body:has(.screen.match.frame .results) .rl-toasts {
     left: 50%;
     transform: translateX(-50%);
     align-items: center;
