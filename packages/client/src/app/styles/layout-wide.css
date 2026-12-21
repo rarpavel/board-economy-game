@@ -114,6 +114,18 @@
     .screen.match.side-grid .players .nick {
       font-size: 0.875rem;
     }
+    /* Round-2 audit H7: the nick takes the whole first line; cash (with its coin) moves down beside the role. */
+    .screen.match.side-grid .players .nick {
+      grid-column: 2 / -1;
+    }
+    .screen.match.side-grid .players .cash-wrap {
+      grid-row: 2;
+    }
+    .screen.match.side-grid .players .zapas {
+      grid-column: 2 / -1;
+      grid-row: 3;
+      justify-self: start;
+    }
   }
   /* The board's water fills its whole column (D01); the island sits in the middle of it. --board-water is the canvas's
    own open water (board/boardEvents.ts, island plan I-V2), so no band of another colour shows beside it. */

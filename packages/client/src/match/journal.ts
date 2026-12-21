@@ -76,3 +76,26 @@ export function journalLine(e: WireEvent, c: JournalContext): string | null {
       return null;
   }
 }
+
+/**
+ * Round-2 audit (u1 M9): the seat a journal line of `e` is about, for its flag and colour; null for a line about no one
+ * seat (a round, a global card, a trade between two).
+ */
+export function journalSeat(e: WireEvent): number | null {
+  const seat = (e.payload as Record<string, unknown>)['seat'];
+  switch (e.type) {
+    case 'PROPERTY_BOUGHT':
+    case 'UPGRADE_BUILT':
+    case 'UPGRADE_SOLD':
+    case 'MORTGAGED':
+    case 'REDEEMED':
+    case 'CARD_DRAWN':
+    case 'JAILED':
+    case 'TURN_SKIPPED':
+    case 'BANKRUPT':
+    case 'SURRENDERED':
+      return typeof seat === 'number' ? seat : null;
+    default:
+      return null;
+  }
+}
