@@ -20,14 +20,19 @@ test('#68: the host changes room settings and a second browser sees them', async
   await guest.goto(`/?room=${code}`);
   await expect(guest.getByTestId('room-settings')).toBeVisible();
   await expect(host.getByTestId('set-notimers')).toHaveCount(0);
-  await expect(guest.getByTestId('set-limit')).toBeDisabled();
+  // Re-audit u5 M1: the kit's Select (a combobox), not the browser's select.
+  await expect(guest.getByTestId('set-limit').getByRole('combobox')).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
 
-  await host.getByTestId('set-limit').selectOption('60');
+  await host.getByTestId('set-limit').getByRole('combobox').click();
+  await host.getByRole('option', { name: '60 хв' }).click();
   // The checkbox is controlled by the lobby message, so click and wait for the echo
   // instead of check(), which expects a synchronous state change.
   await host.getByTestId('set-calm').click();
   await expect(host.getByTestId('set-calm')).toBeChecked();
-  await expect(guest.getByTestId('set-limit')).toHaveValue('60');
+  await expect(guest.getByTestId('set-limit').getByRole('combobox')).toHaveText('60 хв');
   await expect(guest.getByTestId('set-calm')).toBeChecked();
   // D254: 60 min × 2.3 → about 140 min.
   await expect(guest.getByTestId('tempo-desc')).toHaveText(
