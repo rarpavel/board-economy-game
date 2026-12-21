@@ -36,6 +36,8 @@ describe('the hold cap (round 2 fix C1)', () => {
   it('covers a roll and the longest hop, is shorter in «Швидкі» and nothing in «Без анімацій»', () => {
     expect(holdCapMs('normal')).toBeGreaterThanOrEqual(900 + 1500);
     expect(holdCapMs('fast')).toBeLessThan(holdCapMs('normal'));
+    // «Менше руху» has no hops, but the move still fades in.
+    expect(holdCapMs('reduced')).toBeGreaterThan(400);
     expect(holdCapMs('none')).toBe(0);
   });
 });
@@ -69,9 +71,11 @@ describe('the shown picture waits for the board (round 2 fix C1)', () => {
     expect(seen.shown).toBe('roll');
     act(() => vi.advanceTimersByTime(1));
     expect(seen).toEqual({ shown: 'buy', stale: false });
-    // Still playing: a later value shows at once until the board rests and the hold starts over.
+    // Still playing: a later value waits again, for its own cap (a bot's next roll).
     render('end', feed);
-    expect(seen.shown).toBe('end');
+    expect(seen).toEqual({ shown: 'buy', stale: true });
+    act(() => vi.advanceTimersByTime(holdCapMs('normal')));
+    expect(seen).toEqual({ shown: 'end', stale: false });
     act(() => feed.busy(false));
     act(() => feed.busy(true));
     render('roll again', feed);

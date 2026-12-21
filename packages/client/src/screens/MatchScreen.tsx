@@ -711,7 +711,9 @@ export function MatchScreen({
       </div>
     </DecisionCard>
   );
-  const cardPanel = <CardPanel session={shownSession} send={send} drawn={drawn} skin={skin} />;
+  const cardPanel = (
+    <CardPanel session={shownSession} held={hold.stale} send={send} drawn={drawn} skin={skin} />
+  );
   const auctionCard = (
     <AuctionCard session={session} send={send} skin={skin} bidsTarget={frame ? dockBids : null} />
   );
@@ -751,7 +753,7 @@ export function MatchScreen({
     );
   const manage = (
     <ManagePanel
-      session={shownSession}
+      session={session}
       send={send}
       onLeave={onLeave}
       skin={skin}
