@@ -32,7 +32,9 @@ for (const leftHand of [false, true]) {
       await expect(dock.getByRole('button', { name: /^Підняти ставку до / }).first()).toBeVisible();
       await expect(card.getByRole('button', { name: /^Почати з / })).toHaveCount(0);
 
-      const pass = await card.getByRole('button', { name: 'Пас' }).boundingBox();
+      const passButton = card.getByRole('button', { name: 'Пас' });
+      await expect(passButton).toBeVisible();
+      const pass = await passButton.boundingBox();
       const startBox = await start.boundingBox();
       if (pass === null || startBox === null) throw new Error('no boxes');
       expect(pass.x).toBeLessThan(40);
