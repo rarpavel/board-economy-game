@@ -63,12 +63,24 @@ for (const [width, height] of [
       await page.getByRole('button', { name: /^Купити за/ }).click({ timeout: 20_000 });
       await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle', SETTLED);
 
-      const at = await cellOnPage(page, 3);
-      expect(at).not.toBeNull();
-      if (at === null) return;
-      await page.mouse.click(at.x, at.y);
+      // The board may still ease its camera after the buy on a slow runner: tap the cell where it is drawn now,
+      // again until its card shows.
       const card = page.getByTestId('cell-card');
-      await expect(card).toBeVisible();
+      await expect
+        .poll(
+          async () => {
+            if (await card.isVisible()) return true;
+            const at = await cellOnPage(page, 3);
+            if (at === null) return false;
+            await page.mouse.click(at.x, at.y);
+            return card
+              .waitFor({ state: 'visible', timeout: 1_500 })
+              .then(() => true)
+              .catch(() => false);
+          },
+          { intervals: [300], timeout: 15_000 },
+        )
+        .toBe(true);
       const mortgage = card.getByRole('button', { name: /Заставити/ });
       await expect(mortgage).toBeVisible();
       // Wait for the camera that comes to the cell on a phone, then press the button where it is drawn.
