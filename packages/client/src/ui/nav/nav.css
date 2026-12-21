@@ -8,22 +8,19 @@
   .rl-sidenav,
   .rl-tabs,
   .rl-topbar {
-    --nav-hud: var(--espresso, var(--ink));
-    --nav-hud-2: var(--espresso-2, color-mix(in srgb, var(--ink) 78%, var(--line-strong)));
-    --nav-hud-line: var(--espresso-line, var(--line-strong));
-    --nav-on-hud: var(--on-espresso, var(--ink-inverse));
-    --nav-on-hud-muted: var(
-      --on-espresso-muted,
-      color-mix(in srgb, var(--ink-inverse) 78%, var(--line))
-    );
-    --nav-honey-hi: var(--honey-hi, color-mix(in srgb, var(--honey) 55%, var(--honey-soft)));
+    --nav-hud: var(--espresso);
+    --nav-hud-2: var(--espresso-2);
+    --nav-hud-line: var(--espresso-line);
+    --nav-on-hud: var(--on-espresso);
+    --nav-on-hud-muted: var(--on-espresso-muted);
+    --nav-honey-hi: var(--honey-hi);
     --nav-honey: var(--honey);
-    --nav-honey-lip: var(--honey-lip, var(--honey-ink));
+    --nav-honey-lip: var(--honey-lip);
     --nav-honey-rim: var(--honey-soft);
-    --nav-cream-hi: var(--cream-hi, var(--card));
-    --nav-cream: var(--cream, var(--surface-1));
-    --nav-cream-lip: var(--cream-lip, var(--line-strong));
-    --nav-dur: var(--dur-fast, var(--dur-tap));
+    --nav-cream-hi: var(--cream-hi);
+    --nav-cream: var(--cream);
+    --nav-cream-lip: var(--cream-lip);
+    --nav-dur: var(--dur-fast);
     box-sizing: border-box;
   }
   .rl-tabbar *,
@@ -86,11 +83,13 @@
     outline-offset: 2px;
     box-shadow: 0 0 0 2px var(--focus-inner);
   }
-  .rl-tabbar-item:disabled,
-  .rl-sidenav-item:disabled,
-  .rl-tabs-tab:disabled {
+  .rl-tabbar .rl-tabbar-item:disabled,
+  .rl-sidenav .rl-sidenav-item:disabled,
+  .rl-tabs .rl-tabs-tab:disabled,
+  .rl-tabs[data-tone] .rl-tabs-tab:disabled {
     cursor: default;
-    opacity: 0.5;
+    /* Grey, not faded (re-audit u5 M6); the icon follows currentColor. */
+    color: var(--line-strong);
   }
 
   /* TabBar: phone hub, bottom. */
@@ -100,8 +99,8 @@
     justify-content: space-around;
     align-items: flex-start;
     min-height: calc(78px + env(safe-area-inset-bottom, 0px));
-    padding: 9px max(4px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px)
-      max(4px, env(safe-area-inset-left, 0px));
+    padding: 9px max(var(--space-1), env(safe-area-inset-right, 0px))
+      env(safe-area-inset-bottom, 0px) max(var(--space-1), env(safe-area-inset-left, 0px));
     background: linear-gradient(var(--nav-hud-2), var(--nav-hud));
     border-top: 3px solid var(--nav-hud-line);
     font-family: var(--font-ui);
@@ -117,7 +116,7 @@
     align-items: center;
     justify-content: flex-start;
     gap: 3px;
-    padding: 2px 2px 4px;
+    padding: 2px 2px var(--space-1);
     border: 0;
     border-radius: var(--radius-md);
     background: none;
@@ -172,7 +171,7 @@
     gap: 10px;
     width: 100px;
     height: 100%;
-    padding: 16px 0;
+    padding: var(--space-4) 0;
     background: linear-gradient(90deg, var(--nav-hud), var(--nav-hud-2));
     border-right: 3px solid var(--nav-hud-line);
     font-family: var(--font-ui);
@@ -202,7 +201,7 @@
     align-items: center;
     justify-content: center;
     gap: 3px;
-    padding: 4px;
+    padding: var(--space-1);
     border: 0;
     border-radius: 20px;
     background: none;
@@ -235,7 +234,7 @@
     align-items: center;
     gap: 10px;
     min-height: 68px;
-    padding: 12px max(14px, env(safe-area-inset-right, 0px)) 12px
+    padding: var(--space-3) max(14px, env(safe-area-inset-right, 0px)) var(--space-3)
       max(14px, env(safe-area-inset-left, 0px));
     color: var(--ink);
   }
@@ -252,7 +251,7 @@
   .rl-topbar-actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     flex: none;
   }
   .rl-topbar-back {
@@ -263,7 +262,7 @@
     place-items: center;
     padding: 0;
     border: 2px solid var(--card);
-    border-radius: var(--r-sm, var(--radius-md));
+    border-radius: var(--r-sm);
     background: linear-gradient(var(--nav-cream-hi), var(--nav-cream));
     box-shadow: 0 4px 0 var(--nav-cream-lip);
     color: var(--nav-hud);
@@ -276,7 +275,7 @@
   .rl-topbar-chevron {
     width: 12px;
     height: 12px;
-    margin-left: 4px;
+    margin-left: var(--space-1);
     border-left: 3px solid currentColor;
     border-bottom: 3px solid currentColor;
     border-radius: 2px;
@@ -287,9 +286,9 @@
   .rl-tabs {
     width: 100%;
     display: flex;
-    gap: 4px;
-    padding: 4px;
-    border-radius: var(--r-sm, var(--radius-md));
+    gap: var(--space-1);
+    padding: var(--space-1);
+    border-radius: var(--r-sm);
     background: var(--surface-2);
     font-family: var(--font-ui);
   }

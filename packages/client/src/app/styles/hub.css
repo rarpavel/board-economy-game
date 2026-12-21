@@ -512,7 +512,9 @@
     box-shadow: 0 1px 0 var(--cream-lip);
   }
   .rl-set-step:disabled {
-    opacity: 0.45;
+    color: var(--ink-muted);
+    background: var(--surface-2);
+    box-shadow: 0 3px 0 var(--disabled-lip);
   }
   .rl-set-row--action {
     justify-content: flex-start;

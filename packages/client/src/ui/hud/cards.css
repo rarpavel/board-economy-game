@@ -25,7 +25,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 10px 16px;
+    padding: 10px var(--space-4);
     border-radius: calc(var(--r-lg) - 3px) calc(var(--r-lg) - 3px) 0 0;
     border-bottom: 4px solid color-mix(in srgb, var(--tone) 70%, var(--ink));
     background: linear-gradient(var(--tone-hi), var(--tone));
@@ -155,12 +155,17 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    padding: 12px 14px 14px;
+    padding: var(--space-3) 14px 14px;
+  }
+  .rl2-card > .body > .meta {
+    margin: 0;
+    color: var(--ink-muted);
+    font: 600 0.875rem/1.25rem var(--font-ui);
   }
   .rl2-card > .body > .foot {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
   }
   .rl2-card > .body > .foot > .note {
     margin-left: auto;
@@ -173,10 +178,10 @@
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: var(--space-2);
   }
   .rl2-prop-price .note {
-    font: 700 0.875rem/1.25rem var(--font-ui);
+    font: var(--text-label);
     color: var(--ink-muted);
   }
   .rl2-prop-price .note.aside {
@@ -196,12 +201,12 @@
     list-style: none;
   }
   .rl2-tiles > li {
-    padding: 7px 4px;
+    padding: 7px var(--space-1);
     border: 1.5px solid var(--line);
     border-radius: var(--r-sm);
     background: var(--card);
     text-align: center;
-    font: 800 1rem/1.25rem var(--font-ui);
+    font: var(--text-money);
     font-variant-numeric: tabular-nums;
     min-width: 0;
   }

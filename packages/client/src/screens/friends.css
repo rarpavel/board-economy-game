@@ -11,6 +11,10 @@
     padding-inline: 0;
     min-height: 0;
   }
+  /* The tab panel wraps the switched content but keeps the page's own column and gaps (u5 L3). */
+  .friends .fr-tabpanel {
+    display: contents;
+  }
   .friends .fr-note:empty {
     display: none;
   }

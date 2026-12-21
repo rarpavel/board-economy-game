@@ -1206,6 +1206,7 @@ export function MatchScreen({
                 onChange={setPanelTab}
                 tone="hud"
                 idPrefix={PANEL_ID}
+                controls={panelOf}
               />
               {matchMenu}
             </div>
@@ -1216,6 +1217,7 @@ export function MatchScreen({
               <div
                 ref={turnRef}
                 role="tabpanel"
+                id={panelOf('turn')}
                 aria-labelledby={tabId(PANEL_ID, 'turn')}
                 hidden={panelTab !== 'turn'}
                 data-testid="panel-turn"
@@ -1230,6 +1232,7 @@ export function MatchScreen({
               </div>
               <div
                 role="tabpanel"
+                id={panelOf('property')}
                 aria-labelledby={tabId(PANEL_ID, 'property')}
                 hidden={panelTab !== 'property'}
                 data-testid="panel-property"
@@ -1241,6 +1244,7 @@ export function MatchScreen({
               <div
                 ref={tradeRef}
                 role="tabpanel"
+                id={panelOf('trade')}
                 aria-labelledby={tabId(PANEL_ID, 'trade')}
                 hidden={panelTab !== 'trade'}
                 data-testid="panel-trade"
@@ -1300,6 +1304,8 @@ const PANEL_TAB_LABEL = {
   trade: 'ui.trade.open',
 } as const satisfies Record<PanelTab, string>;
 const PANEL_ID = 'match-panel';
+/** Id of one desktop panel, the tab's `aria-controls` (re-audit u5 L3). */
+const panelOf = (tab: string): string => `${PANEL_ID}-${tab}`;
 
 /** Redesign G1: the centre of `seat`'s cash in the HUD, in viewport px; null while it is not laid out. */
 function cashCentre(seat: number): { x: number; y: number } | null {

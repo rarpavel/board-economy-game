@@ -8,7 +8,9 @@ import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { deviceStorage } from '../app/storage.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { PushApi, pushKey } from '../net/push.ts';
-import { Button, ContextButton, DecisionCard } from '../ui/index.ts';
+import { Button, ContextButton } from '../ui/index.ts';
+import { DecisionCard } from '../ui/hud/index.ts';
+import { Icon } from '../ui/icon/index.ts';
 import { askKind, isStandalone, markAsked, needsInstall } from './ask.ts';
 import { enablePush, pushSupported } from './worker.ts';
 
@@ -67,7 +69,13 @@ export function PushAsk({ withFriend }: { readonly withFriend: boolean }) {
 
   if (view.kind === 'install')
     return (
-      <DecisionCard testId="push-ask" title={t('ui.push.ask.title')}>
+      <DecisionCard
+        testId="push-ask"
+        tone="honey"
+        icon={<Icon name="people" />}
+        label={t('ui.push.ask.title')}
+        title={t('ui.push.ask.title')}
+      >
         <p className="meta">{t('ui.push.ask.install')}</p>
         <ol className="push-steps">
           <li>{t('ui.push.ask.step1')}</li>
@@ -90,7 +98,13 @@ export function PushAsk({ withFriend }: { readonly withFriend: boolean }) {
   };
 
   return (
-    <DecisionCard testId="push-ask" title={t('ui.push.ask.title')}>
+    <DecisionCard
+      testId="push-ask"
+      tone="honey"
+      icon={<Icon name="people" />}
+      label={t('ui.push.ask.title')}
+      title={t('ui.push.ask.title')}
+    >
       <div className="card-actions">
         <ContextButton
           busy={busy}

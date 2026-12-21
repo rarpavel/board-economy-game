@@ -173,10 +173,7 @@
   }
   /* A guest reads the host's choices: the text stays at full contrast, only the switch looks inactive. */
   .room-settings .rl-form-row[data-disabled] {
-    opacity: 1;
-  }
-  .room-settings .rl-form-row[data-disabled] .rl-switch {
-    opacity: 0.5;
+    color: var(--ink);
   }
 
   /* «Старт» and «Вийти» in a bar that stays at the bottom while the room scrolls. */

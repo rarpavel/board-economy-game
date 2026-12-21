@@ -82,7 +82,7 @@
     color: var(--ink);
   }
   .players .cash {
-    font: 800 1rem/1.125rem var(--font-ui);
+    font: 700 1rem/1.125rem var(--font-display);
     font-variant-numeric: tabular-nums;
   }
   .players .cash .rl2-coin {
@@ -122,7 +122,7 @@
     bottom: 100%;
     pointer-events: none;
     white-space: nowrap;
-    font: 800 0.875rem/1 var(--font-ui);
+    font: 700 0.875rem/1 var(--font-display);
     font-variant-numeric: tabular-nums;
     z-index: 2;
     animation: cash-float 900ms linear forwards;

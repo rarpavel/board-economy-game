@@ -31,9 +31,9 @@
     background: var(--card);
     color: var(--ink);
     border: 2px solid var(--card);
-    box-shadow: var(--e2, var(--shadow-card));
+    box-shadow: var(--e2);
     font: 700 0.875rem/1.25 var(--font-ui);
-    animation: rl-toast-in var(--dur-base, 220ms) var(--ease-spring, var(--ease-bounce)) both;
+    animation: rl-toast-in var(--dur-base) var(--ease-spring) both;
   }
   /* Tone dot before the text. */
   .rl-toastx::before {
@@ -68,7 +68,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .rl-toastx {
-      animation: rl-ov-fade var(--dur-base, 220ms) linear both;
+      animation: rl-ov-fade var(--dur-base) linear both;
     }
   }
   :root[data-motion='reduced'] .rl-toastx,

@@ -6,8 +6,7 @@
  * UI redesign S9: a panel with a cup, the countdown as a chip, places 1–3 as honey, cream and clay medals, the own row
  * in honey.
  */
-import { onTablistKey, tabIndexOf } from '../ui/tablist.ts';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { ENDPOINT, hubToken } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import {
@@ -17,7 +16,7 @@ import {
   type LeagueTab,
   type LeagueView,
 } from '../net/league.ts';
-import { Banner, Icon } from '../ui/index.ts';
+import { Banner, Icon, Tabs, tabId } from '../ui/index.ts';
 import './friends.css';
 
 /** Rows shown before the own row is pinned below them (UX v2 §4.1). */
@@ -26,6 +25,8 @@ const VISIBLE_ROWS = 10;
 export function League({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch }) {
   const { t } = useI18n();
   const [tab, setTab] = useState<LeagueTab>('week');
+  const tabs = useId();
+  const panel = `${tabs}-panel`;
   const [view, setView] = useState<LeagueView | null | 'loading'>('loading');
 
   useEffect(() => {
@@ -72,29 +73,17 @@ export function League({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch })
           </p>
         )}
       </div>
-      <div
-        className="rl-tabs"
-        data-tone="surface"
-        role="tablist"
-        aria-label={t('ui.league.tab.league')}
-        onKeyDown={onTablistKey(['week', 'all'] as const, tab, setTab)}
-      >
-        {(['week', 'all'] as const).map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            className="rl-tabs-tab"
-            tabIndex={tabIndexOf(id === tab)}
-            aria-selected={id === tab}
-            onClick={() => setTab(id)}
-          >
-            <span className="rl-nav-label">
-              {t(id === 'week' ? 'ui.league.week' : 'ui.league.all')}
-            </span>
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label={t('ui.league.tab.league')}
+        items={[
+          { id: 'week', label: t('ui.league.week') },
+          { id: 'all', label: t('ui.league.all') },
+        ]}
+        value={tab}
+        onChange={setTab}
+        controls={panel}
+        idPrefix={tabs}
+      />
       {view === 'loading' && <p role="status" className="meta" />}
       {view === null && (
         <Banner tone="hint" role="alert" testId="league-offline">
@@ -102,7 +91,7 @@ export function League({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch })
         </Banner>
       )}
       {view !== null && view !== 'loading' && (
-        <div role="tabpanel">
+        <div role="tabpanel" id={panel} aria-labelledby={tabId(tabs, tab)}>
           {view.tab === 'week' && (
             <p className="meta league-rule" data-testid="league-rule">
               {t('ui.league.rule')}

@@ -33,11 +33,12 @@
     appearance: none;
     border: 0;
     min-height: 64px;
-    padding: 0 24px;
+    padding: 0 var(--space-6);
     border-radius: var(--r-md);
     background: linear-gradient(var(--clay-hi), var(--clay));
     color: var(--ink-inverse);
-    font: 800 1.125rem/1 var(--font-ui);
+    /* Re-audit u1 M12: what «shouts» in the match (hero buttons, sums, «Твій хід») is Unbounded. */
+    font: 700 1.0625rem/1 var(--font-display);
     text-shadow: 0 1.5px 0 var(--clay-text-shadow);
     box-shadow:
       0 var(--lip-hero) 0 var(--clay-lip),
@@ -88,7 +89,7 @@
   .rl-cta.rl-cta-md {
     min-height: var(--control-sm);
     padding: 0 var(--space-4);
-    font: 800 1.125rem/1.2 var(--font-ui);
+    font: 700 1rem/1.2 var(--font-display);
     white-space: nowrap;
     box-shadow:
       0 var(--lip) 0 var(--clay-lip),
@@ -128,7 +129,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: var(--space-2);
     transition:
       transform var(--dur-press) var(--ease-out),
       box-shadow var(--dur-press) var(--ease-out),
@@ -177,7 +178,7 @@
     border: 0;
     min-height: 44px;
     min-width: 44px;
-    padding: 0 8px;
+    padding: 0 var(--space-2);
     color: var(--ink-muted);
     box-shadow: none;
     font: 700 0.875rem/1 var(--font-ui);
@@ -190,7 +191,7 @@
     align-items: center;
     gap: 6px;
     min-height: 36px;
-    padding: 0 12px;
+    padding: 0 var(--space-3);
     border-radius: var(--radius-pill);
     background: var(--surface-2);
     font: 700 0.875rem/1 var(--font-ui);
@@ -200,7 +201,7 @@
     display: inline-flex;
     align-items: center;
     min-height: 20px;
-    padding: 2px 8px;
+    padding: 2px var(--space-2);
     border-radius: var(--radius-pill);
     background: var(--honey);
     color: var(--ink);
@@ -244,7 +245,7 @@
     color: var(--ink-inverse);
     border-radius: var(--radius-pill);
     font: 800 0.75rem/1 var(--font-ui);
-    padding: 2px 4px;
+    padding: 2px var(--space-1);
   }
   .rl-flagbadge {
     position: absolute;
@@ -269,12 +270,12 @@
     border-radius: var(--r-lg);
     box-shadow: var(--e3);
     animation: rl-rise var(--dur-base) var(--ease-spring) backwards;
-    padding: 16px;
+    padding: var(--space-4);
     border: 2px solid transparent;
   }
   .rl-card h3 {
     margin: 0;
-    font: 800 1.25rem/1.625rem var(--font-ui);
+    font: var(--text-title);
   }
   .rl-card .meta {
     color: var(--ink-muted);
@@ -284,7 +285,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 10px;
+    padding: var(--space-1) 10px;
     border-radius: var(--radius-pill);
     color: var(--ink-inverse);
     font: 800 0.75rem/1rem var(--font-ui);
@@ -308,7 +309,7 @@
   }
   .rents dd {
     margin: 0;
-    font: 800 1rem/1.25rem var(--font-ui);
+    font: var(--text-money);
     font-variant-numeric: tabular-nums;
   }
   .rl-card > .rl-grp,
@@ -333,7 +334,7 @@
     align-items: center;
     gap: 10px;
     min-height: 40px;
-    padding: 8px 14px;
+    padding: var(--space-2) 14px;
     border-radius: var(--r-md);
     background: var(--espresso);
     color: var(--on-espresso);
@@ -353,8 +354,8 @@
   .rl-toast {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 14px;
+    gap: var(--space-2);
+    padding: var(--space-2) 14px;
     border-radius: var(--radius-pill);
     background: var(--card);
     box-shadow: var(--e2);
@@ -375,7 +376,7 @@
     background: var(--surface-1);
     border-radius: var(--r-xl) var(--r-xl) 0 0;
     box-shadow: 0 -10px 30px color-mix(in srgb, var(--espresso) 30%, transparent);
-    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    padding-bottom: max(var(--space-2), env(safe-area-inset-bottom));
   }
   .rl-handle {
     height: 44px;
@@ -387,7 +388,7 @@
     border: 0;
     background: none;
     box-shadow: none;
-    padding: 0 12px;
+    padding: 0 var(--space-3);
     font: 700 0.875rem/1 var(--font-ui);
     color: var(--ink);
     cursor: pointer;
@@ -401,8 +402,8 @@
   }
   .rl-sheettabs {
     display: flex;
-    gap: 4px;
-    padding: 0 12px;
+    gap: var(--space-1);
+    padding: 0 var(--space-3);
   }
   /* Stage 1: the tabs are a segmented control; the open one is honey with its lip. */
   .rl-sheettabs button {
@@ -428,9 +429,9 @@
   .rl-row {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--space-3);
     min-height: 48px;
-    padding: 8px 12px;
+    padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--line);
   }
   .rl-row .grow {
@@ -454,15 +455,15 @@
   /* ui-kit.html layout only. */
   .kit {
     background: var(--surface-0);
-    padding: 12px;
+    padding: var(--space-3);
     width: 360px;
   }
   .kit-block {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 12px;
-    padding: 12px 0;
+    gap: var(--space-3);
+    padding: var(--space-3) 0;
   }
   .kit-block > [role='list'],
   .kit-block > .rl-sheet {
@@ -481,13 +482,13 @@
     padding: 0;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: var(--space-2);
     align-self: stretch;
   }
   .kit-swatch {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     font: 600 0.75rem/1.2 var(--font-ui);
   }
   .kit-swatch .chip {

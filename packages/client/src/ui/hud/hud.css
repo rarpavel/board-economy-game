@@ -138,7 +138,7 @@
     display: flex;
     flex-direction: column;
     gap: 14px;
-    padding: 44px 12px 14px;
+    padding: 44px var(--space-3) 14px;
     padding-bottom: max(14px, env(safe-area-inset-bottom));
     background: linear-gradient(
       color-mix(in srgb, var(--espresso) 0%, transparent),
@@ -164,7 +164,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
+    gap: var(--space-1);
     color: var(--on-espresso);
     font: 800 0.6875rem/0.875rem var(--font-ui);
     text-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 50%, transparent);
@@ -225,7 +225,7 @@
     cursor: default;
   }
   .rl2-slot kbd {
-    margin-left: 4px;
+    margin-left: var(--space-1);
     padding: 1px 6px;
     border-radius: 6px;
     background: var(--card);
