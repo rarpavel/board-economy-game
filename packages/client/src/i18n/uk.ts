@@ -866,6 +866,8 @@ export const uk = {
   'ui.dock.label': 'Дії ходу',
   'ui.panel.tabs': 'Панель ходу',
   'ui.panel.turn': 'Хід',
+  // texts-v1 §4.76 Імена гравців у партії
+  'ui.player.bot': 'Бот {n}',
   'ui.dock.property': 'Майно',
   'ui.dock.badgeA11y':
     '{label}: {n, plural, one {# нове} few {# нові} many {# нових} other {# нового}}',
@@ -889,6 +891,9 @@ export const uk = {
   'ui.trade.title': 'Обмін: {nick}',
   'ui.trade.with': 'З ким',
   'ui.trade.fair': 'Чесно',
+  'ui.trade.cash': 'Гроші',
+  'ui.trade.cashLess': 'Менше грошей',
+  'ui.trade.cashMore': 'Більше грошей',
   'ui.build.needGroup': 'Збери повну групу, щоб будувати',
   // texts-v1 §4.71 Шторка «Моє майно»
   'ui.sheet.summary':

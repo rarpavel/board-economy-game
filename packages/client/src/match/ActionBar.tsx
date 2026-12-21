@@ -6,9 +6,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { SkinManifest } from '@rollisle/skins';
 import type { ClientIntent } from '@rollisle/protocol';
-import { playerOfSeat, type Config, type State } from '../board/model.ts';
+import type { Config, State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { useSeatName } from './seatNames.ts';
 import type { RoomSession } from '../net/session.ts';
 import { roleValues, type RoleId } from './roleText.ts';
 import { TimerRing } from './TimerRing.tsx';
@@ -147,6 +148,7 @@ export function ActionBar({
   held = false,
 }: ActionBarProps) {
   const { t, locale } = useI18n();
+  const seatName = useSeatName();
   const state = session.state;
   const config = session.welcome?.config ?? null;
   const me = session.welcome?.seat ?? null;
@@ -229,7 +231,7 @@ export function ActionBar({
         <p className="status">{t('ui.role.waiting')}</p>
       )}
       {offer.kind === 'otherTurn' && (
-        <p className="status">{t('ui.turn.other', { nick: String(playerOfSeat(offer.seat)) })}</p>
+        <p className="status">{t('ui.turn.other', { nick: seatName(offer.seat) })}</p>
       )}
       {own === null && offer.kind === 'roll' && (
         <button

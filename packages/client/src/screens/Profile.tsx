@@ -6,7 +6,7 @@
  * as panels, then «Вигляд» with the wardrobe as tiles; a tile's preview falls back to the base look for an unknown token.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { ENDPOINT, TOKENS, hubToken } from '../app/endpoint.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { equipItem, loadWardrobe, type Wardrobe } from '../net/appearance.ts';
@@ -54,7 +54,7 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
 
   useEffect(() => {
     let live = true;
-    void TOKENS.get().then(async (token) => {
+    void hubToken(fetchFn).then(async (token) => {
       if (token === null) {
         if (live) setWardrobe(null);
         return;

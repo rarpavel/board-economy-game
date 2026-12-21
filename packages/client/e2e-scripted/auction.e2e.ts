@@ -31,7 +31,7 @@ test('declining a purchase runs an auction to a result (scripted dice)', async (
     // The bid also lands in the journal and the polite live region: any visible copy will do (strict mode).
     await expect(
       page
-        .getByText(/^(Ставка .+, \d|Продано: )/)
+        .getByText(/^(Ставка .+, .+|Продано: )/)
         .filter({ visible: true })
         .first(),
     ).toBeVisible();

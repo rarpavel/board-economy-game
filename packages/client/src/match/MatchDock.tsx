@@ -28,9 +28,18 @@ export interface MatchDockProps {
   readonly tradeClosed: boolean;
   /** Reactions can be sent now (issue 101); no slot otherwise. */
   readonly reactions: boolean;
+  /** The reactions picker is open (round 2 H2): the slot shows it pressed. */
+  readonly reactionsOpen?: boolean;
 }
 
-export function MatchDock({ sheet, onSheet, onBuild, tradeClosed, reactions }: MatchDockProps) {
+export function MatchDock({
+  sheet,
+  onSheet,
+  onBuild,
+  tradeClosed,
+  reactions,
+  reactionsOpen = false,
+}: MatchDockProps) {
   const { t } = useI18n();
   return (
     <>
@@ -65,6 +74,7 @@ export function MatchDock({ sheet, onSheet, onBuild, tradeClosed, reactions }: M
         icon={<Icon name="chat" />}
         label={t('ui.react.open')}
         unavailable={!reactions}
+        pressed={reactionsOpen}
         onClick={() => void pressKey(document, 'reactions')}
         testId="dock-reactions"
       />

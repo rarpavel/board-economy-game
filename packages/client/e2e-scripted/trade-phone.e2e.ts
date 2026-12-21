@@ -31,7 +31,12 @@ for (const scale of ['100', '200']) {
       const draft = page.getByTestId('trade-draft');
       await expect(draft).toBeVisible();
       // Before the fix only the draft's top edge peeked in at the bottom of the screen.
-      await expect(draft).toBeInViewport({ ratio: 0.5 });
+      if (scale === '100') await expect(draft).toBeInViewport({ ratio: 0.5 });
+      // At 200 % the draft is taller than the slot; its head and the «Даєш» side come into view. (Round-2 audit H7:
+      // the title now names the recipient, «Обмін: Бот 2», one line more than «Обмін: 2», so half the card no longer
+      // fits by a few px.)
+      await expect(draft.getByRole('heading')).toBeInViewport();
+      await expect(draft.getByRole('group', { name: 'Даєш' })).toBeInViewport({ ratio: 0.5 });
       const overflow = await page.evaluate(() => {
         const se = document.documentElement;
         return se.scrollWidth - se.clientWidth;

@@ -146,6 +146,45 @@
     flex: 1;
   }
 
+  /* `placement="side"` (desktop match menu, round 2 audit u2 L9): a panel at the right edge under its «☰», not a
+     phone sheet with a grab bar rising from the bottom. */
+  .rl-sheet-side {
+    align-items: start;
+    justify-items: end;
+    bottom: 0;
+  }
+  .rl-sheet-side .rl-scrim {
+    bottom: 0;
+  }
+  .rl-sheet-side .rl-sheetov,
+  .rl-sheet-side .rl-sheetov.tall {
+    width: min(100% - 2 * var(--space-4), 24rem);
+    height: auto;
+    max-height: calc(100% - 2 * var(--space-4));
+    margin: var(--space-4);
+    border-radius: var(--r-xl, var(--radius-lg));
+    animation-name: rl-side-in;
+  }
+  .rl-sheet-side[data-state='closing'] .rl-sheetov {
+    animation-name: rl-side-out;
+  }
+  .rl-sheet-side .rl-sheetov-head {
+    padding-top: var(--space-3);
+    cursor: auto;
+    touch-action: auto;
+  }
+  @keyframes rl-side-in {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+  }
+  @keyframes rl-side-out {
+    to {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+  }
   @keyframes rl-sheet-in {
     from {
       transform: translateY(100%);

@@ -3,7 +3,8 @@
  * of texts-v1 §7, and a line per player. Pure, from the projected state, the rules config and the skin pack.
  */
 import type { SkinManifest } from '@rollisle/skins';
-import { playerOfSeat, type Config, type State } from '../board/model.ts';
+import type { Config, State } from '../board/model.ts';
+import { seatNumber, type SeatNamer } from '../match/seatNames.ts';
 import { formatAmount, type Locale, type MessageKey, type Translate } from '../i18n/i18n.ts';
 import { buyCardModel, skinCellName } from '../match/buyCard.ts';
 import { cellName } from '../match/CardPanel.tsx';
@@ -16,25 +17,23 @@ export interface PlanText {
   readonly t: Translate;
   readonly locale: Locale;
   readonly skin: SkinManifest | null;
+  /** Round-2 audit H7: the seat's nick, as the rest of the match screen names it; the seat number without it. */
+  readonly name?: SeatNamer;
 }
-
-/** How a seat is named across the match screen (the seat number until nicks reach the board, D31). */
-export const seatName = (seat: number): string => String(playerOfSeat(seat));
 
 /** The 32 cell names in move order: «12. Затишна кав'ярня, група C, власник 2, рівень 2: …, рента 64; тут: ти, 3». */
 export function fieldLabels(
   state: State,
   config: Config,
   you: number | null,
-  { t, locale, skin }: PlanText,
+  text: PlanText,
 ): string[] {
+  const { locale } = text;
   const strings = {
     ...(locale === 'en' ? CELL_A11Y_EN : CELL_A11Y_UK),
     formatAmount: (n: number) => formatAmount(locale, n),
   };
-  return cellInputs(state, config, you, { t, locale, skin }).map((input) =>
-    cellA11yLabel(input, strings),
-  );
+  return cellInputs(state, config, you, text).map((input) => cellA11yLabel(input, strings));
 }
 
 /** What the one template of texts-v1 §7 says about each cell, before it is put into words. */
@@ -42,7 +41,7 @@ export function cellInputs(
   state: State,
   config: Config,
   you: number | null,
-  { t, locale, skin }: PlanText,
+  { t, locale, skin, name: seatName = seatNumber }: PlanText,
 ): CellA11yInput[] {
   return state.cells.map((cell, index) => {
     const def = config.board[index];
@@ -92,7 +91,7 @@ export function playerLine(
   config: Config,
   seat: number,
   zapasMs: number | undefined,
-  { t, locale }: PlanText,
+  { t, locale, name: seatName = seatNumber }: PlanText,
 ): string {
   const s = state.seats.find((x) => x.seat === seat);
   if (s === undefined) return seatName(seat);

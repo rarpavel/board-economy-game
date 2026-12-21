@@ -46,6 +46,8 @@ import {
   HOP_LIFT,
   HOP_LIFT_MAX_GAIN,
   HOP_LIFT_MIN_CSS,
+  COIN_MIN_CSS,
+  COIN_OVERLAP_MS,
   LAND_DUST,
   GROW_OVERSHOOT,
   BUILD_GROW_END,
@@ -77,16 +79,17 @@ import {
   waterTones,
 } from './atmosphere.ts';
 import { DioramaLayer } from './diorama.ts';
-import { backOut, BoardEffects, coinCount } from './effects.ts';
+import { backOut, BoardEffects, COIN_R, coinCount } from './effects.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { cellIcon, iconSvg } from './icons.ts';
 import { LabelLayer, type LabelChip, type LabelMode } from './labels.ts';
+import { FrameWatch, onPowerStep, powerStep, type PowerStep } from './autoPower.ts';
 import { LifeClock, LifeLayer } from './life.ts';
 import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry } from './island.ts';
 import { DEFAULT_GESTURES } from './gestures.ts';
 import { forwardPath, type Point } from './path.ts';
-import { drawOwnership } from './ownership.ts';
+import { drawOwnership, heldRuns } from './ownership.ts';
 import {
   drawFlashes,
   drawHighlights,
@@ -94,7 +97,7 @@ import {
   groupSiblings,
   type Highlights,
 } from './highlights.ts';
-import { buildingSpot, levelPips, pipEdge, tokenSpot } from './spots.ts';
+import { buildingSpot, flagSpot, levelPips, pipEdge, tokenSpot } from './spots.ts';
 import { bandColors, drawBandSigns, drawTiles, tileShapes, type TileShape } from './tiles.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
 import { drawSetFigure } from './pawnShapes.ts';
@@ -102,8 +105,11 @@ import { diceAnchor, IslandDice } from './islandDice.ts';
 import { badgeAnchor, PlazaBadge } from './plazaBadge.ts';
 import { groundCacheResolution } from './pixiApp.ts';
 
-/** Flag ≥ 14 px tall even when the 600 px canvas is shown at 360 px (Z18, island audit H3): 11 × 2.2 × 0.6. */
-const FLAG_SCALE = 2.2;
+/**
+ * Flag size in board px per flag unit. 2.2 (island audit H3) made a flag as big as the building it stood on; the
+ * owner also reads from the cant and the outlines now, so the flag is a mark again (round-2 audit, island-1 H4).
+ */
+const FLAG_SCALE = 1.45;
 /** Flag pole height in flag units (× FLAG_SCALE board px). */
 const FLAG_POLE = 11;
 
@@ -208,6 +214,12 @@ export function islandContent(geo: IslandGeometry, width: number, height: number
 function flat(points: readonly Point[]): number[] {
   return points.flatMap((p) => [p.x, p.y]);
 }
+
+/** What may lie over the board: the page gone `inert` under a modal or the results, or the match sheet (H19). */
+/** A coin grows at most this much to stay COIN_MIN_CSS wide on a small screen (re-audit r2 island 3 M2). */
+const COIN_MAX_GAIN = 2.5;
+
+export type BoardCover = 'page' | 'sheet';
 
 export class BoardView {
   private readonly app: Application;
@@ -320,19 +332,36 @@ export class BoardView {
   private mode: MotionMode = 'normal';
   /** Where coins paid to a player land instead of the token: its money in the HUD (redesign G1), in canvas px. */
   private coinTarget: ((player: number) => Point | null) | null = null;
+  /** Payments started since the last frame (re-audit r2 L2: they go one after another). */
+  private paysThisFrame = 0;
   /** Island plan I-M5: ripples, swaying flags, the breathing active token, smoke and a gull on a still board. */
   private readonly life = new LifeLayer();
-  private readonly lifeClock = new LifeClock((dt) => this.lifeFrame(dt));
+  private readonly lifeClock = new LifeClock(
+    (dt) => this.lifeFrame(dt),
+    (gap) => this.watch?.frame(gap),
+  );
   /** The page asked for life (a match, not a bench); it runs only in «Звичайні» and «Швидкі» animations. */
   private lifeWanted = false;
   private lifeOn = false;
+  /** Economy as the player's settings ask (D32). */
   private economy = false;
+  /** #79 decision 3 / re-audit r2 H19: the board's own step down on a slow device (`setAutoPower`), 0 when off. */
+  private power: PowerStep = 0;
+  private watch: FrameWatch | null = null;
+  private unwatch: (() => void) | null = null;
+  /** Re-audit r2 H19: what lies over the whole board now (a modal or the results: 'page'; the match sheet: 'sheet'). */
+  private readonly covers = new Set<BoardCover>();
   /** Owners' flag cloths, one per cell, on their poles in `marks` (they sway with the life layer). */
   private readonly flagLayer = new Container();
   private readonly flagCloths = new Map<number, Graphics>();
   private readonly flagPoles = new Map<number, Graphics>();
   /** Board y of each flag's pole top, where its cloth hangs at rest, and the pole's x. */
   private readonly flagTops = new Map<number, number>();
+  /**
+   * Owned cells that show no flag: a group held whole flies one flag, on its middle tile (round-2 audit, island-1 H4);
+   * its outline says the rest.
+   */
+  private flagless = new Set<number>();
   private readonly flagXs = new Map<number, number>();
   /**
    * Island plan I-M1: cells that lost their owner with the state (bankruptcy, surrender, trade), with that owner: the
@@ -442,6 +471,9 @@ export class BoardView {
     // A picked cell's camera move is in the old size's board px.
     this.dropFocus();
     this.geo = boardIsland(width, height);
+    // Buildings, tokens and the selection stand on the tile shapes: they must be the new size's before `attachSkin`
+    // builds the buildings, or they keep the old canvas's spots (round 2 plan C3: houses in the sea after a turn).
+    this.shapes = tileShapes(this.geo, this.config);
     // The camera first: the selection is placed through its transform.
     this.camera.resize({ width, height });
     this.camera.setContent(islandContent(this.geo, width, height));
@@ -497,6 +529,7 @@ export class BoardView {
     this.gone = true;
     this.canvas.removeEventListener?.('webglcontextrestored', this.onContextRestored);
     this.lifeClock.destroy();
+    this.unwatch?.();
     // Also stops a pending font load from laying the names out on a destroyed app.
     this.nameLayer.destroy();
     for (const g of this.tokens.values()) dropMotionOf(g);
@@ -505,6 +538,7 @@ export class BoardView {
 
   /** One frame of the camera; true while it still moves. */
   frame(dtMs: number): boolean {
+    this.paysThisFrame = 0;
     this.diorama?.step(dtMs);
     if (this.lifeOn) this.life.step(dtMs, false);
     const bouncing = this.stepBounce(dtMs);
@@ -532,6 +566,11 @@ export class BoardView {
     for (const [cell, r] of this.raising) {
       const cloth = this.flagCloths.get(cell);
       const top = this.flagTops.get(cell);
+      if (this.flagless.has(cell)) {
+        // A purchase that completed a group: the group flies its one flag, this tile raises none.
+        this.raising.delete(cell);
+        continue;
+      }
       const drawn = cloth !== undefined && top !== undefined && this.owners[cell] != null;
       if (!drawn && r.waited + dtMs < FLAG_WAIT_MS && dtMs < FLAG_RAISE_MS) {
         // The purchase played before the state that draws its flag.
@@ -606,10 +645,48 @@ export class BoardView {
   setMotion(mode: MotionMode, economy: boolean): void {
     this.mode = mode;
     if (mode !== 'normal' && mode !== 'fast') this.endBounce();
-    this.fx.setLowPower(economy);
     this.camera.setMode(mode);
-    this.app.ticker.maxFPS = economy ? ECONOMY_FPS : 0;
     this.economy = economy;
+    this.applyEconomy();
+  }
+
+  /**
+   * #79 decision 3, re-audit r2 H19: a match's board watches its own frames while the island lives and steps down on a
+   * slow device (autoPower.ts): economy first, then no life. Off by default, so a bench measures what it asks for.
+   */
+  setAutoPower(on: boolean): void {
+    this.unwatch?.();
+    this.unwatch = null;
+    this.watch = null;
+    this.power = 0;
+    if (on) {
+      this.watch = new FrameWatch();
+      this.power = powerStep();
+      this.unwatch = onPowerStep((step) => {
+        this.power = step;
+        this.applyEconomy();
+      });
+    }
+    this.applyEconomy();
+  }
+
+  /** What the board does now (dev server e2e and the bench read it): the auto step and whether the island lives. */
+  get powerState(): { readonly step: PowerStep; readonly life: boolean } {
+    return { step: this.power, life: this.lifeOn };
+  }
+
+  /** Re-audit r2 H19: something lies over the board (`by`: a modal or the results, or the match sheet); life rests. */
+  setCovered(by: BoardCover, covered: boolean): void {
+    if (covered === this.covers.has(by)) return;
+    if (covered) this.covers.add(by);
+    else this.covers.delete(by);
+    this.updateLife();
+  }
+
+  private applyEconomy(): void {
+    const economy = this.economy || this.power >= 1;
+    this.fx.setLowPower(economy);
+    this.app.ticker.maxFPS = economy ? ECONOMY_FPS : 0;
     this.life.setLowPower(economy);
     this.updateLife();
   }
@@ -633,12 +710,19 @@ export class BoardView {
       if (ground !== undefined && p !== null) this.drawGround(ground, p);
     }
     this.redraw();
-    this.life.setToken(player === null ? null : (this.tokens.get(player) ?? null));
+    this.life.setToken(
+      player === null ? null : (this.tokens.get(player) ?? null),
+      player === null ? null : (this.grounds.get(player) ?? null),
+    );
   }
 
   private updateLife(): void {
-    const on = this.lifeWanted && (this.mode === 'normal' || this.mode === 'fast');
-    this.lifeClock.set(on, this.economy);
+    const on =
+      this.lifeWanted &&
+      this.covers.size === 0 &&
+      this.power < 2 &&
+      (this.mode === 'normal' || this.mode === 'fast');
+    this.lifeClock.set(on, this.economy || this.power >= 1);
     if (on === this.lifeOn) return;
     this.lifeOn = on;
     // Without life the moving ripples and the sky leave the scene: the cached island has its own still ripples.
@@ -654,6 +738,8 @@ export class BoardView {
   private lifeFrame(dtMs: number): void {
     // The app may already be gone: BoardCanvas destroys it before the view (destroy() stops this clock).
     if (this.app.ticker?.started !== false) return;
+    // The camera's fit settles with the safe area: life sizes follow it while the board is still.
+    this.life.setScreen(this.cssPerWorldAtOverview());
     this.life.step(dtMs, true);
     this.app.render();
   }
@@ -702,6 +788,14 @@ export class BoardView {
     if (c === undefined) return null;
     const k = this.world.scale.x;
     return { x: c.x * k + this.world.x, y: c.y * k + this.world.y };
+  }
+
+  /** Where a cell's building stands on the board canvas, in board px after the camera (null without one). */
+  buildingOnBoard(cell: number): { x: number; y: number } | null {
+    const p = this.diorama?.standOf(cell);
+    if (p === undefined || p === null) return null;
+    const k = this.world.scale.x;
+    return { x: p.x * k + this.world.x, y: p.y * k + this.world.y };
   }
 
   /** Camera back to the whole board. */
@@ -919,6 +1013,7 @@ export class BoardView {
     if (!(cssPerCanvasPx > 0) || cssPerCanvasPx === this.display) return;
     this.display = cssPerCanvasPx;
     this.nameLayer.setPixelRatio(this.app.renderer.resolution / cssPerCanvasPx);
+    this.life.setScreen(this.cssPerWorldAtOverview());
     this.applyCamera();
     this.redraw();
   }
@@ -1183,7 +1278,9 @@ export class BoardView {
         const was = this.owners[c.index] ?? null;
         if (c.owner === was) continue;
         // The old flag waits to go down with the event that took the cell; a new one waits to go up after it.
-        if (was !== null && !this.lowering.has(c.index)) this.lost.set(c.index, was);
+        // A cell that flew no flag (a whole group's other tiles, before this state) has none to lower.
+        if (was !== null && !this.lowering.has(c.index) && !this.flagless.has(c.index))
+          this.lost.set(c.index, was);
         if (c.owner !== null && !this.raising.has(c.index)) this.heldFlags.add(c.index);
       }
     }
@@ -1206,6 +1303,11 @@ export class BoardView {
           .fill({ color: colorNumber('surface-2'), alpha: 0.72 });
     }
     drawOwnership(this.marks, this.shapes, cells, this.config, this.viewer, this.geo.unit);
+    this.flagless = new Set(
+      heldRuns(cells, this.config).flatMap((r) =>
+        r.cells.filter((_, k) => k !== Math.floor((r.cells.length - 1) / 2)),
+      ),
+    );
     for (const c of cells) this.drawMarks(c);
     this.life.setFlags(new Map([...this.flagCloths].filter(([, cloth]) => cloth.visible)));
     this.levels = cells.map((c) => c.level);
@@ -1292,7 +1394,18 @@ export class BoardView {
       this.fx.ring(b, colorNumber('honey'), TILE_FLASH_MS, false, TILE_FLASH_MS);
       landed?.();
     } else {
-      this.fx.coins(a, b, coinCount(amount, this.mode === 'fast'), budgetMs, landed);
+      // Re-audit r2 island 3 L2: a second payment in the same frame (pass-go salary and rent) waits a beat.
+      const delay = this.paysThisFrame * COIN_OVERLAP_MS;
+      this.paysThisFrame += 1;
+      this.fx.coins(
+        a,
+        b,
+        coinCount(amount, this.mode === 'fast'),
+        budgetMs,
+        landed,
+        this.coinSize(),
+        delay,
+      );
     }
     this.wakeFrame();
   }
@@ -1718,6 +1831,21 @@ export class BoardView {
     return playing;
   }
 
+  /** Re-audit r2 island 3 M2: a coin's scale so it is at least COIN_MIN_CSS wide on screen at the camera's aim. */
+  private coinSize(): number {
+    const look = this.camera.look.zoom;
+    const scale = this.camera.transform().scale * (this.camera.aim.zoom / (look > 0 ? look : 1));
+    const cssPerWorld = scale * this.display;
+    if (!(cssPerWorld > 0)) return 1;
+    return Math.min(COIN_MAX_GAIN, Math.max(1, COIN_MIN_CSS / (2 * COIN_R * cssPerWorld)));
+  }
+
+  /** Re-audit r2 H18: CSS px on screen per world px at the overview (zoom 1), safe area and inset included. */
+  private cssPerWorldAtOverview(): number {
+    const zoom = Math.max(1, this.camera.look.zoom);
+    return (this.camera.transform().scale / zoom) * this.display;
+  }
+
   /**
    * Island plan I-M2: how much higher a hop goes so that it rises at least HOP_LIFT_MIN_CSS on screen, at the zoom
    * the camera is heading to (a phone's overview shows the board small).
@@ -1749,6 +1877,7 @@ export class BoardView {
       this.drawGround(g, player);
       this.grounds.set(player, g);
       this.groundLayer.addChild(g);
+      if (player === this.activePlayer) this.life.setToken(this.tokens.get(player) ?? null, g);
     }
     return g;
   }
@@ -1857,11 +1986,21 @@ export class BoardView {
     this.app.renderer.background.color = tones.deep;
     this.setWater(tones.deep);
     drawWater(g, geo, width, height, tones);
-    this.life.setWater(geo.shoal[0] ?? geo.shadow, width, height, u, {
-      ripple: tones.ripple,
-      smoke: colorNumber('card'),
-      gull: colorNumber('ink'),
-    });
+    this.life.setWater(
+      geo.shoal[0] ?? geo.shadow,
+      width,
+      height,
+      u,
+      {
+        ripple: tones.ripple,
+        foam: colorNumber('card'),
+        smoke: colorNumber('card'),
+        gull: colorNumber('ink'),
+      },
+      [geo.shore, geo.cliff],
+      geo.shoal[geo.shoal.length - 1] ?? [],
+    );
+    this.life.setScreen(this.cssPerWorldAtOverview());
     const face = mix(cliff, colorNumber('ink'), 0.8);
     g.poly(flat(geo.cliff), true).fill({ color: face });
     drawCliff(g, geo, shade(face, 1.12), mix(face, colorNumber('ink'), 0.62));
@@ -1996,7 +2135,6 @@ export class BoardView {
   }
 
   private drawMarks(c: CellView): void {
-    const p = this.cellCenter(c.index);
     const u = this.geo.unit;
     const shape = this.shapes[c.index];
     if (c.mortgaged && shape !== undefined) {
@@ -2007,7 +2145,7 @@ export class BoardView {
       this.drawLock({ x: b.x - 5 * u, y: b.y }, u);
     }
     if (c.level > 0 && shape?.band) {
-      // Level pips (island audit H4): three slots, the built ones filled, in the band or the owner strip, whichever is
+      // Level pips (island audit H4): three slots, the built ones filled, in the band or the inner strip, whichever is
       // nearer the viewer: the building stands over the far one.
       const { centres, radius } = levelPips(pipEdge(shape.top, shape.band));
       const pips = this.badges;
@@ -2021,9 +2159,10 @@ export class BoardView {
         });
       });
     }
-    if (c.owner !== null) {
-      const ox = p.x + 4 * u;
-      const oy = p.y - 30;
+    if (c.owner !== null && shape !== undefined && !this.flagless.has(c.index)) {
+      const foot = flagSpot(shape.top);
+      const ox = foot.x - FLAG_SCALE;
+      const oy = foot.y - FLAG_POLE * FLAG_SCALE;
       const { pole, cloth } = this.flagParts(c.index);
       drawPole(pole, ox + FLAG_SCALE, oy);
       pole.visible = true;
@@ -2070,7 +2209,7 @@ export class BoardView {
       g.label = `token-${player}`;
       this.tokens.set(player, g);
       this.tokenLayer.addChild(g);
-      if (player === this.activePlayer) this.life.setToken(g);
+      if (player === this.activePlayer) this.life.setToken(g, this.grounds.get(player) ?? null);
     }
     return g;
   }

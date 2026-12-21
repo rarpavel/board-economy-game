@@ -141,7 +141,8 @@
     /* Border-box and at most the item's width: at 320 px five items are 62 px wide and the tile must not spill. */
     box-sizing: border-box;
     width: min(62px, 100%);
-    height: 62px;
+    /* 54, not 62: the tile and its lip end above the label (round 2, u5 H2). */
+    height: 54px;
     translate: -50% 0;
     border-radius: 20px;
     background: linear-gradient(var(--nav-honey-hi), var(--nav-honey));
@@ -153,9 +154,11 @@
     height: 30px;
     transform: translateY(-15px);
   }
+  /* The label stays under the tile, on the dark bar, in honey: lifted onto the tile's edge it was ink half on honey,
+     half on espresso, 1.12:1 (round 2, u5 H2). */
   .rl-tabbar-item[aria-current='page'] .rl-nav-label {
     position: relative;
-    transform: translateY(-7px);
+    color: var(--nav-honey-hi);
   }
   .rl-tabbar-item:not([aria-current='page']):active .rl-nav-icon {
     transform: translateY(1px) scale(0.94);

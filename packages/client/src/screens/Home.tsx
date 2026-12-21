@@ -4,7 +4,14 @@
  * remembered and marked. The sheet is open on the hub, so both ways to play are one tap away; why the last room
  * ended shows on top.
  */
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import {
   defaultLimitMin,
   LIMIT_STEP_MIN,
@@ -43,6 +50,7 @@ import { DeletionBanner } from '../account/DeletionBanner.tsx';
 import { ConsentCard } from '../analytics/ConsentCard.tsx';
 import { analytics } from '../analytics/instance.ts';
 import { Skins } from './Skins.tsx';
+import { HubStage, useHubStill } from './HubStage.tsx';
 import {
   DEFAULT_BOTS,
   loadPlayChoice,
@@ -121,6 +129,7 @@ export function Home({
   const valid = normaliseCode(code);
   const [settings, setSettings] = useState(false);
   const layout = useLayoutClass();
+  const still = useHubStill();
   const wide = layout === 'desktop' || layout === 'tablet';
   // From 768 px there is no sheet: a rotation or a resize past it must not reopen one later by itself.
   useEffect(() => {
@@ -184,6 +193,8 @@ export function Home({
     setLinked(null);
   };
   const select = (next: HubTab): void => {
+    // From «Налаштування» (a panel beside the live rail) straight to another destination.
+    setSettings(false);
     if (next !== 'friends') setLinked(null);
     // «Друзі» and «Ліга» are one screen with two tabs: a bar tap opens it again on that tab.
     if (next !== tab && (next === 'friends' || next === 'league')) setFriendsOpen((n) => n + 1);
@@ -404,7 +415,7 @@ export function Home({
       : `${t('ui.hub.vsBots')} · ${t('ui.hub.lastSummary', { bots, limit: defaultLimitMin(bots + 1) })}`;
   const hubPlay = wide ? (
     <>
-      <div className="hub-stage" aria-hidden="true" />
+      <HubStage still={still} />
       <aside className="hub-side" aria-labelledby="hub-how">
         <h1 id="hub-how">{t('ui.hub.howPlay')}</h1>
         {modes}
@@ -412,7 +423,7 @@ export function Home({
     </>
   ) : (
     <section className="hub-play" aria-labelledby="hub-how">
-      <div className="hub-stage" aria-hidden="true" />
+      <HubStage still={still} />
       <h1 id="hub-how" className="hub-ask">
         {t('ui.hub.howPlay')}
       </h1>
@@ -489,19 +500,44 @@ export function Home({
       </SheetOverlay>
     </section>
   );
-  // One shell for every state, so the bar keeps its focus and the hub its scroll when a destination opens.
+  const landscape = layout === 'phoneLandscape';
+  const cards = (
+    <>
+      <DeletionBanner />
+      <GuestBanner onOpen={() => setTab('profile')} />
+      <LeagueSummary />
+      <ConsentCard hidden={fork && onFirstGame !== undefined} />
+    </>
+  );
+  // One shell for every state, so the bar keeps its focus and the hub its scroll when a destination opens. Under a
+  // panel only the hub's content is inert: the rail and the bar stay live (round 2 re-audit H8).
   const hidden = sub !== null && wide ? { inert: true, 'aria-hidden': true } : {};
   return (
     <>
-      {sub !== null && wide && <HubPanel label={sub.label}>{sub.el}</HubPanel>}
-      <div className={rail ? 'hub-shell hub-shell-rail' : 'hub-shell'} {...hidden}>
+      {sub !== null && wide && (
+        // A new destination is a new panel: its title takes focus and Esc returns to the control that opened it.
+        <HubPanel key={sub.label} label={sub.label}>
+          {sub.el}
+        </HubPanel>
+      )}
+      <div className={rail ? 'hub-shell hub-shell-rail' : 'hub-shell'}>
         {rail && (
           <HubRail current={current} onSelect={select} onSettings={() => setSettings(true)} />
         )}
         {page ? (
           sub.el
         ) : (
-          <main className={wide ? 'screen home hub-home wide' : 'screen home hub-home'}>
+          <main
+            className={
+              wide
+                ? 'screen home hub-home wide'
+                : landscape
+                  ? 'screen home hub-home landscape'
+                  : 'screen home hub-home'
+            }
+            style={{ '--hub-water': still.water } as CSSProperties}
+            {...hidden}
+          >
             <header className="hub-head">
               <p className="wordmark" aria-hidden="true">
                 {BRAND}
@@ -520,10 +556,7 @@ export function Home({
                 onJoin(c);
               }}
             />
-            <DeletionBanner />
-            <GuestBanner onOpen={() => setTab('profile')} />
-            <LeagueSummary />
-            <ConsentCard hidden={fork && onFirstGame !== undefined} />
+            {!landscape && cards}
 
             {fork && onFirstGame !== undefined && (
               <Fork
@@ -537,6 +570,8 @@ export function Home({
             )}
 
             {hubPlay}
+            {/* A phone on its side has room for «Грати» or for these cards, not both: «Грати» first (H12). */}
+            {landscape && cards}
           </main>
         )}
         {!rail && !(page && settings) && <HubTabBar current={current} onSelect={select} />}
