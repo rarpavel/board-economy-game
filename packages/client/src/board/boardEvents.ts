@@ -111,8 +111,10 @@ export interface BoardEvents {
   readonly boardWrap: RefObject<HTMLDivElement | null>;
   /** Test hook element: its `data-motion` says whether the board is playing (set without a React render). */
   readonly debug: RefObject<HTMLParagraphElement | null>;
-  /** The cell picked on the board (tap): its card shows under the board, the magnifier over it on a phone (M15). */
+  /** The cell picked on the board (tap): its card shows over the board or in the card slot, the camera comes to it (I-G3). */
   readonly picked: number | null;
+  /** Puts the picked cell's card away (its close button or a swipe, I-G3), like a tap on the water. */
+  readonly closePicked: () => void;
   readonly hoverTip: HoverTip | null;
   readonly hideTip: () => void;
   readonly zoomBoard: (factor: number) => void;
@@ -187,17 +189,25 @@ export function useBoardEvents({
   useEffect(() => setPicked(null), [view]);
   const onScale = useCallback((k: number) => view?.setDisplayScale(k), [view]);
 
+  /** Runs the camera's frames on a still board; set below, once they exist. */
+  const easeRef = useRef<(() => void) | null>(null);
   const pickCell = useCallback(
     (cell: number | null): void => {
       if (view === null) return;
-      view.select(
-        cell,
-        cell !== null && view.cellsSmall(window.matchMedia?.('(pointer: coarse)').matches ?? false),
-      );
+      view.select(cell);
+      // Island plan I-G3 (D169 changed): no magnifier; the camera comes to a cell too small to see, centred between the
+      // HUD and the dock (safe area), clear of its card in the slot over the dock, and goes back to the whole board
+      // when the card is put away.
+      const moved =
+        cell === null
+          ? view.releaseFocus()
+          : view.focusCell(cell, window.matchMedia?.('(pointer: coarse)').matches ?? false);
+      if (moved) easeRef.current?.();
       setPicked(cell);
     },
     [view],
   );
+  const closePicked = useCallback((): void => pickCell(null), [pickCell]);
   /**
    * Issue 103 decision 7 (WCAG 1.4.13): on desktop a mouse over a cell shows its name next to the pointer. It stays
    * while the pointer is over the board or the tip itself, Esc hides it until the pointer reaches another cell.
@@ -302,7 +312,10 @@ export function useBoardEvents({
     if (Math.abs(px - lastInset.current) < 2) return;
     lastInset.current = px;
     board.view.setInset(px);
-    queue.current?.wake();
+    // While the queue plays it steps the camera; on a still board the camera eases on its own frames, so a picked
+    // cell and the camera's way to it stay (an idle queue woken here would settle the camera back to its overview).
+    if (debug.current?.getAttribute('data-motion') === 'busy') queue.current?.wake();
+    else easeRef.current?.();
   }, [board]);
   /** The safe area as the page last gave it, in CSS px; board px follow the canvas's CSS size. */
   const safeCss = useRef<SafeArea>(NO_SAFE_AREA);
@@ -371,7 +384,8 @@ export function useBoardEvents({
           y: rect.top + (p.y * rect.height) / board.app.screen.height,
         };
       },
-      magnified: (): boolean => board.view.magnified,
+      /** The zoom the camera is at or heading to (1 = the whole board). */
+      zoom: (): number => board.view.zoom,
       selectedCell: (): number | null => board.view.selectedCell,
       /** The cell a tap at a page point would pick, or null (water, the plaza, off the canvas). */
       cellAtPage: (x: number, y: number): number | null => {
@@ -556,9 +570,7 @@ export function useBoardEvents({
       { onPlay: play, onJump: jump, onIdle: settle },
       {
         start: () => {
-          // Island plan I-G4: the picked cell and its card stay through the move; only the magnifier goes, as it would
-          // show a spot the camera moves away from. Esc now belongs to the skip.
-          if (view.magnified) view.select(view.selectedCell);
+          // Island plan I-G4: the picked cell and its card stay through the move. Esc now belongs to the skip.
           // The board moves under a still mouse: the tip would name another cell.
           setHoverTip(null);
           app.ticker.start();
@@ -618,8 +630,7 @@ export function useBoardEvents({
       )
         return;
       if (view.selectedCell !== null && debug.current?.getAttribute('data-motion') !== 'busy') {
-        view.select(null);
-        setPicked(null);
+        pickCell(null);
         return;
       }
       skip();
@@ -635,7 +646,7 @@ export function useBoardEvents({
       app.ticker?.remove(frame);
       app.ticker?.stop();
     };
-  }, [board, feed]);
+  }, [board, feed, pickCell]);
 
   // Island plan I-M8: the sea under a match, quiet on the music bus; silent while the tab is hidden.
   useEffect(() => {
@@ -744,6 +755,7 @@ export function useBoardEvents({
     app.ticker.add(step);
     app.ticker.start();
   }, [board]);
+  easeRef.current = easeCamera;
   // Island audit M6: a picked cell answers the tap with a hop, a quiet click and a 10 ms buzz.
   useEffect(() => {
     tapFeedbackRef.current = (cell: number): void => {
@@ -914,6 +926,7 @@ export function useBoardEvents({
     boardWrap,
     debug,
     picked,
+    closePicked,
     hoverTip,
     hideTip,
     zoomBoard,

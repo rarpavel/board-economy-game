@@ -311,6 +311,7 @@ export function MatchScreen({
     boardWrap,
     debug,
     picked,
+    closePicked,
     hoverTip,
     hideTip,
     zoomBoard,
@@ -813,7 +814,7 @@ export function MatchScreen({
             <ZoomControls onZoom={zoomBoard} onCentre={centreBoard} />
           )}
           {frame && view !== null && <ZoomButtons onZoom={zoomBoard} />}
-          {picked !== null && state !== null && config !== null && (
+          {!frame && picked !== null && state !== null && config !== null && (
             <CellCard
               state={state}
               config={config}
@@ -832,6 +833,18 @@ export function MatchScreen({
           <>
             {/* M1: one card slot over the dock; the dock holds the hero button and the five slots. */}
             <div className="card-slot" ref={cardSlotRef}>
+              {/* Island plan I-G3: the picked cell's card in the slot, the camera brings the cell above it. */}
+              {picked !== null && state !== null && config !== null && (
+                <CellCard
+                  state={state}
+                  config={config}
+                  cell={picked}
+                  skin={skin}
+                  you={session.welcome?.seat ?? null}
+                  atTop={false}
+                  onClose={closePicked}
+                />
+              )}
               {playOnCard}
               {cardPanel}
               {auctionCard}
