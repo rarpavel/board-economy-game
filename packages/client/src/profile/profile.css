@@ -41,6 +41,11 @@
     gap: var(--space-1);
     min-width: 0;
   }
+  .profile-nick {
+    font: 800 1.375rem/1.2 var(--font-display);
+    color: var(--on-espresso);
+    overflow-wrap: anywhere;
+  }
   .profile-hero .appearance-title {
     flex-basis: auto;
     font: 800 1.0625rem/1.25 var(--font-display);
@@ -126,6 +131,49 @@
   .profile-sub {
     margin-block: var(--space-2) var(--space-1);
     letter-spacing: 0.04em;
+  }
+
+  /* Achievement groups fold: the name and «n з m» on one row with a chevron, the whole row is the target. */
+  .ach-group {
+    border-top: 1.5px solid var(--line);
+  }
+  .ach-group-sum {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--control-sm);
+    cursor: pointer;
+    list-style: none;
+  }
+  .ach-group-sum::-webkit-details-marker {
+    display: none;
+  }
+  .ach-group-sum .profile-sub {
+    margin: 0;
+  }
+  .ach-group-sum .profile-count {
+    margin-inline-start: auto;
+    font: var(--text-label);
+    color: var(--ink-muted);
+  }
+  .ach-group-sum::after {
+    content: '';
+    flex: none;
+    width: 9px;
+    height: 9px;
+    margin: -4px var(--space-1) 0 0;
+    border: solid var(--ink-muted);
+    border-width: 0 2.5px 2.5px 0;
+    transform: rotate(45deg);
+  }
+  .ach-group[open] > .ach-group-sum::after {
+    margin-top: 4px;
+    transform: rotate(-135deg);
+  }
+  .ach-group-sum:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: var(--r-sm);
   }
 
   /* Weekly goals: name and count on one line, a honey bar under them. */

@@ -132,6 +132,37 @@
     border-width: 2px;
     border-radius: var(--r-sm);
   }
+  /* The month and year lists look like the kit's Select: the card field, a strong line and its chevron; the list
+     itself stays the platform's. */
+  .rl-onb-select {
+    position: relative;
+    display: block;
+  }
+  .rl-onb-select::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: var(--space-3);
+    width: 10px;
+    height: 10px;
+    margin-top: -8px;
+    border: solid var(--ink-muted);
+    border-width: 0 2.5px 2.5px 0;
+    transform: rotate(45deg);
+    pointer-events: none;
+  }
+  .rl-onb-field select {
+    appearance: none;
+    padding-right: calc(var(--space-3) * 2 + 10px);
+    border: 2px solid var(--line-strong);
+    background: var(--card);
+    cursor: pointer;
+  }
+  .rl-onb-field select:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--focus-inner);
+  }
 
   /* Nick: the generated nick as a honey token, «Інший» beside it. */
   .rl-onb-nick-row {

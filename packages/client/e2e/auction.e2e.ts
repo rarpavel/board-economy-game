@@ -31,7 +31,8 @@ test('declining a purchase runs an auction to a result', async ({ browser }) => 
 
   const deadline = Date.now() + 240_000;
   while (Date.now() < deadline) {
-    const result = (await toast.textContent()) ?? '';
+    // The newest toast of the stack, if any (allTextContents does not wait for one to show).
+    const result = (await toast.allTextContents())[0] ?? '';
     if (sawCard && /^(Продано: .+ · .+|Ставок немає, об'єкт вільний)$/.test(result)) break;
     // The card can close between two checks (a bot may end the auction), so each step tolerates it going away.
     if (await card.getByRole('heading', { name: 'Аукціон' }).isVisible()) {

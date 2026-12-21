@@ -26,6 +26,8 @@ import { loadGoals, replaceGoal, type GoalsView } from '../net/goals.ts';
 import { Goals } from '../profile/Goals.tsx';
 import { loadProgress, type ProgressView } from '../net/progress.ts';
 import { AccountSection } from '../account/AccountSection.tsx';
+import { AccountApi } from '../net/account.ts';
+import { initialsOf } from './League.tsx';
 import '../profile/profile.css';
 
 export interface ProfileProps {
@@ -43,6 +45,8 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
   const [achievements, setAchievements] = useState<AchievementView[] | null>(null);
   const [goals, setGoals] = useState<GoalsView | null>(null);
   const [progress, setProgress] = useState<ProgressView | null>(null);
+  /** The player's nick in the hero (round 2, u1 M3): from the session, null until it answers. */
+  const [nick, setNick] = useState<string | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -59,11 +63,12 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
         if (live) setWardrobe(null);
         return;
       }
-      const [w, a, g, p] = await Promise.all([
+      const [w, a, g, p, me] = await Promise.all([
         loadWardrobe(ENDPOINT, token, fetchFn),
         loadAchievements(ENDPOINT, token, fetchFn),
         loadGoals(ENDPOINT, token, fetchFn),
         loadProgress(ENDPOINT, token, fetchFn),
+        new AccountApi(ENDPOINT, TOKENS, fetchFn).session(),
       ]);
       if (!live) return;
       // A refunded field stops being the field of the player's rooms (UX v2 «Повернення коштів»).
@@ -72,6 +77,7 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
       setAchievements(a);
       setGoals(g);
       setProgress(p);
+      setNick(me?.nick ?? null);
     });
     return () => {
       live = false;
@@ -123,10 +129,15 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
         <div className="appearance-preview" data-testid="appearance-preview" aria-live="polite">
           <span className="profile-hero-av">
             <span className="frame-ring" data-frame={worn.frame ?? 'none'}>
-              <Avatar player={1} initials="" />
+              <Avatar player={1} initials={nick === null ? '' : initialsOf(nick)} />
             </span>
           </span>
           <span className="profile-hero-text">
+            {nick !== null && (
+              <span className="profile-nick" data-testid="profile-nick">
+                {nick}
+              </span>
+            )}
             {title !== null && (
               <span className="appearance-title" data-testid="appearance-title">
                 {title}

@@ -36,6 +36,13 @@ const MIN_SCALE = 0.6;
 const ANCHOR_Y = 0.85;
 /** Gap between the roof and the star's centre, in board px (the star's outer radius is 7). */
 const STAR_GAP = 6;
+/**
+ * A plot with nothing built on it (level 0) is tinted with the sand, like unpainted clay. The plot art is the first
+ * house on its yard and the first stage is the same house, so a plot in full colour made the first upgrade change
+ * nothing on the island (round-2 audit, island-3 H1). The first upgrade grows the house on it in full colour. A tint,
+ * not alpha: a see-through plot showed its neighbours and the tile edges through it.
+ */
+export const PLOT_BARE_TINT = 'island-sand';
 /** Alpha (0–255) from which a pixel counts as part of the building, not its soft edge. */
 const OPAQUE_ALPHA = 16;
 
@@ -249,8 +256,10 @@ function textureAlpha(tex: Texture): TextureAlpha | null {
 }
 
 interface Building {
-  /** The level-0 art, under every stage; it never scales. */
+  /** The level-0 art, under every stage; it never scales. Sand-tinted at level 0 (`PLOT_BARE_TINT`). */
   readonly plot: Sprite;
+  /** The plot's contact shadow: only under a built-up property. */
+  readonly shadow: Graphics;
   /** The upgrade stage on the plot; hidden at level 0. */
   readonly sprite: Sprite;
   readonly star: Graphics;
@@ -316,6 +325,7 @@ export class DioramaLayer {
       this.world.addChild(plot, sprite, star);
       const b: Building = {
         plot,
+        shadow,
         sprite,
         star,
         kind: def.kind,
@@ -463,6 +473,12 @@ export class DioramaLayer {
    */
   private show(b: Building, level: Level, scale: number, scaleY = scale, star?: number): void {
     b.level = level;
+    if (b.kind === 'property') {
+      // Infrastructure has no levels: its art stays at full strength.
+      // White is no tint: the art as painted.
+      b.plot.tint = level === 0 ? colorNumber(PLOT_BARE_TINT) : 'white';
+      b.shadow.visible = b.plot.visible && level > 0;
+    }
     // Level 0 is the plot itself; infrastructure and stages without art of their own show the plot alone.
     const id = level === 0 ? null : buildingAsset(b.kind, b.skin, level);
     const tex = id === null || id === b.skin?.asset ? undefined : this.texture(id);

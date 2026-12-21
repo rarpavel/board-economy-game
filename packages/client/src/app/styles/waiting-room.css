@@ -160,10 +160,8 @@
     min-height: 48px;
     font: var(--text-body-strong);
   }
-  .wr-setting select {
-    min-height: 44px;
-    min-width: 112px;
-    border-radius: var(--r-sm);
+  .wr-setting > .rl-select-field {
+    flex: 1;
   }
   .room-settings > p {
     margin: 0;
@@ -195,5 +193,46 @@
   }
   .room-actions .rl-cta {
     flex: 1;
+  }
+
+  /* Re-audit u2 M9 / u1 M2: from 768 px two columns, the code and the seats on the left, the rule cards and the
+     settings on the right, so the room fits a laptop screen instead of a 1530 px phone column. */
+  @media (min-width: 768px) {
+    .screen.waiting-room {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: auto auto auto 1fr;
+      align-items: start;
+      max-width: 1040px;
+      column-gap: var(--space-6);
+    }
+    .waiting-room > .wr-code,
+    .waiting-room > .wr-seats {
+      grid-column: 1;
+    }
+    .waiting-room > .rule-card,
+    .waiting-room > .room-settings,
+    .waiting-room > [data-testid='paying-hold'] {
+      grid-column: 2;
+    }
+    .waiting-room > .wr-code {
+      grid-row: 1;
+    }
+    .waiting-room > .wr-seats {
+      grid-row: 2 / span 3;
+    }
+    .waiting-room > .room-settings {
+      grid-row: 1 / span 4;
+    }
+    /* A newcomer's rule cards head the right column; the settings go under them. */
+    .waiting-room > .rule-card {
+      grid-row: 1;
+    }
+    .waiting-room:has(> .rule-card) > .room-settings {
+      grid-row: 2 / span 3;
+    }
+    .waiting-room > .room-actions {
+      grid-column: 1 / -1;
+    }
   }
 }

@@ -1417,6 +1417,7 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.cardQueue.pos` | {n} з {total} | {n} of {total} |
 | `ui.cardQueue.a11y` | Картка {n} з {total} | Card {n} of {total} |
 | `ui.cardQueue.next` | Далі в черзі | Next in queue |
+| `ui.toasts.label` | Події партії | Match news |
 
 ### 4.70 Картки рішень v2: купівля, аукціон, обмін ✎ v1.6
 

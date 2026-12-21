@@ -104,6 +104,20 @@
     min-height: 32px;
     padding-block: 0;
   }
+  /* Round 2 (u3 M4): the doubles in a row ride the clock's corner as a badge and take no room in the HUD's rows. */
+  .screen.match.frame > .match-hud > .match-area--clock {
+    position: relative;
+  }
+  .screen.match.frame .doubles-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    gap: 2px;
+    margin: 0;
+    padding: 0 6px;
+    box-shadow: 0 0 0 2px var(--espresso);
+    pointer-events: none;
+  }
   .screen.match.frame .players li {
     background: color-mix(in srgb, var(--card) 88%, transparent);
   }
@@ -353,6 +367,14 @@
     right: var(--space-3);
     z-index: 1;
   }
+  /* Round 2 (u1 M11): a ring on the dock's dark gradient, not on a card, says its seconds in light ink. */
+  .screen.match.frame:not(.phoneLandscape)
+    .match-dock
+    .action-bar:not(:has(> .rl-card, > [data-testid='jail-card']))
+    > .timer
+    .sec {
+    color: var(--on-espresso);
+  }
   .screen.match.frame .match-dock .action-bar > .status {
     flex: 1 1 auto;
     color: var(--on-espresso);
@@ -510,6 +532,19 @@
   .screen.match.frame .match-sheet.framed[hidden] {
     display: none;
   }
+  /* Round 2 (u3 M1): the sheet rises in like the trade draft and fades out; `display` waits for the fade. */
+  .screen.match.frame .match-sheet.framed {
+    transition:
+      opacity 140ms var(--ease-out),
+      display 140ms allow-discrete;
+  }
+  .screen.match.frame .match-sheet.framed[hidden] {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .screen.match.frame .match-sheet.framed:not([hidden]) > .rl-sheet {
+    animation: rl-rise var(--dur-base) var(--ease-spring) backwards;
+  }
   .screen.match.frame .match-sheet.framed > .rl-sheet {
     display: flex;
     flex-direction: column;
@@ -536,15 +571,6 @@
   .screen.match.frame .match-area--panel > .debug {
     position: absolute;
     margin: 0;
-  }
-
-  /* Toasts sit under the HUD band. */
-  .screen.match.frame .toast:not(:empty) {
-    position: fixed;
-    top: var(--rl-toast-top, var(--space-4));
-    left: var(--space-4);
-    right: var(--space-4);
-    z-index: var(--z-toast);
   }
 
   /* Island plan I-G3: the picked cell's card is the slot's first card; the camera centres the cell above it. Taps go
