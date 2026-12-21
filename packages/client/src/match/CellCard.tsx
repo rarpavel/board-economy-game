@@ -12,6 +12,9 @@ import { CELL_A11Y_EN, CELL_A11Y_UK, cellA11yLabel } from '../plan/cellLabel.ts'
 import { cellInputs } from '../plan/planModel.ts';
 import { DecisionCard } from '../ui/index.ts';
 import { buyCardModel } from './buyCard.ts';
+import { requestCellAction } from './cellAction.ts';
+import { requestHintAction } from './hintAction.ts';
+import { buildGroups, holdings, manageMode } from './manage.ts';
 
 export function CellCard({
   state,
@@ -73,7 +76,94 @@ export function CellCard({
             ))}
           </dl>
         )}
+        <CellActions state={state} config={config} cell={cell} you={you} />
       </DecisionCard>
+    </div>
+  );
+}
+
+/**
+ * UI redesign S5, island plan I-A1: what the viewer can do with the cell from its card. On an own holding: one more
+ * level (opens the basket with it), mortgage, redeem or a level sale, by the same checks as «Моє майно»; on someone
+ * else's: «Хочу це», a trade draft asking for it. Nothing for a spectator, a free cell or while management waits.
+ */
+function CellActions({
+  state,
+  config,
+  cell,
+  you,
+}: {
+  state: State;
+  config: Config;
+  cell: number;
+  you: number | null;
+}) {
+  const { t, locale } = useI18n();
+  const n = (v: number): string => formatAmount(locale, v);
+  const owner = state.cells[cell]?.owner ?? null;
+  const me = state.seats.find((s) => s.seat === you)?.seat ?? null;
+  if (me === null || owner === null || state.status !== 'playing') return null;
+  const mode = manageMode(state, me);
+  if (mode === 'none') return null;
+  if (owner !== me) {
+    if (mode !== 'all' || state.lastRound) return null;
+    return (
+      <div className="cell-actions">
+        <button
+          type="button"
+          data-testid="cell-want"
+          onClick={() =>
+            requestHintAction({
+              kind: 'trade',
+              target: owner,
+              cell,
+              cash: 0,
+              give: null,
+              from: 'card',
+            })
+          }
+        >
+          {t('ui.cell.want')}
+        </button>
+      </div>
+    );
+  }
+  const h = holdings(state, config, me).find((x) => x.cell === cell);
+  if (h === undefined) return null;
+  const cash = state.seats.find((s) => s.seat === me)?.cash ?? 0;
+  const build =
+    mode === 'all' &&
+    buildGroups(state, config, me).some((g) =>
+      g.rows.some((r) => r.cell === cell && r.block === null),
+    );
+  const redeem = mode === 'all' && h.redeem !== null && cash >= h.redeem ? h.redeem : null;
+  if (!build && h.mortgage === null && redeem === null && h.sell === null) return null;
+  return (
+    <div className="cell-actions" data-testid="cell-actions">
+      {build && (
+        <button
+          type="button"
+          className="primary"
+          onClick={() => requestHintAction({ kind: 'build', cell, from: 'card' })}
+        >
+          {t('ui.build.add')}
+        </button>
+      )}
+      {h.mortgage !== null && (
+        <button type="button" onClick={() => requestCellAction({ kind: 'mortgage', cell })}>
+          {t('ui.property.mortgage', { amount: n(h.mortgage) })}
+        </button>
+      )}
+      {redeem !== null && (
+        <button type="button" onClick={() => requestCellAction({ kind: 'redeem', cell })}>
+          {t('ui.property.redeem', { amount: n(redeem) })}
+        </button>
+      )}
+      {h.sell !== null && (
+        <button type="button" onClick={() => requestCellAction({ kind: 'sell', cell })}>
+          {t('ui.property.sell', { amount: n(h.sell) })}
+        </button>
+      )}
     </div>
   );
 }

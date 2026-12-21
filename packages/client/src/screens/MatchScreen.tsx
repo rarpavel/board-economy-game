@@ -892,6 +892,7 @@ export function MatchScreen({
             recommend={firstGame}
             exitInMenu={frame}
             onHighlights={setHighlights}
+            listAlways={frame}
           />
           {/* M2: in the frame these rows moved to the HUD menu «☰». */}
           {!frame && (
