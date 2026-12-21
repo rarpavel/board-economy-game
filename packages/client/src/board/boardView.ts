@@ -132,6 +132,8 @@ function drawCloth(g: Graphics, owner: number): void {
     .fill({ color: colorNumber(`player-${owner}`) })
     .stroke({ width: 1.4, color: colorNumber('ink') });
 }
+/** How much the names and chips fade while the dice are out (0 none, 1 gone). */
+const NAMES_UNDER_DICE = 0.75;
 /** Pawn size in world units of the design generator (`board.py`: figurine × 1.5). */
 const PAWN = 1.5;
 /** Canvas px left around the island (cliff included): little on a phone, room for the names on a wide canvas. */
@@ -538,6 +540,7 @@ export class BoardView {
     const lowering = this.stepLowering(dtMs);
     this.fx.step(dtMs);
     this.syncGrounds();
+    this.dimNamesUnderDice();
     const waiting = this.stepFocus(dtMs);
     const moving = this.camera.step(dtMs);
     this.applyCamera();
@@ -926,6 +929,17 @@ export class BoardView {
     }
     this.dice.frame(this.world.scale.x);
     this.redraw();
+  }
+
+  /**
+   * The names and chips fade while the dice are out: they showed through and around the dice on the plaza, and the
+   * «Дубль!» plate stood over them (round-2 audit, island-1 L1, island-3 L5).
+   */
+  private dimNamesUnderDice(): void {
+    const out = Math.max(
+      ...[...this.dice.roll.dice, this.dice.roll.sum].map((s) => (s.visible ? s.alpha : 0)),
+    );
+    this.nameLayer.container.alpha = 1 - NAMES_UNDER_DICE * Math.min(1, Math.max(0, out));
   }
 
   /** Dice and sum go away after the sum's minimum hold, and not before `afterMs` (the token landing). */
