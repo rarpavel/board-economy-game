@@ -101,6 +101,18 @@
   .cell-card.at-bottom {
     bottom: var(--space-2);
   }
+  /* Desktop (audit r2 i2 L5): the floating card has its own close button; the rest still lets taps through. */
+  .cell-card:not(.in-slot) > .rl-ov-close {
+    position: absolute;
+    top: var(--space-1);
+    right: var(--space-1);
+    z-index: 1;
+    margin: 0;
+    pointer-events: auto;
+  }
+  .cell-card:not(.in-slot):has(> .rl-ov-close) .rl-card {
+    padding-right: calc(var(--control-sm, 44px) + var(--space-2));
+  }
   .cell-card .rl-card {
     display: flex;
     flex-direction: column;

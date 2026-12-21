@@ -964,6 +964,8 @@ export function MatchScreen({
               skin={skin}
               you={session.welcome?.seat ?? null}
               atTop={view?.cardAtTop(picked) ?? false}
+              onClose={closePicked}
+              floating
               focusKey={cardFocus}
               onFocused={() => setCardFocus(0)}
             />
