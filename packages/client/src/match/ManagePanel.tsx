@@ -33,9 +33,9 @@ import { TimerRing } from './TimerRing.tsx';
 import { buyCardModel, skinCellName } from './buyCard.ts';
 import { rowTone, sheetRows, sheetSummary, type SheetRow } from './propertySheet.ts';
 import { cellName } from './CardPanel.tsx';
-import { Button, Chip, DecisionCard } from '../ui/index.ts';
+import { Button, Chip } from '../ui/index.ts';
 import { Segmented } from '../ui/forms/index.ts';
-import { DecisionCard as DecisionCardV2, Money } from '../ui/hud/index.ts';
+import { DecisionCard, Money } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
 
 type Seat = State['seats'][number]['seat'];
@@ -189,7 +189,7 @@ export function ManagePanel({
       {ownDebt !== null && (
         // S5: the own debt is a clay decision card (line E): what to collect, how far, the timer, «Сплатити» and,
         // guarded and apart, «Оголосити банкрутство». The board shows what can still raise cash (I-A1).
-        <DecisionCardV2
+        <DecisionCard
           className="debt-card"
           testId="debt"
           tone="clay"
@@ -235,20 +235,28 @@ export function ManagePanel({
           >
             {t('ui.debt.pay')}
           </Button>
-        </DecisionCardV2>
+        </DecisionCard>
       )}
 
       {mine.fairDiscountThisTurn &&
         (groups.length > 0 ? (
           // E05: the fair is a decision card; «Будувати» opens the basket with the discount.
           <DecisionCard
+            className="rl-card"
             testId="fair"
+            tone="honey"
+            icon={<Icon name="build" />}
+            label={t('ui.fair.discount', {
+              'term.fair': t('term.fair'),
+              'rules.fairDiscount': bpPercent(locale, config.fairUpgradeDiscountBp),
+            })}
             title={t('ui.fair.discount', {
               'term.fair': t('term.fair'),
               'rules.fairDiscount': bpPercent(locale, config.fairUpgradeDiscountBp),
             })}
-            meta={t('ui.fair.expires')}
-          />
+          >
+            <p className="meta">{t('ui.fair.expires')}</p>
+          </DecisionCard>
         ) : (
           <p className="hint" data-testid="fair">
             {t('ui.fair.fullSetsOnly', { 'term.fair': t('term.fair') })}

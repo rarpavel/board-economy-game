@@ -44,6 +44,14 @@
     --tone-hi: var(--honey-hi);
     color: var(--ink);
   }
+  /* A card that only tells something (no body, e.g. «Твоя роль: Будівельник…») is its ribbon alone (audit r2 H23). */
+  .rl2-card > .body:empty {
+    display: none;
+  }
+  .rl2-card:has(> .body:empty) > .rib {
+    border-radius: calc(var(--r-lg) - 3px);
+    border-bottom: 0;
+  }
   .rl2-card > .rib.with-art {
     padding-right: 116px;
   }

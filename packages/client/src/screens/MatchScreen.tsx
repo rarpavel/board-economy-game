@@ -35,7 +35,7 @@ import { roleGain } from '../match/roleGain.ts';
 import { journalLine, journalSeat } from '../match/journal.ts';
 import { JournalList } from '../match/JournalList.tsx';
 import { Results } from '../match/Results.tsx';
-import { Button, ContextButton, DecisionCard } from '../ui/index.ts';
+import { Button, ContextButton } from '../ui/index.ts';
 import { Tabs, tabId } from '../ui/nav/index.ts';
 import { activeDebt } from '../match/manage.ts';
 import { onHintAction, requestHintAction } from '../match/hintAction.ts';
@@ -92,6 +92,8 @@ import { skinCellName, skinCellShortName } from '../match/buyCard.ts';
 import { CellCard } from '../match/CellCard.tsx';
 import { cellName } from '../match/CardPanel.tsx';
 import { createMoneyFeed } from '../match/moneyFeed.ts';
+import { DecisionCard } from '../ui/hud/index.ts';
+import { Icon } from '../ui/icon/index.ts';
 
 export interface MatchScreenProps {
   readonly session: RoomSession;
@@ -761,7 +763,14 @@ export function MatchScreen({
   const stillPlaying =
     state?.status === 'playing' && state.seats.some((s) => s.seat === me && s.status === 'active');
   const playOnCard = state?.status === 'playing' && session.playOn !== null && (
-    <DecisionCard testId="play-on" title={t('ui.playOn.text')}>
+    <DecisionCard
+      className="rl-card"
+      testId="play-on"
+      tone="honey"
+      icon={<Icon name="clock" />}
+      label={t('ui.playOn.text')}
+      title={t('ui.playOn.text')}
+    >
       <div className="card-actions">
         <ContextButton onClick={() => onPlayOn?.()}>{t('ui.playOn.continue')}</ContextButton>
       </div>
