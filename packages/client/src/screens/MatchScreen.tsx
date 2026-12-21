@@ -54,6 +54,7 @@ import { TradePanel } from '../match/TradePanel.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
 import { TurnBanner } from '../match/TurnBanner.tsx';
 import { NO_TURN_CUE, nextTurnCue, resyncTurnCue } from '../match/turnCue.ts';
+import { useBoardHold } from '../match/boardHold.ts';
 import { zapasBanner, zapasBySeat } from '../match/zapas.ts';
 import { cardOptionLabel, noticeText, rejectionText, threeDoublesText } from '../match/toasts.ts';
 import { botPlaysForMe, newTakeovers, presenceBySeat } from '../match/presence.ts';
@@ -199,11 +200,21 @@ export function MatchScreen({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+  const motion = useMotionSettings();
+  // Redesign G1: the board's money as it plays, for the HUD's cash counters.
+  const [moneyFeed] = useState(createMoneyFeed);
+  // Round 2 fix C1: decisions, the turn's buttons, the fair's sheet and the results show what the board has played.
+  const hold = useBoardHold(state, moneyFeed, motion.mode);
+  const shownState = hold.shown;
+  const shownSession = useMemo(
+    () => (hold.stale ? { ...session, state: shownState } : session),
+    [hold.stale, session, shownState],
+  );
   // F8: at «Твій хід» focus goes to the main action only from the page body or the action bar.
   const myTurn =
-    session.state?.status === 'playing' &&
-    session.state.turn !== null &&
-    session.state.turn.seat === (session.welcome?.seat ?? null);
+    shownState?.status === 'playing' &&
+    shownState.turn !== null &&
+    shownState.turn.seat === (session.welcome?.seat ?? null);
   useEffect(() => {
     if (!myTurn) return;
     const id = window.setTimeout(() => focusMainOnTurn(document), 0);
@@ -216,7 +227,6 @@ export function MatchScreen({
   timersRef.current = session.timers;
   const skinRef = useRef(skin);
   skinRef.current = skin;
-  const motion = useMotionSettings();
   const sound = useSoundSettings();
   useEffect(() => {
     audio().setSettings(sound);
@@ -326,8 +336,6 @@ export function MatchScreen({
       );
     }
   };
-  // Redesign G1: the board's money as it plays, for the HUD's cash counters.
-  const [moneyFeed] = useState(createMoneyFeed);
   const {
     board,
     view,
@@ -665,12 +673,12 @@ export function MatchScreen({
   // Own debt and the fair's discount are cards of «Моє майно» (as the sheet opened for them), and so are the hints'
   // basket and holdings buttons; a trade hint opens «Обмін».
   const ownDebt =
-    state !== null &&
+    shownState !== null &&
     session.welcome?.seat != null &&
-    activeDebt(state)?.debtor === session.welcome.seat;
+    activeDebt(shownState)?.debtor === session.welcome.seat;
   const fairNow =
-    state !== null &&
-    state.seats.find((s) => s.seat === session.welcome?.seat)?.fairDiscountThisTurn === true;
+    shownState !== null &&
+    shownState.seats.find((s) => s.seat === session.welcome?.seat)?.fairDiscountThisTurn === true;
   /** Decisions each tab holds: a tab that is not shown wears their number. */
   const pending: Record<PanelTab, number> = {
     turn: useDecisionCount(sideGrid, turnRef),
@@ -739,12 +747,27 @@ export function MatchScreen({
   );
   // Round 2 (u2 M3): on a phone the global event is a line of the HUD, not a card of the slot.
   const cardPanel = (
-    <CardPanel session={session} send={send} drawn={drawn} skin={skin} globalApart={frame} />
+    <CardPanel
+      session={shownSession}
+      held={hold.stale}
+      send={send}
+      drawn={drawn}
+      skin={skin}
+      globalApart={frame}
+    />
   );
   const auctionCard = (
     <AuctionCard session={session} send={send} skin={skin} bidsTarget={frame ? dockBids : null} />
   );
-  const actionBar = <ActionBar session={session} send={send} skin={skin} firstGame={firstGame} />;
+  const actionBar = (
+    <ActionBar
+      session={shownSession}
+      held={hold.stale}
+      send={send}
+      skin={skin}
+      firstGame={firstGame}
+    />
+  );
   const reactionPicker =
     onReact !== undefined && canSendReaction ? (
       <ReactionPicker
@@ -894,7 +917,7 @@ export function MatchScreen({
             </p>
           )}
           {matchMenu}
-          <GlobalBanner session={session} skin={skin} className="global-banner hud-global" />
+          <GlobalBanner session={shownSession} skin={skin} className="global-banner hud-global" />
         </div>
       ) : (
         hudAreas
@@ -939,7 +962,7 @@ export function MatchScreen({
             {t(zapasLine.key, { sec: zapasLine.sec })}
           </p>
         )}
-        {state?.status === 'finished' && config !== null && (
+        {state?.status === 'finished' && shownState?.status === 'finished' && config !== null && (
           <Results
             state={state}
             config={config}
@@ -1171,7 +1194,7 @@ export function MatchScreen({
         )}
         {frame && (
           <MatchSheet
-            state={state}
+            state={shownState}
             config={config}
             me={me}
             journal={journal}

@@ -97,6 +97,11 @@ export interface ActionBarProps {
   readonly skin?: SkinManifest | null;
   /** «Перша гра» (#95 decisions 2 and 5): the role card instead of the role pick, the goal card on the first roll. */
   readonly firstGame?: boolean;
+  /**
+   * Round 2 fix C1: `session.state` is the picture before the board's play, newer than it waits; its buttons stay
+   * disabled and the deadline ring hides until the board has played the newest state.
+   */
+  readonly held?: boolean;
 }
 
 /** The first game's own card over the main button, if any. */
@@ -135,7 +140,13 @@ function BuyFrame({
   );
 }
 
-export function ActionBar({ session, send, skin = null, firstGame = false }: ActionBarProps) {
+export function ActionBar({
+  session,
+  send,
+  skin = null,
+  firstGame = false,
+  held = false,
+}: ActionBarProps) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
   const state = session.state;
@@ -151,7 +162,7 @@ export function ActionBar({ session, send, skin = null, firstGame = false }: Act
   if (state === null || config === null) return null;
   const offer = offerFor(state, config, me);
   const own = firstGameCard(state, offer, firstGame);
-  const busy = sentAt !== null && sentAt === state.seq;
+  const busy = held || (sentAt !== null && sentAt === state.seq);
   const act = (action: ClientIntent): void => {
     if (busy) return;
     setSentAt(state.seq);
@@ -163,8 +174,14 @@ export function ActionBar({ session, send, skin = null, firstGame = false }: Act
     session.timers?.deadlines.find((d) => d.seat === null);
 
   return (
-    <section className="action-bar" aria-live="polite" data-testid="action-bar">
+    <section
+      className="action-bar"
+      aria-live="polite"
+      aria-busy={held || undefined}
+      data-testid="action-bar"
+    >
       {deadline !== undefined &&
+        !held &&
         deadline.scope !== 'auction' &&
         offer.kind !== 'otherTurn' &&
         offer.kind !== 'pickRole' &&

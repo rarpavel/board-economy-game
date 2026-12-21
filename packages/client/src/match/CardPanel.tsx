@@ -166,6 +166,8 @@ export interface CardPanelProps {
   readonly skin?: SkinManifest | null;
   /** The global event shows elsewhere (the phone's HUD, `GlobalBanner`), not here. */
   readonly globalApart?: boolean;
+  /** Round 2 fix C1: `session.state` is the picture before the board's play; the choice's buttons wait for it. */
+  readonly held?: boolean;
 }
 
 /** Deck badge of a card (#92 part c, mockups E01/E02): «Чутки · раунд 4», «Чутки · вибери». */
@@ -193,6 +195,7 @@ export function CardPanel({
   drawn,
   skin = null,
   globalApart = false,
+  held = false,
 }: CardPanelProps) {
   const { locale } = useI18n();
   const state = session.state;
@@ -215,6 +218,7 @@ export function CardPanel({
           send={send}
           deck={deckName(skin, locale, 'personal')}
           skin={skin}
+          held={held}
         />
       ) : (
         drawn !== null && (
@@ -334,9 +338,10 @@ interface ChoiceProps {
   readonly send: (action: ClientIntent) => void;
   readonly deck: string | null;
   readonly skin: SkinManifest | null;
+  readonly held: boolean;
 }
 
-function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoiceProps) {
+function ChoiceCard({ session, state, config, mine, send, deck, skin, held }: ChoiceProps) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
   const [sent, setSent] = useState(false);
@@ -352,7 +357,7 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoicePr
   const cash = state.seats.find((s) => s.seat === choice.seat)?.cash ?? 0;
   const deadline = session.timers?.deadlines.find((d) => d.scope === 'cardChoice');
   const choose = (option: 0 | 1, cell?: number): void => {
-    if (sent) return;
+    if (sent || held) return;
     setSent(true);
     send(
       cell === undefined ? { type: 'CARD_CHOOSE', option } : { type: 'CARD_CHOOSE', option, cell },
@@ -376,7 +381,7 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoicePr
       <div className="choice-top">
         <SkinArt id={skin?.cards[choice.cardId]?.art} className="card-art" />
         {face.text !== null && <p>{face.text}</p>}
-        {mine && deadline !== undefined && (
+        {mine && !held && deadline !== undefined && (
           <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="warn" />
         )}
       </div>
@@ -396,7 +401,7 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoicePr
             const cap = squareCap(config, nominalOf(config, c) ?? 0, square.maxBidBp);
             return (
               <li key={c}>
-                <button type="button" aria-disabled={sent} onClick={() => choose(0, c)}>
+                <button type="button" aria-disabled={sent || held} onClick={() => choose(0, c)}>
                   {cellName(t, c, skin, locale)} ·{' '}
                   {effectText(t, locale, {
                     key: 'ui.card.squareAuction',
@@ -427,7 +432,7 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin }: ChoicePr
                 <div key={k} className="choice-option">
                   <button
                     type="button"
-                    aria-disabled={sent || off}
+                    aria-disabled={sent || held || off}
                     aria-describedby={`${id}-note`}
                     onClick={() => {
                       if (off) return;

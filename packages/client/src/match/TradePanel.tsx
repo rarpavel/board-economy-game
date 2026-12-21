@@ -177,7 +177,7 @@ export function TradePanel({ session, send, skin = null, beside = null }: TradeP
             <div className="trade-partners" role="group" aria-label={t('ui.trade.with')}>
               {others.map((s) => (
                 <Button key={s.seat} variant="secondary" onClick={() => startDraft(s.seat)}>
-                  {t('ui.trade.title', { nick: String(playerOfSeat(s.seat)) })}
+                  {t('ui.trade.title', { nick: seatName(s.seat) })}
                 </Button>
               ))}
             </div>

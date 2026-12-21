@@ -760,6 +760,9 @@ export function useBoardEvents({
       unsubscribe();
       q.dispose();
       queue.current = null;
+      // The queue goes without resting: what waited for the board (round 2 fix C1) must not wait for it any more.
+      debug.current?.setAttribute('data-motion', 'idle');
+      onBusyRef.current?.(false);
       skipRef.current = null;
       // BoardCanvas may have destroyed the app already (its cleanup runs first): then there is no ticker left.
       app.ticker?.remove(frame);
