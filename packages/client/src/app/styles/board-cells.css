@@ -96,7 +96,7 @@
     pointer-events: none;
   }
   /* Its buttons take the tap themselves: «Заставити», «Хочу це» … (round 2, i2 H1). */
-  .cell-card .cell-actions {
+  .cell-card .cell-actions button {
     pointer-events: auto;
   }
   .cell-card.at-top {

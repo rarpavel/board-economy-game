@@ -4,20 +4,42 @@
  * Rolls are 1 + 2: the host lands on cell 3 and buys it, then mortgages it from the cell's card with a mouse press at
  * the button's centre.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openPlay } from '../e2e/hub.ts';
 import { SETTLED } from './settled.ts';
 
-const cellOnPage = (page: Page, cell: number): Promise<{ x: number; y: number }> =>
+type Point = { x: number; y: number };
+const cellOnPage = (page: Page, cell: number): Promise<Point | null> =>
   page.evaluate(
     (c) =>
       (
         window as unknown as {
-          __rollisleBoard: { cellOnPage: (n: number) => { x: number; y: number } };
+          __rollisleBoard: { cellOnPage: (n: number) => Point | null };
         }
       ).__rollisleBoard.cellOnPage(c),
     cell,
   );
+
+/** The button's box once the camera, which eases on its own frames, has stopped moving the card's cell. */
+async function settledBox(
+  page: Page,
+  locator: Locator,
+): Promise<Point & { width: number; height: number }> {
+  let last = { x: NaN, y: NaN, width: 0, height: 0 };
+  await expect
+    .poll(
+      async () => {
+        const b = await locator.boundingBox();
+        if (b === null) return false;
+        const still = Math.abs(b.x - last.x) < 0.5 && Math.abs(b.y - last.y) < 0.5;
+        last = b;
+        return still;
+      },
+      { intervals: [150], timeout: 5_000 },
+    )
+    .toBe(true);
+  return last;
+}
 
 for (const [width, height] of [
   [390, 844],
@@ -42,17 +64,15 @@ for (const [width, height] of [
       await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle', SETTLED);
 
       const at = await cellOnPage(page, 3);
+      expect(at).not.toBeNull();
+      if (at === null) return;
       await page.mouse.click(at.x, at.y);
       const card = page.getByTestId('cell-card');
       await expect(card).toBeVisible();
       const mortgage = card.getByRole('button', { name: /Заставити/ });
       await expect(mortgage).toBeVisible();
       // Wait for the camera that comes to the cell on a phone, then press the button where it is drawn.
-      await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle', SETTLED);
-      await page.waitForTimeout(600);
-      const box = await mortgage.boundingBox();
-      expect(box).not.toBeNull();
-      if (box === null) return;
+      const box = await settledBox(page, mortgage);
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
       // The card stays, and the cell is now under a mortgage: its card offers the buy-back.
       await expect(card.getByRole('button', { name: /Викупити/ })).toBeVisible({ timeout: 10_000 });
