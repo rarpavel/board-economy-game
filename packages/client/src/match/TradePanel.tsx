@@ -169,6 +169,17 @@ export function TradePanel({ session, send, skin = null, beside = null }: TradeP
               {t('ui.trade.closed')}
             </span>
           )}
+          {/* Wide screens show the tab at rest: a draft straight to each opponent fills it (round 2, u2 L8).
+              The phone frame hides this row; its dock opens the draft through the button above. */}
+          {!state.lastRound && (
+            <div className="trade-partners" role="group" aria-label={t('ui.trade.with')}>
+              {others.map((s) => (
+                <Button key={s.seat} variant="secondary" onClick={() => startDraft(s.seat)}>
+                  {t('ui.trade.title', { nick: String(playerOfSeat(s.seat)) })}
+                </Button>
+              ))}
+            </div>
+          )}
           {beside}
         </div>
       ) : (

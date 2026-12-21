@@ -392,6 +392,7 @@
 
   /* The dock's «Обмін» and «Реакції» press these panel buttons; their own rows are not shown. */
   .screen.match.frame .trade-open > button[data-key='trade'],
+  .screen.match.frame .trade-open > .trade-partners,
   .screen.match.frame .reactions > button[data-key='reactions'] {
     display: none;
   }
