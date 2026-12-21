@@ -46,6 +46,8 @@ import {
   HOP_LIFT,
   HOP_LIFT_MAX_GAIN,
   HOP_LIFT_MIN_CSS,
+  COIN_MIN_CSS,
+  COIN_OVERLAP_MS,
   LAND_DUST,
   GROW_OVERSHOOT,
   BUILD_GROW_END,
@@ -77,7 +79,7 @@ import {
   waterTones,
 } from './atmosphere.ts';
 import { DioramaLayer } from './diorama.ts';
-import { backOut, BoardEffects, coinCount } from './effects.ts';
+import { backOut, BoardEffects, COIN_R, coinCount } from './effects.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { cellIcon, iconSvg } from './icons.ts';
@@ -141,8 +143,12 @@ const MARGIN = 12;
 const MARGIN_WIDE = 34;
 /** A portrait canvas is at least this tall for its width (`BoardCanvas`). */
 const PORTRAIT_ASPECT = 0.75;
-/** Cell names show once a canvas px is at least this many CSS px (camera zoom included). */
-const LABELS_FROM = 0.95;
+/**
+ * Cell names show once a cell step is at least this many CSS px on the page (round 2 plan H13: the camera's zoom and
+ * the canvas's scale both count; the canvas scale alone called a sideways phone's 25 px cells big and flooded the
+ * island with names). Between a sideways tablet's overview (38 px, numbers alone) and a 1280 desktop's (42 px, names).
+ */
+const NAMES_FROM_STEP = 40;
 /**
  * Island plan I-G3 (D169 changed): a picked cell smaller than this on screen brings the camera in until it is this big,
  * as far as MAX_MANUAL_ZOOM goes: 44 pt under a finger, less under a mouse, which a desktop's overview stays above.
@@ -216,6 +222,9 @@ function flat(points: readonly Point[]): number[] {
 }
 
 /** What may lie over the board: the page gone `inert` under a modal or the results, or the match sheet (H19). */
+/** A coin grows at most this much to stay COIN_MIN_CSS wide on a small screen (re-audit r2 island 3 M2). */
+const COIN_MAX_GAIN = 2.5;
+
 export type BoardCover = 'page' | 'sheet';
 
 export class BoardView {
@@ -329,6 +338,8 @@ export class BoardView {
   private mode: MotionMode = 'normal';
   /** Where coins paid to a player land instead of the token: its money in the HUD (redesign G1), in canvas px. */
   private coinTarget: ((player: number) => Point | null) | null = null;
+  /** Payments started since the last frame (re-audit r2 L2: they go one after another). */
+  private paysThisFrame = 0;
   /** Island plan I-M5: ripples, swaying flags, the breathing active token, smoke and a gull on a still board. */
   private readonly life = new LifeLayer();
   private readonly lifeClock = new LifeClock(
@@ -533,6 +544,7 @@ export class BoardView {
 
   /** One frame of the camera; true while it still moves. */
   frame(dtMs: number): boolean {
+    this.paysThisFrame = 0;
     this.diorama?.step(dtMs);
     if (this.lifeOn) this.life.step(dtMs, false);
     const bouncing = this.stepBounce(dtMs);
@@ -793,6 +805,16 @@ export class BoardView {
     return { x: p.x * k + this.world.x, y: p.y * k + this.world.y };
   }
 
+  /** A cell step on the page now, in CSS px (the camera and the canvas's scale both count). */
+  get cellStepCss(): number {
+    return this.geo.cellLength * this.display * this.world.scale.x;
+  }
+
+  /** Whether the names show as names now (else numbers alone or nothing, by the labels' mode). */
+  get namesBig(): boolean {
+    return this.cellStepCss >= NAMES_FROM_STEP;
+  }
+
   /** Camera back to the whole board. */
   overview(): void {
     this.focusWait = null;
@@ -965,13 +987,14 @@ export class BoardView {
     this.world.position.set(t.x, t.y);
     this.dice.frame(t.scale);
     this.badge.frame(t.scale);
-    this.layoutNames(this.display * t.scale >= LABELS_FROM);
+    this.layoutNames(this.namesBig);
   }
 
   /** Names for the world as the camera shows it now. */
   private layoutNames(shown: boolean): void {
     const t = { scale: this.world.scale.x, x: this.world.x, y: this.world.y };
-    this.nameLayer.layout(t, this.app.screen, this.display, shown);
+    // Names keep out of what the HUD, the rail and the side column cover for good (round 2 plan H13).
+    this.nameLayer.layout(t, this.app.screen, this.display, shown, this.camera.safeArea);
   }
 
   /** Short names of the 32 cells (skin pack, viewer's language), each next to its own tile. */
@@ -1403,7 +1426,18 @@ export class BoardView {
       this.fx.ring(b, colorNumber('honey'), TILE_FLASH_MS, false, TILE_FLASH_MS);
       landed?.();
     } else {
-      this.fx.coins(a, b, coinCount(amount, this.mode === 'fast'), budgetMs, landed);
+      // Re-audit r2 island 3 L2: a second payment in the same frame (pass-go salary and rent) waits a beat.
+      const delay = this.paysThisFrame * COIN_OVERLAP_MS;
+      this.paysThisFrame += 1;
+      this.fx.coins(
+        a,
+        b,
+        coinCount(amount, this.mode === 'fast'),
+        budgetMs,
+        landed,
+        this.coinSize(),
+        delay,
+      );
     }
     this.wakeFrame();
   }
@@ -1827,6 +1861,15 @@ export class BoardView {
     );
     this.redraw();
     return playing;
+  }
+
+  /** Re-audit r2 island 3 M2: a coin's scale so it is at least COIN_MIN_CSS wide on screen at the camera's aim. */
+  private coinSize(): number {
+    const look = this.camera.look.zoom;
+    const scale = this.camera.transform().scale * (this.camera.aim.zoom / (look > 0 ? look : 1));
+    const cssPerWorld = scale * this.display;
+    if (!(cssPerWorld > 0)) return 1;
+    return Math.min(COIN_MAX_GAIN, Math.max(1, COIN_MIN_CSS / (2 * COIN_R * cssPerWorld)));
   }
 
   /** Re-audit r2 H18: CSS px on screen per world px at the overview (zoom 1), safe area and inset included. */

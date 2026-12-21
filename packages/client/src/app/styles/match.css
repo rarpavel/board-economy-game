@@ -78,6 +78,9 @@
     font: 800 1rem/1.125rem var(--font-ui);
     font-variant-numeric: tabular-nums;
   }
+  .players .cash .rl2-coin {
+    margin-inline-end: 0.2em;
+  }
   /* Redesign G1: the cash counts to its new value (CashCounter), a signed delta floats up over it and the number
      pulses in success or danger. The delta is out of the flow, so the HUD row keeps its height (camera safe area). */
   .cash-wrap {
@@ -464,6 +467,13 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    gap: var(--space-2);
+  }
+  /* Desktop tab «Обмін» at rest: one row per opponent, each opens a draft to them. */
+  .trade-partners {
+    flex-basis: 100%;
+    display: flex;
+    flex-direction: column;
     gap: var(--space-2);
   }
   .trade-open .hint {

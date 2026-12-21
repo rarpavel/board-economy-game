@@ -471,6 +471,9 @@ export function useBoardEvents({
           y: rect.top + (p.y * rect.height) / board.app.screen.height,
         };
       },
+      /** A cell step on the page in CSS px, and whether the names show in full (round 2 plan H13). */
+      cellStep: (): number => board.view.cellStepCss,
+      namesBig: (): boolean => board.view.namesBig,
       /** The zoom the camera is at or heading to (1 = the whole board). */
       zoom: (): number => board.view.zoom,
       selectedCell: (): number | null => board.view.selectedCell,
@@ -708,7 +711,9 @@ export function useBoardEvents({
     view.setCoinTarget((player) => {
       const target = coinTargetRef.current;
       const seat = latest.current?.seats.find((x) => playerOfSeat(x.seat) === player)?.seat;
-      const p = target === undefined || seat === undefined ? null : target(seat);
+      // Re-audit r2 island 3 M1: only coins paid to me fly into my cash in the HUD; anyone else's go to their token.
+      if (seat === undefined || seat !== seatRef.current) return null;
+      const p = target === undefined ? null : target(seat);
       if (p === null) return null;
       // Page CSS px to canvas px, as `cellOnPage` the other way.
       const rect = app.canvas.getBoundingClientRect();
@@ -758,6 +763,9 @@ export function useBoardEvents({
       unsubscribe();
       q.dispose();
       queue.current = null;
+      // The queue goes without resting: what waited for the board (round 2 fix C1) must not wait for it any more.
+      debug.current?.setAttribute('data-motion', 'idle');
+      onBusyRef.current?.(false);
       skipRef.current = null;
       // BoardCanvas may have destroyed the app already (its cleanup runs first): then there is no ticker left.
       app.ticker?.remove(frame);
