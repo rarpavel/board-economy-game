@@ -394,16 +394,28 @@ export function useBoardEvents({
     app.ticker.start();
   }, [board]);
   easeRef.current = easeCamera;
+  /** The safe area as the page last gave it, in CSS px; board px follow the canvas's CSS size. */
+  const safeCss = useRef<SafeArea>(NO_SAFE_AREA);
   // Z1 (#92): a decision card over the bottom of the board pushes the camera's look into the strip above it.
   const lastInset = useRef(-1);
   const measureInset = useCallback((): void => {
     if (board === null) return;
+    // Re-audit r2 island 2 M6: held sideways the canvas runs under the right column, and a card there is beside the
+    // island, not over it. Only the part between the side bands counts as the board.
+    const rect = board.app.canvas.getBoundingClientRect();
+    const safe = safeCss.current;
     const px = coveredBottom(
-      board.app.canvas.getBoundingClientRect(),
+      {
+        top: rect.top,
+        bottom: rect.bottom,
+        left: rect.left + safe.left,
+        right: rect.right - safe.right,
+      },
       [...document.querySelectorAll(BOARD_COVER_SELECTOR)].map((e) => e.getBoundingClientRect()),
       board.app.screen.height,
     );
-    if (Math.abs(px - lastInset.current) < 2) return;
+    // -1 (nothing applied yet, or a resize rescaled the camera's inset) always applies, 0 included.
+    if (lastInset.current >= 0 && Math.abs(px - lastInset.current) < 2) return;
     lastInset.current = px;
     board.view.setInset(px);
     // As with the safe area: on a still board the camera eases on its own frames. Waking an idle queue would mark the
@@ -411,8 +423,6 @@ export function useBoardEvents({
     if (debug.current?.getAttribute('data-motion') === 'busy') queue.current?.wake();
     else easeCamera();
   }, [board, easeCamera]);
-  /** The safe area as the page last gave it, in CSS px; board px follow the canvas's CSS size. */
-  const safeCss = useRef<SafeArea>(NO_SAFE_AREA);
   const applySafeArea = useCallback((): boolean => {
     if (board === null) return false;
     const css = board.app.canvas.getBoundingClientRect().width;
