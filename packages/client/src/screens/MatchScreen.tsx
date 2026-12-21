@@ -300,7 +300,7 @@ export function MatchScreen({
       );
     }
   };
-  // Redesign G1: landings of the board's coins on the HUD's cash counters.
+  // Redesign G1: the board's money as it plays, for the HUD's cash counters.
   const [moneyFeed] = useState(createMoneyFeed);
   const {
     board,
@@ -337,9 +337,11 @@ export function MatchScreen({
         sum: String(a + b),
       }),
     globalBadge: (cardId) => skinCardBadge(skin, cardId, locale),
-    // Redesign G1: coins paid to a seat fly into its cash in the HUD, which counts up as they land.
+    // Redesign G1: coins paid to a seat fly into its cash in the HUD; the counter keeps the board's moment.
     coinTarget: cashCentre,
     onCoinsLanded: (seat, amount) => moneyFeed.landed(seat, amount),
+    onCoinsPaid: (seat, amount) => moneyFeed.paid(seat, amount),
+    onBusy: (busy) => moneyFeed.busy(busy),
   });
   // Cell names along the shore: the pack's short names in the viewer's language.
   useEffect(() => {

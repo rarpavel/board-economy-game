@@ -1,7 +1,8 @@
 /**
  * A seat's cash in the HUD (redesign G1, game-feel audit C2 steps 1–3): the number counts to its new value (power3.out
- * on the motion clock), a signed delta floats up next to it and the number pulses in success or danger. Money that
- * arrives waits for the board's coins to land on it (`MoneyFeed`, island plan I-M1). «Менше руху» and «Без анімацій»
+ * on the motion clock), a signed delta floats up next to it and the number pulses in success or danger. The counter
+ * keeps the board's moment (`MoneyFeed`, island plan I-M1): a payer's cash drops as its coins leave, a payee's grows
+ * as they land, the rest (a purchase, a building) shows when the board ends playing. «Менше руху» and «Без анімацій»
  * show the new value at once; the delta then stands still (motion.css drops keyframes) until CASH_DELTA_MS. The
  * element keeps `data-testid="cash"` and only the number; the delta is a sibling hidden from screen readers (the cash
  * itself is read).
@@ -43,7 +44,7 @@ export function CashCounter({
 }: {
   seat: number;
   cash: number;
-  /** Landings of the board's coins; without it money shows as the state brings it. */
+  /** The board's money as it plays; without it money shows as the state brings it. */
   feed?: MoneyFeed | undefined;
   mode: MotionMode;
   /** Starts the frame source of the motion clock; false when there is none (then the value shows at once). */
@@ -64,11 +65,27 @@ export function CashCounter({
   const wakeRef = useRef(wake);
   wakeRef.current = wake;
 
-  // Shows a change of the target: the count, the floating delta and the pulse.
-  const show = useRef((change: number): void => {
+  const clearSettle = (): void => {
+    if (settleTimer.current !== null) clearTimeout(settleTimer.current);
+    settleTimer.current = null;
+  };
+
+  // Shows a change of the target: the count, the floating delta and the pulse; `quiet` = only the new value.
+  const show = useRef((change: number, quiet = false): void => {
     const t = target.current;
     if (t === null || change === 0) return;
     const value = t.target;
+    // A count still running ends at its own value; the new one starts from there.
+    stopCount.current?.();
+    stopCount.current = null;
+    const put = (n: number): void => {
+      shownRef.current = n;
+      setShown(n);
+    };
+    if (quiet) {
+      put(value);
+      return;
+    }
     keys.current += 1;
     const key = keys.current;
     setDelta({ key, amount: change });
@@ -77,13 +94,6 @@ export function CashCounter({
       deltaTimer.current = null;
       setDelta((d) => (d?.key === key ? null : d));
     }, CASH_DELTA_MS);
-    // A count still running ends at its own value; the new one starts from there.
-    stopCount.current?.();
-    stopCount.current = null;
-    const put = (n: number): void => {
-      shownRef.current = n;
-      setShown(n);
-    };
     const ms = cashCountMs(change, modeRef.current);
     if (ms === 0 || wakeRef.current?.() !== true) {
       put(value);
@@ -92,33 +102,37 @@ export function CashCounter({
     stopCount.current = countTo(shownRef.current, value, ms, put);
   });
 
-  const armSettle = useRef((): void => {
-    if (settleTimer.current !== null) clearTimeout(settleTimer.current);
-    settleTimer.current = null;
-    if (target.current?.waiting !== true) return;
-    settleTimer.current = setTimeout(() => {
-      settleTimer.current = null;
-      show.current(target.current?.settle() ?? 0);
-    }, CASH_WAIT_MS);
-  });
-
   useEffect(() => {
     const t = target.current;
     if (t === null) return;
-    // Without coins (no board feed, or no motion) arriving money has nothing to wait for.
-    show.current(
-      feed === undefined || mode === 'none' ? t.setCash(cash) + t.settle() : t.setCash(cash),
-    );
-    armSettle.current();
+    t.setCash(cash);
+    clearSettle();
+    // Without the board's money (no feed, «Без анімацій») the state shows as it comes.
+    if (feed === undefined || mode === 'none') {
+      show.current(t.settle());
+      return;
+    }
+    // The board plays: its end settles the rest. Otherwise wait a moment for it to start (the state and its events
+    // come together); a state the board never plays (a rejoin) catches up quietly, as it is no money moving.
+    if (feed.playing || !t.waiting) return;
+    settleTimer.current = setTimeout(() => {
+      settleTimer.current = null;
+      show.current(target.current?.settle() ?? 0, true);
+    }, CASH_WAIT_MS);
   }, [cash, feed, mode]);
 
   useEffect(() => {
-    if (feed === undefined) return;
-    return feed.subscribe(seat, (amount) => {
-      show.current(target.current?.landed(amount) ?? 0);
-      armSettle.current();
+    if (feed === undefined || mode === 'none') return;
+    const offMoved = feed.subscribe(seat, (d) => show.current(target.current?.moved(d) ?? 0));
+    const offBusy = feed.onBusy((busy) => {
+      clearSettle();
+      if (!busy) show.current(target.current?.settle() ?? 0);
     });
-  }, [feed, seat]);
+    return () => {
+      offMoved();
+      offBusy();
+    };
+  }, [feed, seat, mode]);
 
   useEffect(
     () => () => {
@@ -136,13 +150,13 @@ export function CashCounter({
         className={`cash${tone === '' ? '' : ` pulse-${tone}`}`}
         data-testid="cash"
         data-cash={cash}
-        key={delta?.key ?? 0}
+        key={`cash-${delta?.key ?? 0}`}
       >
         {formatAmount(locale, shown)}
       </span>
       {delta !== null && (
         <span
-          key={delta.key}
+          key={`delta-${delta.key}`}
           className={`cash-delta ${tone}`}
           data-testid="cash-delta"
           aria-hidden="true"

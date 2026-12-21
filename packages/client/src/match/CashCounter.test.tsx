@@ -66,22 +66,43 @@ describe('the HUD cash counter (redesign G1)', () => {
     expect(delta()).toBeNull();
   });
 
-  it('waits for the coins to land before counting money that arrives', () => {
+  it("keeps the board's moment: coins move the number, the board's end shows the rest", () => {
     const feed = createMoneyFeed();
     render(1000, 'normal', feed);
+    act(() => feed.busy(true));
     render(1030, 'normal', feed);
     expect(digits()).toBe('1000');
     act(() => feed.landed(1, 30));
     expect(digits()).toBe('1030');
     expect(delta()?.classList.contains('plus')).toBe(true);
+    render(840, 'normal', feed);
+    act(() => feed.paid(1, 190));
+    expect(digits()).toBe('840');
+    render(700, 'normal', feed);
+    expect(digits()).toBe('840');
+    act(() => feed.busy(false));
+    expect(digits()).toBe('700');
+    expect(delta()?.textContent).toMatch(/140/);
   });
 
-  it('counts anyway when no coins land', () => {
+  it('catches up quietly with a state the board never plays (a rejoin)', () => {
     const feed = createMoneyFeed();
     render(1000, 'normal', feed);
     render(1200, 'normal', feed);
     expect(digits()).toBe('1000');
     act(() => vi.advanceTimersByTime(CASH_WAIT_MS));
+    expect(digits()).toBe('1200');
+    expect(delta()).toBeNull();
+  });
+
+  it('waits for the board that starts right after the state', () => {
+    const feed = createMoneyFeed();
+    render(1000, 'normal', feed);
+    render(1200, 'normal', feed);
+    act(() => feed.busy(true));
+    act(() => vi.advanceTimersByTime(CASH_WAIT_MS * 2));
+    expect(digits()).toBe('1000');
+    act(() => feed.landed(1, 200));
     expect(digits()).toBe('1200');
   });
 

@@ -204,7 +204,7 @@ export const CROWN_STAGGER_MS = 160;
 export const CASH_COUNT_MS = 400;
 export const CASH_COUNT_BIG_MS = 700;
 export const CASH_COUNT_BIG_FROM = 200;
-/** Money that arrives waits this long for its coins to land, then counts anyway (no coins flew: a state alone). */
+/** A new cash waits this long for the board to start playing it; a state the board never plays then shows quietly. */
 export const CASH_WAIT_MS = 1500;
 /** The floating delta's life (its CSS keyframes run as long); then it is taken away, also where keyframes are off. */
 export const CASH_DELTA_MS = 900;

@@ -1,16 +1,14 @@
 /**
- * Redesign G1: what the HUD's cash counter counts to. Money that leaves a seat shows at once (the payer's coins fly
- * off as it pays); money that arrives waits for its coins to land on the counter (`MoneyFeed`), so the number grows
- * as they arrive. The state and the landing can come in either order: a landing before the state is kept as credit.
- * If no coins land (a state alone, a rejoin), the caller settles after CASH_WAIT_MS. Pure, so it is unit-tested.
+ * Redesign G1: what the HUD's cash counter counts to. While the board plays, the counter follows the money the board
+ * moves (`MoneyFeed`: a payer's coins leave, a payee's land), so it stays at the board's moment, not the state's; what
+ * no coins carry (a purchase, a building) shows when the board ends playing (`settle`). Each movement shows as its own
+ * change, so a payment out and one in show apart. Pure, so it is unit-tested.
  */
 export class CashTarget {
   /** What the counter shows (or counts to). */
   private shown: number;
   /** The cash in the newest state. */
   private cash: number;
-  /** Landed coins the state has not brought yet. */
-  private early = 0;
 
   constructor(cash: number) {
     this.shown = cash;
@@ -21,40 +19,26 @@ export class CashTarget {
     return this.shown;
   }
 
-  /** True while the counter is behind the state or holds credit: the caller settles it after CASH_WAIT_MS. */
+  /** True while the counter is behind the state: the caller settles it when the board ends playing. */
   get waiting(): boolean {
-    return this.shown !== this.cash || this.early > 0;
+    return this.shown !== this.cash;
   }
 
-  /** A new state's cash; returns the change of the target (0 = nothing to show yet). */
-  setCash(cash: number): number {
+  /** A new state's cash; the counter waits for the board (returns nothing to show). */
+  setCash(cash: number): void {
     this.cash = cash;
-    if (cash <= this.shown) {
-      this.early = 0;
-      return this.moveTo(cash);
-    }
-    const take = Math.min(cash - this.shown, this.early);
-    this.early -= take;
-    return this.moveTo(this.shown + take);
   }
 
-  /** Coins of `amount` landed on this counter; returns the change of the target. */
-  landed(amount: number): number {
-    const room = Math.max(0, this.cash - this.shown);
-    const take = Math.min(room, amount);
-    this.early += amount - take;
-    return this.moveTo(this.shown + take);
+  /** The board moved `delta` at this seat; returns the change of the target. */
+  moved(delta: number): number {
+    this.shown += delta;
+    return delta;
   }
 
-  /** The wait is over: the counter goes to the state's cash, credit is dropped. */
+  /** The board shows the state: the counter goes to the state's cash; returns the change. */
   settle(): number {
-    this.early = 0;
-    return this.moveTo(this.cash);
-  }
-
-  private moveTo(value: number): number {
-    const delta = value - this.shown;
-    this.shown = value;
+    const delta = this.cash - this.shown;
+    this.shown = this.cash;
     return delta;
   }
 }
