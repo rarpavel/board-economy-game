@@ -99,8 +99,8 @@
     justify-content: space-around;
     align-items: flex-start;
     min-height: calc(78px + env(safe-area-inset-bottom, 0px));
-    padding: 9px max(4px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px)
-      max(4px, env(safe-area-inset-left, 0px));
+    padding: 9px max(var(--space-1), env(safe-area-inset-right, 0px))
+      env(safe-area-inset-bottom, 0px) max(var(--space-1), env(safe-area-inset-left, 0px));
     background: linear-gradient(var(--nav-hud-2), var(--nav-hud));
     border-top: 3px solid var(--nav-hud-line);
     font-family: var(--font-ui);
@@ -116,7 +116,7 @@
     align-items: center;
     justify-content: flex-start;
     gap: 3px;
-    padding: 2px 2px 4px;
+    padding: 2px 2px var(--space-1);
     border: 0;
     border-radius: var(--radius-md);
     background: none;
@@ -171,7 +171,7 @@
     gap: 10px;
     width: 100px;
     height: 100%;
-    padding: 16px 0;
+    padding: var(--space-4) 0;
     background: linear-gradient(90deg, var(--nav-hud), var(--nav-hud-2));
     border-right: 3px solid var(--nav-hud-line);
     font-family: var(--font-ui);
@@ -201,7 +201,7 @@
     align-items: center;
     justify-content: center;
     gap: 3px;
-    padding: 4px;
+    padding: var(--space-1);
     border: 0;
     border-radius: 20px;
     background: none;
@@ -234,7 +234,7 @@
     align-items: center;
     gap: 10px;
     min-height: 68px;
-    padding: 12px max(14px, env(safe-area-inset-right, 0px)) 12px
+    padding: var(--space-3) max(14px, env(safe-area-inset-right, 0px)) var(--space-3)
       max(14px, env(safe-area-inset-left, 0px));
     color: var(--ink);
   }
@@ -251,7 +251,7 @@
   .rl-topbar-actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     flex: none;
   }
   .rl-topbar-back {
@@ -275,7 +275,7 @@
   .rl-topbar-chevron {
     width: 12px;
     height: 12px;
-    margin-left: 4px;
+    margin-left: var(--space-1);
     border-left: 3px solid currentColor;
     border-bottom: 3px solid currentColor;
     border-radius: 2px;
@@ -286,8 +286,8 @@
   .rl-tabs {
     width: 100%;
     display: flex;
-    gap: 4px;
-    padding: 4px;
+    gap: var(--space-1);
+    padding: var(--space-1);
     border-radius: var(--r-sm);
     background: var(--surface-2);
     font-family: var(--font-ui);

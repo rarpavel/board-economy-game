@@ -390,7 +390,7 @@
     transition: transform var(--dur-fast) var(--ease-out);
   }
   .rl-select[aria-expanded='true'] .rl-select-chevron {
-    margin-top: 4px;
+    margin-top: var(--space-1);
     transform: rotate(-135deg);
   }
   .rl-select-list {
