@@ -12,7 +12,8 @@ import {
 } from '@rollisle/protocol';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { hasModal } from '../ui/overlay/layers.ts';
-import { EMOJI_GLYPHS } from './reactions.ts';
+import { Icon } from '../ui/icon/index.ts';
+import { EMOJI_ICONS } from './reactions.ts';
 
 /** A press here opens or closes the picker itself (the phone's dock slot): not a tap outside. */
 const TOGGLES = '[data-testid="dock-reactions"]';
@@ -99,8 +100,15 @@ export function ReactionPicker({ onReact, open: held, onOpenChange }: ReactionPi
           </div>
           <div role="group" aria-label={t('ui.react.emoji')} className="reaction-row emoji">
             {EMOJI_IDS.map((id) => (
-              <button key={id} type="button" data-reaction={id} onClick={() => send(id)}>
-                {EMOJI_GLYPHS[id]}
+              <button
+                key={id}
+                type="button"
+                data-reaction={id}
+                aria-label={t(id)}
+                title={t(id)}
+                onClick={() => send(id)}
+              >
+                <Icon name={EMOJI_ICONS[id]} size={26} />
               </button>
             ))}
           </div>

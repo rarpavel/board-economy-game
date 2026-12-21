@@ -9,7 +9,7 @@ for (const leftHand of [false, true]) {
   test(`360×640${leftHand ? ' left-handed' : ''}: bids in the dock, «Пас» in the card`, async ({
     browser,
   }) => {
-    test.setTimeout(60_000);
+    test.setTimeout(90_000);
     const context = await browser.newContext({ viewport: { width: 360, height: 640 } });
     if (leftHand) await context.addInitScript(() => localStorage.setItem('rl.leftHand', '1'));
     try {
@@ -24,24 +24,42 @@ for (const leftHand of [false, true]) {
       await page.getByRole('button', { name: 'Кинути', exact: true }).click({ timeout: 20_000 });
       await page.getByRole('button', { name: 'На аукціон' }).click();
 
-      const dock = page.locator('.match-dock');
       const card = page.getByTestId('auction');
       await expect(card.getByRole('heading', { name: 'Аукціон' })).toBeVisible();
-      const start = dock.getByRole('button', { name: /^Почати з / });
-      await expect(start).toBeInViewport();
-      await expect(dock.getByRole('button', { name: /^Підняти ставку до / }).first()).toBeVisible();
       await expect(card.getByRole('button', { name: /^Почати з / })).toHaveCount(0);
 
-      const passButton = card.getByRole('button', { name: 'Пас' });
-      await expect(passButton).toBeVisible();
-      const pass = await passButton.boundingBox();
-      // The dock's hero row, whatever its first bid says by now: the bot may already have opened the auction, and
-      // then «Почати з …» is gone (CI «no boxes»).
-      const startBox = await dock.locator('.auction-bids.docked > button').first().boundingBox();
-      if (pass === null || startBox === null) throw new Error('no boxes');
+      // One read of both buttons: on a slow runner (after the round 2 C1 hold) the bots can bid and the auction can
+      // close between two separate reads. The hero row's first bid is «Почати з …» until someone bids, then
+      // «Підняти ставку до …».
+      const boxes = await page.waitForFunction(
+        () => {
+          const name = (b: Element): string =>
+            (b.getAttribute('aria-label') ?? b.textContent ?? '').trim();
+          const rect = (b: Element | undefined): DOMRect | null =>
+            b === undefined ? null : b.getBoundingClientRect();
+          const bid = [...document.querySelectorAll('.match-dock button')].find((b) =>
+            /^(Почати з|Підняти ставку до) /.test(name(b)),
+          );
+          const pass = [...document.querySelectorAll('[data-testid="auction"] button')].find(
+            (b) => name(b) === 'Пас',
+          );
+          const s = rect(bid);
+          const p = rect(pass);
+          if (s === null || p === null || p.width === 0 || s.width === 0) return null;
+          return { pass: { x: p.x, y: p.y, h: p.height }, start: { y: s.y, bottom: s.bottom } };
+        },
+        undefined,
+        { timeout: 10_000 },
+      );
+      const { pass, start } = (await boxes.jsonValue()) as {
+        pass: { x: number; y: number; h: number };
+        start: { y: number; bottom: number };
+      };
+      // The bids are in view, «Пас» on the left of the card.
+      expect(start.bottom).toBeLessThanOrEqual(640);
       expect(pass.x).toBeLessThan(40);
       // The card stays above the dock's hero row.
-      expect(pass.y + pass.height).toBeLessThanOrEqual(startBox.y);
+      expect(pass.y + pass.h).toBeLessThanOrEqual(start.y);
     } finally {
       await context.close();
     }

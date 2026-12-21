@@ -86,7 +86,7 @@ import { cellIcon, iconSvg } from './icons.ts';
 import { LabelLayer, type LabelChip, type LabelMode } from './labels.ts';
 import { FrameWatch, onPowerStep, powerStep, type PowerStep } from './autoPower.ts';
 import { LifeClock, LifeLayer } from './life.ts';
-import { cellAt, islandGeometry, TILE_LIFT, type IslandGeometry } from './island.ts';
+import { cellAt, islandGeometry, TILE_LIFT, tileCoreAt, type IslandGeometry } from './island.ts';
 import { DEFAULT_GESTURES } from './gestures.ts';
 import { forwardPath, type Point } from './path.ts';
 import { drawOwnership, heldRuns } from './ownership.ts';
@@ -102,6 +102,7 @@ import { bandColors, drawBandSigns, drawTiles, tileShapes, type TileShape } from
 import { BASE_DICE, type BoardLook } from './looks.ts';
 import { drawSetFigure } from './pawnShapes.ts';
 import { diceAnchor, IslandDice } from './islandDice.ts';
+import { DIE_PX, MIN_DIE_CSS_PX, MIN_SUM_CSS_PX, SUM_FONT_PX } from './sizes.ts';
 import { badgeAnchor, PlazaBadge } from './plazaBadge.ts';
 import { groundCacheResolution } from './pixiApp.ts';
 
@@ -147,6 +148,11 @@ const PORTRAIT_ASPECT = 0.75;
  * island with names). Between a sideways tablet's overview (38 px, numbers alone) and a 1280 desktop's (42 px, names).
  */
 const NAMES_FROM_STEP = 40;
+/**
+ * Re-audit r2 u4 H4: a die is at most this many cell steps of the overview on the page (the step between cells 0 and
+ * 1). Above 1.5 so that desktops and upright phones, at 1.55–1.65 steps per die, keep their dice.
+ */
+const DICE_PER_STEP = 1.6;
 /**
  * Island plan I-G3 (D169 changed): a picked cell smaller than this on screen brings the camera in until it is this big,
  * as far as MAX_MANUAL_ZOOM goes: 44 pt under a finger, less under a mouse, which a desktop's overview stays above.
@@ -474,7 +480,13 @@ export class BoardView {
   private layout(width: number, height: number): void {
     // A tap hop in flight lifts a building that the new layout replaces.
     this.endBounce();
-    // A picked cell's camera move is in the old size's board px.
+    // A picked cell's camera move is in the old size's board px: it goes with the cell to the new layout, or the card's
+    // close (`releaseFocus`) would leave the camera zoomed in (a card that comes or goes can resize the slot).
+    const f = this.focusLook;
+    const kept =
+      f !== null && this.selected !== null && this.aimsAtFocus(f)
+        ? { cell: this.selected, zoom: f.zoom, wait: this.focusWait }
+        : null;
     this.dropFocus();
     this.geo = boardIsland(width, height);
     // Buildings, tokens and the selection stand on the tile shapes: they must be the new size's before `attachSkin`
@@ -483,6 +495,7 @@ export class BoardView {
     // The camera first: the selection is placed through its transform.
     this.camera.resize({ width, height });
     this.camera.setContent(islandContent(this.geo, width, height));
+    if (kept !== null) this.keepFocus(kept.cell, kept.zoom, kept.wait);
     this.camera.snap();
     this.applyCamera();
     // The dice stand on the old plaza; the next roll places them on the new one.
@@ -972,10 +985,10 @@ export class BoardView {
         durationMs,
         false,
         PURCHASE_FLASH_MS,
-        IslandDice.SPAN / k,
+        (IslandDice.SPAN * this.diceGain()) / k,
       );
     }
-    this.dice.frame(this.world.scale.x);
+    this.dice.frame(this.world.scale.x, this.diceGain());
     this.redraw();
   }
 
@@ -997,7 +1010,7 @@ export class BoardView {
     const t = this.camera.transform();
     this.world.scale.set(t.scale);
     this.world.position.set(t.x, t.y);
-    this.dice.frame(t.scale);
+    this.dice.frame(t.scale, this.diceGain());
     this.badge.frame(t.scale);
     this.layoutNames(this.namesBig);
   }
@@ -1089,7 +1102,17 @@ export class BoardView {
     return true;
   }
 
-  /** Forgets a pick's camera move: pending, done or just begun (a camera cue, a new layout, a new pick). */
+  /** A picked cell's camera move again after a new layout: the same zoom, at the cell's new spot. */
+  private keepFocus(cell: number, zoom: number, wait: number | null): void {
+    const c = this.geo.cells[cell];
+    if (c === undefined) return;
+    const y = c.y - TILE_LIFT * this.geo.unit;
+    this.focusLook = { x: c.x, y, zoom };
+    this.focusWait = wait;
+    if (wait === null) this.camera.lookAt(c.x, y, zoom);
+  }
+
+  /** Forgets a pick's camera move: pending, done or just begun (a camera cue, a new pick). */
   private dropFocus(): void {
     this.focusLook = null;
     this.focusWait = null;
@@ -1159,8 +1182,14 @@ export class BoardView {
   pick(x: number, y: number): number | null {
     const k = this.world.scale.x;
     const p: Point = { x: (x - this.world.x) / k, y: (y - this.world.y) / k };
-    // What is drawn on top wins: tokens, then buildings, both nearest first, then the tiles (island audit H5).
-    const exact = this.tokenAt(p) ?? this.diorama?.buildingAt(p) ?? cellAt(this.geo, p);
+    // The middle of a tile is that tile's whatever stands over it (round 2 plan H14: a neighbour's building or token
+    // covered it at a small cell step). Elsewhere what is drawn on top wins: tokens, then buildings, both nearest
+    // first, then the tiles (island audit H5).
+    const exact =
+      tileCoreAt(this.geo, p) ??
+      this.tokenAt(p) ??
+      this.diorama?.buildingAt(p) ??
+      cellAt(this.geo, p);
     if (exact !== null) return exact;
     let best: number | null = null;
     let bestD = this.geo.cellLength * 0.8;
@@ -1882,6 +1911,26 @@ export class BoardView {
     const cssPerWorld = scale * this.display;
     if (!(cssPerWorld > 0)) return 1;
     return Math.min(COIN_MAX_GAIN, Math.max(1, COIN_MIN_CSS / (2 * COIN_R * cssPerWorld)));
+  }
+
+  /**
+   * Re-audit r2 u4 H4: the dice keep one size on screen, DIE_PX canvas px, but a phone held sideways shows the whole
+   * island small, so two dice and the sum came out bigger than the island and lay over the players' rail. They are
+   * at most DICE_PER_STEP cell steps of the overview on the page, and never under the readable floor
+   * (MIN_DIE_CSS_PX, MIN_SUM_CSS_PX). 1 where the island is big enough.
+   */
+  private diceGain(): number {
+    const dieCss = DIE_PX * this.display;
+    if (!(dieCss > 0)) return 1;
+    const stepCss = this.geo.cellLength * this.cssPerWorldAtOverview();
+    if (!(stepCss > 0)) return 1;
+    const floor = Math.max(MIN_DIE_CSS_PX / dieCss, MIN_SUM_CSS_PX / (SUM_FONT_PX * this.display));
+    return Math.min(1, Math.max(floor, (DICE_PER_STEP * stepCss) / dieCss));
+  }
+
+  /** A die's size on the page, in CSS px (dev hook for e2e). */
+  get diceCss(): number {
+    return DIE_PX * this.display * this.diceGain();
   }
 
   /** Re-audit r2 H18: CSS px on screen per world px at the overview (zoom 1), safe area and inset included. */
