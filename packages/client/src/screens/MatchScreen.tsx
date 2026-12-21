@@ -879,6 +879,7 @@ export function MatchScreen({
               you={session.welcome?.seat ?? null}
               atTop={view?.cardAtTop(picked) ?? false}
               focusKey={cardFocus}
+              onFocused={() => setCardFocus(0)}
             />
           )}
         </div>
@@ -901,6 +902,7 @@ export function MatchScreen({
                   atTop={false}
                   onClose={closePicked}
                   focusKey={cardFocus}
+                  onFocused={() => setCardFocus(0)}
                 />
               )}
               {playOnCard}

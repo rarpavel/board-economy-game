@@ -28,6 +28,7 @@ export function CellCard({
   atTop,
   onClose,
   focusKey = 0,
+  onFocused,
 }: {
   state: State;
   config: Config;
@@ -38,8 +39,10 @@ export function CellCard({
   atTop: boolean;
   /** In the card slot over the dock (phone frame, I-G3): a close button puts it away. */
   onClose?: () => void;
-  /** Island plan I-A3: a new value (Enter in «План») moves keyboard focus into the card. */
+  /** Island plan I-A3: a new non-zero value (Enter in «План») moves keyboard focus into the card once. */
   focusKey?: number;
+  /** Called once focus moved in: the owner sets `focusKey` back to 0, so a later pick (a tap) leaves focus alone. */
+  onFocused?: () => void;
 }) {
   const { t, locale } = useI18n();
   const n = (v: number): string => formatAmount(locale, v);
@@ -53,7 +56,9 @@ export function CellCard({
     );
     if (first !== null && first !== undefined) first.focus();
     else el?.focus();
-  }, [focusKey, cell]);
+    onFocused?.();
+    // Only a new request moves focus: not a new cell or a re-render (`onFocused` is a fresh arrow each render).
+  }, [focusKey]);
   const input = cellInputs(state, config, you, { t, locale, skin })[cell];
   if (input === undefined) return null;
   const strings = { ...(locale === 'en' ? CELL_A11Y_EN : CELL_A11Y_UK), formatAmount: n };
