@@ -9,9 +9,10 @@ import type { Application } from 'pixi.js';
 import { audio } from '../audio/engine.ts';
 import { sfxFor, type CueContext } from '../audio/cues.ts';
 import { STATE_CUES, type SfxId } from '../audio/ids.ts';
-import type { PlayedEvent } from '../events/eventQueue.ts';
+import type { GameEvent, PlayedEvent } from '../events/eventQueue.ts';
 import type { LayoutClass } from '../layout/layoutClass.ts';
 import { cameraCue } from '../motion/cues.ts';
+import { isCardMove } from '../motion/durations.ts';
 import { NO_SAFE_AREA, type SafeArea } from '../motion/camera.ts';
 import { MotionQueue } from '../motion/queue.ts';
 import type { MotionSettings } from '../motion/settings.ts';
@@ -88,6 +89,11 @@ export interface BoardEventsOptions {
    * state (welcome) do not land. A pulse only: the money shown always comes from the server state.
    */
   readonly onCoinsLanded?: (seat: number | null, amount: number) => void;
+  /**
+   * Island plan I-M7: the plaza badge of a lasting global event, the pack's `card.N.badge` in the viewer's language;
+   * null or absent = no badge.
+   */
+  readonly globalBadge?: (cardId: string) => string | null;
 }
 
 export interface BoardEvents {
@@ -133,6 +139,7 @@ export function useBoardEvents({
   diceLabel,
   coinTarget,
   onCoinsLanded,
+  globalBadge,
 }: BoardEventsOptions): BoardEvents {
   const [board, setBoard] = useState<Board | null>(null);
   const view = board?.view ?? null;
@@ -364,9 +371,14 @@ export function useBoardEvents({
       positions.current = tokenPositions(s);
       view.placeTokens(positions.current);
       turnSeat.current = s.turn?.seat ?? null;
+      // Island plan I-M7: a finished match stays on its winner, behind the results.
+      const winner = s.status === 'finished' ? s.result?.ranking[0] : undefined;
+      if (winner !== undefined) view.focusToken(playerOfSeat(winner));
       // Settled on someone else's turn (or no turn): the whole board; own turn keeps the zoom while deciding.
-      if (s.turn === null || s.turn.seat !== seatRef.current) view.overview();
+      else if (s.turn === null || s.turn.seat !== seatRef.current) view.overview();
     };
+    /** The event played last: a MOVED right after a CARD_RESOLVED is a card move (durations.ts). */
+    let prev: GameEvent | null = null;
     const cues: CueContext = {
       me: seatRef.current,
       cashOf: (seat) => latest.current?.seats.find((x) => x.seat === seat)?.cash ?? 0,
@@ -380,6 +392,7 @@ export function useBoardEvents({
       },
     };
     const jump = (): void => {
+      prev = null;
       // Skip (#88): sounds fade out in 50 ms with the motion.
       audio().stopAll();
       view.clearEffects();
@@ -388,6 +401,8 @@ export function useBoardEvents({
       view.snapCamera();
     };
     const play = (played: PlayedEvent): void => {
+      const before = prev;
+      prev = played.event;
       onEventRef.current(played);
       const { event: e, durationMs } = played;
       if (e.type === 'TURN_STARTED') {
@@ -419,22 +434,35 @@ export function useBoardEvents({
         positions.current.set(player, e.payload.to);
         // Island plan I-M4: the dice go once the token has landed (and the sum has had its time).
         view.hideDice(durationMs);
-        view.hop(
-          player,
-          e.payload.from,
-          e.payload.to,
-          durationMs,
-          true,
-          q.currentMode,
-          (index, pan) => audio().play('sfx.hop', { index, pan }),
-        );
+        // Island plan I-M7: a card sends the token in one leap, not along the board.
+        if (isCardMove(before, e)) view.leap(player, e.payload.to, durationMs);
+        else
+          view.hop(
+            player,
+            e.payload.from,
+            e.payload.to,
+            durationMs,
+            true,
+            q.currentMode,
+            (index, pan) => audio().play('sfx.hop', { index, pan }),
+          );
       } else if (e.type === 'UPGRADE_BUILT' || e.type === 'UPGRADE_SOLD') {
         const to = e.payload.level as 0 | 1 | 2 | 3;
         const from = Math.min(3, Math.max(0, to + (e.type === 'UPGRADE_BUILT' ? -1 : 1)));
         view.changeLevel(e.payload.cell, from as 0 | 1 | 2 | 3, to, durationMs);
       } else if (e.type === 'JAILED') {
-        positions.current.set(playerOfSeat(e.payload.seat), jailCell(config));
-        view.placeTokens(positions.current);
+        const player = playerOfSeat(e.payload.seat);
+        positions.current.set(player, jailCell(config));
+        // Island plan I-M7: the token leaps to «Затримка»; the cell's other tokens make room when the queue settles.
+        if (durationMs > 0) view.leap(player, jailCell(config), durationMs);
+        else view.placeTokens(positions.current);
+      } else if (e.type === 'ROLES_RESOLVED') {
+        view.dropTokens(durationMs);
+      } else if (e.type === 'GLOBAL_DRAWN') {
+        if (skipping.current === null) view.globalWave();
+      } else if (e.type === 'MATCH_ENDED') {
+        const winner = latest.current?.result?.ranking[0];
+        view.finale(winner === undefined ? null : playerOfSeat(winner));
       } else if (e.type === 'MONEY') {
         // Island plan I-M1: payments between players fill their slot; the bank's have none and fly over what follows.
         const { from, to, amount } = e.payload;
@@ -600,6 +628,14 @@ export function useBoardEvents({
       view.placeTokens(positions.current);
     }
   }, [board, state, locale]);
+  // Island plan I-M7: the lasting global event's badge on the plaza, while it lasts.
+  const globalCard = state?.globalEvent?.cardId ?? null;
+  useEffect(() => {
+    if (board === null) return;
+    board.view.setGlobalBadge(
+      globalCard === null || globalBadge === undefined ? null : globalBadge(globalCard),
+    );
+  }, [board, globalCard, globalBadge]);
 
   const wakeMotion = useCallback((): boolean => {
     queue.current?.wake();
