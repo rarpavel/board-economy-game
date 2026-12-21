@@ -36,7 +36,7 @@ import {
   type SkinRow,
   type SkinTab,
 } from '../shop/skinRows.ts';
-import { Icon, Tabs, Toast, TopBar, tabId } from '../ui/index.ts';
+import { Button, Icon, Tabs, Toast, TopBar, tabId } from '../ui/index.ts';
 import './skins.css';
 
 const TOAST_MS = 4_000;
@@ -257,15 +257,14 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
         if (!buyAllowed) return null;
         const price = formatPrice(locale, s.price);
         return (
-          <button
-            type="button"
+          <Button
+            variant="primary"
             data-testid="skin-buy"
-            className="primary"
             aria-label={t('ui.skins.buyA11y', { name: name(row), price })}
             onClick={() => setBuying({ row, price: s.price })}
           >
             {t('ui.skins.buy', { price })}
-          </button>
+          </Button>
         );
       }
       case 'noPrice':

@@ -44,7 +44,7 @@ describe('buy card v2', () => {
     render(
       <div className="action-bar">
         <BuyCard model={model} after={1730}>
-          <button type="button" className="primary">
+          <button type="button" className="rl-cta rl-cta-md">
             Купити
           </button>
         </BuyCard>
@@ -64,7 +64,7 @@ describe('buy card v2', () => {
       'Лишиться 1\u00a0730',
     );
     expect(card?.querySelectorAll('.rl2-tiles > li')).toHaveLength(model.rents.length);
-    expect(card?.querySelector('.card-actions > .primary')).not.toBeNull();
+    expect(card?.querySelector('.card-actions > .rl-cta')).not.toBeNull();
   });
 
   it('drops «Лишиться» when the buyer cannot pay', () => {
@@ -118,7 +118,7 @@ describe('auction card v2', () => {
     const total = first?.getAttribute('data-amount') ?? '';
     expect(first?.querySelector('small')?.textContent).toBe(`= ${total}`);
     expect(first?.getAttribute('aria-label')).toBe(`Підняти ставку до ${total}`);
-    expect(card?.querySelector('.auction-bids > .primary')?.textContent).toMatch(/^Почати з /);
+    expect(card?.querySelector('.auction-bids > .rl-cta')?.textContent).toMatch(/^Почати з /);
   });
 
   it('shows the leader and the bid, and the whole sentence for screen readers', () => {
@@ -172,10 +172,8 @@ describe('auction bids in the dock and the «Продано» stamp', () => {
     const dock = document.createElement('div');
     document.body.append(dock);
     render(<AuctionCard session={session(auction())} send={() => {}} bidsTarget={dock} />);
-    expect(dock.querySelector('.auction-bids.docked > .primary')?.textContent).toMatch(
-      /^Почати з /,
-    );
-    expect(dock.querySelectorAll('.auction-bids.docked > .primary.bid').length).toBeGreaterThan(0);
+    expect(dock.querySelector('.auction-bids.docked > .rl-cta')?.textContent).toMatch(/^Почати з /);
+    expect(dock.querySelectorAll('.auction-bids.docked > .rl-cta.bid').length).toBeGreaterThan(0);
     const card = host.querySelector('[data-testid="auction"]');
     expect(card?.querySelector('.auction-bids')).toBeNull();
     expect(card?.querySelector('.foot > .pass')?.textContent).toBe('Пас');

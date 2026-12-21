@@ -3,25 +3,35 @@
  * (decision 3: local, per match, nothing told to the muted player) and which bubbles are up now.
  */
 import type { ReactionId, ServerMessage } from '@rollisle/protocol';
+import type { IconName } from '../ui/icon/index.ts';
 
 type Reaction = Extract<ServerMessage, { type: 'reaction' }>;
 
-/** issue 101 decision 1: emoji travel as ids; the client draws the glyph. */
-export const EMOJI_GLYPHS = {
-  'em.thumbsUp': '👍',
-  'em.clap': '👏',
-  'em.smile': '😄',
-  'em.wow': '😮',
-  'em.sweat': '😅',
-  'em.think': '🤔',
-  'em.party': '🎉',
-  'em.pray': '🙏',
-} as const satisfies Record<Extract<ReactionId, `em.${string}`>, string>;
+/**
+ * issue 101 decision 1: emoji travel as ids; the client draws them with icons of its own set (round-2 audit u1 M7,
+ * u5 L1: system emoji looked different on every OS). The id is also the catalogue key of the emoji's name.
+ */
+export const EMOJI_ICONS = {
+  'em.thumbsUp': 'thumbsUp',
+  'em.clap': 'clap',
+  'em.smile': 'smile',
+  'em.wow': 'wow',
+  'em.sweat': 'sweat',
+  'em.think': 'think',
+  'em.party': 'party',
+  'em.pray': 'pray',
+} as const satisfies Record<EmojiId, IconName>;
 
+export type EmojiId = Extract<ReactionId, `em.${string}`>;
 export type PhraseId = Extract<ReactionId, `qp.${string}`>;
 
-export function reactionText(id: ReactionId, t: (key: PhraseId) => string): string {
-  return id.startsWith('em.') ? EMOJI_GLYPHS[id as keyof typeof EMOJI_GLYPHS] : t(id as PhraseId);
+export function isEmoji(id: ReactionId): id is EmojiId {
+  return id.startsWith('em.');
+}
+
+/** The phrase, or the emoji's name, in the receiver's locale. */
+export function reactionText(id: ReactionId, t: (key: ReactionId) => string): string {
+  return t(id);
 }
 
 /** A bubble stays 2.5 s at the sender's avatar (decision 5). */

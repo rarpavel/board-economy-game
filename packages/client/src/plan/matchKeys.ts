@@ -27,7 +27,7 @@ const unseen = (el: HTMLElement): boolean =>
 
 /** The main action: the enabled primary button of the action bar, when it is in view. */
 export function mainAction(doc: Document): HTMLElement | null {
-  const all = doc.querySelectorAll('[data-key="main"], .action-bar button.primary');
+  const all = doc.querySelectorAll('[data-key="main"], .action-bar .rl-cta-md');
   for (const el of all) if (enabled(el) && !unseen(el)) return el;
   return null;
 }
