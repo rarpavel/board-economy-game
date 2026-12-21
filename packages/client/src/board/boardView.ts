@@ -1084,6 +1084,7 @@ export class BoardView {
     landing = true,
     mode: MotionMode = 'normal',
     onHop?: (index: number, pan: number) => void,
+    onLand?: (pan: number) => void,
   ): Playing {
     this.cellOf.set(player, to);
     const g = this.token(player);
@@ -1127,6 +1128,13 @@ export class BoardView {
             const half = this.app.screen.width / 2;
             const x = g.getGlobalPosition().x;
             onHop(index, Math.max(-1, Math.min(1, (x - half) / half)));
+          },
+      onLand === undefined
+        ? undefined
+        : () => {
+            const half = this.app.screen.width / 2;
+            const x = g.getGlobalPosition().x;
+            onLand(Math.max(-1, Math.min(1, (x - half) / half)));
           },
     );
     this.redraw();

@@ -96,6 +96,8 @@ export function hopAlong(
   landing: boolean,
   hops: number = points.length - 1,
   onHop?: (index: number) => void,
+  /** The token touches its arrival cell (island plan I-M8: the landing sound). */
+  onLand?: () => void,
 ): Playing {
   stopMotionOf(target);
   const end = points.at(-1);
@@ -142,6 +144,7 @@ export function hopAlong(
   if (onHop !== undefined) {
     for (let h = 0; h < count; h++) tl.call(onHop, [h], (sec * h) / count);
   }
+  if (onLand !== undefined) tl.call(onLand, [], sec);
   if (landing) {
     const step = LANDING_MS / 1000 / LANDING.length;
     LANDING.forEach((k, i) =>

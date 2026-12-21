@@ -6,7 +6,7 @@
  */
 import type { MotionMode } from '../motion/timing.ts';
 import { TIMING } from '../motion/timing.ts';
-import { DROPPABLE, DUCKING, STATE_CUES, type SfxId } from './ids.ts';
+import { DROPPABLE, DUCKING, isStateCue, type AnySfxId, type SfxId } from './ids.ts';
 import { synthesize } from './synth.ts';
 
 export const MAX_VOICES = 8;
@@ -17,6 +17,12 @@ export const DUCK_MS = 400;
 export const FADE_OUT_MS = 50;
 /** Hop pitch steps through −2…+2 semitones by the hop's index, never by chance. */
 const HOP_PITCH_CENTS = [-200, -100, 0, 100, 200] as const;
+/**
+ * The sea under a match (island plan I-M8) on the music bus, faded in and out: its loudness (RMS about 0.13 at full
+ * scale) times this sits some 24 dB under the effects' peaks at equal music and effects volumes.
+ */
+export const SEA_GAIN = 0.25;
+export const SEA_FADE_MS = 1500;
 
 export interface SoundSettings {
   /** 0–100. */
@@ -49,7 +55,7 @@ export interface PlayOptions {
 }
 
 interface Voice {
-  readonly id: SfxId;
+  readonly id: AnySfxId;
   readonly source: AudioBufferSourceNode;
   readonly gain: GainNode;
 }
@@ -59,7 +65,10 @@ export class AudioEngine {
   private ctx: AudioContext | null = null;
   private music: GainNode | null = null;
   private effects: GainNode | null = null;
-  private readonly buffers = new Map<SfxId, AudioBuffer>();
+  private readonly buffers = new Map<AnySfxId, AudioBuffer>();
+  /** The sea: wanted by the match, and playing once the context runs. */
+  private seaWanted = false;
+  private sea: { readonly source: AudioBufferSourceNode; readonly gain: GainNode } | null = null;
   private voices: Voice[] = [];
   private settings: SoundSettings = DEFAULT_SOUND;
   private mode: MotionMode = 'normal';
@@ -93,6 +102,7 @@ export class AudioEngine {
       this.music.connect(limiter);
       this.effects.connect(limiter);
       this.applyVolumes();
+      this.applySea();
     }
     // Safari can refuse to resume outside a gesture; the next gesture retries.
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => undefined);
@@ -108,7 +118,7 @@ export class AudioEngine {
   }
 
   /** Live voices, for tests and the debug overlay. */
-  get playing(): readonly SfxId[] {
+  get playing(): readonly AnySfxId[] {
     return this.voices.map((v) => v.id);
   }
 
@@ -117,14 +127,14 @@ export class AudioEngine {
     if (this.settings.vibration) this.vibrate?.(pattern);
   }
 
-  play(id: SfxId, opts: PlayOptions = {}): void {
-    const buzz = SFX_HAPTICS[id];
+  play(id: AnySfxId, opts: PlayOptions = {}): void {
+    const buzz = SFX_HAPTICS[id as SfxId];
     if (buzz !== undefined) this.haptic(buzz);
     const ctx = this.ctx;
     const bus = this.effects;
     if (ctx === null || bus === null || ctx.state !== 'running') return;
     if (!this.settings.on || this.settings.effects === 0) return;
-    if (this.mode === 'none' && !STATE_CUES.has(id)) return;
+    if (this.mode === 'none' && !isStateCue(id)) return;
     if (this.voices.length >= MAX_VOICES) {
       const victim = this.voices.find((v) => DROPPABLE.has(v.id)) ?? this.voices[0];
       if (victim !== undefined) this.release(victim, FADE_OUT_MS);
@@ -158,7 +168,50 @@ export class AudioEngine {
       gain.gain.linearRampToValueAtTime(0, end);
       source.stop(end);
     }
-    if (DUCKING.has(id)) this.duck(ctx);
+    if ((DUCKING as ReadonlySet<string>).has(id)) this.duck(ctx);
+  }
+
+  /**
+   * Island plan I-M8: the sea plays quietly on the music bus while `on` (a match on screen, the tab shown). It starts
+   * once the context exists; the music volume and the sound switch apply to it; a skip does not stop it.
+   */
+  setSea(on: boolean): void {
+    this.seaWanted = on;
+    this.applySea();
+  }
+
+  /** The sea is playing (tests, debug). */
+  get seaPlaying(): boolean {
+    return this.sea !== null;
+  }
+
+  private applySea(): void {
+    const ctx = this.ctx;
+    const bus = this.music;
+    if (ctx === null || bus === null) return;
+    const now = ctx.currentTime;
+    if (!this.seaWanted) {
+      const sea = this.sea;
+      if (sea === null) return;
+      this.sea = null;
+      // Drop the fade-in still scheduled, or the gain climbs back up before it falls.
+      sea.gain.gain.cancelScheduledValues(now);
+      sea.gain.gain.setValueAtTime(sea.gain.gain.value, now);
+      sea.gain.gain.linearRampToValueAtTime(0, now + SEA_FADE_MS / 1000);
+      sea.source.stop(now + SEA_FADE_MS / 1000);
+      return;
+    }
+    if (this.sea !== null) return;
+    const source = ctx.createBufferSource();
+    source.buffer = this.buffer(ctx, 'sfx.island.sea');
+    source.loop = true;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(SEA_GAIN, now + SEA_FADE_MS / 1000);
+    source.connect(gain);
+    gain.connect(bus);
+    source.start();
+    this.sea = { source, gain };
   }
 
   /** Skip (#88): every sound fades out in 50 ms; the caller then plays the final-state cue. */
@@ -200,7 +253,7 @@ export class AudioEngine {
     }
   }
 
-  private buffer(ctx: AudioContext, id: SfxId): AudioBuffer {
+  private buffer(ctx: AudioContext, id: AnySfxId): AudioBuffer {
     let b = this.buffers.get(id);
     if (b === undefined) {
       const samples = synthesize(id, ctx.sampleRate);
