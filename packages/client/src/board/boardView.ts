@@ -13,6 +13,7 @@ import {
   type ICanvas,
   WebGLRenderer,
   type Texture,
+  TexturePool,
 } from 'pixi.js';
 import type { SkinManifest } from '@rollisle/skins';
 import { Camera, type SafeArea, type Size } from '../motion/camera.ts';
@@ -475,6 +476,9 @@ export class BoardView {
     }
     if (sized) this.layout(width, height);
     this.redraw();
+    // Re-audit r2 i4 M1: the island's old cache went back to Pixi's texture pool, where it stayed for the whole match
+    // (8–21 MB on the first fit, more after a turn of the phone). Nothing else here takes it again: freed now.
+    TexturePool.clear();
   }
 
   private layout(width: number, height: number): void {
