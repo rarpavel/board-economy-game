@@ -193,9 +193,6 @@
     flex: none;
     gap: var(--space-1);
   }
-  .rl-onb-card .notice {
-    margin: 0;
-  }
   .rl-onb-card .rl-cta {
     width: 100%;
   }

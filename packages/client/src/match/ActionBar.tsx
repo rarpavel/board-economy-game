@@ -16,7 +16,8 @@ import { TimerRing } from './TimerRing.tsx';
 import { RolePick } from './RolePick.tsx';
 import { BuyCard } from './BuyCard.tsx';
 import { CardHint } from './CardHint.tsx';
-import { Button, DecisionCard } from '../ui/index.ts';
+import { Button } from '../ui/index.ts';
+import { DecisionCard } from '../ui/hud/index.ts';
 import { buyCardModel, type BuyCardModel } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
 import { nominalOf } from './trade.ts';
@@ -197,12 +198,23 @@ export function ActionBar({
       {own === 'role' && (
         // The room picks the Builder for the newcomer itself (#95 decision 2): nothing to choose here.
         <DecisionCard
+          className="rl-card"
           testId="first-role"
+          tone="honey"
+          icon={<Icon name="star" />}
+          label={t('onb.first.role', roleValues(config, 'builder', locale, t))}
           title={t('onb.first.role', roleValues(config, 'builder', locale, t))}
         />
       )}
       {own === 'goal' && (
-        <DecisionCard testId="goal-card" title={t('ui.goal.title')}>
+        <DecisionCard
+          className="rl-card"
+          testId="goal-card"
+          tone="honey"
+          icon={<Icon name="flag" />}
+          label={t('ui.goal.title')}
+          title={t('ui.goal.title')}
+        >
           <p>{t('ui.goal.text', { limit: config.limitMin })}</p>
           <div className="card-actions">
             <Button variant="primary" aria-disabled={busy} onClick={() => act({ type: 'ROLL' })}>
@@ -247,9 +259,13 @@ export function ActionBar({
       )}
       {offer.kind === 'jail' && (
         <DecisionCard
+          className="rl-card"
           testId="jail-card"
+          tone="clay"
+          icon={<Icon name="lock" />}
+          label={t('ui.jail.title', { 'term.jail': t('term.jail') })}
+          kicker={t('ui.jail.attempt', { n: String(offer.attempt), max: String(offer.max) })}
           title={t('ui.jail.title', { 'term.jail': t('term.jail') })}
-          meta={t('ui.jail.attempt', { n: String(offer.attempt), max: String(offer.max) })}
         >
           <div className="card-actions jail-actions">
             <button

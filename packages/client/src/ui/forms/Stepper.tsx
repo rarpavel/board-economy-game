@@ -2,7 +2,6 @@
  * Number stepper «−  value  +» (redesign line B; trade money, auction steps, volume). Two 44 pt cream buttons named for
  * screen readers and the value announced politely; the value is clamped to `min`–`max` and moves by integer `step`.
  * At a bound the button is `aria-disabled`, not `disabled`, so keyboard focus stays on it.
- * The old `ui/Stepper.tsx` (string value, callbacks per button) stays until its screens move here.
  */
 import { useId } from 'react';
 
@@ -25,6 +24,8 @@ export interface StepperProps {
   readonly editable?: boolean;
   /** `data-testid` of that field. */
   readonly inputTestId?: string;
+  /** `data-testid` of the shown value when the stepper is not editable. */
+  readonly valueTestId?: string;
 }
 
 /** `value` moved by `delta` and kept within `min`–`max`. */
@@ -47,6 +48,7 @@ export function Stepper({
   testId,
   editable = false,
   inputTestId,
+  valueTestId,
 }: StepperProps) {
   const labelId = useId();
   return (
@@ -87,7 +89,7 @@ export function Stepper({
             }}
           />
         ) : (
-          <output className="num" aria-live="polite">
+          <output className="num" aria-live="polite" data-testid={valueTestId}>
             {format(value)}
           </output>
         )}

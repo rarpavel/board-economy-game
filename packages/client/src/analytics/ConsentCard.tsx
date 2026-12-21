@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import { Button } from '../ui/index.ts';
+import { Banner, Button } from '../ui/index.ts';
 import '../onboarding/onboarding.css';
 import type { Analytics } from './analytics.ts';
 import { analytics } from './instance.ts';
@@ -33,9 +33,9 @@ export function ConsentCard({
       <h2 id="consent-h">{t('ui.consent.title')}</h2>
       <p className="meta">{t('ui.consent.text')}</p>
       {failed && (
-        <p role="alert" className="notice">
+        <Banner tone="hint" role="alert">
           {t('ui.hub.noConnection')}
-        </p>
+        </Banner>
       )}
       <div className="rl-consent-actions">
         <Button

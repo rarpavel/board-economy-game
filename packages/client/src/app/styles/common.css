@@ -1,4 +1,4 @@
-/* Shared screen pieces: the screen column, steppers and action rows, notices, room code, seats, banners. Split from app.css (UI redesign stage 0). */
+/* Shared screen pieces: the screen column, steppers and action rows, room code, seats. Banners and notices are ui/Banner (rl-banner). Split from app.css (UI redesign stage 0). */
 @layer features {
   /* Stage 0 of the UI redesign put the element defaults in layer base. These older buttons got their disabled and
      focus look from those defaults, which out-ranked their own single-class rules; this keeps that look until the
@@ -47,27 +47,5 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-  }
-  .stepper output {
-    font: var(--text-money);
-    font-variant-numeric: tabular-nums;
-    min-width: 2ch;
-    text-align: center;
-  }
-  .notice {
-    margin: 0;
-    padding: var(--space-3) var(--space-4);
-    background: var(--honey-soft);
-    border-radius: var(--radius-md);
-  }
-  .banner {
-    margin: 0;
-    min-height: 40px;
-    padding: var(--space-2) var(--space-4);
-    text-align: center;
-    border-radius: var(--radius-md);
-    background: var(--honey-soft);
-    color: var(--ink);
-    font: 700 0.875rem/1.125rem var(--font-ui);
   }
 }

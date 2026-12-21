@@ -10,7 +10,7 @@ import type { Appearance, RoomSettingsInput, ServerMessage } from '@rollisle/pro
 import { FrameRing, WornTitle } from '../profile/Worn.tsx';
 import { seatRows } from '../net/session.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import { Button, ContextButton } from '../ui/index.ts';
+import { Banner, Button, ContextButton } from '../ui/index.ts';
 import { Select, Switch } from '../ui/forms/index.ts';
 import { Portrait } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
@@ -104,14 +104,14 @@ function SettingsPanel({
         </p>
       )}
       {lobby.learningAuto === true && (
-        <p className="banner" role="status" data-testid="learn-auto">
+        <Banner tone="hint" className="banner" testId="learn-auto">
           {t('ui.banner.learnTempo')}{' '}
           {editable && (
             <button type="button" onClick={() => onSettings({ learningPace: false })}>
               {t('ui.room.learnOff')}
             </button>
           )}
-        </p>
+        </Banner>
       )}
       {select(
         'set-limit',
@@ -284,9 +284,9 @@ export function WaitingRoom({
       )}
 
       {paying.startInMs !== null && (
-        <p className="banner" role="status" data-testid="paying-hold">
+        <Banner tone="hint" className="banner" testId="paying-hold">
           {t('ui.room.payingHold')}
-        </p>
+        </Banner>
       )}
 
       <div className="actions room-actions">

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { FriendsApi, type InboxInvite } from '../net/friends.ts';
-import { Button } from '../ui/index.ts';
+import { Banner, Button } from '../ui/index.ts';
 
 export const INBOX_POLL_MS = 30_000;
 
@@ -58,9 +58,9 @@ export function InboxBanner({ onJoin, fetchFn = fetch }: InboxBannerProps) {
   const first = invites[0];
   if (first === undefined) {
     return gone ? (
-      <p role="status" className="notice" data-testid="inbox-gone">
+      <Banner tone="hint" testId="inbox-gone">
         {t('ui.inbox.gone')}
-      </p>
+      </Banner>
     ) : null;
   }
   const drop = (): void => setInvites((list) => list.filter((i) => i.id !== first.id));

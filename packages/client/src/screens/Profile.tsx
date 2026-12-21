@@ -18,7 +18,7 @@ import {
   type AppearanceTab,
   type WardrobeRow,
 } from '../profile/wardrobe.ts';
-import { Avatar, Icon, Tabs, TopBar, tabId } from '../ui/index.ts';
+import { Avatar, Banner, Icon, Tabs, TopBar, tabId } from '../ui/index.ts';
 import { diceLook, pawnToken } from '../board/looks.ts';
 import { loadAchievements, type AchievementView } from '../net/achievements.ts';
 import { Achievements } from '../profile/Achievements.tsx';
@@ -163,9 +163,9 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
         </h2>
         {wardrobe === 'loading' && <p role="status" className="meta" />}
         {wardrobe === null && (
-          <p role="alert" className="notice" data-testid="appearance-offline">
+          <Banner tone="hint" role="alert" testId="appearance-offline">
             {t('ui.hub.noConnection')}
-          </p>
+          </Banner>
         )}
         {wardrobe !== null && wardrobe !== 'loading' && (
           <>
@@ -231,9 +231,9 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
               ))}
             </ul>
             {failed && (
-              <p role="alert" className="notice">
+              <Banner tone="hint" role="alert">
                 {t('ui.hub.noConnection')}
-              </p>
+              </Banner>
             )}
           </>
         )}

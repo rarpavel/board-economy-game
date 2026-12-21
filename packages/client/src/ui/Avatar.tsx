@@ -1,6 +1,5 @@
 /**
- * Avatar with the turn timer ring (honey-ink, danger when critical) and the owner flag badge, and the player chip of the
- * player bar: avatar, nick, cash (#92 part a, design system PlayerBar). Owner = colour + flag shape (D170); bot substitute =
+ * Avatar with the turn timer ring (honey-ink, danger when critical) and the owner flag badge (#92 part a). Owner = colour + flag shape (D170); bot substitute =
  * dimmed face with a «БОТ» badge. Text on light player colours uses player-N-on.
  */
 import { FLAG_SHAPES } from '../board/flags.ts';
@@ -84,24 +83,5 @@ export function Avatar({
         <FlagIcon player={player} />
       </span>
     </span>
-  );
-}
-
-export interface PlayerChipProps extends AvatarProps {
-  readonly nick: string;
-  /** Cash as shown, or the critical seconds. */
-  readonly value: string;
-  readonly active?: boolean;
-  /** Screen reader summary, e.g. «Гліб, готівка 1 940». */
-  readonly label: string;
-}
-
-export function PlayerChip({ nick, value, active = false, label, ...avatar }: PlayerChipProps) {
-  return (
-    <div className={`rl-pl${active ? ' active' : ''}`} role="listitem" aria-label={label}>
-      <Avatar {...avatar} />
-      <span className="nick">{nick}</span>
-      <span className={avatar.critical === true ? 'rl-crit num' : 'cash num'}>{value}</span>
-    </div>
   );
 }

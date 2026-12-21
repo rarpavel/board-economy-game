@@ -44,6 +44,7 @@ import { RematchWait } from '../screens/RematchWait.tsx';
 import { FriendsApi } from '../net/friends.ts';
 import { OnlineSay } from '../plan/OnlineSay.tsx';
 import type { MessageKey } from '../i18n/i18n.ts';
+import { Banner } from '../ui/index.ts';
 
 type View =
   | { readonly kind: 'home'; readonly notice: RoomEnd | null; readonly busy: boolean }
@@ -548,17 +549,21 @@ export function App() {
     <>
       <OnlineSay dropped={dropped} />
       {dropped && (
-        <p role="status" className="banner">
+        <Banner tone="hint" className="banner">
           {t('ui.banner.reconnecting')}
-        </p>
+        </Banner>
       )}
       {phase === 'match' && (session.storagePaused || restoring) && (
-        <p role="status" className="banner">
+        <Banner tone="hint" className="banner">
           {t('ui.banner.serverRestore')}
-        </p>
+        </Banner>
       )}
       {phase === 'match' && (session.stillThere || session.soloPaused) && (
-        <div role="alertdialog" aria-label={t('ui.solo.stillThere')} className="banner">
+        <div
+          role="alertdialog"
+          aria-label={t('ui.solo.stillThere')}
+          className="rl-banner hint banner"
+        >
           <button
             type="button"
             data-testid="still-there"
@@ -632,7 +637,7 @@ export function App() {
           />
         </Suspense>
       )}
-      {phase === 'connecting' && <p role="status" className="banner" />}
+      {phase === 'connecting' && <Banner tone="hint" className="banner" />}
     </>
   );
 }

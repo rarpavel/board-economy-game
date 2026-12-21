@@ -16,7 +16,7 @@ import { changeNick, type NickResult } from '../net/profile.ts';
 import { claimSession, normalizeTransferCode } from '../net/sessionTransfer.ts';
 import { deviceStorage } from '../app/storage.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
-import { Button, ContextButton, Icon } from '../ui/index.ts';
+import { Banner, Button, ContextButton, Icon } from '../ui/index.ts';
 import { LinkEmail } from '../account/LinkEmail.tsx';
 import { AccountApi } from '../net/account.ts';
 import { rememberAge } from '../push/ask.ts';
@@ -312,9 +312,9 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
             />
           </label>
           {claimError !== null && (
-            <p role="alert" className="notice" id="claim-error" data-testid="claim-error">
+            <Banner tone="hint" role="alert" id="claim-error" testId="claim-error">
               {t(claimError)}
-            </p>
+            </Banner>
           )}
           <ContextButton
             onClick={() => void submitClaim()}
@@ -392,9 +392,9 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
             </label>
           </div>
           {failed && (
-            <p role="alert" className="notice">
+            <Banner tone="hint" role="alert">
               {t('ui.hub.noConnection')}
-            </p>
+            </Banner>
           )}
           <ContextButton
             onClick={() => void submitAge()}
@@ -446,9 +446,9 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
             />
           </label>
           {nickError !== null && (
-            <p role="alert" className="notice" id="nick-error" data-testid="nick-error">
+            <Banner tone="hint" role="alert" id="nick-error" testId="nick-error">
               {t(nickError.key)}
-            </p>
+            </Banner>
           )}
           <ContextButton busy={busy} onClick={() => void finishNick()}>
             {t('onb.next')}
