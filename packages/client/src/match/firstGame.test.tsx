@@ -93,7 +93,7 @@ describe('first game results (#95 decision 7, D67, D68)', () => {
     const onFriends = vi.fn();
     render(finished('active'), { onFriends, onNewGame: vi.fn(), why: null, cellLabel: String });
     expect(buttons()).toEqual(['Зіграти з друзями', 'На хаб']);
-    expect(host.querySelector('[data-testid="play-friends"]')?.className).toBe('primary');
+    expect(host.querySelector('[data-testid="play-friends"]')?.className).toBe('rl-cta rl-cta-md');
     expect(host.querySelector('[data-testid="why"]')).toBeNull();
     act(() => host.querySelector<HTMLButtonElement>('[data-testid="play-friends"]')?.click());
     expect(onFriends).toHaveBeenCalledOnce();
