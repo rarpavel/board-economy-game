@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-/** Island plan I-A2: a «Моє майно» row picks its cell on the board, and the picked cell marks its row. */
+/**
+ * Island plan I-A2: a «Моє майно» row picks its cell on the board, and the picked cell marks its row.
+ * UI redesign S5 part 2: the own debt as a clay card v2.
+ */
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -83,13 +86,14 @@ afterEach(() => {
 });
 
 const picks: number[] = [];
+const sent: unknown[] = [];
 const show = (s: MatchState, picked: number | null, onPick = true): void =>
   act(() =>
     root.render(
       <I18nProvider locale="uk">
         <ManagePanel
           session={sessionOf(s)}
-          send={() => undefined}
+          send={(a) => sent.push(a)}
           onLeave={() => undefined}
           exitInMenu
           listAlways
@@ -142,5 +146,36 @@ describe('«Моє майно» ↔ board (island plan I-A2)', () => {
     const [a0 = -1] = groupOf(probe, 'A');
     show(started({ [a0]: 0 }), null, false);
     expect(host.querySelector('.holding-pick')).toBeNull();
+  });
+});
+
+describe('own debt card (UI redesign S5 part 2)', () => {
+  it('shows the own debt as a clay card with progress, «Сплатити» and a guarded bankruptcy', () => {
+    const probe = started({});
+    const [a0 = -1] = groupOf(probe, 'A');
+    const s = started({ [a0]: 0 });
+    const debt = {
+      kind: 'debt',
+      debtor: 0,
+      creditor: { kind: 'bank' },
+      amount: 99_999,
+      cause: 'tax',
+      resume: { kind: 'postRoll' },
+    };
+    show({ ...s, interrupts: [debt] } as unknown as MatchState, null);
+    const card = host.querySelector('[data-testid="debt"]');
+    expect(card?.classList.contains('debt-card')).toBe(true);
+    expect(card?.querySelector('.rib.clay h3')?.textContent).toMatch(/^Збери 99\s?999$/);
+    const pay = [...(card?.querySelectorAll('button') ?? [])].find(
+      (b) => b.textContent === 'Сплатити',
+    );
+    expect(pay?.getAttribute('aria-disabled')).toBe('true');
+    // Not enough to pay even after selling everything: bankruptcy is open, behind a second tap.
+    const bankrupt = card?.querySelector<HTMLButtonElement>('.foot button');
+    expect(bankrupt?.getAttribute('aria-disabled')).toBe('false');
+    sent.length = 0;
+    act(() => bankrupt?.click());
+    expect(bankrupt?.textContent).toBe('Так, банкрутство');
+    expect(sent).toEqual([]);
   });
 });
