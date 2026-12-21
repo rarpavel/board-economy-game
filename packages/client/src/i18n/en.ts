@@ -860,6 +860,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.auction.state.passed': 'passed',
   'ui.auction.stepTotal': '= {amount}',
   'ui.auction.stepA11y': 'Raise the bid to {amount}',
+  'ui.auction.stamp': 'Sold',
   'ui.trade.title': 'Trade: {nick}',
   'ui.trade.with': 'With',
   'ui.trade.fair': 'Fair',

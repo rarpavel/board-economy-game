@@ -95,7 +95,12 @@
   html[data-text-large] .buy-card.has-art > .rl2-thumb {
     display: none;
   }
-  html[data-text-large] .buy-card.has-art > .rib.with-art {
+  html[data-text-large]
+    .screen.match.frame
+    .match-dock
+    .action-bar:has(> .buy-card)
+    > .buy-card
+    > .rib {
     padding-right: calc(16px + 52px);
   }
   html[data-text-large]
@@ -257,6 +262,67 @@
     font: 700 0.75rem/1rem var(--font-ui);
     color: var(--ink-muted);
   }
+  /* Phone held upright: the bids are the dock's hero row (opening bid across, raises under it); «Пас» in the card. */
+  .screen.match.frame .match-dock > .dock-bids:empty {
+    display: none;
+  }
+  .auction-bids.docked {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .auction-bids.docked > .primary:not(.bid) {
+    flex: 1 1 100%;
+    min-height: var(--control-hero);
+  }
+  .auction-bids.docked > .bid {
+    min-height: 64px;
+    border-radius: var(--r-lg);
+    font: 800 1.25rem/1.1 var(--font-ui);
+  }
+  .rl2-card.auction-card .foot > .pass {
+    min-width: 48px;
+    min-height: 48px;
+  }
+
+  /* G7 (game feel M4): «Продано» stamped on the closed auction for a moment; the card takes no taps. */
+  .auction-sold-wrap {
+    pointer-events: none;
+    /* Holds the live card's place (Z1, match.css) until it goes. */
+    position: sticky;
+    bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+    z-index: 2;
+  }
+  .screen.match.side-grid .auction-sold-wrap,
+  .screen.match.phoneLandscape .auction-sold-wrap {
+    position: static;
+  }
+  .rl2-card.auction-sold {
+    gap: 0;
+  }
+  .auction-sold .auction-top {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+  .auction-sold .auction-lead {
+    flex: none;
+    padding-right: 0;
+  }
+  .auction-stamp {
+    flex: none;
+    margin-left: auto;
+    padding: 2px 10px;
+    border: 3px solid var(--clay);
+    border-radius: var(--r-sm);
+    background: color-mix(in srgb, var(--card) 85%, transparent);
+    color: var(--clay);
+    font: 800 1.125rem/1.2 var(--font-display);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    rotate: -6deg;
+    animation: rl-stamp calc(260ms * var(--cards-k, 1)) var(--ease-bounce) backwards;
+  }
+
   /* G7: someone took the viewer's lead. */
   .rl2-card.auction-card.outbid {
     /* The entry stays in the list, so taking `.outbid` off does not replay it. */
@@ -361,6 +427,12 @@
     animation: rl-timer-pulse 1s var(--ease-out) infinite;
   }
 
+  @keyframes rl-stamp {
+    from {
+      opacity: 0;
+      transform: scale(1.4);
+    }
+  }
   @keyframes rl-cards-in {
     from {
       opacity: 0;

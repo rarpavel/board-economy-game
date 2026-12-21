@@ -561,6 +561,7 @@ export function MatchScreen({
   useMatchFrame(frame, frameRef, hudRef, slotsRef, setSafeArea);
   const cardSlotRef = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
+  const [dockBids, setDockBids] = useState<HTMLDivElement | null>(null);
   useShowNewest(frame, [cardSlotRef, dockRef]);
   // A decision card that arrives (buy, auction, offer, choice) is never left under an open sheet: the sheet closes.
   useDecisionCloses(frame, [cardSlotRef, dockRef], () => setSheetTab(null));
@@ -612,7 +613,9 @@ export function MatchScreen({
     </DecisionCard>
   );
   const cardPanel = <CardPanel session={session} send={send} drawn={drawn} skin={skin} />;
-  const auctionCard = <AuctionCard session={session} send={send} skin={skin} />;
+  const auctionCard = (
+    <AuctionCard session={session} send={send} skin={skin} bidsTarget={frame ? dockBids : null} />
+  );
   const actionBar = <ActionBar session={session} send={send} skin={skin} firstGame={firstGame} />;
   const tradePanel = (
     <TradePanel
@@ -840,6 +843,8 @@ export function MatchScreen({
               {situation}
             </div>
             <div className="rl2-dock match-dock" ref={dockRef}>
+              {/* Plan screen «Аукціон»: the bids take the hero row; «Пас» stays in the card. */}
+              <div className="dock-bids" ref={setDockBids} />
               {actionBar}
               <div
                 className="slots"

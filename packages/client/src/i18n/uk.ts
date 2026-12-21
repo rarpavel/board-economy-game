@@ -883,6 +883,7 @@ export const uk = {
   'ui.auction.state.passed': 'пас',
   'ui.auction.stepTotal': '= {amount}',
   'ui.auction.stepA11y': 'Підняти ставку до {amount}',
+  'ui.auction.stamp': 'Продано',
   'ui.trade.title': 'Обмін: {nick}',
   'ui.trade.with': 'З ким',
   'ui.trade.fair': 'Чесно',

@@ -8,12 +8,12 @@
 import { createRulesetConfig } from '@rollisle/engine';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config, State } from '../board/model.ts';
 import { I18nProvider } from '../i18n/I18nProvider.tsx';
 import { emptySession, type RoomSession } from '../net/session.ts';
 import type { Auction } from './auction.ts';
-import { AuctionCard } from './AuctionCard.tsx';
+import { AuctionCard, SOLD_MS } from './AuctionCard.tsx';
 import { BuyCard } from './BuyCard.tsx';
 import { buyCardModel } from './buyCard.ts';
 import { CardPanel } from './CardPanel.tsx';
@@ -164,6 +164,60 @@ describe('auction card v2', () => {
       />,
     );
     expect(host.querySelector('.auction-card.outbid')).not.toBeNull();
+  });
+});
+
+describe('auction bids in the dock and the «Продано» stamp', () => {
+  it('puts the bids into the dock target and keeps «Пас» in the card', () => {
+    const dock = document.createElement('div');
+    document.body.append(dock);
+    render(<AuctionCard session={session(auction())} send={() => {}} bidsTarget={dock} />);
+    expect(dock.querySelector('.auction-bids.docked > .primary')?.textContent).toMatch(
+      /^Почати з /,
+    );
+    expect(dock.querySelectorAll('.auction-bids.docked > .primary.bid').length).toBeGreaterThan(0);
+    const card = host.querySelector('[data-testid="auction"]');
+    expect(card?.querySelector('.auction-bids')).toBeNull();
+    expect(card?.querySelector('.foot > .pass')?.textContent).toBe('Пас');
+    act(() => root.render(<I18nProvider locale="uk">{null}</I18nProvider>));
+    dock.remove();
+  });
+
+  it('stamps «Продано» on a closed auction with a bid, then clears it', () => {
+    vi.useFakeTimers();
+    try {
+      const a = auction({ high: { seat: 1, bid: 40 } } as Partial<Auction>);
+      render(<AuctionCard session={session(a, 1)} send={() => {}} />);
+      const closed = {
+        ...session(a, 2),
+        state: { seq: 2, interrupts: [], seats: [] } as unknown as State,
+      } as RoomSession;
+      render(<AuctionCard session={closed} send={() => {}} />);
+      const sold = host.querySelector('[data-testid="auction-sold"]');
+      expect(sold?.querySelector('.auction-stamp')?.textContent).toBe('Продано');
+      expect(sold?.closest('[aria-hidden="true"]')).not.toBeNull();
+      expect(host.querySelector('[data-testid="auction"]')).toBeNull();
+      act(() => vi.advanceTimersByTime(SOLD_MS.normal));
+      expect(host.querySelector('[data-testid="auction-sold"]')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('closes an auction without bids at once', () => {
+    const a = auction();
+    render(<AuctionCard session={session(a, 1)} send={() => {}} />);
+    const closed = {
+      ...session(a, 2),
+      state: { seq: 2, interrupts: [], seats: [] } as unknown as State,
+    } as RoomSession;
+    render(<AuctionCard session={closed} send={() => {}} />);
+    expect(host.querySelector('[data-testid="auction-sold"]')).toBeNull();
+  });
+
+  it('holds no stamp with «Без анімацій»', () => {
+    expect(SOLD_MS.none).toBe(0);
+    expect(SOLD_MS.fast).toBeLessThan(SOLD_MS.normal);
   });
 });
 

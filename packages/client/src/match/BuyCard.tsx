@@ -13,6 +13,13 @@ import type { BuyCardModel } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
 import './cards-v2.css';
 
+/** Mirrors the cards-v2.css rules that hide the building preview. */
+function previewShown(): boolean {
+  if (typeof window === 'undefined') return true;
+  if (document.documentElement.hasAttribute('data-text-large')) return false;
+  return !(window.matchMedia?.('(max-height: 600px)').matches ?? false);
+}
+
 export function BuyCard({
   model,
   after = null,
@@ -27,7 +34,8 @@ export function BuyCard({
   children?: ReactNode;
 }) {
   const { t, locale } = useI18n();
-  const art = useSkinArtUrl(model.art);
+  // The preview is hidden on the shortest phones and with large text (cards-v2.css): no cut from the atlas there.
+  const art = useSkinArtUrl(previewShown() ? model.art : undefined);
   const n = (v: number): string => formatAmount(locale, v);
   const title = model.name ?? cellName(t, model.cell);
   const labels =

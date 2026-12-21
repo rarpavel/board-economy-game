@@ -4,7 +4,8 @@
  * leader sees «Ти лідер», «Торги на площі» shows its cap and «Власник не ставить». The auctioneer sees who is still
  * bidding (§7). Bids carry `expectedHigh`, so a bid that lost a race is rejected, never misapplied.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ClientIntent } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
@@ -19,6 +20,8 @@ import { cellName } from './CardPanel.tsx';
 import { DecisionCard, Money, Portrait } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
 import { useSkinArtUrl } from '../skin/SkinArt.tsx';
+import { useMotionSettings } from '../motion/settings.ts';
+import type { MotionMode } from '../motion/timing.ts';
 import './cards-v2.css';
 
 /** D172: «Пас» ignores taps for this long after the card or the high bid changes. */
@@ -31,13 +34,54 @@ export interface AuctionCardProps {
   readonly send: (action: ClientIntent) => void;
   /** Skin pack for the cell and group names (#84); null until it loads. */
   readonly skin?: SkinManifest | null;
+  /**
+   * The dock's hero row on a phone held upright (plan screen «Аукціон»): the bids go there, «Пас» stays in the card.
+   * Null keeps the bids in the card (landscape, tablet, desktop).
+   */
+  readonly bidsTarget?: HTMLElement | null;
 }
 
-export function AuctionCard({ session, send, skin = null }: AuctionCardProps) {
+/** How long the «Продано» stamp holds the closed auction before it goes (G7, game feel M4); 0 = no stamp. */
+export const SOLD_MS: Readonly<Record<MotionMode, number>> = {
+  normal: 900,
+  fast: 540,
+  reduced: 700,
+  none: 0,
+};
+
+/** The last auction with its high bid, kept for the stamp once the room closes it. */
+interface Closed {
+  readonly auction: Auction;
+  readonly config: Config;
+}
+
+export function AuctionCard({ session, send, skin = null, bidsTarget = null }: AuctionCardProps) {
   const state = session.state;
   const config = session.welcome?.config ?? null;
   const auction = state === null ? null : activeAuction(state);
-  if (state === null || config === null || auction === null) return null;
+  const { mode } = useMotionSettings();
+  const last = useRef<Closed | null>(null);
+  const [closed, setClosed] = useState<Closed | null>(null);
+  const live = auction !== null && config !== null ? { auction, config } : null;
+  // Before paint, so the slot never shows a frame without the card between the live auction and its stamp.
+  useLayoutEffect(() => {
+    if (live !== null) {
+      last.current = live;
+      setClosed(null);
+      return;
+    }
+    const was = last.current;
+    last.current = null;
+    if (was === null || was.auction.high === null || SOLD_MS[mode] === 0) return;
+    setClosed(was);
+    const id = window.setTimeout(() => setClosed(null), SOLD_MS[mode]);
+    return () => window.clearTimeout(id);
+  }, [live?.auction]);
+  if (state === null || config === null || auction === null) {
+    return closed === null ? null : (
+      <SoldView closed={closed} skin={skin} me={session.welcome?.seat ?? null} />
+    );
+  }
   return (
     <AuctionView
       key={`${auction.cell}:${auction.reason}`}
@@ -47,7 +91,76 @@ export function AuctionCard({ session, send, skin = null }: AuctionCardProps) {
       auction={auction}
       send={send}
       skin={skin}
+      bidsTarget={bidsTarget}
     />
+  );
+}
+
+/** The leader and the price under the bid, for the live card and the stamp. */
+function Lead({ seat, bid, me }: { seat: number; bid: number; me: number | null }) {
+  const { t } = useI18n();
+  return (
+    <div className="auction-lead" key={`${seat}:${bid}`}>
+      <Portrait player={playerOfSeat(seat)} initials={String(playerOfSeat(seat))} />
+      <div className="auction-bid">
+        <span className="by">
+          {t('ui.auction.bidBy', {
+            nick: seat === me ? t('ui.hud.you') : String(playerOfSeat(seat)),
+          })}
+        </span>
+        <Money amount={bid} size="xl" />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The closed auction for a moment with «Продано» stamped over it (G7). Only a picture: the result itself is the toast
+ * and the live region, so the card is hidden from screen readers and takes no taps.
+ */
+function SoldView({
+  closed,
+  skin,
+  me,
+}: {
+  closed: Closed;
+  skin: SkinManifest | null;
+  me: number | null;
+}) {
+  const { t, locale } = useI18n();
+  const { auction, config } = closed;
+  const card = buyCardModel(config, auction.cell, skin, locale);
+  const art = useSkinArtUrl(card?.art);
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    ref.current?.setAttribute('inert', '');
+  }, []);
+  if (auction.high === null) return null;
+  return (
+    <div ref={ref} className="auction-sold-wrap" aria-hidden="true">
+      <DecisionCard
+        className="auction-sold"
+        testId="auction-sold"
+        label={t('ui.auction.stamp')}
+        group={card === null ? undefined : card.group === null ? 'infra' : card.group.toLowerCase()}
+        tone="clay"
+        icon={<Icon name="gavel" />}
+        art={art}
+        artSize="sm"
+        kicker={
+          <>
+            {t('ui.auction.title')}
+            {card !== null && card.groupName !== null && <> · {card.groupName}</>}
+          </>
+        }
+        title={card?.name ?? cellName(t, auction.cell)}
+      >
+        <div className="auction-top">
+          <Lead seat={auction.high.seat} bid={auction.high.bid} me={me} />
+          <span className="auction-stamp">{t('ui.auction.stamp')}</span>
+        </div>
+      </DecisionCard>
+    </div>
   );
 }
 
@@ -57,7 +170,15 @@ interface ViewProps extends AuctionCardProps {
   readonly auction: Auction;
 }
 
-function AuctionView({ session, state, config, auction, send, skin = null }: ViewProps) {
+function AuctionView({
+  session,
+  state,
+  config,
+  auction,
+  send,
+  skin = null,
+  bidsTarget = null,
+}: ViewProps) {
   const { t, locale } = useI18n();
   const me = session.welcome?.seat ?? null;
   const cash = state.seats.find((s) => s.seat === me)?.cash ?? 0;
@@ -123,6 +244,62 @@ function AuctionView({ session, state, config, auction, send, skin = null }: Vie
     card === null ? undefined : card.group === null ? 'infra' : card.group.toLowerCase();
   const nick = (seat: number): string =>
     seat === me ? t('ui.hud.you') : String(playerOfSeat(seat));
+  const options = role.kind === 'bidder' ? role.bids : [];
+  const bids = (
+    <div
+      className={bidsTarget === null ? 'auction-bids' : 'auction-bids docked'}
+      role="group"
+      aria-label={t('ui.auction.title')}
+    >
+      {options.map((b) => (
+        <button
+          key={b.amount}
+          type="button"
+          className={b.step === null ? 'primary' : bidsTarget === null ? 'bid' : 'primary bid'}
+          aria-disabled={busy || !b.enabled}
+          aria-label={
+            b.step === null ? undefined : t('ui.auction.stepA11y', { amount: amount(b.amount) })
+          }
+          aria-describedby={b.noCash ? 'auction-no-cash' : undefined}
+          data-amount={b.amount}
+          onClick={() => {
+            if (!b.enabled) return;
+            if (act({ type: 'BID', amount: b.amount, expectedHigh: high?.bid ?? null })) {
+              setLastBid(b.amount);
+            }
+          }}
+        >
+          {b.step === null ? (
+            t('ui.auction.start', { amount: amount(b.amount) })
+          ) : (
+            <>
+              {t('ui.auction.step', { amount: amount(b.step) })}
+              <small>{t('ui.auction.stepTotal', { amount: amount(b.amount) })}</small>
+            </>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+  const noCash = options.some((b) => b.noCash) && (
+    <span id="auction-no-cash" className="hint">
+      {t('ui.auction.noCash')}
+    </span>
+  );
+  const pass = (
+    <button
+      type="button"
+      className="secondary far pass"
+      aria-disabled={busy}
+      onClick={() => {
+        if (busy || performance.now() - guardFrom < PASS_GUARD_MS) return;
+        setPassed(true);
+        act({ type: 'AUCTION_PASS' });
+      }}
+    >
+      {t('ui.auction.pass')}
+    </button>
+  );
   return (
     <DecisionCard
       className={`auction-card${shake ? ' outbid' : ''}`}
@@ -141,20 +318,17 @@ function AuctionView({ session, state, config, auction, send, skin = null }: Vie
       }
       title={card?.name ?? cellName(t, auction.cell)}
       foot={
-        me !== null ? (
-          <span className="cash">{t('ui.auction.cash', { amount: amount(cash) })}</span>
-        ) : undefined
+        me === null ? undefined : (
+          <>
+            {role.kind === 'bidder' && bidsTarget !== null && pass}
+            <span className="cash">{t('ui.auction.cash', { amount: amount(cash) })}</span>
+          </>
+        )
       }
     >
       <div className="auction-top">
         {high !== null ? (
-          <div className="auction-lead" key={`${high.seat}:${high.bid}`}>
-            <Portrait player={playerOfSeat(high.seat)} initials={String(playerOfSeat(high.seat))} />
-            <div className="auction-bid">
-              <span className="by">{t('ui.auction.bidBy', { nick: nick(high.seat) })}</span>
-              <Money amount={high.bid} size="xl" />
-            </div>
-          </div>
+          <Lead seat={high.seat} bid={high.bid} me={me} />
         ) : (
           card !== null && (
             <p className="meta">{t('ui.auction.nominal', { amount: amount(card.price) })}</p>
@@ -201,59 +375,15 @@ function AuctionView({ session, state, config, auction, send, skin = null }: Vie
           {t('ui.auction.leader')}
         </p>
       )}
-      {role.kind === 'bidder' && (
+      {role.kind === 'bidder' && bidsTarget === null && (
         <div className="auction-row">
-          <div className="auction-bids">
-            {role.bids.map((b) => (
-              <button
-                key={b.amount}
-                type="button"
-                className={b.step === null ? 'primary' : 'bid'}
-                aria-disabled={busy || !b.enabled}
-                aria-label={
-                  b.step === null
-                    ? undefined
-                    : t('ui.auction.stepA11y', { amount: amount(b.amount) })
-                }
-                aria-describedby={b.noCash ? 'auction-no-cash' : undefined}
-                data-amount={b.amount}
-                onClick={() => {
-                  if (!b.enabled) return;
-                  if (act({ type: 'BID', amount: b.amount, expectedHigh: high?.bid ?? null })) {
-                    setLastBid(b.amount);
-                  }
-                }}
-              >
-                {b.step === null ? (
-                  t('ui.auction.start', { amount: amount(b.amount) })
-                ) : (
-                  <>
-                    {t('ui.auction.step', { amount: amount(b.step) })}
-                    <small>{t('ui.auction.stepTotal', { amount: amount(b.amount) })}</small>
-                  </>
-                )}
-              </button>
-            ))}
-          </div>
-          {role.bids.some((b) => b.noCash) && (
-            <span id="auction-no-cash" className="hint">
-              {t('ui.auction.noCash')}
-            </span>
-          )}
-          <button
-            type="button"
-            className="secondary far"
-            aria-disabled={busy}
-            onClick={() => {
-              if (busy || performance.now() - guardFrom < PASS_GUARD_MS) return;
-              setPassed(true);
-              act({ type: 'AUCTION_PASS' });
-            }}
-          >
-            {t('ui.auction.pass')}
-          </button>
+          {bids}
+          {noCash}
+          {pass}
         </div>
       )}
+      {role.kind === 'bidder' && bidsTarget !== null && noCash}
+      {role.kind === 'bidder' && bidsTarget !== null && createPortal(bids, bidsTarget)}
     </DecisionCard>
   );
 }
