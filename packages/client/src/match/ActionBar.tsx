@@ -103,6 +103,8 @@ export interface ActionBarProps {
    * disabled and the deadline ring hides until the board has played the newest state.
    */
   readonly held?: boolean;
+  /** Re-audit game feel M7: the held picture is going out; its card and buttons fade down. */
+  readonly leaving?: boolean;
 }
 
 /** The first game's own card over the main button, if any. */
@@ -147,6 +149,7 @@ export function ActionBar({
   skin = null,
   firstGame = false,
   held = false,
+  leaving = false,
 }: ActionBarProps) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
@@ -179,6 +182,7 @@ export function ActionBar({
       className="action-bar"
       aria-live="polite"
       aria-busy={held || undefined}
+      data-leaving={leaving || undefined}
       data-testid="action-bar"
     >
       {deadline !== undefined &&

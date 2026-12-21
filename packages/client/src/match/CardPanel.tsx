@@ -166,6 +166,8 @@ export interface CardPanelProps {
   readonly skin?: SkinManifest | null;
   /** Round 2 fix C1: `session.state` is the picture before the board's play; the choice's buttons wait for it. */
   readonly held?: boolean;
+  /** Re-audit game feel M7: the held choice card is going out. */
+  readonly leaving?: boolean;
 }
 
 /** Deck badge of a card (#92 part c, mockups E01/E02): «Чутки · раунд 4», «Чутки · вибери». */
@@ -187,7 +189,14 @@ function deckName(
   return skin.locales[locale]?.[key] ?? skin.terms[key];
 }
 
-export function CardPanel({ session, send, drawn, skin = null, held = false }: CardPanelProps) {
+export function CardPanel({
+  session,
+  send,
+  drawn,
+  skin = null,
+  held = false,
+  leaving = false,
+}: CardPanelProps) {
   const { t, locale } = useI18n();
   const state = session.state;
   const config = session.welcome?.config ?? null;
@@ -219,6 +228,7 @@ export function CardPanel({ session, send, drawn, skin = null, held = false }: C
           deck={deckName(skin, locale, 'personal')}
           skin={skin}
           held={held}
+          leaving={leaving}
         />
       ) : (
         drawn !== null && (
@@ -311,9 +321,20 @@ interface ChoiceProps {
   readonly deck: string | null;
   readonly skin: SkinManifest | null;
   readonly held: boolean;
+  readonly leaving: boolean;
 }
 
-function ChoiceCard({ session, state, config, mine, send, deck, skin, held }: ChoiceProps) {
+function ChoiceCard({
+  session,
+  state,
+  config,
+  mine,
+  send,
+  deck,
+  skin,
+  held,
+  leaving,
+}: ChoiceProps) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
   const [sent, setSent] = useState(false);
@@ -342,7 +363,7 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin, held }: Ch
   // S3: the choice is a decision card v2 in honey with the deck chip over the title; the art and text in its body.
   return (
     <DecisionCard
-      className={mine ? 'event-card choice' : 'event-card small'}
+      className={`${mine ? 'event-card choice' : 'event-card small'}${leaving ? ' leaving' : ''}`}
       testId="choice-card"
       label={face.title}
       tone="honey"

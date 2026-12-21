@@ -433,6 +433,18 @@
       transform: scale(1.4);
     }
   }
+  /* Re-audit game feel M7: a card the board's play replaces goes down and out (useBoardHold `leaving`, 140 ms). */
+  .action-bar[data-leaving] > *,
+  .action-bar[data-leaving] > .rl2-card.rl-card,
+  .rl2-card.event-card.leaving {
+    animation: rl-cards-out calc(140ms * var(--cards-k, 1)) ease-in forwards;
+  }
+  @keyframes rl-cards-out {
+    to {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
   @keyframes rl-cards-in {
     from {
       opacity: 0;

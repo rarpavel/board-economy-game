@@ -29,6 +29,12 @@ import { jailCell, playerOfSeat, tokenPositions, type Config, type State } from 
 import { ZOOM_STEP } from './ZoomControls.tsx';
 import type { WireEvent } from '@rollisle/protocol';
 
+/** The seat an event is about when it plays a seat's own move (a roll, a move, «Затримка»), else null. */
+export function actingSeat(e: GameEvent): number | null {
+  if (e.type === 'DICE_ROLLED' || e.type === 'MOVED' || e.type === 'JAILED') return e.payload.seat;
+  return null;
+}
+
 /** Island audit M6: the buzz of a tap on a cell (navigator.vibrate). */
 const TAP_HAPTIC_MS = 10;
 
@@ -193,6 +199,8 @@ export function useBoardEvents({
   const pickedNow = useRef<number | null>(null);
   /** Where the board shows each token while the queue plays. */
   const positions = useRef(new Map<number, number>());
+  /** Players whose leaving has played (a surrender's BANKRUPT does not melt the token again). */
+  const gone = useRef(new Set<number>());
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
   const onResyncRef = useRef(onResync);
@@ -681,6 +689,9 @@ export function useBoardEvents({
         if (skipping.current === null) view.lowerFlags();
         const player = playerOfSeat(e.payload.seat);
         positions.current.delete(player);
+        // Re-audit island 3 L4: a surrender is followed by its BANKRUPT; the token melts once.
+        if (gone.current.has(player)) return;
+        gone.current.add(player);
         view.playerLeft(player, durationMs);
       }
     };
@@ -707,8 +718,12 @@ export function useBoardEvents({
       },
       {
         mode: motionRef.current.mode,
-        factor: () =>
-          turnSeat.current !== null && turnSeat.current !== seatRef.current ? OTHERS_FACTOR : 1,
+        factor: (e) => {
+          // Re-audit island 3 L1: an event that names its seat (a roll, a move, a jump to «Затримка») plays at the
+          // speed of that seat, so the viewer's own roll never takes ×0.7 from a turn seat that is not caught up.
+          const seat = actingSeat(e) ?? turnSeat.current;
+          return seat !== null && seat !== seatRef.current ? OTHERS_FACTOR : 1;
+        },
         frame: (dt) => view.frame(dt),
       },
     );
