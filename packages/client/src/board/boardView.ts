@@ -1115,7 +1115,8 @@ export class BoardView {
     if (mode === 'reduced') {
       stopMotionOf(g);
       g.position.set(land.x, land.y);
-      this.arrived(to, player);
+      // Like the hop path, which never reaches its landing with no time (a skip's flush).
+      if (durationMs > 0) this.arrived(to, player);
       // Never shorter than FADE_MS (item 3), also on others' turns (×0.7) and while the queue catches up.
       const playing = fadeIn(g, durationMs > 0 ? Math.max(durationMs, FADE_MS) : 0);
       this.redraw();
