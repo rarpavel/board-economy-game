@@ -369,7 +369,10 @@ function Incoming({
             {confirming ? t('ui.trade.confirm') : t('ui.trade.accept')}
           </ContextButton>
           <div className="trade-actions-row">
-            <Button aria-disabled={busy || state.lastRound} onClick={onCounter}>
+            <Button
+              aria-disabled={busy || state.lastRound}
+              onClick={() => !busy && !state.lastRound && onCounter()}
+            >
               {t('ui.trade.counter')}
             </Button>
             <Button aria-disabled={busy} onClick={onReject}>

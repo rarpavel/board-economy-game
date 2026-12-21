@@ -66,6 +66,12 @@ export function Stepper({
         >
           <span aria-hidden="true">−</span>
         </button>
+        {editable && (
+          // The field is not a live region: a − / + press is announced here.
+          <output className="rl-form-sr" aria-live="polite">
+            {format(value)}
+          </output>
+        )}
         {editable ? (
           <input
             type="text"

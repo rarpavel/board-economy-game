@@ -305,6 +305,25 @@
     min-width: 3ch;
     padding: 0;
   }
+  /* A narrow column (360 pt phone, side panel) has no room for 4 digits between the buttons: the field takes its own
+     row and the buttons share the one under it. */
+  .trade-side {
+    container-type: inline-size;
+  }
+  @container (max-width: 12rem) {
+    .trade-side .rl-numstep {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .trade-side .rl-numstep input.num {
+      grid-column: 1 / -1;
+      grid-row: 1;
+      width: auto;
+    }
+    .trade-side .rl-numstep button {
+      width: auto;
+    }
+  }
   .trade-items {
     display: flex;
     flex-direction: column;
