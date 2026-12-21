@@ -19,6 +19,7 @@
     "e2e:smoke": "playwright test -c playwright.smoke.config.ts",
     "e2e:restart": "playwright test -c playwright.restart.config.ts",
     "e2e:db": "playwright test -c playwright.db.config.ts",
+    "e2e:kit": "playwright test -c playwright.kit.config.ts",
     "budget": "vite build && node scripts/budget.ts",
     "bench": "playwright test -c playwright.bench.config.ts"
   },
