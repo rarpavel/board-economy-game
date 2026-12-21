@@ -37,6 +37,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
 import { installAudio } from '../audio/engine.ts';
 import { ENDPOINT, TOKENS } from './endpoint.ts';
+import { useOwnNick } from './ownNick.ts';
 import { callFromUrl, createInviteLink, inviteFromUrl, openInvite } from '../net/invite.ts';
 import { FIRST_GAME_LIMIT_MIN, FIRST_GAME_SEATS } from '../onboarding/Fork.tsx';
 import { followMatchBuild, onBuildCopy } from '../net/bundle.ts';
@@ -88,6 +89,8 @@ export function App() {
   useEffect(() => installAudio(document), []);
   const { t } = useI18n();
   const [view, setView] = useState<View>({ kind: 'home', notice: null, busy: true });
+  // Round-3 audit u4 M2: the own nick for the own seat (the room hides a 13–17 nick from everyone, D191).
+  const ownNick = useOwnNick(view.kind === 'room');
   // #72: a tab on an old build's copy (/b/<build>/) goes back to the current client once no match holds it there.
   const backToCurrent = view.kind === 'home' && !view.busy && onBuildCopy(import.meta.env.BASE_URL);
   useEffect(() => {
@@ -596,6 +599,8 @@ export function App() {
           onSettings={(settings) => conn.current?.sendHost({ type: 'settings', settings })}
           paying={session.paying}
           appearance={appearanceMap(session.lobbyAppearance, 'slot')}
+          nicks={session.lobbyNicks}
+          ownNick={ownNick}
           botLevel={session.lobbyBotLevel}
           onLeave={leaveRoom}
         />
@@ -611,6 +616,7 @@ export function App() {
         >
           <MatchScreen
             session={session}
+            ownNick={ownNick}
             feed={feed}
             send={(action) => {
               const seat = session.welcome?.seat;

@@ -84,6 +84,7 @@ import { JOURNAL_MAX, PlanLayer, type JournalLine } from '../plan/PlanLayer.tsx'
 import { useWhy } from '../match/useWhy.ts';
 import { usePeople } from '../match/usePeople.ts';
 import { SeatNamesProvider, seatNamer } from '../match/seatNames.ts';
+import { SeatPortraitsProvider, type SeatPortraitId } from '../match/SeatPortrait.tsx';
 import { PushAsk } from '../push/PushAsk.tsx';
 import { BreakCard } from '../match/BreakCard.tsx';
 import { useBreakReminder } from '../match/useBreakReminder.ts';
@@ -115,6 +116,8 @@ export interface MatchScreenProps {
   readonly onFriends?: () => void;
   /** «Нова гра» after a bankruptcy in the first game. */
   readonly onNewGame?: () => void;
+  /** Round-3 audit u4 M2: the viewer's own nick for their own seat (null/absent = unknown). */
+  readonly ownNick?: string | null;
 }
 
 /** How long a drawn event card stays up. */
@@ -132,6 +135,7 @@ export function MatchScreen({
   onReact,
   onFriends,
   onNewGame,
+  ownNick,
 }: MatchScreenProps) {
   const { t: catalogueT, locale } = useI18n();
   const [skin, setSkin] = useState<SkinManifest | null>(null);
@@ -147,9 +151,25 @@ export function MatchScreen({
   const reactions = useReactions(session);
   const people = usePeople(session);
   // Round-2 audit H7: seats by nick («Бот N» for a bot) in every line about a seat.
+  const mySeat = session.welcome?.seat ?? null;
   const name = useMemo(
-    () => seatNamer(session.players, presenceBySeat(session.presence), t),
-    [session.players, session.presence, t],
+    () =>
+      seatNamer(
+        session.players,
+        presenceBySeat(session.presence),
+        t,
+        mySeat !== null && ownNick != null ? { seat: mySeat, nick: ownNick } : null,
+      ),
+    [session.players, session.presence, t, mySeat, ownNick],
+  );
+  // Round-3 audit u1 M5: the role's portrait from the pack on every face of a seat (auction, cards, podium).
+  const seatsNow = session.state?.seats;
+  const portraitId = useMemo<SeatPortraitId>(
+    () => (seat) => {
+      const role = seatsNow?.find((x) => x.seat === seat)?.role ?? null;
+      return role === null ? undefined : skin?.roles[role]?.portrait;
+    },
+    [seatsNow, skin],
   );
   // #95: the room sends no first game flag; this tab remembers the match it created with the preset.
   const firstGame = isFirstGame(sessionStorage, session.matchId);
@@ -1290,7 +1310,9 @@ export function MatchScreen({
   return (
     <TranslateProvider t={t}>
       <SkinArtProvider imageUrl={skinImage}>
-        <SeatNamesProvider value={name}>{screen}</SeatNamesProvider>
+        <SeatNamesProvider value={name}>
+          <SeatPortraitsProvider value={portraitId}>{screen}</SeatPortraitsProvider>
+        </SeatNamesProvider>
       </SkinArtProvider>
     </TranslateProvider>
   );

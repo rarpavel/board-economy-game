@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ClientIntent } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
-import { playerOfSeat, type Config, type State } from '../board/model.ts';
+import type { Config, State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useSeatName } from './seatNames.ts';
@@ -18,7 +18,8 @@ import { CardHint } from './CardHint.tsx';
 import { TimerRing } from './TimerRing.tsx';
 import { buyCardModel } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
-import { DecisionCard, Money, Portrait } from '../ui/hud/index.ts';
+import { DecisionCard, Money } from '../ui/hud/index.ts';
+import { SeatPortrait } from './SeatPortrait.tsx';
 import { Icon } from '../ui/icon/index.ts';
 import { useSkinArtUrl } from '../skin/SkinArt.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
@@ -103,7 +104,7 @@ function Lead({ seat, bid, me }: { seat: number; bid: number; me: number | null 
   const seatName = useSeatName();
   return (
     <div className="auction-lead" key={`${seat}:${bid}`}>
-      <Portrait player={playerOfSeat(seat)} initials={String(playerOfSeat(seat))} />
+      <SeatPortrait seat={seat} />
       <div className="auction-bid">
         <span className="by">
           {t('ui.auction.bidBy', {
@@ -369,7 +370,7 @@ function AuctionView({
               high?.seat === s ? 'leader' : bidders.includes(s) ? 'in' : ('passed' as const);
             return (
               <li key={s} className={state}>
-                <Portrait player={playerOfSeat(s)} initials={String(playerOfSeat(s))} size="sm" />
+                <SeatPortrait seat={s} size="sm" />
                 <span className="nick">{nick(s)}</span>
                 <span className="state">{t(`ui.auction.state.${state}`)}</span>
               </li>

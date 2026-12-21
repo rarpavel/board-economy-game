@@ -6,6 +6,8 @@
  * - a bot from the lobby: «Бот N» (`ui.player.bot`);
  * - a 13–17 player (no nick, D191), a seat the room has not named yet, or a spectator's view: «Гравець N».
  * A substitute keeps the person's nick: the seat is still theirs (#67).
+ * Round-3 audit u4 M2: the viewer's own seat shows the viewer's own nick (`own`) where the room named it to nobody
+ * (D191 hides a 13–17 nick from the others; the player who chose it still sees it).
  */
 import { createContext, useContext } from 'react';
 import type { ServerMessage } from '@rollisle/protocol';
@@ -24,11 +26,12 @@ export function seatNamer(
   players: Players,
   presence: ReadonlyMap<number, SeatPresence>,
   t: Translate,
+  own: { readonly seat: number; readonly nick: string } | null = null,
 ): SeatNamer {
   const nicks = new Map<number, string | null>(players.map((p) => [p.seat, p.nick]));
   return (seat) => {
     const n = String(playerOfSeat(seat));
-    const nick = nicks.get(seat);
+    const nick = nicks.get(seat) ?? (seat === own?.seat ? own.nick : null);
     if (nick != null) return nick;
     if (presence.get(seat)?.control === 'bot') return t('ui.player.bot', { n });
     return t('ui.react.player', { nick: n });

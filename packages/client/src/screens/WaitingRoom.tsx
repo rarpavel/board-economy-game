@@ -8,6 +8,7 @@ import { RuleCards } from '../onboarding/RuleCards.tsx';
 import { useState } from 'react';
 import type { Appearance, RoomSettingsInput, ServerMessage } from '@rollisle/protocol';
 import { FrameRing, WornTitle } from '../profile/Worn.tsx';
+import { initialsOf } from './League.tsx';
 import { seatRows } from '../net/session.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Banner, Button, ContextButton } from '../ui/index.ts';
@@ -38,6 +39,10 @@ export interface WaitingRoomProps {
   readonly appearance?: ReadonlyMap<number, Appearance>;
   /** Issue 97 decision 5: the room's bot level, read-only in the settings; null until the room says. */
   readonly botLevel?: 'easy' | 'intermediate' | 'medium' | null;
+  /** Round-3 audit u4 M3: the members' nicks by lobby slot (`lobbyNicks`; null = a 13–17 player, D191). */
+  readonly nicks?: readonly { readonly slot: number; readonly nick: string | null }[];
+  /** Round-3 audit u4 M2: the viewer's own nick for their own row, which the room may name to nobody (D191). */
+  readonly ownNick?: string | null;
 }
 
 function SettingsPanel({
@@ -168,6 +173,7 @@ function SettingsPanel({
 
 const NOBODY_PAYING = { slots: [], startInMs: null } as const;
 const NOBODY_WEARS: ReadonlyMap<number, Appearance> = new Map();
+const NO_NICKS: readonly { readonly slot: number; readonly nick: string | null }[] = [];
 
 export function WaitingRoom({
   lobby,
@@ -179,13 +185,27 @@ export function WaitingRoom({
   paying = NOBODY_PAYING,
   appearance = NOBODY_WEARS,
   botLevel = null,
+  nicks = NO_NICKS,
+  ownNick = null,
 }: WaitingRoomProps) {
   const { t } = useI18n();
+  /** Round-3 audit u4 M3: who sits in a row, by nick; «Гравець N» for a member the room names to nobody. */
+  const nickOf = (row: {
+    readonly member: { readonly slot: number } | null;
+    readonly isYou: boolean;
+  }) => {
+    if (row.member === null) return null;
+    const slot = row.member.slot;
+    return nicks.find((n) => n.slot === slot)?.nick ?? (row.isYou ? ownNick : null);
+  };
   const worn = (member: { readonly slot: number } | null): Appearance | undefined =>
     member === null ? undefined : appearance.get(member.slot);
   const amHost = lobby.host === lobby.you;
   const rows = seatRows(lobby);
   const [kickSlot, setKickSlot] = useState<number | null>(null);
+  const kickRow = rows.find((r) => r.member !== null && r.member.slot === kickSlot);
+  // Round-3 audit u4 M3: the host sees whom they kick.
+  const kickNick = kickRow === undefined ? null : nickOf(kickRow);
 
   const share = async (): Promise<void> => {
     if (typeof navigator.share === 'function') {
@@ -221,49 +241,60 @@ export function WaitingRoom({
       <section aria-labelledby="seats-h" className="wr-panel wr-seats">
         <h2 id="seats-h">{t('ui.room.seats')}</h2>
         <ol className="seats" data-testid="seats-list">
-          {rows.map((row) => (
-            <li
-              key={row.index}
-              data-testid="seat"
-              data-kind={row.member === null ? 'bot' : 'member'}
-              data-host={row.isHost || undefined}
-              aria-current={row.isYou || undefined}
-            >
-              <FrameRing frame={worn(row.member)?.frame}>
-                <Portrait
-                  player={row.index + 1}
-                  initials={row.member === null ? t('ui.room.bot').slice(0, 1) : `${row.index + 1}`}
-                  bot={row.member === null}
-                />
-              </FrameRing>
-              <span className="seat-name">
-                <span className="seat-title">
-                  {row.member === null ? t('ui.room.bot') : `${row.index + 1}`}
-                  {row.isHost && <Icon name="crown" size={16} className="seat-host" />}
-                  {row.isYou && <span className="seat-you">{t('ui.hud.you')}</span>}
+          {rows.map((row) => {
+            const nick = nickOf(row);
+            return (
+              <li
+                key={row.index}
+                data-testid="seat"
+                data-kind={row.member === null ? 'bot' : 'member'}
+                data-host={row.isHost || undefined}
+                aria-current={row.isYou || undefined}
+              >
+                <FrameRing frame={worn(row.member)?.frame}>
+                  <Portrait
+                    player={row.index + 1}
+                    initials={
+                      row.member === null
+                        ? t('ui.room.bot').slice(0, 1)
+                        : nick !== null
+                          ? initialsOf(nick)
+                          : `${row.index + 1}`
+                    }
+                    bot={row.member === null}
+                  />
+                </FrameRing>
+                <span className="seat-name">
+                  <span className="seat-title">
+                    {row.member === null
+                      ? t('ui.room.bot')
+                      : (nick ?? t('ui.react.player', { nick: `${row.index + 1}` }))}
+                    {row.isHost && <Icon name="crown" size={16} className="seat-host" />}
+                    {row.isYou && <span className="seat-you">{t('ui.hud.you')}</span>}
+                  </span>
+                  <WornTitle id={worn(row.member)?.title} />
                 </span>
-                <WornTitle id={worn(row.member)?.title} />
-              </span>
-              {row.member?.newcomer === true && (
-                <span className="seat-chip" data-testid="newcomer">
-                  {t('ui.room.newcomer')}
-                </span>
-              )}
-              {row.member !== null && paying.slots.includes(row.member.slot) && (
-                <span className="seat-chip" data-testid="seat-paying">
-                  {t('ui.room.paying')}
-                </span>
-              )}
-              {row.member !== null && !row.member.connected && (
-                <span className="dropped">{t('ui.banner.reconnecting')}</span>
-              )}
-              {amHost && row.member !== null && !row.isYou && (
-                <Button className="kick" onClick={() => setKickSlot(row.member?.slot ?? null)}>
-                  {t('ui.room.kick')}
-                </Button>
-              )}
-            </li>
-          ))}
+                {row.member?.newcomer === true && (
+                  <span className="seat-chip" data-testid="newcomer">
+                    {t('ui.room.newcomer')}
+                  </span>
+                )}
+                {row.member !== null && paying.slots.includes(row.member.slot) && (
+                  <span className="seat-chip" data-testid="seat-paying">
+                    {t('ui.room.paying')}
+                  </span>
+                )}
+                {row.member !== null && !row.member.connected && (
+                  <span className="dropped">{t('ui.banner.reconnecting')}</span>
+                )}
+                {amHost && row.member !== null && !row.isYou && (
+                  <Button className="kick" onClick={() => setKickSlot(row.member?.slot ?? null)}>
+                    {t('ui.room.kick')}
+                  </Button>
+                )}
+              </li>
+            );
+          })}
         </ol>
       </section>
 
@@ -298,6 +329,7 @@ export function WaitingRoom({
       <ConfirmModal
         open={kickSlot !== null}
         title={t('ui.room.kick')}
+        description={kickNick}
         confirmLabel={t('ui.room.kick')}
         cancelLabel={t('ui.room.back')}
         danger
