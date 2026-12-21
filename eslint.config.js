@@ -2,6 +2,7 @@
 import js from '@eslint/js';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+import bareButtons from './packages/client/bare-buttons.json' with { type: 'json' };
 
 /**
  * Allowed workspace imports per package (docs/architecture.md, AGENTS.md Layout).
@@ -133,6 +134,27 @@ export default tseslint.config(
   {
     files: ['packages/client/**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser } },
+  },
+  {
+    // Re-audit r3 u5 M3: screens take their buttons from the kit (src/ui: Button, ContextButton, IconButton …), not a
+    // bare <button>. packages/client/bare-buttons.json lists the files that predate the rule with their count; it only
+    // shrinks (src/ui/bareButtons.test.ts fails when a count moves either way).
+    files: ['packages/client/src/**/*.tsx'],
+    ignores: [
+      'packages/client/src/ui/**',
+      'packages/client/src/**/*.test.tsx',
+      ...Object.keys(bareButtons).map((f) => `packages/client/${f}`),
+    ],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "JSXOpeningElement[name.name='button']",
+          message:
+            'Use a kit button from src/ui (Button, ContextButton, IconButton …) instead of a bare <button> (re-audit r3 u5 M3).',
+        },
+      ],
+    },
   },
   {
     // Build-time scripts of the client run in Node (#79 budget).
