@@ -28,6 +28,8 @@ export interface MatchDockProps {
   readonly tradeClosed: boolean;
   /** Reactions can be sent now (issue 101); no slot otherwise. */
   readonly reactions: boolean;
+  /** «Обмін» was tapped: its draft opens in the card slot, so an open sheet steps aside (round 2, u2 M4). */
+  readonly onTrade?: () => void;
   /** The reactions picker is open (round 2 H2): the slot shows it pressed. */
   readonly reactionsOpen?: boolean;
 }
@@ -38,6 +40,7 @@ export function MatchDock({
   onBuild,
   tradeClosed,
   reactions,
+  onTrade,
   reactionsOpen = false,
 }: MatchDockProps) {
   const { t } = useI18n();
@@ -60,7 +63,9 @@ export function MatchDock({
         icon={<Icon name="trade" />}
         label={t('ui.trade.open')}
         unavailable={tradeClosed}
-        onClick={() => void pressKey(document, 'trade')}
+        onClick={() => {
+          if (pressKey(document, 'trade')) onTrade?.();
+        }}
         testId="dock-trade"
       />
       <DockSlot
