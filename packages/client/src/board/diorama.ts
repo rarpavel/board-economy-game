@@ -329,6 +329,12 @@ export class DioramaLayer {
     });
   }
 
+  /** The ground point a cell's building stands on, in world px (lift left out); null without a building. */
+  standOf(cell: number): Point | null {
+    const b = this.buildings.get(cell);
+    return b === undefined ? null : { x: b.plot.x, y: b.plot.y - b.lift };
+  }
+
   get busy(): boolean {
     for (const b of this.buildings.values()) if (b.anim !== null) return true;
     return false;

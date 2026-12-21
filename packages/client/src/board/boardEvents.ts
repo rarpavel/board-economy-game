@@ -461,6 +461,16 @@ export function useBoardEvents({
           y: rect.top + (p.y * rect.height) / board.app.screen.height,
         };
       },
+      /** Where a cell's building stands on the page (null without one): it must follow its tile on a resize. */
+      buildingOnPage: (cell: number): { x: number; y: number } | null => {
+        const p = board.view.buildingOnBoard(cell);
+        if (p === null) return null;
+        const rect = board.app.canvas.getBoundingClientRect();
+        return {
+          x: rect.left + (p.x * rect.width) / board.app.screen.width,
+          y: rect.top + (p.y * rect.height) / board.app.screen.height,
+        };
+      },
       /** The zoom the camera is at or heading to (1 = the whole board). */
       zoom: (): number => board.view.zoom,
       selectedCell: (): number | null => board.view.selectedCell,
