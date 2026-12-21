@@ -182,7 +182,8 @@ export function drawCliff(g: Graphics, geo: IslandGeometry, lit: number, dark: n
 export const VIGNETTE_FADE = 48;
 /** Darkest shade, at the board's bottom edge. */
 export const VIGNETTE_ALPHA = 0.38;
-const VIGNETTE_STEPS = 12;
+/** Bands per edge: enough that the steps of the fade do not read as stripes (round-2 audit, island-1 H5). */
+const VIGNETTE_STEPS = 40;
 
 /** Board px the page covers along each edge of the canvas. */
 export interface CoveredEdges {

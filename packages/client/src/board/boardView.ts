@@ -540,11 +540,12 @@ export class BoardView {
     for (const [cell, r] of this.raising) {
       const cloth = this.flagCloths.get(cell);
       const top = this.flagTops.get(cell);
-      const drawn =
-        cloth !== undefined &&
-        top !== undefined &&
-        this.owners[cell] != null &&
-        !this.flagless.has(cell);
+      if (this.flagless.has(cell)) {
+        // A purchase that completed a group: the group flies its one flag, this tile raises none.
+        this.raising.delete(cell);
+        continue;
+      }
+      const drawn = cloth !== undefined && top !== undefined && this.owners[cell] != null;
       if (!drawn && r.waited + dtMs < FLAG_WAIT_MS && dtMs < FLAG_RAISE_MS) {
         // The purchase played before the state that draws its flag.
         r.waited += dtMs;
@@ -1195,7 +1196,9 @@ export class BoardView {
         const was = this.owners[c.index] ?? null;
         if (c.owner === was) continue;
         // The old flag waits to go down with the event that took the cell; a new one waits to go up after it.
-        if (was !== null && !this.lowering.has(c.index)) this.lost.set(c.index, was);
+        // A cell that flew no flag (a whole group's other tiles, before this state) has none to lower.
+        if (was !== null && !this.lowering.has(c.index) && !this.flagless.has(c.index))
+          this.lost.set(c.index, was);
         if (c.owner !== null && !this.raising.has(c.index)) this.heldFlags.add(c.index);
       }
     }
