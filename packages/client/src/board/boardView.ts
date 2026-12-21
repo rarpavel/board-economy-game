@@ -28,6 +28,7 @@ import {
 } from '../motion/hop.ts';
 import { leapLift, leapTo } from '../motion/leap.ts';
 import {
+  ARRIVAL_OUTLINE_MS,
   CROWN_RING_MS,
   CROWN_RINGS,
   CROWN_STAGGER_MS,
@@ -1151,6 +1152,16 @@ export class BoardView {
   }
 
   /**
+   * A token arrived on `cell` (island plan I-M6): the tile is outlined in its player's colour for ARRIVAL_OUTLINE_MS,
+   * mine and others' turns alike. Not in «Без анімацій».
+   */
+  arrived(cell: number, player: number): void {
+    if (this.mode === 'none') return;
+    this.fx.outline(this.tile(cell), colorNumber(`player-${player}`), 0, ARRIVAL_OUTLINE_MS);
+    this.wakeFrame();
+  }
+
+  /**
    * A cell was mortgaged or redeemed (island plan I-M1 with I-T3's grey tile and lock): the tile flashes grey, or honey
    * on redemption, and a ring pops at the lock's spot. Not in «Без анімацій»; «Менше руху» keeps the flash only.
    */
@@ -1469,6 +1480,8 @@ export class BoardView {
     if (mode === 'reduced') {
       stopMotionOf(g);
       g.position.set(land.x, land.y);
+      // Like the hop path, which never reaches its landing with no time (a skip's flush).
+      if (durationMs > 0) this.arrived(to, player);
       // Never shorter than FADE_MS (item 3), also on others' turns (×0.7) and while the queue catches up.
       const playing = fadeIn(g, durationMs > 0 ? Math.max(durationMs, FADE_MS) : 0);
       this.redraw();
@@ -1494,13 +1507,13 @@ export class BoardView {
             const x = g.getGlobalPosition().x;
             onHop(index, Math.max(-1, Math.min(1, (x - half) / half)));
           },
-      onLand === undefined
-        ? undefined
-        : () => {
-            const half = this.app.screen.width / 2;
-            const x = g.getGlobalPosition().x;
-            onLand(Math.max(-1, Math.min(1, (x - half) / half)));
-          },
+      () => {
+        this.arrived(to, player);
+        if (onLand === undefined) return;
+        const half = this.app.screen.width / 2;
+        const x = g.getGlobalPosition().x;
+        onLand(Math.max(-1, Math.min(1, (x - half) / half)));
+      },
     );
     this.redraw();
     return playing;
