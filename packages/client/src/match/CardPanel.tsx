@@ -350,13 +350,16 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin, held }: Ch
       kicker={<span data-testid="deck-badge">{badge}</span>}
       title={face.title}
     >
-      <div className="choice-top">
-        <SkinArt id={skin?.cards[choice.cardId]?.art} className="card-art" />
-        {face.text !== null && <p>{face.text}</p>}
-        {mine && !held && deadline !== undefined && (
-          <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="warn" />
-        )}
-      </div>
+      {/* Round 2 fix H17: another seat's choice is a compact row (who, «думає…»), not the full card for seconds. */}
+      {mine && (
+        <div className="choice-top">
+          <SkinArt id={skin?.cards[choice.cardId]?.art} className="card-art" />
+          {face.text !== null && <p>{face.text}</p>}
+          {!held && deadline !== undefined && (
+            <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="warn" />
+          )}
+        </div>
+      )}
       {!mine && (
         <p className="hint who">
           <Portrait
@@ -365,6 +368,7 @@ function ChoiceCard({ session, state, config, mine, send, deck, skin, held }: Ch
             size="sm"
           />
           {seatName(choice.seat)}
+          <span className="thinking">{t('ui.hud.thinking')}</span>
         </p>
       )}
       {mine && picking && square !== null ? (

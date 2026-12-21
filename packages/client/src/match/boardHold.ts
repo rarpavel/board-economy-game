@@ -11,6 +11,16 @@ import { useEffect, useState } from 'react';
 import { LANDING_MS, TIMING, hopTotal, type MotionMode } from '../motion/timing.ts';
 import type { MoneyFeed } from './moneyFeed.ts';
 
+/** True while the board plays (the motion queue runs). */
+export function useBoardPlaying(feed: MoneyFeed): boolean {
+  const [playing, setPlaying] = useState(feed.playing);
+  useEffect(() => {
+    setPlaying(feed.playing);
+    return feed.onBusy(setPlaying);
+  }, [feed]);
+  return playing;
+}
+
 /**
  * The longest one new picture waits for the board: a roll's dice, the longest move (a fade where there are no hops),
  * its landing, the camera and the payment or card that follows the landing.
@@ -35,11 +45,7 @@ export interface Held<T> {
  * or for `holdCapMs` from its arrival (each new value gets its own wait); one that comes while it rests shows at once.
  */
 export function useBoardHold<T>(value: T, feed: MoneyFeed, mode: MotionMode): Held<T> {
-  const [playing, setPlaying] = useState(feed.playing);
-  useEffect(() => {
-    setPlaying(feed.playing);
-    return feed.onBusy(setPlaying);
-  }, [feed]);
+  const playing = useBoardPlaying(feed);
   const [shown, setShown] = useState(value);
   /** The value whose wait ran out while the board still played. */
   const [gaveUp, setGaveUp] = useState<{ readonly value: T } | null>(null);

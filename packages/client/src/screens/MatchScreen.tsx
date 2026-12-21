@@ -52,8 +52,9 @@ import {
 import { TradePanel } from '../match/TradePanel.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
 import { TurnBanner } from '../match/TurnBanner.tsx';
-import { NO_TURN_CUE, nextTurnCue, resyncTurnCue } from '../match/turnCue.ts';
-import { useBoardHold } from '../match/boardHold.ts';
+import { NO_TURN_CUE, nextTurnCue, resyncTurnCue, thinks } from '../match/turnCue.ts';
+import { useBoardHold, useBoardPlaying } from '../match/boardHold.ts';
+import { ThinkingBubble } from '../match/ThinkingBubble.tsx';
 import { zapasBanner, zapasBySeat } from '../match/zapas.ts';
 import { cardOptionLabel, noticeText, rejectionText, threeDoublesText } from '../match/toasts.ts';
 import { botPlaysForMe, newTakeovers, presenceBySeat } from '../match/presence.ts';
@@ -357,6 +358,7 @@ export function MatchScreen({
     zoomBoard,
     centreBoard,
     wakeMotion,
+    tokenOnPage,
     setSafeArea,
     setHighlights,
   } = useBoardEvents({
@@ -726,6 +728,14 @@ export function MatchScreen({
           players: state.seats.filter((s) => s.status === 'active').length,
           amount: formatAmount(locale, at.gap),
         });
+  // Round 2 fix H17: a bot deciding on a still board shows it over its token.
+  const boardPlaying = useBoardPlaying(moneyFeed);
+  const thinkingSeat =
+    state?.status === 'playing' &&
+    turnCue.other !== null &&
+    thinks(presenceBySeat(session.presence).get(turnCue.other)?.control)
+      ? turnCue.other
+      : null;
   const canSendReaction = onReact !== undefined && canReact(state, me);
   // A picker that goes away (the seat can no longer react) does not come back open.
   useEffect(() => {
@@ -989,6 +999,9 @@ export function MatchScreen({
         {board === null && <LoadingBoard />}
         <div className="board-wrap" ref={boardWrap} onPointerLeave={onBoardLeave}>
           <TurnBanner own={turnCue.own} />
+          {thinkingSeat !== null && !boardPlaying && (
+            <ThinkingBubble seat={thinkingSeat} locate={tokenOnPage} wrap={boardWrap} />
+          )}
           <BoardCanvas
             fill={frame || sideGrid}
             onReady={onReady}

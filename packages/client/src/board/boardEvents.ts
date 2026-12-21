@@ -138,6 +138,8 @@ export interface BoardEvents {
   readonly centreBoard: () => void;
   /** Wakes the motion queue; false when there is none yet. */
   readonly wakeMotion: () => boolean;
+  /** Where a seat's token stands on the page (viewport px), or null without a board or token (round 2 fix H17). */
+  readonly tokenOnPage: (seat: number) => { readonly x: number; readonly y: number } | null;
   /**
    * Island plan I-R3, for the match layout (redesign M1): CSS px along each edge of the board canvas that the HUD, the
    * dock or a side panel covers for good. The camera fits the overview and centres every look in the rest.
@@ -447,6 +449,20 @@ export function useBoardEvents({
       window.removeEventListener('scroll', onChange, true);
     };
   }, [measureInset]);
+  const tokenOnPage = useCallback(
+    (seat: number): { x: number; y: number } | null => {
+      if (board === null) return null;
+      const p = board.view.tokenOnBoard(playerOfSeat(seat));
+      if (p === null) return null;
+      const rect = board.app.canvas.getBoundingClientRect();
+      if (rect.width === 0) return null;
+      return {
+        x: rect.left + (p.x * rect.width) / board.app.screen.width,
+        y: rect.top + (p.y * rect.height) / board.app.screen.height,
+      };
+    },
+    [board],
+  );
   // Dev server only (e2e): where a seat's token and a cell are on the page, and what the board has picked.
   useEffect(() => {
     if (!import.meta.env.DEV || board === null) return;
@@ -487,20 +503,12 @@ export function useBoardEvents({
         const p = canvasPoint(board.app, x, y);
         return p === null ? null : board.view.pick(p.x, p.y);
       },
-      tokenOnPage: (seat: number): { x: number; y: number } | null => {
-        const p = board.view.tokenOnBoard(playerOfSeat(seat));
-        if (p === null) return null;
-        const rect = board.app.canvas.getBoundingClientRect();
-        return {
-          x: rect.left + (p.x * rect.width) / board.app.screen.width,
-          y: rect.top + (p.y * rect.height) / board.app.screen.height,
-        };
-      },
+      tokenOnPage,
     };
     return () => {
       delete hooks.__rollisleBoard;
     };
-  }, [board]);
+  }, [board, tokenOnPage]);
 
   /** Set while a skip flushes the queue: the last state cue among the flushed events (#91 decision 2). */
   const skipping = useRef<{ cue: AnySfxId | null } | null>(null);
@@ -1056,6 +1064,7 @@ export function useBoardEvents({
     zoomBoard,
     centreBoard,
     wakeMotion,
+    tokenOnPage,
     setSafeArea,
     setHighlights,
   };

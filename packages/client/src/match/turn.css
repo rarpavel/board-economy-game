@@ -131,4 +131,46 @@
       transform: scaleX(1);
     }
   }
+
+  /* Round 2 fix H17: a bot deciding on a still board: three dots over its token (match/ThinkingBubble.tsx). The outer
+     span follows the token (inline transform); the inner one sits above it. Opacity only, so «Менше руху» keeps
+     still dots. */
+  .thinking-bubble {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+  .thinking-bubble > .dots {
+    display: flex;
+    gap: 4px;
+    padding: 5px 9px;
+    border-radius: 999px;
+    background: var(--surface-0);
+    box-shadow: var(--shadow-card);
+    transform: translate(-50%, calc(-100% - 1.25rem));
+  }
+  .thinking-bubble i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ink);
+    animation: thinking-dot 900ms var(--ease-out) infinite both;
+  }
+  .thinking-bubble i:nth-child(2) {
+    animation-delay: 150ms;
+  }
+  .thinking-bubble i:nth-child(3) {
+    animation-delay: 300ms;
+  }
+  @keyframes thinking-dot {
+    0%,
+    100% {
+      opacity: 0.25;
+    }
+    40% {
+      opacity: 1;
+    }
+  }
 }
