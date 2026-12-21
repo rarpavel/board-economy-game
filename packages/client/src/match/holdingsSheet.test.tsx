@@ -146,4 +146,33 @@ describe('«Моє майно» in the sheet (UI redesign S5)', () => {
     expect(seen).toHaveLength(2);
     expect(sent).toEqual([{ type: 'MORTGAGE', cell: a0 }]);
   });
+
+  it('shows the own debt as a clay card with progress, «Сплатити» and a guarded bankruptcy', () => {
+    const probe = started({});
+    const [a0 = -1] = groupOf(probe, 'A');
+    const s = started({ [a0]: 0 });
+    const debt = {
+      kind: 'debt',
+      debtor: 0,
+      creditor: { kind: 'bank' },
+      amount: 99_999,
+      cause: 'tax',
+      resume: { kind: 'postRoll' },
+    };
+    show({ ...s, interrupts: [debt] } as unknown as MatchState);
+    const card = host.querySelector('[data-testid="debt"]');
+    expect(card?.classList.contains('debt-card')).toBe(true);
+    expect(card?.querySelector('.rib.clay h3')?.textContent).toMatch(/^Збери 99\s?999$/);
+    const pay = [...(card?.querySelectorAll('button') ?? [])].find(
+      (b) => b.textContent === 'Сплатити',
+    );
+    expect(pay?.getAttribute('aria-disabled')).toBe('true');
+    // Not enough to pay even after selling everything: bankruptcy is open, behind a second tap.
+    const bankrupt = card?.querySelector<HTMLButtonElement>('.foot button');
+    expect(bankrupt?.getAttribute('aria-disabled')).toBe('false');
+    sent.length = 0;
+    act(() => bankrupt?.click());
+    expect(bankrupt?.textContent).toBe('Так, банкрутство');
+    expect(sent).toEqual([]);
+  });
 });

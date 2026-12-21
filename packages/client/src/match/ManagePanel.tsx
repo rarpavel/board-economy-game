@@ -34,7 +34,8 @@ import { rowTone, sheetRows, sheetSummary, type SheetRow } from './propertySheet
 import { cellName } from './CardPanel.tsx';
 import { Chip, DecisionCard } from '../ui/index.ts';
 import { Segmented } from '../ui/forms/index.ts';
-import { Money } from '../ui/hud/index.ts';
+import { DecisionCard as DecisionCardV2, Money } from '../ui/hud/index.ts';
+import { Icon } from '../ui/icon/index.ts';
 
 type Seat = State['seats'][number]['seat'];
 
@@ -178,20 +179,38 @@ export function ManagePanel({
     <section className="manage-panel" data-testid="manage">
       {otherDebt}
       {ownDebt !== null && (
-        <div
-          className="rl-card debt-card"
-          data-testid="debt"
-          role="group"
-          aria-labelledby="debt-title"
-        >
-          <header>
-            <h2 id="debt-title">{t('ui.debt.collect', { amount: amount(ownDebt.amount) })}</h2>
-            {debtDeadline !== undefined && (
+        // S5: the own debt is a clay decision card (line E): what to collect, how far, the timer, «Сплатити» and,
+        // guarded and apart, «Оголосити банкрутство». The board shows what can still raise cash (I-A1).
+        <DecisionCardV2
+          className="debt-card"
+          testId="debt"
+          tone="clay"
+          icon={<Icon name="coin" />}
+          label={t('ui.debt.collect', { amount: amount(ownDebt.amount) })}
+          title={t('ui.debt.collect', { amount: amount(ownDebt.amount) })}
+          timer={
+            debtDeadline === undefined ? undefined : (
               <TimerRing msLeft={debtDeadline.msLeft} receivedAt={timersAt} sound="warn" />
-            )}
-          </header>
+            )
+          }
+          foot={
+            <button
+              type="button"
+              className="text-button"
+              aria-disabled={busy || !canBankrupt}
+              aria-describedby={canBankrupt ? undefined : 'debt-hint'}
+              onClick={() => {
+                if (!canBankrupt) return;
+                if (!bankruptArmed) setBankruptArmed(true);
+                else act({ type: 'DECLARE_BANKRUPTCY' });
+              }}
+            >
+              {bankruptArmed ? t('ui.debt.bankruptConfirm') : t('ui.debt.bankrupt')}
+            </button>
+          }
+        >
           <progress max={ownDebt.amount} value={Math.min(mine.cash, ownDebt.amount)} />
-          <p>
+          <p className="debt-progress">
             {t('ui.debt.progress', {
               cash: amount(Math.min(mine.cash, ownDebt.amount)),
               amount: amount(ownDebt.amount),
@@ -209,20 +228,7 @@ export function ManagePanel({
           >
             {t('ui.debt.pay')}
           </button>
-          <button
-            type="button"
-            className="text-button"
-            aria-disabled={busy || !canBankrupt}
-            aria-describedby={canBankrupt ? undefined : 'debt-hint'}
-            onClick={() => {
-              if (!canBankrupt) return;
-              if (!bankruptArmed) setBankruptArmed(true);
-              else act({ type: 'DECLARE_BANKRUPTCY' });
-            }}
-          >
-            {bankruptArmed ? t('ui.debt.bankruptConfirm') : t('ui.debt.bankrupt')}
-          </button>
-        </div>
+        </DecisionCardV2>
       )}
 
       {mine.fairDiscountThisTurn &&
