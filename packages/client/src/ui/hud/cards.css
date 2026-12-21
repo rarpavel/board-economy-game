@@ -157,6 +157,11 @@
     gap: 10px;
     padding: 12px 14px 14px;
   }
+  .rl2-card > .body > .meta {
+    margin: 0;
+    color: var(--ink-muted);
+    font: 600 0.875rem/1.25rem var(--font-ui);
+  }
   .rl2-card > .body > .foot {
     display: flex;
     align-items: center;

@@ -11,7 +11,9 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { AccountApi } from '../net/account.ts';
 import { checkoutUrl, geoCountry, type PurchaseStart, type ShopApi } from '../net/shop.ts';
 import { externalBrowserUrl, isInAppBrowser } from '../onboarding/webview.ts';
-import { Button, ContextButton, DecisionCard } from '../ui/index.ts';
+import { Button, ContextButton } from '../ui/index.ts';
+import { DecisionCard } from '../ui/hud/index.ts';
+import { Icon } from '../ui/icon/index.ts';
 import { Checkbox } from '../ui/forms/index.ts';
 
 export interface BuyCardProps {
@@ -104,7 +106,14 @@ export function BuyCard({
   const open = externalBrowserUrl(navigator.userAgent, location.href);
 
   return (
-    <DecisionCard testId="buy-card" title={name} meta={price}>
+    <DecisionCard
+      testId="buy-card"
+      tone="honey"
+      icon={<Icon name="palette" />}
+      label={name}
+      title={name}
+    >
+      <p className="meta">{price}</p>
       <p className="meta">{t('ui.shop.everywhere')}</p>
       {note === 'needsAccount' ? (
         <>
