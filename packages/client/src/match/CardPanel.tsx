@@ -7,7 +7,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { ClientIntent } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
-import { playerOfSeat, type Config, type State } from '../board/model.ts';
+import type { Config, State } from '../board/model.ts';
 import { formatAmount, type Locale, type Translate } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useSeatName } from './seatNames.ts';
@@ -24,7 +24,8 @@ import {
   type EffectLine,
 } from './cards.ts';
 import { SkinArt } from '../skin/SkinArt.tsx';
-import { DecisionCard, Portrait } from '../ui/hud/index.ts';
+import { DecisionCard } from '../ui/hud/index.ts';
+import { SeatPortrait } from './SeatPortrait.tsx';
 import { Icon } from '../ui/icon/index.ts';
 import './cards-v2.css';
 import { skinCellName } from './buyCard.ts';
@@ -313,11 +314,7 @@ function DrawnView({
         {line !== null && <p className="effect">{effectText(t, locale, line, skin)}</p>}
         {drawn.seat !== null && (
           <p className="hint who">
-            <Portrait
-              player={playerOfSeat(drawn.seat)}
-              initials={String(playerOfSeat(drawn.seat))}
-              size="sm"
-            />
+            <SeatPortrait seat={drawn.seat} size="sm" />
             {drawn.seat === me ? t('ui.hud.you') : seatName(drawn.seat)}
           </p>
         )}
@@ -405,11 +402,7 @@ function ChoiceCard({
       )}
       {!mine && (
         <p className="hint who">
-          <Portrait
-            player={playerOfSeat(choice.seat)}
-            initials={String(playerOfSeat(choice.seat))}
-            size="sm"
-          />
+          <SeatPortrait seat={choice.seat} size="sm" />
           {seatName(choice.seat)}
           <span className="thinking">{t('ui.hud.thinking')}</span>
         </p>

@@ -108,6 +108,16 @@
   .screen.match.frame > .match-hud > .match-area--clock {
     position: relative;
   }
+  /* Round 3 (u1 M7, u4 L2): the badge covered the clock's last digits. While it shows, the round's bar steps to the
+     pill's end and makes way for it (hidden, so the pill keeps its width); the badge stands in its place. */
+  .screen.match.frame
+    > .match-hud
+    > .match-area--clock:has(> .doubles-badge)
+    > .clock.with-round
+    > .clock-bar {
+    order: 1;
+    visibility: hidden;
+  }
   .screen.match.frame .doubles-badge {
     position: absolute;
     top: -6px;
@@ -117,6 +127,11 @@
     padding: 0 6px;
     box-shadow: 0 0 0 2px var(--espresso);
     pointer-events: none;
+  }
+  .screen.match.frame > .match-hud > .match-area--clock:has(> .clock.with-round) > .doubles-badge {
+    top: 50%;
+    right: var(--space-2);
+    transform: translateY(-50%);
   }
   .screen.match.frame .players li {
     background: color-mix(in srgb, var(--card) 88%, transparent);
@@ -330,9 +345,22 @@
   .screen.match.frame .card-slot:empty {
     display: none;
   }
+  /* Round 3 (u1 M3): a card keeps its height and the slot scrolls; a card that clips its own content (the event card's
+     art) would otherwise shrink to the slot and cut its effect line. */
+  .screen.match.frame .card-slot > * {
+    flex-shrink: 0;
+  }
+  /* Round 3 (u1 M3): on a short phone the event card's art is a band, so the title and the effect fit under it. */
+  @media (max-height: 700px) {
+    .screen.match.frame .card-slot .rl2-card.event-card.face > .card-art {
+      max-height: 5rem;
+    }
+  }
   .screen.match.frame .match-dock {
-    /* Keeps its height unless a card in the bar is taller than the frame allows (large text): then it scrolls. */
-    flex: 0 1 auto;
+    /* Round 3 (u2 M1, u4 M1): keeps its height; a tall card (a trade draft with many holdings) scrolls in its slot
+       above it instead of pushing the dock's labels off the screen. With large text a card in the bar may be taller
+       than the frame allows: then the dock shrinks and scrolls (below). */
+    flex: 0 0 auto;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -368,12 +396,30 @@
     z-index: 1;
   }
   /* Round 2 (u1 M11): a ring on the dock's dark gradient, not on a card, says its seconds in light ink. */
-  .screen.match.frame:not(.phoneLandscape)
+  .screen.match.frame
     .match-dock
     .action-bar:not(:has(> .rl-card, > [data-testid='jail-card']))
     > .timer
     .sec {
     color: var(--on-espresso);
+  }
+  /* Round 3 (u5 M1): held sideways the column is espresso too, so the ring says its seconds in light ink there as
+     well; on a card the ring sits on the group's ribbon and gets a cream disc of its own, as on desktop. */
+  .screen.match.frame
+    .match-dock
+    .action-bar:has(> .rl-card, > [data-testid='jail-card'])
+    > .timer {
+    border-radius: 50%;
+    background: var(--card);
+    color: var(--ink);
+  }
+  /* Round 3 (u1 M3, u2 L1): on a narrow phone «Купити за 150» beside «На аукціон» did not fit its button: less
+     side padding, and a label that still does not fit breaks into two balanced lines inside the 64 px button. */
+  .screen.match.frame .action-bar .card-actions .rl-cta {
+    padding-inline: var(--space-2);
+    white-space: normal;
+    text-wrap: balance;
+    line-height: 1.15;
   }
   .screen.match.frame .match-dock .action-bar > .status {
     flex: 1 1 auto;
@@ -421,6 +467,9 @@
   .screen.match.frame > .match-hud > .hud-global {
     order: 5;
     flex: 1 0 100%;
+    /* Round 3 (u4 M12): its padding inside the row's width, not past the screen's right edge. */
+    box-sizing: border-box;
+    min-width: 0;
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
@@ -482,6 +531,24 @@
   }
   html[data-text-large] .screen.match.frame .match-dock:has(> .action-bar > .rl-card) {
     padding-top: var(--space-2);
+  }
+  html[data-text-large] .screen.match.frame .match-dock,
+  .screen.match.frame
+    .match-dock:has(> .action-bar > :is(.rl-card, .role-pick, [data-testid='jail-card'])) {
+    flex-shrink: 1;
+  }
+
+  /* Round 3 (u2 M1, u4 M1, u5 L9): a trade draft taller than its slot keeps «Надіслати» at the slot's bottom edge;
+     the holdings scroll under it, and the shade over the button says there is more above. */
+  .screen.match.frame .card-slot .trade-draft .rl2-card > .body > .foot {
+    position: sticky;
+    bottom: calc(-1 * var(--space-2));
+    z-index: 1;
+    margin: 0 -14px -14px;
+    padding: var(--space-2) 14px 14px;
+    border-radius: 0 0 var(--r-lg) var(--r-lg);
+    background: var(--surface-0);
+    box-shadow: 0 -10px 12px -10px color-mix(in srgb, var(--ink) 35%, transparent);
   }
 
   /* Large text (issue 107): the card slot and the dock scroll as a whole, so a card does not scroll inside itself. */
@@ -633,6 +700,12 @@
   .screen.match.frame > .match-area--board:has(.results) {
     z-index: var(--z-modal);
   }
+  /* Round 3 (u1 M1, u5 M2): the HUD, «+ −» and the dock under the results are inert; they are not shown either, so
+     nothing reads through the dim under the heading. */
+  .screen.match.frame:has(.results) > :is(.match-hud, .match-area--panel),
+  .screen.match.frame:has(.results) .zoom-buttons {
+    visibility: hidden;
+  }
   .screen.match.frame .results {
     position: absolute;
     inset: 0;
@@ -645,6 +718,30 @@
     left: var(--space-3);
     right: var(--space-3);
     z-index: var(--z-hud);
+  }
+
+  /* Round 3 (u1 M7, u2 L3): on a phone held upright the toasts start at the HUD's bottom, where «Центрувати», «+» and
+     «−» stand at the right edge: the stack keeps to the left of their column instead of lying over «Центрувати». */
+  body:has(.screen.match.frame:not(.phoneLandscape)) .rl-toasts {
+    --rl-zoom-col: calc(2 * max(44px, 2.75rem) + var(--space-2));
+    left: max(var(--space-3), env(safe-area-inset-left));
+    width: min(calc(100% - 2 * var(--space-3) - var(--rl-zoom-col) - var(--space-2)), 26rem);
+    transform: none;
+    align-items: flex-start;
+  }
+  /* One row of three buttons (a decision card on a short phone): the stack keeps left of the row. */
+  body:has(.screen.match.frame[data-zoom-room='row']:not(.phoneLandscape)) .rl-toasts {
+    --rl-zoom-col: calc(3 * max(44px, 2.75rem) + 2 * var(--space-2));
+  }
+  body:has(.screen.match.frame[data-zoom-room='none']:not(.phoneLandscape)) .rl-toasts {
+    --rl-zoom-col: calc(-1 * var(--space-2));
+  }
+  /* A tablet held upright has room for the stack in the middle, clear of the buttons at its right edge. */
+  body:has(.screen.match.frame.tablet:not(.phoneLandscape)) .rl-toasts,
+  body:has(.screen.match.frame .results) .rl-toasts {
+    left: 50%;
+    transform: translateX(-50%);
+    align-items: center;
   }
 
   /* M2: the app's connection banners (App.tsx, before <main>) lie over the HUD instead of pushing the frame down. */

@@ -19,6 +19,9 @@ import { buyCardModel } from './buyCard.ts';
 import { requestCellAction } from './cellAction.ts';
 import { requestHintAction } from './hintAction.ts';
 import { buildGroups, holdings, manageMode } from './manage.ts';
+import { SellLevel } from './SellLevel.tsx';
+import { useArmed } from './useArmed.ts';
+import { cellRent, rentAtLevel } from './why.ts';
 
 export function CellCard({
   state,
@@ -121,6 +124,13 @@ export function CellCard({
         }
         meta={<span className="cell-meta">{meta}</span>}
       >
+        {model !== null && state.cells[cell]?.owner == null && (
+          // Re-audit r3 u4 M9: where the rents table does not fit (phone, phone held sideways), a free cell keeps its
+          // price and base rent in one line; an owned cell's line above already names its rent now.
+          <p className="cell-sum" data-testid="cell-sum">
+            {t('ui.cell.priceRent', { price: n(model.price), rent: n(model.rents[0] ?? 0) })}
+          </p>
+        )}
         {model !== null && (
           <dl className="rents" aria-label={t('ui.buy.rents')}>
             {model.rents.map((r, i) => (
@@ -155,6 +165,7 @@ function CellActions({
 }) {
   const { t, locale } = useI18n();
   const n = (v: number): string => formatAmount(locale, v);
+  const sale = useArmed();
   const owner = state.cells[cell]?.owner ?? null;
   const me = state.seats.find((s) => s.seat === you)?.seat ?? null;
   if (me === null || owner === null || state.status !== 'playing') return null;
@@ -214,9 +225,19 @@ function CellActions({
         </button>
       )}
       {h.sell !== null && (
-        <button type="button" onClick={() => requestCellAction({ kind: 'sell', cell })}>
-          {t('ui.property.sell', { amount: n(h.sell) })}
-        </button>
+        <SellLevel
+          cell={cell}
+          sell={h.sell}
+          off={false}
+          ask={mode !== 'debt'}
+          armed={sale.armed === cell}
+          confirm={sale.confirm}
+          rent={{
+            from: cellRent(state, config, cell),
+            to: rentAtLevel(state, config, cell, h.level - 1),
+          }}
+          onSell={() => requestCellAction({ kind: 'sell', cell })}
+        />
       )}
     </div>
   );

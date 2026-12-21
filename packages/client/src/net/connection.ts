@@ -62,6 +62,7 @@ const MESSAGE_TYPES: Record<ServerMessage['type'], true> = {
   roleGain: true,
   slow: true,
   lobbyAppearance: true,
+  lobbyNicks: true,
   lobbyBotLevel: true,
   appearance: true,
   accepted: true,

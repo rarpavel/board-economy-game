@@ -468,11 +468,22 @@
       transform: scale(1.4);
     }
   }
-  /* Re-audit game feel M7: a card the board's play replaces goes down and out (useBoardHold `leaving`, 140 ms). */
-  .action-bar[data-leaving] > *,
+  /* Re-audit game feel M7: a card the board's play replaces goes down and out (useBoardHold `leaving`, 140 ms).
+     Re-audit r3 i3 M2: not the status line («Хід: Бот 1»), which mostly comes back the same after each bot step. */
+  .action-bar[data-leaving] > :not(.status),
   .action-bar[data-leaving] > .rl2-card.rl-card,
   .rl2-card.event-card.leaving {
     animation: rl-cards-out calc(140ms * var(--cards-k, 1)) ease-in forwards;
+  }
+  /* Re-audit r3 u2 L12: «Далі: {card}» names the waiting card; a long title ends in an ellipsis, the chip stays. */
+  .slot-queue > .slot-queue-next {
+    min-width: 0;
+  }
+  .slot-queue-next > .slot-queue-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   @keyframes rl-cards-out {
     to {
