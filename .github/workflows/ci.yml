@@ -248,7 +248,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.all == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 183 tests (chromium, scripted with baselines, the @release smoke on four more engines) plus the bench: on 22.12
+    # the run was cancelled at 15 min on test 155 (issue 341), so the job gets room for the whole suite.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6
