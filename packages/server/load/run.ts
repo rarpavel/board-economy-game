@@ -291,6 +291,8 @@ async function steps(args: {
   max: number;
   seconds: number;
   vmMb: number;
+  /** Run every step up to `max` even after a failing one: shows how the numbers grow past the first failure. */
+  keepGoing: boolean;
 }): Promise<number> {
   const results: StepResult[] = [];
   for (const matches of STEPS.filter((s) => s <= args.max)) {
@@ -307,7 +309,7 @@ async function steps(args: {
       scenario,
     });
     results.push(r);
-    if (!r.pass) break;
+    if (!r.pass && !args.keepGoing) break;
   }
   writeReport(
     join(import.meta.dirname, 'out', 'steps'),
@@ -324,6 +326,7 @@ const { positionals, values } = parseArgs({
     seconds: { type: 'string' },
     'vm-mb': { type: 'string' },
     scenario: { type: 'string', default: 'play' },
+    'keep-going': { type: 'boolean', default: false },
   },
 });
 const mode = positionals[0];
@@ -348,10 +351,11 @@ if (mode === 'smoke') {
     max: Number(values.max),
     seconds: Number(values.seconds ?? '600'),
     vmMb,
+    keepGoing: values['keep-going'],
   });
 } else {
   console.error(
-    'usage: run.ts smoke|steps [--max N] [--seconds S] [--vm-mb MB] [--scenario play|release]',
+    'usage: run.ts smoke|steps [--max N] [--seconds S] [--vm-mb MB] [--scenario play|release] [--keep-going]',
   );
   code = 2;
 }
