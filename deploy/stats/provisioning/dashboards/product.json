@@ -39,7 +39,7 @@
           "rawSql": "SELECT day::timestamptz AS time, players FROM v_signups_daily WHERE $__timeFilter(day::timestamptz) ORDER BY 1"
         }
       ],
-      "description": "Гості й акаунти, що вперше відкрили гру. Гостей без партій видаляє чистка через 7 днів.",
+      "description": "Гості й акаунти, що вперше відкрили гру і досі є в базі: гостей без партій чистка видаляє через 7 днів, тож старші дні показують тих, хто лишився.",
       "options": {
         "reduceOptions": {
           "calcs": ["sum"],
@@ -212,7 +212,8 @@
       "fieldConfig": {
         "defaults": {},
         "overrides": []
-      }
+      },
+      "description": "Лише гравці, що досі є в базі (гості без партій зникають через 7 днів)."
     },
     {
       "id": 6,
@@ -271,7 +272,7 @@
           "editorMode": "code",
           "rawQuery": true,
           "format": "table",
-          "rawSql": "SELECT kind, sum(started)::int AS started, sum(finished)::int AS finished, round(avg(avg_minutes))::int AS avg_minutes FROM v_matches_daily WHERE $__timeFilter(day::timestamptz) GROUP BY 1 ORDER BY 2 DESC"
+          "rawSql": "SELECT kind, sum(started)::int AS started, sum(finished)::int AS finished, round(sum(finished_seconds) / 60.0 / nullif(sum(finished), 0))::int AS avg_minutes FROM v_matches_daily WHERE $__timeFilter(day::timestamptz) GROUP BY 1 ORDER BY 2 DESC"
         }
       ],
       "fieldConfig": {
@@ -303,7 +304,7 @@
           "editorMode": "code",
           "rawQuery": true,
           "format": "table",
-          "rawSql": "SELECT exit, sum(seats)::int AS seats, round(avg(avg_rounds),1) AS rounds, round(avg(avg_bought),1) AS bought, round(avg(avg_built),1) AS built, round(avg(avg_trades),2) AS trades FROM v_game_end_daily WHERE $__timeFilter(day::timestamptz) GROUP BY 1 ORDER BY 2 DESC"
+          "rawSql": "SELECT exit, sum(seats)::int AS seats, round(sum(rounds)::numeric / nullif(sum(counted), 0), 1) AS rounds, round(sum(bought)::numeric / nullif(sum(counted), 0), 1) AS bought, round(sum(built)::numeric / nullif(sum(counted), 0), 1) AS built, round(sum(trades)::numeric / nullif(sum(counted), 0), 2) AS trades FROM v_game_end_daily WHERE $__timeFilter(day::timestamptz) GROUP BY 1 ORDER BY 2 DESC"
         }
       ],
       "fieldConfig": {
