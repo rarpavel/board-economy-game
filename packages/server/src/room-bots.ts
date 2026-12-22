@@ -137,7 +137,8 @@ export class RoomBots {
   release(seat: SeatId): void {
     if (!this.bots.delete(seat)) return;
     this.repeats.delete(seat);
-    this.table = { ...this.table, humans: [...this.table.humans, seat] };
+    // A friend at the table: the match is no newcomer's solo match any more, its bots play as usual (spec §25 З5).
+    this.table = { humans: [...this.table.humans, seat], newcomers: [] };
   }
 
   /**

@@ -358,6 +358,8 @@ const StoredSettings = z.object({
   noTimers: z.boolean().optional(),
   /** #117, #119: the room's board skin when it is not the default. */
   skin: RoomSkinId.optional(),
+  /** Spec §25 З5: a newcomer's solo match outside the preset, whose easy bots leave the cheapest group to it. */
+  newcomerBots: z.literal(true).optional(),
 });
 
 /**
@@ -785,6 +787,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private readonly leftSeats = new Set<SeatId>();
   /** #95 «Перша гра»: 4 seats with 3 easy bots, 20 min, no human timers, the Builder given, starts on join. */
   private preset = false;
+  /** Spec §25 З5: a newcomer's solo match without the preset; its easy bots play as in «Перша гра». */
+  private newcomerBots = false;
   /** #96: ledger hints of the match, the state they last saw, the people's «Підказки» by lobby slot. */
   private hints: RoomHints | null = null;
   private hintsSeen: MatchState | null = null;
@@ -1168,6 +1172,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // Charged up to now under the old seats, then the seat changes hands.
     timers.sync(match.state, now);
     this.bots?.release(seat);
+    // Spec §25 З5: with a friend the first game's bots end (the stored flag is read with one person only).
+    this.newcomerBots = false;
     this.seatPresence?.addHuman(seat, now);
     const humans = this.humanSeats();
     timers.setPeople(humans);
@@ -2319,6 +2325,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
             p.kind === 'human' ? [this.lobby.member(p.slot)?.botLevel ?? null] : [],
           ),
         );
+    // Spec §25 З5: a newcomer alone with bots gets the first game's bots whichever button started the match, so its
+    // first finished match shows building. Matches with other people and every later match are untouched.
+    this.newcomerBots = !this.preset && humans.length === 1 && newcomers.length === 1;
     this.seatPresence = new SeatPresence(humans, MatchRoom.now());
     // #68: a match with one person pauses in the background; «Без таймерів» asks «Продовжити?».
     this.solo = humans.length === 1 ? new SoloPause(this.setup.timing.noTimers) : null;
@@ -2334,7 +2343,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       MatchRoom.botDelayMs,
       (seat) => this.substituteOf(seat),
       MatchRoom.routineDelayMs(),
-      this.preset,
+      this.preset || this.newcomerBots,
     );
     const hostSlot = this.lobby.host;
     const hostSeat = table.participants.findIndex((p) => p.kind === 'human' && p.slot === hostSlot);
@@ -2353,6 +2362,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
           seats: this.lobby.seats,
           ...host,
           ...(this.preset ? { preset: 'firstGame' } : {}),
+          ...(this.newcomerBots ? { newcomerBots: true } : {}),
           ...(this.skin === ROOM_SKIN ? {} : { skin: this.skin }),
           // #113 part 2: read by the meta job (S02 «Реванш», S06 «Господар»); the restore ignores them.
           ...(this.isRematch ? { rematch: true } : {}),
@@ -2399,6 +2409,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const settings = StoredSettings.parse(rec.match.settings);
     this.roomId = rec.match.id;
     this.preset = settings.preset === 'firstGame';
+    this.newcomerBots = settings.newcomerBots === true;
     this.maxClients = settings.seats * 2 + MAX_SPECTATORS;
     this.setup = matchSetup(settings.seats, settings);
     // #117: the board the match was dealt on; who chose it is not stored, so a rematch after a restart gets the default.
@@ -2458,7 +2469,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       MatchRoom.botDelayMs,
       (seat) => this.substituteOf(seat),
       MatchRoom.routineDelayMs(),
-      this.preset,
+      this.preset || (this.newcomerBots && humans.length === 1),
     );
     this.match = match;
     this.queuedSeq = match.state.seq;
