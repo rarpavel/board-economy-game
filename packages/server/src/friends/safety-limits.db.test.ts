@@ -66,6 +66,12 @@ describe('reports and blocks', () => {
       expect((await post(me, REPORTS_PATH, { userId: other, kind: 'nick' })).status).toBe(200);
     const stored = await h.db.select().from(reports).where(eq(reports.targetUser, other));
     expect(stored).toHaveLength(1);
+    // A new nick, or the first report closed by moderation: stored again.
+    await h.db.update(users).set({ nick: 'renamed' }).where(eq(users.id, other));
+    expect((await post(me, REPORTS_PATH, { userId: other, kind: 'nick' })).status).toBe(200);
+    await h.db.update(reports).set({ status: 'actioned' }).where(eq(reports.targetUser, other));
+    expect((await post(me, REPORTS_PATH, { userId: other, kind: 'nick' })).status).toBe(200);
+    expect(await h.db.select().from(reports).where(eq(reports.targetUser, other))).toHaveLength(3);
   });
 
   it(`${SAFETY_ACTIONS.max} reports and blocks per hour per user, then 429; another user is not affected`, async () => {

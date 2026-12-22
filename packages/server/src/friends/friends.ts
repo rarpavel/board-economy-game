@@ -419,7 +419,7 @@ export async function report(
 ): Promise<boolean> {
   const [t] = await db.select({ nick: users.nick }).from(users).where(eq(users.id, target));
   if (t === undefined || target === reporter) return false;
-  // One report of a kind per pair a day: a repeat is accepted and changes nothing.
+  // One open report of a kind per pair and nick a day: a repeat is accepted and changes nothing.
   const [repeat] = await db
     .select({ id: reports.id })
     .from(reports)
@@ -428,6 +428,9 @@ export async function report(
         eq(reports.reporter, reporter),
         eq(reports.targetUser, target),
         eq(reports.kind, kind),
+        // A report already closed, or of an earlier nick, does not cover this one: moderation must see it.
+        eq(reports.status, 'open'),
+        eq(reports.targetNick, t.nick),
         gt(reports.createdAt, new Date(now.getTime() - REPORT_REPEAT_MS)),
       ),
     )
