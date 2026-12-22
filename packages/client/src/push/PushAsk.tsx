@@ -4,6 +4,7 @@
  * friend and when the server has push on; for iPhone Safari outside the installed app it shows the 2 install steps.
  */
 import { useEffect, useState } from 'react';
+import { analytics } from '../analytics/instance.ts';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { deviceStorage } from '../app/storage.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -91,6 +92,7 @@ export function PushAsk({ withFriend }: { readonly withFriend: boolean }) {
     if (busy) return;
     setBusy(true);
     const result = await enablePush(view.api, view.key);
+    if (result !== 'failed') analytics().track('push_permission', { result });
     setBusy(false);
     if (result === 'granted') setView({ kind: 'line', text: 'ui.push.ask.done' });
     else if (result === 'failed') setView({ kind: 'line', text: 'ui.settings.push.failed' });

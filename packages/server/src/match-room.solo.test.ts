@@ -1,7 +1,9 @@
 /** «Пауза в соло» and «Без таймерів» in a live room (#68 rules 2–3), over a real Colyseus server. */
+import { randomUUID } from 'node:crypto';
 import { matchMaker, type Server } from '@colyseus/core';
 import { Client, type Room } from '@colyseus/sdk';
 import { pendingDecisions } from '@rollisle/bots';
+import type { SeatId } from '@rollisle/engine';
 import { PROTOCOL_VERSION, ServerMessage } from '@rollisle/protocol';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { Match } from './match.ts';
@@ -118,7 +120,25 @@ describe('«Без таймерів» (#68 rule 2)', () => {
   it('nothing times out; 3 min → «Продовжити?»; 10 min → pause; the clock stood; «Продовжити» goes on', async () => {
     MatchRoom.botDelayMs = 0;
     const { p, seat, id } = await startSolo(true);
-    // Role pick (its own timer) and bot turns until the match waits for the person's own turn.
+    // Round-4 audit u4 M4: the role pick has no timer either while the person picks (Р6-К5).
+    await until(() => {
+      const s = matchOf(id).state;
+      const left = pendingDecisions(s);
+      return s.status === 'rolePick' && left.length === 1 && left[0]?.seat === seat
+        ? true
+        : undefined;
+    }, 'bots picked');
+    shift(id, MIN);
+    await new Promise((r) => setTimeout(r, 200));
+    const picking = matchOf(id).state;
+    expect(picking.status).toBe('rolePick');
+    expect(last(p, 'timers')?.deadlines.some((d) => d.scope === 'rolePick')).toBe(false);
+    p.room.send('action', {
+      clientActionId: randomUUID(),
+      seatId: seat,
+      action: { type: 'PICK_ROLE', role: picking.rolePick?.offers[seat as SeatId]?.[0] },
+    });
+    // Bot turns until the match waits for the person's own turn.
     for (let i = 0; i < 200; i++) {
       const s = matchOf(id).state;
       const mine = pendingDecisions(s).some((x) => x.seat === seat && x.decision.kind === 'turn');

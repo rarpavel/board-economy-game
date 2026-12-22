@@ -315,6 +315,105 @@
       padding-block: var(--space-1);
     }
   }
+  /* Re-audit r4 (i2 M3, u1 M3): on a phone held sideways (640×360, 667×375) the buy card was 413 px in a 336 px
+     column and opened scrolled to «Купити»: the cell's name and the ring above the edge. As on a phone upright up to
+     700 px (cards-v2.css), below 380 px the card leaves out its rent tiles (844×390 fits them); the picked cell's
+     card shows them. Up to 430 px the event card leaves out its art: in a 220 px slot it was cut by the dock with the
+     effect line under it. */
+  @media (max-height: 380px) {
+    .screen.match.frame.phoneLandscape .buy-card .rl2-tiles,
+    .screen.match.frame.phoneLandscape .buy-card .rl2-tiles-cap {
+      display: none;
+    }
+  }
+  @media (max-height: 430px) {
+    .screen.match.frame.phoneLandscape .card-slot .rl2-card.event-card.face > .card-art {
+      display: none;
+    }
+    .screen.match.frame.phoneLandscape .card-slot .rl2-card.event-card.face {
+      padding-top: var(--space-1);
+    }
+  }
+  /* Re-audit r4 (u1 M2, u2 M2): the trade draft (386 px) had 302 px of the column under the hero row. While it is
+     open the column is the draft's: the hero button steps aside (the draft's ✕ brings it back) and the turn's ring
+     stands beside «Надіслати» in the draft's foot; the ribbon and «Надіслати» are a 44 px row. */
+  .screen.match.frame.phoneLandscape
+    .match-area--panel:has(> .card-slot .trade-draft:not([data-queued]))
+    .match-dock
+    > .action-bar {
+    display: contents;
+  }
+  .screen.match.frame.phoneLandscape
+    .match-area--panel:has(> .card-slot .trade-draft:not([data-queued]))
+    .match-dock
+    > .action-bar
+    > :not(.timer) {
+    display: none;
+  }
+  .screen.match.frame.phoneLandscape
+    .match-area--panel:has(> .card-slot .trade-draft:not([data-queued]))
+    .match-dock
+    > .action-bar
+    > .timer {
+    position: absolute;
+    /* A queued buy or jail card's rule pins the ring by its top; here it sits by the foot. */
+    inset: auto;
+    right: calc(max(var(--space-2), env(safe-area-inset-right)) + 3px + 14px);
+    bottom: calc(max(var(--space-2), env(safe-area-inset-bottom)) + 3px + 14px);
+    z-index: 2;
+    border-radius: 50%;
+    background: var(--card);
+    color: var(--ink);
+  }
+  .screen.match.frame.phoneLandscape
+    .match-area--panel:has(> .card-slot .trade-draft:not([data-queued]))
+    .match-dock
+    > .action-bar
+    > .timer
+    .sec {
+    color: var(--ink);
+  }
+  .screen.match.frame.phoneLandscape.left-hand
+    .match-area--panel:has(> .card-slot .trade-draft:not([data-queued]))
+    .match-dock
+    > .action-bar
+    > .timer {
+    right: calc(var(--space-2) + 3px + 14px);
+  }
+  .screen.match.frame.phoneLandscape
+    .match-area--panel:has(> .match-dock > .action-bar > .timer)
+    .card-slot
+    .trade-draft
+    .rl2-card
+    > .body
+    > .foot {
+    padding-right: calc(14px + 44px + var(--space-2));
+  }
+  /* The draft fills the column, so its foot (and the ring beside «Надіслати») is at the column's foot. */
+  .screen.match.frame.phoneLandscape .card-slot > .trade-draft:not([data-queued]) {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+  .screen.match.frame.phoneLandscape .card-slot > .trade-draft > .rl2-card {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+  .screen.match.frame.phoneLandscape .card-slot > .trade-draft > .rl2-card > .body {
+    flex: 1 0 auto;
+  }
+  .screen.match.frame.phoneLandscape .card-slot > .trade-draft > .rl2-card > .body > .foot {
+    margin-top: auto;
+  }
+  .screen.match.frame.phoneLandscape .card-slot .trade-draft .rl2-card > .rib {
+    min-height: 0;
+    padding-block: var(--space-1);
+  }
+  .screen.match.frame.phoneLandscape .card-slot .trade-draft .rl2-card .trade-send {
+    min-height: var(--control-sm);
+  }
+
   /* «Купити за N» keeps its whole label in the 320–380 px column: «На аукціон» wraps under it when both do not fit. */
   .screen.match.frame.phoneLandscape .action-bar .card-actions {
     flex-wrap: wrap;

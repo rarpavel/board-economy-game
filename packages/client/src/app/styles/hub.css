@@ -111,6 +111,15 @@
     width: calc(100% + 2 * var(--space-3));
     height: 100%;
     object-fit: contain;
+    /* Round-4 audit u1 M1: the still's edge cuts its shallow water, a hard-edged box when the island is smaller than
+       the stage's width (first run on a phone, the desktop stage). A mask the still's size and place (contained and
+       centred as the picture is) fades the shallow water at its sides (outer 3 %) and bottom (7 %) into the page's
+       water, short of the island's sand (≥ 45 px from the sides, 67 px from the bottom of the 1440×920 stills); the
+       top edge is open water already. */
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 920'%3E%3ClinearGradient id='h'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='0'/%3E%3Cstop offset='.03' stop-color='%23fff'/%3E%3Cstop offset='.97' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='v' x2='0' y2='1'%3E%3Cstop offset='.93' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23000'/%3E%3C/linearGradient%3E%3Cmask id='m'%3E%3Crect width='1440' height='920' fill='url(%23v)'/%3E%3C/mask%3E%3Crect width='1440' height='920' fill='url(%23h)' mask='url(%23m)'/%3E%3C/svg%3E");
+    mask-size: contain;
+    mask-position: center;
+    mask-repeat: no-repeat;
     user-select: none;
     animation: hub-island-float 7s ease-in-out infinite alternate;
   }

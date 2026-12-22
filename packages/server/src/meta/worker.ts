@@ -30,7 +30,7 @@ import {
 } from '../db/schema.ts';
 import { achievementSteps } from './achievements.ts';
 import { applyAchievementSteps } from './achievements-store.ts';
-import { extractFacts } from './facts.ts';
+import { extractFacts, type SeatFacts } from './facts.ts';
 import { applyGoals } from './goals-store.ts';
 import { leaguePoints } from './league.ts';
 import { grantLevelRewards } from '../shop/rewards.ts';
@@ -67,6 +67,31 @@ export interface SeatEnd {
   readonly leagueCounted: boolean;
   readonly ownMovesShareBp: number;
   readonly isFirstMatch: boolean;
+  /** The seat's own play in this match (analytics `game_end`); absent where a caller has no facts. */
+  readonly play?: SeatPlay;
+}
+
+/** What `game_end` tells about a seat's play, taken from its facts. */
+export interface SeatPlay {
+  readonly exit: 'finished' | 'bankrupt' | 'bankrupt_left' | 'surrender' | 'leave';
+  readonly roundsPlayed: number;
+  readonly propertiesBought: number;
+  readonly levelsBuilt: number;
+  readonly mortgages: number;
+  readonly auctionsWon: number;
+  readonly tradesCompleted: number;
+}
+
+export function seatPlay(f: SeatFacts): SeatPlay {
+  return {
+    exit: f.exit === 'bankruptLeft' ? 'bankrupt_left' : f.exit,
+    roundsPlayed: f.roundsPlayed,
+    propertiesBought: f.propertiesBought,
+    levelsBuilt: f.levelsBuilt,
+    mortgages: f.mortgages,
+    auctionsWon: f.auctionsWon,
+    tradesCompleted: f.tradesCompleted,
+  };
 }
 
 export type OnSeatEnd = (end: SeatEnd) => void;
@@ -274,6 +299,7 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
         leagueCounted: r.leagueEligible,
         ownMovesShareBp: r.ownShareBp,
         isFirstMatch: (context.finishedBefore[String(f.seat)] ?? 1) === 0,
+        play: seatPlay(f),
       });
     // Written before (a rerun after a crash): its XP is already in user_progress.
     if (inserted.length === 0 || human?.userId == null || r === undefined || r.xp === 0) continue;

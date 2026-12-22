@@ -276,6 +276,35 @@
     min-height: 0;
     max-height: none;
   }
+  /* Re-audit r4 (u2 M3): on a low window (1024×640) four-line player rows, the journal's 12rem and «Реакції» did not
+     fit the column, and the button was cut by the window's edge (five seats: the journal went too). Below 760 px the
+     journal keeps a smaller minimum, the rows are tighter, the players' list scrolls in its own box when five rows do not fit, and the
+     column itself no longer scrolls: «Реакції» stays whole at its foot. */
+  @media (max-height: 759.98px) {
+    .screen.match.side-grid > .match-area--players {
+      overflow: hidden;
+    }
+    .screen.match.side-grid > .match-area--players > .players {
+      flex: 0 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      /* The ring and «Ти» of the first and last rows inside the list's scroll box. */
+      padding: var(--space-2) 2px 2px;
+      margin: calc(-1 * var(--space-2)) -2px -2px;
+    }
+    /* Five rows fit 1024×640 with a tighter rhythm; the list scrolls only past that (large text). */
+    .screen.match.side-grid > .match-area--players > .players {
+      gap: var(--space-1);
+    }
+    .screen.match.side-grid .players li {
+      padding-block: var(--space-1);
+    }
+    .screen.match.side-grid .side-journal {
+      flex: 1 1 6rem;
+      min-height: 6rem;
+    }
+  }
   .screen.match.side-grid .match-menu-open {
     display: grid;
     place-items: center;
@@ -521,5 +550,13 @@
   }
   .screen.match.side-grid .cell-card-panel .cell-sum {
     display: none;
+  }
+
+  /* Re-audit r4 i2 M2: a sideways tablet with touch gets this grid; a pinch on the players, the side panel or the clock
+     zoomed the whole page ×5. As in the phone's frame, the match takes no browser pinch: the island zooms itself. */
+  @media (any-pointer: coarse) {
+    .screen.match.side-grid {
+      touch-action: pan-x pan-y;
+    }
   }
 }

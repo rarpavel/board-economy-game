@@ -1,43 +1,71 @@
 # Installed on the VPS as /opt/rollisle/compose.yml (docs/ops/playtest.md). Limits keep the other
 # service on this machine (cloudalert) supplied with memory and CPU.
 name: rollisle
+# Two slots of the game server (ADR 0009): an update starts the new version in the free slot, new matches go there,
+# and the old slot finishes its matches and stops by itself (`rollisle-deploy`). Each slot is one Colyseus process.
+x-server: &server
+  # on-failure, not unless-stopped: a slot that drained exits 0 and must stay stopped. `rollisle-deploy apply`
+  # (every 2 minutes and after a boot) starts the active slot again if it is not running.
+  restart: on-failure
+  depends_on:
+    db: { condition: service_healthy }
+  networks: [default, db]
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  mem_limit: 1g
+  cpus: 1
+  cpu_shares: 512 # half the weight of the other services on this machine
+  pids_limit: 200
+  stop_grace_period: 20s
+  # Logins, email codes, Sentry: written by `rollisle-deploy env` from the deploy workflow next to this file
+  # (/opt/rollisle/server.env); install.sh creates it empty, and a machine without it runs with none of them.
+  env_file:
+    - path: server.env
+      required: false
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: '3' }
+x-server-env: &server-env
+  # Matches are saved and come back after a restart (#62–#65); the server applies migrations on boot. Migrations
+  # must work with the previous release still running in the other slot (docs/ops/playtest.md).
+  DATABASE_URL: postgres://rollisle:${DB_PASSWORD:?}@db:5432/rollisle
+  # Signs guest sessions (#69); required with a database.
+  BETTER_AUTH_SECRET: ${AUTH_SECRET:?}
+  # Rate limits key on the client IP (#70): Caddy adds it as the last X-Forwarded-For value.
+  CLIENT_IP_HEADER: x-forwarded-for
+  # The slots route matches to each other by these names (packages/server/src/deploy/routing.ts).
+  INSTANCE_PEERS: server-a,server-b
+  # `rollisle-deploy` asks the old slot to drain with it (POST /internal/drain, from inside the container).
+  INTERNAL_TOKEN: ${INTERNAL_TOKEN:?}
+  # Pseudonymous player ids of the product analytics (#100); made once by install.sh, never changed.
+  ANALYTICS_PID_KEY: ${ANALYTICS_SECRET:?}
 services:
-  server:
-    image: ghcr.io/rarpavel/rollisle-server:${IMAGE_TAG:?}
-    restart: unless-stopped
-    depends_on:
-      db: { condition: service_healthy }
+  server-a:
+    <<: *server
+    image: ghcr.io/rarpavel/rollisle-server:${SERVER_A_TAG:-none}
     environment:
-      # Matches are saved and come back after a restart (#62–#65); the server applies migrations on boot.
-      DATABASE_URL: postgres://rollisle:${DB_PASSWORD:?}@db:5432/rollisle
-      # Signs guest sessions (#69); required with a database.
-      BETTER_AUTH_SECRET: ${AUTH_SECRET:?}
-      # Rate limits key on the client IP (#70): Caddy adds it as the last X-Forwarded-For value.
-      CLIENT_IP_HEADER: x-forwarded-for
-      SERVER_BUILD: ${IMAGE_TAG}
-    # Logins, email codes, Sentry: written by `rollisle-deploy env` from the deploy workflow next to this file
-    # (/opt/rollisle/server.env); install.sh creates it empty, and a machine without it runs with none of them.
-    env_file:
-      - path: server.env
-        required: false
-    networks: [default, db]
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: ['no-new-privileges:true']
-    mem_limit: 1g
-    cpus: 1
-    cpu_shares: 512 # half the weight of the other services on this machine
-    pids_limit: 200
-    stop_grace_period: 20s
-    logging: &logging
-      driver: json-file
-      options: { max-size: 10m, max-file: '3' }
+      <<: *server-env
+      INSTANCE_ID: server-a
+      SERVER_BUILD: ${SERVER_A_TAG:-}
+  server-b:
+    <<: *server
+    image: ghcr.io/rarpavel/rollisle-server:${SERVER_B_TAG:-none}
+    environment:
+      <<: *server-env
+      INSTANCE_ID: server-b
+      SERVER_BUILD: ${SERVER_B_TAG:-}
+  # Caddy runs all the time: an update only swaps the files under /var/lib/rollisle/site (the client of each release
+  # and its Caddyfile, taken from the rollisle-web image) and reloads the config, so open games keep their sockets.
   web:
-    image: ghcr.io/rarpavel/rollisle-web:${IMAGE_TAG:?}
+    image: caddy:2.11-alpine # pinned: a new image would restart Caddy and drop every socket
     restart: unless-stopped
-    depends_on: [server]
+    command: ['caddy', 'run', '--config', '/site/Caddyfile', '--adapter', 'caddyfile']
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?}
+      # Read by the Caddyfile (its defaults are for the setup before ADR 0009).
+      GAME_UPSTREAMS: server-a:2567 server-b:2567
+      SITE_ROOT: /site/current
       SITE_ALIASES: ${SITE_ALIASES:-http://localhost:8081}
     ports:
       - '80:80'
@@ -56,6 +84,7 @@ services:
     cpu_shares: 512
     pids_limit: 200
     volumes:
+      - ${SITE_DIR:-/var/lib/rollisle/site}:/site:ro
       - caddy-data:/data
       - caddy-config:/config
     logging: *logging

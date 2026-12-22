@@ -99,6 +99,12 @@
     box-shadow: var(--shadow-card);
     pointer-events: none;
   }
+  /* Re-audit r4 (u1 M4): the cash delta floats over the avatar where the pill sits; while it shows, the pill steps
+     aside, so «−150» is not read over «думає…» over a face. */
+  .screen.match.phonePortrait .players li:has(.cash-delta) .thinking,
+  .screen.match.phoneLandscape .players li:has(.cash-delta) .thinking {
+    visibility: hidden;
+  }
   @keyframes turn-thinking {
     0%,
     100% {
@@ -106,6 +112,31 @@
     }
     50% {
       opacity: 0.45;
+    }
+  }
+
+  /* Re-audit r4 u3 H1 (D266): the turn ends by itself; a quiet line with a fill growing to the deadline, not a warning.
+     «Менше руху» and «Без анімацій» stop the fill (the line just stays). */
+  .action-bar .status.auto-end {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    padding-block-end: 6px;
+  }
+  .auto-end-fill {
+    position: absolute;
+    inset: auto 0 0 0;
+    block-size: 3px;
+    border-radius: 2px;
+    background: color-mix(in srgb, currentColor 28%, transparent);
+    transform: scaleX(0);
+    transform-origin: left center;
+    pointer-events: none;
+    animation: auto-end-fill linear forwards;
+  }
+  @keyframes auto-end-fill {
+    to {
+      transform: scaleX(1);
     }
   }
 

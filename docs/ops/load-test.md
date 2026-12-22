@@ -13,11 +13,12 @@ Rate limits (#70) key on the client IP, and one generator plays hundreds of gues
 ```bash
 pnpm install
 deploy/loadtest/run.sh <ssh host> <VPS address> --max 200      # steps 25, 50, 100, 200; 10 min each
+deploy/loadtest/run.sh <ssh host> <VPS address> --max 200 --keep-going   # do not stop at the first failing step
 deploy/loadtest/run.sh <ssh host> --down                       # remove what an interrupted run left
 ```
 The script refuses to start when somebody is playing on the playtest, when cloudalert is not active, or when a port or the directory is taken. At the end, also after Ctrl-C or an error, it collects the logs, removes the stack with its volume and prints what is left (must be `0 containers, 0 volumes`). Results go to `packages/server/load/out/vps-<time>/`: `report.md` and `report.json` (per step, criteria of #76 decision 3 and #127 decision 4), `host.txt`, `monitor.tsv`, `containers.log`.
 
-Do not run it while a deploy to the playtest is waiting or running: both would share the CPU and the numbers would be wrong.
+Do not run it while a deploy to the playtest is waiting or running: both would share the CPU and the numbers would be wrong. `monitor.tsv` records when the playtest's containers last started, so a deploy that slipped in shows up next to the step it spoiled.
 
 ## Watchdog
 `monitor.sh` runs on the VPS as the transient unit `rollisle-load-watch` for the whole test. Every few seconds it logs load, free memory and disk, cloudalert's state, the playtest's open game connections and CPU and memory of every container. It stops the load stack when cloudalert is not active, when available memory falls under 10% of the machine (at least 300 MB), when the disk has under 1 GB free, or when somebody starts to play on the playtest. After `LOAD_MAX_SEC` (3 hours) it removes the stack by itself, so a lost admin session leaves nothing running.

@@ -123,6 +123,7 @@ export function placeLabels(
   safe: SafeArea = NO_SAFE_AREA,
   blocked: readonly Placed[] = [],
   onTile = false,
+  hard: readonly Placed[] = [],
 ): Map<number, Placed | null> {
   const x0 = safe.left;
   const y0 = safe.top;
@@ -165,6 +166,12 @@ export function placeLabels(
     blocked.every(
       (o) => p.x + p.w <= o.x || o.x + o.w <= p.x || p.y + p.h <= o.y || o.y + o.h <= p.y,
     );
+  /**
+   * Re-audit r4 i1 M1: the page's controls over the board (the zoom buttons) are never a name's spot, also for the
+   * overview's chips and group names, which otherwise fall back to a spot under them.
+   */
+  const open = (p: Placed): boolean =>
+    hard.every((o) => p.x + p.w <= o.x || o.x + o.w <= p.x || p.y + p.h <= o.y || o.y + o.h <= p.y);
   const out = new Map<number, Placed | null>();
   const k = display > 0 ? 1 / display : 1;
   for (const b of boxes) {
@@ -219,10 +226,12 @@ export function placeLabels(
         h,
       };
       const close = [0, step].flatMap((along) => [0, 1, -1].map((n) => at(along, n * slide)));
-      const candidates = [own, ...close, ...close.map(clamp)].filter((p) => fits(p) && clear(p));
+      const candidates = [own, ...close, ...close.map(clamp)].filter(
+        (p) => fits(p) && clear(p) && open(p),
+      );
       spot = candidates.find((p) => p === own || offTiles(p)) ?? candidates[0] ?? null;
     } else {
-      const spots = [...tries, ...tries.map(clamp)].filter((p) => near(p) && fits(p));
+      const spots = [...tries, ...tries.map(clamp)].filter((p) => near(p) && fits(p) && open(p));
       spot =
         spots.find((p) => offTiles(p) && clear(p)) ??
         spots.find(offTiles) ??
@@ -489,6 +498,7 @@ export class LabelLayer {
     safe: SafeArea = NO_SAFE_AREA,
     blocked: readonly Placed[] = [],
     zoomed = false,
+    hard: readonly Placed[] = [],
   ): void {
     if (this.container.destroyed) return;
     const tags = this.items.map((i) => (big ? i.full : i.chip));
@@ -509,6 +519,7 @@ export class LabelLayer {
       safe,
       blocked,
       big && zoomed,
+      hard,
     );
     // Canvas px to world units, and CSS px (the node's own units) to world units.
     const s = 1 / (display * t.scale);

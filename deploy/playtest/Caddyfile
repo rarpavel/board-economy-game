@@ -1,18 +1,68 @@
 # Playtest site (#58): static client + game server on one origin. Caddy gets the HTTPS certificate itself.
+# Runs from /site/Caddyfile (compose.yml): `rollisle-deploy` copies this file out of the web image of each release and
+# reloads Caddy. Open WebSockets outlive a reload (stream_close_delay), so keep a change here safe to reload.
+(game_upstream) {
+	header_up -X-Rollisle-Forwarded
+	# A reload must not end open games; 4 h covers the longest match a draining slot keeps (drain.ts).
+	stream_close_delay 4h
+	transport http {
+		# No idle connections: rollisle-deploy counts open sockets to see whether people are playing.
+		keepalive off
+	}
+}
+
+(game_proxy) {
+	# New players go to the first slot that takes new matches; a draining slot answers 503 here. compose.yml sets
+	# GAME_UPSTREAMS and SITE_ROOT; the defaults keep this file working in the web image under the compose.yml
+	# before ADR 0009 (one `server`, client in /srv), for a deploy that lands before install.sh is run again.
+	reverse_proxy {$GAME_UPSTREAMS:server:2567} {
+		import game_upstream
+		lb_policy first
+		lb_try_duration 10s
+		health_uri /healthz/accepting
+		health_interval 3s
+		health_timeout 2s
+		# A request for a match of the other slot: the server forwards matchmaking itself and answers a
+		# WebSocket upgrade with the slot that holds the match, which gets the same upgrade here.
+		@to_a header X-Rollisle-Route server-a
+		handle_response @to_a {
+			reverse_proxy server-a:2567 {
+				import game_upstream
+			}
+		}
+		@to_b header X-Rollisle-Route server-b
+		handle_response @to_b {
+			reverse_proxy server-b:2567 {
+				import game_upstream
+			}
+		}
+	}
+}
+
 {$SITE_ADDRESS} {
 	encode zstd gzip
 
-	# Matchmaking (HTTP) and the room socket (WebSocket).
+	# Matchmaking (HTTP) and the room socket (WebSocket), on two server slots (ADR 0009).
 	handle_path /game/* {
+		# The drain route is for rollisle-deploy inside the container only.
+		@internal path /internal/*
+		respond @internal 404
 		request_body {
 			max_size 16KB
 		}
-		reverse_proxy server:2567 {
-			transport http {
-				# No idle connections: rollisle-deploy counts open sockets to see whether people are playing.
-				keepalive off
-			}
-		}
+		import game_proxy
+	}
+
+	# The client of an older release (#72 decision 5, packages/client/src/net/bundle.ts): a tab whose match runs on
+	# the previous server finishes it there. rollisle-deploy keeps each release for 14 days.
+	@build path_regexp build ^/b/([0-9a-f]{40})/
+	handle @build {
+		root * /site/releases/{re.build.1}
+		@build_asset path_regexp ^/b/[0-9a-f]{40}/assets/
+		@build_page not path_regexp ^/b/[0-9a-f]{40}/assets/
+		header @build_page Cache-Control "no-cache"
+		header @build_asset Cache-Control "public, max-age=31536000, immutable"
+		file_server
 	}
 
 	# Sign-in with Google, Apple, Discord (#109): the providers come back to {origin}/api/auth/callback/<provider> and
@@ -21,15 +71,11 @@
 		request_body {
 			max_size 16KB
 		}
-		reverse_proxy server:2567 {
-			transport http {
-				keepalive off
-			}
-		}
+		import game_proxy
 	}
 
 	handle {
-		root * /srv
+		root * {$SITE_ROOT:/srv}
 		# Pages of the client that people open by link (packages/client/src: net/invite.ts, shop/CheckoutReturn.tsx).
 		# Listed one by one, with no catch-all: `/b/<build>/` and a missing asset must stay 404 (net/bundle.ts).
 		@app path /r/* /c/* /f/* /league /league/ /shop/checkout/*
@@ -46,6 +92,17 @@
 		header @skin Cache-Control "public, max-age=31536000, immutable"
 		file_server
 	}
+}
+
+# Analytics dashboards (Grafana with its own sign-in, deploy/stats, docs/ops/stats.md) on an origin of their own, so
+# a Grafana bug can never reach the game's sign-in in localStorage. Until deploy/stats/install.sh runs there is no
+# `grafana` and this site answers 502; a reload does not need it. The name needs a DNS record (sslip.io has one).
+stats.{$SITE_ADDRESS} {
+	encode zstd gzip
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy grafana:3000
 }
 
 # Other names of the site (install.sh: www.<site>, the old playtest address) send players to the one origin, so

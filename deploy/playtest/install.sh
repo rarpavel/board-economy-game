@@ -12,7 +12,7 @@ cd "$(dirname "$0")"
 
 tmp=$(ssh "$ssh_host" mktemp -d)
 scp -q compose.yml rollisle-deploy rollisle-deploy-ssh rollisle-deploy.service rollisle-deploy.timer \
-  rollisle-backup rollisle-backup.service rollisle-backup.timer "$ssh_host:$tmp/"
+  rollisle-backup rollisle-backup.service rollisle-backup.timer ../../scripts/install-age.sh "$ssh_host:$tmp/"
 # shellcheck disable=SC2029 # expanded here on purpose; all four values are checked above
 ssh "$ssh_host" "sudo bash -s -- '$tmp' '$site' '$key' '$aliases'" <<'REMOTE'
 set -euo pipefail
@@ -31,24 +31,37 @@ if ! command -v docker > /dev/null; then
   DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get install -y -q --no-install-recommends docker.io docker-compose-v2 < /dev/null
 fi
 systemctl enable --now docker
+# age (pinned release, >= 1.3 for the post-quantum key) encrypts the off-site copy of the nightly dump.
+bash install-age.sh
 
 install -d -m 755 /opt/rollisle
 install -d -m 700 /var/lib/rollisle /var/backups/rollisle
-docker pull -q postgres:17.12-alpine > /dev/null # no download in the middle of an update
+# The client and the Caddyfile of each release (rollisle-deploy), read by the Caddy container.
+install -d -m 755 /var/lib/rollisle/site
+# No download in the middle of an update; both images are pinned in compose.yml.
+docker pull -q postgres:17.12-alpine > /dev/null
+docker pull -q caddy:2.11-alpine > /dev/null
 # The same lock as rollisle-deploy: its timer must not start containers while the files change.
 exec 9> /var/lib/rollisle/lock
 flock -w 300 9
-# The database password and the guest session secret (#69) are made here once and never leave the machine; the data
-# volume keeps the first password, and a new secret would sign every guest out.
+# The database password, the guest session secret (#69), the drain token (ADR 0009) and the analytics key (#100) are
+# made here once and never leave the machine; the data volume keeps the first password, and a new secret would sign
+# every guest out.
 keep() { sed -n "s/^$1=//p" /opt/rollisle/env 2>/dev/null || true; }
 db_password=$(keep DB_PASSWORD)
 [ -n "$db_password" ] || db_password=$(openssl rand -hex 32)
 auth_secret=$(keep AUTH_SECRET)
 [ -n "$auth_secret" ] || auth_secret=$(openssl rand -hex 32)
+internal_token=$(keep INTERNAL_TOKEN)
+[ -n "$internal_token" ] || internal_token=$(openssl rand -hex 32)
+# Never made again: a new key would give every player a new analytics pseudonym (#100).
+analytics_secret=$(keep ANALYTICS_SECRET)
+[ -n "$analytics_secret" ] || analytics_secret=$(openssl rand -hex 32)
 aliases=${aliases//,/, }
 [ -n "$aliases" ] || aliases=$(keep SITE_ALIASES)
 [ -n "$aliases" ] || aliases=www.$site
-(umask 077; printf 'SITE_ADDRESS=%s\nSITE_ALIASES=%s\nDB_PASSWORD=%s\nAUTH_SECRET=%s\n' "$site" "$aliases" "$db_password" "$auth_secret" > /opt/rollisle/env.new)
+(umask 077; printf 'SITE_ADDRESS=%s\nSITE_ALIASES=%s\nDB_PASSWORD=%s\nAUTH_SECRET=%s\nINTERNAL_TOKEN=%s\nANALYTICS_SECRET=%s\n' \
+  "$site" "$aliases" "$db_password" "$auth_secret" "$internal_token" "$analytics_secret" > /opt/rollisle/env.new)
 mv /opt/rollisle/env.new /opt/rollisle/env
 # The game server's settings from the deploy (`rollisle-deploy env`: logins, email, Sentry); kept as they are.
 [ -f /opt/rollisle/server.env ] || install -m 600 /dev/null /opt/rollisle/server.env

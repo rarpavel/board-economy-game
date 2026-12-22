@@ -162,7 +162,9 @@
   }
   /* Re-audit H10: the paid page shows what was bought, as its tile in «Скіни». */
   .checkout-item {
-    margin: 0;
+    /* Round-4 audit u4 M5: the bought item is the page's picture, centred under the top bar. */
+    width: 100%;
+    margin: 0 auto;
     display: flex;
     flex-direction: column;
     gap: var(--space-2);

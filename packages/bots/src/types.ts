@@ -24,6 +24,11 @@ export type Decision =
 export interface Table {
   readonly humans: readonly SeatId[];
   readonly newcomers: readonly SeatId[];
+  /**
+   * «Перша гра» (spec §25 З5): easy bots leave the cheapest group to the newcomers, so the first match shows building.
+   * Absent = false.
+   */
+  readonly firstGame?: boolean;
 }
 
 /** Injected randomness. The room passes a source backed by crypto.randomInt (AGENTS.md); tests pass a seeded one. */

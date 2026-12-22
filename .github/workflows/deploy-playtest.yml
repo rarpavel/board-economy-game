@@ -42,8 +42,11 @@ jobs:
           provenance: false
           # The web image carries the signed skin packs (deploy/playtest/Dockerfile); the server image gets no key.
           secrets: ${{ matrix.target == 'web' && secrets.SKIN_SIGNING_KEY != '' && format('skin_signing_key={0}', secrets.SKIN_SIGNING_KEY) || '' }}
+          # The client knows its release and the web image carries its copy at /b/<sha>/ (#72, ADR 0009).
           # #74: the browser project's DSN is public (it ships in the bundle), so a repo variable; unset = no Sentry.
-          build-args: ${{ matrix.target == 'web' && format('VITE_SENTRY_DSN={0}', vars.SENTRY_CLIENT_DSN) || '' }}
+          build-args: |
+            BUILD=${{ github.sha }}
+            VITE_SENTRY_DSN=${{ matrix.target == 'web' && vars.SENTRY_CLIENT_DSN || '' }}
           tags: ghcr.io/rarpavel/rollisle-${{ matrix.target }}:${{ github.sha }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha,scope=${{ matrix.target }}
@@ -57,6 +60,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
+      contents: read
       packages: read
     env:
       HOST: ${{ vars.PLAYTEST_HOST }}
@@ -64,11 +68,19 @@ jobs:
       KNOWN_HOSTS: ${{ vars.PLAYTEST_KNOWN_HOSTS }}
       IMAGE_SHA: ${{ inputs.image_sha || github.sha }}
     steps:
+      # Only the age public key of the backups (ops/backup-recipient.txt), for the next step.
+      - uses: actions/checkout@v6
+        continue-on-error: true
+        with:
+          sparse-checkout: ops
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Server settings
         # Until install.sh installs the `env` command on the VPS the server refuses it; the update must still go out.
         continue-on-error: true
         # Logins, email codes and Sentry (#109, #209, #74) go to /opt/rollisle/server.env (rollisle-deploy env); a
-        # change restarts the server when nobody plays. Unset secrets are left out, so the server runs without them.
+        # change rolls the server into the other slot (ADR 0009). Unset secrets are left out, so the server runs
+        # without them.
         env:
           SSH_KEY: ${{ secrets.PLAYTEST_DEPLOY_KEY }}
           WEB_ORIGIN: ${{ vars.PLAYTEST_WEB_ORIGIN }}
@@ -97,6 +109,27 @@ jobs:
             # One line each: a PEM key goes with \n escapes (packages/server/.env.example).
             value=$(printf '%s' "${!name}" | awk 'BEGIN { ORS = "" } NR > 1 { print "\\n" } { print }')
             [ -z "$value" ] || printf '%s=%s\n' "$name" "$value"
+          done |
+            ssh -i ~/.ssh/deploy -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+              "rollisle-deploy@$HOST" env | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Backup settings
+        # The off-site copy of the nightly dump (docs/ops/backups.md) goes to /opt/rollisle/backup.env, never to the
+        # game server. A separate call: a VPS whose rollisle-deploy predates it refuses these names, not the update.
+        continue-on-error: true
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BACKUP_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          BACKUP_AGE_RECIPIENT=$(grep -m1 '^age1' ops/backup-recipient.txt 2> /dev/null || true)
+          if [ -z "$BACKUP_AGE_RECIPIENT" ] || [ -z "$R2_SECRET_ACCESS_KEY" ]; then
+            echo 'backup settings: not set up (docs/ops/backups.md)' | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          for name in BACKUP_AGE_RECIPIENT R2_ACCOUNT_ID R2_BUCKET R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; do
+            [ -z "${!name}" ] || printf '%s=%s\n' "$name" "${!name}"
           done |
             ssh -i ~/.ssh/deploy -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
               "rollisle-deploy@$HOST" env | tee -a "$GITHUB_STEP_SUMMARY"

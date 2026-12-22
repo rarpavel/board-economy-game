@@ -1687,8 +1687,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
           return;
         }
         // The pause is not charged to the clock; the match ends by capital (SYS_NO_HUMANS), after the role pick
-        // if it stood in one (its timer runs again).
+        // if it stood in one (its timer runs again; in «Без таймерів» too: no person is waited for any more).
         solo.end(now);
+        timers.setPeople([]);
         timers.stand(false, now);
         this.saveSolo(false);
       } else if (!solo.ended) {
@@ -1931,7 +1932,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** «Без таймерів»: the match waits for the person's own decision (the idle count runs, #68 rule 2). */
   private waitsForPerson(state: MatchState): boolean {
     const p = this.seatPresence;
-    if (p === null || state.status !== 'playing') return false;
+    // The role pick waits for the person too: in «Без таймерів» it has no timer then (round-4 audit u4 M4), and the
+    // idle prompt is what moves it on (D144, D196).
+    if (p === null || (state.status !== 'playing' && state.status !== 'rolePick')) return false;
     if (state.interrupts[state.interrupts.length - 1]?.kind === 'auction') return false;
     return pendingDecisions(state).some(
       (x) => x.decision.kind !== 'tradeReply' && p.control(x.seat) === 'human',
@@ -2313,6 +2316,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       MatchRoom.botDelayMs,
       (seat) => this.substituteOf(seat),
       MatchRoom.routineDelayMs(),
+      this.preset,
     );
     const hostSlot = this.lobby.host;
     const hostSeat = table.participants.findIndex((p) => p.kind === 'human' && p.slot === hostSlot);
@@ -2436,6 +2440,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       MatchRoom.botDelayMs,
       (seat) => this.substituteOf(seat),
       MatchRoom.routineDelayMs(),
+      this.preset,
     );
     this.match = match;
     this.queuedSeq = match.state.seq;

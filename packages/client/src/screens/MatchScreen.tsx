@@ -44,6 +44,8 @@ import { ManagePanel } from '../match/ManagePanel.tsx';
 import { MatchSheet, placeOf, type SheetTabId } from '../match/MatchSheet.tsx';
 import { useSlotQueue } from '../match/slotQueue.ts';
 import { MatchDock, pressKey } from '../match/MatchDock.tsx';
+import { analytics } from '../analytics/instance.ts';
+import { cellTap, setScreen } from '../analytics/taps.ts';
 import { MatchMenu } from '../match/MatchMenu.tsx';
 import {
   useDecisionCloses,
@@ -56,7 +58,7 @@ import { TradePanel } from '../match/TradePanel.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
 import { TurnBanner } from '../match/TurnBanner.tsx';
 import { NO_TURN_CUE, nextTurnCue, resyncTurnCue, thinks } from '../match/turnCue.ts';
-import { useBoardHold, useBoardPlaying } from '../match/boardHold.ts';
+import { useBoardHold, useBoardPlaying, useFinalePlayed } from '../match/boardHold.ts';
 import { activeAuction } from '../match/auction.ts';
 import { ThinkingBubble } from '../match/ThinkingBubble.tsx';
 import { zapasBanner, zapasBySeat } from '../match/zapas.ts';
@@ -246,6 +248,8 @@ export function MatchScreen({
   // played.
   const hold = useBoardHold(state, boardEvents, motion.mode);
   const shownState = hold.shown;
+  // Re-audit r4 i3 M1: the results come after the finale on the winner, not 0.36 s into it.
+  const finalePlayed = useFinalePlayed(shownState?.status === 'finished', motion.mode);
   const shownSession = useMemo(
     () => (hold.stale ? { ...session, state: shownState } : session),
     [hold.stale, session, shownState],
@@ -267,6 +271,8 @@ export function MatchScreen({
     shownState?.status === 'playing' &&
     shownState.turn !== null &&
     shownState.turn.seat === (session.welcome?.seat ?? null);
+  const finished = state?.status === 'finished';
+  useEffect(() => setScreen(finished ? 'results' : 'match'), [finished]);
   useEffect(() => {
     if (!myTurn) return;
     const id = window.setTimeout(() => focusMainOnTurn(document), 0);
@@ -717,6 +723,12 @@ export function MatchScreen({
   useEffect(() => {
     view?.setCovered('sheet', frame && sheetTab !== null);
   }, [view, frame, sheetTab]);
+  // Plan «Аналітика гравців»: which cells players open, from the board, the holdings list or «План».
+  const tapTurn = useRef(myTurn);
+  tapTurn.current = myTurn;
+  useEffect(() => {
+    if (picked !== null) cellTap(picked, tapTurn.current);
+  }, [picked]);
   /** Island plan I-A3: Enter on a «План» cell opens its card and moves focus into it. */
   const [cardFocus, setCardFocus] = useState(0);
   const pickFromPlan = useCallback(
@@ -735,6 +747,10 @@ export function MatchScreen({
     },
     [pickCell, frame],
   );
+  /** Re-audit r4 i2 M1, u4 M2: after «Збудувати» the frame's sheet steps aside; the camera comes to the new levels. */
+  const closeAfterBuild = useCallback((): void => {
+    if (frame) setSheetTab(null);
+  }, [frame]);
   /** «Будувати» opens «Моє майно» first; the build button inside is pressed once it is shown. */
   const [buildAsked, setBuildAsked] = useState(false);
   useEffect(() => {
@@ -940,11 +956,21 @@ export function MatchScreen({
         skin={skin}
       />
     );
+  // Plan «Аналітика гравців» (texts-v1 §10 `game_leave`): where players drop a running match, by surrender or exit.
+  const trackLeave = (kind: 'surrender' | 'leave'): void => {
+    // Only a seat still in play: a spectator, or a seat that surrendered and now exits, does not count twice.
+    if (state?.status !== 'playing' || !stillPlaying) return;
+    analytics().track('game_leave', { match_id: session.matchId, kind, round: state.round });
+  };
+  const leaveMatch = (): void => {
+    trackLeave('leave');
+    onLeave();
+  };
   const manage = (
     <ManagePanel
       session={session}
       send={send}
-      onLeave={onLeave}
+      onLeave={leaveMatch}
       skin={skin}
       recommend={firstGame}
       exitInMenu
@@ -952,6 +978,7 @@ export function MatchScreen({
       listAlways
       onPickCell={pickFromList}
       pickedCell={picked}
+      onBuild={closeAfterBuild}
     />
   );
   // M2: the settings, «Як грати», «Здатися» and «Вийти» live in «☰»; M4b: on desktop and a sideways tablet too.
@@ -962,8 +989,11 @@ export function MatchScreen({
       running={state?.status === 'playing'}
       withLabels={layout !== 'desktop'}
       side={sideGrid}
-      onSurrender={() => send({ type: 'FORFEIT' })}
-      onLeave={onLeave}
+      onSurrender={() => {
+        trackLeave('surrender');
+        send({ type: 'FORFEIT' });
+      }}
+      onLeave={leaveMatch}
       {...(onA11yTempo === undefined ? {} : { onA11yTempo })}
     />
   );
@@ -1108,7 +1138,7 @@ export function MatchScreen({
             {t(zapasLine.key, { sec: zapasLine.sec })}
           </Banner>
         )}
-        {state?.status === 'finished' && shownState?.status === 'finished' && config !== null && (
+        {state?.status === 'finished' && finalePlayed && config !== null && (
           <Results
             state={state}
             config={config}
