@@ -95,6 +95,18 @@ export function emptySession(matchId: string): RoomSession {
   };
 }
 
+/**
+ * Network audit r1 H1: a reconnect in place sends `welcome` again with the same match config as a new object. The
+ * board is built from the config, so a new object rebuilt the Pixi app under a live view («Щось зламалось»). The
+ * same content keeps the held config object; the welcome itself is still new (its full state resets the queue).
+ */
+function sameConfig(held: Msg<'welcome'> | null, next: Msg<'welcome'>): Msg<'welcome'> {
+  if (held === null || held.matchId !== next.matchId || held.config === next.config) return next;
+  return JSON.stringify(held.config) === JSON.stringify(next.config)
+    ? { ...next, config: held.config }
+    : next;
+}
+
 /** Applies one server message. Messages of another match are ignored. */
 export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
   switch (msg.type) {
@@ -112,7 +124,7 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       return msg.matchId === s.matchId
         ? {
             ...s,
-            welcome: msg,
+            welcome: sameConfig(s.welcome, msg),
             lobby: null,
             storagePaused: false,
             soloPaused: false,
