@@ -43,8 +43,11 @@ for (const viewport of [
       await expect(buy).toBeHidden();
       await expect(queue).toBeVisible();
       await expect(queue).toContainText('2 з 2');
-      // The dock keeps its place on screen.
-      await expect(page.getByTestId('dock-journal')).toBeInViewport();
+      // The dock keeps its place on screen. Re-audit r4 (u1 M2, u2 M2): up to 700 px high the draft takes the slot
+      // row's place instead (its ✕ brings it back); the row must not be pushed off the screen either way.
+      if (viewport.height > 700) await expect(page.getByTestId('dock-journal')).toBeInViewport();
+      else await expect(page.getByTestId('dock-journal')).toBeHidden();
+      await expect(page.locator('.match-dock')).toBeInViewport();
 
       await page.getByTestId('slot-queue-next').click();
       await expect(buy).toBeVisible();
