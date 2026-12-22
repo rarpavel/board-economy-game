@@ -1,0 +1,21 @@
+# The game's database as the read-only role rollisle_stats: SELECT on the analytics tables and dashboard views only
+# (install.sh grants it). `$STATS_DB_PASSWORD` comes from compose.yml.
+apiVersion: 1
+datasources:
+  - name: Rollisle
+    uid: rollisle-pg
+    type: grafana-postgresql-datasource
+    access: proxy
+    url: db:5432
+    user: rollisle_stats
+    isDefault: true
+    editable: false
+    jsonData:
+      database: rollisle
+      sslmode: disable
+      postgresVersion: 1700
+      maxOpenConns: 4
+      maxIdleConns: 2
+      connMaxLifetime: 14400
+    secureJsonData:
+      password: $STATS_DB_PASSWORD

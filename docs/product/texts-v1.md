@@ -1563,7 +1563,11 @@ Desktop і планшет горизонтально (каркас партії 
 
 ### 4.79 Документи: умови, приватність, оператор ✎ v1.8
 
+<<<<<<< HEAD
 Юридичний аудит (22.12, приватність R2/G14, споживче право A6): гравець бачить Умови і Політику приватності в момент, коли дані вперше залишають пристрій, тобто на кроці віку першого запуску (рядок під кнопкою «Далі»), і може знайти їх будь-коли в Налаштуваннях, група «Документи», разом з ліцензіями відкритого ПЗ у збірці (`third-party-notices.txt`), тим, хто робить гру, і поштою для звернень. Картка згоди на аналітику (4.65) посилається на Політику. Самі тексти живуть на ralevio.com (EN `/terms/`, UK `/uk/terms/`), гра лише посилається на них і відкриває в новій вкладці. `{terms}` і `{privacy}` у `ui.legal.accept` замінюються посиланнями з текстами `ui.legal.acceptTerms` і `ui.legal.acceptPrivacy`. Чернетка, прийнято за дорученням Pasha (22.12); формулювання переглядає юрист (#123). 🔵
+=======
+Юридичний аудит (22.12, приватність R2/G14, споживче право A6): гравець бачить Умови і Політику приватності в момент, коли дані вперше залишають пристрій, тобто на кроці віку першого запуску (рядок під кнопкою «Далі»), і може знайти їх будь-коли в Налаштуваннях, група «Документи», разом з тим, хто робить гру, і поштою для звернень. Картка згоди на аналітику (4.65) посилається на Політику. Самі тексти живуть на ralevio.com (EN `/terms/`, UK `/uk/terms/`), гра лише посилається на них і відкриває в новій вкладці. `{terms}` і `{privacy}` у `ui.legal.accept` замінюються посиланнями з текстами `ui.legal.acceptTerms` і `ui.legal.acceptPrivacy`. Чернетка, прийнято за дорученням Pasha (22.12); формулювання переглядає юрист (#123). 🔵
+>>>>>>> origin/main
 
 | Ключ | UK | EN |
 | --- | --- | --- |
@@ -1571,7 +1575,10 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.legal.terms` | Умови користування | Terms of Service |
 | `ui.legal.privacy` | Політика приватності | Privacy Policy |
 | `ui.legal.refund` | Повернення коштів | Refund Policy |
+<<<<<<< HEAD
 | `ui.legal.licenses` | Ліцензії відкритого ПЗ | Open source licences |
+=======
+>>>>>>> origin/main
 | `ui.legal.newTab` | (відкриється в новій вкладці) | (opens in a new tab) |
 | `ui.legal.operator` | Rollisle робить Ralevio (ФОП Раранецький Павло Іванович). Пиши нам: | Rollisle is made by Ralevio, a trading name of Pavlo Raranetskyi, individual entrepreneur (FOP). Write to us: |
 | `ui.legal.accept` | Продовжуючи, ти приймаєш {terms} і {privacy}. | By continuing, you accept the {terms} and the {privacy}. |
@@ -1978,7 +1985,7 @@ Live-оголошення руху бере той самий `{name}`: «Глі
 | `onboarding_step` | Показ і завершення кроку онбордингу | `step` (lang, age, nick, fork, first_offer), `action` (shown, done, skip), `fork_answer` | Воронка FTUE |
 | `age_gate_blocked` | Показ «Гра для 13+» | **без спільних полів**: лише серверний лічильник за день і `platform` ✎ | Втрати на віковому екрані |
 | `game_start` | Старт партії | `match_id`, `mode` (first_game, solo, room), `humans`, `bots`, `newbies` (людей зі станом «Новий» за столом), `limit_min`, `tempo` (normal, learning, calm, no_timers), `skin_id`, `is_host`, `via_invite`, `is_first_match` (перша партія цього акаунта в будь-якому режимі), `is_newbie` (сам гравець у стані «Новий», D118) ✎ | Партій з ≥2 людьми ≥30% |
-| `game_end` | Екран підсумків | `match_id`, `place`, `players`, `reason` (clock, last_standing, no_humans), `emergency_time` (чи спрацювала межа 2,5 × ліміт, D220; кінець і так за годинником), `real_min`, `clock_min`, `rounds`, `xp`, `league_counted` (D175, D243), `own_moves_share` (D176, D243), `is_first_match`, `is_newbie` ✎ | Дограна перша партія ≥60% (`is_first_match`, будь-який `mode`); новачки в кімнатах дограють ≥70% (`is_newbie` і `mode = room`), інакше дефолт ліміту 20 хв (крок 2); медіана реального часу на 40 хв ліміту 54–66 хв, у «Навчальному» на 20 хв 47–51 хв (D254) ✎ v1.2 |
+| `game_end` | Екран підсумків | `match_id`, `place`, `players`, `reason` (clock, last_standing, no_humans), `emergency_time` (чи спрацювала межа 2,5 × ліміт, D220; кінець і так за годинником), `real_min`, `clock_min`, `rounds`, `xp`, `league_counted` (D175, D243), `own_moves_share` (D176, D243), `is_first_match`, `is_newbie` ✎; з 22.12 ще `exit` (finished, bankrupt, bankrupt_left, surrender, leave), `rounds_played`, `properties_bought`, `levels_built`, `mortgages`, `auctions_won`, `trades_completed` із фактів партії (#111) | Дограна перша партія ≥60% (`is_first_match`, будь-який `mode`); новачки в кімнатах дограють ≥70% (`is_newbie` і `mode = room`), інакше дефолт ліміту 20 хв (крок 2); медіана реального часу на 40 хв ліміту 54–66 хв, у «Навчальному» на 20 хв 47–51 хв (D254) ✎ v1.2 |
 | `game_leave` | «Здатися» або «Вийти» | `match_id`, `kind` (surrender, leave), `round` | Причини недограних партій |
 | `hint_shown` / `hint_action` | Підказка ledger показана / кнопку натиснуто | `concept` (L01–L16), `has_button`, `mode`, для L04 `target` (bot, human) і `draft` (cash, swap) ✎ | Ініціація L04 і L06 ≥50% (spec §13) |
 | `trade_result` ✎ | Обмін закрито | `match_id`, `source` (hint_L04, manual, debt), `counterparty` (bot, human), `result` (accepted, declined, expired, countered, cancelled) | Для L04: частка прийнятих серед надісланих з кнопки (D245) |
@@ -1998,6 +2005,9 @@ Live-оголошення руху бере той самий `{name}`: «Глі
 | `store_view` / `purchase` / `refund` | Магазин за feature flag (D210) | `sku`, `store`, `price_tier` | Монетизація; для 13–17 пропозицій покупки в підсумках немає (D191) |
 | `discord_activity_start` | Старт у Discord Activity | `guild_size_bucket` | Канал першої тисячі (D186) |
 | `board_power` | Поле вирішило за вікном кадрів (до 3 на партію): знизити якість, лишити або визнати стелю браузера (re-audit r3 i4 M2) | `step` (0 повна, 1 економія, 2 без «життя»), `median_ms`, `p95_ms` (проміжки між кадрами), `capped` (браузер сам обмежив кадри, крок не знижено) | Частка гравців у зниженому режимі; чи не знижуємо дарма на iPhone з енергозбереженням |
+| `ui_tap` | Тапи гравця за хвилину, лише зі згодою (план «Аналітика гравців», 22.12) | `screen` (onboarding, play, friends, league, skins, profile, settings, match, results), `target` (test id кнопки, не текст), `n` | Куди гравці клікають найбільше; кнопки, яких не знаходять |
+| `cell_tap` | Клітинки острова, які гравець відкрив за хвилину, лише зі згодою | `cell` (0–63), `own_turn`, `n` | Які клітинки цікавлять; чи дивляться поле поза своїм ходом |
+| `screen_view` | Перехід на інший екран, лише зі згодою | `screen` | Шлях гравця між екранами хабу й партії |
 
 **Правило 8 тижнів (D187).** Якщо D7 <4% і партій з ≥2 людьми <15%, нові фічі стоп. Обидва числа рахуються з `app_open` і `game_end` (humans ≥2). Інструмент обираємо на кроці 5: хостинг у ЄС, згода до збору всюди і локальний буфер до кроку «вік» (D187, D244). Бо згода всюди, частка тих, хто погодився, сама стає метрикою: подія `consent` (`result`: granted, declined, later) — єдина, що йде одразу після екрана згоди, і лише з `platform`, без `user_pid`. ✎
 

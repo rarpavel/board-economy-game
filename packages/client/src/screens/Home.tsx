@@ -28,6 +28,7 @@ import { normaliseCode } from '../net/connection.ts';
 import { friendFromUrl, leagueFromUrl } from '../net/invite.ts';
 import type { SkinTrial } from '../net/shop.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { setScreen } from '../analytics/taps.ts';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { soloLimitMin, useNewcomer } from './soloLimit.ts';
 import { loadBotLevel, type BotLevel } from '../net/botLevel.ts';
@@ -187,6 +188,10 @@ export function Home({
     setPlaySheet(false);
     onJoin(valid);
   };
+
+  // Plan «Аналітика гравців»: the screen on view for taps; every tab other than «Грати» opens its own screen.
+  const screen = settings ? 'settings' : tab;
+  useEffect(() => setScreen(screen), [screen]);
 
   // Issue 103 decision 6: from 768 px a hub screen is a panel over the hub; on a phone it is the whole screen.
   const closeFriends = (): void => {

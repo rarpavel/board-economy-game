@@ -90,7 +90,13 @@ export function simulate(
         bots: mix.map(createBot),
         decisionSec: o.thinkSec,
         tempo: o.tempo,
-        table: { humans, newcomers },
+        // Spec §25 З5: in «Перша гра» easy bots leave the cheapest group to the newcomer.
+        table: {
+          humans,
+          newcomers,
+          firstGame:
+            (o.tempo === 'firstGame' || o.tempo === 'firstGameRoom') && newcomers.length > 0,
+        },
         ...(roles === null ? {} : { roles }),
       },
       rng,

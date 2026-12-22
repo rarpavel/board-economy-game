@@ -125,9 +125,15 @@
   --lip-sm: 3px;
   --lip-md: 4px;
   --control-sm: 44px;
+  --control-md: 48px;
   --control: 52px;
   --control-hero: 64px;
+  --z-under: -1;
   --z-scene: 0;
+  --z-raise: 1;
+  --z-raise-2: 2;
+  --z-raise-3: 3;
+  --z-cover: 5;
   --z-hud: 10;
   --z-sheet: 20;
   --z-modal: 30;

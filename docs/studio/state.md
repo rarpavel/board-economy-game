@@ -35,7 +35,7 @@ Existing documents are linked, not copied. `docs/product/spec.md` v9 stays norma
 | Stage | Output in the pipeline | Where it lives now |
 | --- | --- | --- |
 | 0 Idea | `00-idea.md` | [README.md](../../README.md) («Мета», «Що вирішив Pasha (13.12.2026)») |
-| 1 Investigate | `01-market.md`, IP and compliance check | [docs/market-legal-research.md](../market-legal-research.md); payments: [ADR 0005](../adr/0005-payments.md) |
+| 1 Investigate | `01-market.md`, IP and compliance check | market and legal research of 13.12.2026 ([original](https://claude.ai/artifact/5r9h5N4dWaSvUHVh87Hw27), kept outside the repository); payments: [ADR 0005](../adr/0005-payments.md) |
 | 1 Investigate | run cost | cost controls: [ops/costs.md](../ops/costs.md), `ops/budget.json` (monthly budgets still `null`) |
 | 2 Concept | `02-gdd.md` | [spec v9](../product/spec.md) with [edge-cases.md](../product/edge-cases.md), [event-deck.md](../product/event-deck.md), [engine-draft.md](../product/engine-draft.md) |
 | 2 Concept | meta and economy inputs | [meta-game.md](../product/meta-game.md); shop and billing: [specs/119](../specs/119-entitlements-shop-flag.md), [specs/129](../specs/129-web-billing.md) |

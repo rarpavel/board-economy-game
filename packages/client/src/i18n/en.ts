@@ -212,7 +212,10 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.legal.terms': 'Terms of Service',
   'ui.legal.privacy': 'Privacy Policy',
   'ui.legal.refund': 'Refund Policy',
+<<<<<<< HEAD
   'ui.legal.licenses': 'Open source licences',
+=======
+>>>>>>> origin/main
   'ui.legal.newTab': '(opens in a new tab)',
   'ui.legal.operator':
     'Rollisle is made by Ralevio, a trading name of Pavlo Raranetskyi, individual entrepreneur (FOP). Write to us:',

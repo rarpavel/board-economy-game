@@ -7,7 +7,7 @@
   .role-pick {
     position: fixed;
     inset: 0;
-    z-index: 5;
+    z-index: var(--z-cover);
     display: grid;
     /* safe: a card taller than the screen starts at the top and scrolls instead of losing its ribbon. */
     align-content: safe center;
@@ -127,7 +127,7 @@
     }
     .role-pick .role-card {
       display: grid;
-      grid-template-columns: 64px minmax(0, 1fr);
+      grid-template-columns: var(--control-hero) minmax(0, 1fr);
       column-gap: var(--space-3);
       align-items: start;
       justify-items: start;
@@ -140,8 +140,8 @@
     .role-pick .role-card > .role-ring {
       grid-column: 1;
       grid-row: 1 / span 4;
-      width: 64px;
-      height: 64px;
+      width: var(--control-hero);
+      height: var(--control-hero);
       margin: 0;
     }
   }
@@ -166,7 +166,7 @@
   .screen.match.side-grid .role-pick .role-card,
   .screen.match.phoneLandscape .role-pick .role-card {
     display: grid;
-    grid-template-columns: 64px minmax(0, 1fr);
+    grid-template-columns: var(--control-hero) minmax(0, 1fr);
     column-gap: var(--space-3);
     align-items: start;
     justify-items: start;
@@ -181,8 +181,8 @@
   .screen.match.phoneLandscape .role-pick .role-card > .role-ring {
     grid-column: 1;
     grid-row: 1 / span 4;
-    width: 64px;
-    height: 64px;
+    width: var(--control-hero);
+    height: var(--control-hero);
     margin: 0;
   }
   .screen.match.phoneLandscape .role-pick .role-card {

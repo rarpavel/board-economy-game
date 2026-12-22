@@ -235,7 +235,7 @@
   }
   .goal-replace {
     align-self: flex-start;
-    min-height: 44px;
+    min-height: var(--control-sm);
   }
 
   /* Achievements: a medal beside each one. */
@@ -257,8 +257,8 @@
     flex: none;
     display: grid;
     place-items: center;
-    width: 44px;
-    height: 44px;
+    width: var(--control-sm);
+    height: var(--control-sm);
     border: 3px solid var(--card);
     border-radius: 50%;
     background: var(--grad-honey);
@@ -313,8 +313,8 @@
   .wardrobe-look {
     display: grid;
     place-items: center;
-    width: 52px;
-    height: 52px;
+    width: var(--control);
+    height: var(--control);
     color: var(--honey-ink);
   }
   .wardrobe-tile[data-state='level'] .wardrobe-look,
@@ -357,7 +357,7 @@
     justify-content: center;
     gap: 4px;
     width: 100%;
-    min-height: 44px;
+    min-height: var(--control-sm);
     margin-top: auto;
     padding: var(--space-1) 4px;
     font: 800 0.6875rem/1.2 var(--font-ui);

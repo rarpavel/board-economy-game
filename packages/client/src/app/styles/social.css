@@ -18,7 +18,7 @@
     position: absolute;
     right: 0;
     bottom: calc(100% + var(--space-2));
-    z-index: 3;
+    z-index: var(--z-raise-3);
     width: min(340px, calc(100vw - 2 * var(--space-3)));
     display: grid;
     gap: var(--space-2);
@@ -29,8 +29,8 @@
     gap: var(--space-1);
   }
   .reaction-row button {
-    min-height: 44px;
-    min-width: 44px;
+    min-height: var(--control-sm);
+    min-width: var(--control-sm);
   }
   .reaction-row.emoji button {
     display: inline-grid;
@@ -62,7 +62,7 @@
     box-shadow: var(--shadow-card);
     font: var(--text-caption);
     white-space: nowrap;
-    z-index: 2;
+    z-index: var(--z-raise-2);
     animation: reaction-pop var(--dur-ui) var(--ease-out);
   }
   .reaction-bubble .rl-icon {
@@ -111,8 +111,8 @@
     padding: 0;
   }
   .wardrobe button {
-    min-height: 44px;
-    min-width: 44px;
+    min-height: var(--control-sm);
+    min-width: var(--control-sm);
   }
   .ach-list {
     list-style: none;
@@ -142,7 +142,7 @@
   .situation-card {
     position: sticky;
     bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
-    z-index: 1;
+    z-index: var(--z-raise);
   }
   .situation-card h2,
   .situation-card p {
