@@ -128,7 +128,8 @@
     inset: auto 0 0 0;
     block-size: 3px;
     border-radius: 2px;
-    background: color-mix(in srgb, currentColor 28%, transparent);
+    /* Re-audit r5 u1 L8: at 28 % the fill was barely seen on the phone's dark dock. */
+    background: color-mix(in srgb, currentColor 60%, transparent);
     transform: scaleX(0);
     transform-origin: left center;
     pointer-events: none;

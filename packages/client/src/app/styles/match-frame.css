@@ -604,8 +604,11 @@
     background: none;
   }
 
-  /* The dock's «Обмін» and «Реакції» press these panel buttons; their own rows are not shown. */
+  /* The dock's «Обмін» and «Реакції» press these panel buttons; their own rows are not shown. In the last round the
+     HUD's banner says «обміни закриті» and the dock's slot is unavailable, so the row's own note (dark on the dark
+     dock, re-audit r5 u4 L9) goes too. */
   .screen.match.frame .trade-open > button[data-key='trade'],
+  .screen.match.frame .trade-open > .hint,
   .screen.match.frame .trade-open > .trade-partners,
   .screen.match.frame .reactions > button[data-key='reactions'] {
     display: none;
