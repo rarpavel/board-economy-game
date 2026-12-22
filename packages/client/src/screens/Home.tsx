@@ -28,6 +28,7 @@ import { normaliseCode } from '../net/connection.ts';
 import { friendFromUrl, leagueFromUrl } from '../net/invite.ts';
 import type { SkinTrial } from '../net/shop.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { setScreen } from '../analytics/taps.ts';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { soloLimitMin, useNewcomer } from './soloLimit.ts';
 import { loadBotLevel, type BotLevel } from '../net/botLevel.ts';
@@ -226,6 +227,8 @@ export function Home({
   const current: HubTab = sub === null || settings ? 'play' : tab;
   /** A phone shows a hub screen as the whole page; the bar stays under a destination, not under «Налаштування». */
   const page = sub !== null && !wide;
+  const screen = settings ? 'settings' : sub === null ? 'play' : tab;
+  useEffect(() => setScreen(screen), [screen]);
 
   function skinsScreen(): ReactNode {
     return (

@@ -45,6 +45,7 @@ import { MatchSheet, placeOf, type SheetTabId } from '../match/MatchSheet.tsx';
 import { useSlotQueue } from '../match/slotQueue.ts';
 import { MatchDock, pressKey } from '../match/MatchDock.tsx';
 import { analytics } from '../analytics/instance.ts';
+import { cellTap, setScreen } from '../analytics/taps.ts';
 import { MatchMenu } from '../match/MatchMenu.tsx';
 import {
   useDecisionCloses,
@@ -268,6 +269,8 @@ export function MatchScreen({
     shownState?.status === 'playing' &&
     shownState.turn !== null &&
     shownState.turn.seat === (session.welcome?.seat ?? null);
+  const finished = state?.status === 'finished';
+  useEffect(() => setScreen(finished ? 'results' : 'match'), [finished]);
   useEffect(() => {
     if (!myTurn) return;
     const id = window.setTimeout(() => focusMainOnTurn(document), 0);
@@ -718,6 +721,12 @@ export function MatchScreen({
   useEffect(() => {
     view?.setCovered('sheet', frame && sheetTab !== null);
   }, [view, frame, sheetTab]);
+  // Plan «Аналітика гравців»: which cells players open, from the board, the holdings list or «План».
+  const tapTurn = useRef(myTurn);
+  tapTurn.current = myTurn;
+  useEffect(() => {
+    if (picked !== null) cellTap(picked, tapTurn.current);
+  }, [picked]);
   /** Island plan I-A3: Enter on a «План» cell opens its card and moves focus into it. */
   const [cardFocus, setCardFocus] = useState(0);
   const pickFromPlan = useCallback(

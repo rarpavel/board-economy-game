@@ -26,6 +26,27 @@ const PriceTier = z.string().regex(/^t[0-9]{1,2}$/);
 export const MAX_EVENT_AGE_MS = 25 * 60 * 60 * 1000;
 const Concept = z.string().regex(/^L(0[1-9]|1[0-6])$/);
 const Mode = z.enum(['first_game', 'solo', 'room']);
+/** Where a tap or a view happened: the hub destinations, the match and the steps before the app. */
+export const SCREENS = [
+  'onboarding',
+  'play',
+  'friends',
+  'league',
+  'skins',
+  'profile',
+  'settings',
+  'match',
+  'results',
+] as const;
+const Screen = z.enum(SCREENS);
+/** A test id: lower-case words with `-`, and no run of 8+ digits or hex that could be an id of a player or a match. */
+const TapTarget = z
+  .string()
+  .regex(/^[a-z][a-z0-9-]{0,47}$/)
+  .refine((v) => {
+    const bare = v.replaceAll('-', '');
+    return !(/[0-9]/.test(bare) && /[0-9a-f]{8,}/.test(bare));
+  }, 'looks like an id');
 
 /** Props per event name. `server` events are written by the game server only; a client batch with one is refused. */
 export const EVENT_PROPS = {
@@ -173,6 +194,16 @@ export const EVENT_PROPS = {
     p95_ms: z.int().min(0).max(1000),
     capped: z.boolean(),
   }),
+  // Plan «Аналітика гравців» (22.12): where players tap. The client counts taps and sends one event per screen and
+  // target a minute, never one per tap. `target` is the element's test id (a constant of the code, never user text).
+  ui_tap: z.strictObject({ screen: Screen, target: TapTarget, n: z.int().min(1).max(10_000) }),
+  // Which island cells players open (board, holdings list or «План»), and whether it was their own turn.
+  cell_tap: z.strictObject({
+    cell: z.int().min(0).max(63),
+    own_turn: z.boolean(),
+    n: z.int().min(1).max(10_000),
+  }),
+  screen_view: z.strictObject({ screen: Screen }),
   discord_activity_start: z.strictObject({
     guild_size_bucket: z.enum(['1', '2-5', '6-20', '21-100', '100+']),
   }),
