@@ -245,9 +245,10 @@ export class MatchWriter {
   /**
    * Network audit r1 H2: the room is gone but its queue is not written (storage down at the end of a match). Keeps
    * writing with `host`'s timers, with the usual backoff, until everything has landed; then stops. The lease stays
-   * this machine's meanwhile, so no restore plays the match again from an older seq.
+   * this machine's meanwhile, so no restore plays the match again from an older seq. Gives up after `giveUpMs` (a
+   * write that never succeeds must not hold the process's storage health). Resolves true once it all landed.
    */
-  handOver(host: WriterHost): Promise<void> {
+  handOver(host: WriterHost, giveUpMs: number): Promise<boolean> {
     this.host = host;
     // Timers of the old host (the room's clock) died with the room: arm them again on the new one.
     this.retry?.clear();
@@ -255,7 +256,17 @@ export class MatchWriter {
     this.watchdog?.clear();
     this.watchdog = null;
     this.armWatchdog();
-    const done = this.flush().then(() => this.stop());
+    const giveUp = host.setTimer(() => {
+      console.error(`match ${this.matchId}: closed room's journal not written, giving up`);
+      this.stop();
+    }, giveUpMs);
+    const done = this.flush().then(() => {
+      giveUp.clear();
+      // Stopped meanwhile = a conflict (another machine owns it) or the give-up: nothing more landed.
+      const landed = !this.stopped;
+      this.stop();
+      return landed;
+    });
     this.pump();
     return done;
   }

@@ -185,6 +185,8 @@ export function xpThresholdMs(limitMin: number): number {
 
 /** How long a shutting-down room waits for its queued writes (#64; Fly's kill_timeout is 60 s, #72). */
 export const SHUTDOWN_FLUSH_MS = 20_000;
+/** Network audit r1 H2: how long a closed room's journal keeps trying to land (a long storage outage). */
+export const UNWRITTEN_GIVE_UP_MS = 30 * 60_000;
 
 const BOT_LEVELS: readonly BotLevel[] = ['easy', 'intermediate', 'medium'];
 
@@ -600,27 +602,30 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
    * Network audit r1 H2: journals of disposed rooms still being written (storage was down when the room closed, e.g.
    * a match that finished during an outage). The shutdown waits for them like for the rooms.
    */
-  static readonly unwritten = new Set<Promise<void>>();
+  static readonly unwritten = new Set<Promise<boolean>>();
 
   /** Network audit r1 H2: keeps `writer` writing after its room is gone, on process timers, until it lands. */
   static keepWriting(matchId: string, writer: MatchWriter): void {
     console.error(`match ${matchId}: room closed with unwritten journal, still writing`);
-    const done = writer.handOver({
-      now: () => MatchRoom.now(),
-      setTimer: (fn, ms) => {
-        const t = setTimeout(fn, ms * MatchRoom.timeScale);
-        return { clear: () => clearTimeout(t) };
+    const done = writer.handOver(
+      {
+        now: () => MatchRoom.now(),
+        setTimer: (fn, ms) => {
+          const t = setTimeout(fn, ms * MatchRoom.timeScale);
+          return { clear: () => clearTimeout(t) };
+        },
+        // D81: another machine owns the match now; its journal is that machine's.
+        onConflict: () => writer.stop(),
+        // No room, no clients: nothing stands or resumes.
+        onPause: () => undefined,
+        onResume: () => undefined,
       },
-      // D81: another machine owns the match now; its journal is that machine's.
-      onConflict: () => writer.stop(),
-      // No room, no clients: nothing stands or resumes.
-      onPause: () => undefined,
-      onResume: () => undefined,
-    });
+      UNWRITTEN_GIVE_UP_MS,
+    );
     MatchRoom.unwritten.add(done);
-    void done.then(() => {
+    void done.then((landed) => {
       MatchRoom.unwritten.delete(done);
-      console.log(`match ${matchId}: journal of the closed room written`);
+      if (landed) console.log(`match ${matchId}: journal of the closed room written`);
     });
   }
 

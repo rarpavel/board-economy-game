@@ -104,7 +104,7 @@ describe('MatchWriter.handOver (network audit r1 H2)', () => {
     const processClock = new Clock();
     processClock.t = roomClock.t;
     let landed = false;
-    void writer.handOver(host(processClock)).then(() => (landed = true));
+    void writer.handOver(host(processClock), 600_000).then((ok) => (landed = ok));
     await processClock.advance(60_000);
     expect(landed).toBe(false);
 
@@ -114,5 +114,29 @@ describe('MatchWriter.handOver (network audit r1 H2)', () => {
     expect(s.finished).toBe(true);
     expect(landed).toBe(true);
     expect(writer.pending).toBe(false);
+  });
+
+  it('gives up after its limit when storage never comes back, and frees the storage health', async () => {
+    const clock = new Clock();
+    const s = store();
+    const health = new StorageHealth();
+    const writer = new MatchWriter(s, 'match-2', null, 0, host(clock), health);
+    s.down = true;
+    writer.enqueue({
+      entries: [entry(1)],
+      state: { seq: 1 } as unknown as MatchState,
+      room: roomSnapshot({
+        clockMs: 0,
+        auctionsSeen: 0,
+        trades: [],
+        turnCharge: { turnId: -1, ms: 0 },
+      }),
+    });
+    let result: boolean | null = null;
+    void writer.handOver(host(clock), 60_000).then((ok) => (result = ok));
+    await clock.advance(61_000);
+    expect(result).toBe(false);
+    expect(writer.pending).toBe(false);
+    expect(health.canStartMatches(clock.t)).toBe(true);
   });
 });
