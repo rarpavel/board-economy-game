@@ -34,7 +34,8 @@ db_password=$(keep STATS_DB_PASSWORD)
   "$site" "$admin_password" "$db_password" > /opt/rollisle-stats/env.new)
 mv /opt/rollisle-stats/env.new /opt/rollisle-stats/env
 
-# The read-only role: analytics tables and the dashboard views (v_*) only, never users, sessions or matches. A new
+# The read-only role: analytics tables and the dashboard views (v_*) only, never the rows of users, sessions or
+# matches (some views count them). A new
 # dashboard view needs this script run again (or its own GRANT in the migration). The password goes on stdin.
 {
   printf '\\set ON_ERROR_STOP on\n\\set pw %s\n' "$db_password"
