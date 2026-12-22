@@ -187,6 +187,14 @@ export function ActionBar({
   const autoNow = offer.kind === 'end' && !timersBehind && deadline?.auto === true;
   if (autoNow && autoSeq !== state.seq) setAutoSeq(state.seq);
   const showEnd = offer.kind === 'end' && !timersBehind && !autoNow && autoSeq !== state.seq;
+  /**
+   * Re-audit r4 u3 H1: the room ends this turn by itself; a quiet line with a fill to the deadline says so, once the
+   * board has played the turn (no button: D266).
+   */
+  const autoLeftMs =
+    autoNow && !held && deadline !== undefined
+      ? Math.max(0, deadline.msLeft - (performance.now() - timersAt))
+      : null;
 
   return (
     <section
@@ -346,6 +354,17 @@ export function ActionBar({
             {t('ui.turn.toAuction')}
           </button>
         </BuyFrame>
+      )}
+      {autoLeftMs !== null && (
+        <p className="status auto-end" data-testid="auto-end">
+          {t('ui.turn.autoEnd')}
+          <span
+            key={timersAt}
+            className="auto-end-fill"
+            aria-hidden="true"
+            style={{ animationDuration: `${autoLeftMs}ms` }}
+          />
+        </p>
       )}
       {showEnd && (
         <button type="button" aria-disabled={busy} onClick={() => act({ type: 'END_TURN' })}>

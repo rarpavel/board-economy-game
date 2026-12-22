@@ -69,14 +69,34 @@ describe('the auto-end after the roll (round 2 fix H16)', () => {
     bar(session([{ scope: 'turnStep', seat: 1, msLeft: 4_000, auto: true }]));
     expect(host.querySelector('button')).toBeNull();
     expect(host.querySelector('[data-testid="timer"]')).toBeNull();
+    // Re-audit r4 u3 H1: a quiet line with a fill to the deadline says the turn is ending.
+    const line = host.querySelector('[data-testid="auto-end"]');
+    expect(line?.textContent).toBe(t('ui.turn.autoEnd'));
+    expect(line?.querySelector('.auto-end-fill')).not.toBeNull();
     act(() => void vi.advanceTimersByTime(4_000));
     expect(play).not.toHaveBeenCalledWith('sfx.timer.warn');
+  });
+
+  it('shows the line only once the board has played the turn', () => {
+    act(() =>
+      root.render(
+        <I18nProvider locale="uk">
+          <ActionBar
+            session={session([{ scope: 'turnStep', seat: 1, msLeft: 4_000, auto: true }])}
+            send={() => undefined}
+            held
+          />
+        </I18nProvider>,
+      ),
+    );
+    expect(host.querySelector('[data-testid="auto-end"]')).toBeNull();
   });
 
   it('keeps «Завершити хід» and the ring for a step that is the player’s own decision', () => {
     bar(session([{ scope: 'turnStep', seat: 1, msLeft: 30_000 }]));
     expect(host.querySelector('button')?.textContent).toBe(t('ui.turn.end'));
     expect(host.querySelector('[data-testid="timer"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="auto-end"]')).toBeNull();
   });
 
   it('does not flash «Завершити хід» before the timers of the new state arrive', () => {
