@@ -10,6 +10,7 @@ import { blockedAmong } from '../friends/friends.ts';
 import { rankWeek, type LeagueMatch, type WeekRow } from './league.ts';
 import { zoneOf } from './goals-store.ts';
 import { weekKey } from './time.ts';
+import { LeagueSkipWhy } from '@rollisle/protocol';
 import type { LeagueSkip } from './xp.ts';
 
 type Exec = Pick<Db, 'insert' | 'update' | 'select'>;
@@ -250,12 +251,5 @@ export async function leaguePointsOfMatch(
     : rows.map((r) => ({ seat: r.seat, points: r.points, skip: asSkip(r.skip) }));
 }
 
-const SKIPS: readonly LeagueSkip[] = [
-  'guest',
-  'short',
-  'ownTurns',
-  'callFriend',
-  'people',
-  'device',
-];
+const SKIPS: readonly LeagueSkip[] = LeagueSkipWhy.options;
 const asSkip = (v: string | null): LeagueSkip | null => SKIPS.find((s) => s === v) ?? null;

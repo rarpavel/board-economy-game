@@ -4,6 +4,7 @@
  * arithmetic in basis points, one floor at the end (M2). Pure: the caller supplies what the database knows.
  */
 import type { SeatId } from '@rollisle/engine';
+import type { LeagueSkipWhy } from '@rollisle/protocol';
 import type { MatchFacts, SeatFacts } from './facts.ts';
 
 export const BP = 10_000;
@@ -51,7 +52,7 @@ export interface HumanContext {
  * `callFriend` started with «Покликати друга», `people` fewer than two humans counted, `device` one device, or one
  * network without a friendship between the players.
  */
-export type LeagueSkip = 'guest' | 'short' | 'ownTurns' | 'callFriend' | 'people' | 'device';
+export type LeagueSkip = LeagueSkipWhy;
 
 export interface XpBreakdown {
   readonly base: number;
@@ -194,7 +195,9 @@ export function matchXp(
     !twoDevices && pairs.some(([a, b]) => sameNetwork(hash(a), hash(b)) && friends(a, b));
   const leagueMatch = qualified.length >= 2 && (twoDevices || home) && !m.callFriend;
   const counts = clockCounts(m);
-  const skip = (h: HumanContext, r: (typeof results)[number] | undefined): LeagueSkip => {
+  const skip = (h: HumanContext, r: (typeof results)[number] | undefined): LeagueSkip | null => {
+    // Left or surrendered before round 5: the player knows why, no line.
+    if (r?.breakdown.zero === 'leave' || r?.breakdown.zero === 'earlySurrender') return null;
     if (!h.linked) return 'guest';
     if (!counts) return 'short';
     if (r === undefined || !r.countedProgress || r.ownShareBp < 5_000) return 'ownTurns';
@@ -208,7 +211,15 @@ export function matchXp(
       ...r,
       leagueEligible: eligible,
       leagueHome: eligible && home,
-      leagueSkip: eligible || h === undefined || humans.length < 2 ? null : skip(h, r),
+      // A newcomer's own «Навчальний темп» counts XP from 25% own turns, the league still needs 50% (D176).
+      leagueSkip:
+        h === undefined || humans.length < 2
+          ? null
+          : eligible
+            ? r.ownShareBp < 5_000
+              ? 'ownTurns'
+              : null
+            : skip(h, r),
     };
   });
 }

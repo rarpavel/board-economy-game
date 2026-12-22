@@ -119,6 +119,28 @@ describe('home league match (З7)', () => {
     expect(idle.map((x) => x.leagueSkip)).toEqual(['people', 'ownTurns']);
   });
 
+  it('left or surrendered early: no line; a newcomer with XP from 25% own turns hears «ownTurns»', () => {
+    const early = matchXp(
+      {
+        ...facts,
+        seats: [seatFacts(0, 1), { ...seatFacts(1, 2), exit: 'surrender', roundsPlayed: 3 }],
+      },
+      match(),
+      [human({ friendSeats: [1] }), human({ seat: 1, deviceHash: 'ua2.home' })],
+    );
+    expect(early.map((x) => [x.leagueEligible, x.leagueSkip])).toEqual([
+      [true, null],
+      [false, null],
+    ]);
+    const newcomer = matchXp(
+      { ...facts, seats: [seatFacts(0, 1), { ...seatFacts(1, 2), turnsActive: 8 }] },
+      match({ trainingTempo: true }),
+      [human({ friendSeats: [1] }), human({ seat: 1, deviceHash: 'ua2.away', finishedBefore: 0 })],
+    );
+    expect(newcomer[1]?.xp).toBeGreaterThan(0);
+    expect(newcomer.map((x) => x.leagueSkip)).toEqual(['people', 'ownTurns']);
+  });
+
   it('a bots-only match has no reason line', () => {
     expect(matchXp(facts, match(), [human()]).map((x) => x.leagueSkip)).toEqual([null]);
   });
@@ -157,5 +179,7 @@ describe('week cap of home matches (З7)', () => {
       [1, 2, 3, 4, 5].map((h) => m(3, h, true)),
     );
     expect(row?.points).toBe(9);
+    // The tiebreak counts the wins of the first 3 home matches only.
+    expect(row?.wins).toBe(3);
   });
 });

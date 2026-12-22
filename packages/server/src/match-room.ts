@@ -49,6 +49,7 @@ import {
   SpectateOptions,
   type HintMessage,
   type RejectionCode,
+  type LeagueSkipWhy,
   RoomSkinId,
 } from '@rollisle/protocol';
 import { seatUserOfToken, type GameAuth } from './auth/auth.ts';
@@ -203,9 +204,6 @@ export type LeaguePointsOf = (matchId: string) => Promise<ReadonlyArray<{
   /** З7: why a seat of a match with another human got none. */
   readonly skip?: LeagueSkipWhy | null;
 }> | null>;
-
-/** З7: the `leagueSkip` reasons (protocol). */
-export type LeagueSkipWhy = 'guest' | 'short' | 'ownTurns' | 'callFriend' | 'people' | 'device';
 
 /** #99: `call_friend` invites as the room needs them (invites/invites.ts on Postgres; fakes in tests). */
 export interface CallFriendInvites {

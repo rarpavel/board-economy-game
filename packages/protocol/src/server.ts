@@ -103,6 +103,17 @@ export const Appearance = z.strictObject({
 });
 export type Appearance = z.infer<typeof Appearance>;
 
+/** Spec §25 З7: why a seat of a finished match with another human earned no league points (`leagueSkip`). */
+export const LeagueSkipWhy = z.enum([
+  'guest',
+  'short',
+  'ownTurns',
+  'callFriend',
+  'people',
+  'device',
+]);
+export type LeagueSkipWhy = z.infer<typeof LeagueSkipWhy>;
+
 export const ServerMessage = z.discriminatedUnion('type', [
   /**
    * First join only: the member's lobby slot and the seat token for `joinById(matchId, { seatToken })` (ADR 0006).
@@ -355,7 +366,7 @@ export const ServerMessage = z.discriminatedUnion('type', [
    */
   z.strictObject({
     type: z.literal('leagueSkip'),
-    why: z.enum(['guest', 'short', 'ownTurns', 'callFriend', 'people', 'device']),
+    why: LeagueSkipWhy,
   }),
   /**
    * D209, D224 (spec 106 decision 6): seats that play with personal ×2 timers (screen reader or «План»), for the

@@ -47,6 +47,21 @@ function bestOf(sorted: readonly LeagueMatch[]): LeagueMatch[] {
   return out;
 }
 
+/** З7: the week's wins without home matches past the first LEAGUE_HOME_MAX of the week (the tiebreak can't be farmed). */
+function winsOf(mine: readonly LeagueMatch[]): number {
+  const byTime = [...mine].sort((a, b) => a.finishedAt.getTime() - b.finishedAt.getTime());
+  let home = 0;
+  let wins = 0;
+  for (const m of byTime) {
+    if (m.home === true) {
+      home += 1;
+      if (home > LEAGUE_HOME_MAX) continue;
+    }
+    if (m.win) wins += 1;
+  }
+  return wins;
+}
+
 export interface WeekRow {
   readonly userId: string;
   /** Sum of the best 5 matches. */
@@ -76,7 +91,7 @@ export function rankWeek(userIds: readonly string[], matches: readonly LeagueMat
     return {
       userId,
       points: best.reduce((s, m) => s + m.points, 0),
-      wins: mine.filter((m) => m.win).length,
+      wins: winsOf(mine),
       matches: mine.length,
       reachedAt: reached === null ? null : new Date(reached),
     };
