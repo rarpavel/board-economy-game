@@ -51,8 +51,8 @@ B is not recommended. C is the better test once the release checklist rows 11–
 
 | | Choice | Reason |
 | --- | --- | --- |
-| Who | Adults 18+ who play board games with friends or family, and people who already play this genre online | market research: classic online board games are played by groups of friends and families (`docs/market-legal-research.md`, «Монетизація і аудиторія»); Richup.io shows a browser game by link gathers ~1.4–1.8 M visits a month (same file, «Конкуренти») |
-| Age in ads and in the form | 18+ only (прийнято за дорученням Pasha) | The game is 13+ (texts-v1 `onb.age.blocked`), but an email is personal data and the consent age in the EU is 13–16 by country (GDPR art. 8; `docs/market-legal-research.md`, «Приватність і діти»). Until the lawyer answers (Р7-П3), the test collects emails from adults only. Cost: the 13–17 part of the audience is not measured |
+| Who | Adults 18+ who play board games with friends or family, and people who already play this genre online | market research: classic online board games are played by groups of friends and families (market research of 13.12.2026, «Монетизація і аудиторія»); Richup.io shows a browser game by link gathers ~1.4–1.8 M visits a month (same file, «Конкуренти») |
+| Age in ads and in the form | 18+ only (прийнято за дорученням Pasha) | The game is 13+ (texts-v1 `onb.age.blocked`), but an email is personal data and the consent age in the EU is 13–16 by country (GDPR art. 8; market and legal research of 13.12.2026, «Приватність і діти»). Until the lawyer answers (Р7-П3), the test collects emails from adults only. Cost: the 13–17 part of the audience is not measured |
 | Interests for targeting | Generic only: board games, tabletop games, online games with friends | No targeting by another game's name. It is not ad text, but it keeps the whole test clear of other games' trademarks |
 
 ## 5. Geography
@@ -82,7 +82,7 @@ All numbers were collected on 18.12.2026 by web search. Most public benchmarks a
 | Paid posts in Ukrainian board-game Telegram channels or communities | No public price list; each channel quotes its own price | none; Pasha would have to ask | per post | Possible second channel if a quote fits; visitors count as paid only with a tagged link |
 | Free posts in UA board-game communities (D186) | $0 | spec D186 | none | **Not counted** as paid visitors. Run after the paid round so the samples do not mix |
 
-Search ads are left out: the search demand for this genre runs on a trademarked word that may not appear in keywords (principles, «IP and compliance»; `docs/market-legal-research.md`, «Торговельна марка»).
+Search ads are left out: the search demand for this genre runs on a trademarked word that may not appear in keywords (principles, «IP and compliance»; market and legal research of 13.12.2026, kept outside the repository).
 
 Seasonality: in the only monthly series available (Superads US CPC) January is the cheapest month and November the most expensive. A January start is cheaper than a December one.
 
@@ -383,4 +383,4 @@ Opened or searched on 18.12.2026. Pages marked «snippet» could not be opened (
 - Telegram Ads: [tgmetrics](https://tgmetrics.org/telegram-cpm), [tgads](https://tgads.net/hub/telegram-ads-cost).
 - Waitlist conversion context: [Mean CEO](https://blog.mean.ceo/startup-waitlist-conversion-statistics/), [getlaunchlist](https://app.getlaunchlist.com/tools/waitlist-benchmark).
 - Analytics price reference: [Seline on Plausible pricing, August 2026](https://seline.com/blog/plausible-analytics-pricing).
-- Project documents: `docs/studio/state.md`, `docs/market-legal-research.md`, `docs/product/spec.md` (D74, D186, D210, D213, Р7-П3, Р7-П4), `docs/product/texts-v1.md` (§4.1, 4.2, 4.4, 4.13, 4.35, 4.40, 4.60, §10), `docs/product/neutral-skin.md`, `packages/skins/packs/island/0.2.0/manifest.json`, `packages/skins/packs/ua/0.1.0/manifest.json`, `docs/specs/100-analytics.md`, `docs/ops/costs.md`, `ops/budget.json`, `docs/ops/playtest.md`, `docs/release/checklist.md`.
+- Project documents: `docs/studio/state.md`, `docs/product/spec.md` (D74, D186, D210, D213, Р7-П3, Р7-П4), `docs/product/texts-v1.md` (§4.1, 4.2, 4.4, 4.13, 4.35, 4.40, 4.60, §10), `docs/product/neutral-skin.md`, `packages/skins/packs/island/0.2.0/manifest.json`, `packages/skins/packs/ua/0.1.0/manifest.json`, `docs/specs/100-analytics.md`, `docs/ops/costs.md`, `ops/budget.json`, `docs/ops/playtest.md`, `docs/release/checklist.md`.
