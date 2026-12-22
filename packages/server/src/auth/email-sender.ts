@@ -1,8 +1,9 @@
 /**
- * The production email sender for sign-in codes (#109 decision 2, #209): Postmark's HTTP API, called with `fetch`
- * (no SDK, AGENTS.md dependencies). Configured only from env: EMAIL_PROVIDER=postmark, EMAIL_POSTMARK_TOKEN (the
- * server API token, a secret), EMAIL_FROM (a confirmed sender signature, `Rollisle <code@…>`). None set = no sender
- * (email sign-in hidden, as before); a partial set fails the boot so a typo never ships silently.
+ * The production email sender for sign-in codes (#109 decision 2, #209): Postmark's or Resend's HTTP API, called with
+ * `fetch` (no SDK, AGENTS.md dependencies). Configured only from env: EMAIL_PROVIDER=postmark with
+ * EMAIL_POSTMARK_TOKEN (the server API token, a secret), or EMAIL_PROVIDER=resend with EMAIL_RESEND_KEY (a sending
+ * API key, a secret); EMAIL_FROM (a confirmed sender or domain, `Rollisle <code@…>`). None set = no sender (email
+ * sign-in hidden, as before); a partial set fails the boot so a typo never ships silently.
  *
  * The letter is in both languages, Ukrainian first (the sender is called without the player's locale); the copy is
  * texts-v1 §4.60 `email.code.*`.
@@ -13,7 +14,8 @@ type Env = Readonly<Record<string, string | undefined>>;
 type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
 
 export const POSTMARK_URL = 'https://api.postmarkapp.com/email';
-/** A code request must not hang the sign-in route; Postmark answers in well under a second. */
+export const RESEND_URL = 'https://api.resend.com/emails';
+/** A code request must not hang the sign-in route; both providers answer in well under a second. */
 export const EMAIL_TIMEOUT_MS = 10_000;
 
 /** texts-v1 §4.60 (`email.code.subject`, `email.code.body`); `{code}`, `{minutes}` filled in here. */
@@ -84,6 +86,47 @@ export function postmarkEmailSender(o: PostmarkOptions): EmailSender {
   };
 }
 
+export interface ResendOptions {
+  readonly key: string;
+  readonly from: string;
+  readonly minutes: number;
+  readonly fetchFn?: FetchFn;
+  readonly timeoutMs?: number;
+}
+
+/** Resend's counterpart of `postmarkEmailSender`: the same letter, the same error contract. */
+export function resendEmailSender(o: ResendOptions): EmailSender {
+  const fetchFn: FetchFn = o.fetchFn ?? ((url, init) => fetch(url, init));
+  return async (to, otp, kind) => {
+    const letter = emailCodeLetter(otp, o.minutes);
+    const res = await fetchFn(RESEND_URL, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${o.key}`,
+      },
+      body: JSON.stringify({
+        from: o.from,
+        to,
+        subject: letter.subject,
+        text: letter.text,
+        tags: [{ name: 'kind', value: `code-${kind}` }],
+      }),
+      signal: AbortSignal.timeout(o.timeoutMs ?? EMAIL_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      // Only Resend's error name (e.g. validation_error): its message can quote the recipient's address.
+      const body = (await res.json().catch(() => null)) as { name?: unknown } | null;
+      const name =
+        typeof body?.name === 'string' && /^[a-z_]{1,64}$/.test(body.name) ? body.name : 'unknown';
+      const error = new Error(`resend answered ${res.status}, ${name}`);
+      console.error('email code not sent:', error.message);
+      throw error;
+    }
+  };
+}
+
 const val = (env: Env, k: string): string | null => {
   const v = env[k]?.trim();
   return v === undefined || v === '' ? null : v;
@@ -97,16 +140,19 @@ export function emailSenderFromEnv(
 ): EmailSender | null {
   const provider = val(env, 'EMAIL_PROVIDER');
   const token = val(env, 'EMAIL_POSTMARK_TOKEN');
+  const key = val(env, 'EMAIL_RESEND_KEY');
   const from = val(env, 'EMAIL_FROM');
-  if (provider === null && token === null && from === null) return null;
-  if (provider !== 'postmark')
-    throw new Error(`EMAIL_PROVIDER must be "postmark" (got ${provider ?? 'nothing'})`);
-  if (token === null || from === null)
-    throw new Error('EMAIL_PROVIDER=postmark needs EMAIL_POSTMARK_TOKEN and EMAIL_FROM');
-  return postmarkEmailSender({
-    token,
-    from,
-    minutes,
-    ...(fetchFn === undefined ? {} : { fetchFn }),
-  });
+  if (provider === null && token === null && key === null && from === null) return null;
+  const fetchOpt = fetchFn === undefined ? {} : { fetchFn };
+  if (provider === 'postmark') {
+    if (token === null || from === null)
+      throw new Error('EMAIL_PROVIDER=postmark needs EMAIL_POSTMARK_TOKEN and EMAIL_FROM');
+    return postmarkEmailSender({ token, from, minutes, ...fetchOpt });
+  }
+  if (provider === 'resend') {
+    if (key === null || from === null)
+      throw new Error('EMAIL_PROVIDER=resend needs EMAIL_RESEND_KEY and EMAIL_FROM');
+    return resendEmailSender({ key, from, minutes, ...fetchOpt });
+  }
+  throw new Error(`EMAIL_PROVIDER must be "postmark" or "resend" (got ${provider ?? 'nothing'})`);
 }

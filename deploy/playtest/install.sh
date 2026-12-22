@@ -1,19 +1,22 @@
 #!/usr/bin/env bash
 # Prepares the playtest VPS (docs/ops/playtest.md). Safe to run again; does not touch cloudalert.
-# Usage: deploy/playtest/install.sh <ssh host> <site host> <deploy public key file>
+# Usage: deploy/playtest/install.sh <ssh host> <site host> <deploy public key file> [other hosts, comma-separated]
+# The other hosts redirect to the site, e.g. the previous playtest address after a move. Left out, a run keeps the
+# hosts of the previous one (the first run: www.<site host>).
 set -euo pipefail
-ssh_host=$1 site=$2 key=$(cat "$3")
+ssh_host=$1 site=$2 key=$(cat "$3") aliases=${4:-}
 [[ "$site" =~ ^[a-z0-9.-]+$ ]] || { echo 'bad site host' >&2; exit 2; }
+[[ -z "$aliases" || "$aliases" =~ ^[a-z0-9.-]+(,[a-z0-9.-]+)*$ ]] || { echo 'bad other hosts' >&2; exit 2; }
 [[ "$key" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+(\ [A-Za-z0-9._@-]+)?$ ]] || { echo 'bad public key' >&2; exit 2; }
 cd "$(dirname "$0")"
 
 tmp=$(ssh "$ssh_host" mktemp -d)
 scp -q compose.yml rollisle-deploy rollisle-deploy-ssh rollisle-deploy.service rollisle-deploy.timer \
   rollisle-backup rollisle-backup.service rollisle-backup.timer "$ssh_host:$tmp/"
-# shellcheck disable=SC2029 # expanded here on purpose; all three values are checked above
-ssh "$ssh_host" "sudo bash -s -- '$tmp' '$site' '$key'" <<'REMOTE'
+# shellcheck disable=SC2029 # expanded here on purpose; all four values are checked above
+ssh "$ssh_host" "sudo bash -s -- '$tmp' '$site' '$key' '$aliases'" <<'REMOTE'
 set -euo pipefail
-tmp=$1 site=$2 key=$3
+tmp=$1 site=$2 key=$3 aliases=$4
 cd "$tmp"
 
 if ss -ltnH '( sport = :80 or sport = :443 )' | grep -q . && [ ! -f /opt/rollisle/compose.yml ]; then
@@ -42,8 +45,13 @@ db_password=$(keep DB_PASSWORD)
 [ -n "$db_password" ] || db_password=$(openssl rand -hex 32)
 auth_secret=$(keep AUTH_SECRET)
 [ -n "$auth_secret" ] || auth_secret=$(openssl rand -hex 32)
-(umask 077; printf 'SITE_ADDRESS=%s\nDB_PASSWORD=%s\nAUTH_SECRET=%s\n' "$site" "$db_password" "$auth_secret" > /opt/rollisle/env.new)
+aliases=${aliases//,/, }
+[ -n "$aliases" ] || aliases=$(keep SITE_ALIASES)
+[ -n "$aliases" ] || aliases=www.$site
+(umask 077; printf 'SITE_ADDRESS=%s\nSITE_ALIASES=%s\nDB_PASSWORD=%s\nAUTH_SECRET=%s\n' "$site" "$aliases" "$db_password" "$auth_secret" > /opt/rollisle/env.new)
 mv /opt/rollisle/env.new /opt/rollisle/env
+# The game server's settings from the deploy (`rollisle-deploy env`: logins, email, Sentry); kept as they are.
+[ -f /opt/rollisle/server.env ] || install -m 600 /dev/null /opt/rollisle/server.env
 # A changed compose file restarts the game, so it waits for an empty server like an update (rollisle-deploy apply),
 # which goes back to compose.yml.prev if the new file does not start.
 current=$(cat /var/lib/rollisle/current 2>/dev/null || true)
@@ -76,7 +84,8 @@ echo "restrict,command=\"/usr/local/bin/rollisle-deploy-ssh\" $key" > "$home/.ss
 chmod 644 "$home/.ssh/authorized_keys"
 
 sudoers=$(mktemp)
-echo 'rollisle-deploy ALL=(root) NOPASSWD: /usr/local/sbin/rollisle-deploy deploy *' > "$sudoers"
+printf '%s\n' 'rollisle-deploy ALL=(root) NOPASSWD: /usr/local/sbin/rollisle-deploy deploy *' \
+  'rollisle-deploy ALL=(root) NOPASSWD: /usr/local/sbin/rollisle-deploy env' > "$sudoers"
 visudo -cqf "$sudoers"
 install -m 440 "$sudoers" /etc/sudoers.d/rollisle-deploy
 
