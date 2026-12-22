@@ -113,15 +113,25 @@ export function finaleMs(mode: MotionMode): number {
   return FINALE_RING_MS;
 }
 
-/** True once a finished match's finale has had `finaleMs` on the board (`finished`: the board shows the end). */
-export function useFinalePlayed(finished: boolean, mode: MotionMode): boolean {
+/**
+ * Re-audit r5 i3 M2: the finale starts when the board's queue settles on the finished state (selling many levels can
+ * outlast the hold cap); this long after that the results still come, should the board never settle.
+ */
+export const FINALE_FALLBACK_MS = 8_000;
+
+/**
+ * True once a finished match's finale has had `finaleMs` on the board (`finished`: the board shows the end).
+ * `settled`: the board has played its queued events, so the finale is on; the wait counts from then (re-audit r5 i3
+ * M2), never from a hold released by its cap while levels still fall.
+ */
+export function useFinalePlayed(finished: boolean, settled: boolean, mode: MotionMode): boolean {
   const wait = finaleMs(mode);
   const [played, setPlayed] = useState(false);
   if (!finished && played) setPlayed(false);
   useEffect(() => {
-    if (!finished || wait === 0) return;
-    const id = window.setTimeout(() => setPlayed(true), wait);
+    if (!finished || played || wait === 0) return;
+    const id = window.setTimeout(() => setPlayed(true), settled ? wait : wait + FINALE_FALLBACK_MS);
     return () => window.clearTimeout(id);
-  }, [finished, wait]);
+  }, [finished, settled, played, wait]);
   return finished && (played || wait === 0);
 }

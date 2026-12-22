@@ -585,6 +585,8 @@ export function useBoardEvents({
   const skipping = useRef<{ cue: AnySfxId | null } | null>(null);
   /** Seat whose turn the queue is playing: others' turns play ×0.7 (#88 decision 6). */
   const turnSeat = useRef<number | null>(state?.turn?.seat ?? null);
+  /** The last TURN_STARTED the queue played: a state that has not caught up with it does not take the turn back. */
+  const playedTurn = useRef<{ readonly seat: number; readonly turnId: number } | null>(null);
   /** The event played last: a MOVED right after a CARD_RESOLVED is a card move (durations.ts). */
   const prevPlayed = useRef<GameEvent | null>(null);
   /** Island plan I-M7: the finale of this finished match has played (its rings show once). */
@@ -600,12 +602,17 @@ export function useBoardEvents({
       view.placeTokens(positions.current);
       // Island plan I-M1: a flag held down for a purchase that never played (a state without its event) goes up.
       view.releaseFlags();
-      turnSeat.current = s.turn?.seat ?? null;
+      // Re-audit r5 i3 M1: TURN_STARTED may play before its state arrives; the older state keeps the played turn.
+      const played = playedTurn.current;
+      turnSeat.current =
+        s.turn !== null && played !== null && played.turnId > s.turn.turnId
+          ? played.seat
+          : (s.turn?.seat ?? null);
       // Island plan I-M7: a finished match stays on its winner, behind the results. Played here, once the tokens
       // stand where the state puts them (MATCH_ENDED itself has no slot, and the state may come after it).
       if (showFinale(view, s, finaleShown)) return;
       // Settled on someone else's turn (or no turn): the whole board; own turn keeps the zoom while deciding.
-      if (s.turn === null || s.turn.seat !== seatRef.current) view.autoOverview();
+      if (s.turn === null || turnSeat.current !== seatRef.current) view.autoOverview();
     };
     const cues: CueContext = {
       me: seatRef.current,
@@ -641,6 +648,7 @@ export function useBoardEvents({
       const { event: e, durationMs } = played;
       if (e.type === 'TURN_STARTED') {
         turnSeat.current = e.payload.seat;
+        playedTurn.current = { seat: e.payload.seat, turnId: e.payload.turnId };
         // Spec D28: a manual camera lasts until the viewer's own turn.
         if (e.payload.seat === seatRef.current) view.releaseManualCamera();
         view.setActivePlayer(playerOfSeat(e.payload.seat));
@@ -903,6 +911,7 @@ export function useBoardEvents({
   useEffect(() => {
     queue.current?.reset();
     prevPlayed.current = null;
+    playedTurn.current = null;
     const s = latest.current;
     turnSeat.current = s?.turn?.seat ?? null;
     const v = board?.view;

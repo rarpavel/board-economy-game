@@ -228,6 +228,12 @@ export function useMatchFrame(
 }
 
 /**
+ * Cards whose own changes never scroll the slot to its bottom: the trade draft (re-audit r5 u4 M1, u2 M2) and the
+ * auction, which opens from its title (u4 M2) while bids change it.
+ */
+const KEEP_SCROLL_SELECTOR = '.trade-draft, .auction-card';
+
+/**
  * A card slot that grows (a new card, a longer one) shows its bottom, where the card's actions are: on a short phone or
  * with large text a decision card may be taller than the slot, and its buttons must not start out of view (D207,
  * issue 107). A slot that shrinks or keeps its height (typing in a trade draft) is left where the player scrolled it.
@@ -247,10 +253,16 @@ export function useShowNewest(on: boolean, boxes: readonly RefObject<HTMLElement
     const heights = new Map<HTMLElement, number>(
       els.flatMap(scrollers).map((e) => [e, e.scrollHeight]),
     );
-    const check = (): void => {
+    const check = (records: readonly MutationRecord[]): void => {
+      // Re-audit r5 u4 M1, u2 M2: a change inside an open trade draft (a picked object, its verdict, a new state) keeps
+      // the player where they are; the draft comes into view from its title once, when it opens (TradePanel).
+      const kept = (r: MutationRecord): boolean =>
+        r.target instanceof Element && r.target.closest(KEEP_SCROLL_SELECTOR) !== null;
       for (const e of els.flatMap(scrollers)) {
+        const own = records.filter((r) => e.contains(r.target));
+        const keep = own.length > 0 && own.every(kept);
         const h = e.scrollHeight;
-        if (h > (heights.get(e) ?? 0) && h > e.clientHeight) e.scrollTop = h;
+        if (!keep && h > (heights.get(e) ?? 0) && h > e.clientHeight) e.scrollTop = h;
         heights.set(e, h);
       }
     };

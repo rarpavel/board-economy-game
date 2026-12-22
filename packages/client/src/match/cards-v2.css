@@ -147,6 +147,13 @@
     right: var(--space-3);
   }
 
+  /* Re-audit r5 u4 M2: on a phone upright up to 700 px high the auction card is compact like the buy card (no building
+     preview), so with a hint the slot shows the card's foot («Пас») and still the object's name above it. */
+  @media (max-height: 700px) {
+    .screen.match.frame:not(.phoneLandscape) .card-slot .auction-card .rib > .rl2-thumb {
+      display: none;
+    }
+  }
   /* Auction: the leader and the high bid large, the ring beside them. */
   .rl2-card.auction-card .rib .heading > .kicker > [role='heading'] {
     font: inherit;
