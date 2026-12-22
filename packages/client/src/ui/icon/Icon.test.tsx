@@ -11,7 +11,7 @@ import { SPRITE_ID, ensureIconSprite, spriteMarkup, symbolId } from './sprite.ts
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe('icon set', () => {
-  it('has the 41 icons of the plan plus coin, alert, eye, mute and the 8 reactions, each drawn with path, circle and rect only', () => {
+  it('has the 41 icons of the plan plus coin, alert, eye, mute, the 8 reactions and external, mail, code, undo, each drawn with path, circle and rect only', () => {
     expect(ICON_NAMES).toHaveLength(56);
     for (const name of ICON_NAMES) {
       const tags = [...ICON_PATHS[name].matchAll(/<(\w+)/g)].map((m) => m[1]);
