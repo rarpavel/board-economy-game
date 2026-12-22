@@ -469,6 +469,11 @@
   .kit-block > .rl-sheet {
     align-self: stretch;
   }
+  /* The kit's notes in <code> take the bundled font, not the system monospace (DejaVu here, another font on a CI
+     runner), so its pixel baselines hold on both (re-audit r3 u5 M3). */
+  .kit code {
+    font-family: var(--font-ui);
+  }
   .kit-row {
     display: flex;
     justify-content: space-between;

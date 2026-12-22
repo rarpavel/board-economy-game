@@ -34,6 +34,7 @@ export function CellCard({
   floating = false,
   focusKey = 0,
   onFocused,
+  inPanel = false,
 }: {
   state: State;
   config: Config;
@@ -50,6 +51,11 @@ export function CellCard({
   focusKey?: number;
   /** Called once focus moved in: the owner sets `focusKey` back to 0, so a later pick (a tap) leaves focus alone. */
   onFocused?: () => void;
+  /**
+   * Re-audit r3 A6: the cell the viewer stands on, in the desktop panel's «Хід» tab while the turn has no card. Its
+   * own class and test id, so it is never taken for the card of a cell picked on the board.
+   */
+  inPanel?: boolean;
 }) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
@@ -106,14 +112,16 @@ export function CellCard({
       ref={box}
       tabIndex={-1}
       className={
-        onClose === undefined || floating
-          ? `cell-card ${atTop ? 'at-top' : 'at-bottom'}`
-          : 'cell-card in-slot'
+        inPanel
+          ? 'cell-card-panel'
+          : onClose === undefined || floating
+            ? `cell-card ${atTop ? 'at-top' : 'at-bottom'}`
+            : 'cell-card in-slot'
       }
     >
       {onClose !== undefined && <CloseButton label={t('ui.common.close')} onClick={onClose} />}
       <DecisionCard
-        testId="cell-card"
+        testId={inPanel ? 'turn-cell' : 'cell-card'}
         label={input.name}
         title={input.name}
         group={

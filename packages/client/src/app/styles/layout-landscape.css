@@ -8,6 +8,22 @@
   .screen.match.frame.phoneLandscape {
     --rl-side-col: clamp(320px, 42vw, 380px);
   }
+  /* Re-audit r3 i2 M4: a small phone held sideways (640×360) gave the column half the screen and left the island
+     ~150×90 px. Under 700 px the column takes 280 px and the dock's five slots narrow to fit it. */
+  @media (max-width: 699.98px) {
+    :root:has(.screen.match.frame.phoneLandscape),
+    .screen.match.frame.phoneLandscape {
+      --rl-side-col: 280px;
+    }
+    .screen.match.frame.phoneLandscape .rl2-slot {
+      width: 52px;
+    }
+    .screen.match.frame.phoneLandscape .rl2-slot .face {
+      width: 46px;
+      height: 46px;
+      border-radius: 15px;
+    }
+  }
 
   /* HUD: the rail spans the height on one side; the clock, the place and «☰» are a row over the board beside it, the
      place wrapping under the clock where the row is too narrow (640×360). */

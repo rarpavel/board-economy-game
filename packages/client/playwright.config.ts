@@ -14,6 +14,8 @@ export default defineConfig({
   testDir: 'e2e',
   // Not *.spec.ts / *.test.ts, so Vitest does not pick these up.
   testMatch: '**/*.e2e.ts',
+  // The UI kit's baselines run on their own config, with a fixed font rendering (playwright.kit.config.ts).
+  testIgnore: '**/ui-kit*.e2e.ts',
   timeout: 30_000,
   // Round 2 C1: decisions show once the board has played the roll, up to the hold cap (3.8 s) plus the card's fade,
   // and a CI runner draws the board slowly, so 5 s from a click is too tight for the next card.

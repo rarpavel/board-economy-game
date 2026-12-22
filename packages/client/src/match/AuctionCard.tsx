@@ -25,6 +25,7 @@ import { useSkinArtUrl } from '../skin/SkinArt.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
 import type { MotionMode } from '../motion/timing.ts';
 import './cards-v2.css';
+import { useReceivedAt } from './useReceivedAt.ts';
 
 /** D172: «Пас» ignores taps for this long after the card or the high bid changes. */
 export const PASS_GUARD_MS = 500;
@@ -197,7 +198,7 @@ function AuctionView({
   const [lastBid, setLastBid] = useState<number | null>(null);
   const [late, setLate] = useState(false);
   const [guardFrom, setGuardFrom] = useState(() => performance.now());
-  const [timersAt, setTimersAt] = useState(() => performance.now());
+  const timersAt = useReceivedAt(session.timers);
 
   useEffect(() => setSentAt(null), [state.seq, session.lastRejection]);
   // «Ставка не встигла» (§6.5): the room rejected this card's last bid, e.g. it was outbid or the time ran out.
@@ -226,7 +227,6 @@ function AuctionView({
     const id = window.setTimeout(() => setShake(false), OUTBID_MS);
     return () => window.clearTimeout(id);
   }, [shake]);
-  useEffect(() => setTimersAt(performance.now()), [session.timers]);
 
   const busy = sentAt !== null && sentAt === state.seq;
   const act = (action: ClientIntent): boolean => {

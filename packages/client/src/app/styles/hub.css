@@ -591,4 +591,54 @@
   .hub-home.landscape.forking .hub-ask {
     display: none;
   }
+  /* Re-audit r3 (lead, wave 2): «3 відмінності» on a low phone kept its «Грати» under the tab bar (1140 px page at
+     360×640, 786 at 844×390). The three points lose their boxes and take the label size; on its side they stand in
+     three columns, so the card with its button fits the first screen. */
+  @media (max-height: 700px) {
+    .hub-home.forking:not(.wide) .rl-fork[data-testid='onb-diff'] {
+      gap: var(--space-2);
+    }
+    .hub-home.forking:not(.wide) .rl-fork-diffs li {
+      grid-template-columns: 24px 1fr;
+      gap: 0 var(--space-2);
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+    .hub-home.forking:not(.wide) .rl-fork-diffs li::before {
+      width: 24px;
+      height: 24px;
+      box-shadow: 0 2px 0 var(--honey-lip);
+      font-size: 0.8125rem;
+    }
+    .hub-home.forking:not(.wide) .rl-fork-diffs strong,
+    .hub-home.forking:not(.wide) .rl-fork-diffs span,
+    .hub-home.forking:not(.wide) .rl-fork[data-testid='onb-diff'] .hint {
+      font: var(--text-label);
+    }
+    .hub-home.forking:not(.wide) .rl-fork-diffs span {
+      font-weight: 500;
+    }
+    .hub-home.forking:not(.wide) .rl-fork[data-testid='onb-diff'] .hint {
+      margin: 0;
+      font-weight: 500;
+    }
+  }
+  .hub-home.landscape.forking .rl-fork-diffs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: var(--space-3);
+  }
+  .hub-home.landscape.forking .rl-fork[data-testid='onb-diff'] h2 {
+    font-size: 1.125rem;
+  }
+  .hub-home.landscape.forking .rl-fork[data-testid='onb-diff'] .rl-cta {
+    min-height: var(--control);
+  }
+  /* Where even that is too tall (640×360, «Розмір тексту»), its «Грати» sticks over the tab bar (78 px, nav.css)
+     while the card is on screen. */
+  .hub-home.forking:not(.wide) .rl-fork[data-testid='onb-diff'] .rl-cta {
+    position: sticky;
+    bottom: calc(78px + env(safe-area-inset-bottom, 0px) + var(--space-2));
+    z-index: 1;
+  }
 }

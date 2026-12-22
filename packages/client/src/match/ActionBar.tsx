@@ -23,6 +23,7 @@ import { cellName } from './CardPanel.tsx';
 import { nominalOf } from './trade.ts';
 import { Icon } from '../ui/icon/index.ts';
 import './turn.css';
+import { useReceivedAt } from './useReceivedAt.ts';
 
 export function cellPrice(config: Config, cell: number): number | null {
   const def = config.board[cell];
@@ -158,11 +159,10 @@ export function ActionBar({
   const config = session.welcome?.config ?? null;
   const me = session.welcome?.seat ?? null;
   const [sentAt, setSentAt] = useState<number | null>(null);
-  const [timersAt, setTimersAt] = useState(() => performance.now());
+  const timersAt = useReceivedAt(session.timers);
 
   // A new state or a rejection gives the bar back.
   useEffect(() => setSentAt(null), [state?.seq, session.lastRejection]);
-  useEffect(() => setTimersAt(performance.now()), [session.timers]);
 
   if (state === null || config === null) return null;
   const offer = offerFor(state, config, me);

@@ -192,6 +192,28 @@
     flex: 1;
   }
 
+  /* Re-audit r3 (lead, wave 2; u1 M9): the room on a phone was three screens (1312 px at 390×844). Under 768 px the
+     seats are slimmer rows, the code card loses its extra air, and a setting's label stands beside its field. */
+  @media (max-width: 767.98px) {
+    .wr-code {
+      gap: var(--space-1);
+      padding: var(--space-3) var(--space-4) var(--space-4);
+    }
+    .waiting-room .seats {
+      gap: var(--space-1);
+    }
+    .waiting-room .seats li {
+      min-height: 52px;
+      padding: var(--space-1) var(--space-3);
+    }
+    .waiting-room .wr-setting > .rl-select-field {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 10rem);
+      align-items: center;
+      gap: var(--space-2);
+    }
+  }
+
   /* Re-audit u2 M9 / u1 M2: from 768 px two columns, the code and the seats on the left, the rule cards and the
      settings on the right, so the room fits a laptop screen instead of a 1530 px phone column. */
   @media (min-width: 768px) {
