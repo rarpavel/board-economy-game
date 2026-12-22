@@ -19,7 +19,7 @@ deploy/stats/install.sh <ssh host>
 
 The script keeps two passwords in `/opt/rollisle-stats/env` (made once): the Grafana admin password (`sudo cat /opt/rollisle-stats/env`; change it in Grafana after the first sign-in, then the file's value is stale) and the database password of `rollisle_stats`. Run it again after a change in `deploy/stats/` or after a migration adds a `v_*` view; Grafana restarts, the game does not.
 
-Dashboards are JSON files in `deploy/stats/provisioning/dashboards/` (the first ones come with the next PR); edits in the UI are not kept, change the file.
+Dashboards are JSON files in `deploy/stats/provisioning/dashboards/`; edits in the UI are not kept, change the file. `product.json` («Rollisle: гравці і партії») shows new players and accounts, matches (solo or with friends, finished, minutes), how seats leave a match, the top tapped buttons, screen views, opened cells, D1/D7 returns and the first match. Players and matches count everyone (service figures from the game's tables, through the `v_signups_daily` and `v_matches_daily` views: counts only); everything else counts only players who agreed to analytics.
 
 ## Remove
 

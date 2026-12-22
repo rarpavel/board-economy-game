@@ -1,0 +1,503 @@
+{
+  "uid": "rollisle-product",
+  "title": "Rollisle: гравці і партії",
+  "tags": ["rollisle"],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": false,
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "refresh": "",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Нові гравці",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "rollisle-pg"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "rollisle-pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT day::timestamptz AS time, players FROM v_signups_daily WHERE $__timeFilter(day::timestamptz) ORDER BY 1"
+        }
+      ],
+      "description": "Гості й акаунти, що вперше відкрили гру. Гостей без партій видаляє чистка через 7 днів.",
+      "options": {
+        "reduceOptions": {
+          "calcs": ["sum"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Акаунти",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "rollisle-pg"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "rollisle-pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT day::timestamptz AS time, accounts FROM v_signups_daily WHERE $__timeFilter(day::timestamptz) ORDER BY 1"
+        }
+      ],
+      "description": "Гравці, що прив'язали пошту або вхід (за днем першого відкриття).",
+      "options": {
+        "reduceOptions": {
+          "calcs": ["sum"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Партій почато",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "rollisle-pg"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "rollisle-pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT day::timestamptz AS time, sum(started)::int AS started FROM v_matches_daily WHERE $__timeFilter(day::timestamptz) GROUP BY 1 ORDER BY 1"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["sum"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Партій завершено",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "rollisle-pg"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "rollisle-pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT day::timestamptz AS time, sum(finished)::int AS finished FROM v_matches_daily WHERE $__timeFilter(day::timestamptz) GROUP BY 1 ORDER BY 1"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["sum"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Нові гравці і акаунти за днями",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "rollisle-pg"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "rollisle-pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT day::timestamptz AS time, players, accounts FROM v_signups_daily WHERE $__timeFilter(day::timestamptz) ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Партії за днями: соло і з друзями",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "rollisle-pg"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "rollisle-pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT day::timestamptz AS time, kind AS metric, started AS value FROM v_matches_daily WHERE $__timeFilter(day::timestamptz) ORDER BY 1"
+        }
+      ],
+      "description": "«з друзями» = 2+ людини за столом.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Партії: завершені і тривалість",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "rollisle-pg"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "rollisle-pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT kind, sum(started)::int AS started, sum(finished)::int AS finished, round(avg(avg_minutes))::int AS avg_minutes FROM v_matches_daily WHERE $__timeFilter(day::timestamptz) GROUP BY 1 ORDER BY 2 DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Як гравці виходять з партії (game_end, зі згодою)",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "rollisle-pg"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "rollisle-pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT exit, sum(seats)::int AS seats, round(avg(avg_rounds),1) AS rounds, round(avg(avg_bought),1) AS bought, round(avg(avg_built),1) AS built, round(avg(avg_trades),2) AS trades FROM v_game_end_daily WHERE $__timeFilter(day::timestamptz) GROUP BY 1 ORDER BY 2 DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Куди тапають: топ-30 кнопок (зі згодою)",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "rollisle-pg"
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 12,
+        "x": 0,
+        "y": 20
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "rollisle-pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT screen, target, sum(taps)::int AS taps FROM v_ui_taps_daily WHERE $__timeFilter(day::timestamptz) GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 30"
+        }
+      ],
+      "description": "target = test id кнопки в коді клієнта.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "barchart",
+      "title": "Перегляди екранів (зі згодою)",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "rollisle-pg"
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 12,
+        "x": 12,
+        "y": 20
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "rollisle-pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT screen, sum(views)::int AS views FROM v_screen_views_daily WHERE $__timeFilter(day::timestamptz) GROUP BY 1 ORDER BY 2 DESC"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "xField": "screen",
+        "showValue": "auto",
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "type": "barchart",
+      "title": "Які клітинки відкривають (зі згодою)",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "rollisle-pg"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 32
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "rollisle-pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT cell::text AS cell, sum(taps) FILTER (WHERE own_turn)::int AS own_turn, sum(taps) FILTER (WHERE NOT own_turn)::int AS other_turn FROM v_cell_taps_daily WHERE $__timeFilter(day::timestamptz) GROUP BY cell ORDER BY cell"
+        }
+      ],
+      "options": {
+        "xField": "cell",
+        "stacking": "normal",
+        "showValue": "never",
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Повернення D1/D7 за тижнями (зі згодою)",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "rollisle-pg"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 40
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "rollisle-pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT week, cohort, d1, cohort_d1, d7, cohort_d7 FROM v_d1_d7 ORDER BY week DESC LIMIT 12"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 13,
+      "type": "table",
+      "title": "Перша партія: почали і завершили (зі згодою)",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "rollisle-pg"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 40
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "rollisle-pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT week, started, finished FROM v_first_match_finished ORDER BY week DESC LIMIT 12"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    }
+  ],
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "description": "Plan «Аналітика гравців» (22.12). Players and matches count everyone; taps, exits and returns count only players who agreed to analytics."
+}
