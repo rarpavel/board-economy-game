@@ -248,7 +248,13 @@ export async function leaguePointsOfMatch(
     .where(eq(matchResults.matchId, matchId));
   return rows.length === 0
     ? null
-    : rows.map((r) => ({ seat: r.seat, points: r.points, skip: asSkip(r.skip) }));
+    : rows.map((r) => {
+        const skip = asSkip(r.skip);
+        // Only with a reason: a seat without one keeps the shape `{ seat, points }`.
+        return skip === null
+          ? { seat: r.seat, points: r.points }
+          : { seat: r.seat, points: r.points, skip };
+      });
 }
 
 const SKIPS: readonly LeagueSkip[] = LeagueSkipWhy.options;

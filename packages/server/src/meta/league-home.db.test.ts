@@ -116,6 +116,6 @@ describe('league from one network between friends (З7)', () => {
   it('bots have no reason', async () => {
     const id = await played('ua1.net', 'ua2.other', null);
     const points = await leaguePointsOfMatch(h.db, id);
-    expect(points?.filter((p) => p.seat >= 2).every((p) => p.skip === null)).toBe(true);
+    expect(points?.filter((p) => p.seat >= 2).every((p) => p.skip === undefined)).toBe(true);
   });
 });
