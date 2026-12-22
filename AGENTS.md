@@ -1,5 +1,5 @@
 # Rollisle
-Online economic board game (Monopoly-like mechanics, original name, brand and skins) for web first, then Steam and mobile. Solo developer; AI agents write most of the code.
+Online economic board game (classic property-trading mechanics with original rules, name, brand and skins) for web first, then Steam and mobile. Solo developer; AI agents write most of the code.
 Stack (planned, ADR): TypeScript, pnpm monorepo; React (UI) + PixiJS (board); Colyseus (authoritative server); Neon Postgres + Drizzle + Better Auth; Vitest + fast-check; Playwright; Fly.io, Cloudflare Pages + R2.
 
 ## Commands
