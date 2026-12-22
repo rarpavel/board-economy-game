@@ -308,8 +308,8 @@
   .screen.match.side-grid .match-menu-open {
     display: grid;
     place-items: center;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: var(--control-sm-text);
+    height: var(--control-sm-text);
     min-width: var(--control-sm);
     min-height: var(--control-sm);
     margin: 0;
