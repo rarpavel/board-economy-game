@@ -1,5 +1,7 @@
 # Production deploy (spec #72)
 
+> Not in use: we stay on one VPS ([ADR 0009](../adr/0009-single-vps-hosting.md), [playtest.md](playtest.md)). This page and the Fly scripts are kept for the day one machine is not enough.
+
 Every merge to `main` deploys the game server to Fly.io and the web client to Cloudflare Pages, without a person.
 Until the accounts and secrets below exist (#71, #58), the same workflow runs as a dry run and prints every call.
 

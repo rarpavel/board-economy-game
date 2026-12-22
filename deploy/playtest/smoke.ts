@@ -2,12 +2,22 @@
  * CI check of the playtest images and the deploy script (#58), run with both images built locally:
  *   node deploy/playtest/smoke.ts <image tag>
  * Covers: containers get healthy, the server uses Postgres, the page and matchmaking answer through Caddy, the room
- * socket opens, an update waits while a socket is open, the database container outlives updates, and the nightly
- * dump works.
+ * socket opens; an update starts the new version in the other slot without closing open sockets (ADR 0009): new
+ * matches land on it, a join of an old match reaches the old slot through the new one, the old slot drains and is
+ * removed; a changed compose file waits for an empty server, a broken one or a broken version leaves the running one,
+ * the database container outlives updates, and the nightly dump works.
  */
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { copyFileSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
+import {
+  copyFileSync,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { PROTOCOL_VERSION } from '../../packages/protocol/src/version.ts';
 
 // CI maps the site to a high port (ci.yml): a runner may already hold 80 or 443.
@@ -28,6 +38,25 @@ function apply(next: string, reconfigure = false): string {
   });
   console.log(out.trim());
   return out;
+}
+
+/**
+ * `apply` that keeps this process answering: an open socket must reply to the room's pings while the update runs,
+ * or the server drops it (a test artifact, not the update).
+ */
+async function applyLive(next: string): Promise<string> {
+  writeFileSync(`${STATE_DIR}/pending`, `${next}\n`);
+  writeFileSync(`${STATE_DIR}/pending-since`, `${Math.floor(Date.now() / 1000)}\n`);
+  const { stdout } = await promisify(execFile)(
+    'bash',
+    ['deploy/playtest/rollisle-deploy', 'apply'],
+    {
+      encoding: 'utf8',
+      env: { ...process.env, IDLE_SEC: '3' },
+    },
+  );
+  console.log(stdout.trim());
+  return stdout;
 }
 
 interface Seat {
@@ -52,10 +81,28 @@ async function guestToken(): Promise<string> {
   return token as string;
 }
 
-async function openRoom(): Promise<WebSocket> {
-  const res = await fetch(`${BASE}/game/matchmake/create/match`, {
+interface OpenRoom {
+  readonly ws: WebSocket;
+  readonly roomId: string;
+}
+
+/** Guests by role: sign-ins are rate limited per IP (#70), so the test makes three and reuses them. */
+const guests = new Map<string, Promise<string>>();
+function guest(name: string): Promise<string> {
+  let token = guests.get(name);
+  if (token === undefined) {
+    token = guestToken();
+    guests.set(name, token);
+  }
+  return token;
+}
+
+/** Creates a match (or joins one by id) through Caddy and opens its socket. */
+async function openRoom(joinId?: string, who = 'host'): Promise<OpenRoom> {
+  const path = joinId === undefined ? 'create/match' : `joinById/${joinId}`;
+  const res = await fetch(`${BASE}/game/matchmake/${path}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${await guestToken()}` },
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${await guest(who)}` },
     body: JSON.stringify({ protocolVersion: PROTOCOL_VERSION, seats: 4 }),
   });
   const body = await res.text();
@@ -64,13 +111,63 @@ async function openRoom(): Promise<WebSocket> {
   const raw = JSON.parse(body) as Partial<Seat> & { room?: Partial<Seat> };
   const processId = raw.processId ?? raw.room?.processId;
   const roomId = raw.roomId ?? raw.room?.roomId;
+  assert(roomId !== undefined, body);
   const ws = new WebSocket(`ws://${HOST}/game/${processId}/${roomId}?sessionId=${raw.sessionId}`);
   await new Promise((resolve, reject) => {
     ws.addEventListener('message', resolve, { once: true });
     ws.addEventListener('error', reject, { once: true });
   });
-  return ws;
+  return { ws, roomId };
 }
+
+/** The slot that owns a match, from `matches` (packages/server/src/db/schema.ts). */
+function ownerOf(roomId: string): string {
+  assert.match(roomId, /^[0-9a-f-]{36}$/);
+  return execFileSync(
+    'docker',
+    [
+      'exec',
+      dbContainer(),
+      'psql',
+      '-U',
+      'rollisle',
+      '-d',
+      'rollisle',
+      '-tAc',
+      `select owner_machine from matches where id = '${roomId}'`,
+    ],
+    { encoding: 'utf8' },
+  ).trim();
+}
+
+function running(service: string): boolean {
+  return (
+    execFileSync(
+      'docker',
+      [
+        'ps',
+        '-q',
+        '--filter',
+        'status=running',
+        '--filter',
+        'label=com.docker.compose.project=rollisle',
+        '--filter',
+        `label=com.docker.compose.service=${service}`,
+      ],
+      { encoding: 'utf8' },
+    ).trim() !== ''
+  );
+}
+
+/** A copy of an image under another tag; `extra` adds Dockerfile lines (a changed Caddyfile, a broken start). */
+function retag(name: 'server' | 'web', from: string, to: string, extra = ''): void {
+  const image = `ghcr.io/rarpavel/rollisle-${name}`;
+  execFileSync('docker', ['build', '-q', '-t', `${image}:${to}`, '-'], {
+    input: `FROM ${image}:${from}\n${extra}`,
+  });
+}
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** The page status. Right after a container is recreated Docker's port proxy can accept and drop a connection, so
  * a failed connection is tried again for up to 20 s; an HTTP error status is returned at once. */
@@ -100,9 +197,10 @@ function dbContainer(): string {
   ).trim();
 }
 
-assert.match(apply(tag), /^running: /m);
+// The first run on a machine (no slot yet) starts everything, like a changed compose file.
+assert.match(apply(tag), /^running: .* in server-a/m);
 // The server connected, applied the migrations and ran the restore (main.ts) before it listened.
-const serverLog = execFileSync('docker', ['logs', 'rollisle-server-1'], {
+const serverLog = execFileSync('docker', ['logs', 'rollisle-server-a-1'], {
   encoding: 'utf8',
   stdio: 'pipe',
 });
@@ -130,52 +228,73 @@ for (const path of [
 }
 // Anything else that is not a file stays 404: the client probes `/b/<build>/` with HEAD before it moves a tab
 // there (net/bundle.ts), and a missing asset must not come back as HTML.
-for (const path of ['/b/0123abc/', '/assets/missing.js', '/nope']) {
+for (const path of ['/b/0123abc/', `/b/${'0'.repeat(40)}/`, '/assets/missing.js', '/nope']) {
   assert.equal((await fetch(`${BASE}${path}`, { method: 'HEAD' })).status, 404, path);
 }
+// The drain route is not reachable from outside.
+assert.equal((await fetch(`${BASE}/game/internal/drain`, { method: 'POST' })).status, 404);
 
-const ws = await openRoom();
+// An update while a match is open (ADR 0009). The next web image has a changed Caddyfile, so Caddy reloads too.
+const old = await openRoom(undefined, 'old');
+assert.equal(ownerOf(old.roomId), 'server-a');
 const next = `${tag}-next`;
-for (const name of ['server', 'web']) {
-  const image = `ghcr.io/rarpavel/rollisle-${name}`;
-  execFileSync('docker', ['tag', `${image}:${tag}`, `${image}:${next}`]);
+retag('server', tag, next);
+retag('web', tag, next, 'RUN echo "# next" >> /etc/caddy/Caddyfile\n');
+assert.match(await applyLive(next), /^running: .*-next in server-b$/m);
+assert.match(readFileSync(`${STATE_DIR}/site/Caddyfile`, 'utf8'), /# next\n$/);
+assert.equal(readFileSync(`${STATE_DIR}/current`, 'utf8').trim(), next);
+// The open socket survived the new slot, the reload and the drain.
+await sleep(1000);
+assert.equal(old.ws.readyState, WebSocket.OPEN);
+// New matches go to the new slot once Caddy sees the old one draining (health check every 3 s).
+await sleep(4000);
+const fresh = await openRoom();
+assert.equal(ownerOf(fresh.roomId), 'server-b');
+// Joining the old match lands on the new slot first: it forwards the matchmaking and Caddy replays the socket.
+const joined = await openRoom(old.roomId, 'joiner');
+assert.equal(joined.roomId, old.roomId);
+assert(running('server-a'), 'the old slot keeps its match');
+// The old slot exits once its last room is gone; the next run removes it.
+old.ws.close();
+joined.ws.close();
+fresh.ws.close();
+for (let i = 0; running('server-a'); i++) {
+  assert(i < 60, 'the old slot did not drain');
+  await sleep(1000);
 }
-assert.match(apply(next), /^deferred: [1-9]/m);
-ws.close();
-await new Promise((resolve) => setTimeout(resolve, 2000));
-assert.match(apply(next), /^running: .*-next$/m);
+assert.match(apply(next), /^server-a finished its matches; removing it$/m);
+assert.equal(readFileSync(`${STATE_DIR}/slot-a`, 'utf8').trim(), '');
 
-// A changed compose file with the running version also waits for an empty server.
+// A changed compose file waits for an empty server, then restarts everything once.
 const compose = `${APP_DIR}/compose.yml`;
 const good = readFileSync(compose, 'utf8');
 copyFileSync(compose, `${compose}.prev`);
 writeFileSync(compose, `${good}# changed\n`);
-const ws2 = await openRoom();
-assert.match(apply(`${tag}-next`, true), /^deferred: [1-9]/m);
-ws2.close();
-await new Promise((resolve) => setTimeout(resolve, 2000));
-assert.match(apply(`${tag}-next`, true), /^running: .*-next$/m);
+const busy = await openRoom();
+assert.match(apply(next, true), /^deferred: [1-9]/m);
+busy.ws.close();
+await sleep(2000);
+assert.match(apply(next, true), /^running: .*-next in server-b \(new compose.yml\)$/m);
+assert(!existsSync(`${compose}.prev`));
 
 // A changed compose file that cannot start: the script fails and the previous file runs again.
 copyFileSync(compose, `${compose}.prev`);
-const webImage = 'image: ghcr.io/rarpavel/rollisle-web:${IMAGE_TAG:?}\n';
+const webImage = 'image: caddy:2.11-alpine';
 assert(good.includes(webImage));
-writeFileSync(compose, good.replace(webImage, `${webImage}    entrypoint: ['false']\n`));
-assert.throws(() => apply(`${tag}-next`, true));
+writeFileSync(compose, good.replace(webImage, `${webImage}\n    entrypoint: ['false']`));
+assert.throws(() => apply(next, true));
 writeFileSync(compose, good);
 assert.equal(await pageStatus(), 200);
-(await openRoom()).close();
+(await openRoom()).ws.close();
 
-// A version that cannot start: the script fails and the previous one answers again.
-for (const name of ['server', 'web']) {
-  execFileSync('docker', ['build', '-q', '-t', `ghcr.io/rarpavel/rollisle-${name}:broken`, '-'], {
-    input: `FROM ghcr.io/rarpavel/rollisle-${name}:${tag}\nENTRYPOINT ["false"]\n`,
-  });
-}
+// A version that cannot start: the script fails and the running one stays.
+retag('server', tag, 'broken', 'ENTRYPOINT ["false"]\n');
+retag('web', tag, 'broken');
 assert.throws(() => apply('broken'));
+assert.equal(readFileSync(`${STATE_DIR}/current`, 'utf8').trim(), next);
 assert.equal(await pageStatus(), 200);
-(await openRoom()).close();
-// Updates and the failed one recreated only the game containers: the database is the same container.
+(await openRoom()).ws.close();
+// Updates and the failed ones recreated only the game containers: the database is the same container.
 assert.equal(dbContainer(), db);
 
 const backups = `${STATE_DIR}/backups`;

@@ -31,18 +31,25 @@ systemctl enable --now docker
 
 install -d -m 755 /opt/rollisle
 install -d -m 700 /var/lib/rollisle /var/backups/rollisle
-docker pull -q postgres:17.12-alpine > /dev/null # no download in the middle of an update
+# The client and the Caddyfile of each release (rollisle-deploy), read by the Caddy container.
+install -d -m 755 /var/lib/rollisle/site
+# No download in the middle of an update; both images are pinned in compose.yml.
+docker pull -q postgres:17.12-alpine > /dev/null
+docker pull -q caddy:2.11-alpine > /dev/null
 # The same lock as rollisle-deploy: its timer must not start containers while the files change.
 exec 9> /var/lib/rollisle/lock
 flock -w 300 9
-# The database password and the guest session secret (#69) are made here once and never leave the machine; the data
-# volume keeps the first password, and a new secret would sign every guest out.
+# The database password, the guest session secret (#69) and the drain token (ADR 0009) are made here once and never
+# leave the machine; the data volume keeps the first password, and a new secret would sign every guest out.
 keep() { sed -n "s/^$1=//p" /opt/rollisle/env 2>/dev/null || true; }
 db_password=$(keep DB_PASSWORD)
 [ -n "$db_password" ] || db_password=$(openssl rand -hex 32)
 auth_secret=$(keep AUTH_SECRET)
 [ -n "$auth_secret" ] || auth_secret=$(openssl rand -hex 32)
-(umask 077; printf 'SITE_ADDRESS=%s\nDB_PASSWORD=%s\nAUTH_SECRET=%s\n' "$site" "$db_password" "$auth_secret" > /opt/rollisle/env.new)
+internal_token=$(keep INTERNAL_TOKEN)
+[ -n "$internal_token" ] || internal_token=$(openssl rand -hex 32)
+(umask 077; printf 'SITE_ADDRESS=%s\nDB_PASSWORD=%s\nAUTH_SECRET=%s\nINTERNAL_TOKEN=%s\n' \
+  "$site" "$db_password" "$auth_secret" "$internal_token" > /opt/rollisle/env.new)
 mv /opt/rollisle/env.new /opt/rollisle/env
 # A changed compose file restarts the game, so it waits for an empty server like an update (rollisle-deploy apply),
 # which goes back to compose.yml.prev if the new file does not start.

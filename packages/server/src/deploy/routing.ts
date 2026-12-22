@@ -1,9 +1,11 @@
 /**
- * Routing while two machines run during a deploy (spec #72 decision 3, D81, D91, ADR 0006 «Routing on Fly.io»): before
- * Colyseus handles a matchmaking request or a WebSocket upgrade that names a match, the machine checks who owns it in
- * `matches` and, when it is another live machine, answers with a `fly-replay` header so the Fly proxy sends the
- * request there. A draining machine sends new matches elsewhere. Without FLY_MACHINE_ID (local play, tests) every
- * request is served here.
+ * Routing while two machines run during a deploy (spec #72 decision 3, D81, D91, ADR 0006 «Routing on Fly.io», ADR 0009):
+ * before Colyseus handles a matchmaking request or a WebSocket upgrade that names a match, the machine checks who owns
+ * it in `matches` and, when it is another live machine, sends the request there. A draining machine sends new matches
+ * elsewhere. How a request gets to the other machine is the relay: on Fly a `fly-replay` header (the Fly proxy replays
+ * it); on the VPS (two server containers behind Caddy) the matchmaking call is forwarded to the other container and
+ * the upgrade is answered with `x-rollisle-route`, which Caddy replays. Without an instance id (local play, tests)
+ * every request is served here.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -36,7 +38,7 @@ export type RouteDecision =
     };
 
 export interface RouteContext {
-  /** FLY_MACHINE_ID; null = not on Fly, nothing to route. */
+  /** FLY_MACHINE_ID or INSTANCE_ID; null = a single process, nothing to route. */
   readonly self: string | null;
   readonly draining: boolean;
   /** This process holds the room (by id or by code). */
@@ -67,6 +69,42 @@ export function flyReplayHeader(target: 'elsewhere' | { readonly instance: strin
 
 export type ClaimOutcome = 'restored' | 'taken' | 'gone';
 
+/** Header of an upgrade answer that names the container Caddy replays it to (deploy/playtest/Caddyfile). */
+export const ROUTE_HEADER = 'x-rollisle-route';
+/** Marks a matchmaking call forwarded by a peer: it is served where it lands, never routed again. */
+export const FORWARDED_HEADER = 'x-rollisle-forwarded';
+
+/** A matchmaking call as Colyseus got it, to make again on another instance. */
+export interface ForwardCall {
+  readonly method: string;
+  readonly roomName: string;
+  readonly options: unknown;
+  readonly headers: Headers | undefined;
+}
+
+/** How a request for another instance gets there. */
+export type Relay =
+  | { readonly kind: 'fly' }
+  | {
+      readonly kind: 'proxy';
+      /** INSTANCE_PEERS: the only instances requests go to; `elsewhere` = the first one that is not this one. */
+      readonly peers: readonly string[];
+      /** Makes the call on that instance and returns its answer, or throws its error (deploy/forward.ts). */
+      readonly forward: (instance: string, call: ForwardCall) => Promise<unknown>;
+    };
+
+const FLY: Relay = { kind: 'fly' };
+
+/** The instance a proxy relay sends to; null = none it may reach (the request is served here). */
+export function proxyTarget(
+  target: 'elsewhere' | { readonly instance: string },
+  self: string,
+  peers: readonly string[],
+): string | null {
+  if (target === 'elsewhere') return peers.find((p) => p !== self) ?? null;
+  return target.instance !== self && peers.includes(target.instance) ? target.instance : null;
+}
+
 export interface RoutingDeps {
   readonly self: string | null;
   readonly draining: () => boolean;
@@ -80,6 +118,8 @@ export interface RoutingDeps {
    */
   readonly claim: (matchId: string) => Promise<ClaimOutcome>;
   readonly now: () => number;
+  /** Default: Fly (`fly-replay`). */
+  readonly relay?: Relay;
 }
 
 /** Status of the matchmaking answer that carries `fly-replay`; the proxy replays it, the client never sees it. */
@@ -136,6 +176,10 @@ function requestOf(method: string, roomName: string, options: unknown): RouteReq
   return null;
 }
 
+function routeHeaderLine(instance: string | null): string | null {
+  return instance === null ? null : `${ROUTE_HEADER}: ${instance}`;
+}
+
 let uninstall: (() => void) | null = null;
 
 /**
@@ -154,7 +198,8 @@ export function installRouting(server: Server, deps: RoutingDeps): () => void {
     const req = args[0] as IncomingMessage;
     const socket = args[1] as Duplex;
     const m = UPGRADE_PATH.exec(pathOf(req));
-    if (deps.self === null || m?.[1] === undefined) {
+    const self = deps.self;
+    if (self === null || m?.[1] === undefined) {
       next();
       return;
     }
@@ -163,11 +208,18 @@ export function installRouting(server: Server, deps: RoutingDeps): () => void {
       (d) => {
         if (socket.destroyed) return;
         if (d.kind === 'replay') {
-          socket.end(
-            `HTTP/1.1 ${REPLAY_STATUS} Conflict\r\nfly-replay: ${flyReplayHeader(d.target)}\r\n` +
-              'Connection: close\r\nContent-Length: 0\r\n\r\n',
-          );
-          return;
+          const relay = deps.relay ?? FLY;
+          const header =
+            relay.kind === 'fly'
+              ? `fly-replay: ${flyReplayHeader(d.target)}`
+              : routeHeaderLine(proxyTarget(d.target, self, relay.peers));
+          if (header !== null) {
+            socket.end(
+              `HTTP/1.1 ${REPLAY_STATUS} Conflict\r\n${header}\r\n` +
+                'Connection: close\r\nContent-Length: 0\r\n\r\n',
+            );
+            return;
+          }
         }
         next();
       },
@@ -182,9 +234,16 @@ export function installRouting(server: Server, deps: RoutingDeps): () => void {
   const original = controller.invokeMethod.bind(controller);
   controller.invokeMethod = async (method, roomName, clientOptions = {}, authContext) => {
     const req = requestOf(method, roomName, clientOptions);
-    if (req !== null) {
+    const headers = authContext?.headers;
+    if (req !== null && (headers?.get(FORWARDED_HEADER) ?? null) === null) {
       const d = await resolve(deps, req);
-      if (d.kind === 'replay') {
+      const relay = deps.relay ?? FLY;
+      if (d.kind === 'replay' && relay.kind === 'proxy' && deps.self !== null) {
+        const to = proxyTarget(d.target, deps.self, relay.peers);
+        // No peer to reach: serve here, the room decides.
+        if (to !== null)
+          return relay.forward(to, { method, roomName, options: clientOptions, headers });
+      } else if (d.kind === 'replay') {
         const res = responses.getStore();
         if (res !== undefined && !res.headersSent) {
           res.setHeader('fly-replay', flyReplayHeader(d.target));

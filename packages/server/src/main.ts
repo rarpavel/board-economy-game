@@ -5,7 +5,8 @@
  * memory only. Guests (#69): Better Auth on /api/auth, users in the same database (in memory without it);
  * BETTER_AUTH_SECRET, WEB_ORIGIN and BETTER_AUTH_URL come only from the environment (.env.example).
  * Deploys (#72): `/healthz` for the Fly check; `POST /internal/drain` (INTERNAL_TOKEN) makes this machine refuse new
- * matches and exit once its matches end; on Fly (FLY_MACHINE_ID) requests for a match of another machine are replayed.
+ * matches and exit once its matches end; on Fly (FLY_MACHINE_ID) requests for a match of another machine are replayed,
+ * on the VPS (INSTANCE_ID, INSTANCE_PEERS: two server containers behind Caddy, ADR 0009) they are forwarded.
  * Metrics (#74): with METRICS_PORT set, Prometheus metrics on that port at /metrics (internal, not routed publicly).
  * Errors (#74): with SENTRY_DSN set, caught errors and the ops events go to Sentry, scrubbed of personal data.
  */
@@ -43,6 +44,7 @@ import { routeByCode, routeById } from './db/matches-repo.ts';
 import { DeployDrain } from './deploy/drain.ts';
 import { installOpsRoutes } from './deploy/ops-http.ts';
 import { installRouting, type ClaimOutcome } from './deploy/routing.ts';
+import { forwardMatchmaking, INSTANCE_ID, peersFromEnv } from './deploy/forward.ts';
 import { matchMaker } from '@colyseus/core';
 import { createGameServer } from './server.ts';
 import { vapidFromEnv, webPushTransport } from './push/transport.ts';
@@ -68,15 +70,20 @@ if (scale !== 1) {
   MatchRoom.now = () => t0 + Math.floor((Date.now() - t0) / scale);
   MatchRoom.timeScale = scale;
 }
-const flyMachineId = process.env['FLY_MACHINE_ID'];
-const onFly = flyMachineId !== undefined && flyMachineId !== '';
-const machineId = onFly ? flyMachineId : 'local';
-const databaseUrl = process.env['DATABASE_URL'];
-const hasDatabase = databaseUrl !== undefined && databaseUrl !== '';
 const env = (name: string): string | null => {
   const v = process.env[name];
   return v === undefined || v === '' ? null : v;
 };
+const flyMachineId = env('FLY_MACHINE_ID');
+// ADR 0009: on the VPS each server container names itself (its Docker service name) and the containers it routes to.
+const vpsInstance = flyMachineId === null ? env('INSTANCE_ID') : null;
+if (vpsInstance !== null && !INSTANCE_ID.test(vpsInstance)) {
+  throw new Error('INSTANCE_ID must be a Docker service name (a-z, 0-9, -)');
+}
+const instanceId = flyMachineId ?? vpsInstance;
+const machineId = instanceId ?? 'local';
+const databaseUrl = process.env['DATABASE_URL'];
+const hasDatabase = databaseUrl !== undefined && databaseUrl !== '';
 // #72: the deploy sets the git SHA; it goes into matches, Sentry releases and the `build` message.
 const serverBuild = env('SERVER_BUILD') ?? 'dev';
 // Clients build `/b/<build>/` from it, so only a git SHA or `dev` goes out; anything else is logged, not fatal.
@@ -204,11 +211,11 @@ installOpsRoutes(server, {
     if (drain.begin()) drain.startTicking();
   },
 });
-if (db !== null && onFly) {
+if (db !== null && instanceId !== null) {
   // Two requests for the same orphaned match must not build two rooms.
   const claiming = new Map<string, Promise<ClaimOutcome>>();
   installRouting(server, {
-    self: machineId,
+    self: instanceId,
     draining: () => drain.active || MatchRoom.draining,
     isLocalRoom: (id) => matchMaker.getLocalRoomById(id) !== undefined,
     hasLocalCode: (code) => roomCodes.has(code),
@@ -230,6 +237,14 @@ if (db !== null && onFly) {
       return p;
     },
     now: () => Date.now(),
+    relay:
+      flyMachineId !== null
+        ? { kind: 'fly' }
+        : {
+            kind: 'proxy',
+            peers: peersFromEnv(env('INSTANCE_PEERS')),
+            forward: forwardMatchmaking(port),
+          },
   });
 }
 if (db !== null) {

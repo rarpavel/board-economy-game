@@ -1,0 +1,69 @@
+/**
+ * The proxy relay of the VPS (ADR 0009): a matchmaking call for a match of the other server container is made again
+ * on that container over the private Docker network, and its answer (seat reservation or error) goes back to the
+ * client as if this container had answered. The client then opens the WebSocket; Caddy replays that upgrade to the
+ * owner (`x-rollisle-route`).
+ */
+import { ServerError } from '@colyseus/core';
+import { FORWARDED_HEADER, type ForwardCall } from './routing.ts';
+
+/** Request headers the target needs: session, origin checks, the client IP for its limits, the agent. */
+const PASSED = [
+  'authorization',
+  'cookie',
+  'origin',
+  'user-agent',
+  'x-forwarded-for',
+  'x-real-ip',
+] as const;
+const TIMEOUT_MS = 10_000;
+/** Instance ids are Docker service names: they become a host name here. */
+export const INSTANCE_ID = /^[a-z][a-z0-9-]{0,62}$/;
+
+export function forwardMatchmaking(
+  port: number,
+  fetchFn: typeof fetch = fetch,
+): (instance: string, call: ForwardCall) => Promise<unknown> {
+  return async (instance, call) => {
+    if (!INSTANCE_ID.test(instance)) throw new ServerError(503, 'match server unavailable');
+    const headers = new Headers({ 'content-type': 'application/json', [FORWARDED_HEADER]: '1' });
+    for (const name of PASSED) {
+      const v = call.headers?.get(name);
+      if (v !== null && v !== undefined) headers.set(name, v);
+    }
+    const url =
+      `http://${instance}:${port}/matchmake/` +
+      `${encodeURIComponent(call.method)}/${encodeURIComponent(call.roomName)}`;
+    let res: Response;
+    try {
+      res = await fetchFn(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(call.options ?? {}),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch (e) {
+      console.error(`forward to ${instance} failed`, (e as Error).message);
+      throw new ServerError(503, 'match server unavailable');
+    }
+    const body: unknown = await res.json().catch(() => null);
+    if (res.ok && body !== null && typeof body === 'object') return body;
+    const err = (body ?? {}) as { code?: unknown; error?: unknown };
+    throw new ServerError(
+      typeof err.code === 'number' ? err.code : res.status,
+      typeof err.error === 'string' ? err.error : 'match server error',
+    );
+  };
+}
+
+/** INSTANCE_PEERS: comma-separated instance ids; malformed entries are dropped with a warning. */
+export function peersFromEnv(value: string | null): string[] {
+  if (value === null) return [];
+  const peers = value
+    .split(',')
+    .map((p) => p.trim())
+    .filter((p) => p !== '');
+  const bad = peers.filter((p) => !INSTANCE_ID.test(p));
+  if (bad.length > 0) console.warn(`INSTANCE_PEERS: ignoring ${bad.join(', ')}`);
+  return peers.filter((p) => INSTANCE_ID.test(p));
+}
