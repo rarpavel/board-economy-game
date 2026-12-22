@@ -42,6 +42,15 @@
 {$SITE_ADDRESS} {
 	encode zstd gzip
 
+	# Browser hardening for every answer. No script policy yet (the client, PixiJS and Sentry need one written and
+	# tested first): the CSP only keeps other sites from framing the game.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "frame-ancestors 'none'"
+	}
+
 	# Matchmaking (HTTP) and the room socket (WebSocket), on two server slots (ADR 0009).
 	handle_path /game/* {
 		# The drain route is for rollisle-deploy inside the container only.
@@ -99,6 +108,15 @@
 # `grafana` and this site answers 502; a reload does not need it. The name needs a DNS record (sslip.io has one).
 stats.{$SITE_ADDRESS} {
 	encode zstd gzip
+
+	# Browser hardening for every answer. No script policy yet (the client, PixiJS and Sentry need one written and
+	# tested first): the CSP only keeps other sites from framing the game.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "frame-ancestors 'none'"
+	}
 	request_body {
 		max_size 1MB
 	}
