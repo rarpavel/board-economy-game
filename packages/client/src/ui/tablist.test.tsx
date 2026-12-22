@@ -3,7 +3,7 @@
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Sheet } from './Sheet.tsx';
+import { InlineSheet } from './InlineSheet.tsx';
 import { nextTab } from './tablist.ts';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -23,7 +23,7 @@ function Harness({ locked = false }: { locked?: boolean }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState('a');
   return (
-    <Sheet
+    <InlineSheet
       open={open}
       onToggle={() => setOpen((o) => !o)}
       summary="Місце 2"
@@ -39,11 +39,11 @@ function Harness({ locked = false }: { locked?: boolean }) {
       }}
     >
       <p>{tab}</p>
-    </Sheet>
+    </InlineSheet>
   );
 }
 
-describe('Sheet', () => {
+describe('InlineSheet', () => {
   let host: HTMLDivElement;
   let root: Root;
   beforeEach(() => {

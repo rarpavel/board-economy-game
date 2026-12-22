@@ -1,35 +1,9 @@
 /**
- * Dock parts of the match (redesign line E, plan decisions 2–3): the decision timer bar and the dock slots (Майно, Будувати,
+ * Dock parts of the match (redesign line E, plan decisions 2–3): the dock slots (Майно, Будувати,
  * Обмін, Журнал, Реакції). The dock itself is the match frame's `.rl2-dock.match-dock` (MatchScreen, match-frame.css):
  * audit r2 H23 removed the unused Dock/DockStatus wrappers instead of keeping a second dock that no screen showed.
  */
 import type { ReactNode } from 'react';
-
-export interface TimerBarProps {
-  /** Share of the time still left, 0–1. */
-  readonly left: number;
-  readonly critical?: boolean;
-  /** On a light card instead of the dark dock. */
-  readonly light?: boolean;
-  readonly testId?: string;
-}
-
-/** Clamps a share to 0–1; NaN counts as empty. */
-export function share(v: number): number {
-  return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0;
-}
-
-/** Decorative: the seconds are spoken by the button or card that owns the timer. */
-export function TimerBar({ left, critical = false, light = false, testId }: TimerBarProps) {
-  const cls = ['rl2-tbar', light ? 'light' : '', critical ? 'critical' : '']
-    .filter(Boolean)
-    .join(' ');
-  return (
-    <div className={cls} aria-hidden="true" data-testid={testId}>
-      <span style={{ width: `${share(left) * 100}%` }} />
-    </div>
-  );
-}
 
 export interface DockSlotProps {
   readonly icon: ReactNode;

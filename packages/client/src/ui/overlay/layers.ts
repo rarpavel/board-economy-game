@@ -1,7 +1,7 @@
 /**
  * Overlay layers of «Глина і мед 2.0» (redesign stage 2, line C). Every overlay renders into its own container at the
  * end of <body>. While a modal layer (Modal, sheet) is open, every other child of <body> is `inert`, so pointer, Tab
- * and the screen reader stay inside the top layer; a container marked `data-rl-keep` (the toast stack, popovers) stays
+ * and the screen reader stay inside the top layer; a container marked `data-rl-keep` (the toast stack) stays
  * live. Modal layers stack: only the top one takes Escape and holds focus, closing it gives the one below back.
  */
 
@@ -12,10 +12,7 @@ const madeInert = new Set<Element>();
 let savedOverflow: string | null = null;
 
 /** A fresh container at the end of <body> for one overlay. `keep`: stays live under a modal layer. */
-export function createLayer(
-  kind: 'modal' | 'sheet' | 'popover' | 'toast',
-  keep = false,
-): HTMLElement {
+export function createLayer(kind: 'modal' | 'sheet' | 'toast', keep = false): HTMLElement {
   const el = document.createElement('div');
   el.className = 'rl rl-layer';
   el.dataset['rlLayer'] = kind;

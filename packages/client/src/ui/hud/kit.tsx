@@ -7,7 +7,7 @@ import { formatAmount } from '../../i18n/i18n.ts';
 import { useI18n } from '../../i18n/I18nProvider.tsx';
 import { Button } from '../Button.tsx';
 import { Icon } from '../icon/index.ts';
-import { DecisionCard, DockSlot, Money, Portrait, PropertyCard, TimerBar } from './index.ts';
+import { DecisionCard, DockSlot, Money, Portrait, PropertyCard } from './index.ts';
 
 const noop = (): void => undefined;
 
@@ -83,7 +83,6 @@ export function KitSection() {
         art="/icon.svg"
         artSize="sm"
         queue={t('ui.buy.infraCount', { n: 1, total: 3 })}
-        timer={<TimerBar left={0.46} light />}
       >
         <Money amount={108} size="xl" />
       </DecisionCard>

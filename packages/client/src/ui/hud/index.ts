@@ -4,7 +4,7 @@ import './cards.css';
 
 export { Coin, Money, type MoneyProps, type MoneySize } from './Money.tsx';
 export { Portrait, type PortraitProps } from './Portrait.tsx';
-export { DockSlot, TimerBar, type DockSlotProps } from './Dock.tsx';
+export { DockSlot, type DockSlotProps } from './Dock.tsx';
 export {
   CardArt,
   DecisionCard,

@@ -13,7 +13,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useSeatName } from './seatNames.ts';
 import { CELL_A11Y_EN, CELL_A11Y_UK, cellA11yLabel } from '../plan/cellLabel.ts';
 import { cellInputs } from '../plan/planModel.ts';
-import { Button, DecisionCard } from '../ui/index.ts';
+import { Button } from '../ui/index.ts';
 import { CloseButton } from '../ui/overlay/index.ts';
 import { buyCardModel } from './buyCard.ts';
 import { requestCellAction } from './cellAction.ts';
@@ -107,6 +107,8 @@ export function CellCard({
             t('ui.buy.base'),
             ...(model.stageNames ?? model.rents.slice(1).map((_, i) => String(i + 1))),
           ];
+  const group = model?.group ?? null;
+  const tone = group === null ? 'var(--infra)' : `var(--group-${group.toLowerCase()})`;
   return (
     <div
       ref={box}
@@ -120,18 +122,21 @@ export function CellCard({
       }
     >
       {onClose !== undefined && <CloseButton label={t('ui.common.close')} onClick={onClose} />}
-      <DecisionCard
-        testId={inPanel ? 'turn-cell' : 'cell-card'}
-        label={input.name}
-        title={input.name}
-        group={
-          model === null ? 'infra' : model.group === null ? 'infra' : model.group.toLowerCase()
-        }
-        groupLabel={
-          model === null || model.groupName === null ? number : `${model.groupName} · ${number}`
-        }
-        meta={<span className="cell-meta">{meta}</span>}
+      {/* Re-audit r3 u5 M5: the cell card informs and decides nothing, so it is its own frame (`rl-card`, a group-coloured
+          border and badge) and no longer a second DecisionCard next to the kit's one (ui/hud). */}
+      <section
+        className="rl-card"
+        style={{ borderColor: tone }}
+        aria-label={input.name}
+        data-testid={inPanel ? 'turn-cell' : 'cell-card'}
       >
+        <span className="rl-grp" style={{ background: tone }}>
+          {model === null || model.groupName === null ? number : `${model.groupName} · ${number}`}
+        </span>
+        <h3>{input.name}</h3>
+        <p className="meta">
+          <span className="cell-meta">{meta}</span>
+        </p>
         {model !== null && state.cells[cell]?.owner == null && (
           // Re-audit r3 u4 M9: where the rents table does not fit (phone, phone held sideways), a free cell keeps its
           // price and base rent in one line; an owned cell's line above already names its rent now.
@@ -150,7 +155,7 @@ export function CellCard({
           </dl>
         )}
         <CellActions state={state} config={config} cell={cell} you={you} />
-      </DecisionCard>
+      </section>
     </div>
   );
 }

@@ -1,8 +1,8 @@
 /** Kit v2 section of the overlays (line C): a button per overlay; the overlays themselves open on top of the kit. */
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useI18n } from '../../i18n/I18nProvider.tsx';
 import { formatAmount } from '../../i18n/i18n.ts';
-import { ConfirmModal, Modal, Popover, SheetOverlay, ToastStack, useToastQueue } from './index.ts';
+import { ConfirmModal, Modal, SheetOverlay, ToastStack, useToastQueue } from './index.ts';
 
 export function KitSection() {
   const { t, locale } = useI18n();
@@ -11,8 +11,6 @@ export function KitSection() {
   const n = (v: number): string => formatAmount(locale, v);
   const [modal, setModal] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const [pop, setPop] = useState(false);
-  const anchor = useRef<HTMLButtonElement | null>(null);
   return (
     <section className="kit-block" data-testid="kit-overlay">
       <div className="kit-row">
@@ -31,17 +29,6 @@ export function KitSection() {
           data-testid="kit-open-confirm"
         >
           {t('ui.match.surrender')}
-        </button>
-        <button
-          ref={anchor}
-          type="button"
-          className="rl-btn2"
-          aria-expanded={pop}
-          aria-controls="kit-popover"
-          onClick={() => setPop((p) => !p)}
-          data-testid="kit-open-popover"
-        >
-          {t('ui.glossary.title')}
         </button>
         <button
           type="button"
@@ -105,16 +92,6 @@ export function KitSection() {
         onCancel={() => setConfirm(false)}
         testId="kit-confirm"
       />
-      <Popover
-        id="kit-popover"
-        open={pop}
-        anchor={anchor}
-        onClose={() => setPop(false)}
-        label={t('ui.glossary.title')}
-        testId="kit-popover"
-      >
-        {t('ui.debt.hint')}
-      </Popover>
     </section>
   );
 }
