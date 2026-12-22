@@ -3,7 +3,7 @@
  * (ux-spec-v2 §6.10, #56). The clock runs from the room's last `timers` message. After the emergency limit a banner
  * stays over the clock (D220), and a chip counts the doubles in a row of the running turn.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { State } from '../board/model.ts';
 import type { MessageKey, MessageValues } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -30,6 +30,28 @@ export function clockBanner(
 export function doublesInRow(state: State): number {
   const seat = state.turn?.seat;
   return state.seats.find((s) => s.seat === seat)?.doublesInTurn ?? 0;
+}
+
+/**
+ * Round 5 u4 L4: the room counts at most 12 s of a turn's decision time (К8, D45; DECISION_CAP_SEC in
+ * packages/bots/src/sim/match.ts), so the clock between two `timers` messages runs on for at most that long.
+ */
+export const CLOCK_RUN_ON_MS = 12_000;
+
+/**
+ * The clock on screen: the room's last value plus the time since it came, at most CLOCK_RUN_ON_MS ahead; a new value
+ * below what is shown holds the shown one (within the same bound) instead of stepping back. Never past the limit.
+ */
+export function shownClock(
+  clockMs: number,
+  sinceMs: number,
+  limitMs: number,
+  prevShown: number | null,
+): number {
+  const fresh = clockMs + Math.min(CLOCK_RUN_ON_MS, Math.max(0, sinceMs));
+  const held =
+    prevShown === null ? fresh : Math.max(fresh, Math.min(prevShown, clockMs + CLOCK_RUN_ON_MS));
+  return Math.min(limitMs, held);
 }
 
 export interface ClockBarProps {
@@ -61,6 +83,8 @@ export function ClockBar({
   const [receivedAt, setReceivedAt] = useState(() => performance.now());
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => setReceivedAt(performance.now()), [timers]);
+  /** The value last shown, per room session (a rematch is a new session and starts from its own 0). */
+  const shown = useRef<{ readonly session: RoomSession; readonly ms: number } | null>(null);
   useEffect(() => {
     const id = window.setInterval(() => setNow(performance.now()), 1000);
     return () => window.clearInterval(id);
@@ -93,7 +117,9 @@ export function ClockBar({
     );
   }
   if (timers === null) return chip === false ? null : chip;
-  const clock = Math.min(timers.limitMs, timers.clockMs + Math.max(0, now - receivedAt));
+  const prev = shown.current?.session === session ? shown.current.ms : null;
+  const clock = shownClock(timers.clockMs, now - receivedAt, timers.limitMs, prev);
+  shown.current = { session, ms: clock };
   const clockLine = t('ui.match.clock', {
     clock: clockText(clock),
     limit: String(Math.round(timers.limitMs / 60000)),
