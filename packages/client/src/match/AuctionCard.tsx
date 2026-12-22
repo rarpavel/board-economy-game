@@ -212,18 +212,6 @@ function AuctionView({
     return () => window.clearTimeout(id);
   }, [late]);
   useEffect(() => setGuardFrom(performance.now()), [high?.bid, high?.seat]);
-  // Re-audit r5 u4 M2: a card taller than its slot (a short phone, a hint, a global event's banner) opens from its
-  // title, so the player sees what is sold; the bid buttons are in the action bar. After the frame's own «show the
-  // newest» scroll, which runs on the same change.
-  useEffect(() => {
-    const id = requestAnimationFrame(() =>
-      document
-        .getElementById('auction-title')
-        ?.closest('.auction-card')
-        ?.scrollIntoView?.({ block: 'start' }),
-    );
-    return () => cancelAnimationFrame(id);
-  }, []);
   // G7 (game feel M4): the card shakes once when someone outbids the viewer.
   const [shake, setShake] = useState(false);
   const prevHigh = useRef(high);
