@@ -508,6 +508,49 @@
     }
   }
 
+  /* Re-audit r4 (u1 M2, u2 M2): on a phone up to 700 px high (360×640) the trade draft had a 338 px slot for 530 px of
+     content: «Даєш / Отримуєш» peeked over «Надіслати». While the draft is open the slots step aside (its ✕ closes
+     it), a bar that only keeps a queued decision's ring takes no hero row, and the draft's ribbon and «Надіслати»
+     are a 44 px row. */
+  @media (max-height: 700px) {
+    .screen.match.frame:not(.phoneLandscape)
+      .match-area--panel:has(> .card-slot .trade-draft:not([data-queued]))
+      .match-dock
+      > .slots {
+      display: none;
+    }
+    .screen.match.frame:not(.phoneLandscape)
+      .match-area--panel:has(> .card-slot .trade-draft:not([data-queued]))
+      .match-dock {
+      padding-top: var(--space-2);
+    }
+    .screen.match.frame:not(.phoneLandscape)
+      .match-area--panel:has(> .card-slot .trade-draft:not([data-queued]))
+      .match-dock
+      > .action-bar:not(:has(> :not(.timer, [data-queued]))) {
+      justify-content: flex-end;
+      min-height: 0;
+    }
+    /* The queued card is still the bar's child, so its rule would pin the ring to that (hidden) card's corner. */
+    .screen.match.frame:not(.phoneLandscape)
+      .match-area--panel:has(> .card-slot .trade-draft:not([data-queued]))
+      .match-dock
+      > .action-bar:not(:has(> :not(.timer, [data-queued])))
+      > .timer {
+      position: relative;
+      inset: auto;
+    }
+  }
+  @media (max-height: 700px) {
+    .screen.match.frame .card-slot .trade-draft .rl2-card > .rib {
+      min-height: 0;
+      padding-block: var(--space-1);
+    }
+    .screen.match.frame .card-slot .trade-draft .rl2-card .trade-send {
+      min-height: var(--control-sm);
+    }
+  }
+
   /* Large text (issue 107) needs the same room on any phone. */
   html[data-text-large]
     .screen.match.frame

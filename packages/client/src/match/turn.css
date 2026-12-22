@@ -99,6 +99,12 @@
     box-shadow: var(--shadow-card);
     pointer-events: none;
   }
+  /* Re-audit r4 (u1 M4): the cash delta floats over the avatar where the pill sits; while it shows, the pill steps
+     aside, so «−150» is not read over «думає…» over a face. */
+  .screen.match.phonePortrait .players li:has(.cash-delta) .thinking,
+  .screen.match.phoneLandscape .players li:has(.cash-delta) .thinking {
+    visibility: hidden;
+  }
   @keyframes turn-thinking {
     0%,
     100% {
