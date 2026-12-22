@@ -50,3 +50,8 @@ LOAD_TARGET=https://<staging>.fly.dev LOAD_TEST_TOKEN=… pnpm --filter @rollisl
 
 ## Depends on
 #76 (tooling), #72, #74, #125 (beta numbers for the target check).
+
+## Implementation notes (22.12.2026: the run moved to the VPS)
+- Pasha decided to stay on the Hetzner VPS instead of Fly and Neon, so the measured run targets it: `deploy/loadtest/run.sh` starts a throwaway copy of the stack next to the playtest and drives it with `load:steps --scenario release` from an admin machine (`docs/ops/load-test.md`). The steps of #76 give the capacity and the bottleneck; «a bigger VM» of decision 5 reads as a bigger VPS plan or wider container limits.
+- No `LOAD_TEST_TOKEN` in the server: only the load stack's Caddy marks requests as loopback, which the limits of #70 already skip.
+- The soak, spike, deploy and restart phases of decision 3 run after the update without interruptions lands on the VPS (its own thread); `fly machine restart` becomes a restart of the server container.
