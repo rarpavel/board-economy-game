@@ -570,6 +570,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.turn.toAuction` | На аукціон | To auction |
 | `ui.turn.buyShort` | Бракує {amount} · Заставити або продати | {amount} short · Mortgage or sell |
 | `ui.turn.end` | Завершити хід | End turn |
+| `ui.turn.autoEnd` | Хід завершується | Your turn is ending |
 | `ui.turn.other` | Хід: {nick} | Turn: {nick} |
 | `ui.auction.start` | Почати з {amount} | Open at {amount} |
 | `ui.auction.step` | +{amount} | +{amount} |

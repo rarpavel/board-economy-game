@@ -572,6 +572,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.turn.toAuction': 'To auction',
   'ui.turn.buyShort': '{amount} short · Mortgage or sell',
   'ui.turn.end': 'End turn',
+  'ui.turn.autoEnd': 'Your turn is ending',
   'ui.turn.other': 'Turn: {nick}',
   'ui.auction.start': 'Open at {amount}',
   'ui.auction.step': '+{amount}',
