@@ -477,15 +477,22 @@
     flex: none;
     color: var(--ink-muted);
   }
-  .rl-set-operator {
+  .rl-set-operator-text {
     display: block;
-    /* The address has no spaces: at 200 % text it wraps instead of scrolling the screen sideways. */
-    overflow-wrap: anywhere;
+    padding-block: var(--space-2);
     font: var(--text-label);
     color: var(--ink-muted);
   }
-  .rl-set-operator > a {
-    margin-inline-start: 0.35em;
+  /* The address has no spaces: at 200 % text it wraps instead of scrolling the screen sideways. */
+  .rl-set-operator .rl-set-name {
+    overflow-wrap: anywhere;
+  }
+  .rl-set-operator .rl-set-name > span {
+    color: var(--teal-lip);
+  }
+  /* The sentence and its address read as one entry: no divider between them. */
+  .rl-set-card .rl-set-operator > .rl-set-link {
+    border-top: 0;
   }
   .rl-set-name {
     display: inline-flex;
