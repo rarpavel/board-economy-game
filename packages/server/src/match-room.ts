@@ -1374,6 +1374,20 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   private onHost(client: Client, raw: unknown): void {
     const slot = this.slotBySession.get(client.sessionId);
+    // D83: the same token bucket as actions; spectators and unbound sockets are dropped silently when over it.
+    let bucket =
+      slot === undefined ? this.spectatorBuckets.get(client.sessionId) : this.buckets.get(slot);
+    if (bucket === undefined) {
+      bucket = new TokenBucket(MatchRoom.now());
+      if (slot === undefined) this.spectatorBuckets.set(client.sessionId, bucket);
+      else this.buckets.set(slot, bucket);
+    }
+    if (!bucket.take(MatchRoom.now())) {
+      if (slot === undefined) return;
+      metrics.rateLimited.inc('room');
+      send(client, { type: 'rejected', clientActionId: null, code: 'RATE_LIMITED' });
+      return;
+    }
     const parsed = HostCommand.safeParse(raw);
     if (slot === undefined || !parsed.success) {
       send(client, { type: 'rejected', clientActionId: null, code: 'INVALID_MESSAGE' });
@@ -1381,16 +1395,19 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
     if (parsed.data.type === 'settings') {
       // D86, #68: only the host, only before the start; bounds were checked by the schema.
+      const people = this.lobby.list().length;
+      const before = this.settings.intentKey();
       const refusal = this.lobby.started
         ? 'WRONG_PHASE'
         : slot !== this.lobby.host
           ? 'NOT_HOST'
-          : this.settings.apply(parsed.data.settings, this.lobby.list().length);
+          : this.settings.apply(parsed.data.settings, people);
       if (refusal !== null) {
         send(client, { type: 'rejected', clientActionId: null, code: refusal });
         return;
       }
-      this.broadcastLobby();
+      // Nothing changed: the others need no new lobby.
+      if (this.settings.intentKey() !== before) this.broadcastLobby();
       return;
     }
     if (parsed.data.type === 'skin') {

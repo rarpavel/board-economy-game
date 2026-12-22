@@ -103,7 +103,12 @@ async function openRoom(joinId?: string, who = 'host'): Promise<OpenRoom> {
   const res = await fetch(`${BASE}/game/matchmake/${path}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${await guest(who)}` },
-    body: JSON.stringify({ protocolVersion: PROTOCOL_VERSION, seats: 4 }),
+    // A join by id names the same match in its options, as the client's rejoin does.
+    body: JSON.stringify(
+      joinId === undefined
+        ? { protocolVersion: PROTOCOL_VERSION, seats: 4 }
+        : { protocolVersion: PROTOCOL_VERSION, matchId: joinId },
+    ),
   });
   const body = await res.text();
   assert.equal(res.status, 200, body);
@@ -250,8 +255,9 @@ assert.equal(old.ws.readyState, WebSocket.OPEN);
 await sleep(4000);
 const fresh = await openRoom();
 assert.equal(ownerOf(fresh.roomId), 'server-b');
-// Joining the old match lands on the new slot first: it forwards the matchmaking and Caddy replays the socket.
-const joined = await openRoom(old.roomId, 'joiner');
+// Joining the old match lands on the new slot first: it forwards the matchmaking and Caddy replays the socket. The
+// host comes back from a second tab (a join by id needs a seat in the match; the newest socket wins).
+const joined = await openRoom(old.roomId, 'old');
 assert.equal(joined.roomId, old.roomId);
 assert(running('server-a'), 'the old slot keeps its match');
 // The old slot exits once its last room is gone; the next run removes it.
