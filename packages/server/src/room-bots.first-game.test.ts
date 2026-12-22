@@ -37,6 +37,29 @@ describe('RoomBots in «Перша гра» (D133, spec §25 З5)', () => {
     expect(t?.newcomers.length).toBe(1);
   });
 
+  it("a friend who takes a bot seat ends the first game's bots (spec §25 З5, #99)", () => {
+    const rng = seededRng(7);
+    const m = Match.start(dealStart(matchSetup(3), ['human-0', 'bot-0', 'bot-1'], rng), rng);
+    const seatOf = (ref: string): SeatId =>
+      m.state.seats.find((s) => s.playerRef === ref)?.seat as SeatId;
+    const bots = new RoomBots(
+      new Map([
+        [seatOf('bot-0'), spy([])],
+        [seatOf('bot-1'), spy([])],
+      ]),
+      [seatOf('human-0')],
+      0,
+      () => null,
+      0,
+      true,
+    );
+    bots.release(seatOf('bot-0'));
+    const t = (bots as unknown as { table: Table }).table;
+    expect(t.firstGame).toBeUndefined();
+    expect(t.newcomers).toEqual([]);
+    expect(t.humans).toEqual([seatOf('human-0'), seatOf('bot-0')]);
+  });
+
   it('elsewhere nobody is a newcomer to the bots, as before', () => {
     const t = tableSeen(false);
     expect(t?.firstGame).toBeUndefined();

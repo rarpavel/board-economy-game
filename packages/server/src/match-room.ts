@@ -1159,6 +1159,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // Charged up to now under the old seats, then the seat changes hands.
     timers.sync(match.state, now);
     this.bots?.release(seat);
+    // Spec §25 З5: with a friend the first game's bots end (the stored flag is read with one person only).
+    this.newcomerBots = false;
     this.seatPresence?.addHuman(seat, now);
     const humans = this.humanSeats();
     timers.setPeople(humans);
@@ -2449,7 +2451,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       MatchRoom.botDelayMs,
       (seat) => this.substituteOf(seat),
       MatchRoom.routineDelayMs(),
-      this.preset || this.newcomerBots,
+      this.preset || (this.newcomerBots && humans.length === 1),
     );
     this.match = match;
     this.queuedSeq = match.state.seq;
