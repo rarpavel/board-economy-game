@@ -1,0 +1,22 @@
+# Load-test stack only (#127): plain HTTP on its own port, the game server behind a path that run.sh makes per run.
+# Everything else answers 404, so the stack is of no use to anyone who finds the port.
+{
+	auto_https off
+}
+:8081 {
+	handle_path /{$LOAD_PATH_TOKEN}/* {
+		request_body {
+			max_size 16KB
+		}
+		reverse_proxy server:2567 {
+			# The server reads the client IP from this header (compose.yml): loopback is not rate limited.
+			header_up X-Load-Client-Ip 127.0.0.1
+			transport http {
+				keepalive off
+			}
+		}
+	}
+	handle {
+		respond 404
+	}
+}
