@@ -191,6 +191,9 @@ export function saveSeat(storage: Storage, seat: StoredSeat | null): void {
   else storage.setItem(SEAT_KEY, JSON.stringify(seat));
 }
 
+/** SDK in-place reconnect tries after a drop mid match, before the rejoin by seat takes over. */
+export const MATCH_RECONNECT_TRIES = 5;
+
 export interface RoomHandlers {
   readonly onMessage: (msg: ServerMessage) => void;
   readonly onLeave: (reason: RoomEnd) => void;
@@ -213,6 +216,15 @@ export class RoomConnection {
 
   get matchId(): string {
     return this.room.roomId;
+  }
+
+  /**
+   * In a match the seat outlives a dead server (#64, D81): the app's own rejoin by seat token restores it and shows
+   * «Сервер оновлюється, годинник стоїть». So a drop mid match tries the SDK's in-place reconnect only briefly
+   * (≈6 s: 0.2 + 0.4 + 0.8 + 1.6 + 3.2), not its default 15 tries (≈1 min) before the restore can start.
+   */
+  shortenReconnect(): void {
+    this.room.reconnection.maxRetries = MATCH_RECONNECT_TRIES;
   }
 
   static async create(

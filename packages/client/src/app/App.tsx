@@ -129,7 +129,10 @@ export function App() {
       }
       setView((v) => (v.kind === 'room' ? { ...v, session: applyMessage(v.session, msg) } : v));
     },
-    onDrop: () => setView((v) => (v.kind === 'room' ? { ...v, dropped: true } : v)),
+    onDrop: () => {
+      if (phaseRef.current === 'match') conn.current?.shortenReconnect();
+      setView((v) => (v.kind === 'room' ? { ...v, dropped: true } : v));
+    },
     onReconnect: () => setView((v) => (v.kind === 'room' ? { ...v, dropped: false } : v)),
     onLeave: (reason) => {
       conn.current = null;
