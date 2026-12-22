@@ -959,18 +959,20 @@ export function useBoardEvents({
       view.placeTokens(positions.current);
       // Nothing will play a purchase for this state: its new flags stand up now.
       view.releaseFlags();
-      // The finished state came after the queue had settled (MATCH_ENDED first): the finale plays now.
-      if (!finaleShown.current) showFinale(view, state, finaleShown);
+      // The finished state came after the queue had settled (MATCH_ENDED first): the finale plays now, on frames of
+      // its own (re-audit r5 i3 L4: no queue runs the ticker here, and the results wait for the finale).
+      if (!finaleShown.current && showFinale(view, state, finaleShown)) easeRef.current?.();
     }
   }, [board, state, locale]);
   // Island plan I-M7: the lasting global event's badge on the plaza, while it lasts.
   const globalCard = state?.globalEvent?.cardId ?? null;
+  // Re-audit r5 i3 L9: the page passes a new `globalBadge` on every render; the board hears of the label only when it
+  // changes (another card, language or skin).
+  const badgeLabel =
+    globalCard === null || globalBadge === undefined ? null : globalBadge(globalCard);
   useEffect(() => {
-    if (board === null) return;
-    board.view.setGlobalBadge(
-      globalCard === null || globalBadge === undefined ? null : globalBadge(globalCard),
-    );
-  }, [board, globalCard, globalBadge]);
+    board?.view.setGlobalBadge(badgeLabel);
+  }, [board, badgeLabel]);
 
   const wakeMotion = useCallback((): boolean => {
     queue.current?.wake();

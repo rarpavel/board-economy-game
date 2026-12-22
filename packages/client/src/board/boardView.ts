@@ -388,6 +388,8 @@ export class BoardView {
   private mode: MotionMode = 'normal';
   /** Where coins paid to a player land instead of the token: its money in the HUD (redesign G1), in canvas px. */
   private coinTarget: ((player: number) => Point | null) | null = null;
+  /** Players whose token melted (bankruptcy, surrender): their money moves from the plaza (re-audit r5 i3 L6). */
+  private readonly left = new Set<number>();
   /** Payments started since the last frame (re-audit r2 L2: they go one after another). */
   private paysThisFrame = 0;
   /** Island plan I-M5: ripples, swaying flags, the breathing active token, smoke and a gull on a still board. */
@@ -395,8 +397,9 @@ export class BoardView {
   private readonly lifeClock = new LifeClock(
     (dt) => this.lifeFrame(dt),
     // Re-audit r3 i4 M2: frames count once the pack is on the board, not while the skin loads and the board is built.
+    // Re-audit r5 i4 L4: and once the match plays, not while the role cards are dealt over the board.
     (gap) => {
-      if (this.diorama !== null) this.watch?.frame(gap);
+      if (this.diorama !== null && this.state?.status === 'playing') this.watch?.frame(gap);
     },
   );
   /** The page asked for life (a match, not a bench); it runs only in «Звичайні» and «Швидкі» animations. */
@@ -817,6 +820,9 @@ export class BoardView {
         if (source === undefined || seen.has(source)) continue;
         seen.add(source);
         if (!source.autoGenerateMipmaps) continue;
+        // Re-audit r5 i4 L2: the cap lives on the GL texture, outside Pixi's style. Pixi's GC would delete an atlas
+        // page unused for a minute and build it again without the cap; the pack's pages stay until the pack is unloaded.
+        source.autoGarbageCollect = false;
         this.capBuildingLod(source);
         if (source.style.mipmapFilter === filter) continue;
         source.style.mipmapFilter = filter;
@@ -1799,6 +1805,7 @@ export class BoardView {
 
   /** A player left (bankruptcy, surrender): the token squashes and melts over `durationMs`, then is gone. */
   playerLeft(player: number, durationMs: number): void {
+    this.left.add(player);
     const g = this.tokens.get(player);
     if (g === undefined || !g.visible) return;
     stopMotionOf(g);
@@ -2025,7 +2032,8 @@ export class BoardView {
       return { x: (screen.x - this.world.x) / k, y: (screen.y - this.world.y) / k };
     }
     const g = this.tokens.get(player);
-    if (g === undefined || !g.visible) return this.geo.centre;
+    // Re-audit r5 i3 L6: a player who left pays from the plaza, not from the token melting away.
+    if (g === undefined || !g.visible || this.left.has(player)) return this.geo.centre;
     // From the pawn's chest, not its feet.
     return { x: g.x, y: g.y - 8 * PAWN };
   }
