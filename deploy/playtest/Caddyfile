@@ -22,8 +22,10 @@
 		request_body {
 			max_size 16KB
 		}
-		# New players go to the first slot that takes new matches; a draining slot answers 503 here.
-		reverse_proxy server-a:2567 server-b:2567 {
+		# New players go to the first slot that takes new matches; a draining slot answers 503 here. compose.yml sets
+		# GAME_UPSTREAMS and SITE_ROOT; the defaults keep this file working in the web image under the compose.yml
+		# before ADR 0009 (one `server`, client in /srv), for a deploy that lands before install.sh is run again.
+		reverse_proxy {$GAME_UPSTREAMS:server:2567} {
 			import game_upstream
 			lb_policy first
 			lb_try_duration 10s
@@ -60,7 +62,7 @@
 	}
 
 	handle {
-		root * /site/current
+		root * {$SITE_ROOT:/srv}
 		# Pages of the client that people open by link (packages/client/src: net/invite.ts, shop/CheckoutReturn.tsx).
 		# Listed one by one, with no catch-all: `/b/<build>/` and a missing asset must stay 404 (net/bundle.ts).
 		@app path /r/* /c/* /f/* /league /league/ /shop/checkout/*

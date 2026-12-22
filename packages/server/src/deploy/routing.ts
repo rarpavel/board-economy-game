@@ -235,9 +235,12 @@ export function installRouting(server: Server, deps: RoutingDeps): () => void {
   controller.invokeMethod = async (method, roomName, clientOptions = {}, authContext) => {
     const req = requestOf(method, roomName, clientOptions);
     const headers = authContext?.headers;
-    if (req !== null && (headers?.get(FORWARDED_HEADER) ?? null) === null) {
+    // A call forwarded by a peer still claims an orphaned match here, but is never sent on again.
+    const forwarded = (headers?.get(FORWARDED_HEADER) ?? null) !== null;
+    if (req !== null) {
       const d = await resolve(deps, req);
       const relay = deps.relay ?? FLY;
+      if (forwarded) return original(method, roomName, clientOptions, authContext);
       if (d.kind === 'replay' && relay.kind === 'proxy' && deps.self !== null) {
         const to = proxyTarget(d.target, deps.self, relay.peers);
         // No peer to reach: serve here, the room decides.

@@ -1,6 +1,6 @@
 # 0009. Hosting on one VPS, with updates that do not stop matches
 
-- Status: Accepted 22.12.2026 (Pasha, project thread: «we can just grow the VPS»)
+- Status: Accepted 22.12.2026 (Pasha: load-test this VPS, grow it if it is short; the VPS is production from now on). Sizing pending the load test (#76)
 - Context: spec v9 §16 (D81, D91, D164), [0001](0001-stack.md) (Fly.io + Neon planned), [0006](0006-match-recovery-after-restart.md), #58, #72
 
 ## Question

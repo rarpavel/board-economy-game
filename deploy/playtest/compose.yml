@@ -56,6 +56,9 @@ services:
     command: ['caddy', 'run', '--config', '/site/Caddyfile', '--adapter', 'caddyfile']
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?}
+      # Read by the Caddyfile (its defaults are for the setup before ADR 0009).
+      GAME_UPSTREAMS: server-a:2567 server-b:2567
+      SITE_ROOT: /site/current
     ports:
       - '80:80'
       - '443:443'
