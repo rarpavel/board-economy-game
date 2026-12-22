@@ -16,7 +16,7 @@ import {
   releaseLeases,
   renewLeases,
 } from './db/matches-repo.ts';
-import { MatchRoom, pendingRestores } from './match-room.ts';
+import { MatchRoom, pendingRestores, SHUTDOWN_FLUSH_MS } from './match-room.ts';
 import { MATCH_ROOM } from './server.ts';
 
 /** D81: a lease lasts 10 s and is renewed every 3 s. */
@@ -136,6 +136,17 @@ export function shutdown(
     const t0 = performance.now();
     // Leases are renewed while the rooms flush (up to SHUTDOWN_FLUSH_MS), so nobody claims a match still being written.
     await Promise.all([...MatchRoom.live].map((r) => r.prepareShutdown()));
+    // Network audit r1 H2: journals of closed rooms that storage has not taken yet get the same flush window.
+    if (MatchRoom.unwritten.size > 0) {
+      let timer: NodeJS.Timeout | undefined;
+      await Promise.race([
+        Promise.all(MatchRoom.unwritten),
+        new Promise((r) => {
+          timer = setTimeout(r, SHUTDOWN_FLUSH_MS);
+        }),
+      ]);
+      clearTimeout(timer);
+    }
     opts.stopLeases?.();
     if (opts.db !== null) {
       await releaseLeases(opts.db, opts.machineId, new Date()).catch((e: unknown) =>

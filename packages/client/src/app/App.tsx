@@ -43,6 +43,7 @@ import { FIRST_GAME_LIMIT_MIN, FIRST_GAME_SEATS } from '../onboarding/Fork.tsx';
 import { followMatchBuild, onBuildCopy } from '../net/bundle.ts';
 import { RematchWait } from '../screens/RematchWait.tsx';
 import { FriendsApi } from '../net/friends.ts';
+import { useOnline } from '../net/online.ts';
 import { OnlineSay } from '../plan/OnlineSay.tsx';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { Banner } from '../ui/index.ts';
@@ -88,6 +89,8 @@ export function App() {
   }, [motion.mode]);
   useEffect(() => installAudio(document), []);
   const { t } = useI18n();
+  /** Network audit r1 M1: an offline device is told «Відновлюємо зв'язок…», not that the server updates. */
+  const online = useOnline();
   const [view, setView] = useState<View>({ kind: 'home', notice: null, busy: true });
   // Round-3 audit u4 M2: the own nick for the own seat (the room hides a 13–17 nick from everyone, D191).
   const ownNick = useOwnNick(view.kind === 'room');
@@ -500,6 +503,17 @@ export function App() {
           );
         }}
         onSolo={startSolo}
+        onReturn={(matchId) => {
+          // Network audit r1 H3: the room knows the seat by session; keep the match for a reload of this tab.
+          const seat = { matchId, seatToken: null };
+          void enter(async () => {
+            const conn = await withGuest(ENDPOINT, TOKENS, (token) =>
+              RoomConnection.rejoin(ENDPOINT, seat, sessionStorage, stable, token),
+            );
+            saveSeat(sessionStorage, seat);
+            return conn;
+          });
+        }}
         onTrySkin={(trial) => {
           // D76, D208: one solo match with bots on the trial field, the room defaults otherwise.
           pendingSolo.current = { noTimers: false, calmPace: false, trial };
@@ -577,12 +591,12 @@ export function App() {
   return (
     <>
       <OnlineSay dropped={dropped} />
-      {dropped && (
+      {(dropped || (phase === 'match' && restoring && !online && !session.storagePaused)) && (
         <Banner tone="hint" className="banner">
           {t('ui.banner.reconnecting')}
         </Banner>
       )}
-      {phase === 'match' && (session.storagePaused || restoring) && (
+      {phase === 'match' && (session.storagePaused || (restoring && online)) && (
         <Banner tone="hint" className="banner">
           {t('ui.banner.serverRestore')}
         </Banner>
