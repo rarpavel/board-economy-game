@@ -41,7 +41,9 @@ describe('legal links', () => {
   it('the age step sentence carries both links in a new tab, with no marker left in the text', () => {
     show(<AcceptTerms />, 'uk');
     const p = host.querySelector('[data-testid="legal-accept"]');
-    expect(p?.textContent).toBe('Продовжуючи, ти приймаєш Умови користування і Політику приватності.');
+    expect(p?.textContent).toBe(
+      'Продовжуючи, ти приймаєш Умови користування і Політику приватності.',
+    );
     const links = [...(p?.querySelectorAll('a') ?? [])];
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
       'https://ralevio.com/uk/terms/',
@@ -56,7 +58,9 @@ describe('legal links', () => {
   it('keeps the English word order', () => {
     show(<AcceptTerms />, 'en');
     const p = host.querySelector('[data-testid="legal-accept"]');
-    expect(p?.textContent).toBe('By continuing, you accept the Terms of Service and the Privacy Policy.');
+    expect(p?.textContent).toBe(
+      'By continuing, you accept the Terms of Service and the Privacy Policy.',
+    );
     expect(p?.querySelector('a')?.getAttribute('href')).toBe('https://ralevio.com/terms/');
   });
 
