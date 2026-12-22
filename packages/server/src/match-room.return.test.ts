@@ -115,6 +115,8 @@ describe('GET /api/me/match (network audit r1 H3)', () => {
 
     // The tab closes without «Вийти» (not consented): the seat stays the player's.
     void a.room.leave(false);
+    // Past the reconnect window (1 s here): the room ran onLeave and the seat is only disconnected.
+    await new Promise((r) => setTimeout(r, 1_500));
     expect(await myMatch(tokenA)).toEqual({ status: 200, matchId });
 
     // A new tab with the same session and no seat token comes back to the same seat.
