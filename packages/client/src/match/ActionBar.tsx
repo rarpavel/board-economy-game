@@ -159,6 +159,8 @@ export function ActionBar({
   const config = session.welcome?.config ?? null;
   const me = session.welcome?.seat ?? null;
   const [sentAt, setSentAt] = useState<number | null>(null);
+  /** The state seq whose «Завершити хід» the room ends by itself (D114); it stays hidden while the board plays on. */
+  const [autoSeq, setAutoSeq] = useState<number | null>(null);
   const timersAt = useReceivedAt(session.timers);
 
   // A new state or a rejection gives the bar back.
@@ -177,6 +179,14 @@ export function ActionBar({
   const deadline =
     session.timers?.deadlines.find((d) => d.seat === me) ??
     session.timers?.deadlines.find((d) => d.seat === null);
+  /**
+   * D267: with nothing left to do after the roll the room ends the turn by itself (D114), so there is no «Завершити хід»
+   * to press. Until the timers of this state arrive it is not known yet, and the button waits rather than flash.
+   */
+  const timersBehind = session.timers === null || session.timers.seq < state.seq;
+  const autoNow = offer.kind === 'end' && !timersBehind && deadline?.auto === true;
+  if (autoNow && autoSeq !== state.seq) setAutoSeq(state.seq);
+  const showEnd = offer.kind === 'end' && !timersBehind && !autoNow && autoSeq !== state.seq;
 
   return (
     <section
@@ -337,22 +347,8 @@ export function ActionBar({
           </button>
         </BuyFrame>
       )}
-      {offer.kind === 'end' && (
-        <button
-          type="button"
-          className={deadline?.auto === true && !held ? 'auto-end' : undefined}
-          aria-disabled={busy}
-          onClick={() => act({ type: 'END_TURN' })}
-        >
-          {/* Round 2 fix H16 (D114): the turn ends by itself; a quiet fill across the button, not a warning ring. */}
-          {deadline?.auto === true && !held && (
-            <span
-              key={timersAt}
-              className="auto-end-fill"
-              aria-hidden="true"
-              style={{ animationDuration: `${deadline.msLeft}ms` }}
-            />
-          )}
+      {showEnd && (
+        <button type="button" aria-disabled={busy} onClick={() => act({ type: 'END_TURN' })}>
           {t('ui.turn.end')}
         </button>
       )}

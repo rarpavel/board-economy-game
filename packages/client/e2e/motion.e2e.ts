@@ -41,12 +41,18 @@ test('the next decision waits for the roll on the board, a skip shows it at once
     // A skip shows the final state, and the decision with it once the camera has eased there (well before the roll's
     // own ≥ 1.4 s plus the camera).
     await page.keyboard.press('Escape');
-    await next.waitFor({ timeout: 2_500 });
+    // D267: with nothing left to do after the roll there is no decision; the room ends the turn by itself.
+    const decided = await next
+      .waitFor({ timeout: 2_500 })
+      .then(() => true)
+      .catch(() => false);
     const seqRolled = Number(await match.getAttribute('data-seq'));
     expect(seqRolled).toBeGreaterThan(seqBefore);
-    await next.click({ timeout: 2_000 });
+    if (decided) await next.click({ timeout: 2_000 });
     await expect
-      .poll(async () => Number(await match.getAttribute('data-seq')), { timeout: 5_000 })
+      .poll(async () => Number(await match.getAttribute('data-seq')), {
+        timeout: decided ? 5_000 : 15_000,
+      })
       .toBeGreaterThan(seqRolled);
     expect(errors).toEqual([]);
   } finally {
