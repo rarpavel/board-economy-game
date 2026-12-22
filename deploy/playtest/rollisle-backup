@@ -47,7 +47,11 @@ region=${R2_REGION:-auto}
 [ -n "$BACKUP_AGE_RECIPIENT" ] && [ -n "$R2_BUCKET" ] && [ -n "$R2_ACCESS_KEY_ID" ] && [ -n "$R2_SECRET_ACCESS_KEY" ] &&
   [ -n "$R2_ENDPOINT$R2_ACCOUNT_ID" ] || { echo 'off-site copy: backup.env is incomplete' >&2; exit 1; }
 
-command -v age > /dev/null || { echo 'off-site copy: age is not installed (run install.sh)' >&2; exit 1; }
+# Post-quantum keys (age1pq1…) need age >= 1.3: scripts/install-age.sh, run by install.sh.
+case "$(age --version 2> /dev/null || true)" in
+  v1.[3-9]* | v1.[1-9][0-9]* | v[2-9]*) ;;
+  *) echo 'off-site copy: age >= 1.3 is not installed (run install.sh)' >&2; exit 1 ;;
+esac
 encrypted=$(mktemp "$BACKUP_DIR/.upload-XXXXXX")
 trap 'rm -f "$encrypted"' EXIT
 find "$BACKUP_DIR" -maxdepth 1 -name '.upload-*' -mmin +60 -delete

@@ -48,7 +48,7 @@ From the VPS's own disk (a bad migration, a mistake): docs/ops/playtest.md, «Re
 
 ## One-time setup (Pasha: accounts and keys)
 
-1. **Key pair**: on the Mac, `age-keygen -o rollisle-backup-key.txt`. Commit the printed public key (one line,
+1. **Key pair** (done 22.12.2026, post-quantum `age1pq1…`, so age >= 1.3 everywhere: `scripts/install-age.sh` pins it): on the Mac, `age-keygen -o rollisle-backup-key.txt`. Commit the printed public key (one line,
    `age1…`) as `ops/backup-recipient.txt`; every deploy hands it to the VPS. Store the private key file in the
    password manager **and** a second offline copy: without it every dump is useless. Put its content into the GitHub
    secret `BACKUP_AGE_IDENTITY` (used only by the restore test), then delete the local file.
@@ -57,7 +57,7 @@ From the VPS's own disk (a bad migration, a mistake): docs/ops/playtest.md, «Re
 3. **R2 lifecycle rules** on the bucket: «delete after 35 days» for prefix `backups/`, «delete after 365 days» for
    prefix `monthly/`.
 4. Run `deploy/playtest/install.sh` again (docs/ops/playtest.md) if the VPS has not had it since this setup was
-   added: it installs `age` and the scripts that read `backup.env`. Then run **Deploy playtest** once by hand (it
+   added: it installs `age` (pinned release, `scripts/install-age.sh`) and the scripts that read `backup.env`. Then run **Deploy playtest** once by hand (it
    writes `backup.env` on the VPS) and run `sudo rollisle-backup` on the VPS: it must print `off-site copy: backups/…`
    (the first real proof that R2 accepts the upload). Then run **Backup** and **Restore test** by hand and check both
    are green.
