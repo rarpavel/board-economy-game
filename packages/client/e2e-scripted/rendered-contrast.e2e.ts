@@ -66,10 +66,17 @@ for (const viewport of [
           el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined)),
         ),
       );
-      for (const part of ['.results-kicker', '.results-heading']) {
+      // The kicker sits on its own honey pill (its box's corners are the dim, so the 10th percentile). The heading and
+      // the gap line «До лідера бракувало» (the host gave up, so it is shown) sit on the dim itself: the worst pixel,
+      // since a HUD chip under a 40 % dim covers too little of a box to move a percentile (re-audit r4 u5 M1).
+      for (const [part, share] of [
+        ['.results-kicker', 0.1],
+        ['.results-heading', 0],
+        ['.results-gap', 0],
+      ] as const) {
         const el = results.locator(part);
         await expect(el).toBeVisible();
-        expect(await renderedContrast(el), part).toBeGreaterThanOrEqual(AA);
+        expect(await renderedContrast(el, share), part).toBeGreaterThanOrEqual(AA);
       }
     } finally {
       await context.close();

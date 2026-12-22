@@ -115,7 +115,7 @@
     align-items: center;
     justify-content: center;
     gap: var(--space-1);
-    min-height: 44px;
+    min-height: var(--control-sm);
     padding: 0 var(--space-3);
     font: 800 0.8125rem/1.2 var(--font-ui);
   }
@@ -130,8 +130,8 @@
   }
   .friends .fr-more {
     flex: none;
-    width: 44px;
-    min-height: 44px;
+    width: var(--control-sm);
+    min-height: var(--control-sm);
     padding: 0;
     border-radius: 50%;
     font: 800 1.125rem/1 var(--font-ui);
@@ -155,8 +155,8 @@
   .fr-empty-icon {
     display: grid;
     place-items: center;
-    width: 64px;
-    height: 64px;
+    width: var(--control-hero);
+    height: var(--control-hero);
     border-radius: 50%;
     background: var(--grad-teal);
     box-shadow: 0 var(--lip-md) 0 var(--teal-lip);
@@ -202,7 +202,7 @@
     gap: var(--space-1);
   }
   .friends .fr-input {
-    min-height: 48px;
+    min-height: var(--control-md);
     padding: 0 var(--space-3);
     border: 2px solid var(--line-strong);
     border-radius: var(--r-sm);
@@ -212,7 +212,7 @@
     text-transform: uppercase;
   }
   .friends .fr-submit {
-    min-height: 48px;
+    min-height: var(--control-md);
   }
   .friends .friends-add #friend-line {
     margin: 0;
@@ -248,7 +248,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    min-height: 52px;
+    min-height: var(--control);
     padding: var(--space-1) var(--space-2);
     border-radius: var(--r-sm);
   }

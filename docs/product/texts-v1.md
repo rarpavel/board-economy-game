@@ -1561,6 +1561,24 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.build.row` | Рівень за {amount} · рента {from} → {to} | Level for {amount} · rent {from} → {to} |
 | `ui.cell.priceRent` | Ціна {price} · рента {rent} | Price {price} · rent {rent} |
 
+### 4.79 Документи: умови, приватність, оператор ✎ v1.8
+
+Юридичний аудит (22.12, приватність R2/G14, споживче право A6): гравець бачить Умови і Політику приватності в момент, коли дані вперше залишають пристрій, тобто на кроці віку першого запуску (рядок під кнопкою «Далі»), і може знайти їх будь-коли в Налаштуваннях, група «Документи», разом з ліцензіями відкритого ПЗ у збірці (`third-party-notices.txt`), тим, хто робить гру, і поштою для звернень. Картка згоди на аналітику (4.65) посилається на Політику. Самі тексти живуть на ralevio.com (EN `/terms/`, UK `/uk/terms/`), гра лише посилається на них і відкриває в новій вкладці. `{terms}` і `{privacy}` у `ui.legal.accept` замінюються посиланнями з текстами `ui.legal.acceptTerms` і `ui.legal.acceptPrivacy`. Чернетка, прийнято за дорученням Pasha (22.12); формулювання переглядає юрист (#123). 🔵
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.settings.legal` | Документи | Legal |
+| `ui.legal.terms` | Умови користування | Terms of Service |
+| `ui.legal.privacy` | Політика приватності | Privacy Policy |
+| `ui.legal.refund` | Повернення коштів | Refund Policy |
+| `ui.legal.licenses` | Ліцензії відкритого ПЗ | Open source licences |
+| `ui.legal.newTab` | (відкриється в новій вкладці) | (opens in a new tab) |
+| `ui.legal.operator` | Rollisle робить Ralevio (ФОП Раранецький Павло Іванович). Пиши нам: | Rollisle is made by Ralevio, a trading name of Pavlo Raranetskyi, individual entrepreneur (FOP). Write to us: |
+| `ui.legal.accept` | Продовжуючи, ти приймаєш {terms} і {privacy}. | By continuing, you accept the {terms} and the {privacy}. |
+| `ui.legal.acceptTerms` | Умови користування | Terms of Service |
+| `ui.legal.acceptPrivacy` | Політику приватності | Privacy Policy |
+| `ui.legal.consentMore` | Детальніше в Політиці приватності | More in the Privacy Policy |
+
 ## 5. Дані укр-скіна «Україна»
 
 Чинні назви — spec v8 §15 (робочі, рішення Pasha 15.12); перевірка 18 назв у базах УКРНОІВІ і ЄДР ще попереду (D95), тож при перейменуванні міняємо лише рядки цієї таблиці. Тон: гумор, побут, традиції, без воєнної тематики.

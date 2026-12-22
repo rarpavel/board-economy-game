@@ -145,7 +145,7 @@
   }
   .waiting-room .seats .kick {
     flex: none;
-    min-height: 44px;
+    min-height: var(--control-sm);
     margin-left: auto;
     padding: 0 var(--space-3);
     font-size: 0.875rem;
@@ -157,7 +157,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
-    min-height: 48px;
+    min-height: var(--control-md);
     font: var(--text-body-strong);
   }
   .wr-setting > .rl-select-field {
@@ -180,7 +180,7 @@
   .room-actions {
     position: sticky;
     bottom: 0;
-    z-index: 2;
+    z-index: var(--z-raise-2);
     display: flex;
     align-items: center;
     gap: var(--space-3);
@@ -203,7 +203,7 @@
       gap: var(--space-1);
     }
     .waiting-room .seats li {
-      min-height: 52px;
+      min-height: var(--control);
       padding: var(--space-1) var(--space-3);
     }
     .waiting-room .wr-setting > .rl-select-field {

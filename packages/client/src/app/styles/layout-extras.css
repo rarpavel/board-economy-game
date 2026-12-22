@@ -6,7 +6,7 @@
     right: var(--space-2);
     bottom: var(--space-2);
     /* Over the picked cell's card, which may reach this corner in a narrow column. */
-    z-index: 2;
+    z-index: var(--z-raise-2);
     display: flex;
     /* Plan I-L2: in a narrow board column the labels' toggle wraps above the zoom buttons instead of pushing «+» out. */
     flex-wrap: wrap-reverse;
@@ -44,7 +44,7 @@
   .hub-panel {
     position: fixed;
     inset: 0 0 var(--hub-bar-h, 0px) auto;
-    z-index: 10;
+    z-index: var(--z-hud);
     width: min(480px, 100vw);
     overflow-y: auto;
     background: var(--surface-0);

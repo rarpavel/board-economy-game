@@ -76,8 +76,6 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Server settings
-        # Until install.sh installs the `env` command on the VPS the server refuses it; the update must still go out.
-        continue-on-error: true
         # Logins, email codes and Sentry (#109, #209, #74) go to /opt/rollisle/server.env (rollisle-deploy env); a
         # change rolls the server into the other slot (ADR 0009). Unset secrets are left out, so the server runs
         # without them.
