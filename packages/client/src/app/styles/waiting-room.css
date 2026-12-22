@@ -118,8 +118,40 @@
     gap: var(--space-2);
     font: var(--text-money);
   }
-  .waiting-room .seats li[data-kind='bot'] .seat-title {
+  /* An open place waits for a person (a bot takes it only at the start): a dashed outline, no portrait. */
+  .waiting-room .seats li[data-kind='free'] {
+    border: 2px dashed var(--line-strong);
+    background: transparent;
+  }
+  .waiting-room .seats li[data-kind='free'] .seat-title {
     color: var(--ink-muted);
+  }
+  .seat-free-mark {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--control-sm);
+    height: var(--control-sm);
+    border: 2px dashed var(--line-strong);
+    border-radius: 50%;
+    color: var(--ink-muted);
+  }
+  .seat-sub {
+    color: var(--ink-muted);
+    font: var(--text-caption-soft);
+  }
+  .wr-invite {
+    max-width: 32ch;
+    margin: 0;
+    color: var(--on-espresso);
+    font: var(--text-caption-soft);
+    opacity: 0.85;
+  }
+  .wr-wait-host {
+    margin: 0;
+    color: var(--ink-muted);
+    font: var(--text-caption-soft);
+    text-align: center;
   }
   .seat-host {
     color: var(--honey-ink);

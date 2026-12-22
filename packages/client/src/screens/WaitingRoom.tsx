@@ -1,8 +1,10 @@
 /**
  * Waiting room (ux-spec-v2 §6.2, D86; #93 decision 3, mockup R01; redesign «Глина і мед 2.0» line S7): the espresso
  * code card with share and copy, seats as player rows (portrait in the player colour, «Ти» on the own row, a crown on
- * the host, bots for free places), the «Новачок» chip (D132), room settings (#68: host edits, the others read them)
- * with switches for the tempos, and the host's «Старт» in a bar at the bottom. Kicking asks in the redesign's modal.
+ * the host, open places that wait for people), the «Новачок» chip (D132), room settings (#68: host edits, the others
+ * read them) with switches for the tempos, and the host's «Старт» in a bar at the bottom. Kicking asks in the
+ * redesign's modal. Bots take the places still open only at the start (§12 «боти заповнюють вільні місця»): until
+ * then an open place says so, so a fresh room does not look full of bots.
  */
 import { RuleCards } from '../onboarding/RuleCards.tsx';
 import { useState } from 'react';
@@ -230,6 +232,9 @@ export function WaitingRoom({
         <p className="room-code" data-testid="room-code" lang="en">
           {lobby.code}
         </p>
+        <p className="wr-invite" data-testid="room-invite">
+          {t('ui.room.invite')}
+        </p>
         <div className="room-code-actions">
           <Button onClick={() => void share()}>
             <Icon name="share" size={20} />
@@ -247,32 +252,36 @@ export function WaitingRoom({
         <ol className="seats" data-testid="seats-list">
           {rows.map((row) => {
             const nick = nickOf(row);
+            if (row.member === null) {
+              return (
+                <li key={row.index} data-testid="seat" data-kind="free">
+                  <span className="seat-free-mark" aria-hidden="true">
+                    <Icon name="plus" size={20} />
+                  </span>
+                  <span className="seat-name">
+                    <span className="seat-title">{t('ui.room.freeSeat')}</span>{' '}
+                    <span className="seat-sub">{t('ui.room.freeSeatBot')}</span>
+                  </span>
+                </li>
+              );
+            }
             return (
               <li
                 key={row.index}
                 data-testid="seat"
-                data-kind={row.member === null ? 'bot' : 'member'}
+                data-kind="member"
                 data-host={row.isHost || undefined}
                 aria-current={row.isYou || undefined}
               >
                 <FrameRing frame={worn(row.member)?.frame}>
                   <Portrait
                     player={row.index + 1}
-                    initials={
-                      row.member === null
-                        ? t('ui.room.bot').slice(0, 1)
-                        : nick !== null
-                          ? initialsOf(nick)
-                          : `${row.index + 1}`
-                    }
-                    bot={row.member === null}
+                    initials={nick !== null ? initialsOf(nick) : `${row.index + 1}`}
                   />
                 </FrameRing>
                 <span className="seat-name">
                   <span className="seat-title">
-                    {row.member === null
-                      ? t('ui.room.bot')
-                      : (nick ?? t('ui.react.player', { nick: `${row.index + 1}` }))}
+                    {nick ?? t('ui.react.player', { nick: `${row.index + 1}` })}
                     {row.isHost && <Icon name="crown" size={16} className="seat-host" />}
                     {row.isYou && <span className="seat-you">{t('ui.hud.you')}</span>}
                   </span>
@@ -322,6 +331,12 @@ export function WaitingRoom({
         <Banner tone="hint" className="banner" testId="paying-hold">
           {t('ui.room.payingHold')}
         </Banner>
+      )}
+
+      {!amHost && (
+        <p className="wr-wait-host" data-testid="room-wait-host">
+          {t('ui.room.waitHost')}
+        </p>
       )}
 
       <div className="actions room-actions">
