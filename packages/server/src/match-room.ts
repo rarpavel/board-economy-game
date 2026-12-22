@@ -2313,6 +2313,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       MatchRoom.botDelayMs,
       (seat) => this.substituteOf(seat),
       MatchRoom.routineDelayMs(),
+      this.preset,
     );
     const hostSlot = this.lobby.host;
     const hostSeat = table.participants.findIndex((p) => p.kind === 'human' && p.slot === hostSlot);
@@ -2436,6 +2437,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       MatchRoom.botDelayMs,
       (seat) => this.substituteOf(seat),
       MatchRoom.routineDelayMs(),
+      this.preset,
     );
     this.match = match;
     this.queuedSeq = match.state.seq;

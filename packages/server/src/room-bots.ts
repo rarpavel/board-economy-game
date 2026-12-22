@@ -112,6 +112,7 @@ export class RoomBots {
   /**
    * `substituteOf`: human seats a substitute plays now (#67), through the same delay and pipeline as bots.
    * `routineDelayMs`: the delay of a roll or an end of turn (D133 ✎); the same as `delayMs` when left out.
+   * `firstGame`: «Перша гра»; its one person is the newcomer the easy bots play for (D133, spec §25 З5).
    */
   constructor(
     bots: ReadonlyMap<SeatId, Bot>,
@@ -119,13 +120,14 @@ export class RoomBots {
     delayMs: number,
     substituteOf: SubstituteOf = () => null,
     routineDelayMs: number = delayMs,
+    firstGame = false,
   ) {
     this.bots = new Map(bots);
     this.delayMs = delayMs;
     this.routineDelayMs = Math.min(routineDelayMs, delayMs);
     this.substituteOf = substituteOf;
-    // No accounts yet, so nobody is known as a newcomer (К6 needs the match history).
-    this.table = { humans, newcomers: [] };
+    // Elsewhere nobody is known as a newcomer to the bots (К6 needs the match history).
+    this.table = firstGame ? { humans, newcomers: humans, firstGame } : { humans, newcomers: [] };
   }
 
   /**

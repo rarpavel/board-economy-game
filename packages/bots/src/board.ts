@@ -67,6 +67,13 @@ export function nominal(config: RulesetConfig, c: CellIndex): Money {
   return g === null ? config.infra.price : config.groups[g].price;
 }
 
+/** The group with the lowest nominal; on a tie the first in board order. */
+export function cheapestGroup(config: RulesetConfig): GroupId {
+  let best: GroupId = GROUP_IDS[0] as GroupId;
+  for (const g of GROUP_IDS) if (config.groups[g].price < config.groups[best].price) best = g;
+  return best;
+}
+
 export function ownerOf(view: ProjectedState, c: CellIndex): SeatId | null {
   return view.cells[c]?.owner ?? null;
 }
