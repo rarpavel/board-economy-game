@@ -89,16 +89,18 @@ export function HubRail({
   current,
   onSelect,
   onSettings,
-}: HubNavProps & { onSettings: () => void }) {
+  settingsOpen = false,
+}: HubNavProps & { onSettings: () => void; settingsOpen?: boolean }) {
   const { t } = useI18n();
   return (
     <div className="hub-rail">
+      {/* Round-4 audit ui-2 L13: with «Налаштування» open only it is marked, not «Грати» as well. */}
       <SideNav
         label={t('ui.nav.label')}
         items={useItems(HUB_TABS)}
-        current={current}
+        current={settingsOpen ? null : current}
         onSelect={onSelect}
-        footer={<SettingsButton onClick={onSettings} withLabel />}
+        footer={<SettingsButton onClick={onSettings} withLabel current={settingsOpen} />}
       />
     </div>
   );
@@ -108,14 +110,23 @@ export function HubRail({
 export function SettingsButton({
   onClick,
   withLabel = false,
+  current = false,
 }: {
   onClick: () => void;
   withLabel?: boolean;
+  /** The rail's button while «Налаштування» is open. */
+  current?: boolean;
 }) {
   const { t } = useI18n();
   const label = t('ui.settings.title');
   return withLabel ? (
-    <button type="button" className="rl-sidenav-item" data-testid="open-settings" onClick={onClick}>
+    <button
+      type="button"
+      className="rl-sidenav-item"
+      data-testid="open-settings"
+      aria-current={current ? 'page' : undefined}
+      onClick={onClick}
+    >
       <span className="rl-nav-icon" aria-hidden="true">
         <Icon name="gear" />
       </span>

@@ -527,7 +527,12 @@ export function Home({
       )}
       <div className={rail ? 'hub-shell hub-shell-rail' : 'hub-shell'}>
         {rail && (
-          <HubRail current={current} onSelect={select} onSettings={() => setSettings(true)} />
+          <HubRail
+            current={current}
+            onSelect={select}
+            onSettings={() => setSettings(true)}
+            settingsOpen={settings}
+          />
         )}
         {page ? (
           sub.el
