@@ -130,7 +130,8 @@ export function App() {
       setView((v) => (v.kind === 'room' ? { ...v, session: applyMessage(v.session, msg) } : v));
     },
     onDrop: () => {
-      if (phaseRef.current === 'match') conn.current?.shortenReconnect();
+      // Results keep the SDK default: a finished match is not restored, only reconnected in place.
+      if (phaseRef.current === 'match' && !finishedRef.current) conn.current?.shortenReconnect();
       setView((v) => (v.kind === 'room' ? { ...v, dropped: true } : v));
     },
     onReconnect: () => setView((v) => (v.kind === 'room' ? { ...v, dropped: false } : v)),
