@@ -99,6 +99,15 @@ export const LIMITS = {
   spectate: { windowMs: 10 * MIN, max: 30 },
 } as const;
 
+/**
+ * Seat joins by match id per IP (rejoin, «Покликати друга», rematch). Generous: a client retries a rejoin about 20
+ * times in 2 minutes after a restart, and several players can share one address; a 429 ends the rejoin.
+ */
+export const REJOIN_LIMIT = { windowMs: 10 * MIN, max: 600 } as const;
+
+/** «Покликати друга» joins (joinById with an invite) per IP: a friend opens one link, a few tries at most. */
+export const INVITE_JOIN_LIMIT = { windowMs: 10 * MIN, max: 20 } as const;
+
 /** Open WebSockets per IP on one process at a time. */
 export const MAX_SOCKETS_PER_IP = 20;
 
