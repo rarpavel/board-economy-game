@@ -18,6 +18,19 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${WEB_PORT}`,
     trace: 'off',
     locale: 'uk-UA',
+    // Past the first-launch steps and with «Підказки» off, as in the other e2e configs (#94, #96).
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: `http://127.0.0.1:${WEB_PORT}`,
+          localStorage: [
+            { name: 'rl.onboarded', value: '1' },
+            { name: 'rl.hints', value: '0' },
+          ],
+        },
+      ],
+    },
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
