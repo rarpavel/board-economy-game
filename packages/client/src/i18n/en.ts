@@ -725,6 +725,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'onb.claim.submit': 'Move here',
   'onb.claim.notFound': 'That code is wrong or has expired',
   'onb.claim.rate': 'Too many tries, wait 10 min',
+  'onb.moved': 'Your session moved to another device. You can start over here.',
   'ui.settings.howToPlay': 'How to play',
   'ui.glossary.title': 'Glossary',
   'onb.rules.1.title': 'Goal',
