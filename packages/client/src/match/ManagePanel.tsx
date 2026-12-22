@@ -70,6 +70,11 @@ export interface ManagePanelProps {
    * are seen growing.
    */
   readonly onBuild?: () => void;
+  /**
+   * Re-audit r5 i2 L2: the panel goes out of sight after a build (the phone's sheet), so the basket closes too and the
+   * board does not keep its gold build outlines with nothing on screen that owns them.
+   */
+  readonly closeBasketAfterBuild?: boolean;
 }
 
 type Open = 'none' | 'build' | 'property' | 'surrender' | 'leave';
@@ -86,6 +91,7 @@ export function ManagePanel({
   onPickCell,
   pickedCell = null,
   onBuild,
+  closeBasketAfterBuild = false,
 }: ManagePanelProps) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
@@ -133,7 +139,11 @@ export function ManagePanel({
     if (builtFrom.current === null || ownLevels <= builtFrom.current) return;
     builtFrom.current = null;
     onBuild?.();
-  }, [ownLevels, onBuild]);
+    if (closeBasketAfterBuild) {
+      setOpen((o) => (o === 'build' ? 'none' : o));
+      setBasket([]);
+    }
+  }, [ownLevels, onBuild, closeBasketAfterBuild]);
   useEffect(() => {
     if (session.lastRejection !== null) builtFrom.current = null;
     if (session.lastRejection !== null && sent?.basket === true) setBasketChanged(true);

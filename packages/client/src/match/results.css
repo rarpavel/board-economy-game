@@ -149,7 +149,8 @@
   .results-pod.first .step {
     min-height: 8rem;
     background: var(--grad-honey);
-    color: var(--honey-ink);
+    /* Round-5 audit ui-5 L7: the winner's money reads at 7:1 on honey, not 3.6:1 in honey ink. */
+    color: var(--ink);
     border-color: var(--honey-soft);
   }
   .results-pod .step .num {

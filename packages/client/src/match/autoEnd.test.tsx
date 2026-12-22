@@ -128,3 +128,45 @@ describe('the auto-end after the roll (round 2 fix H16)', () => {
     expect(push.mock.calls.filter(([say]) => say !== null)).toEqual([]);
   });
 });
+
+describe('the auto-end after a build at «Завершити хід» (re-audit r5 u2 L1)', () => {
+  const at = (s: RoomSession, turnId: number, held: boolean): void =>
+    act(() =>
+      root.render(
+        <I18nProvider locale="uk">
+          <ActionBar
+            session={
+              { ...s, state: { ...s.state, turn: { ...s.state?.turn, turnId } } } as RoomSession
+            }
+            send={() => undefined}
+            held={held}
+          />
+        </I18nProvider>,
+      ),
+    );
+
+  it('shows the line at once while the board grows the levels', () => {
+    at(session([{ scope: 'turnStep', seat: 1, msLeft: 30_000 }]), 7, false);
+    expect(host.querySelector('button')?.textContent).toBe(t('ui.turn.end'));
+    // Built: the room will end the turn by itself, the board is still playing the build.
+    at(session([{ scope: 'turnStep', seat: 1, msLeft: 2_000, auto: true }], 6), 7, true);
+    expect(host.querySelector('button')).toBeNull();
+    expect(host.querySelector('[data-testid="auto-end"]')).not.toBeNull();
+  });
+
+  it('still waits for the board in a new turn', () => {
+    at(session([{ scope: 'turnStep', seat: 1, msLeft: 30_000 }]), 7, false);
+    at(session([{ scope: 'turnStep', seat: 1, msLeft: 2_000, auto: true }], 6), 8, true);
+    expect(host.querySelector('[data-testid="auto-end"]')).toBeNull();
+  });
+
+  it('shows no «Завершити хід» on a held picture the player has not seen at rest (island r4 L1)', () => {
+    at(session([{ scope: 'turnStep', seat: 1, msLeft: 30_000 }]), 9, true);
+    expect(host.querySelector('button')).toBeNull();
+    at(session([{ scope: 'turnStep', seat: 1, msLeft: 30_000 }]), 9, false);
+    expect(host.querySelector('button')?.textContent).toBe(t('ui.turn.end'));
+    // Held again in the same turn (a build that leaves more to do): the button stays.
+    at(session([{ scope: 'turnStep', seat: 1, msLeft: 30_000 }]), 9, true);
+    expect(host.querySelector('button')?.textContent).toBe(t('ui.turn.end'));
+  });
+});

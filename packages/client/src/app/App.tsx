@@ -104,6 +104,16 @@ export function App() {
   const inRoom = useRef(false);
   /** Options of a «Проти ботів» start, waiting for the solo room's lobby (#93); with a trial skin for «Спробувати з ботами». */
   const pendingSolo = useRef<(SoloOptions & { readonly trial?: SkinTrial }) | null>(null);
+  /** Round-5 audit ui-4 L7: the solo match with bots on screen came from «Почати з ботами» with these; null = any other room. */
+  const [lastSolo, setLastSolo] = useState<{
+    readonly seats: number;
+    readonly options: SoloOptions;
+  } | null>(null);
+  /** `lastSolo` for effects that must not re-run when it changes (the rematch join). */
+  const soloShape = useRef(lastSolo);
+  useEffect(() => {
+    soloShape.current = lastSolo;
+  }, [lastSolo]);
   /** A solo start waits for the room's answer to its skin (the check is async), so the match deals on that field. */
   const skinWait = useRef<SkinWait | null>(null);
   /** StrictMode runs the first-load effect twice in dev; a second rejoin would replace the first socket. */
@@ -129,7 +139,11 @@ export function App() {
       }
       setView((v) => (v.kind === 'room' ? { ...v, session: applyMessage(v.session, msg) } : v));
     },
-    onDrop: () => setView((v) => (v.kind === 'room' ? { ...v, dropped: true } : v)),
+    onDrop: () => {
+      // Results keep the SDK default: a finished match is not restored, only reconnected in place.
+      if (phaseRef.current === 'match' && !finishedRef.current) conn.current?.shortenReconnect();
+      setView((v) => (v.kind === 'room' ? { ...v, dropped: true } : v));
+    },
     onReconnect: () => setView((v) => (v.kind === 'room' ? { ...v, dropped: false } : v)),
     onLeave: (reason) => {
       conn.current = null;
@@ -193,6 +207,8 @@ export function App() {
 
   const enter = useCallback(async (connect: () => Promise<RoomConnection>): Promise<void> => {
     setView({ kind: 'home', notice: null, busy: true });
+    // Any new room forgets the solo shape; a solo start sets it again right after calling this.
+    setLastSolo(null);
     early.current = [];
     skinWait.current = null;
     inRoom.current = false;
@@ -291,11 +307,14 @@ export function App() {
     inRoom.current = false;
     generation.current += 1;
     void old?.leave();
+    // A rematch of a solo match is still that solo match: its results keep «Нова гра» (round-5 ui-4 L7).
+    const solo = soloShape.current;
     void enter(() =>
       withGuest(ENDPOINT, TOKENS, (token) =>
         RoomConnection.joinRematch(ENDPOINT, rematchTo, sessionStorage, stable, token),
       ),
     );
+    if (solo !== null) setLastSolo(solo);
   }, [rematchTo, enter, stable]);
 
   // #68 «Пауза в соло»: the room hears when this tab goes to the background and comes back (a room with other people
@@ -334,10 +353,13 @@ export function App() {
   const roomSkinNow = view.kind === 'room' ? view.session.roomSkin : DEFAULT_ROOM_SKIN;
   const rejection = view.kind === 'room' ? view.session.lastRejection : null;
   const skinAsked = useRef<string | null>(null);
+  // The match a solo start went to: its lobby lives a moment and has nobody to invite (no invite link for it).
+  const soloMatch = useRef<string | null>(null);
   useEffect(() => {
     if (soloLobby === null || soloLobby.host !== soloLobby.you) return;
     const asked = `${soloLobby.code}:${soloLobby.host}`;
     const options = pendingSolo.current;
+    if (options !== null) soloMatch.current = lobbyMatch;
     const trial = options?.trial;
     const skin = trial?.skin ?? roomSkinPref();
     // «Перша гра» starts itself on the default field and refuses another (#95).
@@ -371,7 +393,8 @@ export function App() {
     null,
   );
   useEffect(() => {
-    if (lobbyCode === null || roomId === null) return;
+    // Round 5 u4 L14: a solo room starts at once, and the link asked for it came back 409 (or 404 without a DB).
+    if (lobbyCode === null || roomId === null || soloMatch.current === roomId) return;
     let live = true;
     void TOKENS.get()
       .then((token) => createInviteLink(ENDPOINT, token, roomId, location.origin))
@@ -425,6 +448,16 @@ export function App() {
     return () => window.clearTimeout(id);
   }, [inviteLine]);
 
+  /** «Почати з ботами»: a solo room with these seats and options, remembered for «Нова гра» on its results. */
+  const startSolo = (seats: number, options: SoloOptions): void => {
+    pendingSolo.current = options;
+    void enter(() =>
+      withGuest(ENDPOINT, TOKENS, (token) =>
+        RoomConnection.create(ENDPOINT, seats, null, sessionStorage, stable, token),
+      ),
+    );
+    setLastSolo({ seats, options });
+  };
   /** A solo match of the first game's shape without the preset (4 seats, 20 min, no timers). */
   const firstGameShape = (token: string | null): Promise<RoomConnection> => {
     pendingSolo.current = { noTimers: true, calmPace: false };
@@ -466,14 +499,7 @@ export function App() {
             ),
           );
         }}
-        onSolo={(seats, options) => {
-          pendingSolo.current = options;
-          void enter(() =>
-            withGuest(ENDPOINT, TOKENS, (token) =>
-              RoomConnection.create(ENDPOINT, seats, null, sessionStorage, stable, token),
-            ),
-          );
-        }}
+        onSolo={startSolo}
         onTrySkin={(trial) => {
           // D76, D208: one solo match with bots on the trial field, the room defaults otherwise.
           pendingSolo.current = { noTimers: false, calmPace: false, trial };
@@ -626,6 +652,16 @@ export function App() {
             onA11yTempo={askA11yTempo}
             onReact={(id) => conn.current?.sendReact(id)}
             {...(view.ended === true ? {} : { onRematch: () => conn.current?.sendRematch() })}
+            {...(view.ended === true && lastSolo !== null
+              ? {
+                  // Round-5 audit ui-4 L7: once the results room has closed (no «Реванш»), one tap to the same
+                  // solo match again instead of only «На хаб».
+                  onPlayAgain: () => {
+                    leaveRoom();
+                    startSolo(lastSolo.seats, lastSolo.options);
+                  },
+                }
+              : {})}
             onPlayOn={() =>
               setView((v) =>
                 v.kind === 'room' ? { ...v, session: dismissedPlayOn(v.session) } : v,

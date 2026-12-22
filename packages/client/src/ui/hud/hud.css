@@ -209,7 +209,7 @@
     border-radius: 6px;
     background: var(--card);
     color: var(--ink);
-    font: 800 0.625rem/0.875rem var(--font-ui);
+    font: 800 0.6875rem/0.875rem var(--font-ui);
     text-shadow: none;
   }
 }

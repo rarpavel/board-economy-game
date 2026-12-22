@@ -10,7 +10,8 @@ import { ItemBody } from './ItemBody.tsx';
 export interface SideNavProps<T extends string> {
   readonly label: string;
   readonly items: readonly NavItem<T>[];
-  readonly current: T;
+  /** `null`: no destination is current (e.g. the footer's page is open). */
+  readonly current: T | null;
   readonly onSelect: (id: T) => void;
   /** Top slot, e.g. the game mark. */
   readonly brand?: ReactNode;

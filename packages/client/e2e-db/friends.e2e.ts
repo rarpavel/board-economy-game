@@ -76,10 +76,11 @@ test('two guests become friends by code; «в мережі» follows the setting
     // The second turns the status off in Settings; the first sees no status for them.
     await second.page.keyboard.press('Escape');
     await second.page.getByTestId('open-settings').click();
-    const toggle = second.page.getByRole('checkbox', { name: 'Показувати, що я в мережі' });
+    const toggle = second.page.getByRole('switch', { name: 'Показувати, що я в мережі' });
     await expect(toggle).toBeChecked();
-    // The box follows the server's answer, not the click, so click and wait for it.
-    await toggle.click();
+    // The box follows the server's answer, not the click, so click and wait for it. The switch input is visually
+    // hidden; the whole row is its label (as in e2e/left-hand.e2e.ts).
+    await second.page.getByTestId('online-setting').click();
     await expect(toggle).not.toBeChecked();
     await expect(async () => {
       const r = await playwright.request.newContext();
