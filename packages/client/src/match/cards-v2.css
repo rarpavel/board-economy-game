@@ -77,7 +77,7 @@
     background: var(--card);
   }
   .buy-card.has-art > .rib.with-art {
-    padding-right: calc(116px + 52px);
+    padding-right: calc(116px + var(--control));
   }
   /* The shortest phones and large text: no preview, so the card does not grow 34 px over the island. */
   @media (max-height: 600px) {
@@ -95,7 +95,7 @@
       right: var(--space-3);
     }
     .screen.match.frame .match-dock .action-bar:has(> .buy-card) > .buy-card > .rib {
-      padding-right: calc(16px + 52px);
+      padding-right: calc(16px + var(--control));
     }
   }
   /* Round 2 C5: on a phone held upright up to 700 px high the buy card is compact, so the island keeps a strip above it: no building
@@ -114,7 +114,7 @@
       .action-bar:has(> .buy-card)
       > .buy-card
       > .rib {
-      padding-right: calc(16px + 52px);
+      padding-right: calc(16px + var(--control));
     }
     .screen.match.frame:not(.phoneLandscape)
       .match-dock
@@ -136,7 +136,7 @@
     .action-bar:has(> .buy-card)
     > .buy-card
     > .rib {
-    padding-right: calc(16px + 52px);
+    padding-right: calc(16px + var(--control));
   }
   html[data-text-large]
     .screen.match.frame
@@ -156,7 +156,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
-    min-height: 44px;
+    min-height: var(--control-sm);
   }
   .auction-top > .meta {
     color: var(--ink-muted);
@@ -177,7 +177,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    z-index: -1;
+    z-index: var(--z-under);
     border-radius: inherit;
     background: var(--honey-soft);
     opacity: 0;
@@ -311,13 +311,13 @@
     min-height: var(--control-hero);
   }
   .auction-bids.docked > .bid {
-    min-height: 64px;
+    min-height: var(--control-hero);
     border-radius: var(--r-lg);
     font: 800 1.25rem/1.1 var(--font-ui);
   }
   .rl2-card.auction-card .foot > .pass {
-    min-width: 48px;
-    min-height: 48px;
+    min-width: var(--control-md);
+    min-height: var(--control-md);
   }
 
   /* G7 (game feel M4): «Продано» stamped on the closed auction for a moment; the card takes no taps. */
@@ -326,7 +326,7 @@
     /* Holds the live card's place (Z1, match.css) until it goes. */
     position: sticky;
     bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
-    z-index: 2;
+    z-index: var(--z-raise-2);
   }
   .screen.match.side-grid .auction-sold-wrap,
   .screen.match.phoneLandscape .auction-sold-wrap {

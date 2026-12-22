@@ -16,7 +16,7 @@
       --rl-side-col: 280px;
     }
     .screen.match.frame.phoneLandscape .rl2-slot {
-      width: 52px;
+      width: var(--control);
     }
     .screen.match.frame.phoneLandscape .rl2-slot .face {
       width: 46px;
@@ -360,7 +360,7 @@
     inset: auto;
     right: calc(max(var(--space-2), env(safe-area-inset-right)) + 3px + 14px);
     bottom: calc(max(var(--space-2), env(safe-area-inset-bottom)) + 3px + 14px);
-    z-index: 2;
+    z-index: var(--z-raise-2);
     border-radius: 50%;
     background: var(--card);
     color: var(--ink);
@@ -387,7 +387,7 @@
     .rl2-card
     > .body
     > .foot {
-    padding-right: calc(14px + 44px + var(--space-2));
+    padding-right: calc(14px + var(--control-sm) + var(--space-2));
   }
   /* The draft fills the column, so its foot (and the ring beside «Надіслати») is at the column's foot. */
   .screen.match.frame.phoneLandscape .card-slot > .trade-draft:not([data-queued]) {

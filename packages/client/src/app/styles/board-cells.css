@@ -43,7 +43,7 @@
   }
   .plan [role='group'] button {
     text-align: left;
-    min-height: 44px;
+    min-height: var(--control-sm);
   }
 
   /* issue 120: the 2 install steps for iPhone on the push card. */
@@ -60,7 +60,7 @@
     gap: var(--space-1);
   }
   .link-email input {
-    min-height: 44px;
+    min-height: var(--control-sm);
     font: inherit;
   }
   /* The canvas is 600×500 on a phone (BoardCanvas): the loading block keeps its place. */
@@ -73,7 +73,7 @@
   .board-tip {
     position: absolute;
     /* Over the zoom buttons. */
-    z-index: 3;
+    z-index: var(--z-raise-3);
     margin: 0;
     max-width: 240px;
     padding: var(--space-1) var(--space-2);
@@ -91,7 +91,7 @@
     position: absolute;
     left: var(--space-2);
     right: var(--space-2);
-    z-index: 1;
+    z-index: var(--z-raise);
     max-width: 340px;
     pointer-events: none;
   }
@@ -117,7 +117,7 @@
     position: absolute;
     top: var(--space-1);
     right: var(--space-1);
-    z-index: 1;
+    z-index: var(--z-raise);
     margin: 0;
     pointer-events: auto;
   }

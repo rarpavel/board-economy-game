@@ -32,7 +32,7 @@
   .rl-cta {
     appearance: none;
     border: 0;
-    min-height: 64px;
+    min-height: var(--control-hero);
     padding: 0 var(--space-6);
     border-radius: var(--r-md);
     background: var(--grad-clay);
@@ -115,7 +115,7 @@
 
   .rl-btn2 {
     appearance: none;
-    min-height: 48px;
+    min-height: var(--control-md);
     padding: 0 18px;
     border-radius: var(--r-md);
     background: var(--grad-cream);
@@ -176,8 +176,8 @@
     appearance: none;
     background: none;
     border: 0;
-    min-height: 44px;
-    min-width: 44px;
+    min-height: var(--control-sm);
+    min-width: var(--control-sm);
     padding: 0 var(--space-2);
     color: var(--ink-muted);
     box-shadow: none;
@@ -211,8 +211,8 @@
   /* Avatar and player chip. */
   .rl-av {
     position: relative;
-    width: 44px;
-    height: 44px;
+    width: var(--control-sm);
+    height: var(--control-sm);
     flex: none;
   }
   .rl-av svg.ring {
@@ -368,7 +368,7 @@
     padding-bottom: max(var(--space-2), env(safe-area-inset-bottom));
   }
   .rl-handle {
-    height: 44px;
+    height: var(--control-sm);
     width: 100%;
     display: flex;
     align-items: center;
@@ -397,7 +397,7 @@
   /* Stage 1: the tabs are a segmented control; the open one is honey with its lip. */
   .rl-sheettabs button {
     flex: 1;
-    min-height: 44px;
+    min-height: var(--control-sm);
     border: 0;
     border-radius: 10px;
     background: var(--surface-2);
@@ -419,7 +419,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    min-height: 48px;
+    min-height: var(--control-md);
     padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--line);
   }
@@ -441,11 +441,12 @@
     }
   }
 
-  /* ui-kit.html layout only. */
+  /* ui-kit.html layout only. At least a phone's 360 px, otherwise the window's width, so the kit's desktop baselines
+     (e2e/ui-kit-v2.e2e.ts at 1280) show the components at a desktop width (re-audit r4 u5 M1). */
   .kit {
     background: var(--surface-0);
     padding: var(--space-3);
-    width: 360px;
+    min-width: 360px;
   }
   .kit-block {
     display: flex;

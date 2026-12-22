@@ -93,8 +93,8 @@
   }
   .rl2-card .rib .close {
     appearance: none;
-    width: 44px;
-    height: 44px;
+    width: var(--control-sm);
+    height: var(--control-sm);
     flex: none;
     display: grid;
     place-items: center;
@@ -145,8 +145,8 @@
     right: 12px;
   }
   .rl2-thumb.sm {
-    width: 52px;
-    height: 52px;
+    width: var(--control);
+    height: var(--control);
     border-width: 3px;
     border-radius: var(--r-sm);
     box-shadow: none;

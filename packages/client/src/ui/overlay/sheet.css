@@ -58,7 +58,7 @@
     position: absolute;
     top: 8px;
     left: 50%;
-    width: 44px;
+    width: var(--control-sm);
     height: 5px;
     margin-left: -22px;
     border-radius: 9px;

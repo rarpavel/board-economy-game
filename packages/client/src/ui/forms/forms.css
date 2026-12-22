@@ -77,7 +77,7 @@
   .rl-switch {
     flex: none;
     display: flex;
-    width: 52px;
+    width: var(--control);
     height: 32px;
     padding: 3px;
     border-radius: var(--r-pill);

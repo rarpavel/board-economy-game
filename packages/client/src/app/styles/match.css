@@ -58,7 +58,7 @@
     flex-direction: column;
     align-items: center;
     gap: 2px;
-    width: 64px;
+    width: var(--control-hero);
     padding: var(--space-1) 0;
     border-radius: var(--radius-md);
   }
@@ -124,7 +124,7 @@
     white-space: nowrap;
     font: 700 0.875rem/1 var(--font-display);
     font-variant-numeric: tabular-nums;
-    z-index: 2;
+    z-index: var(--z-raise-2);
     animation: cash-float 900ms linear forwards;
   }
   .cash-delta.plus {
@@ -150,7 +150,7 @@
   }
   .players .zapas,
   .players .role {
-    max-width: 64px;
+    max-width: var(--control-hero);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -172,10 +172,10 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-4);
-    min-height: 64px;
+    min-height: var(--control-hero);
   }
   .action-bar .rl-cta {
-    min-height: 64px;
+    min-height: var(--control-hero);
     min-width: 60%;
   }
   .action-bar .far {
@@ -211,8 +211,8 @@
     position: relative;
     display: inline-grid;
     place-items: center;
-    width: 44px;
-    height: 44px;
+    width: var(--control-sm);
+    height: var(--control-sm);
   }
   .timer svg {
     position: absolute;
@@ -282,12 +282,12 @@
   .event-card.choice {
     position: sticky;
     bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
-    z-index: 2;
+    z-index: var(--z-raise-2);
   }
   .auction-row .far {
     /* «Пас» ≥48 pt (#52, D172). */
-    min-width: 48px;
-    min-height: 48px;
+    min-width: var(--control-md);
+    min-height: var(--control-md);
     margin-left: auto;
   }
   /* The lobby's status line (App «Запрошення надіслано», cannot join); the match's toasts are the kit's stack. */
@@ -314,7 +314,7 @@
   .trade-card.incoming {
     position: sticky;
     bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
-    z-index: 2;
+    z-index: var(--z-raise-2);
   }
   /* UI redesign S4: «Даєш» / «Отримуєш» as two columns of tiles, money as a stepper (plan, artboard «Обмін»). */
   .trade-card p,
@@ -504,7 +504,7 @@
   .debt-card {
     position: sticky;
     bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
-    z-index: 3;
+    z-index: var(--z-raise-3);
   }
   /* S5: the clay card's title is the sum to collect. */
   .debt-card .rib h3 {
@@ -641,7 +641,7 @@
     margin-top: var(--space-2);
   }
   .cell-actions button {
-    min-height: 44px;
+    min-height: var(--control-sm);
   }
   .basket-group li,
   .property-list li {
@@ -652,8 +652,8 @@
   }
   /* Z10: steppers 44 pt. */
   .stepper {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--control-sm);
+    min-height: var(--control-sm);
   }
   .stepper[aria-pressed='true'] {
     outline: 2px solid var(--ink);
@@ -678,7 +678,7 @@
   .basket-foot {
     position: sticky;
     bottom: 0;
-    z-index: 1;
+    z-index: var(--z-raise);
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -703,7 +703,7 @@
   }
   /* Destructive actions are 44 pt text buttons, ≥24 pt from the main action (ux-spec-v2 §2). */
   .text-button {
-    min-height: 44px;
+    min-height: var(--control-sm);
     background: none;
     border: none;
     box-shadow: none;
@@ -713,7 +713,7 @@
     margin-top: var(--space-6);
   }
   .link {
-    min-height: 44px;
+    min-height: var(--control-sm);
     padding: 0;
     background: none;
     border: none;
@@ -771,7 +771,7 @@
     gap: var(--space-1);
   }
   .choice-option button {
-    min-height: 48px;
+    min-height: var(--control-md);
     white-space: normal;
     overflow-wrap: anywhere;
   }
@@ -784,7 +784,7 @@
     list-style: none;
   }
   .chip {
-    min-height: 44px;
+    min-height: var(--control-sm);
     border-radius: var(--radius-pill);
   }
 }
