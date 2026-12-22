@@ -85,7 +85,13 @@ import { backOut, BoardEffects, COIN_R, coinCount } from './effects.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { cellIcon, iconSvg } from './icons.ts';
-import { LabelLayer, type LabelChip, type LabelMode, type Placed } from './labels.ts';
+import {
+  FOCUS_NAMES_BELOW_STEP,
+  LabelLayer,
+  type LabelChip,
+  type LabelMode,
+  type Placed,
+} from './labels.ts';
 import {
   buildingMipmapFilter,
   FrameWatch,
@@ -382,6 +388,8 @@ export class BoardView {
   private mode: MotionMode = 'normal';
   /** Where coins paid to a player land instead of the token: its money in the HUD (redesign G1), in canvas px. */
   private coinTarget: ((player: number) => Point | null) | null = null;
+  /** Players whose token melted (bankruptcy, surrender): their money moves from the plaza (re-audit r5 i3 L6). */
+  private readonly left = new Set<number>();
   /** Payments started since the last frame (re-audit r2 L2: they go one after another). */
   private paysThisFrame = 0;
   /** Island plan I-M5: ripples, swaying flags, the breathing active token, smoke and a gull on a still board. */
@@ -389,8 +397,9 @@ export class BoardView {
   private readonly lifeClock = new LifeClock(
     (dt) => this.lifeFrame(dt),
     // Re-audit r3 i4 M2: frames count once the pack is on the board, not while the skin loads and the board is built.
+    // Re-audit r5 i4 L4: and once the match plays, not while the role cards are dealt over the board.
     (gap) => {
-      if (this.diorama !== null) this.watch?.frame(gap);
+      if (this.diorama !== null && this.state?.status === 'playing') this.watch?.frame(gap);
     },
   );
   /** The page asked for life (a match, not a bench); it runs only in «Звичайні» and «Швидкі» animations. */
@@ -811,6 +820,9 @@ export class BoardView {
         if (source === undefined || seen.has(source)) continue;
         seen.add(source);
         if (!source.autoGenerateMipmaps) continue;
+        // Re-audit r5 i4 L2: the cap lives on the GL texture, outside Pixi's style. Pixi's GC would delete an atlas
+        // page unused for a minute and build it again without the cap; the pack's pages stay until the pack is unloaded.
+        source.autoGarbageCollect = false;
         this.capBuildingLod(source);
         if (source.style.mipmapFilter === filter) continue;
         source.style.mipmapFilter = filter;
@@ -1183,6 +1195,16 @@ export class BoardView {
         w: c.w * t.scale,
         h: c.h * t.scale,
       })) ?? [];
+    // Re-audit r5 i1 L3: and the global event's badge on the plaza, which the overview's chips crowded on a small board.
+    if (this.badge.visible) {
+      const b = this.badge.layer.getBounds();
+      covers.push({ x: b.x, y: b.y, w: b.width, h: b.height });
+    }
+    // Re-audit r5 i1 M1: on a board too small for all six group names, those of the viewer's cell and the picked one.
+    const focus =
+      this.cellStepCss < FOCUS_NAMES_BELOW_STEP
+        ? [this.namesFocusCell(), this.selected].filter((c): c is number => c !== null)
+        : null;
     // Names keep out of what the HUD, the rail and the side column cover for good (round 2 plan H13).
     this.nameLayer.layout(
       t,
@@ -1193,7 +1215,26 @@ export class BoardView {
       [...this.labelBlockers, ...tokens, ...covers],
       this.zoomedIn,
       this.labelBlockers,
+      focus,
     );
+  }
+
+  /**
+   * Re-audit r5 i1 M1: the cell whose group a small board names in «Назви» without a pick: the property the viewer's
+   * token (a spectator: the active player's) stands on, else the next one ahead of it on the road.
+   */
+  private namesFocusCell(): number | null {
+    // A viewer who left the match has no token: the active player's then, as for a spectator.
+    const at =
+      (this.viewer === null ? undefined : this.cellOf.get(this.viewer)) ??
+      (this.activePlayer === null ? undefined : this.cellOf.get(this.activePlayer));
+    if (at === undefined) return null;
+    const n = this.config.board.length;
+    for (let k = 0; k < n; k++) {
+      const cell = (at + k) % n;
+      if (this.config.board[cell]?.kind === 'property') return cell;
+    }
+    return null;
   }
 
   /**
@@ -1452,6 +1493,8 @@ export class BoardView {
         .poly(flat(quad), true)
         .stroke({ width: 2, color: colorNumber('focus-inner'), join: 'round' });
     }
+    // Re-audit r5 i1 M1: a small board's «Назви» follow the picked cell's group.
+    this.layoutNames(this.namesBig);
     this.redraw();
   }
 
@@ -1764,6 +1807,7 @@ export class BoardView {
 
   /** A player left (bankruptcy, surrender): the token squashes and melts over `durationMs`, then is gone. */
   playerLeft(player: number, durationMs: number): void {
+    this.left.add(player);
     const g = this.tokens.get(player);
     if (g === undefined || !g.visible) return;
     stopMotionOf(g);
@@ -1860,6 +1904,8 @@ export class BoardView {
     if (label === this.badgeText) return;
     this.badgeText = label;
     this.badge.show(label, badgeAnchor(this.geo.centre, this.geo.plaza));
+    // Re-audit r5 i1 L3: the chips make way for the badge.
+    this.layoutNames(this.namesBig);
     this.redraw();
   }
 
@@ -1988,7 +2034,8 @@ export class BoardView {
       return { x: (screen.x - this.world.x) / k, y: (screen.y - this.world.y) / k };
     }
     const g = this.tokens.get(player);
-    if (g === undefined || !g.visible) return this.geo.centre;
+    // Re-audit r5 i3 L6: a player who left pays from the plaza, not from the token melting away.
+    if (g === undefined || !g.visible || this.left.has(player)) return this.geo.centre;
     // From the pawn's chest, not its feet.
     return { x: g.x, y: g.y - 8 * PAWN };
   }
@@ -2034,6 +2081,8 @@ export class BoardView {
     }
     for (const [player, g] of this.tokens) if (!this.spots.has(player)) g.visible = false;
     this.syncGrounds();
+    // Names keep off the tokens where they stand now, and a small board's «Назви» follow the viewer (re-audit r5 i1 M1).
+    this.layoutNames(this.namesBig);
     this.redraw();
   }
 

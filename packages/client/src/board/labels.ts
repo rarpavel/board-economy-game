@@ -60,6 +60,11 @@ export interface LabelAnchor {
 export interface LabelBox {
   readonly cell: number;
   readonly anchor: LabelAnchor;
+  /**
+   * Re-audit r5 i1 L1: the tile's other side, tried when no spot is left on the anchor's side (a sideways phone's zoom
+   * buttons stand over the right shore).
+   */
+  readonly alt?: LabelAnchor;
   /** Size of the name's pill in CSS px. */
   readonly w: number;
   readonly h: number;
@@ -71,6 +76,8 @@ export interface Placed {
   readonly y: number;
   readonly w: number;
   readonly h: number;
+  /** The tile edge point (world units) the name hangs from, where it is not its box's `anchor` (it took `alt`). */
+  readonly edge?: Point;
 }
 
 function mid(a: Point, b: Point): Point {
@@ -93,6 +100,17 @@ export function labelAnchor(geo: IslandGeometry, cell: number): LabelAnchor | nu
   return out.y < FACING_UP
     ? { edge: inner, dir: { x: -out.x, y: -out.y } }
     : { edge: outer, dir: out };
+}
+
+/** Re-audit r5 i1 L1: the other side of a cell's tile from `labelAnchor`, facing the other way. */
+export function oppositeAnchor(geo: IslandGeometry, cell: number): LabelAnchor | null {
+  const a = labelAnchor(geo, cell);
+  const q = geo.tiles[cell];
+  if (a === null || q === undefined) return null;
+  const outer = mid(q[0], q[1]);
+  const inner = mid(q[2], q[3]);
+  const onOuter = a.edge.x === outer.x && a.edge.y === outer.y;
+  return { edge: onOuter ? inner : outer, dir: { x: -a.dir.x, y: -a.dir.y } };
 }
 
 /**
@@ -177,24 +195,7 @@ export function placeLabels(
   for (const b of boxes) {
     const w = b.w * k;
     const h = b.h * k;
-    const ex = b.anchor.edge.x * t.scale + t.x;
-    const ey = b.anchor.edge.y * t.scale + t.y;
-    const { x: ux, y: uy } = b.anchor.dir;
     const gap = NAME_GAP * k;
-    const o = pillOffset(b.anchor.dir, w, h, EDGE_GAP * k);
-    const at = (along: number, across: number): Placed => ({
-      x: ex + o.x + ux * along - uy * across - w / 2,
-      y: ey + o.y + uy * along + ux * across - h / 2,
-      w,
-      h,
-    });
-    // Next to the edge first; where a neighbour took that spot, up to three rows further out, and half a pill or a
-    // whole one along the shore.
-    const step = h + gap;
-    const slide = (Math.abs(uy) * w + Math.abs(ux) * h) / 2 + gap;
-    const tries = [0, step, 2 * step, 3 * step].flatMap((along) =>
-      [0, 1, -1, 2, -2, 3, -3].map((n) => at(along, n * slide)),
-    );
     const apart = (p: Placed, o: Placed): boolean =>
       p.x + w + gap <= o.x ||
       o.x + o.w + gap <= p.x ||
@@ -208,36 +209,60 @@ export function placeLabels(
       x: Math.min(Math.max(p.x, x0), x1 - w),
       y: Math.min(Math.max(p.y, y0), y1 - h),
     });
-    // Only a cell in frame keeps its name; one out of frame (a zoomed camera) has none.
-    const inFrame = ex >= x0 && ey >= y0 && ex <= x1 && ey <= y1;
-    // Pushed in from the edge, a name still stays close enough to its tile to read as its own.
-    const near = (p: Placed): boolean =>
-      Math.hypot(p.x + w / 2 - ex, p.y + h / 2 - ey) <= w + 4 * step;
-    let spot: Placed | null;
-    if (!inFrame) spot = null;
-    else if (onTile) {
-      // Re-audit r3 i1 M3: zoomed in, a name lies on its own tile (on its inner band, in front of the building) or right
-      // at its edge, a row further out at most; a name with none of these free hides instead of drifting into a
-      // list on the plaza or under a building.
-      const own: Placed = {
-        x: ex - ux * (h / 2 + EDGE_GAP * k) - w / 2,
-        y: ey - uy * (h / 2 + EDGE_GAP * k) - h / 2,
+    const spotFrom = (anchor: LabelAnchor): Placed | null => {
+      const ex = anchor.edge.x * t.scale + t.x;
+      const ey = anchor.edge.y * t.scale + t.y;
+      const { x: ux, y: uy } = anchor.dir;
+      const o = pillOffset(anchor.dir, w, h, EDGE_GAP * k);
+      const at = (along: number, across: number): Placed => ({
+        x: ex + o.x + ux * along - uy * across - w / 2,
+        y: ey + o.y + uy * along + ux * across - h / 2,
         w,
         h,
-      };
-      const close = [0, step].flatMap((along) => [0, 1, -1].map((n) => at(along, n * slide)));
-      const candidates = [own, ...close, ...close.map(clamp)].filter(
-        (p) => fits(p) && clear(p) && open(p),
+      });
+      // Next to the edge first; where a neighbour took that spot, up to three rows further out, and half a pill or a
+      // whole one along the shore.
+      const step = h + gap;
+      const slide = (Math.abs(uy) * w + Math.abs(ux) * h) / 2 + gap;
+      const tries = [0, step, 2 * step, 3 * step].flatMap((along) =>
+        [0, 1, -1, 2, -2, 3, -3].map((n) => at(along, n * slide)),
       );
-      spot = candidates.find((p) => p === own || offTiles(p)) ?? candidates[0] ?? null;
-    } else {
+      // Only a cell in frame keeps its name; one out of frame (a zoomed camera) has none.
+      const inFrame = ex >= x0 && ey >= y0 && ex <= x1 && ey <= y1;
+      // Pushed in from the edge, a name still stays close enough to its tile to read as its own.
+      const near = (p: Placed): boolean =>
+        Math.hypot(p.x + w / 2 - ex, p.y + h / 2 - ey) <= w + 4 * step;
+      if (!inFrame) return null;
+      if (onTile) {
+        // Re-audit r3 i1 M3: zoomed in, a name lies on its own tile (on its inner band, in front of the building) or
+        // right at its edge, a row further out at most; a name with none of these free hides instead of drifting into
+        // a list on the plaza or under a building.
+        const own: Placed = {
+          x: ex - ux * (h / 2 + EDGE_GAP * k) - w / 2,
+          y: ey - uy * (h / 2 + EDGE_GAP * k) - h / 2,
+          w,
+          h,
+        };
+        const close = [0, step].flatMap((along) => [0, 1, -1].map((n) => at(along, n * slide)));
+        const candidates = [own, ...close, ...close.map(clamp)].filter(
+          (p) => fits(p) && clear(p) && open(p),
+        );
+        return candidates.find((p) => p === own || offTiles(p)) ?? candidates[0] ?? null;
+      }
       const spots = [...tries, ...tries.map(clamp)].filter((p) => near(p) && fits(p) && open(p));
-      spot =
+      return (
         spots.find((p) => offTiles(p) && clear(p)) ??
         spots.find(offTiles) ??
         spots.find(clear) ??
         spots[0] ??
-        null;
+        null
+      );
+    };
+    let spot = spotFrom(b.anchor);
+    // Re-audit r5 i1 L1: a chip with no spot left on its side (the zoom buttons took it) moves to the tile's other side.
+    if (spot === null && !onTile && b.alt !== undefined) {
+      const other = spotFrom(b.alt);
+      spot = other === null ? null : { ...other, edge: b.alt.edge };
     }
     if (spot !== null) placed.push(spot);
     out.set(b.cell, spot);
@@ -304,6 +329,40 @@ export function runAnchor(geo: IslandGeometry, run: readonly number[]): LabelAnc
   if (first === null || last === null || middle === null) return null;
   if (run.length === 1) return first;
   return { edge: mid(first.edge, last.edge), dir: middle.dir };
+}
+
+/** Re-audit r5 i1 L1: the run's chip on the tiles' other side, as `runAnchor` with `oppositeAnchor`. */
+export function runOppositeAnchor(geo: IslandGeometry, run: readonly number[]): LabelAnchor | null {
+  const first = oppositeAnchor(geo, run[0] ?? -1);
+  const last = oppositeAnchor(geo, run[run.length - 1] ?? -1);
+  const middle = oppositeAnchor(geo, run[Math.floor((run.length - 1) / 2)] ?? -1);
+  if (first === null || last === null || middle === null) return null;
+  if (run.length === 1) return first;
+  return { edge: mid(first.edge, last.edge), dir: middle.dir };
+}
+
+/**
+ * Re-audit r5 i1 M1: on a board this small (a cell step in CSS px) «Назви» name only the groups that matter now (the
+ * viewer's and the picked cell's): six pills did not fit a 640×360 phone's island and stood in its corners.
+ */
+export const FOCUS_NAMES_BELOW_STEP = 20;
+
+/**
+ * The cells whose groups' names show on a small board in «Назви»: those of the runs holding a `focus` cell, or all of
+ * them (null) when no focus cell has a group.
+ */
+export function focusRunCells(
+  runs: ReadonlyMap<number, readonly number[]>,
+  focus: readonly number[],
+): ReadonlySet<number> | null {
+  const cells = new Set<number>();
+  for (const f of focus) for (const c of runs.get(f) ?? []) cells.add(c);
+  return cells.size === 0 ? null : cells;
+}
+
+/** A box's `alt` where there is one (exactOptionalPropertyTypes: no `alt: undefined`). */
+function alt(a: LabelAnchor | null): { alt?: LabelAnchor } {
+  return a === null ? {} : { alt: a };
 }
 
 /** A name or a chip, placed as one box. */
@@ -429,6 +488,8 @@ export class LabelLayer {
   private readonly leaders = new Graphics();
   private readonly nodes = new Container();
   private items: Item[] = [];
+  /** The runs the items were built with (`chipRuns` or `groupRuns`), by each of their cells. */
+  private runs: ReadonlyMap<number, readonly number[]> = new Map();
   private cells: readonly LabelCell[] = [];
   private mode: LabelMode = 'prices';
   private pixelRatio = 1;
@@ -499,9 +560,15 @@ export class LabelLayer {
     blocked: readonly Placed[] = [],
     zoomed = false,
     hard: readonly Placed[] = [],
+    focus: readonly number[] | null = null,
   ): void {
     if (this.container.destroyed) return;
-    const tags = this.items.map((i) => (big ? i.full : i.chip));
+    // Re-audit r5 i1 M1: a small board's «Назви» keep the groups of the `focus` cells only.
+    const only =
+      !big && focus !== null && this.mode === 'names' ? focusRunCells(this.runs, focus) : null;
+    const tagOf = (i: Item): Tag | null =>
+      big ? i.full : only !== null && !only.has(i.full.box.cell) ? null : i.chip;
+    const tags = this.items.map(tagOf);
     const shown = this.mode !== 'clean';
     this.container.visible = shown;
     for (const i of this.items) {
@@ -530,7 +597,7 @@ export class LabelLayer {
     });
     const ink = colorNumber('ink');
     for (const item of this.items) {
-      const tag = big ? item.full : item.chip;
+      const tag = tagOf(item);
       if (tag === null) continue;
       const { box, node } = tag;
       const p = spots.get(box.cell);
@@ -561,7 +628,7 @@ export class LabelLayer {
           lines.stroke({ width: s * BRACKET_W, color, cap: 'round', join: 'round' });
         }
       }
-      const edge = box.anchor.edge;
+      const edge = p.edge ?? box.anchor.edge;
       const from = leaderStart(
         p,
         edge.x * t.scale + t.x,
@@ -595,12 +662,14 @@ export class LabelLayer {
     for (const c of this.nodes.removeChildren()) c.destroy({ children: true });
     if (this.mode === 'clean') {
       this.items = [];
+      this.runs = new Map();
       return;
     }
     const font = ensureFont(this.pixelRatio);
     this.useFont(font);
     const items: Item[] = [];
     const runs = this.mode === 'prices' ? chipRuns(this.cells) : groupRuns(this.cells);
+    this.runs = runs;
     this.cells.forEach((cell, i) => {
       if (cell.name === '' || cell.kind === 'event' || cell.kind === 'tax') return;
       const anchor = labelAnchor(this.geo, i);
@@ -619,7 +688,10 @@ export class LabelLayer {
             ? this.tag(`group-${i}`, font, group, cell.color, null, PILL_H)
             : null;
       items.push({
-        full: { box: { cell: i, anchor, w: full.w, h: PILL_H }, node: full.node },
+        full: {
+          box: { cell: i, anchor, w: full.w, h: PILL_H },
+          node: full.node,
+        },
         chip:
           short === null
             ? null
@@ -627,6 +699,7 @@ export class LabelLayer {
                 box: {
                   cell: i,
                   anchor: runAnchor(this.geo, run) ?? anchor,
+                  ...alt(runOppositeAnchor(this.geo, run)),
                   w: short.w,
                   h: chip !== null ? CHIP_H : PILL_H,
                 },

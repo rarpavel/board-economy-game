@@ -191,14 +191,28 @@ export function BoardCanvas({
     let app: Application | null = null;
     let cancelled = false;
     const slot = host.current?.getBoundingClientRect();
+    const fillAt =
+      filled.current && slot !== undefined && slot.width > 0 && slot.height > 0 ? slot : null;
+    const height =
+      fillAt !== null ? fillHeight(fillAt.width, fillAt.height) : boardHeight(window.innerWidth);
     void createBoardApp({
       width: WIDTH,
-      height:
-        filled.current && slot !== undefined
-          ? fillHeight(slot.width, slot.height)
-          : boardHeight(window.innerWidth),
+      height,
       background: colorNumber('island-water'),
       displayScale: desktopBoardScale(window.innerWidth, window.innerHeight),
+      // Re-audit r5 i4 L7: a board filling its slot starts at the resolution its first fit gives, not over the budget.
+      ...(fillAt === null
+        ? {}
+        : {
+            resolution: fittedResolution(
+              fillAt.width / WIDTH,
+              window.devicePixelRatio,
+              lowPowerHere(),
+              WIDTH,
+              height,
+              FILL_MIN_RESOLUTION,
+            ),
+          }),
     }).then(
       (created) => {
         if (cancelled) {

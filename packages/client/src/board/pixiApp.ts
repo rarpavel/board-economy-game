@@ -53,6 +53,11 @@ export interface BoardAppOptions {
    * 600 px canvas). Raises the backing store so a stretched board stays sharp; the DPR ≤ 2 cap still holds.
    */
   readonly displayScale?: number;
+  /**
+   * Re-audit r5 i4 L7: the backing px per canvas px the board starts at, where the page knows its fitted one already
+   * (`fittedResolution`); else the device's (`boardResolution`). Canvas MSAA still follows the device's, as before.
+   */
+  readonly resolution?: number;
 }
 
 /**
@@ -144,7 +149,7 @@ export async function createBoardApp(opts: BoardAppOptions): Promise<Application
   // Before init: the renderer's scheduler adds itself to Ticker.system there, which would start its loop.
   Ticker.system.autoStart = false;
   const app = new Application();
-  const resolution = boardResolution(
+  const deviceResolution = boardResolution(
     window.devicePixelRatio * Math.max(1, opts.displayScale ?? 1),
     lowPowerHere(),
   );
@@ -152,8 +157,8 @@ export async function createBoardApp(opts: BoardAppOptions): Promise<Application
     width: opts.width,
     height: opts.height,
     background: opts.background,
-    antialias: canvasAntialias(resolution),
-    resolution,
+    antialias: canvasAntialias(deviceResolution),
+    resolution: opts.resolution ?? deviceResolution,
     // The canvas keeps its CSS size; only its backing store follows the resolution.
     autoDensity: true,
     preference: 'webgl',
