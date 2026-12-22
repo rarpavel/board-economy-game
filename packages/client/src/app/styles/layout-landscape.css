@@ -356,6 +356,8 @@
     > .action-bar
     > .timer {
     position: absolute;
+    /* A queued buy or jail card's rule pins the ring by its top; here it sits by the foot. */
+    inset: auto;
     right: calc(max(var(--space-2), env(safe-area-inset-right)) + 3px + 14px);
     bottom: calc(max(var(--space-2), env(safe-area-inset-bottom)) + 3px + 14px);
     z-index: 2;
