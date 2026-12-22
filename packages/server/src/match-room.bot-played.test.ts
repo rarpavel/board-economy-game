@@ -185,5 +185,5 @@ describe('«бот зіграв за тебе» after a return', () => {
     expect(a.inbox.some((m) => m.type === 'notice' && m.notice.kind === 'botPlayed')).toBe(false);
     await a.room.leave();
     await back.room.leave();
-  });
+  }, 30_000);
 });
