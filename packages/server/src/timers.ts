@@ -368,8 +368,16 @@ export class RoomTimers {
    * Call after every change of the match (and on every timer wake) with the new state. `events` are the domain
    * events of the actions applied since the last call; they start the server-side animation window (D154).
    * `holdMs`: the hint budget (#96, D154), added to that window so the next decision timer starts after it.
+   * `ownAction`: the events come from an action of the seat whose turn it is (D267 ✎, re-audit r5 UI 3 M1); that
+   * player has already moved past what was showing, so its auto-end window starts now, not after the earlier windows.
    */
-  sync(state: MatchState, now: number, events: readonly DomainEvent[] = [], holdMs = 0): void {
+  sync(
+    state: MatchState,
+    now: number,
+    events: readonly DomainEvent[] = [],
+    holdMs = 0,
+    ownAction = false,
+  ): void {
     this.accrue(now);
     const anim = animationMs(events) + holdMs;
     if (anim > 0) {
@@ -378,7 +386,12 @@ export class RoomTimers {
       const from = Math.max(now, this.botAnimUntil);
       this.animUntil = Math.max(this.animUntil, from + anim);
       this.botAnimUntil = from + botAnimationMs(events) + holdMs;
-      this.ownAnimUntil = Math.max(this.ownAnimUntil, from + ownAnimationMs(events) + holdMs);
+      this.ownAnimUntil = ownAction
+        ? now + ownAnimationMs(events) + holdMs
+        : Math.max(this.ownAnimUntil, from + ownAnimationMs(events) + holdMs);
+    } else if (ownAction) {
+      // An action with nothing to play (a purchase without a hint): the 2 s auto-end counts from it.
+      this.ownAnimUntil = now;
     }
     const start = Math.max(now, this.animUntil);
     this.countFriendTurn(state);

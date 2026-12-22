@@ -362,6 +362,19 @@ const StoredSettings = z.object({
   newcomerBots: z.literal(true).optional(),
 });
 
+/**
+ * D267 ✎ (re-audit r5 UI 3 M1): actions that answer the turn the player is shown. After one of them the player has
+ * moved past the start-of-turn event, hint and earlier playback, so the auto-end counts from it.
+ */
+const TURN_ANSWERS: ReadonlySet<string> = new Set([
+  'ROLL',
+  'JAIL_PAY',
+  'JAIL_USE_PASS',
+  'BUY',
+  'DECLINE_BUY',
+  'CARD_CHOOSE',
+]);
+
 /** #95 decision 1: «Перша гра» = 4 seats (the person and 3 easy bots), 20 min; human timers off is set on the model. */
 const FIRST_GAME = { seats: 4, limitMin: 20 } as const;
 const FIRST_GAME_PACE = { noTimers: true, learningPace: true } as const;
@@ -1450,7 +1463,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         this.seatPresence?.playerActed(env.seatId, before);
         this.roomSteps();
         this.seatPresence?.observe(this.match.state, MatchRoom.now());
-        this.afterChange(this.match.drainEvents());
+        const batches = this.match.drainEvents();
+        // D267 ✎: the turn's own player answered its turn, so its auto-end window starts now.
+        const ownAction = before.turn?.seat === env.seatId && TURN_ANSWERS.has(env.action.type);
+        this.afterChange(batches, batches, [], ownAction);
       }
       send(client, { type: 'accepted', clientActionId: env.clientActionId, seq: outcome.seq });
       metrics.actionLatencyMs.observe(performance.now() - receivedAt);
@@ -1814,6 +1830,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     batches: readonly EventBatch[],
     unsynced: readonly EventBatch[] = batches,
     notices: readonly Notice[] = [],
+    ownAction = false,
   ): void {
     const match = this.match;
     const timers = this.timers;
@@ -1833,6 +1850,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       MatchRoom.now(),
       unsynced.flatMap((b) => b.events),
       hinted.budgetMs,
+      ownAction,
     );
     this.refreeze();
     this.bots?.sync(match.state, MatchRoom.now(), timers.botsMayActAt);
