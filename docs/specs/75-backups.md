@@ -1,5 +1,7 @@
 # 75 · Daily pg_dump to R2, monthly automated restore test, RPO/RTO documented
 
+> **Since ADR 0009 (22.12.2026)** the database is the Postgres container on the VPS, not Neon: the VPS dumps it and uploads to R2 itself (`deploy/playtest/rollisle-backup`), and `backup.yml` only checks freshness and retention. Decisions below that name Neon, `DATABASE_URL_BACKUP` or a GitHub-side dump are historical; [docs/ops/backups.md](../ops/backups.md) is current.
+
 Issue #75 (stage B). Spec status: agent-ready, 17.12.2026; the live part needs Pasha's Neon and Cloudflare R2 accounts. **(прийнято за дорученням Pasha)** = decision taken by Claude on Pasha's delegation.
 
 ## Goal

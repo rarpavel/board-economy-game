@@ -1,7 +1,7 @@
 name: Backup
 # Daily check of the off-site backups (#75, docs/ops/backups.md). The database lives on the VPS since ADR 0009: its
 # rollisle-backup timer (03:30 UTC) dumps it, age-encrypts and uploads to Cloudflare R2. This job checks that the
-# newest backups/ object is at most 26 hours old and that the lifecycle rules keep the retention. Pull requests that
+# newest backups/ object is at most 25 hours old and that the lifecycle rules keep the retention. Pull requests that
 # change the backup path run the whole round trip against a scratch Postgres (scripts/backup-roundtrip.sh). Until
 # the R2 secrets exist the scheduled run is that dry run too.
 on:
@@ -11,6 +11,7 @@ on:
   pull_request:
     paths:
       - 'scripts/backup.sh'
+      - 'deploy/playtest/rollisle-backup'
       - 'scripts/restore-test.sh'
       - 'scripts/backup-roundtrip.sh'
       - 'scripts/ops-alert.sh'

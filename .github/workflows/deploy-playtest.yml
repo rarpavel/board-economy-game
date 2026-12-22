@@ -60,6 +60,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
+      contents: read
       packages: read
     env:
       HOST: ${{ vars.PLAYTEST_HOST }}
@@ -69,6 +70,7 @@ jobs:
     steps:
       # Only the age public key of the backups (ops/backup-recipient.txt), for the next step.
       - uses: actions/checkout@v6
+        continue-on-error: true
         with:
           sparse-checkout: ops
           sparse-checkout-cone-mode: false
@@ -97,23 +99,37 @@ jobs:
           EMAIL_RESEND_KEY: ${{ secrets.EMAIL_RESEND_KEY }}
           EMAIL_POSTMARK_TOKEN: ${{ secrets.EMAIL_POSTMARK_TOKEN }}
           EMAIL_FROM: ${{ vars.EMAIL_FROM }}
-          # The off-site copy of the nightly dump (docs/ops/backups.md): goes to backup.env, not to the game server.
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy; printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts)
+          for name in WEB_ORIGIN BETTER_AUTH_URL SENTRY_DSN SENTRY_ENVIRONMENT GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET \
+            APPLE_CLIENT_ID APPLE_TEAM_ID APPLE_KEY_ID APPLE_PRIVATE_KEY DISCORD_CLIENT_ID DISCORD_CLIENT_SECRET \
+            EMAIL_PROVIDER EMAIL_RESEND_KEY EMAIL_POSTMARK_TOKEN EMAIL_FROM; do
+            # One line each: a PEM key goes with \n escapes (packages/server/.env.example).
+            value=$(printf '%s' "${!name}" | awk 'BEGIN { ORS = "" } NR > 1 { print "\\n" } { print }')
+            [ -z "$value" ] || printf '%s=%s\n' "$name" "$value"
+          done |
+            ssh -i ~/.ssh/deploy -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+              "rollisle-deploy@$HOST" env | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Backup settings
+        # The off-site copy of the nightly dump (docs/ops/backups.md) goes to /opt/rollisle/backup.env, never to the
+        # game server. A separate call: a VPS whose rollisle-deploy predates it refuses these names, not the update.
+        continue-on-error: true
+        env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_BUCKET: ${{ secrets.R2_BACKUP_BUCKET }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
         run: |
           set -euo pipefail
-          install -m 700 -d ~/.ssh
-          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy; printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts)
           BACKUP_AGE_RECIPIENT=$(grep -m1 '^age1' ops/backup-recipient.txt 2> /dev/null || true)
-          for name in WEB_ORIGIN BETTER_AUTH_URL SENTRY_DSN SENTRY_ENVIRONMENT GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET \
-            APPLE_CLIENT_ID APPLE_TEAM_ID APPLE_KEY_ID APPLE_PRIVATE_KEY DISCORD_CLIENT_ID DISCORD_CLIENT_SECRET \
-            EMAIL_PROVIDER EMAIL_RESEND_KEY EMAIL_POSTMARK_TOKEN EMAIL_FROM \
-            BACKUP_AGE_RECIPIENT R2_ACCOUNT_ID R2_BUCKET R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; do
-            # One line each: a PEM key goes with \n escapes (packages/server/.env.example).
-            value=$(printf '%s' "${!name}" | awk 'BEGIN { ORS = "" } NR > 1 { print "\\n" } { print }')
-            [ -z "$value" ] || printf '%s=%s\n' "$name" "$value"
+          if [ -z "$BACKUP_AGE_RECIPIENT" ] || [ -z "$R2_SECRET_ACCESS_KEY" ]; then
+            echo 'backup settings: not set up (docs/ops/backups.md)' | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          for name in BACKUP_AGE_RECIPIENT R2_ACCOUNT_ID R2_BUCKET R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; do
+            [ -z "${!name}" ] || printf '%s=%s\n' "$name" "${!name}"
           done |
             ssh -i ~/.ssh/deploy -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
               "rollisle-deploy@$HOST" env | tee -a "$GITHUB_STEP_SUMMARY"

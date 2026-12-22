@@ -35,7 +35,8 @@ fi
 BACKUP_AGE_RECIPIENT='' R2_ACCOUNT_ID='' R2_BUCKET='' R2_ACCESS_KEY_ID='' R2_SECRET_ACCESS_KEY='' R2_ENDPOINT=''
 R2_REGION=''
 # Only these names, as plain NAME=value lines (written by `rollisle-deploy env`); never sourced as a script.
-while IFS='=' read -r key value; do
+while IFS= read -r line; do
+  key=${line%%=*} value=${line#*=}
   case "$key" in
     BACKUP_AGE_RECIPIENT | R2_ACCOUNT_ID | R2_BUCKET | R2_ACCESS_KEY_ID | R2_SECRET_ACCESS_KEY | R2_ENDPOINT | R2_REGION)
       printf -v "$key" '%s' "$value" ;;
@@ -49,6 +50,7 @@ region=${R2_REGION:-auto}
 command -v age > /dev/null || { echo 'off-site copy: age is not installed (run install.sh)' >&2; exit 1; }
 encrypted=$(mktemp "$BACKUP_DIR/.upload-XXXXXX")
 trap 'rm -f "$encrypted"' EXIT
+find "$BACKUP_DIR" -maxdepth 1 -name '.upload-*' -mmin +60 -delete
 age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" --output "$encrypted" "$BACKUP_DIR/$name"
 
 upload() { # upload <object key>; the secret goes to curl on stdin, never on the command line

@@ -8,7 +8,7 @@
 # Live: R2_ACCOUNT_ID, R2_BUCKET, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (an R2 API token).
 # DRY_RUN=1: the encrypted dump is copied to $BACKUP_DIR (default /tmp/rollisle-backups) instead of R2.
 # CHECK_ONLY=1: no dump; the database lives on the VPS, which uploads its own nightly dump (deploy/playtest/
-# rollisle-backup). Checks that the newest backups/ object is at most MAX_AGE_HOURS (default 26) old, then retention.
+# rollisle-backup). Checks that the newest backups/ object is at most MAX_AGE_HOURS (default 25) old, then retention.
 # Never `set -x`: the connection string holds a password.
 set -euo pipefail
 
@@ -107,8 +107,9 @@ if [ -n "$CHECK_ONLY" ]; then
   # Keys end in rollisle-YYYYmmddTHHMMSSZ.dump.age (deploy/playtest/rollisle-backup).
   newest=$(printf '%s\n' "$listing" | { grep '^backups/' || true; } | sed -nE 's#.*/rollisle-([0-9]{8})T([0-9]{2})([0-9]{2})([0-9]{2})Z\.dump\.age$#\1 \2:\3:\4#p' | sort | tail -n 1)
   [ -n "$newest" ] || { echo "error: no backup in backups/ (rollisle-backup on the VPS, docs/ops/backups.md)" >&2; exit 1; }
-  hours=$(( (today - $(date -u -d "$newest" +%s)) / 3600 ))
-  if [ "$hours" -gt "${MAX_AGE_HOURS:-26}" ]; then
+  seconds=$((today - $(date -u -d "$newest" +%s)))
+  hours=$((seconds / 3600))
+  if [ "$seconds" -gt $((${MAX_AGE_HOURS:-25} * 3600)) ]; then
     echo "error: the newest backup is $hours hours old ($newest UTC): check rollisle-backup on the VPS" >&2
     exit 1
   fi

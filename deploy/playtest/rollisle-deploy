@@ -299,19 +299,21 @@ ENV_NAMES='WEB_ORIGIN|BETTER_AUTH_URL|SENTRY_DSN|SENTRY_ENVIRONMENT|GOOGLE_CLIEN
 # These go to backup.env, which only rollisle-backup reads; the game server never sees them.
 BACKUP_NAMES='BACKUP_AGE_RECIPIENT|R2_ACCOUNT_ID|R2_BUCKET|R2_ACCESS_KEY_ID|R2_SECRET_ACCESS_KEY'
 
-# replace_file <new> <file> <label>: moves new over file unless they are equal; exit 0 = changed.
+# replace_file <new> <file> <label>: moves new over file unless they are equal; 0 = changed, 1 = equal or empty.
+# An empty new file changes nothing: the deploy sends server and backup settings in separate calls.
 replace_file() {
-  if cmp -s "$1" "$2"; then
+  if [ ! -s "$1" ] || cmp -s "$1" "$2"; then
     rm -f "$1"
-    echo "$3 unchanged"
+    [ ! -f "$2" ] || echo "$3 unchanged"
     return 1
   fi
-  mv "$1" "$2"
+  mv "$1" "$2" || exit 1
   echo "$3: $(cut -d= -f1 "$2" | paste -sd ' ')"
 }
 
-# Reads NAME=value lines from stdin into server.env and backup.env. A changed server.env starts the running version
-# again in the other slot (`reroll`, ADR 0009): nobody is dropped. Unknown names, `$` or quotes fail without a change.
+# Reads NAME=value lines from stdin into server.env and backup.env (a file is replaced only when its names come). A
+# changed server.env starts the running version again in the other slot (`reroll`, ADR 0009): nobody is dropped.
+# Unknown names, `$` or quotes fail without a change.
 set_env() {
   local server backup line current
   server=$(mktemp "$APP_DIR/server.env.XXXXXX")
