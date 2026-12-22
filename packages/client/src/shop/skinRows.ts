@@ -61,6 +61,22 @@ function stateOf(item: CosmeticItem, view: ShopView): SkinRowState {
 
 const TAB_PREFIX = new Map<string, SkinTab>(SKIN_TABS.map((c) => [`${c}.`, c]));
 
+/** A server's item of a «Скіни» class that the catalogue does not list, by its id; undefined for any other id. */
+function shopOnlyItem(id: string): CosmeticItem | undefined {
+  const dot = id.indexOf('.');
+  const cls = TAB_PREFIX.get(id.slice(0, dot + 1));
+  if (dot <= 0 || cls === undefined) return undefined;
+  return { id, class: cls, nameKey: `cosmetic.${id}`, source: { kind: 'shop' } };
+}
+
+/**
+ * A bought item as «Скіни» lists it (round-4 audit u4 M5: the checkout return page shows it): the catalogue's item, or
+ * the server's item of a «Скіни» class the catalogue does not list; undefined for any other id.
+ */
+export function boughtItem(id: string): CosmeticItem | undefined {
+  return COSMETICS.find((i) => i.id === id) ?? shopOnlyItem(id);
+}
+
 /**
  * The catalogue with the server's items for sale: a known item takes the server's tier, an unknown one of a «Скіни»
  * class (the e2e test skin, a skin whose art ships later) is listed by its id. The server's list is what is for sale.
@@ -74,16 +90,8 @@ export function withOffer(
   const extra: CosmeticItem[] = [];
   for (const [id, tier] of items) {
     if (known.has(id)) continue;
-    const dot = id.indexOf('.');
-    const cls = TAB_PREFIX.get(id.slice(0, dot + 1));
-    if (dot <= 0 || cls === undefined) continue;
-    extra.push({
-      id,
-      class: cls,
-      nameKey: `cosmetic.${id}`,
-      source: { kind: 'shop' },
-      price: { tier },
-    });
+    const listed = shopOnlyItem(id);
+    if (listed !== undefined) extra.push({ ...listed, price: { tier } });
   }
   return [
     ...catalogue.map((i) => {

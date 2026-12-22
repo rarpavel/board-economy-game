@@ -111,6 +111,13 @@
     width: calc(100% + 2 * var(--space-3));
     height: 100%;
     object-fit: contain;
+    /* Round-4 audit u1 M1: the still's edge cuts its shallow water, a hard-edged box when the island is smaller than
+       the stage's width (first run on a phone, the desktop stage). A feathered frame the still's size and place (the
+       mask is contained and centred as the picture is) fades that edge into the page's water. */
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 920'%3E%3Cfilter id='f'%3E%3CfeGaussianBlur stdDeviation='24'/%3E%3C/filter%3E%3Crect x='40' y='40' width='1360' height='840' rx='120' fill='%23fff' filter='url(%23f)'/%3E%3C/svg%3E");
+    mask-size: contain;
+    mask-position: center;
+    mask-repeat: no-repeat;
     user-select: none;
     animation: hub-island-float 7s ease-in-out infinite alternate;
   }

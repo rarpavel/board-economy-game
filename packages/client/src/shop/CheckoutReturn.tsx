@@ -5,17 +5,19 @@
  * slowly for 5 minutes (the item also shows by itself on the next visit to «Скіни»). Cancelled → back to the item
  * without a message; failed → «Оплата не пройшла. Гроші не списано» with «Спробувати ще».
  * Re-audit H10: paid shows the item (its preview and name) under a top bar back to the hub, and «Обрати зараз» picks it
- * (a field for the player's rooms, a pawn set or dice worn) before going to «Скіни».
+ * (a field for the player's rooms, a pawn set or dice worn) before going to «Скіни». Round-4 audit u4 M5: an item only
+ * the server sells shows as «Скіни» lists it, and the page sits in the hub shell (Home) with the bar at «Скіни».
  */
 import { useEffect, useRef, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import { COSMETICS, type CosmeticItem } from '@rollisle/skins';
+import type { CosmeticItem } from '@rollisle/skins';
 import { equipItem } from '../net/appearance.ts';
 import { ShopApi } from '../net/shop.ts';
 import { drawable, setRoomSkinPref } from '../skin/roomSkin.ts';
 import { ContextButton, Icon, TopBar } from '../ui/index.ts';
 import { itemName } from './itemName.ts';
+import { boughtItem } from './skinRows.ts';
 import { SkinPreview } from './SkinPreview.tsx';
 import '../screens/skins.css';
 
@@ -86,7 +88,8 @@ export function CheckoutReturn({
     };
   }, [checkoutId, fetchFn, now]);
 
-  const item: CosmeticItem | undefined = COSMETICS.find((i) => i.id === itemId);
+  // Round-4 audit u4 M5: an item the catalogue does not list (sold by the server only) shows too, as in «Скіни».
+  const item: CosmeticItem | undefined = itemId === null ? undefined : boughtItem(itemId);
 
   /** «Обрати зараз»: the bought field becomes the field of the player's rooms; a pawn set or dice is worn. */
   const chooseNow = async (): Promise<void> => {
