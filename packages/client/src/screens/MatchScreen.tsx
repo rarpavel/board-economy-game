@@ -248,8 +248,14 @@ export function MatchScreen({
   // played.
   const hold = useBoardHold(state, boardEvents, motion.mode);
   const shownState = hold.shown;
-  // Re-audit r4 i3 M1: the results come after the finale on the winner, not 0.36 s into it.
-  const finalePlayed = useFinalePlayed(shownState?.status === 'finished', motion.mode);
+  // Re-audit r4 i3 M1: the results come after the finale on the winner, not 0.36 s into it; r5 i3 M2: counted from
+  // the board settling, when the finale really starts.
+  const eventsPlaying = useBoardPlaying(boardEvents);
+  const finalePlayed = useFinalePlayed(
+    shownState?.status === 'finished',
+    !eventsPlaying,
+    motion.mode,
+  );
   const shownSession = useMemo(
     () => (hold.stale ? { ...session, state: shownState } : session),
     [hold.stale, session, shownState],

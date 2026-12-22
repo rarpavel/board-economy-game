@@ -22,6 +22,12 @@ export const SLOT_CARDS =
 /** A card the player opened on purpose: theirs to read now. */
 const OPENED = '.trade-draft';
 
+/**
+ * Re-audit r5 u2 M1: held sideways an open trade draft takes the whole column, «Кинути» included. The own turn's first
+ * roll counts there as a decision: the draft waits behind it in the queue (what the player typed is kept).
+ */
+const ROLL = '.action-bar > .turn-go';
+
 /** A cell picked on the board: shown first unless a decision is up. */
 const PICKED = '.cell-card';
 
@@ -105,10 +111,14 @@ export function useSlotQueue(on: boolean, panel: RefObject<HTMLElement | null>):
     }
     const seen = arrival.current;
     const run = (): void => {
-      const els = [...el.querySelectorAll(SLOT_CARDS)];
-      const decisionUp = els.some((e) => e.matches(DECISION_SELECTOR));
+      // Only beside a draft: a cell picked before the roll stays in view as before.
+      const sideways = el.closest('.phoneLandscape') !== null && el.querySelector(OPENED) !== null;
+      const els = [...el.querySelectorAll(sideways ? `${SLOT_CARDS}, ${ROLL}` : SLOT_CARDS)];
+      const decision = (e: Element): boolean =>
+        e.matches(DECISION_SELECTOR) || (sideways && e.matches(ROLL));
+      const decisionUp = els.some(decision);
       const urgent = (e: Element): boolean =>
-        e.matches(DECISION_SELECTOR) || e.matches(OPENED) || (!decisionUp && e.matches(PICKED));
+        decision(e) || e.matches(OPENED) || (!decisionUp && e.matches(PICKED));
       // A card React draws again (a choice card on each room update) keeps its place: same test id, the old one gone.
       const gone = new Map<string, number>();
       for (const e of cards.current) {
