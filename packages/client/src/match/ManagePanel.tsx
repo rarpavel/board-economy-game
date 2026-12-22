@@ -65,6 +65,11 @@ export interface ManagePanelProps {
   readonly onPickCell?: (cell: number) => void;
   /** Island plan I-A2: the cell picked on the board; its row shows it. */
   readonly pickedCell?: number | null;
+  /**
+   * Re-audit r4 i2 M1, u4 M2: «Збудувати» was pressed; on a phone the sheet steps aside so the buildings are seen
+   * growing.
+   */
+  readonly onBuild?: () => void;
 }
 
 type Open = 'none' | 'build' | 'property' | 'surrender' | 'leave';
@@ -80,6 +85,7 @@ export function ManagePanel({
   listAlways = false,
   onPickCell,
   pickedCell = null,
+  onBuild,
 }: ManagePanelProps) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
@@ -389,6 +395,7 @@ export function ManagePanel({
                 if (basket.length === 0 || left < 0) return;
                 act({ type: 'BUILD_BASKET', cells: [...basket].sort((a, b) => a - b) }, true);
                 setBasket([]);
+                onBuild?.();
               }}
             >
               {t('ui.build.confirm')}

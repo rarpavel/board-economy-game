@@ -522,4 +522,12 @@
   .screen.match.side-grid .cell-card-panel .cell-sum {
     display: none;
   }
+
+  /* Re-audit r4 i2 M2: a sideways tablet with touch gets this grid; a pinch on the players, the side panel or the clock
+     zoomed the whole page ×5. As in the phone's frame, the match takes no browser pinch: the island zooms itself. */
+  @media (pointer: coarse) {
+    .screen.match.side-grid {
+      touch-action: pan-x pan-y;
+    }
+  }
 }

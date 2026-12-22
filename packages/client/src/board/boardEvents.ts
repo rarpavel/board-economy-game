@@ -662,6 +662,7 @@ export function useBoardEvents({
       const cue = cameraCue(e, seatRef.current);
       if (cue?.kind === 'focus') view.focusToken(playerOfSeat(cue.seat), cue.zoom);
       else if (cue?.kind === 'follow') view.followToken(playerOfSeat(cue.seat), cue.zoom);
+      else if (cue?.kind === 'cell') view.focusBuilt(cue.cell, cue.zoom);
       else if (cue?.kind === 'overview') view.autoOverview();
       if (e.type === 'DICE_ROLLED') {
         view.roll(

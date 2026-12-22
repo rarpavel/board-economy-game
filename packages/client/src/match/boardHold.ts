@@ -9,7 +9,15 @@
  * it (a hidden tab stops the frames), and at once in «Без анімацій».
  */
 import { useEffect, useRef, useState } from 'react';
-import { LANDING_MS, TIMING, hopTotal, type MotionMode } from '../motion/timing.ts';
+import {
+  FINALE_RING_MS,
+  FINALE_RINGS,
+  FINALE_STAGGER_MS,
+  LANDING_MS,
+  TIMING,
+  hopTotal,
+  type MotionMode,
+} from '../motion/timing.ts';
 import type { BoardSignal } from './moneyFeed.ts';
 
 /** True while `feed` says the board plays. */
@@ -91,4 +99,30 @@ export function useBoardHold<T>(value: T, feed: BoardSignal, mode: MotionMode): 
   }, [leaving, exit]);
   if (ready && !leaving) return { shown: value, stale: false, leaving: false };
   return { shown, stale: differs, leaving };
+}
+
+/**
+ * Re-audit r4 i3 M1: the finale on the winner (camera and rings, island plan I-M7) has no slot of its own in the event
+ * queue, so the results would come 0.36 s into it. They wait for its rings: all of them in «Звичайні», a shorter part
+ * in «Швидкі», one ring in «Менше руху», nothing in «Без анімацій».
+ */
+export function finaleMs(mode: MotionMode): number {
+  if (mode === 'none') return 0;
+  const all = FINALE_STAGGER_MS * (FINALE_RINGS - 1) + FINALE_RING_MS;
+  if (mode === 'normal') return all;
+  if (mode === 'fast') return Math.round(all * 0.6);
+  return FINALE_RING_MS;
+}
+
+/** True once a finished match's finale has had `finaleMs` on the board (`finished`: the board shows the end). */
+export function useFinalePlayed(finished: boolean, mode: MotionMode): boolean {
+  const wait = finaleMs(mode);
+  const [played, setPlayed] = useState(false);
+  if (!finished && played) setPlayed(false);
+  useEffect(() => {
+    if (!finished || wait === 0) return;
+    const id = window.setTimeout(() => setPlayed(true), wait);
+    return () => window.clearTimeout(id);
+  }, [finished, wait]);
+  return finished && (played || wait === 0);
 }

@@ -718,6 +718,15 @@ export class BoardView {
     if (g !== undefined) this.camera.lookAt(g.x, g.y, zoom);
   }
 
+  /** Re-audit r4 i2 M1: camera on an own cell that just got a level (its top, where the building grows), zoomed in. */
+  focusBuilt(cell: number, zoom: number = ZOOM): void {
+    const c = this.geo.cells[cell];
+    if (c === undefined) return;
+    this.dropFocus();
+    this.manualCamera = false;
+    this.camera.lookAt(c.x, c.y - TILE_LIFT * this.geo.unit, zoom);
+  }
+
   /** Camera follows a (hopping) token, zoomed in. */
   followToken(player: number, zoom: number = ZOOM): void {
     this.dropFocus();
@@ -1153,6 +1162,7 @@ export class BoardView {
       this.camera.safeArea,
       [...this.labelBlockers, ...tokens, ...covers],
       this.zoomedIn,
+      this.labelBlockers,
     );
   }
 
