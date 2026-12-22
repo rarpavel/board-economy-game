@@ -201,6 +201,8 @@ export const uk = {
   'ui.league.title': 'Ліга тижня',
   'ui.league.rule':
     'За партію з друзями: 1-е місце 3 очки, 2-е 2, решта 1. Останнє місце завжди 1.',
+  'ui.league.counts':
+    'Партія йде в лігу, коли двоє з акаунтами самі грають свої ходи і годинник дійшов хоча б до чверті ліміту. На одному Wi‑Fi з різних пристроїв рахується, якщо ви друзі ще до старту: до 3 таких партій із 5 за тиждень.',
   'ui.league.summary.title': 'Підсумок тижня',
   'ui.league.summary.top':
     'Ти {place}-й серед друзів, {points, plural, one {# очко} few {# очки} many {# очок} other {# очка}}',
@@ -343,6 +345,13 @@ export const uk = {
   'ui.account.guestBanner': "Ти гість · Прив'язати вхід",
   'ui.account.signInTitle': 'Вхід в акаунт',
   'ui.results.league': 'Ліга: +{points}',
+  'ui.results.leagueSkip.guest': "У лігу не пішло: прив'яжи вхід",
+  'ui.results.leagueSkip.short': 'У лігу не пішло: партія закінчилась зарано',
+  'ui.results.leagueSkip.ownTurns': 'У лігу не пішло: менше половини ходів зіграно самому',
+  'ui.results.leagueSkip.callFriend': 'У лігу не пішло: партія з «Покликати друга»',
+  'ui.results.leagueSkip.people': 'У лігу не пішло: треба двоє з акаунтами, що грають свої ходи',
+  'ui.results.leagueSkip.device':
+    'У лігу не пішло: один пристрій або одна мережа, а ви ще не друзі',
   'ui.results.role': 'Роль: +{amount}',
   'ui.account.signOut': 'Вийти',
   'ui.account.delete': 'Видалити акаунт',

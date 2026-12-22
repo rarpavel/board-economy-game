@@ -1594,6 +1594,20 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.timer.turn` | Хід | Turn |
 | `ui.timer.buy` | Купівля | Buy |
 
+### 4.81 Чому партія не пішла в лігу ✎ v1.9
+
+Аудит сценаріїв р1 група 6 (22.12, G2-H1): після партії двох друзів ліга показувала 0 очок без пояснення. Тепер підсумки замість «Ліга: +N» кажуть одним рядком, чому партія не пішла в лігу (лише коли в партії була ще людина), а вкладка «Ліга» під правилом пише, коли партія рахується (spec §25 З7). Чернетка, прийнято за дорученням Pasha (22.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.league.counts` | Партія йде в лігу, коли двоє з акаунтами самі грають свої ходи і годинник дійшов хоча б до чверті ліміту. На одному Wi‑Fi з різних пристроїв рахується, якщо ви друзі ще до старту: до 3 таких партій із 5 за тиждень. | A game counts for the league when two players with accounts play their own turns and the clock reaches at least a quarter of the limit. From different devices on one Wi‑Fi it counts if you were friends before the start: up to 3 such games of 5 a week. |
+| `ui.results.leagueSkip.guest` | У лігу не пішло: прив'яжи вхід | Not counted for the league: link a sign-in |
+| `ui.results.leagueSkip.short` | У лігу не пішло: партія закінчилась зарано | Not counted for the league: the game ended too early |
+| `ui.results.leagueSkip.ownTurns` | У лігу не пішло: менше половини ходів зіграно самому | Not counted for the league: under half of your turns played by you |
+| `ui.results.leagueSkip.callFriend` | У лігу не пішло: партія з «Покликати друга» | Not counted for the league: a «Call a friend» game |
+| `ui.results.leagueSkip.people` | У лігу не пішло: треба двоє з акаунтами, що грають свої ходи | Not counted for the league: it needs two players with accounts playing their turns |
+| `ui.results.leagueSkip.device` | У лігу не пішло: один пристрій або одна мережа, а ви ще не друзі | Not counted for the league: one device, or one network and you are not friends yet |
+
 ## 5. Дані укр-скіна «Україна»
 
 Чинні назви — spec v8 §15 (робочі, рішення Pasha 15.12); перевірка 18 назв у базах УКРНОІВІ і ЄДР ще попереду (D95), тож при перейменуванні міняємо лише рядки цієї таблиці. Тон: гумор, побут, традиції, без воєнної тематики.

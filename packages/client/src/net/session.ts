@@ -6,6 +6,9 @@ import type { ServerMessage } from '@rollisle/protocol';
 
 type Msg<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
 
+/** З7: the `leagueSkip` reasons of the protocol. */
+export type LeagueSkipWhy = Extract<ServerMessage, { type: 'leagueSkip' }>['why'];
+
 export interface RoomSession {
   readonly matchId: string;
   /** Lobby slot from `joined`, or from the stored seat on rejoin. */
@@ -43,6 +46,8 @@ export interface RoomSession {
   readonly paying: Omit<Msg<'paying'>, 'type'>;
   /** Issue 115 decision 7: this seat's league points in the finished match («Ліга: +N»); null = none (yet). */
   readonly leaguePoints: number | null;
+  /** З7: why the match gave this seat no league points (another human played it); null = no line. */
+  readonly leagueSkip: LeagueSkipWhy | null;
   /** D9: the money this seat's role gave it in the finished match («Роль: +N»); null = nothing (yet). */
   readonly roleGain: number | null;
   /** D209: seats with personal ×2 timers («Таймери ×2»), from the room's `slow`. */
@@ -85,6 +90,7 @@ export function emptySession(matchId: string): RoomSession {
     players: [],
     paying: { slots: [], startInMs: null },
     leaguePoints: null,
+    leagueSkip: null,
     roleGain: null,
     slowSeats: [],
     roomSkin: 'skin.ua',
@@ -189,7 +195,10 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       return { ...s, roomSkin: msg.skin };
     case 'league':
       // Issue 115 decision 7: the results screen reads it (issue 116).
-      return { ...s, leaguePoints: msg.points };
+      return { ...s, leaguePoints: msg.points, leagueSkip: null };
+    case 'leagueSkip':
+      // З7: the results say why the match did not count for the league.
+      return { ...s, leagueSkip: msg.why };
     case 'slow':
       return { ...s, slowSeats: msg.seats };
     case 'roleGain':

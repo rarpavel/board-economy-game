@@ -5,6 +5,8 @@
 
 /** Matches that count towards a week's score (D202). */
 export const LEAGUE_BEST = 5;
+/** З7: of the best 5, at most 3 home matches (one network, different browsers, friends): a cap on farming with a second account. */
+export const LEAGUE_HOME_MAX = 3;
 
 /**
  * Decision 1: place 1 → 3, place 2 → 2, others 1; the last place always 1 (a duel gives 3 and 1). Null when the seat
@@ -26,6 +28,23 @@ export interface LeagueMatch {
   readonly points: number;
   readonly win: boolean;
   readonly finishedAt: Date;
+  /** З7: counted as a home match. */
+  readonly home?: boolean;
+}
+
+/** The counted matches, best first: the best 5, home matches beyond LEAGUE_HOME_MAX skipped (З7). */
+function bestOf(sorted: readonly LeagueMatch[]): LeagueMatch[] {
+  const out: LeagueMatch[] = [];
+  let home = 0;
+  for (const m of sorted) {
+    if (out.length === LEAGUE_BEST) break;
+    if (m.home === true) {
+      if (home === LEAGUE_HOME_MAX) continue;
+      home += 1;
+    }
+    out.push(m);
+  }
+  return out;
 }
 
 export interface WeekRow {
@@ -49,7 +68,7 @@ export function rankWeek(userIds: readonly string[], matches: readonly LeagueMat
     const mine = matches
       .filter((m) => m.userId === userId)
       .sort((a, b) => b.points - a.points || a.finishedAt.getTime() - b.finishedAt.getTime());
-    const best = mine.slice(0, LEAGUE_BEST);
+    const best = bestOf(mine);
     const reached = best.reduce<number | null>(
       (t, m) => (t === null ? m.finishedAt.getTime() : Math.max(t, m.finishedAt.getTime())),
       null,

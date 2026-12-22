@@ -347,6 +347,17 @@ export const ServerMessage = z.discriminatedUnion('type', [
    */
   z.strictObject({ type: z.literal('league'), points: z.int().min(1).max(3) }),
   /**
+   * З7 (spec §25): why this seat of a finished match with another human earned no weekly-league points, for the
+   * results line instead of «Ліга: +N»: `guest` no linked sign-in, `short` the clock stopped too early, `ownTurns`
+   * under half of its own turns, `callFriend` started with «Покликати друга», `people` fewer than two humans
+   * counted, `device` one device (or one network without a friendship). Sent like `league`, never with it.
+   * Additive message (protocol 8): older clients ignore it.
+   */
+  z.strictObject({
+    type: z.literal('leagueSkip'),
+    why: z.enum(['guest', 'short', 'ownTurns', 'callFriend', 'people', 'device']),
+  }),
+  /**
    * D209, D224 (spec 106 decision 6): seats that play with personal ×2 timers (screen reader or «План»), for the
    * mark «Таймери ×2» every viewer sees. Sent to everyone when a seat is added and on join when not empty; a seat
    * stays in it for the rest of the match. Additive message (protocol 8): older clients ignore it.
