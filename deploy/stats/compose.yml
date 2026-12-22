@@ -1,0 +1,59 @@
+# Product analytics dashboards (plan «Аналітика гравців», 22.12): Grafana OSS behind the game's Caddy at /stats.
+# A compose project of its own (/opt/rollisle-stats), so installing or restarting it never touches the game; it joins
+# the game's networks to reach Postgres (as the read-only role rollisle_stats) and to be reached by Caddy.
+# Installed by deploy/stats/install.sh (docs/ops/stats.md).
+name: rollisle-stats
+services:
+  grafana:
+    image: grafana/grafana:13.4.1 # pinned; grafana/grafana is the OSS image (grafana-oss is no longer updated)
+    restart: unless-stopped
+    environment:
+      GF_SERVER_ROOT_URL: https://${SITE_ADDRESS:?}/stats/
+      GF_SERVER_SERVE_FROM_SUB_PATH: 'true'
+      GF_SECURITY_ADMIN_USER: admin
+      # Used on the first start only; made once by install.sh and kept in /opt/rollisle-stats/env.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?}
+      GF_SECURITY_COOKIE_SECURE: 'true'
+      GF_SECURITY_DISABLE_GRAVATAR: 'true'
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_AUTH_ANONYMOUS_ENABLED: 'false'
+      # Nothing leaves the machine: no usage reports, update checks, news feed or plugin downloads.
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+      GF_NEWS_NEWS_FEED_ENABLED: 'false'
+      GF_PLUGINS_PREINSTALL_DISABLED: 'true'
+      GF_LOG_MODE: console
+      # Read by provisioning/datasources/rollisle.yml.
+      STATS_DB_PASSWORD: ${STATS_DB_PASSWORD:?}
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./provisioning:/etc/grafana/provisioning:ro
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/api/health']
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 2s
+      retries: 3
+    networks: [game, db]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 384m
+    cpus: 0.5
+    cpu_shares: 256 # a quarter of the game's weight on this machine
+    pids_limit: 200
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: '3' }
+networks:
+  # The game's compose project `rollisle` (deploy/playtest/compose.yml): Caddy is on its default network, Postgres
+  # on its internal `db` network.
+  game:
+    name: rollisle_default
+    external: true
+  db:
+    name: rollisle_db
+    external: true
+volumes:
+  grafana-data:

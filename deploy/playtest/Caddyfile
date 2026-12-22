@@ -74,6 +74,15 @@
 		import game_proxy
 	}
 
+	# Analytics dashboards (Grafana with its own sign-in, deploy/stats): a compose project of its own on this machine.
+	# Until deploy/stats/install.sh runs there is no `grafana` and this path answers 502; the game does not need it.
+	handle /stats* {
+		request_body {
+			max_size 1MB
+		}
+		reverse_proxy grafana:3000
+	}
+
 	handle {
 		root * {$SITE_ROOT:/srv}
 		# Pages of the client that people open by link (packages/client/src: net/invite.ts, shop/CheckoutReturn.tsx).
