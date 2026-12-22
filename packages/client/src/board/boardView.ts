@@ -1224,8 +1224,10 @@ export class BoardView {
    * token (a spectator: the active player's) stands on, else the next one ahead of it on the road.
    */
   private namesFocusCell(): number | null {
-    const player = this.viewer ?? this.activePlayer;
-    const at = player === null ? undefined : this.cellOf.get(player);
+    // A viewer who left the match has no token: the active player's then, as for a spectator.
+    const at =
+      (this.viewer === null ? undefined : this.cellOf.get(this.viewer)) ??
+      (this.activePlayer === null ? undefined : this.cellOf.get(this.activePlayer));
     if (at === undefined) return null;
     const n = this.config.board.length;
     for (let k = 0; k < n; k++) {

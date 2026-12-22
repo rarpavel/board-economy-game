@@ -689,7 +689,7 @@ export class LabelLayer {
             : null;
       items.push({
         full: {
-          box: { cell: i, anchor, ...alt(oppositeAnchor(this.geo, i)), w: full.w, h: PILL_H },
+          box: { cell: i, anchor, w: full.w, h: PILL_H },
           node: full.node,
         },
         chip:
