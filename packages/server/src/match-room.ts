@@ -572,9 +572,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         return new ServerError(403, 'too many spectators');
       return true;
     }
-    if (req.invite !== null && userId !== null) return true;
     if (userId !== null && this.lobby.slotOfUser(userId) !== null) return true;
     const slot = req.seatToken === null ? null : this.lobby.slotOfToken(req.seatToken);
+    if (slot === null && req.invite !== null) {
+      // joinByInvite checks and uses the invite itself (rate-limited per IP in http-guard).
+      if (userId === null || MatchRoom.invites === null || !this.callFriendOpen())
+        return new ServerError(403, 'invite unavailable');
+      return true;
+    }
     if (slot === null)
       return new ServerError(403, userId === null ? 'unknown seat token' : 'no seat');
     const owner = this.lobby.member(slot)?.userId ?? null;
@@ -692,6 +697,13 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (st.round > CALL_FRIEND_LAST_ROUND) return false;
     if (table.participants[seat]?.kind !== 'bot') return false;
     return st.seats.find((x) => x.seat === seat)?.status === 'active';
+  }
+
+  /** #99: some bot seat of this match can be taken by a «Покликати друга» invite now. */
+  private callFriendOpen(): boolean {
+    return (
+      this.lobby.startedTable?.participants.some((_, seat) => this.canCallFriend(seat)) === true
+    );
   }
 
   /**
@@ -1175,8 +1187,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (req.matchId !== this.roomId) throw new ServerError(400, 'wrong match');
     if (invites === null || (MatchRoom.auth !== null && user === null))
       throw new ServerError(403, 'invite unavailable');
-    const open = (): boolean =>
-      this.lobby.startedTable?.participants.some((_, seat) => this.canCallFriend(seat)) === true;
+    const open = (): boolean => this.callFriendOpen();
     if (!open()) throw new ServerError(403, 'invite unavailable');
     const blocks = MatchRoom.blocks;
     if (blocks !== null && user !== null) {

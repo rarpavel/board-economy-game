@@ -226,6 +226,17 @@ describe('matchmaking checks before a seat is reserved', () => {
         ),
       ).toBe(403);
     }
+    // An invite join where no invite can be used (no invites here): 403 as well.
+    for (let i = 0; i < 5; i++) {
+      expect(
+        await matchmake(
+          'joinById',
+          matchId,
+          { protocolVersion: PROTOCOL_VERSION, matchId, invite: 'AAAAAAAAAA' },
+          stranger,
+        ),
+      ).toBe(403);
+    }
     expect(await places(matchId)).toEqual({ reserved: 0, locked: false });
 
     // The member by session, the member by seat token alone, and a spectator all get in.

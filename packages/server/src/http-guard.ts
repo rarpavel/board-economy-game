@@ -13,6 +13,7 @@ import { JoinByCodeOptions, JoinOptions, SpectateOptions } from '@rollisle/proto
 import {
   CLIENT_IP_HEADER,
   clientIp,
+  INVITE_JOIN_LIMIT,
   isLoopback,
   LIMITS,
   MAX_SOCKETS_PER_IP,
@@ -129,6 +130,9 @@ export function guardMatchmaking(
       await check(`spectate:${ip}`, 'spectate', LIMITS.spectate);
     } else if (method === 'joinById') {
       await check(`rejoin:${ip}`, 'rejoin', REJOIN_LIMIT);
+      const join = JoinOptions.safeParse(clientOptions);
+      if (join.success && join.data.invite !== undefined)
+        await check(`inviteJoin:${ip}`, 'invite', INVITE_JOIN_LIMIT);
     }
     refuseUnknownShape(method, roomName, clientOptions);
     // Past the shape check a `join` is a code join.
