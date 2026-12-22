@@ -136,6 +136,28 @@ export function botAnimationMs(events: readonly DomainEvent[]): number {
   return ms;
 }
 
+/**
+ * D267 (re-audit r4 UI 3 H1): how long the player's own client plays the roll before the auto-end (D114) counts its
+ * 2 s. The own roll plays at ×1: dice 900 + at most 1 500 of hops + 260 landing + camera ≈ 2,2–3,3 s, so 3 s instead of
+ * the D236 4 s. Cards keep their D236 time (a person reads them); human decision timers stay on D236.
+ */
+const OWN_ANIM_MS = {
+  roll: 3000,
+  card: ANIM.card * 1000,
+  turnStart: (ANIM.endTurn + ANIM.camera) * 1000,
+} as const;
+
+/** D267: the own client's playback of `events`, ms; the auto-end counts its 2 s from the end of it. */
+export function ownAnimationMs(events: readonly DomainEvent[]): number {
+  let ms = 0;
+  for (const e of events) {
+    if (e.type === 'DICE_ROLLED') ms += OWN_ANIM_MS.roll;
+    else if (e.type === 'CARD_DRAWN' || e.type === 'GLOBAL_DRAWN') ms += OWN_ANIM_MS.card;
+    else if (e.type === 'TURN_STARTED') ms += OWN_ANIM_MS.turnStart;
+  }
+  return ms;
+}
+
 /** What RoomTimers keeps across a restart (#63, #64): no absolute deadlines. */
 export interface TimersSnapshot {
   readonly clockMs: number;
@@ -177,6 +199,8 @@ export class RoomTimers {
   private animUntil = 0;
   /** D265: the end of the clients' playback, from which a bot's delay counts. */
   private botAnimUntil = 0;
+  /** D267: the end of the own client's playback, from which the auto-end (D114) counts. */
+  private ownAnimUntil = 0;
   private last: number;
   private clock = 0;
   private turnCharge = { turnId: -1, ms: 0 };
@@ -325,6 +349,11 @@ export class RoomTimers {
     return this.animUntil;
   }
 
+  /** D267: when the acting player's client has played the last events, ms; the auto-end (D114) counts from here. */
+  get autoEndFrom(): number {
+    return this.ownAnimUntil;
+  }
+
   /** D265: when the clients have played the last events, ms; a bot's delay (D133) counts from here. */
   get botsMayActAt(): number {
     return this.botAnimUntil;
@@ -349,6 +378,7 @@ export class RoomTimers {
       const from = Math.max(now, this.botAnimUntil);
       this.animUntil = Math.max(this.animUntil, from + anim);
       this.botAnimUntil = from + botAnimationMs(events) + holdMs;
+      this.ownAnimUntil = Math.max(this.ownAnimUntil, from + ownAnimationMs(events) + holdMs);
     }
     const start = Math.max(now, this.animUntil);
     this.countFriendTurn(state);
@@ -664,7 +694,14 @@ export class RoomTimers {
       return;
     }
     if (s.interrupts.length === 0) this.paused = null;
-    const at = (next.scope === 'rolePick' || next.scope === 'debt' ? now : start) + next.ms;
+    // D267: the auto-end counts from the own client's playback, not from the D236 window.
+    const from =
+      next.auto === true
+        ? Math.max(now, this.ownAnimUntil)
+        : next.scope === 'rolePick' || next.scope === 'debt'
+          ? now
+          : start;
+    const at = from + next.ms;
     this.step = { key: next.key, scope: next.scope, seat: next.seat, at };
     if (next.auto === true) this.step.auto = true;
   }
@@ -677,11 +714,15 @@ export class RoomTimers {
     auto?: boolean;
   } | null {
     const st = this.settings;
-    if (s.status === 'rolePick')
+    const noTimers = this.timing?.noTimers === true;
+    if (s.status === 'rolePick') {
+      // «Без таймерів» (Р6-К5: the player turns off all their timers): no role timer while the person still picks
+      // (round-4 audit u4 M4). Once they picked, a bot that has not keeps the timer, so the pick never hangs on a bot.
+      if (noTimers && this.personPicks(s)) return null;
       return { key: 'rolePick', scope: 'rolePick', seat: null, ms: st.rolePickSec * 1000 };
+    }
     if (s.status !== 'playing' || s.roundStart) return null;
     const top = s.interrupts[s.interrupts.length - 1];
-    const noTimers = this.timing?.noTimers === true;
     if (top?.kind === 'debt') {
       if (noTimers) return null;
       return {
@@ -865,7 +906,17 @@ export class RoomTimers {
     this.pausedAuctions.clear();
     this.animUntil = 0;
     this.botAnimUntil = 0;
+    this.ownAnimUntil = 0;
     this.prev = null;
+  }
+
+  /**
+   * The one person of a solo match (`setPeople`) still has a role to pick. Only solo: its idle prompt and pause move a
+   * pick nobody makes on (D144, D196); a friend called into the match ends the solo, and the timer comes back.
+   */
+  private personPicks(s: MatchState): boolean {
+    if (this.people.size !== 1) return false;
+    return pendingDecisions(s).some((p) => this.people.has(p.seat));
   }
 
   /** D44, D259: a seat that did not pick gets one of its two offers at random. */

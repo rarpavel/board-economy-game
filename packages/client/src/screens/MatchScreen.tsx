@@ -56,7 +56,7 @@ import { TradePanel } from '../match/TradePanel.tsx';
 import { PlayerPanel } from '../match/PlayerPanel.tsx';
 import { TurnBanner } from '../match/TurnBanner.tsx';
 import { NO_TURN_CUE, nextTurnCue, resyncTurnCue, thinks } from '../match/turnCue.ts';
-import { useBoardHold, useBoardPlaying } from '../match/boardHold.ts';
+import { useBoardHold, useBoardPlaying, useFinalePlayed } from '../match/boardHold.ts';
 import { activeAuction } from '../match/auction.ts';
 import { ThinkingBubble } from '../match/ThinkingBubble.tsx';
 import { zapasBanner, zapasBySeat } from '../match/zapas.ts';
@@ -246,6 +246,8 @@ export function MatchScreen({
   // played.
   const hold = useBoardHold(state, boardEvents, motion.mode);
   const shownState = hold.shown;
+  // Re-audit r4 i3 M1: the results come after the finale on the winner, not 0.36 s into it.
+  const finalePlayed = useFinalePlayed(shownState?.status === 'finished', motion.mode);
   const shownSession = useMemo(
     () => (hold.stale ? { ...session, state: shownState } : session),
     [hold.stale, session, shownState],
@@ -735,6 +737,10 @@ export function MatchScreen({
     },
     [pickCell, frame],
   );
+  /** Re-audit r4 i2 M1, u4 M2: after «Збудувати» the frame's sheet steps aside; the camera comes to the new levels. */
+  const closeAfterBuild = useCallback((): void => {
+    if (frame) setSheetTab(null);
+  }, [frame]);
   /** «Будувати» opens «Моє майно» first; the build button inside is pressed once it is shown. */
   const [buildAsked, setBuildAsked] = useState(false);
   useEffect(() => {
@@ -952,6 +958,7 @@ export function MatchScreen({
       listAlways
       onPickCell={pickFromList}
       pickedCell={picked}
+      onBuild={closeAfterBuild}
     />
   );
   // M2: the settings, «Як грати», «Здатися» and «Вийти» live in «☰»; M4b: on desktop and a sideways tablet too.
@@ -1108,7 +1115,7 @@ export function MatchScreen({
             {t(zapasLine.key, { sec: zapasLine.sec })}
           </Banner>
         )}
-        {state?.status === 'finished' && shownState?.status === 'finished' && config !== null && (
+        {state?.status === 'finished' && finalePlayed && config !== null && (
           <Results
             state={state}
             config={config}
