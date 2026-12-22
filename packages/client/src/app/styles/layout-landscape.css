@@ -326,6 +326,22 @@
       display: none;
     }
   }
+  /* Re-audit r5 u1 L5, i2 L1: a two-line name still left the buy card 11–15 px over its column (844×390, 568×320): it
+     opened scrolled to its buttons with the group plate cut. Up to 400 px the tiles' own labels name the rent (the
+     «Рента» caption goes); up to 340 px the ribbon and the rows stand tighter. */
+  @media (max-height: 400px) {
+    .screen.match.frame.phoneLandscape .buy-card .rl2-tiles-cap {
+      display: none;
+    }
+  }
+  @media (max-height: 340px) {
+    .screen.match.frame.phoneLandscape .buy-card > .rib {
+      padding-block: var(--space-1);
+    }
+    .screen.match.frame.phoneLandscape .buy-card > .body {
+      gap: var(--space-1);
+    }
+  }
   @media (max-height: 430px) {
     .screen.match.frame.phoneLandscape .card-slot .rl2-card.event-card.face > .card-art {
       display: none;
