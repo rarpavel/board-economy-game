@@ -473,6 +473,8 @@
   }
   .rl-set-operator {
     display: block;
+    /* The address has no spaces: at 200 % text it wraps instead of scrolling the screen sideways. */
+    overflow-wrap: anywhere;
     font: var(--text-label);
     color: var(--ink-muted);
   }
