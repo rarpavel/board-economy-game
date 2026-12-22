@@ -140,6 +140,8 @@ export function useSlotQueue(on: boolean, panel: RefObject<HTMLElement | null>):
       }
       if (fresh) chosen.current = null;
       els.sort((a, b) => (seen.get(a) ?? 0) - (seen.get(b) ?? 0));
+      // An element that left the queue but stays on the page (the roll once the sideways draft is gone) shows again.
+      for (const e of cards.current) if (!els.includes(e)) e.removeAttribute(QUEUED);
       cards.current = els;
       const shown = shownCard(
         els.map((e) => ({
