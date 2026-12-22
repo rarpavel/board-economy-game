@@ -13,6 +13,7 @@ Source: the original ADR document (https://claude.ai/artifact/BE4J9hT4JXLw2qCWSD
 | [0005](0005-payments.md) | Payments: per-platform billing behind one entitlements table | Accepted (web provider pending) |
 | [0006](0006-match-recovery-after-restart.md) | Match recovery after a server restart | Accepted |
 | [0007](0007-plan-dom-layer.md) | «План» as a DOM layer next to the PixiJS canvas | Accepted (device check pending #139) |
+| [0009](0009-single-vps-hosting.md) | Hosting on one VPS, with updates that do not stop matches | Accepted |
 
 ## Updating
 - MVP step 1 spikes (D189) fill the "Pinned versions" table in 0001; change only that table and the status line.
