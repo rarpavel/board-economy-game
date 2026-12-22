@@ -75,3 +75,42 @@ describe('solo pause: stand (#68 rule 3)', () => {
     expect(step?.at).toBe(later + m.state.settings.turnTimerSec * 1000);
   });
 });
+
+describe('«Без таймерів» role pick (round-4 audit u4 M4, Р6-К5)', () => {
+  function rolePick(host: HostSettings) {
+    const rng = seededRng(3);
+    const setup = matchSetup(2, host);
+    const m = Match.start(dealStart(setup, ['p0', 'p1'], rng), rng);
+    const now = 1_000_000;
+    const t = new RoomTimers(setup.settings, now, setup.timing);
+    return { m, t, now, setup };
+  }
+  const roleTimer = (t: RoomTimers): boolean => t.deadlines().some((d) => d.scope === 'rolePick');
+
+  it('has no timer while the person picks; a bot left to pick after them keeps it', () => {
+    const { m, t, now } = rolePick({ noTimers: true });
+    expect(m.state.status).toBe('rolePick');
+    t.setPeople([0]);
+    t.sync(m.state, now);
+    expect(roleTimer(t)).toBe(false);
+    expect(t.due(m.state, now + 10 * 60_000, seededRng(1))).toBeNull();
+    // A solo match that ended by its pauses waits for nobody: the timer runs again (match-room solo.end).
+    t.setPeople([]);
+    t.sync(m.state, now + 10 * 60_000);
+    expect(roleTimer(t)).toBe(true);
+    // The person picked, seat 1 (a bot) has not: the pick keeps its timer.
+    t.setPeople([0]);
+    const role = m.state.rolePick?.offers[0]?.[0];
+    if (role === undefined) throw new Error('no offer');
+    expect(m.submit(0, 'pick-0', { type: 'PICK_ROLE', role }).ok).toBe(true);
+    t.sync(m.state, now + 10 * 60_000 + 1000);
+    expect(roleTimer(t)).toBe(true);
+  });
+
+  it('keeps the timer with timers on', () => {
+    const { m, t, now } = rolePick({});
+    t.setPeople([0, 1]);
+    t.sync(m.state, now);
+    expect(roleTimer(t)).toBe(true);
+  });
+});

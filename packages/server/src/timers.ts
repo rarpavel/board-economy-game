@@ -677,11 +677,15 @@ export class RoomTimers {
     auto?: boolean;
   } | null {
     const st = this.settings;
-    if (s.status === 'rolePick')
+    const noTimers = this.timing?.noTimers === true;
+    if (s.status === 'rolePick') {
+      // «Без таймерів» (Р6-К5: the player turns off all their timers): no role timer while the person still picks
+      // (round-4 audit u4 M4). Once they picked, a bot that has not keeps the timer, so the pick never hangs on a bot.
+      if (noTimers && this.personPicks(s)) return null;
       return { key: 'rolePick', scope: 'rolePick', seat: null, ms: st.rolePickSec * 1000 };
+    }
     if (s.status !== 'playing' || s.roundStart) return null;
     const top = s.interrupts[s.interrupts.length - 1];
-    const noTimers = this.timing?.noTimers === true;
     if (top?.kind === 'debt') {
       if (noTimers) return null;
       return {
@@ -866,6 +870,11 @@ export class RoomTimers {
     this.animUntil = 0;
     this.botAnimUntil = 0;
     this.prev = null;
+  }
+
+  /** A person (`setPeople`) still has a role to pick. */
+  private personPicks(s: MatchState): boolean {
+    return pendingDecisions(s).some((p) => this.people.has(p.seat));
   }
 
   /** D44, D259: a seat that did not pick gets one of its two offers at random. */
