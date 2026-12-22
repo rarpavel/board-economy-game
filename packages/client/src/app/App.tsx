@@ -503,6 +503,17 @@ export function App() {
           );
         }}
         onSolo={startSolo}
+        onReturn={(matchId) => {
+          // Network audit r1 H3: the room knows the seat by session; keep the match for a reload of this tab.
+          const seat = { matchId, seatToken: null };
+          void enter(async () => {
+            const conn = await withGuest(ENDPOINT, TOKENS, (token) =>
+              RoomConnection.rejoin(ENDPOINT, seat, sessionStorage, stable, token),
+            );
+            saveSeat(sessionStorage, seat);
+            return conn;
+          });
+        }}
         onTrySkin={(trial) => {
           // D76, D208: one solo match with bots on the trial field, the room defaults otherwise.
           pendingSolo.current = { noTimers: false, calmPace: false, trial };

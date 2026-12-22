@@ -674,6 +674,25 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     return this.phase !== 'finished' && lobby !== undefined && lobby.slotOfUser(userId) !== null;
   }
 
+  /**
+   * Network audit r1 H3: this user's seat here is still theirs to come back to: the match is in play, the seat is
+   * active (not surrendered or bankrupt) and was not left on purpose (D243). The room rejoins it by session.
+   */
+  canReturn(userId: string): boolean {
+    const match = this.match;
+    if (this.shuttingDown || match === null || match.state.status === 'finished') return false;
+    const slot = this.lobby.slotOfUser(userId);
+    const seat = slot === null ? null : this.lobby.seatOf(slot);
+    if (seat === null || this.leftSeats.has(seat)) return false;
+    return match.state.seats.find((x) => x.seat === seat)?.status === 'active';
+  }
+
+  /** Network audit r1 H3: the match of this process that `userId` can come back to («Повернутися в партію»). */
+  static returnMatchOf(userId: string): string | null {
+    for (const room of MatchRoom.live) if (room.canReturn(userId)) return room.roomId;
+    return null;
+  }
+
   /** #99 «Реванш разом»: a person of this match (results screen included), who may invite a friend to the rematch. */
   isMatchPerson(userId: string): boolean {
     const lobby = this.lobby as Lobby | undefined;
