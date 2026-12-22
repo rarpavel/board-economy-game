@@ -158,12 +158,16 @@ export async function runStep(
   keepPeaks(after);
   const sockets = running.reduce((n, m) => n + m.players.length, 0);
   await Promise.all(running.flatMap((m) => m.players.map((p) => p.leave())));
-  if (http !== null)
+  if (http !== null) {
+    // Spread like the starts: people reach the hub when their own match ends, not all in one instant, and a burst
+    // of every hub call at once would measure the generator's shape instead of the server.
+    const tokens = running.flatMap((m) => m.tokens.filter((tok) => tok !== null));
     await Promise.all(
-      running.flatMap((m) =>
-        m.tokens.flatMap((tok) => (tok === null ? [] : [visitHub(http, o.endpoint, tok)])),
+      tokens.map((tok, i) =>
+        sleep((spread * i) / tokens.length).then(() => visitHub(http, o.endpoint, tok)),
       ),
     );
+  }
   const result = judgeStep({
     matches: o.matches,
     sockets,

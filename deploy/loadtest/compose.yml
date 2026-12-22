@@ -1,0 +1,83 @@
+# A throwaway copy of the playtest stack for the load test (#127, docs/ops/load-test.md): the same images and the
+# same limits as deploy/playtest/compose.yml, its own database volume, its own port. `run.sh` starts it and removes
+# it with its data; nothing of the playtest (project `rollisle`) is shared or changed.
+name: rollisle-load
+services:
+  server:
+    image: ghcr.io/rarpavel/rollisle-server:${IMAGE_TAG:?}
+    restart: 'no' # a crash under load is a finding, and the watchdog's stop must hold
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://rollisle:${DB_PASSWORD:?}@db:5432/rollisle
+      BETTER_AUTH_SECRET: ${AUTH_SECRET:?}
+      # The load stack's Caddy sets this header to 127.0.0.1 for every request, so the per-IP limits (#70) do not
+      # stop a generator that plays hundreds of guests from one address. The playtest and production have no such
+      # header: the bypass exists only in this stack's Caddyfile.
+      CLIENT_IP_HEADER: x-load-client-ip
+      SERVER_BUILD: ${IMAGE_TAG}
+      METRICS_PORT: '9091'
+      METRICS_HOST: 0.0.0.0
+    ports:
+      - '127.0.0.1:9091:9091' # metrics, read through an SSH tunnel
+    networks: [default, db]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 1g
+    cpus: 1
+    cpu_shares: 512
+    pids_limit: 200
+    stop_grace_period: 20s
+    logging: &logging
+      driver: json-file
+      options: { max-size: 10m, max-file: '3' }
+  web:
+    image: ghcr.io/rarpavel/rollisle-web:${IMAGE_TAG:?}
+    restart: 'no'
+    depends_on: [server]
+    command: ['caddy', 'run', '--config', '/etc/caddy/load/Caddyfile', '--adapter', 'caddyfile']
+    environment:
+      LOAD_PATH_TOKEN: ${LOAD_PATH_TOKEN:?}
+    ports:
+      - '${LOAD_PORT:-8081}:8081'
+    cap_drop: [ALL]
+    mem_limit: 256m
+    cpus: 0.5
+    cpu_shares: 512
+    pids_limit: 200
+    volumes:
+      - ./Caddyfile:/etc/caddy/load/Caddyfile:ro
+    logging: *logging
+  db:
+    image: postgres:17.12-alpine
+    restart: 'no'
+    environment:
+      POSTGRES_USER: rollisle
+      POSTGRES_DB: rollisle
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    networks: [db]
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'rollisle', '-d', 'rollisle']
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 1s
+      retries: 3
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ['no-new-privileges:true']
+    shm_size: 128m
+    mem_limit: 512m
+    cpus: 0.5
+    cpu_shares: 512
+    pids_limit: 200
+    stop_grace_period: 30s
+    logging: *logging
+networks:
+  db:
+    internal: true
+volumes:
+  pg-data:
