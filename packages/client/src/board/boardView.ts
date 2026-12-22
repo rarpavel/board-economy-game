@@ -85,7 +85,13 @@ import { backOut, BoardEffects, COIN_R, coinCount } from './effects.ts';
 import { flagShape } from './flags.ts';
 import { boardModel, type CellView, type Config, type State } from './model.ts';
 import { cellIcon, iconSvg } from './icons.ts';
-import { LabelLayer, type LabelChip, type LabelMode, type Placed } from './labels.ts';
+import {
+  FOCUS_NAMES_BELOW_STEP,
+  LabelLayer,
+  type LabelChip,
+  type LabelMode,
+  type Placed,
+} from './labels.ts';
 import {
   buildingMipmapFilter,
   FrameWatch,
@@ -1183,6 +1189,16 @@ export class BoardView {
         w: c.w * t.scale,
         h: c.h * t.scale,
       })) ?? [];
+    // Re-audit r5 i1 L3: and the global event's badge on the plaza, which the overview's chips crowded on a small board.
+    if (this.badge.visible) {
+      const b = this.badge.layer.getBounds();
+      covers.push({ x: b.x, y: b.y, w: b.width, h: b.height });
+    }
+    // Re-audit r5 i1 M1: on a board too small for all six group names, those of the viewer's cell and the picked one.
+    const focus =
+      this.cellStepCss < FOCUS_NAMES_BELOW_STEP
+        ? [this.namesFocusCell(), this.selected].filter((c): c is number => c !== null)
+        : null;
     // Names keep out of what the HUD, the rail and the side column cover for good (round 2 plan H13).
     this.nameLayer.layout(
       t,
@@ -1193,7 +1209,24 @@ export class BoardView {
       [...this.labelBlockers, ...tokens, ...covers],
       this.zoomedIn,
       this.labelBlockers,
+      focus,
     );
+  }
+
+  /**
+   * Re-audit r5 i1 M1: the cell whose group a small board names in «Назви» without a pick: the property the viewer's
+   * token (a spectator: the active player's) stands on, else the next one ahead of it on the road.
+   */
+  private namesFocusCell(): number | null {
+    const player = this.viewer ?? this.activePlayer;
+    const at = player === null ? undefined : this.cellOf.get(player);
+    if (at === undefined) return null;
+    const n = this.config.board.length;
+    for (let k = 0; k < n; k++) {
+      const cell = (at + k) % n;
+      if (this.config.board[cell]?.kind === 'property') return cell;
+    }
+    return null;
   }
 
   /**
@@ -1452,6 +1485,8 @@ export class BoardView {
         .poly(flat(quad), true)
         .stroke({ width: 2, color: colorNumber('focus-inner'), join: 'round' });
     }
+    // Re-audit r5 i1 M1: a small board's «Назви» follow the picked cell's group.
+    this.layoutNames(this.namesBig);
     this.redraw();
   }
 
@@ -1860,6 +1895,8 @@ export class BoardView {
     if (label === this.badgeText) return;
     this.badgeText = label;
     this.badge.show(label, badgeAnchor(this.geo.centre, this.geo.plaza));
+    // Re-audit r5 i1 L3: the chips make way for the badge.
+    this.layoutNames(this.namesBig);
     this.redraw();
   }
 
@@ -2034,6 +2071,8 @@ export class BoardView {
     }
     for (const [player, g] of this.tokens) if (!this.spots.has(player)) g.visible = false;
     this.syncGrounds();
+    // Names keep off the tokens where they stand now, and a small board's «Назви» follow the viewer (re-audit r5 i1 M1).
+    this.layoutNames(this.namesBig);
     this.redraw();
   }
 
