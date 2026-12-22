@@ -11,7 +11,7 @@ import { exec } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type HttpStats, newHttpStats, visitHub } from './hub.ts';
-import { type RunningMatch, scrape, sleep, startMatch } from './match.ts';
+import { drained, type RunningMatch, scrape, sleep, startMatch } from './match.ts';
 import { LoadPlayer, newStats, type PlayerStats } from './player.ts';
 import { HTTP_P95_LIMIT_MS, NON_GAME_REJECTS, percentile } from './report.ts';
 
@@ -432,6 +432,8 @@ export async function release(a: ReleaseArgs): Promise<number> {
     pending.add(p);
     void p.finally(() => pending.delete(p));
   };
+  // Matches that capacity steps left on the stack would be counted as the soak's.
+  await drained(a.metrics);
   const networkMs = await networkBaseline(a.target);
   const t0 = performance.now();
   const now = (): number => (performance.now() - t0) / 1000;

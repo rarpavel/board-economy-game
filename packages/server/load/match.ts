@@ -74,3 +74,19 @@ export async function startMatch(
     throw e;
   }
 }
+
+/**
+ * Waits until the matches of the previous step are gone (left matches play on with bots until everyone is away for
+ * ALL_GONE_MS), so they do not load the next step. Gives up after 5 min and says so.
+ */
+export async function drained(metricsUrls: readonly string[]): Promise<void> {
+  for (let i = 0; i < 60; i++) {
+    // A slot that does not answer runs no matches (the second slot before a deploy).
+    const active = await Promise.all(
+      metricsUrls.map(async (u) => (await scrape(u, true)).get('matches_active') ?? 0),
+    );
+    if (active.every((n) => n === 0)) return;
+    await sleep(5_000);
+  }
+  console.error('matches of the previous step still active after 5 min; starting anyway');
+}

@@ -12,7 +12,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { newHttpStats, visitHub } from './hub.ts';
-import { type RunningMatch, type Scenario, scrape, sleep, startMatch } from './match.ts';
+import { drained, type RunningMatch, type Scenario, scrape, sleep, startMatch } from './match.ts';
 import { newStats } from './player.ts';
 import { release } from './release.ts';
 import {
@@ -211,19 +211,6 @@ async function smoke(seconds: number, scenario: Scenario): Promise<number> {
   }
 }
 
-/**
- * Waits until the previous step's matches are gone (left matches play on with bots until everyone is away for
- * ALL_GONE_MS), so they do not load the next step. Gives up after 5 min and says so.
- */
-async function drained(metricsUrl: string): Promise<void> {
-  for (let i = 0; i < 60; i++) {
-    const active = (await scrape(metricsUrl)).get('matches_active');
-    if (active === 0) return;
-    await sleep(5_000);
-  }
-  console.error('matches of the previous step still active after 5 min; starting anyway');
-}
-
 async function steps(args: {
   target: string;
   metrics: string;
@@ -235,7 +222,7 @@ async function steps(args: {
 }): Promise<number> {
   const results: StepResult[] = [];
   for (const matches of STEPS.filter((s) => s <= args.max)) {
-    await drained(args.metrics);
+    await drained([args.metrics]);
     console.log(`step: ${matches} matches for ${args.seconds} s`);
     const r = await runStep({
       endpoint: args.target,
