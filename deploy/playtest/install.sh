@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Prepares the playtest VPS (docs/ops/playtest.md). Safe to run again; does not touch cloudalert.
 # Usage: deploy/playtest/install.sh <ssh host> <site host> <deploy public key file> [other hosts, comma-separated]
-# The other hosts (default www.<site host>) redirect to the site, e.g. the previous playtest address after a move.
+# The other hosts redirect to the site, e.g. the previous playtest address after a move. Left out, a run keeps the
+# hosts of the previous one (the first run: www.<site host>).
 set -euo pipefail
-ssh_host=$1 site=$2 key=$(cat "$3") aliases=${4:-www.$2}
+ssh_host=$1 site=$2 key=$(cat "$3") aliases=${4:-}
 [[ "$site" =~ ^[a-z0-9.-]+$ ]] || { echo 'bad site host' >&2; exit 2; }
-[[ "$aliases" =~ ^[a-z0-9.-]+(,[a-z0-9.-]+)*$ ]] || { echo 'bad other hosts' >&2; exit 2; }
+[[ -z "$aliases" || "$aliases" =~ ^[a-z0-9.-]+(,[a-z0-9.-]+)*$ ]] || { echo 'bad other hosts' >&2; exit 2; }
 [[ "$key" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+(\ [A-Za-z0-9._@-]+)?$ ]] || { echo 'bad public key' >&2; exit 2; }
 cd "$(dirname "$0")"
 
@@ -44,7 +45,10 @@ db_password=$(keep DB_PASSWORD)
 [ -n "$db_password" ] || db_password=$(openssl rand -hex 32)
 auth_secret=$(keep AUTH_SECRET)
 [ -n "$auth_secret" ] || auth_secret=$(openssl rand -hex 32)
-(umask 077; printf 'SITE_ADDRESS=%s\nSITE_ALIASES=%s\nDB_PASSWORD=%s\nAUTH_SECRET=%s\n' "$site" "${aliases//,/, }" "$db_password" "$auth_secret" > /opt/rollisle/env.new)
+aliases=${aliases//,/, }
+[ -n "$aliases" ] || aliases=$(keep SITE_ALIASES)
+[ -n "$aliases" ] || aliases=www.$site
+(umask 077; printf 'SITE_ADDRESS=%s\nSITE_ALIASES=%s\nDB_PASSWORD=%s\nAUTH_SECRET=%s\n' "$site" "$aliases" "$db_password" "$auth_secret" > /opt/rollisle/env.new)
 mv /opt/rollisle/env.new /opt/rollisle/env
 # The game server's settings from the deploy (`rollisle-deploy env`: logins, email, Sentry); kept as they are.
 [ -f /opt/rollisle/server.env ] || install -m 600 /dev/null /opt/rollisle/server.env

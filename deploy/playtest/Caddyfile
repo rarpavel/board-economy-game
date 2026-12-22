@@ -18,6 +18,9 @@
 	# Sign-in with Google, Apple, Discord (#109): the providers come back to {origin}/api/auth/callback/<provider> and
 	# the flow ends on /api/account/social/done, so these paths reach the server without the /game prefix.
 	handle /api/* {
+		request_body {
+			max_size 16KB
+		}
 		reverse_proxy server:2567 {
 			transport http {
 				keepalive off
