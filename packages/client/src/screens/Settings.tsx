@@ -1,6 +1,6 @@
 /**
  * Settings from the hub (#93 decision 1, UX v2 §4.4; redesign S2, mock «Налаштування»): cards by section (Звук, Гра,
- * Доступність, then Сповіщення and Приватність, which hide themselves without a server answer), with the line B
+ * Доступність, then Сповіщення and Приватність, which hide themselves without a server answer, and Документи), with the line B
  * controls instead of the browser's. The sound and animation rows are the same components as in the match menu, so
  * both read one store. «Рівень ботів» is #97. «Як грати» is the glossary (#96).
  * «Назад» and Esc go back to the hub (decision 6); an open list takes its own Esc first.
@@ -14,6 +14,7 @@ import { SoundSettings } from '../settings/SoundSettings.tsx';
 import { TransferSession } from '../settings/TransferSession.tsx';
 import { HowToPlay } from '../glossary/HowToPlay.tsx';
 import { AnalyticsSetting } from '../settings/AnalyticsSetting.tsx';
+import { LegalSetting } from '../settings/LegalSetting.tsx';
 import { BotLevelSetting } from '../settings/BotLevelSetting.tsx';
 import { HintsSetting } from '../settings/HintsSetting.tsx';
 import { NotificationsSetting } from '../settings/NotificationsSetting.tsx';
@@ -78,6 +79,7 @@ export function Settings({ onBack }: { readonly onBack: () => void }) {
       </Section>
       <NotificationsSetting />
       <AnalyticsSetting />
+      <LegalSetting />
       <div className="rl-set-card rl-set-card--more">
         <HowToPlay />
         <TransferSession />

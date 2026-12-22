@@ -1,0 +1,49 @@
+/**
+ * Settings → «Документи» (legal audit 22.12, privacy R2, consumer A6): the terms, the privacy policy and the refund
+ * policy on the studio site, and who runs the game with the address to write to. Shown to every player, also before
+ * the server answers, unlike «Приватність».
+ */
+import { useI18n } from '../i18n/I18nProvider.tsx';
+import type { MessageKey } from '../i18n/i18n.ts';
+import { Icon, type IconName } from '../ui/icon/index.ts';
+import { legalUrl, OPERATOR_EMAIL, type LegalDoc } from '../legal/links.ts';
+import { Section } from './Section.tsx';
+import { SettingName } from './SettingRow.tsx';
+
+const DOCS: readonly {
+  readonly doc: LegalDoc;
+  readonly icon: IconName;
+  readonly label: MessageKey;
+}[] = [
+  { doc: 'terms', icon: 'log', label: 'ui.legal.terms' },
+  { doc: 'privacy', icon: 'lock', label: 'ui.legal.privacy' },
+  { doc: 'refund', icon: 'coin', label: 'ui.legal.refund' },
+];
+
+export function LegalSetting() {
+  const { t, locale } = useI18n();
+  return (
+    <Section title={t('ui.settings.legal')}>
+      {DOCS.map(({ doc, icon, label }) => (
+        <a
+          key={doc}
+          className="rl-set-row rl-set-link"
+          href={legalUrl(doc, locale)}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid={`legal-${doc}`}
+        >
+          <SettingName icon={icon} label={t(label)} />
+          <span className="visually-hidden">{t('ui.legal.newTab')}</span>
+          <Icon name="share" size={18} className="rl-set-link-arrow" />
+        </a>
+      ))}
+      <p className="rl-set-row rl-set-operator" data-testid="legal-operator">
+        <span>{t('ui.legal.operator')}</span>
+        <a className="rl-legal-link" href={`mailto:${OPERATOR_EMAIL}`}>
+          {OPERATOR_EMAIL}
+        </a>
+      </p>
+    </Section>
+  );
+}

@@ -62,6 +62,13 @@
   .rl-onb-title:focus {
     outline: none;
   }
+  /* Legal audit 22.12: the terms and the policy under «Далі» of the age step (links: .rl-legal-link in hub.css). */
+  .rl-legal-accept {
+    margin: 0;
+    font: var(--text-label);
+    color: var(--ink-muted);
+    text-align: center;
+  }
   .rl-onb-card .meta,
   .rl-onb-card .hint {
     margin: 0;

@@ -445,6 +445,40 @@
   .rl-set-card > :first-child > .rl-set-row:first-child {
     border-top: 0;
   }
+  /* Settings → «Документи» (legal audit 22.12): a row that opens a legal text in a new tab, and who runs the game. */
+  /* A link to a legal text inside a sentence: first launch, the consent card, the operator's address. */
+  .rl-legal-link {
+    color: var(--teal-lip);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .rl-legal-link:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: var(--r-xs);
+  }
+  .rl-set-link {
+    color: inherit;
+    text-decoration: none;
+  }
+  .rl-set-link:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: var(--r-xs);
+  }
+  .rl-set-link-arrow {
+    flex: none;
+    color: var(--ink-muted);
+  }
+  .rl-set-operator {
+    display: block;
+    font: var(--text-label);
+    color: var(--ink-muted);
+  }
+  .rl-set-operator > a {
+    margin-inline-start: 0.35em;
+  }
   .rl-set-name {
     display: inline-flex;
     align-items: center;

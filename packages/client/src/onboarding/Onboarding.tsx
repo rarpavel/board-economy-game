@@ -18,6 +18,7 @@ import { deviceStorage } from '../app/storage.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { Banner, Button, ContextButton, Icon } from '../ui/index.ts';
 import { LinkEmail } from '../account/LinkEmail.tsx';
+import { AcceptTerms } from '../legal/AcceptTerms.tsx';
 import { AccountApi } from '../net/account.ts';
 import { rememberAge } from '../push/ask.ts';
 import { ageAllowed, markBlocked, minorUntil, yearChoices, type BirthMonth } from './age.ts';
@@ -403,6 +404,8 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
           >
             {t('onb.next')}
           </ContextButton>
+          {/* Legal audit 22.12 (privacy R2): «Далі» makes the guest, the first data to leave the device. */}
+          <AcceptTerms />
           <Button variant="text" onClick={() => setStep({ kind: 'claim' })}>
             {t('onb.claim.open')}
           </Button>

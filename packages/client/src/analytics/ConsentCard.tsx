@@ -5,6 +5,7 @@
  */
 import { useState } from 'react';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { LegalLink } from '../legal/AcceptTerms.tsx';
 import { Banner, Button } from '../ui/index.ts';
 import '../onboarding/onboarding.css';
 import type { Analytics } from './analytics.ts';
@@ -32,6 +33,9 @@ export function ConsentCard({
     >
       <h2 id="consent-h">{t('ui.consent.title')}</h2>
       <p className="meta">{t('ui.consent.text')}</p>
+      <p className="meta">
+        <LegalLink doc="privacy">{t('ui.legal.consentMore')}</LegalLink>
+      </p>
       {failed && (
         <Banner tone="hint" role="alert">
           {t('ui.hub.noConnection')}
