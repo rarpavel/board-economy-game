@@ -54,6 +54,18 @@
   .action-bar > button.turn-go[aria-disabled='true'] {
     animation: none;
   }
+  /* Re-audit r5 u3 L5 (r3–r4 L1): after the tap the roll waits for the board 1.5–4 s. Grey read as «вимкнено»; it stays
+     clay, sunk onto its lip like a held press, so it reads as «кидаю». */
+  .action-bar > button.rl-cta[data-sent][aria-disabled='true'] {
+    background: var(--grad-clay);
+    color: var(--ink-inverse);
+    text-shadow: 0 1.5px 0 var(--clay-text-shadow);
+    transform: translateY(var(--lip));
+    box-shadow:
+      0 0 0 transparent,
+      var(--e1);
+    filter: brightness(0.92);
+  }
   @keyframes turn-go-in {
     from {
       transform: translateY(16px) scale(0.92);

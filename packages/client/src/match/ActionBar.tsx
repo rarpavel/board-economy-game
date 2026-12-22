@@ -258,6 +258,11 @@ export function ActionBar({
           title={t('ui.goal.title')}
         >
           <p>{t('ui.goal.text', { limit: config.limitMin })}</p>
+          {/* Re-audit r5 u3 L4: the role card stood only ~2.7 s before this one (the bots pick fast), too short for
+              the Builder's discount; it is said again here, under the goal. */}
+          <p className="meta" data-testid="goal-role">
+            {t('onb.first.role', roleValues(config, 'builder', locale, t))}
+          </p>
           <div className="card-actions">
             <Button variant="primary" aria-disabled={busy} onClick={() => act({ type: 'ROLL' })}>
               {t('ui.goal.roll')}
@@ -294,6 +299,9 @@ export function ActionBar({
           // UI redesign G2: the first roll of the own turn flies in and breathes until pressed (match/turn.css).
           className={offer.again ? undefined : 'turn-go'}
           aria-disabled={busy}
+          // Re-audit r5 u3 L5: held after the roll (the board plays it) it stays pressed down, not greyed out: a newer
+          // state is there, so the roll is under way.
+          data-sent={busy || undefined}
           onClick={() => act({ type: 'ROLL' })}
         >
           {offer.again ? t('ui.turn.rollAgain') : t('ui.turn.roll')}

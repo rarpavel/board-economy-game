@@ -21,6 +21,8 @@
     gap: 0;
   }
   .rl2-card.auction-card,
+  /* Re-audit r5 u3 L7: the trade draft the dock opens rises in like the other cards (it appeared at once). */
+  .trade-draft > .rl2-card,
   .rl2-card.event-card.choice,
   .rl2-card.event-card.small,
   .action-bar > .rl2-card.rl-card {
