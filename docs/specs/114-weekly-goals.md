@@ -50,3 +50,5 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/rollisle_test pnpm --fi
 - API: `GET /api/goals` → `{ week, goals: [{ slot, id, group, target, progress, done }], canReplace, resetsAt }`; `POST /api/goals/replace { slot }` → the same view, 400 for the «Разом» slot, 409 `used`/`done`/`none`.
 - Merge: the guest's goal rows are dropped; delete removes the rows.
 - Later: the `weekly_goal_done` event (#100) and the screens (#116).
+
+> 22.12.2026: on the VPS (ADR 0009) `GOALS_KEY` is unset and the server derives it from `BETTER_AUTH_SECRET` (`packages/server/src/derived-keys.ts`); an explicit value still wins.

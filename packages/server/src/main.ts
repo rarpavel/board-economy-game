@@ -52,6 +52,7 @@ import { pushSender } from './push/push.ts';
 import { startWeeklyPush } from './push/weekly.ts';
 import { leaguePointsOfMatch } from './meta/league-store.ts';
 import { deviceKey } from './device.ts';
+import { derivedGoalsKey, derivedVapid } from './derived-keys.ts';
 import { createExporter, serveMetrics } from './observability/prometheus.ts';
 import { flushSentry, initSentry } from './observability/sentry.ts';
 import { ServerBuild } from '@rollisle/protocol';
@@ -106,6 +107,8 @@ if (sentryDsn !== null) {
 }
 const db: ReturnType<typeof connect> | null = hasDatabase ? connect(databaseUrl) : null;
 const webOrigin = env('WEB_ORIGIN');
+// #114: weekly goals read GOALS_KEY; without one, a key of its own from the auth secret (derived-keys.ts).
+if (hasDatabase && env('GOALS_KEY') === null) process.env['GOALS_KEY'] = derivedGoalsKey(secret);
 // #70: limits shared through the database; one process without it keeps them in memory.
 const limits: RateLimitStore =
   db !== null ? new PgRateLimitStore(db.db) : new MemoryRateLimitStore();
@@ -152,7 +155,15 @@ const analytics = db !== null && pidKey.length >= 32 ? new PgAnalytics(db.db, pi
 if (analytics === null)
   console.warn('analytics off: no database or ANALYTICS_PID_KEY (32+ characters)');
 // #120: web push needs the VAPID pair (secrets) and the database; without them the push routes answer 404.
-const vapid = vapidFromEnv(process.env);
+// Without any VAPID_* variable a pair of its own from the auth secret (derived-keys.ts), with the site as contact.
+const vapidEnv = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'].some(
+  (k) => env(k) !== null,
+);
+const vapid = vapidEnv
+  ? vapidFromEnv(process.env)
+  : hasDatabase && webOrigin?.startsWith('https://') === true
+    ? derivedVapid(secret, webOrigin)
+    : null;
 if (db === null || vapid === null)
   console.warn('web push off: no database or VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY/VAPID_SUBJECT');
 const pushTransport = db === null || vapid === null ? null : webPushTransport(vapid);
