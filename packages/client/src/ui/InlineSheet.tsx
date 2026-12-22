@@ -1,28 +1,29 @@
 /**
- * Bottom sheet (#92 part a, Z12): the handle is a 44 pt button with `aria-expanded` and the collapsed summary row; open, three
+ * Inline sheet (#92 part a, Z12): a panel in the page's flow, not a modal (that is overlay/SheetOverlay; re-audit r3 u5 M5
+ * renamed this one so the two are not confused). the handle is a 44 pt button with `aria-expanded` and the collapsed summary row; open, three
  * tab buttons of 44 pt switch the panel, arrow keys move between them (issue 105). Safe area at the bottom.
  */
 import { useId, type ReactNode } from 'react';
 import { onTablistKey, tabIndexOf } from './tablist.ts';
 
-export interface SheetTab {
+export interface InlineSheetTab {
   readonly id: string;
   readonly label: string;
 }
 
-export interface SheetProps {
+export interface InlineSheetProps {
   readonly open: boolean;
   readonly onToggle: () => void;
   /** Collapsed row, e.g. «Ти 2-й, −280». */
   readonly summary: ReactNode;
   readonly handleLabel: string;
-  readonly tabs: readonly SheetTab[];
+  readonly tabs: readonly InlineSheetTab[];
   readonly tab: string;
   readonly onTab: (id: string) => void;
   readonly children?: ReactNode;
 }
 
-export function Sheet({
+export function InlineSheet({
   open,
   onToggle,
   summary,
@@ -31,7 +32,7 @@ export function Sheet({
   tab,
   onTab,
   children,
-}: SheetProps) {
+}: InlineSheetProps) {
   const panel = useId();
   return (
     <section className="rl-sheet">

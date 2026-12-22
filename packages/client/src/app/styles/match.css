@@ -74,7 +74,7 @@
     outline-offset: 1px;
   }
   .players .nick {
-    font: 700 0.75rem/1rem var(--font-ui);
+    font: var(--text-caption);
     color: var(--ink-muted);
   }
   .players li[aria-current] .nick,
@@ -154,7 +154,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font: 600 0.75rem/1rem var(--font-ui);
+    font: var(--text-caption-soft);
     font-variant-numeric: tabular-nums;
     color: var(--ink-muted);
   }
@@ -343,7 +343,7 @@
   .trade-columns dt,
   .trade-side > legend {
     padding: 0;
-    font: 800 0.75rem/1rem var(--font-ui);
+    font: var(--text-caption-strong);
     letter-spacing: 0.02em;
     text-transform: uppercase;
     color: var(--ink-muted);
@@ -421,10 +421,10 @@
     background: var(--card);
     color: var(--ink);
     text-align: left;
-    font: 700 0.875rem/1.25rem var(--font-ui);
+    font: var(--text-label);
   }
   button.trade-item {
-    box-shadow: 0 3px 0 var(--cream-lip);
+    box-shadow: 0 var(--lip-sm) 0 var(--cream-lip);
   }
   button.trade-item[aria-pressed='true'] {
     border-color: var(--teal);
@@ -455,7 +455,7 @@
     border-radius: var(--r-pill);
     background: color-mix(in srgb, var(--teal) 16%, var(--card));
     color: var(--teal);
-    font: 800 0.75rem/1rem var(--font-ui);
+    font: var(--text-caption-strong);
   }
   .trade-actions {
     display: flex;

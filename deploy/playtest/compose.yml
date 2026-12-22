@@ -18,6 +18,11 @@ x-server: &server
   cpu_shares: 512 # half the weight of the other services on this machine
   pids_limit: 200
   stop_grace_period: 20s
+  # Logins, email codes, Sentry: written by `rollisle-deploy env` from the deploy workflow next to this file
+  # (/opt/rollisle/server.env); install.sh creates it empty, and a machine without it runs with none of them.
+  env_file:
+    - path: server.env
+      required: false
   logging: &logging
     driver: json-file
     options: { max-size: 10m, max-file: '3' }
@@ -59,6 +64,7 @@ services:
       # Read by the Caddyfile (its defaults are for the setup before ADR 0009).
       GAME_UPSTREAMS: server-a:2567 server-b:2567
       SITE_ROOT: /site/current
+      SITE_ALIASES: ${SITE_ALIASES:-http://localhost:8081}
     ports:
       - '80:80'
       - '443:443'

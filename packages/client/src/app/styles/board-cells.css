@@ -22,7 +22,7 @@
     overflow: auto;
     clip-path: none;
     white-space: normal;
-    z-index: 30;
+    z-index: var(--z-modal);
     padding: var(--space-3);
     background: var(--surface-1);
     border-radius: var(--radius-md);

@@ -13,7 +13,7 @@
   "src/match/RolePick.tsx": 1,
   "src/match/SellLevel.tsx": 1,
   "src/match/TradePanel.tsx": 3,
-  "src/match/ZoomButtons.tsx": 3,
+  "src/match/ZoomButtons.tsx": 1,
   "src/plan/PlanLayer.tsx": 1,
   "src/profile/Goals.tsx": 1,
   "src/reactions/ReactionPicker.tsx": 3,

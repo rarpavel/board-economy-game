@@ -277,6 +277,17 @@ await sleep(2000);
 assert.match(apply(next, true), /^running: .*-next in server-b \(new compose.yml\)$/m);
 assert(!existsSync(`${compose}.prev`));
 
+// New server settings from the deploy (`env`): the same version starts again in the other slot.
+const setEnv = (input: string): string =>
+  execFileSync('bash', ['deploy/playtest/rollisle-deploy', 'env'], { encoding: 'utf8', input });
+assert.match(setEnv('SENTRY_ENVIRONMENT=smoke\n'), /^server settings: SENTRY_ENVIRONMENT$/m);
+assert.match(setEnv('SENTRY_ENVIRONMENT=smoke\n'), /^server settings unchanged$/m);
+assert.throws(() => setEnv('DATABASE_URL=postgres://x\n'));
+assert.match(apply(next), /^running: .*-next in server-a$/m);
+assert(!existsSync(`${STATE_DIR}/reroll`));
+for (let i = 0; i < 30 && running('server-b'); i++) await sleep(1000);
+assert(!running('server-b'), 'server-b drains after the reroll');
+
 // A changed compose file that cannot start: the script fails and the previous file runs again.
 copyFileSync(compose, `${compose}.prev`);
 const webImage = 'image: caddy:2.11-alpine';

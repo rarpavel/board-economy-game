@@ -35,7 +35,7 @@
     min-height: 64px;
     padding: 0 var(--space-6);
     border-radius: var(--r-md);
-    background: linear-gradient(var(--clay-hi), var(--clay));
+    background: var(--grad-clay);
     color: var(--ink-inverse);
     /* Re-audit u1 M12: what «shouts» in the match (hero buttons, sums, «Твій хід») is Unbounded. */
     font: 700 1.0625rem/1 var(--font-display);
@@ -101,7 +101,7 @@
   }
   .rl-cta.rl-cta-md:disabled,
   .rl-cta.rl-cta-md[aria-disabled='true'] {
-    box-shadow: 0 3px 0 var(--disabled-lip);
+    box-shadow: 0 var(--lip-sm) 0 var(--disabled-lip);
   }
   /* Disabled: grey, not transparent (contrast ≥ 4.5, design round 2). */
   .rl-cta:disabled,
@@ -118,7 +118,7 @@
     min-height: 48px;
     padding: 0 18px;
     border-radius: var(--r-md);
-    background: linear-gradient(var(--cream-hi), var(--cream));
+    background: var(--grad-cream);
     color: var(--ink);
     border: 1.5px solid var(--line-strong);
     font: 700 1rem/1 var(--font-ui);
@@ -205,7 +205,7 @@
     border-radius: var(--radius-pill);
     background: var(--honey);
     color: var(--ink);
-    font: 800 0.75rem/1rem var(--font-ui);
+    font: var(--text-caption-strong);
   }
 
   /* Avatar and player chip. */
@@ -279,7 +279,7 @@
   }
   .rl-card .meta {
     color: var(--ink-muted);
-    font: 600 0.875rem/1.25rem var(--font-ui);
+    font: var(--text-label-soft);
   }
   .rl-grp {
     display: inline-flex;
@@ -288,7 +288,7 @@
     padding: var(--space-1) 10px;
     border-radius: var(--radius-pill);
     color: var(--ink-inverse);
-    font: 800 0.75rem/1rem var(--font-ui);
+    font: var(--text-caption-strong);
   }
 
   /* Buy card (issue 92 part c): rents table and the buttons at the bottom. */
@@ -304,7 +304,7 @@
     gap: 2px;
   }
   .rents dt {
-    font: 600 0.75rem/1rem var(--font-ui);
+    font: var(--text-caption-soft);
     color: var(--ink-muted);
   }
   .rents dd {
@@ -338,7 +338,7 @@
     border-radius: var(--r-md);
     background: var(--espresso);
     color: var(--on-espresso);
-    box-shadow: 0 3px 0 var(--hud-lip);
+    box-shadow: 0 var(--lip-sm) 0 var(--hud-lip);
     font: 700 0.875rem/1.125rem var(--font-ui);
   }
   .rl-banner.hint {
@@ -350,17 +350,6 @@
     background: var(--danger-soft);
     color: var(--ink);
     box-shadow: none;
-  }
-  .rl-toast {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) 14px;
-    border-radius: var(--radius-pill);
-    background: var(--card);
-    box-shadow: var(--e2);
-    animation: rl-rise var(--dur-base) var(--ease-spring) backwards;
-    font: 700 0.875rem/1.125rem var(--font-ui);
   }
   .rl-plus {
     color: var(--success);
@@ -418,8 +407,8 @@
     cursor: pointer;
   }
   .rl-sheettabs button[aria-selected='true'] {
-    background: linear-gradient(var(--honey-hi), var(--honey));
-    box-shadow: 0 3px 0 var(--honey-lip);
+    background: var(--grad-honey);
+    box-shadow: 0 var(--lip-sm) 0 var(--honey-lip);
   }
   .rl-sheettabs button[aria-selected='true']:active {
     box-shadow: 0 1px 0 var(--honey-lip);

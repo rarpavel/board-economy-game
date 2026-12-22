@@ -90,10 +90,10 @@
   .friends .league-av {
     width: 40px;
     height: 40px;
-    background: linear-gradient(var(--cream-hi), var(--cream));
+    background: var(--grad-cream);
     box-shadow:
       0 0 0 2px var(--card),
-      0 3px 0 var(--cream-lip);
+      0 var(--lip-sm) 0 var(--cream-lip);
     font-size: 0.8125rem;
   }
   .fr-av[data-online='true']::after {
@@ -121,8 +121,8 @@
   }
   .friends .fr-btn.teal:not(:disabled, [aria-disabled='true']) {
     border-color: var(--teal);
-    background: linear-gradient(var(--teal-hi), var(--teal));
-    box-shadow: 0 3px 0 var(--teal-lip);
+    background: var(--grad-teal);
+    box-shadow: 0 var(--lip-sm) 0 var(--teal-lip);
     color: var(--ink-inverse);
   }
   .friends .fr-btn.teal:active:not([aria-disabled='true']) {
@@ -158,8 +158,8 @@
     width: 64px;
     height: 64px;
     border-radius: 50%;
-    background: linear-gradient(var(--teal-hi), var(--teal));
-    box-shadow: 0 4px 0 var(--teal-lip);
+    background: var(--grad-teal);
+    box-shadow: 0 var(--lip-md) 0 var(--teal-lip);
     color: var(--ink-inverse);
   }
 
@@ -266,17 +266,17 @@
     color: var(--ink-muted);
   }
   .friends .league-row[data-place='1'] .place {
-    background: linear-gradient(var(--honey-hi), var(--honey));
+    background: var(--grad-honey);
     box-shadow: 0 2px 0 var(--honey-lip);
     color: var(--ink);
   }
   .friends .league-row[data-place='2'] .place {
-    background: linear-gradient(var(--cream-hi), var(--cream));
+    background: var(--grad-cream);
     box-shadow: 0 2px 0 var(--cream-lip);
     color: var(--ink);
   }
   .friends .league-row[data-place='3'] .place {
-    background: linear-gradient(var(--clay-hi), var(--clay));
+    background: var(--grad-clay);
     box-shadow: 0 2px 0 var(--clay-lip);
     color: var(--ink-inverse);
   }

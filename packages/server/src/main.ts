@@ -133,7 +133,7 @@ if (devEmailCodes !== null && realEmailSender !== null)
     'DEV_EMAIL_CODES=1 is ignored: EMAIL_* sends real letters, /dev/last-email-code stays empty',
   );
 if (emailSender === null)
-  console.warn('email login off: no EMAIL_PROVIDER/EMAIL_POSTMARK_TOKEN/EMAIL_FROM');
+  console.warn('email login off: no EMAIL_PROVIDER/EMAIL_FROM and a provider key');
 const socialLogins = socialLoginsFromEnv(process.env);
 const auth = createAuth({
   secret,

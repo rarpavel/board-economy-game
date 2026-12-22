@@ -69,6 +69,9 @@ export const timing = byName(source.timing.tokens);
 export const elevation = byName(source.elevation.tokens);
 export const size = byName(source.size.tokens);
 export const zIndex = byName(source.z.tokens);
+/** Two-stop fills of the clay-and-honey surfaces (re-audit r3 u5 M4); their colors live on :root only, so the resolved
+ * value inherits correctly. */
+export const gradient = byName(source.gradient.tokens);
 /** Layout breakpoints in CSS px. TS only: CSS custom properties do not work inside @media. */
 export const breakpoint: Readonly<Record<string, number>> = Object.fromEntries(
   source.breakpoint.tokens.map((t) => [t.name, Number.parseInt(t.value, 10)]),
@@ -142,6 +145,7 @@ export function tokensCss(): string {
   for (const [k, v] of Object.entries(elevation)) add(k, v);
   for (const [k, v] of Object.entries(size)) add(k, v);
   for (const [k, v] of Object.entries(zIndex)) add(k, v);
+  for (const [k, v] of Object.entries(gradient)) add(k, v);
   for (const [k, v] of Object.entries(fontFamilies)) add(`font-${k}`, v);
   for (const s of typeStyles) {
     add(

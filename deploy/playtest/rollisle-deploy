@@ -2,6 +2,7 @@
 # Updates the playtest containers. Installed root-owned as /usr/local/sbin/rollisle-deploy.
 #   rollisle-deploy deploy <commit sha>   pull the images of a commit (registry token on stdin), then apply
 #   rollisle-deploy apply                 roll out a pulled version, look after the slots (timer, every 2 min)
+#   rollisle-deploy env                   replace the game server's settings (server.env) with the lines on stdin
 #
 # An update without a break (ADR 0009): the game server has two slots, server-a and server-b. The new version starts
 # in the free slot; once it is healthy, the client files switch to the new release, Caddy sends new players there,
@@ -175,7 +176,7 @@ finish() { # finish <tag>: the version is running
   current=$(read_state current)
   [ "$current" = "$1" ] || write_state previous "$current"
   write_state current "$1"
-  rm -f "$STATE_DIR/pending" "$STATE_DIR/pending-since" "$STATE_DIR/reconfigure" "$APP_DIR/compose.yml.prev"
+  rm -f "$STATE_DIR/pending" "$STATE_DIR/pending-since" "$STATE_DIR/reconfigure" "$STATE_DIR/reroll" "$APP_DIR/compose.yml.prev"
 }
 
 # The new version in the free slot; the old slot drains (ADR 0009).
@@ -194,6 +195,7 @@ roll() {
     echo "server-$new kept its matches past MAX_WAIT_SEC; stopping it (its matches move to the running slot)"
     compose stop "server-$new" > /dev/null
   fi
+  rm -f "$STATE_DIR/reroll"
   unpack_site "$tag" || { rm -f "$STATE_DIR/pending" "$STATE_DIR/pending-since"; return 1; }
   compose rm -f -s "server-$new" > /dev/null 2>&1 || true
   write_state "slot-$new" "$tag"
@@ -283,11 +285,42 @@ apply() {
     reconfigure "$tag"
   elif [ "$tag" != "$(read_state current)" ] || [ -f "$STATE_DIR/reroll" ]; then
     # `reroll`: the same version again in the other slot, e.g. for a changed server environment.
-    rm -f "$STATE_DIR/reroll"
     roll "$tag"
   else
     finish "$tag"
   fi
+}
+
+# Server settings the deploy may set (packages/server/.env.example): logins, email codes, Sentry (#109, #209, #74).
+# Never DATABASE_URL or BETTER_AUTH_SECRET: those are made on this machine by install.sh and stay in env.
+ENV_NAMES='WEB_ORIGIN|BETTER_AUTH_URL|SENTRY_DSN|SENTRY_ENVIRONMENT|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|APPLE_CLIENT_ID|APPLE_TEAM_ID|APPLE_KEY_ID|APPLE_PRIVATE_KEY|DISCORD_CLIENT_ID|DISCORD_CLIENT_SECRET|EMAIL_PROVIDER|EMAIL_RESEND_KEY|EMAIL_POSTMARK_TOKEN|EMAIL_FROM'
+
+# Reads NAME=value lines from stdin into server.env. A changed file starts the running version again in the other
+# slot (`reroll`, ADR 0009): nobody is dropped. Unknown names, `$` or quotes fail without a change.
+set_env() {
+  local new line current
+  new=$(mktemp "$APP_DIR/server.env.XXXXXX")
+  while IFS= read -r line || [ -n "$line" ]; do
+    [ -n "$line" ] || continue
+    if ! [[ "$line" =~ ^($ENV_NAMES)=[^\$\"\'\`#]*$ ]]; then
+      rm -f "$new"
+      echo "rejected setting: ${line%%=*}" >&2
+      exit 2
+    fi
+    printf '%s\n' "$line" >> "$new"
+  done
+  if cmp -s "$new" "$APP_DIR/server.env"; then
+    rm -f "$new"
+    echo 'server settings unchanged'
+    return 0
+  fi
+  mv "$new" "$APP_DIR/server.env"
+  echo "server settings: $(cut -d= -f1 "$APP_DIR/server.env" | paste -sd ' ')"
+  current=$(read_state current)
+  [ -n "$current" ] || return 0
+  [ -s "$STATE_DIR/pending" ] || echo "$current" > "$STATE_DIR/pending"
+  [ -f "$STATE_DIR/pending-since" ] || date +%s > "$STATE_DIR/pending-since"
+  touch "$STATE_DIR/reroll"
 }
 
 pull() {
@@ -316,5 +349,6 @@ case "${1:-}" in
     apply
     ;;
   apply) apply ;;
-  *) echo 'usage: rollisle-deploy deploy <commit sha> | apply' >&2; exit 2 ;;
+  env) set_env ;;
+  *) echo 'usage: rollisle-deploy deploy <commit sha> | apply | env' >&2; exit 2 ;;
 esac

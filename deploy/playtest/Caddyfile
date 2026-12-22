@@ -11,6 +11,34 @@
 	}
 }
 
+(game_proxy) {
+	# New players go to the first slot that takes new matches; a draining slot answers 503 here. compose.yml sets
+	# GAME_UPSTREAMS and SITE_ROOT; the defaults keep this file working in the web image under the compose.yml
+	# before ADR 0009 (one `server`, client in /srv), for a deploy that lands before install.sh is run again.
+	reverse_proxy {$GAME_UPSTREAMS:server:2567} {
+		import game_upstream
+		lb_policy first
+		lb_try_duration 10s
+		health_uri /healthz/accepting
+		health_interval 3s
+		health_timeout 2s
+		# A request for a match of the other slot: the server forwards matchmaking itself and answers a
+		# WebSocket upgrade with the slot that holds the match, which gets the same upgrade here.
+		@to_a header X-Rollisle-Route server-a
+		handle_response @to_a {
+			reverse_proxy server-a:2567 {
+				import game_upstream
+			}
+		}
+		@to_b header X-Rollisle-Route server-b
+		handle_response @to_b {
+			reverse_proxy server-b:2567 {
+				import game_upstream
+			}
+		}
+	}
+}
+
 {$SITE_ADDRESS} {
 	encode zstd gzip
 
@@ -22,31 +50,7 @@
 		request_body {
 			max_size 16KB
 		}
-		# New players go to the first slot that takes new matches; a draining slot answers 503 here. compose.yml sets
-		# GAME_UPSTREAMS and SITE_ROOT; the defaults keep this file working in the web image under the compose.yml
-		# before ADR 0009 (one `server`, client in /srv), for a deploy that lands before install.sh is run again.
-		reverse_proxy {$GAME_UPSTREAMS:server:2567} {
-			import game_upstream
-			lb_policy first
-			lb_try_duration 10s
-			health_uri /healthz/accepting
-			health_interval 3s
-			health_timeout 2s
-			# A request for a match of the other slot: the server forwards matchmaking itself and answers a
-			# WebSocket upgrade with the slot that holds the match, which gets the same upgrade here.
-			@to_a header X-Rollisle-Route server-a
-			handle_response @to_a {
-				reverse_proxy server-a:2567 {
-					import game_upstream
-				}
-			}
-			@to_b header X-Rollisle-Route server-b
-			handle_response @to_b {
-				reverse_proxy server-b:2567 {
-					import game_upstream
-				}
-			}
-		}
+		import game_proxy
 	}
 
 	# The client of an older release (#72 decision 5, packages/client/src/net/bundle.ts): a tab whose match runs on
@@ -59,6 +63,15 @@
 		header @build_page Cache-Control "no-cache"
 		header @build_asset Cache-Control "public, max-age=31536000, immutable"
 		file_server
+	}
+
+	# Sign-in with Google, Apple, Discord (#109): the providers come back to {origin}/api/auth/callback/<provider> and
+	# the flow ends on /api/account/social/done, so these paths reach the server without the /game prefix.
+	handle /api/* {
+		request_body {
+			max_size 16KB
+		}
+		import game_proxy
 	}
 
 	handle {
@@ -79,4 +92,11 @@
 		header @skin Cache-Control "public, max-age=31536000, immutable"
 		file_server
 	}
+}
+
+# Other names of the site (install.sh: www.<site>, the old playtest address) send players to the one origin, so
+# sign-in cookies and the providers' callbacks always see SITE_ADDRESS. An empty SITE_ALIASES counts as set for
+# Caddy, so compose.yml supplies the inside-only default; the fallback here covers a compose file from before it.
+{$SITE_ALIASES:http://localhost:8081} {
+	redir https://{$SITE_ADDRESS}{uri} permanent
 }

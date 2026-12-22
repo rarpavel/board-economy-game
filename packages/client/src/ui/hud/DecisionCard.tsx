@@ -29,7 +29,7 @@ export interface DecisionCardProps {
   /** Queue position, e.g. «1 з 3»; hidden for a single card. */
   readonly queue?: string | undefined;
   readonly close?: CardClose | undefined;
-  /** Decision timer (a light TimerBar). */
+  /** Decision timer (the match passes a TimerRing). */
   readonly timer?: ReactNode | undefined;
   readonly children?: ReactNode;
   /** Secondary action row at the bottom: a button and an optional note. */

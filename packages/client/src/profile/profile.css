@@ -73,7 +73,7 @@
     flex: none;
     padding: 2px 9px;
     border-radius: var(--r-pill);
-    background: linear-gradient(var(--honey-hi), var(--honey));
+    background: var(--grad-honey);
     color: var(--ink);
     font: 800 0.75rem/1.4 var(--font-display);
   }
@@ -261,13 +261,13 @@
     height: 44px;
     border: 3px solid var(--card);
     border-radius: 50%;
-    background: linear-gradient(var(--honey-hi), var(--honey));
-    box-shadow: 0 3px 0 var(--honey-lip);
+    background: var(--grad-honey);
+    box-shadow: 0 var(--lip-sm) 0 var(--honey-lip);
     color: var(--ink);
   }
   .ach[data-open='false'] .ach-medal {
     background: var(--surface-2);
-    box-shadow: 0 3px 0 var(--line-strong);
+    box-shadow: 0 var(--lip-sm) 0 var(--line-strong);
     color: var(--ink-muted);
   }
   .ach[data-open='true'] .ach-state {

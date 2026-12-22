@@ -36,8 +36,9 @@ test('zoom buttons and the wheel zoom the board; «Центрувати» shows 
   const zoomIn = page.getByRole('button', { name: 'Наблизити' });
   const zoomOut = page.getByRole('button', { name: 'Віддалити' });
   const centre = page.getByRole('button', { name: 'Центрувати' });
-  await expect(zoomIn).toHaveText('+', { timeout: 20_000 });
-  await expect(zoomOut).toHaveText('−');
+  // Re-audit r3 u5 M5: the same plus and minus icons as the phone's camera buttons (board/ZoomControls ZoomSteps).
+  await expect(zoomIn.locator('svg')).toBeVisible({ timeout: 20_000 });
+  await expect(zoomOut.locator('svg')).toBeVisible();
   for (const b of [zoomIn, zoomOut, centre]) {
     const box = await b.boundingBox();
     expect(box?.width).toBeGreaterThanOrEqual(44);

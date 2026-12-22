@@ -146,7 +146,7 @@
     border-radius: 20px;
     background: linear-gradient(var(--nav-honey-hi), var(--nav-honey));
     border: 3px solid var(--nav-honey-rim);
-    box-shadow: 0 4px 0 var(--nav-honey-lip);
+    box-shadow: 0 var(--lip-md) 0 var(--nav-honey-lip);
   }
   .rl-tabbar-item[aria-current='page'] .rl-nav-icon {
     width: 30px;
@@ -218,7 +218,7 @@
   .rl-sidenav-item[aria-current='page'] {
     background: linear-gradient(var(--nav-honey-hi), var(--nav-honey));
     color: var(--ink);
-    box-shadow: 0 4px 0 var(--nav-honey-lip);
+    box-shadow: 0 var(--lip-md) 0 var(--nav-honey-lip);
   }
   .rl-sidenav-item:active:not(:disabled) {
     transform: translateY(2px);
@@ -264,7 +264,7 @@
     border: 2px solid var(--card);
     border-radius: var(--r-sm);
     background: linear-gradient(var(--nav-cream-hi), var(--nav-cream));
-    box-shadow: 0 4px 0 var(--nav-cream-lip);
+    box-shadow: 0 var(--lip-md) 0 var(--nav-cream-lip);
     color: var(--nav-hud);
     transition: transform var(--dur-tap) var(--ease-out);
   }
@@ -327,7 +327,7 @@
   .rl-tabs .rl-tabs-tab[aria-selected='true'] {
     background: linear-gradient(var(--nav-honey-hi), var(--nav-honey));
     color: var(--ink);
-    box-shadow: 0 3px 0 var(--nav-honey-lip);
+    box-shadow: 0 var(--lip-sm) 0 var(--nav-honey-lip);
   }
   .rl-tabs-tab:hover:not(:disabled, [aria-selected='true']) {
     color: var(--ink);

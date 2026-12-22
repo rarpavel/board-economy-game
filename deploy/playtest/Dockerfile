@@ -16,6 +16,9 @@ RUN pnpm install --frozen-lockfile --filter "@rollisle/client..."
 ENV VITE_SERVER_URL=/game
 # Skin packs come from the same origin too (packages/client/src/skin/source.ts).
 ENV VITE_SKINS_URL=/skins/
+# Browser errors to Sentry (#74) when the deploy passes the client project's DSN (public: it ships in the bundle).
+ARG VITE_SENTRY_DSN=
+ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN
 # #72 decision 5, ADR 0009: with BUILD (the commit, from deploy-playtest.yml) the client knows its release and the
 # image also carries the same build at /b/<BUILD>/, where a tab whose match runs on the previous server finishes it.
 ARG BUILD=

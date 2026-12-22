@@ -206,12 +206,12 @@
   .rl-seg[aria-disabled='true'] .rl-seg-item.on {
     color: var(--ink-muted);
     background: var(--card);
-    box-shadow: 0 3px 0 var(--disabled-lip);
+    box-shadow: 0 var(--lip-sm) 0 var(--disabled-lip);
   }
   .rl-seg-item.on {
     color: var(--ink);
-    background: linear-gradient(var(--honey-hi), var(--honey));
-    box-shadow: 0 3px 0 var(--honey-lip);
+    background: var(--grad-honey);
+    box-shadow: 0 var(--lip-sm) 0 var(--honey-lip);
   }
   .rl-seg--hud {
     background: var(--espresso);
@@ -312,7 +312,7 @@
     border-radius: 50%;
     border: 3px solid var(--honey);
     background: var(--card);
-    box-shadow: 0 3px 0 var(--honey-lip);
+    box-shadow: 0 var(--lip-sm) 0 var(--honey-lip);
     transition: transform var(--dur-press) var(--ease-out);
   }
   .rl-slider::-moz-range-thumb {
@@ -322,7 +322,7 @@
     border-radius: 50%;
     border: 3px solid var(--honey);
     background: var(--card);
-    box-shadow: 0 3px 0 var(--honey-lip);
+    box-shadow: 0 var(--lip-sm) 0 var(--honey-lip);
   }
   .rl-slider:active:not(:disabled)::-webkit-slider-thumb {
     transform: scale(1.12);
@@ -478,8 +478,8 @@
     padding: 0;
     border-radius: var(--r-sm);
     border: 2px solid var(--card);
-    background: linear-gradient(var(--cream-hi), var(--cream));
-    box-shadow: 0 4px 0 var(--cream-lip);
+    background: var(--grad-cream);
+    box-shadow: 0 var(--lip-md) 0 var(--cream-lip);
     font: 800 1.375rem/1 var(--font-ui);
     color: var(--ink);
     cursor: pointer;

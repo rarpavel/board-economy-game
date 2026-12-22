@@ -39,24 +39,35 @@ test('a zoom by hand outlasts the bot turn; «Центрувати» on the phon
   const centre = page.getByTestId('zoom-centre');
   await expect(centre).toHaveCount(0);
 
-  // Own turn: roll and end it, buying what is landed on (no auction, which would need bids).
+  // Own turn: roll and play it out, buying what is landed on (no auction, which would need bids). Zoomed in by hand
+  // once nothing is left but the end of the turn: «Завершити хід», or the room ending it by itself (D266).
+  const seqOf = async (): Promise<number> => Number(await match.getAttribute('data-seq'));
+  let sent = await seqOf();
   await roll.click();
   const next = page
     .getByRole('button', { name: /^(Купити за .+|Кинути ще|Завершити хід)$/ })
     .or(page.getByTestId('choice-card').getByRole('button').first());
   for (let i = 0; i < 12; i++) {
-    await expect(next.first()).toBeVisible({ timeout: 60_000 });
+    // The board plays the answer to the last press before anything is judged (a press is not yet a move on the board).
+    await expect.poll(seqOf, { timeout: 20_000 }).toBeGreaterThan(sent);
+    await expect(page.getByTestId('action-bar')).not.toHaveAttribute('aria-busy', 'true', {
+      timeout: 20_000,
+    });
     await expect(match).toHaveAttribute('data-motion', 'idle', { timeout: 20_000 });
     const button = next.first();
-    const name = (await button.textContent()) ?? '';
-    if (name.includes('Завершити хід')) {
-      // Zoomed in by hand just before the turn passes to the bot.
+    const shown = await button
+      .waitFor({ timeout: 600 })
+      .then(() => true)
+      .catch(() => false);
+    const name = shown ? ((await button.textContent()) ?? '') : '';
+    if (!shown || name.includes('Завершити хід')) {
       await page.getByRole('button', { name: 'Наблизити' }).click();
       await expect.poll(() => zoom(page)).toBeGreaterThan(1.1);
       await expect(centre).toBeVisible();
-      await button.click();
+      if (shown) await button.click();
       break;
     }
+    sent = await seqOf();
     await button.click();
   }
 
