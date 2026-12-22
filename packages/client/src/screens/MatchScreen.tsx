@@ -943,7 +943,8 @@ export function MatchScreen({
     );
   // Plan «Аналітика гравців» (texts-v1 §10 `game_leave`): where players drop a running match, by surrender or exit.
   const trackLeave = (kind: 'surrender' | 'leave'): void => {
-    if (state?.status !== 'playing') return;
+    // Only a seat still in play: a spectator, or a seat that surrendered and now exits, does not count twice.
+    if (state?.status !== 'playing' || !stillPlaying) return;
     analytics().track('game_leave', { match_id: session.matchId, kind, round: state.round });
   };
   const leaveMatch = (): void => {

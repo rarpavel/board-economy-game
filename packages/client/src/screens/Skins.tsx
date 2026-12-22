@@ -271,7 +271,7 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
             data-testid="skin-buy"
             aria-label={t('ui.skins.buyA11y', { name: name(row), price })}
             onClick={() => {
-              // texts-v1 §10 `store_view`: the buy card opened; an id that is not a catalogue sku is dropped on send.
+              // texts-v1 §10 `store_view`: the buy card opened.
               if (row.item.price !== undefined)
                 analytics().track('store_view', {
                   sku: row.item.id,

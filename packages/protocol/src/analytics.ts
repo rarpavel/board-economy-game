@@ -16,7 +16,8 @@ const Small = z.int().min(0).max(100);
  * Ids of ours, each in its own shape, so no field can hold a nick, an email or a user id: catalogue ids are
  * namespaced (`skin.ua`, `frame.gold`), invite ids are #99's 10 characters.
  */
-const ItemId = z.string().regex(/^[a-z][a-z0-9]*(\.[a-z0-9_-]{1,32})+$/);
+// The class prefix may be camelCase (`pawnSet.island-crafts`, `diceMaterial.oak`, packages/skins/src/cosmetics.ts).
+const ItemId = z.string().regex(/^[a-z][A-Za-z0-9]*(\.[a-z0-9_-]{1,32})+$/);
 const SkinId = z.string().regex(/^skin\.[a-z0-9_-]{1,32}$/);
 const InviteId = z.string().regex(/^[0-9A-Za-z]{10}$/);
 const Store = z.enum(['web', 'app_store', 'google_play', 'steam', 'discord']);
