@@ -586,6 +586,17 @@ export function MatchScreen({
     });
     if (line !== null) showToast(line);
   }, [session.lastNotice, state]);
+  /**
+   * Scenario audit group 3 H1: «Поки тебе не було…» once per return. Unlike other notices it comes right after the
+   * welcome, so a screen that mounts with it (a return from the hub, a full rejoin) shows it too.
+   */
+  const shownBotPlayed = useRef<RoomSession['botPlayed']>(null);
+  useEffect(() => {
+    const n = session.botPlayed;
+    if (n === null || n === shownBotPlayed.current || n.notice.kind !== 'botPlayed') return;
+    shownBotPlayed.current = n;
+    showToast(text.current.t('ui.match.botPlayed', { n: n.notice.turns }));
+  }, [session.botPlayed, showToast]);
   const seenRejection = useRef(session.lastRejection);
   useEffect(() => {
     const r = session.lastRejection;

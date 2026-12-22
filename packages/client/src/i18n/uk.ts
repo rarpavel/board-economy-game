@@ -10,6 +10,7 @@ export const uk = {
   'ui.banner.lastRoundMore': 'Ще один останній раунд',
   'ui.banner.reconnecting': "Відновлюємо зв'язок…",
   'ui.banner.serverRestore': 'Сервер оновлюється, годинник стоїть',
+  'ui.match.botPlayed': 'Поки тебе не було, бот зіграв за тебе ходів: {n}',
   'ui.banner.botPlays': 'Бот грає за тебе · Я тут',
   'ui.banner.calmTempo': 'Спокійний темп: усі таймери ×2',
   'ui.banner.learnTempo': 'Увімкнено Навчальний темп',

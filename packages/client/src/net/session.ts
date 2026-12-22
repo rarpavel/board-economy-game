@@ -37,6 +37,8 @@ export interface RoomSession {
   readonly newcomerRoom: boolean;
   /** issue 99 «Покликати друга»: this session took a bot's seat mid-match; «Твоя ситуація» shows once. */
   readonly calledIn: boolean;
+  /** Scenario audit group 3 H1: back after a drop, the substitute played this seat's turns meanwhile. */
+  readonly botPlayed: Msg<'notice'> | null;
   /** Issue 110 decision 9: who sits at each human seat (absent until seen), for the player card and results. */
   readonly players: Msg<'players'>['seats'];
   /** Issue 237: waiting-room members paying on the web («в оплаті») and whether the host's start waits for them. */
@@ -82,6 +84,7 @@ export function emptySession(matchId: string): RoomSession {
     reactions: [],
     newcomerRoom: false,
     calledIn: false,
+    botPlayed: null,
     players: [],
     paying: { slots: [], startInMs: null },
     leaguePoints: null,
@@ -160,6 +163,7 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       if (msg.notice.kind === 'soloPause') return { ...s, lastNotice: msg, soloPaused: true };
       if (msg.notice.kind === 'stillThere') return { ...s, lastNotice: msg, stillThere: true };
       if (msg.notice.kind === 'calledIn') return { ...s, lastNotice: msg, calledIn: true };
+      if (msg.notice.kind === 'botPlayed') return { ...s, lastNotice: msg, botPlayed: msg };
       return { ...s, lastNotice: msg };
     case 'accepted':
       // An accepted action answers «Продовжити?» too (#68).
