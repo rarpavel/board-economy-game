@@ -12,7 +12,7 @@ cd "$(dirname "$0")"
 
 tmp=$(ssh "$ssh_host" mktemp -d)
 scp -q compose.yml rollisle-deploy rollisle-deploy-ssh rollisle-deploy.service rollisle-deploy.timer \
-  rollisle-backup rollisle-backup.service rollisle-backup.timer "$ssh_host:$tmp/"
+  rollisle-backup rollisle-backup.service rollisle-backup.timer ../../scripts/install-age.sh "$ssh_host:$tmp/"
 # shellcheck disable=SC2029 # expanded here on purpose; all four values are checked above
 ssh "$ssh_host" "sudo bash -s -- '$tmp' '$site' '$key' '$aliases'" <<'REMOTE'
 set -euo pipefail
@@ -31,6 +31,8 @@ if ! command -v docker > /dev/null; then
   DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get install -y -q --no-install-recommends docker.io docker-compose-v2 < /dev/null
 fi
 systemctl enable --now docker
+# age (pinned release, >= 1.3 for the post-quantum key) encrypts the off-site copy of the nightly dump.
+bash install-age.sh
 
 install -d -m 755 /opt/rollisle
 install -d -m 700 /var/lib/rollisle /var/backups/rollisle
