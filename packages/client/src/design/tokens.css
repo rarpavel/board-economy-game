@@ -125,6 +125,7 @@
   --lip-sm: 3px;
   --lip-md: 4px;
   --control-sm: 44px;
+  --control-sm-text: max(var(--control-sm), 2.75rem);
   --control-md: 48px;
   --control: 52px;
   --control-hero: 64px;
