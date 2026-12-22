@@ -65,6 +65,11 @@ export interface ManagePanelProps {
   readonly onPickCell?: (cell: number) => void;
   /** Island plan I-A2: the cell picked on the board; its row shows it. */
   readonly pickedCell?: number | null;
+  /**
+   * Re-audit r4 i2 M1, u4 M2: the basket «Збудувати» sent was built; on a phone the sheet steps aside so the buildings
+   * are seen growing.
+   */
+  readonly onBuild?: () => void;
 }
 
 type Open = 'none' | 'build' | 'property' | 'surrender' | 'leave';
@@ -80,6 +85,7 @@ export function ManagePanel({
   listAlways = false,
   onPickCell,
   pickedCell = null,
+  onBuild,
 }: ManagePanelProps) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
@@ -114,7 +120,22 @@ export function ManagePanel({
     if (open !== 'property') setHighlight(null);
   }, [open]);
   useEffect(() => setSent(null), [state?.seq]);
+  /**
+   * Re-audit r4 i2 M1: the own levels when «Збудувати» was sent; the screen hears of the build once the room has built
+   * it (a rejected basket keeps the sheet and its «Кошик змінився» hint).
+   */
+  const builtFrom = useRef<number | null>(null);
+  const ownLevels =
+    state === null || me === null
+      ? 0
+      : state.cells.reduce((n, c) => n + (c.owner === me ? c.level : 0), 0);
   useEffect(() => {
+    if (builtFrom.current === null || ownLevels <= builtFrom.current) return;
+    builtFrom.current = null;
+    onBuild?.();
+  }, [ownLevels, onBuild]);
+  useEffect(() => {
+    if (session.lastRejection !== null) builtFrom.current = null;
     if (session.lastRejection !== null && sent?.basket === true) setBasketChanged(true);
     setSent(null);
     // Only a new rejection counts, so `sent` is read, not watched.
@@ -387,6 +408,8 @@ export function ManagePanel({
               aria-disabled={busy || basket.length === 0 || left < 0}
               onClick={() => {
                 if (basket.length === 0 || left < 0) return;
+                if (busy) return;
+                builtFrom.current = ownLevels;
                 act({ type: 'BUILD_BASKET', cells: [...basket].sort((a, b) => a - b) }, true);
                 setBasket([]);
               }}
