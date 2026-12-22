@@ -406,6 +406,9 @@ export async function block(db: Db, userId: string, otherId: string, now: Date):
 export type ReportKind = 'nick' | 'request' | 'invite';
 
 /** Decision 5: a row for moderation, nothing visible. The nick is kept as it was. */
+/** A second report of the same kind on the same player within this window is not stored again. */
+const REPORT_REPEAT_MS = 24 * 60 * 60_000;
+
 export async function report(
   db: Db,
   reporter: string,
@@ -416,6 +419,20 @@ export async function report(
 ): Promise<boolean> {
   const [t] = await db.select({ nick: users.nick }).from(users).where(eq(users.id, target));
   if (t === undefined || target === reporter) return false;
+  // One report of a kind per pair a day: a repeat is accepted and changes nothing.
+  const [repeat] = await db
+    .select({ id: reports.id })
+    .from(reports)
+    .where(
+      and(
+        eq(reports.reporter, reporter),
+        eq(reports.targetUser, target),
+        eq(reports.kind, kind),
+        gt(reports.createdAt, new Date(now.getTime() - REPORT_REPEAT_MS)),
+      ),
+    )
+    .limit(1);
+  if (repeat !== undefined) return true;
   await db.insert(reports).values({
     reporter,
     targetUser: target,

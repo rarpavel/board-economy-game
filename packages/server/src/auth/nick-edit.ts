@@ -1,7 +1,7 @@
 /**
  * Nick step of onboarding (spec #94 decision 5; D31, D173): `POST /api/profile/nick` with `{ reroll: true }` draws a
  * new generated nick, with `{ nick }` sets a typed one (1–16 characters after trim and collapsing spaces; letters,
- * digits, space, hyphen, apostrophe; not on the #69 denylist). Answers `200 { nick }`, `400 { error: 'invalid' |
+ * digits, space, hyphen, apostrophe; not on the #69 denylist, not our names or a staff role). Answers `200 { nick }`, `400 { error: 'invalid' |
  * 'denied' }`, `401`, `429 { retryAfterMs }`. 20 requests per hour per user, valid or not (#70 storage).
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -57,6 +57,24 @@ const DENYLIST = readDenylist();
 const DENIED_WORDS = DENYLIST.filter((e) => !/^\d+$/.test(e)).map((w) => fold(w));
 const DENIED_NUMBERS = DENYLIST.filter((e) => /^\d{4}$/.test(e));
 
+/** Our names: no nick may contain them (a player passing as the game or the studio). */
+const RESERVED_NAMES = ['rollisle', 'ralevio'].map((w) => fold(w));
+/** Staff roles: refused as the whole nick, digits aside («Admin», «Підтримка 2»), not inside other words. */
+const RESERVED_ROLES = [
+  'admin',
+  'administrator',
+  'support',
+  'moderator',
+  'mod',
+  'staff',
+  'official',
+  'адмін',
+  'адміністратор',
+  'підтримка',
+  'модератор',
+  'офіційний',
+].map((w) => fold(w));
+
 /** Hangul fillers are letters that draw nothing. */
 const INVISIBLE = /[\u115F\u1160\u3164\uFFA0]/u;
 
@@ -77,6 +95,8 @@ export function checkNick(raw: string): NickCheck {
   if (DENIED_WORDS.some((w) => w !== '' && folded.includes(w)))
     return { ok: false, error: 'denied' };
   if (DENIED_NUMBERS.some((n) => nick.includes(n))) return { ok: false, error: 'denied' };
+  if (RESERVED_NAMES.some((w) => folded.includes(w))) return { ok: false, error: 'denied' };
+  if (RESERVED_ROLES.includes(folded.replace(/\p{N}/gu, ''))) return { ok: false, error: 'denied' };
   return { ok: true, nick };
 }
 
