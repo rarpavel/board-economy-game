@@ -281,6 +281,13 @@ apply() {
   tag=$(read_state pending)
   [ -n "$tag" ] || return 0
   [[ "$tag" =~ $TAG_RE ]] || { echo "bad pending version: $tag" >&2; rm -f "$STATE_DIR/pending"; return 1; }
+  # A load test (deploy/loadtest, docs/ops/load-test.md) measures this machine, and an update under it would spoil
+  # its numbers: the update waits while the test's containers run (its watchdog removes them after its time limit
+  # at the latest) and the timer applies it then.
+  if [ -n "$(docker ps -q --filter label=com.docker.compose.project=rollisle-load)" ]; then
+    echo "deferred: a load test is running; $tag is applied when it ends"
+    return 0
+  fi
   if [ -f "$STATE_DIR/reconfigure" ] || [ -z "$(read_state active-slot)" ]; then
     reconfigure "$tag"
   elif [ "$tag" != "$(read_state current)" ] || [ -f "$STATE_DIR/reroll" ]; then

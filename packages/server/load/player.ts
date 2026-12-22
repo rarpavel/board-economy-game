@@ -180,7 +180,8 @@ export class LoadPlayer {
     room.onLeave(() => {
       // A socket replaced by a rejoin is not the seat's socket any more.
       if (this.closing || this.finished || room !== this.room) return;
-      this.opts.stats.dropped += 1;
+      // A socket that drops again before its state came back is still the one drop the client recovers from.
+      if (this.droppedAt === null) this.opts.stats.dropped += 1;
       if (this.opts.rejoin === true && this.matchId !== null) void this.comeBack();
     });
     for (const t of MESSAGE_TYPES) {

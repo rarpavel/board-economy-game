@@ -3,28 +3,25 @@ name: Load test
 # starts a throwaway copy of the game stack next to the live one (rollisle-loadtest, reached with the deploy key)
 # and removes it at the end. About 3 h 15 min for the whole release run.
 # Start: "Run workflow", or the label `run-load-test` on an issue (people and agents with triage access; the
-# report comes back as a comment there). Agree the time first: nobody should be playing, and the run takes CPU from
-# the live site.
+# report comes back as a comment there). Agree the time first: nobody should be playing, the run takes CPU from
+# the live site, and updates of the site wait until it ends.
 on:
   workflow_dispatch:
     inputs:
       plan:
-        description: release = quota check, 2 h soak, spike, deploy, restart; steps = capacity steps only
+        description: release = quota check, 2 h soak, spike, deploy, restart; steps = capacity steps only; down = remove what a broken run left
         type: choice
-        options: [release, steps]
+        options: [release, steps, down]
         default: release
   issues:
     types: [labeled]
 permissions: {}
 jobs:
   load:
-    # The same group as the deploy: an update of the live site waits for the test to end instead of running under
-    # it (both would share two cores and spoil the numbers), and the test waits for a running update. A run for
-    # another label does nothing and gets a group of its own, so it cannot take a waiting deploy's place.
+    # One test at a time. An update of the live site does not run under a test: rollisle-deploy defers it while
+    # the test's containers run, and the test does not start while an update waits (rollisle-loadtest).
     concurrency:
-      group: >-
-        ${{ (github.event_name == 'workflow_dispatch' || github.event.label.name == 'run-load-test')
-        && 'deploy-playtest' || format('load-test-skipped-{0}', github.run_id) }}
+      group: load-test
       cancel-in-progress: false
     if: >-
       vars.PLAYTEST_HOST != '' &&
@@ -49,20 +46,29 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Run
+      - name: Deploy key
         env:
           SSH_KEY: ${{ secrets.PLAYTEST_DEPLOY_KEY }}
-          LOAD_VIA: deploy-key
         run: |
           set -euo pipefail
           install -m 700 -d ~/.ssh
           (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy; printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts)
-          export LOAD_SSH_OPTS="-i $HOME/.ssh/deploy -p $PORT -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20"
+          echo "LOAD_SSH_OPTS=-i $HOME/.ssh/deploy -p $PORT -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20" >> "$GITHUB_ENV"
+          echo 'LOAD_VIA=deploy-key' >> "$GITHUB_ENV"
+      - name: Run
+        run: |
+          set -euo pipefail
           case "$PLAN" in
             release) deploy/loadtest/run.sh "rollisle-deploy@$HOST" "$HOST" release ;;
             steps) deploy/loadtest/run.sh "rollisle-deploy@$HOST" "$HOST" steps --max 200 --keep-going ;;
+            down) deploy/loadtest/run.sh "rollisle-deploy@$HOST" --down ;;
             *) exit 2 ;;
           esac
+      - name: Remove the stack of a run that was cut off
+        # A cancelled or timed-out Run step gets seconds, not the minute its own cleanup takes. The file is there
+        # only while a stack of this run may be up (run.sh).
+        if: always() && hashFiles('packages/server/load/out/stack-is-up') != ''
+        run: deploy/loadtest/run.sh "rollisle-deploy@$HOST" --down
       - name: Report
         if: always()
         env:

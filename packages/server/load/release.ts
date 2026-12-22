@@ -20,8 +20,12 @@ const SAMPLE_MS = 5_000;
 const STALL_MS = 300_000;
 /** How long the spike's matches take to arrive (decision 3: +50 matches in 2 min). */
 const SPIKE_RAMP_S = 120;
-/** After the deploy command: Caddy needs a health interval to see the old slot refuse new players. */
-const ROUTE_PROBE_AFTER_S = 20;
+/** After the deploy command ended: Caddy needs a health interval (3 s) to see the old slot refuse new players. */
+const ROUTE_PROBE_AFTER_S = 10;
+/** Every slot silent for this many samples: the stack is gone (the watchdog stopped it), nothing left to measure. */
+const GONE_SAMPLES = 12;
+/** Memory of a server process may grow this much over the quiet part of the soak (decision 3). */
+const MEMORY_GROWTH_LIMIT = 0.1;
 const ROUTE_PROBES = 3;
 
 export interface ReleaseArgs {
@@ -69,7 +73,9 @@ export interface Row {
 }
 
 export interface CommandResult {
+  /** When the command was started and when it returned (null = still running), seconds of the run. */
   readonly at: number;
+  readonly doneAt: number | null;
   readonly code: number;
   readonly output: string;
 }
@@ -84,6 +90,8 @@ export interface ReleaseData {
   readonly restart: CommandResult | null;
   /** Median of a few `/healthz` calls before the load: what the network alone adds to every number seen from here. */
   readonly networkMs: number | null;
+  /** The run ended early because no slot answered any more. */
+  readonly stackGone: boolean;
 }
 
 export interface PhaseResult {
@@ -130,6 +138,24 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
     const p95 = percentile(d.latencyMs, 95);
     const http = percentile(d.httpMs, 95);
     const gen = Math.max(0, ...rows.map((r) => r.generatorCpu));
+    // One process over the quiet part of the soak: from 30 min after the deploy (its matches have moved to the new
+    // slot by then) to the restart, which replaces the process. The spec's «minute 30 to minute 120» fits a run
+    // without them.
+    const from = Math.max(1800, d.deploy === null ? 0 : d.deploy.at + 1800);
+    const to = Math.min(end, d.restart === null ? end : d.restart.at - SAMPLE_MS / 1000);
+    let growth: number | null = null;
+    if (to - from >= 600) {
+      const a = at(from).slots;
+      const b = at(to).slots;
+      for (let i = 0; i < a.length; i++) {
+        const x = a[i]?.rssBytes ?? null;
+        const y = b[i]?.rssBytes ?? null;
+        if (x !== null && y !== null && x > 0) growth = Math.max(growth ?? -Infinity, y / x - 1);
+      }
+    }
+    if (d.stackGone) f.push('the stack stopped answering: the run ended early');
+    if (growth !== null && growth > MEMORY_GROWTH_LIMIT)
+      f.push(`server memory grew ${(growth * 100).toFixed(0)}% from ${from} s to ${to} s`);
     if (last.latency === 0) f.push('no actions accepted');
     if (last.nonGameRejects > 0) f.push(`non-game rejects ${last.nonGameRejects}`);
     if (last.startFailures > 0) f.push(`matches not started ${last.startFailures}`);
@@ -151,8 +177,7 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
       httpP95Ms: http,
       lagPeakMs: lag,
       serverMemoryPeakMb: rss / 2 ** 20,
-      serverMemoryAfter10MinMb: Math.max(0, ...at(600).slots.map((s) => s.rssBytes ?? 0)) / 2 ** 20,
-      serverMemoryEndMb: Math.max(0, ...last.slots.map((s) => s.rssBytes ?? 0)) / 2 ** 20,
+      serverMemoryGrowthPct: growth === null ? null : growth * 100,
       generatorCpuPeak: gen,
       networkMs: d.networkMs,
     });
@@ -164,13 +189,18 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
     const to = s.at + SPIKE_RAMP_S + 300;
     const p95 = lat(s.at, to);
     const before = lat(Math.max(0, s.at - 600), s.at);
-    const after = lat(to, to + 300);
+    // The spike ends when its matches do (they are not replaced): their time limit and the last round after it.
+    const over = s.at + SPIKE_RAMP_S + d.args.limitMin * 60 + 120;
+    const after = over + 300 <= end ? lat(over, over + 300) : null;
     const rejects = delta('nonGameRejects', s.at, to);
     const failed = delta('startFailures', s.at, to);
     if (p95 === null) f.push('not measured');
     else if (p95 > 250) f.push(`client p95 ms ${p95.toFixed(1)} > 250`);
     if (rejects > 0) f.push(`non-game rejects ${rejects}`);
     if (failed > 0) f.push(`matches not started ${failed}`);
+    // «Back to soak numbers within 5 min after the spike ends»: within a fifth (and 10 ms) of the 10 min before it.
+    if (after !== null && before !== null && after > before * 1.2 + 10)
+      f.push(`client p95 ms ${after.toFixed(1)} after the spike, ${before.toFixed(1)} before it`);
     phase('spike', f, {
       matches: s.matches,
       clientP95Ms: p95,
@@ -192,16 +222,20 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
         (b, s, i, a) => (s.matches > (a[b]?.matches ?? -1) ? i : b),
         0,
       );
-      const after = rows.filter((r) => r.t > dep.at + ROUTE_PROBE_AFTER_S);
+      // The drain is the command's last step: what the old slot took before it is not counted against it.
+      const drained = (dep.doneAt ?? dep.at) + ROUTE_PROBE_AFTER_S;
+      // A sample without an answer has no number of matches.
+      const after = rows.filter((r) => r.t > drained);
+      const counted = after.filter((r) => r.slots[old]?.up === true);
       // Up to the restart: what drops there is the restart's.
       const to = Math.min(end, d.restart === null ? end : d.restart.at - SAMPLE_MS / 1000);
       const drops = delta('dropped', dep.at, to);
       const lost = delta('lostSeats', dep.at, to);
       const stalled = delta('stalled', dep.at, Math.min(end, dep.at + STALL_MS / 1000 + 60));
       let grew = 0;
-      for (let i = 1; i < after.length; i++) {
-        const a = after[i - 1]?.slots[old]?.matches ?? 0;
-        const b = after[i]?.slots[old]?.matches ?? 0;
+      for (let i = 1; i < counted.length; i++) {
+        const a = counted[i - 1]?.slots[old]?.matches ?? 0;
+        const b = counted[i]?.slots[old]?.matches ?? 0;
         if (b > a) grew += b - a;
       }
       const newPeak = Math.max(
@@ -443,8 +477,10 @@ export async function release(a: ReleaseArgs): Promise<number> {
   let cpu = process.cpuUsage();
   let cpuAt = performance.now();
   let nextSample = 0;
+  let silent = 0;
+  let stackGone = false;
 
-  while (now() < a.seconds) {
+  while (now() < a.seconds && !stackGone) {
     const t = now();
     // Matches that ended make room for the next ones; the spike's matches are not replaced.
     for (const m of [...live]) {
@@ -468,17 +504,23 @@ export async function release(a: ReleaseArgs): Promise<number> {
     }
     if (a.deploy !== null && deploy === null && t >= a.deploy.at) {
       console.log(`deploy at ${t.toFixed(0)} s: ${a.deploy.cmd}`);
-      deploy = { at: t, code: -1, output: '', probes: 0, probesFailed: 0 };
+      deploy = { at: t, doneAt: null, code: -1, output: '', probes: 0, probesFailed: 0 };
       const d = deploy;
       track(
         run(a.deploy.cmd).then((r) => {
-          deploy = { ...(deploy ?? d), code: r.code, output: r.output };
+          deploy = { ...(deploy ?? d), doneAt: now(), code: r.code, output: r.output };
           console.log(`deploy command exited ${r.code}: ${r.output}`);
         }),
       );
     }
     // A player who opens an old match after the deploy (a spectator here) must reach the slot that holds it.
-    if (deploy !== null && deploy.code === 0 && !probed && t >= deploy.at + ROUTE_PROBE_AFTER_S) {
+    if (
+      deploy !== null &&
+      deploy.code === 0 &&
+      deploy.doneAt !== null &&
+      !probed &&
+      t >= deploy.doneAt + ROUTE_PROBE_AFTER_S
+    ) {
       probed = true;
       const before = deploy.at;
       const old = [...live]
@@ -510,11 +552,11 @@ export async function release(a: ReleaseArgs): Promise<number> {
     }
     if (a.restart !== null && restart === null && t >= a.restart.at) {
       console.log(`restart at ${t.toFixed(0)} s: ${a.restart.cmd}`);
-      restart = { at: t, code: -1, output: '' };
+      restart = { at: t, doneAt: null, code: -1, output: '' };
       const at = t;
       track(
         run(a.restart.cmd).then((r) => {
-          restart = { at, code: r.code, output: r.output };
+          restart = { at, doneAt: now(), code: r.code, output: r.output };
           console.log(`restart command exited ${r.code}: ${r.output}`);
         }),
       );
@@ -522,6 +564,11 @@ export async function release(a: ReleaseArgs): Promise<number> {
     if (t >= nextSample) {
       nextSample = t + SAMPLE_MS / 1000;
       const scrapes = await Promise.all(a.metrics.map((u) => scrape(u, true)));
+      silent = scrapes.some((s) => s.size > 0) ? 0 : silent + 1;
+      if (silent >= GONE_SAMPLES) {
+        stackGone = true;
+        console.error(`no slot answers for ${(GONE_SAMPLES * SAMPLE_MS) / 1000} s: ending the run`);
+      }
       const used = process.cpuUsage(cpu);
       const wall = performance.now() - cpuAt;
       cpu = process.cpuUsage();
@@ -578,6 +625,7 @@ export async function release(a: ReleaseArgs): Promise<number> {
     deploy,
     restart,
     networkMs,
+    stackGone,
   };
   const phases = judgeRelease(data);
   mkdirSync(a.out, { recursive: true });

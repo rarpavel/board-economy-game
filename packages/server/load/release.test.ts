@@ -53,6 +53,7 @@ function data(over: Partial<ReleaseData>, r: Row[]): ReleaseData {
     deploy: null,
     restart: null,
     networkMs: 5,
+    stackGone: false,
     ...over,
   };
 }
@@ -106,7 +107,7 @@ describe('judgeRelease', () => {
     }));
     const base = data({}, good);
     const args = { ...base.args, deploy: { at: 300, cmd: 'roll' } };
-    const deploy = { at: 300, code: 0, output: '', probes: 3, probesFailed: 0 };
+    const deploy = { at: 300, doneAt: 310, code: 0, output: '', probes: 3, probesFailed: 0 };
     const ok = phase({ ...base, args, deploy }, 'deploy');
     expect(ok?.pass).toBe(true);
     expect(ok?.numbers).toMatchObject({ oldSlot: 0, oldSlotGoneAfterS: 600, matchesOnOldSlot: 10 });
@@ -135,7 +136,7 @@ describe('judgeRelease', () => {
     }));
     const base = data({ rejoinMs: Array<number>(20).fill(6000) }, r);
     const args = { ...base.args, restart: { at: 600, cmd: 'restart' } };
-    const restart = { at: 600, code: 0, output: '' };
+    const restart = { at: 600, doneAt: 610, code: 0, output: '' };
     const all = judgeRelease({ ...base, args, restart });
     expect(all.map((p) => [p.name, p.pass])).toEqual([
       ['soak', true],
@@ -154,5 +155,50 @@ describe('judgeRelease', () => {
       'seats lost 2',
       'back in the seat p95 s 25.0 > 20',
     ]);
+  });
+
+  it('soak: memory of one process over the quiet part, and a stack that went away', () => {
+    const mem = (mb: number): SlotSample => ({ ...slot(10), rssBytes: mb * 2 ** 20 });
+    const grows = rows(3600, (t) => ({
+      slots: [mem(t < 1800 ? 150 : 200 + (t - 1800) / 60), slot(0, false)],
+    }));
+    expect(phase(data({}, grows), 'soak')?.failures).toEqual([
+      'server memory grew 15% from 1800 s to 3600 s',
+    ]);
+    const steady = rows(3600, (t) => ({ slots: [mem(t < 1800 ? 150 : 200), slot(0, false)] }));
+    expect(phase(data({}, steady), 'soak')?.numbers).toMatchObject({ serverMemoryGrowthPct: 0 });
+    expect(phase(data({ stackGone: true }, steady), 'soak')?.failures).toEqual([
+      'the stack stopped answering: the run ended early',
+    ]);
+  });
+
+  it('spike: the latency must be back once the spike’s matches ended', () => {
+    const d = data(
+      {},
+      rows(3000, () => ({})),
+    );
+    const args = { ...d.args, spike: { at: 600, matches: 5 } };
+    // The spike's matches are gone at 600 + 120 + 20 min + 2 min = 2040 s; the 5 min after it are still slow.
+    const slow = d.latencyMs.map((v, i) => (i >= 2040 * 2 && i < 2340 * 2 ? 90 : v));
+    expect(phase({ ...d, args, latencyMs: slow }, 'spike')?.failures).toEqual([
+      'client p95 ms 90.0 after the spike, 20.0 before it',
+    ]);
+  });
+
+  it('deploy: a sample the old slot did not answer is not a new match', () => {
+    const r = rows(1200, (t) => ({
+      slots:
+        t < 300
+          ? [slot(10), slot(0, false)]
+          : t === 400
+            ? [slot(0, false), slot(3)]
+            : t < 900
+              ? [slot(8), slot(3)]
+              : [slot(0, false), slot(10)],
+    }));
+    const base = data({}, r);
+    const args = { ...base.args, deploy: { at: 300, cmd: 'roll' } };
+    const deploy = { at: 300, doneAt: 320, code: 0, output: '', probes: 3, probesFailed: 0 };
+    expect(phase({ ...base, args, deploy }, 'deploy')?.pass).toBe(true);
   });
 });

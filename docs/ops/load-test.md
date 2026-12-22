@@ -10,7 +10,7 @@ Since 22.12.2026 the game stays on the Hetzner VPS (`docs/ops/playtest.md`) inst
 Rate limits (#70) key on the client IP, and one generator plays hundreds of guests. Only the load stack's `Caddyfile` sets the client-IP header its servers trust (`X-Real-IP`) to loopback, which the server never limits; the live stack reads another header, and the server code has no bypass.
 
 ## Run
-From GitHub, without an admin machine: the workflow **Load test** («Run workflow», or the label `run-load-test` on an issue: the report comes back as a comment there, and the label is taken off). It shares the deploy's concurrency group, so an update of the live site waits for the test to end and the test waits for a running update. The runner reaches the VPS with the deploy key, which may call only `loadtest up|roll|restart|collect|down` (`deploy/playtest/rollisle-deploy-ssh`); `deploy/playtest/install.sh` installs that side, so run it once after a change of `deploy/loadtest/`.
+From GitHub, without an admin machine: the workflow **Load test** («Run workflow», or the label `run-load-test` on an issue: the report comes back as a comment there, and the label is taken off). One test runs at a time. An update of the live site does not run under a test: `rollisle-deploy` defers it while the test's containers are up (the timer applies it within 2 minutes after they go), and a test does not start while an update is waiting. The plan `down` of «Run workflow» removes what a broken run left. The runner reaches the VPS with the deploy key, which may call only `loadtest up|roll|restart|collect|down` (`deploy/playtest/rollisle-deploy-ssh`); `deploy/playtest/install.sh` installs that side, so run it once after a change of `deploy/loadtest/`.
 
 From an admin machine:
 ```bash
@@ -21,15 +21,15 @@ deploy/loadtest/run.sh <ssh host> --down                                   # rem
 ```
 The stack does not start when somebody is playing on the live site, when cloudalert is not active, or when the port or the directory is taken. At the end, also after Ctrl-C or an error, the logs are collected, the stack is removed with its volume, and what is left is printed (must be `0 containers, 0 volumes`). Results go to `packages/server/load/out/vps-<time>/` (the workflow's artifact `load-test`), one directory per part: `report.md`, `report.json`, `host.txt`, `monitor.tsv`, `containers.log`, and `timeline.tsv` for the release run.
 
-Agree the time first: nobody should be playing (the watchdog stops the test when somebody starts), and the test takes CPU from the live site for three hours.
+Agree the time first: nobody should be playing (the watchdog stops the test when somebody starts), the test takes CPU from the live site for three hours, and updates of the site wait until it ends.
 
 ## The release run
 `run.sh … release` does the phases of spec #127 decision 3 in one go:
 1. **Steps with the live quota** (one core per server slot): 25, 50, 100 matches, 7 min each. `quota-1/monitor.tsv` has the CPU throttling counters of every container.
 2. **The same steps with a wider quota** (`LOAD_SOAK_CPUS`, default 2 cores per slot): the difference in event-loop lag is what the quota costs (`docs/ops/release-capacity.md`).
-3. **Soak** on that stack: 100 matches for 2 hours. A finished match is followed by the hub calls and a new match. Then, under the soak:
-   - **Spike** at 20 min: +50 matches within 2 minutes.
-   - **Deploy** at 40 min: `rollisle-loadtest roll` does what `rollisle-deploy` does on an update: the same version starts in the free slot, Caddy reloads, the old slot is asked to drain. Pass: no socket drops, no new match on the old slot, a join to a match of the old slot (a spectator through Caddy) reaches it, and the old slot exits by itself when its matches end.
+3. **Soak** on that stack: 100 matches of 20 minutes for 2 hours. A finished match is followed by the hub calls and a new match. The memory of a server process may grow at most 10% over the quiet part (from 30 min after the deploy to the restart). Under the soak:
+   - **Spike** at 10 min: +50 matches within 2 minutes; they end with their 20-minute limit and are not replaced. Pass: p95 within the rule while they arrive, and back to the numbers before the spike once they are gone.
+   - **Deploy** at 45 min: `rollisle-loadtest roll` does what `rollisle-deploy` does on an update: the same version starts in the free slot, Caddy reloads (here always; on the live site only for a changed Caddyfile), the old slot is asked to drain. Pass: no socket drops, no new match on the old slot, a join to a match of the old slot (a spectator through Caddy) reaches it, and the old slot exits by itself when its matches end.
    - **Restart** at 1 h 45 min: `rollisle-loadtest restart` kills the running slot's process and starts it again. Pass: every dropped client is back in its seat (the browser's rejoin by match id), p95 within 20 s, no match stalls.
 
 `packages/server/load/release.ts` keeps one row per 5 s (`timeline.tsv`) and judges each phase from the rows (`judgeRelease`). Client latency is seen from the generator and includes its network to the VPS (`networkMs` in the report is the plain round trip measured before the load).

@@ -107,7 +107,7 @@ chmod 644 "$home/.ssh/authorized_keys"
 sudoers=$(mktemp)
 printf '%s\n' 'rollisle-deploy ALL=(root) NOPASSWD: /usr/local/sbin/rollisle-deploy deploy *' \
   'rollisle-deploy ALL=(root) NOPASSWD: /usr/local/sbin/rollisle-deploy env' \
-  'rollisle-deploy ALL=(root) NOPASSWD: /usr/local/sbin/rollisle-loadtest up [0-9], /usr/local/sbin/rollisle-loadtest up [0-9].[0-9]' \
+  'rollisle-deploy ALL=(root) NOPASSWD: /usr/local/sbin/rollisle-loadtest up [1-9], /usr/local/sbin/rollisle-loadtest up [1-9].[0-9]' \
   'rollisle-deploy ALL=(root) NOPASSWD: /usr/local/sbin/rollisle-loadtest roll, /usr/local/sbin/rollisle-loadtest restart' \
   'rollisle-deploy ALL=(root) NOPASSWD: /usr/local/sbin/rollisle-loadtest collect, /usr/local/sbin/rollisle-loadtest down' > "$sudoers"
 visudo -cqf "$sudoers"
