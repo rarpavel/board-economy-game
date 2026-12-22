@@ -10,6 +10,7 @@ import { legalUrl, OPERATOR_EMAIL, type LegalDoc } from '../legal/links.ts';
 import { Section } from './Section.tsx';
 import { SettingName } from './SettingRow.tsx';
 
+/** Round-5 audit ui-1 L7, ui-5 L5: each document its own icon; «external» says the row opens outside the game. */
 const DOCS: readonly {
   readonly doc: LegalDoc;
   readonly icon: IconName;
@@ -17,7 +18,7 @@ const DOCS: readonly {
 }[] = [
   { doc: 'terms', icon: 'log', label: 'ui.legal.terms' },
   { doc: 'privacy', icon: 'lock', label: 'ui.legal.privacy' },
-  { doc: 'refund', icon: 'coin', label: 'ui.legal.refund' },
+  { doc: 'refund', icon: 'undo', label: 'ui.legal.refund' },
 ];
 
 export function LegalSetting() {
@@ -35,7 +36,7 @@ export function LegalSetting() {
         >
           <SettingName icon={icon} label={t(label)} />
           <span className="visually-hidden">{t('ui.legal.newTab')}</span>
-          <Icon name="share" size={18} className="rl-set-link-arrow" />
+          <Icon name="external" size={18} className="rl-set-link-arrow" />
         </a>
       ))}
       {/* The licences of the bundled packages and fonts; the build writes the file (scripts/notices.ts). */}
@@ -46,16 +47,17 @@ export function LegalSetting() {
         rel="noopener noreferrer"
         data-testid="legal-licenses"
       >
-        <SettingName icon="text" label={t('ui.legal.licenses')} />
+        <SettingName icon="code" label={t('ui.legal.licenses')} />
         <span className="visually-hidden">{t('ui.legal.newTab')}</span>
-        <Icon name="share" size={18} className="rl-set-link-arrow" />
+        <Icon name="external" size={18} className="rl-set-link-arrow" />
       </a>
-      <p className="rl-set-row rl-set-operator" data-testid="legal-operator">
-        <span>{t('ui.legal.operator')}</span>
-        <a className="rl-legal-link" href={`mailto:${OPERATOR_EMAIL}`}>
-          {OPERATOR_EMAIL}
+      {/* Round-5 audit ui-1 L7, ui-5 L5: the address, the only way to write from the game, is a whole row to tap. */}
+      <div className="rl-set-operator" data-testid="legal-operator">
+        <p className="rl-set-row rl-set-operator-text">{t('ui.legal.operator')}</p>
+        <a className="rl-set-row rl-set-link" href={`mailto:${OPERATOR_EMAIL}`}>
+          <SettingName icon="mail" label={OPERATOR_EMAIL} />
         </a>
-      </p>
+      </div>
     </Section>
   );
 }
