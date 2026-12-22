@@ -122,6 +122,15 @@ const FIXTURES: Record<EventName, [unknown, unknown]> = {
     { step: 1, median_ms: 33, p95_ms: 41, capped: false },
     { step: 3, median_ms: 33, p95_ms: 41, capped: false },
   ],
+  ui_tap: [
+    { screen: 'play', target: 'hub-play', n: 3 },
+    { screen: 'play', target: 'Olya', n: 3 },
+  ],
+  cell_tap: [
+    { cell: 12, own_turn: true, n: 1 },
+    { cell: 12, own_turn: true, n: 0 },
+  ],
+  screen_view: [{ screen: 'skins' }, { screen: 'shop' }],
 };
 
 const envelope = (name: string, props: unknown) => ({
