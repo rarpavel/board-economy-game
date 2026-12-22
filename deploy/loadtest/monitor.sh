@@ -30,7 +30,7 @@ stop_stack() {
 mem_total=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo)
 mem_floor=$((mem_total / 10))
 [ "$mem_floor" -ge 307200 ] || mem_floor=307200 # kB: 10% of the machine, at least 300 MB
-printf 'time\tload1\tmem_available_mb\tdisk_free_mb\tcloudalert\tplaytest_sockets\tcontainers(name=cpu,mem)\n' > "$log"
+printf 'time\tload1\tmem_available_mb\tdisk_free_mb\tcloudalert\tplaytest_sockets\tplaytest_started\tcontainers(name=cpu,mem)\n' > "$log"
 start=$(date +%s)
 busy=0
 while :; do
@@ -46,9 +46,11 @@ while :; do
   disk=$(df -Pk /var/lib/docker | awk 'NR == 2 { print $4 }')
   state=$(systemctl is-active "$unit" 2> /dev/null || true)
   sockets=$(playtest_sockets)
+  # When the playtest's containers last started: a deploy in the middle of a step spoils that step's numbers.
+  started=$(docker ps -q --filter label=com.docker.compose.project=rollisle | xargs -r docker inspect -f '{{.State.StartedAt}}' 2> /dev/null | sort | tail -1 | cut -c1-19)
   stats=$(docker stats --no-stream --format '{{.Name}}={{.CPUPerc}},{{.MemUsage}}' 2> /dev/null | tr -d ' ' | tr '\n' ' ')
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%H:%M:%S)" "$load1" $((mem / 1024)) $((disk / 1024)) \
-    "$state" "$sockets" "$stats" >> "$log"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%H:%M:%S)" "$load1" $((mem / 1024)) $((disk / 1024)) \
+    "$state" "$sockets" "${started:--}" "$stats" >> "$log"
   [ "$state" = active ] || stop_stack "cloudalert is $state"
   [ "$mem" -ge "$mem_floor" ] || stop_stack "memory: $((mem / 1024)) MB available"
   [ "$disk" -ge 1048576 ] || stop_stack "disk: $((disk / 1024)) MB free"
