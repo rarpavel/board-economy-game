@@ -98,6 +98,10 @@ describe('«Без таймерів» role pick (round-4 audit u4 M4, Р6-К5)',
     t.setPeople([]);
     t.sync(m.state, now + 10 * 60_000);
     expect(roleTimer(t)).toBe(true);
+    // Two people (a friend called in): no solo prompt moves the pick on, so it keeps its timer.
+    t.setPeople([0, 1]);
+    t.sync(m.state, now + 10 * 60_000 + 500);
+    expect(roleTimer(t)).toBe(true);
     // The person picked, seat 1 (a bot) has not: the pick keeps its timer.
     t.setPeople([0]);
     const role = m.state.rolePick?.offers[0]?.[0];

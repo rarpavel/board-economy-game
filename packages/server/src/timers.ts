@@ -872,8 +872,12 @@ export class RoomTimers {
     this.prev = null;
   }
 
-  /** A person (`setPeople`) still has a role to pick. */
+  /**
+   * The one person of a solo match (`setPeople`) still has a role to pick. Only solo: its idle prompt and pause move a
+   * pick nobody makes on (D144, D196); a friend called into the match ends the solo, and the timer comes back.
+   */
   private personPicks(s: MatchState): boolean {
+    if (this.people.size !== 1) return false;
     return pendingDecisions(s).some((p) => this.people.has(p.seat));
   }
 
