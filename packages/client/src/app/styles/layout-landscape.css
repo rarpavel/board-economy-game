@@ -461,4 +461,61 @@
   .screen.match.frame.phoneLandscape .action-bar .card-actions .rl-cta {
     flex: 1 0 auto;
   }
+
+  /* Re-audit r5 island-2 M1, island-1 M1: on a small phone held sideways (640×360) the rail took 98 px beside a 262 px
+     island slot. Under 700 px wide the players are a row in the top band, as on a phone upright of the same width
+     (the band is 360 px wide either way): the island takes the whole width between the edge and the column. */
+  @media (max-width: 699.98px) {
+    .screen.match.frame.phoneLandscape > .match-hud {
+      padding-left: max(var(--space-2), env(safe-area-inset-left));
+    }
+    .screen.match.frame.phoneLandscape.left-hand > .match-hud {
+      padding-right: max(var(--space-2), env(safe-area-inset-right));
+    }
+    .screen.match.frame.phoneLandscape > .match-hud {
+      align-items: center;
+    }
+    .screen.match.frame.phoneLandscape > .match-hud > .match-area--players {
+      position: static;
+      order: 3;
+      flex: 1 0 calc(100% - var(--control-sm-text) - var(--space-2));
+      height: auto;
+      padding: 0;
+      overflow: visible;
+    }
+    .screen.match.frame.phoneLandscape .match-menu-open {
+      order: 4;
+      align-self: center;
+      margin: 0;
+    }
+    .screen.match.frame.phoneLandscape.left-hand > .match-hud > .match-area--players {
+      padding: 0;
+    }
+    /* The chips of a phone upright (layout-portrait.css): a 36 px avatar over the cash on one line. */
+    .screen.match.frame.phoneLandscape .players {
+      flex-direction: row;
+      gap: var(--space-1);
+    }
+    .screen.match.frame.phoneLandscape .players li {
+      flex: 1 1 0;
+      min-width: 0;
+      gap: 2px;
+      padding: 0;
+    }
+    .screen.match.frame.phoneLandscape .players .rl-av {
+      width: 36px;
+      height: 36px;
+    }
+    .screen.match.frame.phoneLandscape .players .rl-av svg.ring {
+      width: 100%;
+      height: 100%;
+    }
+    .screen.match.frame.phoneLandscape .players .rl-av .face {
+      inset: 5px;
+    }
+    .screen.match.frame.phoneLandscape .players .cash {
+      font: var(--text-caption-strong);
+      white-space: nowrap;
+    }
+  }
 }

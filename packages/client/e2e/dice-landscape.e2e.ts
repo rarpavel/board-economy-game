@@ -22,7 +22,8 @@ for (const { width, height, min, max, touch } of [
   { width: 844, height: 390, min: MIN_DIE_CSS_PX, max: 45, touch: true },
   { width: 640, height: 360, min: MIN_DIE_CSS_PX, max: 40, touch: true },
   { width: 390, height: 844, min: 38, max: 40, touch: true },
-  { width: 1024, height: 640, min: 39, max: 41, touch: false },
+  // Re-audit r5 island-1 M2: up to 1100 px wide the island takes the tablet columns (168 / 320) and grows a fifth.
+  { width: 1024, height: 640, min: 47, max: 49, touch: false },
   { width: 1280, height: 800, min: 60, max: 63, touch: false },
 ]) {
   test(`${width}×${height}: a die is ${min}–${max} CSS px`, async ({ browser }) => {
