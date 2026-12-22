@@ -351,17 +351,6 @@
     color: var(--ink);
     box-shadow: none;
   }
-  .rl-toast {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) 14px;
-    border-radius: var(--radius-pill);
-    background: var(--card);
-    box-shadow: var(--e2);
-    animation: rl-rise var(--dur-base) var(--ease-spring) backwards;
-    font: 700 0.875rem/1.125rem var(--font-ui);
-  }
   .rl-plus {
     color: var(--success);
     font-weight: 800;

@@ -36,7 +36,8 @@ import {
   type SkinRow,
   type SkinTab,
 } from '../shop/skinRows.ts';
-import { Banner, Button, Icon, Tabs, Toast, TopBar, tabId } from '../ui/index.ts';
+import { Banner, Button, Icon, Tabs, TopBar, tabId } from '../ui/index.ts';
+import { ToastStack, useToastQueue } from '../ui/overlay/index.ts';
 import './skins.css';
 
 const TOAST_MS = 4_000;
@@ -60,7 +61,17 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
   const [buying, setBuying] = useState<{ row: SkinRow; price: Price } | null>(null);
   /** Spec 129 decision 8: 13–17 see items for sale without «Купити» (`GET /api/me`, or a 403 `not_allowed`). */
   const [buyAllowed, setBuyAllowed] = useState(true);
-  const [toast, setToast] = useState<MessageKey | null>(null);
+  // Re-audit r3 u5 M5: the shop's news use the one toast stack of the kit (the match's), one at a time.
+  const toasts = useToastQueue(1);
+  const [toastKey, setToastKey] = useState<MessageKey | null>(null);
+  const pushToast = toasts.push;
+  const setToast = useCallback(
+    (key: MessageKey): void => {
+      setToastKey(key);
+      pushToast(t(key), { duration: TOAST_MS });
+    },
+    [pushToast, t],
+  );
   const [busy, setBusy] = useState(false);
   const [sale, setSale] = useState<{
     catalogue: readonly CosmeticItem[];
@@ -116,12 +127,6 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
   useEffect(() => {
     void load();
   }, [load]);
-
-  useEffect(() => {
-    if (toast === null) return;
-    const id = window.setTimeout(() => setToast(null), TOAST_MS);
-    return () => window.clearTimeout(id);
-  }, [toast]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -394,11 +399,12 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
           />
         </div>
       )}
-      {toast !== null && (
-        <Toast testId={toast === 'ui.skins.wantToast' ? 'want-toast' : 'skins-toast'}>
-          {t(toast)}
-        </Toast>
-      )}
+      <ToastStack
+        toasts={toasts.toasts}
+        onDismiss={toasts.dismiss}
+        label={t('ui.skins.title')}
+        newestTestId={toastKey === 'ui.skins.wantToast' ? 'want-toast' : 'skins-toast'}
+      />
     </main>
   );
 }

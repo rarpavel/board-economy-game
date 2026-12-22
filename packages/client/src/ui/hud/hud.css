@@ -112,27 +112,6 @@
     text-shadow: none;
   }
 
-  /* Timer bar under the hero button or inside a card */
-  .rl2-tbar {
-    height: 7px;
-    border-radius: var(--r-pill);
-    background: color-mix(in srgb, var(--on-espresso) 25%, transparent);
-    overflow: hidden;
-  }
-  .rl2-tbar.light {
-    background: var(--surface-2);
-  }
-  .rl2-tbar > span {
-    display: block;
-    height: 100%;
-    border-radius: var(--r-pill);
-    background: linear-gradient(90deg, var(--honey), var(--honey-hi));
-    transition: width var(--dur-base) linear;
-  }
-  .rl2-tbar.critical > span {
-    background: var(--danger);
-  }
-
   /* Dock: the dark band under the island that holds the action bar and the slots (MatchScreen `.rl2-dock.match-dock`). */
   .rl2-dock {
     display: flex;

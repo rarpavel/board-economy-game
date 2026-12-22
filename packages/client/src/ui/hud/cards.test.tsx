@@ -4,7 +4,7 @@ import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../i18n/I18nProvider.tsx';
-import { DecisionCard, PropertyCard, RentTiles, TimerBar } from './index.ts';
+import { DecisionCard, PropertyCard, RentTiles } from './index.ts';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -78,7 +78,7 @@ describe('DecisionCard', () => {
         tone="teal"
         title="T"
         close={{ label: 'close', icon: <svg />, onClick: onClose }}
-        timer={<TimerBar left={0.5} light />}
+        timer={<span className="timer" />}
         foot={<button type="button">pass</button>}
         footNote="note"
       >
@@ -90,7 +90,7 @@ describe('DecisionCard', () => {
     act(() => close.click());
     expect(onClose).toHaveBeenCalledOnce();
     expect($('.body > p').textContent).toBe('body');
-    expect($('.body > .rl2-tbar.light')).toBeTruthy();
+    expect($('.body > .timer')).toBeTruthy();
     expect($('.body > .foot > button').textContent).toBe('pass');
     expect($('.body > .foot > .note').textContent).toBe('note');
   });

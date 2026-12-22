@@ -158,7 +158,8 @@ describe('«Спробувати з ботами» in «Скіни → Поле�
     await act(async () => tryIn(PAID)?.click());
     for (let i = 0; i < 4; i += 1) await act(() => new Promise((r) => setTimeout(r, 0)));
     expect(onTry).not.toHaveBeenCalled();
-    expect(host.querySelector('[data-testid=skins-toast]')?.textContent).toBe(
+    // The toast stack is a layer at the end of <body> (re-audit r3 u5 M5).
+    expect(document.querySelector('[data-testid=skins-toast]')?.textContent).toBe(
       'Спроби цього поля на сьогодні скінчились',
     );
   });

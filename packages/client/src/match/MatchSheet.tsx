@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Config, State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import { Sheet } from '../ui/index.ts';
+import { InlineSheet } from '../ui/index.ts';
 import { CloseButton } from '../ui/overlay/index.ts';
 import { hasModal } from '../ui/overlay/layers.ts';
 import { activeDebt, canBuildNow } from './manage.ts';
@@ -172,7 +172,7 @@ export function MatchSheet({
       {control !== undefined && !mustOpen && (
         <CloseButton label={t('ui.common.close')} onClick={control.onClose} />
       )}
-      <Sheet
+      <InlineSheet
         open={open || mustOpen}
         onToggle={() => (control === undefined ? setOwnOpen((o) => !o) : control.onClose())}
         summary={summary}
@@ -191,7 +191,7 @@ export function MatchSheet({
         {/* Kept mounted when hidden: the panels hold their own state (basket, open cards). */}
         <div hidden={tab === 'journal' && !mustOpen}>{children}</div>
         {tab === 'journal' && !mustOpen && <JournalList journal={journal} you={me} />}
-      </Sheet>
+      </InlineSheet>
     </div>
   );
 }

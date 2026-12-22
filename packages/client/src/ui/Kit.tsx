@@ -11,19 +11,9 @@ import { KitTokens } from './KitTokens.tsx';
 import { formatAmount } from '../i18n/i18n.ts';
 import { BuyCard } from '../match/BuyCard.tsx';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import {
-  Avatar,
-  Badge,
-  Banner,
-  Button,
-  Chip,
-  ContextButton,
-  DecisionCard,
-  Delta,
-  Sheet,
-  Toast,
-} from './index.ts';
+import { Avatar, Badge, Banner, Button, Chip, ContextButton, Delta, InlineSheet } from './index.ts';
 import { Stepper } from './forms/index.ts';
+import { DecisionCard } from './hud/index.ts';
 
 interface KitModule {
   readonly KitSection: ComponentType;
@@ -78,9 +68,9 @@ export function Kit() {
       <section data-testid="kit-cards" className="kit-block">
         <DecisionCard
           title="A-1"
-          meta={t('ui.turn.buy', { amount: n(110) })}
+          kicker={t('ui.turn.buy', { amount: n(110) })}
           group="a"
-          groupLabel="A"
+          label="A-1"
         >
           <Stepper
             value={bid}
@@ -95,7 +85,13 @@ export function Kit() {
             format={n}
           />
         </DecisionCard>
-        <DecisionCard title={t('ui.debt.collect', { amount: n(280) })} meta={t('ui.debt.hint')} />
+        <DecisionCard
+          tone="clay"
+          title={t('ui.debt.collect', { amount: n(280) })}
+          label={t('ui.debt.collect', { amount: n(280) })}
+        >
+          <p className="meta">{t('ui.debt.hint')}</p>
+        </DecisionCard>
       </section>
       <section data-testid="kit-buy" className="kit-block action-bar">
         <BuyCard
@@ -118,12 +114,12 @@ export function Kit() {
         <Banner>{t('ui.turn.other', { nick: 'P2' })}</Banner>
         <Banner tone="hint">{t('ui.debt.hint')}</Banner>
         <Banner tone="warn">{t('ui.debt.progress', { cash: n(120), amount: n(280) })}</Banner>
-        <Toast>
+        <p>
           <Delta amount={64} text={`+${n(64)}`} /> <Delta amount={-64} text={`−${n(64)}`} />
-        </Toast>
+        </p>
       </section>
       <section data-testid="kit-sheet" className="kit-block">
-        <Sheet
+        <InlineSheet
           open={open}
           onToggle={() => setOpen((o) => !o)}
           summary={t('ui.property.open')}
