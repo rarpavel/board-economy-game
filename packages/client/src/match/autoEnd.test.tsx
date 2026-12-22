@@ -109,6 +109,8 @@ describe('the auto-end after the roll (round 2 fix H16)', () => {
     // The room ended the turn; the held picture is still the same state, the timers are already newer.
     bar(session([], 6));
     expect(host.querySelector('button')).toBeNull();
+    // Re-audit r4 u2 M1: the line stays, so the action zone does not empty and the card slot does not jump.
+    expect(host.querySelector('[data-testid="auto-end"]')).not.toBeNull();
   });
 
   it('says no «Залишилось N секунд»', () => {

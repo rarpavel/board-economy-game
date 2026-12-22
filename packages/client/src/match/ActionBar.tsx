@@ -195,6 +195,11 @@ export function ActionBar({
     autoNow && !held && deadline !== undefined
       ? Math.max(0, deadline.msLeft - (performance.now() - timersAt))
       : null;
+  /**
+   * Re-audit r4 u2 M1: after the room has ended the turn the board still plays the next one on the held picture; the
+   * line stays, filled, so the action zone does not empty and the card slot does not jump.
+   */
+  const autoEnded = offer.kind === 'end' && autoSeq === state.seq && !autoNow;
 
   return (
     <section
@@ -355,14 +360,14 @@ export function ActionBar({
           </button>
         </BuyFrame>
       )}
-      {autoLeftMs !== null && (
+      {(autoLeftMs !== null || autoEnded) && (
         <p className="status auto-end" data-testid="auto-end">
           {t('ui.turn.autoEnd')}
           <span
             key={timersAt}
             className="auto-end-fill"
             aria-hidden="true"
-            style={{ animationDuration: `${autoLeftMs}ms` }}
+            style={{ animationDuration: `${autoLeftMs ?? 0}ms` }}
           />
         </p>
       )}
