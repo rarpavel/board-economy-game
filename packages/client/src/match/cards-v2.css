@@ -177,6 +177,52 @@
       background: var(--surface-0);
     }
   }
+  /* Re-audit r5 u2 L2: an incoming offer fits the slot the same way on a phone upright up to 700 px high: its title
+     («… пропонує обмін») stays on top, the answer buttons at the foot, and the terms scroll inside the card. */
+  @media (max-height: 700px) {
+    .screen.match.frame:not(.phoneLandscape)
+      .card-slot
+      > .trade-panel:has(> .trade-card.incoming:not([data-queued])),
+    .screen.match.frame:not(.phoneLandscape)
+      .card-slot
+      > .trade-panel
+      > .trade-card.incoming:not([data-queued]) {
+      flex-shrink: 1;
+      min-height: 0;
+    }
+    .screen.match.frame:not(.phoneLandscape)
+      .card-slot
+      > .trade-panel
+      > .trade-card.incoming:not([data-queued])
+      > .rl2-card {
+      display: flex;
+      flex-direction: column;
+      flex: 0 1 auto;
+      min-height: 0;
+    }
+    .screen.match.frame:not(.phoneLandscape) .card-slot .trade-card.incoming > .rl2-card > .rib {
+      flex: none;
+    }
+    .screen.match.frame:not(.phoneLandscape) .card-slot .trade-card.incoming > .rl2-card > .body {
+      flex: 0 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding-bottom: 0;
+    }
+    .screen.match.frame:not(.phoneLandscape)
+      .card-slot
+      .trade-card.incoming
+      > .rl2-card
+      > .body
+      > .trade-actions {
+      position: sticky;
+      bottom: 0;
+      margin-top: auto;
+      padding-bottom: 14px;
+      background: var(--surface-0);
+    }
+  }
   /* Auction: the leader and the high bid large, the ring beside them. */
   .rl2-card.auction-card .rib .heading > .kicker > [role='heading'] {
     font: inherit;
