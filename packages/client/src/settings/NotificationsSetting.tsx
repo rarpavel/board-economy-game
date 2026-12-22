@@ -5,6 +5,7 @@
  * anyone who said «Не зараз» turn push on (decisions 3, 7).
  */
 import { useCallback, useEffect, useState } from 'react';
+import { analytics } from '../analytics/instance.ts';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { PushApi, pushKey, type PushPrefSwitch, type PushPrefs } from '../net/push.ts';
@@ -65,6 +66,7 @@ export function NotificationsSetting() {
     if (busy) return;
     setBusy(true);
     const result = await enablePush(api.api, api.key);
+    if (result !== 'failed') analytics().track('push_permission', { result });
     const next = result === 'granted' ? await refresh(api.api) : null;
     setView(
       next ?? {

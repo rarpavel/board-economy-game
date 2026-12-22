@@ -35,6 +35,7 @@ export {
   MAX_EVENTS_PER_BATCH,
   PLATFORMS,
   Platform,
+  SCREENS,
   SERVER_EVENTS,
   type EventName,
   type EventProps,

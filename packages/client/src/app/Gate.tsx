@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { analytics } from '../analytics/instance.ts';
+import { flushTaps, setScreen, startTaps } from '../analytics/taps.ts';
 import { AgeBlocked, Onboarding } from '../onboarding/Onboarding.tsx';
 import { blockedUntil } from '../onboarding/age.ts';
 import { markOnboarded, needsOnboarding } from '../onboarding/state.ts';
@@ -75,9 +76,12 @@ function inviteOpened(phase: Phase): void {
 function useReturns(): void {
   useEffect(() => {
     const onVisibility = (): void => {
-      if (document.visibilityState === 'hidden') analytics().hidden();
-      else appOpen();
+      if (document.visibilityState === 'hidden') {
+        flushTaps();
+        analytics().hidden();
+      } else appOpen();
     };
+    startTaps();
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
@@ -89,6 +93,7 @@ export function Gate() {
   useEffect(() => {
     // The server's answer (another device, or the account signed in here) once the app opens.
     if (phase.kind === 'app') void analytics().sync();
+    if (phase.kind === 'onboarding') setScreen('onboarding');
   }, [phase.kind]);
   if (phase.kind === 'blocked') return <AgeBlocked until={phase.until} />;
   if (phase.kind === 'onboarding') {

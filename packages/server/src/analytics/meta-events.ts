@@ -22,6 +22,17 @@ export function gameEndProps(end: SeatEnd): EventProps<'game_end'> {
     is_first_match: end.isFirstMatch,
     // D132/D118: «Новий» = no finished match before this one, the same test as the first match for now.
     is_newbie: end.isFirstMatch,
+    ...(end.play === undefined
+      ? {}
+      : {
+          exit: end.play.exit,
+          rounds_played: end.play.roundsPlayed,
+          properties_bought: end.play.propertiesBought,
+          levels_built: end.play.levelsBuilt,
+          mortgages: end.play.mortgages,
+          auctions_won: end.play.auctionsWon,
+          trades_completed: end.play.tradesCompleted,
+        }),
   };
 }
 
