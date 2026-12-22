@@ -15,6 +15,16 @@
 		}
 	}
 
+	# Sign-in with Google, Apple, Discord (#109): the providers come back to {origin}/api/auth/callback/<provider> and
+	# the flow ends on /api/account/social/done, so these paths reach the server without the /game prefix.
+	handle /api/* {
+		reverse_proxy server:2567 {
+			transport http {
+				keepalive off
+			}
+		}
+	}
+
 	handle {
 		root * /srv
 		# Pages of the client that people open by link (packages/client/src: net/invite.ts, shop/CheckoutReturn.tsx).
@@ -33,4 +43,11 @@
 		header @skin Cache-Control "public, max-age=31536000, immutable"
 		file_server
 	}
+}
+
+# Other names of the site (install.sh: www.<site>, the old playtest address) send players to the one origin, so
+# sign-in cookies and the providers' callbacks always see SITE_ADDRESS. Without SITE_ALIASES (a compose file from
+# before it) the block listens only inside the container.
+{$SITE_ALIASES:http://localhost:8081} {
+	redir https://{$SITE_ADDRESS}{uri} permanent
 }

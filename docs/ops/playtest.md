@@ -7,7 +7,7 @@ The VPS also runs **cloudalert** (systemd service, its own user, `/opt/cloudaler
 ## How an update gets there
 1. `auto-merge.yml` merges a PR and starts `deploy-playtest.yml` (a merge made with `GITHUB_TOKEN` does not emit a `push` run; a merge by hand does).
 2. The workflow builds two images, `rollisle-server` and `rollisle-web` (Caddy + built client), and pushes them to GHCR, tagged with the commit. The web image also carries the skin packs under `/skins/`, built and signed in the image build with the `SKIN_SIGNING_KEY` secret (the same key and the same bytes as the R2 publish); without that secret the site draws the grey board.
-3. It connects over SSH as `rollisle-deploy`. The key can run only `deploy <commit sha>`. The registry token goes through stdin, lives for that run and is not stored on the VPS.
+3. It connects over SSH as `rollisle-deploy`. The key can run only `env` and `deploy <commit sha>`. `env` first writes the game server's settings to `/opt/rollisle/server.env` (see «Server settings» below). The registry token goes through stdin, lives for that run and is not stored on the VPS.
 4. The server pulls the images. A restart still drops every player for a few seconds, so if someone has a game open, the update waits (`deferred` in the run summary): a timer tries again every 2 minutes, for at most 6 hours. If the new containers do not get healthy, the previous version starts again.
 
 Start by hand: Actions → Deploy playtest → Run workflow. **Rollback:** the same, with `image_sha` = the full commit sha of an earlier deploy. Migrations only go forward: an older server meets the newer schema, so roll back past a migration only with a dump from before it.
@@ -22,10 +22,25 @@ Start by hand: Actions → Deploy playtest → Run workflow. **Rollback:** the s
 | Retry timer | `rollisle-deploy.timer` |
 | HTTPS certificate (Caddy renews it) | Docker volume `rollisle_caddy-data` |
 | Database (Postgres 17.12) | container `rollisle-db-1`, Docker volume `rollisle_pg-data` |
+| Logins, email codes, Sentry (written by the deploy) | `/opt/rollisle/server.env` (root only) |
 | Database password, guest session secret (#69) | `DB_PASSWORD`, `AUTH_SECRET` in `/opt/rollisle/env` (root only) |
 | Nightly dumps, last 7 days | `/var/backups/rollisle/` (`rollisle-backup.timer`, 03:30 UTC) |
 
 These files are copies of `deploy/playtest/`. The workflow updates only the images, so after a change to `compose.yml`, the scripts or the units, run `deploy/playtest/install.sh` again. A changed `compose.yml` restarts the game like an update: it waits for an empty server.
+
+## Server settings
+Sign-in with Google, Apple and Discord, email codes and Sentry (#109, #209, #74) come from GitHub: every deploy sends them with `env`, and `rollisle-deploy` writes the non-empty ones to `/opt/rollisle/server.env`, the server's `env_file`. It accepts only the names in its `ENV_NAMES` list, never the database password or the session secret. A changed file restarts the server like an update, when nobody plays. To change a value: edit it in GitHub, then Actions → Deploy playtest → Run workflow.
+
+| Server variable | GitHub |
+| --- | --- |
+| `WEB_ORIGIN`, `BETTER_AUTH_URL` | variable `PLAYTEST_WEB_ORIGIN`, e.g. `https://play.rollisle.com` |
+| `SENTRY_DSN`, `SENTRY_ENVIRONMENT` | variables `SENTRY_SERVER_DSN`, `PLAYTEST_SENTRY_ENVIRONMENT` |
+| `GOOGLE_CLIENT_ID`, `DISCORD_CLIENT_ID`, `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID` | variables of the same names |
+| `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_SECRET`, `APPLE_PRIVATE_KEY` | secrets of the same names |
+| `EMAIL_PROVIDER`, `EMAIL_FROM` | variables of the same names |
+| `EMAIL_RESEND_KEY`, `EMAIL_POSTMARK_TOKEN` | secrets of the same names |
+
+The browser's Sentry DSN (variable `SENTRY_CLIENT_DSN`) is built into the web image. Caddy sends `/api/*` to the server without the `/game` prefix: the providers return to `{origin}/api/auth/callback/<provider>`.
 
 ## Database
 The database has no published port and sits on an internal Docker network that only the game server joins. `install.sh` makes the password and the guest session secret once (`openssl rand`) and keeps them on later runs; they never go to GitHub. A new `AUTH_SECRET` would sign every guest out. The data volume keeps the password it was created with, so do not change `DB_PASSWORD` by hand. The game server applies the migrations (`packages/server/migrations/`) when it starts, before it takes players. An update recreates only the game containers; the database container and its volume stay.

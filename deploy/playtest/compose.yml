@@ -15,6 +15,8 @@ services:
       # Rate limits key on the client IP (#70): Caddy adds it as the last X-Forwarded-For value.
       CLIENT_IP_HEADER: x-forwarded-for
       SERVER_BUILD: ${IMAGE_TAG}
+    # Logins, email codes, Sentry: written by `rollisle-deploy env` from the deploy workflow; install.sh creates it empty.
+    env_file: /opt/rollisle/server.env
     networks: [default, db]
     read_only: true
     cap_drop: [ALL]
@@ -33,6 +35,7 @@ services:
     depends_on: [server]
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?}
+      SITE_ALIASES: ${SITE_ALIASES:-}
     ports:
       - '80:80'
       - '443:443'
