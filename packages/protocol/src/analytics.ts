@@ -66,6 +66,15 @@ export const EVENT_PROPS = {
     own_moves_share: z.int().min(0).max(10_000),
     is_first_match: z.boolean(),
     is_newbie: z.boolean(),
+    // Plan «Аналітика гравців»: how the seat played and how it went out, from the match facts (#111). Optional, so
+    // events written before them still read.
+    exit: z.enum(['finished', 'bankrupt', 'bankrupt_left', 'surrender', 'leave']).optional(),
+    rounds_played: Count.optional(),
+    properties_bought: Count.optional(),
+    levels_built: Count.optional(),
+    mortgages: Count.optional(),
+    auctions_won: Count.optional(),
+    trades_completed: Count.optional(),
   }),
   game_leave: z.strictObject({
     match_id: MatchId,

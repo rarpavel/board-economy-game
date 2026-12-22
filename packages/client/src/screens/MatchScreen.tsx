@@ -44,6 +44,7 @@ import { ManagePanel } from '../match/ManagePanel.tsx';
 import { MatchSheet, placeOf, type SheetTabId } from '../match/MatchSheet.tsx';
 import { useSlotQueue } from '../match/slotQueue.ts';
 import { MatchDock, pressKey } from '../match/MatchDock.tsx';
+import { analytics } from '../analytics/instance.ts';
 import { MatchMenu } from '../match/MatchMenu.tsx';
 import {
   useDecisionCloses,
@@ -940,11 +941,20 @@ export function MatchScreen({
         skin={skin}
       />
     );
+  // Plan «Аналітика гравців» (texts-v1 §10 `game_leave`): where players drop a running match, by surrender or exit.
+  const trackLeave = (kind: 'surrender' | 'leave'): void => {
+    if (state?.status !== 'playing') return;
+    analytics().track('game_leave', { match_id: session.matchId, kind, round: state.round });
+  };
+  const leaveMatch = (): void => {
+    trackLeave('leave');
+    onLeave();
+  };
   const manage = (
     <ManagePanel
       session={session}
       send={send}
-      onLeave={onLeave}
+      onLeave={leaveMatch}
       skin={skin}
       recommend={firstGame}
       exitInMenu
@@ -962,8 +972,11 @@ export function MatchScreen({
       running={state?.status === 'playing'}
       withLabels={layout !== 'desktop'}
       side={sideGrid}
-      onSurrender={() => send({ type: 'FORFEIT' })}
-      onLeave={onLeave}
+      onSurrender={() => {
+        trackLeave('surrender');
+        send({ type: 'FORFEIT' });
+      }}
+      onLeave={leaveMatch}
       {...(onA11yTempo === undefined ? {} : { onA11yTempo })}
     />
   );

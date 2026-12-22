@@ -11,6 +11,7 @@
  */
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { COSMETICS, type CosmeticItem } from '@rollisle/skins';
+import { analytics } from '../analytics/instance.ts';
 import { ENDPOINT, TOKENS, hubToken } from '../app/endpoint.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -170,7 +171,10 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
     setBusy(true);
     const trial = await api.trial(row.item.id);
     // Started: stays busy until the hub leaves this screen, so a second tap spends no second try.
-    if (typeof trial === 'object' && trial !== null) return onTry(trial);
+    if (typeof trial === 'object' && trial !== null) {
+      analytics().track('showcase_try', { skin_id: row.item.id });
+      return onTry(trial);
+    }
     setBusy(false);
     if (trial === 'limit') return setToast('ui.skins.tryLimit');
     // Bought elsewhere since the list loaded: the row turns into «Обрати».
@@ -266,7 +270,16 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
             variant="primary"
             data-testid="skin-buy"
             aria-label={t('ui.skins.buyA11y', { name: name(row), price })}
-            onClick={() => setBuying({ row, price: s.price })}
+            onClick={() => {
+              // texts-v1 §10 `store_view`: the buy card opened; an id that is not a catalogue sku is dropped on send.
+              if (row.item.price !== undefined)
+                analytics().track('store_view', {
+                  sku: row.item.id,
+                  store: 'web',
+                  price_tier: row.item.price.tier,
+                });
+              setBuying({ row, price: s.price });
+            }}
           >
             {t('ui.skins.buy', { price })}
           </Button>
