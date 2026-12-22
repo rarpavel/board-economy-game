@@ -292,7 +292,7 @@ describe('decision time of a turn (D221, D252, D219, D253)', () => {
 });
 
 describe('auto-end after the roll (D114, D155)', () => {
-  it('nothing to build or redeem: the turn ends 2 s after the animation, silently and without «Запас»', () => {
+  it('nothing to build or redeem: the turn ends 2 s after the own playback (D267), silently and without «Запас»', () => {
     const seed = seedAfterRoll(
       2,
       (s) =>
@@ -304,7 +304,9 @@ describe('auto-end after the roll (D114, D155)', () => {
     const { seat } = h.firstTurn();
     const z0 = h.zapas(seat);
     h.submit(seat, { type: 'ROLL' });
-    const end = h.t.animationEndsAt + 2_000;
+    // D267: from the own client's playback (roll 3 s), not the D236 window (roll 4 s).
+    const end = h.t.autoEndFrom + 2_000;
+    expect(end).toBeLessThan(h.t.animationEndsAt + 2_000);
     expect(h.t.deadlines()).toEqual([{ scope: 'turnStep', seat, at: end, auto: true }]);
     h.at(end - 1);
     expect(h.t.due(h.m.state, h.now, h.rng)).toBeNull();
