@@ -109,6 +109,11 @@ export function App() {
     readonly seats: number;
     readonly options: SoloOptions;
   } | null>(null);
+  /** `lastSolo` for effects that must not re-run when it changes (the rematch join). */
+  const soloShape = useRef(lastSolo);
+  useEffect(() => {
+    soloShape.current = lastSolo;
+  }, [lastSolo]);
   /** A solo start waits for the room's answer to its skin (the check is async), so the match deals on that field. */
   const skinWait = useRef<SkinWait | null>(null);
   /** StrictMode runs the first-load effect twice in dev; a second rejoin would replace the first socket. */
@@ -298,11 +303,14 @@ export function App() {
     inRoom.current = false;
     generation.current += 1;
     void old?.leave();
+    // A rematch of a solo match is still that solo match: its results keep «Нова гра» (round-5 ui-4 L7).
+    const solo = soloShape.current;
     void enter(() =>
       withGuest(ENDPOINT, TOKENS, (token) =>
         RoomConnection.joinRematch(ENDPOINT, rematchTo, sessionStorage, stable, token),
       ),
     );
+    if (solo !== null) setLastSolo(solo);
   }, [rematchTo, enter, stable]);
 
   // #68 «Пауза в соло»: the room hears when this tab goes to the background and comes back (a room with other people
