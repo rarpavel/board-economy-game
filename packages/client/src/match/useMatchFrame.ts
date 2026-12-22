@@ -138,6 +138,14 @@ export function useMatchFrame(
     const box = (e: Element | null | undefined): DOMRect | null =>
       e?.getBoundingClientRect() ?? null;
     const rail = (): Element | null => hud.current?.querySelector('.match-area--players') ?? null;
+    /**
+     * The rail as a side band: on a small phone held sideways (under 700 px) the players are a row in the top band
+     * instead (re-audit r5 island-2 M1), and a row is no side band.
+     */
+    const sideRail = (): DOMRect | null => {
+      const b = box(rail());
+      return b !== null && b.height > b.width ? b : null;
+    };
     // Held sideways the HUD box is the top row only: the rail inside it is out of the flow.
     const topRow = (): Element | null => hud.current;
     const panel = (): Element | null => el.querySelector(':scope > .match-area--panel');
@@ -149,7 +157,7 @@ export function useMatchFrame(
       let area: SafeArea;
       let dockBand: number | null = null;
       if (sideways) {
-        area = sideBands(frameBox, box(rail()), box(topRow()), box(panel()));
+        area = sideBands(frameBox, sideRail(), box(topRow()), box(panel()));
       } else {
         const bands = frameBands(frameBox, box(hud.current), box(dock.current));
         // Cards an open sheet keeps out of view (visibility) do not count.
@@ -177,7 +185,7 @@ export function useMatchFrame(
       }
       // Held sideways the HUD row sits beside the rail, whichever side it is on, and the sheet opens under the slots.
       const slots = sideways ? box(dock.current) : null;
-      const vars = `${Math.round(box(rail())?.width ?? 0)}px ${slots === null ? 0 : Math.round(Math.max(0, slots.bottom - frameBox.top))}px`;
+      const vars = `${Math.round((sideways ? sideRail() : box(rail()))?.width ?? 0)}px ${slots === null ? 0 : Math.round(Math.max(0, slots.bottom - frameBox.top))}px`;
       if (vars !== lastVars) {
         lastVars = vars;
         const [railW = '0px', slotsH = '0px'] = vars.split(' ');

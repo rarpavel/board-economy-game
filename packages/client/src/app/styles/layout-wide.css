@@ -211,6 +211,15 @@
   .screen.match.tablet.side-grid .players .nick {
     font-size: 0.875rem;
   }
+  /* Re-audit r5 island-1 M2, ui-2 L4/L5: a narrow desktop window (1024 × 640) gave the island a ~400 px slot between
+     the 200 and 360 px columns. Up to 1100 px wide it takes the sideways tablet's columns (168 / 320), and the island
+     grows by about a fifth (390 × 250 → 470 × 300). */
+  @media (max-width: 1100px) {
+    .screen.match.side-grid {
+      grid-template-columns: 168px minmax(0, 1fr) 320px;
+      gap: var(--space-3);
+    }
+  }
   .screen.match.tablet:not(.side-grid) .board-slot canvas {
     width: 100% !important;
     max-width: none;
