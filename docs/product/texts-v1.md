@@ -567,6 +567,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.codeInvalid` | Код невірний | Wrong code |
 | `ui.room.closed` | Кімната закрилася | The room has closed |
 | `ui.room.full` | Кімната повна | The room is full |
+| `ui.room.started` | Партія вже йде | The game has already started |
 | `ui.room.tooManyAttempts` | Забагато спроб, спробуй за хвилину | Too many tries, try again in a minute |
 | `ui.role.waiting` | Чекаємо інших | Waiting for the others |
 | `ui.turn.rollAgain` | Кинути ще | Roll again |

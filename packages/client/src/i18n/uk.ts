@@ -485,6 +485,7 @@ export const uk = {
   'ui.room.codeInvalid': 'Код невірний',
   'ui.room.closed': 'Кімната закрилася',
   'ui.room.full': 'Кімната повна',
+  'ui.room.started': 'Партія вже йде',
   'ui.room.tooManyAttempts': 'Забагато спроб, спробуй за хвилину',
 
   // texts-v1 §4.10 Ролі: опис (числа з ядра, texts-v1 §6.1)
