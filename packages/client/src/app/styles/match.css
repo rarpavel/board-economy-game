@@ -235,6 +235,11 @@
     font: var(--text-money);
     font-variant-numeric: tabular-nums;
   }
+  /* Re-audit r5 u4 L6: «5:30» in the 44 px ring takes the caption's size, so it stays inside the track. */
+  .timer .sec.long {
+    font: var(--text-caption-strong);
+    font-variant-numeric: tabular-nums;
+  }
   .auction-card {
     display: flex;
     flex-direction: column;
