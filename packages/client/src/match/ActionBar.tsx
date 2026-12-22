@@ -21,6 +21,7 @@ import { DecisionCard } from '../ui/hud/index.ts';
 import { buyCardModel, type BuyCardModel } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
 import { nominalOf } from './trade.ts';
+import { endTurnReason } from './manage.ts';
 import { Icon } from '../ui/icon/index.ts';
 import './turn.css';
 import { useReceivedAt } from './useReceivedAt.ts';
@@ -219,6 +220,7 @@ export function ActionBar({
    * line stays, filled, so the action zone does not empty and the card slot does not jump.
    */
   const autoEnded = offer.kind === 'end' && autoSeq === state.seq && !autoNow;
+  const endWhy = showEnd && me !== null ? endTurnReason(state, config, me) : null;
 
   return (
     <section
@@ -236,7 +238,14 @@ export function ActionBar({
         offer.kind !== 'waitRoles' &&
         offer.kind !== 'none' &&
         deadline.auto !== true &&
-        own === null && <TimerRing msLeft={deadline.msLeft} receivedAt={timersAt} sound="warn" />}
+        own === null && (
+          <TimerRing
+            msLeft={deadline.msLeft}
+            receivedAt={timersAt}
+            sound="warn"
+            label={t(deadline.scope === 'awaitBuy' ? 'ui.timer.buy' : 'ui.timer.turn')}
+          />
+        )}
       {own === 'role' && (
         // The room picks the Builder for the newcomer itself (#95 decision 2): nothing to choose here.
         <DecisionCard
@@ -399,9 +408,20 @@ export function ActionBar({
         </p>
       )}
       {showEnd && (
-        <button type="button" aria-disabled={busy} onClick={() => act({ type: 'END_TURN' })}>
+        <button
+          type="button"
+          aria-disabled={busy}
+          aria-describedby={endWhy === null ? undefined : 'end-why'}
+          onClick={() => act({ type: 'END_TURN' })}
+        >
           {t('ui.turn.end')}
         </button>
+      )}
+      {/* Re-audit r5 u2 L3: the turn waits for the button only because something can still be done; say what. */}
+      {showEnd && endWhy !== null && (
+        <p id="end-why" className="status end-why" data-testid="end-why">
+          {t(endWhy === 'build' ? 'ui.turn.endWhyBuild' : 'ui.turn.endWhyRedeem')}
+        </p>
       )}
     </section>
   );

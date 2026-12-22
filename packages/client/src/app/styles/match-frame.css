@@ -540,6 +540,23 @@
       position: relative;
       inset: auto;
     }
+    /* Re-audit r5 u2 L7: by the draft the ring is no decision card's, so it says what it counts. */
+    .screen.match.frame:not(.phoneLandscape)
+      .match-area--panel:has(> .card-slot .trade-draft:not([data-queued]))
+      .match-dock
+      > .action-bar:not(:has(> :not(.timer, [data-queued])))
+      > .timer
+      .timer-label {
+      top: 100%;
+      left: 50%;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+      translate: -50% 0;
+      color: var(--on-espresso);
+      font: var(--text-micro);
+    }
   }
   @media (max-height: 700px) {
     .screen.match.frame .card-slot .trade-draft .rl2-card > .rib {
