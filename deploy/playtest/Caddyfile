@@ -46,8 +46,8 @@
 }
 
 # Other names of the site (install.sh: www.<site>, the old playtest address) send players to the one origin, so
-# sign-in cookies and the providers' callbacks always see SITE_ADDRESS. Without SITE_ALIASES (a compose file from
-# before it) the block listens only inside the container.
+# sign-in cookies and the providers' callbacks always see SITE_ADDRESS. An empty SITE_ALIASES counts as set for
+# Caddy, so compose.yml supplies the inside-only default; the fallback here covers a compose file from before it.
 {$SITE_ALIASES:http://localhost:8081} {
 	redir https://{$SITE_ADDRESS}{uri} permanent
 }

@@ -38,7 +38,7 @@ services:
     depends_on: [server]
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?}
-      SITE_ALIASES: ${SITE_ALIASES:-}
+      SITE_ALIASES: ${SITE_ALIASES:-http://localhost:8081}
     ports:
       - '80:80'
       - '443:443'
