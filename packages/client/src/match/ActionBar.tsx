@@ -161,6 +161,8 @@ export function ActionBar({
   const [sentAt, setSentAt] = useState<number | null>(null);
   /** The state seq whose «Завершити хід» the room ends by itself (D114); it stays hidden while the board plays on. */
   const [autoSeq, setAutoSeq] = useState<number | null>(null);
+  /** The turn whose «Завершити хід» step the player has already seen with the board at rest. */
+  const [endTurn, setEndTurn] = useState<number | null>(null);
   const timersAt = useReceivedAt(session.timers);
 
   // A new state or a rejection gives the bar back.
@@ -186,13 +188,30 @@ export function ActionBar({
   const timersBehind = session.timers === null || session.timers.seq < state.seq;
   const autoNow = offer.kind === 'end' && !timersBehind && deadline?.auto === true;
   if (autoNow && autoSeq !== state.seq) setAutoSeq(state.seq);
-  const showEnd = offer.kind === 'end' && !timersBehind && !autoNow && autoSeq !== state.seq;
+  const turnId = state.turn?.turnId;
+  if (offer.kind === 'end' && !held && turnId !== undefined && endTurn !== turnId) {
+    setEndTurn(turnId);
+  }
+  /**
+   * Re-audit r5 u2 L1, u4 L2: a build (or another step) at «Завершити хід» lets the room end the turn by itself while the
+   * board still grows the levels. The player has already seen this turn's end step, so the line shows at once and the
+   * action zone does not empty; after a roll it still waits for the board (the landing comes first). Likewise
+   * «Завершити хід» first shows with the board at rest: on a very slow device the held picture can be drawn when the
+   * timers are already the next state's, and the button flashed for ~0.9 s before the turn moved on (island r4 L1).
+   */
+  const seenEnd = turnId !== undefined && endTurn === turnId;
+  const showEnd =
+    offer.kind === 'end' &&
+    !timersBehind &&
+    !autoNow &&
+    autoSeq !== state.seq &&
+    (!held || seenEnd);
   /**
    * Re-audit r4 u3 H1: the room ends this turn by itself; a quiet line with a fill to the deadline says so, once the
    * board has played the turn (no button: D266).
    */
   const autoLeftMs =
-    autoNow && !held && deadline !== undefined
+    autoNow && (!held || seenEnd) && deadline !== undefined
       ? Math.max(0, deadline.msLeft - (performance.now() - timersAt))
       : null;
   /**

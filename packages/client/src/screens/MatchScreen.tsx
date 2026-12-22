@@ -985,6 +985,7 @@ export function MatchScreen({
       onPickCell={pickFromList}
       pickedCell={picked}
       onBuild={closeAfterBuild}
+      closeBasketAfterBuild={frame}
     />
   );
   // M2: the settings, «Як грати», «Здатися» and «Вийти» live in «☰»; M4b: on desktop and a sideways tablet too.
