@@ -589,6 +589,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.turn.endWhyRedeem': 'You can redeem a mortgage',
   'ui.timer.turn': 'Turn',
   'ui.timer.buy': 'Buy',
+  'ui.hub.returnText': 'Your match is still on',
+  'ui.hub.returnGo': 'Back to the match',
   'ui.turn.other': 'Turn: {nick}',
   'ui.auction.start': 'Open at {amount}',
   'ui.auction.step': '+{amount}',

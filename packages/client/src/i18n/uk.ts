@@ -571,6 +571,8 @@ export const uk = {
   'ui.turn.endWhyRedeem': 'Можна викупити заставу',
   'ui.timer.turn': 'Хід',
   'ui.timer.buy': 'Купівля',
+  'ui.hub.returnText': 'Твоя партія ще триває',
+  'ui.hub.returnGo': 'Повернутися в партію',
   'ui.turn.other': 'Хід: {nick}',
 
   // ux-spec-v2 §6.5 і §9 (оголошення ставки): аукціон; стеля і «Власник не ставить» = texts-v1 §9.2 картка #7
