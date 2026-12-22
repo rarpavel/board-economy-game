@@ -188,17 +188,6 @@ export function Home({
     onJoin(valid);
   };
 
-  if (checkout !== null)
-    return (
-      <CheckoutReturn
-        checkoutId={checkout}
-        onDone={(to) => {
-          history.replaceState(null, '', '/');
-          setCheckout(null);
-          setTab(to === 'skins' ? 'skins' : 'play');
-        }}
-      />
-    );
   // Issue 103 decision 6: from 768 px a hub screen is a panel over the hub; on a phone it is the whole screen.
   const closeFriends = (): void => {
     setTab('play');
@@ -212,6 +201,33 @@ export function Home({
     if (next !== tab && (next === 'friends' || next === 'league')) setFriendsOpen((n) => n + 1);
     setTab(next);
   };
+  if (checkout !== null) {
+    // Round-4 audit u4 M5: the purchase page is a hub page, with the bar (the rail on a desktop) marked at «Скіни».
+    const leave = (next: HubTab): void => {
+      history.replaceState(null, '', '/');
+      setCheckout(null);
+      select(next);
+    };
+    return (
+      <div className={rail ? 'hub-shell hub-shell-rail' : 'hub-shell'}>
+        {rail && (
+          <HubRail
+            current="skins"
+            onSelect={leave}
+            onSettings={() => {
+              leave('play');
+              setSettings(true);
+            }}
+          />
+        )}
+        <CheckoutReturn
+          checkoutId={checkout}
+          onDone={(to) => leave(to === 'skins' ? 'skins' : 'play')}
+        />
+        {!rail && <HubTabBar current="skins" onSelect={leave} />}
+      </div>
+    );
+  }
   // S1 mount points: each destination other than «Грати» renders its screen with `onBack` back to «Грати».
   const sub: { label: string; el: ReactNode } | null = settings
     ? { label: t('ui.settings.title'), el: <Settings onBack={() => setSettings(false)} /> }
