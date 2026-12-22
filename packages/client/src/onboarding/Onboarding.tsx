@@ -324,6 +324,8 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
           >
             {t('onb.claim.submit')}
           </ContextButton>
+          {/* The claim is this device's first request on this path (legal audit 22.12). */}
+          <AcceptTerms />
           <Button variant="text" onClick={() => setStep({ kind: 'age' })}>
             {t('ui.room.back')}
           </Button>

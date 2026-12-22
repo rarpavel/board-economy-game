@@ -28,6 +28,13 @@ afterEach(() => {
   host.remove();
 });
 
+/** The text a sighted player reads: without the screen-reader-only «new tab» hints. */
+function visibleText(el: Element | null): string {
+  const copy = el?.cloneNode(true) as Element | undefined;
+  copy?.querySelectorAll('.visually-hidden').forEach((n) => n.remove());
+  return copy?.textContent ?? '';
+}
+
 function show(node: React.ReactNode, locale: Locale): void {
   act(() => root.render(<I18nProvider locale={locale}>{node}</I18nProvider>));
 }
@@ -41,7 +48,7 @@ describe('legal links', () => {
   it('the age step sentence carries both links in a new tab, with no marker left in the text', () => {
     show(<AcceptTerms />, 'uk');
     const p = host.querySelector('[data-testid="legal-accept"]');
-    expect(p?.textContent).toBe(
+    expect(visibleText(p)).toBe(
       'Продовжуючи, ти приймаєш Умови користування і Політику приватності.',
     );
     const links = [...(p?.querySelectorAll('a') ?? [])];
@@ -52,13 +59,14 @@ describe('legal links', () => {
     for (const a of links) {
       expect(a.target).toBe('_blank');
       expect(a.rel).toContain('noopener');
+      expect(a.querySelector('.visually-hidden')?.textContent).toContain('новій вкладці');
     }
   });
 
   it('keeps the English word order', () => {
     show(<AcceptTerms />, 'en');
     const p = host.querySelector('[data-testid="legal-accept"]');
-    expect(p?.textContent).toBe(
+    expect(visibleText(p)).toBe(
       'By continuing, you accept the Terms of Service and the Privacy Policy.',
     );
     expect(p?.querySelector('a')?.getAttribute('href')).toBe('https://ralevio.com/terms/');

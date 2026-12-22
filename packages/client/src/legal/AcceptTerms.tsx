@@ -17,8 +17,8 @@ export function LegalLink({
   readonly doc: LegalDoc;
   readonly children: ReactNode;
 }) {
-  const { locale } = useI18n();
-  // A new tab, so the first launch or the match keeps its place.
+  const { t, locale } = useI18n();
+  // A new tab (screen readers hear so), so the first launch or the match keeps its place.
   return (
     <a
       className="rl-legal-link"
@@ -27,6 +27,7 @@ export function LegalLink({
       rel="noopener noreferrer"
     >
       {children}
+      <span className="visually-hidden"> {t('ui.legal.newTab')}</span>
     </a>
   );
 }
