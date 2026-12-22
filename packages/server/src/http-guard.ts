@@ -28,6 +28,11 @@ import {
  */
 const NO_ROOM_CODES: readonly unknown[] = [521, 404];
 
+/** A code join to a waiting room whose match has already started (the client says «Партія вже йде»). */
+export function matchStarted(): ServerError {
+  return new ServerError(409, 'match started');
+}
+
 /** A 429 matchmaking answer; the body names the wait in seconds. */
 export function tooManyRequests(retryAfterMs: number, what: RateLimitedWhat): ServerError {
   metrics.rateLimited.inc(what);
@@ -98,11 +103,25 @@ let uninstall: (() => void) | null = null;
 export function guardMatchmaking(
   store: RateLimitStore | null,
   now: () => number = Date.now,
+  startedWithCode: (code: string) => boolean = () => false,
 ): () => void {
   // One guard per process: a second server (tests) replaces the first one's.
   uninstall?.();
   const controller = matchMaker.controller;
-  const original: Invoke = controller.invokeMethod.bind(controller);
+  const bound: Invoke = controller.invokeMethod.bind(controller);
+  // A code join that finds no waiting room, for a code whose match has started here: «Партія вже йде», not «Код
+  // невірний» (ux-spec-v2 §6.2). It is not counted as a missed guess: the code was real.
+  const original: Invoke = async (method, roomName, clientOptions, authContext) => {
+    try {
+      return await bound(method, roomName, clientOptions, authContext);
+    } catch (e) {
+      if (method === 'join' && NO_ROOM_CODES.includes((e as { code?: unknown }).code)) {
+        const byCode = JoinByCodeOptions.safeParse(clientOptions);
+        if (byCode.success && startedWithCode(byCode.data.code)) throw matchStarted();
+      }
+      throw e;
+    }
+  };
   const check = async (
     key: string,
     what: RateLimitedWhat,
