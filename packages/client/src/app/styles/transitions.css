@@ -53,7 +53,7 @@
     color: var(--ink);
     background: var(--card);
     border-color: var(--honey);
-    box-shadow: 0 4px 0 var(--honey-lip);
+    box-shadow: 0 var(--lip-md) 0 var(--honey-lip);
   }
   .role-cards.has-pick > .role-card:not(.picked) {
     opacity: 0.4;

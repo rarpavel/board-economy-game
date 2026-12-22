@@ -75,7 +75,7 @@
     padding: 2px 9px;
     border-radius: var(--r-pill);
     background: color-mix(in srgb, var(--ink) 22%, transparent);
-    font: 800 0.6875rem/1rem var(--font-ui);
+    font: var(--text-micro);
   }
   .rl2-card .rib h3 {
     margin: 0;
@@ -88,7 +88,7 @@
     border-radius: var(--r-pill);
     background: var(--card);
     color: var(--ink);
-    font: 800 0.6875rem/1rem var(--font-ui);
+    font: var(--text-micro);
     white-space: nowrap;
   }
   .rl2-card .rib .close {
@@ -102,9 +102,9 @@
     padding: 0;
     border: 2px solid var(--card);
     border-radius: var(--r-sm);
-    background: linear-gradient(var(--cream-hi), var(--cream));
+    background: var(--grad-cream);
     color: var(--espresso);
-    box-shadow: 0 3px 0 var(--cream-lip);
+    box-shadow: 0 var(--lip-sm) 0 var(--cream-lip);
     cursor: pointer;
   }
   .rl2-card .rib .close > svg {
@@ -160,7 +160,7 @@
   .rl2-card > .body > .meta {
     margin: 0;
     color: var(--ink-muted);
-    font: 600 0.875rem/1.25rem var(--font-ui);
+    font: var(--text-label-soft);
   }
   .rl2-card > .body > .foot {
     display: flex;
@@ -169,7 +169,7 @@
   }
   .rl2-card > .body > .foot > .note {
     margin-left: auto;
-    font: 600 0.75rem/1rem var(--font-ui);
+    font: var(--text-caption-soft);
     color: var(--ink-muted);
   }
 
@@ -189,7 +189,7 @@
   }
   .rl2-tiles-cap {
     margin: 0 0 -4px;
-    font: 700 0.75rem/1rem var(--font-ui);
+    font: var(--text-caption);
     color: var(--ink-muted);
   }
   .rl2-tiles {

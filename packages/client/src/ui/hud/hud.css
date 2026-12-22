@@ -154,10 +154,10 @@
     height: 52px;
     border-radius: 17px;
     border: 2.5px solid var(--card);
-    background: linear-gradient(var(--cream-hi), var(--cream));
+    background: var(--grad-cream);
     color: var(--espresso);
     box-shadow:
-      0 4px 0 var(--cream-lip),
+      0 var(--lip-md) 0 var(--cream-lip),
       var(--e2);
     display: grid;
     place-items: center;
@@ -186,17 +186,17 @@
     outline-offset: 2px;
   }
   .rl2-slot[aria-pressed='true'] .face {
-    background: linear-gradient(var(--honey-hi), var(--honey));
+    background: var(--grad-honey);
     border-color: var(--honey-soft);
     box-shadow:
-      0 4px 0 var(--honey-lip),
+      0 var(--lip-md) 0 var(--honey-lip),
       var(--e2);
   }
   .rl2-slot[aria-disabled='true'] .face,
   .rl2-slot:disabled .face {
     background: var(--surface-2);
     color: var(--ink-muted);
-    box-shadow: 0 4px 0 var(--line-strong);
+    box-shadow: 0 var(--lip-md) 0 var(--line-strong);
     filter: none;
     transform: none;
   }

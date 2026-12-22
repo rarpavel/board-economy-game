@@ -248,7 +248,7 @@
     white-space: nowrap;
   }
   .players .holdings-count {
-    font: 600 0.75rem/1rem var(--font-ui);
+    font: var(--text-caption-soft);
     color: var(--ink-muted);
   }
 

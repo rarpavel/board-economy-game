@@ -66,9 +66,9 @@
     width: 28px;
     height: 28px;
     border-radius: var(--r-pill);
-    background: linear-gradient(var(--honey-hi), var(--honey));
+    background: var(--grad-honey);
     color: var(--ink);
-    box-shadow: 0 3px 0 var(--honey-lip);
+    box-shadow: 0 var(--lip-sm) 0 var(--honey-lip);
   }
   .skin-card-body {
     flex: 1;
