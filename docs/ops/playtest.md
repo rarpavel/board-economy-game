@@ -22,6 +22,7 @@ Start by hand: Actions → Deploy playtest → Run workflow. **Rollback:** the s
 | --- | --- |
 | Update script (root) | `/usr/local/sbin/rollisle-deploy` |
 | The only command of the deploy key | `/usr/local/bin/rollisle-deploy-ssh` |
+| Load test's side (`loadtest …` of the deploy key, `docs/ops/load-test.md`) | `/usr/local/sbin/rollisle-loadtest` → `/usr/local/lib/rollisle-loadtest/` |
 | Compose file, `env` with `SITE_ADDRESS` | `/opt/rollisle/` |
 | Running and waiting version | `/var/lib/rollisle/current`, `pending` |
 | Slots: which is active, the version in each | `/var/lib/rollisle/active-slot`, `slot-a`, `slot-b` |

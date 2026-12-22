@@ -11,81 +11,20 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { newHttpStats, openApp, visitHub, type HttpStats } from './hub.ts';
-import { guestToken, LoadPlayer, newStats, type PlayerStats } from './player.ts';
+import { newHttpStats, visitHub } from './hub.ts';
+import { drained, type RunningMatch, type Scenario, scrape, sleep, startMatch } from './match.ts';
+import { newStats } from './player.ts';
+import { release } from './release.ts';
 import {
   judgeHttp,
   judgeStep,
   markdownReport,
   NON_GAME_REJECTS,
-  parsePrometheus,
   type Scrape,
   type StepResult,
 } from './report.ts';
 
-const SEATS = 4;
 const STEPS = [25, 50, 100, 200, 400, 800];
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
-
-async function scrape(url: string | null): Promise<Scrape> {
-  if (url === null) return new Map();
-  try {
-    const res = await fetch(url);
-    return parsePrometheus(await res.text());
-  } catch (e) {
-    console.error(`metrics scrape failed: ${(e as Error).message}`);
-    return new Map();
-  }
-}
-
-interface RunningMatch {
-  readonly players: LoadPlayer[];
-  /** Session tokens of the load clients (null = a server without auth). */
-  readonly tokens: (string | null)[];
-}
-
-/** `play` = the room only (#76); `release` = the full player path around it (#127 decision 2). */
-export type Scenario = 'play' | 'release';
-
-/**
- * Two load clients (host + one by code) and two room bots; every 10th match (the first of each ten) gets a spectator.
- * A match that does not reach the table is a start failure; its sockets are closed before the error goes up.
- */
-async function startMatch(
-  endpoint: string,
-  n: number,
-  stats: PlayerStats,
-  thinkMs: readonly [number, number],
-  http: HttpStats | null,
-): Promise<RunningMatch> {
-  const players: LoadPlayer[] = [];
-  const tokens: (string | null)[] = [];
-  const make = async (): Promise<LoadPlayer> => {
-    const token = await guestToken(endpoint, process.env['LOAD_ORIGIN'] ?? endpoint);
-    if (http !== null && token !== null) await openApp(http, endpoint, token);
-    const p = new LoadPlayer({ endpoint, token, thinkMs, stats });
-    players.push(p);
-    tokens.push(token);
-    return p;
-  };
-  try {
-    const host = await make();
-    await host.create(SEATS);
-    for (let i = 0; i < 300 && host.code === null; i++) await sleep(10);
-    if (host.code === null) throw new Error('no room code');
-    const guest = await make();
-    await guest.join(host.code);
-    host.start();
-    for (let i = 0; i < 500 && !(host.started && guest.started); i++) await sleep(10);
-    if (!host.started || !guest.started || host.matchId === null)
-      throw new Error('match did not start');
-    if (n % 10 === 0) await (await make()).spectate(host.matchId);
-    return { players, tokens };
-  } catch (e) {
-    await Promise.all(players.map((p) => p.leave()));
-    throw e;
-  }
-}
 
 /** Gauges that must hold during the whole step, not only at its end (decision 3): sampled, the maximum kept. */
 const PEAK_SERIES = [
@@ -272,19 +211,6 @@ async function smoke(seconds: number, scenario: Scenario): Promise<number> {
   }
 }
 
-/**
- * Waits until the previous step's matches are gone (left matches play on with bots until everyone is away for
- * ALL_GONE_MS), so they do not load the next step. Gives up after 5 min and says so.
- */
-async function drained(metricsUrl: string): Promise<void> {
-  for (let i = 0; i < 60; i++) {
-    const active = (await scrape(metricsUrl)).get('matches_active');
-    if (active === 0) return;
-    await sleep(5_000);
-  }
-  console.error('matches of the previous step still active after 5 min; starting anyway');
-}
-
 async function steps(args: {
   target: string;
   metrics: string;
@@ -296,7 +222,7 @@ async function steps(args: {
 }): Promise<number> {
   const results: StepResult[] = [];
   for (const matches of STEPS.filter((s) => s <= args.max)) {
-    await drained(args.metrics);
+    await drained([args.metrics]);
     console.log(`step: ${matches} matches for ${args.seconds} s`);
     const r = await runStep({
       endpoint: args.target,
@@ -327,6 +253,14 @@ const { positionals, values } = parseArgs({
     'vm-mb': { type: 'string' },
     scenario: { type: 'string', default: 'play' },
     'keep-going': { type: 'boolean', default: false },
+    // release: the soak's size, and when (seconds from the start) the spike, the deploy and the restart happen
+    matches: { type: 'string', default: '100' },
+    spike: { type: 'string', default: '50' },
+    'spike-at': { type: 'string' },
+    'deploy-at': { type: 'string' },
+    'restart-at': { type: 'string' },
+    think: { type: 'string', default: '2000-8000' },
+    'limit-min': { type: 'string', default: '20' },
   },
 });
 const mode = positionals[0];
@@ -353,9 +287,43 @@ if (mode === 'smoke') {
     vmMb,
     keepGoing: values['keep-going'],
   });
+} else if (mode === 'release') {
+  const target = process.env['LOAD_TARGET'];
+  const metrics = (process.env['LOAD_METRICS'] ?? '').split(',').filter((u) => u !== '');
+  const vmMb = Number(values['vm-mb']);
+  const second = (v: string | undefined): number | null => (v === undefined ? null : Number(v));
+  const [lo, hi] = values.think.split('-').map(Number);
+  const deployAt = second(values['deploy-at']);
+  const restartAt = second(values['restart-at']);
+  const spikeAt = second(values['spike-at']);
+  const deployCmd = process.env['LOAD_DEPLOY_CMD'] ?? '';
+  const restartCmd = process.env['LOAD_RESTART_CMD'] ?? '';
+  if (target === undefined || target === '') throw new Error('LOAD_TARGET is not set');
+  if (metrics.length === 0) throw new Error('LOAD_METRICS is not set (one URL per server slot)');
+  if (!(vmMb > 0)) throw new Error('--vm-mb <memory of one server in MB> is required');
+  if (lo === undefined || hi === undefined || !(lo >= 0) || !(hi >= lo))
+    throw new Error('--think <min>-<max> ms');
+  if (deployAt !== null && deployCmd === '') throw new Error('LOAD_DEPLOY_CMD is not set');
+  if (restartAt !== null && restartCmd === '') throw new Error('LOAD_RESTART_CMD is not set');
+  if ([deployAt, restartAt, spikeAt].some((v) => v !== null && !(v >= 0)))
+    throw new Error('--spike-at, --deploy-at, --restart-at take seconds from the start');
+  code = await release({
+    target: target.replace(/^ws(s?):/, 'http$1:'),
+    metrics,
+    matches: Number(values.matches),
+    seconds: Number(values.seconds ?? '7200'),
+    thinkMs: [lo, hi],
+    limitMin: Number(values['limit-min']),
+    spike: spikeAt === null ? null : { at: spikeAt, matches: Number(values.spike) },
+    deploy: deployAt === null ? null : { at: deployAt, cmd: deployCmd },
+    restart: restartAt === null ? null : { at: restartAt, cmd: restartCmd },
+    vmMemoryBytes: vmMb * 1024 * 1024,
+    out: join(import.meta.dirname, 'out', 'release'),
+  });
 } else {
   console.error(
-    'usage: run.ts smoke|steps [--max N] [--seconds S] [--vm-mb MB] [--scenario play|release] [--keep-going]',
+    'usage: run.ts smoke|steps|release [--max N] [--seconds S] [--vm-mb MB] [--scenario play|release] [--keep-going]\n' +
+      '  release: [--matches N] [--spike N --spike-at S] [--deploy-at S] [--restart-at S] [--think MIN-MAX] [--limit-min M]',
   );
   code = 2;
 }

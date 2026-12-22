@@ -7,5 +7,11 @@ fi
 if [ "${SSH_ORIGINAL_COMMAND:-}" = env ]; then
   exec sudo -n /usr/local/sbin/rollisle-deploy env
 fi
-echo 'only "deploy <commit sha>" and "env" are allowed' >&2
+# The load test (#127, docs/ops/load-test.md): a throwaway copy of the stack next to the live one, started, rolled,
+# restarted and removed by rollisle-loadtest. Nothing else of it can be chosen from outside.
+if [[ "${SSH_ORIGINAL_COMMAND:-}" =~ ^loadtest\ (up\ [1-9](\.[0-9])?|roll|restart|collect|down)$ ]]; then
+  # shellcheck disable=SC2086 # one verb and at most one number, checked above
+  exec sudo -n /usr/local/sbin/rollisle-loadtest ${BASH_REMATCH[1]}
+fi
+echo 'only "deploy <commit sha>", "env" and "loadtest <verb>" are allowed' >&2
 exit 2

@@ -1,0 +1,121 @@
+name: Load test
+# The release load test of #127 against the VPS (docs/ops/load-test.md): this runner is the generator, the VPS
+# starts a throwaway copy of the game stack next to the live one (rollisle-loadtest, reached with the deploy key)
+# and removes it at the end. About 3 h 15 min for the whole release run.
+# Start: "Run workflow", or the label `run-load-test` on an issue (people and agents with triage access; the
+# report comes back as a comment there). Agree the time first: nobody should be playing, the run takes CPU from
+# the live site, and updates of the site wait until it ends.
+on:
+  workflow_dispatch:
+    inputs:
+      plan:
+        description: release = quota check, 2 h soak, spike, deploy, restart; steps = capacity steps only; down = remove what a broken run left
+        type: choice
+        options: [release, steps, down]
+        default: release
+  issues:
+    types: [labeled]
+permissions: {}
+jobs:
+  load:
+    # One test at a time. An update of the live site does not run under a test: rollisle-deploy defers it while
+    # the test's containers run, and the test does not start while an update waits (rollisle-loadtest).
+    concurrency:
+      group: load-test
+      cancel-in-progress: false
+    if: >-
+      vars.PLAYTEST_HOST != '' &&
+      (github.event_name == 'workflow_dispatch' || github.event.label.name == 'run-load-test')
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: read
+      issues: write
+    env:
+      HOST: ${{ vars.PLAYTEST_HOST }}
+      PORT: ${{ vars.PLAYTEST_SSH_PORT }}
+      KNOWN_HOSTS: ${{ vars.PLAYTEST_KNOWN_HOSTS }}
+      PLAN: ${{ inputs.plan || 'release' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Deploy key
+        env:
+          SSH_KEY: ${{ secrets.PLAYTEST_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy; printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts)
+          echo "LOAD_SSH_OPTS=-i $HOME/.ssh/deploy -p $PORT -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20" >> "$GITHUB_ENV"
+          echo 'LOAD_VIA=deploy-key' >> "$GITHUB_ENV"
+      - name: Run
+        run: |
+          set -euo pipefail
+          case "$PLAN" in
+            release) deploy/loadtest/run.sh "rollisle-deploy@$HOST" "$HOST" release ;;
+            steps) deploy/loadtest/run.sh "rollisle-deploy@$HOST" "$HOST" steps --max 200 --keep-going ;;
+            down) deploy/loadtest/run.sh "rollisle-deploy@$HOST" --down ;;
+            *) exit 2 ;;
+          esac
+      - name: Remove the stack of a run that was cut off
+        # A cancelled or timed-out Run step gets seconds, not the minute its own cleanup takes. The file is there
+        # only while a stack of this run may be up (run.sh).
+        if: always() && hashFiles('packages/server/load/out/stack-is-up') != ''
+        run: deploy/loadtest/run.sh "rollisle-deploy@$HOST" --down
+      - name: Report
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          out=$(ls -d packages/server/load/out/vps-* 2> /dev/null | tail -1)
+          {
+            echo "## Load test ($PLAN)"
+            echo
+            echo "[Run and files]($RUN_URL)"
+            if [ -z "$out" ]; then
+              echo
+              echo 'The run did not start: see the log.'
+            else
+              for f in "$out"/*/report.md; do
+                [ -f "$f" ] || continue
+                echo
+                echo "### $(basename "$(dirname "$f")")"
+                echo
+                # The report's own title is replaced by the heading above.
+                tail -n +2 "$f"
+              done
+              for f in "$out"/*/stopped.txt; do
+                [ -f "$f" ] || continue
+                echo
+                echo "**The watchdog stopped $(basename "$(dirname "$f")"):** $(cat "$f")"
+              done
+              for f in "$out"/*/removed.txt; do
+                [ -f "$f" ] || continue
+                echo
+                echo "Removed after $(basename "$(dirname "$f")"): $(tr '\n' ';' < "$f")"
+              done
+            fi
+          } > report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$ISSUE" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -F body=@report.md > /dev/null
+            # The label is the start button: off again, so the next run needs a new decision.
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$ISSUE/labels/run-load-test" > /dev/null || true
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: load-test
+          path: packages/server/load/out/vps-*
+          if-no-files-found: ignore
+          retention-days: 30

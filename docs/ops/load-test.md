@@ -3,30 +3,44 @@
 Since 22.12.2026 the game stays on the Hetzner VPS (`docs/ops/playtest.md`) instead of Fly and Neon, so the load test of spec #127 runs there. It answers three questions: how many concurrent matches the machine holds with the current container limits, what runs out first (the one Node core, memory, Postgres, Caddy), and whether a bigger plan would help.
 
 ## What runs where
-- **On the VPS:** a throwaway stack `rollisle-load` (`deploy/loadtest/compose.yml`) in `/opt/rollisle-load`: the same server and web images as the running playtest version, Postgres with its own volume, the same memory and CPU limits. The game is reachable as plain HTTP on port 8081 under a path that is random per run; everything else on that port answers 404. Metrics are on `127.0.0.1:9091` and are read through an SSH tunnel.
-- **On the admin machine** (a Mac with admin SSH and this repo): the load client of #76 (`packages/server/load/`, scenario `release`), so the generator does not take CPU from the server it measures.
-- The playtest stack (`rollisle`), its database and cloudalert are not changed. Nothing of the test is written to the playtest database.
+- **On the VPS:** a throwaway stack `rollisle-load` (`deploy/loadtest/compose.yml`) in `/opt/rollisle-load`, started and removed by `deploy/loadtest/rollisle-loadtest`: the server image of the running release in the same two slots (`server-a`, `server-b`) with the same limits, Postgres with its own volume, and the live stack's Caddy with the live site's routing between the slots (the load stack's `Caddyfile` imports a copy of `/var/lib/rollisle/site/Caddyfile`). The game is reachable as plain HTTP on port 8081 under a path that is random per run; everything else on that port answers 404. The slots' metrics are under the same path (`/metrics/server-a`, `/metrics/server-b`).
+- **The generator** is somewhere else, so it does not take CPU from the server it measures: a GitHub runner (the `Load test` workflow) or an admin machine (a Mac with admin SSH and this repo). It runs the load client of #76 (`packages/server/load/`, scenario `release`).
+- The live stack (`rollisle`), its database and cloudalert are not changed. Nothing of the test is written to the live database.
 
-Rate limits (#70) key on the client IP, and one generator plays hundreds of guests. Only the load stack's `Caddyfile` sets the trusted client-IP header to loopback, which the server never limits; the playtest and production have no such header, and the server code has no bypass.
+Rate limits (#70) key on the client IP, and one generator plays hundreds of guests. Only the load stack's `Caddyfile` sets the client-IP header its servers trust (`X-Real-IP`) to loopback, which the server never limits; the live stack reads another header, and the server code has no bypass.
 
 ## Run
+From GitHub, without an admin machine: the workflow **Load test** («Run workflow», or the label `run-load-test` on an issue: the report comes back as a comment there, and the label is taken off). One test runs at a time. An update of the live site does not run under a test: `rollisle-deploy` defers it while the test's containers are up (the timer applies it within 2 minutes after they go), and a test does not start while an update is waiting. The plan `down` of «Run workflow» removes what a broken run left. The runner reaches the VPS with the deploy key, which may call only `loadtest up|roll|restart|collect|down` (`deploy/playtest/rollisle-deploy-ssh`); `deploy/playtest/install.sh` installs that side, so run it once after a change of `deploy/loadtest/`.
+
+From an admin machine:
 ```bash
 pnpm install
-deploy/loadtest/run.sh <ssh host> <VPS address> --max 200      # steps 25, 50, 100, 200; 10 min each
-deploy/loadtest/run.sh <ssh host> <VPS address> --max 200 --keep-going   # do not stop at the first failing step
-deploy/loadtest/run.sh <ssh host> --down                       # remove what an interrupted run left
+deploy/loadtest/run.sh <ssh host> <VPS address> release                    # the whole release run, about 3 h 15 min
+deploy/loadtest/run.sh <ssh host> <VPS address> steps --max 200 --keep-going  # capacity steps only, 10 min each
+deploy/loadtest/run.sh <ssh host> --down                                   # remove what an interrupted run left
 ```
-The script refuses to start when somebody is playing on the playtest, when cloudalert is not active, or when a port or the directory is taken. At the end, also after Ctrl-C or an error, it collects the logs, removes the stack with its volume and prints what is left (must be `0 containers, 0 volumes`). Results go to `packages/server/load/out/vps-<time>/`: `report.md` and `report.json` (per step, criteria of #76 decision 3 and #127 decision 4), `host.txt`, `monitor.tsv`, `containers.log`.
+The stack does not start when somebody is playing on the live site, when cloudalert is not active, or when the port or the directory is taken. At the end, also after Ctrl-C or an error, the logs are collected, the stack is removed with its volume, and what is left is printed (must be `0 containers, 0 volumes`). Results go to `packages/server/load/out/vps-<time>/` (the workflow's artifact `load-test`), one directory per part: `report.md`, `report.json`, `host.txt`, `monitor.tsv`, `containers.log`, and `timeline.tsv` for the release run.
 
-Do not run it while a deploy to the playtest is waiting or running: both would share the CPU and the numbers would be wrong. `monitor.tsv` records when the playtest's containers last started, so a deploy that slipped in shows up next to the step it spoiled.
+Agree the time first: nobody should be playing (the watchdog stops the test when somebody starts), the test takes CPU from the live site for three hours, and updates of the site wait until it ends.
+
+## The release run
+`run.sh … release` does the phases of spec #127 decision 3 in one go:
+1. **Steps with the live quota** (one core per server slot): 25, 50, 100 matches, 7 min each. `quota-1/monitor.tsv` has the CPU throttling counters of every container.
+2. **The same steps with a wider quota** (`LOAD_SOAK_CPUS`, default 2 cores per slot): the difference in event-loop lag is what the quota costs (`docs/ops/release-capacity.md`).
+3. **Soak** on that stack: 100 matches of 20 minutes for 2 hours. A finished match is followed by the hub calls and a new match. The memory of a server process may grow at most 10% over the quiet part (from 30 min after the deploy to the restart). Under the soak:
+   - **Spike** at 10 min: +50 matches within 2 minutes; they end with their 20-minute limit and are not replaced. Pass: p95 within the rule while they arrive, and back to the numbers before the spike once they are gone.
+   - **Deploy** at 45 min: `rollisle-loadtest roll` does what `rollisle-deploy` does on an update: the same version starts in the free slot, Caddy reloads (here always; on the live site only for a changed Caddyfile), the old slot is asked to drain. Pass: no socket drops, no new match on the old slot, a join to a match of the old slot (a spectator through Caddy) reaches it, and the old slot exits by itself when its matches end.
+   - **Restart** at 1 h 45 min: `rollisle-loadtest restart` kills the running slot's process and starts it again. Pass: every dropped client is back in its seat (the browser's rejoin by match id), p95 within 20 s, no match stalls.
+
+`packages/server/load/release.ts` keeps one row per 5 s (`timeline.tsv`) and judges each phase from the rows (`judgeRelease`). Client latency is seen from the generator and includes its network to the VPS (`networkMs` in the report is the plain round trip measured before the load).
 
 ## Watchdog
-`monitor.sh` runs on the VPS as the transient unit `rollisle-load-watch` for the whole test. Every few seconds it logs load, free memory and disk, cloudalert's state, the playtest's open game connections and CPU and memory of every container. It stops the load stack when cloudalert is not active, when available memory falls under 10% of the machine (at least 300 MB), when the disk has under 1 GB free, or when somebody starts to play on the playtest. After `LOAD_MAX_SEC` (3 hours) it removes the stack by itself, so a lost admin session leaves nothing running.
+`monitor.sh` runs on the VPS as the transient unit `rollisle-load-watch` for the whole test. Every few seconds it logs load, free memory and disk, cloudalert's state, the live site's open game connections, CPU and memory of every container and the CPU throttling of the load stack's containers. It stops the load stack when cloudalert is not active, when available memory falls under 10% of the machine (at least 300 MB), when the disk has under 1 GB free, or when somebody starts to play on the live site. After `LOAD_MAX_SEC` (4 hours) it removes the stack by itself, so a lost session leaves nothing running.
 
 ## What the numbers do not include
-- TLS: the load stack speaks plain HTTP (ports 80 and 443 belong to the playtest). Caddy's share of the work is otherwise the same.
+- TLS: the load stack speaks plain HTTP (ports 80 and 443 belong to the live site). Caddy's share of the work is otherwise the same.
 - The rate-limit counters in Postgres: loopback requests skip them (a few small writes per player per match).
-- The client-observed latency includes the generator's own network to the VPS; the pass rule of #76 assumes a generator in the same region. Read the server-side latency first.
+- The client-observed latency includes the generator's own network to the VPS; the pass rule of #76 assumes a generator in the same region, and a GitHub runner is on another continent. Read the server-side latency first.
 
 ## Results
 Recorded in `docs/ops/release-capacity.md` after the measured run.

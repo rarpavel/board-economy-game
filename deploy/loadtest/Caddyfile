@@ -1,22 +1,37 @@
-# Load-test stack only (#127): plain HTTP on its own port, the game server behind a path that run.sh makes per run.
+# Load-test stack only (#127): plain HTTP on its own port, the game behind a path that is random per run.
 # Everything else answers 404, so the stack is of no use to anyone who finds the port.
 {
 	auto_https off
 }
+
+# The live site's Caddyfile (a copy of the running release's, put next to this file by rollisle-loadtest): the
+# test must route between the two server slots exactly as the site does, so `game_proxy` comes from there. Its own
+# site blocks get addresses that are not published (compose.yml).
+import site.Caddyfile
+
 :8081 {
-	handle_path /{$LOAD_PATH_TOKEN}/* {
-		request_body {
-			max_size 16KB
+	route {
+		# The slots' metrics, for the load client.
+		@metrics_a path /{$LOAD_PATH_TOKEN}/metrics/server-a
+		handle @metrics_a {
+			rewrite * /metrics
+			reverse_proxy server-a:9091
 		}
-		reverse_proxy server:2567 {
-			# The server reads the client IP from this header (compose.yml): loopback is not rate limited.
-			header_up X-Load-Client-Ip 127.0.0.1
-			transport http {
-				keepalive off
+		@metrics_b path /{$LOAD_PATH_TOKEN}/metrics/server-b
+		handle @metrics_b {
+			rewrite * /metrics
+			reverse_proxy server-b:9091
+		}
+		handle_path /{$LOAD_PATH_TOKEN}/* {
+			@internal path /internal/*
+			respond @internal 404
+			request_body {
+				max_size 16KB
 			}
+			# The server reads the client IP from this header (compose.yml): loopback is not rate limited.
+			request_header X-Real-IP 127.0.0.1
+			import game_proxy
 		}
-	}
-	handle {
 		respond 404
 	}
 }

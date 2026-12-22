@@ -1,151 +1,179 @@
 #!/usr/bin/env bash
-# Load test of the playtest VPS (#127, docs/ops/load-test.md). Run from a machine with admin SSH access and this
-# repo (Node 22, pnpm install done). It starts a throwaway copy of the game stack on the VPS (deploy/loadtest/
-# compose.yml: own database, own port, same images and limits), drives it from here with the load client, and
-# always removes the stack and its data at the end. The playtest and cloudalert are only watched, never changed.
-#   deploy/loadtest/run.sh <ssh host> <VPS address> [load:steps options: --max 200 --seconds 600]
-#   deploy/loadtest/run.sh <ssh host> --down        remove what an interrupted run left
-# CLOUDALERT_UNIT (default cloudalert), LOAD_PORT (8081), LOAD_MAX_SEC (10800: the stack removes itself after it).
+# Load test of the game's VPS (#127, docs/ops/load-test.md): the generator's side. It asks the VPS for a throwaway
+# copy of the game stack (rollisle-loadtest: own database, own port, the running release's image and limits),
+# drives it from here with the load client, and always has the stack and its data removed at the end. The live
+# stack and cloudalert are only watched, never changed.
+#   deploy/loadtest/run.sh <ssh host> <VPS address> steps [load:steps options: --max 200 --seconds 600]
+#   deploy/loadtest/run.sh <ssh host> <VPS address> release       the whole release run, about 3 h 15 min
+#   deploy/loadtest/run.sh <ssh host> --down                      remove what an interrupted run left
+# Needs this repo with `pnpm install` done (Node 22). Two ways to reach the VPS:
+#   - an admin's SSH (default): the scripts next to this file are copied there for the run and started with sudo;
+#   - LOAD_VIA=deploy-key (the Load test workflow): `<ssh host>` is the deploy user, whose key may only call the
+#     installed /usr/local/sbin/rollisle-loadtest (deploy/playtest/rollisle-deploy-ssh). LOAD_SSH_OPTS = its ssh
+#     options (key, port).
+# CLOUDALERT_UNIT, LOAD_PORT, LOAD_MAX_SEC: see rollisle-loadtest (admin SSH only; the installed one keeps its own).
+# The release run (LOAD_* in seconds from the soak's start): LOAD_MATCHES 100, LOAD_SOAK_SEC 7200, LOAD_SPIKE 50,
+# LOAD_SPIKE_AT 600, LOAD_DEPLOY_AT 2700, LOAD_RESTART_AT 6300, LOAD_STEP_SEC 420, LOAD_STEP_MAX 100, and
+# LOAD_SOAK_CPUS 2: the CPU quota of a server slot in the second half (the first half measures the live quota, 1).
 set -euo pipefail
 ssh_host=$1 vps=$2
 shift 2
-unit=${CLOUDALERT_UNIT:-cloudalert} port=${LOAD_PORT:-8081} max_sec=${LOAD_MAX_SEC:-10800}
-[[ "$unit" =~ ^[A-Za-z0-9@._-]+$ && "$port" =~ ^[0-9]+$ && "$max_sec" =~ ^[0-9]+$ ]] || { echo 'bad settings' >&2; exit 2; }
+via=${LOAD_VIA:-admin}
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-remote=/opt/rollisle-load
+# shellcheck disable=SC2206 # options, split on purpose
+ssh_opts=(${LOAD_SSH_OPTS:-})
+unit=${CLOUDALERT_UNIT:-cloudalert} port=${LOAD_PORT:-8081} max_sec=${LOAD_MAX_SEC:-14400}
+[[ "$unit" =~ ^[A-Za-z0-9@._-]+$ && "$port" =~ ^[0-9]+$ && "$max_sec" =~ ^[0-9]+$ ]] || { echo 'bad settings' >&2; exit 2; }
+# An empty array is "unbound" for the bash 3.2 of macOS.
+rssh() { ssh ${ssh_opts[@]+"${ssh_opts[@]}"} "$@"; }
 
-remove() {
-  ssh "$ssh_host" "sudo bash -s -- '$remote' '$unit'" <<'REMOTE'
-set -uo pipefail
-dir=$1 unit=$2
-systemctl stop rollisle-load-watch 2> /dev/null || true
-# An `up` that outlived an interrupted session must not start containers after the `down`.
-pkill -f 'compose -p rollisle-load .* up' 2> /dev/null || true
-if [ -f "$dir/compose.yml" ]; then
-  [ -f "$dir/env" ] || printf 'IMAGE_TAG=x\nDB_PASSWORD=x\nAUTH_SECRET=x\nLOAD_PATH_TOKEN=x\n' > "$dir/env"
-  docker compose -p rollisle-load --env-file "$dir/env" -f "$dir/compose.yml" down -v --remove-orphans
+# Admin SSH: the VPS side is copied there once per run (LOAD_REMOTE_TMP hands the place to the calls this script
+# makes of itself in the middle of the release run).
+tmp=${LOAD_REMOTE_TMP:-}
+own_tmp=''
+if [ "$via" != deploy-key ] && [ -z "$tmp" ]; then
+  tmp=$(rssh "$ssh_host" mktemp -d)
+  own_tmp=$tmp
+  scp -q "$here/compose.yml" "$here/Caddyfile" "$here/monitor.sh" "$here/rollisle-loadtest" "$ssh_host:$tmp/"
+  export LOAD_REMOTE_TMP=$tmp
 fi
-# Whatever is left without the files: by the project label.
-ids=$(docker ps -aq --filter label=com.docker.compose.project=rollisle-load)
-[ -z "$ids" ] || docker rm -f $ids > /dev/null
-vols=$(docker volume ls -q --filter label=com.docker.compose.project=rollisle-load)
-[ -z "$vols" ] || docker volume rm $vols > /dev/null
-nets=$(docker network ls -q --filter label=com.docker.compose.project=rollisle-load)
-[ -z "$nets" ] || docker network rm $nets > /dev/null
-rm -rf "$dir"
-left=$(docker ps -aq --filter label=com.docker.compose.project=rollisle-load | wc -l)
-volumes=$(docker volume ls -q --filter label=com.docker.compose.project=rollisle-load | wc -l)
-echo "load stack left: $left containers, $volumes volumes"
-echo "cloudalert: $(systemctl is-active "$unit" 2> /dev/null || true)"
-docker ps --filter label=com.docker.compose.project=rollisle --format 'playtest: {{.Names}} {{.Status}}'
-[ "$left" -eq 0 ] && [ "$volumes" -eq 0 ]
-REMOTE
+[[ -z "$tmp" || "$tmp" =~ ^/[A-Za-z0-9._/-]+$ ]] || { echo 'bad remote directory' >&2; exit 2; }
+forget() {
+  [ -z "$own_tmp" ] || rssh "$ssh_host" "rm -rf '$own_tmp'" || true
+  own_tmp=''
+}
+
+# One verb of rollisle-loadtest on the VPS.
+remote() {
+  if [ "$via" = deploy-key ]; then
+    rssh "$ssh_host" "loadtest $*"
+  else
+    # shellcheck disable=SC2029 # expanded here on purpose; the settings are checked above
+    rssh "$ssh_host" "sudo env CLOUDALERT_UNIT='$unit' LOAD_PORT='$port' LOAD_MAX_SEC='$max_sec' bash '$tmp/rollisle-loadtest' $*"
+  fi
 }
 
 if [ "$vps" = --down ]; then
-  remove
+  remote down
+  forget
   exit
 fi
 [[ "$vps" =~ ^[A-Za-z0-9.-]+$ ]] || { echo 'bad VPS address' >&2; exit 2; }
+# The load client's commands for the deploy and the restart in the middle of the release run (below).
+if [ "${1:-}" = _remote ] && { [ "${2:-}" = roll ] || [ "${2:-}" = restart ]; }; then
+  code=0
+  remote "$2" || code=$?
+  forget
+  exit "$code"
+fi
+plan=${1:-}
+[ "$plan" = steps ] || [ "$plan" = release ] || { echo 'usage: run.sh <ssh host> <VPS address> steps|release [options]' >&2; exit 2; }
+shift
 
 out=$repo/packages/server/load/out/vps-$(date -u +%Y%m%dT%H%M%SZ)
 mkdir -p "$out"
-token=$(openssl rand -hex 16)
-sock=$(mktemp -u "${TMPDIR:-/tmp}/rollisle-load-ssh.XXXXXX")
+target='' stack=''
+# For whoever started this script (the workflow): a stack of this run may be on the VPS while the file is there.
+marker=$repo/packages/server/load/out/stack-is-up
 
-echo '== checks on the VPS'
-ssh "$ssh_host" "sudo bash -s -- '$remote' '$unit' '$port'" <<'REMOTE' | tee "$out/host.txt"
-set -euo pipefail
-dir=$1 unit=$2 port=$3
-fail() { echo "not started: $1" >&2; exit 1; }
-[ ! -e "$dir" ] || fail "$dir exists: an earlier run is still there (run.sh <ssh host> --down removes it)"
-[ "$(systemctl is-active "$unit" 2> /dev/null || true)" = active ] || fail "unit $unit is not active (CLOUDALERT_UNIT=<name>?)"
-tag=$(cat /var/lib/rollisle/current 2> /dev/null || true)
-[ -n "$tag" ] || fail 'no /var/lib/rollisle/current: which version runs?'
-for image in "ghcr.io/rarpavel/rollisle-server:$tag" "ghcr.io/rarpavel/rollisle-web:$tag" postgres:17.12-alpine; do
-  docker image inspect "$image" > /dev/null 2>&1 || fail "image $image is not on the machine"
-done
-for p in "$port" 9091; do
-  listening=$(ss -ltnH "sport = :$p") || fail 'cannot list the listening ports'
-  [ -z "$listening" ] || fail "port $p is in use"
-done
-sockets=0
-for id in $(docker ps --filter label=com.docker.compose.project=rollisle --filter status=running \
-  --format '{{.ID}} {{.Label "com.docker.compose.service"}}' | awk '$2 ~ /^server/ { print $1 }'); do
-  n=$(docker exec "$id" sh -c 'cat /proc/net/tcp /proc/net/tcp6 2>/dev/null' |
-    awk '$2 ~ /:0A07$/ && $4 == "01" && $3 !~ /0100007F:/ { n++ } END { print n + 0 }')
-  sockets=$((sockets + n))
-done
-[ "$sockets" -eq 0 ] || fail "$sockets open game connections on the playtest: somebody is playing"
-free_mb=$(df -Pm /var/lib/docker | awk 'NR == 2 { print $4 }')
-[ "$free_mb" -ge 3072 ] || fail "only $free_mb MB of disk free"
-# The stack's limits add up to 1.75 GB; the watchdog keeps 10% of the machine (at least 300 MB) free on top.
-total_mb=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
-avail_mb=$(awk '/^MemAvailable:/ { print int($2 / 1024) }' /proc/meminfo)
-floor_mb=$((total_mb / 10))
-[ "$floor_mb" -ge 300 ] || floor_mb=300
-[ "$avail_mb" -ge $((1792 + floor_mb)) ] || fail "only $avail_mb MB of memory available; the stack may take 1792 MB and $floor_mb MB must stay free"
-echo "version: $tag"
-echo "cpu: $(nproc) x $(awk -F': ' '/^model name/ { print $2; exit }' /proc/cpuinfo)"
-awk '/^MemTotal:|^MemAvailable:/ { printf "%s %d MB\n", $1, $2 / 1024 }' /proc/meminfo
-echo "disk free: $free_mb MB"
-echo "load: $(cat /proc/loadavg)"
-systemctl show "$unit" -p MemoryCurrent -p CPUUsageNSec | tr '\n' ' '
-echo
-REMOTE
+# The stack's logs into $out/<name>/, then the stack is removed.
+down() {
+  local name=$1
+  [ -n "$stack" ] || return 0
+  mkdir -p "$out/$name"
+  remote collect | tar -xzf - -C "$out/$name" 2> /dev/null || echo "no logs collected for $name" >&2
+  [ ! -f "$out/$name/stopped.txt" ] || echo "the watchdog stopped the test: $(cat "$out/$name/stopped.txt")" >&2
+  stack=''
+  rm -f "$marker"
+  if ! remote down | tee "$out/$name/removed.txt"; then
+    echo "THE LOAD STACK WAS NOT REMOVED: run $0 $ssh_host --down" >&2
+    return 1
+  fi
+}
 
 finish() {
   code=$?
   trap '' INT TERM HUP # a second Ctrl-C must not leave the stack behind
   set +e
-  echo '== collecting logs and removing the load stack'
-  ssh -S "$sock" -O exit "$ssh_host" 2> /dev/null
-  ssh "$ssh_host" "sudo cat $remote/monitor.tsv" > "$out/monitor.tsv" 2> /dev/null
-  ssh "$ssh_host" "sudo cat $remote/stopped" > "$out/stopped.txt" 2> /dev/null || rm -f "$out/stopped.txt"
-  ssh "$ssh_host" "sudo docker compose -p rollisle-load --env-file $remote/env -f $remote/compose.yml logs --no-color --tail 3000 server db" > "$out/containers.log" 2>&1
-  ssh "$ssh_host" "sudo systemctl show $unit -p MemoryCurrent -p CPUUsageNSec" > "$out/cloudalert-after.txt" 2> /dev/null
-  remove | tee "$out/removed.txt"
-  if [ "${PIPESTATUS[0]}" -ne 0 ]; then
-    echo "THE LOAD STACK WAS NOT REMOVED: run $0 $ssh_host --down" >&2
-    code=1
+  if [ -n "$stack" ]; then
+    echo '== collecting logs and removing the load stack'
+    down "$stack" || code=1
   fi
-  [ ! -f "$out/stopped.txt" ] || echo "the watchdog stopped the test: $(cat "$out/stopped.txt")" >&2
-  cp "$repo"/packages/server/load/out/steps/report.* "$out/" 2> /dev/null
+  forget
   echo "results: $out"
   exit "$code"
 }
 trap finish EXIT
 trap 'exit 130' INT TERM HUP
 
-echo '== starting the load stack'
-tmp=$(ssh "$ssh_host" mktemp -d)
-scp -q "$here/compose.yml" "$here/Caddyfile" "$here/monitor.sh" "$ssh_host:$tmp/"
-ssh "$ssh_host" "sudo bash -s -- '$remote' '$unit' '$port' '$tmp' '$token' '$max_sec'" <<'REMOTE'
-set -euo pipefail
-dir=$1 unit=$2 port=$3 tmp=$4 token=$5 max_sec=$6
-install -d -m 700 "$dir"
-install -m 644 "$tmp/compose.yml" "$tmp/Caddyfile" "$dir/"
-install -m 755 "$tmp/monitor.sh" "$dir/"
-rm -rf "$tmp"
-(umask 077; printf 'IMAGE_TAG=%s\nDB_PASSWORD=%s\nAUTH_SECRET=%s\nLOAD_PATH_TOKEN=%s\nLOAD_PORT=%s\n' \
-  "$(cat /var/lib/rollisle/current)" "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" "$token" "$port" > "$dir/env")
-# The watchdog first: it also removes the stack after max_sec if this session is lost.
-systemd-run --quiet --collect --unit=rollisle-load-watch "$dir/monitor.sh" "$dir" "$unit" "$max_sec"
-docker compose -p rollisle-load --env-file "$dir/env" -f "$dir/compose.yml" up -d --wait --wait-timeout 120
-REMOTE
+# Starts the stack with this CPU quota per server slot; sets `target`.
+up() {
+  local name=$1 cpus=$2 answer token
+  echo "== starting the load stack ($name: $cpus CPU per server slot)"
+  mkdir -p "$out/$name"
+  [[ "$cpus" =~ ^[1-9](\.[0-9])?$ ]] || { echo 'server cpus: a number like 1 or 1.5' >&2; exit 2; }
+  answer=$(remote up "$cpus") || {
+    code=$?
+    # 3 = the checks refused, 2 = the VPS did not take the command, 255 = no SSH: nothing was started, and what is
+    # there belongs to another run and stays. Anything else may have left a half-started stack of this run.
+    case "$code" in 2 | 3 | 255) ;; *) stack=$name && touch "$marker" ;; esac
+    exit "$code"
+  }
+  stack=$name # from here on there is something to remove
+  touch "$marker"
+  token=$(printf '%s\n' "$answer" | sed -n 's/^token: //p')
+  [[ "$token" =~ ^[0-9a-f]{32}$ ]] || { echo 'the VPS did not answer with a path token' >&2; exit 1; }
+  # The path is the stack's only lock: it stays out of the logs.
+  [ -z "${GITHUB_ACTIONS:-}" ] || echo "::add-mask::$token"
+  printf '%s\n' "$answer" | grep -v '^token: ' | tee "$out/$name/host.txt"
+  target=http://$vps:$port/$token
+  for _ in $(seq 30); do
+    curl -fsS -o /dev/null "$target/healthz" && break
+    sleep 1
+  done
+  curl -fsS -o /dev/null "$target/healthz" || { echo "the load stack does not answer on $vps:$port (firewall?)" >&2; exit 1; }
+  curl -fsS -o /dev/null "$target/metrics/server-a" || { echo 'no metrics from the load stack' >&2; exit 1; }
+}
 
-ssh -f -N -M -S "$sock" -o ExitOnForwardFailure=yes -L 127.0.0.1:19091:127.0.0.1:9091 "$ssh_host"
-target=http://$vps:$port/$token
-for _ in $(seq 30); do
-  curl -fsS -o /dev/null "$target/healthz" && break
-  sleep 1
-done
-curl -fsS -o /dev/null "$target/healthz" || { echo "the load stack does not answer on $vps:$port (firewall?)" >&2; exit 1; }
-curl -fsS -o /dev/null http://127.0.0.1:19091/metrics || { echo 'no metrics through the SSH tunnel' >&2; exit 1; }
+steps() {
+  local name=$1
+  shift
+  echo "== steps ($name)"
+  rm -f "$repo"/packages/server/load/out/steps/report.* # an interrupted run must not hand over an older report
+  (cd "$repo" && LOAD_TARGET=$target LOAD_ORIGIN=http://$vps:$port LOAD_METRICS=$target/metrics/server-a \
+    pnpm --filter @rollisle/server load:steps --scenario release --vm-mb 1024 "$@") || failed=1
+  cp "$repo"/packages/server/load/out/steps/report.* "$out/$name/" 2> /dev/null || echo "no report of the steps ($name)" >&2
+}
 
-echo '== load'
-cd "$repo"
-rm -f packages/server/load/out/steps/report.* # an interrupted run must not hand over an older report
-LOAD_TARGET=$target LOAD_ORIGIN=http://$vps:$port LOAD_METRICS=http://127.0.0.1:19091/metrics \
-  pnpm --filter @rollisle/server load:steps --scenario release --vm-mb 1024 "$@"
+failed=0 # a load client that broke: the run goes on to its end and to the removal, then exits 1
+if [ "$plan" = steps ]; then
+  up steps 1
+  steps steps "$@"
+  down steps
+  exit "$failed"
+fi
+
+step_opts=(--max "${LOAD_STEP_MAX:-100}" --seconds "${LOAD_STEP_SEC:-420}" --keep-going)
+soak_cpus=${LOAD_SOAK_CPUS:-2}
+# 1. The live quota: one core per slot. Its throttling counters are in quota-1/monitor.tsv.
+up quota-1 1
+steps quota-1 "${step_opts[@]}"
+down quota-1
+# 2. The wider quota: the same steps, then the soak with the spike, the deploy and the restart on the same stack.
+up "quota-$soak_cpus" "$soak_cpus"
+steps "quota-$soak_cpus" "${step_opts[@]}"
+echo '== release run: soak, spike, deploy, restart'
+rm -rf "$repo/packages/server/load/out/release"
+code=$failed
+(cd "$repo" && LOAD_TARGET=$target LOAD_ORIGIN=http://$vps:$port \
+  LOAD_METRICS=$target/metrics/server-a,$target/metrics/server-b \
+  LOAD_DEPLOY_CMD="$(printf '%q ' "$here/run.sh" "$ssh_host" "$vps") _remote roll" \
+  LOAD_RESTART_CMD="$(printf '%q ' "$here/run.sh" "$ssh_host" "$vps") _remote restart" \
+  pnpm --filter @rollisle/server load:release --vm-mb 1024 --matches "${LOAD_MATCHES:-100}" \
+  --seconds "${LOAD_SOAK_SEC:-7200}" --spike "${LOAD_SPIKE:-50}" --spike-at "${LOAD_SPIKE_AT:-600}" \
+  --deploy-at "${LOAD_DEPLOY_AT:-2700}" --restart-at "${LOAD_RESTART_AT:-6300}") || code=$?
+mkdir -p "$out/release"
+cp "$repo"/packages/server/load/out/release/* "$out/release/" 2> /dev/null || echo 'no report of the release run' >&2
+down "quota-$soak_cpus" || code=1
+exit "$code"

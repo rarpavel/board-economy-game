@@ -30,13 +30,25 @@ export interface PlayerStats {
   readonly latencyMs: number[];
   readonly rejects: Map<string, number>;
   dropped: number;
+  /** Drop → the seat's state again, ms: clients that came back after a drop (`rejoin`). */
+  readonly rejoinMs: number[];
+  /** Seats that did not come back within REJOIN_GIVE_UP_MS. */
+  lostSeats: number;
   policyErrors: number;
   /** The first policy error, for the report. */
   firstPolicyError: string | null;
 }
 
 export function newStats(): PlayerStats {
-  return { latencyMs: [], rejects: new Map(), dropped: 0, policyErrors: 0, firstPolicyError: null };
+  return {
+    latencyMs: [],
+    rejects: new Map(),
+    dropped: 0,
+    rejoinMs: [],
+    lostSeats: 0,
+    policyErrors: 0,
+    firstPolicyError: null,
+  };
 }
 
 export interface PlayerOptions {
@@ -45,7 +57,16 @@ export interface PlayerOptions {
   readonly token: string | null;
   readonly thinkMs: readonly [number, number];
   readonly stats: PlayerStats;
+  /**
+   * After a drop the client comes back to its seat like a browser does (ADR 0006: join by match id with the seat
+   * token), retrying until REJOIN_GIVE_UP_MS. Off = a drop is only counted (the capacity steps).
+   */
+  readonly rejoin?: boolean;
 }
+
+/** A browser retries with backoff; the room keeps the seat's place in the match for the whole match. */
+const REJOIN_RETRY_MS = [250, 500, 1000, 2000, 3000] as const;
+const REJOIN_GIVE_UP_MS = 120_000;
 
 const rng = { int: (n: number): number => randomInt(n) };
 
@@ -81,6 +102,11 @@ export class LoadPlayer {
   private lastKey = '';
   private repeats = 0;
   private closing = false;
+  private seatToken: string | null = null;
+  private spectator = false;
+  /** When the socket dropped, until the seat's state arrives again. */
+  private droppedAt: number | null = null;
+  private rejoining = false;
   /**
    * Spec 76 decision 1 asks for clients that buy with a reserve, build, bid and offer trades now and then: the
    * medium bot does all of it (the easy bot never builds or trades), so writes and trade traffic are in the load.
@@ -90,6 +116,8 @@ export class LoadPlayer {
   code: string | null = null;
   matchId: string | null = null;
   finished = false;
+  /** When the room last sent its state (performance.now()): a match whose clients hear nothing has stalled. */
+  lastStateAt: number | null = null;
 
   private readonly opts: PlayerOptions;
 
@@ -103,13 +131,22 @@ export class LoadPlayer {
     return c;
   }
 
-  async create(seats: number): Promise<void> {
-    this.attach(await this.client().create('match', { protocolVersion: PROTOCOL_VERSION, seats }));
+  /** `limitMin`: the match's time limit (spec D22); left out = the room's default. */
+  async create(seats: number, limitMin?: number): Promise<void> {
+    this.attach(
+      await this.client().create('match', {
+        protocolVersion: PROTOCOL_VERSION,
+        seats,
+        ...(limitMin === undefined ? {} : { limitMin }),
+      }),
+    );
   }
 
   /** Watches a started match (spec #76: 1 spectator per 10 matches). */
   async spectate(matchId: string): Promise<void> {
     // No session: a signed-in socket is bound to its seat (or refused), a spectator comes in without one.
+    this.spectator = true;
+    this.matchId = matchId;
     this.attach(
       await new Client(this.opts.endpoint).joinById(matchId, {
         protocolVersion: PROTOCOL_VERSION,
@@ -141,7 +178,11 @@ export class LoadPlayer {
     this.room = room;
     room.reconnection.enabled = false;
     room.onLeave(() => {
-      if (!this.closing && !this.finished) this.opts.stats.dropped += 1;
+      // A socket replaced by a rejoin is not the seat's socket any more.
+      if (this.closing || this.finished || room !== this.room) return;
+      // A socket that drops again before its state came back is still the one drop the client recovers from.
+      if (this.droppedAt === null) this.opts.stats.dropped += 1;
+      if (this.opts.rejoin === true && this.matchId !== null) void this.comeBack();
     });
     for (const t of MESSAGE_TYPES) {
       room.onMessage(t, (raw: unknown) => {
@@ -151,8 +192,52 @@ export class LoadPlayer {
     }
   }
 
+  /** The seat (or the spectator's place) again after a drop: the same join a browser makes on reconnect (client net/connection.ts `rejoin`). */
+  private async comeBack(): Promise<void> {
+    const matchId = this.matchId;
+    if (matchId === null || this.rejoining) return;
+    this.rejoining = true;
+    const since = performance.now();
+    // A second drop before the state came back still counts from the first one.
+    this.droppedAt ??= since;
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = null;
+    this.inFlight = null;
+    for (let i = 0; performance.now() - since < REJOIN_GIVE_UP_MS; i++) {
+      await new Promise((r) =>
+        setTimeout(r, REJOIN_RETRY_MS[Math.min(i, REJOIN_RETRY_MS.length - 1)]),
+      );
+      if (this.closing) return;
+      try {
+        const room = this.spectator
+          ? await new Client(this.opts.endpoint).joinById(matchId, {
+              protocolVersion: PROTOCOL_VERSION,
+              matchId,
+              spectate: true,
+            } satisfies SpectateOptions)
+          : await this.client().joinById(matchId, {
+              protocolVersion: PROTOCOL_VERSION,
+              matchId,
+              ...(this.seatToken === null ? {} : { seatToken: this.seatToken }),
+            });
+        this.rejoining = false;
+        if (this.closing) void room.leave().catch(() => undefined);
+        else this.attach(room);
+        return;
+      } catch {
+        // the server is not back yet, or the match is still being restored
+      }
+    }
+    this.opts.stats.lostSeats += 1;
+    this.rejoining = false;
+    this.droppedAt = null;
+  }
+
   private onMessage(m: ServerMessage): void {
     switch (m.type) {
+      case 'joined':
+        this.seatToken = m.seatToken;
+        return;
       case 'lobby':
         this.code = m.code;
         return;
@@ -162,7 +247,12 @@ export class LoadPlayer {
         this.config = m.config;
         return;
       case 'state':
+        this.lastStateAt = performance.now();
         if (this.config === null) return;
+        if (this.droppedAt !== null) {
+          this.opts.stats.rejoinMs.push(performance.now() - this.droppedAt);
+          this.droppedAt = null;
+        }
         this.state = probeState(m.state as ProjectedState, this.config);
         if (this.auctionCell() !== this.passedAuction) this.passedAuction = null;
         else if (this.seat !== null) this.state = withPass(this.state, this.seat);

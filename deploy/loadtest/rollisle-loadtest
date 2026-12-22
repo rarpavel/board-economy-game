@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+# The VPS side of the load test (#127, docs/ops/load-test.md). Runs as root on the game's machine, either copied
+# there by run.sh for one run (an admin's SSH session) or installed by deploy/playtest/install.sh and reached with
+# the deploy key (rollisle-deploy-ssh: the Load test workflow). It starts a throwaway copy of the game stack
+# (compose.yml next to this file: own database, own port, the running release's server image, two slots), rolls
+# and restarts it on request, and removes it with its data. The live stack and cloudalert are only watched.
+#   rollisle-loadtest up [server cpus]   checks, then starts the stack and its watchdog; prints port and path token
+#   rollisle-loadtest roll               a deploy as rollisle-deploy does it: other slot up, Caddy reload (always,
+#                                        the live one only for a changed Caddyfile), old slot asked to drain
+#   rollisle-loadtest restart            kills the running slot's process and starts it again
+#   rollisle-loadtest collect            tar.gz of the watchdog's log and the containers' logs on stdout
+#   rollisle-loadtest down               removes everything (also what an interrupted run left)
+# CLOUDALERT_UNIT (default cloudalert), LOAD_PORT (8081), LOAD_MAX_SEC (14400: the stack removes itself after it).
+set -euo pipefail
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+lib=$(dirname "$(readlink -f "$0")")
+dir=${LOAD_DIR:-/opt/rollisle-load}
+unit=${CLOUDALERT_UNIT:-cloudalert} port=${LOAD_PORT:-8081} max_sec=${LOAD_MAX_SEC:-14400}
+# Where the live stack keeps its state (rollisle-deploy): the running version and the site's Caddyfile.
+state=${ROLLISLE_STATE_DIR:-/var/lib/rollisle}
+[[ "$unit" =~ ^[A-Za-z0-9@._-]+$ && "$port" =~ ^[0-9]+$ && "$max_sec" =~ ^[0-9]+$ ]] || { echo 'bad settings' >&2; exit 2; }
+
+fail() { echo "load test: $1" >&2; exit 1; }
+# Exit 3 = the checks said no and nothing was started: there is nothing of this run to remove.
+refuse() { echo "load test not started: $1" >&2; exit 3; }
+compose() { docker compose -p rollisle-load --env-file "$dir/env" -f "$dir/compose.yml" "$@"; }
+container() { docker ps -q --filter label=com.docker.compose.project=rollisle-load --filter "label=com.docker.compose.service=$1" --filter status=running; }
+other() { [ "$1" = a ] && echo b || echo a; }
+running_stack() { [ -f "$dir/env" ] && [ -f "$dir/active" ] || fail 'no load stack is running (up first)'; }
+# Caddy sends new players to the first slot that takes them (health_uri in the site's Caddyfile).
+accepting() { docker exec "$1" node -e "fetch('http://127.0.0.1:2567/healthz/accepting').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"; }
+wait_accepting() {
+  local id
+  for _ in $(seq 60); do
+    id=$(container "$1")
+    if [ -n "$id" ] && accepting "$id"; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+
+# Open sockets to the live game servers (port 2567 = 0A07), as rollisle-deploy counts them.
+live_sockets() {
+  local id n total=0
+  for id in $(docker ps --filter label=com.docker.compose.project=rollisle --filter status=running \
+    --format '{{.ID}} {{.Label "com.docker.compose.service"}}' | awk '$2 ~ /^server/ { print $1 }'); do
+    n=$(docker exec "$id" sh -c 'cat /proc/net/tcp /proc/net/tcp6 2>/dev/null' |
+      awk '$2 ~ /:0A07$/ && $4 == "01" && $3 !~ /0100007F:/ { n++ } END { print n + 0 }')
+    total=$((total + n))
+  done
+  echo "$total"
+}
+
+check() {
+  local tag image listening sockets free_mb total_mb avail_mb floor_mb
+  [ ! -e "$dir" ] || refuse "$dir exists: an earlier run is still there (down removes it)"
+  [ "$(systemctl is-active "$unit" 2> /dev/null || true)" = active ] || refuse "unit $unit is not active (CLOUDALERT_UNIT=<name>?)"
+  tag=$(cat "$state/current" 2> /dev/null || true)
+  [[ "$tag" =~ ^[0-9a-f]{40}$ ]] || refuse "no version in $state/current: which one runs?"
+  # An update of the live site that waits or runs would share the machine with the test (rollisle-deploy waits
+  # the other way round while the test's containers run).
+  [ ! -s "$state/pending" ] || refuse "an update of the live site is waiting ($(cat "$state/pending")): try again when it is done"
+  [ -f "$state/site/Caddyfile" ] || refuse "no $state/site/Caddyfile: the site's routing is not there to copy"
+  for image in "ghcr.io/rarpavel/rollisle-server:$tag" caddy:2.11-alpine postgres:17.12-alpine; do
+    docker image inspect "$image" > /dev/null 2>&1 || refuse "image $image is not on the machine"
+  done
+  listening=$(ss -ltnH "sport = :$port") || refuse 'cannot list the listening ports'
+  [ -z "$listening" ] || refuse "port $port is in use"
+  sockets=$(live_sockets)
+  [ "$sockets" -eq 0 ] || refuse "$sockets open game connections on the live site: somebody is playing"
+  free_mb=$(df -Pm /var/lib/docker | awk 'NR == 2 { print $4 }')
+  [ "$free_mb" -ge 3072 ] || refuse "only $free_mb MB of disk free"
+  # One slot, Postgres and Caddy may take 1.75 GB by their limits (the second slot runs only while the first
+  # drains, and a slot used a quarter of its limit at 200 matches); the watchdog keeps 10% of the machine (at
+  # least 300 MB) free on top and stops the test when less is left.
+  total_mb=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
+  avail_mb=$(awk '/^MemAvailable:/ { print int($2 / 1024) }' /proc/meminfo)
+  floor_mb=$((total_mb / 10))
+  [ "$floor_mb" -ge 300 ] || floor_mb=300
+  [ "$avail_mb" -ge $((1792 + floor_mb)) ] || refuse "only $avail_mb MB of memory available; the stack may take 1792 MB and $floor_mb MB must stay free"
+  echo "version: $tag"
+  echo "cpu: $(nproc) x $(awk -F': ' '/^model name/ { print $2; exit }' /proc/cpuinfo)"
+  awk '/^MemTotal:|^MemAvailable:/ { printf "%s %d MB\n", $1, $2 / 1024 }' /proc/meminfo
+  echo "disk free: $free_mb MB"
+  echo "load: $(cat /proc/loadavg)"
+  echo "$unit: $(systemctl show "$unit" -p MemoryCurrent -p CPUUsageNSec | tr '\n' ' ')"
+}
+
+up() {
+  local cpus=${1:-1} token
+  [[ "$cpus" =~ ^[1-9](\.[0-9])?$ ]] || refuse 'server cpus: a number like 1 or 1.5'
+  check
+  token=$(openssl rand -hex 16)
+  install -d -m 700 "$dir"
+  install -m 644 "$lib/compose.yml" "$lib/Caddyfile" "$dir/"
+  install -m 644 "$state/site/Caddyfile" "$dir/site.Caddyfile"
+  (umask 077; printf 'IMAGE_TAG=%s\nDB_PASSWORD=%s\nAUTH_SECRET=%s\nINTERNAL_TOKEN=%s\nLOAD_PATH_TOKEN=%s\nLOAD_PORT=%s\nSERVER_CPUS=%s\n' \
+    "$(cat "$state/current")" "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" "$token" "$port" "$cpus" > "$dir/env")
+  echo a > "$dir/active"
+  # The watchdog first: it also removes the stack after max_sec if the session that started it is lost.
+  systemd-run --quiet --collect --unit=rollisle-load-watch "$lib/monitor.sh" "$dir" "$unit" "$max_sec"
+  compose up -d --wait --wait-timeout 120 db web server-a > /dev/null
+  wait_accepting server-a || fail 'server-a does not take players'
+  echo "server cpus: $cpus"
+  echo "port: $port"
+  echo "token: $token"
+}
+
+# As `roll` of rollisle-deploy: the same version in the free slot, Caddy reloaded, the old slot asked to drain.
+roll() {
+  local slot new old_id web
+  running_stack
+  [ ! -f "$dir/stopped" ] || fail "the watchdog stopped the test: $(cat "$dir/stopped")"
+  slot=$(cat "$dir/active")
+  new=$(other "$slot")
+  [ -z "$(container "server-$new")" ] || fail "server-$new still finishes its matches"
+  compose rm -f -s "server-$new" > /dev/null 2>&1 || true
+  compose up -d --no-deps --wait --wait-timeout 120 "server-$new" > /dev/null
+  wait_accepting "server-$new" || fail "server-$new does not take players"
+  web=$(container web)
+  [ -z "$web" ] || docker exec "$web" caddy reload --config /etc/caddy/load/Caddyfile --adapter caddyfile --force > /dev/null 2>&1
+  echo "$new" > "$dir/active"
+  old_id=$(container "server-$slot")
+  [ -n "$old_id" ] || fail "server-$slot was not running"
+  docker exec "$old_id" node packages/server/src/deploy/drain-cli.ts
+  echo "running: server-$new; server-$slot drains"
+}
+
+# A crash of the running slot: the process is killed, not asked to stop, and started again as after a reboot.
+restart() {
+  local slot id
+  running_stack
+  [ ! -f "$dir/stopped" ] || fail "the watchdog stopped the test: $(cat "$dir/stopped")"
+  slot=$(cat "$dir/active")
+  id=$(container "server-$slot")
+  [ -n "$id" ] || fail "server-$slot is not running"
+  docker kill --signal KILL "$id" > /dev/null
+  docker wait "$id" > /dev/null 2>&1 || true
+  docker start "$id" > /dev/null
+  wait_accepting "server-$slot" || fail "server-$slot did not come back"
+  echo "restarted: server-$slot"
+}
+
+collect() {
+  local tmp
+  [ -d "$dir" ] || fail 'nothing to collect'
+  tmp=$(mktemp -d)
+  cp "$dir/monitor.tsv" "$tmp/" 2> /dev/null || true
+  cp "$dir/stopped" "$tmp/stopped.txt" 2> /dev/null || true
+  if [ -f "$dir/env" ]; then
+    compose logs --no-color --tail 3000 server-a server-b db > "$tmp/containers.log" 2>&1 || true
+    compose ps -a --format '{{.Service}} {{.State}} exit={{.ExitCode}}' > "$tmp/containers.txt" 2>&1 || true
+  fi
+  systemctl show "$unit" -p ActiveState -p MemoryCurrent -p CPUUsageNSec > "$tmp/cloudalert-after.txt" 2> /dev/null || true
+  tar -C "$tmp" -czf - .
+  rm -rf "$tmp"
+}
+
+down() {
+  local ids vols nets left volumes
+  systemctl stop rollisle-load-watch 2> /dev/null || true
+  # An `up` that outlived an interrupted session must not start containers after the `down`.
+  pkill -f 'compose -p rollisle-load .* up' 2> /dev/null || true
+  if [ -f "$dir/compose.yml" ]; then
+    [ -f "$dir/env" ] || printf 'IMAGE_TAG=x\nDB_PASSWORD=x\nAUTH_SECRET=x\nINTERNAL_TOKEN=x\nLOAD_PATH_TOKEN=x\n' > "$dir/env"
+    compose down -v --remove-orphans > /dev/null 2>&1 || true
+  fi
+  # Whatever is left without the files: by the project label.
+  ids=$(docker ps -aq --filter label=com.docker.compose.project=rollisle-load)
+  [ -z "$ids" ] || docker rm -f $ids > /dev/null
+  vols=$(docker volume ls -q --filter label=com.docker.compose.project=rollisle-load)
+  [ -z "$vols" ] || docker volume rm $vols > /dev/null
+  nets=$(docker network ls -q --filter label=com.docker.compose.project=rollisle-load)
+  [ -z "$nets" ] || docker network rm $nets > /dev/null
+  rm -rf "$dir"
+  left=$(docker ps -aq --filter label=com.docker.compose.project=rollisle-load | wc -l)
+  volumes=$(docker volume ls -q --filter label=com.docker.compose.project=rollisle-load | wc -l)
+  echo "load stack left: $left containers, $volumes volumes"
+  echo "$unit: $(systemctl is-active "$unit" 2> /dev/null || true)"
+  docker ps --filter label=com.docker.compose.project=rollisle --format 'live: {{.Names}} {{.Status}}'
+  [ "$left" -eq 0 ] && [ "$volumes" -eq 0 ]
+}
+
+case "${1:-}" in
+  up) up "${2:-1}" ;;
+  roll) roll ;;
+  restart) restart ;;
+  collect) collect ;;
+  down) down ;;
+  *)
+    echo 'usage: rollisle-loadtest up [server cpus] | roll | restart | collect | down' >&2
+    exit 2
+    ;;
+esac
