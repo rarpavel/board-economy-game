@@ -2204,6 +2204,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       turnBudgetMsLeft:
         timers.turnBudgetMsLeft === null ? null : Math.floor(timers.turnBudgetMsLeft),
     });
+    // Group 3 H3: no run while storage pauses the match (no deadline runs then either).
+    const run = this.writer?.paused === true ? null : timers.zapasRun(now);
+    send(client, {
+      type: 'zapasRun',
+      seq: match.state.seq,
+      seat: run?.seat ?? null,
+      inMs: run?.inMs ?? 0,
+    });
   }
 
   private start(client: Client, by: number): void {

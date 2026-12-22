@@ -50,6 +50,7 @@ const MESSAGE_TYPES: Record<ServerMessage['type'], true> = {
   presence: true,
   events: true,
   timers: true,
+  zapasRun: true,
   notice: true,
   rematch: true,
   rematchRoom: true,
