@@ -180,7 +180,7 @@ export function ActionBar({
     session.timers?.deadlines.find((d) => d.seat === me) ??
     session.timers?.deadlines.find((d) => d.seat === null);
   /**
-   * D267: with nothing left to do after the roll the room ends the turn by itself (D114), so there is no «Завершити хід»
+   * D266: with nothing left to do after the roll the room ends the turn by itself (D114), so there is no «Завершити хід»
    * to press. Until the timers of this state arrive it is not known yet, and the button waits rather than flash.
    */
   const timersBehind = session.timers === null || session.timers.seq < state.seq;

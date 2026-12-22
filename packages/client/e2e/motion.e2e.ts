@@ -41,7 +41,7 @@ test('the next decision waits for the roll on the board, a skip shows it at once
     // A skip shows the final state, and the decision with it once the camera has eased there (well before the roll's
     // own ≥ 1.4 s plus the camera).
     await page.keyboard.press('Escape');
-    // D267: with nothing left to do after the roll there is no decision; the room ends the turn by itself.
+    // D266: with nothing left to do after the roll there is no decision; the room ends the turn by itself.
     const decided = await next
       .waitFor({ timeout: 2_500 })
       .then(() => true)

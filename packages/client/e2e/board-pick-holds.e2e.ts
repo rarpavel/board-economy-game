@@ -47,7 +47,7 @@ test('a picked cell keeps its zoom through the bot turn while its card is open',
       return row !== null && row.getAttribute('data-seat') !== seat;
     }, me);
   // Own turn: roll and play it out, buying what is landed on. «Завершити хід» shows only when something is left to do
-  // (D267); otherwise the room ends the turn by itself.
+  // (D266); otherwise the room ends the turn by itself.
   const seqOf = async (): Promise<number> => Number(await match.getAttribute('data-seq'));
   let sent = await seqOf();
   await roll.click();

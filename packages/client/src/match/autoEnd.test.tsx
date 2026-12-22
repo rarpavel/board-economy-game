@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Round 2 fix H16 (UI game feel H1, island motion M5): the 2 s auto-end after the roll (D114) is no warning: no ring,
- * no «warn» sound, and «Залишилось 5 секунд» is not said. D267: the room ends that turn by itself, so «Завершити хід»
+ * no «warn» sound, and «Залишилось 5 секунд» is not said. D266: the room ends that turn by itself, so «Завершити хід»
  * is not shown at all; it stays for a turn that waits on the player (something to build or redeem).
  */
 import { act } from 'react';

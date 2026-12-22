@@ -40,7 +40,7 @@ test('a zoom by hand outlasts the bot turn; «Центрувати» on the phon
   await expect(centre).toHaveCount(0);
 
   // Own turn: roll and play it out, buying what is landed on (no auction, which would need bids). Zoomed in by hand
-  // once nothing is left but the end of the turn: «Завершити хід», or the room ending it by itself (D267).
+  // once nothing is left but the end of the turn: «Завершити хід», or the room ending it by itself (D266).
   const seqOf = async (): Promise<number> => Number(await match.getAttribute('data-seq'));
   let sent = await seqOf();
   await roll.click();
