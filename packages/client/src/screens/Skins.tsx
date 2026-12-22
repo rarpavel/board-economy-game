@@ -402,7 +402,7 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
       <ToastStack
         toasts={toasts.toasts}
         onDismiss={toasts.dismiss}
-        label={t('ui.toasts.label')}
+        label={t('ui.skins.title')}
         newestTestId={toastKey === 'ui.skins.wantToast' ? 'want-toast' : 'skins-toast'}
       />
     </main>
