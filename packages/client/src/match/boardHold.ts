@@ -103,14 +103,13 @@ export function useBoardHold<T>(value: T, feed: BoardSignal, mode: MotionMode): 
 
 /**
  * Re-audit r4 i3 M1: the finale on the winner (camera and rings, island plan I-M7) has no slot of its own in the event
- * queue, so the results would come 0.36 s into it. They wait for its rings: all of them in «Звичайні», a shorter part
- * in «Швидкі», one ring in «Менше руху», nothing in «Без анімацій».
+ * queue, so the results would come 0.36 s into it. They wait for its rings (the board plays all of them in «Звичайні» and
+ * «Швидкі»), one ring in «Менше руху», nothing in «Без анімацій».
  */
 export function finaleMs(mode: MotionMode): number {
   if (mode === 'none') return 0;
   const all = FINALE_STAGGER_MS * (FINALE_RINGS - 1) + FINALE_RING_MS;
-  if (mode === 'normal') return all;
-  if (mode === 'fast') return Math.round(all * 0.6);
+  if (mode === 'normal' || mode === 'fast') return all;
   return FINALE_RING_MS;
 }
 

@@ -11,8 +11,9 @@ describe('the finale before the results', () => {
     expect(finaleMs('normal')).toBe(FINALE_STAGGER_MS * (FINALE_RINGS - 1) + FINALE_RING_MS);
     expect(finaleMs('normal')).toBeGreaterThanOrEqual(1_000);
   });
-  it('is shorter in «Швидкі» and «Менше руху», and nothing in «Без анімацій»', () => {
-    expect(finaleMs('fast')).toBeLessThan(finaleMs('normal'));
+  it('is all of it in «Швидкі» (the board plays every ring), one ring in «Менше руху», nothing in «Без анімацій»', () => {
+    expect(finaleMs('fast')).toBe(finaleMs('normal'));
+    expect(finaleMs('reduced')).toBe(FINALE_RING_MS);
     expect(finaleMs('reduced')).toBeLessThan(finaleMs('normal'));
     expect(finaleMs('none')).toBe(0);
   });

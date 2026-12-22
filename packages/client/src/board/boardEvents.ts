@@ -662,7 +662,9 @@ export function useBoardEvents({
       const cue = cameraCue(e, seatRef.current);
       if (cue?.kind === 'focus') view.focusToken(playerOfSeat(cue.seat), cue.zoom);
       else if (cue?.kind === 'follow') view.followToken(playerOfSeat(cue.seat), cue.zoom);
-      else if (cue?.kind === 'cell') view.focusBuilt(cue.cell, cue.zoom);
+      // Re-audit r4 i2 M1: an own build comes into view on the own turn only (§13: others' turns never zoom).
+      else if (cue?.kind === 'cell' && turnSeat.current === seatRef.current)
+        view.focusBuilt(cue.cell, cue.zoom);
       else if (cue?.kind === 'overview') view.autoOverview();
       if (e.type === 'DICE_ROLLED') {
         view.roll(

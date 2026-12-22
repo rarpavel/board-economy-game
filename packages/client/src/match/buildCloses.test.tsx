@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
  * Re-audit r4 i2 M1, u4 M2: on a phone «Моє майно» lies over the island, and the buildings grew under it. «Збудувати»
- * now tells the screen (`onBuild`), which puts the sheet away so the camera's move to the new level is seen. Nothing is
- * told while the basket cannot be built.
+ * now tells the screen (`onBuild`) once the room has built the basket, and the screen puts the sheet away so the
+ * camera's move to the new level is seen. A rejected or empty basket tells nothing: the sheet keeps its hint.
  */
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -88,20 +88,36 @@ afterEach(() => {
   host.remove();
 });
 
-function render(onBuild: () => void, sent: ClientIntent[]): void {
-  const session = sessionOf(started({ 1: 0, 3: 0, 4: 0 }));
-  act(() =>
-    root.render(
-      <I18nProvider locale="uk">
-        <ManagePanel
-          session={session}
-          send={(a) => sent.push(a)}
-          onLeave={() => {}}
-          onBuild={onBuild}
-        />
-      </I18nProvider>,
-    ),
+const base = sessionOf(started({ 1: 0, 3: 0, 4: 0 }));
+
+/** The session after the room put a level on `cell` (a newer state). */
+function withLevel(session: RoomSession, cell: number): RoomSession {
+  const st = session.state as State;
+  return {
+    ...session,
+    state: {
+      ...st,
+      seq: st.seq + 1,
+      cells: st.cells.map((c, i) => (i === cell ? { ...c, level: 1 } : c)),
+    },
+  } as unknown as RoomSession;
+}
+
+function rerender(session: RoomSession, onBuild: () => void, sent: ClientIntent[]): void {
+  root.render(
+    <I18nProvider locale="uk">
+      <ManagePanel
+        session={session}
+        send={(a) => sent.push(a)}
+        onLeave={() => {}}
+        onBuild={onBuild}
+      />
+    </I18nProvider>,
   );
+}
+
+function render(onBuild: () => void, sent: ClientIntent[]): void {
+  act(() => rerender(base, onBuild, sent));
 }
 const confirm = (): HTMLButtonElement | undefined =>
   [...host.querySelectorAll<HTMLButtonElement>('button')].find(
@@ -117,7 +133,26 @@ describe('«Збудувати» tells the screen', () => {
     act(() => requestHintAction({ kind: 'build', cell: 3 }));
     act(() => confirm()?.click());
     expect(sent).toEqual([{ type: 'BUILD_BASKET', cells: [3] }]);
+    expect(built).toBe(0);
+    // The room builds it: the next state has the level.
+    act(() => rerender(withLevel(base, 3), () => built++, sent));
     expect(built).toBe(1);
+  });
+
+  it('not when the room rejects the basket', () => {
+    let built = 0;
+    render(() => built++, []);
+    act(() => requestHintAction({ kind: 'build', cell: 3 }));
+    act(() => confirm()?.click());
+    act(() =>
+      rerender(
+        { ...base, lastRejection: { seq: 1, reason: 'cash' } } as unknown as RoomSession,
+        () => built++,
+        [],
+      ),
+    );
+    act(() => rerender(withLevel(base, 4), () => built++, []));
+    expect(built).toBe(0);
   });
 
   it('not for an empty basket', () => {
