@@ -310,6 +310,33 @@ function versionMismatch(): ServerError {
   return new ServerError(426, `protocol version; build=${MatchRoom.serverBuild}`);
 }
 
+/**
+ * `MatchRoom.onAuth` for a join by match id (rejoin, invite, rematch, spectator): refuses before Colyseus reserves a
+ * seat what `onJoin` would refuse after it. http-guard already checked that the options name the match of the path.
+ */
+function admitJoinById(options: unknown, userId: string | null): void {
+  if (!JoinOptions.safeParse(options).success && !SpectateOptions.safeParse(options).success)
+    return;
+  const req = parseJoin(options);
+  if (req.kind !== 'rejoin' && req.kind !== 'spectate') return;
+  const room = [...MatchRoom.live].find((r) => r.roomId === req.matchId);
+  // Not here (yet): joinById answers for a room it does not know, and a restore is retried by the client.
+  if (room === undefined) return;
+  const answer = room.admitsJoinById(req, userId);
+  if (answer !== true) throw answer;
+}
+
+/**
+ * Places of a room for Colyseus (connected clients plus seat reservations; at the cap the room locks and every join
+ * is refused). Members can hold one half-open socket each while they rejoin (ADR 0006 §2), spectators have their
+ * places, and the rest is room for reservations that onJoin will refuse: one address alone (code joins and spectator
+ * joins are limited per IP in http-guard) cannot lock a room for its own people.
+ */
+function roomPlaces(seats: number): number {
+  return seats * 2 + MAX_SPECTATORS + RESERVATION_HEADROOM;
+}
+const RESERVATION_HEADROOM = 64;
+
 function parseJoin(options: unknown): JoinRequest {
   const version = (o: { protocolVersion: number }): void => {
     // ADR 0003 §6: a different version is told apart from a malformed request; the client asks to update.
@@ -500,6 +527,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         }
         if (!ok) throw new ServerError(400, 'first game used');
       }
+      admitJoinById(options, user.id);
       // Matches are counted only where they are stored (#63); in memory the count says nothing (D132).
       const counted = MatchRoom.persistence !== null;
       // A spectator's appearance is never shown, so it is not read.
@@ -517,10 +545,42 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         ...(appearance === null ? {} : { appearance }),
       };
     }
-    if (SpectateOptions.safeParse(options).success) return true;
+    if (SpectateOptions.safeParse(options).success) {
+      admitJoinById(options, null);
+      return true;
+    }
     const rejoin = JoinOptions.safeParse(options);
-    if (rejoin.success && rejoin.data.seatToken !== undefined) return true;
+    if (rejoin.success && rejoin.data.seatToken !== undefined) {
+      admitJoinById(options, null);
+      return true;
+    }
     throw new ServerError(401, 'session required');
+  }
+
+  /**
+   * Would `onJoin` let this join by match id in? The same answers, given before a seat is reserved, so a join that
+   * `onJoin` would refuse does not hold one of the room's places until the reservation times out. True also for an
+   * invite join (`joinByInvite` checks the invite) and while the match is not set up (onJoin answers then).
+   */
+  admitsJoinById(
+    req: Extract<JoinRequest, { kind: 'rejoin' | 'spectate' }>,
+    userId: string | null,
+  ): true | ServerError {
+    if (req.kind === 'spectate') {
+      if (this.match === null) return new ServerError(404, 'no match');
+      if (this.spectators.size >= MAX_SPECTATORS)
+        return new ServerError(403, 'too many spectators');
+      return true;
+    }
+    if (req.invite !== null && userId !== null) return true;
+    if (userId !== null && this.lobby.slotOfUser(userId) !== null) return true;
+    const slot = req.seatToken === null ? null : this.lobby.slotOfToken(req.seatToken);
+    if (slot === null)
+      return new ServerError(403, userId === null ? 'unknown seat token' : 'no seat');
+    const owner = this.lobby.member(slot)?.userId ?? null;
+    if (userId !== null && owner !== null && owner !== userId)
+      return new ServerError(403, 'seat of another user');
+    return true;
   }
   /** SIGTERM (#64): no new rooms or code joins; running matches are saved and closed with 4104. */
   static draining = false;
@@ -532,8 +592,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** Rooms of this process, for the shutdown. */
   static readonly live = new Set<MatchRoom>();
 
-  // Members can hold one half-open socket each while they rejoin (ADR 0006 §2); seat limits live in the lobby.
-  override maxClients = 10;
+  // Seat and spectator limits live in the lobby and onJoin; maxClients only caps the room's places (`roomPlaces`).
+  override maxClients = roomPlaces(2);
 
   private lobby!: Lobby;
   private setup!: MatchSetup;
@@ -860,7 +920,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // #95 decision 1: the preset fixes the room; the client's seats and timing do not count.
     this.preset = parsed.data.preset === 'firstGame';
     const room = this.preset ? FIRST_GAME : parsed.data;
-    this.maxClients = room.seats * 2 + MAX_SPECTATORS;
+    this.maxClients = roomPlaces(room.seats);
     this.lobby = new Lobby(room.seats);
     this.settings = new RoomSettingsModel(room.seats, room);
     // Fixed whatever the person's history: «Без таймерів» and the learning values (D143).
@@ -911,7 +971,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       throw new ServerError(503, 'storage unavailable');
     }
     this.roomId = randomUUID();
-    this.maxClients = pending.seats * 2 + MAX_SPECTATORS;
+    this.maxClients = roomPlaces(pending.seats);
     this.lobby = new Lobby(pending.seats);
     const { learningPace, noTimers, ...rest } = pending.settings;
     this.settings = new RoomSettingsModel(pending.seats, rest);
@@ -2410,7 +2470,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.roomId = rec.match.id;
     this.preset = settings.preset === 'firstGame';
     this.newcomerBots = settings.newcomerBots === true;
-    this.maxClients = settings.seats * 2 + MAX_SPECTATORS;
+    this.maxClients = roomPlaces(settings.seats);
     this.setup = matchSetup(settings.seats, settings);
     // #117: the board the match was dealt on; who chose it is not stored, so a rematch after a restart gets the default.
     this.skin = settings.skin ?? ROOM_SKIN;

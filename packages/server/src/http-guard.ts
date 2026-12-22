@@ -9,13 +9,14 @@ import { metrics, type RateLimitedWhat } from './metrics.ts';
 import type { IncomingMessage, Server as HttpServer } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { matchMaker, ServerError } from '@colyseus/core';
-import { JoinByCodeOptions, SpectateOptions } from '@rollisle/protocol';
+import { JoinByCodeOptions, JoinOptions, SpectateOptions } from '@rollisle/protocol';
 import {
   CLIENT_IP_HEADER,
   clientIp,
   isLoopback,
   LIMITS,
   MAX_SOCKETS_PER_IP,
+  REJOIN_LIMIT,
   type IpPolicy,
   type RateLimitStore,
 } from './rate-limit.ts';
@@ -70,13 +71,33 @@ export function guardHttpServer(server: HttpServer, policy: IpPolicy): void {
 type Invoke = typeof matchMaker.controller.invokeMethod;
 
 /**
+ * Matchmaking requests the client never makes are refused before Colyseus picks a room: `join` only with a room code
+ * (without one its filter matches any room), no `joinOrCreate`, and `joinById` only with join or spectate options
+ * that name the same match as the path. The room checks the rest (`MatchRoom.onAuth`, `onJoin`).
+ */
+function refuseUnknownShape(method: string, roomName: string, clientOptions: unknown): void {
+  if (method === 'joinOrCreate') throw new ServerError(400, 'invalid join options');
+  if (method === 'join' && !JoinByCodeOptions.safeParse(clientOptions).success)
+    throw new ServerError(400, 'invalid join options');
+  if (method === 'joinById') {
+    const join = JoinOptions.safeParse(clientOptions);
+    const watch = SpectateOptions.safeParse(clientOptions);
+    const matchId = join.success ? join.data.matchId : watch.success ? watch.data.matchId : null;
+    if (matchId !== roomName) throw new ServerError(400, 'invalid join options');
+  }
+}
+
+/**
  * Matchmaking limits by the trusted client IP (spec 70 decision 3): code joins and failed code joins (code guessing),
  * room creation, spectator joins. A storage error lets the request through (logged): the limits protect, they must
  * not take the game down with the database.
  */
 let uninstall: (() => void) | null = null;
 
-export function guardMatchmaking(store: RateLimitStore, now: () => number = Date.now): () => void {
+export function guardMatchmaking(
+  store: RateLimitStore | null,
+  now: () => number = Date.now,
+): () => void {
   // One guard per process: a second server (tests) replaces the first one's.
   uninstall?.();
   const controller = matchMaker.controller;
@@ -86,6 +107,7 @@ export function guardMatchmaking(store: RateLimitStore, now: () => number = Date
     what: RateLimitedWhat,
     limit: { windowMs: number; max: number },
   ): Promise<void> => {
+    if (store === null) return;
     let r: Awaited<ReturnType<RateLimitStore['hit']>>;
     try {
       r = await store.hit(key, limit.windowMs, limit.max, now());
@@ -97,14 +119,20 @@ export function guardMatchmaking(store: RateLimitStore, now: () => number = Date
   };
   controller.invokeMethod = async (method, roomName, clientOptions = {}, authContext) => {
     const ip = authContext?.headers.get(CLIENT_IP_HEADER) ?? 'unknown';
-    if (isLoopback(ip)) return original(method, roomName, clientOptions, authContext);
+    if (store === null || isLoopback(ip)) {
+      refuseUnknownShape(method, roomName, clientOptions);
+      return original(method, roomName, clientOptions, authContext);
+    }
     if (method === 'create' || method === 'joinOrCreate') {
       await check(`create:${ip}`, 'create', LIMITS.createIp);
     } else if (method === 'joinById' && SpectateOptions.safeParse(clientOptions).success) {
       await check(`spectate:${ip}`, 'spectate', LIMITS.spectate);
+    } else if (method === 'joinById') {
+      await check(`rejoin:${ip}`, 'rejoin', REJOIN_LIMIT);
     }
-    const byCode = method === 'join' && JoinByCodeOptions.safeParse(clientOptions).success;
-    if (!byCode) return original(method, roomName, clientOptions, authContext);
+    refuseUnknownShape(method, roomName, clientOptions);
+    // Past the shape check a `join` is a code join.
+    if (method !== 'join') return original(method, roomName, clientOptions, authContext);
     // Code guessing: refused once the misses of this window are spent, before counting the attempt.
     try {
       const misses = await store.peek(

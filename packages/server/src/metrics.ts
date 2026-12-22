@@ -104,6 +104,7 @@ export type RateLimitedWhat =
   | 'sockets'
   | 'create'
   | 'spectate'
+  | 'rejoin'
   | 'codeJoin'
   | 'codeMiss'
   | 'signup'

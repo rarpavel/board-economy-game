@@ -157,7 +157,8 @@ export function createGameServer(options: GameServerOptions = {}): Server {
   // #70: every request and upgrade carries the trusted client IP; open sockets per IP are capped.
   const http = createServer();
   guardHttpServer(http, options.ipPolicy ?? { header: null });
-  if (options.limits != null) guardMatchmaking(options.limits);
+  // Without a store only the shape checks run (tests, tools); production always has one (main.ts).
+  guardMatchmaking(options.limits ?? null);
   MatchRoom.limits = options.limits ?? null;
   // #117, #119: the host's skin is checked against the same catalogue the shop sells from.
   const catalogue =
