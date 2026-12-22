@@ -14,6 +14,7 @@ import { localeStore } from '../i18n/localeSettings.ts';
 import { signInAfterAgeStep } from '../net/guest.ts';
 import { changeNick, type NickResult } from '../net/profile.ts';
 import { claimSession, normalizeTransferCode } from '../net/sessionTransfer.ts';
+import { readSessionMoved, takeSessionMoved } from '../net/sessionMoved.ts';
 import { deviceStorage } from '../app/storage.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { Banner, Button, ContextButton, Icon } from '../ui/index.ts';
@@ -110,6 +111,11 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
   const [nickError, setNickError] = useState<{ key: MessageKey; typed: boolean } | null>(null);
   const [code, setCode] = useState('');
   const [claimError, setClaimError] = useState<MessageKey | null>(null);
+  // Group 3 H4: this browser's session was moved to another device by a transfer code.
+  const [moved] = useState(() => readSessionMoved(sessionStorage));
+  useEffect(() => {
+    if (moved) takeSessionMoved(sessionStorage);
+  }, [moved]);
   // Each new step moves focus to its heading, so a screen reader announces the new screen (UX v2 §6.1).
   const focusHeading = useCallback((el: HTMLHeadingElement | null) => el?.focus(), [step.kind]);
   // Hooks above the early return of «Гра для 13+»: the nick step's guards against a double tap.
@@ -231,6 +237,11 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
       <p className="rl-onb-brand" aria-hidden="true">
         {BRAND}
       </p>
+      {moved && (
+        <Banner tone="hint" role="status" testId="session-moved">
+          {t('onb.moved')}
+        </Banner>
+      )}
       {step.kind === 'webview' && (
         <section className="rl-card rl-onb-card" aria-labelledby="onb-webview">
           <h1 id="onb-webview" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>

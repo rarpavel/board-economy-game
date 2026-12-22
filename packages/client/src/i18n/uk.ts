@@ -736,6 +736,7 @@ export const uk = {
   'onb.claim.submit': 'Перенести сюди',
   'onb.claim.notFound': 'Код не підходить або вже не діє',
   'onb.claim.rate': 'Забагато спроб, спробуй за 10 хв',
+  'onb.moved': 'Сесію перенесено на інший пристрій. Тут можна почати знову.',
   'ui.settings.howToPlay': 'Як грати',
   'ui.glossary.title': 'Глосарій',
   'onb.rules.1.title': 'Мета',
