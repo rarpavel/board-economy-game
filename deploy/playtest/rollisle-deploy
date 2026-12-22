@@ -1,102 +1,302 @@
 #!/usr/bin/env bash
 # Updates the playtest containers. Installed root-owned as /usr/local/sbin/rollisle-deploy.
 #   rollisle-deploy deploy <commit sha>   pull the images of a commit (registry token on stdin), then apply
-#   rollisle-deploy apply                 start the pulled images if nobody is playing (timer, every 2 min)
+#   rollisle-deploy apply                 roll out a pulled version, look after the slots (timer, every 2 min)
 #   rollisle-deploy env                   replace the game server's settings (server.env) with the lines on stdin
-# Matches are saved in Postgres and come back after a restart (#64), but a restart still drops every player for a few
-# seconds, so an update waits for an empty server, at most MAX_WAIT_SEC.
+#
+# An update without a break (ADR 0009): the game server has two slots, server-a and server-b. The new version starts
+# in the free slot; once it is healthy, the client files switch to the new release, Caddy sends new players there,
+# and the old slot drains: it keeps its matches until each ends, then exits by itself. Requests for an old match are
+# routed to the old slot meanwhile (packages/server/src/deploy/routing.ts). Nobody is dropped.
+#
+# A changed compose.yml (install.sh marks it with `reconfigure`) still restarts everything, so it waits for an empty
+# server, at most MAX_WAIT_SEC.
 set -euo pipefail
 umask 077
 
 APP_DIR=${APP_DIR:-/opt/rollisle}
 STATE_DIR=${STATE_DIR:-/var/lib/rollisle}
+SITE_DIR=${SITE_DIR:-$STATE_DIR/site}
 MAX_WAIT_SEC=${MAX_WAIT_SEC:-21600}
 IDLE_SEC=${IDLE_SEC:-30}
-IMAGES=(ghcr.io/rarpavel/rollisle-server ghcr.io/rarpavel/rollisle-web)
+KEEP_RELEASE_DAYS=${KEEP_RELEASE_DAYS:-14}
+SERVER_IMAGE=ghcr.io/rarpavel/rollisle-server
+WEB_IMAGE=ghcr.io/rarpavel/rollisle-web
+IMAGES=("$SERVER_IMAGE" "$WEB_IMAGE")
+SHA_RE='^[0-9a-f]{40}$'
+TAG_RE='^[0-9A-Za-z_][0-9A-Za-z_.-]{0,127}$' # a Docker tag: the CI smoke test uses its own
 
 mkdir -p "$STATE_DIR"
 
-compose() { # compose <tag> <args...>; COMPOSE_FILE_NAME picks compose.yml.prev for a failed reconfigure
-  local tag=$1
-  shift
-  IMAGE_TAG=$tag docker compose --env-file "$APP_DIR/env" -f "$APP_DIR/${COMPOSE_FILE_NAME:-compose.yml}" "$@"
+read_state() { cat "$STATE_DIR/$1" 2> /dev/null || true; }
+write_state() { echo "$2" > "$STATE_DIR/$1.new" && mv "$STATE_DIR/$1.new" "$STATE_DIR/$1"; }
+other_slot() { [ "$1" = a ] && echo b || echo a; }
+
+# Both slot tags always go in: compose must see the same config for the slot it is not asked to change.
+compose() { # COMPOSE_FILE_NAME picks compose.yml.prev for a failed reconfigure
+  SERVER_A_TAG=$(read_state slot-a) SERVER_B_TAG=$(read_state slot-b) SITE_DIR=$SITE_DIR \
+    docker compose --env-file "$APP_DIR/env" -f "$APP_DIR/${COMPOSE_FILE_NAME:-compose.yml}" "$@"
 }
 
-read_state() { cat "$STATE_DIR/$1" 2>/dev/null || true; }
+container() { # container <service> [running|any]: id of the service's container, or nothing
+  local filter=()
+  [ "${2:-}" = running ] && filter=(--filter status=running)
+  [ "${2:-}" = any ] && filter=(-a)
+  docker ps -q "${filter[@]}" --filter label=com.docker.compose.project=rollisle \
+    --filter "label=com.docker.compose.service=$1" | head -n 1
+}
 
-# Open sockets to the game port 2567 (hex 0A07), without the health check from inside the container.
+# Open sockets to the game port 2567 (hex 0A07), without the health checks from inside the container.
 open_sockets() {
-  docker exec "$1" cat /proc/net/tcp /proc/net/tcp6 |
+  # tcp6 is missing on hosts without IPv6; a container that cannot be asked still fails (docker exec).
+  docker exec "$1" sh -c 'cat /proc/net/tcp; cat /proc/net/tcp6 2> /dev/null || true' |
     awk '$2 ~ /:0A07$/ && $4 == "01" && $3 !~ /0100007F:/ { n++ } END { print n + 0 }'
 }
 
-# True when nobody plays. The room keeps a seat for 20 s after a drop (RECONNECT_WINDOW_SEC), so the server must
-# have no sockets during all of IDLE_SEC; a running server that cannot be asked counts as busy.
+# True when nobody plays on any slot. The room keeps a seat for 20 s after a drop (RECONNECT_WINDOW_SEC), so the
+# servers must have no sockets during all of IDLE_SEC; a running server that cannot be asked counts as busy.
 idle() {
-  local id n end
-  id=$(docker ps -q --filter label=com.docker.compose.project=rollisle \
-    --filter label=com.docker.compose.service=server --filter status=running)
-  [ -n "$id" ] || return 0
+  local ids id n end
+  ids=$(docker ps --filter label=com.docker.compose.project=rollisle --filter status=running \
+    --format '{{.ID}} {{.Label "com.docker.compose.service"}}' | awk '$2 ~ /^server/ { print $1 }')
+  [ -n "$ids" ] || return 0
   end=$(($(date +%s) + IDLE_SEC))
   while :; do
-    n=$(open_sockets "$id") || { echo 'cannot read the sockets of the game server'; return 1; }
-    [ "$n" -eq 0 ] || { echo "$n open game connections"; return 1; }
+    for id in $ids; do
+      n=$(open_sockets "$id") || { echo 'cannot read the sockets of the game server'; return 1; }
+      [ "$n" -eq 0 ] || { echo "$n open game connections"; return 1; }
+    done
     [ "$(date +%s)" -lt "$end" ] || return 0
     sleep 3
   done
 }
 
-apply() {
-  local tag current since waited why
-  tag=$(read_state pending)
-  [ -n "$tag" ] || return 0
+# The client and the Caddyfile of a release, out of its web image: $SITE_DIR/releases/<tag>/ (served) and
+# $SITE_DIR/releases/<tag>.Caddyfile (next to it, never served).
+unpack_site() {
+  local tag=$1 dir=$SITE_DIR/releases/$1 tmp cid
+  [ -d "$dir" ] && [ -f "$dir.Caddyfile" ] && return 0
+  install -d -m 755 "$SITE_DIR" "$SITE_DIR/releases"
+  tmp=$SITE_DIR/releases/.new-$tag
+  rm -rf "$tmp" "$dir" "$dir.Caddyfile"
+  cid=$(docker create "$WEB_IMAGE:$tag")
+  if ! (umask 022 && mkdir "$tmp" && docker cp -q "$cid:/srv/." "$tmp/" &&
+    docker cp -q "$cid:/etc/caddy/Caddyfile" "$tmp.Caddyfile"); then
+    docker rm "$cid" > /dev/null
+    rm -rf "$tmp" "$tmp.Caddyfile"
+    echo "cannot unpack the site of $tag" >&2
+    return 1
+  fi
+  docker rm "$cid" > /dev/null
+  chmod -R a+rX "$tmp"
+  chmod 644 "$tmp.Caddyfile"
+  mv "$tmp.Caddyfile" "$dir.Caddyfile"
+  mv "$tmp" "$dir"
+}
+
+# Points the site at a release; with `reload`, Caddy takes a changed Caddyfile without dropping sockets.
+switch_site() {
+  local tag=$1 reload=${2:-}
+  ln -sfn "releases/$tag" "$SITE_DIR/current.new"
+  mv -T "$SITE_DIR/current.new" "$SITE_DIR/current"
+  if cmp -s "$SITE_DIR/releases/$tag.Caddyfile" "$SITE_DIR/Caddyfile"; then return 0; fi
+  [ -f "$SITE_DIR/Caddyfile" ] && cp "$SITE_DIR/Caddyfile" "$SITE_DIR/Caddyfile.prev"
+  (umask 022 && cp "$SITE_DIR/releases/$tag.Caddyfile" "$SITE_DIR/Caddyfile.new")
+  mv "$SITE_DIR/Caddyfile.new" "$SITE_DIR/Caddyfile"
+  [ -n "$reload" ] || return 0
+  if ! reload_caddy; then
+    # Caddy keeps the config it had; the file goes back so that a restart of Caddy loads the same one.
+    echo "Caddy refused the Caddyfile of $tag; it keeps the previous one" >&2
+    if [ -f "$SITE_DIR/Caddyfile.prev" ]; then mv "$SITE_DIR/Caddyfile.prev" "$SITE_DIR/Caddyfile"; fi
+  fi
+}
+
+reload_caddy() { # a running Caddy loads /site/Caddyfile; open sockets stay (stream_close_delay)
+  local web
+  web=$(container web running)
+  [ -n "$web" ] || return 0
+  docker exec "$web" caddy reload --config /site/Caddyfile --adapter caddyfile > /dev/null
+}
+
+# Starts the active slot again when it is not running (a boot: on-failure does not bring it back).
+ensure_active() {
+  local slot
+  slot=$(read_state active-slot)
+  [ -n "$slot" ] && [ -n "$(read_state "slot-$slot")" ] || return 0
+  [ -z "$(container "server-$slot" running)" ] || return 0
+  echo "server-$slot is not running; starting it"
+  compose up -d --no-deps --wait --wait-timeout 120 "server-$slot" || echo "server-$slot did not start" >&2
+}
+
+# A drained slot exits 0 and stays stopped: remove it, its images and the old releases. One that still runs is asked
+# to drain again: after a crash (restart on-failure) it would come back taking new matches.
+clean_drained() {
+  local slot other id state
+  slot=$(read_state active-slot)
+  [ -n "$slot" ] || return 0
+  other=$(other_slot "$slot")
+  [ -n "$(read_state "slot-$other")" ] || return 0
+  id=$(container "server-$other" any)
+  state=$([ -z "$id" ] || docker inspect -f '{{.State.Status}}' "$id")
+  case "$state" in
+    running)
+      docker exec "$id" node packages/server/src/deploy/drain-cli.ts > /dev/null ||
+        echo "server-$other did not take the drain request" >&2
+      return 0
+      ;;
+    '' | exited | dead | created) ;;
+    *) return 0 ;; # restarting after a crash: look again next time
+  esac
+  echo "server-$other finished its matches; removing it"
+  compose rm -f -s "server-$other" > /dev/null 2>&1 || true
+  write_state "slot-$other" ''
+  clean_old
+}
+
+# Keeps the images and releases of both slots and of the previous version; touches only rollisle images.
+clean_old() {
+  local keep image ref tag dir
+  keep=" $(read_state slot-a) $(read_state slot-b) $(read_state current) $(read_state previous) "
+  for image in "${IMAGES[@]}"; do
+    docker images --format '{{.Repository}}:{{.Tag}}' "$image" | while read -r ref; do
+      tag=${ref##*:}
+      case "$keep" in *" $tag "*) ;; *) docker rmi "$ref" > /dev/null 2>&1 || true ;; esac
+    done
+  done
+  # A tab that finishes an old match loads /b/<tag>/ (client net/bundle.ts): releases stay KEEP_RELEASE_DAYS.
+  [ -d "$SITE_DIR/releases" ] || return 0
+  find "$SITE_DIR/releases" -mindepth 1 -maxdepth 1 -type d -mtime "+$KEEP_RELEASE_DAYS" | while read -r dir; do
+    tag=${dir##*/}
+    case "$keep" in *" $tag "*) ;; *) rm -rf "$dir" "$dir.Caddyfile" ;; esac
+  done
+}
+
+finish() { # finish <tag>: the version is running
+  local current
   current=$(read_state current)
-  # install.sh marks a changed compose file with `reconfigure`: the same version restarts too.
-  if [ "$tag" != "$current" ] || [ -f "$STATE_DIR/reconfigure" ]; then
+  [ "$current" = "$1" ] || write_state previous "$current"
+  write_state current "$1"
+  rm -f "$STATE_DIR/pending" "$STATE_DIR/pending-since" "$STATE_DIR/reconfigure" "$STATE_DIR/reroll" "$APP_DIR/compose.yml.prev"
+}
+
+# The new version in the free slot; the old slot drains (ADR 0009).
+roll() {
+  local tag=$1 slot new old_id since waited
+  slot=$(read_state active-slot)
+  new=$(other_slot "${slot:-b}")
+  if [ -n "$(container "server-$new" running)" ]; then
+    # Only two slots: the version before the running one still finishes matches there.
     since=$(read_state pending-since)
     waited=$(($(date +%s) - ${since:-0}))
-    if [ "$waited" -lt "$MAX_WAIT_SEC" ] && ! why=$(idle); then
-      echo "deferred: $why; $tag starts when the server is empty"
+    if [ "$waited" -lt "$MAX_WAIT_SEC" ]; then
+      echo "deferred: server-$new still finishes the matches of an older version; $tag starts when it is done"
       return 0
     fi
+    echo "server-$new kept its matches past MAX_WAIT_SEC; stopping it (its matches move to the running slot)"
+    compose stop "server-$new" > /dev/null
   fi
-  if compose "$tag" up -d --wait --wait-timeout 90; then
-    echo "$tag" > "$STATE_DIR/current"
-    rm -f "$STATE_DIR/pending" "$STATE_DIR/pending-since" "$STATE_DIR/reconfigure" "$APP_DIR/compose.yml.prev"
-    echo "running: $tag"
-    # A reconfigure (same version) keeps the images of the version before it, for a rollback.
-    [ "$tag" = "$current" ] || remove_old_images "$tag" "$current"
+  rm -f "$STATE_DIR/reroll"
+  unpack_site "$tag" || { rm -f "$STATE_DIR/pending" "$STATE_DIR/pending-since"; return 1; }
+  compose rm -f -s "server-$new" > /dev/null 2>&1 || true
+  write_state "slot-$new" "$tag"
+  if ! compose up -d --no-deps --wait --wait-timeout 120 "server-$new"; then
+    echo "failed to start $tag; the running version stays" >&2
+    compose logs --tail 50 "server-$new" >&2 || true
+    compose rm -f -s "server-$new" > /dev/null 2>&1 || true
+    write_state "slot-$new" ''
+    rm -f "$STATE_DIR/pending" "$STATE_DIR/pending-since"
+    return 1
+  fi
+  # New tabs get the new client; tabs of old matches load /b/<old>/ when the old server tells them to.
+  switch_site "$tag" reload
+  write_state active-slot "$new"
+  finish "$tag"
+  echo "running: $tag in server-$new"
+  [ -n "$slot" ] || return 0
+  old_id=$(container "server-$slot" running)
+  [ -n "$old_id" ] || { clean_drained; return 0; }
+  if docker exec "$old_id" node packages/server/src/deploy/drain-cli.ts; then
+    echo "server-$slot drains: it stops by itself once its matches end"
+  else
+    # A server without the drain route (before ADR 0009): its matches are saved and the new slot takes them.
+    echo "server-$slot cannot drain; stopping it (its matches move to server-$new)" >&2
+    compose stop "server-$slot" > /dev/null
+  fi
+}
+
+# A changed compose.yml: everything restarts once nobody plays (at most MAX_WAIT_SEC). It is also the move from the
+# single `server` service to the slots, which needs a version that has them.
+reconfigure() {
+  local tag=$1 slot other since waited why prev_a prev_b prev_current
+  if ! docker run --rm --entrypoint test "$SERVER_IMAGE:$tag" -f packages/server/src/deploy/forward.ts; then
+    echo "$tag has no server slots (ADR 0009); the running setup stays until a newer version is deployed" >&2
+    rm -f "$STATE_DIR/pending" "$STATE_DIR/pending-since"
+    return 1
+  fi
+  since=$(read_state pending-since)
+  waited=$(($(date +%s) - ${since:-0}))
+  if [ "$waited" -lt "$MAX_WAIT_SEC" ] && ! why=$(idle); then
+    echo "deferred: $why; the new compose.yml applies when the server is empty"
     return 0
   fi
-  echo "failed to start $tag" >&2
+  slot=$(read_state active-slot)
+  slot=${slot:-a}
+  other=$(other_slot "$slot")
+  prev_a=$(read_state slot-a) prev_b=$(read_state slot-b) prev_current=$(read_state current)
+  unpack_site "$tag" || return 1
+  switch_site "$tag"
+  write_state "slot-$slot" "$tag"
+  if compose up -d --remove-orphans --wait --wait-timeout 120 db web "server-$slot"; then
+    # A Caddy that was not recreated (same pinned image) still gets a changed Caddyfile.
+    reload_caddy || echo "Caddy refused the Caddyfile of $tag; it keeps the previous one" >&2
+    compose rm -f -s "server-$other" > /dev/null 2>&1 || true
+    write_state "slot-$other" ''
+    write_state active-slot "$slot"
+    finish "$tag"
+    echo "running: $tag in server-$slot (new compose.yml)"
+    clean_old
+    return 0
+  fi
+  echo "the new compose.yml did not start" >&2
   rm -f "$STATE_DIR/pending" "$STATE_DIR/pending-since" "$STATE_DIR/reconfigure"
-  if [ -n "$current" ] && [ "$current" != "$tag" ]; then
-    echo "going back to $current" >&2
-    compose "$current" up -d --wait --wait-timeout 90 >&2
-  elif [ -f "$APP_DIR/compose.yml.prev" ]; then
-    # A changed compose file (install.sh) did not start: the previous one runs until install.sh is fixed and run again.
-    echo "the new compose.yml did not start; going back to compose.yml.prev, run install.sh again after a fix" >&2
-    COMPOSE_FILE_NAME=compose.yml.prev compose "$current" up -d --wait --wait-timeout 90 >&2
+  # Everything goes back to what ran before: slot versions and the site.
+  write_state slot-a "$prev_a"
+  write_state slot-b "$prev_b"
+  [ -z "$prev_current" ] || [ ! -d "$SITE_DIR/releases/$prev_current" ] || switch_site "$prev_current" reload
+  if [ -f "$APP_DIR/compose.yml.prev" ]; then
+    # The previous file runs until install.sh is fixed and run again. Before ADR 0009 it had one `server` service.
+    echo "going back to compose.yml.prev; run install.sh again after a fix" >&2
+    local services=()
+    grep -q '^  server-a:' "$APP_DIR/compose.yml.prev" && services=(db web "server-$slot")
+    COMPOSE_FILE_NAME=compose.yml.prev IMAGE_TAG=$prev_current compose up -d --remove-orphans \
+      --wait --wait-timeout 120 "${services[@]}" >&2 || true
   fi
   return 1
 }
 
-# Keeps the running images and the previous ones; touches only rollisle images.
-remove_old_images() {
-  local image ref
-  for image in "${IMAGES[@]}"; do
-    docker images --format '{{.Repository}}:{{.Tag}}' "$image" | while read -r ref; do
-      case "$ref" in "$image:$1" | "$image:${2:-none}") ;; *) docker rmi "$ref" > /dev/null || true ;; esac
-    done
-  done
+apply() {
+  local tag
+  ensure_active
+  clean_drained
+  tag=$(read_state pending)
+  [ -n "$tag" ] || return 0
+  [[ "$tag" =~ $TAG_RE ]] || { echo "bad pending version: $tag" >&2; rm -f "$STATE_DIR/pending"; return 1; }
+  if [ -f "$STATE_DIR/reconfigure" ] || [ -z "$(read_state active-slot)" ]; then
+    reconfigure "$tag"
+  elif [ "$tag" != "$(read_state current)" ] || [ -f "$STATE_DIR/reroll" ]; then
+    # `reroll`: the same version again in the other slot, e.g. for a changed server environment.
+    roll "$tag"
+  else
+    finish "$tag"
+  fi
 }
 
 # Server settings the deploy may set (packages/server/.env.example): logins, email codes, Sentry (#109, #209, #74).
 # Never DATABASE_URL or BETTER_AUTH_SECRET: those are made on this machine by install.sh and stay in env.
 ENV_NAMES='WEB_ORIGIN|BETTER_AUTH_URL|SENTRY_DSN|SENTRY_ENVIRONMENT|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|APPLE_CLIENT_ID|APPLE_TEAM_ID|APPLE_KEY_ID|APPLE_PRIVATE_KEY|DISCORD_CLIENT_ID|DISCORD_CLIENT_SECRET|EMAIL_PROVIDER|EMAIL_RESEND_KEY|EMAIL_POSTMARK_TOKEN|EMAIL_FROM'
 
-# Reads NAME=value lines from stdin into server.env. A changed file restarts the server like an update: it waits for
-# an empty server (the same `reconfigure` mark as install.sh). Unknown names, `$` or quotes fail without a change.
+# Reads NAME=value lines from stdin into server.env. A changed file starts the running version again in the other
+# slot (`reroll`, ADR 0009): nobody is dropped. Unknown names, `$` or quotes fail without a change.
 set_env() {
   local new line current
   new=$(mktemp "$APP_DIR/server.env.XXXXXX")
@@ -120,7 +320,7 @@ set_env() {
   [ -n "$current" ] || return 0
   [ -s "$STATE_DIR/pending" ] || echo "$current" > "$STATE_DIR/pending"
   [ -f "$STATE_DIR/pending-since" ] || date +%s > "$STATE_DIR/pending-since"
-  touch "$STATE_DIR/reconfigure"
+  touch "$STATE_DIR/reroll"
 }
 
 pull() {
@@ -141,9 +341,10 @@ flock -w 300 9
 
 case "${1:-}" in
   deploy)
-    [[ "${2:-}" =~ ^[0-9a-f]{40}$ ]] || { echo 'usage: deploy <commit sha>' >&2; exit 2; }
+    [[ "${2:-}" =~ $SHA_RE ]] || { echo 'usage: deploy <commit sha>' >&2; exit 2; }
     pull "$2"
-    echo "$2" > "$STATE_DIR/pending"
+    # A newer version replaces one that still waits; the wait keeps counting from the first.
+    write_state pending "$2"
     [ -f "$STATE_DIR/pending-since" ] || date +%s > "$STATE_DIR/pending-since"
     apply
     ;;

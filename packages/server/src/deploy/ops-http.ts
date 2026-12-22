@@ -1,7 +1,9 @@
 /**
  * Operations routes of the game server (spec #72): `GET /healthz` for the Fly health check (process up, storage
- * answers, not draining) and `POST /internal/drain` for the deploy script (bearer INTERNAL_TOKEN). Answered before
- * Colyseus and Better Auth see the request.
+ * answers, not draining), `GET /healthz/accepting` for Caddy on the VPS (ADR 0009: new players go to the container
+ * that is not draining; storage trouble does not take the container out, its matches still need it) and
+ * `POST /internal/drain` for the deploy script (bearer INTERNAL_TOKEN). Answered before Colyseus and Better Auth see
+ * the request.
  */
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -9,6 +11,7 @@ import type { Server } from '@colyseus/core';
 import { httpServerOf, interceptHttp, pathOf } from './http-server.ts';
 
 export const HEALTH_PATH = '/healthz';
+export const ACCEPTING_PATH = '/healthz/accepting';
 export const DRAIN_PATH = '/internal/drain';
 
 export interface OpsDeps {
@@ -48,6 +51,11 @@ export function installOpsRoutes(server: Server, deps: OpsDeps): void {
       if (deps.draining()) answer(res, 503, 'draining');
       else if (!deps.storageHealthy()) answer(res, 503, 'storage unavailable');
       else answer(res, 200, 'ok');
+      return;
+    }
+    if (path === ACCEPTING_PATH) {
+      if (deps.draining()) answer(res, 503, 'draining');
+      else answer(res, 200, 'accepting');
       return;
     }
     if (path !== DRAIN_PATH || token === null) {

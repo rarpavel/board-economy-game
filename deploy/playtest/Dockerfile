@@ -1,4 +1,5 @@
-# Two images for friend playtests (#58): `server` (Colyseus) and `web` (Caddy with the built client).
+# Two images for friend playtests (#58): `server` (Colyseus) and `web` (Caddy with the built client). On the VPS the
+# web image only carries the client and the Caddyfile: rollisle-deploy copies them out for a long-running Caddy.
 # Build from the repo root: docker build -f deploy/playtest/Dockerfile --target server .
 FROM node:22-trixie-slim AS workspace
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
@@ -18,7 +19,16 @@ ENV VITE_SKINS_URL=/skins/
 # Browser errors to Sentry (#74) when the deploy passes the client project's DSN (public: it ships in the bundle).
 ARG VITE_SENTRY_DSN=
 ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN
-RUN pnpm --filter @rollisle/client build
+# #72 decision 5, ADR 0009: with BUILD (the commit, from deploy-playtest.yml) the client knows its release and the
+# image also carries the same build at /b/<BUILD>/, where a tab whose match runs on the previous server finishes it.
+ARG BUILD=
+RUN if [ -n "$BUILD" ]; then \
+      VITE_RELEASE="$BUILD" VITE_BASE="/b/$BUILD/" pnpm --filter @rollisle/client exec vite build --outDir /tmp/copy && \
+      VITE_RELEASE="$BUILD" pnpm --filter @rollisle/client build && \
+      mkdir -p packages/client/dist/b && mv /tmp/copy "packages/client/dist/b/$BUILD"; \
+    else \
+      pnpm --filter @rollisle/client build; \
+    fi
 # Release skin packs (#77): built here and signed with the key the deploy workflow passes as a build secret, so the
 # site always has the packs its client asks for. The build fails if they do not verify with the release key
 # (packages/skins/src/public-key.ts). Without the secret (CI, a local build) the image has no packs and the client

@@ -234,6 +234,14 @@ describe('purchase screens', () => {
     expect(done).toHaveBeenCalledWith('skins');
   });
 
+  it('paid shows the bought item also when only the server sells it (round-4 audit u4 M5)', async () => {
+    await checkout(['paid']);
+    expect(q('checkout')?.querySelector('.checkout-item .skin-preview')).not.toBeNull();
+    expect(q('checkout')?.querySelector('.checkout-item .skin-card-name')?.textContent).toBe(
+      'skin.test',
+    );
+  });
+
   it('keeps polling while open and says «ще обробляється» after 30 s', async () => {
     let t = 0;
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

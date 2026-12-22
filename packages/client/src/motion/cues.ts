@@ -9,6 +9,7 @@ import { LONG_MOVE_FROM, ZOOM, ZOOM_LONG } from './timing.ts';
 export type CameraCue =
   | { readonly kind: 'focus'; readonly seat: number; readonly zoom: number }
   | { readonly kind: 'follow'; readonly seat: number; readonly zoom: number }
+  | { readonly kind: 'cell'; readonly cell: number; readonly zoom: number }
   | { readonly kind: 'overview' }
   | null;
 
@@ -30,6 +31,9 @@ export function cameraCue(e: GameEvent, me: number | null): CameraCue {
       return e.payload.seat === me
         ? { kind: 'follow', seat: me, zoom: zoomFor(e.payload.steps) }
         : null;
+    // Re-audit r4 i2 M1: the own new level is the game's reward; the camera comes to it while it grows.
+    case 'UPGRADE_BUILT':
+      return e.payload.seat === me ? { kind: 'cell', cell: e.payload.cell, zoom: ZOOM } : null;
     case 'MATCH_ENDED':
       return { kind: 'overview' };
     default:
