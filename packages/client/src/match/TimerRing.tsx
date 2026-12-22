@@ -13,10 +13,13 @@ export function TimerRing({
   msLeft,
   receivedAt,
   sound,
+  label,
 }: {
   msLeft: number;
   receivedAt: number;
   sound?: TimerSound;
+  /** What the ring counts (re-audit r5 u2 L7); shown by the trade draft, elsewhere for screen readers only. */
+  label?: string;
 }) {
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
@@ -46,6 +49,7 @@ export function TimerRing({
         />
       </svg>
       <span className={sec >= 60 ? 'sec long' : 'sec'}>{ringLabel(sec)}</span>
+      {label !== undefined && <span className="timer-label">{label}</span>}
     </span>
   );
 }

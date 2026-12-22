@@ -235,6 +235,15 @@
     font: var(--text-money);
     font-variant-numeric: tabular-nums;
   }
+  /* Re-audit r5 u2 L7: what the ring counts; read out everywhere, drawn only beside the trade draft. */
+  .timer .timer-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   /* Re-audit r5 u4 L6: «5:30» in the 44 px ring takes the caption's size, so it stays inside the track. */
   .timer .sec.long {
     font: var(--text-caption-strong);

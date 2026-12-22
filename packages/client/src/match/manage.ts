@@ -155,6 +155,19 @@ export function canBuildNow(state: State, config: Config, seat: Seat): boolean {
   return buildGroups(state, config, seat).some((g) => g.rows.some((r) => r.block === null));
 }
 
+/**
+ * Re-audit r5 u2 L3: why the room waits for «Завершити хід» instead of ending the turn by itself (D114, D266 — the same
+ * two actions the room checks): a level can be built, or a mortgage redeemed with the cash on hand.
+ */
+export function endTurnReason(state: State, config: Config, seat: Seat): 'build' | 'redeem' | null {
+  if (canBuildNow(state, config, seat)) return 'build';
+  const cash = seatOf(state, seat)?.cash ?? 0;
+  const redeem = state.cells.some(
+    (c, i) => c.owner === seat && c.mortgage != null && redeemCost(state, config, i) <= cash,
+  );
+  return redeem ? 'redeem' : null;
+}
+
 /** Cash from mortgaging a cell (50%, financier 60%, rounded down). */
 export function mortgageValue(state: State, config: Config, seat: Seat, cell: number): number {
   const fin = config.roles.financier;

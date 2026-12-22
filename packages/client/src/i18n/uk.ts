@@ -567,6 +567,10 @@ export const uk = {
   'ui.turn.buyShort': 'Бракує {amount} · Заставити або продати',
   'ui.turn.end': 'Завершити хід',
   'ui.turn.autoEnd': 'Хід завершується',
+  'ui.turn.endWhyBuild': 'Можна ще будувати',
+  'ui.turn.endWhyRedeem': 'Можна викупити заставу',
+  'ui.timer.turn': 'Хід',
+  'ui.timer.buy': 'Купівля',
   'ui.turn.other': 'Хід: {nick}',
 
   // ux-spec-v2 §6.5 і §9 (оголошення ставки): аукціон; стеля і «Власник не ставить» = texts-v1 §9.2 картка #7
