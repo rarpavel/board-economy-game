@@ -349,10 +349,13 @@ export function App() {
   const roomSkinNow = view.kind === 'room' ? view.session.roomSkin : DEFAULT_ROOM_SKIN;
   const rejection = view.kind === 'room' ? view.session.lastRejection : null;
   const skinAsked = useRef<string | null>(null);
+  // The match a solo start went to: its lobby lives a moment and has nobody to invite (no invite link for it).
+  const soloMatch = useRef<string | null>(null);
   useEffect(() => {
     if (soloLobby === null || soloLobby.host !== soloLobby.you) return;
     const asked = `${soloLobby.code}:${soloLobby.host}`;
     const options = pendingSolo.current;
+    if (options !== null) soloMatch.current = lobbyMatch;
     const trial = options?.trial;
     const skin = trial?.skin ?? roomSkinPref();
     // «Перша гра» starts itself on the default field and refuses another (#95).
@@ -386,7 +389,8 @@ export function App() {
     null,
   );
   useEffect(() => {
-    if (lobbyCode === null || roomId === null) return;
+    // Round 5 u4 L14: a solo room starts at once, and the link asked for it came back 409 (or 404 without a DB).
+    if (lobbyCode === null || roomId === null || soloMatch.current === roomId) return;
     let live = true;
     void TOKENS.get()
       .then((token) => createInviteLink(ENDPOINT, token, roomId, location.origin))

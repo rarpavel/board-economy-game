@@ -49,7 +49,7 @@
   /* «Налаштування» is longer than the rail's tiles: a wider tile and a smaller label, as in the mockup. */
   .hub-rail .rl-sidenav-footer .rl-sidenav-item {
     width: 92px;
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
   }
   /* Issue 107 «Розмір тексту»: tab labels grow with the text and wrap rather than end in «…», so the label stays
      readable (UX v2 §3: always visible). */
