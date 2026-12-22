@@ -38,6 +38,8 @@ x-server-env: &server-env
   INSTANCE_PEERS: server-a,server-b
   # `rollisle-deploy` asks the old slot to drain with it (POST /internal/drain, from inside the container).
   INTERNAL_TOKEN: ${INTERNAL_TOKEN:?}
+  # Pseudonymous player ids of the product analytics (#100); made once by install.sh, never changed.
+  ANALYTICS_PID_KEY: ${ANALYTICS_SECRET:?}
 services:
   server-a:
     <<: *server

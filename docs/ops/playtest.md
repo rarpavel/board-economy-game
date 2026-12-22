@@ -27,6 +27,7 @@ Start by hand: Actions → Deploy playtest → Run workflow. **Rollback:** the s
 | Slots: which is active, the version in each | `/var/lib/rollisle/active-slot`, `slot-a`, `slot-b` |
 | Client and Caddyfile of each release (14 days) | `/var/lib/rollisle/site/releases/`, `current` link, `Caddyfile` |
 | Drain token (old slot, from inside its container) | `INTERNAL_TOKEN` in `/opt/rollisle/env` |
+| Analytics pseudonym key (#100, never change it) | `ANALYTICS_SECRET` in `/opt/rollisle/env` |
 | Retry timer | `rollisle-deploy.timer` |
 | HTTPS certificate (Caddy renews it) | Docker volume `rollisle_caddy-data` |
 | Database (Postgres 17.12) | container `rollisle-db-1`, Docker volume `rollisle_pg-data` |
