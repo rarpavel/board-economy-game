@@ -433,6 +433,21 @@ function DraftCard({
     const id = requestAnimationFrame(() => draftRef.current?.scrollIntoView?.({ block: 'start' }));
     return () => cancelAnimationFrame(id);
   }, []);
+  // Re-audit r5 u3 L7: Esc closes the draft like its «✕», when the focus is in the draft or nowhere (a dialog over it
+  // keeps its own Esc).
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const at = document.activeElement;
+      if (at !== null && at !== document.body && draftRef.current?.contains(at) !== true) return;
+      e.preventDefault();
+      closeRef.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
   const { draft } = editing;
   const check = checkDraft(state, config, draft);
   const pair = pairLimit(state, config, draft.from, draft.to);
