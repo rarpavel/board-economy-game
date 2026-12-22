@@ -42,6 +42,11 @@ export class RoomSettingsModel {
     return null;
   }
 
+  /** What the host has set so far, to tell a change from a repeat (`MatchRoom.onHost`). */
+  intentKey(): string {
+    return JSON.stringify(this.intent);
+  }
+
   /** Р4-К3: on by itself while a newcomer is in the room, unless the host switched it explicitly (D143). */
   learningAuto(newcomer: boolean): boolean {
     return this.intent.learningPace === undefined && newcomer;
