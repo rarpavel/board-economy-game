@@ -1,4 +1,5 @@
-# Product analytics dashboards (plan «Аналітика гравців», 22.12): Grafana OSS behind the game's Caddy at /stats.
+# Product analytics dashboards (plan «Аналітика гравців», 22.12): Grafana OSS behind the game's Caddy at
+# https://stats.<site>, an origin apart from the game.
 # A compose project of its own (/opt/rollisle-stats), so installing or restarting it never touches the game; it joins
 # the game's networks to reach Postgres (as the read-only role rollisle_stats) and to be reached by Caddy.
 # Installed by deploy/stats/install.sh (docs/ops/stats.md).
@@ -8,8 +9,7 @@ services:
     image: grafana/grafana:13.4.1 # pinned; grafana/grafana is the OSS image (grafana-oss is no longer updated)
     restart: unless-stopped
     environment:
-      GF_SERVER_ROOT_URL: https://${SITE_ADDRESS:?}/stats/
-      GF_SERVER_SERVE_FROM_SUB_PATH: 'true'
+      GF_SERVER_ROOT_URL: https://stats.${SITE_ADDRESS:?}/
       GF_SECURITY_ADMIN_USER: admin
       # Used on the first start only; made once by install.sh and kept in /opt/rollisle-stats/env.
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?}

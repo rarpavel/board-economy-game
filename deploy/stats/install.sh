@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Installs or updates the analytics dashboards (Grafana at https://<site>/stats, docs/ops/stats.md) on the VPS of the
+# Installs or updates the analytics dashboards (Grafana at https://stats.<site>, docs/ops/stats.md) on the VPS of the
 # game (deploy/playtest). Safe to run again; touches neither the game's containers nor cloudalert.
 # Usage: deploy/stats/install.sh <ssh host>
 set -euo pipefail
+[ $# -eq 1 ] || { echo 'usage: deploy/stats/install.sh <ssh host>' >&2; exit 2; }
 ssh_host=$1
 cd "$(dirname "$0")"
 
 tmp=$(ssh "$ssh_host" mktemp -d)
+# shellcheck disable=SC2029 # expanded here on purpose: a path made by mktemp
+trap 'ssh "$ssh_host" "rm -rf $tmp"' EXIT
 scp -q -r compose.yml provisioning "$ssh_host:$tmp/"
 ssh "$ssh_host" "sudo bash -s -- '$tmp'" <<'REMOTE'
 set -euo pipefail
@@ -56,6 +59,5 @@ install -m 644 compose.yml /opt/rollisle-stats/compose.yml
 cd /opt/rollisle-stats
 # Provisioning files are read on start only, so Grafana starts again on every run.
 docker compose --env-file env up -d --force-recreate --wait --wait-timeout 120
-rm -rf "$tmp"
-echo "Grafana: https://$site/stats/ (user admin, password: sudo cat /opt/rollisle-stats/env)"
+echo "Grafana: https://stats.$site/ (user admin, password: sudo cat /opt/rollisle-stats/env)"
 REMOTE

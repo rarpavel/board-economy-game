@@ -91,4 +91,4 @@ Secret `PLAYTEST_DEPLOY_KEY`; variables `PLAYTEST_HOST` (`<ip>.sslip.io`), `PLAY
 ## First setup
 `deploy/playtest/install.sh <ssh host> <site host> <deploy public key file>` from a machine with admin SSH access. It can be run again. It installs Docker from the Ubuntu packages, opens ports 80 and 443 in ufw, creates `rollisle-deploy` and adds it to the SSH `AllowUsers` in a separate file, makes the database password, the guest session secret and the drain token, installs `age` (pinned release) and turns on the nightly dump. The deploy public key is the key part of `~rollisle-deploy/.ssh/authorized_keys` on the VPS.
 
-Analytics dashboards on this machine (Grafana at `/stats`): [stats.md](stats.md).
+Analytics dashboards on this machine (Grafana at `stats.<site>`): [stats.md](stats.md).
