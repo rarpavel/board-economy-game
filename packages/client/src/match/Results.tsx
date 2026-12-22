@@ -65,6 +65,8 @@ export interface ResultsProps {
   readonly rematch?: Extract<ServerMessage, { type: 'rematch' }> | null;
   /** Sends the vote; without it (spectators, tests) there is no «Реванш». */
   readonly onRematch?: () => void;
+  /** «Нова гра» once the results room has closed after a solo match (round-5 audit ui-4 L7). */
+  readonly onPlayAgain?: () => void;
   readonly firstGame?: FirstGameResults | null;
   /** Issue 110 decision 9: «Додати в друзі», «Заблокувати», «Поскаржитися» of a seat the room named; null otherwise. */
   readonly person?: (seat: number) => ReactNode;
@@ -165,6 +167,7 @@ export function Results({
   mode = 'normal',
   rematch = null,
   onRematch,
+  onPlayAgain,
   firstGame = null,
   person,
   onRematchTogether,
@@ -485,6 +488,11 @@ export function Results({
               <button type="button" data-testid="rematch-together" onClick={onRematchTogether}>
                 {t('ui.rematchTogether.button')}
               </button>
+            )}
+            {onRematch === undefined && onPlayAgain !== undefined && (
+              <Button variant="primary" data-testid="play-again" onClick={onPlayAgain}>
+                {t('ui.results.newGame')}
+              </Button>
             )}
             <button type="button" onClick={onLeave}>
               {t('ui.room.toHub')}

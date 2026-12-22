@@ -217,6 +217,18 @@
     font-size: 0.8125rem;
     color: var(--ink-muted);
   }
+  /* Round-5 audit ui-1 L13: on a 360 px phone the tiles give their words the room (a smaller icon and padding), so
+     «Ввести код» and «Кімната друга» stay on one line each. */
+  @media (max-width: 399px) {
+    .hub-tile {
+      gap: 6px;
+      padding-inline: var(--space-2);
+    }
+    .hub-tile-icon {
+      width: 32px;
+      height: 32px;
+    }
+  }
   /* A phone on its side (round 2, H12): the island on the left, «Як граємо?», «Грати» and the tiles on the right, so
      the whole hub fits above the tab bar without a scroll. A card above them (the fork, a banner) still pushes them
      down. */

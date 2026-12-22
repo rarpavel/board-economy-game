@@ -60,6 +60,10 @@ function SettingsPanel({
 }) {
   const { t } = useI18n();
   const real = realMin(settings);
+  // Round-5 audit ui-4 L12: each pace promises its own length (D254, «для кожного темпу»), not the current one three
+  // times; the clock line above keeps the length of what is set now.
+  const learnReal = realMin({ limitMin: settings.limitMin, learningPace: true, calmPace: false });
+  const calmReal = realMin({ limitMin: settings.limitMin, learningPace: false, calmPace: true });
   // Round 2 re-audit u5 M1 / u4 M4: the kit's Select, not the browser's (a guest reads it disabled).
   const select = (
     id: string,
@@ -152,14 +156,14 @@ function SettingsPanel({
       {check(
         'set-learning',
         t('ui.tempo.learn.name'),
-        t('ui.tempo.learn.desc', { 'room.realMin': real }),
+        t('ui.tempo.learn.desc', { 'room.realMin': learnReal }),
         settings.learningPace,
         'learningPace',
       )}
       {check(
         'set-calm',
         t('ui.tempo.calm.name'),
-        t('ui.tempo.calm.desc', { 'room.realMin': real }),
+        t('ui.tempo.calm.desc', { 'room.realMin': calmReal }),
         settings.calmPace,
         'calmPace',
       )}

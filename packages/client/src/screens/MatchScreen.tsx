@@ -124,6 +124,8 @@ export interface MatchScreenProps {
   readonly onFriends?: () => void;
   /** «Нова гра» after a bankruptcy in the first game. */
   readonly onNewGame?: () => void;
+  /** «Нова гра» on the results of a solo match once its room has closed (round-5 audit ui-4 L7). */
+  readonly onPlayAgain?: () => void;
   /** Round-3 audit u4 M2: the viewer's own nick for their own seat (null/absent = unknown). */
   readonly ownNick?: string | null;
 }
@@ -143,6 +145,7 @@ export function MatchScreen({
   onReact,
   onFriends,
   onNewGame,
+  onPlayAgain,
   ownNick,
 }: MatchScreenProps) {
   const { t: catalogueT, locale } = useI18n();
@@ -1155,6 +1158,7 @@ export function MatchScreen({
             mode={motion.mode}
             rematch={session.rematch}
             {...(onRematch === undefined ? {} : { onRematch })}
+            {...(onPlayAgain === undefined ? {} : { onPlayAgain })}
             person={(seat) => personCard(seat, true)}
             aside={
               <>

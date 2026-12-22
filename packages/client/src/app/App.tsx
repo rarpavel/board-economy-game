@@ -104,6 +104,11 @@ export function App() {
   const inRoom = useRef(false);
   /** Options of a «Проти ботів» start, waiting for the solo room's lobby (#93); with a trial skin for «Спробувати з ботами». */
   const pendingSolo = useRef<(SoloOptions & { readonly trial?: SkinTrial }) | null>(null);
+  /** Round-5 audit ui-4 L7: the solo match with bots on screen came from «Почати з ботами» with these; null = any other room. */
+  const [lastSolo, setLastSolo] = useState<{
+    readonly seats: number;
+    readonly options: SoloOptions;
+  } | null>(null);
   /** A solo start waits for the room's answer to its skin (the check is async), so the match deals on that field. */
   const skinWait = useRef<SkinWait | null>(null);
   /** StrictMode runs the first-load effect twice in dev; a second rejoin would replace the first socket. */
@@ -193,6 +198,8 @@ export function App() {
 
   const enter = useCallback(async (connect: () => Promise<RoomConnection>): Promise<void> => {
     setView({ kind: 'home', notice: null, busy: true });
+    // Any new room forgets the solo shape; a solo start sets it again right after calling this.
+    setLastSolo(null);
     early.current = [];
     skinWait.current = null;
     inRoom.current = false;
@@ -425,6 +432,16 @@ export function App() {
     return () => window.clearTimeout(id);
   }, [inviteLine]);
 
+  /** «Почати з ботами»: a solo room with these seats and options, remembered for «Нова гра» on its results. */
+  const startSolo = (seats: number, options: SoloOptions): void => {
+    pendingSolo.current = options;
+    void enter(() =>
+      withGuest(ENDPOINT, TOKENS, (token) =>
+        RoomConnection.create(ENDPOINT, seats, null, sessionStorage, stable, token),
+      ),
+    );
+    setLastSolo({ seats, options });
+  };
   /** A solo match of the first game's shape without the preset (4 seats, 20 min, no timers). */
   const firstGameShape = (token: string | null): Promise<RoomConnection> => {
     pendingSolo.current = { noTimers: true, calmPace: false };
@@ -466,14 +483,7 @@ export function App() {
             ),
           );
         }}
-        onSolo={(seats, options) => {
-          pendingSolo.current = options;
-          void enter(() =>
-            withGuest(ENDPOINT, TOKENS, (token) =>
-              RoomConnection.create(ENDPOINT, seats, null, sessionStorage, stable, token),
-            ),
-          );
-        }}
+        onSolo={startSolo}
         onTrySkin={(trial) => {
           // D76, D208: one solo match with bots on the trial field, the room defaults otherwise.
           pendingSolo.current = { noTimers: false, calmPace: false, trial };
@@ -626,6 +636,16 @@ export function App() {
             onA11yTempo={askA11yTempo}
             onReact={(id) => conn.current?.sendReact(id)}
             {...(view.ended === true ? {} : { onRematch: () => conn.current?.sendRematch() })}
+            {...(view.ended === true && lastSolo !== null
+              ? {
+                  // Round-5 audit ui-4 L7: once the results room has closed (no «Реванш»), one tap to the same
+                  // solo match again instead of only «На хаб».
+                  onPlayAgain: () => {
+                    leaveRoom();
+                    startSolo(lastSolo.seats, lastSolo.options);
+                  },
+                }
+              : {})}
             onPlayOn={() =>
               setView((v) =>
                 v.kind === 'room' ? { ...v, session: dismissedPlayOn(v.session) } : v,
