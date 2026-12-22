@@ -52,19 +52,59 @@ describe('watchTransfer', () => {
     expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
-  it('stops when the code expires, and a new code replaces the old watch', async () => {
+  it('after the code expires it asks once more, then stops', async () => {
     vi.useFakeTimers();
-    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 401 })));
-    const old = vi.fn();
+    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
     watchTransfer({
       endpoint: 'http://x',
       token: 'a',
       expiresAt: Date.now() + 1,
-      onMoved: old,
+      onMoved: vi.fn(),
       fetchFn,
     });
-    await vi.advanceTimersByTimeAsync(MOVED_POLL_MS);
-    expect(fetchFn).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(MOVED_POLL_MS * 4);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('a code claimed while the page slept past its expiry still tells on return', async () => {
+    vi.useFakeTimers();
+    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 401 })));
+    const onMoved = vi.fn();
+    let t = 0;
+    watchTransfer({
+      endpoint: 'http://x',
+      token: 'a',
+      expiresAt: 1_000,
+      onMoved,
+      fetchFn,
+      now: () => t,
+    });
+    t = 20 * 60_000;
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onMoved).toHaveBeenCalledTimes(1);
+  });
+
+  it('a 401 on a token this device no longer holds is not a move', async () => {
+    vi.useFakeTimers();
+    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 401 })));
+    const onMoved = vi.fn();
+    watchTransfer({
+      endpoint: 'http://x',
+      token: 'old',
+      expiresAt: Date.now() + 600_000,
+      onMoved,
+      fetchFn,
+      currentToken: () => Promise.resolve('new'),
+    });
+    await vi.advanceTimersByTimeAsync(MOVED_POLL_MS * 3);
+    expect(onMoved).not.toHaveBeenCalled();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('a new code replaces the old watch', async () => {
+    vi.useFakeTimers();
+    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 401 })));
     const first = vi.fn();
     const second = vi.fn();
     watchTransfer({
@@ -84,7 +124,6 @@ describe('watchTransfer', () => {
     await vi.advanceTimersByTimeAsync(MOVED_POLL_MS);
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledTimes(1);
-    expect(old).not.toHaveBeenCalled();
   });
 
   it('asks at once when the page shows again', async () => {

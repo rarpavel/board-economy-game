@@ -52,6 +52,8 @@ export interface TransferWatch {
   readonly expiresAt: number;
   /** Runs once when the session is found gone. */
   readonly onMoved: () => void;
+  /** The token this device holds now: a 401 on an older token says nothing about the current one. */
+  readonly currentToken?: () => Promise<string | null>;
   readonly fetchFn?: typeof fetch;
   readonly now?: () => number;
 }
@@ -69,17 +71,15 @@ export function watchTransfer(w: TransferWatch): () => void {
   let asking = false;
   const check = async (): Promise<void> => {
     if (stopped || asking) return;
-    if (now() > w.expiresAt) {
-      stop();
-      return;
-    }
+    // The code may have been claimed while this page slept: one last question after it expires, then stop.
+    const last = now() > w.expiresAt;
     asking = true;
     const gone = await sessionGone(w.endpoint, w.token, w.fetchFn);
+    const same = w.currentToken === undefined || (await w.currentToken()) === w.token;
     asking = false;
-    if (gone && !stopped) {
-      stop();
-      w.onMoved();
-    }
+    if (stopped) return;
+    if (gone || last || !same) stop();
+    if (gone && same) w.onMoved();
   };
   const onShow = (): void => {
     if (document.visibilityState === 'visible') void check();

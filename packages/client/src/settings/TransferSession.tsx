@@ -59,6 +59,7 @@ export function TransferSession() {
         endpoint: ENDPOINT,
         token,
         expiresAt: result.expiresAt,
+        currentToken: () => TOKENS.get(),
         onMoved: () => void startOver(true),
       });
     setResult(result);
