@@ -14,6 +14,7 @@ import {
   WebGLRenderer,
   type Texture,
   TexturePool,
+  type TextureSource,
 } from 'pixi.js';
 import type { SkinManifest } from '@rollisle/skins';
 import { Camera, type SafeArea, type Size } from '../motion/camera.ts';
@@ -174,6 +175,9 @@ const CLICK_TARGET = 30;
  * cell on the island's sides (the shortest steps) comes near a finger's 44 px when picked on a phone.
  */
 export const MAX_MANUAL_ZOOM = 2.4;
+
+/** Re-audit r4 i4 M1: the coarsest mip level a building samples (1 = ×2 smaller than painted). */
+export const BUILDING_MAX_LOD = 1;
 /** Resolution of the cached island over the canvas's own (the camera zooms in about twice). */
 const GROUND_SHARPNESS = 1.5;
 /** Quiet time after the last resize before the texture pool is freed (re-audit r2 i4 M1). */
@@ -585,6 +589,8 @@ export class BoardView {
     // Pixi 8.23 keeps texture units 16 and up bound from the lost context, so whatever the batcher puts there draws
     // black on GPUs with more than 16 units (PixiJS issue 12336). The workaround from that issue; harmless once fixed.
     if (this.app.renderer instanceof WebGLRenderer) this.app.renderer.texture.resetState();
+    // Re-audit r4 i4 M1: the new context's building textures take their sharper coarsest level again.
+    this.applyMipmapFilter();
     this.ground.updateCacheTexture();
     this.redraw();
   };
@@ -718,6 +724,17 @@ export class BoardView {
     if (g !== undefined) this.camera.lookAt(g.x, g.y, zoom);
   }
 
+  /**
+   * Re-audit r4 i2 M1: camera on an own cell that just got a level (its top, where the building grows), zoomed in. A
+   * camera the player moved by hand stays theirs (D28).
+   */
+  focusBuilt(cell: number, zoom: number = ZOOM): void {
+    const c = this.geo.cells[cell];
+    if (c === undefined || this.manualCamera) return;
+    this.dropFocus();
+    this.camera.lookAt(c.x, c.y - TILE_LIFT * this.geo.unit, zoom);
+  }
+
   /** Camera follows a (hopping) token, zoomed in. */
   followToken(player: number, zoom: number = ZOOM): void {
     this.dropFocus();
@@ -793,11 +810,33 @@ export class BoardView {
         const source = id === null ? undefined : texture(id)?.source;
         if (source === undefined || seen.has(source)) continue;
         seen.add(source);
-        if (!source.autoGenerateMipmaps || source.style.mipmapFilter === filter) continue;
+        if (!source.autoGenerateMipmaps) continue;
+        this.capBuildingLod(source);
+        if (source.style.mipmapFilter === filter) continue;
         source.style.mipmapFilter = filter;
         source.style.update();
       }
     }
+  }
+
+  /**
+   * Re-audit r4 i4 M1: on a phone's overview a building is drawn 4–6 times smaller than painted, and both the nearest
+   * and the blended mip level there are the ×4-smaller one: roof lines and windows went soft (33–45 % less sharp than
+   * with no mipmaps). The coarsest level a building samples is capped at ×2 smaller (WebGL 2 `TEXTURE_MAX_LOD`, which
+   * Pixi 8.23's GL style does not set), a level sharper only where it was that small; a desktop's board, which samples
+   * level 0–1, does not change. Pixi's own style calls leave this parameter alone; a restored context sets it again.
+   */
+  private capBuildingLod(source: TextureSource): void {
+    const renderer = this.app.renderer;
+    if (!(renderer instanceof WebGLRenderer)) return;
+    const gl = renderer.gl;
+    if (!(gl instanceof WebGL2RenderingContext)) return;
+    renderer.texture.bindSource(source, 0);
+    gl.texParameterf(
+      renderer.texture.getGlSource(source).target,
+      gl.TEXTURE_MAX_LOD,
+      BUILDING_MAX_LOD,
+    );
   }
 
   /**
@@ -1153,6 +1192,7 @@ export class BoardView {
       this.camera.safeArea,
       [...this.labelBlockers, ...tokens, ...covers],
       this.zoomedIn,
+      this.labelBlockers,
     );
   }
 

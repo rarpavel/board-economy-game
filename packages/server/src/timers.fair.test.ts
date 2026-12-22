@@ -46,7 +46,7 @@ function afterFirstRoll(): { state: MatchState; seat: SeatId; t: RoomTimers; now
 }
 
 describe('«Ярмарок» without a full group (re-audit r3 UI 3 M2)', () => {
-  it('the turn ends 2 s after the animation, as on any cell with nothing to do', () => {
+  it('the turn ends 2 s after the own playback (D267), as on any cell with nothing to do', () => {
     const { state, seat, t, now } = afterFirstRoll();
     const fair: MatchState = {
       ...state,
@@ -54,7 +54,7 @@ describe('«Ярмарок» without a full group (re-audit r3 UI 3 M2)', () => 
     };
     t.sync(fair, now);
     expect(t.deadlines()).toEqual([
-      { scope: 'turnStep', seat, at: Math.max(now, t.animationEndsAt) + 2_000, auto: true },
+      { scope: 'turnStep', seat, at: Math.max(now, t.autoEndFrom) + 2_000, auto: true },
     ]);
   });
 });
