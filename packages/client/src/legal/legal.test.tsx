@@ -72,23 +72,16 @@ describe('legal links', () => {
     expect(p?.querySelector('a')?.getAttribute('href')).toBe('https://ralevio.com/terms/');
   });
 
-<<<<<<< HEAD
   it('Settings → Документи links the terms, the policy, refunds and the licences, and names the operator', () => {
-=======
-  it('Settings → Документи links the terms, the policy and refunds, and names the operator', () => {
->>>>>>> origin/main
     show(<LegalSetting />, 'en');
     for (const doc of ['terms', 'privacy', 'refund'] as const) {
       const a = host.querySelector<HTMLAnchorElement>(`[data-testid="legal-${doc}"]`);
       expect(a?.getAttribute('href')).toBe(legalUrl(doc, 'en'));
       expect(a?.target).toBe('_blank');
     }
-<<<<<<< HEAD
     expect(host.querySelector('[data-testid="legal-licenses"]')?.getAttribute('href')).toBe(
       '/third-party-notices.txt',
     );
-=======
->>>>>>> origin/main
     const operator = host.querySelector('[data-testid="legal-operator"]');
     expect(operator?.textContent).toContain('Ralevio');
     expect(operator?.querySelector('a')?.getAttribute('href')).toBe(`mailto:${OPERATOR_EMAIL}`);

@@ -126,10 +126,7 @@ export const uk = {
   'ui.legal.terms': 'Умови користування',
   'ui.legal.privacy': 'Політика приватності',
   'ui.legal.refund': 'Повернення коштів',
-<<<<<<< HEAD
   'ui.legal.licenses': 'Ліцензії відкритого ПЗ',
-=======
->>>>>>> origin/main
   'ui.legal.newTab': '(відкриється в новій вкладці)',
   'ui.legal.operator': 'Rollisle робить Ralevio (ФОП Раранецький Павло Іванович). Пиши нам:',
   'ui.legal.accept': 'Продовжуючи, ти приймаєш {terms} і {privacy}.',
