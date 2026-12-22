@@ -17,11 +17,14 @@ export function useZapasLive(
   run: RoomSession['zapasRun'],
 ): ReadonlyMap<number, number> {
   const at = useRef(0);
+  // The run that `at` was taken for: until the effect below runs, a new run counts from 0, not the old elapsed.
+  const counted = useRef<RoomSession['zapasRun']>(null);
   const [now, setNow] = useState(0);
   const seat = run?.seat ?? null;
   // A new run message restarts the count from its arrival.
   useEffect(() => {
     at.current = performance.now();
+    counted.current = run;
     setNow(at.current);
     if (seat === null) return;
     const id = window.setInterval(() => setNow(performance.now()), 1000);
@@ -31,7 +34,8 @@ export function useZapasLive(
     const pool = seat === null ? undefined : base.get(seat);
     if (run === null || seat === null || pool === undefined) return base;
     const live = new Map(base);
-    live.set(seat, zapasAfter(pool, run.inMs, now - at.current));
+    const elapsed = counted.current === run ? now - at.current : 0;
+    live.set(seat, zapasAfter(pool, run.inMs, elapsed));
     return live;
   }, [base, run, seat, now]);
 }
