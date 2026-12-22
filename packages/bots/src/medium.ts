@@ -73,6 +73,12 @@ export interface MediumParams {
    * not hand the buyer more groups than it has); bot-only tables as before. `parity` always so, `always` never limits.
    */
   readonly groupCashSale: 'always' | 'parity' | 'parityWithHumans';
+  /**
+   * D269: an offer counts as a swap (object for object, past `groupCashSale` and D96) only when the buyer's cell
+   * completes one of the bot's groups (at least as dear as the buyer's) or covers at least this share of the bot's price for its piece (6700 = 67%);
+   * a junk cell plus cash is a cash sale.
+   */
+  readonly swapCoverBp: number;
   /** Offers trades to human seats first (the intermediate bot does not). */
   readonly offersToHumans: boolean;
   /** Pays the jail fine up to this round when the buy reserve stays. */
@@ -216,13 +222,19 @@ export function tradeIsProfitable(input: BotInput, offerId: number, p: MediumPar
     } else {
       if (countInGroup(view, config, g, seat) >= 2) return false;
       // D96: a group piece goes only to a buyer that holds the other two; in a duel only object for object.
-      const swap = o.give.cells.length > 0;
+      // D269: a swap is a cell that completes one of our groups, at least as dear as the one we hand over, or pays
+      // most of the price; not a junk cell on top of cash.
+      const price = bpCeil(v, p.sellPriceBp);
+      const cover = o.give.cells.reduce((sum, x) => sum + cellValue(view, config, x), 0);
+      const swap =
+        o.give.cells.some((x) => completesOwnGroup(input, x, g)) ||
+        (o.give.cells.length > 0 && 10000 * cover >= p.swapCoverBp * price);
       if (countInGroup(view, config, g, other) !== 2 || (activeSeats <= 2 && !swap)) return false;
       if (!swap && !cashSaleAllowed(input, other, p)) return false;
       if (p.noSaleToLeader && isLeader(input, other)) return false;
       if (p.noSaleToGroupOwner && GROUP_IDS.some((x) => fullGroup(view, config, x, other)))
         return false;
-      required += bpCeil(v, p.sellPriceBp);
+      required += price;
     }
   }
   let received = bundleNominal(input, { ...o.give, cells: [] }, true);
@@ -234,6 +246,17 @@ export function tradeIsProfitable(input: BotInput, offerId: number, p: MediumPar
     if (m) received -= m.principal + bpCeil(nominal(config, c), config.mortgagedTakeFeeBp);
   }
   return received > 0 && received >= required;
+}
+
+/** The cell is the last piece of one of our groups, priced at least as `given` (the group we complete for the buyer). */
+function completesOwnGroup(input: BotInput, c: CellIndex, given: GroupId): boolean {
+  const { view, config, seat } = input;
+  const g = groupOf(config, c);
+  return (
+    g !== null &&
+    countInGroup(view, config, g, seat) === groupCells(config, g).length - 1 &&
+    config.groups[g].price >= config.groups[given].price
+  );
 }
 
 /**

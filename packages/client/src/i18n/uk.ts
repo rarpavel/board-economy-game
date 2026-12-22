@@ -595,6 +595,7 @@ export const uk = {
   'ui.trade.get': 'Отримуєш',
   'ui.trade.values': 'Віддаєш {give} · отримуєш {get} ({pct})',
   'ui.trade.oneHolding': 'Лише 1 власність з кожного боку',
+  'ui.trade.cashOneSide': 'Гроші лише з одного боку',
   'ui.trade.unfair': 'Обмін нерівний: кожен має отримати ≥ {pct} вартості',
   'ui.trade.cap': 'Не дорожче {mult}× номіналу: {amount}',
   'ui.trade.pairLimit': 'Ліміт обмінів · {nick}: {used} з {limit}',

@@ -107,6 +107,7 @@ export type Problem =
   | { readonly kind: 'lastRound' }
   | { readonly kind: 'pairLimit'; readonly used: number; readonly limit: number }
   | { readonly kind: 'unfair' }
+  | { readonly kind: 'cashBothSides' }
   | { readonly kind: 'cash' }
   | { readonly kind: 'empty' };
 
@@ -127,6 +128,8 @@ export function checkDraft(state: State, config: Config, d: Draft, accept = fals
   const pair = pairLimit(state, config, d.from, d.to);
   if (pair.used >= pair.limit) problems.push({ kind: 'pairLimit', ...pair });
   const min = config.trade.minReceiveBp;
+  // D268 (spec §25 З7): cash goes one way only.
+  if (d.give.cash > 0 && d.get.cash > 0) problems.push({ kind: 'cashBothSides' });
   if (giveValue + getValue === 0) problems.push({ kind: 'empty' });
   else if (10000 * getValue < min * giveValue || 10000 * giveValue < min * getValue) {
     problems.push({ kind: 'unfair' });

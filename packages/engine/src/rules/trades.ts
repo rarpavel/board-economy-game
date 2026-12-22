@@ -1,6 +1,6 @@
 /**
  * Trades: offer, counter, cancel, accept, reject, expire (engine-draft v9 §2.3, §4.6; spec v9 §5; К2, Р5-К2,
- * D43, D48, D58, D161, D229, D232, D238, D257).
+ * D43, D48, D58, D161, D229, D232, D238, D257, D268).
  */
 import type { Action } from '../types/actions.ts';
 import type { SeatId } from '../types/config.ts';
@@ -45,6 +45,8 @@ function mortgageFee(s: DraftState, c: number): number {
 
 /** Every rule of a trade; returns the 10% fee each side pays for mortgaged cells it receives (D232). */
 function tradeCheck(s: DraftState, o: Terms, accept: boolean): Record<number, number> {
+  // D268 (spec §25 З7): cash goes one way only, or cash on both sides hides any gap from the 67% check.
+  need(o.give.cash === 0 || o.get.cash === 0, 'TRADE_UNFAIR');
   const f = o.from;
   const t = o.to;
   need(f !== t && seat(s, f).status === 'active' && seat(s, t).status === 'active', 'NOT_ELIGIBLE');
