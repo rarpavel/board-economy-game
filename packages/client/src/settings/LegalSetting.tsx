@@ -1,6 +1,6 @@
 /**
  * Settings → «Документи» (legal audit 22.12, privacy R2, consumer A6): the terms, the privacy policy and the refund
- * policy on the studio site, and who runs the game with the address to write to. Shown to every player, also before
+ * policy on the studio site, the licences of the open source code in the build, and who runs the game with the address to write to. Shown to every player, also before
  * the server answers, unlike «Приватність».
  */
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -38,6 +38,18 @@ export function LegalSetting() {
           <Icon name="share" size={18} className="rl-set-link-arrow" />
         </a>
       ))}
+      {/* The licences of the bundled packages and fonts; the build writes the file (scripts/notices.ts). */}
+      <a
+        className="rl-set-row rl-set-link"
+        href={`${import.meta.env.BASE_URL}third-party-notices.txt`}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-testid="legal-licenses"
+      >
+        <SettingName icon="text" label={t('ui.legal.licenses')} />
+        <span className="visually-hidden">{t('ui.legal.newTab')}</span>
+        <Icon name="share" size={18} className="rl-set-link-arrow" />
+      </a>
       <p className="rl-set-row rl-set-operator" data-testid="legal-operator">
         <span>{t('ui.legal.operator')}</span>
         <a className="rl-legal-link" href={`mailto:${OPERATOR_EMAIL}`}>
