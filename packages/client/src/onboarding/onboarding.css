@@ -28,7 +28,7 @@
     letter-spacing: -0.01em;
     color: var(--ink-inverse);
     text-shadow:
-      0 4px 0 var(--teal-lip),
+      0 var(--lip-md) 0 var(--teal-lip),
       0 10px 24px color-mix(in srgb, var(--espresso) 35%, transparent);
   }
   .rl-onb-card {
@@ -100,7 +100,7 @@
     text-align: left;
   }
   .rl-onb-choices .rl-btn2[aria-pressed='true'] {
-    background: linear-gradient(var(--honey-hi), var(--honey));
+    background: var(--grad-honey);
     border-color: var(--honey-lip);
     box-shadow:
       0 var(--lip) 0 var(--honey-lip),
@@ -176,9 +176,9 @@
     margin: 0;
     padding: var(--space-2) var(--space-4);
     border-radius: var(--r-md);
-    background: linear-gradient(var(--honey-hi), var(--honey));
+    background: var(--grad-honey);
     border: 3px solid var(--honey-soft);
-    box-shadow: 0 4px 0 var(--honey-lip);
+    box-shadow: 0 var(--lip-md) 0 var(--honey-lip);
     font: 800 1.25rem/1.3 var(--font-display);
     color: var(--ink);
     /* The whole nick stays readable on 360 px: it wraps rather than ending in «…». */
@@ -259,8 +259,8 @@
     display: grid;
     place-items: center;
     border-radius: var(--r-pill);
-    background: linear-gradient(var(--honey-hi), var(--honey));
-    box-shadow: 0 3px 0 var(--honey-lip);
+    background: var(--grad-honey);
+    box-shadow: 0 var(--lip-sm) 0 var(--honey-lip);
     font: 800 1rem/1 var(--font-display);
     color: var(--ink);
   }

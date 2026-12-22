@@ -42,6 +42,8 @@ jobs:
           provenance: false
           # The web image carries the signed skin packs (deploy/playtest/Dockerfile); the server image gets no key.
           secrets: ${{ matrix.target == 'web' && secrets.SKIN_SIGNING_KEY != '' && format('skin_signing_key={0}', secrets.SKIN_SIGNING_KEY) || '' }}
+          # #74: the browser project's DSN is public (it ships in the bundle), so a repo variable; unset = no Sentry.
+          build-args: ${{ matrix.target == 'web' && format('VITE_SENTRY_DSN={0}', vars.SENTRY_CLIENT_DSN) || '' }}
           tags: ghcr.io/rarpavel/rollisle-${{ matrix.target }}:${{ github.sha }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha,scope=${{ matrix.target }}
@@ -62,6 +64,42 @@ jobs:
       KNOWN_HOSTS: ${{ vars.PLAYTEST_KNOWN_HOSTS }}
       IMAGE_SHA: ${{ inputs.image_sha || github.sha }}
     steps:
+      - name: Server settings
+        # Until install.sh installs the `env` command on the VPS the server refuses it; the update must still go out.
+        continue-on-error: true
+        # Logins, email codes and Sentry (#109, #209, #74) go to /opt/rollisle/server.env (rollisle-deploy env); a
+        # change restarts the server when nobody plays. Unset secrets are left out, so the server runs without them.
+        env:
+          SSH_KEY: ${{ secrets.PLAYTEST_DEPLOY_KEY }}
+          WEB_ORIGIN: ${{ vars.PLAYTEST_WEB_ORIGIN }}
+          BETTER_AUTH_URL: ${{ vars.PLAYTEST_WEB_ORIGIN }}
+          SENTRY_DSN: ${{ vars.SENTRY_SERVER_DSN }}
+          SENTRY_ENVIRONMENT: ${{ vars.PLAYTEST_SENTRY_ENVIRONMENT }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          APPLE_CLIENT_ID: ${{ vars.APPLE_CLIENT_ID }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          APPLE_KEY_ID: ${{ vars.APPLE_KEY_ID }}
+          APPLE_PRIVATE_KEY: ${{ secrets.APPLE_PRIVATE_KEY }}
+          DISCORD_CLIENT_ID: ${{ vars.DISCORD_CLIENT_ID }}
+          DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
+          EMAIL_PROVIDER: ${{ vars.EMAIL_PROVIDER }}
+          EMAIL_RESEND_KEY: ${{ secrets.EMAIL_RESEND_KEY }}
+          EMAIL_POSTMARK_TOKEN: ${{ secrets.EMAIL_POSTMARK_TOKEN }}
+          EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy; printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts)
+          for name in WEB_ORIGIN BETTER_AUTH_URL SENTRY_DSN SENTRY_ENVIRONMENT GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET \
+            APPLE_CLIENT_ID APPLE_TEAM_ID APPLE_KEY_ID APPLE_PRIVATE_KEY DISCORD_CLIENT_ID DISCORD_CLIENT_SECRET \
+            EMAIL_PROVIDER EMAIL_RESEND_KEY EMAIL_POSTMARK_TOKEN EMAIL_FROM; do
+            # One line each: a PEM key goes with \n escapes (packages/server/.env.example).
+            value=$(printf '%s' "${!name}" | awk 'BEGIN { ORS = "" } NR > 1 { print "\\n" } { print }')
+            [ -z "$value" ] || printf '%s=%s\n' "$name" "$value"
+          done |
+            ssh -i ~/.ssh/deploy -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+              "rollisle-deploy@$HOST" env | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Update the server
         env:
           SSH_KEY: ${{ secrets.PLAYTEST_DEPLOY_KEY }}

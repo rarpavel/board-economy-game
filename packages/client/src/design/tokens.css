@@ -122,6 +122,8 @@
   --e3: 0 14px 30px rgba(40, 25, 10, 0.32);
   --lip: 5px;
   --lip-hero: 7px;
+  --lip-sm: 3px;
+  --lip-md: 4px;
   --control-sm: 44px;
   --control: 52px;
   --control-hero: 64px;
@@ -130,6 +132,10 @@
   --z-sheet: 20;
   --z-modal: 30;
   --z-toast: 40;
+  --grad-honey: linear-gradient(var(--honey-hi), var(--honey));
+  --grad-cream: linear-gradient(var(--cream-hi), var(--cream));
+  --grad-teal: linear-gradient(var(--teal-hi), var(--teal));
+  --grad-clay: linear-gradient(var(--clay-hi), var(--clay));
   --font-display: 'Unbounded Variable', Unbounded, "Manrope", system-ui, sans-serif;
   --font-ui: 'Manrope Variable', Manrope, system-ui, -apple-system, "Segoe UI", sans-serif;
   --text-display-xl: 700 2.5rem/2.75rem var(--font-display);
@@ -141,4 +147,8 @@
   --text-label: 700 0.875rem/1.25rem var(--font-ui);
   --text-money: 800 1rem/1.25rem var(--font-ui);
   --text-caption: 700 0.75rem/1rem var(--font-ui);
+  --text-caption-strong: 800 0.75rem/1rem var(--font-ui);
+  --text-caption-soft: 600 0.75rem/1rem var(--font-ui);
+  --text-micro: 800 0.6875rem/1rem var(--font-ui);
+  --text-label-soft: 600 0.875rem/1.25rem var(--font-ui);
 }

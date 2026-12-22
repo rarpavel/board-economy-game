@@ -1,4 +1,4 @@
-/** Banner (connection and system: dark; hint: honey; warning: pink) and toast of the design system (#92 part a). */
+/** Banner (connection and system: dark; hint: honey; warning: pink) and the money delta of the design system (#92 part a); toasts are overlay/ToastStack. */
 import type { ReactNode } from 'react';
 
 export function Banner({
@@ -23,14 +23,6 @@ export function Banner({
     .join(' ');
   return (
     <p className={cls} role={role} id={id} data-testid={testId}>
-      {children}
-    </p>
-  );
-}
-
-export function Toast({ children, testId }: { children: ReactNode; testId?: string }) {
-  return (
-    <p className="rl-toast" role="status" data-testid={testId}>
       {children}
     </p>
   );

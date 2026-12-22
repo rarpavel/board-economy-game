@@ -4,7 +4,7 @@
  * sits in the HUD menu there. Round 2 plan H15 (spec D28): while the island is zoomed in, «Центрувати» under them
  * brings the whole board back and gives the camera back to the board.
  */
-import { ZOOM_STEP } from '../board/ZoomControls.tsx';
+import { ZoomSteps } from '../board/ZoomControls.tsx';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Icon } from '../ui/icon/index.ts';
 
@@ -20,22 +20,7 @@ export function ZoomButtons({
   const { t } = useI18n();
   return (
     <div className="zoom-buttons" data-testid="zoom-buttons">
-      <button
-        type="button"
-        data-key="zoomIn"
-        aria-label={t('ui.zoom.in')}
-        onClick={() => onZoom(ZOOM_STEP)}
-      >
-        <Icon name="plus" size={22} />
-      </button>
-      <button
-        type="button"
-        data-key="zoomOut"
-        aria-label={t('ui.zoom.out')}
-        onClick={() => onZoom(1 / ZOOM_STEP)}
-      >
-        <Icon name="minus" size={22} />
-      </button>
+      <ZoomSteps onZoom={onZoom} />
       {zoomed && (
         <button
           type="button"

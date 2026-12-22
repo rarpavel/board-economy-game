@@ -1,5 +1,5 @@
 /*
- * Overlays of «Глина і мед 2.0» (redesign line C): scrim, Modal, Popover. Values come from tokens v2 (rl.css names),
+ * Overlays of «Глина і мед 2.0» (redesign line C): scrim, Modal. Values come from tokens v2 (rl.css names),
  * with v1 tokens as fallbacks until tokens v2 is in main. Blur only on the scrim, never on a panel.
  */
 @layer components {
@@ -10,9 +10,6 @@
   }
   .rl-layer[data-rl-layer='sheet'] {
     z-index: var(--z-sheet);
-  }
-  .rl-layer[data-rl-layer='popover'] {
-    z-index: calc(var(--z-modal) + 5);
   }
   .rl-layer[data-rl-layer='toast'] {
     z-index: var(--z-toast);
@@ -142,46 +139,6 @@
     background: var(--line);
   }
 
-  /* Popover: a bubble with an arrow towards the anchor; fixed, placed by placePopover(). */
-  .rl-popover {
-    position: fixed;
-    max-width: min(20rem, calc(100vw - 16px));
-    padding: var(--space-3) var(--space-4);
-    background: var(--card);
-    color: var(--ink);
-    border: 2px solid var(--line);
-    border-radius: var(--r-md);
-    box-shadow: var(--e2);
-    font: 600 0.875rem/1.35 var(--font-ui);
-    outline: none;
-    animation: rl-ov-fade var(--dur-fast) var(--ease-out) both;
-  }
-  .rl-popover:focus-visible {
-    outline: 3px solid var(--focus);
-    outline-offset: 2px;
-  }
-  .rl-popover::after {
-    content: '';
-    position: absolute;
-    left: var(--arrow, 16px);
-    width: 12px;
-    height: 12px;
-    margin-left: -6px;
-    background: var(--card);
-    border: 2px solid var(--line);
-    transform: rotate(45deg);
-  }
-  .rl-popover[data-side='top']::after {
-    bottom: -8px;
-    border-top: 0;
-    border-left: 0;
-  }
-  .rl-popover[data-side='bottom']::after {
-    top: -8px;
-    border-bottom: 0;
-    border-right: 0;
-  }
-
   @keyframes rl-ov-fade {
     from {
       opacity: 0;
@@ -209,14 +166,13 @@
   @media (prefers-reduced-motion: reduce) {
     .rl-scrim,
     .rl-modal,
-    .rl-popover,
     .rl-ov[data-state='closing'] .rl-scrim,
     .rl-ov[data-state='closing'] .rl-modal {
       animation: none;
     }
   }
-  :root[data-motion='reduced'] :is(.rl-scrim, .rl-modal, .rl-popover),
-  :root[data-motion='none'] :is(.rl-scrim, .rl-modal, .rl-popover) {
+  :root[data-motion='reduced'] :is(.rl-scrim, .rl-modal),
+  :root[data-motion='none'] :is(.rl-scrim, .rl-modal) {
     animation: none;
   }
 }
