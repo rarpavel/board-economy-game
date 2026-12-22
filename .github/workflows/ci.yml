@@ -346,7 +346,7 @@ jobs:
           # The runner may already listen on 80 or 443: publish the site on high ports and serve any host on :80.
           sed -e "s/'80:80'/'8080:80'/" -e "s/'443:443'/'8443:443'/" deploy/playtest/compose.yml > "$APP_DIR/compose.yml"
           grep -q "'8080:80'" "$APP_DIR/compose.yml"
-          printf 'SITE_ADDRESS=:80\nDB_PASSWORD=ci\nAUTH_SECRET=ci-only-not-a-secret-0123456789abcdef\nINTERNAL_TOKEN=ci-drain-token\n' > "$APP_DIR/env"
+          printf 'SITE_ADDRESS=:80\nDB_PASSWORD=ci\nAUTH_SECRET=ci-only-not-a-secret-0123456789abcdef\nINTERNAL_TOKEN=ci-drain-token\nANALYTICS_SECRET=ci-only-analytics-0123456789abcdef\n' > "$APP_DIR/env"
           node deploy/playtest/smoke.ts ci
         env:
           APP_DIR: ${{ runner.temp }}/app

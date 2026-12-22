@@ -42,8 +42,9 @@ docker pull -q caddy:2.11-alpine > /dev/null
 # The same lock as rollisle-deploy: its timer must not start containers while the files change.
 exec 9> /var/lib/rollisle/lock
 flock -w 300 9
-# The database password, the guest session secret (#69) and the drain token (ADR 0009) are made here once and never
-# leave the machine; the data volume keeps the first password, and a new secret would sign every guest out.
+# The database password, the guest session secret (#69), the drain token (ADR 0009) and the analytics key (#100) are
+# made here once and never leave the machine; the data volume keeps the first password, and a new secret would sign
+# every guest out.
 keep() { sed -n "s/^$1=//p" /opt/rollisle/env 2>/dev/null || true; }
 db_password=$(keep DB_PASSWORD)
 [ -n "$db_password" ] || db_password=$(openssl rand -hex 32)
@@ -51,11 +52,14 @@ auth_secret=$(keep AUTH_SECRET)
 [ -n "$auth_secret" ] || auth_secret=$(openssl rand -hex 32)
 internal_token=$(keep INTERNAL_TOKEN)
 [ -n "$internal_token" ] || internal_token=$(openssl rand -hex 32)
+# Never made again: a new key would give every player a new analytics pseudonym (#100).
+analytics_secret=$(keep ANALYTICS_SECRET)
+[ -n "$analytics_secret" ] || analytics_secret=$(openssl rand -hex 32)
 aliases=${aliases//,/, }
 [ -n "$aliases" ] || aliases=$(keep SITE_ALIASES)
 [ -n "$aliases" ] || aliases=www.$site
-(umask 077; printf 'SITE_ADDRESS=%s\nSITE_ALIASES=%s\nDB_PASSWORD=%s\nAUTH_SECRET=%s\nINTERNAL_TOKEN=%s\n' \
-  "$site" "$aliases" "$db_password" "$auth_secret" "$internal_token" > /opt/rollisle/env.new)
+(umask 077; printf 'SITE_ADDRESS=%s\nSITE_ALIASES=%s\nDB_PASSWORD=%s\nAUTH_SECRET=%s\nINTERNAL_TOKEN=%s\nANALYTICS_SECRET=%s\n' \
+  "$site" "$aliases" "$db_password" "$auth_secret" "$internal_token" "$analytics_secret" > /opt/rollisle/env.new)
 mv /opt/rollisle/env.new /opt/rollisle/env
 # The game server's settings from the deploy (`rollisle-deploy env`: logins, email, Sentry); kept as they are.
 [ -f /opt/rollisle/server.env ] || install -m 600 /dev/null /opt/rollisle/server.env
