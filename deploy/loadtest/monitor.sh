@@ -24,7 +24,7 @@ playtest_sockets() {
 stop_stack() {
   [ -f "$dir/stopped" ] && return 0
   echo "$1" > "$dir/stopped"
-  compose stop -t 5 web server > /dev/null 2>&1 || true
+  compose stop -t 5 > /dev/null 2>&1 || true
 }
 
 mem_total=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo)
