@@ -295,27 +295,41 @@ apply() {
 # Never DATABASE_URL or BETTER_AUTH_SECRET: those are made on this machine by install.sh and stay in env.
 ENV_NAMES='WEB_ORIGIN|BETTER_AUTH_URL|SENTRY_DSN|SENTRY_ENVIRONMENT|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|APPLE_CLIENT_ID|APPLE_TEAM_ID|APPLE_KEY_ID|APPLE_PRIVATE_KEY|DISCORD_CLIENT_ID|DISCORD_CLIENT_SECRET|EMAIL_PROVIDER|EMAIL_RESEND_KEY|EMAIL_POSTMARK_TOKEN|EMAIL_FROM'
 
-# Reads NAME=value lines from stdin into server.env. A changed file starts the running version again in the other
-# slot (`reroll`, ADR 0009): nobody is dropped. Unknown names, `$` or quotes fail without a change.
+# The off-site copy of the nightly dump (rollisle-backup, docs/ops/backups.md): the age public key and the R2 bucket.
+# These go to backup.env, which only rollisle-backup reads; the game server never sees them.
+BACKUP_NAMES='BACKUP_AGE_RECIPIENT|R2_ACCOUNT_ID|R2_BUCKET|R2_ACCESS_KEY_ID|R2_SECRET_ACCESS_KEY'
+
+# replace_file <new> <file> <label>: moves new over file unless they are equal; exit 0 = changed.
+replace_file() {
+  if cmp -s "$1" "$2"; then
+    rm -f "$1"
+    echo "$3 unchanged"
+    return 1
+  fi
+  mv "$1" "$2"
+  echo "$3: $(cut -d= -f1 "$2" | paste -sd ' ')"
+}
+
+# Reads NAME=value lines from stdin into server.env and backup.env. A changed server.env starts the running version
+# again in the other slot (`reroll`, ADR 0009): nobody is dropped. Unknown names, `$` or quotes fail without a change.
 set_env() {
-  local new line current
-  new=$(mktemp "$APP_DIR/server.env.XXXXXX")
+  local server backup line current
+  server=$(mktemp "$APP_DIR/server.env.XXXXXX")
+  backup=$(mktemp "$APP_DIR/backup.env.XXXXXX")
   while IFS= read -r line || [ -n "$line" ]; do
     [ -n "$line" ] || continue
-    if ! [[ "$line" =~ ^($ENV_NAMES)=[^\$\"\'\`#]*$ ]]; then
-      rm -f "$new"
+    if [[ "$line" =~ ^($ENV_NAMES)=[^\$\"\'\`#]*$ ]]; then
+      printf '%s\n' "$line" >> "$server"
+    elif [[ "$line" =~ ^($BACKUP_NAMES)=[^\$\"\'\`#]*$ ]]; then
+      printf '%s\n' "$line" >> "$backup"
+    else
+      rm -f "$server" "$backup"
       echo "rejected setting: ${line%%=*}" >&2
       exit 2
     fi
-    printf '%s\n' "$line" >> "$new"
   done
-  if cmp -s "$new" "$APP_DIR/server.env"; then
-    rm -f "$new"
-    echo 'server settings unchanged'
-    return 0
-  fi
-  mv "$new" "$APP_DIR/server.env"
-  echo "server settings: $(cut -d= -f1 "$APP_DIR/server.env" | paste -sd ' ')"
+  replace_file "$backup" "$APP_DIR/backup.env" 'backup settings' || true
+  replace_file "$server" "$APP_DIR/server.env" 'server settings' || return 0
   current=$(read_state current)
   [ -n "$current" ] || return 0
   [ -s "$STATE_DIR/pending" ] || echo "$current" > "$STATE_DIR/pending"

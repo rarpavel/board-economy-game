@@ -1,10 +1,12 @@
 name: Backup
-# Daily pg_dump of the Neon database to Cloudflare R2, age-encrypted (#75, docs/ops/backups.md). Pull requests that
+# Daily check of the off-site backups (#75, docs/ops/backups.md). The database lives on the VPS since ADR 0009: its
+# rollisle-backup timer (03:30 UTC) dumps it, age-encrypts and uploads to Cloudflare R2. This job checks that the
+# newest backups/ object is at most 26 hours old and that the lifecycle rules keep the retention. Pull requests that
 # change the backup path run the whole round trip against a scratch Postgres (scripts/backup-roundtrip.sh). Until
-# the Neon and R2 secrets exist (#71) the scheduled run is that dry run too.
+# the R2 secrets exist the scheduled run is that dry run too.
 on:
   schedule:
-    - cron: '15 3 * * *'
+    - cron: '0 6 * * *'
   workflow_dispatch:
   pull_request:
     paths:
@@ -61,7 +63,6 @@ jobs:
           sudo apt-get install -y -qq "postgresql-client-$PG_MAJOR"
       - name: Backup
         env:
-          DATABASE_URL_BACKUP: ${{ secrets.DATABASE_URL_BACKUP }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_BUCKET: ${{ secrets.R2_BACKUP_BUCKET }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
@@ -69,16 +70,16 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          if [ "$EVENT" != "pull_request" ] && [ -n "$DATABASE_URL_BACKUP" ] && [ -n "$R2_ACCOUNT_ID" ] \
-            && [ -n "$R2_BUCKET" ] && [ -n "$AWS_ACCESS_KEY_ID" ]; then
-            bash scripts/backup.sh
+          if [ "$EVENT" != "pull_request" ] && [ -n "$R2_ACCOUNT_ID" ] && [ -n "$R2_BUCKET" ] \
+            && [ -n "$AWS_ACCESS_KEY_ID" ]; then
+            CHECK_ONLY=1 bash scripts/backup.sh
           else
             if [ "$EVENT" != "pull_request" ]; then
               # Once the setup is done (the public key is committed), a missing secret is an outage, not a dry run.
               if [ -s ops/backup-recipient.txt ]; then
                 echo "::error::backup secrets are missing (docs/ops/backups.md, one-time setup)"; exit 1
               fi
-              echo "::notice::Neon/R2 backup secrets are not set (#71): dry run only"
+              echo "::notice::R2 backup secrets are not set: dry run only"
             fi
             PGPASSWORD=postgres psql -h localhost -U postgres -XAtc 'create database rollisle_restore'
             SOURCE_DATABASE_URL=postgres://postgres:postgres@localhost:5432/rollisle_test \
@@ -92,4 +93,4 @@ jobs:
           REPO: ${{ github.repository }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          bash scripts/ops-alert.sh "Daily backup failed" "The daily database backup failed: $RUN (docs/ops/backups.md)."
+          bash scripts/ops-alert.sh "Daily backup failed" "The daily backup check failed (no fresh backup in R2 or retention broken): $RUN (docs/ops/backups.md)."

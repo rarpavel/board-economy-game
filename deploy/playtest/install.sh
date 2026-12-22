@@ -31,6 +31,11 @@ if ! command -v docker > /dev/null; then
   DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get install -y -q --no-install-recommends docker.io docker-compose-v2 < /dev/null
 fi
 systemctl enable --now docker
+# age encrypts the off-site copy of the nightly dump (rollisle-backup).
+if ! command -v age > /dev/null; then
+  apt-get update -q < /dev/null
+  DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get install -y -q --no-install-recommends age < /dev/null
+fi
 
 install -d -m 755 /opt/rollisle
 install -d -m 700 /var/lib/rollisle /var/backups/rollisle

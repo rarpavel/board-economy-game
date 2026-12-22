@@ -68,7 +68,7 @@ sudo docker exec -i rollisle-db-1 pg_restore -U rollisle -d rollisle --no-owner 
 sudo rollisle-deploy apply   # starts the active slot again
 ```
 
-The dumps live on the same disk as the database: they help against a bad migration or a mistake, not against losing the VPS.
+These dumps live on the same disk as the database: they help against a bad migration or a mistake. Against losing the VPS, each night's dump also goes encrypted to R2 once set up ([backups.md](backups.md)).
 
 ```bash
 sudo rollisle-deploy apply                                  # try a waiting update now
@@ -88,4 +88,4 @@ sudo MAX_WAIT_SEC=0 rollisle-deploy apply
 Secret `PLAYTEST_DEPLOY_KEY`; variables `PLAYTEST_HOST` (`<ip>.sslip.io`), `PLAYTEST_SSH_PORT`, `PLAYTEST_KNOWN_HOSTS` (the server's host key line, `[<host>]:<port> ssh-ed25519 …`).
 
 ## First setup
-`deploy/playtest/install.sh <ssh host> <site host> <deploy public key file>` from a machine with admin SSH access. It can be run again. It installs Docker from the Ubuntu packages, opens ports 80 and 443 in ufw, creates `rollisle-deploy` and adds it to the SSH `AllowUsers` in a separate file, makes the database password, the guest session secret and the drain token and turns on the nightly dump. The deploy public key is the key part of `~rollisle-deploy/.ssh/authorized_keys` on the VPS.
+`deploy/playtest/install.sh <ssh host> <site host> <deploy public key file>` from a machine with admin SSH access. It can be run again. It installs Docker from the Ubuntu packages, opens ports 80 and 443 in ufw, creates `rollisle-deploy` and adds it to the SSH `AllowUsers` in a separate file, makes the database password, the guest session secret and the drain token, installs `age` and turns on the nightly dump. The deploy public key is the key part of `~rollisle-deploy/.ssh/authorized_keys` on the VPS.
