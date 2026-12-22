@@ -56,7 +56,7 @@
   }
   .screen.match.side-grid .players li {
     display: grid;
-    grid-template-columns: 48px minmax(0, 1fr) auto;
+    grid-template-columns: var(--control-md) minmax(0, 1fr) auto;
     align-items: center;
     column-gap: var(--space-3);
     row-gap: 0;
@@ -110,8 +110,8 @@
     min-width: 0;
   }
   .screen.match.side-grid .players .rl-av {
-    width: 48px;
-    height: 48px;
+    width: var(--control-md);
+    height: var(--control-md);
   }
   .screen.match.side-grid .players .rl-av svg.ring {
     width: 100%;
@@ -150,7 +150,7 @@
     position: absolute;
     inset: 0;
     aspect-ratio: auto;
-    z-index: 1;
+    z-index: var(--z-raise);
   }
   .screen.match.side-grid .board-slot canvas {
     display: block;
@@ -281,8 +281,8 @@
     place-items: center;
     width: 2.75rem;
     height: 2.75rem;
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--control-sm);
+    min-height: var(--control-sm);
     margin: 0;
     padding: 0;
     border: 0;
@@ -394,7 +394,7 @@
     position: absolute;
     top: calc(var(--space-3) + var(--space-3));
     right: calc(var(--space-3) + var(--space-3));
-    z-index: 1;
+    z-index: var(--z-raise);
     border-radius: 50%;
     background: var(--card);
     color: var(--ink);
@@ -478,14 +478,14 @@
   }
   /* The picked cell's card over the board's bottom edge stays above the zoom row, which draws over it. */
   .screen.match.side-grid .cell-card.at-bottom {
-    bottom: calc(var(--space-2) + 44px + var(--space-2));
+    bottom: calc(var(--space-2) + var(--control-sm) + var(--space-2));
   }
   /* Round 3 (u4 M1): a trade draft taller than the panel keeps «Надіслати» at the panel's bottom edge, over the
      holdings that scroll under it (as in the phone's card slot, match-frame.css). */
   .screen.match.side-grid .panel-body .trade-draft .rl2-card > .body > .foot {
     position: sticky;
     bottom: calc(-1 * var(--space-3));
-    z-index: 1;
+    z-index: var(--z-raise);
     margin: 0 -14px -14px;
     padding: var(--space-2) 14px 14px;
     border-radius: 0 0 var(--r-lg) var(--r-lg);

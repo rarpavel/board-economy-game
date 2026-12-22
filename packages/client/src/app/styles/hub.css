@@ -169,7 +169,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    min-height: 64px;
+    min-height: var(--control-hero);
     padding: var(--space-2) var(--space-3);
     border-radius: var(--r-md);
     text-align: start;
@@ -230,7 +230,7 @@
     gap: var(--space-2);
   }
   .hub-home.landscape .hub-play-hero {
-    min-height: 64px;
+    min-height: var(--control-hero);
   }
   .hub-home.landscape .hub-tile {
     min-height: 56px;
@@ -252,7 +252,7 @@
       min-height: 56px;
     }
     .hub-home.landscape .hub-tile {
-      min-height: 48px;
+      min-height: var(--control-md);
     }
     .hub-home.landscape .hub-tile-desc {
       display: none;
@@ -424,7 +424,7 @@
     justify-content: space-between;
     column-gap: var(--space-3);
     row-gap: var(--space-1);
-    min-height: 52px;
+    min-height: var(--control);
     padding-block: 6px;
     margin: 0;
   }
@@ -473,7 +473,7 @@
   }
   .rl-set-row--switch > .rl-form-row {
     flex: 1;
-    min-height: 52px;
+    min-height: var(--control);
   }
   .rl-set-row--switch .rl-form-label {
     min-width: 0;
@@ -527,7 +527,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    min-height: 44px;
+    min-height: var(--control-sm);
   }
 
   /* #94 first launch (M14): one step per card, big targets. */
@@ -556,7 +556,7 @@
   .onb-step input {
     box-sizing: border-box;
     width: 100%;
-    min-height: 48px;
+    min-height: var(--control-md);
     font: var(--text-body);
   }
   .onb-langs {
@@ -639,6 +639,6 @@
   .hub-home.forking:not(.wide) .rl-fork[data-testid='onb-diff'] .rl-cta {
     position: sticky;
     bottom: calc(78px + env(safe-area-inset-bottom, 0px) + var(--space-2));
-    z-index: 1;
+    z-index: var(--z-raise);
   }
 }

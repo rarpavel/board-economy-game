@@ -108,7 +108,7 @@
   .rl-tabbar-item {
     position: relative;
     flex: 1 1 0;
-    min-width: 44px;
+    min-width: var(--control-sm);
     max-width: 88px;
     min-height: 56px;
     display: flex;
@@ -255,8 +255,8 @@
     flex: none;
   }
   .rl-topbar-back {
-    width: 44px;
-    height: 44px;
+    width: var(--control-sm);
+    height: var(--control-sm);
     flex: none;
     display: grid;
     place-items: center;
@@ -298,8 +298,8 @@
   .rl-tabs-tab {
     position: relative;
     flex: 1 1 0;
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--control-sm);
+    min-height: var(--control-sm);
     display: inline-flex;
     align-items: center;
     justify-content: center;

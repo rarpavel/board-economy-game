@@ -16,7 +16,7 @@
       --rl-side-col: 280px;
     }
     .screen.match.frame.phoneLandscape .rl2-slot {
-      width: 52px;
+      width: var(--control);
     }
     .screen.match.frame.phoneLandscape .rl2-slot .face {
       width: 46px;

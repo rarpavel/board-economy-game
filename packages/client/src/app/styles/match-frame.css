@@ -40,7 +40,7 @@
     inset: 0;
     aspect-ratio: auto;
     border-radius: 0;
-    z-index: 1;
+    z-index: var(--z-raise);
   }
 
   /* HUD band over the island's top: the clock and the place on one row, the players under them. */
@@ -73,7 +73,7 @@
   /* The players fill the second row beside «☰». */
   .screen.match.frame > .match-hud > .match-area--players {
     order: 3;
-    flex: 1 0 calc(100% - max(44px, 2.75rem) - var(--space-2));
+    flex: 1 0 calc(100% - max(var(--control-sm), 2.75rem) - var(--space-2));
     min-width: 0;
   }
   .screen.match.frame .match-place {
@@ -89,8 +89,8 @@
     /* 44 px at 100 % text, growing with it as the icon does (rem). */
     width: 2.75rem;
     height: 2.75rem;
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--control-sm);
+    min-height: var(--control-sm);
     margin: 0 0 0 auto;
     padding: 0;
     border: 0;
@@ -159,7 +159,7 @@
     position: absolute;
     top: -6px;
     right: 2px;
-    z-index: 1;
+    z-index: var(--z-raise);
     padding: 0 var(--space-1);
     border-radius: var(--r-pill);
     background: var(--teal-hi);
@@ -182,7 +182,7 @@
     position: absolute;
     top: calc(100% + var(--space-2));
     left: 0;
-    z-index: 2;
+    z-index: var(--z-raise-2);
     display: flex;
     flex-direction: column;
     align-items: stretch;
@@ -280,7 +280,7 @@
     position: absolute;
     right: max(var(--space-3), env(safe-area-inset-right));
     top: calc(var(--rl-hud-h, 0px) + var(--space-2));
-    z-index: 1;
+    z-index: var(--z-raise);
     display: grid;
     gap: var(--space-2);
   }
@@ -300,8 +300,8 @@
     /* 44 px at 100 % text, growing with it as the icon does (rem). */
     width: 2.75rem;
     height: 2.75rem;
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--control-sm);
+    min-height: var(--control-sm);
     padding: 0;
     border-radius: var(--r-pill);
     line-height: 0;
@@ -393,7 +393,7 @@
     position: absolute;
     top: var(--space-3);
     right: var(--space-3);
-    z-index: 1;
+    z-index: var(--z-raise);
   }
   /* Round 2 (u1 M11): a ring on the dock's dark gradient, not on a card, says its seconds in light ink. */
   .screen.match.frame
@@ -543,7 +543,7 @@
   .screen.match.frame .card-slot .trade-draft .rl2-card > .body > .foot {
     position: sticky;
     bottom: calc(-1 * var(--space-2));
-    z-index: 1;
+    z-index: var(--z-raise);
     margin: 0 -14px -14px;
     padding: var(--space-2) 14px 14px;
     border-radius: 0 0 var(--r-lg) var(--r-lg);
@@ -628,10 +628,10 @@
     position: absolute;
     top: var(--space-2);
     right: var(--space-3);
-    z-index: 1;
+    z-index: var(--z-raise);
   }
   .screen.match.frame .match-sheet.framed .rl-sheettabs {
-    margin-right: 52px;
+    margin-right: var(--control);
   }
 
   /* The test hook paragraph has no box, but its margins (1em, 32 px at 200 % text) would lift the dock. */
@@ -659,7 +659,7 @@
     top: var(--space-1);
     right: var(--space-1);
     margin: 0;
-    z-index: 1;
+    z-index: var(--z-raise);
   }
   .screen.match.frame .cell-card.in-slot .rl-card {
     padding-right: calc(var(--control-sm) + var(--space-2));
@@ -723,7 +723,7 @@
   /* Round 3 (u1 M7, u2 L3): on a phone held upright the toasts start at the HUD's bottom, where «Центрувати», «+» and
      «−» stand at the right edge: the stack keeps to the left of their column instead of lying over «Центрувати». */
   body:has(.screen.match.frame:not(.phoneLandscape)) .rl-toasts {
-    --rl-zoom-col: calc(2 * max(44px, 2.75rem) + var(--space-2));
+    --rl-zoom-col: calc(2 * max(var(--control-sm), 2.75rem) + var(--space-2));
     left: max(var(--space-3), env(safe-area-inset-left));
     width: min(calc(100% - 2 * var(--space-3) - var(--rl-zoom-col) - var(--space-2)), 26rem);
     transform: none;
@@ -731,7 +731,7 @@
   }
   /* One row of three buttons (a decision card on a short phone): the stack keeps left of the row. */
   body:has(.screen.match.frame[data-zoom-room='row']:not(.phoneLandscape)) .rl-toasts {
-    --rl-zoom-col: calc(3 * max(44px, 2.75rem) + 2 * var(--space-2));
+    --rl-zoom-col: calc(3 * max(var(--control-sm), 2.75rem) + 2 * var(--space-2));
   }
   body:has(.screen.match.frame[data-zoom-room='none']:not(.phoneLandscape)) .rl-toasts {
     --rl-zoom-col: calc(-1 * var(--space-2));
