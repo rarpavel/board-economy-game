@@ -52,7 +52,7 @@ live_sockets() {
 }
 
 check() {
-  local tag image p listening sockets free_mb total_mb avail_mb floor_mb
+  local tag image listening sockets free_mb total_mb avail_mb floor_mb
   [ ! -e "$dir" ] || refuse "$dir exists: an earlier run is still there (down removes it)"
   [ "$(systemctl is-active "$unit" 2> /dev/null || true)" = active ] || refuse "unit $unit is not active (CLOUDALERT_UNIT=<name>?)"
   tag=$(cat "$state/current" 2> /dev/null || true)

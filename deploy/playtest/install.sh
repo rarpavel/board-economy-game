@@ -14,6 +14,7 @@ tmp=$(ssh "$ssh_host" mktemp -d)
 scp -q compose.yml rollisle-deploy rollisle-deploy-ssh rollisle-deploy.service rollisle-deploy.timer \
   rollisle-backup rollisle-backup.service rollisle-backup.timer ../../scripts/install-age.sh "$ssh_host:$tmp/"
 # The load test's side of the VPS (#127, docs/ops/load-test.md), for the Load test workflow.
+# shellcheck disable=SC2029 # expanded here on purpose: the directory made above
 ssh "$ssh_host" "mkdir '$tmp/loadtest'"
 scp -q ../loadtest/rollisle-loadtest ../loadtest/monitor.sh ../loadtest/compose.yml ../loadtest/Caddyfile "$ssh_host:$tmp/loadtest/"
 # shellcheck disable=SC2029 # expanded here on purpose; all four values are checked above
