@@ -55,7 +55,7 @@ describe('waiting room nicks', () => {
     expect(s.lobbyNicks).toEqual(members);
   });
 
-  it('members by nick, a free place as a bot', () => {
+  it('members by nick, a free place as an open seat', () => {
     expect(
       titles(
         [
@@ -65,7 +65,7 @@ describe('waiting room nicks', () => {
         ],
         null,
       ),
-    ).toEqual(['Meeple', 'Бухта', 'Кит', 'Бот']);
+    ).toEqual(['Meeple', 'Бухта', 'Кит', 'Вільне місце']);
   });
 
   it('a 13–17 member is «Гравець N» to the others and their own nick to themself (D191)', () => {
@@ -74,7 +74,7 @@ describe('waiting room nicks', () => {
       { slot: 1, nick: null },
       { slot: 2, nick: null },
     ];
-    expect(titles(nicks, 'Марко')).toEqual(['Meeple', 'Марко', 'Гравець 3', 'Бот']);
-    expect(titles(nicks, null)).toEqual(['Meeple', 'Гравець 2', 'Гравець 3', 'Бот']);
+    expect(titles(nicks, 'Марко')).toEqual(['Meeple', 'Марко', 'Гравець 3', 'Вільне місце']);
+    expect(titles(nicks, null)).toEqual(['Meeple', 'Гравець 2', 'Гравець 3', 'Вільне місце']);
   });
 });

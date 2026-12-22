@@ -551,6 +551,10 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.newcomer` | Новачок | Newcomer |
 | `ui.room.learnOff` | Вимкнути | Turn off |
 | `ui.room.bot` | Бот | Bot |
+| `ui.room.freeSeat` | Вільне місце | Open seat |
+| `ui.room.freeSeatBot` | На старті займе бот, якщо ніхто не прийде | A bot takes it at the start if nobody comes |
+| `ui.room.invite` | Надішли друзям код або посилання: вони сядуть на вільні місця | Send your friends the code or the link: they take the open seats |
+| `ui.room.waitHost` | Чекаємо друзів: хост натисне «Старт», коли всі зберуться | Waiting for friends: the host presses Start once everyone is here |
 | `ui.room.share` | Поділитися | Share |
 | `ui.room.copy` | Копіювати | Copy |
 | `ui.room.kick` | Вигнати | Remove |
