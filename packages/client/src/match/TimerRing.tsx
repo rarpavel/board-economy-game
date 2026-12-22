@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { audio } from '../audio/engine.ts';
-import { msRemaining, ringFraction, timerSound, type TimerSound } from './countdown.ts';
+import { msRemaining, ringFraction, ringLabel, timerSound, type TimerSound } from './countdown.ts';
 
 const R = 18;
 const C = 2 * Math.PI * R;
@@ -45,7 +45,7 @@ export function TimerRing({
           transform="rotate(-90 22 22)"
         />
       </svg>
-      <span className="sec">{sec}</span>
+      <span className={sec >= 60 ? 'sec long' : 'sec'}>{ringLabel(sec)}</span>
     </span>
   );
 }

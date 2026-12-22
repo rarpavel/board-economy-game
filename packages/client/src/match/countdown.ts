@@ -23,3 +23,12 @@ export function timerSound(sound: TimerSound, sec: number): SfxId | null {
   if (sec <= 0 || sec > SOUND_FROM[sound]) return null;
   return sound === 'warn' ? 'sfx.timer.warn' : 'sfx.auction.tick';
 }
+
+/**
+ * Re-audit r5 u4 L6 (r4 L6): the ring's number. With «Запас» it ran to raw seconds («330»); from a minute on it reads
+ * as minutes and seconds («5:30»), as the match clock does.
+ */
+export function ringLabel(sec: number): string {
+  if (sec < 60) return String(sec);
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+}
