@@ -114,18 +114,36 @@ export function CheckoutReturn({
     onDone('skins');
   };
 
+  const figure =
+    item === undefined ? null : (
+      <figure className="checkout-item">
+        <div className="skin-card-art">
+          <SkinPreview item={item} />
+        </div>
+        <figcaption className="skin-card-name">{itemName(t, locale, item)}</figcaption>
+      </figure>
+    );
+
   return (
     <main className="screen checkout" data-testid="checkout" data-phase={phase}>
       {phase === 'waiting' && (
-        <p role="status" aria-busy="true">
-          {spinner && <span className="spin" aria-hidden="true" />} {t('ui.shop.waiting')}
-        </p>
+        // Round-5 audit ui-1 L1: the wait is the page's middle, with the item being bought once the server names it.
+        <div className="checkout-body">
+          {figure}
+          <p className="checkout-status" role="status" aria-busy="true">
+            {spinner && <span className="spin" aria-hidden="true" />}
+            <span>{t('ui.shop.waiting')}</span>
+          </p>
+        </div>
       )}
       {phase === 'slow' && (
-        <>
-          <p role="status">{t('ui.shop.slow')}</p>
+        <div className="checkout-body">
+          {figure}
+          <p className="checkout-status" role="status">
+            {t('ui.shop.slow')}
+          </p>
           <ContextButton onClick={() => onDone('hub')}>{t('ui.shop.slowOk')}</ContextButton>
-        </>
+        </div>
       )}
       {phase === 'paid' && (
         <>
@@ -135,21 +153,17 @@ export function CheckoutReturn({
             backLabel={t('ui.room.back')}
             backIcon={<Icon name="back" />}
           />
-          {item !== undefined && (
-            <figure className="checkout-item">
-              <div className="skin-card-art">
-                <SkinPreview item={item} />
-              </div>
-              <figcaption className="skin-card-name">{itemName(t, locale, item)}</figcaption>
-            </figure>
-          )}
-          <ContextButton
-            busy={choosing}
-            onClick={() => void chooseNow()}
-            data-testid="checkout-choose"
-          >
-            {t('ui.shop.chooseNow')}
-          </ContextButton>
+          {/* Round-5 audit ui-1 L2: the item and «Обрати зараз» as one block in the middle; sideways side by side. */}
+          <div className="checkout-body">
+            {figure}
+            <ContextButton
+              busy={choosing}
+              onClick={() => void chooseNow()}
+              data-testid="checkout-choose"
+            >
+              {t('ui.shop.chooseNow')}
+            </ContextButton>
+          </div>
         </>
       )}
       {phase === 'failed' && (

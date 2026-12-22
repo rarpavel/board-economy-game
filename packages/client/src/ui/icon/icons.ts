@@ -1,7 +1,7 @@
 /**
- * Rollisle icon set (UI redesign «Глина і мед 2.0», line A): 52 stroke icons on a 24 grid, drawn with currentColor.
+ * Rollisle icon set (UI redesign «Глина і мед 2.0», line A): 56 stroke icons on a 24 grid, drawn with currentColor.
  * The first 41 match the mockups' kit artboard; coin (neutral, no currency sign, texts T1) and alert were added for money and warnings,
- * eye for the board overview, and the 8 reactions plus mute replace system emoji (round-2 audit u1 M7, u5 L1).
+ * eye for the board overview, external, mail, code and undo for «Документи» (round-5 audit ui-1 L7, ui-5 L5), and the 8 reactions plus mute replace system emoji (round-2 audit u1 M7, u5 L1).
  * Each value is the inner SVG markup of one icon (path, circle and rect only).
  */
 export const ICON_PATHS = {
@@ -40,6 +40,10 @@ export const ICON_PATHS = {
   star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/>',
   bolt: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
   share: '<path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/>',
+  external: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
+  mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4 7l8 6 8-6"/>',
+  code: '<path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/>',
+  undo: '<path d="M9 13L4 8l5-5M4 8h10a6 6 0 010 12h-4"/>',
   copy: '<rect x="8" y="8" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A1.5 1.5 0 016.5 5H15"/>',
   motion: '<path d="M4 12h9M4 7h5M4 17h5M15 7l5 5-5 5"/>',
   leaf: '<path d="M5 19c0-9 5-14 14-14 0 9-5 14-14 14zM5 19l7-7"/>',
