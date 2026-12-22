@@ -31,7 +31,7 @@
   .wr-code h2 {
     margin: 0;
     color: var(--on-espresso-muted);
-    font: 800 0.75rem/1rem var(--font-ui);
+    font: var(--text-caption-strong);
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
@@ -78,7 +78,7 @@
   .wr-panel h2 {
     margin: 0;
     color: var(--ink-muted);
-    font: 800 0.75rem/1rem var(--font-ui);
+    font: var(--text-caption-strong);
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
@@ -116,7 +116,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    font: 800 1rem/1.25rem var(--font-ui);
+    font: var(--text-money);
   }
   .waiting-room .seats li[data-kind='bot'] .seat-title {
     color: var(--ink-muted);
@@ -129,7 +129,7 @@
     border-radius: var(--r-pill);
     background: var(--espresso);
     color: var(--on-espresso);
-    font: 800 0.6875rem/1rem var(--font-ui);
+    font: var(--text-micro);
   }
   .seat-chip {
     flex: none;
@@ -137,11 +137,11 @@
     border-radius: var(--r-pill);
     background: var(--teal);
     color: var(--ink-inverse);
-    font: 800 0.6875rem/1rem var(--font-ui);
+    font: var(--text-micro);
   }
   .waiting-room .seats .dropped {
     color: var(--ink-muted);
-    font: 600 0.75rem/1rem var(--font-ui);
+    font: var(--text-caption-soft);
   }
   .waiting-room .seats .kick {
     flex: none;
@@ -166,7 +166,7 @@
   .room-settings > p {
     margin: 0;
     color: var(--ink-muted);
-    font: 600 0.875rem/1.25rem var(--font-ui);
+    font: var(--text-label-soft);
   }
   .room-settings > .banner {
     color: var(--ink);

@@ -87,7 +87,7 @@
   .hub-home:not(.wide) .wordmark {
     color: var(--cream-hi);
     text-shadow:
-      0 3px 0 var(--espresso),
+      0 var(--lip-sm) 0 var(--espresso),
       0 8px 18px color-mix(in srgb, var(--espresso) 40%, transparent);
   }
   .hub-play {
@@ -184,10 +184,10 @@
     color: var(--on-espresso);
   }
   .hub-tile-icon.teal {
-    background: linear-gradient(var(--teal-hi), var(--teal));
+    background: var(--grad-teal);
   }
   .hub-tile-icon.honey {
-    background: linear-gradient(var(--honey-hi), var(--honey));
+    background: var(--grad-honey);
     color: var(--ink);
   }
   .hub-tile-text {
@@ -313,7 +313,7 @@
     font-size: 2.5rem;
     color: var(--cream-hi);
     text-shadow:
-      0 3px 0 var(--espresso),
+      0 var(--lip-sm) 0 var(--espresso),
       0 8px 18px color-mix(in srgb, var(--espresso) 40%, transparent);
   }
   .hub-side h1 {
@@ -503,8 +503,8 @@
     padding: 0;
     border: 2px solid var(--card);
     border-radius: var(--r-sm);
-    background: linear-gradient(var(--cream-hi), var(--cream));
-    box-shadow: 0 3px 0 var(--cream-lip);
+    background: var(--grad-cream);
+    box-shadow: 0 var(--lip-sm) 0 var(--cream-lip);
     color: var(--espresso);
   }
   .rl-set-step:active:not(:disabled) {
@@ -514,7 +514,7 @@
   .rl-set-step:disabled {
     color: var(--ink-muted);
     background: var(--surface-2);
-    box-shadow: 0 3px 0 var(--disabled-lip);
+    box-shadow: 0 var(--lip-sm) 0 var(--disabled-lip);
   }
   .rl-set-row--action {
     justify-content: flex-start;

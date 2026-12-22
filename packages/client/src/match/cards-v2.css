@@ -160,7 +160,7 @@
   }
   .auction-top > .meta {
     color: var(--ink-muted);
-    font: 700 0.875rem/1.25rem var(--font-ui);
+    font: var(--text-label);
   }
   .auction-lead {
     display: flex;
@@ -193,7 +193,7 @@
     min-width: 0;
   }
   .auction-bid > .by {
-    font: 800 0.75rem/1rem var(--font-ui);
+    font: var(--text-caption-strong);
     color: var(--ink-muted);
   }
   .auction-bid > .rl2-money {
@@ -220,7 +220,7 @@
     align-items: center;
     gap: 3px;
     color: var(--ink);
-    font: 800 0.6875rem/1rem var(--font-ui);
+    font: var(--text-micro);
   }
   .auction-bidders > li > .nick {
     max-width: 100%;
@@ -276,7 +276,7 @@
     justify-content: center;
   }
   .auction-bids > .bid > small {
-    font: 700 0.75rem/1rem var(--font-ui);
+    font: var(--text-caption);
     opacity: 0.9;
   }
   /* The opening bid spans the row; the raises share the next one with «Пас» at the far edge. */
@@ -294,7 +294,7 @@
     min-height: 56px;
   }
   .rl2-card.auction-card .foot .cash {
-    font: 700 0.75rem/1rem var(--font-ui);
+    font: var(--text-caption);
     color: var(--ink-muted);
   }
   /* Phone held upright: the bids are the dock's hero row (opening bid across, raises under it); «Пас» in the card. */

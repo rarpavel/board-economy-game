@@ -32,11 +32,11 @@
     padding: 0 var(--space-4);
     font: 700 1rem/1.2 var(--font-ui);
     color: var(--ink);
-    background: linear-gradient(var(--cream-hi), var(--cream));
+    background: var(--grad-cream);
     border: 1.5px solid var(--line-strong);
     border-radius: var(--radius-md);
     box-shadow:
-      0 3px 0 var(--cream-lip),
+      0 var(--lip-sm) 0 var(--cream-lip),
       var(--e1);
     cursor: pointer;
     transition:
@@ -64,7 +64,7 @@
     background: var(--surface-2);
     border-color: var(--line);
     text-shadow: none;
-    box-shadow: 0 3px 0 var(--disabled-lip);
+    box-shadow: 0 var(--lip-sm) 0 var(--disabled-lip);
     cursor: default;
   }
   /* Fields: white well with an inner shadow, 12 px corners (stage 1). */
