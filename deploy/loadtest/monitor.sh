@@ -21,6 +21,23 @@ playtest_sockets() {
   echo "$total"
 }
 
+# CPU quota throttling of the load stack's containers since they started: `name=periods throttled/ms throttled`.
+# A process far under its limit on average can still be paused for the rest of a 100 ms period when its threads
+# use the period's quota at once; that shows as event-loop lag (docs/ops/release-capacity.md).
+throttling() {
+  local id name f
+  for id in $(docker ps -q --no-trunc --filter label=com.docker.compose.project=rollisle-load); do
+    name=$(docker inspect -f '{{.Name}}' "$id" | tr -d /)
+    for f in "/sys/fs/cgroup/system.slice/docker-$id.scope/cpu.stat" "/sys/fs/cgroup/docker/$id/cpu.stat" \
+      "/sys/fs/cgroup/cpu/docker/$id/cpu.stat" "/sys/fs/cgroup/cpu,cpuacct/docker/$id/cpu.stat"; do
+      [ -r "$f" ] || continue
+      awk -v n="$name" '$1 == "nr_throttled" { c = $2 } $1 == "throttled_usec" { t = $2 / 1000 } $1 == "throttled_time" { t = $2 / 1000000 }
+        END { printf "%s=%d/%d ", n, c, t }' "$f"
+      break
+    done
+  done
+}
+
 stop_stack() {
   [ -f "$dir/stopped" ] && return 0
   echo "$1" > "$dir/stopped"
@@ -30,7 +47,7 @@ stop_stack() {
 mem_total=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo)
 mem_floor=$((mem_total / 10))
 [ "$mem_floor" -ge 307200 ] || mem_floor=307200 # kB: 10% of the machine, at least 300 MB
-printf 'time\tload1\tmem_available_mb\tdisk_free_mb\tcloudalert\tplaytest_sockets\tplaytest_started\tcontainers(name=cpu,mem)\n' > "$log"
+printf 'time\tload1\tmem_available_mb\tdisk_free_mb\tcloudalert\tplaytest_sockets\tplaytest_started\tcontainers(name=cpu,mem)\tthrottled(name=periods/ms)\n' > "$log"
 start=$(date +%s)
 busy=0
 while :; do
@@ -49,8 +66,8 @@ while :; do
   # When the playtest's containers last started: a deploy in the middle of a step spoils that step's numbers.
   started=$(docker ps -q --filter label=com.docker.compose.project=rollisle | xargs -r docker inspect -f '{{.State.StartedAt}}' 2> /dev/null | sort | tail -1 | cut -c1-19)
   stats=$(docker stats --no-stream --format '{{.Name}}={{.CPUPerc}},{{.MemUsage}}' 2> /dev/null | tr -d ' ' | tr '\n' ' ')
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%H:%M:%S)" "$load1" $((mem / 1024)) $((disk / 1024)) \
-    "$state" "$sockets" "${started:--}" "$stats" >> "$log"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%H:%M:%S)" "$load1" $((mem / 1024)) $((disk / 1024)) \
+    "$state" "$sockets" "${started:--}" "$stats" "$(throttling)" >> "$log"
   [ "$state" = active ] || stop_stack "cloudalert is $state"
   [ "$mem" -ge "$mem_floor" ] || stop_stack "memory: $((mem / 1024)) MB available"
   [ "$disk" -ge 1048576 ] || stop_stack "disk: $((disk / 1024)) MB free"
