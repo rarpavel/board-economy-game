@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Watchdog of the load test (#127). run.sh starts it as root on the VPS, next to the stack. Every 5 s it writes one
+# Watchdog of the load test (#127). rollisle-loadtest starts it as root on the VPS, next to the stack. Every 5 s it writes one
 # line of numbers to monitor.tsv and stops the load stack (reason in `stopped`) when the machine's other tenants
 # need it: cloudalert is not active, memory or disk runs low, or somebody starts to play on the playtest. After
 # MAX_SEC it removes the stack with its data, so a lost admin session leaves nothing running.

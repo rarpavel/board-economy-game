@@ -1,44 +1,62 @@
-# A throwaway copy of the playtest stack for the load test (#127, docs/ops/load-test.md): the same images and the
-# same limits as deploy/playtest/compose.yml, its own database volume, its own port. `run.sh` starts it and removes
-# it with its data; nothing of the playtest (project `rollisle`) is shared or changed.
+# A throwaway copy of the game stack for the load test (#127, docs/ops/load-test.md): the same server image, the
+# same two slots and the same limits as deploy/playtest/compose.yml, its own database volume, its own port.
+# `rollisle-loadtest` starts it and removes it with its data; nothing of the live stack (project `rollisle`) is
+# shared or changed.
 name: rollisle-load
+x-server: &server
+  image: ghcr.io/rarpavel/rollisle-server:${IMAGE_TAG:?}
+  restart: 'no' # a crash under load is a finding, a drained slot stays stopped, and the watchdog's stop must hold
+  depends_on:
+    db: { condition: service_healthy }
+  networks: [default, db]
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  mem_limit: 1g
+  # The live stack gives a slot one core; SERVER_CPUS widens the quota to measure what that limit costs
+  # (docs/ops/release-capacity.md: pauses of the event loop under a tight quota).
+  cpus: ${SERVER_CPUS:-1}
+  cpu_shares: 512
+  pids_limit: 200
+  stop_grace_period: 20s
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: '3' }
+x-server-env: &server-env
+  DATABASE_URL: postgres://rollisle:${DB_PASSWORD:?}@db:5432/rollisle
+  BETTER_AUTH_SECRET: ${AUTH_SECRET:?}
+  # The load stack's Caddy sets this header to 127.0.0.1 for every request, so the per-IP limits (#70) do not
+  # stop a generator that plays hundreds of guests from one address. A slot passes it on when it forwards a call to
+  # the other slot (deploy/forward.ts). The live stack reads another header: the bypass exists only in this
+  # stack's Caddyfile.
+  CLIENT_IP_HEADER: x-real-ip
+  SERVER_BUILD: ${IMAGE_TAG}
+  INSTANCE_PEERS: server-a,server-b
+  INTERNAL_TOKEN: ${INTERNAL_TOKEN:?}
+  METRICS_PORT: '9091'
+  METRICS_HOST: 0.0.0.0 # inside the stack's network only; read through Caddy under the run's path
 services:
-  server:
-    image: ghcr.io/rarpavel/rollisle-server:${IMAGE_TAG:?}
-    restart: 'no' # a crash under load is a finding, and the watchdog's stop must hold
-    depends_on:
-      db: { condition: service_healthy }
+  server-a:
+    <<: *server
     environment:
-      DATABASE_URL: postgres://rollisle:${DB_PASSWORD:?}@db:5432/rollisle
-      BETTER_AUTH_SECRET: ${AUTH_SECRET:?}
-      # The load stack's Caddy sets this header to 127.0.0.1 for every request, so the per-IP limits (#70) do not
-      # stop a generator that plays hundreds of guests from one address. The playtest and production have no such
-      # header: the bypass exists only in this stack's Caddyfile.
-      CLIENT_IP_HEADER: x-load-client-ip
-      SERVER_BUILD: ${IMAGE_TAG}
-      METRICS_PORT: '9091'
-      METRICS_HOST: 0.0.0.0
-    ports:
-      - '127.0.0.1:9091:9091' # metrics, read through an SSH tunnel
-    networks: [default, db]
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: ['no-new-privileges:true']
-    mem_limit: 1g
-    cpus: 1
-    cpu_shares: 512
-    pids_limit: 200
-    stop_grace_period: 20s
-    logging: &logging
-      driver: json-file
-      options: { max-size: 10m, max-file: '3' }
+      <<: *server-env
+      INSTANCE_ID: server-a
+  server-b:
+    <<: *server
+    environment:
+      <<: *server-env
+      INSTANCE_ID: server-b
   web:
-    image: ghcr.io/rarpavel/rollisle-web:${IMAGE_TAG:?}
+    image: caddy:2.11-alpine # the live stack's Caddy
     restart: 'no'
-    depends_on: [server]
     command: ['caddy', 'run', '--config', '/etc/caddy/load/Caddyfile', '--adapter', 'caddyfile']
     environment:
       LOAD_PATH_TOKEN: ${LOAD_PATH_TOKEN:?}
+      # For the live Caddyfile, imported for its routing between the slots: its own sites listen where nothing is
+      # published.
+      GAME_UPSTREAMS: server-a:2567 server-b:2567
+      SITE_ADDRESS: http://site.invalid:8082
+      SITE_ALIASES: http://alias.invalid:8083
     ports:
       - '${LOAD_PORT:-8081}:8081'
     cap_drop: [ALL]
@@ -48,6 +66,7 @@ services:
     pids_limit: 200
     volumes:
       - ./Caddyfile:/etc/caddy/load/Caddyfile:ro
+      - ./site.Caddyfile:/etc/caddy/load/site.Caddyfile:ro
     logging: *logging
   db:
     image: postgres:17.12-alpine
