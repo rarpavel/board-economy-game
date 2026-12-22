@@ -92,6 +92,18 @@
     justify-self: start;
     white-space: nowrap;
   }
+  /* Re-audit r5 u1 L3: the delta floated over the cash onto the role's line («Мандр−110»). Beside the cash a
+     four-digit delta does not fit the 168–200 px column; it takes the «Запас» line under the cash for its 0.9 s (that
+     line steps aside) and rises towards the cash. */
+  .screen.match.side-grid .players .cash-delta {
+    top: 100%;
+    right: auto;
+    bottom: auto;
+    left: 0;
+  }
+  .screen.match.side-grid .players li:has(.cash-delta) .zapas {
+    visibility: hidden;
+  }
   .screen.match.side-grid .players .role {
     grid-column: 2 / -1;
     overflow: hidden;

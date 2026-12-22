@@ -117,6 +117,13 @@
     right: calc(var(--rl-rail-w, 0px) + var(--space-2));
     left: auto;
   }
+  /* Re-audit r5 u1 L4: the delta stood right-aligned over the cash, so a delta wider than the cash ran out of the
+     rail's left edge («+» cut). Centred over the cash it stays inside the player's card. */
+  .screen.match.frame.phoneLandscape .players .cash-delta {
+    right: -50%;
+    left: -50%;
+    text-align: center;
+  }
   /* A bubble over the avatar's top, inside the rail: the rail scrolls, so what sticks out of it would be cut. */
   .screen.match.frame.phoneLandscape .players .reaction-bubble {
     top: 0;
