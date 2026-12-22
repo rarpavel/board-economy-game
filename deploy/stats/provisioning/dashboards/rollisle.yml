@@ -1,0 +1,11 @@
+# Dashboards kept in the repository (deploy/stats/provisioning/dashboards/*.json); a change there arrives with
+# the next run of install.sh. Edits made in the UI are not saved over them.
+apiVersion: 1
+providers:
+  - name: rollisle
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/provisioning/dashboards
+      foldersFromFilesStructure: false

@@ -94,6 +94,17 @@
 	}
 }
 
+# Analytics dashboards (Grafana with its own sign-in, deploy/stats, docs/ops/stats.md) on an origin of their own, so
+# a Grafana bug can never reach the game's sign-in in localStorage. Until deploy/stats/install.sh runs there is no
+# `grafana` and this site answers 502; a reload does not need it. The name needs a DNS record (sslip.io has one).
+stats.{$SITE_ADDRESS} {
+	encode zstd gzip
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy grafana:3000
+}
+
 # Other names of the site (install.sh: www.<site>, the old playtest address) send players to the one origin, so
 # sign-in cookies and the providers' callbacks always see SITE_ADDRESS. An empty SITE_ALIASES counts as set for
 # Caddy, so compose.yml supplies the inside-only default; the fallback here covers a compose file from before it.
