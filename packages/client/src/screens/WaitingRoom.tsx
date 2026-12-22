@@ -259,7 +259,7 @@ export function WaitingRoom({
                     <Icon name="plus" size={20} />
                   </span>
                   <span className="seat-name">
-                    <span className="seat-title">{t('ui.room.freeSeat')}</span>
+                    <span className="seat-title">{t('ui.room.freeSeat')}</span>{' '}
                     <span className="seat-sub">{t('ui.room.freeSeatBot')}</span>
                   </span>
                 </li>
