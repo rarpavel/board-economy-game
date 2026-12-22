@@ -185,6 +185,8 @@ export function xpThresholdMs(limitMin: number): number {
 
 /** How long a shutting-down room waits for its queued writes (#64; Fly's kill_timeout is 60 s, #72). */
 export const SHUTDOWN_FLUSH_MS = 20_000;
+/** Network audit r1 H2: how long a closed room's journal keeps trying to land (a long storage outage). */
+export const UNWRITTEN_GIVE_UP_MS = 30 * 60_000;
 
 const BOT_LEVELS: readonly BotLevel[] = ['easy', 'intermediate', 'medium'];
 
@@ -596,6 +598,36 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static rematchWindowMs = REMATCH_WINDOW_MS;
   /** Rooms of this process, for the shutdown. */
   static readonly live = new Set<MatchRoom>();
+  /**
+   * Network audit r1 H2: journals of disposed rooms still being written (storage was down when the room closed, e.g.
+   * a match that finished during an outage). The shutdown waits for them like for the rooms.
+   */
+  static readonly unwritten = new Set<Promise<boolean>>();
+
+  /** Network audit r1 H2: keeps `writer` writing after its room is gone, on process timers, until it lands. */
+  static keepWriting(matchId: string, writer: MatchWriter): void {
+    console.error(`match ${matchId}: room closed with unwritten journal, still writing`);
+    const done = writer.handOver(
+      {
+        now: () => MatchRoom.now(),
+        setTimer: (fn, ms) => {
+          const t = setTimeout(fn, ms * MatchRoom.timeScale);
+          return { clear: () => clearTimeout(t) };
+        },
+        // D81: another machine owns the match now; its journal is that machine's.
+        onConflict: () => writer.stop(),
+        // No room, no clients: nothing stands or resumes.
+        onPause: () => undefined,
+        onResume: () => undefined,
+      },
+      UNWRITTEN_GIVE_UP_MS,
+    );
+    MatchRoom.unwritten.add(done);
+    void done.then((landed) => {
+      MatchRoom.unwritten.delete(done);
+      if (landed) console.log(`match ${matchId}: journal of the closed room written`);
+    });
+  }
 
   // Seat and spectator limits live in the lobby and onJoin; maxClients only caps the room's places (`roomPlaces`).
   override maxClients = roomPlaces(2);
@@ -1363,7 +1395,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         }),
       ]);
       clearTimeout(timer);
-      writer.stop();
+      if (writer.pending) MatchRoom.keepWriting(this.roomId, writer);
+      else writer.stop();
     } else if (this.match === null && MatchRoom.persistence !== null) {
       // A waiting room that never started: its routing row ends (and frees its code in the DB).
       await MatchRoom.persistence.store
