@@ -189,6 +189,10 @@ export function Home({
     onJoin(valid);
   };
 
+  // Plan «Аналітика гравців»: the screen on view for taps; every tab other than «Грати» opens its own screen.
+  const screen = settings ? 'settings' : tab;
+  useEffect(() => setScreen(screen), [screen]);
+
   if (checkout !== null)
     return (
       <CheckoutReturn
@@ -227,8 +231,6 @@ export function Home({
   const current: HubTab = sub === null || settings ? 'play' : tab;
   /** A phone shows a hub screen as the whole page; the bar stays under a destination, not under «Налаштування». */
   const page = sub !== null && !wide;
-  const screen = settings ? 'settings' : sub === null ? 'play' : tab;
-  useEffect(() => setScreen(screen), [screen]);
 
   function skinsScreen(): ReactNode {
     return (

@@ -26,6 +26,7 @@ export function setScreen(next: Screen): void {
 
 /** An island cell opened in a match (board, holdings or «План»). */
 export function cellTap(cell: number, ownTurn: boolean): void {
+  if (analytics().consent() !== 'granted') return;
   const k = `${cell}|${ownTurn ? 1 : 0}`;
   cells.set(k, (cells.get(k) ?? 0) + 1);
 }
@@ -37,7 +38,7 @@ export function tapTarget(el: Element | null): string | null {
 }
 
 function onTap(e: Event): void {
-  if (screen === null) return;
+  if (screen === null || analytics().consent() !== 'granted') return;
   const target = tapTarget(e.target instanceof Element ? e.target : null);
   if (target === null) return;
   const k = `${screen}|${target}`;

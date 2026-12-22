@@ -71,10 +71,13 @@ describe('taps', () => {
     ]);
   });
 
-  it('drops the counts without consent', () => {
+  it('keeps nothing from before consent, even when it comes before the flush', () => {
+    startTaps();
     consent = 'pending';
     setScreen('league');
     cellTap(1, false);
+    button('consent-yes').click();
+    consent = 'granted';
     flushTaps();
     expect(track).not.toHaveBeenCalled();
   });
