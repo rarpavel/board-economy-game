@@ -148,10 +148,35 @@
   }
 
   /* Re-audit r5 u4 M2: on a phone upright up to 700 px high the auction card is compact like the buy card (no building
-     preview), so with a hint the slot shows the card's foot («Пас») and still the object's name above it. */
+     preview) and fits the slot instead of making it scroll: the ribbon (the object's name) stays on top, «Пас» at the
+     foot, and the middle (leader, cap, hint, bidders) scrolls inside the card when a hint or a global event's banner
+     leaves the slot short. */
   @media (max-height: 700px) {
-    .screen.match.frame:not(.phoneLandscape) .card-slot .auction-card .rib > .rl2-thumb {
+    .screen.match.frame:not(.phoneLandscape) .card-slot > .rl2-card.auction-card {
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 1;
+      min-height: 0;
+    }
+    .screen.match.frame:not(.phoneLandscape) .card-slot > .auction-card > .rib {
+      flex: none;
+    }
+    .screen.match.frame:not(.phoneLandscape) .card-slot > .auction-card .rib > .rl2-thumb {
       display: none;
+    }
+    .screen.match.frame:not(.phoneLandscape) .card-slot > .auction-card > .body {
+      flex: 0 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding-bottom: 0;
+    }
+    .screen.match.frame:not(.phoneLandscape) .card-slot > .auction-card > .body > .foot {
+      position: sticky;
+      bottom: 0;
+      margin-top: auto;
+      padding-bottom: 14px;
+      background: var(--surface-0);
     }
   }
   /* Auction: the leader and the high bid large, the ring beside them. */
