@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
- * Round 2 fix H16 (UI game feel H1, island motion M5): the 2 s auto-end after the roll (D114) is no warning. The end
- * button fills quietly instead of the ring (no `critical`, no «warn» sound), and «Залишилось 5 секунд» is not said.
+ * Round 2 fix H16 (UI game feel H1, island motion M5): the 2 s auto-end after the roll (D114) is no warning: no ring,
+ * no «warn» sound, and «Залишилось 5 секунд» is not said. D266: the room ends that turn by itself, so «Завершити хід»
+ * is not shown at all; it stays for a turn that waits on the player (something to build or redeem).
  */
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -21,7 +22,7 @@ const t = createTranslator('uk');
 type Deadline = { scope: string; seat: number | null; msLeft: number; auto?: true };
 
 /** Seat 1 after its roll with nothing left to do: the bar offers «Завершити хід». */
-const session = (deadlines: Deadline[]): RoomSession =>
+const session = (deadlines: Deadline[], timersSeq = 5): RoomSession =>
   ({
     ...emptySession('m'),
     welcome: { seat: 1, config: { board: [], groups: {}, infra: { price: 0 } } },
@@ -35,7 +36,7 @@ const session = (deadlines: Deadline[]): RoomSession =>
       seats: [{ seat: 1, cash: 1000, position: 3, jail: null }],
       cells: [],
     },
-    timers: { type: 'timers', seq: 5, clockMs: 0, limitMs: 3_600_000, deadlines },
+    timers: { type: 'timers', seq: timersSeq, clockMs: 0, limitMs: 3_600_000, deadlines },
   }) as unknown as RoomSession;
 
 let host: HTMLDivElement;
@@ -63,21 +64,31 @@ const bar = (s: RoomSession): void =>
   );
 
 describe('the auto-end after the roll (round 2 fix H16)', () => {
-  it('fills «Завершити хід» instead of the warning ring, and plays no warning', () => {
+  it('shows no «Завершити хід», no warning ring and plays no warning', () => {
     const play = vi.spyOn(audio(), 'play');
     bar(session([{ scope: 'turnStep', seat: 1, msLeft: 4_000, auto: true }]));
-    const end = host.querySelector('button.auto-end');
-    expect(end?.textContent).toBe(t('ui.turn.end'));
-    expect(end?.querySelector('.auto-end-fill')).not.toBeNull();
+    expect(host.querySelector('button')).toBeNull();
     expect(host.querySelector('[data-testid="timer"]')).toBeNull();
     act(() => void vi.advanceTimersByTime(4_000));
     expect(play).not.toHaveBeenCalledWith('sfx.timer.warn');
   });
 
-  it('keeps the ring for a step that is the player’s own decision', () => {
+  it('keeps «Завершити хід» and the ring for a step that is the player’s own decision', () => {
     bar(session([{ scope: 'turnStep', seat: 1, msLeft: 30_000 }]));
+    expect(host.querySelector('button')?.textContent).toBe(t('ui.turn.end'));
     expect(host.querySelector('[data-testid="timer"]')).not.toBeNull();
-    expect(host.querySelector('.auto-end-fill')).toBeNull();
+  });
+
+  it('does not flash «Завершити хід» before the timers of the new state arrive', () => {
+    bar(session([{ scope: 'awaitBuy', seat: 1, msLeft: 30_000 }], 4));
+    expect(host.querySelector('button')).toBeNull();
+  });
+
+  it('keeps it hidden while the board still plays a turn the room ended by itself', () => {
+    bar(session([{ scope: 'turnStep', seat: 1, msLeft: 2_000, auto: true }]));
+    // The room ended the turn; the held picture is still the same state, the timers are already newer.
+    bar(session([], 6));
+    expect(host.querySelector('button')).toBeNull();
   });
 
   it('says no «Залишилось N секунд»', () => {
