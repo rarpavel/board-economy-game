@@ -218,7 +218,7 @@
   }
   .rl2-tiles > li small {
     display: block;
-    font: 700 0.65625rem/0.875rem var(--font-ui);
+    font: 700 0.6875rem/0.875rem var(--font-ui);
     color: var(--ink-muted);
     overflow-wrap: anywhere;
     hyphens: auto;
