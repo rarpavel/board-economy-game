@@ -130,8 +130,8 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: 44px;
-    height: 44px;
+    width: var(--control-sm);
+    height: var(--control-sm);
     border: 2px dashed var(--line-strong);
     border-radius: 50%;
     color: var(--ink-muted);
