@@ -58,6 +58,14 @@ export function CheckoutReturn({
   const [spinner, setSpinner] = useState(false);
   const done = useRef(onDone);
   done.current = onDone;
+  /** The page is on screen: the hub's bar can leave it while «Обрати зараз» still waits for the server. */
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const spin = window.setTimeout(() => setSpinner(true), SPINNER_AFTER_MS);
@@ -100,6 +108,8 @@ export function CheckoutReturn({
       const token = await TOKENS.get();
       // Not worn (offline): «Скіни» still shows the item with «Обрати».
       if (token !== null) await equipItem(ENDPOINT, token, item.class, item.id, fetchFn);
+      // Left through the bar meanwhile: the player's own choice of screen stands.
+      if (!mounted.current) return;
     }
     onDone('skins');
   };
