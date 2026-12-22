@@ -1704,6 +1704,20 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.results.leagueSkip.people` | У лігу не пішло: треба двоє з акаунтами, що грають свої ходи | Not counted for the league: it needs two players with accounts playing their turns |
 | `ui.results.leagueSkip.device` | У лігу не пішло: один пристрій або одна мережа, а ви ще не друзі | Not counted for the league: one device, or one network and you are not friends yet |
 
+### 4.97 Акаунт: нік, повторний код, як передумати ✎ v1.9
+
+Аудит сценаріїв р1 група 6 (22.12, F1, F5, F6): нік змінюється в героїні «Профілю» тими самими полем і «Інший», що й на кроці ніку онбордингу (`onb.nick.custom`, `onb.nick.reroll`, помилки `onb.nick.*`). На кроці коду є «Надіслати ще раз». Після «Видалити назавжди» екран каже, як передумати; скасування видалення підтверджує, що акаунт лишається. «Вже маєш акаунт? Увійти» (`onb.nick.login`) є й на першому кроці; вік однаково йде перед входом (D165), тож крок віку каже про це одним рядком. Чернетка, прийнято за дорученням Pasha (22.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.profile.nickEdit` | Змінити нік | Change nickname |
+| `ui.profile.nickSave` | Зберегти | Save |
+| `ui.account.resend` | Надіслати ще раз | Send again |
+| `ui.account.codeResent` | Код надіслано ще раз | Code sent again |
+| `ui.account.deleteUndo` | Передумаєш — увійди тим самим входом до цієї дати й натисни «Скасувати видалення» | Changed your mind? Sign in the same way before this date and tap «Cancel deletion» |
+| `ui.account.deletionCancelled` | Видалення скасовано. Акаунт лишається | Deletion cancelled. Your account stays |
+| `onb.signIn.ageFirst` | Спершу місяць і рік народження, далі одразу вхід в акаунт | First your birth month and year, then straight to signing in |
+
 ## 5. Дані укр-скіна «Україна»
 
 Чинні назви — spec v8 §15 (робочі, рішення Pasha 15.12); перевірка 18 назв у базах УКРНОІВІ і ЄДР ще попереду (D95), тож при перейменуванні міняємо лише рядки цієї таблиці. Тон: гумор, побут, традиції, без воєнної тематики.

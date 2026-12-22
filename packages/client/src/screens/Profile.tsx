@@ -28,15 +28,18 @@ import { loadProgress, type ProgressView } from '../net/progress.ts';
 import { AccountSection } from '../account/AccountSection.tsx';
 import { AccountApi } from '../net/account.ts';
 import { initialsOf } from './League.tsx';
+import { NickEdit } from '../profile/NickEdit.tsx';
 import '../profile/profile.css';
 
 export interface ProfileProps {
   readonly onBack: () => void;
   /** Tests pass a fetch; the app uses the global one. */
   readonly fetchFn?: typeof fetch;
+  /** Opened from the hub banner «Прив'язати вхід» (scenario audit g6 F1-H1): «Акаунт» comes into view. */
+  readonly focusAccount?: boolean;
 }
 
-export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
+export function Profile({ onBack, fetchFn = fetch, focusAccount = false }: ProfileProps) {
   const { t, locale } = useI18n();
   const [wardrobe, setWardrobe] = useState<Wardrobe | null | 'loading'>('loading');
   const [tab, setTab] = useState<AppearanceTab>('frame');
@@ -82,6 +85,13 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
     return () => {
       live = false;
     };
+  }, [fetchFn]);
+
+  // F4-M1: after a merge into an account this screen shows the account's nick, not the guest's.
+  const rereadNick = useCallback((): void => {
+    void new AccountApi(ENDPOINT, TOKENS, fetchFn).session().then((me) => {
+      if (me?.nick != null) setNick(me.nick);
+    });
   }, [fetchFn]);
 
   const choose = useCallback(
@@ -133,11 +143,7 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
             </span>
           </span>
           <span className="profile-hero-text">
-            {nick !== null && (
-              <span className="profile-nick" data-testid="profile-nick">
-                {nick}
-              </span>
-            )}
+            {nick !== null && <NickEdit nick={nick} fetchFn={fetchFn} onChanged={setNick} />}
             {title !== null && (
               <span className="appearance-title" data-testid="appearance-title">
                 {title}
@@ -238,7 +244,7 @@ export function Profile({ onBack, fetchFn = fetch }: ProfileProps) {
           </>
         )}
       </section>
-      <AccountSection />
+      <AccountSection focus={focusAccount} onAccountChange={rereadNick} />
     </main>
   );
 }

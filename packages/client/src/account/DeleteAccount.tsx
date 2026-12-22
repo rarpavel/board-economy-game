@@ -4,7 +4,7 @@
  * account whose session is older than 10 minutes confirms with an email code first. Either way this device then starts
  * over from the first-launch steps (age included), like a moved session.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TOKENS } from '../app/endpoint.ts';
 import { deviceStorage } from '../app/storage.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
@@ -39,6 +39,11 @@ export function DeleteAccount({ api, guest, onCancel, done }: DeleteAccountProps
   const [reauth, setReauth] = useState(false);
   const [scheduled, setScheduled] = useState<Date | null>(null);
   const finish = (): void => void startOver(done);
+  const ref = useRef<HTMLDivElement>(null);
+  // g6 F5-M1: the warning opens below the button on a phone; it comes into view.
+  useEffect(() => {
+    ref.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [scheduled, reauth]);
 
   const remove = async (): Promise<void> => {
     if (busy || !agreed) return;
@@ -56,12 +61,14 @@ export function DeleteAccount({ api, guest, onCancel, done }: DeleteAccountProps
 
   if (scheduled !== null)
     return (
-      <div className="delete-account rl-delete" data-testid="delete-scheduled">
+      <div ref={ref} className="delete-account rl-delete" data-testid="delete-scheduled">
         <p role="status">
           {t('ui.account.deleteScheduled', {
             date: new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(scheduled),
           })}
         </p>
+        {/* g6 F5-H1: how to change one's mind, before the device forgets the player. */}
+        <p data-testid="delete-undo">{t('ui.account.deleteUndo')}</p>
         <ContextButton onClick={finish} data-testid="delete-ok">
           {t('ui.account.ok')}
         </ContextButton>
@@ -70,7 +77,7 @@ export function DeleteAccount({ api, guest, onCancel, done }: DeleteAccountProps
 
   if (reauth)
     return (
-      <div className="delete-account rl-delete" data-testid="delete-reauth">
+      <div ref={ref} className="delete-account rl-delete" data-testid="delete-reauth">
         <p>{t('ui.account.deleteReauth')}</p>
         <LinkEmail
           api={api}
@@ -85,7 +92,7 @@ export function DeleteAccount({ api, guest, onCancel, done }: DeleteAccountProps
     );
 
   return (
-    <div className="delete-account rl-delete" data-testid="delete-account">
+    <div ref={ref} className="delete-account rl-delete" data-testid="delete-account">
       <p>{t('ui.account.deleteLose')}</p>
       <p className="meta">{t('ui.account.deleteKeep')}</p>
       <Checkbox

@@ -2,7 +2,7 @@
  * «Перенести сесію» (#94 decision 6, D131): a guest of this browser gets a one-use code for another browser or
  * device. Shown only when this browser has a guest; the code is not kept anywhere but on screen.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { deviceStorage } from '../app/storage.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -30,6 +30,11 @@ export function TransferSession() {
   const [hasGuest, setHasGuest] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<TransferResult | null>(null);
+  const codeRef = useRef<HTMLParagraphElement>(null);
+  // g6 F3-M1: the code appears under the fold on a small phone; it comes into view.
+  useEffect(() => {
+    if (result?.ok === true) codeRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [result]);
 
   useEffect(() => {
     let live = true;
@@ -75,7 +80,7 @@ export function TransferSession() {
         {t('ui.settings.transfer')}
       </Button>
       {result?.ok === true && (
-        <p role="status" data-testid="transfer-code">
+        <p ref={codeRef} role="status" data-testid="transfer-code">
           {t('ui.settings.transfer.code', {
             code: result.code,
             time: new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(result.expiresAt),

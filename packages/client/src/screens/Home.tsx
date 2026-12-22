@@ -148,10 +148,15 @@ export function Home({
   /** A `/f/{code}` link opens «Друзі» with that code once; the address goes back to `/`. */
   const [linked, setLinked] = useState(() => friendFromUrl(location.pathname));
   /** The hub destination on screen; `/f/{code}` opens «Друзі», `/league` opens «Ліга» once. */
+  /** g6 F1-H1: «Профіль» opened from the guest banner lands on «Акаунт». */
+  const [profileFocus, setProfileFocus] = useState(false);
   const [tab, setTab] = useState<HubTab>(() =>
     leagueFromUrl(location.pathname) ? 'league' : linked !== null ? 'friends' : 'play',
   );
-  const toPlay = (): void => setTab('play');
+  const toPlay = (): void => {
+    setProfileFocus(false);
+    setTab('play');
+  };
   /** Bumped when the bar opens «Друзі» or «Ліга», so the screen starts on that tab. */
   const [friendsOpen, setFriendsOpen] = useState(0);
   useEffect(() => {
@@ -243,7 +248,10 @@ export function Home({
   const sub: { label: string; el: ReactNode } | null = settings
     ? { label: t('ui.settings.title'), el: <Settings onBack={() => setSettings(false)} /> }
     : tab === 'profile'
-      ? { label: t('ui.profile.title'), el: <Profile onBack={toPlay} /> }
+      ? {
+          label: t('ui.profile.title'),
+          el: <Profile onBack={toPlay} focusAccount={profileFocus} />,
+        }
       : tab === 'skins'
         ? { label: t('ui.skins.title'), el: skinsScreen() }
         : tab === 'friends' || tab === 'league'
@@ -515,7 +523,12 @@ export function Home({
   const cards = (
     <>
       <DeletionBanner />
-      <GuestBanner onOpen={() => setTab('profile')} />
+      <GuestBanner
+        onOpen={() => {
+          setProfileFocus(true);
+          setTab('profile');
+        }}
+      />
       <LeagueSummary />
       <ConsentCard hidden={fork && onFirstGame !== undefined} />
     </>

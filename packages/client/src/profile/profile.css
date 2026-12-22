@@ -46,6 +46,30 @@
     color: var(--on-espresso);
     overflow-wrap: anywhere;
   }
+  /* g6 F6-H1: «Змінити нік» next to the nick, the form in the hero. */
+  .profile-nick-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+  .profile-hero .profile-nick-row .rl-btn-text,
+  .profile-hero .profile-nick-form .rl-btn-text {
+    color: var(--honey-hi);
+  }
+  .profile-nick-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .profile-hero .profile-nick-form .rl-link-field {
+    color: var(--on-espresso);
+  }
+  .profile-nick-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
   .profile-hero .appearance-title {
     flex-basis: auto;
     font: 800 1.0625rem/1.25 var(--font-display);

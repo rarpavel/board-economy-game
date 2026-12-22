@@ -116,6 +116,11 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
   useEffect(() => {
     if (moved) takeSessionMoved(sessionStorage);
   }, [moved]);
+  /**
+   * g6 F5-H2: «Вже маєш акаунт? Увійти» from the first step. The age step still comes first (D165: it makes the guest
+   * the sign-in takes in), then the sign-in instead of the nick.
+   */
+  const [toSignIn, setToSignIn] = useState(false);
   // Each new step moves focus to its heading, so a screen reader announces the new screen (UX v2 §6.1).
   const focusHeading = useCallback((el: HTMLHeadingElement | null) => el?.focus(), [step.kind]);
   // Hooks above the early return of «Гра для 13+»: the nick step's guards against a double tap.
@@ -158,7 +163,7 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
       // Issue 120 decision 7: the push card never shows by itself for 13–17.
       rememberAge(deviceStorage(), until);
       analytics().track('onboarding_step', { step: 'age', action: 'done' });
-      setStep({ kind: 'nick', nick });
+      setStep(toSignIn ? { kind: 'signIn', nick } : { kind: 'nick', nick });
     } catch {
       setFailed(true);
     } finally {
@@ -297,6 +302,17 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
               </Button>
             ))}
           </div>
+          <Button
+            variant="text"
+            data-testid="onb-sign-in-first"
+            onClick={() => {
+              setToSignIn(true);
+              analytics().track('onboarding_step', { step: 'lang', action: 'done' });
+              setStep({ kind: 'age' });
+            }}
+          >
+            {t('onb.nick.login')}
+          </Button>
         </section>
       )}
 
@@ -353,6 +369,11 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
           <h1 id="onb-age" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.age.title')}
           </h1>
+          {toSignIn && (
+            <p className="meta" data-testid="onb-sign-in-age">
+              {t('onb.signIn.ageFirst')}
+            </p>
+          )}
           {/* UX v2 §6.1: two lists, not a wheel, so the keyboard and screen readers work as the platform does. They stay the
               platform's own lists (its picker on a phone) in a field drawn like the kit's Select (round 2, u1 M1). */}
           <div className="rl-onb-pair">
