@@ -109,3 +109,35 @@ it('changes the code after a confirmation, stores who may send, and names a clos
     'Цей гравець зараз не приймає запитів',
   );
 });
+
+it('past the daily limit «Змінити код» says so, not «no connection»', async () => {
+  const fetchFn = vi.fn<typeof fetch>(async (url, init) => {
+    const u = String(url);
+    if (u.endsWith('/api/friends/code') && init?.method === 'POST')
+      return new Response(null, { status: 429 });
+    if (u.endsWith('/recent')) return Response.json({ players: [] });
+    return Response.json({
+      code: 'ABCD34',
+      tag: 5,
+      requestsFrom: 'all',
+      friends: [],
+      incoming: [],
+    });
+  });
+  act(() =>
+    root.render(
+      <I18nProvider locale="uk">
+        <Friends onBack={() => {}} fetchFn={fetchFn} />
+      </I18nProvider>,
+    ),
+  );
+  await flush();
+  act(() => host.querySelector<HTMLButtonElement>('[data-testid="change-code"]')?.click());
+  const ask = host.querySelector('[data-testid="change-code-confirm"]');
+  await act(async () => (ask === null ? undefined : button(ask, 'Змінити код'))?.click());
+  await flush();
+  expect(host.querySelector('[data-testid="friends-note"]')?.textContent).toBe(
+    'Код можна змінити 5 разів на добу, спробуй завтра',
+  );
+  expect(host.querySelector('[data-testid="my-code"]')?.textContent).toBe('ABCD34');
+});

@@ -1871,6 +1871,7 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.friends.changeCodeConfirm` | Старий код перестане діяти. Друзі лишаться друзями | The old code stops working. Your friends stay friends |
 | `ui.friends.codeChanged` | Код змінено: старий більше не діє | Code changed: the old one no longer works |
 | `ui.friends.err.closed` | Цей гравець зараз не приймає запитів | This player isn't taking requests right now |
+| `ui.friends.err.codeLimit` | Код можна змінити 5 разів на добу, спробуй завтра | The code can be changed 5 times a day, try tomorrow |
 
 ## 5. Дані укр-скіна «Україна»
 

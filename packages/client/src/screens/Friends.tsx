@@ -197,6 +197,23 @@ export function Friends({
     if (ok) await reload();
   };
 
+  /** D310: «Змінити код»; past the daily limit the note says when it works again. */
+  const newCode = async (): Promise<void> => {
+    if (api === null || busy) return;
+    setBusy(true);
+    const code = await api.changeCode();
+    setBusy(false);
+    setCodeConfirm(false);
+    setNote(
+      code === 'limit'
+        ? 'ui.friends.err.codeLimit'
+        : code === null
+          ? 'ui.hub.noConnection'
+          : 'ui.friends.codeChanged',
+    );
+    if (code !== null && code !== 'limit') await reload();
+  };
+
   /** «…» of a friend or a recent player: remove (friends only), block with a confirmation, report the nick. */
   const personMenu = (p: { userId: string; nick: string; tag: number | null }, friend: boolean) => {
     const name = withTag(p.nick, p.tag);
@@ -427,15 +444,7 @@ export function Friends({
                 {codeConfirm && (
                   <span className="person-menu" role="group" data-testid="change-code-confirm">
                     <span>{t('ui.friends.changeCodeConfirm')}</span>
-                    <Button
-                      aria-disabled={busy}
-                      onClick={() =>
-                        void act(
-                          async () => (await api?.changeCode()) != null,
-                          'ui.friends.codeChanged',
-                        )
-                      }
-                    >
+                    <Button aria-disabled={busy} onClick={() => void newCode()}>
                       {t('ui.friends.changeCode')}
                     </Button>
                     <Button onClick={() => setCodeConfirm(false)}>{t('ui.friends.cancel')}</Button>

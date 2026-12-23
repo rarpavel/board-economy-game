@@ -307,13 +307,19 @@ export async function sendRequest(
         from !== undefined &&
         from.isAnonymous &&
         now.getTime() - from.createdAt.getTime() < FRESH_GUEST_MS;
-      if (
-        crossing === undefined &&
-        input.source !== 'after_game' &&
-        freshGuest &&
-        (sentToday[0]?.n ?? 0) >= FRESH_GUEST_REQUESTS
-      )
-        return { refused: 'limit' as const };
+      if (crossing === undefined && input.source !== 'after_game' && freshGuest) {
+        const byCodeToday = await tx
+          .select({ n: sql<number>`count(*)::int` })
+          .from(friendRequests)
+          .where(
+            and(
+              eq(friendRequests.fromUser, fromId),
+              inArray(friendRequests.source, ['code', 'link']),
+              gt(friendRequests.createdAt, new Date(now.getTime() - DAY)),
+            ),
+          );
+        if ((byCodeToday[0]?.n ?? 0) >= FRESH_GUEST_REQUESTS) return { refused: 'limit' as const };
+      }
       if (crossing === undefined) {
         // D310: the receiver's choice, then a ceiling of open incoming requests.
         const mode = requestsFromOf(to, now);

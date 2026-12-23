@@ -461,6 +461,7 @@ export const uk = {
   'ui.friends.changeCodeConfirm': 'Старий код перестане діяти. Друзі лишаться друзями',
   'ui.friends.codeChanged': 'Код змінено: старий більше не діє',
   'ui.friends.err.closed': 'Цей гравець зараз не приймає запитів',
+  'ui.friends.err.codeLimit': 'Код можна змінити 5 разів на добу, спробуй завтра',
   'ui.friends.status.online': 'у мережі',
   'ui.friends.status.inMatch': 'у партії · {n} хв',
   'ui.friends.status.today': 'востаннє сьогодні',

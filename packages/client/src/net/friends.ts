@@ -212,9 +212,10 @@ export class FriendsApi {
     return res?.ok === true;
   }
 
-  /** D310: a new friend code (the old one stops working); null on failure or past the daily limit. */
-  async changeCode(): Promise<string | null> {
+  /** D310: a new friend code (the old one stops working); `limit` past 5 a day, null on any other failure. */
+  async changeCode(): Promise<string | 'limit' | null> {
     const res = await this.call('/api/friends/code', { method: 'POST' });
+    if (res?.status === 429) return 'limit';
     if (res === null || !res.ok) return null;
     return str(((await res.json().catch(() => null)) as { code?: unknown } | null)?.code, 16);
   }

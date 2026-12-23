@@ -147,6 +147,33 @@ describe('D310: ceilings', () => {
       expect(await byCode(older, (await codeOf(h.db, await user())).code)).toEqual({ ok: 'sent' });
   });
 
+  it("after-game requests do not use up a fresh guest's code requests", async () => {
+    const fresh = await user({ guestAgeMs: HOUR });
+    for (let i = 0; i < FRESH_GUEST_REQUESTS; i++) {
+      const other = await user();
+      await playedTogether(fresh, other);
+      const [m] = await h.db
+        .select({ id: matchSeats.matchId })
+        .from(matchSeats)
+        .where(eq(matchSeats.userId, other));
+      const done = await h.db
+        .update(matches)
+        .set({ finishedAt: new Date(T0.getTime() - HOUR) })
+        .where(eq(matches.id, m?.id ?? ''))
+        .returning({ id: matches.id });
+      expect(done).toHaveLength(1);
+      expect(
+        await sendRequest(
+          h.db,
+          fresh,
+          { source: 'after_game', toUserId: other, matchId: m?.id ?? '' },
+          T0,
+        ),
+      ).toEqual({ ok: 'sent' });
+    }
+    expect(await byCode(fresh, (await codeOf(h.db, await user())).code)).toEqual({ ok: 'sent' });
+  });
+
   it('the column holds only the three choices', async () => {
     const me = await user();
     await expect(
