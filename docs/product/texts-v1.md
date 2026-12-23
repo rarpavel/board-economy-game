@@ -340,7 +340,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.reject.tradeLastRound` | Останній раунд · обміни закриті | Final round · trades closed |
 | `ui.reject.tradeReverse` | Цю власність щойно обміняли | That property was just traded |
 | `ui.reject.tradeLimit` | Ліміт обмінів з цим гравцем | Trade limit with this player |
-| `ui.reject.tradeCooldown` | Зачекай трохи або зміни пропозицію | Wait a moment or change the offer |
+| `ui.reject.tradeCooldown` | Нова пропозиція трохи згодом | New offer in a moment |
 | `ui.reject.tradeStale` | Пропозиція вже не діє | The offer is no longer valid |
 | `ui.reject.tradeUnfair` | Обмін нерівний | The trade isn't fair |
 | `ui.reject.tradeItem` | Цього вже немає для обміну | That is no longer available |

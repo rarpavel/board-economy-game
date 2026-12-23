@@ -13,6 +13,8 @@ export interface ClosedOffer {
   readonly get: Bundle;
   /** The items as they were when the offer closed; the block holds while they read the same. */
   readonly items: string;
+  /** False until the state after the closing events arrives: the room reads the items there. */
+  readonly settled: boolean;
 }
 
 /** This seat's last rejected or expired offer to each seat, by the receiver. */
@@ -65,6 +67,27 @@ export function noteClosed(
     };
   }
   return next;
+}
+
+/**
+ * On every new state: an offer closed by the events just before takes its items from this state, as the room does;
+ * an older one is forgotten once an item changed, as the room forgets it on the next offer to that seat.
+ */
+export function settleClosed(closed: ClosedOffers, state: State, me: Seat | null): ClosedOffers {
+  if (me === null) return closed;
+  let changed = false;
+  const next: Partial<Record<Seat, ClosedOffer>> = {};
+  for (const [key, c] of Object.entries(closed)) {
+    if (c === undefined) continue;
+    const to = Number(key) as Seat;
+    const items = itemsOf(state, me, to, c.give, c.get);
+    if (c.settled && items === c.items) next[to] = c;
+    else {
+      changed = true;
+      if (!c.settled) next[to] = { ...c, items, settled: true };
+    }
+  }
+  return changed ? next : closed;
 }
 
 /** Whether the room would refuse this draft as the same offer again. */

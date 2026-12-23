@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { WireEvent } from '@rollisle/protocol';
 import type { State } from '../board/model.ts';
 import { EMPTY_BUNDLE, type Draft } from './trade.ts';
-import { isRepeat, noteClosed } from './tradeRepeat.ts';
+import { isRepeat, noteClosed, settleClosed } from './tradeRepeat.ts';
 
 type Cell = State['cells'][number];
 const cell = (index: number, over: Partial<Cell> = {}): Cell =>
@@ -81,5 +81,23 @@ describe('the same rejected offer again (scenario audit r1 group 2 H1)', () => {
     expect(isRepeat(closed, state({ trades: {} }), { ...draft(100), to: 2 as Draft['to'] })).toBe(
       false,
     );
+  });
+
+  const mortgagedCell = cell(2, { owner: 1, mortgage: { principal: 50, feePaid: false } });
+
+  it('reads the items from the state after the closing events, as the room does', () => {
+    // The bot rejects and mortgages the cell in one push: the room still refuses the same offer.
+    const after = state({ trades: {}, cells: [cell(0), cell(1, { owner: 0 }), mortgagedCell] });
+    const settled = settleClosed(closed, after, 0);
+    expect(isRepeat(settled, after, draft(100))).toBe(true);
+  });
+
+  it('forgets a settled offer once an item changed, so it never blocks what the room allows', () => {
+    const settled = settleClosed(closed, state({ trades: {} }), 0);
+    const changed = state({ trades: {}, cells: [cell(0), cell(1, { owner: 0 }), mortgagedCell] });
+    const forgot = settleClosed(settled, changed, 0);
+    expect(forgot).toEqual({});
+    expect(isRepeat(forgot, state({ trades: {} }), draft(100))).toBe(false);
+    expect(settleClosed(settled, state({ trades: {} }), 0)).toBe(settled);
   });
 });

@@ -58,7 +58,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.reject.tradeLastRound': 'Final round · trades closed',
   'ui.reject.tradeReverse': 'That property was just traded',
   'ui.reject.tradeLimit': 'Trade limit with this player',
-  'ui.reject.tradeCooldown': 'Wait a moment or change the offer',
+  'ui.reject.tradeCooldown': 'New offer in a moment',
   'ui.reject.tradeStale': 'The offer is no longer valid',
   'ui.reject.tradeUnfair': "The trade isn't fair",
   'ui.reject.tradeItem': 'That is no longer available',

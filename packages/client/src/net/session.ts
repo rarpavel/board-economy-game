@@ -4,7 +4,7 @@
  */
 import type { ServerMessage } from '@rollisle/protocol';
 import type { Seat } from '../match/trade.ts';
-import { noteClosed, type ClosedOffers } from '../match/tradeRepeat.ts';
+import { noteClosed, settleClosed, type ClosedOffers } from '../match/tradeRepeat.ts';
 
 type Msg<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
 
@@ -155,7 +155,15 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       return { ...s, hint: msg };
     case 'state':
       // A state can only be older than the one held after a restore; the room always sends the newest.
-      return { ...s, state: msg.state };
+      return {
+        ...s,
+        state: msg.state,
+        closedOffers: settleClosed(
+          s.closedOffers,
+          msg.state,
+          (s.welcome?.seat ?? null) as Seat | null,
+        ),
+      };
     case 'presence':
       return s.presence !== null && msg.seq < s.presence.seq ? s : { ...s, presence: msg };
     case 'timers':

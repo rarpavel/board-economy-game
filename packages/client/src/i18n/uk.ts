@@ -61,7 +61,7 @@ export const uk = {
   'ui.reject.tradeLastRound': 'Останній раунд · обміни закриті',
   'ui.reject.tradeReverse': 'Цю власність щойно обміняли',
   'ui.reject.tradeLimit': 'Ліміт обмінів з цим гравцем',
-  'ui.reject.tradeCooldown': 'Зачекай трохи або зміни пропозицію',
+  'ui.reject.tradeCooldown': 'Нова пропозиція трохи згодом',
   'ui.reject.tradeStale': 'Пропозиція вже не діє',
   'ui.reject.tradeUnfair': 'Обмін нерівний',
   'ui.reject.tradeItem': 'Цього вже немає для обміну',
