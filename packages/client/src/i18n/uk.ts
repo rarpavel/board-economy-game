@@ -671,6 +671,7 @@ export const uk = {
   'ui.trade.values': 'Віддаєш {give} · отримуєш {get} ({pct})',
   'ui.trade.oneHolding': 'Лише 1 власність з кожного боку',
   'ui.trade.cashOneSide': 'Гроші лише з одного боку',
+  'ui.trade.repeat': 'Цю пропозицію вже відхилили. Зміни майно або суму більш ніж на 10 %',
   'ui.trade.empty': 'Обери, що віддаєш і що хочеш отримати',
   'ui.trade.unfairAsk': 'Нерівно: додай ще {amount} або попроси менше',
   'ui.trade.unfairGive': 'Нерівно: попроси ще {amount} або віддай менше',

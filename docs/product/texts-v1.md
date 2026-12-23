@@ -636,6 +636,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.trade.values` | Віддаєш {give} · отримуєш {get} ({pct}) | You give {give} · you get {get} ({pct}) |
 | `ui.trade.oneHolding` | Лише 1 власність з кожного боку | Only 1 property each way |
 | `ui.trade.cashOneSide` | Гроші лише з одного боку | Cash goes one way only |
+| `ui.trade.repeat` | Цю пропозицію вже відхилили. Зміни майно або суму більш ніж на 10 % | This offer was turned down. Change a property or an amount by more than 10% |
 | `ui.trade.cap` (✎ v9) | Межа ціни: {amount} ({mult} × ціни) | Price limit: {amount} ({mult} × the price) |
 | `ui.trade.empty` (✎ v9) | Обери, що віддаєш і що хочеш отримати | Pick what you give and what you want |
 | `ui.trade.unfairAsk` (✎ v9) | Нерівно: додай ще {amount} або попроси менше | Uneven: add {amount} more or ask for less |

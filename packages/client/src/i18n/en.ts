@@ -687,6 +687,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.trade.values': 'You give {give} · you get {get} ({pct})',
   'ui.trade.oneHolding': 'Only 1 property each way',
   'ui.trade.cashOneSide': 'Cash goes one way only',
+  'ui.trade.repeat': 'This offer was turned down. Change a property or an amount by more than 10%',
   'ui.trade.empty': 'Pick what you give and what you want',
   'ui.trade.unfairAsk': 'Uneven: add {amount} more or ask for less',
   'ui.trade.unfairGive': 'Uneven: ask for {amount} more or give less',
