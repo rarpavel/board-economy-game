@@ -10,7 +10,7 @@ import { onCellAction, type CellAction } from './cellAction.ts';
 import type { ClientIntent } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
 import type { Config, State } from '../board/model.ts';
-import { formatAmount } from '../i18n/i18n.ts';
+import { formatAmount, type MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useSeatName } from './seatNames.ts';
 import type { RoomSession } from '../net/session.ts';
@@ -28,7 +28,6 @@ import {
   type BuildBlock,
 } from './manage.ts';
 import { bpPercent } from './roleText.ts';
-import { CardHint } from './CardHint.tsx';
 import { TimerRing } from './TimerRing.tsx';
 import { buyCardModel, skinCellName } from './buyCard.ts';
 import { rowTone, sheetRows, sheetSummary, type SheetRow } from './propertySheet.ts';
@@ -78,6 +77,16 @@ export interface ManagePanelProps {
 }
 
 type Open = 'none' | 'build' | 'property' | 'surrender' | 'leave';
+
+/** Clarity audit r1 H2: the «why» of each debt cause on the own debt card. */
+const DEBT_CAUSES: Readonly<Partial<Record<string, MessageKey>>> = {
+  rent: 'ui.debt.cause.rent',
+  tax: 'ui.debt.cause.tax',
+  card: 'ui.debt.cause.card',
+  jailFine: 'ui.debt.cause.jailFine',
+  redeemFee: 'ui.debt.cause.redeemFee',
+  globalPay: 'ui.debt.cause.globalPay',
+};
 
 export function ManagePanel({
   session,
@@ -208,6 +217,13 @@ export function ManagePanel({
   const debtDeadline = session.timers?.deadlines.find((d) => d.scope === 'debt');
   const canBankrupt = ownDebt !== null && liquidationValue(state, config, me) < ownDebt.amount;
   const step = recommend && ownDebt !== null ? recommendDebtStep(state, config, me) : null;
+  const debtWhy = (d: NonNullable<typeof ownDebt>, at: number): string | null => {
+    const key = DEBT_CAUSES[d.cause];
+    if (key === undefined) return null;
+    const to = d.creditor.kind === 'player' ? seatName(d.creditor.seat) : t('ui.debt.bank');
+    const cell = skinCellName(skin, at, locale) ?? cellName(t, at);
+    return t('ui.debt.why', { to, why: t(key, { cell }) });
+  };
   const label = (cell: number, level: number): string =>
     `${skinCellName(skin, cell, locale) ?? cellName(t, cell)} · ${'●'.repeat(level)}`;
   const blockText = (b: BuildBlock): string | null =>
@@ -251,17 +267,32 @@ export function ManagePanel({
             </button>
           }
         >
+          {/* Clarity audit r1 H2: whom the debt is owed to and why, what is short, and what happens on time out. */}
+          {debtWhy(ownDebt, mine.position) !== null && (
+            <p className="debt-why" data-testid="debt-why">
+              {debtWhy(ownDebt, mine.position)}
+            </p>
+          )}
           <progress max={ownDebt.amount} value={Math.min(mine.cash, ownDebt.amount)} />
           <p className="debt-progress">
-            {t('ui.debt.progress', {
-              cash: amount(Math.min(mine.cash, ownDebt.amount)),
-              amount: amount(ownDebt.amount),
-            })}
+            {mine.cash < ownDebt.amount
+              ? t('ui.debt.short', {
+                  cash: amount(mine.cash),
+                  short: amount(ownDebt.amount - mine.cash),
+                })
+              : t('ui.debt.progress', {
+                  cash: amount(ownDebt.amount),
+                  amount: amount(ownDebt.amount),
+                })}
           </p>
           <p id="debt-hint" className="hint">
-            {t('ui.debt.hint')}
+            {mine.cash < ownDebt.amount ? t('ui.debt.how') : t('ui.debt.ready')}
           </p>
-          <CardHint hint={session.hint} concept="L09" cardKey={`debt:${ownDebt.amount}`} />
+          {debtDeadline !== undefined && (
+            <p className="meta" data-testid="debt-timeout">
+              {t('ui.debt.timeout')}
+            </p>
+          )}
           <Button
             variant="primary"
             aria-disabled={busy || mine.cash < ownDebt.amount}

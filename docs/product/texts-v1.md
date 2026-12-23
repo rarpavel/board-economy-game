@@ -829,6 +829,25 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.why.tip.cash` | Тримай готівку на одну велику ренту. | Keep enough cash for one big rent. |
 | `ui.why.tip.trade` | Обмін рятує: пропонуй, поки є що міняти. | Trading saves games: offer while you still can. |
 
+### 4.36а Борг: кому, за що і що далі ✎ v1.10
+
+Аудит зрозумілості партії r1 H2 (22.12): картка «Збери 29» не казала, кому й за що борг, а рядок «Збери суму…» стояв двічі. Тепер під заголовком рядок «за що → кому», далі «Маєш X, бракує Y», що робити і що буде, коли вийде час (spec §10: автоліквідація, потім банкрутство). Підказка L09 на картці боргу більше не показується: її заміняє постійний рядок `ui.debt.how` (D61 виконано сильніше). Чернетка, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.debt.why` | {why} → {to} | {why} → {to} |
+| `ui.debt.bank` | банку | bank |
+| `ui.debt.cause.rent` | Рента за «{cell}» | Rent for {cell} |
+| `ui.debt.cause.tax` | Платіж на «{cell}» | Payment on {cell} |
+| `ui.debt.cause.card` | Картка події | Event card |
+| `ui.debt.cause.jailFine` | Штраф: «{cell}» | Fine: {cell} |
+| `ui.debt.cause.redeemFee` | 10 % за заставлений об'єкт | 10% on a mortgaged property |
+| `ui.debt.cause.globalPay` | Подія раунду | Round event |
+| `ui.debt.short` | Маєш {cash}, бракує {short} | You have {cash}, {short} short |
+| `ui.debt.how` | Застав, продай рівні в списку нижче або міняйся, потім натисни «Сплатити» | Mortgage or sell levels in the list below, or trade, then tap Pay |
+| `ui.debt.ready` | Суми досить: натисни «Сплатити» | You have enough: tap Pay |
+| `ui.debt.timeout` | Час вийде: гра сама продасть рівні й заставить майно. Не вистачить і так: банкрутство | If time runs out, the game sells levels and mortgages for you. Still short: bankruptcy |
+
 ### 4.37 Реакції: ключі ✎ v1.4
 
 Кнопка і вибір реакцій, меню аватара (issue #101, рішення 3 і 5). Фрази — ключі `qp.*` розділу 4.11; емодзі показуються іконками з назвою з розділу 4.77 ✎ v1.7. `ui.react.said` — оголошення для скрінрідера, `{text}` = фраза або назва емодзі.
