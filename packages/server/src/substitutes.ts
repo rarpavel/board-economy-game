@@ -283,6 +283,11 @@ export class SeatPresence {
     return Number.isFinite(t) ? Math.max(t, now) : null;
   }
 
+  /** Turns of `seat` the substitute played so far (0 for a seat that is not a human seat). */
+  substitutedTurns(seat: SeatId): number {
+    return this.seats.get(seat)?.turnsSubstituted ?? 0;
+  }
+
   /** Counters for `match_seats` at the end (#62, D176, D263). */
   turns(): { seat: number; total: number; substituted: number }[] {
     return [...this.seats].map(([seat, s]) => ({
