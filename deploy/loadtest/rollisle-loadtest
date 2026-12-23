@@ -142,13 +142,16 @@ restart() {
 }
 
 collect() {
-  local tmp
+  local tmp token
   [ -d "$dir" ] || fail 'nothing to collect'
   tmp=$(mktemp -d)
   cp "$dir/monitor.tsv" "$tmp/" 2> /dev/null || true
   cp "$dir/stopped" "$tmp/stopped.txt" 2> /dev/null || true
   if [ -f "$dir/env" ]; then
-    compose logs --no-color --tail 3000 web server-a server-b db > "$tmp/containers.log" 2>&1 || true
+    compose logs --no-color --tail 3000 server-a server-b db > "$tmp/containers.log" 2>&1 || true
+    # Caddy's own file: its errors name the request, so the path token is taken out of it.
+    token=$(sed -n 's/^LOAD_PATH_TOKEN=//p' "$dir/env")
+    compose logs --no-color --tail 500 web 2>&1 | sed "s/${token:-no-token}/<token>/g" > "$tmp/web.log" || true
     compose ps -a --format '{{.Service}} {{.State}} exit={{.ExitCode}}' > "$tmp/containers.txt" 2>&1 || true
   fi
   systemctl show "$unit" -p ActiveState -p MemoryCurrent -p CPUUsageNSec > "$tmp/cloudalert-after.txt" 2> /dev/null || true

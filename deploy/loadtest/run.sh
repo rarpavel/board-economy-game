@@ -98,12 +98,15 @@ finish() {
   set +e
   if [ -n "$stack" ]; then
     echo '== collecting logs and removing the load stack'
-    failed=$stack served=$serving
+    broken=$stack served=$serving
     down "$stack" || code=1
-    # A stack that never served (no address yet): its containers' last words, since they say why.
-    if [ -z "$served" ] && [ -f "$out/$failed/containers.log" ]; then
-      echo "== the stack did not start; the end of its containers' logs:"
-      tail -n 40 "$out/$failed/containers.log"
+    # A stack that never served: the state of its containers and the end of each one's log, since they say why.
+    if [ -z "$served" ]; then
+      echo '== the stack did not start:'
+      cat "$out/$broken/containers.txt" 2> /dev/null
+      for log in web containers; do
+        [ ! -f "$out/$broken/$log.log" ] || { echo "-- $log.log"; grep -v '^db-1 ' "$out/$broken/$log.log" | tail -n 30; }
+      done
     fi
   fi
   forget
@@ -116,6 +119,7 @@ trap 'exit 130' INT TERM HUP
 # Starts the stack with this CPU quota per server slot; sets `target`.
 up() {
   local name=$1 cpus=$2 answer token
+  serving=''
   echo "== starting the load stack ($name: $cpus CPU per server slot)"
   mkdir -p "$out/$name"
   [[ "$cpus" =~ ^[1-9](\.[0-9])?$ ]] || { echo 'server cpus: a number like 1 or 1.5' >&2; exit 2; }
@@ -127,7 +131,6 @@ up() {
     exit "$code"
   }
   stack=$name # from here on there is something to remove
-  serving=''
   touch "$marker"
   token=$(printf '%s\n' "$answer" | sed -n 's/^token: //p')
   [[ "$token" =~ ^[0-9a-f]{32}$ ]] || { echo 'the VPS did not answer with a path token' >&2; exit 1; }

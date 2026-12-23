@@ -339,11 +339,14 @@ jobs:
           node-version-file: .nvmrc
       - run: shellcheck deploy/playtest/install.sh deploy/playtest/rollisle-deploy deploy/playtest/rollisle-deploy-ssh deploy/playtest/rollisle-backup
       - name: The load-test Caddy still takes the site's Caddyfile
-        # deploy/loadtest imports the live Caddyfile for its routing between the slots (#127); the values are the
-        # ones in deploy/loadtest/compose.yml.
+        # deploy/loadtest imports the live Caddyfile for its routing between the slots (#127), with the addresses
+        # that deploy/loadtest/compose.yml gives it.
         run: |
+          address=$(sed -n 's/^ *SITE_ADDRESS: //p' deploy/loadtest/compose.yml)
+          aliases=$(sed -n 's/^ *SITE_ALIASES: //p' deploy/loadtest/compose.yml)
+          [ -n "$address" ] && [ -n "$aliases" ]
           docker run --rm -e LOAD_PATH_TOKEN=ci -e GAME_UPSTREAMS='server-a:2567 server-b:2567' \
-            -e SITE_ADDRESS=site.invalid:8082 -e SITE_ALIASES=alias.invalid:8083 \
+            -e SITE_ADDRESS="$address" -e SITE_ALIASES="$aliases" \
             -v "$PWD/deploy/loadtest/Caddyfile:/etc/caddy/load/Caddyfile:ro" \
             -v "$PWD/deploy/playtest/Caddyfile:/etc/caddy/load/site.Caddyfile:ro" \
             caddy:2.11-alpine caddy validate --config /etc/caddy/load/Caddyfile --adapter caddyfile
