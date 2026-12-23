@@ -93,9 +93,15 @@
     white-space: nowrap;
     animation: turn-thinking 900ms ease-in-out infinite;
   }
+  /* Scenario audit r1 group 3 M2: «без зв'язку» / «грає бот» is a state, not a wait: it does not pulse. */
+  .players .thinking.away {
+    animation: none;
+  }
   /* The phone rows have no room under the cash: a small pill over the avatar's foot instead. */
   .screen.match.phonePortrait .players li[data-thinking],
-  .screen.match.phoneLandscape .players li[data-thinking] {
+  .screen.match.phoneLandscape .players li[data-thinking],
+  .screen.match.phonePortrait .players li[data-away],
+  .screen.match.phoneLandscape .players li[data-away] {
     position: relative;
   }
   .screen.match.phonePortrait .players .thinking,

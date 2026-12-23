@@ -974,6 +974,7 @@ export const uk = {
   'ui.hud.yourTurn': 'Твій хід',
   'ui.hud.thinking': 'думає…',
   'ui.hud.offline': "без зв'язку",
+  'ui.hud.botPlays': 'грає бот',
   'ui.hud.chipA11y': '{nick}: {role.name}, готівка {amount}',
   'ui.hud.chipYouA11y': 'Ти: {role.name}, готівка {amount}',
   // texts-v1 §4.69 Док і слот картки
