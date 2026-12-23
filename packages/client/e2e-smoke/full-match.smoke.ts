@@ -85,7 +85,8 @@ test('two people and two bots play a 15-minute match to the results', async ({ b
     await expect(guest.page.getByTestId('room-code')).toHaveText(code);
     for (const p of [host.page, guest.page]) {
       await expect(p.locator('[data-testid=seat][data-kind=member]')).toHaveCount(2);
-      await expect(p.locator('[data-testid=seat][data-kind=bot]')).toHaveCount(2);
+      // The empty seats are free until «Старт», then bots take them.
+      await expect(p.locator('[data-testid=seat][data-kind=free]')).toHaveCount(2);
     }
     await host.page.getByRole('button', { name: 'Старт' }).click();
     for (const p of [host.page, guest.page]) {
