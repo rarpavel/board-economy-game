@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import { askMyMatch, UNREACHABLE } from '../net/myMatch.ts';
+import { askMyReturn, type MyReturn, UNREACHABLE } from '../net/myMatch.ts';
 import { Button } from '../ui/index.ts';
 
 export interface ReturnBannerProps {
@@ -31,7 +31,7 @@ export function ReturnBanner({
   retryMs = RETRY_MS,
 }: ReturnBannerProps) {
   const { t } = useI18n();
-  const [matchId, setMatchId] = useState<string | null>(null);
+  const [target, setTarget] = useState<MyReturn | null>(null);
   const reachable = useRef(onReachable);
   reachable.current = onReachable;
   const retry = useRef<number | null>(null);
@@ -52,10 +52,10 @@ export function ReturnBanner({
       return;
     }
     if (token === null) {
-      setMatchId(null);
+      setTarget(null);
       return;
     }
-    const r = await askMyMatch(ENDPOINT, token, fetchFn);
+    const r = await askMyReturn(ENDPOINT, token, fetchFn);
     if (!mounted.current) return;
     if (r === UNREACHABLE) {
       schedule();
@@ -63,7 +63,7 @@ export function ReturnBanner({
     }
     if (retry.current !== null) window.clearTimeout(retry.current);
     retry.current = null;
-    setMatchId(r);
+    setTarget(r);
     reachable.current?.();
   }, [fetchFn, retryMs]);
 
@@ -91,19 +91,21 @@ export function ReturnBanner({
     };
   }, [load]);
 
-  if (matchId === null) return null;
+  if (target === null) return null;
+  // Network audit r2 N10: a waiting room left by a closed tab is offered as the room, not as a match in play.
+  const waiting = target.waiting;
   return (
     <section className="rl-card inbox" data-testid="return-match" aria-live="polite">
-      <p>{t('ui.hub.returnText')}</p>
+      <p>{t(waiting ? 'ui.hub.returnWaitingText' : 'ui.hub.returnText')}</p>
       <div className="card-actions">
         <Button
           variant="primary"
           aria-disabled={busy}
           onClick={() => {
-            if (!busy) onReturn(matchId);
+            if (!busy) onReturn(target.matchId);
           }}
         >
-          {t('ui.hub.returnGo')}
+          {t(waiting ? 'ui.hub.returnWaitingGo' : 'ui.hub.returnGo')}
         </Button>
       </div>
     </section>
