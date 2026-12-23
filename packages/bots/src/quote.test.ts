@@ -22,9 +22,11 @@ describe('cashQuote', () => {
     expect(cashQuote(quote(s, 1, 'easy', { humans: [0], newcomers: [0] }), 0, 4)).toBe(84);
   });
 
-  it('medium bot: 1.45× when it may sell, no cash sale while it has fewer groups than the person', () => {
+  it('medium bot: 1.45×, to a person too; nothing for cash to a seat with a full group (spec §25 З100)', () => {
     expect(cashQuote(quote(s, 1, 'medium', { humans: [], newcomers: [] }), 0, 4)).toBe(102);
-    expect(cashQuote(quote(s, 1, 'medium', { humans: [0], newcomers: [] }), 0, 4)).toBeNull();
+    expect(cashQuote(quote(s, 1, 'medium', { humans: [0], newcomers: [] }), 0, 4)).toBe(102);
+    const owner = own(s, 0, [9, 10, 11]);
+    expect(cashQuote(quote(owner, 1, 'medium', { humans: [0], newcomers: [] }), 0, 4)).toBeNull();
   });
 
   it('never above the 67% ceiling', () => {
