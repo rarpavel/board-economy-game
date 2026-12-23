@@ -48,7 +48,11 @@ export function TimerRing({
           transform="rotate(-90 22 22)"
         />
       </svg>
-      <span className={sec >= 60 ? 'sec long' : 'sec'}>{ringLabel(sec)}</span>
+      {/* Scenario audit r2 group 7 M-3: the ring sits in live regions (the action bar, the role pick), where the digits
+          were read out every second over the text. A screen reader hears «Залишилось 10 / 5 секунд» instead. */}
+      <span className={sec >= 60 ? 'sec long' : 'sec'} aria-hidden="true">
+        {ringLabel(sec)}
+      </span>
       {label !== undefined && <span className="timer-label">{label}</span>}
     </span>
   );
