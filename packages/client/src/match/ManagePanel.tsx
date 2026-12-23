@@ -257,7 +257,7 @@ export function ManagePanel({
               type="button"
               className="text-button"
               aria-disabled={busy || !canBankrupt}
-              aria-describedby={canBankrupt ? undefined : 'debt-hint'}
+              aria-describedby="debt-bankrupt-note"
               onClick={() => {
                 if (!canBankrupt) return;
                 if (!bankruptArmed) setBankruptArmed(true);
@@ -266,6 +266,12 @@ export function ManagePanel({
             >
               {bankruptArmed ? t('ui.debt.bankruptConfirm') : t('ui.debt.bankrupt')}
             </button>
+          }
+          footNote={
+            // Clarity audit r2 H1: why «Оголосити банкрутство» is grey, and what it does once it is not.
+            <span id="debt-bankrupt-note" data-testid="debt-bankrupt-note">
+              {canBankrupt ? t('ui.debt.bankruptWhat') : t('ui.debt.bankruptLocked')}
+            </span>
           }
         >
           {/* Clarity audit r1 H2: whom the debt is owed to and why, what is short, and what happens on time out. */}
@@ -586,6 +592,22 @@ function PropertyList({
   const seatName = useSeatName();
   const [whose, setWhose] = useState<string>(String(me));
   const sale = useArmed();
+  const listRef = useRef<HTMLUListElement>(null);
+  const inDebt = mode === 'debt';
+  // Clarity audit r2 H1: the own debt opens «Моє», not the tab looked at before, and brings the first row that can
+  // still raise cash into view (on a phone the list starts below the debt card).
+  useEffect(() => {
+    if (!inDebt) return;
+    setWhose(String(me));
+    const id = requestAnimationFrame(() => {
+      const list = listRef.current;
+      const first =
+        list?.querySelector<HTMLElement>('li[data-recommended] .holding-actions button') ??
+        list?.querySelector<HTMLElement>('.holding-actions button:not([aria-disabled="true"])');
+      first?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [inDebt, me]);
   const others = state.seats.filter((s) => s.seat !== me && s.status === 'active');
   // A player who left the match (or went bankrupt) leaves the switch: back to «Моє».
   const seat = others.some((s) => String(s.seat) === whose) ? (Number(whose) as Seat) : me;
@@ -623,7 +645,7 @@ function PropertyList({
         <Chip>{t('ui.sheet.summary', { n: summary.count, amount: amount(summary.value) })}</Chip>
       </div>
       {rows.length === 0 && <p className="hint">{t('ui.sheet.none')}</p>}
-      <ul className="property-list" data-testid={own ? 'property' : 'property-other'}>
+      <ul ref={listRef} className="property-list" data-testid={own ? 'property' : 'property-other'}>
         {rows.map((r) => {
           const h = own ? actions.get(r.cell) : undefined;
           const mark =
