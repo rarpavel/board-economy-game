@@ -125,7 +125,12 @@ export function PersonActions({
         <ReportReasons
           busy={people.busy}
           onCancel={() => setConfirm(null)}
-          onPick={(reason) => void people.report(id, reason).then(() => setConfirm(null))}
+          onPick={(reason) =>
+            // As the nick report: the reasons stay open while another action still runs (nothing was sent).
+            void people.report(id, reason).then((ok) => {
+              if (ok !== null) setConfirm(null);
+            })
+          }
         />
       )}
       {confirm === 'block' && (

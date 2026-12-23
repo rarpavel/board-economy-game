@@ -106,10 +106,14 @@ function SeatSafety({
           <Button data-testid="seat-report" aria-disabled={busy} onClick={() => act('nick')}>
             {t('ui.friends.report')}
           </Button>
-          <Button data-testid="seat-report-more" onClick={() => setMode('reasons')}>
+          <Button
+            data-testid="seat-report-more"
+            aria-disabled={busy}
+            onClick={() => setMode('reasons')}
+          >
             {t('ui.report.more')}
           </Button>
-          <Button data-testid="seat-block" onClick={() => setMode('block')}>
+          <Button data-testid="seat-block" aria-disabled={busy} onClick={() => setMode('block')}>
             {t('ui.friends.block')}
           </Button>
         </span>

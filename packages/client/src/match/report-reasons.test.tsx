@@ -78,6 +78,43 @@ it('the player card reports behaviour in the game with the match', async () => {
   expect(host.querySelector('[data-testid="person-note"]')?.textContent).toBe('Скаргу надіслано');
 });
 
+it('a reason picked while another report still runs keeps the reasons open (nothing was sent)', async () => {
+  const posts: unknown[] = [];
+  let release: (() => void) | undefined;
+  const fetchFn = vi.fn<typeof fetch>(async (_url, init) => {
+    if (init?.method !== 'POST')
+      return Response.json({ code: 'ABCD34', tag: 1, friends: [], incoming: [] });
+    posts.push(JSON.parse(String(init.body)));
+    await new Promise<void>((r) => (release = r));
+    return Response.json({});
+  });
+  const base = { ...emptySession(MATCH), welcome: { seat: 0 } } as unknown as RoomSession;
+  const s = applyMessage(base, {
+    type: 'players',
+    seats: [
+      { seat: 0, userId: 'me', nick: 'Я', tag: 1 },
+      { seat: 1, userId: 'u-x', nick: 'Лис', tag: 2 },
+    ],
+  });
+  act(() =>
+    root.render(
+      <I18nProvider locale="uk">
+        <Card s={s} fetchFn={fetchFn} />
+      </I18nProvider>,
+    ),
+  );
+  await flush();
+  act(() => byTestId('report-more')?.click());
+  await act(async () => byTestId('report-behavior')?.click());
+  await act(async () => byTestId('report-other')?.click());
+  await flush();
+  expect(posts).toEqual([{ userId: 'u-x', kind: 'behavior', matchId: MATCH }]);
+  expect(host.querySelector('[data-testid="report-reasons"]')).not.toBeNull();
+  release?.();
+  await flush();
+  expect(host.querySelector('[data-testid="report-reasons"]')).toBeNull();
+});
+
 it('a friend request row: report the request, or block the sender after the confirmation', async () => {
   const posts: { url: string; body: unknown }[] = [];
   const fetchFn = vi.fn<typeof fetch>(async (url, init) => {
