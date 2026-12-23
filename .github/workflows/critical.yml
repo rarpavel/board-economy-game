@@ -65,6 +65,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      - run: sudo sysctl -w net.ipv4.ip_local_port_range='46000 60999'
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @rollisle/client exec playwright install --with-deps chromium
       # Without a database: the e2e servers keep matches in memory, as on a pull request in `e2e-scripted`.

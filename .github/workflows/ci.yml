@@ -179,6 +179,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      # Server tests listen on fixed ports below 46_000; keep outgoing connections above (EADDRINUSE).
+      - run: sudo sysctl -w net.ipv4.ip_local_port_range='46000 60999'
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @rollisle/server db:migrate
       - run: pnpm --filter @rollisle/server test:kill9
