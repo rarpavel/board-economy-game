@@ -117,6 +117,7 @@ import { createBoardSignal, createMoneyFeed } from '../match/moneyFeed.ts';
 import { DecisionCard } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
 import { markJoined, markResultSeen } from '../net/lastResult.ts';
+import { useGoalsBefore } from '../match/rewards.ts';
 
 export interface MatchScreenProps {
   readonly session: RoomSession;
@@ -279,6 +280,11 @@ export function MatchScreen({
   );
   // Retention audit H3: the hub tells once about a match this device joined and whose results it never showed.
   const resultsShown = state?.status === 'finished' && finalePlayed;
+  // Scenario audit r2 G6-M1: the goals before the meta worker counts this match, for the results' moved goal.
+  const goalsBefore = useGoalsBefore(
+    session.matchId,
+    state?.status === 'playing' && (session.welcome?.seat ?? null) !== null,
+  );
   useEffect(() => {
     if (session.matchId === '') return;
     if (resultsShown) markResultSeen(session.matchId);
@@ -1325,6 +1331,7 @@ export function MatchScreen({
             config={config}
             you={session.welcome?.seat ?? null}
             onLeave={onLeave}
+            goalsBefore={goalsBefore}
             clockMs={session.timers?.clockMs ?? null}
             wake={wakeMotion}
             mode={motion.mode}
