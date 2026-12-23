@@ -776,6 +776,16 @@
       flex-basis: 100%;
       order: 1;
     }
+    .basket-foot > .basket-names {
+      flex-basis: 100%;
+      order: -1;
+    }
+  }
+  /* Clarity audit r2 H4: what the levels go on, over the sum. */
+  .basket-foot > .basket-names {
+    margin: 0;
+    font: var(--text-label);
+    overflow-wrap: break-word;
   }
   /* Re-audit r3 u4 M4: «Продати рівень» armed for its second tap is clay, with the rent it leaves beside it. */
   .sell-armed {

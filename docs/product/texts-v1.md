@@ -282,7 +282,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 | Ключ | Коли | Тобі UK | Тобі EN | Іншим UK | Others EN |
 | --- | --- | --- | --- | --- | --- |
-| `ui.toast.timeout.roll` | Тайм-аут до кидка | Час вийшов: кубики кинуто | Time's up: dice rolled | — | — |
+| `ui.toast.timeout.roll` | Тайм-аут до кидка (іншим з 23.12: сценарний аудит r2 гр. 2 L-6, за дорученням Pasha, щоб хід за тайм-аутом не виглядав звичайним) 🔵 | Час вийшов: кубики кинуто | Time's up: dice rolled | {nick}: час вийшов, кубики кинуто | {nick}: time's up, dice rolled |
 | `ui.toast.timeout.buy` | Тайм-аут на картці купівлі | Час вийшов: {cell} на аукціоні | Time's up: {cell} to auction | Аукціон: {cell} | Auction: {cell} |
 | `ui.toast.timeout.bought` ✎ 23.12 | Тайм-аут на картці купівлі, готівки вистачило: гра купила за номінал (D249, spec §25 З12) | Час вийшов: куплено {cell}, {amount} | Time's up: bought {cell}, {amount} | `ui.toast.timeout.bought.others`: {nick}: час вийшов, куплено {cell} | {nick}: time's up, bought {cell} |
 | `ui.toast.timeout.card` | Тайм-аут на картці з вибором | Час вийшов: обрано «{option}» | Time's up: "{option}" chosen | — | — |
@@ -1523,6 +1523,7 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.hud.placeA11y` | Місце {place} з {players}, до лідера {amount} | Place {place} of {players}, {amount} behind the leader |
 | `ui.hud.yourTurn` | Твій хід | Your turn |
 | `ui.hud.thinking` | думає… | thinking… |
+| `ui.hud.thinkingZapas` (сценарний аудит r2 гр. 2 H-1, 23.12, за дорученням Pasha: людина думає довше за хід і йде її «Запас»; видно на чипі й на телефоні) | думає · {time} | thinking · {time} |
 | `ui.hud.offline` | без зв'язку | offline |
 | `ui.hud.botPlays` (сценарний аудит r1 гр. 3 M2, 23.12, за дорученням Pasha) | грає бот | bot plays |
 | `ui.hud.chipA11y` | {nick}: {role.name}, готівка {amount} | {nick}: {role.name}, cash {amount} |
@@ -1985,6 +1986,15 @@ Desktop і планшет горизонтально (каркас партії 
 | --- | --- | --- |
 | `ui.friends.recentNoNick` | Гравець зі спільної партії | Player from a shared match |
 | `ui.friends.blockConfirmNoNick` | Заблокувати цього гравця? Дружба й запити зникнуть, у кімнати за посиланням ви одне до одного не потрапите | Block this player? Friendship and requests go away, and neither of you can join the other's room by link |
+
+### 4.107 Копія своїх даних у грі ✎ v1.12
+
+Аудит безпеки гравців р2 (23.12, H1): копію даних поштою не отримати ні гостю, ні тому, хто входить через Google, бо підтримка не може їх упізнати в листі. Тепер «Профіль → Акаунт» має кнопку, що завантажує ту саму копію файлом (D338).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.account.export` | Завантажити мої дані | Download my data |
+| `ui.account.exportFailed` | Не вдалося завантажити. Спробуй пізніше | Couldn't download. Try again later |
 
 ### 4.108 Список заблокованих ✎ v1.12
 
