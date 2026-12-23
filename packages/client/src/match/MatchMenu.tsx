@@ -17,6 +17,7 @@ import { SettingRow } from '../settings/SettingRow.tsx';
 import { ScreenReaderSetting } from '../settings/ScreenReaderSetting.tsx';
 import { TextScaleSetting } from '../settings/TextScaleSetting.tsx';
 import { LeftHandSetting } from '../settings/LeftHandSetting.tsx';
+import { Button } from '../ui/index.ts';
 import { Icon } from '../ui/icon/index.ts';
 import { ConfirmModal, SheetOverlay } from '../ui/overlay/index.ts';
 
@@ -28,6 +29,11 @@ export interface MatchMenuProps {
   readonly playing: boolean;
   /** The match still runs: «Вийти» is shown, also to a seat that is already out (default: as `playing`). */
   readonly running?: boolean;
+  /**
+   * Scenario audit r1 group 2 H5: the own seat is already out (surrendered or bankrupt): «Вийти» says that leaving
+   * changes nothing, not the warning for a player who still plays.
+   */
+  readonly out?: boolean;
   /** The labels' density row; off where the board's own controls already show it (desktop zoom corner). */
   readonly withLabels?: boolean;
   /** Desktop and a sideways tablet: the menu opens as a panel under «☰» at the right edge, not a bottom sheet. */
@@ -36,17 +42,29 @@ export interface MatchMenuProps {
   readonly onLeave: () => void;
   /** Island plan I-A3 (О10, D224): «Я користуюсь скрінрідером» turned on in the match asks for the ×2 timers. */
   readonly onA11yTempo?: () => void;
+  /**
+   * Scenario audit r1 group 4 H1: «Покликати друга» is findable from «☰», not only in a bot's avatar card. The bot
+   * seats a friend can take now (from `callableSeats`), each with the name shown on its chip.
+   */
+  readonly callSeats?: readonly { readonly seat: number; readonly name: string }[];
+  readonly onCallFriend?: (seat: number) => void;
+  /** «Реванш разом» once the window for a bot's seat is over (D19), with why the seat can't be given now. */
+  readonly onRematchTogether?: () => void;
 }
 
 export function MatchMenu({
   config,
   playing,
   running = playing,
+  out = false,
   withLabels = true,
   side = false,
   onSurrender,
   onLeave,
   onA11yTempo,
+  callSeats = [],
+  onCallFriend,
+  onRematchTogether,
 }: MatchMenuProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -92,6 +110,45 @@ export function MatchMenu({
         <div className="rl-set-card rl-set-card--more">
           <HowToPlay config={config} dialog />
         </div>
+        {((callSeats.length > 0 && onCallFriend !== undefined) ||
+          onRematchTogether !== undefined) && (
+          <Section title={t('ui.call.button')}>
+            <div className="match-menu-call" data-testid="menu-call">
+              {callSeats.length > 0 && onCallFriend !== undefined ? (
+                <>
+                  <p className="match-menu-call-note">{t('ui.call.window')}</p>
+                  {callSeats.map(({ seat, name }) => (
+                    <Button
+                      key={seat}
+                      data-testid="menu-call-friend"
+                      onClick={() => {
+                        setOpen(false);
+                        onCallFriend(seat);
+                      }}
+                    >
+                      <Icon name="people" />
+                      {t('ui.call.seat', { name })}
+                    </Button>
+                  ))}
+                </>
+              ) : (
+                <>
+                  <p className="match-menu-call-note">{t('ui.call.closed')}</p>
+                  <Button
+                    data-testid="menu-rematch-together"
+                    onClick={() => {
+                      setOpen(false);
+                      onRematchTogether?.();
+                    }}
+                  >
+                    <Icon name="people" />
+                    {t('ui.rematchTogether.button')}
+                  </Button>
+                </>
+              )}
+            </div>
+          </Section>
+        )}
         <Section title={t('ui.settings.sound')}>
           <SoundSettings />
         </Section>
@@ -127,12 +184,16 @@ export function MatchMenu({
       <ConfirmModal
         open={ask !== 'none'}
         title={ask === 'leave' ? t('ui.match.leave') : t('ui.match.surrender')}
-        description={ask === 'leave' ? t('ui.match.leaveInfo') : t('ui.match.surrenderInfo')}
+        description={
+          ask === 'leave'
+            ? t(out ? 'ui.match.leaveOut' : 'ui.match.leaveInfo')
+            : t('ui.match.surrenderInfo')
+        }
         confirmLabel={ask === 'leave' ? t('ui.match.leave') : t('ui.match.surrender')}
         cancelLabel={t('ui.match.cancel')}
         onConfirm={confirm}
         onCancel={() => setAsk('none')}
-        danger
+        danger={!(ask === 'leave' && out)}
         testId="match-confirm"
       />
     </>

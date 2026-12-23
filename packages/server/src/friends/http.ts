@@ -5,11 +5,11 @@
  *   → `{ ok: 'sent' | 'accepted' }` or 409 `{ refused }` (a block answers like an unknown code)
  * - `POST /api/friends/requests/{id}/accept|decline`, `DELETE /api/friends/{userId}`
  * - `GET  /api/friends/recent` → `{ players }` (last 10 matches)
- * - `POST /api/blocks` `{ userId }`, `POST /api/reports` `{ userId, kind, matchId? }`
+ * - `POST /api/blocks` `{ userId }`, `DELETE /api/blocks` `{ userId }` (lifts the caller's own block), `POST /api/reports` `{ userId, kind, matchId? }`
  * - `GET|PUT /api/profile/show-online` → `{ show }` (Settings «Показувати, що я в мережі»; 13–17 always false)
  * - #110 decision 7: `POST /api/friends/{userId}/invite` `{ roomId }` (the caller sits in that waiting room) →
  *   `{ id }`; 403 `notMember`, 409 `{ refused: 'notFriends' | 'inMatch' | 'notWaiting' }`. `GET /api/inbox` →
- *   `{ requests, invites: [{ id, fromUserId, nick, tag, code, expiresAt }] }` (poll every 30 s while visible).
+ *   `{ requests, invites: [{ id, fromUserId, nick, tag, code, expiresAt }] }` (the client polls every 10 s while visible, group 4 M3).
  *   `POST /api/inbox/invites/{id}/accept` → `{ code }` (join by that code), `…/dismiss` → 200; 404 when gone.
  * Each call counts as activity for the status. Code requests: 10 a minute per user (#70 store).
  */
@@ -36,6 +36,7 @@ import {
   report,
   sendRequest,
   touch,
+  unblock,
 } from './friends.ts';
 import { answerInvite, inviteFriend, invitesTo } from './room-invites.ts';
 import { INVITE_ID } from '../invites/invites.ts';
@@ -262,7 +263,7 @@ export async function handleFriends(
     }
     if (
       (path === BLOCKS_PATH || path === REPORTS_PATH) &&
-      method === 'POST' &&
+      (method === 'POST' || method === 'DELETE') &&
       deps.limits !== null
     ) {
       const hit = await deps.limits.hit(
@@ -287,6 +288,13 @@ export async function handleFriends(
       // The API has no source yet, so every block counts as `nick` (request/invite blocks come with their UI).
       if (await block(db, me, body.userId, now))
         void deps.analytics?.track(me, 'block', { target: 'nick' }, now);
+      return send(res, 200);
+    }
+    if (path === BLOCKS_PATH && method === 'DELETE') {
+      const body = await json(req, UserBody);
+      if (body === null || body.userId === me) return send(res, 400, { error: 'invalid' });
+      await unblock(db, me, body.userId);
+      // The same answer whether a row went: nothing is learned about blocks from the other side.
       return send(res, 200);
     }
     if (path === REPORTS_PATH && method === 'POST') {

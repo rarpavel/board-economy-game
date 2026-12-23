@@ -236,6 +236,15 @@ export class FriendsApi {
     return res?.ok === true;
   }
 
+  /** Scenario audit r1 group 4 M6: lifts this user's own block (friendship does not come back). */
+  async unblock(userId: string): Promise<boolean> {
+    const res = await this.call('/api/blocks', {
+      method: 'DELETE',
+      body: JSON.stringify({ userId }),
+    });
+    return res?.ok === true;
+  }
+
   /** `matchId` ties a report from the player card or the results to the match it came from. */
   async report(
     userId: string,
@@ -272,9 +281,18 @@ export class FriendsApi {
   }
 
   async inbox(): Promise<InboxInvite[] | null> {
+    return (await this.inboxWithRequests())?.invites ?? null;
+  }
+
+  /** The room invites and how many friend requests wait (scenario audit g6 G2-H2: the hub marks «Друзі»). */
+  async inboxWithRequests(): Promise<{ invites: InboxInvite[]; requests: number } | null> {
     const res = await this.call('/api/inbox');
     if (res === null || !res.ok) return null;
-    return parseInbox(await res.json().catch(() => null));
+    const body: unknown = await res.json().catch(() => null);
+    const invites = parseInbox(body);
+    if (invites === null) return null;
+    const requests = (body as { requests?: unknown }).requests;
+    return { invites, requests: Array.isArray(requests) ? requests.length : 0 };
   }
 
   /** «Приєднатися»: the room code to join by, or null (used, expired, gone, refused). */

@@ -71,7 +71,7 @@ import {
   threeDoublesText,
   type DoublesWatch,
 } from '../match/toasts.ts';
-import { botPlaysForMe, newTakeovers, presenceBySeat } from '../match/presence.ts';
+import { botPlaysForMe, newFriendSeats, newTakeovers, presenceBySeat } from '../match/presence.ts';
 import type { RoomSession } from '../net/session.ts';
 import { useMotionSettings } from '../motion/settings.ts';
 import { audio } from '../audio/engine.ts';
@@ -92,6 +92,7 @@ import {
   journalSay,
   type Say,
 } from '../plan/announce.ts';
+import { rentParts } from '../match/why.ts';
 import { lostRoleText, moneyNote } from '../match/moneyNote.ts';
 import { useTimerSay } from '../plan/useTimerSay.ts';
 import { focusMainOnTurn, onMatchKey } from '../plan/matchKeys.ts';
@@ -215,6 +216,9 @@ export function MatchScreen({
   const [said, setSaid] = useState({ polite: '', assertive: '' });
   /** The match journal (spec §14): spoken lines, toasts and the other events as text, newest first. */
   const [journal, setJournal] = useState<readonly JournalLine[]>([]);
+  // The journal marks a purchase the substitute bot made (scenario audit r1 group 2 H3).
+  const presenceRef = useRef(presenceBySeat(session.presence));
+  presenceRef.current = presenceBySeat(session.presence);
   const log = useCallback(
     (line: string, about: { seat?: number | null; round?: boolean } = {}): void => {
       setJournal((j) => [
@@ -390,6 +394,7 @@ export function MatchScreen({
     const line = journalLine(e, {
       threeDoubles: three !== null,
       tradeGot: (seat, from) => tradeGot(latest.current, seat, from),
+      substitute: (seat) => presenceRef.current.get(seat)?.control === 'substitute',
       name: text.current.name,
       t: text.current.t,
       locale: text.current.locale,
@@ -416,6 +421,8 @@ export function MatchScreen({
       cellName: (cell) =>
         skinCellName(skinRef.current, cell, text.current.locale) ?? cellName(text.current.t, cell),
       at: (seat) => landed.current.get(seat) ?? null,
+      rentWhy: (cell) =>
+        latest.current === null || config === null ? [] : rentParts(latest.current, config, cell),
     });
     if (paid !== null) showToast(paid);
     if (e.type === 'ROLES_RESOLVED') {
@@ -599,11 +606,24 @@ export function MatchScreen({
     myPick.current = pick ?? null;
   }
   const chosen = useRef<{ readonly seq: number; readonly label: string } | null>(null);
+  // Scenario audit r1 group 2 H3: what a buy timeout bought (D249), so its toast says so instead of «на аукціоні».
+  const bought = useRef<{
+    readonly seq: number;
+    readonly cell: number;
+    readonly price: number;
+  } | null>(null);
   useEffect(() => {
     if (config === null) return;
     return feed((seq, events) => {
       for (const e of events) {
         const p = e.payload;
+        if (e.type === 'PROPERTY_BOUGHT' && p !== undefined) {
+          const cell = p['cell'];
+          const price = p['price'];
+          if (typeof cell === 'number' && typeof price === 'number')
+            bought.current = { seq, cell, price };
+          continue;
+        }
         if (e.type !== 'CARD_RESOLVED' || p === undefined || p['seat'] !== seatRef.current)
           continue;
         const option = p['option'];
@@ -626,11 +646,13 @@ export function MatchScreen({
     // showing «Аукціон закрито» as well would race it and could hide the result.
     if (n.notice.kind === 'timeout' && n.notice.scope === 'auction') return;
     const option = chosen.current?.seq === n.seq ? chosen.current.label : null;
+    const purchase = bought.current?.seq === n.seq ? bought.current : null;
     const line = noticeText(text.current.t, n.notice, {
       me: seatRef.current,
       state,
       pickedRole: pickedRole.current,
       cardOption: option,
+      bought: purchase,
       skin: skinRef.current,
       locale: text.current.locale,
       name: text.current.name,
@@ -666,6 +688,9 @@ export function MatchScreen({
     const first = seats[0];
     if (first !== undefined)
       showToast(text.current.t('ui.toast.botTakeover.others', { nick: text.current.name(first) }));
+    // M1: a friend called in by «Покликати друга» took a bot's seat.
+    for (const seat of newFriendSeats(prev, session.presence, seatRef.current))
+      showToast(text.current.t('ui.call.joined', { n: String(playerOfSeat(seat)) }));
   }, [session.presence]);
 
   /** issue 99 «Покликати друга»: a one-time link to this bot seat, shared or copied. */
@@ -737,7 +762,32 @@ export function MatchScreen({
       session.welcome?.seat ?? null,
       firstGame,
     );
+  const callable =
+    hudState === null
+      ? new Set<number>()
+      : callableSeats(
+          hudState,
+          presenceBySeat(session.presence),
+          session.welcome?.seat ?? null,
+          firstGame,
+        );
   const zapasLine = zapasBanner(session.timers, session.welcome?.seat ?? null);
+  // Scenario audit r1 group 2 M6: the first time the viewer's own «Запас» starts running, one toast says that it is for
+  // the whole match and does not refill (a long think early leaves the short turn budget to the end).
+  const zapasToldRef = useRef(false);
+  useEffect(() => {
+    const run = session.zapasRun;
+    const own = session.welcome?.seat ?? null;
+    if (zapasToldRef.current || run === null || own === null || run.seat !== own) return;
+    const id = window.setTimeout(
+      () => {
+        zapasToldRef.current = true;
+        showToast(text.current.t('ui.toast.zapasStarts'));
+      },
+      Math.max(0, run.inMs),
+    );
+    return () => window.clearTimeout(id);
+  }, [session.zapasRun, session.welcome, showToast]);
   /** Issue 110 decision 9: the person part of a seat's card; a block also mutes the seat's reactions here. */
   const personCard = (seat: number, showName: boolean) => {
     const p = people.bySeat.get(seat);
@@ -922,6 +972,9 @@ export function MatchScreen({
   // M2: «Здатися» in the match menu for a seat that still plays; «Вийти» for any seat while the match runs.
   const stillPlaying =
     state?.status === 'playing' && state.seats.some((s) => s.seat === me && s.status === 'active');
+  // Scenario audit r1 group 2 H5: a seat that surrendered or went bankrupt watches the rest; it is told so.
+  const outOfMatch =
+    state?.status === 'playing' && state.seats.some((s) => s.seat === me && s.status !== 'active');
   const playOnCard = state?.status === 'playing' && session.playOn !== null && (
     <DecisionCard
       className="rl-card"
@@ -989,7 +1042,9 @@ export function MatchScreen({
       beside={sideGrid || frame ? null : reactionPicker}
     />
   );
-  const hintCard = <HintCard session={session} />;
+  const hintCard = (
+    <HintCard session={session} cellName={(cell) => cellName(t, cell, skin, locale)} />
+  );
   /**
    * Re-audit r3 A6 (u1 M6): on desktop and a sideways tablet the «Хід» tab was 500 px of empty cream while the own turn
    * waited on «Кинути» or «Завершити хід». It shows the card of the cell the viewer stands on, from the picture the
@@ -1059,14 +1114,20 @@ export function MatchScreen({
       config={config}
       playing={stillPlaying}
       running={state?.status === 'playing'}
+      out={outOfMatch}
       withLabels={layout !== 'desktop'}
       side={sideGrid}
       onSurrender={() => {
         trackLeave('surrender');
         send({ type: 'FORFEIT' });
       }}
-      onLeave={leaveMatch}
+      onLeave={outOfMatch ? onLeave : leaveMatch}
       {...(onA11yTempo === undefined ? {} : { onA11yTempo })}
+      callSeats={[...callable].map((seat) => ({ seat, name: name(seat) }))}
+      onCallFriend={(seat) => void callFriend(seat)}
+      {...(together && state?.status === 'playing'
+        ? { onRematchTogether: () => void rematchTogether() }
+        : {})}
     />
   );
   const hudAreas = (
@@ -1100,12 +1161,7 @@ export function MatchScreen({
             bubbles={reactions.bubbles}
             muted={reactions.muted}
             onToggleMute={reactions.toggleMute}
-            callable={callableSeats(
-              hudState,
-              presenceBySeat(session.presence),
-              session.welcome?.seat ?? null,
-              firstGame,
-            )}
+            callable={callable}
             onCallFriend={(seat) => void callFriend(seat)}
             {...(together && state?.status === 'playing'
               ? { onRematchTogether: () => void rematchTogether() }
@@ -1206,6 +1262,14 @@ export function MatchScreen({
               </button>
             </Banner>
           )}
+        {outOfMatch && (
+          <Banner tone="hint" className="banner" testId="out-banner">
+            {t('ui.banner.out')}{' '}
+            <Button variant="text" data-testid="out-leave" onClick={onLeave}>
+              {t('ui.room.toHub')}
+            </Button>
+          </Banner>
+        )}
         {state?.status === 'playing' && zapasLine !== null && (
           <Banner tone="hint" className="banner" testId="zapas-banner">
             {t(zapasLine.key, { sec: zapasLine.sec })}
@@ -1221,6 +1285,9 @@ export function MatchScreen({
             wake={wakeMotion}
             mode={motion.mode}
             rematch={session.rematch}
+            voters={(session.presence?.seats ?? [])
+              .filter((p) => p.control !== 'bot' && p.connected)
+              .map((p) => p.seat)}
             {...(onRematch === undefined ? {} : { onRematch })}
             {...(onPlayAgain === undefined ? {} : { onPlayAgain })}
             person={(seat) => personCard(seat, true)}
@@ -1232,6 +1299,7 @@ export function MatchScreen({
             }
             league={session.leaguePoints}
             leagueSkip={session.leagueSkip}
+            matchRewards={session.matchRewards}
             roleGain={session.roleGain}
             appearance={appearanceMap(session.appearance, 'seat')}
             {...(together && onRematch !== undefined

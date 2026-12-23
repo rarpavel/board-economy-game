@@ -69,6 +69,13 @@
   .players li[data-connected='false'] {
     opacity: 0.55;
   }
+  /* Scenario audit r1 group 3 M2: the chip that says «без зв'язку» / «грає бот» dims its face and cash, not the words. */
+  .players li[data-connected='false'][data-away] {
+    opacity: 1;
+  }
+  .players li[data-connected='false'][data-away] > :not(.away, .player-more) {
+    opacity: 0.55;
+  }
   .players li[data-control='substitute'] {
     outline: 2px dashed var(--ink-muted);
     outline-offset: 1px;
@@ -480,6 +487,16 @@
     color: var(--teal);
     font: var(--text-caption-strong);
   }
+  /* Clarity audit r1 H5: the reasons for a grey «Надіслати» stand on their own row right above it. */
+  .trade-draft .foot {
+    flex-wrap: wrap;
+  }
+  .trade-why {
+    flex: 1 0 100%;
+  }
+  .trade-why > p {
+    margin: 0;
+  }
   .trade-actions {
     display: flex;
     flex-direction: column;
@@ -814,6 +831,14 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  /* Scenario audit g6 G3-M1: «Назва · Стеля N · бонус банку M %» wraps inside a 390 pt phone, not past it. */
+  .square-cells button {
+    width: 100%;
+    min-height: var(--control-md);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
   }
   .chip {
     min-height: var(--control-sm);

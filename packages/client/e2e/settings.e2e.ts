@@ -34,8 +34,6 @@ test('#68: the host changes room settings and a second browser sees them', async
   await expect(host.getByTestId('set-calm')).toBeChecked();
   await expect(guest.getByTestId('set-limit').getByRole('combobox')).toHaveText('60 хв');
   await expect(guest.getByTestId('set-calm')).toBeChecked();
-  // D254: 60 min × 2.3 → about 140 min.
-  await expect(guest.getByTestId('tempo-desc')).toHaveText(
-    '60 хв за годинником · близько 140 хв гри',
-  );
+  // D254: 60 min × 2.3 → about 140 min; menus clarity audit r1 H1: one length line, no clock minutes beside it.
+  await expect(guest.getByTestId('tempo-desc')).toHaveText('Гра триватиме близько 140 хв');
 });

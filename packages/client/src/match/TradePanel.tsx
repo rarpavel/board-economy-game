@@ -31,7 +31,9 @@ import {
   groupChanges,
   nominalOf,
   pairLimit,
+  nearlyEven,
   priceCap,
+  unfairGap,
   tradableCells,
   type Bundle,
   type Draft,
@@ -321,8 +323,20 @@ function OfferTerms({
           pct: gv === 0 ? '—' : bpPercent(locale, Math.floor((10000 * tv) / gv)),
         })}
       </p>
+      {/* Clarity audit r1 H5: the percent alone was read either way. */}
+      <p className="hint" data-testid="trade-terms-balance">
+        {balanceText(t, locale, gv, tv)}
+      </p>
     </div>
   );
+}
+
+/** «Ти віддаєш на 70 більше, ніж отримуєш», from the viewer's side. */
+function balanceText(t: Translate, locale: Locale, give: number, get: number): string {
+  if (give === get) return t('ui.trade.even');
+  return give > get
+    ? t('ui.trade.giveMore', { amount: formatAmount(locale, give - get) })
+    : t('ui.trade.getMore', { amount: formatAmount(locale, get - give) });
 }
 
 interface IncomingProps {
@@ -456,7 +470,6 @@ function DraftCard({
   const { draft } = editing;
   const check = checkDraft(state, config, draft);
   const pair = pairLimit(state, config, draft.from, draft.to);
-  const minPct = bpPercent(locale, config.trade.minReceiveBp);
   const mult = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
     Math.floor((10000 * 100) / config.trade.minReceiveBp) / 100,
   );
@@ -545,7 +558,9 @@ function DraftCard({
   const blocked = check.problems.length > 0 || repeat;
   const fair =
     check.giveValue + check.getValue > 0 &&
+    nearlyEven(check) &&
     !check.problems.some((p) => p.kind === 'unfair' || p.kind === 'cashBothSides');
+  const gap = check.problems.some((p) => p.kind === 'unfair') ? unfairGap(config, check) : null;
   const groups = groupChanges(state, config, draft);
   const title = t('ui.trade.title', { nick: seatName(draft.to) });
 
@@ -558,13 +573,53 @@ function DraftCard({
         label={title}
         close={{ label: t('ui.trade.cancel'), icon: <Icon name="close" />, onClick: onClose }}
         foot={
-          <ContextButton
-            className="trade-send"
-            aria-disabled={busy || blocked}
-            onClick={() => !blocked && !busy && onSend()}
-          >
-            {t('ui.trade.send')}
-          </ContextButton>
+          <>
+            {/* Clarity audit r1 H5: why «Надіслати» is grey sits right above it, not below the fold. */}
+            {blocked && (
+              <div className="trade-why" data-testid="trade-why">
+                {check.problems.some((p) => p.kind === 'empty') && (
+                  <p className="hint">{t('ui.trade.empty')}</p>
+                )}
+                {gap !== null && (
+                  <p className="hint" data-testid="trade-unfair">
+                    {gap.side === 'ask'
+                      ? t('ui.trade.unfairAsk', { amount: formatAmount(locale, gap.amount) })
+                      : t('ui.trade.unfairGive', { amount: formatAmount(locale, gap.amount) })}
+                  </p>
+                )}
+                {check.problems.some((p) => p.kind === 'cashBothSides') && (
+                  <p className="hint" data-testid="trade-cash-both">
+                    {t('ui.trade.cashOneSide')}
+                  </p>
+                )}
+                {check.problems.some((p) => p.kind === 'cash') && (
+                  <p className="hint">{t('ui.trade.noCash')}</p>
+                )}
+                {repeat && (
+                  <p className="hint" data-testid="trade-repeat">
+                    {t('ui.trade.repeat')}
+                  </p>
+                )}
+                {pair.used >= pair.limit && (
+                  <p className="hint">
+                    {t('ui.trade.pairLimit', {
+                      nick: seatName(draft.to),
+                      used: String(pair.used),
+                      limit: String(pair.limit),
+                    })}
+                  </p>
+                )}
+                {state.lastRound && <p className="hint">{t('ui.trade.closed')}</p>}
+              </div>
+            )}
+            <ContextButton
+              className="trade-send"
+              aria-disabled={busy || blocked}
+              onClick={() => !blocked && !busy && onSend()}
+            >
+              {t('ui.trade.send')}
+            </ContextButton>
+          </>
         }
       >
         {recipients.length > 1 && (
@@ -597,6 +652,12 @@ function DraftCard({
           </span>
           {fair && <span className="trade-fair">{t('ui.trade.fair')}</span>}
         </p>
+        {/* Clarity audit r1 H5: «(136%)» was read either way; a sentence says who gives more. */}
+        {check.giveValue + check.getValue > 0 && (
+          <p className="hint" data-testid="trade-balance">
+            {balanceText(t, locale, check.giveValue, check.getValue)}
+          </p>
+        )}
         {holdingValue !== null && (
           <p className="hint">
             {t('ui.trade.cap', {
@@ -605,36 +666,11 @@ function DraftCard({
             })}
           </p>
         )}
-        {check.problems.some((p) => p.kind === 'unfair') && (
-          <p className="hint" data-testid="trade-unfair">
-            {t('ui.trade.unfair', { pct: minPct })}
-          </p>
-        )}
-        {check.problems.some((p) => p.kind === 'cashBothSides') && (
-          <p className="hint" data-testid="trade-cash-both">
-            {t('ui.trade.cashOneSide')}
-          </p>
-        )}
-        {repeat && (
-          <p className="hint" data-testid="trade-repeat">
-            {t('ui.trade.repeat')}
-          </p>
-        )}
-        {pair.used >= pair.limit && (
-          <p className="hint">
-            {t('ui.trade.pairLimit', {
-              nick: seatName(draft.to),
-              used: String(pair.used),
-              limit: String(pair.limit),
-            })}
-          </p>
-        )}
         {groups.map((s) => (
           <p key={s} className="hint trade-warn">
             {t('ui.trade.groupWarn', { nick: seatName(s) })}
           </p>
         ))}
-        {state.lastRound && <p className="hint">{t('ui.trade.closed')}</p>}
       </DecisionCard>
     </div>
   );
