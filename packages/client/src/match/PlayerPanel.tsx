@@ -327,7 +327,10 @@ export function PlayerPanel({
               </span>
             )}
             {away === null && thinkingHere && (
-              <span className="thinking" data-testid="thinking">
+              <span
+                className={zapasRuns ? 'thinking zapas-run' : 'thinking'}
+                data-testid="thinking"
+              >
                 {zapasRuns
                   ? t('ui.hud.thinkingZapas', { time: zapasText(left) })
                   : t('ui.hud.thinking')}

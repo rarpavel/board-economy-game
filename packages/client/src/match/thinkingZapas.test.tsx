@@ -75,6 +75,33 @@ describe('«Запас» of the person whose turn it is', () => {
     expect(host.querySelector('[data-seat="1"]')?.getAttribute('data-thinking')).toBe('true');
   });
 
+  it('a bot keeps «думає…»; offline and the substitute say why instead', () => {
+    const others = (control: SeatPresence['control'], connected: boolean): void => {
+      presence.set(1, { seat: 1, control, connected } as SeatPresence);
+      render(true, run(1, 0));
+      act(() => vi.advanceTimersByTime(3_000));
+    };
+    others('bot', true);
+    expect(thinking(1)).toBe('думає…');
+    others('human', false);
+    expect(thinking(1)).toBeNull();
+    expect(host.querySelector('[data-seat="1"] [data-testid="away"]')?.textContent).toBe(
+      "без зв'язку",
+    );
+    others('substitute', false);
+    expect(thinking(1)).toBeNull();
+    expect(host.querySelector('[data-seat="1"] [data-testid="away"]')?.textContent).toBe(
+      'грає бот',
+    );
+    presence.set(1, { seat: 1, control: 'human', connected: true } as SeatPresence);
+  });
+
+  it('gone once «Запас» runs out', () => {
+    render(true, run(1, 0));
+    act(() => vi.advanceTimersByTime(401_000));
+    expect(thinking(1)).toBeNull();
+  });
+
   it('nothing while nobody spends «Запас», and never for the viewer', () => {
     render(true, null);
     expect(thinking(1)).toBeNull();
