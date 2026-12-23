@@ -18,7 +18,7 @@ import { CloseButton } from '../ui/overlay/index.ts';
 import { buyCardModel } from './buyCard.ts';
 import { requestCellAction } from './cellAction.ts';
 import { requestHintAction } from './hintAction.ts';
-import { buildGroups, holdings, manageMode } from './manage.ts';
+import { buildGroups, holdings, manageMode, redeemAfterMortgage } from './manage.ts';
 import { SellLevel } from './SellLevel.tsx';
 import { useArmed } from './useArmed.ts';
 import { cellRent, rentAtLevel } from './why.ts';
@@ -230,6 +230,11 @@ function CellActions({
       {h.mortgage !== null && (
         <button type="button" onClick={() => requestCellAction({ kind: 'mortgage', cell })}>
           {t('ui.property.mortgage', { amount: n(h.mortgage) })}
+          <small className="btn-note">
+            {t('ui.property.mortgageNote', {
+              amount: n(redeemAfterMortgage(state, config, me, cell)),
+            })}
+          </small>
         </button>
       )}
       {redeem !== null && (

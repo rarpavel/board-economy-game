@@ -85,14 +85,16 @@ export class Match {
    * SYS_START with the deal, then the role offers (D44): two different random roles per seat. `builderFor` (#95
    * decision 2, «Перша гра»): that seat is offered the Builder and a random other role, the other seats never the
    * Builder; the room then picks it for that seat. `newcomers` (Р6-К7): each of them gets one simple role among its
-   * two, a different one each; with 4–5 newcomers those left without one get the usual draw. Without either, the
-   * draws are exactly as before.
+   * two, a different one each; with 4–5 newcomers those left without one get the usual draw. `humans` (D285): the
+   * people's seats when bots play too; bots are dealt around the people's cards. Without any of them, the draws are
+   * exactly as before.
    */
   static start(
     start: StartPayload,
     rng: Rng,
     builderFor: SeatId | null = null,
     newcomers: readonly SeatId[] = [],
+    humans: readonly SeatId[] = [],
   ): Match {
     const m = new Match(rng, start);
     const roles = Object.keys(start.config.roles) as RoleId[];
@@ -122,6 +124,19 @@ export class Match {
         offers[s.seat] = ['builder', shuffle(rng, others)[0] as RoleId];
       } else {
         const [a, b] = shuffle(rng, others);
+        offers[s.seat] = [a as RoleId, b as RoleId];
+      }
+    }
+    // D285 (scenario audit r1 group 5 H1): with bots at the table, a bot is not offered a role a person holds a card
+    // for, so a bot never takes the person's pick in the D104 order; when too few roles are left, the draw stands.
+    if (humans.length > 0) {
+      const held = new Set(humans.flatMap((seat) => offers[seat] ?? []));
+      for (const s of m.current.seats) {
+        const own = offers[s.seat];
+        if (humans.includes(s.seat) || own === undefined || !own.some((r) => held.has(r))) continue;
+        const pool = (builderFor === null ? roles : others).filter((r) => !held.has(r));
+        if (pool.length < 2) continue;
+        const [a, b] = shuffle(rng, pool);
         offers[s.seat] = [a as RoleId, b as RoleId];
       }
     }

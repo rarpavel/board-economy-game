@@ -27,6 +27,7 @@ import type { MotionMode } from '../motion/timing.ts';
 import { clockText, resultRows } from './results.ts';
 import { recordMatchEnd } from '../onboarding/remind.ts';
 import type { WhyLines } from './why.ts';
+import type { LeagueSkipWhy } from '../net/session.ts';
 import { Button } from '../ui/index.ts';
 import { Money } from '../ui/hud/index.ts';
 import { SeatPortrait } from './SeatPortrait.tsx';
@@ -81,6 +82,8 @@ export interface ResultsProps {
   readonly aside?: ReactNode;
   /** Issue 115 decision 7: this seat's league points («Ліга: +N»); null or absent = no line. */
   readonly league?: number | null;
+  /** З7: why the match did not count for this seat's league (another human played it); null = no line. */
+  readonly leagueSkip?: LeagueSkipWhy | null;
   /** D9: the money the viewer's role gave it («Роль: +N»); null or absent = no line. */
   readonly roleGain?: number | null;
   /** Issue 112 decision 5: what each seat wears; the title shows under the player in its row. */
@@ -179,6 +182,7 @@ export function Results({
   onRematchTogether,
   aside,
   league = null,
+  leagueSkip = null,
   roleGain = null,
   appearance,
   clockMs = null,
@@ -365,6 +369,11 @@ export function Results({
           {league !== null && (
             <p role="status" className="results-chip honey" data-testid="results-league">
               {t('ui.results.league', { points: String(league) })}
+            </p>
+          )}
+          {league === null && leagueSkip !== null && (
+            <p role="status" className="results-chip" data-testid="results-league-skip">
+              {t(`ui.results.leagueSkip.${leagueSkip}`)}
             </p>
           )}
           {rows.slice(3).map((r) => (

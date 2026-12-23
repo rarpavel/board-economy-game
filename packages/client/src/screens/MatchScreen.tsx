@@ -32,7 +32,7 @@ import { SkinArtProvider, type SkinImageUrl } from '../skin/SkinArt.tsx';
 import { CardPanel, GlobalBanner, withSpareDie, type DrawnCard } from '../match/CardPanel.tsx';
 import { ClockBar } from '../match/ClockBar.tsx';
 import { roleGain } from '../match/roleGain.ts';
-import { journalLine, journalSeat } from '../match/journal.ts';
+import { journalLine, journalSeat, tradeGot } from '../match/journal.ts';
 import { JournalList } from '../match/JournalList.tsx';
 import { Results } from '../match/Results.tsx';
 import { Banner, Button, ContextButton } from '../ui/index.ts';
@@ -62,7 +62,15 @@ import { useBoardHold, useBoardPlaying, useFinalePlayed } from '../match/boardHo
 import { activeAuction } from '../match/auction.ts';
 import { ThinkingBubble } from '../match/ThinkingBubble.tsx';
 import { zapasBanner, zapasBySeat } from '../match/zapas.ts';
-import { cardOptionLabel, noticeText, rejectionText, threeDoublesText } from '../match/toasts.ts';
+import {
+  cardOptionLabel,
+  doublesWarning,
+  NO_DOUBLES,
+  noticeText,
+  rejectionText,
+  threeDoublesText,
+  type DoublesWatch,
+} from '../match/toasts.ts';
 import { botPlaysForMe, newTakeovers, presenceBySeat } from '../match/presence.ts';
 import type { RoomSession } from '../net/session.ts';
 import { useMotionSettings } from '../motion/settings.ts';
@@ -84,7 +92,7 @@ import {
   journalSay,
   type Say,
 } from '../plan/announce.ts';
-import { moneyNote } from '../match/moneyNote.ts';
+import { lostRoleText, moneyNote } from '../match/moneyNote.ts';
 import { useTimerSay } from '../plan/useTimerSay.ts';
 import { focusMainOnTurn, onMatchKey } from '../plan/matchKeys.ts';
 import { shortcutsOn } from '../settings/shortcuts.ts';
@@ -313,6 +321,7 @@ export function MatchScreen({
    */
   /** Clarity audit r1 H1: each seat's last landing cell, for the rent and tax toasts. */
   const landed = useRef(new Map<number, number>());
+  const doubles = useRef<DoublesWatch>(NO_DOUBLES);
   const pendingMove = useRef<{ say: Say | null; seat: number | undefined } | null>(null);
   const sayMove = (): void => {
     const move = pendingMove.current;
@@ -333,6 +342,10 @@ export function MatchScreen({
       text.current.name,
     );
     if (three !== null) showToast(three);
+    // Clarity audit r1 M4: the second double warns before the third.
+    const twice = doublesWarning(text.current.t, doubles.current, e, seatRef.current);
+    doubles.current = twice.watch;
+    if (twice.text !== null) showToast(twice.text);
     // D9: a toast each time the viewer's own role earns it something.
     const earned =
       latest.current === null || config === null ? null : roleGain(e, latest.current, config);
@@ -376,6 +389,7 @@ export function MatchScreen({
     else announcer.current?.push(say, announcementSeat(e));
     const line = journalLine(e, {
       threeDoubles: three !== null,
+      tradeGot: (seat, from) => tradeGot(latest.current, seat, from),
       name: text.current.name,
       t: text.current.t,
       locale: text.current.locale,
@@ -383,6 +397,15 @@ export function MatchScreen({
         skinCellName(skinRef.current, cell, text.current.locale) ?? cellName(text.current.t, cell),
     });
     if (line !== null) log(line, { seat: journalSeat(e), round: e.type === 'ROUND_STARTED' });
+    // Scenario audit r1 group 2 M5: a player outside the trade saw nothing on screen.
+    if (
+      line !== null &&
+      e.type === 'TRADE_ACCEPTED' &&
+      seatRef.current !== e.payload.from &&
+      seatRef.current !== e.payload.to
+    ) {
+      showToast(line);
+    }
     if (e.type === 'MOVED') landed.current.set(e.payload.seat, e.payload.to);
     // Clarity audit r1 H1: the viewer's cash moved for a tax, a round event or rent; the toast says why.
     const paid = moneyNote(e, {
@@ -395,6 +418,16 @@ export function MatchScreen({
       at: (seat) => landed.current.get(seat) ?? null,
     });
     if (paid !== null) showToast(paid);
+    if (e.type === 'ROLES_RESOLVED') {
+      const lost = lostRoleText(
+        text.current.t,
+        e.payload.roles,
+        seatRef.current,
+        myPick.current,
+        text.current.name,
+      );
+      if (lost !== null) showToast(lost);
+    }
     if (e.type === 'MOVED' || e.type === 'TURN_STARTED') rolled.current = null;
     if (e.type === 'MOVED') {
       // #13 (D141): the move right after the card is its spare die; the card's line shows it.
@@ -558,9 +591,12 @@ export function MatchScreen({
   // §4.12 and §4.14 toasts (issue 174). What a notice needs from before it: whether this seat picked a role, and the
   // option the room chose on a card timeout (the step's CARD_RESOLVED arrives just before the notice).
   const pickedRole = useRef(false);
+  /** Scenario audit r1 group 5 H1: the role this seat picked, to say who took it when the room gave another. */
+  const myPick = useRef<string | null>(null);
   if (state?.status === 'rolePick' && seatRef.current !== null) {
     const pick = state.rolePick?.picks[seatRef.current as 0 | 1 | 2 | 3 | 4];
     pickedRole.current = pick !== undefined && pick !== null;
+    myPick.current = pick ?? null;
   }
   const chosen = useRef<{ readonly seq: number; readonly label: string } | null>(null);
   useEffect(() => {
@@ -1198,6 +1234,7 @@ export function MatchScreen({
               </>
             }
             league={session.leaguePoints}
+            leagueSkip={session.leagueSkip}
             roleGain={session.roleGain}
             appearance={appearanceMap(session.appearance, 'seat')}
             {...(together && onRematch !== undefined

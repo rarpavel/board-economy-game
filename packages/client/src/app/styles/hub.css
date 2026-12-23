@@ -22,6 +22,10 @@
     box-sizing: border-box;
     width: 100%;
   }
+  /* g6 F3-M1: the transfer code scrolls into view above the phone's bottom bar, not under it. */
+  .rl-transfer-code {
+    scroll-margin-bottom: calc(var(--hub-bar-h, 0px) + var(--space-3));
+  }
   .hub-tabbar {
     position: sticky;
     bottom: 0;

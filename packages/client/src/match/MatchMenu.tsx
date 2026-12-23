@@ -88,6 +88,10 @@ export function MatchMenu({
         placement={side ? 'side' : 'bottom'}
         testId="match-menu"
       >
+        {/* Scenario audit r1 group 5 H5: «Як грати» was last, under the sound and motion settings; it comes first. */}
+        <div className="rl-set-card rl-set-card--more">
+          <HowToPlay config={config} dialog />
+        </div>
         <Section title={t('ui.settings.sound')}>
           <SoundSettings />
         </Section>
@@ -105,9 +109,6 @@ export function MatchMenu({
           <LeftHandSetting />
           <ScreenReaderSetting {...(onA11yTempo === undefined ? {} : { onTurnOn: onA11yTempo })} />
         </Section>
-        <div className="rl-set-card rl-set-card--more">
-          <HowToPlay config={config} dialog />
-        </div>
         {running && (
           <div className="match-menu-exit">
             {playing && (

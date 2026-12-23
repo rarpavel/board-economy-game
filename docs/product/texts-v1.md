@@ -291,6 +291,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.toast.botTakeover` | Бот-підміна після 2 тайм-аутів ходу | Бот грає за тебе · Я тут | A bot is playing for you · I'm back | Бот-підміна: {nick} | Bot stand-in: {nick} |
 | `ui.toast.emergency` ✎ v1.2 | Аварійна межа 2,5 × ліміт (SYS_EMERGENCY_TIME, D220, D250) | Партія затяглася: {sec} с на хід | Game running long: {sec} s a turn | Партія затяглася: {sec} с на хід | Game running long: {sec} s a turn |
 | `ui.toast.threeDoubles` | Третій дубль поспіль | Три дублі: {term.jail} | Three doubles: {term.jail} | Три дублі: {nick} · {term.jail} | Three doubles: {nick} · {term.jail} |
+| `ui.toast.doublesTwo` ✎ v9 | Другий дубль поспіль у свій хід (аудит зрозумілості р1 M4) | Два дублі: третій веде в «{term.jail}» | Two doubles: a third sends you to «{term.jail}» | — | — |
 | `ui.toast.timeout.rolePick` ✎ v1.3 | Тайм-аут вибору ролі | Роль обрано випадково: {role.name} | Role picked at random: {role.name} | — | — |
 
 ✎ v1.3 (#57, прийнято за дорученням Pasha): клієнт не показує `ui.toast.timeout.auction`, бо аукціон за часом завжди закінчується тостом результату («Продано: …» або «Ставок немає, об'єкт вільний»), який каже більше; два тости в ту саму мить перекривали результат.
@@ -653,6 +654,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.build.roleIn` ✎ v1.10 | {role.name}: −{amount}, уже в сумі | {role.name}: −{amount}, already in the total |
 | `ui.property.open` | Моє майно | My properties |
 | `ui.property.mortgage` | Заставити · +{amount} | Mortgage · +{amount} |
+| `ui.property.mortgageNote` (✎ v9) | рента 0, викуп {amount} | rent 0, redeem {amount} |
 | `ui.property.redeem` | Викупити · −{amount} | Redeem · −{amount} |
 | `ui.property.sell` | Продати рівень · +{amount} | Sell a level · +{amount} |
 | `ui.debt.collect` | Збери {amount} | Raise {amount} |
@@ -717,6 +719,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.role.pick` | Обери роль | Pick a role |
 | `ui.role.simple` | Проста | Simple |
 | `ui.role.simpleTip` | Працює сама, без рішень | Works on its own, no decisions |
+| `ui.role.lost` ✎ v1.10 | «{picked}» у {nick}: ви обрали одне й те саме. Твоя роль: {got} | {nick} picked {picked} too and got it. Your role: {got} |
 
 ### 4.27 Перший запуск: кнопки й вбудований браузер ✎ v1.4
 
@@ -784,6 +787,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | --- | --- | --- |
 | `ui.settings.howToPlay` | Як грати | How to play |
 | `ui.glossary.title` | Глосарій | Glossary |
+| `ui.glossary.onBoard` (✎ v9) | На цьому полі: {names}. | On this board: {names}. |
 
 ### 4.32 Картки правил у кімнаті очікування: ключі ✎ v1.4
 
@@ -1341,7 +1345,7 @@ UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рі�
 | `ui.account.linked` | Вхід прив'язано | Login linked |
 | `ui.account.title` | Акаунт | Account |
 | `ui.account.guest` | Ти граєш як гість. Прив'яжи вхід, щоб не втратити прогрес | You're playing as a guest. Link a login so you don't lose your progress |
-| `ui.account.link` | Прив'язати | Link |
+| `ui.account.link` | Зберегти прогрес ✎ v1.9 | Save progress |
 | `ui.account.guestBanner` | Ти гість · Прив'язати вхід | You're a guest · Link a login |
 | `ui.account.signInTitle` | Вхід в акаунт | Sign in to your account |
 | `ui.account.signOut` | Вийти | Sign out |
@@ -1378,6 +1382,8 @@ UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рі�
 | `ui.log.mortgaged` | Застава → {nick}: {cell} | Mortgage → {nick}: {cell} |
 | `ui.log.redeemed` | Викуп → {nick}: {cell} | Redeem → {nick}: {cell} |
 | `ui.log.trade` | Обмін: {a} і {b} | Trade: {a} and {b} |
+| `ui.log.tradeGot` (✎ v9) | {nick} отримує {what} | {nick} gets {what} |
+| `ui.log.tradeCash` (✎ v9) | Доплата в обміні: {from} → {to}, {amount} | Trade payment: {from} → {to}, {amount} |
 | `ui.log.skipped` | Пропуск ходу: {nick} | Turn skipped: {nick} |
 | `ui.log.bankrupt` | Банкрутство: {nick} | Bankrupt: {nick} |
 | `ui.log.surrendered` | Здача: {nick} | Surrendered: {nick} |
@@ -1690,6 +1696,35 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.money.eventPay` | Подія раунду → банку: {amount} | Round event → bank: {amount} |
 | `ui.money.rentPaid` | Рента → {nick}: {amount} за «{cell}» | Rent → {nick}: {amount} for {cell} |
 | `ui.money.rentGot` | Рента від {nick}: +{amount} за «{cell}» | Rent from {nick}: +{amount} for {cell} |
+
+### 4.96 Чому партія не пішла в лігу ✎ v1.10
+
+Аудит сценаріїв р1 група 6 (22.12, G2-H1): після партії двох друзів ліга показувала 0 очок без пояснення. Тепер підсумки замість «Ліга: +N» кажуть одним рядком, чому партія не пішла в лігу (лише коли в партії була ще людина), а вкладка «Ліга» під правилом пише, коли партія рахується (spec §25 З7). Чернетка, прийнято за дорученням Pasha (22.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.league.counts` | Партія йде в лігу, коли двоє з акаунтами самі грають свої ходи і годинник дійшов хоча б до чверті ліміту. На одному Wi‑Fi з різних пристроїв рахується, якщо ви друзі ще до старту: до 3 таких партій із 5 за тиждень. | A game counts for the league when two players with accounts play their own turns and the clock reaches at least a quarter of the limit. From different devices on one Wi‑Fi it counts if you were friends before the start: up to 3 such games of 5 a week. |
+| `ui.results.leagueSkip.guest` | У лігу не пішло: прив'яжи вхід | Not counted for the league: link a sign-in |
+| `ui.results.leagueSkip.short` | У лігу не пішло: партія закінчилась зарано | Not counted for the league: the game ended too early |
+| `ui.results.leagueSkip.ownTurns` | У лігу не пішло: менше половини ходів зіграно самому | Not counted for the league: under half of your turns played by you |
+| `ui.results.leagueSkip.callFriend` | У лігу не пішло: партія з «Покликати друга» | Not counted for the league: a «Call a friend» game |
+| `ui.results.leagueSkip.people` | У лігу не пішло: треба двоє з акаунтами, що грають свої ходи | Not counted for the league: it needs two players with accounts playing their turns |
+| `ui.results.leagueSkip.device` | У лігу не пішло: один пристрій або одна мережа, а ви ще не друзі | Not counted for the league: one device, or one network and you are not friends yet |
+
+### 4.97 Акаунт: нік, повторний код, як передумати ✎ v1.9
+
+Аудит сценаріїв р1 група 6 (22.12, F1, F5, F6): нік змінюється в героїні «Профілю» тими самими полем і «Інший», що й на кроці ніку онбордингу (`onb.nick.custom`, `onb.nick.reroll`, помилки `onb.nick.*`). На кроці коду є «Надіслати ще раз». Після «Видалити назавжди» екран каже, як передумати; скасування видалення підтверджує, що акаунт лишається. «Вже маєш акаунт? Увійти» (`onb.nick.login`) є й на першому кроці; вік однаково йде перед входом (D165), тож крок віку каже про це одним рядком. Аудит ясності меню (H5): кнопка гостя в «Акаунті» тепер «Зберегти прогрес» (`ui.account.link`, було «Прив'язати»), бо гість не знає, що таке «вхід»; заклик ліги для гостя відкриває «Профіль → Акаунт». Блок видалення (H4) починається з «Акаунт ще не видалено» і прокручується над нижнім меню. Чернетка, прийнято за дорученням Pasha (22.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.profile.nickEdit` | Змінити нік | Change nickname |
+| `ui.profile.nickSave` | Зберегти | Save |
+| `ui.account.resend` | Надіслати ще раз | Send again |
+| `ui.account.codeResent` | Код надіслано ще раз | Code sent again |
+| `ui.account.deleteUndo` | Передумаєш — увійди тим самим входом до цієї дати й натисни «Скасувати видалення» | Changed your mind? Sign in the same way before this date and tap «Cancel deletion» |
+| `ui.account.deletionCancelled` | Видалення скасовано. Акаунт лишається | Deletion cancelled. Your account stays |
+| `ui.account.deleteNotYet` | Акаунт ще не видалено | Your account is not deleted yet |
+| `onb.signIn.ageFirst` | Спершу місяць і рік народження, далі одразу вхід в акаунт | First your birth month and year, then straight to signing in |
 
 ## 5. Дані укр-скіна «Україна»
 
