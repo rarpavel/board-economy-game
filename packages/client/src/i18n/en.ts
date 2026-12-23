@@ -251,6 +251,9 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.reserve': 'Spare time: base part',
   'ui.room.zapasStart':
     'Spare time at the start: {total}. It runs when you think over a turn for more than 12 s',
+  'ui.room.minSecValue': '{min} min {sec} s',
+  'ui.room.zapasPick': 'Spare time at the start',
+  'ui.room.zapasHow': 'Spare time runs when you think over a turn for more than 12 s',
   'ui.room.zapasTotal': 'Spare time at the start: {total} (reserve {reserve} + time bank {bank})',
   'ui.room.secValue': '{sec} s',
   'ui.room.newcomer': 'Newcomer',

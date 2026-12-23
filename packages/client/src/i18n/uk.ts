@@ -156,6 +156,9 @@ export const uk = {
   'ui.room.reserve': '«Запас»: базова частина',
   'ui.room.zapasStart':
     '«Запас» на старті: {total}. З нього йде час, коли думаєш над ходом довше 12 с',
+  'ui.room.minSecValue': '{min} хв {sec} с',
+  'ui.room.zapasPick': '«Запас» на старті',
+  'ui.room.zapasHow': 'З «Запасу» йде час, коли думаєш над ходом довше 12 с',
   'ui.room.zapasTotal': '«Запас» на старті: {total} (резерв {reserve} + банк часу {bank})',
   'ui.room.secValue': '{sec} с',
   'ui.room.newcomer': 'Новачок',
