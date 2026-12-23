@@ -1,7 +1,7 @@
 /**
  * Scenario audit r1 group 7 H1: on a phone with «Розмір тексту» 200 % the buy card is taller than the room under the
  * HUD. It opens from its top, so the cell's name sits below the players' row, not under it, while «Купити за …»
- * stays in view (sticky at the bottom of the card's scroll box).
+ * stays in view (sticky at the bottom of the card's scroll box). Held sideways the column keeps its own height.
  */
 import { expect, test } from '@playwright/test';
 import { openPlay } from '../e2e/hub.ts';
@@ -10,6 +10,7 @@ import { SETTLED } from './settled.ts';
 for (const [width, height] of [
   [390, 844],
   [360, 640],
+  [844, 390],
 ] as const) {
   test(`${width}×${height} at 200 %: the buy card shows its name and its button`, async ({
     browser,
@@ -39,6 +40,8 @@ for (const [width, height] of [
       await expect(buy).toBeVisible(SETTLED);
       await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       await expect(buy).toBeInViewport({ ratio: 1 });
+      // Held sideways the HUD is a column beside the card, not over it: the button is the check there.
+      if (width > height) return;
       const heading = page.locator('.action-bar .buy-card h3').first();
       await expect(heading).toBeInViewport();
       const hud = await page.locator('.match-hud').boundingBox();

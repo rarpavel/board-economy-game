@@ -290,7 +290,7 @@ export function useShowNewest(on: boolean, boxes: readonly RefObject<HTMLElement
  * scroll to the bottom would hide. Null when the newest card's buttons are not sticky.
  */
 function stickyCardTop(box: HTMLElement): number | null {
-  const cards = box.querySelectorAll<HTMLElement>('.rl-card:not([data-queued])');
+  const cards = box.querySelectorAll<HTMLElement>('.rl-card:not([data-queued], [data-queued] *)');
   const card = cards[cards.length - 1];
   const actions = card?.querySelector('.card-actions');
   if (card === undefined || actions === null || actions === undefined) return null;
