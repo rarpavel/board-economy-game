@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { SkinManifest } from '@rollisle/skins';
+import { audio } from '../audio/engine.ts';
 import type { Config } from '../board/model.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { focusIfFree } from '../plan/matchKeys.ts';
@@ -71,6 +72,11 @@ export function RolePick({
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     focusIfFree(document, first.current);
+  }, []);
+  // Sound audit r2 M2 (D399): the match starts here (after «Старт» or a rematch) on a short timer; it is heard at once,
+  // not first by «час спливає».
+  useEffect(() => {
+    audio().play('sfx.island.join');
   }, []);
   return (
     <section className="role-pick" aria-labelledby="role-pick-title" data-testid="role-pick">
