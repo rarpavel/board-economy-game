@@ -805,7 +805,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | --- | --- | --- |
 | `ui.settings.transfer` | Перейти на інший пристрій | Move to another device |
 | `ui.settings.transfer.why` | Покажемо код переносу. Введи його на новому пристрої чи в іншому браузері: тоді тут ти вийдеш, а прогрес переїде. | We'll show a transfer code. Enter it on the new device or browser: you'll be signed out here and your progress moves over. |
-| `ui.settings.transfer.code` | Код: {code}. Діє до {time}, один раз. | Code: {code}. Valid until {time}, once. |
+| `ui.settings.transfer.code` ✎ v1.12 | Код: {code}. Діє 10 хвилин, до {time}, один раз. | Code: {code}. Valid for 10 minutes, until {time}, once. |
 | `ui.settings.transfer.rate` | Забагато кодів, спробуй за 10 хв | Too many codes, try again in 10 min |
 | `onb.claim.open` | Переношу гру зі старого пристрою | Moving from another device |
 | `onb.claim.title` | Код переносу зі старого пристрою | Transfer code from your old device |
@@ -1390,6 +1390,8 @@ UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рі�
 | `ui.account.continue` | Продовжити | Continue |
 | `ui.account.inMatch` | Спершу заверши партію, потім входь | Finish your match first, then sign in |
 | `ui.account.linked` | Вхід прив'язано | Login linked |
+| `ui.account.linkedTo` ✎ v1.12 | Пошта: {email} | Email: {email} |
+| `ui.account.linkWhy` ✎ v1.12 | Надішлемо на пошту код із 6 цифр. З цією поштою увійдеш на іншому пристрої з тим самим прогресом | We'll send a 6-digit code to your email. With this email you can sign in on another device and keep your progress |
 | `ui.account.title` | Акаунт | Account |
 | `ui.account.guest` | Ти граєш як гість. Прив'яжи вхід, щоб не втратити прогрес | You're playing as a guest. Save your progress so you don't lose it |
 | `ui.account.link` | Зберегти прогрес ✎ v1.9 | Save progress |
@@ -1795,11 +1797,12 @@ Desktop і планшет горизонтально (каркас партії 
 
 ### 4.97 Акаунт: нік, повторний код, як передумати ✎ v1.9
 
-Аудит сценаріїв р1 група 6 (22.12, F1, F5, F6): нік змінюється в героїні «Профілю» тими самими полем і «Інший», що й на кроці ніку онбордингу (`onb.nick.custom`, `onb.nick.reroll`, помилки `onb.nick.*`). На кроці коду є «Надіслати ще раз». Після «Видалити назавжди» екран каже, як передумати; скасування видалення підтверджує, що акаунт лишається. «Вже маєш акаунт? Увійти» (`onb.nick.login`) є й на першому кроці; вік однаково йде перед входом (D165), тож крок віку каже про це одним рядком. Аудит ясності меню (H5): кнопка гостя в «Акаунті» тепер «Зберегти прогрес» (`ui.account.link`, було «Прив'язати»), бо гість не знає, що таке «вхід»; заклик ліги для гостя відкриває «Профіль → Акаунт». Блок видалення (H4) починається з «Акаунт ще не видалено» і прокручується над нижнім меню. Чернетка, прийнято за дорученням Pasha (22.12).
+Аудит сценаріїв р1 група 6 (22.12, F1, F5, F6): нік змінюється в героїні «Профілю» тими самими полем і «Інший», що й на кроці ніку онбордингу (`onb.nick.custom`, `onb.nick.reroll`, помилки `onb.nick.*`). На кроці коду є «Надіслати ще раз». Після «Видалити назавжди» екран каже, як передумати; скасування видалення підтверджує, що акаунт лишається. «Вже маєш акаунт? Увійти» (`onb.nick.login`) є й на першому кроці; вік однаково йде перед входом (D165), тож крок віку каже про це одним рядком. Аудит ясності меню (H5): кнопка гостя в «Акаунті» тепер «Зберегти прогрес» (`ui.account.link`, було «Прив'язати»), бо гість не знає, що таке «вхід»; заклик ліги для гостя відкриває «Профіль → Акаунт». Блок видалення (H4) починається з «Акаунт ще не видалено» і прокручується над нижнім меню. Чернетка, прийнято за дорученням Pasha (22.12). ✎ v1.12 (аудит сценаріїв р2, група 6 L1–L4, 23.12): поле зміни ніку в «Профілі» підписане `ui.profile.nickNew` («Або впиши свій» лишився онбордингу, де перед ним є варіант); після прив'язки «Акаунт» показує пошту (`ui.account.linkedTo`); форма пошти пояснює, навіщо вона і що прийде код із 6 цифр (`ui.account.linkWhy`); код переносу каже строк «10 хвилин». Прийнято за дорученням.
 
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.profile.nickEdit` | Змінити нік | Change nickname |
+| `ui.profile.nickNew` ✎ v1.12 | Новий нік | New nickname |
 | `ui.profile.nickSave` | Зберегти | Save |
 | `ui.account.resend` | Надіслати ще раз | Send again |
 | `ui.account.codeResent` | Код надіслано ще раз | Code sent again |
