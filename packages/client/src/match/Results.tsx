@@ -248,6 +248,13 @@ export function Results({
   useEffect(() => {
     if (rematchFailed?.again === true) setVoted(false);
   }, [rematchFailed]);
+  // Sound audit r2 M2 (D399): another player's vote for the rematch is heard, like a friend coming into the room.
+  const othersReady = rematch === null ? 0 : rematch.ready.filter((seat) => seat !== you).length;
+  const heardReady = useRef(0);
+  useEffect(() => {
+    if (othersReady > heardReady.current) audio().play('sfx.island.join');
+    heardReady.current = othersReady;
+  }, [othersReady]);
   const sec = useSecondsLeft(rematch?.msLeft ?? null);
   const ready = voted || counted;
   const closed = sec === 0 || rematchFailed?.again === false;
@@ -565,6 +572,12 @@ export function Results({
               >
                 {t('ui.results.rematch')}
               </Button>
+            )}
+            {/* Clarity audit r2 menus M9: before the first vote nothing said the button goes when the room closes. */}
+            {you !== null && onRematch !== undefined && rematch === null && !closed && (
+              <p className="meta" data-testid="rematch-how">
+                {t('ui.results.rematchHow')}
+              </p>
             )}
             {rematch !== null && sec !== null && !closed && (
               <p role="status" data-testid="rematch-count">
