@@ -50,4 +50,23 @@ describe('ReturnBanner onShown', () => {
     );
     expect(onShown).toHaveBeenLastCalledWith(shown);
   });
+
+  it('says it is gone once unmounted', async () => {
+    const onShown = vi.fn();
+    await act(async () =>
+      root.render(
+        <I18nProvider locale="uk">
+          <ReturnBanner
+            busy={false}
+            onReturn={() => undefined}
+            onShown={onShown}
+            fetchFn={answer({ matchId: ID })}
+          />
+        </I18nProvider>,
+      ),
+    );
+    expect(onShown).toHaveBeenLastCalledWith(true);
+    act(() => root.render(<I18nProvider locale="uk">{null}</I18nProvider>));
+    expect(onShown).toHaveBeenLastCalledWith(false);
+  });
 });

@@ -95,7 +95,10 @@ export function ReturnBanner({
   }, [load]);
 
   const shown = target !== null;
-  useEffect(() => onShown?.(shown), [onShown, shown]);
+  useEffect(() => {
+    onShown?.(shown);
+    return () => onShown?.(false);
+  }, [onShown, shown]);
 
   if (target === null) return null;
   // Network audit r2 N10: a waiting room left by a closed tab is offered as the room, not as a match in play.
