@@ -581,10 +581,15 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.newcomer` | Новачок | Newcomer |
 | `ui.room.bot` | Бот | Bot |
 | `ui.room.freeSeat` | Вільне місце | Open seat |
-| `ui.room.freeSeatBot` | На старті займе бот, якщо ніхто не прийде | A bot takes it at the start if nobody comes |
+| `ui.room.freeSeatBot` | На старті займе бот, якщо ніхто не прийде | A bot takes it at the start if no one joins |
 | `ui.room.invite` | Надішли друзям код або посилання: вони сядуть на вільні місця | Send your friends the code or the link: they take the open seats |
 | `ui.room.waitHost` | Чекаємо друзів: хост натисне «Старт», коли всі зберуться | Waiting for friends: the host presses Start once everyone is here |
 | `ui.room.peopleCount` | У кімнаті {people} з {seats} | {people} of {seats} in the room |
+| `ui.room.field` | Поле: {skin} | Board: {skin} |
+| `ui.room.nowHost` | Тепер ти хост: натисни «Старт», коли всі зберуться | You are the host now: press Start once everyone is here |
+| `ui.room.leaveAsk` | Вийти з кімнати? | Leave the room? |
+| `ui.room.leaveNextHost` | Хостом стане {nick} | {nick} becomes the host |
+| `ui.room.leaveCloses` | Кімната закриється, код перестане діяти | The room closes and its code stops working |
 | `ui.room.waitFriends` | Чекаємо друзів. Коли хтось зайде, він з'явиться тут | Waiting for friends. Anyone who joins shows up here |
 | `ui.room.waitHostNick` | Чекаємо, поки {nick} почне гру | Waiting for {nick} to start the game |
 | `ui.room.copied` | Скопійовано | Copied |
@@ -631,6 +636,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.trade.values` | Віддаєш {give} · отримуєш {get} ({pct}) | You give {give} · you get {get} ({pct}) |
 | `ui.trade.oneHolding` | Лише 1 власність з кожного боку | Only 1 property each way |
 | `ui.trade.cashOneSide` | Гроші лише з одного боку | Cash goes one way only |
+| `ui.trade.repeat` | Цю пропозицію вже відхилили. Зміни майно або суму більш ніж на 10 % | This offer was turned down. Change a property or an amount by more than 10% |
 | `ui.trade.cap` (✎ v9) | Межа ціни: {amount} ({mult} × ціни) | Price limit: {amount} ({mult} × the price) |
 | `ui.trade.empty` (✎ v9) | Обери, що віддаєш і що хочеш отримати | Pick what you give and what you want |
 | `ui.trade.unfairAsk` (✎ v9) | Нерівно: додай ще {amount} або попроси менше | Uneven: add {amount} more or ask for less |
@@ -1368,9 +1374,9 @@ UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рі�
 | `ui.account.inMatch` | Спершу заверши партію, потім входь | Finish your match first, then sign in |
 | `ui.account.linked` | Вхід прив'язано | Login linked |
 | `ui.account.title` | Акаунт | Account |
-| `ui.account.guest` | Ти граєш як гість. Прив'яжи вхід, щоб не втратити прогрес | You're playing as a guest. Link a login so you don't lose your progress |
+| `ui.account.guest` | Ти граєш як гість. Прив'яжи вхід, щоб не втратити прогрес | You're playing as a guest. Save your progress so you don't lose it |
 | `ui.account.link` | Зберегти прогрес ✎ v1.9 | Save progress |
-| `ui.account.guestBanner` | Ти гість · Прив'язати вхід | You're a guest · Link a login |
+| `ui.account.guestBanner` | Ти гість · Прив'язати вхід | You're a guest · Save progress |
 | `ui.account.signInTitle` | Вхід в акаунт | Sign in to your account |
 | `ui.account.signOut` | Вийти | Sign out |
 | `ui.account.delete` | Видалити акаунт | Delete account |
@@ -1670,7 +1676,7 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.legal.refund` | Повернення коштів | Refund Policy |
 | `ui.legal.licenses` | Ліцензії відкритого ПЗ | Open source licences |
 | `ui.legal.newTab` | (відкриється в новій вкладці) | (opens in a new tab) |
-| `ui.legal.operator` | Rollisle робить Ralevio (ФОП Раранецький Павло Іванович). Пиши нам: | Rollisle is made by Ralevio, a trading name of Pavlo Raranetskyi, individual entrepreneur (FOP). Write to us: |
+| `ui.legal.operator` | Rollisle робить Ralevio (ФОП Раранецький Павло Іванович). Пиши нам: | Rollisle is made by Ralevio, a trading name of Pavlo Raranetskyi, individual entrepreneur (FOP). Contact us: |
 | `ui.legal.accept` | Продовжуючи, ти приймаєш {terms} і {privacy}. | By continuing, you accept the {terms} and the {privacy}. |
 | `ui.legal.acceptTerms` | Умови користування | Terms of Service |
 | `ui.legal.acceptPrivacy` | Політику приватності | Privacy Policy |
@@ -1818,6 +1824,10 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.keys.hint` | Enter — головна дія ходу · B — «Будувати» · T — «Обмін» · стрілки — по клітинках поля · Esc — закрити панель | Enter: the turn's main action · B: Build · T: Trade · arrows: move across the board's cells · Esc: close a panel |
 | `ui.keys.hintOff` | Enter — головна дія ходу · стрілки — по клітинках поля · Esc — закрити панель | Enter: the turn's main action · arrows: move across the board's cells · Esc: close a panel |
 | `ui.keys.skip` | До дій | To actions |
+
+### 4.89.2 Англійські рядки після сліпої перевірки ✎ v1.11
+
+Сліпа перевірка фіксів меню r1 (23.12), читач англійською. Рядки змінено на місці, UK без змін: `ui.account.guest`, `ui.account.guestBanner` (було «Link a login», тепер «Save progress», як кнопка `ui.account.link`), `ui.room.freeSeatBot` (було «if nobody comes»), `ui.legal.operator` (було «Write to us:»; юридичне формулювання не чіпали). Прийнято за дорученням Pasha (23.12).
 
 ## 5. Дані укр-скіна «Україна»
 

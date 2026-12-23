@@ -7,6 +7,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { Config } from '../board/model.ts';
+import type { SkinManifest } from '@rollisle/skins';
 import { LabelDensity } from '../board/LabelDensity.tsx';
 import { HowToPlay } from '../glossary/HowToPlay.tsx';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -26,6 +27,8 @@ type Ask = 'none' | 'surrender' | 'leave';
 
 export interface MatchMenuProps {
   readonly config: Config | null;
+  /** The match's pack, for the board names in «Як грати». */
+  readonly skin?: SkinManifest | null;
   /** The own seat still plays: «Здатися» is shown. */
   readonly playing: boolean;
   /** The match still runs: «Вийти» is shown, also to a seat that is already out (default: as `playing`). */
@@ -55,6 +58,7 @@ export interface MatchMenuProps {
 
 export function MatchMenu({
   config,
+  skin = null,
   playing,
   running = playing,
   out = false,
@@ -109,7 +113,7 @@ export function MatchMenu({
       >
         {/* Scenario audit r1 group 5 H5: «Як грати» was last, under the sound and motion settings; it comes first. */}
         <div className="rl-set-card rl-set-card--more">
-          <HowToPlay config={config} dialog />
+          <HowToPlay config={config} skin={skin} dialog />
         </div>
         {((callSeats.length > 0 && onCallFriend !== undefined) ||
           onRematchTogether !== undefined) && (
