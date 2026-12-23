@@ -13,7 +13,17 @@ import { createGameServer, MATCH_ROOM } from './server.ts';
 type Msg = ServerMessage;
 const PORT = 34_000 + (process.pid % 1000);
 const ENDPOINT = `http://127.0.0.1:${PORT}`;
-const TYPES = ['joined', 'lobby', 'welcome', 'state', 'timers', 'events', 'accepted', 'rejected'];
+const TYPES = [
+  'joined',
+  'lobby',
+  'welcome',
+  'state',
+  'presence',
+  'timers',
+  'events',
+  'accepted',
+  'rejected',
+];
 
 let server: Server;
 beforeAll(async () => {
@@ -103,7 +113,7 @@ describe('waiting room holds a dropped seat (scenario audit r1 C-1, H-2)', () =>
     for (const p of [back, b]) await p.room.leave();
   });
 
-  it('a host with a guest drops: the guest sees it offline, the host comes back still the host', async () => {
+  it('a host with a guest drops: the guest hosts meanwhile, the host comes back and hosts again', async () => {
     const a = await create(4);
     const code = (await until(() => last(a, 'lobby'), 'lobby')).code;
     const token = (await until(() => last(a, 'joined'), 'joined')).seatToken;
@@ -115,10 +125,12 @@ describe('waiting room holds a dropped seat (scenario audit r1 C-1, H-2)', () =>
         last(b, 'lobby')?.members.find((m) => m.slot === 0)?.connected === false ? true : undefined,
       'host shown offline',
     );
-    await sleep(700);
-    const held = last(b, 'lobby');
-    expect(held?.host).toBe(0);
-    expect(held?.members.map((m) => m.slot)).toEqual([0, 1]);
+    // Past the match window the guest may start or kick; the host's seat is still held.
+    const held = await until(
+      () => (last(b, 'lobby')?.host === 1 ? last(b, 'lobby') : undefined),
+      'guest hosts',
+    );
+    expect(held.members.map((m) => m.slot)).toEqual([0, 1]);
     const back = await rejoin(a.room.roomId, token);
     await until(
       () => (last(b, 'lobby')?.members.every((m) => m.connected) === true ? true : undefined),
@@ -145,6 +157,28 @@ describe('waiting room holds a dropped seat (scenario audit r1 C-1, H-2)', () =>
       () => (matchMaker.getLocalRoomById(roomId) === undefined ? true : undefined),
       'disposed',
     );
+  });
+
+  it('a start while a member is away gives its seat to a bot; a short drop keeps the seat', async () => {
+    const a = await create(4);
+    const code = (await until(() => last(a, 'lobby'), 'lobby')).code;
+    const b = await joinCode(code);
+    const c = await joinCode(code);
+    await until(() => (last(a, 'lobby')?.members.length === 3 ? true : undefined), 'lobby of 3');
+    const cToken = (await until(() => last(c, 'joined'), 'joined C')).seatToken;
+    await b.room.leave(false);
+    await c.room.leave(false);
+    await sleep(500);
+    // C comes back before the start; B stays away.
+    const c2 = await rejoin(a.room.roomId, cToken);
+    await until(() => last(c2, 'lobby'), 'C back');
+    a.room.send('host', { type: 'start' });
+    await until(() => last(a, 'welcome'), 'welcome');
+    const presence = await until(() => last(a, 'presence'), 'presence');
+    expect(presence.seats.filter((s) => s.control === 'bot')).toHaveLength(2);
+    expect(presence.seats.filter((s) => s.control === 'human')).toHaveLength(2);
+    expect(last(c2, 'welcome')?.seat).not.toBeNull();
+    for (const p of [a, c2]) await p.room.leave();
   });
 
   it('after the start a drop keeps the short match window', async () => {
