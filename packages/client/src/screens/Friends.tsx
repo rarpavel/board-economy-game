@@ -6,6 +6,7 @@
  * UI redesign S9: TopBar, segmented tabs with icons, friends as rows with an initials avatar (green dot when online),
  * the empty state with an icon, «Мій код» as a large code with copy and share.
  */
+import { OPERATOR_EMAIL } from '../legal/links.ts';
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { ENDPOINT, hubToken } from '../app/endpoint.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
@@ -53,6 +54,7 @@ const REFUSAL_TEXT: Record<string, MessageKey> = {
   requestOpen: 'ui.friends.err.requestOpen',
   limit: 'ui.friends.err.limit',
   closed: 'ui.friends.err.closed',
+  suspended: 'ui.account.suspended',
   rate: 'ui.friends.err.rate',
   failed: 'ui.hub.noConnection',
 };
@@ -545,7 +547,7 @@ export function Friends({
                 </button>
               </form>
               <p id="friend-line" role="status" className="meta" data-testid="friend-line">
-                {line === null ? '' : t(line)}
+                {line === null ? '' : t(line, { email: OPERATOR_EMAIL })}
               </p>
               {recent.length > 0 && (
                 <>

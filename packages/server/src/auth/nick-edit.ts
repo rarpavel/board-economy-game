@@ -2,7 +2,7 @@
  * Nick step of onboarding (spec #94 decision 5; D31, D173): `POST /api/profile/nick` with `{ reroll: true }` draws a
  * new generated nick, with `{ nick }` sets a typed one (1–16 characters after trim and collapsing spaces; letters,
  * digits, space, hyphen, apostrophe; not on the #69 denylist, not our names or a staff role). Answers `200 { nick }`, `400 { error: 'invalid' |
- * 'denied' }`, `401`, `429 { retryAfterMs }`. 20 requests per hour per user, valid or not (#70 storage).
+ * 'denied' }`, `403 { error: 'locked', until }` (D313: moderation fixed the nick), `401`, `429 { retryAfterMs }`. 20 requests per hour per user, valid or not (#70 storage).
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isDeleting } from '../accounts/deleting.ts';
@@ -295,6 +295,10 @@ export async function handleNick(
     if ('reroll' in body.data) {
       nick = generateNick(nickLocale(req.headers['accept-language']));
     } else {
+      // D313: moderation fixed the nick for a while; a generated one (reroll) is still fine.
+      const locked = session.user.nickLockedUntil;
+      if (locked != null && new Date(locked) > new Date())
+        return send(res, 403, { error: 'locked', until: new Date(locked).toISOString() });
       const c = checkNick(body.data.nick);
       if (!c.ok) return send(res, 400, { error: c.error });
       nick = c.nick;

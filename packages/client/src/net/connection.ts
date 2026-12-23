@@ -96,6 +96,8 @@ export type RoomEnd =
    * notice came before its close (App, `restartedReason`).
    */
   | 'serverRestarted'
+  /** Safety audit r1 H2 (D313): moderation suspended this account for a while (HTTP 403 «suspended»). */
+  | 'suspended'
   | 'network';
 
 export function serverEndpoint(env: string | undefined, location: Location): string {
@@ -115,6 +117,7 @@ export function joinFailure(e: unknown): RoomEnd {
     case 403:
       if (String((e as { message?: unknown }).message).includes('invite unavailable'))
         return 'inviteGone';
+      if (String((e as { message?: unknown }).message) === 'suspended') return 'suspended';
       // D275: the host removed this player from the waiting room; the code does not bring them back.
       if (String((e as { message?: unknown }).message) === 'kicked') return 'kicked';
       // «room is full» and «unknown seat token» are both 403; a rejoin with a bad token reads as a gone room.
