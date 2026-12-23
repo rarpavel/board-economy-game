@@ -24,8 +24,9 @@ import { audio } from '../audio/engine.ts';
 import { resultCue } from '../audio/cues.ts';
 import { useCountUp } from '../motion/countUp.ts';
 import type { MotionMode } from '../motion/timing.ts';
-import { clockText, resultRows } from './results.ts';
+import { clockText, lossTip, resultRows } from './results.ts';
 import { recordMatchEnd } from '../onboarding/remind.ts';
+import { forkSeen } from '../onboarding/Fork.tsx';
 import { deviceStorage } from '../app/storage.ts';
 import type { WhyLines } from './why.ts';
 import type { LeagueSkipWhy, MatchRewardsMsg } from '../net/session.ts';
@@ -223,6 +224,8 @@ export function Results({
     }
     // #94 «Нагадаємо»: a player's finished match restarts the 14-day count.
     if (place !== null) recordMatchEnd(deviceStorage(), Date.now());
+    // Retention audit M4: any finished match answers «Вперше в такій грі?», also one played in a friend's room.
+    if (place !== null) forkSeen(deviceStorage());
     return () => window.clearTimeout(sound);
     // Once per place: a motion setting changed while the screen is open does not replay the sound.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
@@ -252,6 +255,7 @@ export function Results({
   );
   const mine = rows.findIndex((r) => r.seat === you);
   const me = rows[mine];
+  const tip = lossTip(me);
   const [myCash = 0, myHoldings = 0, myLevels = 0, myPass = 0] = shown[mine] ?? [];
   const heading =
     place === null
@@ -510,6 +514,12 @@ export function Results({
               })}
             </p>
           </section>
+        )}
+        {/* Retention audit M5: a loss teaches one thing; the first game's «Чому так сталося» already does. */}
+        {tip !== null && !(firstGame !== null && bankrupt && firstGame.why !== null) && (
+          <p className="meta results-tip" data-testid="results-tip">
+            {t(`ui.why.tip.${tip}`, { 'rules.groupRentMult': config.groupRentMultiplier })}
+          </p>
         )}
         {firstGame !== null ? (
           <div className="results-actions">

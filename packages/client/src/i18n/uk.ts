@@ -243,6 +243,9 @@ export const uk = {
   'ui.league.summary.played': 'Партій у лізі за тиждень: {n}',
   'ui.league.summary.ok': 'Зрозуміло',
   'ui.friends.recent': 'Нещодавні гравці',
+  'ui.friends.recentNoNick': 'Гравець зі спільної партії',
+  'ui.friends.blockConfirmNoNick':
+    'Заблокувати цього гравця? Дружба й запити зникнуть, у кімнати за посиланням ви одне до одного не потрапите',
   'ui.friends.block': 'Заблокувати',
   'ui.friends.blockConfirm':
     'Заблокувати {nick}? Дружба й запити зникнуть, у кімнати за посиланням ви одне до одного не потрапите',
@@ -774,6 +777,7 @@ export const uk = {
   'ui.why.tip.group': 'Наступного разу збери групу: рента ×{rules.groupRentMult}.',
   'ui.why.tip.cash': 'Тримай готівку на одну велику ренту.',
   'ui.why.tip.trade': 'Обмін рятує: пропонуй, поки є що міняти.',
+  'ui.why.tip.buy': 'Купуй вільні клітинки в перших колах: без майна нема ренти.',
   'ui.debt.hint': 'Збери суму: застав, продай рівні або міняйся',
   'ui.debt.why': '{why} → {to}',
   'ui.debt.bank': 'банку',
@@ -792,6 +796,7 @@ export const uk = {
   'ui.debt.bankrupt': 'Оголосити банкрутство',
   'ui.debt.bankruptConfirm': 'Так, банкрутство',
   'ui.match.surrender': 'Здатися',
+  'ui.match.pauseNote': 'Можна просто закрити гру: партія з ботами почекає тебе до 30 хв.',
   'ui.match.surrenderInfo': 'Останнє місце, майно піде на аукціон; XP 0 до 5-го раунду',
   'ui.match.leave': 'Вийти',
   'ui.match.leaveInfo': 'Повернутися не можна, за тебе гратиме бот, місце останнє',

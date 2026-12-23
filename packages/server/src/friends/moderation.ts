@@ -3,9 +3,16 @@
  * suspend an account, close a report. Every decision writes a `moderation_log` row (who, when, whom, what, why, which
  * report), so an appeal to the support address can be answered.
  */
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
-import { moderationLog, reports, users } from '../db/schema.ts';
+import {
+  friendRequests,
+  friendships,
+  matchSeats,
+  moderationLog,
+  reports,
+  users,
+} from '../db/schema.ts';
 import { generateNick, type NickLocale } from '../auth/nick.ts';
 
 export interface Decision {
@@ -24,6 +31,22 @@ export interface OpenReport {
   readonly targetNick: string;
   readonly currentNick: string | null;
   readonly matchId: string | null;
+  /** Who reported (null once that account is gone). */
+  readonly reporter: string | null;
+  /**
+   * Safety audit r1 M1 (D322): the reporter and the target share a match, a friend request or a friendship. A report
+   * with no such link is kept but marked, so a pile of reports from strangers does not bury a real one.
+   */
+  readonly linked: boolean;
+}
+
+/** One target with its open reports, most reported first (D322). */
+export interface ReportGroup {
+  readonly targetUser: string | null;
+  readonly reports: readonly OpenReport[];
+  /** Distinct reporters with a link to the target. */
+  readonly linkedReporters: number;
+  readonly reporters: number;
 }
 
 export async function openReports(db: Db): Promise<OpenReport[]> {
@@ -36,12 +59,56 @@ export async function openReports(db: Db): Promise<OpenReport[]> {
       targetNick: reports.targetNick,
       currentNick: users.nick,
       matchId: reports.matchId,
+      reporter: reports.reporter,
+      linked: sql<boolean>`(
+        exists (select 1 from ${matchSeats} a join ${matchSeats} b on a.match_id = b.match_id
+                where a.user_id = ${reports.reporter} and b.user_id = ${reports.targetUser})
+        or exists (select 1 from ${friendRequests} q
+                   where (q.from_user = ${reports.reporter} and q.to_user = ${reports.targetUser})
+                      or (q.from_user = ${reports.targetUser} and q.to_user = ${reports.reporter}))
+        or exists (select 1 from ${friendships} f
+                   where f.user_lo = least(${reports.reporter} collate "C", ${reports.targetUser} collate "C")
+                     and f.user_hi = greatest(${reports.reporter} collate "C", ${reports.targetUser} collate "C")))`,
     })
     .from(reports)
     .leftJoin(users, eq(users.id, reports.targetUser))
     .where(eq(reports.status, 'open'))
     .orderBy(asc(reports.createdAt));
-  return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
+  return rows.map((r) => ({
+    ...r,
+    linked: r.linked === true,
+    createdAt: r.createdAt.toISOString(),
+  }));
+}
+
+/**
+ * D322: open reports by target. Targets with more linked reporters come first, then more reporters, then the
+ * oldest report; within a target the reports stay oldest first.
+ */
+export function groupByTarget(list: readonly OpenReport[]): ReportGroup[] {
+  const byTarget = new Map<string, OpenReport[]>();
+  for (const r of list) {
+    const key = r.targetUser ?? `deleted:${r.id}`;
+    const group = byTarget.get(key);
+    if (group === undefined) byTarget.set(key, [r]);
+    else group.push(r);
+  }
+  const groups = [...byTarget.values()].map((rs) => {
+    const linked = new Set(rs.filter((r) => r.linked).map((r) => r.reporter ?? r.id));
+    const all = new Set(rs.map((r) => r.reporter ?? r.id));
+    return {
+      targetUser: rs[0]?.targetUser ?? null,
+      reports: rs,
+      linkedReporters: linked.size,
+      reporters: all.size,
+    };
+  });
+  return groups.sort(
+    (a, b) =>
+      b.linkedReporters - a.linkedReporters ||
+      b.reporters - a.reporters ||
+      (a.reports[0]?.createdAt ?? '').localeCompare(b.reports[0]?.createdAt ?? ''),
+  );
 }
 
 async function log(

@@ -903,6 +903,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.why.tip.group` | Наступного разу збери групу: рента ×{rules.groupRentMult}. | Next time, complete a set: rent ×{rules.groupRentMult}. |
 | `ui.why.tip.cash` | Тримай готівку на одну велику ренту. | Keep enough cash for one big rent. |
 | `ui.why.tip.trade` | Обмін рятує: пропонуй, поки є що міняти. | Trading saves games: offer while you still can. |
+| `ui.why.tip.buy` ✎ v1.11 | Купуй вільні клітинки в перших колах: без майна нема ренти. | Buy free cells in the first laps: no property, no rent. |
 
 ### 4.36а Борг: кому, за що і що далі ✎ v1.10
 
@@ -1720,6 +1721,14 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.hub.away.title` | Поки тебе не було, партію завершено | Your match ended while you were away |
 | `ui.hub.away.ok` | Зрозуміло | Got it |
 
+### 4.81.2 Партію з ботами можна відкласти ✎ v1.11
+
+Аудит утримання r1 M6 (23.12): у меню партії лише «Здатися» і «Вийти», і «Вийти» попереджає, що повернутись не можна. Коли в партії одна людина проти ботів, над цими кнопками рядок про паузу: закрита гра чекає 30 хв (соло-пауза), потім партія завершується за капіталом. Чернетка, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.match.pauseNote` | Можна просто закрити гру: партія з ботами почекає тебе до 30 хв. | You can just close the game: a match with bots waits for you up to 30 min. |
+
 ### 4.82 Бот грав за тебе, поки тебе не було ✎ v1.10
 
 Сценарний аудит групи 3, H1 (22.12): гравець повернувся після обриву, а бот-підміна тим часом зіграв його ходи. Одразу після повернення тост (і рядок журналу) каже, скільки ходів зіграв бот. Якщо бот не зіграв жодного ходу, нічого не показуємо. `{n}` = кількість ходів (1 і більше). Чернетка, прийнято за дорученням Pasha (22.12).
@@ -1938,6 +1947,15 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.help.write` | Написати в підтримку | Contact support |
 | `ui.help.note` | У листі вкажи нік із тегом і що сталося | In the email, give your nick with its tag and what happened |
 | `ui.help.subject` | Rollisle: допомога | Rollisle: help |
+
+### 4.106 Нещодавній гравець 13–17 без ніку ✎ v1.12
+
+Аудит безпеки гравців р2 (23.12, H3): нік гравця 13–17, прихований у кімнаті (D191), не з'являється і в «Нещодавніх гравцях» після партії (D336). Рядок замість ніку (він же підпис кнопки меню); «Додати» і меню працюють як для всіх, підтвердження блоку без ніку.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.friends.recentNoNick` | Гравець зі спільної партії | Player from a shared match |
+| `ui.friends.blockConfirmNoNick` | Заблокувати цього гравця? Дружба й запити зникнуть, у кімнати за посиланням ви одне до одного не потрапите | Block this player? Friendship and requests go away, and neither of you can join the other's room by link |
 
 ## 5. Дані укр-скіна «Україна»
 

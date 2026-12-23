@@ -338,6 +338,9 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.league.summary.played': 'League games this week: {n}',
   'ui.league.summary.ok': 'Got it',
   'ui.friends.recent': 'Recent players',
+  'ui.friends.recentNoNick': 'Player from a shared match',
+  'ui.friends.blockConfirmNoNick':
+    "Block this player? Friendship and requests go away, and neither of you can join the other's room by link",
   'ui.friends.block': 'Block',
   'ui.friends.blockConfirm':
     "Block {nick}? Friendship and requests go away, and neither of you can join the other's room by link",
@@ -786,6 +789,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.why.tip.group': 'Next time, complete a set: rent ×{rules.groupRentMult}.',
   'ui.why.tip.cash': 'Keep enough cash for one big rent.',
   'ui.why.tip.trade': 'Trading saves games: offer while you still can.',
+  'ui.why.tip.buy': 'Buy free cells in the first laps: no property, no rent.',
   'ui.debt.hint': 'Raise the sum: mortgage, sell levels or trade',
   'ui.debt.why': '{why} → {to}',
   'ui.debt.bank': 'bank',
@@ -804,6 +808,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.debt.bankrupt': 'Declare bankruptcy',
   'ui.debt.bankruptConfirm': 'Yes, go bankrupt',
   'ui.match.surrender': 'Surrender',
+  'ui.match.pauseNote':
+    'You can just close the game: a match with bots waits for you up to 30 min.',
   'ui.match.surrenderInfo': 'Last place, your properties go to auction; 0 XP before round 5',
   'ui.match.leave': 'Leave',
   'ui.match.leaveInfo': "You can't come back, a bot plays for you, last place",
