@@ -68,12 +68,15 @@ export function AccountSection({
     ref.current?.scrollIntoView?.({ block: 'start' });
   }, [focus, state]);
 
+  /** Scenario audit r2 group 6 L1: which email the login is linked to. */
+  const [email, setEmail] = useState<string | null>(null);
   useEffect(() => {
     if (!isAccount) return;
     let live = true;
     void api.linkedProviders().then((set) => {
       if (live) setLinked(set);
     });
+
     return () => {
       live = false;
     };
@@ -90,7 +93,11 @@ export function AccountSection({
   useEffect(() => {
     let live = true;
     void api.isGuest().then((guest) => {
-      if (live) setState(guest === null ? null : guest ? 'guest' : 'account');
+      if (!live) return;
+      setState(guest === null ? null : guest ? 'guest' : 'account');
+      // The same session answer names the account's email (no second request); an `api` stand-in may lack it.
+      const known: unknown = (api as { readonly email?: unknown }).email;
+      if (guest === false && typeof known === 'string') setEmail(known);
     });
     return () => {
       live = false;
@@ -123,8 +130,9 @@ export function AccountSection({
           api={api}
           {...(offered === undefined ? {} : { providers: offered })}
           {...(runSocial === undefined ? {} : { runSocial })}
-          onLinked={() => {
+          onLinked={(address) => {
             setState('linked');
+            if (address !== undefined) setEmail(address);
             onAccountChange?.();
           }}
           onCancel={() => setState('guest')}
@@ -136,6 +144,11 @@ export function AccountSection({
             <Icon name="check" />
             {t('ui.account.linked')}
           </p>
+          {email !== null && (
+            <p className="meta" data-testid="account-email">
+              {t('ui.account.linkedTo', { email })}
+            </p>
+          )}
           {providers.length > 0 && linked !== null && (
             <div data-testid="account-methods">
               <h3>{t('ui.account.methods')}</h3>
