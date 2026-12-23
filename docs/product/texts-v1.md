@@ -583,6 +583,10 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.waitHost` | Чекаємо друзів: хост натисне «Старт», коли всі зберуться | Waiting for friends: the host presses Start once everyone is here |
 | `ui.room.peopleCount` | У кімнаті {people} з {seats} | {people} of {seats} in the room |
 | `ui.room.field` | Поле: {skin} | Board: {skin} |
+| `ui.room.nowHost` | Тепер ти хост: натисни «Старт», коли всі зберуться | You are the host now: press Start once everyone is here |
+| `ui.room.leaveAsk` | Вийти з кімнати? | Leave the room? |
+| `ui.room.leaveNextHost` | Хостом стане {nick} | {nick} becomes the host |
+| `ui.room.leaveCloses` | Кімната закриється, код перестане діяти | The room closes and its code stops working |
 | `ui.room.waitFriends` | Чекаємо друзів. Коли хтось зайде, він з'явиться тут | Waiting for friends. Anyone who joins shows up here |
 | `ui.room.waitHostNick` | Чекаємо, поки {nick} почне гру | Waiting for {nick} to start the game |
 | `ui.room.copied` | Скопійовано | Copied |

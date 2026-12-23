@@ -246,6 +246,23 @@ export function WaitingRoom({
     }
     await copy();
   };
+  /** Scenario audit r1 M-8: the host role came to this player while in the room (the host left or is away). */
+  const [wasHost, setWasHost] = useState(amHost);
+  const [becameHost, setBecameHost] = useState(false);
+  useEffect(() => {
+    if (amHost && !wasHost) setBecameHost(true);
+    if (!amHost) setBecameHost(false);
+    setWasHost(amHost);
+  }, [amHost, wasHost]);
+  /** Scenario audit r1 M-8: the host's «Вийти» asks first, saying what happens to the room. */
+  const [leaveAsk, setLeaveAsk] = useState(false);
+  // The room hands the role to the earliest other member (D86); members come in join order.
+  const nextHost = lobby.members.find((m) => m.slot !== lobby.you) ?? null;
+  const nextHostNick =
+    nextHost === null
+      ? null
+      : (nicks.find((n) => n.slot === nextHost.slot)?.nick ??
+        t('ui.react.player', { nick: `${nextHost.slot + 1}` }));
   const people = lobby.members.length;
   const free = rows.length - people;
   const hostNick = (() => {
@@ -271,6 +288,11 @@ export function WaitingRoom({
         <p className="wr-invite" data-testid="room-invite">
           {t('ui.room.invite')}
         </p>
+        {becameHost && (
+          <p className="wr-status" data-testid="room-now-host" role="status">
+            {t('ui.room.nowHost')}
+          </p>
+        )}
         {amHost && free > 0 && (
           <p className="wr-status" data-testid="room-status">
             {t('ui.room.waitFriends')}
@@ -383,9 +405,27 @@ export function WaitingRoom({
       <div className={amHost ? 'actions room-actions' : 'actions room-actions guest'}>
         {amHost && <ContextButton onClick={onStart}>{t('ui.room.start')}</ContextButton>}
         {/* Re-audit u5 L1: a button beside «Старт», not an underlined link. */}
-        <Button onClick={onLeave}>{t('ui.room.leave')}</Button>
+        <Button onClick={amHost ? () => setLeaveAsk(true) : onLeave}>{t('ui.room.leave')}</Button>
       </div>
 
+      <ConfirmModal
+        open={leaveAsk}
+        title={t('ui.room.leaveAsk')}
+        description={
+          people > 1
+            ? t('ui.room.leaveNextHost', { nick: nextHostNick ?? '' })
+            : t('ui.room.leaveCloses')
+        }
+        confirmLabel={t('ui.room.leave')}
+        cancelLabel={t('ui.room.back')}
+        danger
+        testId="leave-room"
+        onConfirm={() => {
+          setLeaveAsk(false);
+          onLeave();
+        }}
+        onCancel={() => setLeaveAsk(false)}
+      />
       <ConfirmModal
         open={kickSlot !== null}
         title={t('ui.room.kick')}
