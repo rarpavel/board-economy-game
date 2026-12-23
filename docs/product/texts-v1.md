@@ -211,7 +211,6 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.banner.serverRestore` | Сервер оновлюється, годинник стоїть | Server updating, clock paused |
 | `ui.banner.botPlays` | Бот грає за тебе · Я тут | A bot is playing for you · I'm back |
 | `ui.banner.calmTempo` | Спокійний темп: усі таймери ×2 | Relaxed pace: all timers ×2 |
-| `ui.banner.learnTempo` | Увімкнено Навчальний темп | Learning pace is on |
 | `ui.banner.bankLow` | «Запас» спливає: далі {sec} с на хід ✎ v1.1 | Spare time low: {sec} s per turn next |
 | `ui.banner.spareOut` | «Запас» скінчився: {sec} с на хід | Spare time gone: {sec} s this turn |
 | `ui.banner.emergency` | Партія затяглася · {sec} с на хід ✎ v1.2 | Running long · {sec} s a turn |
@@ -298,7 +297,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.tempo.notimers.desc` | Без таймерів | No timers |
 | `ui.tempo.realNote` | Годинник партії стоїть, поки хтось довго думає, тому гра довша за годинник | The game clock pauses while someone thinks long, so play runs longer than the clock |
 
-Приклади для стандартних налаштувань (D254, сим R9-1): звичайний темп, 40 хв — «близько 60 хв гри» (стіл 20–30 с: 54–66 хв); «Навчальний», 20 хв — «близько 50 хв гри» (стіл 45 с: 47–51 хв, макс 53); «Спокійний», 40 хв — «близько 90 хв гри» (89–96 хв, макс 99). Слово «близько» обов'язкове: межу не обіцяємо, бо аварійна межа 2,5 × партію не закінчує (D220), а найдовші партії в симі 2,7–2,9 ×. Для «Навчального темпу» обіцяємо саме реальні хвилини, бо новачок інакше прочитає «20 хв» як тривалість і піде на 20-й хвилині. 🔵
+Приклади для стандартних налаштувань (D254, сим R9-1): звичайний темп, 40 хв — «Гра триватиме близько 60 хв» (стіл 20–30 с: 54–66 хв); «Навчальний», 20 хв — «близько 50 хв» (стіл 45 с: 47–51 хв, макс 53); «Спокійний», 40 хв — «близько 90 хв» (89–96 хв, макс 99). Слово «близько» обов'язкове: межу не обіцяємо, бо аварійна межа 2,5 × партію не закінчує (D220), а найдовші партії в симі 2,7–2,9 ×. Для «Навчального темпу» обіцяємо саме реальні хвилини, бо новачок інакше прочитає «20 хв» як тривалість і піде на 20-й хвилині. 🔵
 
 ### 4.14 Відхилені дії ✎ v1.3
 
@@ -549,7 +548,6 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.reserve` | Запас часу | Spare time |
 | `ui.room.secValue` | {sec} с | {sec} s |
 | `ui.room.newcomer` | Новачок | Newcomer |
-| `ui.room.learnOff` | Вимкнути | Turn off |
 | `ui.room.bot` | Бот | Bot |
 | `ui.room.freeSeat` | Вільне місце | Open seat |
 | `ui.room.freeSeatBot` | На старті займе бот, якщо ніхто не прийде | A bot takes it at the start if nobody comes |

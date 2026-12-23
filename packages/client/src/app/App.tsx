@@ -401,7 +401,8 @@ export function App() {
               options: {
                 ...last.options,
                 limitMin: played.limitMin,
-                learningPace: played.learningPace,
+                // The lobby is read before this start's own settings land: a pace sent here counts too.
+                learningPace: options.learningPace === true || played.learningPace,
               },
             },
       );
