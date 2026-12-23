@@ -846,6 +846,7 @@ export const uk = {
   'ui.results.rematchCount': '{ready} з {of} готові · 0:{sec}',
   'ui.results.rematchWaiting': 'Чекаємо: {names}',
   'ui.results.rematchMissed': 'Реванш почався без тебе: час на «Реванш» вийшов',
+  'ui.results.rematchFailed': 'Реванш не вийшов: не вдалося створити нову партію',
   'ui.goal.title': 'Мета',
   'ui.goal.text':
     "Купуй об'єкти, збирай групи й будуй рівні. Коли годинник дійде до {limit} хв, переможе найбільший капітал. Хто лишиться єдиним гравцем, перемагає раніше.",

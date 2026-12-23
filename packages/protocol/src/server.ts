@@ -322,6 +322,11 @@ export const ServerMessage = z.discriminatedUnion('type', [
        * `turns` of its turns meanwhile. Only to that seat's returning socket, right after its welcome.
        */
       z.strictObject({ kind: z.literal('botPlayed'), turns: z.int().min(1).max(999) }),
+      /**
+       * Network audit r2 N5: the rematch these ready members voted for could not be made (no database, no slot that
+       * takes rooms). The vote opens again: the client frees «Реванш». Additive, like the kinds above.
+       */
+      z.strictObject({ kind: z.literal('rematchFailed') }),
     ]),
   }),
   /**

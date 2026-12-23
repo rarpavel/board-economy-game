@@ -3211,16 +3211,17 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         }
       }
       if (outcome.kind === 'start') {
-        this.rematchStarting = this.startRematch(outcome.ready).catch((e: unknown) =>
-          console.error('rematch failed', (e as Error).message),
-        );
+        this.rematchStarting = this.startRematch(outcome.ready);
       }
     }
     this.rematchWake?.clear();
     this.rematchWake = null;
     if (vote.done && now >= vote.closeAt) {
       // The ready members must get `rematchRoom` before their sockets close.
-      void (this.rematchStarting ?? Promise.resolve()).then(() => this.disconnect());
+      void (this.rematchStarting ?? Promise.resolve()).then(() => {
+        // Network audit r2 N5: a rematch that failed opened a new vote; the results room stays for it.
+        if (this.rematch === vote) void this.disconnect();
+      });
       return;
     }
     const grace = vote.done ? null : this.rematchGraceEnd(now);
@@ -3345,9 +3346,40 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.rematchCreating = true;
     try {
       await this.createRematchRoom(ready);
+    } catch (e) {
+      console.error('rematch failed', (e as Error).message);
+      this.rematchFailed(ready);
     } finally {
       this.rematchCreating = false;
     }
+  }
+
+  /** Votes for a rematch this results room takes: the first one and the ones opened after a failure. */
+  static readonly MAX_REMATCH_VOTES = 3;
+  private rematchVotes = 1;
+
+  /**
+   * Network audit r2 N5: no new room (the database or the peer slot did not answer). The ready members are told, and
+   * the vote opens again with a new results window, so «Реванш» works again; after a few failures the room closes.
+   */
+  private rematchFailed(ready: readonly SeatId[]): void {
+    if (this.shuttingDown || this.rematchRoomFor !== null) return;
+    const told = new Set(ready);
+    const seq = this.match?.state.seq ?? 0;
+    for (const c of this.clients) {
+      const viewer = this.viewerOf(c);
+      if (viewer?.kind === 'seat' && told.has(viewer.seat))
+        send(c, { type: 'notice', seq, notice: { kind: 'rematchFailed' } });
+    }
+    if (this.rematchVotes >= MatchRoom.MAX_REMATCH_VOTES) return;
+    this.rematchVotes += 1;
+    this.rematch = new RematchVote(
+      this.humanSeats(),
+      MatchRoom.now(),
+      MatchRoom.resultsWindowMs,
+      MatchRoom.rematchWindowMs,
+    );
+    this.rematchStep();
   }
 
   private async createRematchRoom(ready: readonly SeatId[]): Promise<void> {

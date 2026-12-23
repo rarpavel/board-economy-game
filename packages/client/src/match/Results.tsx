@@ -71,6 +71,8 @@ export interface ResultsProps {
    * the rematch waits for; absent = no names.
    */
   readonly voters?: readonly number[];
+  /** Network audit r2 N5: the rematch could not be made; a new object each time. «Реванш» is free again. */
+  readonly rematchFailed?: object | null;
   /** Sends the vote; without it (spectators, tests) there is no «Реванш». */
   readonly onRematch?: () => void;
   /** «Нова гра» once the results room has closed after a solo match (round-5 audit ui-4 L7). */
@@ -180,6 +182,7 @@ export function Results({
   wake = NO_FRAMES,
   mode = 'normal',
   rematch = null,
+  rematchFailed = null,
   voters = [],
   onRematch,
   onPlayAgain,
@@ -232,6 +235,9 @@ export function Results({
     const id = window.setTimeout(() => setVoted(false), VOTE_ANSWER_MS);
     return () => window.clearTimeout(id);
   }, [voted, counted]);
+  useEffect(() => {
+    if (rematchFailed !== null) setVoted(false);
+  }, [rematchFailed]);
   const sec = useSecondsLeft(rematch?.msLeft ?? null);
   const ready = voted || counted;
   const closed = sec === 0;
@@ -557,6 +563,11 @@ export function Results({
                     })}
                   </span>
                 )}
+              </p>
+            )}
+            {rematchFailed !== null && !ready && rematch === null && (
+              <p role="status" data-testid="rematch-failed">
+                {t('ui.results.rematchFailed')}
               </p>
             )}
             {missed && (

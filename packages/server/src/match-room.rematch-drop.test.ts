@@ -290,4 +290,48 @@ describe('rematch on a draining server (network audit r2 N5)', () => {
       MatchRoom.rematchElsewhere = null;
     }
   });
+
+  it('a rematch that could not be made is told to the voters, and «Реванш» works again', async () => {
+    MatchRoom.resultsWindowMs = 10_000;
+    MatchRoom.rematchWindowMs = 8_000;
+    MatchRoom.reconnectWindowSec = 3;
+    const { players, seats } = await startedMatch(2, 2);
+    const [a, b] = players as [Player, Player];
+    await surrender(b, at(seats, 1));
+    await until(() => (last(a, 'state')?.state.status === 'finished' ? true : undefined), 'end');
+    let calls = 0;
+    // The first ask fails like a peer that did not answer; the second one makes the room.
+    MatchRoom.rematchElsewhere = async (pending) => {
+      calls += 1;
+      if (calls === 1) throw new Error('peer down');
+      MatchRoom.deployDraining = false;
+      try {
+        return await MatchRoom.createRematchHere(pending);
+      } finally {
+        MatchRoom.deployDraining = true;
+      }
+    };
+    MatchRoom.deployDraining = true;
+    const failed = (p: Player): true | undefined =>
+      p.inbox.some((m) => m.type === 'notice' && m.notice.kind === 'rematchFailed')
+        ? true
+        : undefined;
+    try {
+      a.room.send('rematch', { type: 'rematch' });
+      b.room.send('rematch', { type: 'rematch' });
+      await until(() => failed(a), 'rematchFailed A');
+      await until(() => failed(b), 'rematchFailed B');
+      expect(last(a, 'rematchRoom')).toBeUndefined();
+      // The vote is open again: the same press starts it this time.
+      a.room.send('rematch', { type: 'rematch' });
+      b.room.send('rematch', { type: 'rematch' });
+      const room = await until(() => last(a, 'rematchRoom'), 'rematchRoom A');
+      expect(last(b, 'rematchRoom')?.roomId).toBe(room.roomId);
+      expect(calls).toBe(2);
+      for (const p of [a, b]) await p.room.leave();
+    } finally {
+      MatchRoom.deployDraining = false;
+      MatchRoom.rematchElsewhere = null;
+    }
+  });
 });
