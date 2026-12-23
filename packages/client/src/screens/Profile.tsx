@@ -244,7 +244,8 @@ export function Profile({ onBack, fetchFn = fetch, focusAccount = false }: Profi
           </>
         )}
       </section>
-      <AccountSection focus={focusAccount} onAccountChange={rereadNick} />
+      {/* F1-H1: scroll once the cards above have loaded, or they push «Акаунт» back off screen. */}
+      <AccountSection focus={focusAccount && wardrobe !== 'loading'} onAccountChange={rereadNick} />
     </main>
   );
 }

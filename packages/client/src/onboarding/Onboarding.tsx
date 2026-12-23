@@ -307,6 +307,8 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
             data-testid="onb-sign-in-first"
             onClick={() => {
               setToSignIn(true);
+              // The language on screen is the one chosen.
+              localeStore().set(locale);
               analytics().track('onboarding_step', { step: 'lang', action: 'done' });
               setStep({ kind: 'age' });
             }}

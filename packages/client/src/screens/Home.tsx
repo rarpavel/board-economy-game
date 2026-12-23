@@ -206,12 +206,15 @@ export function Home({
 
   // Issue 103 decision 6: from 768 px a hub screen is a panel over the hub; on a phone it is the whole screen.
   const closeFriends = (): void => {
+    setProfileFocus(false);
     setTab('play');
     setLinked(null);
   };
   const select = (next: HubTab): void => {
     // From «Налаштування» (a panel beside the live rail) straight to another destination.
     setSettings(false);
+    // A bar tap opens Profile as it is, not on «Акаунт» again (only the banner and the league call do).
+    setProfileFocus(false);
     if (next !== 'friends') setLinked(null);
     // «Друзі» and «Ліга» are one screen with two tabs: a bar tap opens it again on that tab.
     if (next !== tab && (next === 'friends' || next === 'league')) setFriendsOpen((n) => n + 1);

@@ -80,7 +80,7 @@ export function TransferSession() {
         {t('ui.settings.transfer')}
       </Button>
       {result?.ok === true && (
-        <p ref={codeRef} role="status" data-testid="transfer-code">
+        <p ref={codeRef} role="status" className="rl-transfer-code" data-testid="transfer-code">
           {t('ui.settings.transfer.code', {
             code: result.code,
             time: new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(result.expiresAt),

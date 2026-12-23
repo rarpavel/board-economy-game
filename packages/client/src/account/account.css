@@ -125,11 +125,10 @@
   }
 
   /* Deleting: what goes, the waiver, «Видалити назавжди» in danger. */
-  /* Clarity audit H4: scrolled into view above the phone's bottom bar (78px + safe area), not under it. */
+  /* Clarity audit H4: scrolled into view above the phone's bottom bar (its height, from HubTabBar), not under it. */
   .rl-delete,
   .rl-link {
-    scroll-margin-block: var(--space-3)
-      calc(78px + env(safe-area-inset-bottom, 0px) + var(--space-3));
+    scroll-margin-block: var(--space-3) calc(var(--hub-bar-h, 0px) + var(--space-3));
   }
   .rl-delete-not-yet {
     font-weight: 800;
