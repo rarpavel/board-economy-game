@@ -223,7 +223,7 @@ export class MatchWriter {
     this.pump();
   }
 
-  /** After the last entry: `matches.status = finished`, with the seats' turn counters (#67). */
+  /** After the last entry: `matches.status = finished` (or `abandoned` when no person played a turn), with the seats' turn counters (#67). */
   finish(turns: readonly SeatTurns[] = []): void {
     if (this.stopped || this.finishing) return;
     this.finishing = true;
