@@ -25,6 +25,7 @@ KEEP_RELEASE_DAYS=${KEEP_RELEASE_DAYS:-14}
 KEEP_RELEASES=${KEEP_RELEASES:-30}
 ALERT=${ALERT:-/usr/local/sbin/rollisle-alert}
 BACKUP=${BACKUP:-/usr/local/sbin/rollisle-backup}
+BACKUP_DIR=${BACKUP_DIR:-/var/backups/rollisle}
 SERVER_IMAGE=ghcr.io/rarpavel/rollisle-server
 WEB_IMAGE=ghcr.io/rarpavel/rollisle-web
 IMAGES=("$SERVER_IMAGE" "$WEB_IMAGE")
@@ -35,9 +36,9 @@ mkdir -p "$STATE_DIR"
 
 # A failure nobody watches for (a deferred update runs from the timer, long after the workflow went green) goes to
 # the alert channel (rollisle-alert: Sentry, tag `ops`). A machine without it only logs.
-alert() {
+alert() { # alert <kind> <message> [subject]
   echo "$2" >&2
-  if [ -x "$ALERT" ]; then "$ALERT" "$1" "$2" || true; fi
+  if [ -x "$ALERT" ]; then "$ALERT" "$@" || true; fi
 }
 
 read_state() { cat "$STATE_DIR/$1" 2> /dev/null || true; }
@@ -96,7 +97,7 @@ unpack_site() {
     docker cp -q "$cid:/etc/caddy/Caddyfile" "$tmp.Caddyfile"); then
     docker rm "$cid" > /dev/null
     rm -rf "$tmp" "$tmp.Caddyfile"
-    alert ops.deploy "cannot unpack the site of $tag"
+    alert ops.deploy "cannot unpack the site of $tag" "unpack-$tag"
     return 1
   fi
   docker rm "$cid" > /dev/null
@@ -118,7 +119,7 @@ switch_site() {
   [ -n "$reload" ] || return 0
   if ! reload_caddy; then
     # Caddy keeps the config it had; the file goes back so that a restart of Caddy loads the same one.
-    alert ops.deploy "Caddy refused the Caddyfile of $tag; it keeps the previous one"
+    alert ops.deploy "Caddy refused the Caddyfile of $tag; it keeps the previous one" "caddy-$tag"
     if [ -f "$SITE_DIR/Caddyfile.prev" ]; then mv "$SITE_DIR/Caddyfile.prev" "$SITE_DIR/Caddyfile"; fi
   fi
 }
@@ -189,18 +190,33 @@ clean_old() {
 # A version that brings new migrations gets a fresh dump first (rollisle-backup: local and off-site), so going back
 # past them loses minutes, not a day (docs/ops/disaster-recovery.md). No dump, no update: it alerts and waits.
 dump_before_migrations() {
-  local tag=$1 db shipped applied
+  local tag=$1 db shipped='' applied='' rc=0
   db=$(container db running)
   [ -n "$db" ] && [ -x "$BACKUP" ] || return 0
-  shipped=$(docker run --rm --entrypoint sh "$SERVER_IMAGE:$tag" -c 'ls packages/server/migrations/*.sql | wc -l') || return 0
+  # One dump per version: the timer retries a waiting update every 2 minutes.
+  [ "$(read_state dumped-for)" != "$tag" ] || return 0
+  # When the counts cannot be read, dump anyway: an update must not go past migrations without a copy.
+  shipped=$(docker run --rm --entrypoint sh "$SERVER_IMAGE:$tag" -c 'ls packages/server/migrations/*.sql | wc -l') || shipped=''
   applied=$(docker exec "$db" psql -U rollisle -d rollisle -XAtc \
-    "select case when to_regclass('drizzle.__drizzle_migrations') is null then 0 else (select count(*) from drizzle.__drizzle_migrations) end") || return 0
-  [ "$shipped" -gt "$applied" ] || return 0
-  echo "$tag brings $((shipped - applied)) new migrations: dumping the database first"
-  if ! "$BACKUP"; then
-    alert ops.deploy "the dump before the migrations of $tag failed; the update waits (rollisle-backup)"
-    return 1
+    "select case when to_regclass('drizzle.__drizzle_migrations') is null then 0 else (select count(*) from drizzle.__drizzle_migrations) end") || applied=''
+  if [[ "$shipped" =~ ^[0-9]+$ && "$applied" =~ ^[0-9]+$ ]]; then
+    [ "$shipped" -gt "$applied" ] || return 0
+    echo "$tag brings $((shipped - applied)) new migrations: dumping the database first"
+  else
+    echo "cannot count the migrations of $tag: dumping the database first"
   fi
+  "$BACKUP" || rc=$?
+  case $rc in
+    0) ;;
+    # The dump is on this machine, only its off-site copy failed: the update goes on (an outage elsewhere must not
+    # hold back a fix), the copy is retried by the next nightly run.
+    3) alert ops.backup "the off-site copy of the dump before $tag failed; the local dump is in $BACKUP_DIR" upload ;;
+    *)
+      alert ops.deploy "the dump before the migrations of $tag failed; the update waits (rollisle-backup)" "dump-$tag"
+      return 1
+      ;;
+  esac
+  write_state dumped-for "$tag"
 }
 
 finish() { # finish <tag>: the version is running
@@ -233,7 +249,7 @@ roll() {
   compose rm -f -s "server-$new" > /dev/null 2>&1 || true
   write_state "slot-$new" "$tag"
   if ! compose up -d --no-deps --wait --wait-timeout 120 "server-$new"; then
-    alert ops.deploy "failed to start $tag; the running version stays (compose logs server-$new)"
+    alert ops.deploy "failed to start $tag; the running version stays (compose logs server-$new)" "start-$tag"
     compose logs --tail 50 "server-$new" >&2 || true
     compose rm -f -s "server-$new" > /dev/null 2>&1 || true
     write_state "slot-$new" ''
@@ -291,7 +307,7 @@ reconfigure() {
     clean_old
     return 0
   fi
-  alert ops.deploy "the new compose.yml did not start with $tag; going back to the previous setup"
+  alert ops.deploy "the new compose.yml did not start with $tag; going back to the previous setup" "compose-$tag"
   rm -f "$STATE_DIR/pending" "$STATE_DIR/pending-since" "$STATE_DIR/reconfigure"
   # Everything goes back to what ran before: slot versions and the site.
   write_state slot-a "$prev_a"
@@ -391,7 +407,7 @@ psql_admin() { # psql_admin <db container> <database> [psql args]: as the owner 
 # good one takes the place of `rollisle`, and the previous database stays as `rollisle_before_restore` until the next
 # restore. A failure at any step leaves the database as it was and starts the game again.
 restore() {
-  local file=$1 db tag slot keyfile check
+  local file=$1 db tag slot keyfile check kept
   [ -f "$file" ] && [ -r "$file" ] || { echo "no readable dump at $file" >&2; exit 2; }
   db=$(container db running)
   [ -n "$db" ] || { echo 'the database is not running: compose up -d db first (docs/ops/disaster-recovery.md)' >&2; exit 1; }
@@ -432,6 +448,21 @@ restore() {
     exit 1
   fi
 
+  # The database kept by an earlier restore goes to a dump before it is replaced: a second restore (the wrong dump was
+  # taken first) must not lose what happened between the first dump and the loss.
+  if [ "$(psql_admin "$db" postgres -tc "SELECT 1 FROM pg_database WHERE datname = 'rollisle_before_restore'")" = 1 ]; then
+    kept="$BACKUP_DIR/rollisle-before-restore-$(date -u +%Y%m%dT%H%M%SZ).dump"
+    mkdir -p "$BACKUP_DIR"
+    psql_admin "$db" postgres -c 'ALTER DATABASE rollisle_before_restore WITH ALLOW_CONNECTIONS true' > /dev/null
+    if ! (umask 077; docker exec "$db" pg_dump -U rollisle -d rollisle_before_restore --format=custom > "$kept.part"); then
+      rm -f "$kept.part"
+      echo 'cannot dump rollisle_before_restore (kept by an earlier restore): nothing was changed' >&2
+      back
+      exit 1
+    fi
+    mv "$kept.part" "$kept"
+    echo "the database kept by the earlier restore is in $kept"
+  fi
   # No connection may hold the old database during the swap (Grafana's role reconnects by itself).
   psql_admin "$db" postgres > /dev/null <<'SQL'
 ALTER DATABASE rollisle WITH ALLOW_CONNECTIONS false;

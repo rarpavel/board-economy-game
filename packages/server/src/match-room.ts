@@ -401,6 +401,14 @@ function admitJoinById(options: unknown, userId: string | null, suspended = fals
     throw new ServerError(403, 'suspended');
   const answer = room.admitsJoinById(req, userId);
   if (answer !== true) throw answer;
+  if (req.kind === 'rejoin' && !room.holdRejoin(rejoinKey(userId, req.seatToken), Date.now()))
+    // 503: a real client retries a moment later, like a network error; only a loop is refused.
+    throw new ServerError(503, 'too many joins');
+}
+
+/** D356: whose reservations count together: the session's user, else the seat token. */
+function rejoinKey(userId: string | null, seatToken: string | null): string {
+  return userId !== null ? `u:${userId}` : `t:${seatToken ?? ''}`;
 }
 
 /**
@@ -413,6 +421,13 @@ function roomPlaces(seats: number): number {
   return seats * 2 + MAX_SPECTATORS + RESERVATION_HEADROOM;
 }
 const RESERVATION_HEADROOM = 64;
+/**
+ * Code security audit r2 M1 (D356): seat reservations one person (or one seat token) may hold here at once while
+ * rejoining. A reservation lasts until its socket joins or Colyseus drops it (15 s), so a member sending joins in a
+ * loop cannot fill the room's places and lock a dropped opponent out.
+ */
+export const REJOIN_PENDING_MAX = 3;
+const REJOIN_PENDING_MS = 15_000;
 
 function parseJoin(options: unknown): JoinRequest {
   const version = (o: { protocolVersion: number }): void => {
@@ -798,6 +813,32 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const seat = slot === null ? null : this.lobby.seatOf(slot);
     if (seat === null || this.leftSeats.has(seat)) return false;
     return match.state.seats.find((x) => x.seat === seat)?.status === 'active';
+  }
+
+  /** D356: reservations of a rejoin by key (`rejoinKey`), as times; a join of that key frees one. */
+  private pendingRejoinsMap: Map<string, number[]> | undefined;
+  /** Made on first use, so rooms built without the constructor (tests of single methods) have it too. */
+  private get pendingRejoins(): Map<string, number[]> {
+    this.pendingRejoinsMap ??= new Map();
+    return this.pendingRejoinsMap;
+  }
+
+  /** D356: room for one more reservation of `key`? Counts it when there is. */
+  holdRejoin(key: string, now: number): boolean {
+    const live = (this.pendingRejoins.get(key) ?? []).filter((t) => now - t < REJOIN_PENDING_MS);
+    const ok = live.length < REJOIN_PENDING_MAX;
+    if (ok) live.push(now);
+    if (live.length > 0) this.pendingRejoins.set(key, live);
+    else this.pendingRejoins.delete(key);
+    return ok;
+  }
+
+  /** D356: a reservation of `key` became a socket: it frees one place in the count (the oldest). */
+  private releaseRejoin(key: string): void {
+    const live = this.pendingRejoins.get(key);
+    if (live === undefined) return;
+    live.shift();
+    if (live.length === 0) this.pendingRejoins.delete(key);
   }
 
   /**
@@ -1292,6 +1333,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   override onJoin(client: Client, options: unknown): void | Promise<void> {
     const req = parseJoin(options);
+    if (req.kind === 'rejoin') {
+      // D356: the reservation became a socket; it no longer counts.
+      this.releaseRejoin(rejoinKey(seatUserOf(client)?.userId ?? null, req.seatToken));
+    }
     const joining = seatUserOf(client);
     // D353: checked here too, in the room's own process (onAuth may run where the room is not live).
     if (joining?.suspended === true && !this.suspendedMayReturn(joining.userId))

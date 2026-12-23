@@ -117,8 +117,9 @@ export function DeleteAccount({ api, guest, onCancel, done }: DeleteAccountProps
       >
         {t('ui.account.deleteForever')}
       </ContextButton>
-      <Button variant="text" onClick={onCancel} data-testid="delete-cancel">
-        {t('ui.shop.cancel')}
+      {/* Clarity audit r2 menus L2: as plain as the red button, and not «Скасувати» beside «це не скасувати». */}
+      <Button onClick={onCancel} data-testid="delete-cancel">
+        {t('ui.account.deleteKeepIt')}
       </Button>
     </div>
   );

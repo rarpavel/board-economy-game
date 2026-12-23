@@ -225,7 +225,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.all == 'true' || needs.changes.outputs.client == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The suite takes 9–14 minutes on a runner; 15 left no room for a retry (a retried test was cut off at 15:02 on
+    # 23.12 and the job cancelled).
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6
@@ -238,9 +240,20 @@ jobs:
       # The pixel baselines are compared here too: the scripted project renders text with the UI kit's pinned fonts
       # (e2e/fonts/fonts.conf), so baselines made in an agent's container hold on this runner. A deliberate look change
       # updates them in its own PR: `playwright test --project=scripted <file> --update-snapshots=all`.
-      - run: pnpm --filter @rollisle/client exec playwright test --project=scripted --trace off
+      # E2E_SCRIPTED_ONLY: only the scripted server pair starts (playwright.config.ts), the e2e/ pair would only take CPU.
+      - run: |
+          set -o pipefail
+          pnpm --filter @rollisle/client exec playwright test --project=scripted --trace off 2>&1 | tee "$RUNNER_TEMP/e2e-scripted.log"
         env:
           CI: 'true'
+          E2E_SCRIPTED_ONLY: '1'
+      # Tech-lead re-audit r2 L1: a retried pass exits 0; name the flaky tests where a reader sees them.
+      - if: always()
+        run: |
+          log="$RUNNER_TEMP/e2e-scripted.log"
+          [ -f "$log" ] || exit 0
+          { echo '### e2e-scripted'; echo '```'; sed -n '/^ *[0-9]\+ \(failed\|flaky\)$/,$p' "$log" | grep -E '^ *([0-9]+ (failed|flaky|passed|skipped)|\[scripted\])' || grep -E '^ *[0-9]+ passed' "$log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if grep -qE '^ *[0-9]+ flaky$' "$log"; then echo "::warning title=e2e-scripted::$(grep -E '^ *[0-9]+ flaky$' "$log" | xargs) (passed on retry), see the job summary"; fi
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
