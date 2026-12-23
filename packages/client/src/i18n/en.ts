@@ -805,6 +805,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.debt.bankrupt': 'Declare bankruptcy',
   'ui.debt.bankruptConfirm': 'Yes, go bankrupt',
   'ui.match.surrender': 'Surrender',
+  'ui.match.pauseNote': 'You can just close the game: a match with bots waits for you up to 30 min.',
   'ui.match.surrenderInfo': 'Last place, your properties go to auction; 0 XP before round 5',
   'ui.match.leave': 'Leave',
   'ui.match.leaveInfo': "You can't come back, a bot plays for you, last place",

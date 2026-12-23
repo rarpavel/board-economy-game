@@ -793,6 +793,7 @@ export const uk = {
   'ui.debt.bankrupt': 'Оголосити банкрутство',
   'ui.debt.bankruptConfirm': 'Так, банкрутство',
   'ui.match.surrender': 'Здатися',
+  'ui.match.pauseNote': 'Можна просто закрити гру: партія з ботами почекає тебе до 30 хв.',
   'ui.match.surrenderInfo': 'Останнє місце, майно піде на аукціон; XP 0 до 5-го раунду',
   'ui.match.leave': 'Вийти',
   'ui.match.leaveInfo': 'Повернутися не можна, за тебе гратиме бот, місце останнє',

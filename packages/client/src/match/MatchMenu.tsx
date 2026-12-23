@@ -42,6 +42,8 @@ export interface MatchMenuProps {
   readonly withLabels?: boolean;
   /** Desktop and a sideways tablet: the menu opens as a panel under «☰» at the right edge, not a bottom sheet. */
   readonly side?: boolean;
+  /** Retention audit M6: the only person against bots; closing the game pauses the match for 30 min (solo pause). */
+  readonly soloPause?: boolean;
   readonly onSurrender: () => void;
   readonly onLeave: () => void;
   /** Island plan I-A3 (О10, D224): «Я користуюсь скрінрідером» turned on in the match asks for the ×2 timers. */
@@ -64,6 +66,7 @@ export function MatchMenu({
   out = false,
   withLabels = true,
   side = false,
+  soloPause,
   onSurrender,
   onLeave,
   onA11yTempo,
@@ -174,6 +177,11 @@ export function MatchMenu({
         </Section>
         {running && (
           <div className="match-menu-exit">
+            {soloPause === true && (
+              <p className="match-menu-call-note" data-testid="solo-pause-note">
+                {t('ui.match.pauseNote')}
+              </p>
+            )}
             {playing && (
               <button type="button" className="rl-btn2" onClick={() => setAsk('surrender')}>
                 <Icon name="flag" />
