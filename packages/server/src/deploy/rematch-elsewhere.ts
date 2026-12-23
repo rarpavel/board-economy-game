@@ -19,6 +19,7 @@ const Id = z.string().min(1).max(200);
 /** The body of `POST /internal/rematch`: a `PendingRematch` as the draining slot built it. */
 export const PendingRematchBody = z.strictObject({
   seats: z.int().min(2).max(MAX_ROOM_SEATS),
+  from: Id.optional(),
   // Host settings as the room keeps them (validated when the first match was made); unknown keys are dropped.
   settings: z.object({
     limitMin: z.int().min(1).max(600).optional(),
@@ -66,13 +67,42 @@ export function forwardRematch(
   };
 }
 
+/** How long a peer answers a retried rematch with the room it already made. */
+export const REMATCH_MEMO_MS = 5 * 60_000;
+
+/**
+ * Network audit r2 N5: `make` once per results room (`from`); a retry within `REMATCH_MEMO_MS` gets the same room. A
+ * failure is forgotten, so the next try makes the room.
+ */
+export function onceForResultsRoom(
+  make: (pending: PendingRematch) => Promise<string>,
+  now: () => number = Date.now,
+): (pending: PendingRematch) => Promise<string> {
+  const made = new Map<string, { readonly room: Promise<string>; readonly at: number }>();
+  return (pending) => {
+    const t = now();
+    for (const [k, v] of made) if (t - v.at > REMATCH_MEMO_MS) made.delete(k);
+    const from = pending.from;
+    if (from === undefined) return make(pending);
+    const seen = made.get(from);
+    if (seen !== undefined) return seen.room;
+    const room = make(pending);
+    made.set(from, { room, at: t });
+    room.catch(() => {
+      if (made.get(from)?.room === room) made.delete(from);
+    });
+    return room;
+  };
+}
+
 /** The rematch in a `POST /internal/rematch` body, or null when it is not one. */
 export function parseRematchBody(body: unknown): PendingRematch | null {
   const parsed = PendingRematchBody.safeParse(body);
   if (!parsed.success) return null;
-  const { skin, order, members, ...rest } = parsed.data;
+  const { skin, order, members, from, ...rest } = parsed.data;
   return {
     ...rest,
+    ...(from === undefined ? {} : { from }),
     ...(skin === undefined ? {} : { skin }),
     ...(order === undefined ? {} : { order }),
     members: members.map(({ deviceHash, ...m }) => ({

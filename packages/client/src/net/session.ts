@@ -52,6 +52,8 @@ export interface RoomSession {
   readonly calledIn: boolean;
   /** Scenario audit group 3 H1: back after a drop, the substitute played this seat's turns meanwhile. */
   readonly botPlayed: Msg<'notice'> | null;
+  /** Network audit r2 N5: the rematch this seat voted for could not be made; the vote is open again. */
+  readonly rematchFailed: Msg<'notice'> | null;
   /** Issue 110 decision 9: who sits at each human seat (absent until seen), for the player card and results. */
   readonly players: Msg<'players'>['seats'];
   /** Issue 237: waiting-room members paying on the web («в оплаті») and whether the host's start waits for them. */
@@ -105,6 +107,7 @@ export function emptySession(matchId: string): RoomSession {
     newcomerRoom: false,
     calledIn: false,
     botPlayed: null,
+    rematchFailed: null,
     players: [],
     paying: { slots: [], startInMs: null },
     leaguePoints: null,
@@ -217,6 +220,9 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       if (msg.notice.kind === 'stillThere') return { ...s, lastNotice: msg, stillThere: true };
       if (msg.notice.kind === 'calledIn') return { ...s, lastNotice: msg, calledIn: true };
       if (msg.notice.kind === 'botPlayed') return { ...s, lastNotice: msg, botPlayed: msg };
+      // The count is gone with the failed vote; a new one arrives with the next press.
+      if (msg.notice.kind === 'rematchFailed')
+        return { ...s, lastNotice: msg, rematch: null, rematchFailed: msg };
       return { ...s, lastNotice: msg };
     case 'accepted':
       // An accepted action answers «Продовжити?» too (#68).

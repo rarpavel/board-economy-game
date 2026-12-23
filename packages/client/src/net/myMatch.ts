@@ -9,14 +9,28 @@ export async function fetchMyMatch(
   token: string,
   fetchFn: typeof fetch = fetch,
 ): Promise<string | null> {
+  const r = await askMyMatch(endpoint, token, fetchFn);
+  return r === UNREACHABLE ? null : r;
+}
+
+/** Network audit r2 N4: no answer from the server (offline, or the server cannot be reached); ask again later. */
+export const UNREACHABLE = 'unreachable';
+
+/** As `fetchMyMatch`, but tells «no answer» (`UNREACHABLE`) apart from «no match» (null). */
+export async function askMyMatch(
+  endpoint: string,
+  token: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<string | null | typeof UNREACHABLE> {
   try {
     const res = await fetchFn(`${endpoint}/api/me/match`, {
       headers: { Authorization: `Bearer ${token}` },
     });
+    if (res.status >= 500) return UNREACHABLE;
     if (!res.ok) return null;
     const id = ((await res.json()) as { matchId?: unknown } | null)?.matchId;
     return typeof id === 'string' && MATCH_ID.test(id) ? id : null;
   } catch {
-    return null;
+    return UNREACHABLE;
   }
 }
