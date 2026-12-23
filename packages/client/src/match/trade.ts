@@ -141,6 +141,32 @@ export function checkDraft(state: State, config: Config, d: Draft, accept = fals
 }
 
 /**
+ * Clarity audit r1 H5: how much would make an unfair draft fair, for a sentence instead of a percent. `ask` = the sender
+ * asks too much and must add this much to what it gives; `give` = the sender gives too much and may ask this much more.
+ */
+export function unfairGap(
+  config: Config,
+  check: Pick<Check, 'giveValue' | 'getValue'>,
+): { readonly side: 'ask' | 'give'; readonly amount: number } | null {
+  const min = config.trade.minReceiveBp;
+  const need = (v: number): number => Math.ceil((v * min) / 10000);
+  if (check.getValue < need(check.giveValue)) {
+    return { side: 'give', amount: need(check.giveValue) - check.getValue };
+  }
+  if (check.giveValue < need(check.getValue)) {
+    return { side: 'ask', amount: need(check.getValue) - check.giveValue };
+  }
+  return null;
+}
+
+/** The fair badge only when the sides are close (within 10 %): an overpayment that the rules allow is not «Чесно». */
+export function nearlyEven(check: Pick<Check, 'giveValue' | 'getValue'>): boolean {
+  const lo = Math.min(check.giveValue, check.getValue);
+  const hi = Math.max(check.giveValue, check.getValue);
+  return hi > 0 && 10 * hi <= 11 * lo;
+}
+
+/**
  * «Торги»-free price cap of a trade (Р4-К1, D132): the most cash one may ask for a holding worth `value`, so that
  * the payer still gets ≥67% of what it pays.
  */
