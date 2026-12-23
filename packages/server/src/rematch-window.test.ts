@@ -9,7 +9,7 @@ import { REMATCH_WINDOW_MS, RematchVote } from './rematch.ts';
 const all = (...s: number[]): Set<SeatId> => new Set(s as SeatId[]);
 const S = (n: number): SeatId => n as SeatId;
 
-describe('rematch window (spec §25 З7)', () => {
+describe('rematch window (spec §25 З11)', () => {
   it('is 45 s from the first vote', () => {
     expect(REMATCH_WINDOW_MS).toBe(45_000);
   });
