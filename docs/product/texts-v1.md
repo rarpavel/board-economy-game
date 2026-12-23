@@ -712,7 +712,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.card.defaultOpt` ✎ v1.10 | Час мине: обереться «{label}» | If time runs out: {label} |
 | `ui.card.what.pass` ✎ v1.10 | {term.pass} виводить із «{term.jail}» без штрафу | {term.pass} gets you out of {term.jail} with no fine |
 | `ui.card.what.moveTo` ✎ v1.10 | Фішка стане на «{cell}» | Your token goes to {cell} |
-| `ui.card.what.passStart` ✎ v1.12 | {cell.0} по дорозі: +{amount} | {cell.0} on the way: +{amount} |
+| `ui.card.what.passStart` ✎ v1.12 | {cell.0} дасть +{amount} | {cell.0} pays +{amount} |
 | `ui.card.what.gain` ✎ v1.10 | Банк дасть {amount} | The bank pays you {amount} |
 | `ui.card.what.pay` ✎ v1.10 | Заплатиш банку {amount} | You pay the bank {amount} |
 | `ui.card.what.square` ✎ v1.10 | Обереш свою власність: інші торгуються, тобі виручка і бонус банку {pct} | Pick one of your properties: others bid, you get the price and a bank bonus of {pct} |

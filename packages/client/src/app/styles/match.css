@@ -760,9 +760,9 @@
     border-radius: 0 0 var(--radius-lg) var(--radius-lg);
     box-shadow: 0 -1px 0 var(--line);
   }
-  /* Scenario audit r2 group 5 M6: on a short screen the foot is one row (sum and «Збудувати»), its notes under it, so
+  /* Scenario audit r2 group 5 M6: on a short phone the foot is one row (sum and «Збудувати»), its notes under it, so
    the rows keep the sheet. */
-  @media (max-height: 720px) {
+  @media (max-height: 720px) and (max-width: 767.98px) {
     .basket-foot {
       flex-direction: row;
       flex-wrap: wrap;

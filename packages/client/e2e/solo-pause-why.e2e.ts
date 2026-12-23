@@ -31,6 +31,13 @@ for (const viewport of [
     await expect(why).toHaveText('Партія на паузі, поки тебе немає. Натисни, щоб грати далі');
     const box = await why.boundingBox();
     expect(box !== null && box.x >= 0 && box.x + box.width <= viewport.width).toBe(true);
+    // On a phone it stands over the board, not over the HUD's players row.
+    if (viewport.width < 768) {
+      const card = await page.getByRole('alertdialog').boundingBox();
+      const hud = await page.locator('.players').first().boundingBox();
+      expect(card !== null && hud !== null && card.y >= hud.y + hud.height).toBe(true);
+    }
+    await page.screenshot({ path: `/tmp/still-${viewport.width}.png` });
     await setHidden(page, false);
     await expect(why).toHaveCount(0);
   });

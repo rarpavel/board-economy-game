@@ -57,7 +57,7 @@ function notes(role: string | null, position: number, locale: 'uk' | 'en' = 'uk'
 describe('«Додому» names the «Старт» bonus', () => {
   it('with the base bonus', () => {
     const [home] = notes('builder', 22);
-    expect(home).toMatch(/^Фішка стане на «.+» · .+ по дорозі: \+240$/);
+    expect(home).toMatch(/^Фішка стане на «.+» · .+ дасть \+240$/);
   });
 
   it('the traveler gets the extra in the sum', () => {
@@ -66,6 +66,6 @@ describe('«Додому» names the «Старт» bonus', () => {
   });
 
   it('in English', () => {
-    expect(notes(null, 22, 'en')[0]).toMatch(/ on the way: \+240$/);
+    expect(notes(null, 22, 'en')[0]).toMatch(/ pays \+240$/);
   });
 });

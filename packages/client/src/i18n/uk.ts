@@ -826,7 +826,7 @@ export const uk = {
   'ui.card.defaultOpt': 'Час мине: обереться «{label}»',
   'ui.card.what.pass': '{term.pass} виводить із «{term.jail}» без штрафу',
   'ui.card.what.moveTo': 'Фішка стане на «{cell}»',
-  'ui.card.what.passStart': '{cell.0} по дорозі: +{amount}',
+  'ui.card.what.passStart': '{cell.0} дасть +{amount}',
   'ui.card.what.gain': 'Банк дасть {amount}',
   'ui.card.what.pay': 'Заплатиш банку {amount}',
   'ui.card.what.square': 'Обереш свою власність: інші торгуються, тобі виручка і бонус банку {pct}',
