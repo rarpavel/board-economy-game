@@ -1087,6 +1087,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.friends.copy` | Копіювати | Copy |
 | `ui.friends.copied` | Скопійовано | Copied |
 | `ui.friends.share` | Поділитися | Share |
+| `ui.friends.copyLink` | Копіювати посилання | Copy link |
 | `ui.friends.friendCode` | Код друга | Friend's code |
 | `ui.friends.sent` | Запит надіслано | Request sent |
 | `ui.friends.added` | Тепер ви друзі | You're friends now |

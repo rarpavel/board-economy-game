@@ -418,6 +418,7 @@ export const uk = {
   'ui.friends.copy': 'Копіювати',
   'ui.friends.copied': 'Скопійовано',
   'ui.friends.share': 'Поділитися',
+  'ui.friends.copyLink': 'Копіювати посилання',
   'ui.friends.friendCode': 'Код друга',
   'ui.friends.sent': 'Запит надіслано',
   'ui.friends.added': 'Тепер ви друзі',
