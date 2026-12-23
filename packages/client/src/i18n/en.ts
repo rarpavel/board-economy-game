@@ -506,6 +506,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.friends.copy': 'Copy',
   'ui.friends.copied': 'Copied',
   'ui.friends.share': 'Share',
+  'ui.friends.copyLink': 'Copy link',
   'ui.friends.friendCode': "Friend's code",
   'ui.friends.sent': 'Request sent',
   'ui.friends.added': "You're friends now",

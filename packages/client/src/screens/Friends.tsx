@@ -18,7 +18,7 @@ import {
   type RecentPlayer,
 } from '../net/friends.ts';
 import { normaliseCode } from '../net/connection.ts';
-import { Banner, Icon, Tabs, TopBar, tabId } from '../ui/index.ts';
+import { Banner, Button, Icon, Tabs, TopBar, tabId } from '../ui/index.ts';
 import { initialsOf, League } from './League.tsx';
 import { INBOX_POLL_MS } from './InboxBanner.tsx';
 import './friends.css';
@@ -75,6 +75,7 @@ export function Friends({
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [tab, setOwnTab] = useState<'friends' | 'league'>(firstTab);
   const tabs = useId();
   const panel = `${tabs}-panel`;
@@ -429,6 +430,25 @@ export function Friends({
                     <Icon name={copied ? 'check' : 'copy'} size={18} />
                     {copied ? t('ui.friends.copied') : t('ui.friends.copy')}
                   </button>
+                  {/* Scenario audit r1 group 4 M4: without the share sheet (a desktop) only six letters went to the
+                      clipboard; the `/f/` link can be copied too and opens «Додати» with the code filled. */}
+                  {typeof navigator.share !== 'function' && (
+                    <Button
+                      className="fr-btn"
+                      data-testid="copy-friend-link"
+                      onClick={() =>
+                        void navigator.clipboard
+                          ?.writeText(`${location.origin}/f/${view.code}`)
+                          .then(
+                            () => setLinkCopied(true),
+                            () => setLinkCopied(false),
+                          )
+                      }
+                    >
+                      <Icon name={linkCopied ? 'check' : 'share'} size={18} />
+                      {linkCopied ? t('ui.friends.copied') : t('ui.friends.copyLink')}
+                    </Button>
+                  )}
                   {typeof navigator.share === 'function' && (
                     <button
                       type="button"
