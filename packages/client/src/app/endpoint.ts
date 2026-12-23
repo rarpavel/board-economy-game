@@ -2,13 +2,14 @@
 import { serverEndpoint } from '../net/connection.ts';
 import { guestToken } from '../net/guest.ts';
 import { WebTokenStore } from '../net/token-store.ts';
+import { deviceStorage } from './storage.ts';
 
 export const ENDPOINT = serverEndpoint(
   import.meta.env['VITE_SERVER_URL'] as string | undefined,
   location,
 );
 /** The guest of this browser profile (#69, D87): one token in localStorage, shared by the tabs. */
-export const TOKENS = new WebTokenStore(localStorage);
+export const TOKENS = new WebTokenStore(deviceStorage());
 
 /**
  * The token for a hub screen (Друзі, Ліга, Скіни, Профіль): the saved one, or a new guest's when this profile has none

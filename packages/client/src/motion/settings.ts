@@ -5,6 +5,7 @@
  * with the mode: they come from the server (D154).
  */
 import { useSyncExternalStore } from 'react';
+import { deviceStorage } from '../app/storage.ts';
 import type { MotionMode } from './timing.ts';
 
 export type MotionChoice = 'system' | MotionMode;
@@ -170,7 +171,7 @@ export function motionStore(): MotionStore {
   if (store !== null) return store;
   const storage = (() => {
     try {
-      return window.localStorage;
+      return deviceStorage();
     } catch {
       return null;
     }

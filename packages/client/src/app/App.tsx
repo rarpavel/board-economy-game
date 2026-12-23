@@ -45,6 +45,8 @@ import { useMotionSettings } from '../motion/settings.ts';
 import { audio, installAudio } from '../audio/engine.ts';
 import { soundStore } from '../audio/settings.ts';
 import { ENDPOINT, TOKENS } from './endpoint.ts';
+import { retryImport } from './retryImport.ts';
+import { deviceStorage, tabStorage } from './storage.ts';
 import { useOwnNick } from './ownNick.ts';
 import { callFromUrl, createInviteLink, inviteFromUrl, openInvite } from '../net/invite.ts';
 import { FIRST_GAME_LIMIT_MIN, FIRST_GAME_SEATS } from '../onboarding/Fork.tsx';
@@ -71,8 +73,9 @@ type View =
     };
 
 // PixiJS loads only with the match screen, so the hub and the waiting room stay light (spike #8: weak phones).
+// A dropped request on a bad network tries again before the crash screen (compat audit r1 M2).
 const MatchScreen = lazy(async () => ({
-  default: (await import('../screens/MatchScreen.tsx')).MatchScreen,
+  default: (await retryImport(() => import('../screens/MatchScreen.tsx'))).MatchScreen,
 }));
 
 /** Drops the invite (`/r/CODE?i=…` or `?room=`) from the address bar once used, so a reload does not join again. */
@@ -200,10 +203,10 @@ export function App() {
       movingNoticed.current = false;
       conn.current = null;
       inRoom.current = false;
-      const seat = loadSeat(sessionStorage);
+      const seat = loadSeat(tabStorage());
       // #93: a finished match's room closes after the results window; the results stay, nothing to rejoin.
       if (finishedRef.current) {
-        saveSeat(sessionStorage, null);
+        saveSeat(tabStorage(), null);
         setView((v) => (v.kind === 'room' ? { ...v, dropped: false, ended: true } : v));
         return;
       }
@@ -234,7 +237,7 @@ export function App() {
       const c = await rejoinWithBackoff(
         () =>
           withGuest(ENDPOINT, TOKENS, (token) =>
-            RoomConnection.rejoin(ENDPOINT, seat, sessionStorage, stable, token),
+            RoomConnection.rejoin(ENDPOINT, seat, tabStorage(), stable, token),
           ),
         () => generation.current !== gen,
         undefined,
@@ -259,7 +262,7 @@ export function App() {
     } catch (e) {
       // #72: the match runs on an older server build; its client copy takes the tab, the seat stays stored.
       if (joinFailure(e) === 'versionMismatch' && (await followMatchBuild(e))) return;
-      saveSeat(sessionStorage, null);
+      saveSeat(tabStorage(), null);
       setView({ kind: 'home', notice: joinFailure(e), busy: false });
     }
   });
@@ -296,7 +299,7 @@ export function App() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    const seat = loadSeat(sessionStorage);
+    const seat = loadSeat(tabStorage());
     const code = inviteFromUrl(location.pathname, location.search)?.code ?? null;
     const call = callFromUrl(location.pathname);
     clearInviteFromUrl();
@@ -304,7 +307,7 @@ export function App() {
       void enter(async () => {
         try {
           return await withGuest(ENDPOINT, TOKENS, (token) =>
-            RoomConnection.rejoin(ENDPOINT, seat, sessionStorage, stable, token),
+            RoomConnection.rejoin(ENDPOINT, seat, tabStorage(), stable, token),
           );
         } catch (e) {
           // #72: the match runs on an older server build; its client copy takes the tab, the seat stays stored.
@@ -313,11 +316,11 @@ export function App() {
           }
           // A seat the room no longer knows is dropped, and an invite link opened in this tab still works.
           if (joinFailure(e) !== 'network') {
-            saveSeat(sessionStorage, null);
+            saveSeat(tabStorage(), null);
             if (code !== null) {
               return linkJoin(() =>
                 withGuest(ENDPOINT, TOKENS, (token) =>
-                  RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable, token),
+                  RoomConnection.joinByCode(ENDPOINT, code, tabStorage(), stable, token),
                 ),
               );
             }
@@ -338,7 +341,7 @@ export function App() {
               ENDPOINT,
               lead.matchId,
               call,
-              sessionStorage,
+              tabStorage(),
               stable,
               token,
             );
@@ -354,7 +357,7 @@ export function App() {
       void enter(() =>
         linkJoin(() =>
           withGuest(ENDPOINT, TOKENS, (token) =>
-            RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable, token),
+            RoomConnection.joinByCode(ENDPOINT, code, tabStorage(), stable, token),
           ),
         ),
       );
@@ -376,7 +379,7 @@ export function App() {
     const solo = soloShape.current;
     void enter(() =>
       withGuest(ENDPOINT, TOKENS, (token) =>
-        RoomConnection.joinRematch(ENDPOINT, rematchTo, sessionStorage, stable, token),
+        RoomConnection.joinRematch(ENDPOINT, rematchTo, tabStorage(), stable, token),
       ),
     );
     if (solo !== null) setLastSolo(solo);
@@ -428,7 +431,7 @@ export function App() {
     const trial = options?.trial;
     const skin = trial?.skin ?? roomSkinPref();
     // «Перша гра» starts itself on the default field and refuses another (#95).
-    const firstGame = lobbyMatch !== null && isFirstGame(sessionStorage, lobbyMatch);
+    const firstGame = lobbyMatch !== null && isFirstGame(tabStorage(), lobbyMatch);
     if (skinAsked.current !== asked && skin !== DEFAULT_ROOM_SKIN && !firstGame) {
       skinAsked.current = asked;
       conn.current?.sendHost(
@@ -539,7 +542,7 @@ export function App() {
           ENDPOINT,
           seats,
           options.limitMin ?? null,
-          sessionStorage,
+          tabStorage(),
           stable,
           token,
         ),
@@ -554,7 +557,7 @@ export function App() {
       ENDPOINT,
       FIRST_GAME_SEATS,
       FIRST_GAME_LIMIT_MIN,
-      sessionStorage,
+      tabStorage(),
       stable,
       token,
     );
@@ -566,7 +569,7 @@ export function App() {
         onReady={(roomId) =>
           void enter(() =>
             withGuest(ENDPOINT, TOKENS, (token) =>
-              RoomConnection.joinRematch(ENDPOINT, roomId, sessionStorage, stable, token),
+              RoomConnection.joinRematch(ENDPOINT, roomId, tabStorage(), stable, token),
             ),
           )
         }
@@ -584,7 +587,7 @@ export function App() {
           pendingSolo.current = null;
           void enter(() =>
             withGuest(ENDPOINT, TOKENS, (token) =>
-              RoomConnection.create(ENDPOINT, seats, limitMin, sessionStorage, stable, token),
+              RoomConnection.create(ENDPOINT, seats, limitMin, tabStorage(), stable, token),
             ),
           );
         }}
@@ -594,9 +597,9 @@ export function App() {
           const seat = { matchId, seatToken: null };
           void enter(async () => {
             const conn = await withGuest(ENDPOINT, TOKENS, (token) =>
-              RoomConnection.rejoin(ENDPOINT, seat, sessionStorage, stable, token),
+              RoomConnection.rejoin(ENDPOINT, seat, tabStorage(), stable, token),
             );
-            saveSeat(sessionStorage, seat);
+            saveSeat(tabStorage(), seat);
             return conn;
           });
         }}
@@ -605,14 +608,7 @@ export function App() {
           pendingSolo.current = { noTimers: false, calmPace: false, trial };
           void enter(() =>
             withGuest(ENDPOINT, TOKENS, (token) =>
-              RoomConnection.create(
-                ENDPOINT,
-                DEFAULT_BOTS + 1,
-                null,
-                sessionStorage,
-                stable,
-                token,
-              ),
+              RoomConnection.create(ENDPOINT, DEFAULT_BOTS + 1, null, tabStorage(), stable, token),
             ),
           );
         }}
@@ -624,12 +620,7 @@ export function App() {
           void enter(() =>
             withGuest(ENDPOINT, TOKENS, async (token) => {
               try {
-                return await RoomConnection.createFirstGame(
-                  ENDPOINT,
-                  sessionStorage,
-                  stable,
-                  token,
-                );
+                return await RoomConnection.createFirstGame(ENDPOINT, tabStorage(), stable, token);
               } catch (e) {
                 if ((e as { code?: unknown } | null)?.code !== 400) throw e;
                 return firstGameShape(token);
@@ -643,7 +634,7 @@ export function App() {
           pendingFriend.current = userId;
           void enter(() =>
             withGuest(ENDPOINT, TOKENS, (token) =>
-              RoomConnection.create(ENDPOINT, 4, null, sessionStorage, stable, token),
+              RoomConnection.create(ENDPOINT, 4, null, tabStorage(), stable, token),
             ),
           );
         }}
@@ -651,7 +642,7 @@ export function App() {
           pendingSolo.current = null;
           void enter(() =>
             withGuest(ENDPOINT, TOKENS, (token) =>
-              RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable, token),
+              RoomConnection.joinByCode(ENDPOINT, code, tabStorage(), stable, token),
             ),
           );
         }}
@@ -670,7 +661,7 @@ export function App() {
     conn.current = null;
     inRoom.current = false;
     generation.current += 1;
-    saveSeat(sessionStorage, null);
+    saveSeat(tabStorage(), null);
     outbox.clear();
     resend.current = null;
     setView({ kind: 'home', notice: null, busy: false });
@@ -778,7 +769,7 @@ export function App() {
             }
             onLeave={leaveRoom}
             onFriends={() => {
-              savePlayChoice(localStorage, 'friends');
+              savePlayChoice(deviceStorage(), 'friends');
               leaveRoom();
             }}
             onNewGame={() => {

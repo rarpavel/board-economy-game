@@ -3,6 +3,7 @@
  * Stored on the device until accounts (issue 109); the whole app re-renders in the new language at once.
  */
 import { useSyncExternalStore } from 'react';
+import { deviceStorage } from '../app/storage.ts';
 import { LOCALES, detectLocale, type Locale } from './i18n.ts';
 
 export type LocaleChoice = 'system' | Locale;
@@ -61,7 +62,7 @@ export function localeStore(): LocaleStore {
   if (store !== null) return store;
   const storage = ((): Storage | null => {
     try {
-      return window.localStorage;
+      return deviceStorage();
     } catch {
       return null;
     }

@@ -83,6 +83,7 @@ import { ReactionPicker } from '../reactions/ReactionPicker.tsx';
 import { useReactions } from '../reactions/useReactions.ts';
 import { isFirstGame } from '../net/connection.ts';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { tabStorage } from '../app/storage.ts';
 import { createCallLink, createRematchLink } from '../net/invite.ts';
 import { callableSeats, rematchTogetherOpen } from '../match/callFriend.ts';
 import { Situation } from '../match/Situation.tsx';
@@ -194,7 +195,7 @@ export function MatchScreen({
     [seatsNow, skin],
   );
   // #95: the room sends no first game flag; this tab remembers the match it created with the preset.
-  const firstGame = isFirstGame(sessionStorage, session.matchId);
+  const firstGame = isFirstGame(tabStorage(), session.matchId);
   useHintAnalytics(session, firstGame);
   const why = useWhy(session, feed, firstGame);
   /** Round 2 (u3 M2 / u5 H5): the match's news in the kit's stack, up to three at once, each entering. */

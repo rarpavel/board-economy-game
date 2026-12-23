@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
-import { deviceStorage } from '../app/storage.ts';
+import { deviceStorage, tabStorage } from '../app/storage.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { MOVED_KEY, watchTransfer } from '../net/sessionMoved.ts';
 import { requestTransferCode, type TransferResult } from '../net/sessionTransfer.ts';
@@ -17,7 +17,7 @@ async function startOver(moved: boolean): Promise<void> {
   forgetOnboarded(deviceStorage());
   if (moved) {
     try {
-      sessionStorage.setItem(MOVED_KEY, '1');
+      tabStorage().setItem(MOVED_KEY, '1');
     } catch {
       // Storage blocked: start over without the note.
     }
