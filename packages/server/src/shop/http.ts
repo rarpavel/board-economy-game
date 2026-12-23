@@ -15,6 +15,7 @@
  * - `GET /dev/fake-checkout/{sessionId}`, `POST …/{pay|fail|cancel|refund|return}` → the fake provider's page (BILLING_FAKE)
  * - `GET /api/profile/achievements` → all 30 with progress and unlock date (#113 decision 7)
  * - `GET /api/profile/progress` → level, stars and XP into the level (UI redesign S9; `next` null at level 30)
+ * - `GET /api/profile/last-result` → `{ result }`, the latest finished match of 3 days (retention audit H3)
  * - `GET|PUT /api/profile/appearance` `{ slot, itemId | null }` → «Профіль → Вигляд» (#112, D182)
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -29,6 +30,7 @@ import { minorPolicy } from '../accounts/minor.ts';
 import { readBody, readRawBody, send } from '../profile.ts';
 import { APPEARANCE_SLOTS } from '@rollisle/skins';
 import { achievementsOf } from '../meta/achievements-store.ts';
+import { lastResultOf } from '../meta/last-result.ts';
 import { appearanceOf, equip, equipEvent } from './appearance.ts';
 import type { Analytics } from '../analytics/analytics.ts';
 import {
@@ -70,6 +72,8 @@ export const APPEARANCE_PATH = '/api/profile/appearance';
 export const ACHIEVEMENTS_PATH = '/api/profile/achievements';
 /** UI redesign S9: level and XP of «Профіль» (`{ level, stars, xpTotal, xp, next }`). */
 export const PROGRESS_PATH = '/api/profile/progress';
+/** Retention audit H3: how the latest match ended, for the hub card «Поки тебе не було». */
+export const LAST_RESULT_PATH = '/api/profile/last-result';
 export const GOALS_PATH = '/api/goals';
 export const GOALS_REPLACE_PATH = '/api/goals/replace';
 export const LEAGUE_PATH = '/api/league';
@@ -392,6 +396,9 @@ export async function handleShop(
       const result = await replaceGoal(db, me, body.slot, now);
       if (result !== 'ok') return send(res, result === 'notGame' ? 400 : 409, { error: result });
       return send(res, 200, await goalsOf(db, me, now));
+    }
+    if (path === LAST_RESULT_PATH && method === 'GET') {
+      return send(res, 200, { result: await lastResultOf(db, me, now) });
     }
     if (path === PROGRESS_PATH && method === 'GET') {
       return send(res, 200, await progressView(db, me));

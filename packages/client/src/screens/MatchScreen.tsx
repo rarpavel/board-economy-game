@@ -116,6 +116,7 @@ import { cellName } from '../match/CardPanel.tsx';
 import { createBoardSignal, createMoneyFeed } from '../match/moneyFeed.ts';
 import { DecisionCard } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
+import { markJoined, markResultSeen } from '../net/lastResult.ts';
 
 export interface MatchScreenProps {
   readonly session: RoomSession;
@@ -276,6 +277,13 @@ export function MatchScreen({
     !eventsPlaying,
     motion.mode,
   );
+  // Retention audit H3: the hub tells once about a match this device joined and whose results it never showed.
+  const resultsShown = state?.status === 'finished' && finalePlayed;
+  useEffect(() => {
+    if (session.matchId === '') return;
+    if (resultsShown) markResultSeen(session.matchId);
+    else markJoined(session.matchId);
+  }, [session.matchId, resultsShown]);
   const shownSession = useMemo(
     () => (hold.stale ? { ...session, state: shownState } : session),
     [hold.stale, session, shownState],
