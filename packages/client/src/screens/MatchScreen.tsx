@@ -1195,6 +1195,7 @@ export function MatchScreen({
               </>
             }
             league={session.leaguePoints}
+            leagueSkip={session.leagueSkip}
             roleGain={session.roleGain}
             appearance={appearanceMap(session.appearance, 'seat')}
             {...(together && onRematch !== undefined

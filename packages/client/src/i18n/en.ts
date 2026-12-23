@@ -297,6 +297,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.league.title': 'Weekly league',
   'ui.league.rule':
     'Per game with friends: 1st place 3 points, 2nd 2, the rest 1. Last place always 1.',
+  'ui.league.counts':
+    'A game counts for the league when two players with accounts play their own turns and the clock reaches at least a quarter of the limit. From different devices on one Wi‑Fi it counts if you were friends before the start: up to 3 such games of 5 a week.',
   'ui.league.summary.title': 'Week summary',
   'ui.league.summary.top':
     "You're #{place} among friends, {points, plural, one {# point} other {# points}}",
@@ -445,6 +447,15 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.account.guestBanner': "You're a guest · Link a login",
   'ui.account.signInTitle': 'Sign in to your account',
   'ui.results.league': 'League: +{points}',
+  'ui.results.leagueSkip.guest': 'Not counted for the league: link a sign-in',
+  'ui.results.leagueSkip.short': 'Not counted for the league: the game ended too early',
+  'ui.results.leagueSkip.ownTurns':
+    'Not counted for the league: under half of your turns played by you',
+  'ui.results.leagueSkip.callFriend': 'Not counted for the league: a «Call a friend» game',
+  'ui.results.leagueSkip.people':
+    'Not counted for the league: it needs two players with accounts playing their turns',
+  'ui.results.leagueSkip.device':
+    'Not counted for the league: one device, or one network and you are not friends yet',
   'ui.results.role': 'Role: +{amount}',
   'ui.account.signOut': 'Sign out',
   'ui.account.delete': 'Delete account',

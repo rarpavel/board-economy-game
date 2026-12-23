@@ -97,6 +97,11 @@ export function League({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch })
               {t('ui.league.rule')}
             </p>
           )}
+          {view.tab === 'week' && (
+            <p className="meta league-rule" data-testid="league-counts">
+              {t('ui.league.counts')}
+            </p>
+          )}
           <ol className="league" data-testid="league-rows">
             {(() => {
               const places = view.rows.length >= 2;
