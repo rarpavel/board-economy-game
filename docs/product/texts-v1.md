@@ -567,6 +567,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.codeInvalid` | Код невірний | Wrong code |
 | `ui.room.closed` | Кімната закрилася | The room has closed |
 | `ui.room.full` | Кімната повна | The room is full |
+| `ui.room.started` | Партія вже йде | The game has already started |
 | `ui.room.tooManyAttempts` | Забагато спроб, спробуй за хвилину | Too many tries, try again in a minute |
 | `ui.role.waiting` | Чекаємо інших | Waiting for the others |
 | `ui.turn.rollAgain` | Кинути ще | Roll again |
@@ -1602,6 +1603,33 @@ Desktop і планшет горизонтально (каркас партії 
 | --- | --- | --- |
 | `ui.hub.returnText` | Твоя партія ще триває | Your match is still on |
 | `ui.hub.returnGo` | Повернутися в партію | Back to the match |
+
+### 4.82 Бот грав за тебе, поки тебе не було ✎ v1.10
+
+Сценарний аудит групи 3, H1 (22.12): гравець повернувся після обриву, а бот-підміна тим часом зіграв його ходи. Одразу після повернення тост (і рядок журналу) каже, скільки ходів зіграв бот. Якщо бот не зіграв жодного ходу, нічого не показуємо. `{n}` = кількість ходів (1 і більше). Чернетка, прийнято за дорученням Pasha (22.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.match.botPlayed` | Поки тебе не було, бот зіграв за тебе ходів: {n} | While you were away, the bot played turns for you: {n} |
+
+### 4.83 Сесію перенесено на інший пристрій ✎ v1.10
+
+Аудит сценаріїв r1, група 3 H4 (22.12): після «Перенести сесію» старий пристрій не знав, що сесію забрали, і показував робочий на вигляд хаб з «Немає зв'язку». Тепер, поки код діє, старий пристрій перевіряє сесію; коли код використали деінде, він починає з перших кроків і зверху пише причину. Чернетка, прийнято за дорученням Pasha (22.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `onb.moved` | Сесію перенесено на інший пристрій. Тут можна почати знову. | Your session moved to another device. You can start over here. |
+
+### 4.90 Зрозумілість партії: чому змінились гроші ✎ v1.10
+
+Аудит зрозумілості партії r1 H1 (22.12): готівка падала на податковій клітинці, а на екрані був лише «−100» біля фішки. Тепер тост каже, куди пішли гроші, коли гравець платить банку або ренту і коли отримує ренту. Тост іде й у журнал. Чернетка, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.money.tax` | {cell} → банку: {amount}. Тут нема власника, платиш банку | {cell} → bank: {amount}. No owner here: you pay the bank |
+| `ui.money.eventPay` | Подія раунду → банку: {amount} | Round event → bank: {amount} |
+| `ui.money.rentPaid` | Рента → {nick}: {amount} за «{cell}» | Rent → {nick}: {amount} for {cell} |
+| `ui.money.rentGot` | Рента від {nick}: +{amount} за «{cell}» | Rent from {nick}: +{amount} for {cell} |
 
 ## 5. Дані укр-скіна «Україна»
 

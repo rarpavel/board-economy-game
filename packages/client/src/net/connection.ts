@@ -50,6 +50,7 @@ const MESSAGE_TYPES: Record<ServerMessage['type'], true> = {
   presence: true,
   events: true,
   timers: true,
+  zapasRun: true,
   notice: true,
   rematch: true,
   rematchRoom: true,
@@ -84,6 +85,8 @@ export type RoomEnd =
   | 'inviteGone'
   /** Issue 237 (D208): the match started without this member, who was still paying after 2 min. */
   | 'payingReleased'
+  /** A code join after the room's match started (HTTP 409 «match started»): «Партія вже йде». */
+  | 'matchStarted'
   | 'network';
 
 export function serverEndpoint(env: string | undefined, location: Location): string {
@@ -107,6 +110,10 @@ export function joinFailure(e: unknown): RoomEnd {
       return String((e as { message?: unknown }).message).includes('full')
         ? 'roomFull'
         : 'roomGone';
+    case 409:
+      return String((e as { message?: unknown }).message).includes('match started')
+        ? 'matchStarted'
+        : 'network';
     case 404:
     case 521: // MATCHMAKE_INVALID_CRITERIA: no waiting room with this code.
       return 'codeInvalid';
