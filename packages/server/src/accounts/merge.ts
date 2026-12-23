@@ -15,6 +15,7 @@ import {
   invites,
   matchResults,
   matchSeats,
+  moderationLog,
   pushLog,
   pushPrefs,
   pushSubscriptions,
@@ -165,6 +166,11 @@ export const MERGE_STEPS: readonly MergeStep[] = [
       // Reports by and about the guest stay with the person (moderation can still reach the account).
       await tx.update(reports).set({ reporter: to.id }).where(eq(reports.reporter, from));
       await tx.update(reports).set({ targetUser: to.id }).where(eq(reports.targetUser, from));
+      // D313: moderation decisions about the guest stay on the person's record.
+      await tx
+        .update(moderationLog)
+        .set({ targetUser: to.id })
+        .where(eq(moderationLog.targetUser, from));
     },
   },
   {
@@ -272,6 +278,8 @@ export const MERGE_STEPS: readonly MergeStep[] = [
           showOnline: users.showOnline,
           showcaseOfferAt: users.showcaseOfferAt,
           locale: users.locale,
+          nickLockedUntil: users.nickLockedUntil,
+          suspendedUntil: users.suspendedUntil,
         })
         .from(users)
         .where(eq(users.id, from));
@@ -292,6 +300,15 @@ export const MERGE_STEPS: readonly MergeStep[] = [
               ? sql`${users.showcaseOfferAt}`
               : sql`greatest(${users.showcaseOfferAt}, ${guest.showcaseOfferAt}::timestamptz)`,
           guestMerges: sql`${users.guestMerges} + 1`,
+          // D313: a nick lock or a suspension of the guest holds on the account until it ends.
+          nickLockedUntil:
+            guest.nickLockedUntil === null
+              ? sql`${users.nickLockedUntil}`
+              : sql`greatest(${users.nickLockedUntil}, ${guest.nickLockedUntil}::timestamptz)`,
+          suspendedUntil:
+            guest.suspendedUntil === null
+              ? sql`${users.suspendedUntil}`
+              : sql`greatest(${users.suspendedUntil}, ${guest.suspendedUntil}::timestamptz)`,
           // #118: the account keeps its language; one it never set comes from the guest.
           locale: sql`coalesce(${users.locale}, ${guest.locale})`,
           firstGameAt:

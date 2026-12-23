@@ -19,6 +19,7 @@ const MERGED: Readonly<Record<string, string>> = {
   friend_requests: 'friends',
   friendships: 'friends',
   reports: 'friends',
+  moderation_log: 'friends',
   invites: 'invites',
   user_achievements: 'achievements',
   user_achievement_sets: 'achievements',
