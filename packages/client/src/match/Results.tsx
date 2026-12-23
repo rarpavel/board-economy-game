@@ -41,6 +41,7 @@ import {
 } from './rewards.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { WinScene } from './WinScene.tsx';
+import type { GoalsView } from '../net/goals.ts';
 import { LevelReward, type Wear } from './LevelReward.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
 import './results.css';
@@ -106,6 +107,8 @@ export interface ResultsProps {
   readonly scene?: ReactNode;
   /** Reads level, XP and weekly goals for the viewer; the server's by default (tests pass a stub). */
   readonly loadRewards?: RewardsLoader;
+  /** Scenario audit r2 G6-M1: the weekly goals read while the match ran, to find the goal it moved. */
+  readonly goalsBefore?: GoalsView | null;
 }
 
 /**
@@ -203,6 +206,7 @@ export function Results({
   clockMs = null,
   scene,
   loadRewards = loadRewardsDefault,
+  goalsBefore = null,
 }: ResultsProps) {
   const { t, locale } = useI18n();
   const amount = (n: number): string => formatAmount(locale, n);
@@ -274,7 +278,7 @@ export function Results({
     scene ?? (place === 1 && moving && !economy && !skipped ? <WinScene /> : undefined);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   useInertOutside(layer);
-  const rewards = useMatchRewards(you !== null, loadRewards);
+  const rewards = useMatchRewards(you !== null, loadRewards, goalsBefore);
   /** 0 = not known (no progress read and no new level from the room). */
   const level = Math.max(rewards?.progress.level ?? 0, matchRewards?.level ?? 0);
   const gained = matchRewards?.xp ?? rewards?.gained ?? 0;

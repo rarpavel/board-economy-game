@@ -11,6 +11,7 @@ import {
   RoomConnection,
   inviteLink,
   isFirstGame,
+  hubFailure,
   joinFailure,
   restartedReason,
   loadSeat,
@@ -32,6 +33,7 @@ import {
 import {
   answeredStillThere,
   applyMessage,
+  rejoinedSession,
   dismissedPlayOn,
   emptySession,
   phaseOf,
@@ -202,7 +204,18 @@ export function App() {
         early.current.push(msg);
         return;
       }
-      setView((v) => (v.kind === 'room' ? { ...v, session: applyMessage(v.session, msg) } : v));
+      setView((v) =>
+        v.kind === 'room'
+          ? {
+              ...v,
+              session: applyMessage(v.session, msg),
+              // A rejoin's welcome after the join resolved: the held screen is live again (N11).
+              ...((msg.type === 'welcome' || msg.type === 'lobby') && v.restoring === true
+                ? { restoring: false }
+                : {}),
+            }
+          : v,
+      );
     },
     onDrop: () => {
       // Results keep the SDK default: a finished match is not restored, only reconnected in place.
@@ -285,10 +298,20 @@ export function App() {
         }
         conn.current = c;
         // The welcome and state of the rejoin replace the local match (D167); the screen resets its event queue.
-        const session = early.current.reduce(applyMessage, emptySession(c.matchId));
+        const messages = early.current;
         early.current = [];
         inRoom.current = true;
-        setView({ kind: 'room', session, dropped: false, restoring: false });
+        setView((v) => ({
+          kind: 'room',
+          session: rejoinedSession(v.kind === 'room' ? v.session : null, c.matchId, messages),
+          dropped: false,
+          // Network audit r2 N11: a held match screen is not live until the room's own welcome (and state) came.
+          restoring:
+            v.kind === 'room' &&
+            v.session.matchId === c.matchId &&
+            phaseOf(v.session) === 'match' &&
+            !messages.some((m) => m.type === 'welcome'),
+        }));
         // The welcome and state may have come before the join resolved, or come now.
         flushOutbox();
       } catch (e) {
@@ -331,7 +354,7 @@ export function App() {
         setView({ kind: 'rematchWait', invite: wait });
         return;
       }
-      setView({ kind: 'home', notice: joinFailure(e), busy: false });
+      setView({ kind: 'home', notice: hubFailure(e), busy: false });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, []);
@@ -634,7 +657,11 @@ export function App() {
         }}
         onSolo={startSolo}
         onReachable={() =>
-          setView((v) => (v.kind === 'home' && v.notice === 'network' ? { ...v, notice: null } : v))
+          setView((v) =>
+            v.kind === 'home' && (v.notice === 'network' || v.notice === 'serverBusy')
+              ? { ...v, notice: null }
+              : v,
+          )
         }
         onReturn={(matchId) => {
           // Network audit r1 H3: the room knows the seat by session; keep the match for a reload of this tab.
@@ -732,7 +759,8 @@ export function App() {
         <div
           role="alertdialog"
           aria-label={t('ui.solo.stillThere')}
-          className="rl-banner hint banner"
+          aria-describedby="still-there-why"
+          className="rl-banner hint banner still-there"
         >
           <button
             type="button"
@@ -746,6 +774,10 @@ export function App() {
           >
             {t('ui.solo.stillThere')}
           </button>
+          {/* Scenario audit r2 group 5 M5: why it asks and what happens without an answer. */}
+          <span id="still-there-why" className="meta" data-testid="still-there-why">
+            {t(session.soloPaused ? 'ui.solo.pausedWhy' : 'ui.solo.stillThereWhy')}
+          </span>
         </div>
       )}
       {phase === 'lobby' && (

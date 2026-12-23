@@ -231,6 +231,8 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.banner.emergency` | Партія затяглася · {sec} с на хід ✎ v1.2 | Running long · {sec} s a turn |
 | `ui.chip.doubles` | Дублів поспіль: {n} | Doubles in a row: {n} |
 | `ui.solo.stillThere` | Продовжити? | Still there? |
+| `ui.solo.stillThereWhy` ✎ v1.12 | Ходу давно немає. Без відповіді партія скоро стане на паузу | No move for a while. Without an answer the game pauses soon |
+| `ui.solo.pausedWhy` ✎ v1.12 | Партія на паузі, поки тебе немає. Натисни, щоб грати далі | The game is paused while you are away. Tap to play on |
 
 Повний текст плашки «Останній раунд: обміни закриті, будувати вже невигідно» (D68) відкривається тапом. У «Плані» і скрінрідері читається повний текст.
 
@@ -569,6 +571,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.hub.createRoom` | Створити кімнату | Create a room |
 | `ui.hub.enterCode` | Ввести код | Enter a code |
 | `ui.hub.noConnection` | Немає зв'язку | No connection |
+| `ui.hub.serverBusy` 🔵 | Сервер зараз не приймає нових ігор. Спробуй ще раз за хвилину | The server isn't taking new games right now. Try again in a minute |
 | `ui.room.code` | Код кімнати | Room code |
 | `ui.room.seats` | Місця | Seats |
 | `ui.room.limit` | Годинник партії | Game clock |
@@ -608,12 +611,14 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.toHub` | На головну | Back to home |
 | `ui.room.createNew` | Створити нову | Create a new one |
 | `ui.room.codeInvalid` | Код невірний | Wrong code |
-| `ui.room.closed` | Кімната закрилася | The room has closed |
-| `ui.room.replaced` | Гру відкрито в іншій вкладці чи на іншому пристрої. Партія триває там. | The game was opened in another tab or on another device. The match goes on there. |
+| `ui.room.closed` | Кімната закрилася: за 30 хв партію так і не почали ✎ v1.12 | The room has closed: nobody started the game within 30 minutes |
+| `ui.room.replaced` | Гру відкрито в іншій вкладці чи на іншому пристрої. Гра триває там. ✎ v1.12 | The game was opened in another tab or on another device. The game goes on there. |
 | `ui.room.serverRestarted` | Сервер оновився, тож кімнату закрито. Створи нову або попроси в друга новий код. | The server was updated, so the room was closed. Create a new one or ask your friend for a new code. |
 | `ui.room.full` | Кімната повна | The room is full |
-| `ui.room.started` | Партія вже йде | The game has already started |
-| `ui.room.tooManyAttempts` | Забагато спроб, спробуй за хвилину | Too many tries, try again in a minute |
+| `ui.room.started` | Партія вже йде. Попроси друга покликати тебе на місце бота: «Меню» → «Покликати друга» ✎ v1.12 | The game has already started. Ask your friend to call you in to a bot's seat: «Menu» → «Call a friend» |
+| `ui.room.codeBadChar` | У кодах кімнат немає символів: {chars}. Перевір код у друга ✎ v1.12 | Room codes never contain: {chars}. Check the code with your friend |
+| `ui.room.tooManyAttempts` | Забагато спроб. Спробуй ще раз за 10 хвилин ✎ v1.12 | Too many tries. Try again in 10 minutes |
+| `ui.room.tooManyGuests` | Забагато нових гравців з цієї мережі. Спробуй пізніше або увійди в акаунт ✎ v1.12 | Too many new players on this network. Try later or sign in |
 | `ui.room.noSuchCode` | Кімнати з таким кодом немає. Код друга вводять у «Друзях» | No room with this code. Friend codes go in Friends |
 | `ui.room.gone` | Цієї кімнати вже немає. Попроси в друга новий код | This room is gone. Ask your friend for a new code |
 | `ui.role.waiting` | Чекаємо інших | Waiting for the others |
@@ -710,6 +715,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.card.defaultOpt` ✎ v1.10 | Час мине: обереться «{label}» | If time runs out: {label} |
 | `ui.card.what.pass` ✎ v1.10 | {term.pass} виводить із «{term.jail}» без штрафу | {term.pass} gets you out of {term.jail} with no fine |
 | `ui.card.what.moveTo` ✎ v1.10 | Фішка стане на «{cell}» | Your token goes to {cell} |
+| `ui.card.what.passStart` ✎ v1.12 | {cell.0} дасть +{amount} | {cell.0} pays +{amount} |
 | `ui.card.what.gain` ✎ v1.10 | Банк дасть {amount} | The bank pays you {amount} |
 | `ui.card.what.pay` ✎ v1.10 | Заплатиш банку {amount} | You pay the bank {amount} |
 | `ui.card.what.square` ✎ v1.10 | Обереш свою власність: інші торгуються, тобі виручка і бонус банку {pct} | Pick one of your properties: others bid, you get the price and a bank bonus of {pct} |
@@ -1217,6 +1223,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.people.addFriend` | Додати в друзі | Add friend |
+| `ui.people.wantsFriend` ✎ v1.12 | {nick} просить дружби. Відповісти можна в картці гравця | {nick} sent you a friend request. Answer it on their player card |
 
 ### 4.51 «Реванш разом»: ключі ✎ v1.4
 
@@ -1965,6 +1972,25 @@ Desktop і планшет горизонтально (каркас партії 
 | --- | --- | --- |
 | `ui.account.export` | Завантажити мої дані | Download my data |
 | `ui.account.exportFailed` | Не вдалося завантажити. Спробуй пізніше | Couldn't download. Try again later |
+
+### 4.110 Обмін: межі суми замість нездійсненної поради ✎ v1.12
+
+Аудит зрозумілості партії р2 (23.12, H2): «Нерівно: попроси ще N» радило поле, яке вимкнено (гроші лише з одного боку, D269), а правила 67 % ніде не було. Тепер під «Нерівно» межі суми для того боку, де гроші, і кнопка, що ставить найближчу дозволену суму. Якщо стара порада нездійсненна, замість неї правило (`{pct}` = мінімальна частка з ядра, 67 %). Межа зверху та сама, що в `ui.trade.cap` (стеля 1,49×). Згода бота не обіцяється: дозволена сума ще не означає «так» (spec §25 З129, D389). Рекомендоване, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.trade.unfairRule` | Нерівно: кожен має отримати не менше {pct} від того, що віддає | Uneven: each side must get at least {pct} of what it gives |
+| `ui.trade.rangeGive` | Можна дати від {min} до {max}. | You can give {min} to {max}. |
+| `ui.trade.rangeGet` | Можна попросити від {min} до {max}. | You can ask {min} to {max}. |
+| `ui.trade.setCash` | Поставити {amount} | Set {amount} |
+### 4.107 Борг: чому банкрутство сіре ✎ v1.12
+
+Аудит зрозумілості партії р2 (23.12, H1): у боргу список майна відкривався на вкладці, яку гравець дивився раніше (часто бота), а сіре «Оголосити банкрутство» нічого не пояснювало. Тепер власний борг завжди відкриває «Моє» і підкручує до першої кнопки, що дає гроші; під кнопкою банкрутства рядок, коли воно можливе і що зробить (spec §25 З128, D388). Рекомендоване, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.debt.bankruptLocked` | Можна, лише коли застава й продаж усього не покриють борг | Only if mortgaging and selling everything can't cover the debt |
+| `ui.debt.bankruptWhat` | Майно піде на аукціони, а ти дивитимешся партію до кінця | Your property goes to auction and you watch the rest of the match |
 
 ## 5. Дані укр-скіна «Україна»
 
