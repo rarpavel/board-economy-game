@@ -83,15 +83,18 @@ const NICK_ERROR: Record<Exclude<NickResult, { ok: true }>['error'], MessageKey>
  */
 export function AgeBlocked() {
   const { t } = useI18n();
+  // Scenario audit r2 group 7 L-9: the screen has a heading, and focus starts on it (it was a bare alert line).
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
   return (
     <main className="screen rl-onb" data-testid="age-blocked">
       <p className="rl-onb-brand" aria-hidden="true">
         {BRAND}
       </p>
       <section className="rl-card rl-onb-card">
-        <p role="alert" className="rl-onb-blocked">
+        <h1 className="rl-onb-blocked" ref={heading} tabIndex={-1}>
           {t('onb.age.blocked')}
-        </p>
+        </h1>
         {/* Clarity audit r2 menus H1: the reason and a way out, still with no threshold and no date (D320). */}
         <p data-testid="age-reason">{t('onb.age.reason')}</p>
         <p>{t('onb.age.wrongYear')}</p>

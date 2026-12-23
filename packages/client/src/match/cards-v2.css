@@ -66,6 +66,14 @@
     margin-left: 0;
     color: var(--ink);
   }
+  /* Scenario audit r2 group 7 M-1: with large text the status and what stays after buying go under the price, not
+     beside it, where «Вільний · рівень за…» and «Лишиться 1 710» ran past the card's edge on a phone. */
+  html[data-text-large] .buy-card .rl2-prop-price {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html[data-text-large] .buy-card .rl2-prop-price > .rl2-money {
+    grid-row: auto;
+  }
   /* The pack's building sits small in its square frame: the preview shows it closer. */
   .rl2-card .rl2-thumb > img {
     transform: scale(1.9);
