@@ -69,8 +69,12 @@ test('two people and two bots play a 15-minute match to the results', async ({ b
   try {
     await host.page.goto('/');
     await openPlay(host.page);
-    const fewer = host.page.getByRole('button', { name: 'Ліміт партії −' });
-    for (let m = DEFAULT_LIMIT_MIN; m > MATCH_LIMIT_MIN; m -= LIMIT_STEP_MIN) await fewer.click();
+    // Menus clarity audit r1 H1: «Годинник партії» starts at the room's real default (20 min for a newcomer, D143).
+    const fewer = host.page.getByRole('button', { name: 'Годинник партії −' });
+    for (let m = DEFAULT_LIMIT_MIN; m > MATCH_LIMIT_MIN; m -= LIMIT_STEP_MIN) {
+      if ((await host.page.getByTestId('limit').textContent()) === `${MATCH_LIMIT_MIN} хв`) break;
+      await fewer.click();
+    }
     await expect(host.page.getByTestId('limit')).toHaveText(`${MATCH_LIMIT_MIN} хв`);
     await expect(host.page.getByTestId('seats')).toHaveText('4');
     await host.page.getByRole('button', { name: 'Створити кімнату' }).click();

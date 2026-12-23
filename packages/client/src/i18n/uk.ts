@@ -13,7 +13,6 @@ export const uk = {
   'ui.match.botPlayed': 'Поки тебе не було, бот зіграв за тебе ходів: {n}',
   'ui.banner.botPlays': 'Бот грає за тебе · Я тут',
   'ui.banner.calmTempo': 'Спокійний темп: усі таймери ×2',
-  'ui.banner.learnTempo': 'Увімкнено Навчальний темп',
   'ui.banner.bankLow': '«Запас» спливає: далі {sec} с на хід',
   'ui.banner.spareOut': '«Запас» скінчився: {sec} с на хід',
   'ui.banner.emergency': 'Партія затяглася · {sec} с на хід',
@@ -84,13 +83,14 @@ export const uk = {
 
   // texts-v1 §4.13 Темпи
   'ui.tempo.normal.name': 'Звичайний темп',
-  'ui.tempo.normal.desc': '{limit} хв за годинником · близько {room.realMin} хв гри',
+  'ui.tempo.normal.desc': 'Гра триватиме близько {room.realMin} хв',
   'ui.tempo.learn.name': 'Навчальний темп',
-  'ui.tempo.learn.desc': 'Більше часу на хід · близько {room.realMin} хв гри',
+  'ui.tempo.learn.desc': 'Більше часу на кожне рішення',
+  'ui.tempo.learn.auto': 'Увімкнено, бо в кімнаті новачок: більше часу на кожне рішення',
   'ui.tempo.calm.name': 'Спокійний темп',
-  'ui.tempo.calm.desc': 'Усі таймери ×2 · близько {room.realMin} хв гри',
-  'ui.tempo.notimers.desc': 'Без таймерів · гра триває, скільки треба',
-  'ui.tempo.realNote': 'Годинник не рахує довгих роздумів, тому гра довша за ліміт',
+  'ui.tempo.calm.desc': 'Усі таймери ×2',
+  'ui.tempo.notimers.desc': 'Без таймерів',
+  'ui.tempo.realNote': 'Годинник партії стоїть, поки хтось довго думає, тому гра довша за годинник',
 
   // ux-spec-v2 §3: шторка «Грати» → «З друзями» (створити кімнату, ввести код); банер «Немає зв'язку»
   'ui.hub.withFriends': 'З друзями',
@@ -143,15 +143,14 @@ export const uk = {
   // ux-spec-v2 §6.2 Кімната очікування (D86); «Вийти» з меню партії (§3), «Назад» як у картках texts-v1 §4.3
   'ui.room.code': 'Код кімнати',
   'ui.room.seats': 'Місця',
-  'ui.room.limit': 'Ліміт партії',
+  'ui.room.limit': 'Годинник партії',
   'ui.room.limitValue': '{limit} хв',
   'ui.room.settings': 'Налаштування кімнати',
-  'ui.room.step': 'Крок ходу',
+  'ui.room.step': 'Час на хід',
   'ui.room.reserve': '«Запас»: резерв',
   'ui.room.zapasTotal': '«Запас» на старті: {total} (резерв {reserve} + банк часу {bank})',
   'ui.room.secValue': '{sec} с',
   'ui.room.newcomer': 'Новачок',
-  'ui.room.learnOff': 'Вимкнути',
   'ui.room.bot': 'Бот',
   'ui.room.freeSeat': 'Вільне місце',
   'ui.room.freeSeatBot': 'На старті займе бот, якщо ніхто не прийде',
@@ -1037,8 +1036,7 @@ export const uk = {
   // texts-v1 §4.73 Хаб, панель вкладок і профіль
   'ui.nav.label': 'Розділи',
   'ui.hub.play': 'Грати',
-  'ui.hub.lastSummary':
-    '{bots, plural, one {# бот} few {# боти} many {# ботів} other {# бота}} · {limit} хв',
+  'ui.hub.playSub': 'З ботами або з друзями',
   'ui.hub.enterCodeDesc': 'Кімната друга',
   'ui.hub.friendsOnline': 'Друзі в мережі',
   'ui.common.all': 'Усі',
