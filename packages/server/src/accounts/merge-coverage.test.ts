@@ -42,9 +42,6 @@ const LEFT_WITH_GUEST: Readonly<Record<string, string>> = {
   skin_trial_tokens: '#119: single-use tokens for one solo match; the account asks for its own',
   user_appearance:
     'the account keeps its own look, as it keeps its nick (users step); rewards still merge',
-  moderation_log:
-    'D313: the log keeps the decision; deleting the guest sets target_user to null (whether it should follow the ' +
-    'person to the account, as reports do, is open with the safety work)',
   league_week_summaries:
     "#115: computed on the account's first read of a week from match_results (moved by the matchResults step); " +
     'a week the account already read keeps its own summary',
