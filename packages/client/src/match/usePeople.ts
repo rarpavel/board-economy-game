@@ -39,6 +39,18 @@ export interface PeopleView {
   ) => Promise<boolean | null>;
   /** M6: «Розблокувати» a player blocked here; null when another action was still running. */
   readonly unblock: (userId: string) => Promise<boolean | null>;
+  /**
+   * Scenario audit r2 group 4 M-2: seats of this match whose person asked this one for friendship (checked every
+   * `INCOMING_EVERY_MS`); «Додати в друзі» on their card accepts it.
+   */
+  readonly incomingSeats: readonly number[];
+}
+
+/** How often a match with other people asks whether one of them sent a friend request. */
+export const INCOMING_EVERY_MS = 30_000;
+
+function incomingOf(list: readonly { readonly fromUserId: string | null }[]): ReadonlySet<string> {
+  return new Set(list.flatMap((r) => (r.fromUserId === null ? [] : [r.fromUserId])));
 }
 
 const REFUSAL_TEXT: Partial<Record<RequestRefusal, MessageKey>> = {
@@ -62,6 +74,8 @@ export function usePeople(session: RoomSession, fetchFn: typeof fetch = fetch): 
   const [blockedIds, setBlocked] = useState<ReadonlySet<string>>(new Set());
   const [notes, setNotes] = useState<ReadonlyMap<string, MessageKey>>(new Map());
   const [busy, setBusy] = useState(false);
+  /** Senders of the open requests to this player (user ids). */
+  const [incoming, setIncoming] = useState<ReadonlySet<string>>(new Set());
   /** Taps faster than a render must not send twice. */
   const inFlight = useRef(false);
   const named = bySeat.size > 0;
@@ -75,12 +89,32 @@ export function usePeople(session: RoomSession, fetchFn: typeof fetch = fetch): 
       const view = await a.load();
       if (!live) return;
       setApi(a);
-      if (view !== null) setFriends(new Set(view.friends.map((f) => f.userId)));
+      if (view !== null) {
+        setFriends(new Set(view.friends.map((f) => f.userId)));
+        setIncoming(incomingOf(view.incoming));
+      }
     });
     return () => {
       live = false;
     };
   }, [named, fetchFn]);
+
+  // Scenario audit r2 group 4 M-2: a request sent during the match is seen in the match, not only on the hub after it.
+  useEffect(() => {
+    if (api === null) return;
+    let live = true;
+    const id = window.setInterval(() => {
+      void api.load().then((view) => {
+        if (!live || view === null) return;
+        setFriends(new Set(view.friends.map((f) => f.userId)));
+        setIncoming(incomingOf(view.incoming));
+      });
+    }, INCOMING_EVERY_MS);
+    return () => {
+      live = false;
+      window.clearInterval(id);
+    };
+  }, [api]);
 
   const noteFor = (userId: string, key: MessageKey): void =>
     setNotes((m) => new Map(m).set(userId, key));
@@ -148,10 +182,11 @@ export function usePeople(session: RoomSession, fetchFn: typeof fetch = fetch): 
     return ok;
   };
 
+  const canAdd = (userId: string): boolean =>
+    friends !== null && !friends.has(userId) && !blockedIds.has(userId) && !done.has(userId);
   return {
     bySeat: api === null ? new Map() : bySeat,
-    canAdd: (userId) =>
-      friends !== null && !friends.has(userId) && !blockedIds.has(userId) && !done.has(userId),
+    canAdd,
     blocked: (userId) => blockedIds.has(userId),
     withFriend:
       friends !== null &&
@@ -162,5 +197,11 @@ export function usePeople(session: RoomSession, fetchFn: typeof fetch = fetch): 
     block,
     report,
     unblock,
+    incomingSeats:
+      api === null
+        ? []
+        : [...bySeat.values()]
+            .filter((p) => incoming.has(p.userId) && canAdd(p.userId))
+            .map((p) => p.seat),
   };
 }

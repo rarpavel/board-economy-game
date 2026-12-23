@@ -278,6 +278,7 @@ export const uk = {
   'ui.money.why.infra': '{n} інфраструктури',
   'ui.money.why.event': 'подія ×{mult}',
   'ui.money.why.logist': '{role.name}',
+  'ui.people.wantsFriend': '{nick} просить дружби. Відповісти можна в картці гравця',
   'ui.people.addFriend': 'Додати в друзі',
   'ui.rematchTogether.button': 'Покликати друга в реванш',
   'ui.rematchTogether.copied': 'Посилання скопійовано: друг зіграє з тобою в реванші',

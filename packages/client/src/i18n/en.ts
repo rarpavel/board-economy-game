@@ -371,6 +371,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.money.why.infra': '{n} infrastructure',
   'ui.money.why.event': 'event ×{mult}',
   'ui.money.why.logist': '{role.name}',
+  'ui.people.wantsFriend': '{nick} sent you a friend request. Answer it on their player card',
   'ui.people.addFriend': 'Add friend',
   'ui.rematchTogether.button': 'Invite a friend to the rematch',
   'ui.rematchTogether.copied': 'Link copied: your friend joins you in the rematch',

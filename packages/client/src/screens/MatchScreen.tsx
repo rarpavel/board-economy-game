@@ -241,6 +241,15 @@ export function MatchScreen({
     },
     [log, pushToast],
   );
+  // Scenario audit r2 group 4 M-2: a friend request from someone at this table is told once, in the match.
+  const toldIncoming = useRef<Set<number>>(new Set());
+  useEffect(() => {
+    for (const seat of people.incomingSeats) {
+      if (toldIncoming.current.has(seat)) continue;
+      toldIncoming.current.add(seat);
+      showToast(text.current.t('ui.people.wantsFriend', { nick: name(seat) }));
+    }
+  }, [people.incomingSeats, name, showToast]);
   /** Spec 121 decision 7 (13–17 only): a toast after 90 min of play, then a card on the next results. */
   const rest = useBreakReminder(() => showToast(text.current.t('ui.break.text')));
   const announcer = useRef<Announcer | null>(null);
