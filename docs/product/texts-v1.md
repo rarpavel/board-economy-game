@@ -487,8 +487,8 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.buy.number` | № {n} | No. {n} |
-| `ui.buy.free` | Вільний · ціна {price} · рівень {level} | Free · price {price} · level {level} |
-| `ui.buy.freeInfra` | Вільний · ціна {price} | Free · price {price} |
+| `ui.buy.free` (✎ v9) | Вільний · ціна {price} · рівень {level} | Unowned · price {price} · level {level} |
+| `ui.buy.freeInfra` (✎ v9) | Вільний · ціна {price} | Unowned · price {price} |
 | `ui.buy.rents` | Рента | Rent |
 | `ui.buy.base` | база | base |
 | `ui.buy.infraCount` | {n} з {total} | {n} of {total} |
@@ -816,8 +816,8 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `hint.L03.payer` | Плати ренту, коли стаєш на чужий об'єкт | Pay rent when you land on another's property |
 | `hint.L03.receiver` | Отримуй ренту, коли стають на твій об'єкт | Collect rent when others land on your property |
 | `hint.L04` | Збери групу: рента ×{rules.groupRentMult} і можна будувати | Complete the set: rent ×{rules.groupRentMult}, then build |
-| `hint.L04.offer` | Запропонувати: {nick} · {amount} | Offer: {nick} · {amount} |
-| `hint.L04.swap` | Запропонувати: {nick} · обмін | Offer: {nick} · swap |
+| `hint.L04.offer` (✎ v9) | Запропонувати {nick}: {amount} за «{cell}» | Offer {nick} {amount} for «{cell}» |
+| `hint.L04.swap` (✎ v9) | Запропонувати {nick}: обмін на «{cell}» | Offer {nick} a swap for «{cell}» |
 | `hint.L05` | Міняйся: до 1 власності з кожного боку плюс гроші | Trade: up to one property each way, plus cash |
 | `hint.L06` | Будуй рівні: рента зросте до ×{rules.levelRentMult3} | Build levels: rent grows up to ×{rules.levelRentMult3} |
 | `hint.build` | Будувати | Build |
@@ -835,7 +835,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `hint.L14.financier` | Глянь: {role.name} · застава дала ще +{amount} | Look: {role.name} · mortgage paid +{amount} extra |
 | `hint.L14.financier.redeem` | Глянь: {role.name} · викуп без +{amount} | Look: {role.name} · redeemed with no {amount} fee |
 | `hint.L14.traveler` | Глянь: {role.name} · {cell.0} дав ще +{amount} | Look: {role.name} · {cell.0} paid +{amount} extra |
-| `hint.L15` | Рахуй капітал: обміни закриті, місця за ним | Count your net worth: trades closed, places follow it |
+| `hint.L15` (✎ v9) | Обміни закрито. Виграє той, хто має більше грошей і майна | Trades closed. Most cash and property together wins |
 | `hint.L16` | Вирішуй швидше: зараз іде твій «Запас» | Decide faster: your spare time is running |
 
 ### 4.35 Розвилка після онбордингу і «3 відмінності»: ключі ✎ v1.4
@@ -1465,7 +1465,7 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.hud.you` | Ти | You |
-| `ui.hud.place` | {place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце · −{amount} | {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place · −{amount} |
+| `ui.hud.place` (✎ v9) | {place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} · лідер +{amount} | {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} · leader +{amount} |
 | `ui.hud.first` | 1-ше місце | 1st place |
 | `ui.hud.placeA11y` | Місце {place} з {players}, до лідера {amount} | Place {place} of {players}, {amount} behind the leader |
 | `ui.hud.yourTurn` | Твій хід | Your turn |
@@ -1485,10 +1485,10 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.dock.badgeA11y` | {label}: {n, plural, one {# нове} few {# нові} many {# нових} other {# нового}} | {label}: {n} new |
 | `ui.dock.keyHint` | Клавіша {key} | Key {key} |
 | `ui.key.space` | Пробіл | Space |
-| `ui.cardQueue.pos` | {n} з {total} | {n} of {total} |
+| `ui.cardQueue.pos` (✎ v9) | Картка {n} з {total} | Card {n} of {total} |
 | `ui.cardQueue.a11y` | Картка {n} з {total} | Card {n} of {total} |
 | `ui.cardQueue.next` | Далі в черзі | Next in queue |
-| `ui.cardQueue.nextNamed` | Далі: {card} | Next: {card} |
+| `ui.cardQueue.nextNamed` (✎ v9) | Наступна картка: {card} | Next card: {card} |
 | `ui.toasts.label` | Події партії | Match news |
 
 ### 4.70 Картки рішень v2: купівля, аукціон, обмін ✎ v1.6
@@ -1499,8 +1499,8 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | --- | --- | --- |
 | `ui.buy.after` | Лишиться {amount} | {amount} left after buying |
 | `ui.buy.groupAfter` | {group.name}: після купівлі {n} з {total} | {group.name}: {n} of {total} after buying |
-| `ui.buy.status` | Вільний · рівень за {level} | Free · {level} per level |
-| `ui.buy.statusInfra` | Вільний | Free |
+| `ui.buy.status` (✎ v9) | Вільний · рівень за {level} | Unowned · {level} per level |
+| `ui.buy.statusInfra` (✎ v9) | Вільний | Unowned |
 | `ui.auction.bidBy` | Ставка: {nick} | Bid: {nick} |
 | `ui.auction.state.in` | у грі | still in |
 | `ui.auction.state.leader` | лідер | leading |

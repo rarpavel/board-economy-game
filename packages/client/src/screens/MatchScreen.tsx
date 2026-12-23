@@ -989,7 +989,9 @@ export function MatchScreen({
       beside={sideGrid || frame ? null : reactionPicker}
     />
   );
-  const hintCard = <HintCard session={session} />;
+  const hintCard = (
+    <HintCard session={session} cellName={(cell) => cellName(t, cell, skin, locale)} />
+  );
   /**
    * Re-audit r3 A6 (u1 M6): on desktop and a sideways tablet the «Хід» tab was 500 px of empty cream while the own turn
    * waited on «Кинути» or «Завершити хід». It shows the card of the cell the viewer stands on, from the picture the
