@@ -13,7 +13,7 @@
 import { devProgressFromEnv } from './meta/dev-level.ts';
 import { randomBytes } from 'node:crypto';
 import { createAuth, OTP_EXPIRES_SEC } from './auth/auth.ts';
-import { emailSenderFromEnv } from './auth/email-sender.ts';
+import { emailSenderFromEnv, withOutageReport } from './auth/email-sender.ts';
 import {
   devEmailCodesFromEnv,
   devEmailSender,
@@ -54,7 +54,7 @@ import { leaguePointsOfMatch } from './meta/league-store.ts';
 import { deviceKey } from './device.ts';
 import { derivedGoalsKey, derivedVapid } from './derived-keys.ts';
 import { createExporter, serveMetrics } from './observability/prometheus.ts';
-import { flushSentry, initSentry } from './observability/sentry.ts';
+import { flushSentry, initSentry, reportOps } from './observability/sentry.ts';
 import { ServerBuild } from '@rollisle/protocol';
 
 /** How often the process checks that the storage answers (D91: no new matches while it does not). */
@@ -127,7 +127,12 @@ setInterval(prune, 60 * 60_000).unref();
 const devEmailCodes = devEmailCodesFromEnv(process.env);
 // e2e (#112): DEV_PROGRESS=1 serves POST /dev/level; throws in production.
 const devProgress = devProgressFromEnv(process.env);
-const realEmailSender = emailSenderFromEnv(process.env, Math.ceil(OTP_EXPIRES_SEC / 60));
+const configuredSender = emailSenderFromEnv(process.env, Math.ceil(OTP_EXPIRES_SEC / 60));
+// An outage of the email provider is an ops alert (email-sender.ts): players are told the code went out anyway.
+const realEmailSender =
+  configuredSender === null
+    ? null
+    : withOutageReport(configuredSender, () => reportOps('email.failed'));
 const emailSender: EmailSender | null =
   realEmailSender ??
   (process.env['NODE_ENV'] === 'production' ? null : devEmailSender(console.log, devEmailCodes));

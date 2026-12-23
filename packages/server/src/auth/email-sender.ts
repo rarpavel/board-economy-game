@@ -156,3 +156,20 @@ export function emailSenderFromEnv(
   }
   throw new Error(`EMAIL_PROVIDER must be "postmark" or "resend" (got ${provider ?? 'nothing'})`);
 }
+
+/**
+ * The provider failed on its side (5xx, 429 rate or daily limit, 401/403 key) or could not be reached: the player is
+ * told the code went out (Better Auth does not leak whether an address exists), so nobody would notice email login
+ * is down. `report` sends the `email.failed` ops alert. A refused address (400/422) is the player's typo, not an outage.
+ */
+export function withOutageReport(sender: EmailSender, report: () => void): EmailSender {
+  return async (to, otp, kind) => {
+    try {
+      await sender(to, otp, kind);
+    } catch (e) {
+      const status = /answered (\d{3})/.exec((e as Error).message)?.[1];
+      if (status === undefined || /^(5\d\d|429|401|403)$/.test(status)) report();
+      throw e;
+    }
+  };
+}
