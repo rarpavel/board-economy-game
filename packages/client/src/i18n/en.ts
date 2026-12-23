@@ -37,6 +37,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.toast.timeout.offer': 'Offer expired: {nick}',
   'ui.toast.botTakeover': "A bot is playing for you · I'm back",
   'ui.toast.botTakeover.others': 'Bot stand-in: {nick}',
+  'ui.toast.left.others': '{nick} left: a bot plays on',
   'ui.toast.emergency': 'Game running long: {sec} s a turn',
   'ui.toast.emergency.others': 'Game running long: {sec} s a turn',
   'ui.toast.threeDoubles': 'Three doubles: {term.jail}',
@@ -1066,6 +1067,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.hud.thinking': 'thinking…',
   'ui.hud.offline': 'offline',
   'ui.hud.botPlays': 'bot plays',
+  'ui.hud.left': 'left',
   'ui.hud.chipA11y': '{nick}: {role.name}, cash {amount}',
   'ui.hud.chipYouA11y': 'You: {role.name}, cash {amount}',
   // texts-v1 §4.69 Док і слот картки

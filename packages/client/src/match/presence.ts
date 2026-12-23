@@ -25,14 +25,40 @@ export function newTakeovers(
   prev: Presence | null,
   next: Presence | null,
   me: number | null,
+  skip: ReadonlySet<number> = new Set(),
 ): number[] {
   if (prev === null || next === null) return [];
   const before = presenceBySeat(prev);
   return next.seats
     .filter(
-      (s) => s.seat !== me && s.control === 'substitute' && before.get(s.seat)?.control === 'human',
+      (s) =>
+        s.seat !== me &&
+        !skip.has(s.seat) &&
+        s.control === 'substitute' &&
+        before.get(s.seat)?.control === 'human',
     )
     .map((s) => s.seat);
+}
+
+type LeftSeats = Extract<ServerMessage, { type: 'leftSeats' }>;
+
+/** Scenario audit r2 group 2 H-2: seats left with «Вийти» (D243). */
+export function leftSeatSet(m: LeftSeats | null): ReadonlySet<number> {
+  return new Set(m?.seats ?? []);
+}
+
+/**
+ * Seats that left with «Вийти» since the last `leftSeats`: `ui.toast.left.others` once each. Nothing on the first
+ * message (a join shows the chips), nor for the viewer's own seat.
+ */
+export function newLeavers(
+  prev: LeftSeats | null,
+  next: LeftSeats | null,
+  me: number | null,
+): number[] {
+  if (prev === null || next === null) return [];
+  const before = leftSeatSet(prev);
+  return next.seats.filter((s) => s !== me && !before.has(s));
 }
 
 /**
