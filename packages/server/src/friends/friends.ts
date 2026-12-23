@@ -409,6 +409,18 @@ export async function block(db: Db, userId: string, otherId: string, now: Date):
   });
 }
 
+/**
+ * Scenario audit r1 group 4 M6: the user lifts their own block. Only the blocker's row goes (a block from the other
+ * side stays); friendship, requests and invites cancelled by the block do not come back. True when a row went.
+ */
+export async function unblock(db: Db, userId: string, otherId: string): Promise<boolean> {
+  const gone = await db
+    .delete(blocks)
+    .where(and(eq(blocks.blocker, userId), eq(blocks.blocked, otherId)))
+    .returning({ blocker: blocks.blocker });
+  return gone.length > 0;
+}
+
 export type ReportKind = 'nick' | 'request' | 'invite';
 
 /** Decision 5: a row for moderation, nothing visible. The nick is kept as it was. */

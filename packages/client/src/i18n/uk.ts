@@ -223,6 +223,8 @@ export const uk = {
   'ui.friends.blockConfirm':
     'Заблокувати {nick}? Дружба й запити зникнуть, у кімнати за посиланням ви одне до одного не потрапите',
   'ui.friends.blocked': 'Заблоковано',
+  'ui.friends.unblock': 'Розблокувати',
+  'ui.friends.unblocked': 'Розблоковано. Дружба сама не повернеться',
   'ui.friends.report': 'Поскаржитися на нік',
   'ui.friends.reported': 'Скаргу надіслано',
   'ui.friends.cancel': 'Скасувати',
