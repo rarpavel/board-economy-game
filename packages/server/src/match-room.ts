@@ -1871,6 +1871,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       found = await read(ids);
     } catch (e) {
       console.error('restored names read failed', (e as Error).message);
+      reportError('restored names read', e);
       return;
     }
     let added = false;
