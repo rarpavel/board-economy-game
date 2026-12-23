@@ -363,6 +363,13 @@ export function ManagePanel({
 
       {open === 'build' && mode === 'all' && (
         <div className="basket" data-testid="basket">
+          {basket.length === 0 && (
+            // Clarity audit r1 H4: an empty basket says how to fill it. Scenario audit r2 group 5 M6: above the rows,
+            // so on a 360×640 phone the sticky foot no longer hides all but one property.
+            <p className="hint" data-testid="basket-empty">
+              {t('ui.build.empty')}
+            </p>
+          )}
           {groups.map((g) => (
             <ul key={g.group} className="basket-group" data-group={g.group}>
               {g.rows.map((r) => {
@@ -449,12 +456,7 @@ export function ManagePanel({
             <p data-testid="basket-total">
               {t('ui.build.basket', { n: basket.length, amount: amount(total) })}
             </p>
-            {basket.length === 0 ? (
-              // Clarity audit r1 H4: an empty basket says how to fill it.
-              <p className="hint" data-testid="basket-empty">
-                {t('ui.build.empty')}
-              </p>
-            ) : (
+            {basket.length > 0 && (
               <p className={left < 0 ? 'hint critical' : 'hint'}>
                 {left < 0 ? t('ui.build.noCash') : t('ui.build.left', { amount: amount(left) })}
               </p>

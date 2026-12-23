@@ -231,6 +231,8 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.banner.emergency` | Партія затяглася · {sec} с на хід ✎ v1.2 | Running long · {sec} s a turn |
 | `ui.chip.doubles` | Дублів поспіль: {n} | Doubles in a row: {n} |
 | `ui.solo.stillThere` | Продовжити? | Still there? |
+| `ui.solo.stillThereWhy` ✎ v1.12 | Ходу давно немає. Без відповіді партія скоро стане на паузу | No move for a while. Without an answer the game pauses soon |
+| `ui.solo.pausedWhy` ✎ v1.12 | Партія на паузі, поки тебе немає. Натисни, щоб грати далі | The game is paused while you are away. Tap to play on |
 
 Повний текст плашки «Останній раунд: обміни закриті, будувати вже невигідно» (D68) відкривається тапом. У «Плані» і скрінрідері читається повний текст.
 
@@ -710,6 +712,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.card.defaultOpt` ✎ v1.10 | Час мине: обереться «{label}» | If time runs out: {label} |
 | `ui.card.what.pass` ✎ v1.10 | {term.pass} виводить із «{term.jail}» без штрафу | {term.pass} gets you out of {term.jail} with no fine |
 | `ui.card.what.moveTo` ✎ v1.10 | Фішка стане на «{cell}» | Your token goes to {cell} |
+| `ui.card.what.passStart` ✎ v1.12 | {cell.0} по дорозі: +{amount} | {cell.0} on the way: +{amount} |
 | `ui.card.what.gain` ✎ v1.10 | Банк дасть {amount} | The bank pays you {amount} |
 | `ui.card.what.pay` ✎ v1.10 | Заплатиш банку {amount} | You pay the bank {amount} |
 | `ui.card.what.square` ✎ v1.10 | Обереш свою власність: інші торгуються, тобі виручка і бонус банку {pct} | Pick one of your properties: others bid, you get the price and a bank bonus of {pct} |

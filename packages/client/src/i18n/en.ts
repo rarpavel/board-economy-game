@@ -19,6 +19,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.banner.emergency': 'Running long · {sec} s a turn',
   'ui.chip.doubles': 'Doubles in a row: {n}',
   'ui.solo.stillThere': 'Still there?',
+  'ui.solo.stillThereWhy': 'No move for a while. Without an answer the game pauses soon',
+  'ui.solo.pausedWhy': 'The game is paused while you are away. Tap to play on',
 
   'ui.toast.timeout.roll': "Time's up: dice rolled",
   'ui.toast.timeout.buy': "Time's up: {cell} to auction",
@@ -826,6 +828,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.card.defaultOpt': 'If time runs out: {label}',
   'ui.card.what.pass': '{term.pass} gets you out of {term.jail} with no fine',
   'ui.card.what.moveTo': 'Your token goes to {cell}',
+  'ui.card.what.passStart': '{cell.0} on the way: +{amount}',
   'ui.card.what.gain': 'The bank pays you {amount}',
   'ui.card.what.pay': 'You pay the bank {amount}',
   'ui.card.what.square':

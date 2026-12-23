@@ -20,6 +20,8 @@ export const uk = {
   'ui.banner.emergency': 'Партія затяглася · {sec} с на хід',
   'ui.chip.doubles': 'Дублів поспіль: {n}',
   'ui.solo.stillThere': 'Продовжити?',
+  'ui.solo.stillThereWhy': 'Ходу давно немає. Без відповіді партія скоро стане на паузу',
+  'ui.solo.pausedWhy': 'Партія на паузі, поки тебе немає. Натисни, щоб грати далі',
 
   // texts-v1 §4.12 Тости тайм-ауту і системних дій (`.others` = що бачать інші)
   'ui.toast.timeout.roll': 'Час вийшов: кубики кинуто',
@@ -824,6 +826,7 @@ export const uk = {
   'ui.card.defaultOpt': 'Час мине: обереться «{label}»',
   'ui.card.what.pass': '{term.pass} виводить із «{term.jail}» без штрафу',
   'ui.card.what.moveTo': 'Фішка стане на «{cell}»',
+  'ui.card.what.passStart': '{cell.0} по дорозі: +{amount}',
   'ui.card.what.gain': 'Банк дасть {amount}',
   'ui.card.what.pay': 'Заплатиш банку {amount}',
   'ui.card.what.square': 'Обереш свою власність: інші торгуються, тобі виручка і бонус банку {pct}',
