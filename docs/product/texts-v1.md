@@ -566,7 +566,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.createNew` | Створити нову | Create a new one |
 | `ui.room.codeInvalid` | Код невірний | Wrong code |
 | `ui.room.closed` | Кімната закрилася | The room has closed |
-| `ui.room.replaced` | Гру відкрито в іншій вкладці чи на іншому пристрої. Партія триває там. | The game was opened in another tab or device. The match goes on there. |
+| `ui.room.replaced` | Гру відкрито в іншій вкладці чи на іншому пристрої. Партія триває там. | The game was opened in another tab or on another device. The match goes on there. |
 | `ui.room.full` | Кімната повна | The room is full |
 | `ui.room.started` | Партія вже йде | The game has already started |
 | `ui.room.tooManyAttempts` | Забагато спроб, спробуй за хвилину | Too many tries, try again in a minute |
