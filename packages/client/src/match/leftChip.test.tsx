@@ -54,7 +54,11 @@ describe('a seat left on purpose', () => {
   });
 
   it('is told once, and its takeover is not told as a stand-in', () => {
-    const msg = (seats: (0 | 1 | 2 | 3 | 4)[], seq: number) => ({ type: 'leftSeats' as const, seq, seats });
+    const msg = (seats: (0 | 1 | 2 | 3 | 4)[], seq: number) => ({
+      type: 'leftSeats' as const,
+      seq,
+      seats,
+    });
     expect(newLeavers(null, msg([1], 2), 0)).toEqual([]);
     expect(newLeavers(msg([], 1), msg([1], 2), 0)).toEqual([1]);
     expect(newLeavers(msg([1], 2), msg([1], 3), 0)).toEqual([]);
