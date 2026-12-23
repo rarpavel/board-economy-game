@@ -376,6 +376,15 @@ export const ServerMessage = z.discriminatedUnion('type', [
       .max(MAX_ROOM_SEATS),
   }),
   /**
+   * Scenario audit r2 group 5 H-1 (spec §25 З109): the waiting-room slot of each human seat. «Гравець N» of a person
+   * without a nick (13–17, D191) keeps the room's number (slot + 1) after the turn order reshuffles the seats. Sent
+   * with `players` on join, to members with a seat. A separate message, so an older client ignores it.
+   */
+  z.strictObject({
+    type: z.literal('seatSlots'),
+    seats: z.array(z.strictObject({ seat: SeatId, slot: LobbySlot })).max(MAX_ROOM_SEATS),
+  }),
+  /**
    * #237 (spec 129 decision 7, D208): waiting-room members who are paying on the web (the lobby shows «в оплаті»).
    * Sent to members whenever the list or a held start changes; an empty list = nobody pays. `startInMs` is set while
    * the host's start waits for them: the match starts then, without whoever still pays; null = no start is waiting.

@@ -468,6 +468,16 @@ export function WaitingRoom({
                     {row.isYou && <span className="seat-you">{t('ui.hud.you')}</span>}
                   </span>
                   <WornTitle id={worn(row.member)?.title} />
+                  {/* Scenario audit r2 group 5 H-1: a 13–17 player learns the name the others see (D191). */}
+                  {row.isYou &&
+                    row.member !== null &&
+                    nicks.some((n) => n.slot === row.member?.slot && n.nick === null) && (
+                      <span className="seat-sub" data-testid="seen-as">
+                        {t('ui.room.seenAs', {
+                          name: t('ui.react.player', { nick: `${row.member.slot + 1}` }),
+                        })}
+                      </span>
+                    )}
                 </span>
                 {row.member?.newcomer === true && (
                   <span className="seat-chip" data-testid="newcomer">

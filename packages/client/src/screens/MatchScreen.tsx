@@ -183,8 +183,9 @@ export function MatchScreen({
         presenceBySeat(session.presence),
         t,
         mySeat !== null && ownNick != null ? { seat: mySeat, nick: ownNick } : null,
+        session.seatSlots,
       ),
-    [session.players, session.presence, t, mySeat, ownNick],
+    [session.players, session.presence, t, mySeat, ownNick, session.seatSlots],
   );
   // Round-3 audit u1 M5: the role's portrait from the pack on every face of a seat (auction, cards, podium).
   const seatsNow = session.state?.seats;

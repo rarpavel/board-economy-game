@@ -166,6 +166,7 @@ export const uk = {
   'ui.room.zapasTotal': '«Запас» на старті: {total} (резерв {reserve} + банк часу {bank})',
   'ui.room.secValue': '{sec} с',
   'ui.room.newcomer': 'Новачок',
+  'ui.room.seenAs': 'Інші бачать тебе як «{name}»',
   'ui.room.bot': 'Бот',
   'ui.room.freeSeat': 'Вільне місце',
   'ui.room.freeSeatBot': 'На старті займе бот, якщо ніхто не прийде',

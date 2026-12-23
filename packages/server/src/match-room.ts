@@ -1979,6 +1979,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.people.set(user.userId, { nick, tag: user.tag ?? null });
   }
 
+  /** Scenario audit r2 group 5 H-1 (З109): the waiting-room slot of each human seat. */
+  private seatSlotsMessage(): Extract<Outgoing, { type: 'seatSlots' }> {
+    const seats = (this.lobby.startedTable?.participants ?? []).flatMap((p, seat) =>
+      p.kind === 'human' ? [{ seat: seat as SeatId, slot: p.slot }] : [],
+    );
+    return { type: 'seatSlots', seats };
+  }
+
   /** #110 decision 9: the people at the human seats whose user this room knows. */
   private playersMessage(): Extract<Outgoing, { type: 'players' }> {
     const table = this.lobby.startedTable;
@@ -2033,11 +2041,16 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     for (const c of this.clients) if (c !== skip && this.viewerOf(c) !== null) send(c, msg);
   }
 
-  /** `players` to every member with a seat (spectators never get user ids), except `skip`. */
+  /** `players` and `seatSlots` to every member with a seat (spectators never get user ids), except `skip`. */
   private broadcastPlayers(skip: Client | null = null): void {
     if (this.match === null) return;
     const msg = this.playersMessage();
-    for (const c of this.clients) if (c !== skip && this.viewerOf(c)?.kind === 'seat') send(c, msg);
+    const slots = this.seatSlotsMessage();
+    for (const c of this.clients)
+      if (c !== skip && this.viewerOf(c)?.kind === 'seat') {
+        send(c, msg);
+        send(c, slots);
+      }
   }
 
   /** D209: the seats with personal ×2 timers, for the mark «Таймери ×2». */
@@ -3729,6 +3742,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     send(client, this.appearanceMessage());
     if (viewer.kind === 'seat') {
       send(client, this.playersMessage());
+      send(client, this.seatSlotsMessage());
       // A member back (or new) during the match: the others learn who sits there and what they wear.
       this.broadcastPlayers(client);
       this.broadcastAppearance(client);
