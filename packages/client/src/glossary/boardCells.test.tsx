@@ -48,8 +48,10 @@ describe('glossary names the cells of this board', () => {
     expect(text).not.toContain('Платіж');
   });
 
-  it('«Затримка» keeps the corner and «Довідка»', () => {
-    expect(row(11)).toBe(' На цьому полі: Карантин документів · Довідка.');
+  it('«Затримка» names the corner, and «Довідка» as the pass card, not as a second name', () => {
+    expect(row(11)).toBe(
+      ' На цьому полі: Карантин документів. Картка-пропуск тут зветься «Довідка».',
+    );
   });
 
   it('«Подія» names the event cell once', () => {

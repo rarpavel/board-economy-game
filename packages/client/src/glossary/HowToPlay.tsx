@@ -24,7 +24,7 @@ const DEFAULT_SEATS = 4;
 const BOARD_NAMES: Readonly<Partial<Record<number, readonly SkinKey[]>>> = {
   1: ['term.property'],
   10: ['term.start'],
-  11: ['term.jail', 'term.pass'],
+  11: ['term.jail'],
   12: ['term.fair'],
   13: ['term.event'],
   14: ['term.islandEvent'],
@@ -47,6 +47,8 @@ function cellNames(config: Config, skin: SkinManifest, kind: string, locale: Loc
   );
   return [...new Set(names)];
 }
+/** The «Затримка» row also names the pass card, in its own sentence. */
+const PASS_ROW = 11;
 /** texts-v1 §6.2 room defaults: debt timer and the turn after «Запас». */
 const ROOM_DEBT_SEC = 45;
 const ROOM_POST_SPARE_TURN_SEC = 12;
@@ -85,9 +87,9 @@ export function HowToPlay({
             ? cellNames(config, skin, kind, locale)
             : [];
         const terms = (BOARD_NAMES[n] ?? []).map((k) => t(k));
-        const names = (
-          fromBoard.length > 0 ? [...fromBoard, ...(n === 11 ? [t('term.pass')] : [])] : terms
-        ).filter((name) => !term.toLowerCase().includes(name.toLowerCase()));
+        const names = (fromBoard.length > 0 ? fromBoard : terms).filter(
+          (name) => !term.toLowerCase().includes(name.toLowerCase()),
+        );
         return (
           <div key={n} className="glossary-row">
             <dt>{term}</dt>
@@ -97,6 +99,8 @@ export function HowToPlay({
                 <span className="glossary-board" data-testid={`gloss-board-${n}`}>
                   {' '}
                   {t('ui.glossary.onBoard', { names: names.join(' · ') })}
+                  {/* Clarity check r1: «Карантин документів · Довідка» read as two names of the corner. */}
+                  {n === PASS_ROW && ` ${t('ui.glossary.passName', { name: t('term.pass') })}`}
                 </span>
               )}
             </dd>

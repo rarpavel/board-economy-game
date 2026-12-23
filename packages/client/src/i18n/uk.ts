@@ -851,6 +851,7 @@ export const uk = {
   'ui.settings.howToPlay': 'Як грати',
   'ui.glossary.title': 'Глосарій',
   'ui.glossary.onBoard': 'На цьому полі: {names}.',
+  'ui.glossary.passName': 'Картка-пропуск тут зветься «{name}».',
   'onb.rules.1.title': 'Мета',
   'onb.rules.1.text':
     'Партія йде {limit} хв за годинником. Перемагає найбільший капітал: готівка плюс майно.',

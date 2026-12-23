@@ -845,6 +845,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.settings.howToPlay': 'How to play',
   'ui.glossary.title': 'Glossary',
   'ui.glossary.onBoard': 'On this board: {names}.',
+  'ui.glossary.passName': 'The pass card here is called «{name}».',
   'onb.rules.1.title': 'Goal',
   'onb.rules.1.text':
     'The game runs {limit} min on the clock. Highest net worth wins: cash plus property.',
