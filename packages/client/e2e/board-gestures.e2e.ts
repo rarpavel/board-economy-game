@@ -54,6 +54,26 @@ function touch(
   });
 }
 
+/**
+ * Waits until the camera rests. The camera also eases with the board's motion `idle`: when the bar with «Кинути» comes
+ * up, the board's safe area changes and the camera eases to the new inset (boardEvents `easeCamera`). A cell read then
+ * is not where the double tap lands.
+ */
+async function cameraAtRest(page: Page): Promise<void> {
+  let last = '';
+  await expect
+    .poll(
+      async () => {
+        const now = JSON.stringify(await cell(page, 0));
+        const still = now === last;
+        last = now;
+        return still;
+      },
+      { intervals: [250] },
+    )
+    .toBe(true);
+}
+
 test('phone: double tap zooms in on its cell, a drag pans, a pinch zooms', async ({ browser }) => {
   test.setTimeout(120_000);
   const context = await browser.newContext({
@@ -66,6 +86,7 @@ test('phone: double tap zooms in on its cell, a drag pans, a pinch zooms', async
   const cdp = await context.newCDPSession(page);
   // Start from the whole board.
   await page.evaluate(() => scrollTo(0, 0));
+  await cameraAtRest(page);
   const whole = await spread(page);
 
   const c = await cell(page, 9);
