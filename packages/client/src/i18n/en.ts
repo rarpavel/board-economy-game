@@ -878,7 +878,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.role.timeoutNote': 'Tap a card to choose. If time runs out, you get a random role',
   // texts-v1 §4.1, §4.27: first launch (#94)
   'onb.lang.title': 'Game language',
-  'onb.lang.hint': 'Tap a language to continue',
+  'onb.lang.hint': 'Choose a language to continue',
   'onb.age.title': 'Month and year of birth',
   'onb.age.why': 'So the game can set itself up for your age',
   'onb.age.blocked': "This game isn't for you right now",

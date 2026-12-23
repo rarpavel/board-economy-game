@@ -1823,7 +1823,7 @@ Desktop і планшет горизонтально (каркас партії 
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.role.timeoutNote` | Торкнися картки, щоб обрати. Не встигнеш: роль дістанеться випадково | Tap a card to choose. If time runs out, you get a random role |
-| `onb.lang.hint` | Торкнися мови, щоб продовжити | Tap a language to continue |
+| `onb.lang.hint` ✎ v1.12 | Обери мову, щоб продовжити | Choose a language to continue |
 | `onb.age.why` | Щоб налаштувати гру під твій вік | So the game can set itself up for your age |
 | `ui.goals.replaceTitle` | Замінити ціль? | Replace this goal? |
 | `ui.goals.replaceText` | Нову ціль дамо одразу. Замінити можна одну ціль на тиждень, цю вже не повернути. | You get a new goal at once. One replacement a week, and this goal won't come back. |

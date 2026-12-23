@@ -226,4 +226,15 @@
       flex: 1 1 0;
     }
   }
+  /* Scenario audit r2 group 6 L6: on a 360 phone «Зрозуміло» goes under the text, not past the edge. */
+  .skins-refunded {
+    flex-wrap: wrap;
+  }
+  .skins-refunded > span {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+  .skins-refunded > button {
+    margin-inline-start: auto;
+  }
 }
