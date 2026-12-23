@@ -40,6 +40,7 @@ import {
   friendsOf,
   incomingOf,
   ownerOfCode,
+  blockedOf,
   recentPlayers,
   removeFriend,
   report,
@@ -177,6 +178,7 @@ export async function handleFriends(
         requestsFrom: await requestsFromFor(db, me, now),
         friends: await friendsOf(db, me, now, deps.connected),
         incoming: await incomingOf(db, me, now),
+        blocked: await blockedOf(db, me, now),
       });
     }
     if (path === '/api/friends/requests-from' && method === 'PUT') {

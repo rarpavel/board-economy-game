@@ -7,6 +7,7 @@
 # the restore test (.github/workflows/restore-test.yml) and the daily check (backup.yml) read. Next to the dump goes
 # rollisle-<utc>.env.age: the few lines of $APP_DIR/env a new machine must have to keep its players signed in
 # (RESTORE_NAMES below), encrypted to the same key. Nothing else of that file leaves the machine.
+# Exit 0: dumped (and copied off-site when set up); 3: dumped here, the off-site copy failed; other: no dump.
 # Restore: docs/ops/disaster-recovery.md.
 set -euo pipefail
 umask 077
@@ -28,6 +29,10 @@ mv "$BACKUP_DIR/.$name.part" "$BACKUP_DIR/$name"
 find "$BACKUP_DIR" -maxdepth 1 -name 'rollisle-*.dump' -mtime +"$((KEEP_DAYS - 1))" -delete
 find "$BACKUP_DIR" -maxdepth 1 -name '.rollisle-*.part' -mmin +60 -delete
 echo "saved $BACKUP_DIR/$name ($(stat -c %s "$BACKUP_DIR/$name") bytes)"
+# From here on the dump is safe on this machine: any failure of the off-site copy exits 3, so rollisle-deploy can tell
+# «no dump» from «dump here, copy not uploaded».
+set -E
+trap 'exit 3' ERR
 
 settings=$APP_DIR/backup.env
 if [ ! -s "$settings" ]; then
@@ -47,12 +52,12 @@ done < "$settings"
 endpoint=${R2_ENDPOINT:-https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com}
 region=${R2_REGION:-auto}
 [ -n "$BACKUP_AGE_RECIPIENT" ] && [ -n "$R2_BUCKET" ] && [ -n "$R2_ACCESS_KEY_ID" ] && [ -n "$R2_SECRET_ACCESS_KEY" ] &&
-  [ -n "$R2_ENDPOINT$R2_ACCOUNT_ID" ] || { echo 'off-site copy: backup.env is incomplete' >&2; exit 1; }
+  [ -n "$R2_ENDPOINT$R2_ACCOUNT_ID" ] || { echo 'off-site copy: backup.env is incomplete' >&2; exit 3; }
 
 # Post-quantum keys (age1pq1…) need age >= 1.3: scripts/install-age.sh, run by install.sh.
 case "$(age --version 2> /dev/null || true)" in
   v1.[3-9]* | v1.[1-9][0-9]* | v[2-9]*) ;;
-  *) echo 'off-site copy: age >= 1.3 is not installed (run install.sh)' >&2; exit 1 ;;
+  *) echo 'off-site copy: age >= 1.3 is not installed (run install.sh)' >&2; exit 3 ;;
 esac
 encrypted=$(mktemp "$BACKUP_DIR/.upload-XXXXXX")
 encrypted_env=$(mktemp "$BACKUP_DIR/.upload-XXXXXX")

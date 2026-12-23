@@ -42,6 +42,15 @@ export interface FriendsView {
   readonly tag: number | null;
   readonly friends: readonly Friend[];
   readonly incoming: readonly IncomingRequest[];
+  /** Safety audit r1 M2 (D323): players this user blocked, latest first; empty from an older server. */
+  readonly blocked: readonly BlockedPlayer[];
+}
+
+export interface BlockedPlayer {
+  readonly userId: string;
+  /** Null for a player of 13–17 (D336): the row says «Заблокований гравець». */
+  readonly nick: string | null;
+  readonly tag: number | null;
 }
 
 /** Scenario audit r2 group 4 H-1: who a shared friend link adds. */
@@ -128,10 +137,18 @@ export function parseFriends(body: unknown): FriendsView | null {
     if (id === null || !REQUEST_ID.test(id) || nick === null) continue;
     incoming.push({ id, fromUserId: str(r['fromUserId']), nick, tag: tagOf(r['tag']) });
   }
+  const blocked: BlockedPlayer[] = [];
+  for (const x of Array.isArray(b['blocked']) ? (b['blocked'] as unknown[]) : []) {
+    const r = (x ?? {}) as Record<string, unknown>;
+    const userId = str(r['userId']);
+    const nick = str(r['nick']);
+    if (userId === null || (nick === null && r['nick'] !== null)) continue;
+    blocked.push({ userId, nick, tag: nick === null ? null : tagOf(r['tag']) });
+  }
   const from = b['requestsFrom'];
   const requestsFrom: RequestsFrom | null =
     from === 'all' || from === 'played' || from === 'off' ? from : null;
-  return { code, tag: tagOf(b['tag']), requestsFrom, friends, incoming };
+  return { code, tag: tagOf(b['tag']), requestsFrom, friends, incoming, blocked };
 }
 
 /** The invites of `GET /api/inbox`; null for any other answer. Requests are read on the «Друзі» screen. */

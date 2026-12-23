@@ -83,6 +83,11 @@ public key to `~<admin>/.ssh/authorized_keys`. Keep a second admin key (with its
 so this is a fallback, not the plan.
 
 ## After a recovery
+- **Repeat what support did after the dump's time.** The dump knows nothing of later `support.ts delete` runs and
+  moderation decisions (suspensions, nick resets, closed reports): a deleted player is back and can sign in. Take
+  every entry of the ops log («Rollisle ops log», [support.md](support.md)) newer than the dump's time from its file name
+  (`rollisle-<utc>.dump`) and run it again. Deletions a player asked for in the game before the dump finish by
+  themselves.
 - Sentry: the uptime monitor already watches `https://play.rollisle.com/game/healthz`; nothing to change.
 - If the old machine might have been compromised (not just lost), rotate the secrets afterwards: [secrets.md](secrets.md).
 

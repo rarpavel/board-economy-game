@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Five-minute look at the VPS (timer rollisle-hostcheck.timer): disk, memory, the kernel's OOM killer, the game's
 # containers and the age of the newest local dump. Anything wrong goes to rollisle-alert (Sentry, tag `ops`), at most
-# once in 6 hours per kind. Read-only: it changes nothing on the machine. Installed as /usr/local/sbin/rollisle-hostcheck.
+# once in 6 hours per kind and subject. Read-only: it changes nothing on the machine. Installed as /usr/local/sbin/rollisle-hostcheck.
 set -uo pipefail
 
 STATE_DIR=${STATE_DIR:-/var/lib/rollisle}
@@ -11,22 +11,28 @@ MEM_MIN_PCT=${MEM_MIN_PCT:-10}
 DUMP_MAX_HOURS=${DUMP_MAX_HOURS:-26}
 alert() { "${ALERT:-/usr/local/sbin/rollisle-alert}" "$@"; }
 problems=0
-bad() { problems=$((problems + 1)); alert "$@"; }
+bad() { problems=$((problems + 1)); alert "$@"; } # bad <kind> <message> [subject]
+good() { alert --ok "$@"; }                       # good <kind> [subject]: its next failure alerts at once
 
 # Disk: every file system the game writes to (Docker's data, the dumps, the site's releases).
+full=''
 for path in / /var/lib/docker "$BACKUP_DIR" "$STATE_DIR"; do
   [ -e "$path" ] || continue
   pct=$(df --output=pcent "$path" | tail -n 1 | tr -dc 0-9)
   if [ "${pct:-0}" -ge "$DISK_MAX_PCT" ]; then
     bad ops.disk "disk $pct% full at $path (limit $DISK_MAX_PCT%): the database and the nightly dump stop when it is full"
+    full=1
     break
   fi
 done
+[ -n "$full" ] || good ops.disk
 
 # Memory: what the kernel can still give without swapping.
 read -r total avail < <(awk '/^MemTotal:/ { t = $2 } /^MemAvailable:/ { a = $2 } END { print t, a }' /proc/meminfo)
 if [ "${total:-0}" -gt 0 ] && [ $((avail * 100 / total)) -lt "$MEM_MIN_PCT" ]; then
   bad ops.memory "only $((avail / 1024)) MB of $((total / 1024)) MB memory available"
+else
+  good ops.memory
 fi
 
 # The OOM killer since the previous run (the timer runs every 5 minutes; 6 covers a late start).
@@ -38,27 +44,31 @@ fi
 slot=$(cat "$STATE_DIR/active-slot" 2> /dev/null || true)
 for service in db web ${slot:+server-$slot}; do
   id=$(docker ps -aq --filter label=com.docker.compose.project=rollisle --filter "label=com.docker.compose.service=$service" | head -n 1)
-  [ -n "$id" ] || { bad ops.container "$service has no container"; continue; }
+  [ -n "$id" ] || { bad ops.container "$service has no container" "$service"; continue; }
   status=$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$id")
   case "$status" in
-    'running healthy' | 'running ') ;;
+    'running healthy' | 'running ') good ops.container "$service" ;;
     'running starting') ;; # the timer looks again in 5 minutes
-    *) bad ops.container "$service is $status" ;;
+    *) bad ops.container "$service is $status" "$service" ;;
   esac
 done
 
 # The nightly dump (rollisle-backup.timer, 03:30 UTC): its off-site copy is checked from GitHub (backup.yml).
 newest=$(find "$BACKUP_DIR" -maxdepth 1 -name 'rollisle-*.dump' -printf '%T@\n' 2> /dev/null | sort -n | tail -n 1)
 if [ -z "$newest" ]; then
-  bad ops.backup "no local dump in $BACKUP_DIR"
+  bad ops.backup "no local dump in $BACKUP_DIR" local
 elif [ $(($(date +%s) - ${newest%.*})) -gt $((DUMP_MAX_HOURS * 3600)) ]; then
-  bad ops.backup "the newest local dump is $((($(date +%s) - ${newest%.*}) / 3600)) hours old: check rollisle-backup.service"
+  bad ops.backup "the newest local dump is $((($(date +%s) - ${newest%.*}) / 3600)) hours old: check rollisle-backup.service" local
+else
+  good ops.backup local
 fi
 
 # An update that waits far longer than a match lasts (rollisle-deploy, MAX_WAIT_SEC is 6 hours).
 since=$(cat "$STATE_DIR/pending-since" 2> /dev/null || true)
 if [ -n "$since" ] && [ $(($(date +%s) - since)) -gt $((7 * 3600)) ]; then
-  bad ops.deploy "an update has waited $((($(date +%s) - since) / 3600)) hours: sudo journalctl -u rollisle-deploy.service"
+  bad ops.deploy "an update has waited $((($(date +%s) - since) / 3600)) hours: sudo journalctl -u rollisle-deploy.service" waiting
+else
+  good ops.deploy waiting
 fi
 
 [ "$problems" -eq 0 ] && echo 'host check: ok'
