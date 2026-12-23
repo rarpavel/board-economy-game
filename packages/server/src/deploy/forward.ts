@@ -17,6 +17,7 @@ const PASSED = [
   'x-real-ip',
 ] as const;
 const TIMEOUT_MS = 10_000;
+const PEER_MATCH_TIMEOUT_MS = 3_000;
 /** Instance ids are Docker service names: they become a host name here. */
 export const INSTANCE_ID = /^[a-z][a-z0-9-]{0,62}$/;
 
@@ -66,4 +67,31 @@ export function peersFromEnv(value: string | null): string[] {
   const bad = peers.filter((p) => !INSTANCE_ID.test(p));
   if (bad.length > 0) console.warn(`INSTANCE_PEERS: ignoring ${bad.join(', ')}`);
   return peers.filter((p) => INSTANCE_ID.test(p));
+}
+
+/**
+ * Network audit r2 N1: asks another server container which of its matches this session can come back to
+ * (`GET /api/me/match` there, marked as forwarded so it answers from its own rooms only). Null when it has none or
+ * cannot be asked: the hub then shows no return card, as before.
+ */
+export function askPeerMatch(
+  port: number,
+  fetchFn: typeof fetch = fetch,
+): (instance: string, authorization: string) => Promise<string | null> {
+  return async (instance, authorization) => {
+    if (!INSTANCE_ID.test(instance)) return null;
+    try {
+      const res = await fetchFn(`http://${instance}:${port}/api/me/match`, {
+        headers: { authorization, [FORWARDED_HEADER]: '1' },
+        // The hub waits for this answer (and polls it while a transfer code is shown): shorter than matchmaking.
+        signal: AbortSignal.timeout(PEER_MATCH_TIMEOUT_MS),
+      });
+      if (!res.ok) return null;
+      const body = (await res.json()) as { matchId?: unknown };
+      return typeof body.matchId === 'string' ? body.matchId : null;
+    } catch (e) {
+      console.error(`asking ${instance} for a match failed`, (e as Error).message);
+      return null;
+    }
+  };
 }

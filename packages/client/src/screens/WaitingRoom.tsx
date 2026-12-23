@@ -92,7 +92,12 @@ function SeatSafety({
     });
   };
   return (
-    <span className="person-actions" data-testid="seat-safety">
+    <span
+      className={
+        mode === 'closed' && note === null ? 'person-actions' : 'person-actions seat-safety-open'
+      }
+      data-testid="seat-safety"
+    >
       <Button
         className="person-more"
         data-testid="seat-more"
