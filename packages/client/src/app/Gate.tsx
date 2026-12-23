@@ -1,5 +1,5 @@
 /**
- * Before the app (#94): «Гра для 13+» while the age mark holds, the first-launch steps on a new device, then the app
+ * Before the app (#94): the age refusal screen (D320) while the age mark holds, the first-launch steps on a new device, then the app
  * (hub, or the room of an invite link: App reads `/r/CODE` or `?room=` only once it mounts, so the invitee onboards first, D129).
  */
 import { useEffect, useState } from 'react';
