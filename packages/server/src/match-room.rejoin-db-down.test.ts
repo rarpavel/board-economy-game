@@ -112,6 +112,14 @@ describe('rejoin while storage is down (network audit r1 M4)', () => {
       await expect(
         client(stranger).joinById(matchId, { protocolVersion: PROTOCOL_VERSION, matchId }),
       ).rejects.toMatchObject({ code: 503 });
+      // A known member asking to watch is not a rejoin: still 503.
+      await expect(
+        client(tokenB).joinById(matchId, {
+          protocolVersion: PROTOCOL_VERSION,
+          matchId,
+          spectate: true,
+        }),
+      ).rejects.toMatchObject({ code: 503 });
       void a2.room.leave();
     } finally {
       (auth.api as { getSession: unknown }).getSession = getSession;

@@ -268,6 +268,10 @@ function rememberSession(token: string, user: SeatUser): void {
   }
 }
 
+function forgetSession(token: string): void {
+  KNOWN_SESSIONS.delete(tokenKey(token));
+}
+
 /** The remembered user of `token` when `options` rejoin a live room here that still holds this user's seat. */
 function knownRejoin(token: string, options: unknown): SeatUser | null {
   const user = KNOWN_SESSIONS.get(tokenKey(token));
@@ -542,7 +546,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         admitJoinById(options, known.userId);
         return known;
       }
-      if (user === null) throw new ServerError(401, 'invalid session');
+      if (user === null) {
+        // Signed out, revoked or waiting for deletion: never let it in while storage is down either.
+        forgetSession(token);
+        throw new ServerError(401, 'invalid session');
+      }
       const ip = context?.headers?.get(CLIENT_IP_HEADER) ?? 'unknown';
       if (
         MatchRoom.limits !== null &&
