@@ -754,7 +754,8 @@ export function App() {
         <div
           role="alertdialog"
           aria-label={t('ui.solo.stillThere')}
-          className="rl-banner hint banner"
+          aria-describedby="still-there-why"
+          className="rl-banner hint banner still-there"
         >
           <button
             type="button"
@@ -768,6 +769,10 @@ export function App() {
           >
             {t('ui.solo.stillThere')}
           </button>
+          {/* Scenario audit r2 group 5 M5: why it asks and what happens without an answer. */}
+          <span id="still-there-why" className="meta" data-testid="still-there-why">
+            {t(session.soloPaused ? 'ui.solo.pausedWhy' : 'ui.solo.stillThereWhy')}
+          </span>
         </div>
       )}
       {phase === 'lobby' && (
