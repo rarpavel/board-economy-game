@@ -112,11 +112,13 @@ export const MERGE_STEPS: readonly MergeStep[] = [
   {
     // #110 decision 10: friendships and blocks are the union (a block wins over a friendship); requests follow the
     // guest's id, so declines keep their 14 days. Anything between the guest and the account itself is dropped.
+    // Pairs are ordered by bytes (collate "C"), as `pair` in friends.ts and the friendships_order check.
     name: 'friends',
     run: async (tx, from, to) => {
       await tx.execute(sql`
         insert into ${friendships} (user_lo, user_hi, since)
-        select least(other, ${to.id}), greatest(other, ${to.id}), since from (
+        select least(other collate "C", ${to.id} collate "C"),
+               greatest(other collate "C", ${to.id} collate "C"), since from (
           select case when user_lo = ${from} then user_hi else user_lo end as other, since
           from ${friendships} where user_lo = ${from} or user_hi = ${from}
         ) f where other <> ${to.id}
@@ -155,7 +157,8 @@ export const MERGE_STEPS: readonly MergeStep[] = [
                  where (b.blocker = r.from_user and b.blocked = r.to_user)
                     or (b.blocker = r.to_user and b.blocked = r.from_user))
             or exists (select 1 from ${friendships} f
-                 where f.user_lo = least(r.from_user, r.to_user) and f.user_hi = greatest(r.from_user, r.to_user))
+                 where f.user_lo = least(r.from_user collate "C", r.to_user collate "C")
+                   and f.user_hi = greatest(r.from_user collate "C", r.to_user collate "C"))
             or exists (select 1 from ${friendRequests} o
                  where o.decided_at is null and o.from_user = r.to_user and o.to_user = r.from_user
                    and (o.created_at, o.id) < (r.created_at, r.id)))`);
