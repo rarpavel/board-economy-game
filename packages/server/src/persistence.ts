@@ -80,6 +80,8 @@ export interface SeatTurns {
   readonly seat: number;
   readonly total: number;
   readonly substituted: number;
+  /** D158, scenario audit r2 group 2 M-3: the person left with «Вийти»: the last journal seq before the leave. */
+  readonly leftSeq?: number;
 }
 
 /** One room's step: journal entries applied together, the state and room snapshot after the last of them. */

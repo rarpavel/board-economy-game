@@ -89,6 +89,11 @@ export const matchSeats = pgTable(
     /** #99: a «Покликати друга» friend's seat: the last journal seq before the friend took it from the bot. */
     joinedSeq: integer('joined_seq'),
     /**
+     * D158, scenario audit r2 group 2 M-3: the person left with «Вийти» and did not come back; the last journal seq
+     * before the leave. The meta step reads it: such a seat gets no XP (D176) and the last place.
+     */
+    leftSeq: integer('left_seq'),
+    /**
      * #111 decision 5: keyed hash of the seat's user agent and IP at the start (device.ts), for the league's
      * «different devices»; cleared by the meta job once used.
      */

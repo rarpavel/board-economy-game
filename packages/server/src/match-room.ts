@@ -1139,6 +1139,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private playOnSeat: SeatId | null = null;
   /** Seats whose member left the match on purpose (consented leave) after the start (D243). */
   private readonly leftSeats = new Set<SeatId>();
+  /** D158, scenario audit r2 group 2 M-3: the last journal seq before each leave, for the meta step. */
+  private readonly leftAt = new Map<SeatId, number>();
   /** Group 3 H1: the seat's substituted-turn count when its last socket dropped, for «бот зіграв за тебе». */
   private readonly droppedAtTurns = new Map<SeatId, number>();
   /** #95 «Перша гра»: 4 seats with 3 easy bots, 20 min, no human timers, the Builder given, starts on join. */
@@ -1661,6 +1663,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const seat = this.lobby.started ? this.lobby.seatOf(slot) : null;
     if (code === CloseCode.CONSENTED && seat !== null && this.match?.state.status !== 'finished') {
       this.leftSeats.add(seat);
+      if (this.match !== null) this.leftAt.set(seat, this.match.state.seq);
     }
     // A closed tab after the start: the seat is disconnected for the substitute and the budget (#67).
     if (this.lobby.started) this.setConnected(slot, false);
@@ -2385,7 +2388,13 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         room: roomSnapshot(timers.snapshot(), this.seatPresence?.snapshot(), this.solo?.snapshot()),
       });
     }
-    if (match.state.status === 'finished') writer.finish(this.seatPresence?.turns());
+    if (match.state.status === 'finished')
+      writer.finish(
+        this.seatPresence?.turns().map((t) => {
+          const left = this.leftAt.get(t.seat as SeatId);
+          return left === undefined ? t : { ...t, leftSeq: left };
+        }),
+      );
   }
 
   /** The writer's view of this room (#63). */
@@ -3734,7 +3743,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.slotBySession.set(client.sessionId, slot);
     // D243: a member who left and came back is in the match again.
     const seat = this.lobby.started ? this.lobby.seatOf(slot) : null;
-    if (seat !== null) this.leftSeats.delete(seat);
+    if (seat !== null) {
+      this.leftSeats.delete(seat);
+      this.leftAt.delete(seat);
+    }
     this.setConnected(slot, true);
   }
 

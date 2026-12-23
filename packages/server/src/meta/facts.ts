@@ -236,46 +236,54 @@ export function extractFacts(entries: readonly JournalEntry[], room: RoomEnd): M
   if (result === null) throw new Error('unreachable');
   const leftAt = new Map(room.left.map((l) => [l.seat, l.seq]));
   const joinedAt = new Map((room.joined ?? []).map((j) => [j.seat, j.seq]));
+  const seats = final.seats.map((s) => {
+    const seat = s.seat;
+    const a = at(acc, seat);
+    const left = leftAt.get(seat);
+    let exit: ExitKind;
+    if (a.out === null) exit = left === undefined ? 'finished' : 'leave';
+    // Leaving before (or by) the way out is a leave (0 XP, D176): the substitute's later bankruptcy or the
+    // surrender the leave caused is not the player's. Leaving after a bankruptcy is «bankrupt who left».
+    else if (left !== undefined && left <= a.out.seq) exit = 'leave';
+    else if (a.out.kind === 'bankrupt') exit = left === undefined ? 'bankrupt' : 'bankruptLeft';
+    else exit = 'surrender';
+    const lastRound = a.out === null ? final.round : a.out.round;
+    const joined = joinedAt.get(seat);
+    const fromRound = joined === undefined ? 1 : (roundAt.get(joined) ?? 1);
+    return {
+      seat,
+      place: result.ranking.indexOf(seat) + 1,
+      role: s.role,
+      cash: s.cash,
+      exit,
+      roundsPlayed: Math.max(1, lastRound - fromRound + 1),
+      turnsTotal: a.turnsTotal,
+      turnsActive: a.turnsActive,
+      propertiesBought: a.propertiesBought,
+      auctionsWon: a.auctionsWon,
+      declinedAuctionsWon: a.declinedAuctionsWon,
+      tradesCompleted: a.tradesCompleted,
+      groupsCompleted: [...a.groupsCompleted].sort(),
+      maxFullGroups: a.maxFullGroups,
+      maxedGroups: [...a.maxedGroups].sort(),
+      tradeCompletedGroups: [...a.tradeCompletedGroups].sort(),
+      maxInfra: a.maxInfra,
+      levelsBuilt: a.levelsBuilt,
+      fairLevelsBuilt: a.fairLevelsBuilt,
+      rentReceived: a.rentReceived,
+      mortgages: a.mortgages,
+    };
+  });
+  // D158, scenario audit r2 group 2 M-3: who left with «Вийти» is last in the statistics, below everyone who played
+  // on (the substitute's capital does not lift them); between themselves they keep the engine's order.
+  const leavers = new Set(seats.filter((s) => s.exit === 'leave').map((s) => s.seat));
+  const order = [
+    ...result.ranking.filter((x) => !leavers.has(x)),
+    ...result.ranking.filter((x) => leavers.has(x)),
+  ];
   return {
     rounds: final.round,
     reason: result.reason,
-    seats: final.seats.map((s) => {
-      const seat = s.seat;
-      const a = at(acc, seat);
-      const left = leftAt.get(seat);
-      let exit: ExitKind;
-      if (a.out === null) exit = left === undefined ? 'finished' : 'leave';
-      // Leaving before (or by) the way out is a leave (0 XP, D176): the substitute's later bankruptcy or the
-      // surrender the leave caused is not the player's. Leaving after a bankruptcy is «bankrupt who left».
-      else if (left !== undefined && left <= a.out.seq) exit = 'leave';
-      else if (a.out.kind === 'bankrupt') exit = left === undefined ? 'bankrupt' : 'bankruptLeft';
-      else exit = 'surrender';
-      const lastRound = a.out === null ? final.round : a.out.round;
-      const joined = joinedAt.get(seat);
-      const fromRound = joined === undefined ? 1 : (roundAt.get(joined) ?? 1);
-      return {
-        seat,
-        place: result.ranking.indexOf(seat) + 1,
-        role: s.role,
-        cash: s.cash,
-        exit,
-        roundsPlayed: Math.max(1, lastRound - fromRound + 1),
-        turnsTotal: a.turnsTotal,
-        turnsActive: a.turnsActive,
-        propertiesBought: a.propertiesBought,
-        auctionsWon: a.auctionsWon,
-        declinedAuctionsWon: a.declinedAuctionsWon,
-        tradesCompleted: a.tradesCompleted,
-        groupsCompleted: [...a.groupsCompleted].sort(),
-        maxFullGroups: a.maxFullGroups,
-        maxedGroups: [...a.maxedGroups].sort(),
-        tradeCompletedGroups: [...a.tradeCompletedGroups].sort(),
-        maxInfra: a.maxInfra,
-        levelsBuilt: a.levelsBuilt,
-        fairLevelsBuilt: a.fairLevelsBuilt,
-        rentReceived: a.rentReceived,
-        mortgages: a.mortgages,
-      };
-    }),
+    seats: seats.map((s) => ({ ...s, place: order.indexOf(s.seat) + 1 })),
   };
 }
