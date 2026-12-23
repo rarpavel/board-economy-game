@@ -461,6 +461,10 @@ export const uk = {
   'ui.friends.added': 'Тепер ви друзі',
   'ui.friends.err.notFound': 'Такого коду немає',
   'ui.friends.err.ownCode': 'Це твій код',
+  'ui.friends.linkFrom': '{nick} кличе тебе в друзі',
+  'ui.friends.linkFromNoNick': 'Тебе кличуть у друзі за кодом {code}',
+  'ui.friends.linkOwn':
+    'Це твоє власне посилання. Надішли його другу: за ним тебе додадуть у друзі',
   'ui.friends.err.alreadyFriends': 'Ви вже друзі',
   'ui.friends.err.requestOpen': 'Запит уже надіслано',
   'ui.friends.err.limit': 'Забагато запитів за добу',

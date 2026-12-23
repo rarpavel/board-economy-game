@@ -41,9 +41,20 @@
   .friends h3.fr-sec {
     margin-top: var(--space-2);
   }
-  .friends .fr-incoming {
+  .friends .fr-incoming,
+  .friends .fr-link {
     border-color: var(--honey);
     background: var(--honey-soft);
+  }
+  /* Scenario audit r2 group 4 H-1: the card of a `/f/` link: who it adds, then «Додати в друзі» at full width. */
+  .friends .fr-link > .fr-row {
+    border-bottom: 0;
+  }
+  .friends .fr-link .meta {
+    margin: 0;
+  }
+  .friends .fr-link > .fr-btn {
+    min-height: var(--control);
   }
 
   /* Rows. */
