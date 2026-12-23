@@ -630,6 +630,11 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.build.cooldown` | Наступний рівень через {n, plural, one {# хід} few {# ходи} many {# ходів} other {# ходу}} | Next level in {n, plural, one {# turn} other {# turns}} |
 | `ui.build.mortgage` | У групі є застава | A property in the set is mortgaged |
 | `ui.build.noCash` | Не вистачає готівки | Not enough cash |
+| `ui.build.remove` ✎ v1.10 | Прибрати рівень | Remove a level |
+| `ui.build.usual` ✎ v1.10 | (звичайна ціна {amount}) | (usual price {amount}) |
+| `ui.build.empty` ✎ v1.10 | Натисни + біля об'єкта: за раз один рівень на кожен | Tap + next to a property: one level on each at a time |
+| `ui.build.fairIn` ✎ v1.10 | {term.fair}: −{pct} на один рівень, уже в сумі | {term.fair}: −{pct} on one level, already in the total |
+| `ui.build.roleIn` ✎ v1.10 | {role.name}: −{amount}, уже в сумі | {role.name}: −{amount}, already in the total |
 | `ui.property.open` | Моє майно | My properties |
 | `ui.property.mortgage` | Заставити · +{amount} | Mortgage · +{amount} |
 | `ui.property.redeem` | Викупити · −{amount} | Redeem · −{amount} |

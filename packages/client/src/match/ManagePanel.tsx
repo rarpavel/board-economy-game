@@ -394,6 +394,15 @@ export function ManagePanel({
                             from: amount(cellRent(state, config, r.cell)),
                             to: amount(rentAtLevel(state, config, r.cell, r.level + 1)),
                           })}
+                          {/* Clarity audit r1 H4: a discounted level says its usual price. */}
+                          {price !== (config.groups[g.group]?.levelPrice ?? price) && (
+                            <span className="basket-usual" data-testid="basket-usual">
+                              {' '}
+                              {t('ui.build.usual', {
+                                amount: amount(config.groups[g.group]?.levelPrice ?? price),
+                              })}
+                            </span>
+                          )}
                         </small>
                       )}
                     </span>
@@ -401,7 +410,7 @@ export function ManagePanel({
                       <button
                         type="button"
                         className="stepper"
-                        aria-label={t('ui.build.add')}
+                        aria-label={picked ? t('ui.build.remove') : t('ui.build.add')}
                         aria-pressed={picked}
                         aria-disabled={block !== null}
                         aria-describedby={text === null ? undefined : `build-${r.cell}`}
@@ -432,12 +441,27 @@ export function ManagePanel({
             <p data-testid="basket-total">
               {t('ui.build.basket', { n: basket.length, amount: amount(total) })}
             </p>
-            <p className={left < 0 ? 'hint critical' : 'hint'}>
-              {left < 0 ? t('ui.build.noCash') : t('ui.build.left', { amount: amount(left) })}
-            </p>
+            {basket.length === 0 ? (
+              // Clarity audit r1 H4: an empty basket says how to fill it.
+              <p className="hint" data-testid="basket-empty">
+                {t('ui.build.empty')}
+              </p>
+            ) : (
+              <p className={left < 0 ? 'hint critical' : 'hint'}>
+                {left < 0 ? t('ui.build.noCash') : t('ui.build.left', { amount: amount(left) })}
+              </p>
+            )}
+            {basket.length > 0 && mine.fairDiscountThisTurn && (
+              <p className="hint" data-testid="basket-fair">
+                {t('ui.build.fairIn', {
+                  'term.fair': t('term.fair'),
+                  pct: bpPercent(locale, config.fairUpgradeDiscountBp),
+                })}
+              </p>
+            )}
             {saving > 0 && mine.role !== null && (
-              <p className="hint">
-                {t('ui.build.role', {
+              <p className="hint" data-testid="basket-role">
+                {t('ui.build.roleIn', {
                   'role.name': t(`role.${mine.role}.name`),
                   amount: amount(saving),
                 })}

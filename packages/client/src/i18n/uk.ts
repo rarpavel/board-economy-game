@@ -637,6 +637,11 @@ export const uk = {
   'ui.build.left': 'Залишок: {amount}',
   'ui.build.role': '{role.name}: −{amount}',
   'ui.role.gain': '{role.name}: +{amount}',
+  'ui.build.remove': 'Прибрати рівень',
+  'ui.build.usual': '(звичайна ціна {amount})',
+  'ui.build.empty': "Натисни + біля об'єкта: за раз один рівень на кожен",
+  'ui.build.fairIn': '{term.fair}: −{pct} на один рівень, уже в сумі',
+  'ui.build.roleIn': '{role.name}: −{amount}, уже в сумі',
   'ui.build.confirm': 'Збудувати',
   'ui.build.changed': 'Кошик змінився, перевір',
   'ui.build.cooldown':
