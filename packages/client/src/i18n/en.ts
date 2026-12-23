@@ -240,7 +240,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.limitValue': '{limit} min',
   'ui.room.settings': 'Room settings',
   'ui.room.step': 'Turn step',
-  'ui.room.reserve': 'Personal reserve',
+  'ui.room.reserve': 'Spare time: reserve',
+  'ui.room.zapasTotal': 'Spare time at the start: {total} (reserve {reserve} + time bank {bank})',
   'ui.room.secValue': '{sec} s',
   'ui.room.newcomer': 'Newcomer',
   'ui.room.learnOff': 'Turn off',
@@ -296,6 +297,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.league.title': 'Weekly league',
   'ui.league.rule':
     'Per game with friends: 1st place 3 points, 2nd 2, the rest 1. Last place always 1.',
+  'ui.league.counts':
+    'A game counts for the league when two players with accounts play their own turns and the clock reaches at least a quarter of the limit. From different devices on one Wi‑Fi it counts if you were friends before the start: up to 3 such games of 5 a week.',
   'ui.league.summary.title': 'Week summary',
   'ui.league.summary.top':
     "You're #{place} among friends, {points, plural, one {# point} other {# points}}",
@@ -340,6 +343,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.log.mortgaged': 'Mortgage → {nick}: {cell}',
   'ui.log.redeemed': 'Redeem → {nick}: {cell}',
   'ui.log.trade': 'Trade: {a} and {b}',
+  'ui.log.tradeGot': '{nick} gets {what}',
+  'ui.log.tradeCash': 'Trade payment: {from} → {to}, {amount}',
   'ui.log.skipped': 'Turn skipped: {nick}',
   'ui.log.bankrupt': 'Bankrupt: {nick}',
   'ui.log.surrendered': 'Surrendered: {nick}',
@@ -444,6 +449,15 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.account.guestBanner': "You're a guest · Link a login",
   'ui.account.signInTitle': 'Sign in to your account',
   'ui.results.league': 'League: +{points}',
+  'ui.results.leagueSkip.guest': 'Not counted for the league: link a sign-in',
+  'ui.results.leagueSkip.short': 'Not counted for the league: the game ended too early',
+  'ui.results.leagueSkip.ownTurns':
+    'Not counted for the league: under half of your turns played by you',
+  'ui.results.leagueSkip.callFriend': 'Not counted for the league: a «Call a friend» game',
+  'ui.results.leagueSkip.people':
+    'Not counted for the league: it needs two players with accounts playing their turns',
+  'ui.results.leagueSkip.device':
+    'Not counted for the league: one device, or one network and you are not friends yet',
   'ui.results.role': 'Role: +{amount}',
   'ui.account.signOut': 'Sign out',
   'ui.account.delete': 'Delete account',
@@ -585,6 +599,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.createNew': 'Create a new one',
   'ui.room.codeInvalid': 'Wrong code',
   'ui.room.closed': 'The room has closed',
+  'ui.room.replaced':
+    'The game was opened in another tab or on another device. The match goes on there.',
   'ui.room.full': 'The room is full',
   'ui.room.started': 'The game has already started',
   'ui.room.tooManyAttempts': 'Too many tries, try again in a minute',
@@ -699,6 +715,13 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.card.globalUpgrade': 'Levels −{pct}',
   'ui.card.globalPay': 'Everyone pays {pct} of cash, at most {amount}',
   'ui.card.globalGet': 'Everyone gets {amount}',
+  'ui.card.defaultOpt': 'If time runs out: {label}',
+  'ui.card.what.pass': '{term.pass} gets you out of {term.jail} with no fine',
+  'ui.card.what.moveTo': 'Your token goes to {cell}',
+  'ui.card.what.gain': 'The bank pays you {amount}',
+  'ui.card.what.pay': 'You pay the bank {amount}',
+  'ui.card.what.square':
+    'Pick one of your properties: others bid, you get the price and a bank bonus of {pct}',
   'ui.card.hasPass': 'You already have a pass',
   'ui.card.lastRoundClosed': 'Closed in the Final round',
   'ui.card.intoDebt': 'Leads into debt',
@@ -757,6 +780,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'onb.moved': 'Your session moved to another device. You can start over here.',
   'ui.settings.howToPlay': 'How to play',
   'ui.glossary.title': 'Glossary',
+  'ui.glossary.onBoard': 'On this board: {names}.',
   'onb.rules.1.title': 'Goal',
   'onb.rules.1.text':
     'The game runs {limit} min on the clock. Highest net worth wins: cash plus property.',
