@@ -84,6 +84,9 @@
     background: var(--hub-water, var(--island-water));
   }
   .hub-home:not(.wide) > * {
+    /* Scenario audit r1 group 4 L2: a padded card (the inbox invite, the first-run question) is 100 % plus its
+       padding with content-box, 16 px past a 390 px screen, and «Не зараз» was cut at the edge. */
+    box-sizing: border-box;
     width: 100%;
     max-width: 560px;
     margin-inline: auto;
