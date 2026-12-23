@@ -16,7 +16,7 @@ import { catalogueOf, SHOP_ITEMS } from './shop/catalogue.ts';
 import { roomSkins, type RoomSkinCheck } from './shop/room-skins.ts';
 
 type Msg = ServerMessage;
-const PORT = 45_000 + (process.pid % 1000);
+const PORT = 22_000 + (process.pid % 1000);
 const ENDPOINT = `http://127.0.0.1:${PORT}`;
 const TYPES = ['joined', 'lobby', 'welcome', 'state', 'roomSkin', 'rejected'];
 const PAID = 'skin.paid';

@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { MatchRoom } from './match-room.ts';
 import { createGameServer, MATCH_ROOM } from './server.ts';
 
-const PORT = 38_000 + (process.pid % 1000);
+const PORT = 15_000 + (process.pid % 1000);
 let server: Server;
 beforeAll(async () => {
   server = createGameServer();

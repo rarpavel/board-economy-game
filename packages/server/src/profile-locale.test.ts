@@ -5,7 +5,7 @@ import { AUTH_BASE_PATH, createAuth, type GameAuth } from './auth/auth.ts';
 import { localeOf, PROFILE_LOCALE_PATH } from './profile.ts';
 import { createGameServer } from './server.ts';
 
-const PORT = 43_000 + (process.pid % 1000);
+const PORT = 20_000 + (process.pid % 1000);
 const HOST = `http://127.0.0.1:${PORT}`;
 const URL_ = `${HOST}${PROFILE_LOCALE_PATH}`;
 

@@ -12,7 +12,7 @@ import { CALL_FRIEND_LAST_ROUND, MatchRoom } from './match-room.ts';
 import { createGameServer, MATCH_ROOM } from './server.ts';
 
 type Msg = ServerMessage;
-const PORT = 37_000 + (process.pid % 1000);
+const PORT = 14_000 + (process.pid % 1000);
 const ENDPOINT = `http://127.0.0.1:${PORT}`;
 const TYPES = ['joined', 'lobby', 'welcome', 'state', 'presence', 'timers', 'notice', 'rejected'];
 

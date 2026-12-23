@@ -16,7 +16,7 @@ import {
 } from './account-http.ts';
 import { effectiveTimeZone, nextLocalMonday, validTimeZone } from './time-zone.ts';
 
-const PORT = 34_000 + (process.pid % 1000);
+const PORT = 11_000 + (process.pid % 1000);
 const ROOT = `http://127.0.0.1:${PORT}`;
 const IP_HEADER = 'x-test-client-ip';
 const SECRET = 'test-secret-0123456789-abcdefghijklmnop';
