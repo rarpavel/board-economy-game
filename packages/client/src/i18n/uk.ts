@@ -196,6 +196,7 @@ export const uk = {
   'ui.profile.title': 'Профіль',
   'ui.profile.nickSave': 'Зберегти',
   'ui.profile.nickEdit': 'Змінити нік',
+  'ui.profile.nickNew': 'Новий нік',
   'ui.appearance.title': 'Вигляд',
   'ui.appearance.tab.frame': 'Рамка',
   'ui.appearance.tab.title': 'Титул',
@@ -410,6 +411,9 @@ export const uk = {
   'ui.account.continue': 'Продовжити',
   'ui.account.inMatch': 'Спершу заверши партію, потім входь',
   'ui.account.linked': "Вхід прив'язано",
+  'ui.account.linkedTo': 'Пошта: {email}',
+  'ui.account.linkWhy':
+    'Надішлемо на пошту код із 6 цифр. З цією поштою увійдеш на іншому пристрої з тим самим прогресом',
   'ui.account.title': 'Акаунт',
   'ui.account.guest': "Ти граєш як гість. Прив'яжи вхід, щоб не втратити прогрес",
   'ui.account.link': 'Зберегти прогрес',
@@ -694,6 +698,8 @@ export const uk = {
   'ui.timer.buy': 'Купівля',
   'ui.hub.returnText': 'Твоя партія ще триває',
   'ui.hub.returnGo': 'Повернутися в партію',
+  'ui.hub.returnWaitingText': 'Твоя кімната ще чекає',
+  'ui.hub.returnWaitingGo': 'Повернутися в кімнату',
   'ui.hub.serverBusy': 'Сервер зараз не приймає нових ігор. Спробуй ще раз за хвилину',
   'ui.hub.away.title': 'Поки тебе не було, партію завершено',
   'ui.hub.away.ok': 'Зрозуміло',
@@ -901,7 +907,7 @@ export const uk = {
   'ui.settings.transfer': 'Перейти на інший пристрій',
   'ui.settings.transfer.why':
     'Покажемо код переносу. Введи його на новому пристрої чи в іншому браузері: тоді тут ти вийдеш, а прогрес переїде.',
-  'ui.settings.transfer.code': 'Код: {code}. Діє до {time}, один раз.',
+  'ui.settings.transfer.code': 'Код: {code}. Діє 10 хвилин, до {time}, один раз.',
   'ui.oldBrowser.text':
     'Цей браузер застарий: щось може не працювати. Онови його або відкрий гру в іншому.',
   'ui.oldBrowser.dismiss': 'Зрозуміло',

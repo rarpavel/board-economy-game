@@ -22,14 +22,32 @@ export async function askMyMatch(
   token: string,
   fetchFn: typeof fetch = fetch,
 ): Promise<string | null | typeof UNREACHABLE> {
+  const r = await askMyReturn(endpoint, token, fetchFn);
+  return r === null || r === UNREACHABLE ? r : r.matchId;
+}
+
+/** Where the hub can take the player back: a match, or a waiting room before its start (network audit r2 N10). */
+export interface MyReturn {
+  readonly matchId: string;
+  readonly waiting: boolean;
+}
+
+/** As `askMyMatch`, and whether the room is still a waiting room (an older server never says so). */
+export async function askMyReturn(
+  endpoint: string,
+  token: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<MyReturn | null | typeof UNREACHABLE> {
   try {
     const res = await fetchFn(`${endpoint}/api/me/match`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (res.status >= 500) return UNREACHABLE;
     if (!res.ok) return null;
-    const id = ((await res.json()) as { matchId?: unknown } | null)?.matchId;
-    return typeof id === 'string' && MATCH_ID.test(id) ? id : null;
+    const body = (await res.json()) as { matchId?: unknown; waiting?: unknown } | null;
+    const id = body?.matchId;
+    if (typeof id !== 'string' || !MATCH_ID.test(id)) return null;
+    return { matchId: id, waiting: body?.waiting === true };
   } catch {
     return UNREACHABLE;
   }

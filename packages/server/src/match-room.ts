@@ -787,14 +787,34 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /**
    * Network audit r1 H3: this user's seat here is still theirs to come back to: the match is in play, the seat is
    * active (not surrendered or bankrupt) and was not left on purpose (D243). The room rejoins it by session.
+   * Before the start, a waiting-room seat left by a closed tab (network audit r2 N10).
    */
   canReturn(userId: string): boolean {
     const match = this.match;
-    if (this.shuttingDown || match === null || match.state.status === 'finished') return false;
+    if (this.shuttingDown) return false;
+    if (match === null) return this.heldWaitingSeat(userId);
+    if (match.state.status === 'finished') return false;
     const slot = this.lobby.slotOfUser(userId);
     const seat = slot === null ? null : this.lobby.seatOf(slot);
     if (seat === null || this.leftSeats.has(seat)) return false;
     return match.state.seats.find((x) => x.seat === seat)?.status === 'active';
+  }
+
+  /**
+   * Network audit r2 N10: before the start, a seat whose tab closed: dropped and still held for the waiting-room
+   * window. A connected seat is in use (another tab of the same session), so the hub does not offer to take it.
+   */
+  private heldWaitingSeat(userId: string): boolean {
+    const lobby = this.lobby as Lobby | undefined;
+    if (lobby === undefined || lobby.started) return false;
+    const slot = lobby.slotOfUser(userId);
+    return slot !== null && lobby.member(slot)?.connected === false;
+  }
+
+  /** Network audit r2 N10: the room is a waiting room of this process (no match yet). */
+  static isWaitingRoom(roomId: string): boolean {
+    for (const room of MatchRoom.live) if (room.roomId === roomId) return room.match === null;
+    return false;
   }
 
   /**
@@ -803,7 +823,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
    * rematch or one offered by «Покликати друга» is a new place, refused like any other.
    */
   suspendedMayReturn(userId: string): boolean {
-    return this.canReturn(userId) && (this.restoredMatch || this.joinedUsers.has(userId));
+    // A waiting room (network audit r2 N10) is not a match in play.
+    return (
+      this.match !== null &&
+      this.canReturn(userId) &&
+      (this.restoredMatch || this.joinedUsers.has(userId))
+    );
   }
 
   /** Network audit r1 H3: the match of this process that `userId` can come back to («Повернутися в партію»). */
