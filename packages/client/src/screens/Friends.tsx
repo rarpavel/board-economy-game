@@ -415,6 +415,8 @@ export function Friends({
                 <strong className="fr-code-value num" data-testid="my-code">
                   {view.code}
                 </strong>
+                {/* Menus clarity audit r1 H2: this code adds a friend; a game is joined by a room code. */}
+                <span className="fr-code-hint">{t('ui.friends.myCodeHint')}</span>
                 <span className="fr-code-actions">
                   <button
                     type="button"

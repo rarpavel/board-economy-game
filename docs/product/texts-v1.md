@@ -138,9 +138,9 @@
 | `onb.nick.title` | Як тебе звати в грі? | What should we call you? |
 | `onb.nick.reroll` | Інший | Another |
 | `onb.nick.login` | Вже маєш акаунт? Увійти | Already have an account? Sign in |
-| `onb.fork.q` | Є досвід у настільних іграх про купівлю вулиць? | Played property-trading board games before? |
-| `onb.fork.yes` | Так, покажи різницю | Yes, show me what's different |
-| `onb.fork.no` | Ні, навчи мене | No, teach me |
+| `onb.fork.q` | Вперше в такій грі? | New to games like this? |
+| `onb.fork.yes` | Ні, покажи, чим ця гра інша | No, show me what's different |
+| `onb.fork.no` | Так, почати навчальну партію | Yes, start a practice game |
 | `onb.first.cta` | Зіграти першу гру | Play your first game |
 | `onb.first.skip` | Пропустити | Skip |
 | `onb.first.role` | Твоя роль: Будівельник. Рівні для тебе на {rules.builderDiscount} дешевші | Your role: Builder. Levels cost you {rules.builderDiscount} less |
@@ -850,9 +850,9 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 | Ключ | UK | EN |
 | --- | --- | --- |
-| `onb.fork.q` | Є досвід у настільних іграх про купівлю вулиць? | Played property-trading board games before? |
-| `onb.fork.yes` | Так, покажи різницю | Yes, show me what's different |
-| `onb.fork.no` | Ні, навчи мене | No, teach me |
+| `onb.fork.q` | Вперше в такій грі? | New to games like this? |
+| `onb.fork.yes` | Ні, покажи, чим ця гра інша | No, show me what's different |
+| `onb.fork.no` | Так, почати навчальну партію | Yes, start a practice game |
 | `onb.first.cta` | Зіграти першу гру | Play your first game |
 | `onb.first.skip` | Пропустити | Skip |
 | `onb.diff.title` | Що тут інакше | What's different here |
@@ -1077,9 +1077,9 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.friends.accept` | Прийняти | Accept |
 | `ui.friends.decline` | Відхилити | Decline |
 | `ui.friends.remove` | Видалити з друзів | Remove friend |
-| `ui.friends.empty` | Тут будуть друзі. Зіграй разом і додай після партії | Your friends will appear here. Play together and add them after the game |
+| `ui.friends.empty` | Тут будуть друзі. Додай за кодом друга нижче або після спільної партії | Your friends will appear here. Add one by friend code below or after a game together |
 | `ui.friends.add` | Додати | Add |
-| `ui.friends.myCode` | Мій код | My code |
+| `ui.friends.myCode` | Твій код друга | Your friend code |
 | `ui.friends.copy` | Копіювати | Copy |
 | `ui.friends.copied` | Скопійовано | Copied |
 | `ui.friends.share` | Поділитися | Share |
@@ -1744,6 +1744,14 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.account.deletionCancelled` | Видалення скасовано. Акаунт лишається | Deletion cancelled. Your account stays |
 | `ui.account.deleteNotYet` | Акаунт ще не видалено | Your account is not deleted yet |
 | `onb.signIn.ageFirst` | Спершу місяць і рік народження, далі одразу вхід в акаунт | First your birth month and year, then straight to signing in |
+
+### 4.87 Код друга і перша картка хабу ✎ v1.10
+
+Аудит зрозумілості меню r1 H2, H3, M9 (22.12). Код кімнати і «Мій код» у Друзях виглядали однаково, троє з тринадцяти читачів надіслали б другові не той. Назви кодів однакові в усіх тредах: «код кімнати» / room code кличе в гру, «код друга» / friend code додає в друзі, «код переносу» / transfer code веде на інший пристрій. Під своїм кодом рядок, для чого він. Перша картка хабу питає «Вперше в такій грі?» і закривається «✕»; на телефоні до 700 px заввишки «Як граємо?» чекає, поки картка на екрані, тож «З друзями» і «Ввести код» лишаються над нижнім меню. Чернетка, прийнято за дорученням Pasha (22.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.friends.myCodeHint` | Щоб додати тебе в друзі. У гру кличуть кодом кімнати | For adding you as a friend. To join a game, use a room code |
 
 ## 5. Дані укр-скіна «Україна»
 

@@ -240,6 +240,19 @@
   .rl-fork .rl-btn-text {
     align-self: center;
   }
+  /* Menus clarity audit r1 M9: the question can be closed without an answer; «Грати» below still plays. */
+  .rl-fork[data-testid='onb-fork'] {
+    position: relative;
+  }
+  .rl-fork[data-testid='onb-fork'] > .rl-ov-close {
+    position: absolute;
+    top: var(--space-2);
+    right: var(--space-2);
+    margin: 0;
+  }
+  .rl-fork[data-testid='onb-fork'] h2 {
+    padding-right: calc(var(--control-sm) + var(--space-2));
+  }
   .rl-fork-diffs {
     margin: 0;
     padding: 0;

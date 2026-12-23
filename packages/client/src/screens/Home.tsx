@@ -622,6 +622,7 @@ export function Home({
             {fork && onFirstGame !== undefined && (
               <Fork
                 track={trackFork}
+                onClose={() => setFork(false)}
                 onDone={(next) => {
                   setFork(false);
                   if (next === 'firstGame') onFirstGame();

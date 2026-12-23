@@ -656,6 +656,11 @@
     .hub-home.forking:not(.wide, .landscape) .hub-stage {
       display: none;
     }
+    /* Menus clarity audit r1 H3: at 360×640 the tiles «З друзями» and «Ввести код» were half under the tab bar. The
+       question asks what «Як граємо?» asks, so that heading waits. */
+    .hub-home.forking:not(.wide, .landscape) .hub-ask {
+      display: none;
+    }
   }
   .hub-home.landscape.forking .rl-fork[data-testid='onb-fork'] {
     display: grid;

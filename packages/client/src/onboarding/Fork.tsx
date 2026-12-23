@@ -1,6 +1,6 @@
 /**
- * The solo fork (#95 decision 4, D66, UX v2 §6.1): a card on the hub after the first-launch steps. «Ні, навчи мене»
- * starts the first game at once; «Так, покажи різницю» shows «3 відмінності» (texts-v1 §4.4), whose «Грати» starts a
+ * The solo fork (#95 decision 4, D66, UX v2 §6.1): a card on the hub after the first-launch steps. «Так, почати навчальну партію»
+ * starts the first game at once; «Ні, покажи, чим ця гра інша» shows «3 відмінності» (texts-v1 §4.4), whose «Грати» starts a
  * match against bots (UI redesign S10: one tap each instead of two, persona playtest H6). Invite-link players skip it
  * (D129). On the hub, not between the steps, so the hub stays one tap away.
  */
@@ -11,6 +11,7 @@ import { deviceStorage } from '../app/storage.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { bpPercent } from '../match/roleText.ts';
 import { Button, ContextButton } from '../ui/index.ts';
+import { CloseButton } from '../ui/overlay/index.ts';
 import './onboarding.css';
 
 /** `{limit}` outside a match (texts-v1 §4) and the first game's limit (D133). */
@@ -78,9 +79,12 @@ const DIFFS = [1, 2, 3] as const;
 
 export function Fork({
   onDone,
+  onClose,
   track = () => undefined,
 }: {
   readonly onDone: (next: ForkResult) => void;
+  /** Menus clarity audit r1 M9: «✕» answers nothing; the hub's «Грати» stays the way to play. */
+  readonly onClose?: () => void;
   /** issue 100: the fork's `onboarding_step` events. */
   readonly track?: (e: EventProps<'onboarding_step'>) => void;
 }) {
@@ -101,7 +105,7 @@ export function Fork({
     shown.current = true;
     track({ step: 'fork', action: 'shown' });
   }, [track]);
-  // «Ні, навчи мене» starts the first game at once: the answer already asked for it (S10, persona playtest H6).
+  // «Так, почати навчальну партію» starts the first game at once: the answer already asked for it (S10, persona playtest H6).
   const answer = (a: 'yes' | 'no'): void => {
     track({ step: 'fork', action: 'done', fork_answer: a });
     if (a === 'no') {
@@ -121,6 +125,16 @@ export function Fork({
         data-testid="onb-fork"
       >
         <h2 id="onb-fork">{t('onb.fork.q')}</h2>
+        {onClose !== undefined && (
+          <CloseButton
+            label={t('ui.common.close')}
+            onClick={() => {
+              track({ step: 'fork', action: 'skip' });
+              seen();
+              onClose();
+            }}
+          />
+        )}
         <Button onClick={() => answer('no')}>{t('onb.fork.no')}</Button>
         <Button onClick={() => answer('yes')}>{t('onb.fork.yes')}</Button>
       </section>

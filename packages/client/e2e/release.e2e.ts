@@ -38,7 +38,8 @@ test('@release new device: onboarding, a turn against bots, then a room by code 
     await page.getByRole('button', { name: 'Далі' }).click();
     await expect(page.getByRole('heading', { name: 'Як тебе звати в грі?' })).toBeVisible();
     await page.getByRole('button', { name: 'Далі' }).click();
-    await expect(page.getByRole('heading', { name: 'Як граємо?' })).toBeVisible();
+    // Menus clarity audit r1 H3: on a phone under 700 px (iPhone 13) «Як граємо?» waits while the first-run question is up.
+    await expect(page.getByTestId('hub-play').or(page.locator('.hub-side'))).toBeVisible();
     await expect(page.getByTestId('old-browser')).toHaveCount(0);
 
     // Against bots: role, then this seat's turn moves the journal.
