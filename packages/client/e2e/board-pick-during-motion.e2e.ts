@@ -66,11 +66,13 @@ test('a picked cell survives the motion, a tap on a cell picks during it, water 
         if (p === null || board.cellAtPage(p.x, p.y) !== c) continue;
         // The whole press, so the board's gesture handlers run during the motion as for a real click.
         const at = document.elementFromPoint(p.x, p.y);
+        // A card or the HUD over the cell would take the press instead: try the next cell.
+        if (at === null || at.closest('[data-testid=board-slot]') === null) continue;
         const init = { bubbles: true, clientX: p.x, clientY: p.y, button: 0 };
         const ptr = { ...init, pointerId: 1, pointerType: 'mouse', isPrimary: true };
-        at?.dispatchEvent(new PointerEvent('pointerdown', ptr));
-        at?.dispatchEvent(new PointerEvent('pointerup', ptr));
-        at?.dispatchEvent(new MouseEvent('click', init));
+        at.dispatchEvent(new PointerEvent('pointerdown', ptr));
+        at.dispatchEvent(new PointerEvent('pointerup', ptr));
+        at.dispatchEvent(new MouseEvent('click', init));
         return c;
       }
       return null;

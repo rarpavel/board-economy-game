@@ -259,7 +259,8 @@ function AuctionView({
   useLayoutEffect(() => {
     if (!bidFocused.current || document.activeElement !== document.body) return;
     bidFocused.current = false;
-    heading.current?.focus();
+    const el = heading.current;
+    if (el !== null && el.closest('[data-queued]') === null) el.focus();
   }, [amounts]);
 
   const busy = sentAt !== null && sentAt === state.seq;
