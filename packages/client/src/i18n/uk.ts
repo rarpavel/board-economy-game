@@ -823,6 +823,8 @@ export const uk = {
   'ui.results.friends': 'Зіграти з друзями',
   'ui.playOn.text': 'Суперник вийшов: дограй проти бота, щоб партія зарахувалась',
   'ui.playOn.continue': 'Грати далі',
+  'ui.role.order':
+    'Твоя черга: {n} з {players} · старт {cash}. Хто ходить пізніше, починає з більшими грошима',
   'ui.role.pick': 'Обери роль',
   'ui.role.simple': 'Проста',
   'ui.role.simpleTip': 'Працює сама, без рішень',

@@ -817,6 +817,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.friends': 'Play with friends',
   'ui.playOn.text': 'Your opponent left: play on against a bot so the game counts',
   'ui.playOn.continue': 'Play on',
+  'ui.role.order':
+    'Your turn: {n} of {players} · start {cash}. Later in the order starts with more cash',
   'ui.role.pick': 'Pick a role',
   'ui.role.simple': 'Simple',
   'ui.role.simpleTip': 'Works on its own, no decisions',

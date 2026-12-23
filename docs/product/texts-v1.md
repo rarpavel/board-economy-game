@@ -743,6 +743,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.role.simple` | Проста | Simple |
 | `ui.role.simpleTip` | Працює сама, без рішень | Works on its own, no decisions |
 | `ui.role.lost` ✎ v1.10 | «{picked}» у {nick}: ви обрали одне й те саме. Твоя роль: {got} | {nick} picked {picked} too and got it. Your role: {got} |
+| `ui.role.order` (сценарний аудит r1 гр. 1 L-1, 23.12, за дорученням Pasha) | Твоя черга: {n} з {players} · старт {cash}. Хто ходить пізніше, починає з більшими грошима | Your turn: {n} of {players} · start {cash}. Later in the order starts with more cash |
 
 ### 4.27 Перший запуск: кнопки й вбудований браузер ✎ v1.4
 
