@@ -1032,6 +1032,7 @@ export function MatchScreen({
             compact={frame}
             thinking={turnCue.other}
             zapas={zapasBySeat(session.timers)}
+            zapasRun={session.zapasRun}
             presence={presenceBySeat(session.presence)}
             slow={new Set(session.slowSeats)}
             bubbles={reactions.bubbles}

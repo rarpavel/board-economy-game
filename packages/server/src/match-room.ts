@@ -600,6 +600,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** #93: results room after the end and the rematch vote window (tests shorten them). */
   static resultsWindowMs = RESULTS_WINDOW_MS;
   static rematchWindowMs = REMATCH_WINDOW_MS;
+  /** A code join found no waiting room: did a match of this process start from a room with this code? */
+  static startedWithCode(code: string): boolean {
+    return [...MatchRoom.live].some((r) => r.startedCode === code);
+  }
+
   /** Rooms of this process, for the shutdown. */
   static readonly live = new Set<MatchRoom>();
   /**
@@ -640,6 +645,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private setup!: MatchSetup;
   private settings!: RoomSettingsModel;
   private code: string | null = null;
+  /** The waiting room's code once its match started: a late code join is told «Партія вже йде» (http-guard). */
+  private startedCode: string | null = null;
   private creatorJoined = false;
   /** #110 decision 5: code joins wait for each other's block check, so two blocked people cannot slip in at once. */
   private codeJoins: Promise<void> = Promise.resolve();
@@ -2262,6 +2269,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       turnBudgetMsLeft:
         timers.turnBudgetMsLeft === null ? null : Math.floor(timers.turnBudgetMsLeft),
     });
+    // Group 3 H3: no run while storage pauses the match (no deadline runs then either).
+    const run = this.writer?.paused === true ? null : timers.zapasRun(now);
+    send(client, {
+      type: 'zapasRun',
+      seq: match.state.seq,
+      seat: run?.seat ?? null,
+      inMs: run?.inMs ?? 0,
+    });
   }
 
   private start(client: Client, by: number): void {
@@ -2423,6 +2438,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.setup = matchSetup(this.lobby.seats, host);
     this.startSettings = host;
     // The code is free again and nobody can find the room by it; rejoin stays by matchId.
+    this.startedCode = this.code;
     if (this.code !== null) roomCodes.release(this.code);
     this.code = null;
     void this.setMetadata({ code: null });

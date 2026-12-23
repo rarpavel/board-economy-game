@@ -193,6 +193,18 @@ export const ServerMessage = z.discriminatedUnion('type', [
       )
       .max(MAX_ROOM_SEATS),
   }),
+  /**
+   * Scenario audit group 3 H3: whose «Запас» runs down now, so every screen counts it down (the `timers` value is the
+   * pool at its last change). Sent right after every `timers`; `seat` null = nobody's runs. `inMs` = ms until it
+   * starts (free time and animation first), negative = it began that long ago. Relative, like `timers`. A message of
+   * its own: an older client ignores a type it does not know, while a new key in `timers` would fail its parse.
+   */
+  z.strictObject({
+    type: z.literal('zapasRun'),
+    seq: NonNegInt,
+    seat: SeatId.nullable(),
+    inMs: z.int().min(-86_400_000).max(86_400_000),
+  }),
   /** Projected events of the action journaled at `seq`. */
   z.strictObject({
     type: z.literal('events'),
