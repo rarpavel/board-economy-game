@@ -6,7 +6,8 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { connect, databaseUrl, type DbHandle } from '../db/client.ts';
 import { migrateDb } from '../db/migrate.ts';
-import { friendRequests, matches, matchSeats, users } from '../db/schema.ts';
+import { eq } from 'drizzle-orm';
+import { friendRequests, friendships, matches, matchSeats, users } from '../db/schema.ts';
 import { report } from './friends.ts';
 import { groupByTarget, openReports } from './moderation.ts';
 
@@ -80,4 +81,31 @@ it('reports from strangers are kept but marked; the target with linked reporters
     [target, 3, 2],
     [other, 3, 0],
   ]);
+});
+
+it('a friendship and a request from the target count as links; a deleted reporter has none', async () => {
+  const [target, friend, asked, gone] = [await user(), await user(), await user(), await user()];
+  const [userLo, userHi] = friend < target ? [friend, target] : [target, friend];
+  await h.db.insert(friendships).values({ userLo, userHi, since: NOW });
+  await h.db.insert(friendRequests).values({
+    fromUser: target,
+    toUser: asked,
+    source: 'code',
+    createdAt: NOW,
+    expiresAt: NOW,
+  });
+  await played(gone, target);
+  await report(h.db, friend, target, 'behavior', null, NOW);
+  await report(h.db, asked, target, 'request', null, NOW);
+  await report(h.db, gone, target, 'nick', null, NOW);
+  await h.db.delete(users).where(eq(users.id, gone));
+
+  const mine = (await openReports(h.db)).filter((r) => r.targetUser === target);
+  expect(new Map(mine.map((r) => [r.reporter, r.linked]))).toEqual(
+    new Map([
+      [friend, true],
+      [asked, true],
+      [null, false],
+    ]),
+  );
 });
