@@ -175,7 +175,8 @@ describe('extractFacts (#111)', () => {
     // The medium bots build and trade, so the check is not vacuous.
     expect(maxed).toBeGreaterThan(0);
     expect(traded).toBeGreaterThan(0);
-  });
+    // Code audit r2 rules L4: three replays of full bot matches take ~2 s alone and ~10 s on a loaded runner.
+  }, 30_000);
 
   it('throws on a journal that does not end a match', () => {
     const m = playOut(13);

@@ -13,6 +13,39 @@ const SCRIPTED_WEB_PORT = 5184;
 /** The UI kit's pinned text rendering (playwright.kit.config.ts), so pixel baselines made in an agent's container hold on CI. */
 const FONTCONFIG_FILE = fileURLToPath(new URL('./e2e/fonts/fonts.conf', import.meta.url));
 
+/** The first pair serves e2e/, the second e2e-scripted/ (callers such as playwright.critical.config.ts slice by index). */
+const SERVERS = [
+  {
+    command: 'pnpm --filter @rollisle/server start',
+    env: { PORT: String(SERVER_PORT) },
+    port: SERVER_PORT,
+    reuseExistingServer: false,
+  },
+  {
+    command: `pnpm exec vite --port ${WEB_PORT} --strictPort --host 127.0.0.1`,
+    env: { VITE_SERVER_URL: `http://127.0.0.1:${SERVER_PORT}` },
+    url: `http://127.0.0.1:${WEB_PORT}`,
+    reuseExistingServer: false,
+  },
+  {
+    command: 'pnpm --filter @rollisle/server start:e2e',
+    env: { PORT: String(SCRIPTED_SERVER_PORT) },
+    port: SCRIPTED_SERVER_PORT,
+    reuseExistingServer: false,
+  },
+  {
+    // A second dev server of the same project: Vite 8 would refuse it without --bypass-lock.
+    command: `pnpm exec vite --port ${SCRIPTED_WEB_PORT} --strictPort --host 127.0.0.1 --bypass-lock`,
+    // Its own dependency cache (vite.config.ts): sharing the first server's made pages reload mid-test.
+    env: {
+      VITE_SERVER_URL: `http://127.0.0.1:${SCRIPTED_SERVER_PORT}`,
+      VITE_CACHE_DIR: 'node_modules/.vite-scripted',
+    },
+    url: `http://127.0.0.1:${SCRIPTED_WEB_PORT}`,
+    reuseExistingServer: false,
+  },
+];
+
 export default defineConfig({
   testDir: 'e2e',
   // Not *.spec.ts / *.test.ts, so Vitest does not pick these up.
@@ -91,35 +124,7 @@ export default defineConfig({
       },
     },
   ],
-  webServer: [
-    {
-      command: 'pnpm --filter @rollisle/server start',
-      env: { PORT: String(SERVER_PORT) },
-      port: SERVER_PORT,
-      reuseExistingServer: false,
-    },
-    {
-      command: `pnpm exec vite --port ${WEB_PORT} --strictPort --host 127.0.0.1`,
-      env: { VITE_SERVER_URL: `http://127.0.0.1:${SERVER_PORT}` },
-      url: `http://127.0.0.1:${WEB_PORT}`,
-      reuseExistingServer: false,
-    },
-    {
-      command: 'pnpm --filter @rollisle/server start:e2e',
-      env: { PORT: String(SCRIPTED_SERVER_PORT) },
-      port: SCRIPTED_SERVER_PORT,
-      reuseExistingServer: false,
-    },
-    {
-      // A second dev server of the same project: Vite 8 would refuse it without --bypass-lock.
-      command: `pnpm exec vite --port ${SCRIPTED_WEB_PORT} --strictPort --host 127.0.0.1 --bypass-lock`,
-      // Its own dependency cache (vite.config.ts): sharing the first server's made pages reload mid-test.
-      env: {
-        VITE_SERVER_URL: `http://127.0.0.1:${SCRIPTED_SERVER_PORT}`,
-        VITE_CACHE_DIR: 'node_modules/.vite-scripted',
-      },
-      url: `http://127.0.0.1:${SCRIPTED_WEB_PORT}`,
-      reuseExistingServer: false,
-    },
-  ],
+  // The e2e-scripted CI job runs only the scripted project: E2E_SCRIPTED_ONLY=1 leaves out the first pair (their
+  // Vite warm-up and server took CPU from the scripted pages' software WebGL on a 4-core runner).
+  webServer: SERVERS.filter((_, i) => process.env['E2E_SCRIPTED_ONLY'] !== '1' || i >= 2),
 });

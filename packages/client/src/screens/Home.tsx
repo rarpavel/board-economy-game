@@ -619,7 +619,7 @@ export function Home({
         }}
       />
       <LeagueSummary />
-      <AwayResult />
+      <AwayResult recheck={notice} />
       {/* Menus clarity audit r1 M12: not behind an open hub screen (a desktop panel) and not beside a room error, where
           readers took the question for part of the error. */}
       <ConsentCard

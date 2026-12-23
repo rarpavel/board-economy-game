@@ -8,7 +8,7 @@ import type { EasyParams } from './easy.ts';
 import type { MediumParams } from './medium.ts';
 import type { BotLevel } from './types.ts';
 
-export const BOTS_CONFIG_VERSION = '1.2.0';
+export const BOTS_CONFIG_VERSION = '1.3.0';
 
 const MEDIUM: MediumParams = Object.freeze({
   buyReserve: 100,
@@ -22,9 +22,12 @@ const MEDIUM: MediumParams = Object.freeze({
   piecePriceBp: 14500,
   sellPriceBp: 14500,
   noSaleToLeader: false,
-  noSaleToGroupOwner: false,
-  groupCashSale: 'parityWithHumans',
-  swapCoverBp: 6700,
+  // Spec §25 З100, D360 (code audit r2 H1, H2): a group piece goes for cash to any buyer with the other two pieces,
+  // never to a seat that already holds a full group; a swap is a cell that covers the whole price or completes one of
+  // our groups. The #163 parity (`parityWithHumans`) also stopped bots selling to each other once a person sat down.
+  noSaleToGroupOwner: true,
+  groupCashSale: 'always',
+  swapCoverBp: 10000,
   offersToHumans: true,
   jailPayUntilRound: 10,
   cardReserve: 300,
@@ -44,15 +47,17 @@ export const BOTS_CONFIG: BotsConfig = Object.freeze({
   intermediate: Object.freeze({
     ...MEDIUM,
     buyReserve: 200,
-    // #98 calibration (I1 ≈26% → 27.6–29.6%): builds only with 300 left, bids up to 0.8 of its value (still never above
-    // the nominal), never pays to leave «Затримка» (a pass is still used).
-    buildReserve: 300,
+    // #98 calibration. Config 1.2.0 (I1 ≈26% → 27.6–29.6%) held back building (300 left), bids (0.8 of its value) and
+    // «Затримка» (never paid) while nobody at a table with a person completed a group. Spec §25 З100 (D360): with
+    // group sales back, the person won 32.9% (target 25–30), so it builds with 150 left, bids up to 0.9 (still never
+    // above the nominal) and pays to leave «Затримка» up to round 10, like the medium bot.
+    buildReserve: 150,
     bidReserve: 200,
     tradeReserve: 200,
-    bidCapBp: 8000,
+    bidCapBp: 9000,
     capAtNominal: true,
     offersToHumans: false,
-    jailPayUntilRound: 0,
+    jailPayUntilRound: 10,
   }),
   medium: MEDIUM,
 });
