@@ -45,10 +45,18 @@ const press = (target: Element, init: KeyboardEventInit, shortcuts = true): bool
 };
 
 describe('Enter (F3)', () => {
-  it('off a control, or on a disabled one, is the main action', () => {
+  it('off a control, or on a spent button of the action bar, is the main action', () => {
     expect(press(document.body, { key: 'Enter' })).toBe(true);
-    expect(press(off, { key: 'Enter' })).toBe(true);
+    const spent = document.createElement('button');
+    spent.setAttribute('aria-disabled', 'true');
+    document.querySelector('.action-bar')?.append(spent);
+    expect(press(spent, { key: 'Enter' })).toBe(true);
     expect(clicks).toEqual(['main', 'main']);
+  });
+
+  it('on a disabled control elsewhere does nothing (spec §25 З7, scenario r1 g7 H4)', () => {
+    expect(press(off, { key: 'Enter' })).toBe(false);
+    expect(clicks).toEqual([]);
   });
 
   it('on an enabled control is that control (left to the browser), and nothing while a modal is open', () => {
