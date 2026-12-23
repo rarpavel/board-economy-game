@@ -329,6 +329,29 @@ export function MatchScreen({
     return () => window.clearTimeout(id);
   }, [myTurn]);
   useYourTurnNotice(myTurn, t('ui.a11y.say.yourTurnFree'));
+  // Sound audit r2 M1 (D396): a hidden tab stops the board, so the bell of the played turn would wait for the tab to
+  // come back. The own turn in the server's state rings it at once; the banner then shows without a second bell.
+  const ownTurnId =
+    state?.status === 'playing' &&
+    state.turn !== null &&
+    state.turn.seat === (session.welcome?.seat ?? null)
+      ? state.turn.turnId
+      : null;
+  /** Own turns (turnId) whose bell rang in a hidden tab, and the own turn the board played last. */
+  const heardHidden = useRef(new Set<number>());
+  const playedOwnTurn = useRef<number | null>(null);
+  useEffect(() => {
+    if (ownTurnId === null || document.visibilityState !== 'hidden') return;
+    heardHidden.current.add(ownTurnId);
+    audio().play('sfx.island.turn');
+  }, [ownTurnId]);
+  const takeHeardHidden = useCallback((): boolean => {
+    const played = playedOwnTurn.current;
+    if (played === null) return false;
+    const heard = heardHidden.current.has(played);
+    for (const id of heardHidden.current) if (id <= played) heardHidden.current.delete(id);
+    return heard;
+  }, []);
   /** The roll a move belongs to, so «Гліб: 4 і 3, клітинка: 12» is one message. */
   const rolled = useRef<readonly [number, number] | null>(null);
   const timersRef = useRef(session.timers);
@@ -362,6 +385,8 @@ export function MatchScreen({
     playedSeq.current = Math.max(playedSeq.current ?? 0, seq);
     sayMove();
     // UI redesign G2: «Твій хід» and «думає…» follow the turn as the board plays it.
+    if (e.type === 'TURN_STARTED' && e.payload.seat === seatRef.current)
+      playedOwnTurn.current = e.payload.turnId;
     setTurnCue((cue) => nextTurnCue(cue, e, seatRef.current));
     const three = threeDoublesText(
       text.current.t,
@@ -569,14 +594,19 @@ export function MatchScreen({
     seatRef,
     latest,
     onEvent,
-    onResync: () =>
+    onResync: () => {
+      // Sound audit r2 M1 (D396): dropped events held the turn; the banner after a jump is for the state's turn.
+      const turn = latest.current?.status === 'playing' ? latest.current.turn : null;
+      if (turn !== null && turn !== undefined && turn.seat === seatRef.current)
+        playedOwnTurn.current = turn.turnId;
       setTurnCue((cue) =>
         resyncTurnCue(
           cue,
           latest.current?.status === 'playing' ? (latest.current.turn?.seat ?? null) : null,
           seatRef.current,
         ),
-      ),
+      );
+    },
     diceLabel: ([a, b]) =>
       text.current.t(a === b ? 'ui.dice.double' : 'ui.dice.sum', {
         a: String(a),
@@ -1399,7 +1429,7 @@ export function MatchScreen({
         {!sidePanel && !frame && playOnCard}
         {board === null && <LoadingBoard />}
         <div className="board-wrap" ref={boardWrap} onPointerLeave={onBoardLeave}>
-          <TurnBanner own={turnCue.own} />
+          <TurnBanner own={turnCue.own} heard={takeHeardHidden} />
           {thinkingSeat !== null && !boardPlaying && (
             <ThinkingBubble seat={thinkingSeat} locate={tokenOnPage} wrap={boardWrap} />
           )}

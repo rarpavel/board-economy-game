@@ -32,6 +32,22 @@ const NO_STACK: ReadonlySet<AnySfxId> = new Set<AnySfxId>([
   'sfx.island.coins.in',
   'sfx.island.coins.out',
 ]);
+/**
+ * Sound audit r2 M3, L3 (D397): a coin cue that starts within this many ms after one of these is moved to that time
+ * after it, so it is not lost under a landing (14 dB louder) or under the other way of money in the same moment.
+ */
+export const AFTER_MS: Partial<Record<AnySfxId, readonly (readonly [AnySfxId, number])[]>> = {
+  'sfx.island.coins.out': [
+    ['sfx.island.land', 90],
+    ['sfx.island.coins.in', 150],
+  ],
+  'sfx.island.coins.in': [['sfx.island.coins.out', 150]],
+};
+const AFTER_OF: ReadonlySet<AnySfxId> = new Set<AnySfxId>([
+  'sfx.island.land',
+  'sfx.island.coins.in',
+  'sfx.island.coins.out',
+]);
 /** Sound audit M2/L1 (D317): others' motion cues (their dice, hops, landing) sit 6 dB under the viewer's own. */
 export const OTHERS_GAIN = 0.5;
 /**
@@ -96,6 +112,12 @@ export class AudioEngine {
   private voices: Voice[] = [];
   /** When each no-stack cue last started (context time, s). */
   private readonly lastStart = new Map<AnySfxId, number>();
+  /** When the last duck of the music bus ends (context seconds); 0 with none. */
+  private duckEnd = 0;
+  /** The music level applyVolumes last set. */
+  private musicSet = -1;
+  /** When the cues of AFTER_OF were last scheduled to start (context seconds). */
+  private readonly startsAt = new Map<AnySfxId, number>();
   /** Plays of each varied cue, for its colour cycle. */
   private readonly variant = new Map<AnySfxId, number>();
   private settings: SoundSettings = DEFAULT_SOUND;
@@ -176,6 +198,8 @@ export class AudioEngine {
     this.sea = null;
     this.buffers.clear();
     this.lastStart.clear();
+    this.startsAt.clear();
+    this.duckEnd = 0;
     if (ctx !== null && ctx.state !== 'closed') ctx.close().catch(() => undefined);
   }
 
@@ -241,7 +265,10 @@ export class AudioEngine {
     source.onended = () => {
       this.voices = this.voices.filter((v) => v !== voice);
     };
-    source.start();
+    const delay = this.delayOf(id, ctx.currentTime);
+    if (AFTER_OF.has(id)) this.startsAt.set(id, ctx.currentTime + delay);
+    if (delay > 0) source.start(ctx.currentTime + delay);
+    else source.start();
     // «Швидкі»: a motion cue is cut with the pause factor and faded, never sped up (no pitch shift). A state cue runs to
     // its end (sound audit M8, D319): cut at 40 %, the win, a full group or level 3 lost their final note.
     if (this.mode === 'fast' && source.buffer !== null && !isStateCue(id)) {
@@ -322,6 +349,17 @@ export class AudioEngine {
     p.linearRampToValueAtTime(level * DUCK_GAIN, now + 0.03);
     p.setValueAtTime(level * DUCK_GAIN, now + DUCK_MS / 1000);
     p.linearRampToValueAtTime(level, now + DUCK_MS / 1000 + 0.1);
+    this.duckEnd = now + DUCK_MS / 1000 + 0.1;
+  }
+
+  /** Seconds to hold `id` back so it does not start under a louder cue of the same moment (AFTER_MS). */
+  private delayOf(id: AnySfxId, now: number): number {
+    let at = now;
+    for (const [before, ms] of AFTER_MS[id] ?? []) {
+      const t = this.startsAt.get(before);
+      if (t !== undefined && at - t < ms / 1000) at = Math.max(at, t + ms / 1000);
+    }
+    return at - now;
   }
 
   private musicLevel(): number {
@@ -329,6 +367,19 @@ export class AudioEngine {
   }
 
   private applyVolumes(): void {
+    // Sound audit r2 L1 (D400): a duck still running would bring the music bus back to its old level after this.
+    // Only when the music level changes: another slider moved under a fanfare leaves its duck alone.
+    const changed = this.musicLevel() !== this.musicSet;
+    this.musicSet = this.musicLevel();
+    if (
+      changed &&
+      this.music !== null &&
+      this.ctx !== null &&
+      this.ctx.currentTime < this.duckEnd
+    ) {
+      this.music.gain.cancelScheduledValues(0);
+      this.duckEnd = 0;
+    }
     if (this.music !== null) this.music.gain.value = this.musicLevel();
     if (this.effects !== null) {
       this.effects.gain.value = this.settings.on ? this.settings.effects / 100 : 0;
