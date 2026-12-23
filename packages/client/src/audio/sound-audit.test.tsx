@@ -314,7 +314,7 @@ describe('H2: the warning is not quieter than a bot’s dice and climbs at the e
   });
 });
 
-describe('Medium M1–M3, M6, M7 (D317)', () => {
+describe('Medium M1–M3, M7 (D317)', () => {
   /** Peak and RMS of what a phone speaker keeps (above ~500 Hz, by a crude first difference high-pass). */
   function phone(id: Parameters<typeof synthesize>[0]): number {
     const s = synthesize(id, 48_000);
@@ -393,11 +393,6 @@ describe('Medium M1–M3, M6, M7 (D317)', () => {
     await flush();
     expect(gains.slice(0, 2)).toEqual([0.5, 1]);
     expect(new Set(detunes.slice(2)).size).toBe(3);
-  });
-
-  it('M6: a trim after the limiter takes back its make-up gain', async () => {
-    const { LIMITER_TRIM } = await import('./engine.ts');
-    expect(LIMITER_TRIM).toBeCloseTo(10 ** (-3.5 / 20), 1);
   });
 });
 

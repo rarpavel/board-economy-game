@@ -23,11 +23,6 @@ const HOP_PITCH_CENTS = [-200, -100, 0, 100, 200] as const;
  */
 export const SEA_GAIN = 0.25;
 export const SEA_FADE_MS = 1500;
-/**
- * Sound audit M6 (D317): a DynamicsCompressorNode adds its own make-up gain (+3,5 dB measured at a −6 dB threshold);
- * this trim after the limiter takes it back, so the mix keeps the headroom the sound table was made for.
- */
-export const LIMITER_TRIM = 0.67;
 /** Sound audit M3 (D317): the same coin or bid cue started this close to the last one is the same moment, played once. */
 export const NO_STACK_MS = 40;
 const NO_STACK: ReadonlySet<AnySfxId> = new Set<AnySfxId>([
@@ -138,10 +133,10 @@ export class AudioEngine {
       this.effects = ctx.createGain();
       this.music.connect(limiter);
       this.effects.connect(limiter);
-      const trim = ctx.createGain();
-      trim.gain.value = LIMITER_TRIM;
-      limiter.connect(trim);
-      trim.connect(ctx.destination);
+      // Sound audit M6 (D317): the limiter's own make-up gain (+3,5 dB) is kept on purpose: with others' motion 6 dB
+      // under and no stacked bids the mix peaks near −2 dBFS before it, and taking it back would leave the game
+      // 3,5 dB quieter on a phone speaker.
+      limiter.connect(ctx.destination);
       this.applyVolumes();
       this.applySea();
     }
