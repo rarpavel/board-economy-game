@@ -48,7 +48,7 @@ export function leftSeatSet(m: LeftSeats | null): ReadonlySet<number> {
 }
 
 /**
- * Seats that left with «Вийти» since the last `leftSeats`: `ui.toast.left.others` once each. Nothing on the first
+ * Seats that left with «Вийти» since the last `leftSeats`: `ui.hud.leftToast` once each. Nothing on the first
  * message (a join shows the chips), nor for the viewer's own seat.
  */
 export function newLeavers(

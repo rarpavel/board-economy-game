@@ -802,7 +802,7 @@ export function MatchScreen({
     const prev = seenLeft.current;
     seenLeft.current = session.leftSeats;
     for (const seat of newLeavers(prev, session.leftSeats, seatRef.current))
-      showToast(text.current.t('ui.toast.left.others', { nick: text.current.name(seat) }));
+      showToast(text.current.t('ui.hud.leftToast', { nick: text.current.name(seat) }));
   }, [session.leftSeats, showToast]);
 
   /** issue 99 «Покликати друга»: a one-time link to this bot seat, shared or copied. */

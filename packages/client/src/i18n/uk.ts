@@ -39,7 +39,7 @@ export const uk = {
   'ui.toast.timeout.offer': 'Пропозиція сплила: {nick}',
   'ui.toast.botTakeover': 'Бот грає за тебе · Я тут',
   'ui.toast.botTakeover.others': 'Бот-підміна: {nick}',
-  'ui.toast.left.others': '{nick}: вихід з гри, грає бот',
+  'ui.hud.leftToast': '{nick}: вихід з гри, грає бот',
   'ui.toast.emergency': 'Партія затяглася: {sec} с на хід',
   'ui.toast.emergency.others': 'Партія затяглася: {sec} с на хід',
   'ui.toast.threeDoubles': 'Три дублі: {term.jail}',

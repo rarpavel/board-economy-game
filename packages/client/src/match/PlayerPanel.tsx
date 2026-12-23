@@ -362,7 +362,7 @@ export function PlayerPanel({
               s.status !== 'active'
                 ? undefined
                 : left?.has(s.seat) === true
-                  ? t('ui.toast.left.others', { nick: who })
+                  ? t('ui.hud.leftToast', { nick: who })
                   : p?.control === 'substitute'
                     ? t('ui.toast.botTakeover.others', { nick: who })
                     : undefined

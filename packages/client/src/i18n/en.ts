@@ -37,7 +37,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.toast.timeout.offer': 'Offer expired: {nick}',
   'ui.toast.botTakeover': "A bot is playing for you · I'm back",
   'ui.toast.botTakeover.others': 'Bot stand-in: {nick}',
-  'ui.toast.left.others': '{nick} left: a bot plays on',
+  'ui.hud.leftToast': '{nick} left: a bot plays on',
   'ui.toast.emergency': 'Game running long: {sec} s a turn',
   'ui.toast.emergency.others': 'Game running long: {sec} s a turn',
   'ui.toast.threeDoubles': 'Three doubles: {term.jail}',
