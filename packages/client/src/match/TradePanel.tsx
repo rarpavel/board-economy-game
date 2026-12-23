@@ -23,6 +23,7 @@ import { bpPercent } from './roleText.ts';
 import { skinCellName } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
 import { isRepeat } from './tradeRepeat.ts';
+import { focusIfFree } from '../plan/matchKeys.ts';
 import {
   EMPTY_BUNDLE,
   acceptWait,
@@ -55,6 +56,9 @@ interface Editing {
   /** Set when the draft answers an incoming offer (TRADE_COUNTER). */
   readonly counter: Offer | null;
 }
+
+/** What a keyboard can land on in the draft (not an icon's `<use href>`). */
+const DRAFT_FOCUSABLE = 'button:not([disabled]), a[href], input, select, textarea, [tabindex="0"]';
 
 export function TradePanel({ session, send, skin = null, beside = null }: TradePanelProps) {
   const { t, locale } = useI18n();
@@ -449,7 +453,12 @@ function DraftCard({
   const draftRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // After the frame's own «show the newest» scroll, which runs on the same change.
-    const id = requestAnimationFrame(() => draftRef.current?.scrollIntoView?.({ block: 'start' }));
+    const id = requestAnimationFrame(() => {
+      draftRef.current?.scrollIntoView?.({ block: 'start' });
+      // Scenario r1 g7 M5: «Почати обмін» (or T) is gone with the draft open, so a free focus (the page, the action
+      // bar) lands in the draft, not at the start of the page.
+      focusIfFree(document, draftRef.current?.querySelector<HTMLElement>(DRAFT_FOCUSABLE));
+    });
     return () => cancelAnimationFrame(id);
   }, []);
   // Re-audit r5 u3 L7: Esc closes the draft like its «✕», when the focus is in the draft or nowhere (a dialog over it
@@ -463,6 +472,10 @@ function DraftCard({
       if (at !== null && at !== document.body && draftRef.current?.contains(at) !== true) return;
       e.preventDefault();
       closeRef.current();
+      // M5: focus goes back to «Почати обмін», which comes back with the draft closed.
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>('[data-key="trade"]')?.focus({ preventScroll: true }),
+      );
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
