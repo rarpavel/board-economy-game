@@ -47,7 +47,7 @@ function session(): RoomSession {
 
 let seen: readonly number[] = [];
 function Probe({ s, fetchFn }: { s: RoomSession; fetchFn: typeof fetch }) {
-  seen = usePeople(s, fetchFn).incomingSeats;
+  seen = usePeople(s, fetchFn).incomingSeats.map((p) => p.seat);
   return null;
 }
 

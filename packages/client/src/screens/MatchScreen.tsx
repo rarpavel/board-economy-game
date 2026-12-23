@@ -241,12 +241,13 @@ export function MatchScreen({
     },
     [log, pushToast],
   );
-  // Scenario audit r2 group 4 M-2: a friend request from someone at this table is told once, in the match.
-  const toldIncoming = useRef<Set<number>>(new Set());
+  // Scenario audit r2 group 4 M-2: a friend request from someone at this table is told once per person, in the match
+  // (by user, so a person who takes a seat over later is still told).
+  const toldIncoming = useRef<Set<string>>(new Set());
   useEffect(() => {
-    for (const seat of people.incomingSeats) {
-      if (toldIncoming.current.has(seat)) continue;
-      toldIncoming.current.add(seat);
+    for (const { seat, userId } of people.incomingSeats) {
+      if (toldIncoming.current.has(userId)) continue;
+      toldIncoming.current.add(userId);
       showToast(text.current.t('ui.people.wantsFriend', { nick: name(seat) }));
     }
   }, [people.incomingSeats, name, showToast]);

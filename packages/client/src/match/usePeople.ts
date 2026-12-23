@@ -43,7 +43,7 @@ export interface PeopleView {
    * Scenario audit r2 group 4 M-2: seats of this match whose person asked this one for friendship (checked every
    * `INCOMING_EVERY_MS`); «Додати в друзі» on their card accepts it.
    */
-  readonly incomingSeats: readonly number[];
+  readonly incomingSeats: readonly { readonly seat: number; readonly userId: string }[];
 }
 
 /** How often a match with other people asks whether one of them sent a friend request. */
@@ -202,6 +202,6 @@ export function usePeople(session: RoomSession, fetchFn: typeof fetch = fetch): 
         ? []
         : [...bySeat.values()]
             .filter((p) => incoming.has(p.userId) && canAdd(p.userId))
-            .map((p) => p.seat),
+            .map((p) => ({ seat: p.seat, userId: p.userId })),
   };
 }
