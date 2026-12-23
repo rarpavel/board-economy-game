@@ -109,7 +109,17 @@ export class PgMatchStore implements MatchStore {
   }
 
   async finish(...[matchId, now, turns]: Parameters<MatchStore['finish']>): Promise<void> {
-    await finishMatch(this.db, matchId, this.machineId, 'finished', now, turns);
+    // Scenario audit r2 group 5 M3: a match no person made a turn in (everyone left at the role pick) is not a played
+    // match: it ends as abandoned, so nobody stops being a newcomer (D118) and no first-match reward runs.
+    const played = turns === undefined || turns.length === 0 || turns.some((t) => t.total > 0);
+    await finishMatch(
+      this.db,
+      matchId,
+      this.machineId,
+      played ? 'finished' : 'abandoned',
+      now,
+      turns,
+    );
   }
 
   async ping(): Promise<void> {
