@@ -224,6 +224,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.banner.reconnecting` | Відновлюємо зв'язок… | Reconnecting… |
 | `ui.banner.serverRestore` | Сервер оновлюється, годинник стоїть | Server updating, clock paused |
 | `ui.banner.botPlays` | Бот грає за тебе · Я тут | A bot is playing for you · I'm back |
+| `ui.banner.out` ✎ 23.12 | Ти поза грою: можна дивитись до кінця або піти | You're out: watch to the end or leave |
 | `ui.banner.calmTempo` | Спокійний темп: усі таймери ×2 | Relaxed pace: all timers ×2 |
 | `ui.banner.learnTempo` | Увімкнено Навчальний темп | Learning pace is on |
 | `ui.banner.bankLow` | «Запас» спливає: далі {sec} с на хід ✎ v1.1 | Spare time low: {sec} s per turn next |
@@ -670,6 +671,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.match.surrenderInfo` | Останнє місце, майно піде на аукціон; XP 0 до 5-го раунду | Last place, your properties go to auction; 0 XP before round 5 |
 | `ui.match.leave` | Вийти | Leave |
 | `ui.match.leaveInfo` | Повернутися не можна, за тебе гратиме бот, місце останнє | You can't come back, a bot plays for you, last place |
+| `ui.match.leaveOut` ✎ 23.12 | Ти вже поза грою: місце не зміниться, партія йде далі без тебе | You're already out: your place stays, the game goes on without you |
 | `ui.match.cancel` | Скасувати | Cancel |
 | `ui.card.skip` | Пропускаєш наступний хід | You skip your next turn |
 | `ui.card.discount` | Наступний рівень −{pct} | Next level −{pct} |

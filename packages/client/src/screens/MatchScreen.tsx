@@ -950,6 +950,9 @@ export function MatchScreen({
   // M2: «Здатися» in the match menu for a seat that still plays; «Вийти» for any seat while the match runs.
   const stillPlaying =
     state?.status === 'playing' && state.seats.some((s) => s.seat === me && s.status === 'active');
+  // Scenario audit r1 group 2 H5: a seat that surrendered or went bankrupt watches the rest; it is told so.
+  const outOfMatch =
+    state?.status === 'playing' && state.seats.some((s) => s.seat === me && s.status !== 'active');
   const playOnCard = state?.status === 'playing' && session.playOn !== null && (
     <DecisionCard
       className="rl-card"
@@ -1089,13 +1092,14 @@ export function MatchScreen({
       config={config}
       playing={stillPlaying}
       running={state?.status === 'playing'}
+      out={outOfMatch}
       withLabels={layout !== 'desktop'}
       side={sideGrid}
       onSurrender={() => {
         trackLeave('surrender');
         send({ type: 'FORFEIT' });
       }}
-      onLeave={leaveMatch}
+      onLeave={outOfMatch ? onLeave : leaveMatch}
       {...(onA11yTempo === undefined ? {} : { onA11yTempo })}
       callSeats={[...callable].map((seat) => ({ seat, name: name(seat) }))}
       onCallFriend={(seat) => void callFriend(seat)}
@@ -1236,6 +1240,14 @@ export function MatchScreen({
               </button>
             </Banner>
           )}
+        {outOfMatch && (
+          <Banner tone="hint" className="banner" testId="out-banner">
+            {t('ui.banner.out')}{' '}
+            <button type="button" data-testid="out-leave" onClick={onLeave}>
+              {t('ui.room.toHub')}
+            </button>
+          </Banner>
+        )}
         {state?.status === 'playing' && zapasLine !== null && (
           <Banner tone="hint" className="banner" testId="zapas-banner">
             {t(zapasLine.key, { sec: zapasLine.sec })}

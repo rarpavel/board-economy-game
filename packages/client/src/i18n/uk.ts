@@ -12,6 +12,7 @@ export const uk = {
   'ui.banner.serverRestore': 'Сервер оновлюється, годинник стоїть',
   'ui.match.botPlayed': 'Поки тебе не було, бот зіграв за тебе ходів: {n}',
   'ui.banner.botPlays': 'Бот грає за тебе · Я тут',
+  'ui.banner.out': 'Ти поза грою: можна дивитись до кінця або піти',
   'ui.banner.calmTempo': 'Спокійний темп: усі таймери ×2',
   'ui.banner.learnTempo': 'Увімкнено Навчальний темп',
   'ui.banner.bankLow': '«Запас» спливає: далі {sec} с на хід',
@@ -715,6 +716,7 @@ export const uk = {
   'ui.match.surrenderInfo': 'Останнє місце, майно піде на аукціон; XP 0 до 5-го раунду',
   'ui.match.leave': 'Вийти',
   'ui.match.leaveInfo': 'Повернутися не можна, за тебе гратиме бот, місце останнє',
+  'ui.match.leaveOut': 'Ти вже поза грою: місце не зміниться, партія йде далі без тебе',
   'ui.match.cancel': 'Скасувати',
 
   // texts-v1 §5.6 рядок ефекту (ui.card.*), ux-spec-v2 §6.6 картки з вибором, «Затримка» і «Ярмарок» (texts-v1 §9.2)

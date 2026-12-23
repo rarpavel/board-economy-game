@@ -29,6 +29,11 @@ export interface MatchMenuProps {
   readonly playing: boolean;
   /** The match still runs: «Вийти» is shown, also to a seat that is already out (default: as `playing`). */
   readonly running?: boolean;
+  /**
+   * Scenario audit r1 group 2 H5: the own seat is already out (surrendered or bankrupt): «Вийти» says that leaving
+   * changes nothing, not the warning for a player who still plays.
+   */
+  readonly out?: boolean;
   /** The labels' density row; off where the board's own controls already show it (desktop zoom corner). */
   readonly withLabels?: boolean;
   /** Desktop and a sideways tablet: the menu opens as a panel under «☰» at the right edge, not a bottom sheet. */
@@ -51,6 +56,7 @@ export function MatchMenu({
   config,
   playing,
   running = playing,
+  out = false,
   withLabels = true,
   side = false,
   onSurrender,
@@ -178,12 +184,16 @@ export function MatchMenu({
       <ConfirmModal
         open={ask !== 'none'}
         title={ask === 'leave' ? t('ui.match.leave') : t('ui.match.surrender')}
-        description={ask === 'leave' ? t('ui.match.leaveInfo') : t('ui.match.surrenderInfo')}
+        description={
+          ask === 'leave'
+            ? t(out ? 'ui.match.leaveOut' : 'ui.match.leaveInfo')
+            : t('ui.match.surrenderInfo')
+        }
         confirmLabel={ask === 'leave' ? t('ui.match.leave') : t('ui.match.surrender')}
         cancelLabel={t('ui.match.cancel')}
         onConfirm={confirm}
         onCancel={() => setAsk('none')}
-        danger
+        danger={!(ask === 'leave' && out)}
         testId="match-confirm"
       />
     </>

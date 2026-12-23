@@ -199,6 +199,8 @@
     color: var(--ink);
     box-shadow: var(--e3);
     text-align: start;
+    /* Scenario audit r1 group 2 H4: PlayerPanel shifts a card that would run past the screen's edge. */
+    translate: var(--more-shift, 0) 0;
   }
   .screen.match.frame
     .players
