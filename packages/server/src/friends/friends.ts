@@ -686,6 +686,35 @@ export async function friendsOf(
   }));
 }
 
+/** D323: the list shows this many latest blocks. */
+export const BLOCKED_LIST_MAX = 200;
+
+export interface BlockedRow {
+  readonly userId: string;
+  /** Null for a player of 13–17 (D191, D336): a blocked player is never a confirmed friend. */
+  readonly nick: string | null;
+  readonly tag: number | null;
+}
+
+/**
+ * Safety audit r1 M2 (D323): the players this user blocked, latest first, so a block can be lifted later. Accounts
+ * being deleted are left out.
+ */
+export async function blockedOf(db: Db, userId: string, now = new Date()): Promise<BlockedRow[]> {
+  const rows = await db
+    .select({ userId: users.id, nick: users.nick, tag: users.tag, minorUntil: users.minorUntil })
+    .from(blocks)
+    .innerJoin(users, eq(users.id, blocks.blocked))
+    .where(and(eq(blocks.blocker, userId), isNull(users.deletionAt)))
+    .orderBy(desc(blocks.createdAt))
+    .limit(BLOCKED_LIST_MAX);
+  return rows.map((r) =>
+    isMinor(r, now)
+      ? { userId: r.userId, nick: null, tag: null }
+      : { userId: r.userId, nick: r.nick, tag: r.tag },
+  );
+}
+
 export async function incomingOf(db: Db, userId: string, now: Date): Promise<IncomingRequest[]> {
   const rows = await db
     .select({

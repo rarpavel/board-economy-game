@@ -682,6 +682,39 @@ export function Friends({
                 </>
               )}
             </section>
+            {view.blocked.length > 0 && (
+              <section
+                aria-labelledby="blocked-h"
+                className="fr-panel fr-blocked"
+                data-testid="blocked"
+              >
+                <h2 id="blocked-h" className="fr-sec">
+                  {t('ui.friends.blockedList')}
+                </h2>
+                <ul className="fr-list">
+                  {view.blocked.map((b) => (
+                    <li key={b.userId} className="fr-row friend-row" data-testid="blocked-player">
+                      {avatar(b.nick ?? t('ui.friends.blockedNoNick'))}
+                      <strong className="grow fr-nick">
+                        {b.nick === null ? t('ui.friends.blockedNoNick') : withTag(b.nick, b.tag)}
+                      </strong>
+                      <Button
+                        data-testid="unblock"
+                        aria-disabled={busy}
+                        onClick={() =>
+                          void act(
+                            () => api?.unblock(b.userId) ?? Promise.resolve(false),
+                            'ui.friends.unblocked',
+                          )
+                        }
+                      >
+                        {t('ui.friends.unblock')}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </>
         )}
       </div>
