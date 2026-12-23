@@ -21,6 +21,7 @@ import {
   optionValues,
   squareCap,
   squareCells,
+  type CardEffect,
   type EffectLine,
 } from './cards.ts';
 import { SkinArt } from '../skin/SkinArt.tsx';
@@ -456,7 +457,7 @@ function ChoiceCard({
                   </button>
                   <span id={`${id}-note`} className="hint">
                     {[
-                      option === timeoutPick ? t('ui.card.default') : null,
+                      optionWhat(t, locale, effect, v, skin),
                       reason === 'hasPass' ? t('ui.card.hasPass') : null,
                       reason === 'lastRound' ? t('ui.card.lastRoundClosed') : null,
                       intoDebt ? t('ui.card.intoDebt') : null,
@@ -467,9 +468,72 @@ function ChoiceCard({
                 </div>
               );
             })}
+            {/* Scenario audit r1 group 5 H3: which option the time picks, named, and only when time runs. */}
+            {deadline !== undefined && options[timeoutPick] !== undefined && (
+              <p className="hint" data-testid="choice-default">
+                {t('ui.card.defaultOpt', {
+                  label: t(cardKey(choice.cardId, timeoutPick === 0 ? 'opt1' : 'opt2'), {
+                    amount: formatOptAmount(locale, options[timeoutPick], state.round),
+                    cell: optCell(t, options[timeoutPick], state.round, skin, locale),
+                    'term.pass': t('term.pass'),
+                  }),
+                })}
+              </p>
+            )}
           </div>
         )
       )}
     </DecisionCard>
   );
+}
+
+function formatOptAmount(locale: Locale, effect: CardEffect | undefined, round: number): string {
+  const v = effect === undefined ? {} : optionValues(effect, round);
+  return v.amount === undefined ? '' : formatAmount(locale, v.amount);
+}
+
+function optCell(
+  t: Translate,
+  effect: CardEffect | undefined,
+  round: number,
+  skin: SkinManifest | null,
+  locale: Locale,
+): string {
+  const v = effect === undefined ? {} : optionValues(effect, round);
+  return v.cell === undefined ? '' : cellName(t, v.cell, skin, locale);
+}
+
+/**
+ * Scenario audit r1 group 5 H3, group 2 M3: what an option of an event card does, in a few words under its button
+ * («Зберегти: Довідка» → what a pass is for; «Виставити власність» → who bids and what comes back).
+ */
+function optionWhat(
+  t: Translate,
+  locale: Locale,
+  effect: CardEffect,
+  v: { readonly amount?: number; readonly cell?: number },
+  skin: SkinManifest | null,
+): string | null {
+  switch (effect.type) {
+    case 'jailPass':
+      return t('ui.card.what.pass', { 'term.pass': t('term.pass'), 'term.jail': t('term.jail') });
+    case 'moveTo':
+      return v.cell === undefined
+        ? null
+        : t('ui.card.what.moveTo', { cell: cellName(t, v.cell, skin, locale) });
+    case 'bankPays':
+      return v.amount === undefined
+        ? null
+        : t('ui.card.what.gain', { amount: formatAmount(locale, v.amount) });
+    case 'payBank':
+      return v.amount === undefined
+        ? null
+        : t('ui.card.what.pay', { amount: formatAmount(locale, v.amount) });
+    case 'skipNextTurn':
+      return t('ui.card.skip');
+    case 'auctionOwnWithBonus':
+      return t('ui.card.what.square', { pct: bpPercent(locale, effect.bonusBp) });
+    default:
+      return null;
+  }
 }

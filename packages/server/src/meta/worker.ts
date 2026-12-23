@@ -11,7 +11,7 @@
  * limit come from the final snapshot (`room.clockMs`, `state.settings`) instead of new `matches` columns
  * (decision 1): the job runs right after the finish, long before #122 deletes snapshots.
  */
-import { and, asc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, lt, or, sql } from 'drizzle-orm';
 import type { MatchState } from '@rollisle/engine';
 import type { Db } from '../db/client.ts';
 import { toJournalEntry } from '../db/journal-entry.ts';
@@ -204,6 +204,32 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
   const seats = seatRows.map((s) => (s.isAnonymous === null ? { ...s, userId: null } : s));
   const humans = seats.filter((s) => s.userId !== null);
   const botsOnly = humans.length === 1;
+  // З7: friendships of the humans that predate the start, for a home match (one network, different browsers).
+  const humanIds = humans.map((h) => h.userId ?? '');
+  const startedAt = m.startedAt ?? m.finishedAt;
+  const priorFriends =
+    humanIds.length < 2
+      ? []
+      : await tx
+          .select({ lo: friendships.userLo, hi: friendships.userHi })
+          .from(friendships)
+          .where(
+            and(
+              inArray(friendships.userLo, humanIds),
+              inArray(friendships.userHi, humanIds),
+              lt(friendships.since, startedAt),
+            ),
+          );
+  const friendSeatsOf = (userId: string): HumanContext['seat'][] =>
+    humans.flatMap((o) =>
+      o.userId !== null &&
+      o.userId !== userId &&
+      priorFriends.some(
+        (p) => (p.lo === userId && p.hi === o.userId) || (p.hi === userId && p.lo === o.userId),
+      )
+        ? [o.seat as HumanContext['seat']]
+        : [],
+    );
   const ctx: HumanContext[] = [];
   for (const s of humans) {
     const userId = s.userId ?? '';
@@ -218,6 +244,7 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
         : null,
       linked: s.isAnonymous === false,
       deviceHash: s.deviceHash,
+      friendSeats: friendSeatsOf(userId),
     });
   }
   const xp = matchXp(
@@ -271,7 +298,16 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
         userId: human?.userId ?? null,
         place: f.place,
         xp: r?.xp ?? 0,
-        xpBreakdown: r === undefined ? {} : { ...r.breakdown, ownShareBp: r.ownShareBp },
+        // З7: `home` caps the week's home matches (league.ts), `leagueSkip` explains the results line.
+        xpBreakdown:
+          r === undefined
+            ? {}
+            : {
+                ...r.breakdown,
+                ownShareBp: r.ownShareBp,
+                ...(r.leagueHome ? { home: true } : {}),
+                ...(r.leagueSkip === null ? {} : { leagueSkip: r.leagueSkip }),
+              },
         countedWin: r?.countedWin ?? false,
         countedProgress: r?.countedProgress ?? false,
         leagueEligible: r?.leagueEligible ?? false,
@@ -344,8 +380,9 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
       ups.push({ userId: human.userId, from, to: next.level });
     }
     // #113: achievements from counted matches only (M7, D175), once per match like the XP above.
+    let unlocked: string[] = [];
     if (r.countedProgress) {
-      await applyAchievementSteps(
+      unlocked = await applyAchievementSteps(
         tx,
         me,
         achievementSteps({
@@ -364,6 +401,17 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
         m.finishedAt,
       );
     }
+    // Scenario audit g6 G3-H1: what the match gave, for the results screen (the room reads it with the league).
+    const gained = r.xp + goals.xp;
+    const rewards = {
+      gained,
+      ...(next.level > from ? { levelTo: next.level } : {}),
+      ...(unlocked.length > 0 ? { unlocked } : {}),
+    };
+    await tx
+      .update(matchResults)
+      .set({ xpBreakdown: sql`${matchResults.xpBreakdown} || ${JSON.stringify(rewards)}::jsonb` })
+      .where(and(eq(matchResults.matchId, matchId), eq(matchResults.seat, f.seat)));
   }
   // #111 decision 5: the device hashes served the league flag; nothing reads them again.
   await tx

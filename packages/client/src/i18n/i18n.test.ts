@@ -18,9 +18,7 @@ describe('i18n', () => {
     expect(t('ui.toast.threeDoubles', { 'term.jail': 'Карантин документів' })).toBe(
       'Три дублі: Карантин документів',
     );
-    expect(t('ui.tempo.normal.desc', { limit: 40, 'room.realMin': 60 })).toBe(
-      '40 хв за годинником · близько 60 хв гри',
-    );
+    expect(t('ui.tempo.normal.desc', { 'room.realMin': 60 })).toBe('Гра триватиме близько 60 хв');
     expect(icuSource('{rules.fairDiscount, number, percent}')).toBe(
       '{rules__fairDiscount, number, percent}',
     );

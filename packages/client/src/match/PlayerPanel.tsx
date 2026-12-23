@@ -6,7 +6,7 @@
  * role and «Запас» («Запас» по тапу). UI redesign M3: the own chip wears «Ти», and the open chip's role, «Запас» and
  * menu are a card under it (`.player-more`) instead of widening the row; a tap elsewhere or Esc closes it.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Appearance, ReactionId } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
 import { useSkinArtUrl } from '../skin/SkinArt.tsx';
@@ -127,6 +127,30 @@ export function PlayerPanel({
       document.removeEventListener('keydown', esc);
     };
   }, [compact, menu]);
+  // Scenario audit r1 group 2 H4: the open card of a chip near an edge could run past the screen on a phone (its
+  // nick and buttons cut off); it is shifted back inside with a margin, after layout and on resize.
+  useLayoutEffect(() => {
+    if (!compact || menu === null) return;
+    const card = list.current?.querySelector<HTMLElement>(`[data-seat="${menu}"] > .player-more`);
+    if (card == null) return;
+    const fit = (): void => {
+      card.style.removeProperty('--more-shift');
+      const r = card.getBoundingClientRect();
+      const margin = 8;
+      const width = document.documentElement.clientWidth;
+      let shift = 0;
+      if (r.left < margin) shift = margin - r.left;
+      else if (r.right > width - margin)
+        shift = Math.max(margin - r.left, width - margin - r.right);
+      if (shift !== 0) card.style.setProperty('--more-shift', `${Math.round(shift)}px`);
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => {
+      window.removeEventListener('resize', fit);
+      card.style.removeProperty('--more-shift');
+    };
+  }, [compact, menu]);
   return (
     <ol className="players" data-testid="players" ref={list}>
       {state.seats.map((s) => {
@@ -226,6 +250,9 @@ export function PlayerPanel({
               >
                 {t('ui.call.button')}
               </button>
+            )}
+            {menu === s.seat && together && (
+              <p className="call-friend-note">{t('ui.call.closed')}</p>
             )}
             {menu === s.seat && together && (
               <button

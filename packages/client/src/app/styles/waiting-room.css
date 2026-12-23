@@ -214,8 +214,10 @@
     color: var(--ink-muted);
     font: var(--text-label-soft);
   }
-  .room-settings > .banner {
+  /* Menus clarity audit r1 H1: how long the game takes is the panel's first and largest line. */
+  .room-settings > p.room-length {
     color: var(--ink);
+    font: var(--text-title);
   }
   /* A guest reads the host's choices: the text stays at full contrast, only the switch looks inactive. */
   .room-settings .rl-form-row[data-disabled] {

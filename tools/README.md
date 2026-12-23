@@ -29,7 +29,7 @@ issue #16); the full corpus runs locally with `GOLDEN_DIR=DIR pnpm --filter @rol
 ### Spec v9 overlay
 
 The reference engine predates spec v9. `golden-export/v9.py` subclasses it, without touching
-`reference-engine/`, and applies only spec v9 decisions:
+`reference-engine/`, and applies only spec v9 decisions and the rule changes after v9 (spec §25, D188):
 
 | Decision | Reference (v8 reading)                                  | Golden (v9)                                                      |
 | -------- | ------------------------------------------------------- | ---------------------------------------------------------------- |
@@ -38,6 +38,7 @@ The reference engine predates spec v9. `golden-export/v9.py` subclasses it, with
 | D255     | surrendered seat stays `active` while pending, then `bankrupt` | seat `status: 'surrendered'` from the moment of `FORFEIT`  |
 | D261     | no `emergency` flag; codes `BID_TOO_HIGH`, `TRADE_CLOSED`, `TRADE_REVERSE_LOCK`; engine defers a limit during `roundStart` | `emergency` flag; codes `BID_ABOVE_CAP`, `TRADE_LAST_ROUND`, `TRADE_REVERSE_BLOCKED`; the room defers the limit, the engine rejects it during `roundStart` |
 | D259     | room-specific payloads                                  | canonical payloads of engine-draft v9 §3 (below)                 |
+| D269     | cash on both sides of a trade allowed (gross 67% check) | after v9 (spec §25 З8): cash on both sides → `TRADE_UNFAIR`, before every other trade check |
 
 D255 note: every `FORFEIT` marks the seat `surrendered`, also a surrender in the seat's own debt (which is a
 bankruptcy before that creditor, D42); a seat that went bankrupt without `FORFEIT` is `bankrupt`.

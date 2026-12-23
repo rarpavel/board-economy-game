@@ -186,6 +186,21 @@ export function redeemCost(state: State, config: Config, cell: number): number {
   return x.mortgage.principal + fee;
 }
 
+/**
+ * Clarity audit r1 M2: what redeeming would cost if the seat mortgaged `cell` now (the principal plus the fee, none for
+ * the Financier), so the button says it before the tap.
+ */
+export function redeemAfterMortgage(
+  state: State,
+  config: Config,
+  seat: Seat,
+  cell: number,
+): number {
+  const free = seatOf(state, seat)?.role === 'financier';
+  const fee = free ? 0 : ceilProduct(nominal(config, cell), [config.redeemFeeBp]);
+  return mortgageValue(state, config, seat, cell) + fee;
+}
+
 export function upgradeSaleValue(config: Config, group: GroupId): number {
   return floorBp(config.groups[group]?.levelPrice ?? 0, config.upgradeSaleBp);
 }

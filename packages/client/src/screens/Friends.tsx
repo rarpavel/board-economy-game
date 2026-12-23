@@ -6,7 +6,7 @@
  * UI redesign S9: TopBar, segmented tabs with icons, friends as rows with an initials avatar (green dot when online),
  * the empty state with an icon, «Мій код» as a large code with copy and share.
  */
-import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { ENDPOINT, hubToken } from '../app/endpoint.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -20,6 +20,7 @@ import {
 import { normaliseCode } from '../net/connection.ts';
 import { Banner, Icon, Tabs, TopBar, tabId } from '../ui/index.ts';
 import { initialsOf, League } from './League.tsx';
+import { INBOX_POLL_MS } from './InboxBanner.tsx';
 import './friends.css';
 
 export interface FriendsProps {
@@ -32,8 +33,15 @@ export interface FriendsProps {
   readonly tab?: 'friends' | 'league';
   /** The screen switched its own tab (the hub's bar marks «Друзі» or «Ліга» to match). */
   readonly onTab?: (tab: 'friends' | 'league') => void;
+  /** The league's guest call: open «Профіль → Акаунт» on the linking form. */
+  readonly onLink?: () => void;
+  /** How many friend requests wait, whenever the list loads (the hub's badge on «Друзі»). */
+  readonly onRequests?: (n: number) => void;
   readonly fetchFn?: typeof fetch;
 }
+
+/** How often an open «Друзі» asks for new requests and statuses (as the hub's inbox, only while visible). */
+export const FRIENDS_POLL_MS = INBOX_POLL_MS;
 
 const REFUSAL_TEXT: Record<string, MessageKey> = {
   ownCode: 'ui.friends.err.ownCode',
@@ -55,6 +63,8 @@ export function Friends({
   onInvite,
   tab: firstTab = 'friends',
   onTab,
+  onLink,
+  onRequests,
   fetchFn = fetch,
 }: FriendsProps) {
   const { t } = useI18n();
@@ -100,12 +110,41 @@ export function Friends({
     };
   }, [fetchFn]);
 
+  /** Bumped by every load: a poll answer that started before a later load (an Accept) is dropped as stale. */
+  const loads = useRef(0);
   const reload = useCallback(async (): Promise<void> => {
     if (api === null) return;
+    loads.current += 1;
     const [v, r] = await Promise.all([api.load(), api.recent()]);
     if (v !== null) setView(v);
     if (r !== null) setRecent(r);
   }, [api]);
+
+  // Scenario audit g6 G2-H2: a request sent while the screen is open shows up without leaving it.
+  // Only on the «Друзі» tab: «Ліга» renders here too and does not need the list.
+  useEffect(() => {
+    if (api === null || tab !== 'friends') return;
+    const refresh = (): void => {
+      if (document.visibilityState !== 'visible') return;
+      const mine = ++loads.current;
+      void api.load().then((v) => {
+        if (v !== null && mine === loads.current) setView(v);
+      });
+    };
+    const id = window.setInterval(refresh, FRIENDS_POLL_MS);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [api, tab]);
+
+  const requestsTo = useRef(onRequests);
+  requestsTo.current = onRequests;
+  const waiting = view !== null && view !== 'loading' ? view.incoming.length : null;
+  useEffect(() => {
+    if (waiting !== null) requestsTo.current?.(waiting);
+  }, [waiting]);
 
   const submit = async (e: FormEvent): Promise<void> => {
     e.preventDefault();
@@ -273,7 +312,9 @@ export function Friends({
       </p>
       {/* Re-audit u5 L3: the tabs name the panel they switch; `display: contents` keeps the page's gaps. */}
       <div role="tabpanel" id={panel} aria-labelledby={tabId(tabs, tab)} className="fr-tabpanel">
-        {tab === 'league' && <League fetchFn={fetchFn} />}
+        {tab === 'league' && (
+          <League fetchFn={fetchFn} {...(onLink === undefined ? {} : { onLink })} />
+        )}
         {tab === 'friends' && view === 'loading' && <p role="status" className="meta" />}
         {tab === 'friends' && view === null && (
           <Banner tone="hint" role="alert" testId="friends-offline">

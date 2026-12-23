@@ -107,6 +107,7 @@ export type Problem =
   | { readonly kind: 'lastRound' }
   | { readonly kind: 'pairLimit'; readonly used: number; readonly limit: number }
   | { readonly kind: 'unfair' }
+  | { readonly kind: 'cashBothSides' }
   | { readonly kind: 'cash' }
   | { readonly kind: 'empty' };
 
@@ -127,6 +128,8 @@ export function checkDraft(state: State, config: Config, d: Draft, accept = fals
   const pair = pairLimit(state, config, d.from, d.to);
   if (pair.used >= pair.limit) problems.push({ kind: 'pairLimit', ...pair });
   const min = config.trade.minReceiveBp;
+  // D269 (spec §25 З8): cash goes one way only.
+  if (d.give.cash > 0 && d.get.cash > 0) problems.push({ kind: 'cashBothSides' });
   if (giveValue + getValue === 0) problems.push({ kind: 'empty' });
   else if (10000 * getValue < min * giveValue || 10000 * giveValue < min * getValue) {
     problems.push({ kind: 'unfair' });
@@ -135,6 +138,32 @@ export function checkDraft(state: State, config: Config, d: Draft, accept = fals
   if (d.give.cash > cash(d.from) || d.get.cash > cash(d.to)) problems.push({ kind: 'cash' });
   const percent = giveValue === 0 ? null : Math.floor((100 * getValue) / giveValue);
   return { giveValue, getValue, percent, problems };
+}
+
+/**
+ * Clarity audit r1 H5: how much would make an unfair draft fair, for a sentence instead of a percent. `ask` = the sender
+ * asks too much and must add this much to what it gives; `give` = the sender gives too much and may ask this much more.
+ */
+export function unfairGap(
+  config: Config,
+  check: Pick<Check, 'giveValue' | 'getValue'>,
+): { readonly side: 'ask' | 'give'; readonly amount: number } | null {
+  const min = config.trade.minReceiveBp;
+  const need = (v: number): number => Math.ceil((v * min) / 10000);
+  if (check.getValue < need(check.giveValue)) {
+    return { side: 'give', amount: need(check.giveValue) - check.getValue };
+  }
+  if (check.giveValue < need(check.getValue)) {
+    return { side: 'ask', amount: need(check.getValue) - check.giveValue };
+  }
+  return null;
+}
+
+/** The fair badge only when the sides are close (within 10 %): an overpayment that the rules allow is not «Чесно». */
+export function nearlyEven(check: Pick<Check, 'giveValue' | 'getValue'>): boolean {
+  const lo = Math.min(check.giveValue, check.getValue);
+  const hi = Math.max(check.giveValue, check.getValue);
+  return hi > 0 && 10 * hi <= 11 * lo;
 }
 
 /**

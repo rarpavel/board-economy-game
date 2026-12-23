@@ -83,6 +83,9 @@ COMMITTED = [
     'forfeit-normal-n5-l15-t45-k2',
     'forfeit-normal-n5-l20-t20-k0',
     'forfeit-normal-n5-l25-t20-k4',
+    # D269 (spec §25 З8): two-way cash offers are refused, so the journals that bumped an offer version (S15) changed;
+    # this one keeps S15 in the committed subset.
+    'forfeit-normal-n5-l25-t8-k3',
     'forfeit-training-n2-l20-t20-k1',
     'forfeit-training-n3-l20-t8-k0',
     'fuzz-calm-n3-l25-t45-k4',
