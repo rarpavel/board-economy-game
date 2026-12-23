@@ -3,14 +3,21 @@
  *
  *   DATABASE_URL=… pnpm --filter @rollisle/server support find <email | nick#1234 | friend code | id | nick>
  *   DATABASE_URL=… pnpm --filter @rollisle/server support export <userId>   (JSON on stdout)
- *   DATABASE_URL=… pnpm --filter @rollisle/server support delete <userId> --yes
+ *   DATABASE_URL=… pnpm --filter @rollisle/server support delete <userId> --yes        (in 7 days, as the game)
+ *   DATABASE_URL=… pnpm --filter @rollisle/server support delete <userId> --now --yes  (child under 13 only)
  */
 import { connect, databaseUrl } from '../src/db/client.ts';
-import { deleteUserNow, exportUser, FIND_LIMIT, findUsers } from '../src/accounts/support.ts';
+import {
+  deleteUserNow,
+  exportUser,
+  FIND_LIMIT,
+  findUsers,
+  scheduleDeletion,
+} from '../src/accounts/support.ts';
 
-const [command, arg, flag] = process.argv.slice(2);
+const [command, arg, ...flags] = process.argv.slice(2);
 const usage = (): never => {
-  console.error('usage: support find <who> | export <userId> | delete <userId> --yes');
+  console.error('usage: support find <who> | export <userId> | delete <userId> [--now] --yes');
   process.exit(2);
 };
 
@@ -35,14 +42,33 @@ try {
       console.error('no such user');
       process.exitCode = 1;
     } else console.log(JSON.stringify(data, null, 2));
-  } else if (command === 'delete' && arg !== undefined && flag === '--yes') {
-    const done = await deleteUserNow(h.db, arg);
-    if (done === 'deleted') console.log('deleted');
-    else {
+  } else if (
+    command === 'delete' &&
+    arg !== undefined &&
+    flags.includes('--yes') &&
+    flags.every((f) => f === '--yes' || f === '--now')
+  ) {
+    const refused = (why: 'missing' | 'inMatch' | 'guest'): void => {
       console.error(
-        done === 'inMatch' ? 'in a match now: try again after it ends' : 'no such user',
+        why === 'inMatch'
+          ? 'in a match now: try again after it ends'
+          : why === 'guest'
+            ? 'a guest: it deletes itself in the game (support.md), --now only for template 6'
+            : 'no such user',
       );
       process.exitCode = 1;
+    };
+    if (flags.includes('--now')) {
+      const done = await deleteUserNow(h.db, arg);
+      if (done === 'deleted') console.log('deleted');
+      else refused(done);
+    } else {
+      const done = await scheduleDeletion(h.db, arg, new Date());
+      if ('scheduled' in done)
+        console.log(
+          `scheduled: deleted for good on ${done.scheduled.toISOString().slice(0, 10)}, signed out; signing in before then can cancel it`,
+        );
+      else refused(done.refused);
     }
   } else usage();
 } finally {
