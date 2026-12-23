@@ -126,6 +126,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.jail.title': '{term.jail}',
   'ui.jail.pay': 'Pay {rules.jailFine}',
   'ui.jail.last': 'No double: {rules.jailFine} fine and move',
+  'ui.jail.how': 'Pay and you roll at once. After try {max}: fine and move',
   'ui.fair.discount': '{term.fair}: level −{rules.fairDiscount}',
   'ui.fair.fullSetsOnly': '{term.fair}: full sets only',
   'ui.settings.motion': 'Animations',
@@ -736,6 +737,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.auction.passedWait': 'You passed: passing is final, waiting for the others',
   'ui.auction.steps': 'Raise steps: {steps} of the face value {amount}',
   'ui.auction.late': 'Bid too late',
+  'ui.auction.timeEnd': 'When time runs out, the top bid wins',
   'ui.trade.open': 'Trade',
   'ui.trade.give': 'You give',
   'ui.trade.get': 'You get',
@@ -1077,6 +1079,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.cardQueue.a11y': 'Card {n} of {total}',
   'ui.cardQueue.next': 'Next in queue',
   'ui.cardQueue.nextNamed': 'Next card: {card}',
+  'ui.cardQueue.backNamed': 'This is the last. Back to the first: {card}',
   'ui.toasts.label': 'Match news',
   // texts-v1 §4.70 Картки рішень v2: купівля, аукціон, обмін
   'ui.buy.after': '{amount} left after buying',
