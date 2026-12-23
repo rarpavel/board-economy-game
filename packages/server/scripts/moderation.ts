@@ -14,6 +14,7 @@ import { connect, databaseUrl } from '../src/db/client.ts';
 import {
   closeReport,
   decisionsAbout,
+  groupByTarget,
   lockNick,
   openReports,
   resetNick,
@@ -57,15 +58,21 @@ const h = connect(databaseUrl(), 1);
 try {
   const now = new Date();
   if (command === 'reports') {
+    // D322: grouped by target; «no link» = no shared match, friend request or friendship with the reporter.
     const list = await openReports(h.db);
-    for (const r of list)
+    for (const g of groupByTarget(list)) {
+      const last = g.reports[g.reports.length - 1];
       console.log(
-        `${r.createdAt}  ${r.id}  ${r.kind.padEnd(7)}  «${r.targetNick}»${
-          r.currentNick !== null && r.currentNick !== r.targetNick
-            ? ` (now «${r.currentNick}»)`
-            : ''
-        }  user ${r.targetUser ?? '(deleted)'}${r.matchId === null ? '' : `  match ${r.matchId}`}`,
+        `user ${g.targetUser ?? '(deleted)'}  «${last?.currentNick ?? last?.targetNick ?? ''}»  ` +
+          `${g.reports.length} open, ${g.reporters} reporters, ${g.linkedReporters} with a link`,
       );
+      for (const r of g.reports)
+        console.log(
+          `  ${r.createdAt}  ${r.id}  ${r.kind.padEnd(8)}  «${r.targetNick}»  by ${r.reporter ?? '(deleted)'}${
+            r.linked ? '' : '  (no link)'
+          }${r.matchId === null ? '' : `  match ${r.matchId}`}`,
+        );
+    }
     console.log(`${list.length} open reports`);
   } else if (command === 'reset-nick' && arg !== undefined) {
     const nick = await resetNick(
