@@ -96,6 +96,12 @@ auth_previous=$(take AUTH_SECRET_PREVIOUS)
 keys_secret=$(take KEYS_SECRET)
 if [ -n "$rotate" ]; then
   [ -n "$auth_secret" ] || { echo 'ROTATE_AUTH_SECRET: there is no session secret yet' >&2; exit 1; }
+  # A run that failed after the rotation was written must not rotate again when repeated.
+  rotated=$(cat /var/lib/rollisle/rotated-at 2>/dev/null || echo 0)
+  if [ $(($(date +%s) - rotated)) -lt 86400 ]; then
+    echo 'ROTATE_AUTH_SECRET: the session secret was already rotated in the last 24 hours; run again without it' >&2
+    exit 1
+  fi
   [ -n "$keys_secret" ] || keys_secret=$auth_secret
   auth_previous=$auth_secret
   auth_secret=$(openssl rand -hex 32)
@@ -116,6 +122,7 @@ old_env=$(cat /opt/rollisle/env 2>/dev/null || true)
   [ -z "$auth_previous" ] || printf 'AUTH_SECRET_PREVIOUS=%s\n' "$auth_previous" >> /opt/rollisle/env.new
   [ -z "$keys_secret" ] || printf 'KEYS_SECRET=%s\n' "$keys_secret" >> /opt/rollisle/env.new)
 mv /opt/rollisle/env.new /opt/rollisle/env
+[ -z "$rotate" ] || date +%s > /var/lib/rollisle/rotated-at
 # A changed secret reaches the server like a changed server.env: the running version starts again in the other slot.
 current=$(cat /var/lib/rollisle/current 2>/dev/null || true)
 if [ -n "$old_env" ] && [ -n "$current" ] && [ "$old_env" != "$(cat /opt/rollisle/env)" ]; then

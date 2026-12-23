@@ -79,6 +79,9 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: `http://127.0.0.1:${SCRIPTED_WEB_PORT}`,
+        // A click had no bound of its own: one that waited on a stalled page took the whole test timeout, and the report
+        // named only the `context.close()` of the test's `finally`. 30 s is far above any healthy click on CI.
+        actionTimeout: 30_000,
         // Tech-lead audit r1 (nightly red): the match, desktop and tablet baselines render text as the kit's do, so the
         // pull request job compares them too instead of leaving every look change to the nightly.
         launchOptions: {

@@ -59,12 +59,27 @@ jobs:
     with:
       ref: ${{ github.sha }}
       unit: true
+  held:
+    # The repository variable DEPLOY_HOLD (any text, best the reason) stops the deploys of merges, so a rollback stays
+    # on the site until main is fixed (docs/ops/playtest.md, «Rollback»). Only a manual run with image_sha deploys.
+    needs: [build, critical]
+    if: vars.DEPLOY_HOLD != '' && !inputs.image_sha && github.ref == 'refs/heads/main' && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          HOLD: ${{ vars.DEPLOY_HOLD }}
+          MAIN_SHA: ${{ github.sha }}
+        run: |
+          echo "::warning::Deploys are on hold (DEPLOY_HOLD: $HOLD): $MAIN_SHA was built, not deployed."
+          echo "Deploys are on hold (\`DEPLOY_HOLD\`: $HOLD): $MAIN_SHA was not deployed." >> "$GITHUB_STEP_SUMMARY"
   deploy:
     needs: [build, critical]
-    # Without PLAYTEST_HOST the server is not set up yet: build only.
+    # Without PLAYTEST_HOST the server is not set up yet: build only. With DEPLOY_HOLD set only a rollback deploys.
     if: >-
       vars.PLAYTEST_HOST != '' && github.ref == 'refs/heads/main' && !cancelled() &&
-      ((needs.build.result == 'success' && needs.critical.result == 'success') || inputs.image_sha)
+      ((needs.build.result == 'success' && needs.critical.result == 'success' && vars.DEPLOY_HOLD == '') ||
+      inputs.image_sha)
     # Only the update itself is serialised: the checks and builds of the next merge run meanwhile, so a rollback waits
     # for one update (1-2 min), not for a whole run, before the next merge could replace it in the queue.
     concurrency:
@@ -82,8 +97,20 @@ jobs:
       KNOWN_HOSTS: ${{ vars.PLAYTEST_KNOWN_HOSTS }}
       IMAGE_SHA: ${{ inputs.image_sha || github.sha }}
     steps:
+      - name: A rollback holds the deploys of later merges
+        # Without the hold the next merge would deploy main again, bad change included, minutes after the rollback.
+        if: inputs.image_sha
+        env:
+          HOLD: ${{ vars.DEPLOY_HOLD }}
+        run: |
+          if [ -z "$HOLD" ]; then
+            echo '::error::Set the repository variable DEPLOY_HOLD first (docs/ops/playtest.md, «Rollback»), then run again.'
+            exit 1
+          fi
       - name: Not overtaken by a later deploy
         # The checks of two merges run side by side; if this one finished last, the site already runs newer main.
+        # Not for a rollback: it is chosen by hand, and the held runs of later merges also end green.
+        if: ${{ !inputs.image_sha }}
         id: fresh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -185,7 +212,8 @@ jobs:
     # Runs are started by a bot (auto-merge.yml), so GitHub's own failure mail reaches nobody: a failed build or
     # deploy goes to the ops channel (deploy/playtest/rollisle-alert, Sentry tag `ops`).
     needs: [build, critical, deploy]
-    if: failure()
+    # Also a rollback that was cancelled in the queue: it did not reach the site.
+    if: failure() || (cancelled() && inputs.image_sha)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -205,7 +233,9 @@ jobs:
           MAIN_SHA: ${{ github.sha }}
           IMAGE_SHA: ${{ inputs.image_sha || github.sha }}
         run: |
-          if [ "$CHECKS" = failure ]; then
+          if [ "$IMAGE_SHA" != "$MAIN_SHA" ]; then
+            what="the rollback to $IMAGE_SHA failed or was cancelled (the site keeps what it ran)"
+          elif [ "$CHECKS" = failure ]; then
             what="main at $MAIN_SHA failed its checks and was not deployed (the site keeps the previous build)"
           else
             what="the deploy of $IMAGE_SHA failed"

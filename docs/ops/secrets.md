@@ -8,7 +8,7 @@ any change on the VPS, `sudo rollisle-hostcheck` must print `host check: ok`.
 | Secret | Copy elsewhere | Replace | What it changes | Check |
 | --- | --- | --- | --- | --- |
 | `AUTH_SECRET` (signs session tokens) | encrypted next to each dump in R2 (`.env.age`) | **Mac:** `ROTATE_AUTH_SECRET=1 deploy/playtest/install.sh <admin>@<host> <site> <deploy key .pub>` | Nobody is signed out: the old secret stays as `AUTH_SECRET_PREVIOUS` and its tokens still sign in; new sign-ins use the new one. The derived keys (device hashes, weekly goals, web push) stay, pinned by `KEYS_SECRET`. The server rolls into the other slot like an update. | A guest from before still signs in; the next night's `.env.age` holds both secrets |
-| `AUTH_SECRET_PREVIOUS` | as above | a second rotation replaces it with the secret of the first | Tokens signed two rotations ago stop working: their guests lose access. Leave at least 60 days between rotations. | — |
+| `AUTH_SECRET_PREVIOUS` | as above | a second rotation replaces it with the secret of the first; `install.sh` refuses a second one within 24 hours, so repeating a failed run is safe | Only cookies signed with an older secret need it. Guests are not affected: the client keeps the unsigned token, which the server accepts after any number of rotations. | — |
 | `KEYS_SECRET` (seed of the derived keys) | as above | edit the line in `/opt/rollisle/env`, then `sudo touch /var/lib/rollisle/reroll && sudo rollisle-deploy apply` | Device hashes start over (league device check), weekly goals not chosen yet change, every push subscription stops until its player turns push on again | Push to a test device after turning it on again |
 | `ANALYTICS_SECRET` (analytics pseudonyms) | as above | do not, unless it leaked: edit the line, reroll as above | Every player gets a new pseudonym: dashboards split into before and after | Grafana shows new events |
 | `DB_PASSWORD` | none needed | do not by hand: the data volume keeps the first password. On a leak: `ALTER ROLE rollisle PASSWORD '…'` in the db container, the same value in `env`, reroll | The database is reachable only on the internal network, so a leak alone does not expose it | Server healthy after the reroll |
@@ -25,5 +25,15 @@ any change on the VPS, `sudo rollisle-hostcheck` must print `host check: ok`.
 | `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_SECRET`, `APPLE_PRIVATE_KEY` | new value in the provider's console, update the secret, run Deploy playtest | Sign-in with that provider uses the new value after the reroll | Sign in with that provider |
 | `EMAIL_RESEND_KEY`, `EMAIL_POSTMARK_TOKEN` | new key in the provider, update the secret, Deploy playtest, revoke the old key | Email codes go out with the new key | Request a code to your own address |
 | `SENTRY_AUTH_TOKEN`, `SENTRY_READ_TOKEN` | new token in Sentry, update the secret, revoke the old one | Source map upload and the weekly report | The next deploy uploads source maps |
+
+## The sessions in the dumps
+Session tokens sit in the database as they are, so whoever has a dump **and** the age private key can sign in as any
+player whose session was alive then (up to 180 days). Rotating `AUTH_SECRET` does not stop that. When the age key
+leaked or the VPS may have been taken over, also end every session. **VPS:**
+```bash
+sudo docker exec rollisle-db-1 psql -U rollisle -d rollisle -c 'DELETE FROM sessions'
+```
+The price: everyone signs in again; guests without an email or social login lose their account for good. Do it only
+for those two cases, and write the time in the ops log.
 
 The Sentry DSNs are repository variables: they are public by design (the browser one ships in the bundle).
