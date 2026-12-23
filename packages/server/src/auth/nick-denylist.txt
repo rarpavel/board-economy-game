@@ -53,7 +53,8 @@ retard
 # Safety audit r1 H1 (D312): more insults, slurs, self-harm and threats.
 pidor
 pidar
-нігер
+=нігер
+=нігери
 =негр
 nigga
 kike
@@ -62,7 +63,8 @@ chink
 хохол
 кацап
 москаль
-педик
+=педик
+=педики
 підар
 пидар
 =даун
@@ -95,3 +97,18 @@ killurself
 suicide
 вбю
 убью
+faggot
+dickhead
+cunts
+sexy
+rapist
+=suka
+blyat
+pizda
+pizd
+=huy
+=hui
+nahui
+nahuy
+huilo
+mudak
