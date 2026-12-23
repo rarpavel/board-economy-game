@@ -756,6 +756,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'onb.moved': 'Your session moved to another device. You can start over here.',
   'ui.settings.howToPlay': 'How to play',
   'ui.glossary.title': 'Glossary',
+  'ui.glossary.onBoard': 'On this board: {names}.',
   'onb.rules.1.title': 'Goal',
   'onb.rules.1.text':
     'The game runs {limit} min on the clock. Highest net worth wins: cash plus property.',

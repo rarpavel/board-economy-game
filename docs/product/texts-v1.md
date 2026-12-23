@@ -760,6 +760,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | --- | --- | --- |
 | `ui.settings.howToPlay` | Як грати | How to play |
 | `ui.glossary.title` | Глосарій | Glossary |
+| `ui.glossary.onBoard` (✎ v9) | На цьому полі: {names}. | On this board: {names}. |
 
 ### 4.32 Картки правил у кімнаті очікування: ключі ✎ v1.4
 
