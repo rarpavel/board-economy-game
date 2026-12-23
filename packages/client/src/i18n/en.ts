@@ -290,6 +290,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.profile.title': 'Profile',
   'ui.profile.nickSave': 'Save',
   'ui.profile.nickEdit': 'Change nickname',
+  'ui.profile.nickNew': 'New nickname',
   'ui.appearance.title': 'Appearance',
   'ui.appearance.tab.frame': 'Frame',
   'ui.appearance.tab.title': 'Title',
@@ -506,6 +507,9 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.account.continue': 'Continue',
   'ui.account.inMatch': 'Finish your match first, then sign in',
   'ui.account.linked': 'Login linked',
+  'ui.account.linkedTo': 'Email: {email}',
+  'ui.account.linkWhy':
+    "We'll send a 6-digit code to your email. With this email you can sign in on another device and keep your progress",
   'ui.account.title': 'Account',
   'ui.account.guest': "You're playing as a guest. Save your progress so you don't lose it",
   'ui.account.link': 'Save progress',
@@ -716,6 +720,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.timer.buy': 'Buy',
   'ui.hub.returnText': 'Your match is still on',
   'ui.hub.returnGo': 'Back to the match',
+  'ui.hub.returnWaitingText': 'Your room is still waiting',
+  'ui.hub.returnWaitingGo': 'Back to the room',
   'ui.hub.serverBusy': "The server isn't taking new games right now. Try again in a minute",
   'ui.hub.away.title': 'Your match ended while you were away',
   'ui.hub.away.ok': 'Got it',
@@ -878,7 +884,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.role.timeoutNote': 'Tap a card to choose. If time runs out, you get a random role',
   // texts-v1 §4.1, §4.27: first launch (#94)
   'onb.lang.title': 'Game language',
-  'onb.lang.hint': 'Tap a language to continue',
+  'onb.lang.hint': 'Choose a language to continue',
   'onb.age.title': 'Month and year of birth',
   'onb.age.why': 'So the game can set itself up for your age',
   'onb.age.blocked': "This game isn't for you right now",
@@ -895,7 +901,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.settings.transfer': 'Move to another device',
   'ui.settings.transfer.why':
     "We'll show a transfer code. Enter it on the new device or browser: you'll be signed out here and your progress moves over.",
-  'ui.settings.transfer.code': 'Code: {code}. Valid until {time}, once.',
+  'ui.settings.transfer.code': 'Code: {code}. Valid for 10 minutes, until {time}, once.',
   'ui.oldBrowser.text':
     'This browser is out of date, so some things may not work. Update it or open the game in another one.',
   'ui.oldBrowser.dismiss': 'Got it',

@@ -5,6 +5,7 @@
  * (compat audit r1 H1: the skin was silently dropped, the board had no names or prices). Never accepted unchecked.
  */
 import { SkinManifest } from '@rollisle/skins';
+import { retryImport } from '../app/retryImport.ts';
 
 function hex(buf: ArrayBuffer): string {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -59,7 +60,8 @@ async function ed25519Verify(
     key = await crypto.subtle.importKey('raw', publicKey, 'Ed25519', false, ['verify']);
   } catch {
     // No Ed25519 in this browser's WebCrypto (or a malformed key, which fails here too).
-    const ed = await import('@noble/ed25519');
+    // Compat audit r2 N2: a dropped request for this chunk tries again (where the browser fetches it again).
+    const ed = await retryImport(() => import('@noble/ed25519'));
     return ed.verifyAsync(signature, message, publicKey, { zip215: false });
   }
   return crypto.subtle.verify('Ed25519', key, signature, message);
