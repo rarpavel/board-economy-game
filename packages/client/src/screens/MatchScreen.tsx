@@ -1159,6 +1159,7 @@ export function MatchScreen({
       out={outOfMatch}
       withLabels={layout !== 'desktop'}
       side={sideGrid}
+      soloPause={(session.presence?.seats ?? []).filter((p) => p.control !== 'bot').length === 1}
       onSurrender={() => {
         trackLeave('surrender');
         send({ type: 'FORFEIT' });
