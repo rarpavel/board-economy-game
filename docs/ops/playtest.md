@@ -15,7 +15,18 @@ The VPS also runs **cloudalert** (systemd service, its own user, `/opt/cloudaler
 
    If the new server does not get healthy, it is removed and the running version stays. While the previous version still finishes matches, the next update waits (`deferred`); the timer tries every 2 minutes, and after 6 hours the old slot is stopped and the running slot takes its matches from Postgres.
 
-Start by hand: Actions → Deploy playtest → Run workflow. **Rollback:** the same, with `image_sha` = the full commit sha of an earlier deploy; it rolls out like an update. Migrations only go forward and run while the previous release still serves its matches: add columns nullable or with defaults, drop them in a later release. An older server meets the newer schema, so roll back past a migration only with a dump from before it.
+Start by hand: Actions → Deploy playtest → Run workflow.
+
+### Rollback
+In this order, or the next merge deploys the bad change again within minutes:
+1. **Hold** the deploys of merges: GitHub → Settings → Secrets and variables → Actions → Variables → `DEPLOY_HOLD` = the reason (for example `rollback 23.12, bad <sha>`). Merges still build and run their checks; their runs say «Deploys are on hold» and do not touch the VPS.
+2. **Roll back:** Actions → Deploy playtest → Run workflow (main), `image_sha` = the full commit sha of an earlier good deploy. It rolls out like an update; without `DEPLOY_HOLD` the run refuses. A rollback that fails or is cancelled in the queue sends `ops.deploy`.
+3. **Fix main:** revert the bad PR (or merge the fix) and let its checks go green.
+4. **Release the hold:** delete `DEPLOY_HOLD`, then Run workflow (main, `image_sha` empty) so the fixed main goes out now.
+
+A bad migration as well: roll back the version first (steps 1–2), then `sudo rollisle-deploy restore <dump from before it>` on the VPS: the restore checks the dump with the running version's image, so it must already be the old one.
+
+Migrations only go forward and run while the previous release still serves its matches: add columns nullable or with defaults, drop them in a later release. An older server meets the newer schema, so roll back past a migration only with a dump from before it.
 
 ## On the VPS
 | What | Where |

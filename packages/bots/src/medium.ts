@@ -62,21 +62,22 @@ export interface MediumParams {
   /** Least price it sells a group piece for, × value (a sale that completes someone's group). */
   readonly sellPriceBp: number;
   /**
-   * Extra sell guards of the reference (r5_v5.py `bot_guard` «L», «G»), off by default because spec §6 promises the
-   * 1.45× sale to any buyer with the other two pieces: no sale to the capital leader, or to a seat with a full group.
+   * Extra sell guards of the reference (r5_v5.py `bot_guard` «L», «G»): no sale to the capital leader, or to a seat
+   * with a full group. The frozen config has «G» on since spec §25 З100 (D360), «L» off.
    */
   readonly noSaleToLeader: boolean;
   readonly noSaleToGroupOwner: boolean;
   /**
    * Issue #163: when it gives a group piece for cash alone (a swap, object for object, is always fine; D96 in a duel).
    * `parityWithHumans`: at a table with humans only while it holds more full groups than the buyer (the sale must
-   * not hand the buyer more groups than it has); bot-only tables as before. `parity` always so, `always` never limits.
+   * not hand the buyer more groups than it has); bot-only tables as before. `parity` always so, `always` never limits
+   * (the frozen config since spec §25 З100, D360: the parity also stopped bots selling to each other once a person sat).
    */
   readonly groupCashSale: 'always' | 'parity' | 'parityWithHumans';
   /**
    * D270: an offer counts as a swap (object for object, past `groupCashSale` and D96) only when the buyer's cell
    * completes one of the bot's groups (at least as dear as the buyer's) or covers at least this share of the bot's price for its piece (6700 = 67%);
-   * a junk cell plus cash is a cash sale.
+   * a junk cell plus cash is a cash sale. The frozen config asks 10000 (D360): a decent cell plus cash is a cash sale too.
    */
   readonly swapCoverBp: number;
   /** Offers trades to human seats first (the intermediate bot does not). */
