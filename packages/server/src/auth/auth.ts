@@ -17,6 +17,7 @@ import type { Db } from '../db/client.ts';
 import { botLevelView } from '../profile.ts';
 import { accounts, sessions, users, verifications } from '../db/auth-schema.ts';
 import { generateNick, nickLocale } from './nick.ts';
+import { previousSecret } from './previous-secret.ts';
 import { mergeGuestInto } from '../accounts/merge.ts';
 import type { EmailSender, SocialLogins } from './logins.ts';
 import { isMinor } from '../accounts/minor.ts';
@@ -77,6 +78,8 @@ export const OTP_LIMITS = {
 export interface AuthOptions {
   /** BETTER_AUTH_SECRET: signs session tokens. */
   readonly secret: string;
+  /** BETTER_AUTH_SECRET_PREVIOUS: during a rotation, tokens it signed still sign in (previous-secret.ts). */
+  readonly previousSecret?: string | null;
   /** Postgres (#62); null = in memory (local play and the playtest build without a database). */
   readonly db: Db | null;
   /** WEB_ORIGIN: the only browser origin trusted for auth requests; null = none besides the server itself. */
@@ -390,6 +393,7 @@ export function createAuth(options: AuthOptions) {
         generateName: (ctx) =>
           generateNick(nickLocale(ctx.request?.headers.get('accept-language'))),
       }),
+      ...(options.previousSecret ? [previousSecret(options.previousSecret)] : []),
       bearer(),
       // Email login exists only with a sender (#209); without one there is no plugin and no route.
       ...(sender === null ? [] : [emailCodes(sender)]),

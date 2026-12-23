@@ -97,6 +97,10 @@ if (secret === null) {
   console.warn('BETTER_AUTH_SECRET is not set: guests last until this process stops');
   secret = randomBytes(32).toString('base64url');
 }
+// A rotation (docs/ops/secrets.md): tokens of the previous secret still sign in, and the derived keys keep their
+// seed (KEYS_SECRET, pinned to the old secret by install.sh) so device hashes, goals and web push stay as they were.
+const previousSecret = env('BETTER_AUTH_SECRET_PREVIOUS');
+const keysSecret = env('KEYS_SECRET') ?? secret;
 const sentryDsn = env('SENTRY_DSN');
 if (sentryDsn !== null) {
   initSentry({
@@ -108,7 +112,8 @@ if (sentryDsn !== null) {
 const db: ReturnType<typeof connect> | null = hasDatabase ? connect(databaseUrl) : null;
 const webOrigin = env('WEB_ORIGIN');
 // #114: weekly goals read GOALS_KEY; without one, a key of its own from the auth secret (derived-keys.ts).
-if (hasDatabase && env('GOALS_KEY') === null) process.env['GOALS_KEY'] = derivedGoalsKey(secret);
+if (hasDatabase && env('GOALS_KEY') === null)
+  process.env['GOALS_KEY'] = derivedGoalsKey(keysSecret);
 // #70: limits shared through the database; one process without it keeps them in memory.
 const limits: RateLimitStore =
   db !== null ? new PgRateLimitStore(db.db) : new MemoryRateLimitStore();
@@ -140,6 +145,7 @@ if (emailSender === null)
 const socialLogins = socialLoginsFromEnv(process.env);
 const auth = createAuth({
   secret,
+  previousSecret,
   db: db?.db ?? null,
   webOrigin,
   baseURL: env('BETTER_AUTH_URL'),
@@ -162,7 +168,7 @@ const vapidEnv = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'].some
 const vapid = vapidEnv
   ? vapidFromEnv(process.env)
   : hasDatabase && webOrigin?.startsWith('https://') === true
-    ? derivedVapid(secret, webOrigin)
+    ? derivedVapid(keysSecret, webOrigin)
     : null;
 if (db === null || vapid === null)
   console.warn('web push off: no database or VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY/VAPID_SUBJECT');
@@ -274,7 +280,7 @@ if (db !== null) {
   // #115 decision 7: «Ліга: +N» on the results screen, once the meta job wrote the match's results.
   MatchRoom.leaguePoints = (matchId) => leaguePointsOfMatch(gameDb, matchId);
   // #111 decision 5: seat device hashes for the league's «different devices» (key from the auth secret).
-  MatchRoom.deviceKey = deviceKey(secret);
+  MatchRoom.deviceKey = deviceKey(keysSecret);
   setInterval(() => {
     store.ping().then(
       () => {
