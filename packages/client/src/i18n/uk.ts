@@ -262,6 +262,7 @@ export const uk = {
   'ui.money.rentGot': 'Рента від {nick}: +{amount} за «{cell}»',
   'ui.money.withWhy': '{text} ({why})',
   'ui.money.why.level': 'рівень {level}: рента ×{mult} від бази',
+  'ui.money.why.levelBase': 'рівень {level}: база {base} ×{mult}',
   'ui.money.why.group': 'уся група ×{mult}',
   'ui.money.why.infra': '{n} інфраструктури',
   'ui.money.why.event': 'подія ×{mult}',

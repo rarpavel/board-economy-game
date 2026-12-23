@@ -1743,6 +1743,7 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.money.rentGot` | Рента від {nick}: +{amount} за «{cell}» | Rent from {nick}: +{amount} for {cell} |
 | `ui.money.withWhy` (✎ v9) | {text} ({why}) | {text} ({why}) |
 | `ui.money.why.level` (✎ v9) | рівень {level}: рента ×{mult} від бази | level {level}: rent ×{mult} of base |
+| `ui.money.why.levelBase` (✎ v9) | рівень {level}: база {base} ×{mult} | level {level}: base {base} ×{mult} |
 | `ui.money.why.group` (✎ v9) | уся група ×{mult} | full set ×{mult} |
 | `ui.money.why.infra` (✎ v9) | {n} інфраструктури | {n} infrastructure |
 | `ui.money.why.event` (✎ v9) | подія ×{mult} | event ×{mult} |

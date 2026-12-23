@@ -355,6 +355,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.money.rentGot': 'Rent from {nick}: +{amount} for {cell}',
   'ui.money.withWhy': '{text} ({why})',
   'ui.money.why.level': 'level {level}: rent ×{mult} of base',
+  'ui.money.why.levelBase': 'level {level}: base {base} ×{mult}',
   'ui.money.why.group': 'full set ×{mult}',
   'ui.money.why.infra': '{n} infrastructure',
   'ui.money.why.event': 'event ×{mult}',
