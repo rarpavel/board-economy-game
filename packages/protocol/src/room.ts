@@ -165,9 +165,3 @@ export const MOVED_CLOSE_CODE = 4105;
  * after 2 minutes; the slot was released like leaving before the start.
  */
 export const PAYING_RELEASED_CLOSE_CODE = 4106;
-/**
- * Network audit r1 L2: close code of a waiting room when the server shuts down for a deploy or restart. A waiting
- * room is not saved (only a started match is, #64), so the members are told to create the room again; an older
- * client reads it as any other drop.
- */
-export const ROOM_RESTART_CLOSE_CODE = 4107;

@@ -46,7 +46,6 @@ import {
   SEAT_MESSAGE,
   SeatCommand,
   SERVER_MOVING_CLOSE_CODE,
-  ROOM_RESTART_CLOSE_CODE,
   SpectateOptions,
   type HintMessage,
   type RejectionCode,
@@ -3328,8 +3327,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const match = this.match;
     const timers = this.timers;
     if (match === null || timers === null) {
-      // Network audit r1 L2: a waiting room is not saved; its members are told to create it again.
-      await this.disconnect(ROOM_RESTART_CLOSE_CODE);
+      // Network audit r1 L2: a waiting room is not saved. `serverMoving` first tells its members that a restart, not
+      // the 30-min expiry, closes it (an older client still reads the expiry code as before).
+      this.notifyAll({ kind: 'serverMoving' });
+      await this.disconnect(ROOM_EXPIRED_CLOSE_CODE);
       return;
     }
     const writer = this.writer;
