@@ -32,7 +32,10 @@ async function user(): Promise<string> {
   return id;
 }
 
-async function playOut(turns: readonly number[]): Promise<{ status: string; finished: number[] }> {
+async function playOut(
+  turns: readonly number[],
+  substituted: readonly number[] = [],
+): Promise<{ status: string; finished: number[] }> {
   const store = new PgMatchStore(h.db, `m-unplayed-${process.pid}`, 'test');
   const id = randomUUID();
   const people = [await user(), await user()];
@@ -49,7 +52,7 @@ async function playOut(turns: readonly number[]): Promise<{ status: string; fini
   await store.finish(
     id,
     new Date(),
-    turns.map((total, seat) => ({ seat, total, substituted: 0 })),
+    turns.map((total, seat) => ({ seat, total, substituted: substituted[seat] ?? 0 })),
   );
   const [m] = await h.db.select({ status: matches.status }).from(matches).where(eq(matches.id, id));
   const finished: number[] = [];
@@ -63,6 +66,10 @@ async function playOut(turns: readonly number[]): Promise<{ status: string; fini
 describe('a match nobody played a turn of', () => {
   it('ends abandoned and keeps its people new', async () => {
     expect(await playOut([0, 0])).toEqual({ status: 'abandoned', finished: [0, 0] });
+  });
+
+  it('turns only a substitute played for the people do not count', async () => {
+    expect(await playOut([3, 2], [3, 2])).toEqual({ status: 'abandoned', finished: [0, 0] });
   });
 
   it('a match with turns still counts for everyone in it', async () => {
