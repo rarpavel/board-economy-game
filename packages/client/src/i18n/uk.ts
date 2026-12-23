@@ -876,6 +876,8 @@ export const uk = {
   'ui.results.rematchCount': '{ready} з {of} готові · 0:{sec}',
   'ui.results.rematchWaiting': 'Чекаємо: {names}',
   'ui.results.rematchMissed': 'Реванш почався без тебе: час на «Реванш» вийшов',
+  'ui.results.rematchCallIn':
+    'Попроси друзів покликати тебе на місце бота: «Меню» → «Покликати друга»',
   'ui.results.rematchFailed': 'Реванш не вийшов: не вдалося створити нову партію',
   'ui.goal.title': 'Мета',
   'ui.goal.text':

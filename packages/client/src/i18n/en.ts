@@ -871,6 +871,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.rematchCount': '{ready} of {of} ready · 0:{sec}',
   'ui.results.rematchWaiting': 'Waiting for: {names}',
   'ui.results.rematchMissed': 'The rematch started without you: time for "Rematch" ran out',
+  'ui.results.rematchCallIn':
+    "Ask your friends to call you in to a bot's seat: «Menu» → «Call a friend»",
   'ui.results.rematchFailed': "The rematch didn't start: the new game couldn't be created",
   'ui.goal.title': 'Your goal',
   'ui.goal.text':

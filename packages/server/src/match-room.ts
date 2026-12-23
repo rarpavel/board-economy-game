@@ -3600,13 +3600,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const timers = this.timers;
     if (this.playOnOffered || match === null || timers === null) return;
     const humans = this.humanSeats();
-    if (humans.length !== 2) return;
+    // Scenario audit r2 group 2 M-1: the last person of a table that had more is told too, not only of a pair.
+    if (humans.length < 2) return;
     const status = (seat: SeatId): string | undefined =>
       match.state.seats.find((x) => x.seat === seat)?.status;
     const gone = humans.filter((x) => status(x) === 'surrendered' || this.leftSeats.has(x));
     const stays = humans.filter((x) => status(x) === 'active' && !this.leftSeats.has(x));
     const player = stays[0];
-    if (gone.length !== 1 || player === undefined || stays.length !== 1) return;
+    if (gone.length === 0 || player === undefined || stays.length !== 1) return;
     if (timers.clockMs >= xpThresholdMs(match.state.settings.matchLimitMin)) return;
     const p = this.lobby.startedTable?.participants[player];
     if (p?.kind !== 'human') return;
