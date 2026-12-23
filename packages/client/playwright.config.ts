@@ -25,6 +25,8 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   fullyParallel: false,
   forbidOnly: !!process.env['CI'],
+  // A baseline missing on CI fails every try: written on the first, it would let the retry pass (scripted retries).
+  updateSnapshots: process.env['CI'] ? 'none' : 'missing',
   reporter: process.env['CI'] ? 'line' : 'list',
   use: {
     baseURL: `http://127.0.0.1:${WEB_PORT}`,
