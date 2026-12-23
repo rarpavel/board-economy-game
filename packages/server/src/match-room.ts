@@ -276,6 +276,8 @@ export interface SeatUser {
   readonly deviceHash?: string | null;
   /** #112 decision 5: what the user wears (frame ring, title); absent = unknown (the wardrobe could not be read). */
   readonly appearance?: Appearance;
+  /** D313, D353: suspended by moderation; such a socket only comes back to a seat it played (`suspendedMayReturn`). */
+  readonly suspended?: true;
 }
 
 /**
@@ -318,7 +320,7 @@ const STORED_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 function seatUserOf(client: Client): SeatUser | null {
   const a: unknown = client.auth;
   if (typeof a !== 'object' || a === null) return null;
-  const { userId, finishedMatches, botLevel, nick, tag, deviceHash, appearance } =
+  const { userId, finishedMatches, botLevel, nick, tag, deviceHash, appearance, suspended } =
     a as Partial<SeatUser>;
   const worn = Appearance.safeParse(appearance);
   return typeof userId === 'string' &&
@@ -331,6 +333,7 @@ function seatUserOf(client: Client): SeatUser | null {
         ...(tag === undefined ? {} : { tag: typeof tag === 'number' ? tag : null }),
         deviceHash: typeof deviceHash === 'string' ? deviceHash : null,
         ...(worn.success ? { appearance: worn.data } : {}),
+        ...(suspended === true ? { suspended } : {}),
       }
     : null;
 }
@@ -385,7 +388,7 @@ function versionMismatch(): ServerError {
  * `MatchRoom.onAuth` for a join by match id (rejoin, invite, rematch, spectator): refuses before Colyseus reserves a
  * seat what `onJoin` would refuse after it. http-guard already checked that the options name the match of the path.
  */
-function admitJoinById(options: unknown, userId: string | null): void {
+function admitJoinById(options: unknown, userId: string | null, suspended = false): void {
   if (!JoinOptions.safeParse(options).success && !SpectateOptions.safeParse(options).success)
     return;
   const req = parseJoin(options);
@@ -393,6 +396,9 @@ function admitJoinById(options: unknown, userId: string | null): void {
   const room = [...MatchRoom.live].find((r) => r.roomId === req.matchId);
   // Not here (yet): joinById answers for a room it does not know, and a restore is retried by the client.
   if (room === undefined) return;
+  // Code security audit r2 H1 (D353): the seat token only says «a rejoin»; a suspended user must really hold a seat.
+  if (suspended && (userId === null || !room.suspendedMayReturn(userId)))
+    throw new ServerError(403, 'suspended');
   const answer = room.admitsJoinById(req, userId);
   if (answer !== true) throw answer;
 }
@@ -587,7 +593,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         // M4: storage is down, but a member of a match running here comes back to the seat.
         const known = knownRejoin(token, options);
         if (known === null) throw new ServerError(503, 'auth unavailable');
-        admitJoinById(options, known.userId);
+        admitJoinById(options, known.userId, known.suspended === true);
         return known;
       }
       if (user === null) {
@@ -619,7 +625,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         }
         if (!ok) throw new ServerError(400, 'first game used');
       }
-      admitJoinById(options, user.id);
+      admitJoinById(options, user.id, user.suspended);
       // Matches are counted only where they are stored (#63); in memory the count says nothing (D132).
       const counted = MatchRoom.persistence !== null;
       // A spectator's appearance is never shown, so it is not read.
@@ -635,6 +641,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         tag: user.tag,
         deviceHash: deviceHash(MatchRoom.deviceKey, context?.headers?.get('user-agent'), ip),
         ...(appearance === null ? {} : { appearance }),
+        ...(user.suspended ? { suspended: true as const } : {}),
       };
       rememberSession(token, seatUser);
       return seatUser;
@@ -749,6 +756,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** #100: «Покликати друга» seats whose friend has not rolled yet, with the user and the invite they came by. */
   /** #111 decision 5: device hash of each user's latest socket here (null = unknown). */
   private readonly devices = new Map<string, string | null>();
+  /** D353: this room continues a stored match (`restore`), so its seats were taken before this process. */
+  private restoredMatch = false;
+  /** D353: users whose socket joined this room (a rematch seats its members before anyone joins). */
+  private readonly joinedUsers = new Set<string>();
   private readonly friendFirstRolls = new Map<SeatId, { userId: string; inviteId: string }>();
   /** #99 «Реванш разом»: friends who accepted a rematch invite, by user, in accept order. */
   private readonly rematchGuests = new Map<string, RematchGuest>();
@@ -784,6 +795,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const seat = slot === null ? null : this.lobby.seatOf(slot);
     if (seat === null || this.leftSeats.has(seat)) return false;
     return match.state.seats.find((x) => x.seat === seat)?.status === 'active';
+  }
+
+  /**
+   * Code security audit r2 H1 (D313, D353): a suspended user comes back only to a match in play where they hold an
+   * active seat they already joined here (a restored match: any of its seats, nobody has joined it yet). A seat in a
+   * rematch or one offered by «Покликати друга» is a new place, refused like any other.
+   */
+  suspendedMayReturn(userId: string): boolean {
+    return this.canReturn(userId) && (this.restoredMatch || this.joinedUsers.has(userId));
   }
 
   /** Network audit r1 H3: the match of this process that `userId` can come back to («Повернутися в партію»). */
@@ -1247,7 +1267,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   override onJoin(client: Client, options: unknown): void | Promise<void> {
     const req = parseJoin(options);
-    if (req.kind !== 'spectate') this.notePerson(seatUserOf(client));
+    const joining = seatUserOf(client);
+    // D353: checked here too, in the room's own process (onAuth may run where the room is not live).
+    if (joining?.suspended === true && !this.suspendedMayReturn(joining.userId))
+      throw new ServerError(403, 'suspended');
+    if (req.kind !== 'spectate') this.notePerson(joining);
     if (req.kind === 'rejoin' && req.invite !== null) {
       const user = seatUserOf(client);
       // A user who already holds a seat here (or an old seat token) rejoins it; the invite stays unused.
@@ -1967,6 +1991,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** Remembers a joining user's public name; a later join of the same user refreshes it. */
   private notePerson(user: SeatUser | null): void {
     if (user === null) return;
+    this.joinedUsers.add(user.userId);
     // #111 decision 5: the device of the user's latest socket; the start records it per seat.
     this.devices.set(user.userId, user.deviceHash ?? null);
     if (user.appearance !== undefined) this.looks.set(user.userId, user.appearance);
@@ -2816,6 +2841,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     };
     const match = Match.restore(rec.journal, rec.snapshot, MatchRoom.rng);
     this.recentFromJournal = true;
+    this.restoredMatch = true;
     // #74: a match that already ended before the restart was counted by the machine that ran it.
     this.finishCounted = match.state.status === 'finished';
     this.startedAtMs = rec.match.startedAt?.getTime() ?? MatchRoom.now();
