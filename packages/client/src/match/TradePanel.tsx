@@ -35,6 +35,7 @@ import {
   nearlyEven,
   priceCap,
   unfairGap,
+  cashRange,
   tradableCells,
   type Bundle,
   type Draft,
@@ -574,6 +575,14 @@ function DraftCard({
     nearlyEven(check) &&
     !check.problems.some((p) => p.kind === 'unfair' || p.kind === 'cashBothSides');
   const gap = check.problems.some((p) => p.kind === 'unfair') ? unfairGap(config, check) : null;
+  // Clarity audit r2 H2: the old advice only where it can be followed (cash goes one way, D269); the range and a
+  // button that puts the nearest allowed sum in.
+  const range = gap === null ? null : cashRange(state, config, draft);
+  const adviceWorks =
+    gap !== null && (gap.side === 'ask' ? draft.get.cash === 0 : draft.give.cash === 0);
+  const rangeCash = range === null ? 0 : draft[range.field].cash;
+  const rangeSet =
+    range === null ? null : rangeCash < range.min ? range.min : Math.min(rangeCash, range.max);
   const groups = groupChanges(state, config, draft);
   const title = t('ui.trade.title', { nick: seatName(draft.to) });
 
@@ -595,9 +604,33 @@ function DraftCard({
                 )}
                 {gap !== null && (
                   <p className="hint" data-testid="trade-unfair">
-                    {gap.side === 'ask'
-                      ? t('ui.trade.unfairAsk', { amount: formatAmount(locale, gap.amount) })
-                      : t('ui.trade.unfairGive', { amount: formatAmount(locale, gap.amount) })}
+                    {!adviceWorks
+                      ? t('ui.trade.unfairRule', {
+                          pct: bpPercent(locale, config.trade.minReceiveBp),
+                        })
+                      : gap.side === 'ask'
+                        ? t('ui.trade.unfairAsk', { amount: formatAmount(locale, gap.amount) })
+                        : t('ui.trade.unfairGive', { amount: formatAmount(locale, gap.amount) })}
+                  </p>
+                )}
+                {range !== null && rangeSet !== null && (
+                  <p className="hint trade-range" data-testid="trade-range">
+                    {t(range.field === 'give' ? 'ui.trade.rangeGive' : 'ui.trade.rangeGet', {
+                      min: formatAmount(locale, range.min),
+                      max: formatAmount(locale, range.max),
+                    })}{' '}
+                    <Button
+                      variant="text"
+                      data-testid="trade-range-set"
+                      onClick={() =>
+                        onChange({
+                          ...draft,
+                          [range.field]: { ...draft[range.field], cash: rangeSet },
+                        })
+                      }
+                    >
+                      {t('ui.trade.setCash', { amount: formatAmount(locale, rangeSet) })}
+                    </Button>
                   </p>
                 )}
                 {check.problems.some((p) => p.kind === 'cashBothSides') && (
