@@ -432,7 +432,7 @@
     {
       "id": 12,
       "type": "table",
-      "title": "Повернення D1/D7 за тижнями (зі згодою)",
+      "title": "Повернення після першої партії, за тижнями (усі гравці)",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "rollisle-pg"
@@ -453,7 +453,7 @@
           "editorMode": "code",
           "rawQuery": true,
           "format": "table",
-          "rawSql": "SELECT week, cohort, d1, cohort_d1, d7, cohort_d7 FROM v_d1_d7 ORDER BY week DESC LIMIT 12"
+          "rawSql": "SELECT date_trunc('week', day)::date AS week, sum(players)::int AS players, sum(d1)::int AS d1, sum(cohort_d1)::int AS cohort_d1, sum(w1)::int AS in_7_days, sum(cohort_w1)::int AS cohort_7_days, sum(d7)::int AS d6_8, sum(cohort_d7)::int AS cohort_d6_8 FROM v_returns_daily GROUP BY 1 ORDER BY 1 DESC LIMIT 12"
         }
       ],
       "fieldConfig": {
@@ -464,7 +464,7 @@
     {
       "id": 13,
       "type": "table",
-      "title": "Перша партія: почали і завершили (зі згодою)",
+      "title": "Перша партія: почали і дограли (усі гравці)",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "rollisle-pg"
@@ -485,7 +485,7 @@
           "editorMode": "code",
           "rawQuery": true,
           "format": "table",
-          "rawSql": "SELECT week, started, finished FROM v_first_match_finished ORDER BY week DESC LIMIT 12"
+          "rawSql": "SELECT date_trunc('week', day)::date AS week, sum(started)::int AS started, sum(finished)::int AS finished FROM v_first_match_daily GROUP BY 1 ORDER BY 1 DESC LIMIT 12"
         }
       ],
       "fieldConfig": {
@@ -500,5 +500,5 @@
   "annotations": {
     "list": []
   },
-  "description": "Plan «Аналітика гравців» (22.12). Players and matches count everyone; taps, exits and returns count only players who agreed to analytics."
+  "description": "Plan «Аналітика гравців» (22.12). Players, matches, the first match and returns count everyone (counts from the game's tables, retention audit H5); taps and exits count only players who agreed to analytics."
 }
