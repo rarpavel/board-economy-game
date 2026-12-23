@@ -1,0 +1,8 @@
+[Unit]
+Description=Look at disk, memory and the Rollisle containers; alert on a problem
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rollisle-hostcheck
+Nice=10

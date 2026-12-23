@@ -337,7 +337,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - run: shellcheck deploy/playtest/install.sh deploy/playtest/rollisle-deploy deploy/playtest/rollisle-deploy-ssh deploy/playtest/rollisle-backup
+      - run: shellcheck deploy/playtest/install.sh deploy/playtest/rollisle-deploy deploy/playtest/rollisle-deploy-ssh deploy/playtest/rollisle-backup deploy/playtest/rollisle-alert deploy/playtest/rollisle-hostcheck
       - name: The load-test Caddy still takes the site's Caddyfile
         # deploy/loadtest imports the live Caddyfile for its routing between the slots (#127), with the addresses
         # that deploy/loadtest/compose.yml gives it.

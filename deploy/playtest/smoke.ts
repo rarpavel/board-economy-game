@@ -5,7 +5,8 @@
  * socket opens; an update starts the new version in the other slot without closing open sockets (ADR 0009): new
  * matches land on it, a join of an old match reaches the old slot through the new one, the old slot drains and is
  * removed; a changed compose file waits for an empty server, a broken one or a broken version leaves the running one,
- * the database container outlives updates, and the nightly dump works.
+ * the database container outlives updates, and the nightly dump works and restores (`rollisle-deploy restore`) with
+ * another connection holding the database, the guests still signed in and live matches of the dump ended.
  */
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
@@ -324,5 +325,57 @@ console.log(saved.trim());
 const dumps = readdirSync(backups).filter((f) => /^rollisle-.*\.dump$/.test(f));
 assert.equal(dumps.length, 1);
 assert(statSync(`${backups}/${dumps[0]}`).size > 1000, 'the dump holds the schema');
+
+// The dump goes back in place of the database (docs/ops/disaster-recovery.md): one command, under the deploy lock,
+// with another connection holding the database (Grafana's role does that), and the guests stay signed in.
+const session = async (): Promise<unknown> => {
+  const res = await fetch(`${BASE}/game/api/auth/get-session`, {
+    headers: { authorization: `Bearer ${await guest('host')}` },
+  });
+  assert.equal(res.status, 200);
+  return res.json();
+};
+assert.notEqual(await session(), null, 'the guest is signed in before the restore');
+const live = await openRoom();
+const holder = execFile('docker', [
+  'exec',
+  dbContainer(),
+  'psql',
+  '-U',
+  'rollisle',
+  '-d',
+  'rollisle',
+  '-c',
+  'select pg_sleep(600)',
+]);
+await sleep(1000);
+const restored = execFileSync(
+  'bash',
+  ['deploy/playtest/rollisle-deploy', 'restore', `${backups}/${dumps[0]}`],
+  { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] },
+);
+console.log(restored.trim());
+holder.kill();
+live.ws.close();
+assert.match(restored, /^restore check: /m);
+assert.match(restored, /^ended [0-9]+ matches that were live in the dump$/m);
+assert.match(restored, /^running: .* on the restored database$/m);
+assert.equal(await pageStatus(), 200);
+assert.notEqual(await session(), null, 'the guest is still signed in after the restore');
+assert.equal(
+  ownerOf(live.roomId),
+  '',
+  'a match created after the dump is not in the restored database',
+);
+(await openRoom()).ws.close();
+// A dump that does not restore changes nothing.
+writeFileSync(`${backups}/broken.dump`, 'not a dump');
+assert.throws(() =>
+  execFileSync('bash', ['deploy/playtest/rollisle-deploy', 'restore', `${backups}/broken.dump`], {
+    stdio: ['ignore', 'inherit', 'inherit'],
+  }),
+);
+assert.equal(await pageStatus(), 200);
+assert.notEqual(await session(), null);
 console.log('playtest smoke: ok');
 process.exit(0);

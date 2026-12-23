@@ -3,6 +3,7 @@
 #   rollisle-deploy deploy <commit sha>   pull the images of a commit (registry token on stdin), then apply
 #   rollisle-deploy apply                 roll out a pulled version, look after the slots (timer, every 2 min)
 #   rollisle-deploy env                   replace the game server's settings (server.env) with the lines on stdin
+#   rollisle-deploy restore <dump file>   put a pg_dump (custom format) in place of the database, checked (admin only)
 #
 # An update without a break (ADR 0009): the game server has two slots, server-a and server-b. The new version starts
 # in the free slot; once it is healthy, the client files switch to the new release, Caddy sends new players there,
@@ -20,6 +21,10 @@ SITE_DIR=${SITE_DIR:-$STATE_DIR/site}
 MAX_WAIT_SEC=${MAX_WAIT_SEC:-21600}
 IDLE_SEC=${IDLE_SEC:-30}
 KEEP_RELEASE_DAYS=${KEEP_RELEASE_DAYS:-14}
+# At most this many releases of the client stay on disk besides those in use (50–100 deploys a day add up fast).
+KEEP_RELEASES=${KEEP_RELEASES:-30}
+ALERT=${ALERT:-/usr/local/sbin/rollisle-alert}
+BACKUP=${BACKUP:-/usr/local/sbin/rollisle-backup}
 SERVER_IMAGE=ghcr.io/rarpavel/rollisle-server
 WEB_IMAGE=ghcr.io/rarpavel/rollisle-web
 IMAGES=("$SERVER_IMAGE" "$WEB_IMAGE")
@@ -27,6 +32,13 @@ SHA_RE='^[0-9a-f]{40}$'
 TAG_RE='^[0-9A-Za-z_][0-9A-Za-z_.-]{0,127}$' # a Docker tag: the CI smoke test uses its own
 
 mkdir -p "$STATE_DIR"
+
+# A failure nobody watches for (a deferred update runs from the timer, long after the workflow went green) goes to
+# the alert channel (rollisle-alert: Sentry, tag `ops`). A machine without it only logs.
+alert() {
+  echo "$2" >&2
+  if [ -x "$ALERT" ]; then "$ALERT" "$1" "$2" || true; fi
+}
 
 read_state() { cat "$STATE_DIR/$1" 2> /dev/null || true; }
 write_state() { echo "$2" > "$STATE_DIR/$1.new" && mv "$STATE_DIR/$1.new" "$STATE_DIR/$1"; }
@@ -84,7 +96,7 @@ unpack_site() {
     docker cp -q "$cid:/etc/caddy/Caddyfile" "$tmp.Caddyfile"); then
     docker rm "$cid" > /dev/null
     rm -rf "$tmp" "$tmp.Caddyfile"
-    echo "cannot unpack the site of $tag" >&2
+    alert ops.deploy "cannot unpack the site of $tag"
     return 1
   fi
   docker rm "$cid" > /dev/null
@@ -106,7 +118,7 @@ switch_site() {
   [ -n "$reload" ] || return 0
   if ! reload_caddy; then
     # Caddy keeps the config it had; the file goes back so that a restart of Caddy loads the same one.
-    echo "Caddy refused the Caddyfile of $tag; it keeps the previous one" >&2
+    alert ops.deploy "Caddy refused the Caddyfile of $tag; it keeps the previous one"
     if [ -f "$SITE_DIR/Caddyfile.prev" ]; then mv "$SITE_DIR/Caddyfile.prev" "$SITE_DIR/Caddyfile"; fi
   fi
 }
@@ -163,12 +175,32 @@ clean_old() {
       case "$keep" in *" $tag "*) ;; *) docker rmi "$ref" > /dev/null 2>&1 || true ;; esac
     done
   done
-  # A tab that finishes an old match loads /b/<tag>/ (client net/bundle.ts): releases stay KEEP_RELEASE_DAYS.
+  # A tab that finishes an old match loads /b/<tag>/ (client net/bundle.ts): releases stay KEEP_RELEASE_DAYS, and
+  # only the newest KEEP_RELEASES of them (a match lasts at most an hour; the slots' releases always stay).
   [ -d "$SITE_DIR/releases" ] || return 0
-  find "$SITE_DIR/releases" -mindepth 1 -maxdepth 1 -type d -mtime "+$KEEP_RELEASE_DAYS" | while read -r dir; do
-    tag=${dir##*/}
-    case "$keep" in *" $tag "*) ;; *) rm -rf "$dir" "$dir.Caddyfile" ;; esac
-  done
+  find "$SITE_DIR/releases" -mindepth 1 -maxdepth 1 -type d ! -name '.*' -printf '%T@ %p\n' | sort -rn |
+    awk -v keep="$KEEP_RELEASES" -v days="$KEEP_RELEASE_DAYS" -v now="$(date +%s)" \
+      'NR > keep || $1 < now - days * 86400 { print $2 }' | while read -r dir; do
+      tag=${dir##*/}
+      case "$keep" in *" $tag "*) ;; *) rm -rf "$dir" "$dir.Caddyfile" ;; esac
+    done
+}
+
+# A version that brings new migrations gets a fresh dump first (rollisle-backup: local and off-site), so going back
+# past them loses minutes, not a day (docs/ops/disaster-recovery.md). No dump, no update: it alerts and waits.
+dump_before_migrations() {
+  local tag=$1 db shipped applied
+  db=$(container db running)
+  [ -n "$db" ] && [ -x "$BACKUP" ] || return 0
+  shipped=$(docker run --rm --entrypoint sh "$SERVER_IMAGE:$tag" -c 'ls packages/server/migrations/*.sql | wc -l') || return 0
+  applied=$(docker exec "$db" psql -U rollisle -d rollisle -XAtc \
+    "select case when to_regclass('drizzle.__drizzle_migrations') is null then 0 else (select count(*) from drizzle.__drizzle_migrations) end") || return 0
+  [ "$shipped" -gt "$applied" ] || return 0
+  echo "$tag brings $((shipped - applied)) new migrations: dumping the database first"
+  if ! "$BACKUP"; then
+    alert ops.deploy "the dump before the migrations of $tag failed; the update waits (rollisle-backup)"
+    return 1
+  fi
 }
 
 finish() { # finish <tag>: the version is running
@@ -195,12 +227,13 @@ roll() {
     echo "server-$new kept its matches past MAX_WAIT_SEC; stopping it (its matches move to the running slot)"
     compose stop "server-$new" > /dev/null
   fi
+  dump_before_migrations "$tag" || return 1 # the timer tries again
   rm -f "$STATE_DIR/reroll"
   unpack_site "$tag" || { rm -f "$STATE_DIR/pending" "$STATE_DIR/pending-since"; return 1; }
   compose rm -f -s "server-$new" > /dev/null 2>&1 || true
   write_state "slot-$new" "$tag"
   if ! compose up -d --no-deps --wait --wait-timeout 120 "server-$new"; then
-    echo "failed to start $tag; the running version stays" >&2
+    alert ops.deploy "failed to start $tag; the running version stays (compose logs server-$new)"
     compose logs --tail 50 "server-$new" >&2 || true
     compose rm -f -s "server-$new" > /dev/null 2>&1 || true
     write_state "slot-$new" ''
@@ -244,6 +277,7 @@ reconfigure() {
   other=$(other_slot "$slot")
   prev_a=$(read_state slot-a) prev_b=$(read_state slot-b) prev_current=$(read_state current)
   unpack_site "$tag" || return 1
+  dump_before_migrations "$tag" || return 1 # the timer tries again
   switch_site "$tag"
   write_state "slot-$slot" "$tag"
   if compose up -d --remove-orphans --wait --wait-timeout 120 db web "server-$slot"; then
@@ -257,7 +291,7 @@ reconfigure() {
     clean_old
     return 0
   fi
-  echo "the new compose.yml did not start" >&2
+  alert ops.deploy "the new compose.yml did not start with $tag; going back to the previous setup"
   rm -f "$STATE_DIR/pending" "$STATE_DIR/pending-since" "$STATE_DIR/reconfigure"
   # Everything goes back to what ran before: slot versions and the site.
   write_state slot-a "$prev_a"
@@ -346,6 +380,83 @@ set_env() {
   touch "$STATE_DIR/reroll"
 }
 
+psql_admin() { # psql_admin <db container> <database> [psql args]: as the owner role, stops on the first error
+  local id=$1 database=$2
+  shift 2
+  docker exec -i "$id" psql -U rollisle -d "$database" -v ON_ERROR_STOP=1 -XAq "$@"
+}
+
+# Puts a dump in place of the database (docs/ops/disaster-recovery.md). It holds the same lock as the timer and the
+# deploy, so nothing starts a slot while it runs. The dump goes into a new database and is checked there; only a
+# good one takes the place of `rollisle`, and the previous database stays as `rollisle_before_restore` until the next
+# restore. A failure at any step leaves the database as it was and starts the game again.
+restore() {
+  local file=$1 db tag slot keyfile check
+  [ -f "$file" ] && [ -r "$file" ] || { echo "no readable dump at $file" >&2; exit 2; }
+  db=$(container db running)
+  [ -n "$db" ] || { echo 'the database is not running: compose up -d db first (docs/ops/disaster-recovery.md)' >&2; exit 1; }
+  tag=$(read_state current)
+  [ -n "$tag" ] || { echo 'no version has run here yet: let one deploy run first (its image checks the dump)' >&2; exit 1; }
+  slot=$(read_state active-slot)
+
+  echo 'stopping the game server: open matches end'
+  compose stop server-a server-b > /dev/null 2>&1 || true
+  back() { # the game comes back on the database it had
+    psql_admin "$db" postgres -c 'DROP DATABASE IF EXISTS rollisle_restore WITH (FORCE)' > /dev/null || true
+    ensure_active
+  }
+
+  psql_admin "$db" postgres -c 'DROP DATABASE IF EXISTS rollisle_restore WITH (FORCE)' -c 'CREATE DATABASE rollisle_restore'
+  # --no-privileges: grants of roles this machine may not have (rollisle_stats) are given again below.
+  if ! docker exec -i "$db" pg_restore -U rollisle -d rollisle_restore --no-owner --no-privileges --exit-on-error < "$file"; then
+    echo 'pg_restore failed: nothing was changed' >&2
+    back
+    exit 1
+  fi
+  # Matches that were live at the time of the dump are long over for their players: they end instead of coming back
+  # with bots in every seat (the same end as a match that cannot be restored).
+  psql_admin "$db" rollisle_restore -tc "WITH ended AS (UPDATE matches SET status = 'abandoned', finished_at = now()
+    WHERE status IN ('waiting', 'playing', 'paused') RETURNING 1) SELECT 'ended ' || count(*) || ' matches that were live in the dump' FROM ended"
+
+  # The check of the restore test, with the running version's image: its migrations bring the dump up to date.
+  keyfile=$(mktemp)
+  printf 'DATABASE_URL=postgres://rollisle:%s@db:5432/rollisle_restore\nVERIFY_ALLOW_MIGRATIONS=1\n' \
+    "$(sed -n 's/^DB_PASSWORD=//p' "$APP_DIR/env")" > "$keyfile"
+  check=0
+  docker run --rm --network rollisle_db --env-file "$keyfile" --entrypoint node "$SERVER_IMAGE:$tag" \
+    packages/server/scripts/verify-restore.ts || check=$?
+  rm -f "$keyfile"
+  if [ "$check" -ne 0 ]; then
+    echo 'the restored database failed the check: nothing was changed' >&2
+    back
+    exit 1
+  fi
+
+  # No connection may hold the old database during the swap (Grafana's role reconnects by itself).
+  psql_admin "$db" postgres > /dev/null <<'SQL'
+ALTER DATABASE rollisle WITH ALLOW_CONNECTIONS false;
+SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname = 'rollisle' AND pid <> pg_backend_pid();
+DROP DATABASE IF EXISTS rollisle_before_restore WITH (FORCE);
+ALTER DATABASE rollisle RENAME TO rollisle_before_restore;
+ALTER DATABASE rollisle_restore RENAME TO rollisle;
+SQL
+  # The dashboards' read-only role (deploy/stats/install.sh) gets its grants again when it exists here.
+  psql_admin "$db" rollisle > /dev/null <<'SQL'
+SELECT 'GRANT CONNECT ON DATABASE rollisle TO rollisle_stats' WHERE EXISTS (SELECT FROM pg_roles WHERE rolname = 'rollisle_stats') \gexec
+SELECT 'GRANT USAGE ON SCHEMA public TO rollisle_stats' WHERE EXISTS (SELECT FROM pg_roles WHERE rolname = 'rollisle_stats') \gexec
+SELECT format('GRANT SELECT ON %I TO rollisle_stats', c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public' AND (c.relname IN ('analytics_events', 'analytics_counters') OR (c.relkind = 'v' AND c.relname LIKE 'v\_%'))
+  AND EXISTS (SELECT FROM pg_roles WHERE rolname = 'rollisle_stats') \gexec
+SQL
+  echo 'restored; the previous database stays as rollisle_before_restore'
+  ensure_active
+  if [ -n "$slot" ] && [ -z "$(container "server-$slot" running)" ]; then
+    echo "server-$slot did not start on the restored database; see: compose logs server-$slot" >&2
+    exit 1
+  fi
+  echo "running: $tag in server-${slot:-?} on the restored database"
+}
+
 pull() {
   local tag=$1 token image
   # The token lives for one workflow run and is never stored on the machine.
@@ -373,5 +484,9 @@ case "${1:-}" in
     ;;
   apply) apply ;;
   env) set_env ;;
-  *) echo 'usage: rollisle-deploy deploy <commit sha> | apply | env' >&2; exit 2 ;;
+  restore)
+    [ -n "${2:-}" ] || { echo 'usage: restore <dump file>' >&2; exit 2; }
+    restore "$2"
+    ;;
+  *) echo 'usage: rollisle-deploy deploy <commit sha> | apply | env | restore <dump file>' >&2; exit 2 ;;
 esac

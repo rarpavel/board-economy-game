@@ -4,8 +4,10 @@
 # Off the machine (docs/ops/backups.md): with $APP_DIR/backup.env (BACKUP_AGE_RECIPIENT, R2_ACCOUNT_ID, R2_BUCKET,
 # R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY; written by `rollisle-deploy env` from GitHub), the dump is also encrypted
 # to that age key and uploaded to R2 at backups/YYYY/MM/DD/ (on the 1st of a month also monthly/YYYY/MM/), the layout
-# the restore test (.github/workflows/restore-test.yml) and the daily check (backup.yml) read.
-# Restore: docs/ops/playtest.md.
+# the restore test (.github/workflows/restore-test.yml) and the daily check (backup.yml) read. Next to the dump goes
+# rollisle-<utc>.env.age: the few lines of $APP_DIR/env a new machine must have to keep its players signed in
+# (RESTORE_NAMES below), encrypted to the same key. Nothing else of that file leaves the machine.
+# Restore: docs/ops/disaster-recovery.md.
 set -euo pipefail
 umask 077
 
@@ -53,19 +55,26 @@ case "$(age --version 2> /dev/null || true)" in
   *) echo 'off-site copy: age >= 1.3 is not installed (run install.sh)' >&2; exit 1 ;;
 esac
 encrypted=$(mktemp "$BACKUP_DIR/.upload-XXXXXX")
-trap 'rm -f "$encrypted"' EXIT
+encrypted_env=$(mktemp "$BACKUP_DIR/.upload-XXXXXX")
+trap 'rm -f "$encrypted" "$encrypted_env"' EXIT
 find "$BACKUP_DIR" -maxdepth 1 -name '.upload-*' -mmin +60 -delete
 age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" --output "$encrypted" "$BACKUP_DIR/$name"
 
-upload() { # upload <object key>; the secret goes to curl on stdin, never on the command line
+# The session secrets (and the previous one during a rotation), the analytics key and the site's names: with them a
+# new machine accepts the guests' tokens and keeps their pseudonyms. The database password and the drain token are
+# made new there. Piped straight into age: the plain lines never touch the disk.
+RESTORE_NAMES='AUTH_SECRET|AUTH_SECRET_PREVIOUS|KEYS_SECRET|ANALYTICS_SECRET|SITE_ADDRESS|SITE_ALIASES'
+grep -E "^($RESTORE_NAMES)=" "$APP_DIR/env" | age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" --output "$encrypted_env"
+
+upload() { # upload <file> <object key>; the secret goes to curl on stdin, never on the command line
   printf 'user = "%s:%s"\n' "$R2_ACCESS_KEY_ID" "$R2_SECRET_ACCESS_KEY" |
     curl -fsS --retry 3 --retry-all-errors --config - --aws-sigv4 "aws:amz:$region:s3" \
-      -H 'content-type: application/octet-stream' -T "$encrypted" "$endpoint/$R2_BUCKET/$1" > /dev/null
+      -H 'content-type: application/octet-stream' -T "$1" "$endpoint/$R2_BUCKET/$2" > /dev/null
 }
-key="backups/$(date -u +%Y/%m/%d)/rollisle-$stamp.dump.age"
-upload "$key"
-echo "off-site copy: $key ($(stat -c %s "$encrypted") bytes)"
-if [ "$(date -u +%d)" = "01" ]; then
-  upload "monthly/$(date -u +%Y/%m)/rollisle-$stamp.dump.age"
-  echo "off-site copy: monthly/$(date -u +%Y/%m)/rollisle-$stamp.dump.age"
-fi
+for prefix in "backups/$(date -u +%Y/%m/%d)" "monthly/$(date -u +%Y/%m)"; do
+  [ "${prefix%%/*}" = backups ] || [ "$(date -u +%d)" = "01" ] || continue
+  # The env copy first: a dump in R2 always has its secrets next to it.
+  upload "$encrypted_env" "$prefix/rollisle-$stamp.env.age"
+  upload "$encrypted" "$prefix/rollisle-$stamp.dump.age"
+  echo "off-site copy: $prefix/rollisle-$stamp.dump.age ($(stat -c %s "$encrypted") bytes) and .env.age"
+done
