@@ -1111,6 +1111,9 @@ export const uk = {
   'ui.results.levelUp': 'Новий рівень {n}!',
   'ui.results.achievements': 'Досягнення за партію: {names}',
   'ui.results.rewardsWhere': 'Нагороди й досягнення — у «Профілі»',
+  'ui.results.unlocked': 'Нове: {kind} «{name}»',
+  'ui.results.unlockedName': 'Нове: «{name}»',
+  'ui.results.wear': 'Вдягнути',
   'ui.results.goal': 'Ціль тижня: {goal}',
   // texts-v1 §4.73 Хаб, панель вкладок і профіль
   'ui.nav.label': 'Розділи',

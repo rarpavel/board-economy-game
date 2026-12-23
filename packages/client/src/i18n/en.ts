@@ -1094,6 +1094,9 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.levelUp': 'New level {n}!',
   'ui.results.achievements': 'Achievements this game: {names}',
   'ui.results.rewardsWhere': 'Rewards and achievements are in «Profile»',
+  'ui.results.unlocked': 'New: {kind} «{name}»',
+  'ui.results.unlockedName': 'New: «{name}»',
+  'ui.results.wear': 'Wear it',
   'ui.results.goal': 'Weekly goal: {goal}',
   // texts-v1 §4.73 Хаб, панель вкладок і профіль
   'ui.nav.label': 'Sections',
