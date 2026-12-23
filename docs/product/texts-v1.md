@@ -1223,6 +1223,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.people.addFriend` | Додати в друзі | Add friend |
+| `ui.people.wantsFriend` ✎ v1.12 | {nick} просить дружби. Відповісти можна в картці гравця | {nick} sent you a friend request. Answer it on their player card |
 
 ### 4.51 «Реванш разом»: ключі ✎ v1.4
 
