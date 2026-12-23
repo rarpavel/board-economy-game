@@ -9,6 +9,7 @@ import { and, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@rollisle/protocol';
 import type { Db } from '../db/client.ts';
 import { onFriendsChanged } from '../meta/achievements-store.ts';
+import { aliasLocale, minorAlias } from '../accounts/minor-alias.ts';
 import { isMinor } from '../accounts/minor.ts';
 import {
   blocks,
@@ -704,7 +705,7 @@ export const BLOCKED_LIST_MAX = 200;
 
 export interface BlockedRow {
   readonly userId: string;
-  /** Null for a player of 13–17 (D191, D336): a blocked player is never a confirmed friend. */
+  /** A 13–17 player's alias (D191, D336, D431): a blocked player is never a confirmed friend. Null = no name. */
   readonly nick: string | null;
   readonly tag: number | null;
 }
@@ -723,7 +724,7 @@ export async function blockedOf(db: Db, userId: string, now = new Date()): Promi
     .limit(BLOCKED_LIST_MAX);
   return rows.map((r) =>
     isMinor(r, now)
-      ? { userId: r.userId, nick: null, tag: null }
+      ? { userId: r.userId, ...minorAlias(r.userId, `blocked:${userId}`, aliasLocale(r.nick)) }
       : { userId: r.userId, nick: r.nick, tag: r.tag },
   );
 }
@@ -813,10 +814,12 @@ export async function recentPlayers(db: Db, userId: string, now: Date): Promise<
     seen.add(o.userId);
     const end = finished.get(o.matchId) ?? null;
     const minor = isMinor(o, now);
+    // D431: the alias this player had in that match, not an empty nick that would tell 13–17 apart.
+    const alias = minor ? minorAlias(o.userId, o.matchId, aliasLocale(o.nick)) : null;
     out.push({
       userId: o.userId,
-      nick: minor ? null : o.nick,
-      tag: minor ? null : o.tag,
+      nick: alias === null ? o.nick : alias.nick,
+      tag: alias === null ? o.tag : alias.tag,
       matchId: end !== null && now.getTime() - end.getTime() <= AFTER_GAME_MS ? o.matchId : null,
     });
   }

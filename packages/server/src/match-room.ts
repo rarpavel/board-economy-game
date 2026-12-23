@@ -66,6 +66,8 @@ import { drainDeadline } from './deploy/drain.ts';
 import { RoomSnapshot, roomSnapshot, ROOM_SNAPSHOT_VERSION } from './room-snapshot.ts';
 import type { Recovery, SeatRow } from './db/matches-repo.ts';
 import { deviceHash } from './device.ts';
+import { aliasLocale, minorAlias } from './accounts/minor-alias.ts';
+import type { NickLocale } from './auth/nick.ts';
 import { pendingDecisions, type BotLevel } from '@rollisle/bots';
 import { z } from 'zod';
 import {
@@ -278,6 +280,8 @@ export interface SeatUser {
   readonly appearance?: Appearance;
   /** D313, D353: suspended by moderation; such a socket only comes back to a seat it played (`suspendedMayReturn`). */
   readonly suspended?: true;
+  /** D191, D431: a 13–17 player; the others see an alias in this language (minor-alias.ts), not `nick`. */
+  readonly alias?: NickLocale;
 }
 
 /**
@@ -320,7 +324,7 @@ const STORED_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 function seatUserOf(client: Client): SeatUser | null {
   const a: unknown = client.auth;
   if (typeof a !== 'object' || a === null) return null;
-  const { userId, finishedMatches, botLevel, nick, tag, deviceHash, appearance, suspended } =
+  const { userId, finishedMatches, botLevel, nick, tag, deviceHash, appearance, suspended, alias } =
     a as Partial<SeatUser>;
   const worn = Appearance.safeParse(appearance);
   return typeof userId === 'string' &&
@@ -334,6 +338,7 @@ function seatUserOf(client: Client): SeatUser | null {
         deviceHash: typeof deviceHash === 'string' ? deviceHash : null,
         ...(worn.success ? { appearance: worn.data } : {}),
         ...(suspended === true ? { suspended } : {}),
+        ...(alias === 'uk' || alias === 'en' ? { alias } : {}),
       }
     : null;
 }
@@ -586,7 +591,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** #112 decision 5: what a user wears (shop/appearance.ts appearanceOf); null = off (no DB): nobody shows any. */
   static appearance: ((userId: string) => Promise<Appearance>) | null = null;
   /** Group 3 L2: nicks of a restored match's seat users (room-people.ts); null without a DB. */
-  static people: ((userIds: readonly string[]) => Promise<Map<string, Person>>) | null = null;
+  static people:
+    ((userIds: readonly string[], matchId: string) => Promise<Map<string, Person>>) | null = null;
 
   /**
    * Runs at matchmaking, before a seat is reserved (spec #69 §5): the session token arrives as the Colyseus auth
@@ -651,9 +657,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         userId: user.id,
         finishedMatches: counted ? user.finishedMatches : null,
         botLevel: user.botLevel,
-        // D191: a 13–17 player's nick stays hidden from the others.
+        // D191, D431: a 13–17 player's nick and tag stay hidden; the room shows an alias (`notePerson`).
         nick: user.minor ? null : user.nick,
-        tag: user.tag,
+        tag: user.minor ? null : user.tag,
+        ...(user.minor ? { alias: aliasLocale(user.nick) } : {}),
         deviceHash: deviceHash(MatchRoom.deviceKey, context?.headers?.get('user-agent'), ip),
         ...(appearance === null ? {} : { appearance }),
         ...(user.suspended ? { suspended: true as const } : {}),
@@ -2038,7 +2045,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (ids.length === 0) return;
     let found: Map<string, Person>;
     try {
-      found = await read(ids);
+      found = await read(ids, this.roomId);
     } catch (e) {
       console.error('restored names read failed', (e as Error).message);
       reportError('restored names read', e);
@@ -2065,6 +2072,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // #111 decision 5: the device of the user's latest socket; the start records it per seat.
     this.devices.set(user.userId, user.deviceHash ?? null);
     if (user.appearance !== undefined) this.looks.set(user.userId, user.appearance);
+    if (user.alias !== undefined) {
+      this.people.set(user.userId, minorAlias(user.userId, this.roomId, user.alias));
+      return;
+    }
     if (user.nick === undefined) return;
     // One bad entry would make the whole message fail the client's schema: an out-of-bounds nick shows as none.
     const nick =
@@ -2089,7 +2100,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   }
 
   /**
-   * Round-3 audit u4 M3: the waiting-room members' nicks by lobby slot (null for a 13–17 player, D191). A member whose
+   * Round-3 audit u4 M3: the waiting-room members' nicks by lobby slot (an alias for a 13–17 player, D431). A member whose
    * user the room does not know is absent.
    */
   private lobbyNicksMessage(): Extract<Outgoing, { type: 'lobbyNicks' }> {

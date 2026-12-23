@@ -19,6 +19,7 @@ import { hashToken, Lobby } from '../lobby.ts';
 import { MemoryRateLimitStore } from '../rate-limit.ts';
 import { CALL_FRIEND_TTL_MS, handleInvites, type InviteRoom } from './http.ts';
 import { claimCallFriend, createInvite, INVITE_ID } from './invites.ts';
+import { aliasLocale, minorAlias } from '../accounts/minor-alias.ts';
 
 const T0 = new Date('2027-03-02T12:00:00Z');
 let now = T0;
@@ -145,7 +146,7 @@ describe('«Покликати друга» API (#99 decision 4)', () => {
     );
   });
 
-  it('preview: the inviting person’s nick (none for 13–17) and the table; open: the match id, with a session', async () => {
+  it('preview: the inviting person’s nick (an alias for 13–17, D431) and the table; open: the match id, with a session', async () => {
     now = T0;
     const host = await user('Оля');
     const friend = await user('Марко');
@@ -191,7 +192,9 @@ describe('«Покликати друга» API (#99 decision 4)', () => {
       expiresAt: new Date(T0.getTime() + 60_000),
     });
     const p2 = await fetch(`${base}/api/invites/${minorInvite}/preview`, { headers: fromIp });
-    expect(((await p2.json()) as { nick: unknown }).nick).toBeNull();
+    expect(((await p2.json()) as { nick: unknown }).nick).toBe(
+      minorAlias(minor, matchId, aliasLocale('Тарас')).nick,
+    );
 
     // Round 3 is over: no preview, no open.
     room.callable.clear();

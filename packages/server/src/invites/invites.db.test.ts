@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { GameAuth } from '../auth/auth.ts';
+import { aliasLocale, minorAlias } from '../accounts/minor-alias.ts';
 import { deleteUsersIn } from '../accounts/delete.ts';
 import { mergeGuestInto } from '../accounts/merge.ts';
 import { connect, databaseUrl, type DbHandle } from '../db/client.ts';
@@ -127,7 +128,7 @@ describe('invites (#99 part 1)', () => {
     expect((await create(host, { kind: 'link', roomId })).status).toBe(409);
   });
 
-  it('previews show nick, skin and seats only; a 13–17 host has no nick; expired or unknown is 404', async () => {
+  it('previews show nick, skin and seats only; a 13–17 host has an alias (D431); expired or unknown is 404', async () => {
     now = T0;
     const host = await user({ nick: 'Оля' });
     const roomId = randomUUID();
@@ -152,9 +153,10 @@ describe('invites (#99 part 1)', () => {
     const minor = await user({ nick: 'Тарас', minorUntil: new Date('2030-01-01') });
     const minorRoom = randomUUID();
     rooms.set(minorRoom, new FakeRoom(minor, 'MN4PQ6'));
-    expect(
-      ((await (await get('/api/rooms/MN4PQ6/preview')).json()) as { nick: unknown }).nick,
-    ).toBe(null);
+    const byCode = ((await (await get('/api/rooms/MN4PQ6/preview')).json()) as { nick: unknown })
+      .nick;
+    expect(byCode).toMatch(/^\S.* \d{4}$/);
+    expect(byCode).not.toContain('Тарас');
 
     const minorInvite = await createInvite(h.db, {
       kind: 'link',
@@ -164,7 +166,7 @@ describe('invites (#99 part 1)', () => {
     });
     expect(
       ((await (await get(`/api/invites/${minorInvite}/preview`)).json()) as { nick: unknown }).nick,
-    ).toBe(null);
+    ).toBe(minorAlias(minor, minorRoom, aliasLocale('Тарас')).nick);
 
     // The room started: its invite no longer previews.
     const started = rooms.get(roomId);

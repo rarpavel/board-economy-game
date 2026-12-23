@@ -333,7 +333,9 @@ export function WaitingRoom({
   }) => {
     if (row.member === null) return null;
     const slot = row.member.slot;
-    return nicks.find((n) => n.slot === slot)?.nick ?? (row.isYou ? ownNick : null);
+    // D431: the others see a 13–17 player by an alias; the player sees their own nick.
+    const sent = nicks.find((n) => n.slot === slot)?.nick ?? null;
+    return row.isYou ? (ownNick ?? sent) : sent;
   };
   const worn = (member: { readonly slot: number } | null): Appearance | undefined =>
     member === null ? undefined : appearance.get(member.slot);
