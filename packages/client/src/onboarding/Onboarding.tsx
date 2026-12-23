@@ -311,6 +311,8 @@ export function Onboarding({
           <h1 id="onb-lang" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.lang.title')}
           </h1>
+          {/* Menus clarity audit r1 M8: one language is ticked already and there is no «Далі»; a tap goes on. */}
+          <p className="meta">{t('onb.lang.hint')}</p>
           <div className="rl-onb-choices">
             {(['uk', 'en'] as const).map((l) => (
               <Button
@@ -352,6 +354,8 @@ export function Onboarding({
           <h1 id="onb-claim" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.claim.title')}
           </h1>
+          {/* Menus clarity audit r1 M6: where the code comes from. */}
+          <p className="meta">{t('onb.claim.where')}</p>
           <label className="rl-onb-field">
             {t('onb.claim.code')}
             <input
@@ -396,10 +400,13 @@ export function Onboarding({
           <h1 id="onb-age" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.age.title')}
           </h1>
-          {toSignIn && (
+          {/* Menus clarity audit r1 M8: why the game asks (three readers were wary); on the way to sign in, that line instead. */}
+          {toSignIn ? (
             <p className="meta" data-testid="onb-sign-in-age">
               {t('onb.signIn.ageFirst')}
             </p>
+          ) : (
+            <p className="meta">{t('onb.age.why')}</p>
           )}
           {/* UX v2 §6.1: two lists, not a wheel, so the keyboard and screen readers work as the platform does. They stay the
               platform's own lists (its picker on a phone) in a field drawn like the kit's Select (round 2, u1 M1). */}

@@ -225,8 +225,6 @@ export function ManagePanel({
     const cell = skinCellName(skin, at, locale) ?? cellName(t, at);
     return t('ui.debt.why', { to, why: t(key, { cell }) });
   };
-  const label = (cell: number, level: number): string =>
-    `${skinCellName(skin, cell, locale) ?? cellName(t, cell)} · ${'●'.repeat(level)}`;
   const blockText = (b: BuildBlock): string | null =>
     b.kind === 'mortgage'
       ? t('ui.build.mortgage')
@@ -383,7 +381,10 @@ export function ManagePanel({
                 return (
                   <li key={r.cell} className="rl-row" data-picked={picked ? '' : undefined}>
                     <span className="grow">
-                      {label(r.cell, r.level)}
+                      <span id={`build-name-${r.cell}`}>
+                        {skinCellName(skin, r.cell, locale) ?? cellName(t, r.cell)}
+                      </span>
+                      {` · ${'●'.repeat(r.level)}`}
                       <span className="pips-after" aria-hidden="true">
                         {picked && <span className="pip-new">●</span>}
                         {'○'.repeat(Math.max(0, 3 - r.level - (picked ? 1 : 0)))}
@@ -412,6 +413,10 @@ export function ManagePanel({
                         type="button"
                         className="stepper"
                         aria-label={picked ? t('ui.build.remove') : t('ui.build.add')}
+                        // Scenario r1 g7 M7: «Додати рівень · Цукрова лавка», one name per row for the screen reader
+                        // (its own label first, 2.5.3), not three equal «Додати рівень».
+                        aria-labelledby={`build-add-${r.cell} build-name-${r.cell}`}
+                        id={`build-add-${r.cell}`}
                         aria-pressed={picked}
                         aria-disabled={block !== null}
                         aria-describedby={text === null ? undefined : `build-${r.cell}`}
@@ -674,6 +679,7 @@ function PropertyList({
                     <button
                       type="button"
                       aria-disabled={off}
+                      aria-label={`${t('ui.property.mortgage', { amount: amount(h.mortgage) })} · ${name(h.cell)}`}
                       onClick={() => !off && act({ type: 'MORTGAGE', cell: h.cell })}
                     >
                       {t('ui.property.mortgage', { amount: amount(h.mortgage) })}
@@ -688,6 +694,7 @@ function PropertyList({
                     <button
                       type="button"
                       aria-disabled={off || mode === 'debt' || cash < h.redeem}
+                      aria-label={`${t('ui.property.redeem', { amount: amount(h.redeem) })} · ${name(h.cell)}`}
                       onClick={() =>
                         !off &&
                         mode !== 'debt' &&

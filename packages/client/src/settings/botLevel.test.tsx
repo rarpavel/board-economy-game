@@ -82,12 +82,12 @@ describe('Settings → «Рівень ботів»', () => {
     const options = () => [...(box?.querySelectorAll<HTMLElement>('[role=option]') ?? [])];
     const chosen = () => box?.querySelector('[role=option][aria-selected=true]')?.textContent;
     expect(options().map((o) => o.textContent)).toEqual([
-      'Авто за результатом',
+      'Авто: під твою гру',
       'Легкий',
       'Проміжний',
       'Середній',
     ]);
-    expect(chosen()).toBe('Авто за результатом');
+    expect(chosen()).toBe('Авто: під твою гру');
     await act(async () => {
       box?.querySelector<HTMLElement>('[role=combobox]')?.click();
     });

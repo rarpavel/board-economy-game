@@ -86,12 +86,12 @@ describe('«Акаунт» (g6)', () => {
     expect(q('link-email')).toBeNull();
   });
 
-  it('F3-H2: «Перенести сесію» is in «Акаунт» and gives the code', async () => {
+  it('F3-H2: «Перейти на інший пристрій» (menus clarity r1 M6) is in «Акаунт» and gives the code', async () => {
     transferCode.mockResolvedValue({ ok: true, code: 'B4JB3X', expiresAt: new Date() });
     render(<AccountSection api={guestApi(false)} providers={[]} />);
     await flush();
     const transfer = q('account')?.querySelector('[data-testid=transfer-settings] button');
-    expect(transfer?.textContent).toBe('Перенести сесію');
+    expect(transfer?.textContent).toBe('Перейти на інший пристрій');
     await act(async () => (transfer as HTMLElement).click());
     expect(q('transfer-code')?.textContent).toContain('B4JB3X');
   });

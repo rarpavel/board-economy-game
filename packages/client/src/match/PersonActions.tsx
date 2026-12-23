@@ -25,6 +25,12 @@ export function PersonActions({
 }) {
   const { t } = useI18n();
   const [confirm, setConfirm] = useState<'block' | null>(null);
+  /**
+   * Menus clarity audit r1 M3: on the results list «Заблокувати» and «Поскаржитися на нік» stood right under the win
+   * («as if the game suggests reporting a colleague»); there they wait behind «…», as in the friends list. The avatar
+   * menu of a match is a menu already and shows them at once.
+   */
+  const [more, setMore] = useState(!showName);
   const id = person.userId;
   const note = people.note(id);
   const blocked = people.blocked(id);
@@ -42,7 +48,18 @@ export function PersonActions({
           {t('ui.people.addFriend')}
         </button>
       )}
-      {confirm === null && !blocked && (
+      {showName && confirm === null && (
+        <Button
+          className="person-more"
+          data-testid="person-more"
+          aria-expanded={more}
+          aria-label={t('ui.react.player', { nick: name })}
+          onClick={() => setMore((m) => !m)}
+        >
+          …
+        </Button>
+      )}
+      {more && confirm === null && !blocked && (
         <button
           type="button"
           className="rl-btn2"
@@ -53,7 +70,7 @@ export function PersonActions({
           {t('ui.friends.block')}
         </button>
       )}
-      {confirm === null && blocked && (
+      {more && confirm === null && blocked && (
         <Button
           data-testid="unblock"
           aria-disabled={people.busy}
@@ -62,7 +79,7 @@ export function PersonActions({
           {t('ui.friends.unblock')}
         </Button>
       )}
-      {confirm === null && (
+      {more && confirm === null && (
         <button
           type="button"
           className="rl-btn2"

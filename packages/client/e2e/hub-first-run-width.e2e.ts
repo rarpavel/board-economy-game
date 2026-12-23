@@ -30,7 +30,11 @@ for (const width of [360, 390, 412]) {
       expect(await overflow(page)).toBeLessThanOrEqual(0);
       const box = await fork.boundingBox();
       expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
-      await page.getByRole('button', { name: 'Так, покажи різницю' }).click();
+      // Menus clarity audit r1 H3: with the question on screen both tiles stay above the tab bar.
+      const barTop = (await page.locator('.hub-tabbar').boundingBox())?.y ?? 0;
+      const code = await page.getByTestId('hub-code').boundingBox();
+      expect((code?.y ?? 0) + (code?.height ?? 0)).toBeLessThanOrEqual(barTop);
+      await page.getByRole('button', { name: 'Ні, лише коротко: чим ця гра інша' }).click();
       await expect(page.getByTestId('onb-diff')).toBeVisible();
       expect(await overflow(page)).toBeLessThanOrEqual(0);
     } finally {

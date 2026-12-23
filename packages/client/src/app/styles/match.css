@@ -69,6 +69,13 @@
   .players li[data-connected='false'] {
     opacity: 0.55;
   }
+  /* Scenario audit r1 group 3 M2: the chip that says «без зв'язку» / «грає бот» dims its face and cash, not the words. */
+  .players li[data-connected='false'][data-away] {
+    opacity: 1;
+  }
+  .players li[data-connected='false'][data-away] > :not(.away, .player-more) {
+    opacity: 0.55;
+  }
   .players li[data-control='substitute'] {
     outline: 2px dashed var(--ink-muted);
     outline-offset: 1px;
