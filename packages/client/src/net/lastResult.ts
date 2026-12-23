@@ -72,6 +72,14 @@ export function markResultSeen(matchId: string, storage = deviceStorage()): void
   add(storage, SEEN_KEY, matchId);
 }
 
+/** The match screen of this match was open on this device: a stored seat of it was a match, not a waiting room. */
+export function joinedHere(
+  matchId: string,
+  storage: Pick<Storage, 'getItem'> = deviceStorage(),
+): boolean {
+  return read(storage, JOINED_KEY).includes(matchId);
+}
+
 /** The hub tells about this result: joined here, results never shown here. */
 export function isAwayResult(
   matchId: string,

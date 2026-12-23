@@ -78,19 +78,33 @@ const NICK_ERROR: Record<Exclude<NickResult, { ok: true }>['error'], MessageKey>
 
 /**
  * The «not for you» screen (M14b; safety audit r1 H4, D320): no age threshold and no retry date on screen, a line
- * for parents with the operator address. No buttons; the app opens here until the mark passes.
+ * for parents with the operator address. The app opens here until the mark passes; the one way out is a letter to
+ * support for a wrong year (clarity audit r2 menus H1, D391).
  */
 export function AgeBlocked() {
   const { t } = useI18n();
+  // Scenario audit r2 group 7 L-9: the screen has a heading, and focus starts on it (it was a bare alert line).
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
   return (
     <main className="screen rl-onb" data-testid="age-blocked">
       <p className="rl-onb-brand" aria-hidden="true">
         {BRAND}
       </p>
       <section className="rl-card rl-onb-card">
-        <p role="alert" className="rl-onb-blocked">
+        <h1 className="rl-onb-blocked" ref={heading} tabIndex={-1}>
           {t('onb.age.blocked')}
-        </p>
+        </h1>
+        {/* Clarity audit r2 menus H1: the reason and a way out, still with no threshold and no date (D320). */}
+        <p data-testid="age-reason">{t('onb.age.reason')}</p>
+        <p>{t('onb.age.wrongYear')}</p>
+        <a
+          className="rl-cta rl-cta-md"
+          href={`mailto:${OPERATOR_EMAIL}?subject=${encodeURIComponent(t('onb.age.subject'))}`}
+          data-testid="age-write"
+        >
+          {t('ui.help.write')}
+        </a>
         <p className="meta" data-testid="age-parents">
           {t('onb.age.parents', { email: OPERATOR_EMAIL })}
         </p>

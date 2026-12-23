@@ -21,6 +21,7 @@ import {
   type StoredSeat,
 } from '../net/connection.ts';
 import { withGuest } from '../net/guest.ts';
+import { joinedHere } from '../net/lastResult.ts';
 import { ActionOutbox } from '../net/outbox.ts';
 import {
   isRoomMissing,
@@ -61,7 +62,7 @@ import { callFromUrl, createInviteLink, inviteFromUrl, openInvite } from '../net
 import { FIRST_GAME_LIMIT_MIN, FIRST_GAME_SEATS } from '../onboarding/Fork.tsx';
 import { followMatchBuild, onBuildCopy } from '../net/bundle.ts';
 import { RematchWait } from '../screens/RematchWait.tsx';
-import { FriendsApi } from '../net/friends.ts';
+import { FriendsApi, type Friend } from '../net/friends.ts';
 import { useOnline } from '../net/online.ts';
 import { OnlineSay } from '../plan/OnlineSay.tsx';
 import type { MessageKey } from '../i18n/i18n.ts';
@@ -118,6 +119,11 @@ const INVITE_GONE = { code: 403, message: 'invite unavailable' };
  * «Код невірний» (scenario audit r1 H-3). MATCHMAKE_INVALID_ROOM_ID maps to `roomGone`.
  */
 const ROOM_GONE = { code: 522, message: 'room gone' };
+/**
+ * Scenario audit r2 group 3 H-2: the stored seat of a match played here is gone (the match ended while the tab was
+ * away). The hub's «Поки тебе не було» card tells how it ended; «Попроси в друга новий код» would be wrong.
+ */
+const MATCH_ENDED = { matchEnded: true };
 
 /** A link join: «no room with this code» becomes a gone room. */
 async function linkJoin(join: () => Promise<RoomConnection>): Promise<RoomConnection> {
@@ -128,6 +134,9 @@ async function linkJoin(join: () => Promise<RoomConnection>): Promise<RoomConnec
   }
 }
 
+/** Scenario audit r2 group 4 M-1: friends listed in the waiting room to call into it. */
+const ROOM_FRIENDS_MAX = 6;
+
 export function App() {
   // #89: CSS reads the mode from <html data-motion> (reduced / none: opacity only).
   const motion = useMotionSettings();
@@ -135,6 +144,10 @@ export function App() {
     document.documentElement.dataset['motion'] = motion.mode;
   }, [motion.mode]);
   useEffect(() => installAudio(document, audio(), soundStore()), []);
+  // Sound audit r2 L2 (D400): «Без анімацій» and «Швидкі» rule the sound in the hub and menus too, not from a match on.
+  useEffect(() => {
+    audio().setMode(motion.mode);
+  }, [motion.mode]);
   const { t } = useI18n();
   /** Network audit r1 M1: an offline device is told «Відновлюємо зв'язок…», not that the server updates. */
   const online = useOnline();
@@ -362,7 +375,7 @@ export function App() {
         setView({ kind: 'rematchWait', invite: wait });
         return;
       }
-      setView({ kind: 'home', notice: hubFailure(e), busy: false });
+      setView({ kind: 'home', notice: e === MATCH_ENDED ? null : hubFailure(e), busy: false });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, []);
@@ -396,6 +409,8 @@ export function App() {
                 ),
               );
             }
+            if ((e as { code?: unknown } | null)?.code === 522 && joinedHere(seat.matchId))
+              throw MATCH_ENDED;
           }
           throw e;
         }
@@ -576,13 +591,20 @@ export function App() {
   // Issue 110 decision 7: «Запросити» from a friend row opens a waiting room, then invites the friend to it.
   const pendingFriend = useRef<string | null>(null);
   const [inviteLine, setInviteLine] = useState<MessageKey | null>(null);
-  useEffect(() => {
-    const friend = pendingFriend.current;
-    if (friend === null || lobbyCode === null || roomId === null) return;
-    pendingFriend.current = null;
+  /** Scenario audit r2 group 4 M-1: friends called from this waiting room, so their rows say «Запрошення надіслано». */
+  const [invitedHere, setInvitedHere] = useState<{
+    readonly roomId: string;
+    readonly users: ReadonlySet<string>;
+  } | null>(null);
+  const inviteToRoom = useCallback((friend: string, room: string): void => {
     void TOKENS.get().then(async (token) => {
       if (token === null) return;
-      const r = await new FriendsApi(ENDPOINT, token).inviteToRoom(friend, roomId);
+      const r = await new FriendsApi(ENDPOINT, token).inviteToRoom(friend, room);
+      if ('ok' in r)
+        setInvitedHere((prev) => ({
+          roomId: room,
+          users: new Set([...(prev?.roomId === room ? prev.users : []), friend]),
+        }));
       setInviteLine(
         'ok' in r
           ? 'ui.friends.invited'
@@ -593,6 +615,29 @@ export function App() {
               : 'ui.hub.noConnection',
       );
     });
+  }, []);
+  useEffect(() => {
+    const friend = pendingFriend.current;
+    if (friend === null || lobbyCode === null || roomId === null) return;
+    pendingFriend.current = null;
+    inviteToRoom(friend, roomId);
+  }, [lobbyCode, roomId, inviteToRoom]);
+  // Scenario audit r2 group 4 M-1: the viewer's friends, read once per waiting room (not for a solo room).
+  const [roomFriends, setRoomFriends] = useState<{
+    readonly roomId: string;
+    readonly friends: readonly Friend[];
+  } | null>(null);
+  useEffect(() => {
+    if (lobbyCode === null || roomId === null || soloMatch.current === roomId) return;
+    let live = true;
+    void TOKENS.get().then(async (token) => {
+      if (token === null) return;
+      const view = await new FriendsApi(ENDPOINT, token).load();
+      if (live && view !== null) setRoomFriends({ roomId, friends: view.friends });
+    });
+    return () => {
+      live = false;
+    };
   }, [lobbyCode, roomId]);
   // A room that never opened (refused, offline) must not invite the friend into the next one.
   const idleHome = view.kind === 'home' && !view.busy;
@@ -750,7 +795,8 @@ export function App() {
   };
   return (
     <>
-      <OnlineSay dropped={dropped} />
+      {/* Scenario audit r2 group 3 L-5: a rejoin after a drop is still offline: «Зв'язок відновлено» waits for it. */}
+      <OnlineSay dropped={dropped || restoring} />
       {(dropped ||
         (phase === 'lobby' && restoring) ||
         (phase === 'match' && restoring && !serverSide && !session.storagePaused)) && (
@@ -816,6 +862,25 @@ export function App() {
             if (token === null) return false;
             return new FriendsApi(ENDPOINT, token).inRoom(session.matchId, slot, action);
           }}
+          friends={
+            roomFriends?.roomId === session.matchId
+              ? roomFriends.friends
+                  .filter((f) => f.status.kind !== 'inMatch')
+                  // Online first, a short list: the code and the link stay the main way in.
+                  .sort(
+                    (a, b) =>
+                      Number(b.status.kind === 'online') - Number(a.status.kind === 'online'),
+                  )
+                  .slice(0, ROOM_FRIENDS_MAX)
+                  .map((f) => ({
+                    userId: f.userId,
+                    nick: f.nick,
+                    invited:
+                      invitedHere?.roomId === session.matchId && invitedHere.users.has(f.userId),
+                  }))
+              : []
+          }
+          onInviteFriend={(userId) => inviteToRoom(userId, session.matchId)}
         />
       )}
       {phase === 'match' && (
