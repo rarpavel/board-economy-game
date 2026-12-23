@@ -584,8 +584,13 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.freeSeatBot` | На старті займе бот, якщо ніхто не прийде | A bot takes it at the start if nobody comes |
 | `ui.room.invite` | Надішли друзям код або посилання: вони сядуть на вільні місця | Send your friends the code or the link: they take the open seats |
 | `ui.room.waitHost` | Чекаємо друзів: хост натисне «Старт», коли всі зберуться | Waiting for friends: the host presses Start once everyone is here |
+| `ui.room.peopleCount` | У кімнаті {people} з {seats} | {people} of {seats} in the room |
+| `ui.room.waitFriends` | Чекаємо друзів. Коли хтось зайде, він з'явиться тут | Waiting for friends. Anyone who joins shows up here |
+| `ui.room.waitHostNick` | Чекаємо, поки {nick} почне гру | Waiting for {nick} to start the game |
+| `ui.room.copied` | Скопійовано | Copied |
+| `ui.rules.counter` | Правила · {card} з {total} | Rules · {card} of {total} |
 | `ui.room.share` | Поділитися | Share |
-| `ui.room.copy` | Копіювати | Copy |
+| `ui.room.copy` | Копіювати посилання | Copy link |
 | `ui.room.kick` | Вигнати | Remove |
 | `ui.room.leave` | Вийти | Leave |
 | `ui.room.start` | Старт | Start |
@@ -599,6 +604,8 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.full` | Кімната повна | The room is full |
 | `ui.room.started` | Партія вже йде | The game has already started |
 | `ui.room.tooManyAttempts` | Забагато спроб, спробуй за хвилину | Too many tries, try again in a minute |
+| `ui.room.noSuchCode` | Кімнати з таким кодом немає. Код друга вводять у «Друзях» | No room with this code. Friend codes go in Friends |
+| `ui.room.gone` | Цієї кімнати вже немає. Попроси в друга новий код | This room is gone. Ask your friend for a new code |
 | `ui.role.waiting` | Чекаємо інших | Waiting for the others |
 | `ui.turn.rollAgain` | Кинути ще | Roll again |
 | `ui.turn.buy` | Купити за {amount} | Buy for {amount} |

@@ -160,8 +160,13 @@ export const uk = {
   'ui.room.freeSeatBot': 'На старті займе бот, якщо ніхто не прийде',
   'ui.room.invite': 'Надішли друзям код або посилання: вони сядуть на вільні місця',
   'ui.room.waitHost': 'Чекаємо друзів: хост натисне «Старт», коли всі зберуться',
+  'ui.room.peopleCount': 'У кімнаті {people} з {seats}',
+  'ui.room.waitFriends': "Чекаємо друзів. Коли хтось зайде, він з'явиться тут",
+  'ui.room.waitHostNick': 'Чекаємо, поки {nick} почне гру',
+  'ui.room.copied': 'Скопійовано',
+  'ui.rules.counter': 'Правила · {card} з {total}',
   'ui.room.share': 'Поділитися',
-  'ui.room.copy': 'Копіювати',
+  'ui.room.copy': 'Копіювати посилання',
   'ui.room.start': 'Старт',
   'ui.room.kick': 'Вигнати',
   'ui.room.leave': 'Вийти',
@@ -533,6 +538,8 @@ export const uk = {
   'ui.room.full': 'Кімната повна',
   'ui.room.started': 'Партія вже йде',
   'ui.room.tooManyAttempts': 'Забагато спроб, спробуй за хвилину',
+  'ui.room.noSuchCode': 'Кімнати з таким кодом немає. Код друга вводять у «Друзях»',
+  'ui.room.gone': 'Цієї кімнати вже немає. Попроси в друга новий код',
 
   // texts-v1 §4.10 Ролі: опис (числа з ядра, texts-v1 §6.1)
   'role.builder.desc': 'Рівні тобі дешевші на {rules.builderDiscount}.',

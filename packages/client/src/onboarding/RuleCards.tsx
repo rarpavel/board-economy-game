@@ -27,8 +27,9 @@ export function RuleCards({ limit }: { readonly limit: number }) {
   const last = card === CARDS;
   return (
     <section className="rl-card rule-card" aria-labelledby="rule-card-h" data-testid="rule-card">
+      {/* Re-audit clarity r1 H6: «1 / 4» read as «1 player of 4»; it is a page of the rules. */}
       <p className="meta" aria-hidden="true">
-        {card} / {CARDS}
+        {t('ui.rules.counter', { card, total: CARDS })}
       </p>
       <h2 id="rule-card-h" aria-live="polite">
         {t(`onb.rules.${card}.title` as MessageKey)}
