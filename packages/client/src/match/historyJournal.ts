@@ -20,6 +20,15 @@ export interface HistoryBatch {
 }
 
 /**
+ * Scenario audit r2 group 3 M-1: from which seq a `history` is written into the journal. A screen that has not
+ * written any history yet takes all of it, even when live events (newer than the history) were played while the
+ * skin loaded; only a screen kept up since an earlier history (a rejoin) takes what came after its last played event.
+ */
+export function historyFrom(historyWritten: boolean, playedSeq: number | null): number | null {
+  return historyWritten ? playedSeq : null;
+}
+
+/**
  * The journal lines of the batches after seq `after` (all of them for null), newest first as the journal holds
  * them, at most `max`; ids go on from `lastId`.
  */

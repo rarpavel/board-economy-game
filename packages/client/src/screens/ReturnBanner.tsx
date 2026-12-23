@@ -15,6 +15,8 @@ export interface ReturnBannerProps {
   readonly busy: boolean;
   /** Network audit r2 N4: the server answered (a «Немає зв'язку» on the hub is out of date then). */
   readonly onReachable?: () => void;
+  /** Scenario audit r2 group 3 M-2: the card shows (true) or not, so the hub drops advice it would contradict. */
+  readonly onShown?: (shown: boolean) => void;
   readonly fetchFn?: typeof fetch;
   /** Tests shorten it. */
   readonly retryMs?: number;
@@ -27,6 +29,7 @@ export function ReturnBanner({
   onReturn,
   busy,
   onReachable,
+  onShown,
   fetchFn = fetch,
   retryMs = RETRY_MS,
 }: ReturnBannerProps) {
@@ -90,6 +93,9 @@ export function ReturnBanner({
       retry.current = null;
     };
   }, [load]);
+
+  const shown = target !== null;
+  useEffect(() => onShown?.(shown), [onShown, shown]);
 
   if (target === null) return null;
   // Network audit r2 N10: a waiting room left by a closed tab is offered as the room, not as a match in play.

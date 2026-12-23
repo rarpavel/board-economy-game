@@ -33,7 +33,7 @@ import { SkinArtProvider, type SkinImageUrl } from '../skin/SkinArt.tsx';
 import { CardPanel, GlobalBanner, withSpareDie, type DrawnCard } from '../match/CardPanel.tsx';
 import { ClockBar } from '../match/ClockBar.tsx';
 import { roleGain } from '../match/roleGain.ts';
-import { historyJournal } from '../match/historyJournal.ts';
+import { historyFrom, historyJournal } from '../match/historyJournal.ts';
 import { journalLine, journalSeat, tradeGot } from '../match/journal.ts';
 import { JournalList } from '../match/JournalList.tsx';
 import { Results } from '../match/Results.tsx';
@@ -209,6 +209,8 @@ export function MatchScreen({
   const seatRef = useRef<number | null>(null);
   /** Group 3 M1: the seq of the newest event written to the journal (played live or taken from `history`). */
   const playedSeq = useRef<number | null>(null);
+  /** Scenario audit r2 group 3 M-1: a `history` has been written into this screen's journal. */
+  const historyWritten = useRef(false);
   seatRef.current = session.welcome?.seat ?? null;
   /** Bank bonus of «Торги на площі» paid to this seat, waiting for its AUCTION_CLOSED. */
   const bonus = useRef<number | null>(null);
@@ -550,9 +552,11 @@ export function MatchScreen({
       name: nm,
       cellName: (cell: number) => skinCellName(skin, cell, loc) ?? cellName(tr, cell),
     };
-    const after = playedSeq.current;
+    // Scenario audit r2 group 3 M-1: a live event played before the skin came does not mean the history is shown.
+    const after = historyFrom(historyWritten.current, playedSeq.current);
+    historyWritten.current = true;
     // The events up to the history's seq are written now; a later reconnect adds only newer ones.
-    playedSeq.current = Math.max(after ?? 0, history.seq);
+    playedSeq.current = Math.max(playedSeq.current ?? 0, history.seq);
     setJournal((j) => {
       const missed = historyJournal(history.batches, c, JOURNAL_MAX, after, j[0]?.id ?? 0);
       if (missed.length === 0) return j;
