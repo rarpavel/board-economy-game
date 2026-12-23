@@ -291,6 +291,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.toast.botTakeover` | Бот-підміна після 2 тайм-аутів ходу | Бот грає за тебе · Я тут | A bot is playing for you · I'm back | Бот-підміна: {nick} | Bot stand-in: {nick} |
 | `ui.toast.emergency` ✎ v1.2 | Аварійна межа 2,5 × ліміт (SYS_EMERGENCY_TIME, D220, D250) | Партія затяглася: {sec} с на хід | Game running long: {sec} s a turn | Партія затяглася: {sec} с на хід | Game running long: {sec} s a turn |
 | `ui.toast.threeDoubles` | Третій дубль поспіль | Три дублі: {term.jail} | Three doubles: {term.jail} | Три дублі: {nick} · {term.jail} | Three doubles: {nick} · {term.jail} |
+| `ui.toast.doublesTwo` ✎ v9 | Другий дубль поспіль у свій хід (аудит зрозумілості р1 M4) | Два дублі: третій веде в «{term.jail}» | Two doubles: a third sends you to «{term.jail}» | — | — |
 | `ui.toast.timeout.rolePick` ✎ v1.3 | Тайм-аут вибору ролі | Роль обрано випадково: {role.name} | Role picked at random: {role.name} | — | — |
 
 ✎ v1.3 (#57, прийнято за дорученням Pasha): клієнт не показує `ui.toast.timeout.auction`, бо аукціон за часом завжди закінчується тостом результату («Продано: …» або «Ставок немає, об'єкт вільний»), який каже більше; два тости в ту саму мить перекривали результат.
@@ -653,6 +654,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.build.roleIn` ✎ v1.10 | {role.name}: −{amount}, уже в сумі | {role.name}: −{amount}, already in the total |
 | `ui.property.open` | Моє майно | My properties |
 | `ui.property.mortgage` | Заставити · +{amount} | Mortgage · +{amount} |
+| `ui.property.mortgageNote` (✎ v9) | рента 0, викуп {amount} | rent 0, redeem {amount} |
 | `ui.property.redeem` | Викупити · −{amount} | Redeem · −{amount} |
 | `ui.property.sell` | Продати рівень · +{amount} | Sell a level · +{amount} |
 | `ui.debt.collect` | Збери {amount} | Raise {amount} |
