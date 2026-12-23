@@ -139,7 +139,7 @@
 | `onb.nick.reroll` | Інший | Another |
 | `onb.nick.login` | Вже маєш акаунт? Увійти | Already have an account? Sign in |
 | `onb.fork.q` | Вперше в такій грі? | New to games like this? |
-| `onb.fork.yes` | Ні, покажи, чим ця гра інша | No, show me what's different |
+| `onb.fork.yes` | Ні, лише коротко: чим ця гра інша | No, just what's different here |
 | `onb.fork.no` | Так, почати навчальну партію | Yes, start a practice game |
 | `onb.first.cta` | Зіграти першу гру | Play your first game |
 | `onb.first.skip` | Пропустити | Skip |
@@ -311,7 +311,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.tempo.learn.name` | Навчальний темп | Learning pace |
 | `ui.tempo.learn.desc` | Більше часу на кожне рішення | More time for every decision |
 | `ui.tempo.calm.name` | Спокійний темп | Relaxed pace |
-| `ui.tempo.calm.desc` | Усі таймери ×2 | All timers ×2 |
+| `ui.tempo.calm.desc` | Удвічі більше часу на кожне рішення | Twice the time for every decision |
 | `ui.tempo.notimers.desc` | Без таймерів | No timers |
 | `ui.tempo.realNote` | Годинник партії стоїть, поки хтось довго думає, тому гра довша за годинник | The game clock pauses while someone thinks long, so play runs longer than the clock |
 
@@ -794,11 +794,11 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.settings.transfer.why` | Покажемо код переносу. Введи його на новому пристрої чи в іншому браузері: тоді тут ти вийдеш, а прогрес переїде. | We'll show a transfer code. Enter it on the new device or browser: you'll be signed out here and your progress moves over. |
 | `ui.settings.transfer.code` | Код: {code}. Діє до {time}, один раз. | Code: {code}. Valid until {time}, once. |
 | `ui.settings.transfer.rate` | Забагато кодів, спробуй за 10 хв | Too many codes, try again in 10 min |
-| `onb.claim.open` | Маю код переносу | I have a transfer code |
+| `onb.claim.open` | Переношу гру зі старого пристрою | Moving from another device |
 | `onb.claim.title` | Код переносу зі старого пристрою | Transfer code from your old device |
 | `onb.claim.code` | Код переносу | Transfer code |
 | `onb.claim.submit` | Перенести сюди | Move here |
-| `onb.claim.notFound` | Код не підходить або вже не діє | That code is wrong or has expired |
+| `onb.claim.notFound` | Код не підходить або вже не діє. Код кімнати від друга вводять на головній: «Ввести код» | That code is wrong or has expired. A friend's room code goes on the home screen: «Enter a code» |
 | `onb.claim.rate` | Забагато спроб, спробуй за 10 хв | Too many tries, wait 10 min |
 
 ### 4.31 «Як грати» і глосарій ✎ v1.4
@@ -868,7 +868,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `onb.fork.q` | Вперше в такій грі? | New to games like this? |
-| `onb.fork.yes` | Ні, покажи, чим ця гра інша | No, show me what's different |
+| `onb.fork.yes` | Ні, лише коротко: чим ця гра інша | No, just what's different here |
 | `onb.fork.no` | Так, почати навчальну партію | Yes, start a practice game |
 | `onb.first.cta` | Зіграти першу гру | Play your first game |
 | `onb.first.skip` | Пропустити | Skip |
@@ -1801,6 +1801,19 @@ Desktop і планшет горизонтально (каркас партії 
 | --- | --- | --- |
 | `ui.hub.join` | Зайти | Join |
 | `onb.claim.where` | Код показує старий пристрій: Налаштування, унизу «Перейти на інший пристрій» | Your old device shows it: Settings, at the bottom, «Move to another device» |
+
+### 4.89.1 Годинник і час гри поруч, різниця темпів ✎ v1.10
+
+Сліпа перевірка фіксів меню r1 (23.12): четверо з чотирьох читачів бачили «Годинник партії 20 хв» поруч із «Гра триватиме близько 50 хв» і не могли сказати, скільки йде гра; троє не розрізняли «Без таймерів» і «Спокійний темп»; двоє читали «Ні, покажи, чим ця гра інша» як ще одне навчання. Тепер `ui.tempo.realNote` стоїть одразу під рядком довжини в шторці (блок «З друзями», де видно годинник) і в кімнаті; перемикачі шторки мають підписи; друга відповідь розвилки каже, що це коротко. Аудит сценаріїв р1 група 1 M-4: посилання на кроці віку «Маю код переносу» кликало ввести туди код кімнати від друга; тепер воно каже, що це перенос зі старого пристрою, а помилка коду показує, куди вводять код кімнати. Чернетка, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.tempo.calm.desc` (було «Усі таймери ×2») | Удвічі більше часу на кожне рішення | Twice the time for every decision |
+| `onb.fork.yes` (було «Ні, покажи, чим ця гра інша») | Ні, лише коротко: чим ця гра інша | No, just what's different here |
+| `onb.claim.open` (було «Маю код переносу») | Переношу гру зі старого пристрою | Moving from another device |
+| `onb.claim.notFound` | Код не підходить або вже не діє. Код кімнати від друга вводять на головній: «Ввести код» | That code is wrong or has expired. A friend's room code goes on the home screen: «Enter a code» |
+| `ui.tempo.notimers.hint` | Ніхто не підганяє: на кожен хід скільки треба | Nobody hurries you: each turn takes as long as you need |
+
 ### 4.98 Що дала партія на підсумках ✎ v1.10
 
 Аудит сценаріїв р1 група 6 (22.12, G3-H1): підсумки показували лише «Рів. N», хоча партія дала XP, новий рівень, досягнення й рамку. Тепер кімната каже, що дала саме ця партія (повідомлення `matchRewards`): «+N XP» із цього числа, рядок нового рівня, рядок нових досягнень їхніми назвами (`meta.ach.*.name`) і підказка, де нагороди. Чернетка, прийнято за дорученням Pasha (22.12).
