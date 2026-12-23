@@ -490,6 +490,7 @@ export const uk = {
   'ui.room.createNew': 'Створити нову',
   'ui.room.codeInvalid': 'Код невірний',
   'ui.room.closed': 'Кімната закрилася',
+  'ui.room.replaced': 'Гру відкрито в іншій вкладці чи на іншому пристрої. Партія триває там.',
   'ui.room.full': 'Кімната повна',
   'ui.room.started': 'Партія вже йде',
   'ui.room.tooManyAttempts': 'Забагато спроб, спробуй за хвилину',

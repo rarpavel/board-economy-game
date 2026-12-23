@@ -73,7 +73,8 @@ const trackFork = (e: EventProps<'onboarding_step'>): void =>
 const NOTICE: Record<RoomEnd, MessageKey> = {
   kicked: 'ui.room.kicked',
   expired: 'ui.room.closed',
-  replaced: 'ui.room.closed',
+  // Network audit r1 L1: the seat went to another tab or device of the same player; the match goes on.
+  replaced: 'ui.room.replaced',
   roomGone: 'ui.room.closed',
   codeInvalid: 'ui.room.codeInvalid',
   roomFull: 'ui.room.full',
