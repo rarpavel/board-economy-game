@@ -1112,6 +1112,7 @@ export function MatchScreen({
   const matchMenu = (
     <MatchMenu
       config={config}
+      skin={skin}
       playing={stillPlaying}
       running={state?.status === 'playing'}
       out={outOfMatch}
