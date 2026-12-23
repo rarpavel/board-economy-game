@@ -11,6 +11,9 @@
  *   `{ id }`; 403 `notMember`, 409 `{ refused: 'notFriends' | 'inMatch' | 'notWaiting' }`. `GET /api/inbox` →
  *   `{ requests, invites: [{ id, fromUserId, nick, tag, code, expiresAt }] }` (the client polls every 10 s while visible, group 4 M3).
  *   `POST /api/inbox/invites/{id}/accept` → `{ code }` (join by that code), `…/dismiss` → 200; 404 when gone.
+ * - Safety audit r1 C2 (D310): `GET /api/friends` also carries `requestsFrom: 'all' | 'played' | 'off'`;
+ *   `PUT /api/friends/requests-from` `{ requestsFrom }` sets it; `POST /api/friends/code` → `{ code }` draws a new
+ *   friend code (the old one stops working), 5 a day. A refused request may answer 409 `{ refused: 'closed' }`.
  * Each call counts as activity for the status. Code requests: 10 a minute per user (#70 store).
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -27,7 +30,10 @@ import { isDeleting } from '../accounts/deleting.ts';
 import { isMinor, minorPolicy } from '../accounts/minor.ts';
 import {
   block,
+  changeCode,
   codeOf,
+  REQUESTS_FROM,
+  requestsFromOf,
   decide,
   friendsOf,
   incomingOf,
@@ -54,6 +60,9 @@ export const FRIEND_INVITES = { windowMs: 60_000, max: 20 } as const;
 /** Spec 110 decision 3: code lookups per user per minute. */
 export const CODE_LOOKUPS = { windowMs: 60_000, max: 10 } as const;
 
+/** D310: new friend codes a user may draw a day. */
+export const CODE_CHANGES = { windowMs: 24 * 60 * 60_000, max: 5 } as const;
+
 /** Reports and blocks per user: far above what a person sends, low enough to keep a script from filling the tables. */
 export const SAFETY_ACTIONS = { windowMs: 60 * 60_000, max: 30 } as const;
 
@@ -71,6 +80,7 @@ const ReportBody = z.strictObject({
   matchId: Uuid.optional(),
 });
 const ShowBody = z.strictObject({ show: z.boolean() });
+const RequestsFromBody = z.strictObject({ requestsFrom: z.enum(REQUESTS_FROM) });
 const InviteBody = z.strictObject({ roomId: z.string().min(1).max(64) });
 
 async function userOf(auth: GameAuth, req: IncomingMessage) {
@@ -90,6 +100,14 @@ async function json<T>(req: IncomingMessage, schema: z.ZodType<T>): Promise<T | 
   } catch {
     return null;
   }
+}
+
+async function requestsFromFor(db: Db, userId: string, now: Date) {
+  const [u] = await db
+    .select({ friendRequestsFrom: users.friendRequestsFrom, minorUntil: users.minorUntil })
+    .from(users)
+    .where(eq(users.id, userId));
+  return requestsFromOf(u ?? {}, now);
 }
 
 export interface FriendsDeps {
@@ -134,9 +152,31 @@ export async function handleFriends(
       return send(res, 200, {
         code,
         tag,
+        requestsFrom: await requestsFromFor(db, me, now),
         friends: await friendsOf(db, me, now, deps.connected),
         incoming: await incomingOf(db, me, now),
       });
+    }
+    if (path === '/api/friends/requests-from' && method === 'PUT') {
+      const body = await json(req, RequestsFromBody);
+      if (body === null) return send(res, 400, { error: 'invalid' });
+      await db.update(users).set({ friendRequestsFrom: body.requestsFrom }).where(eq(users.id, me));
+      return send(res, 200, { requestsFrom: body.requestsFrom });
+    }
+    if (path === '/api/friends/code' && method === 'POST') {
+      if (deps.limits !== null) {
+        const hit = await deps.limits.hit(
+          `friend-code-change:${me}`,
+          CODE_CHANGES.windowMs,
+          CODE_CHANGES.max,
+          now.getTime(),
+        );
+        if (!hit.allowed) {
+          metrics.rateLimited.inc('friendCodeChange');
+          return send(res, 429);
+        }
+      }
+      return send(res, 200, { code: await changeCode(db, me) });
     }
     if (path === '/api/friends/recent' && method === 'GET') {
       return send(res, 200, { players: await recentPlayers(db, me, now) });

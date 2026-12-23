@@ -788,6 +788,7 @@ export function MatchScreen({
       presenceBySeat(session.presence),
       session.welcome?.seat ?? null,
       firstGame,
+      session.timers?.clockMs ?? 0,
     );
   const callable =
     hudState === null
@@ -797,6 +798,7 @@ export function MatchScreen({
           presenceBySeat(session.presence),
           session.welcome?.seat ?? null,
           firstGame,
+          session.timers?.clockMs ?? 0,
         );
   const zapasLine = zapasBanner(session.timers, session.welcome?.seat ?? null);
   // Scenario audit r1 group 2 M6: the first time the viewer's own «Запас» starts running, one toast says that it is for

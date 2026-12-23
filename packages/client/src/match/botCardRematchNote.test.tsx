@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Scenario audit r1 group 4 H2: after round 3 the bot card's «Покликати друга» became «Реванш разом» with no word why.
+ * Scenario audit r1 group 4 H2: once the call window closed the bot card's «Покликати друга» became «Реванш разом» with no word why.
  * The card now says the seat can no longer go to a friend and that the rematch is the way in.
  */
 import { act } from 'react';
@@ -56,7 +56,7 @@ it('a bot card with «Реванш разом» says why the seat can no longer 
   const bot = host.querySelector<HTMLLIElement>('li[data-seat="1"]');
   act(() => bot?.querySelector<HTMLButtonElement>('.avatar-menu')?.click());
   expect(bot?.querySelector('.call-friend-note')?.textContent).toBe(
-    '3-й раунд минув: місце бота вже не віддати. Друг може зіграти з тобою в реванші',
+    'Половина часу партії минула: місце бота вже не віддати. Друг може зіграти з тобою в реванші',
   );
   act(() => bot?.querySelector<HTMLButtonElement>('[data-testid="rematch-together"]')?.click());
   expect(onRematchTogether).toHaveBeenCalledOnce();

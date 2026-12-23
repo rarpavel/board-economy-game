@@ -9,6 +9,7 @@ import { and, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@rollisle/protocol';
 import type { Db } from '../db/client.ts';
 import { onFriendsChanged } from '../meta/achievements-store.ts';
+import { isMinor } from '../accounts/minor.ts';
 import {
   blocks,
   friendRequests,
@@ -37,14 +38,37 @@ export const ONLINE_MS = 2 * MIN;
 export const TOUCH_EVERY_MS = MIN;
 /** Decision 8: recent players come from this many last finished matches. */
 export const RECENT_MATCHES = 10;
+/** Safety audit r1 C2 (D310): open incoming requests a player can hold; past it new requests are refused. */
+export const MAX_OPEN_INCOMING = 10;
+/** D310: a guest younger than this sends at most `FRESH_GUEST_REQUESTS` code or link requests a day. */
+export const FRESH_GUEST_MS = DAY;
+export const FRESH_GUEST_REQUESTS = 3;
+
+/** D310: who may send this player a friend request. */
+export type RequestsFrom = 'all' | 'played' | 'off';
+export const REQUESTS_FROM: readonly RequestsFrom[] = ['all', 'played', 'off'];
+
+/** The stored choice, or the default: only people met in a match for 13–17 (D191), anyone with the code otherwise. */
+export function requestsFromOf(
+  u: {
+    friendRequestsFrom?: string | null | undefined;
+    minorUntil?: Date | string | null | undefined;
+  },
+  now: Date,
+): RequestsFrom {
+  const stored = u.friendRequestsFrom;
+  if (stored === 'all' || stored === 'played' || stored === 'off') return stored;
+  return isMinor(u, now) ? 'played' : 'all';
+}
 
 export type RequestSource = 'after_game' | 'code' | 'link';
 export type RequestInput =
   | { readonly source: 'after_game'; readonly toUserId: string; readonly matchId: string }
   | { readonly source: 'code' | 'link'; readonly code: string };
 
+/** `closed`: the player takes no requests from this sender now (D310: their choice, or too many open ones). */
 export type RequestRefusal =
-  'ownCode' | 'notFound' | 'alreadyFriends' | 'requestOpen' | 'notShared' | 'limit';
+  'ownCode' | 'notFound' | 'alreadyFriends' | 'requestOpen' | 'notShared' | 'limit' | 'closed';
 export type RequestResult =
   { readonly ok: 'sent' | 'accepted' } | { readonly refused: RequestRefusal };
 
@@ -81,6 +105,40 @@ export async function codeOf(db: Db, userId: string): Promise<{ code: string; ta
     }
   }
   throw new Error('could not draw a free friend code');
+}
+
+/**
+ * D310: «Змінити мій код». A new code is drawn (crypto) and the old one stops working at once; the tag stays.
+ * Requests already open are not touched: the player declines or blocks them.
+ */
+export async function changeCode(db: Db, userId: string): Promise<string> {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const code = drawCode();
+    try {
+      const rows = await db
+        .update(users)
+        .set({ friendCode: code })
+        .where(eq(users.id, userId))
+        .returning({ id: users.id });
+      if (rows.length === 0) throw new Error('no such user');
+      return code;
+    } catch (e) {
+      if ((e as { cause?: { code?: string } }).cause?.code !== '23505') throw e;
+    }
+  }
+  throw new Error('could not draw a free friend code');
+}
+
+/** Both users held seats in one match, whatever its state (D310 «з ким грав»). */
+async function playedTogether(db: Pick<Db, 'select'>, a: string, b: string): Promise<boolean> {
+  const rows = await db
+    .select({ matchId: matchSeats.matchId })
+    .from(matchSeats)
+    .where(inArray(matchSeats.userId, [a, b]))
+    .groupBy(matchSeats.matchId)
+    .having(sql`count(distinct ${matchSeats.userId}) = 2`)
+    .limit(1);
+  return rows.length > 0;
 }
 
 export async function areFriends(db: Db, a: string, b: string): Promise<boolean> {
@@ -186,9 +244,17 @@ export async function sendRequest(
     toId = target.id;
   }
   const [to] = await db
-    .select({ deletionAt: users.deletionAt })
+    .select({
+      deletionAt: users.deletionAt,
+      friendRequestsFrom: users.friendRequestsFrom,
+      minorUntil: users.minorUntil,
+    })
     .from(users)
     .where(eq(users.id, toId));
+  const [from] = await db
+    .select({ isAnonymous: users.isAnonymous, createdAt: users.createdAt })
+    .from(users)
+    .where(eq(users.id, fromId));
   if (to === undefined || to.deletionAt !== null) return { refused: 'notFound' };
   if (await blockedEither(db, fromId, toId))
     return { refused: input.source === 'after_game' ? 'notShared' : 'notFound' };
@@ -236,6 +302,42 @@ export async function sendRequest(
       // Answering a crossing request accepts it, so the daily limit does not apply to it.
       if (crossing === undefined && (sentToday[0]?.n ?? 0) >= REQUESTS_PER_DAY)
         return { refused: 'limit' as const };
+      // D310: a fresh guest sends few code requests (new guests are cheap, a known code is not a key).
+      const freshGuest =
+        from !== undefined &&
+        from.isAnonymous &&
+        now.getTime() - from.createdAt.getTime() < FRESH_GUEST_MS;
+      if (crossing === undefined && input.source !== 'after_game' && freshGuest) {
+        const byCodeToday = await tx
+          .select({ n: sql<number>`count(*)::int` })
+          .from(friendRequests)
+          .where(
+            and(
+              eq(friendRequests.fromUser, fromId),
+              inArray(friendRequests.source, ['code', 'link']),
+              gt(friendRequests.createdAt, new Date(now.getTime() - DAY)),
+            ),
+          );
+        if ((byCodeToday[0]?.n ?? 0) >= FRESH_GUEST_REQUESTS) return { refused: 'limit' as const };
+      }
+      if (crossing === undefined) {
+        // D310: the receiver's choice, then a ceiling of open incoming requests.
+        const mode = requestsFromOf(to, now);
+        if (mode === 'off') return { refused: 'closed' as const };
+        if (mode === 'played' && !(await playedTogether(tx, fromId, toId)))
+          return { refused: 'closed' as const };
+        const waiting = await tx
+          .select({ n: sql<number>`count(*)::int` })
+          .from(friendRequests)
+          .where(
+            and(
+              eq(friendRequests.toUser, toId),
+              isNull(friendRequests.decidedAt),
+              gt(friendRequests.expiresAt, now),
+            ),
+          );
+        if ((waiting[0]?.n ?? 0) >= MAX_OPEN_INCOMING) return { refused: 'closed' as const };
+      }
 
       if (crossing !== undefined) {
         await tx
