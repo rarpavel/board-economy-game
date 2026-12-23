@@ -3,7 +3,7 @@
  * suspend an account, close a report. Every decision writes a `moderation_log` row (who, when, whom, what, why, which
  * report), so an appeal to the support address can be answered.
  */
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import {
   friendRequests,
@@ -253,4 +253,24 @@ export async function decisionsAbout(db: Db, userId: string): Promise<LogRow[]> 
     reportId: r.reportId,
     until: r.until?.toISOString() ?? null,
   }));
+}
+
+/** D335: the player is told for this long after moderation replaced the nick. */
+export const NICK_REPLACED_NOTICE_MS = 30 * 86_400_000;
+
+/** D335: when moderation last replaced this user's nick, if within NICK_REPLACED_NOTICE_MS; else null. */
+export async function nickReplacedAt(db: Db, userId: string, now: Date): Promise<Date | null> {
+  const [row] = await db
+    .select({ at: moderationLog.at })
+    .from(moderationLog)
+    .where(
+      and(
+        eq(moderationLog.targetUser, userId),
+        eq(moderationLog.action, 'reset-nick'),
+        gt(moderationLog.at, new Date(now.getTime() - NICK_REPLACED_NOTICE_MS)),
+      ),
+    )
+    .orderBy(desc(moderationLog.at))
+    .limit(1);
+  return row?.at ?? null;
 }

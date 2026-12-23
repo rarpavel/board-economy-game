@@ -7,6 +7,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isDeleting } from './accounts/deleting.ts';
 import { minorPolicy } from './accounts/minor.ts';
+import { nickReplacedAt } from './friends/moderation.ts';
+import type { Db } from './db/client.ts';
 import { BOT_LEVELS, effectiveBotLevel, type BotLevel } from '@rollisle/bots';
 import { z } from 'zod';
 import type { GameAuth } from './auth/auth.ts';
@@ -110,11 +112,15 @@ export async function handleBotLevel(
 /** Spec 121 decision 1: the player's policy flags; never an age or a date. */
 export const ME_PATH = '/api/me';
 
-/** Handles `GET /api/me` → `{ policy }` (MinorPolicy). Never throws. */
+/**
+ * Handles `GET /api/me` → `{ policy }` (MinorPolicy), plus `nickReplacedAt` (ISO) while moderation replaced the
+ * player's nick in the last 30 days (safety audit r1 M4, D335), so the profile can say why. Never throws.
+ */
 export async function handleMe(
   auth: GameAuth,
   req: IncomingMessage,
   res: ServerResponse,
+  db: Db | null = null,
 ): Promise<void> {
   try {
     if (req.method !== 'GET') return send(res, 405);
@@ -123,7 +129,12 @@ export async function handleMe(
     if (authorization !== undefined) headers.set('authorization', authorization);
     const session = await auth.api.getSession({ headers });
     if (session === null) return send(res, 401);
-    return send(res, 200, { policy: minorPolicy(session.user, new Date()) });
+    const now = new Date();
+    const replaced = db === null ? null : await nickReplacedAt(db, session.user.id, now);
+    return send(res, 200, {
+      policy: minorPolicy(session.user, now),
+      ...(replaced === null ? {} : { nickReplacedAt: replaced.toISOString() }),
+    });
   } catch (e) {
     console.error('me request failed', (e as Error).message);
     if (!res.headersSent) send(res, 500);
