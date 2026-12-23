@@ -37,10 +37,6 @@ export function groupOf(config: RulesetConfig, c: CellIndex): GroupId | null {
   return d?.kind === 'property' ? d.group : null;
 }
 
-export function isInfra(config: RulesetConfig, c: CellIndex): boolean {
-  return config.board[c]?.kind === 'infra';
-}
-
 export function isOwnable(config: RulesetConfig, c: CellIndex): boolean {
   const k = config.board[c]?.kind;
   return k === 'property' || k === 'infra';
