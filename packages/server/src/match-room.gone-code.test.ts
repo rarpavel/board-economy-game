@@ -10,7 +10,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { LIMITS, MemoryRateLimitStore } from './rate-limit.ts';
 import { createGameServer, MATCH_ROOM } from './server.ts';
 
-const PORT = 35_000 + (process.pid % 1000);
+const PORT = 12_000 + (process.pid % 1000);
 const BASE = `http://127.0.0.1:${PORT}`;
 const IP_HEADER = 'x-test-client-ip';
 

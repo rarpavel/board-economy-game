@@ -12,7 +12,7 @@ import {
   SESSION_TRANSFER_PATH,
 } from './session-transfer.ts';
 
-const PORT = 33_000 + (process.pid % 1000);
+const PORT = 10_000 + (process.pid % 1000);
 const ROOT = `http://127.0.0.1:${PORT}`;
 const IP_HEADER = 'x-test-client-ip';
 const SECRET = 'test-secret-0123456789-abcdefghijklmnop';

@@ -5,7 +5,7 @@ import { CLIENT_IP_HEADER, LIMITS, MemoryRateLimitStore } from '../rate-limit.ts
 import { createGameServer } from '../server.ts';
 import { AUTH_BASE_PATH, createAuth } from './auth.ts';
 
-const PORT = 32_000 + (process.pid % 1000);
+const PORT = 8_000 + (process.pid % 1000);
 const BASE = `http://127.0.0.1:${PORT}${AUTH_BASE_PATH}`;
 const IP_HEADER = 'x-test-client-ip';
 const SECRET = 'test-secret-0123456789-abcdefghijklmnop';

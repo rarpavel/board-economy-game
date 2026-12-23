@@ -15,7 +15,7 @@ import { BOT_DELAY_MS } from './room-bots.ts';
 import { createGameServer, MATCH_ROOM } from './server.ts';
 
 type Msg = ServerMessage;
-const PORT = 43_000 + (process.pid % 1000);
+const PORT = 20_000 + (process.pid % 1000);
 const ENDPOINT = `http://127.0.0.1:${PORT}`;
 const TYPES = ['lobby', 'welcome', 'state', 'league', 'rejected'];
 

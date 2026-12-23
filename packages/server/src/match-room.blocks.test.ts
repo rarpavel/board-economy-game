@@ -7,7 +7,7 @@ import { createAuth, type GameAuth } from './auth/auth.ts';
 import { MatchRoom } from './match-room.ts';
 import { createGameServer, MATCH_ROOM } from './server.ts';
 
-const PORT = 35_000 + (process.pid % 1000);
+const PORT = 12_000 + (process.pid % 1000);
 const ENDPOINT = `http://127.0.0.1:${PORT}`;
 
 let server: Server;

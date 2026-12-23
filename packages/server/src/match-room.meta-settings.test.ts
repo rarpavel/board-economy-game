@@ -7,7 +7,7 @@ import { MatchRoom } from './match-room.ts';
 import { StorageHealth, type MatchStore } from './persistence.ts';
 import { createGameServer, MATCH_ROOM } from './server.ts';
 
-const PORT = 42_000 + (process.pid % 1000);
+const PORT = 19_000 + (process.pid % 1000);
 const ENDPOINT = `http://127.0.0.1:${PORT}`;
 
 class FakeStore implements MatchStore {
