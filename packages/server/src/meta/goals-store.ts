@@ -159,7 +159,7 @@ export interface GoalView {
 export interface GoalsView {
   readonly week: string;
   readonly goals: readonly GoalView[];
-  /** One «Гра» goal can still be replaced this week (M11). */
+  /** One open goal, «Разом» included (З148), can still be replaced this week (M11). */
   readonly canReplace: boolean;
   /** Next Monday 00:00 in the player's zone. */
   readonly resetsAt: string;
