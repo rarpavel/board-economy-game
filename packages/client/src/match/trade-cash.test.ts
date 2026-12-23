@@ -51,7 +51,7 @@ function state(over: Record<string, unknown> = {}): State {
   } as unknown as State;
 }
 
-describe('checkDraft: cash goes one way only (D268)', () => {
+describe('checkDraft: cash goes one way only (D269)', () => {
   const draft = (give: number, get: number): Draft => ({
     from: 0,
     to: 1,

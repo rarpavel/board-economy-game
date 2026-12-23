@@ -462,7 +462,7 @@ function DraftCard({
     const cells = tradableCells(state, config, owner, other);
     const set = (next: Bundle): void => onChange({ ...draft, [key]: next });
     const id = `trade-${key}`;
-    // D268: cash goes one way only, so this side's cash waits while the other side has some.
+    // D269: cash goes one way only, so this side's cash waits while the other side has some.
     const cashLocked = b.cash === 0 && draft[key === 'give' ? 'get' : 'give'].cash > 0;
     return (
       <fieldset className="trade-side">

@@ -15,7 +15,7 @@ Differences from the reference (all are spec v9 decisions, none is a new rule):
   SYS_TIME_LIMIT_REACHED while roundStart (the reference deferred it inside the engine).
 
 After v9 (spec §25, D188 change list; each a new rule, not a v9 decision):
-- D268 (З7): a trade with cash on both sides is rejected with TRADE_UNFAIR before any other trade check.
+- D269 (З8): a trade with cash on both sides is rejected with TRADE_UNFAIR before any other trade check.
 """
 import os
 import sys
@@ -125,7 +125,7 @@ class EngineV9(ref.Engine):
             return
         return super()._choose(i, c, opt, cell)
 
-    # ---- D268 (spec §25 З7, after v9): cash goes one way only in a trade ----
+    # ---- D269 (spec §25 З8, after v9): cash goes one way only in a trade ----
     def _trade_check(self, o, accept):
         self.need(o['give']['cash'] == 0 or o['get']['cash'] == 0, 'TRADE_UNFAIR')
         return super()._trade_check(o, accept)

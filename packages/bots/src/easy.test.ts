@@ -59,7 +59,7 @@ describe('easy bot decisions', () => {
       give: { cash: 85, cells: [], jailPass: 0 as const },
       get: { cash: 1, cells: [3], jailPass: 0 as const },
     };
-    // D268 (spec §25 З7): the engine refuses cash on both sides, so the rule is checked on the bot's price alone.
+    // D269 (spec §25 З8): the engine refuses cash on both sides, so the rule is checked on the bot's price alone.
     expect(() => apply(s, { type: 'TRADE_OFFER', by: 1, ...terms } as Omit<Action, 'seq'>)).toThrow(
       'TRADE_UNFAIR',
     );

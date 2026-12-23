@@ -97,7 +97,7 @@ describe('simulation harness', () => {
   it('after «Запас» a turn has 12 s, 24 s in calm tempo (D219, D253)', () => {
     const bots = () => [createMediumBot(), createMediumBot()];
     // 20 s per decision: once «Запас» is gone the roll misses 12 s but fits 24 s. Seed 1: a match long enough to use
-    // up «Запас» with the bots of config 1.2.0 (D269; seed 5 ended with 16 s of it left).
+    // up «Запас» with the bots of config 1.2.0 (D270; seed 5 ended with 16 s of it left).
     const normal = runMatch(
       { players: 2, limitMin: 20, bots: bots(), thinkSec: [20, 8] },
       seededRng(1),

@@ -128,7 +128,7 @@ export function checkDraft(state: State, config: Config, d: Draft, accept = fals
   const pair = pairLimit(state, config, d.from, d.to);
   if (pair.used >= pair.limit) problems.push({ kind: 'pairLimit', ...pair });
   const min = config.trade.minReceiveBp;
-  // D268 (spec §25 З7): cash goes one way only.
+  // D269 (spec §25 З8): cash goes one way only.
   if (d.give.cash > 0 && d.get.cash > 0) problems.push({ kind: 'cashBothSides' });
   if (giveValue + getValue === 0) problems.push({ kind: 'empty' });
   else if (10000 * getValue < min * giveValue || 10000 * giveValue < min * getValue) {

@@ -1,5 +1,5 @@
 /**
- * D268 (spec §25 З7, code audit r1 H1): cash goes one way only in a trade. With cash on both sides the 67% rule
+ * D269 (spec §25 З8, code audit r1 H1): cash goes one way only in a trade. With cash on both sides the 67% rule
  * (К2) and the 1.49× price cap (Р4-К1) compared gross sums, so any gift or price hid in the «noise».
  */
 import { describe, expect, it } from 'vitest';
@@ -80,7 +80,7 @@ function offer(s: MatchState, give: TradeBundle, get: TradeBundle): Result {
   return reduce(s, { seq: ++seq, by: 0, type: 'TRADE_OFFER', to: 1, give, get } as Action);
 }
 
-describe('cash on one side of a trade only (D268)', () => {
+describe('cash on one side of a trade only (D269)', () => {
   it('rejects a cash gift hidden on both sides (audit S1: give 1800, get 1206)', () => {
     const s = playing();
     expect(offer(s, bundle(1800), bundle(1206))).toMatchObject({

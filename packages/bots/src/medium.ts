@@ -74,7 +74,7 @@ export interface MediumParams {
    */
   readonly groupCashSale: 'always' | 'parity' | 'parityWithHumans';
   /**
-   * D269: an offer counts as a swap (object for object, past `groupCashSale` and D96) only when the buyer's cell
+   * D270: an offer counts as a swap (object for object, past `groupCashSale` and D96) only when the buyer's cell
    * completes one of the bot's groups (at least as dear as the buyer's) or covers at least this share of the bot's price for its piece (6700 = 67%);
    * a junk cell plus cash is a cash sale.
    */
@@ -222,7 +222,7 @@ export function tradeIsProfitable(input: BotInput, offerId: number, p: MediumPar
     } else {
       if (countInGroup(view, config, g, seat) >= 2) return false;
       // D96: a group piece goes only to a buyer that holds the other two; in a duel only object for object.
-      // D269: a swap is a cell that completes one of our groups, at least as dear as the one we hand over, or pays
+      // D270: a swap is a cell that completes one of our groups, at least as dear as the one we hand over, or pays
       // most of the price; not a junk cell on top of cash.
       const price = bpCeil(v, p.sellPriceBp);
       const cover = o.give.cells.reduce((sum, x) => sum + cellValue(view, config, x), 0);
