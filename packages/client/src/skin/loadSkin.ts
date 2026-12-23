@@ -39,8 +39,33 @@ async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/**
+ * The WebKit engine: Safari, and every browser on iOS (CriOS, FxiOS…); not Chromium or Firefox, whose user agents also
+ * name AppleWebKit or none.
+ */
+export function isWebKitEngine(ua: string): boolean {
+  return /AppleWebKit\//.test(ua) && !/(Chrome|Chromium|Edg|OPR)\//.test(ua);
+}
+
+let decodePreferenceSet = false;
+
+/**
+ * Compat audit r1 H4: in WebKit an ImageBitmap that Pixi decodes in its worker sometimes reaches WebGL empty (0–6.5 %
+ * of the building atlas's opaque pixels instead of 13.1 %), so the board shows flat tiles without buildings; decoded in
+ * the page it is always whole. Seen in WebKitGTK, not yet confirmed on a real Safari, so only WebKit decodes in the
+ * page (still `createImageBitmap`, asynchronous); other engines keep Pixi's worker.
+ */
+function preferPageDecodeOnWebKit(): void {
+  if (decodePreferenceSet) return;
+  decodePreferenceSet = true;
+  if (typeof navigator !== 'undefined' && isWebKitEngine(navigator.userAgent)) {
+    Assets.setPreferences({ preferWorkers: false });
+  }
+}
+
 /** null when the pack is missing, does not verify, or is a draft where drafts are not allowed. */
 export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null> {
+  preferPageDecodeOnWebKit();
   const res = await fetch(`${opts.baseUrl}manifest.json`);
   if (!res.ok) return null;
   const manifest = await verifiedManifest(await res.text(), opts.publicKey);

@@ -1,6 +1,8 @@
 /**
  * D92 / #77 decision 6 in the browser: a skin manifest is used only if its hash matches its content and the Ed25519
- * signature verifies with the public key. WebCrypto only (no Node APIs).
+ * signature verifies with the public key. WebCrypto (no Node APIs); browsers without WebCrypto Ed25519 (Safari < 17,
+ * Chrome < 137, Firefox < 129, Samsung < 30) check the same signature with @noble/ed25519, loaded only for them
+ * (compat audit r1 H1: the skin was silently dropped, the board had no names or prices). Never accepted unchecked.
  */
 import { SkinManifest } from '@rollisle/skins';
 
@@ -36,17 +38,29 @@ export async function verifiedManifest(
   );
   if (hex(digest) !== parsed.data.integrity.sha256) return null;
   try {
-    const key = await crypto.subtle.importKey('raw', bytesOf(publicKeyB64), 'Ed25519', false, [
-      'verify',
-    ]);
-    const ok = await crypto.subtle.verify(
-      'Ed25519',
-      key,
+    const ok = await ed25519Verify(
       bytesOf(parsed.data.integrity.signature),
       new Uint8Array(digest),
+      bytesOf(publicKeyB64),
     );
     return ok ? parsed.data : null;
   } catch {
     return null;
   }
+}
+
+async function ed25519Verify(
+  signature: Uint8Array<ArrayBuffer>,
+  message: Uint8Array<ArrayBuffer>,
+  publicKey: Uint8Array<ArrayBuffer>,
+): Promise<boolean> {
+  let key: CryptoKey;
+  try {
+    key = await crypto.subtle.importKey('raw', publicKey, 'Ed25519', false, ['verify']);
+  } catch {
+    // No Ed25519 in this browser's WebCrypto (or a malformed key, which fails here too).
+    const ed = await import('@noble/ed25519');
+    return ed.verifyAsync(signature, message, publicKey, { zip215: false });
+  }
+  return crypto.subtle.verify('Ed25519', key, signature, message);
 }
