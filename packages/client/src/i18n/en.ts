@@ -689,14 +689,17 @@ export const en: Partial<Record<MessageKey, string>> = {
   'invite.og.skin.ua': 'Ukraine',
   'ui.room.createNew': 'Create a new one',
   'ui.room.codeInvalid': 'Wrong code',
-  'ui.room.closed': 'The room has closed',
+  'ui.room.closed': 'The room has closed: nobody started the game within 30 minutes',
   'ui.room.replaced':
-    'The game was opened in another tab or on another device. The match goes on there.',
+    'The game was opened in another tab or on another device. The game goes on there.',
   'ui.room.serverRestarted':
     'The server was updated, so the room was closed. Create a new one or ask your friend for a new code.',
   'ui.room.full': 'The room is full',
-  'ui.room.started': 'The game has already started',
-  'ui.room.tooManyAttempts': 'Too many tries, try again in a minute',
+  'ui.room.started':
+    "The game has already started. Ask your friend to call you in to a bot's seat: «Menu» → «Call a friend»",
+  'ui.room.codeBadChar': 'Room codes never contain: {chars}. Check the code with your friend',
+  'ui.room.tooManyAttempts': 'Too many tries. Try again in 10 minutes',
+  'ui.room.tooManyGuests': 'Too many new players on this network. Try later or sign in',
   'ui.room.noSuchCode': 'No room with this code. Friend codes go in Friends',
   'ui.room.gone': 'This room is gone. Ask your friend for a new code',
   'ui.role.waiting': 'Waiting for the others',
