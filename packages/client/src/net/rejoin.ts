@@ -22,6 +22,55 @@ export function isRetryable(e: unknown): boolean {
   return (e as { code?: unknown } | null)?.code === INVALID_ROOM_ID || joinFailure(e) === 'network';
 }
 
+/**
+ * Network audit r2 N3: the refusal came from the server side (the proxy or the server answered 5xx, or 522 «room not
+ * there yet»), so the server is restarting or busy; a fetch that got no answer at all is this device's network.
+ */
+export function serverAnswered(e: unknown): boolean {
+  const code = (e as { code?: unknown } | null)?.code;
+  return typeof code === 'number' && code >= 500 && code < 600;
+}
+
+/** Network audit r2 N7, N8: the server answered that it has no such room (Colyseus 522). */
+export function isRoomMissing(e: unknown): boolean {
+  return (e as { code?: unknown } | null)?.code === INVALID_ROOM_ID;
+}
+
+/** Network audit r2 N7, N8: this many 522 in a row, spread over `ROOM_GONE_MIN_MS`, and the room is gone for good. */
+export const ROOM_GONE_AFTER = 3;
+/**
+ * A live match can answer 522 for a while: a routing lookup that failed once, a claim that failed on a database blip,
+ * a lease (10 s) not yet passed to the new machine. So the 522s have to last longer than a lease first.
+ */
+export const ROOM_GONE_MIN_MS = 15_000;
+
+/**
+ * Network audit r2 N7, N8: true once the server has kept saying it has no such room. Never after `serverMoving`: the
+ * old server answers 522 while its other rooms flush (up to 40 s), and the match comes back on the new one.
+ */
+export function roomGoneTracker(serverSaid: boolean): (e: unknown, now: number) => boolean {
+  let first: number | null = null;
+  let count = 0;
+  return (e, now) => {
+    if (serverSaid || !isRoomMissing(e)) {
+      first = null;
+      count = 0;
+      return false;
+    }
+    first ??= now;
+    count += 1;
+    return count >= ROOM_GONE_AFTER && now - first >= ROOM_GONE_MIN_MS;
+  };
+}
+
+/** The rejoin's final «room gone» (joinFailure: 410 → roomGone; not retried). */
+export class RoomGoneError extends Error {
+  readonly code = 410;
+  constructor() {
+    super('room gone');
+  }
+}
+
 export interface RejoinClock {
   now(): number;
   sleep(ms: number): Promise<void>;
@@ -29,7 +78,17 @@ export interface RejoinClock {
 
 const realClock: RejoinClock = {
   now: () => Date.now(),
-  sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  // Network audit r2 L1: the network coming back ends the wait, so the next try does not sit out a backoff.
+  sleep: (ms) =>
+    new Promise((r) => {
+      const done = (): void => {
+        clearTimeout(timer);
+        window.removeEventListener('online', done);
+        r();
+      };
+      const timer = setTimeout(done, ms);
+      window.addEventListener('online', done);
+    }),
 };
 
 /**
