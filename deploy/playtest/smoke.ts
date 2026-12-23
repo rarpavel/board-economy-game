@@ -249,6 +249,14 @@ retag('web', tag, next, 'RUN echo "# next" >> /etc/caddy/Caddyfile\n');
 assert.match(await applyLive(next), /^running: .*-next in server-b$/m);
 assert.match(readFileSync(`${STATE_DIR}/site/Caddyfile`, 'utf8'), /# next\n$/);
 assert.equal(readFileSync(`${STATE_DIR}/current`, 'utf8').trim(), next);
+// A tab opened before the update still loads the lazy chunks of its build (N2): an asset only the previous release
+// has comes from there, and one that no release has stays 404.
+writeFileSync(`${STATE_DIR}/site/releases/${tag}/assets/smoke-old-build.js`, 'old build\n');
+const oldChunk = await fetch(`${BASE}/assets/smoke-old-build.js`);
+assert.equal(oldChunk.status, 200);
+assert.equal(await oldChunk.text(), 'old build\n');
+assert.match(oldChunk.headers.get('cache-control') ?? '', /immutable/);
+assert.equal((await fetch(`${BASE}/assets/missing.js`, { method: 'HEAD' })).status, 404);
 // The open socket survived the new slot, the reload and the drain.
 await sleep(1000);
 assert.equal(old.ws.readyState, WebSocket.OPEN);

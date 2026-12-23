@@ -24,6 +24,12 @@ if [ -n "$DRY_RUN" ]; then
   cp "$BACKUP_DIR/$key" "$work/db.dump.age"
 else
   : "${R2_ACCOUNT_ID:?}" "${R2_BUCKET:?}"
+  # A secret pasted with a trailing newline or space signs every request wrong (SignatureDoesNotMatch); the VPS reads
+  # the same values line by line and never sees it. Keys and ids hold no whitespace, so drop it.
+  for name in R2_ACCOUNT_ID R2_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+    value=${!name:-}
+    export "$name=${value//[[:space:]]/}"
+  done
   endpoint="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
   export AWS_DEFAULT_REGION=auto
   # Keys sort by date and time (backups/YYYY/MM/DD/rollisle-<utc>), so the last one is the newest.

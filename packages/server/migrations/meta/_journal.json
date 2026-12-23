@@ -225,6 +225,13 @@
       "when": 1798017324718,
       "tag": "0031_report_reasons",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798024446375,
+      "tag": "0032_retention_views",
+      "breakpoints": true
     }
   ]
 }

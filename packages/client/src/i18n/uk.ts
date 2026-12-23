@@ -130,6 +130,10 @@ export const uk = {
   'ui.consent.later': 'Не зараз',
   'ui.settings.privacy': 'Приватність',
   'ui.settings.analytics': 'Надсилати статистику гри',
+  'ui.help.title': 'Допомога',
+  'ui.help.write': 'Написати в підтримку',
+  'ui.help.note': 'У листі вкажи нік із тегом і що сталося',
+  'ui.help.subject': 'Rollisle: допомога',
   'ui.settings.legal': 'Документи',
   'ui.legal.terms': 'Умови користування',
   'ui.legal.privacy': 'Політика приватності',
@@ -239,6 +243,9 @@ export const uk = {
   'ui.league.summary.played': 'Партій у лізі за тиждень: {n}',
   'ui.league.summary.ok': 'Зрозуміло',
   'ui.friends.recent': 'Нещодавні гравці',
+  'ui.friends.recentNoNick': 'Гравець зі спільної партії',
+  'ui.friends.blockConfirmNoNick':
+    'Заблокувати цього гравця? Дружба й запити зникнуть, у кімнати за посиланням ви одне до одного не потрапите',
   'ui.friends.block': 'Заблокувати',
   'ui.friends.blockConfirm':
     'Заблокувати {nick}? Дружба й запити зникнуть, у кімнати за посиланням ви одне до одного не потрапите',

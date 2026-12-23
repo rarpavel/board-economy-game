@@ -216,6 +216,10 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.consent.later': 'Not now',
   'ui.settings.privacy': 'Privacy',
   'ui.settings.analytics': 'Send game statistics',
+  'ui.help.title': 'Help',
+  'ui.help.write': 'Contact support',
+  'ui.help.note': 'In the email, give your nick with its tag and what happened',
+  'ui.help.subject': 'Rollisle: help',
   'ui.settings.legal': 'Legal',
   'ui.legal.terms': 'Terms of Service',
   'ui.legal.privacy': 'Privacy Policy',
@@ -334,6 +338,9 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.league.summary.played': 'League games this week: {n}',
   'ui.league.summary.ok': 'Got it',
   'ui.friends.recent': 'Recent players',
+  'ui.friends.recentNoNick': 'Player from a shared match',
+  'ui.friends.blockConfirmNoNick':
+    "Block this player? Friendship and requests go away, and neither of you can join the other's room by link",
   'ui.friends.block': 'Block',
   'ui.friends.blockConfirm':
     "Block {nick}? Friendship and requests go away, and neither of you can join the other's room by link",
