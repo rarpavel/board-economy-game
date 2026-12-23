@@ -77,7 +77,6 @@ import { botPlaysForMe, newFriendSeats, newTakeovers, presenceBySeat } from '../
 import type { RoomSession } from '../net/session.ts';
 import { useMotionSettings } from '../motion/settings.ts';
 import { audio } from '../audio/engine.ts';
-import { useSoundSettings } from '../audio/settings.ts';
 import type { ReactionId } from '@rollisle/protocol';
 import { canReact, reactionText } from '../reactions/reactions.ts';
 import { ReactionPicker } from '../reactions/ReactionPicker.tsx';
@@ -311,10 +310,6 @@ export function MatchScreen({
   timersRef.current = session.timers;
   const skinRef = useRef(skin);
   skinRef.current = skin;
-  const sound = useSoundSettings();
-  useEffect(() => {
-    audio().setSettings(sound);
-  }, [sound]);
   useEffect(() => {
     audio().setMode(motion.mode);
   }, [motion.mode]);
