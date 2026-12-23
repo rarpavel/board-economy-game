@@ -53,9 +53,9 @@ export function LinkEmail({
   /** «Цей вхід уже має акаунт» came from this provider (null: from the email code). */
   const [existsVia, setExistsVia] = useState<SocialProvider | null>(null);
   const codeRef = useRef<HTMLFormElement>(null);
-  // g6 F1-M2: on a phone the code step (and «Інша адреса») can open under the bottom bar.
+  // g6 F1-M2 and clarity H4: on a phone each step (its «Скасувати» too) can open under the bottom bar.
   useEffect(() => {
-    if (step === 'code') codeRef.current?.scrollIntoView?.({ block: 'nearest' });
+    codeRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [step]);
 
   // A provider flow does not lock the steps: the player may close its popup, and a new tap replaces it.
@@ -228,6 +228,7 @@ export function LinkEmail({
 
   return (
     <form
+      ref={codeRef}
       className="link-email rl-link"
       onSubmit={(e) => void send(e)}
       data-testid="link-email-step"

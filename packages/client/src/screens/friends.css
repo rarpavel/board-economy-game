@@ -308,4 +308,18 @@
     color: var(--ink-inverse);
     font-weight: 700;
   }
+  /* The whole call is the tap target: it opens «Профіль → Акаунт». */
+  .league-guest .league-guest-link {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    text-decoration: underline;
+    cursor: pointer;
+  }
 }

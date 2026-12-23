@@ -289,6 +289,10 @@ export function Home({
         tab={tab === 'league' ? 'league' : 'friends'}
         // Its own tabs keep the bar's mark in step.
         onTab={setTab}
+        onLink={() => {
+          setProfileFocus(true);
+          setTab('profile');
+        }}
         {...(onInviteFriend === undefined
           ? {}
           : {

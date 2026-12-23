@@ -93,6 +93,10 @@ export function DeleteAccount({ api, guest, onCancel, done }: DeleteAccountProps
 
   return (
     <div ref={ref} className="delete-account rl-delete" data-testid="delete-account">
+      {/* Clarity audit H4: the warning alone read as «already deleted». */}
+      <p className="rl-delete-not-yet" data-testid="delete-not-yet">
+        {t('ui.account.deleteNotYet')}
+      </p>
       <p>{t('ui.account.deleteLose')}</p>
       <p className="meta">{t('ui.account.deleteKeep')}</p>
       <Checkbox

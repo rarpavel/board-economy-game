@@ -79,10 +79,10 @@ describe('«Акаунт» (g6)', () => {
     expect(scroll).toHaveBeenCalled();
   });
 
-  it("without the banner the guest sees «Прив'язати» first", async () => {
+  it('without the banner the guest sees «Зберегти прогрес» first', async () => {
     render(<AccountSection api={guestApi(true)} providers={[]} />);
     await flush();
-    expect(q('account-link')).not.toBeNull();
+    expect(q('account-link')?.textContent).toBe('Зберегти прогрес');
     expect(q('link-email')).toBeNull();
   });
 
@@ -94,6 +94,13 @@ describe('«Акаунт» (g6)', () => {
     expect(transfer?.textContent).toBe('Перенести сесію');
     await act(async () => (transfer as HTMLElement).click());
     expect(q('transfer-code')?.textContent).toContain('B4JB3X');
+  });
+
+  it('clarity H4: the confirm block first says nothing is deleted yet', async () => {
+    render(<DeleteAccount api={guestApi(false)} guest={false} onCancel={() => undefined} />);
+    await flush();
+    expect(q('delete-account')?.firstElementChild?.textContent).toBe('Акаунт ще не видалено');
+    expect(q('delete-cancel')).not.toBeNull();
   });
 
   it("F5-H1: after «Видалити назавжди» the screen says how to change one's mind", async () => {
