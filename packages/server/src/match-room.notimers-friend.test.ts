@@ -123,7 +123,7 @@ describe('«Без таймерів» with a friend called in (spec §25 З101)'
     expect(RoomTimers.restore(setup.settings, 5_000, snap, setup.timing).noTimers).toBe(false);
     // An older snapshot without the field loads as before.
     const older: Record<string, unknown> = { ...snap };
-    delete older.timersOn;
+    delete older['timersOn'];
     expect(RoomSnapshot.parse(older).timersOn).toBe(false);
   });
 });
