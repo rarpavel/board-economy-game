@@ -19,12 +19,13 @@ import {
   MAX_ROOM_SEATS,
   MIN_LIMIT_MIN,
   MIN_ROOM_SEATS,
+  ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   type EventProps,
 } from '@rollisle/protocol';
 import type { MessageKey } from '../i18n/i18n.ts';
 import type { RoomEnd } from '../net/connection.ts';
-import { normaliseCode } from '../net/connection.ts';
+import { codeChars, normaliseCode } from '../net/connection.ts';
 import { friendFromUrl, leagueFromUrl } from '../net/invite.ts';
 import type { SkinTrial } from '../net/shop.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -85,11 +86,14 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
   versionMismatch: 'ui.hub.noConnection',
   // #70: the code stays in the field to retry later.
   rateLimited: 'ui.room.tooManyAttempts',
+  guestLimited: 'ui.room.tooManyGuests',
   inviteGone: 'ui.call.gone',
   payingReleased: 'ui.room.payingReleased',
   // Network audit r1 L2: a restart closed the waiting room.
   serverRestarted: 'ui.room.serverRestarted',
   suspended: 'ui.account.suspended',
+  // Network audit r2 L4: the server, not the player's network.
+  serverBusy: 'ui.hub.serverBusy',
   network: 'ui.hub.noConnection',
 };
 
@@ -141,9 +145,15 @@ export function Home({
   /** The «Грати» sheet of a phone (UI redesign S1). */
   const [playSheet, setPlaySheet] = useState(false);
   const valid = normaliseCode(code);
+  /** Scenario audit r2 group 1 M-1: characters no room code has (0, O, 1, I…) say so, not a stale refusal. */
+  const badChars = [
+    ...new Set([...codeChars(code)].filter((c) => !ROOM_CODE_ALPHABET.includes(c))),
+  ];
   /** The last join came from the code field: its refusal shows under the field, not at the top of the hub. */
   const [fieldJoin, setFieldJoin] = useState(false);
-  const fieldNotice = fieldJoin ? notice : null;
+  /** The code the last field join sent: its refusal stays under the field only while the field still holds it. */
+  const [sentCode, setSentCode] = useState<string | null>(null);
+  const fieldNotice = fieldJoin && (sentCode === null || valid === sentCode) ? notice : null;
   const fieldError = useRef<HTMLParagraphElement>(null);
   // A small phone's sheet scrolls: the reason must land in view, with the field just above it.
   useEffect(() => {
@@ -223,6 +233,7 @@ export function Home({
     // Scenario audit r1 H-5, M-5: the sheet stays open, so a refusal shows under the field and one letter is fixed
     // in place; a join that works leaves the hub.
     setFieldJoin(true);
+    setSentCode(valid);
     onJoin(valid);
   };
 
@@ -486,10 +497,16 @@ export function Home({
             {t('ui.hub.join')}
           </button>
         </form>
-        {fieldNotice !== null && (
-          <p ref={fieldError} className="hub-code-error" role="alert" data-testid="notice">
-            {t(NOTICE[fieldNotice], { email: OPERATOR_EMAIL })}
+        {badChars.length > 0 ? (
+          <p className="hub-code-error" role="alert" data-testid="code-bad-char">
+            {t('ui.room.codeBadChar', { chars: badChars.join(' ') })}
           </p>
+        ) : (
+          fieldNotice !== null && (
+            <p ref={fieldError} className="hub-code-error" role="alert" data-testid="notice">
+              {t(NOTICE[fieldNotice], { email: OPERATOR_EMAIL })}
+            </p>
+          )
         )}
       </section>
       <p className="note">{t('ui.hub.quickLater')}</p>
@@ -675,7 +692,7 @@ export function Home({
               {!rail && <SettingsButton onClick={() => setSettings(true)} />}
             </header>
             <HubProgress onOpen={() => select('profile')} />
-            {notice !== null && fieldNotice === null && (
+            {notice !== null && !fieldJoin && (
               <Banner tone="hint" role="alert" testId="notice">
                 {t(NOTICE[notice], { email: OPERATOR_EMAIL })}
               </Banner>
@@ -683,7 +700,9 @@ export function Home({
             {onReturn !== undefined && (
               <ReturnBanner
                 busy={busy}
-                {...(notice === 'network' && onReachable !== undefined ? { onReachable } : {})}
+                {...((notice === 'network' || notice === 'serverBusy') && onReachable !== undefined
+                  ? { onReachable }
+                  : {})}
                 onReturn={(id) => {
                   closeFork();
                   setFieldJoin(false);

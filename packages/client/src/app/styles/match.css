@@ -760,6 +760,23 @@
     border-radius: 0 0 var(--radius-lg) var(--radius-lg);
     box-shadow: 0 -1px 0 var(--line);
   }
+  /* Scenario audit r2 group 5 M6: on a short phone the foot is one row (sum and «Збудувати»), its notes under it, so
+   the rows keep the sheet. */
+  @media (max-height: 720px) and (max-width: 767.98px) {
+    .basket-foot {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: var(--space-3);
+    }
+    .basket-foot > [data-testid='basket-total'] {
+      flex: 1 1 auto;
+    }
+    .basket-foot > .hint {
+      flex-basis: 100%;
+      order: 1;
+    }
+  }
   /* Re-audit r3 u4 M4: «Продати рівень» armed for its second tap is clay, with the rent it leaves beside it. */
   .sell-armed {
     color: var(--clay);
