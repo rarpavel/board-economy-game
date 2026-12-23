@@ -491,6 +491,12 @@ function send(client: Client, msg: Outgoing | EventsMessage | HistoryMessage): v
   client.send(msg.type, msg);
 }
 
+/** A rejoin to a seat the player already holds (its seat token), not a new place. */
+function isSeatRejoin(options: unknown): boolean {
+  const join = JoinOptions.safeParse(options);
+  return join.success && join.data.seatToken !== undefined;
+}
+
 export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** Seconds a dropped socket may come back (tests shorten it). */
   static reconnectWindowSec = RECONNECT_WINDOW_SEC;
@@ -584,6 +590,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         forgetSession(token);
         throw new ServerError(401, 'invalid session');
       }
+      // D313: a suspended account takes no new place until the suspension ends (the client names the appeal
+      // address). A seat it already holds is not taken: coming back with its seat token stays allowed (D67).
+      if (user.suspended && !isSeatRejoin(options)) throw new ServerError(403, 'suspended');
       const ip = context?.headers?.get(CLIENT_IP_HEADER) ?? 'unknown';
       if (
         MatchRoom.limits !== null &&

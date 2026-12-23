@@ -18,9 +18,10 @@ import {
 } from './db/matches-repo.ts';
 import { MatchRoom, pendingRestores, SHUTDOWN_FLUSH_MS } from './match-room.ts';
 import { MATCH_ROOM } from './server.ts';
+import { LEASE_MS } from './db/pg-store.ts';
 
-/** D81: a lease lasts 10 s and is renewed every 3 s. */
-export const LEASE_MS = 10_000;
+/** D81: a lease lasts 10 s (LEASE_MS, the store's) and is renewed every 3 s. */
+export { LEASE_MS };
 export const LEASE_RENEW_MS = 3_000;
 
 export interface RestoreReport {

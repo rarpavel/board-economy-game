@@ -14,6 +14,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { Locale, MessageKey, SkinKey } from '../i18n/i18n.ts';
 import { Button } from '../ui/index.ts';
 import { Modal } from '../ui/overlay/index.ts';
+import { ROOM_DEBT_SEC, ROOM_POST_SPARE_TURN_SEC } from './roomDefaults.ts';
 
 const TERMS = Array.from({ length: 20 }, (_, i) => i + 1);
 const DEFAULT_SEATS = 4;
@@ -49,9 +50,6 @@ function cellNames(config: Config, skin: SkinManifest, kind: string, locale: Loc
 }
 /** The «Затримка» row also names the pass card, in its own sentence. */
 const PASS_ROW = 11;
-/** texts-v1 §6.2 room defaults: debt timer and the turn after «Запас». */
-const ROOM_DEBT_SEC = 45;
-const ROOM_POST_SPARE_TURN_SEC = 12;
 
 export function HowToPlay({
   config = null,

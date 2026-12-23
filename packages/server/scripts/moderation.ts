@@ -1,23 +1,61 @@
 /**
- * Moderation of player reports (#110 decision 5). DSA notice-and-action wording waits for the lawyer (#123).
+ * Moderation of player reports (#110 decision 5; safety audit r1 H2, D313; runbook docs/ops/README.md «Скарги»).
+ * Every decision is logged in `moderation_log` with who (`MODERATOR`, else `operator`), why and which report.
+ * DSA notice-and-action wording waits for the lawyer (#123).
  *
- *   DATABASE_URL=… pnpm --filter @rollisle/server moderation reports
- *   DATABASE_URL=… pnpm --filter @rollisle/server moderation reset-nick <userId> [uk|en]
- *   DATABASE_URL=… pnpm --filter @rollisle/server moderation close <reportId> actioned|dismissed
+ *   moderation reports
+ *   moderation reset-nick <userId> "<reason>" [--lock <days>] [--report <reportId>] [--en]
+ *   moderation lock-nick <userId> <days> "<reason>"        (0 days lifts the lock)
+ *   moderation suspend <userId> <days> "<reason>" [--report <reportId>]   (0 days lifts it)
+ *   moderation close <reportId> actioned|dismissed "<reason>"
+ *   moderation log <userId>
  */
 import { connect, databaseUrl } from '../src/db/client.ts';
-import { closeReport, openReports, resetNick } from '../src/friends/moderation.ts';
+import {
+  closeReport,
+  decisionsAbout,
+  lockNick,
+  openReports,
+  resetNick,
+  suspend,
+} from '../src/friends/moderation.ts';
 
-const [command, arg, extra] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const flag = (name: string): string | null => {
+  const i = args.indexOf(name);
+  if (i < 0) return null;
+  const v = args[i + 1] ?? null;
+  args.splice(i, v === null ? 1 : 2);
+  return v;
+};
+const en = args.includes('--en');
+if (en) args.splice(args.indexOf('--en'), 1);
+const lock = flag('--lock');
+const reportId = flag('--report');
+const [command, arg, second, third] = args;
+const actor = process.env['MODERATOR'] ?? 'operator';
 const usage = (): never => {
   console.error(
-    'usage: moderation reports | reset-nick <userId> [uk|en] | close <reportId> actioned|dismissed',
+    'usage: moderation reports | reset-nick <userId> "<reason>" [--lock <days>] [--report <id>] [--en]' +
+      ' | lock-nick <userId> <days> "<reason>" | suspend <userId> <days> "<reason>" [--report <id>]' +
+      ' | close <reportId> actioned|dismissed "<reason>" | log <userId>',
   );
   process.exit(2);
+};
+const days = (v: string | undefined | null): number => {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 0 && n <= 3650 ? n : usage();
+};
+const reason = (v: string | undefined): string =>
+  v === undefined || v.trim() === '' ? usage() : v;
+const fail = (message: string): void => {
+  console.error(message);
+  process.exitCode = 1;
 };
 
 const h = connect(databaseUrl(), 1);
 try {
+  const now = new Date();
   if (command === 'reports') {
     const list = await openReports(h.db);
     for (const r of list)
@@ -30,20 +68,43 @@ try {
       );
     console.log(`${list.length} open reports`);
   } else if (command === 'reset-nick' && arg !== undefined) {
-    const nick = await resetNick(h.db, arg, extra === 'en' ? 'en' : 'uk');
-    if (nick === null) {
-      console.error('no such user');
-      process.exitCode = 1;
-    } else console.log(`nick is now «${nick}»`);
+    const nick = await resetNick(
+      h.db,
+      arg,
+      en ? 'en' : 'uk',
+      { actor, reason: reason(second), reportId, now },
+      lock === null ? 0 : days(lock),
+    );
+    if (nick === null) fail('no such user');
+    else
+      console.log(
+        `nick is now «${nick}»${lock === null ? '' : `, typed nicks locked ${lock} days`}`,
+      );
+  } else if (command === 'lock-nick' && arg !== undefined) {
+    if (!(await lockNick(h.db, arg, days(second), { actor, reason: reason(third), now })))
+      fail('no such user');
+    else console.log(days(second) === 0 ? 'nick unlocked' : `typed nicks locked ${second} days`);
+  } else if (command === 'suspend' && arg !== undefined) {
+    if (!(await suspend(h.db, arg, days(second), { actor, reason: reason(third), reportId, now })))
+      fail('no such user');
+    else console.log(days(second) === 0 ? 'suspension lifted' : `suspended ${second} days`);
   } else if (
     command === 'close' &&
     arg !== undefined &&
-    (extra === 'actioned' || extra === 'dismissed')
+    (second === 'actioned' || second === 'dismissed')
   ) {
-    if (!(await closeReport(h.db, arg, extra, new Date()))) {
-      console.error('no such open report');
-      process.exitCode = 1;
-    } else console.log('closed');
+    if (!(await closeReport(h.db, arg, second, now, { actor, reason: reason(third) })))
+      fail('no such open report');
+    else console.log('closed');
+  } else if (command === 'log' && arg !== undefined) {
+    const rows = await decisionsAbout(h.db, arg);
+    for (const r of rows)
+      console.log(
+        `${r.at}  ${r.action.padEnd(12)}  by ${r.actor}${r.until === null ? '' : `  until ${r.until}`}${
+          r.reportId === null ? '' : `  report ${r.reportId}`
+        }  ${r.reason}`,
+      );
+    console.log(`${rows.length} decisions`);
   } else usage();
 } finally {
   await h.close();

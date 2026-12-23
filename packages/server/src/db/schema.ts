@@ -352,6 +352,43 @@ export const reports = pgTable(
   ],
 );
 
+export const MODERATION_ACTIONS = [
+  'reset-nick',
+  'lock-nick',
+  'unlock-nick',
+  'suspend',
+  'unsuspend',
+  'close-report',
+] as const;
+
+/**
+ * Safety audit r1 H2 (D313): every moderation decision, so a later complaint or appeal can be answered: who decided,
+ * when, about whom, what was done, why, and which report it answered. No retention rule yet: the term comes with the
+ * lawyer's answer on appeals (#123).
+ */
+export const moderationLog = pgTable(
+  'moderation_log',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    at: at('at').notNull().defaultNow(),
+    /** Who decided (the operator's name as typed; one person today). */
+    actor: text('actor').notNull(),
+    targetUser: text('target_user').references(() => users.id, { onDelete: 'set null' }),
+    action: text('action').notNull(),
+    reason: text('reason').notNull(),
+    reportId: uuid('report_id'),
+    /** Until when a lock or a suspension holds; null for the other actions. */
+    until: at('until'),
+  },
+  (t) => [
+    check(
+      'moderation_log_action',
+      sql`${t.action} in ('reset-nick', 'lock-nick', 'unlock-nick', 'suspend', 'unsuspend', 'close-report')`,
+    ),
+    index('moderation_log_target').on(t.targetUser, t.at),
+  ],
+);
+
 export const ENTITLEMENT_SOURCES = ['base', 'level', 'achievement', 'purchase', 'grant'] as const;
 export const ENTITLEMENT_PLATFORMS = ['server', 'web', 'ios', 'android', 'steam'] as const;
 

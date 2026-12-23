@@ -140,6 +140,13 @@ export default defineConfig({
   },
   // #72: deploys build the client twice, for `/` and for its own copy at `/b/<build>/` (VITE_BASE).
   base: process.env['VITE_BASE'] ?? '/',
+  // Tech-lead audit r1 M2: a second dev server of the project (the e2e's scripted pair) keeps its own dependency
+  // cache. Sharing one, each server re-optimised it for its own config, and a page of the other then asked for deps
+  // of the old hash, got «Outdated Optimize Dep» and reloaded in the middle of a test ("Execution context was
+  // destroyed" in openPlay, on random tests).
+  ...(process.env['VITE_CACHE_DIR'] === undefined
+    ? {}
+    : { cacheDir: process.env['VITE_CACHE_DIR'] }),
   server: {
     port: 5173,
     strictPort: true,

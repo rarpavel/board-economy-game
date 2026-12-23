@@ -20,7 +20,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Analytics } from '../analytics/analytics.ts';
-import type { GameAuth } from '../auth/auth.ts';
+import { isSuspended, type GameAuth } from '../auth/auth.ts';
 import type { Db } from '../db/client.ts';
 import { friendRequests, users } from '../db/schema.ts';
 import { readBody, send } from '../profile.ts';
@@ -182,6 +182,8 @@ export async function handleFriends(
       return send(res, 200, { players: await recentPlayers(db, me, now) });
     }
     if (path === '/api/friends/requests' && method === 'POST') {
+      // D313: a suspended account sends no requests (accepting, declining, blocking and reporting stay open).
+      if (isSuspended(user, now)) return send(res, 403, { error: 'suspended' });
       const body = await json(req, RequestBody);
       if (body === null) return send(res, 400, { error: 'invalid' });
       if (body.source !== 'after_game' && deps.limits !== null) {
@@ -232,6 +234,7 @@ export async function handleFriends(
     }
     const invite = /^\/api\/friends\/([^/]{1,64})\/invite$/.exec(path);
     if (invite !== null && method === 'POST') {
+      if (isSuspended(user, now)) return send(res, 403, { error: 'suspended' });
       let other: string;
       try {
         other = decodeURIComponent(invite[1] ?? '');

@@ -13,6 +13,7 @@ import { TextInput } from '../ui/forms/index.ts';
 const NICK_ERROR: Record<Exclude<NickResult, { ok: true }>['error'], MessageKey> = {
   invalid: 'onb.nick.invalid',
   denied: 'onb.nick.denied',
+  locked: 'onb.nick.locked',
   rate: 'onb.nick.rate',
   failed: 'ui.hub.noConnection',
 };
