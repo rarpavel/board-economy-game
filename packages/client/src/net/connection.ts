@@ -369,7 +369,8 @@ export class RoomConnection {
       });
     }
     conn.silence = watchSilence({
-      isOpen: () => room.connection?.isOpen === true,
+      // A reconnect attempt waits for the server to let the old socket go: that wait is not silence.
+      isOpen: () => room.connection?.isOpen === true && !room.reconnection.isReconnecting,
       ping: (answered) => room.ping(() => answered()),
       // 4010 = MAY_TRY_RECONNECT: the SDK reports the drop at once and reconnects in place.
       drop: () => room.connection?.close(DROP_CLOSE_CODE, 'silent'),

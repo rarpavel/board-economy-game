@@ -69,6 +69,22 @@ describe('watchSilence (network audit r1 M2)', () => {
     w.stop();
   });
 
+  it('a ping left pending by a suspended page is not judged on resume', async () => {
+    vi.useFakeTimers();
+    const { state, l } = link(false);
+    let t = 0;
+    const w = watchSilence(l, () => t);
+    t = PING_EVERY_MS;
+    await vi.advanceTimersByTimeAsync(PING_EVERY_MS);
+    expect(state.pings).toBe(1);
+    // Suspended for a minute with that ping unanswered; the page shows again.
+    t = 60_000;
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(state.drops).toBe(0);
+    expect(state.pings).toBe(2);
+    w.stop();
+  });
+
   it('asks at once when the device comes back online', async () => {
     vi.useFakeTimers();
     const { state, l } = link(true);

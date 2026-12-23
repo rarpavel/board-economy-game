@@ -6,7 +6,8 @@
  * asks at once when the page shows again or the device comes back online.
  *
  * Silence is counted from an unanswered ping, not from the last message: a background tab runs its timers about
- * once a minute, and that alone must not read as a dead connection.
+ * once a minute, and that alone must not read as a dead connection. "Heard" fires on whole messages, so one message
+ * that takes over 10 s to arrive (a big state on 2G) would read as silence; today's messages are far smaller.
  */
 
 export const PING_EVERY_MS = 3_000;
@@ -25,7 +26,10 @@ export interface SilenceWatch {
   readonly stop: () => void;
 }
 
-export function watchSilence(link: SilenceLink, now: () => number = Date.now): SilenceWatch {
+export function watchSilence(
+  link: SilenceLink,
+  now: () => number = () => performance.now(),
+): SilenceWatch {
   let lastHeard = now();
   // The oldest ping asked since the room was last heard; null when none is waiting.
   let askedAt: number | null = null;
@@ -48,18 +52,24 @@ export function watchSilence(link: SilenceLink, now: () => number = Date.now): S
     askedAt ??= t;
     link.ping(heard);
   };
+  // After a suspended page or a network change, a ping asked before it may have its answer still queued: start a
+  // fresh window instead of judging the old one.
+  const askAgain = (): void => {
+    askedAt = null;
+    ask();
+  };
   const id = setInterval(ask, PING_EVERY_MS);
   const onShow = (): void => {
-    if (document.visibilityState === 'visible') ask();
+    if (document.visibilityState === 'visible') askAgain();
   };
   document.addEventListener('visibilitychange', onShow);
-  addEventListener('online', ask);
+  addEventListener('online', askAgain);
   return {
     heard,
     stop: () => {
       clearInterval(id);
       document.removeEventListener('visibilitychange', onShow);
-      removeEventListener('online', ask);
+      removeEventListener('online', askAgain);
     },
   };
 }

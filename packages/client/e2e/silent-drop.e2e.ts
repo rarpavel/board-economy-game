@@ -24,7 +24,8 @@ async function relay(page: Page): Promise<{ mute(): void }> {
     });
     ws.onClose(() => {
       live.delete(ws);
-      void server.close();
+      // A black hole carries no close to the server either: its own ping ends the old socket.
+      if (!muted.has(ws)) void server.close();
     });
     server.onClose((code, reason) => {
       live.delete(ws);
@@ -64,8 +65,8 @@ test('a silent socket is noticed and the player comes back', async ({ browser })
     await guest.waitForTimeout(6_000);
 
     net.mute();
-    // Ping every 3 s, silence 10 s after the first unanswered one: well under the 30–40 s of the audit.
-    await expect(guest.getByText("Відновлюємо зв'язок…")).toBeVisible({ timeout: 16_000 });
+    // Ping every 3 s, silence 10 s after the first unanswered one (12–15 s): well under the 30–40 s of the audit.
+    await expect(guest.getByText("Відновлюємо зв'язок…")).toBeVisible({ timeout: 20_000 });
 
     const guestRow = host.locator(`[data-testid=player][data-seat="${seat}"]`);
     await expect(guestRow).toHaveAttribute('data-connected', 'true', { timeout: 40_000 });
