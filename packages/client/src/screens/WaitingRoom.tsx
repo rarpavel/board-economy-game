@@ -57,6 +57,19 @@ export interface WaitingRoomProps {
    * whether the server took it. Absent = no person menu.
    */
   readonly onSafety?: (slot: number, action: RoomSafetyAction) => Promise<boolean>;
+  /**
+   * Scenario audit r2 group 4 M-1: the viewer's friends who could come (not in a match), called to this room with
+   * «Запросити». Absent or empty = no list (guests, solo rooms, no friends yet).
+   */
+  readonly friends?: readonly RoomFriend[];
+  readonly onInviteFriend?: (userId: string) => void;
+}
+
+/** A friend row in the waiting room; `invited` once the invite was sent from here. */
+export interface RoomFriend {
+  readonly userId: string;
+  readonly nick: string;
+  readonly invited: boolean;
 }
 
 export type RoomSafetyAction = 'block' | 'nick' | 'request' | 'other';
@@ -288,6 +301,7 @@ const COPIED_MS = 2000;
 const NOBODY_PAYING = { slots: [], startInMs: null } as const;
 const NOBODY_WEARS: ReadonlyMap<number, Appearance> = new Map();
 const NO_NICKS: readonly { readonly slot: number; readonly nick: string | null }[] = [];
+const NO_FRIENDS: readonly RoomFriend[] = [];
 
 export function WaitingRoom({
   lobby,
@@ -303,6 +317,8 @@ export function WaitingRoom({
   ownNick = null,
   skin = DEFAULT_ROOM_SKIN,
   onSafety,
+  friends = NO_FRIENDS,
+  onInviteFriend,
 }: WaitingRoomProps) {
   const { t } = useI18n();
   /** Round-3 audit u4 M3: who sits in a row, by nick; «Гравець N» for a member the room names to nobody. */
@@ -418,6 +434,32 @@ export function WaitingRoom({
             <span aria-live="polite">{t(copied ? 'ui.room.copied' : 'ui.room.copy')}</span>
           </Button>
         </div>
+        {/* Scenario audit r2 group 4 M-1: a friend is called into this room, not into a new one. */}
+        {onInviteFriend !== undefined && free > 0 && friends.length > 0 && (
+          <div className="wr-friends" data-testid="room-friends">
+            <h3 className="wr-friends-h">{t('ui.call.button')}</h3>
+            <ul>
+              {friends.map((f) => (
+                <li key={f.userId} data-friend={f.userId}>
+                  <span className="wr-friend-nick">{f.nick}</span>
+                  {f.invited ? (
+                    <span className="wr-friend-sent" data-testid="room-friend-invited">
+                      {t('ui.friends.invited')}
+                    </span>
+                  ) : (
+                    <Button
+                      onClick={() => onInviteFriend(f.userId)}
+                      data-testid="room-friend-invite"
+                      aria-label={`${t('ui.friends.invite')}: ${f.nick}`}
+                    >
+                      {t('ui.friends.invite')}
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
 
       <section aria-labelledby="seats-h" className="wr-panel wr-seats">
