@@ -615,6 +615,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.started` | Партія вже йде. Попроси друга покликати тебе на місце бота: «Меню» → «Покликати друга» ✎ v1.12 | The game has already started. Ask your friend to call you in to a bot's seat: «Menu» → «Call a friend» |
 | `ui.room.codeBadChar` | У кодах кімнат немає символів: {chars}. Перевір код у друга ✎ v1.12 | Room codes never contain: {chars}. Check the code with your friend |
 | `ui.room.tooManyAttempts` | Забагато спроб. Спробуй ще раз за 10 хвилин ✎ v1.12 | Too many tries. Try again in 10 minutes |
+| `ui.room.tooManyGuests` | Забагато нових гравців з цієї мережі. Спробуй пізніше або увійди в акаунт ✎ v1.12 | Too many new players on this network. Try later or sign in |
 | `ui.room.noSuchCode` | Кімнати з таким кодом немає. Код друга вводять у «Друзях» | No room with this code. Friend codes go in Friends |
 | `ui.room.gone` | Цієї кімнати вже немає. Попроси в друга новий код | This room is gone. Ask your friend for a new code |
 | `ui.role.waiting` | Чекаємо інших | Waiting for the others |

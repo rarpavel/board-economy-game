@@ -697,6 +697,7 @@ export const en: Partial<Record<MessageKey, string>> = {
     "The game has already started. Ask your friend to call you in to a bot's seat: «Menu» → «Call a friend»",
   'ui.room.codeBadChar': 'Room codes never contain: {chars}. Check the code with your friend',
   'ui.room.tooManyAttempts': 'Too many tries. Try again in 10 minutes',
+  'ui.room.tooManyGuests': 'Too many new players on this network. Try later or sign in',
   'ui.room.noSuchCode': 'No room with this code. Friend codes go in Friends',
   'ui.room.gone': 'This room is gone. Ask your friend for a new code',
   'ui.role.waiting': 'Waiting for the others',

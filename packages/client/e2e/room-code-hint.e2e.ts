@@ -24,5 +24,25 @@ for (const viewport of [
     expect(box !== null && box.x >= 0 && box.x + box.width <= viewport.width).toBe(true);
     await field.fill('RQ7');
     await expect(hint).toHaveCount(0);
+    // Scenario audit r2 group 1 M-1 review: a Ukrainian keyboard's Р and К are the code's P and K.
+    await field.fill('РК7');
+    await expect(hint).toHaveCount(0);
   });
 }
+
+test('a refusal stays under the field only while it holds the code that was sent', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await openPlay(page);
+  const field = page.getByRole('textbox', { name: 'Код кімнати' });
+  await field.fill('RQ7RQ7');
+  await page.getByRole('button', { name: 'Зайти', exact: true }).click();
+  const notice = page.getByTestId('notice');
+  await expect(notice).toHaveText('Кімнати з таким кодом немає. Код друга вводять у «Друзях»');
+  await field.fill('RQ7RQ9');
+  await expect(notice).toHaveCount(0);
+  await field.fill('RQ7RQ7');
+  await expect(notice).toBeVisible();
+});

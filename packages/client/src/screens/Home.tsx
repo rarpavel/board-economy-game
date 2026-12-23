@@ -25,7 +25,7 @@ import {
 } from '@rollisle/protocol';
 import type { MessageKey } from '../i18n/i18n.ts';
 import type { RoomEnd } from '../net/connection.ts';
-import { normaliseCode } from '../net/connection.ts';
+import { codeChars, normaliseCode } from '../net/connection.ts';
 import { friendFromUrl, leagueFromUrl } from '../net/invite.ts';
 import type { SkinTrial } from '../net/shop.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -86,6 +86,7 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
   versionMismatch: 'ui.hub.noConnection',
   // #70: the code stays in the field to retry later.
   rateLimited: 'ui.room.tooManyAttempts',
+  guestLimited: 'ui.room.tooManyGuests',
   inviteGone: 'ui.call.gone',
   payingReleased: 'ui.room.payingReleased',
   // Network audit r1 L2: a restart closed the waiting room.
@@ -141,13 +142,13 @@ export function Home({
   const valid = normaliseCode(code);
   /** Scenario audit r2 group 1 M-1: characters no room code has (0, O, 1, I…) say so, not a stale refusal. */
   const badChars = [
-    ...new Set(
-      [...code.replace(/\s+/g, '').toUpperCase()].filter((c) => !ROOM_CODE_ALPHABET.includes(c)),
-    ),
+    ...new Set([...codeChars(code)].filter((c) => !ROOM_CODE_ALPHABET.includes(c))),
   ];
   /** The last join came from the code field: its refusal shows under the field, not at the top of the hub. */
   const [fieldJoin, setFieldJoin] = useState(false);
-  const fieldNotice = fieldJoin ? notice : null;
+  /** The code the last field join sent: its refusal stays under the field only while the field still holds it. */
+  const [sentCode, setSentCode] = useState<string | null>(null);
+  const fieldNotice = fieldJoin && (sentCode === null || valid === sentCode) ? notice : null;
   const fieldError = useRef<HTMLParagraphElement>(null);
   // A small phone's sheet scrolls: the reason must land in view, with the field just above it.
   useEffect(() => {
@@ -227,6 +228,7 @@ export function Home({
     // Scenario audit r1 H-5, M-5: the sheet stays open, so a refusal shows under the field and one letter is fixed
     // in place; a join that works leaves the hub.
     setFieldJoin(true);
+    setSentCode(valid);
     onJoin(valid);
   };
 
@@ -685,7 +687,7 @@ export function Home({
               {!rail && <SettingsButton onClick={() => setSettings(true)} />}
             </header>
             <HubProgress onOpen={() => select('profile')} />
-            {notice !== null && fieldNotice === null && (
+            {notice !== null && !fieldJoin && (
               <Banner tone="hint" role="alert" testId="notice">
                 {t(NOTICE[notice], { email: OPERATOR_EMAIL })}
               </Banner>

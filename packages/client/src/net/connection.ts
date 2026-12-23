@@ -85,6 +85,8 @@ export type RoomEnd =
   | 'versionMismatch'
   /** #70: too many attempts from this address for now (HTTP 429). */
   | 'rateLimited'
+  /** Scenario audit r2 group 1 M-2 review: the guest sign-in's hourly or daily limit for this address, not 10 min. */
+  | 'guestLimited'
   /** issue 99 «Покликати друга»: the `/c/` link is used, expired, or its seat or match moved on. */
   | 'inviteGone'
   /** Issue 237 (D208): the match started without this member, who was still paying after 2 min. */
@@ -113,7 +115,9 @@ export function joinFailure(e: unknown): RoomEnd {
     case 426:
       return 'versionMismatch';
     case 429:
-      return 'rateLimited';
+      return String((e as { message?: unknown }).message).includes('guest sign-in')
+        ? 'guestLimited'
+        : 'rateLimited';
     case 403:
       if (String((e as { message?: unknown }).message).includes('invite unavailable'))
         return 'inviteGone';
@@ -455,8 +459,31 @@ export class RoomConnection {
 }
 
 /** Normalises a typed code: upper case, no spaces; null when it cannot be a room code (D86). */
+/**
+ * Scenario audit r2 group 1 M-1 review: a Ukrainian keyboard types Cyrillic letters that look like the code's Latin
+ * ones (Р, К, Н…); they mean the same letter.
+ */
+const LOOKALIKES: Readonly<Record<string, string>> = {
+  А: 'A',
+  В: 'B',
+  С: 'C',
+  Е: 'E',
+  Н: 'H',
+  К: 'K',
+  М: 'M',
+  Р: 'P',
+  Т: 'T',
+  Х: 'X',
+  У: 'Y',
+};
+
+/** The code as typed: no spaces, upper case, Cyrillic look-alikes as their Latin letter. */
+export function codeChars(input: string): string {
+  return [...input.replace(/\s+/g, '').toUpperCase()].map((c) => LOOKALIKES[c] ?? c).join('');
+}
+
 export function normaliseCode(input: string): string | null {
-  const code = input.replace(/\s+/g, '').toUpperCase();
+  const code = codeChars(input);
   return RoomCode.safeParse(code).success ? code : null;
 }
 
