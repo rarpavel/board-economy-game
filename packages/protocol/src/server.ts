@@ -381,6 +381,18 @@ export const ServerMessage = z.discriminatedUnion('type', [
    * counted, `device` one device (or one network without a friendship). Sent like `league`, never with it.
    * Additive message (protocol 8): older clients ignore it.
    */
+  /**
+   * Scenario audit g6 G3-H1: what the finished match gave this seat, for the results screen: XP with the weekly
+   * goals, the level it reached (null = the level stayed) and the achievement ids it unlocked. Only to that seat's
+   * members, once the meta job has written the results, and again to a member who rejoins. Not sent without XP.
+   * Additive message (protocol 8): older clients ignore it.
+   */
+  z.strictObject({
+    type: z.literal('matchRewards'),
+    xp: z.int().min(1).max(10_000),
+    level: z.int().min(2).max(1_000).nullable(),
+    unlocked: z.array(z.string().regex(/^[A-Z]\d{2}$/)).max(60),
+  }),
   z.strictObject({
     type: z.literal('leagueSkip'),
     why: LeagueSkipWhy,

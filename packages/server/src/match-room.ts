@@ -211,6 +211,12 @@ export type LeaguePointsOf = (matchId: string) => Promise<ReadonlyArray<{
   readonly points: number | null;
   /** З7: why a seat of a match with another human got none. */
   readonly skip?: LeagueSkipWhy | null;
+  /** g6 G3-H1: what the match gave the seat (XP, a new level, achievements). */
+  readonly rewards?: {
+    readonly xp: number;
+    readonly level: number | null;
+    readonly unlocked: readonly string[];
+  };
 }> | null>;
 
 /** #99: `call_friend` invites as the room needs them (invites/invites.ts on Postgres; fakes in tests). */
@@ -953,6 +959,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private league: ReadonlyMap<SeatId, number> | null = null;
   /** З7: why a seat earned no league points, when another human played the match. */
   private leagueSkips: ReadonlyMap<SeatId, LeagueSkipWhy> = new Map();
+  /** g6 G3-H1: the match's rewards per seat, from the same read as the league points. */
+  private rewards: ReadonlyMap<
+    SeatId,
+    { readonly xp: number; readonly level: number | null; readonly unlocked: readonly string[] }
+  > = new Map();
   /** D9: «Роль: +N» of the results, by seat; null until the match ends. */
   private roleGain: readonly number[] | null = null;
   private leagueWake: Delayed | null = null;
@@ -3000,11 +3011,17 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
           }
           const league = new Map<SeatId, number>();
           const skips = new Map<SeatId, LeagueSkipWhy>();
+          const rewards = new Map<
+            SeatId,
+            { xp: number; level: number | null; unlocked: readonly string[] }
+          >();
           for (const r of rows) {
+            if (r.rewards !== undefined) rewards.set(r.seat as SeatId, r.rewards);
             if (r.points !== null) league.set(r.seat as SeatId, r.points);
             else if (r.skip != null) skips.set(r.seat as SeatId, r.skip);
           }
           this.leagueSkips = skips;
+          this.rewards = rewards;
           this.league = league;
           for (const c of this.clients) this.sendLeague(c);
         },
@@ -3023,6 +3040,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (points !== undefined) send(client, { type: 'league', points });
     const why = this.leagueSkips.get(viewer.seat);
     if (points === undefined && why !== undefined) send(client, { type: 'leagueSkip', why });
+    const got = this.rewards.get(viewer.seat);
+    if (got !== undefined && got.xp > 0)
+      send(client, {
+        type: 'matchRewards',
+        xp: Math.min(got.xp, 10_000),
+        level: got.level !== null && got.level >= 2 ? got.level : null,
+        unlocked: got.unlocked.slice(0, 60),
+      });
   }
 
   /** Decides when it is time, then wakes at the next moment that matters; closes the room at the end. */

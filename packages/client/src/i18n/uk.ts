@@ -1024,6 +1024,9 @@ export const uk = {
   'ui.results.other':
     '{place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце: {nick} · {amount}',
   'ui.results.xp': '+{n} XP',
+  'ui.results.levelUp': 'Новий рівень {n}!',
+  'ui.results.achievements': 'Досягнення за партію: {names}',
+  'ui.results.rewardsWhere': 'Нагороди й досягнення — у «Профілі»',
   'ui.results.goal': 'Ціль тижня: {goal}',
   // texts-v1 §4.73 Хаб, панель вкладок і профіль
   'ui.nav.label': 'Розділи',

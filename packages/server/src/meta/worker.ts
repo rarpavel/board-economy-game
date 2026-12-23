@@ -380,8 +380,9 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
       ups.push({ userId: human.userId, from, to: next.level });
     }
     // #113: achievements from counted matches only (M7, D175), once per match like the XP above.
+    let unlocked: string[] = [];
     if (r.countedProgress) {
-      await applyAchievementSteps(
+      unlocked = await applyAchievementSteps(
         tx,
         me,
         achievementSteps({
@@ -400,6 +401,17 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
         m.finishedAt,
       );
     }
+    // Scenario audit g6 G3-H1: what the match gave, for the results screen (the room reads it with the league).
+    const gained = r.xp + goals.xp;
+    const rewards = {
+      gained,
+      ...(next.level > from ? { levelTo: next.level } : {}),
+      ...(unlocked.length > 0 ? { unlocked } : {}),
+    };
+    await tx
+      .update(matchResults)
+      .set({ xpBreakdown: sql`${matchResults.xpBreakdown} || ${JSON.stringify(rewards)}::jsonb` })
+      .where(and(eq(matchResults.matchId, matchId), eq(matchResults.seat, f.seat)));
   }
   // #111 decision 5: the device hashes served the league flag; nothing reads them again.
   await tx
