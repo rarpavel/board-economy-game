@@ -567,6 +567,12 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.friends.changeCodeConfirm': 'The old code stops working. Your friends stay friends',
   'ui.friends.codeChanged': 'Code changed: the old one no longer works',
   'ui.friends.err.closed': "This player isn't taking requests right now",
+  'ui.report.more': 'Other report',
+  'ui.report.title': 'What is it about?',
+  'ui.report.request': 'Requests and invites',
+  'ui.report.behavior': 'Behaviour in the game',
+  'ui.report.other': 'Something else',
+  'ui.friends.reportRequest': 'Report request',
   'ui.account.suspended':
     'Your account is suspended by moderation. If this is a mistake, write to {email} with your nickname and tag',
   'onb.nick.locked':
@@ -1094,6 +1100,9 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.levelUp': 'New level {n}!',
   'ui.results.achievements': 'Achievements this game: {names}',
   'ui.results.rewardsWhere': 'Rewards and achievements are in «Profile»',
+  'ui.results.unlocked': 'New: {kind} «{name}»',
+  'ui.results.unlockedName': 'New: «{name}»',
+  'ui.results.wear': 'Wear it',
   'ui.results.goal': 'Weekly goal: {goal}',
   // texts-v1 §4.73 Хаб, панель вкладок і профіль
   'ui.nav.label': 'Sections',

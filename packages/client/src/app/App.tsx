@@ -726,6 +726,11 @@ export function App() {
           botLevel={session.lobbyBotLevel}
           skin={session.roomSkin}
           onLeave={leaveRoom}
+          onSafety={async (slot, action) => {
+            const token = await TOKENS.get();
+            if (token === null) return false;
+            return new FriendsApi(ENDPOINT, token).inRoom(session.matchId, slot, action);
+          }}
         />
       )}
       {phase === 'match' && (

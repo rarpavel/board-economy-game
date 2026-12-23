@@ -251,6 +251,18 @@ function AuctionView({
     return () => cancelAnimationFrame(id);
   }, [bidder]);
 
+  // A rival's bid replaces the bid buttons (new amounts): one under keyboard focus goes, and focus would fall to the
+  // page. It comes back to the heading instead, never to another bid (З40: a reflex Enter must not spend money).
+  const bidFocused = useRef(false);
+  const amounts = (role.kind === 'bidder' ? role.bids : []).map((b) => b.amount).join(',');
+  // Layout effect: in the same task as the commit, so nothing sees focus on the page in between.
+  useLayoutEffect(() => {
+    if (!bidFocused.current || document.activeElement !== document.body) return;
+    bidFocused.current = false;
+    const el = heading.current;
+    if (el !== null && el.closest('[data-queued]') === null) el.focus();
+  }, [amounts]);
+
   const busy = sentAt !== null && sentAt === state.seq;
   const act = (action: ClientIntent): boolean => {
     if (busy) return false;
@@ -276,6 +288,14 @@ function AuctionView({
       className={bidsTarget === null ? 'auction-bids' : 'auction-bids docked'}
       role="group"
       aria-label={t('ui.auction.title')}
+      onFocus={() => {
+        bidFocused.current = true;
+      }}
+      onBlur={(e) => {
+        // A button that goes under focus keeps the flag (not every browser fires this blur); the layout effect above
+        // brings focus back. A real move away (another control, a click outside) clears it.
+        if (e.target.isConnected) bidFocused.current = false;
+      }}
     >
       {options.map((b) => (
         <button

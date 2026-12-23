@@ -17,6 +17,8 @@ export interface Friend {
 
 export interface IncomingRequest {
   readonly id: string;
+  /** D314: the sender, for «Заблокувати» and «Поскаржитися на запит» on the row; null from an older server. */
+  readonly fromUserId: string | null;
   readonly nick: string;
   readonly tag: number | null;
 }
@@ -118,7 +120,7 @@ export function parseFriends(body: unknown): FriendsView | null {
     const id = str(r['id']);
     const nick = str(r['nick']);
     if (id === null || !REQUEST_ID.test(id) || nick === null) continue;
-    incoming.push({ id, nick, tag: tagOf(r['tag']) });
+    incoming.push({ id, fromUserId: str(r['fromUserId']), nick, tag: tagOf(r['tag']) });
   }
   const from = b['requestsFrom'];
   const requestsFrom: RequestsFrom | null =
@@ -266,6 +268,28 @@ export class FriendsApi {
     return res?.ok === true;
   }
 
+  /**
+   * Safety audit r1 H3 (D314): blocks or reports a member of the waiting room `roomId` by seat; the server finds
+   * the user, for a member of that room only.
+   */
+  async inRoom(
+    roomId: string,
+    slot: number,
+    action: 'block' | 'nick' | 'request' | 'other',
+  ): Promise<boolean> {
+    const res =
+      action === 'block'
+        ? await this.call('/api/blocks', {
+            method: 'POST',
+            body: JSON.stringify({ roomId, slot }),
+          })
+        : await this.call('/api/reports', {
+            method: 'POST',
+            body: JSON.stringify({ roomId, slot, kind: action }),
+          });
+    return res?.ok === true;
+  }
+
   /** Scenario audit r1 group 4 M6: lifts this user's own block (friendship does not come back). */
   async unblock(userId: string): Promise<boolean> {
     const res = await this.call('/api/blocks', {
@@ -278,7 +302,7 @@ export class FriendsApi {
   /** `matchId` ties a report from the player card or the results to the match it came from. */
   async report(
     userId: string,
-    kind: 'nick' | 'request' | 'invite',
+    kind: 'nick' | 'request' | 'invite' | 'behavior' | 'other',
     matchId: string | null = null,
   ): Promise<boolean> {
     const res = await this.call('/api/reports', {

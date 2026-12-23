@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Button } from '../ui/index.ts';
 import type { PeopleView, Person } from './usePeople.ts';
+import { ReportReasons } from './ReportReasons.tsx';
 
 export function PersonActions({
   person,
@@ -25,7 +26,7 @@ export function PersonActions({
   showName?: boolean;
 }) {
   const { t } = useI18n();
-  const [confirm, setConfirm] = useState<'block' | 'report' | null>(null);
+  const [confirm, setConfirm] = useState<'block' | 'report' | 'reasons' | null>(null);
   /**
    * Menus clarity audit r1 M3: on the results list «Заблокувати» and «Поскаржитися на нік» stood right under the win
    * («as if the game suggests reporting a colleague»); there they wait behind «…», as in the friends list. The avatar
@@ -110,6 +111,27 @@ export function PersonActions({
             {t('ui.friends.cancel')}
           </Button>
         </span>
+      )}
+      {more && confirm === null && (
+        <Button
+          data-testid="report-more"
+          aria-disabled={people.busy}
+          onClick={() => setConfirm('reasons')}
+        >
+          {t('ui.report.more')}
+        </Button>
+      )}
+      {confirm === 'reasons' && (
+        <ReportReasons
+          busy={people.busy}
+          onCancel={() => setConfirm(null)}
+          onPick={(reason) =>
+            // As the nick report: the reasons stay open while another action still runs (nothing was sent).
+            void people.report(id, reason).then((ok) => {
+              if (ok !== null) setConfirm(null);
+            })
+          }
+        />
       )}
       {confirm === 'block' && (
         <span className="person-menu" role="group" data-testid="block-confirm">

@@ -22,6 +22,7 @@ import {
 import { normaliseCode } from '../net/connection.ts';
 import { Banner, Button, Icon, Tabs, TopBar, tabId } from '../ui/index.ts';
 import { Select } from '../ui/forms/index.ts';
+import { ReportReasons } from '../match/ReportReasons.tsx';
 import { initialsOf, League } from './League.tsx';
 import { INBOX_POLL_MS } from './InboxBanner.tsx';
 import './friends.css';
@@ -91,6 +92,8 @@ export function Friends({
   const [recent, setRecent] = useState<readonly RecentPlayer[]>([]);
   /** Block asks first (decision 5): the person whose confirmation is open. */
   const [confirm, setConfirm] = useState<string | null>(null);
+  /** D314: the person whose report reasons are open. */
+  const [reasons, setReasons] = useState<string | null>(null);
   const [note, setNote] = useState<MessageKey | null>(null);
   /** D310: «Змінити код» asks first. */
   const [codeConfirm, setCodeConfirm] = useState(false);
@@ -194,6 +197,7 @@ export function Friends({
     setBusy(false);
     setMenu(null);
     setConfirm(null);
+    setReasons(null);
     setCodeConfirm(false);
     setNote(ok ? done : 'ui.hub.noConnection');
     if (ok) await reload();
@@ -229,11 +233,24 @@ export function Friends({
           onClick={() => {
             setMenu((m) => (m === p.userId ? null : p.userId));
             setConfirm(null);
+            setReasons(null);
           }}
         >
           …
         </button>
-        {menu === p.userId && confirm !== p.userId && (
+        {menu === p.userId && reasons === p.userId && (
+          <ReportReasons
+            busy={busy}
+            onCancel={() => setReasons(null)}
+            onPick={(reason) =>
+              void act(
+                () => api?.report(p.userId, reason) ?? Promise.resolve(false),
+                'ui.friends.reported',
+              )
+            }
+          />
+        )}
+        {menu === p.userId && confirm !== p.userId && reasons !== p.userId && (
           <span className="person-menu">
             {friend && (
               <button
@@ -259,6 +276,13 @@ export function Friends({
             >
               {t('ui.friends.report')}
             </button>
+            <Button
+              data-testid="report-more"
+              aria-disabled={busy}
+              onClick={() => setReasons(p.userId)}
+            >
+              {t('ui.report.more')}
+            </Button>
           </span>
         )}
         {menu === p.userId && confirm === p.userId && (
@@ -276,6 +300,71 @@ export function Friends({
             <button type="button" onClick={() => setConfirm(null)}>
               {t('ui.friends.cancel')}
             </button>
+          </span>
+        )}
+      </>
+    );
+  };
+
+  /**
+   * D314: «…» on an incoming request: block the sender (after the confirmation) or report the request. A block
+   * cancels the request; after a report it waits for «Відхилити».
+   */
+  const requestMenu = (r: {
+    id: string;
+    fromUserId: string | null;
+    nick: string;
+    tag: number | null;
+  }) => {
+    const from = r.fromUserId;
+    if (from === null) return null;
+    const key = `req:${r.id}`;
+    const name = withTag(r.nick, r.tag);
+    return (
+      <>
+        <Button
+          className="fr-more"
+          data-testid="request-more"
+          aria-expanded={menu === key}
+          aria-label={t('ui.react.player', { nick: name })}
+          onClick={() => {
+            setMenu((m) => (m === key ? null : key));
+            setConfirm(null);
+          }}
+        >
+          …
+        </Button>
+        {menu === key && confirm !== key && (
+          <span className="person-menu">
+            <Button aria-disabled={busy} onClick={() => setConfirm(key)}>
+              {t('ui.friends.block')}
+            </Button>
+            <Button
+              data-testid="report-request"
+              aria-disabled={busy}
+              onClick={() =>
+                void act(
+                  () => api?.report(from, 'request') ?? Promise.resolve(false),
+                  'ui.friends.reported',
+                )
+              }
+            >
+              {t('ui.friends.reportRequest')}
+            </Button>
+          </span>
+        )}
+        {menu === key && confirm === key && (
+          <span className="person-menu" role="group" data-testid="block-confirm">
+            <span>{t('ui.friends.blockConfirm', { nick: name })}</span>
+            <Button
+              aria-disabled={busy}
+              onClick={() =>
+                void act(() => api?.block(from) ?? Promise.resolve(false), 'ui.friends.blocked')
+              }
+            >
+              {t('ui.friends.block')}
+            </Button>
+            <Button onClick={() => setConfirm(null)}>{t('ui.friends.cancel')}</Button>
           </span>
         )}
       </>
@@ -383,6 +472,7 @@ export function Friends({
                       >
                         {t('ui.friends.decline')}
                       </button>
+                      {requestMenu(r)}
                     </li>
                   ))}
                 </ul>

@@ -787,6 +787,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     return null;
   }
 
+  /** D314: the user in a seat, for a block or a report from the waiting room (which shows seats, not ids). */
+  userOfSlot(slot: number): string | null {
+    return (this.lobby as Lobby | undefined)?.member(slot)?.userId ?? null;
+  }
+
   /** #99 «Реванш разом»: a person of this match (results screen included), who may invite a friend to the rematch. */
   isMatchPerson(userId: string): boolean {
     const lobby = this.lobby as Lobby | undefined;
