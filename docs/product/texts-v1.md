@@ -340,7 +340,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.reject.tradeLastRound` | Останній раунд · обміни закриті | Final round · trades closed |
 | `ui.reject.tradeReverse` | Цю власність щойно обміняли | That property was just traded |
 | `ui.reject.tradeLimit` | Ліміт обмінів з цим гравцем | Trade limit with this player |
-| `ui.reject.tradeCooldown` | Нова пропозиція трохи згодом | New offer in a moment |
+| `ui.reject.tradeCooldown` | Зачекай трохи або зміни пропозицію | Wait a moment or change the offer |
 | `ui.reject.tradeStale` | Пропозиція вже не діє | The offer is no longer valid |
 | `ui.reject.tradeUnfair` | Обмін нерівний | The trade isn't fair |
 | `ui.reject.tradeItem` | Цього вже немає для обміну | That is no longer available |
@@ -623,6 +623,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.trade.values` | Віддаєш {give} · отримуєш {get} ({pct}) | You give {give} · you get {get} ({pct}) |
 | `ui.trade.oneHolding` | Лише 1 власність з кожного боку | Only 1 property each way |
 | `ui.trade.cashOneSide` | Гроші лише з одного боку | Cash goes one way only |
+| `ui.trade.repeat` | Цю пропозицію вже відхилили. Зміни майно або суму більш ніж на 10 % | This offer was turned down. Change a property or an amount by more than 10% |
 | `ui.trade.unfair` | Обмін нерівний: кожен має отримати ≥ {pct} вартості | Uneven trade: each side must get ≥ {pct} of the value |
 | `ui.trade.cap` | Не дорожче {mult}× номіналу: {amount} | No more than {mult}× face value: {amount} |
 | `ui.trade.pairLimit` | Ліміт обмінів · {nick}: {used} з {limit} | Trade limit · {nick}: {used} of {limit} |
