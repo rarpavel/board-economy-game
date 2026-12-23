@@ -6,10 +6,11 @@
  * the board, so the start object of a 5-player room is listed here (D53): «Моє майно» and the cell with its nominal.
  * The character's portrait comes from the pack (#79); until it loads, the ring shows the role's first letter.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SkinManifest } from '@rollisle/skins';
 import type { Config } from '../board/model.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { focusIfFree } from '../plan/matchKeys.ts';
 import { SkinArt } from '../skin/SkinArt.tsx';
 import { roleValues, type RoleId } from './roleText.ts';
 import { TimerRing } from './TimerRing.tsx';
@@ -44,6 +45,12 @@ export function RolePick({
   const { t, locale } = useI18n();
   /** The card just tapped, shown as chosen (the other dims) while the pick is on its way (redesign G3). */
   const [picked, setPicked] = useState<RoleId | null>(null);
+  // Scenario audit r1 group 7 H3: the pick has a short timer, so from the keyboard it starts on the first role (when
+  // focus is free, as at «Твій хід»), not 12 Tabs away through the whole screen.
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    focusIfFree(document, first.current);
+  }, []);
   return (
     <section className="role-pick" aria-labelledby="role-pick-title" data-testid="role-pick">
       <div className="rl2-card role-pick-card">
@@ -73,6 +80,7 @@ export function RolePick({
               return (
                 <button
                   key={role}
+                  ref={role === roles[0] ? first : undefined}
                   type="button"
                   className={busy && picked === role ? 'role-card picked' : 'role-card'}
                   aria-disabled={busy}

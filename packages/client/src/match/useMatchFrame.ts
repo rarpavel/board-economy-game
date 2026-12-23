@@ -270,7 +270,10 @@ export function useShowNewest(on: boolean, boxes: readonly RefObject<HTMLElement
         const own = records.filter((r) => e.contains(r.target));
         const keep = own.length > 0 && own.every(kept);
         const h = e.scrollHeight;
-        if (!keep && h > (heights.get(e) ?? 0) && h > e.clientHeight) e.scrollTop = h;
+        if (!keep && h > (heights.get(e) ?? 0) && h > e.clientHeight) {
+          const top = stickyCardTop(e);
+          e.scrollTop = top ?? h;
+        }
         heights.set(e, h);
       }
     };
@@ -279,6 +282,23 @@ export function useShowNewest(on: boolean, boxes: readonly RefObject<HTMLElement
     return () => watch.disconnect();
     // The refs are stable objects; their elements are read when the frame turns on.
   }, [on, boxes.length]);
+}
+
+/**
+ * Scenario audit r1 group 7 H1: with large text a card's buttons are sticky at the bottom of its scroll box
+ * (text-large.css), so they stay in view anyway; the newest such card then opens from its top (name, price), which the
+ * scroll to the bottom would hide. Null when the newest card's buttons are not sticky.
+ */
+function stickyCardTop(box: HTMLElement): number | null {
+  const cards = box.querySelectorAll<HTMLElement>('.rl-card:not([data-queued], [data-queued] *)');
+  const card = cards[cards.length - 1];
+  const actions = card?.querySelector('.card-actions');
+  if (card === undefined || actions === null || actions === undefined) return null;
+  if (getComputedStyle(actions).position !== 'sticky') return null;
+  // By layout, not by the boxes on screen: the card may still be sliding in (a transform) when it arrives.
+  const pad = parseFloat(getComputedStyle(box).paddingTop) || 0;
+  if (card.offsetParent === box) return Math.max(0, card.offsetTop - pad);
+  return box.scrollTop + card.getBoundingClientRect().top - box.getBoundingClientRect().top - pad;
 }
 
 /** Cards in the slot and the dock that ask the player to act (the buy, jail and role cards sit in the action bar). */

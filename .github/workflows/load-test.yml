@@ -3,15 +3,16 @@ name: Load test
 # starts a throwaway copy of the game stack next to the live one (rollisle-loadtest, reached with the deploy key)
 # and removes it at the end. About 3 h 15 min for the whole release run.
 # Start: "Run workflow", or the label `run-load-test` on an issue (people and agents with triage access; the
-# report comes back as a comment there). Agree the time first: nobody should be playing, the run takes CPU from
+# report comes back as a comment there). The label `run-load-test-trial` starts the 25-match step alone (about
+# 10 min): the check that the stack starts on the VPS, before a night is given to the whole run. Agree the time first: nobody should be playing, the run takes CPU from
 # the live site, and updates of the site wait until it ends.
 on:
   workflow_dispatch:
     inputs:
       plan:
-        description: release = quota check, 2 h soak, spike, deploy, restart; steps = capacity steps only; down = remove what a broken run left
+        description: release = quota check, 2 h soak, spike, deploy, restart; steps = capacity steps only; trial = the 25-match step; down = remove what a broken run left
         type: choice
-        options: [release, steps, down]
+        options: [release, steps, trial, down]
         default: release
   issues:
     types: [labeled]
@@ -25,7 +26,8 @@ jobs:
       cancel-in-progress: false
     if: >-
       vars.PLAYTEST_HOST != '' &&
-      (github.event_name == 'workflow_dispatch' || github.event.label.name == 'run-load-test')
+      (github.event_name == 'workflow_dispatch' || github.event.label.name == 'run-load-test' ||
+      github.event.label.name == 'run-load-test-trial')
     runs-on: ubuntu-latest
     timeout-minutes: 300
     permissions:
@@ -35,7 +37,7 @@ jobs:
       HOST: ${{ vars.PLAYTEST_HOST }}
       PORT: ${{ vars.PLAYTEST_SSH_PORT }}
       KNOWN_HOSTS: ${{ vars.PLAYTEST_KNOWN_HOSTS }}
-      PLAN: ${{ inputs.plan || 'release' }}
+      PLAN: ${{ inputs.plan || (github.event.label.name == 'run-load-test-trial' && 'trial') || 'release' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -61,6 +63,7 @@ jobs:
           case "$PLAN" in
             release) deploy/loadtest/run.sh "rollisle-deploy@$HOST" "$HOST" release ;;
             steps) deploy/loadtest/run.sh "rollisle-deploy@$HOST" "$HOST" steps --max 200 --keep-going ;;
+            trial) deploy/loadtest/run.sh "rollisle-deploy@$HOST" "$HOST" steps --max 25 ;;
             down) deploy/loadtest/run.sh "rollisle-deploy@$HOST" --down ;;
             *) exit 2 ;;
           esac
@@ -110,7 +113,9 @@ jobs:
           if [ -n "$ISSUE" ]; then
             gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -F body=@report.md > /dev/null
             # The label is the start button: off again, so the next run needs a new decision.
-            gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$ISSUE/labels/run-load-test" > /dev/null || true
+            for label in run-load-test run-load-test-trial; do
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$ISSUE/labels/$label" > /dev/null 2>&1 || true
+            done
           fi
       - uses: actions/upload-artifact@v7
         if: always()

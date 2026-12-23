@@ -17,6 +17,7 @@ import { activeAuction, auctionRole, stillIn, type Auction } from './auction.ts'
 import { CardHint } from './CardHint.tsx';
 import { TimerRing } from './TimerRing.tsx';
 import { buyCardModel } from './buyCard.ts';
+import { bpPercent } from './roleText.ts';
 import { cellName } from './CardPanel.tsx';
 import { DecisionCard, Money } from '../ui/hud/index.ts';
 import { SeatPortrait } from './SeatPortrait.tsx';
@@ -361,6 +362,14 @@ function AuctionView({
           {t('ui.auction.cap', { amount: amount(auction.maxBid) })} · {t('ui.auction.ownerOut')}
         </p>
       )}
+      {/* Clarity audit r1 H3: why there is an auction in someone else's turn, and when money moves. */}
+      <p className="auction-why" data-testid="auction-why">
+        {auction.reason === 'cardTrade' && auction.seller !== undefined
+          ? t('ui.auction.why.cardTrade', { nick: nick(auction.seller) })
+          : auction.reason === 'liquidation'
+            ? t('ui.auction.why.liquidation')
+            : t('ui.auction.why.free')}
+      </p>
       <CardHint hint={session.hint} concept="L02" cardKey={`auction:${auction.cell}`} />
       {late && <p className="hint late">{t('ui.auction.late')}</p>}
       {bidders !== null && (
@@ -382,6 +391,19 @@ function AuctionView({
         <p className="status leader">
           <Icon name="crown" />
           {t('ui.auction.leader')}
+        </p>
+      )}
+      {role.kind === 'passed' && (
+        <p className="status passed" data-testid="auction-passed">
+          {t('ui.auction.passedWait')}
+        </p>
+      )}
+      {role.kind === 'bidder' && (
+        <p className="meta auction-steps" data-testid="auction-steps">
+          {t('ui.auction.steps', {
+            steps: config.auction.stepsBp.map((bp) => `+${bpPercent(locale, bp)}`).join(' · '),
+            amount: amount(auction.nominal),
+          })}
         </p>
       )}
       {role.kind === 'bidder' && bidsTarget === null && (
