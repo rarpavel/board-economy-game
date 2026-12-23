@@ -1,9 +1,10 @@
 /**
- * Tech-lead audit r1 L5: every table that points at a user either has a merge step (a guest's data moves to the
+ * Tech-lead audit r1 L5: every table that points at a user (a foreign key to users, or a `user_id` column, which the
+ * match tables keep without a key) either has a merge step (a guest's data moves to the
  * account it signs into) or is named here with why it stays with the guest and goes with it. A new per-user table
  * fails this test until its author decides which, next to its delete step (see merge.ts).
  */
-import { getTableName, isTable } from 'drizzle-orm';
+import { getTableColumns, getTableName, isTable } from 'drizzle-orm';
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
 import * as schema from '../db/schema.ts';
@@ -11,6 +12,9 @@ import { MERGE_STEPS } from './merge.ts';
 
 /** Table → the merge step that moves its rows. */
 const MERGED: Readonly<Record<string, string>> = {
+  match_seats: 'matchSeats',
+  match_results: 'matchResults',
+  user_progress: 'userProgress',
   blocks: 'friends',
   friend_requests: 'friends',
   friendships: 'friends',
@@ -38,7 +42,8 @@ const LEFT_WITH_GUEST: Readonly<Record<string, string>> = {
   user_appearance:
     'the account keeps its own look, as it keeps its nick (users step); rewards still merge',
   league_week_summaries:
-    '#115: written on the first read from match_results, which the matchResults step moves',
+    "#115: computed on the account's first read of a week from match_results (moved by the matchResults step); " +
+    'a week the account already read keeps its own summary',
 };
 
 function tablesPointingAtUsers(): string[] {
@@ -46,8 +51,9 @@ function tablesPointingAtUsers(): string[] {
   for (const value of Object.values(schema)) {
     if (!isTable(value) || value === schema.users) continue;
     const fks = getTableConfig(value as PgTable).foreignKeys;
-    if (fks.some((fk) => fk.reference().foreignTable === schema.users))
-      out.push(getTableName(value));
+    const keyed = fks.some((fk) => fk.reference().foreignTable === schema.users);
+    const userColumn = Object.values(getTableColumns(value)).some((c) => c.name === 'user_id');
+    if (keyed || userColumn) out.push(getTableName(value));
   }
   return out.sort();
 }
