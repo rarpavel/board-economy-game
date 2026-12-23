@@ -19,6 +19,7 @@ import {
   type StoredSeat,
 } from '../net/connection.ts';
 import { withGuest } from '../net/guest.ts';
+import { ActionOutbox } from '../net/outbox.ts';
 import { LOBBY_REJOIN_WINDOW_MS, rejoinWithBackoff } from '../net/rejoin.ts';
 import {
   answeredStillThere,
@@ -135,8 +136,12 @@ export function App() {
     };
   }, []);
 
+  /** Network audit r1 L4: actions the room has not answered yet, sent again after a rejoin (net/outbox.ts). */
+  const outbox = useRef(new ActionOutbox()).current;
   const handlers: RoomHandlers = {
     onMessage: (msg) => {
+      if ((msg.type === 'accepted' || msg.type === 'rejected') && msg.clientActionId !== null)
+        outbox.settle(msg.clientActionId);
       if (msg.type === 'events') {
         for (const l of eventListeners.current) l(msg.seq, msg.events);
       }
@@ -209,6 +214,10 @@ export function App() {
       early.current = [];
       inRoom.current = true;
       setView({ kind: 'room', session, dropped: false, restoring: false });
+      // Taps made while the connection was down go now, with their ids (the room answers a repeat once).
+      const own: number | null | undefined = session.welcome?.seat;
+      if (own !== null && own !== undefined)
+        for (const e of outbox.due(own, Date.now())) c.sendAction(e.seat, e.action, e.id);
     } catch (e) {
       // #72: the match runs on an older server build; its client copy takes the tab, the seat stays stored.
       if (joinFailure(e) === 'versionMismatch' && (await followMatchBuild(e))) return;
@@ -219,6 +228,7 @@ export function App() {
 
   const enter = useCallback(async (connect: () => Promise<RoomConnection>): Promise<void> => {
     setView({ kind: 'home', notice: null, busy: true });
+    outbox.clear();
     // Any new room forgets the solo shape; a solo start sets it again right after calling this.
     setLastSolo(null);
     early.current = [];
@@ -695,7 +705,10 @@ export function App() {
             feed={feed}
             send={(action) => {
               const seat = session.welcome?.seat;
-              if (seat !== null && seat !== undefined) conn.current?.sendAction(seat, action);
+              if (seat === null || seat === undefined) return;
+              // While a rejoin runs there is no connection: the tap waits in the outbox.
+              const id = conn.current?.sendAction(seat, action) ?? crypto.randomUUID();
+              outbox.add({ id, seat, action, at: Date.now() });
             }}
             onImBack={() => conn.current?.sendSeat({ type: 'imBack' })}
             onA11yTempo={askA11yTempo}
