@@ -292,6 +292,11 @@ export const ServerMessage = z.discriminatedUnion('type', [
        * the seat's step timer for its first `turns` turns (the bank is not changed, spec §3 D65).
        */
       z.strictObject({ kind: z.literal('calledIn'), turns: z.int().min(1).max(2) }),
+      /**
+       * Network audit r1, scenario audit group 3 H1: this seat is back after a drop, and the substitute played
+       * `turns` of its turns meanwhile. Only to that seat's returning socket, right after its welcome.
+       */
+      z.strictObject({ kind: z.literal('botPlayed'), turns: z.int().min(1).max(999) }),
     ]),
   }),
   /**
