@@ -648,6 +648,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.trade.get': 'You get',
   'ui.trade.values': 'You give {give} · you get {get} ({pct})',
   'ui.trade.oneHolding': 'Only 1 property each way',
+  'ui.trade.cashOneSide': 'Cash goes one way only',
   'ui.trade.unfair': 'Uneven trade: each side must get ≥ {pct} of the value',
   'ui.trade.cap': 'No more than {mult}× face value: {amount}',
   'ui.trade.pairLimit': 'Trade limit · {nick}: {used} of {limit}',
