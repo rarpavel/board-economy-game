@@ -599,6 +599,11 @@ export const uk = {
   'ui.auction.sold': 'Продано: {nick} · {amount}',
   'ui.auction.unsold': "Ставок немає, об'єкт вільний",
   'ui.auction.soldBonus': 'Продано за {amount} + бонус {bonus}',
+  'ui.auction.why.free': 'Не купили з ходу: ставить кожен, платить лише переможець',
+  'ui.auction.why.liquidation': 'Майно банкрута: ставить кожен, платить лише переможець',
+  'ui.auction.why.cardTrade': 'Продає {nick}: ставить кожен, платить лише переможець',
+  'ui.auction.passedWait': 'Ти спасував: пас остаточний, чекаємо решту',
+  'ui.auction.steps': 'Кроки ставки: {steps} від номіналу {amount}',
   'ui.auction.late': 'Ставка не встигла',
 
   // ux-spec-v2 §6.7 обмін; «Відхилено: {nick}» = texts-v1 §6.7; рядок вартості = #53
