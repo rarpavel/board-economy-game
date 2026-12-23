@@ -89,11 +89,25 @@ export function announcement(e: WireEvent, c: SayContext): Say | null {
   }
 }
 
-/** Round 2 u4 M3: the journal marks the own turn as «Твій хід», without the seconds the voice reads out. */
-export function journalSay(e: WireEvent, say: Say | null, t: Translate): Say | null {
-  return say !== null && e.type === 'TURN_STARTED'
-    ? { ...say, journal: t('ui.a11y.say.yourTurnFree') }
-    : say;
+/**
+ * Round 2 u4 M3: the journal marks the own turn as «Твій хід», without the seconds the voice reads out.
+ * Clarity check r1: a rent the viewer paid or got is in the journal once, as the money toast that says what for
+ * («Рента → Бот 1: 6 за «Цукрова лавка»»), not also as the bare «Рента → Бот 1: 6».
+ */
+export function journalSay(
+  e: WireEvent,
+  say: Say | null,
+  t: Translate,
+  me: number | null = null,
+): Say | null {
+  if (say === null) return say;
+  if (e.type === 'TURN_STARTED') return { ...say, journal: t('ui.a11y.say.yourTurnFree') };
+  if (e.type === 'MONEY' && me !== null) {
+    const p = e.payload as Record<string, unknown>;
+    if (p['cause'] === 'rent' && (p['from'] === me || p['to'] === me))
+      return { ...say, journal: null };
+  }
+  return say;
 }
 
 /** Round-2 audit (u1 M9): the seat an announcement of `e` is about, for its flag in the journal. */

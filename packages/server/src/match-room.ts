@@ -995,6 +995,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** Slot → the checkout that held the start; released at its end only if that checkout is still open. */
   private readonly heldSlots = new Map<number, string>();
   private payingWake: Delayed | null = null;
+  /** D275: users the host removed from this waiting room; their code joins are refused (scenario audit r1 M-7). */
+  private readonly kickedUsers = new Set<string>();
   /** Before the start: a dropped member turns away after the match window (its seat stays held for the lobby window). */
   private readonly awayWakes = new Map<number, Delayed>();
   private payingOff: (() => void) | null = null;
@@ -1281,6 +1283,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     ) {
       throw new ServerError(503, 'storage unavailable');
     }
+    // D275: the host removed this user; the code does not bring them back (scenario audit r1 M-7).
+    if (user !== null && this.kickedUsers.has(user.userId)) throw new ServerError(403, 'kicked');
     const mine = user === null ? null : this.lobby.slotOfUser(user.userId);
     if (mine !== null) {
       // The same user from another socket (a second tab): one seat per user, the newest socket wins (ADR 0006 §2).
@@ -1608,12 +1612,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
     if (parsed.data.type === 'kick') {
       const target = parsed.data.slot;
+      const kickedUser = this.lobby.member(target)?.userId ?? null;
       const refusal = this.lobby.kick(slot, target);
       if (refusal !== null) {
         const code = refusal === 'NO_SUCH_MEMBER' ? 'INVALID_MESSAGE' : refusal;
         send(client, { type: 'rejected', clientActionId: null, code });
         return;
       }
+      if (kickedUser !== null) this.kickedUsers.add(kickedUser);
       this.unbindSlot(target, null, KICKED_CLOSE_CODE);
       this.broadcastLobby();
       this.payingChanged();
@@ -3338,6 +3344,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const match = this.match;
     const timers = this.timers;
     if (match === null || timers === null) {
+      // Network audit r1 L2: a waiting room is not saved. `serverMoving` first tells its members that a restart, not
+      // the 30-min expiry, closes it (an older client still reads the expiry code as before).
+      this.notifyAll({ kind: 'serverMoving' });
       await this.disconnect(ROOM_EXPIRED_CLOSE_CODE);
       return;
     }
