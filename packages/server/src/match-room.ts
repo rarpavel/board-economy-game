@@ -3333,6 +3333,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const match = this.match;
     const timers = this.timers;
     if (match === null || timers === null) {
+      // Network audit r1 L2: a waiting room is not saved. `serverMoving` first tells its members that a restart, not
+      // the 30-min expiry, closes it (an older client still reads the expiry code as before).
+      this.notifyAll({ kind: 'serverMoving' });
       await this.disconnect(ROOM_EXPIRED_CLOSE_CODE);
       return;
     }

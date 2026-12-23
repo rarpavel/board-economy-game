@@ -90,6 +90,11 @@ export type RoomEnd =
   | 'payingReleased'
   /** A code join after the room's match started (HTTP 409 «match started»): «Партія вже йде». */
   | 'matchStarted'
+  /**
+   * Network audit r1 L2: the server restarted and closed the waiting room (it is not saved): the room's `serverMoving`
+   * notice came before its close (App, `restartedReason`).
+   */
+  | 'serverRestarted'
   | 'network';
 
 export function serverEndpoint(env: string | undefined, location: Location): string {
@@ -132,6 +137,11 @@ export function joinFailure(e: unknown): RoomEnd {
     default:
       return 'network';
   }
+}
+
+/** Network audit r1 L2: an expiry close that came after the room's `serverMoving` notice was a restart, not expiry. */
+export function restartedReason(reason: RoomEnd, movingNoticed: boolean): RoomEnd {
+  return reason === 'expired' && movingNoticed ? 'serverRestarted' : reason;
 }
 
 export function leaveReason(code: number): RoomEnd {
