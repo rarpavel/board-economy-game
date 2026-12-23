@@ -791,6 +791,7 @@ export function App() {
           onStart={() => conn.current?.sendHost({ type: 'start' })}
           onKick={(slot) => conn.current?.sendHost({ type: 'kick', slot })}
           onSettings={(settings) => conn.current?.sendHost({ type: 'settings', settings })}
+          onSeats={(seats) => conn.current?.sendHost({ type: 'seats', seats })}
           paying={session.paying}
           appearance={appearanceMap(session.lobbyAppearance, 'slot')}
           nicks={session.lobbyNicks}

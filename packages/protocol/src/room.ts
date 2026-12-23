@@ -130,6 +130,14 @@ export const HostCommand = z.discriminatedUnion('type', [
   /** #68: any subset of the settings; the rest keep their values. */
   z.strictObject({ type: z.literal('settings'), settings: RoomSettingsInput.partial() }),
   /**
+   * Scenario audit r2 group 1 M-4 (З111): the number of seats of a waiting room, never below the people in it or
+   * the highest taken slot. Additive: the room answers with a new `lobby`.
+   */
+  z.strictObject({
+    type: z.literal('seats'),
+    seats: z.int().min(MIN_ROOM_SEATS).max(MAX_ROOM_SEATS),
+  }),
+  /**
    * #117 decision 5, #119 decision 6: the room's board skin. One the host owns, or with `trial` one they do not own,
    * for a solo match with bots only (D76, D208). Additive: the room answers with `roomSkin`.
    */
