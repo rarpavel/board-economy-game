@@ -134,7 +134,7 @@
 | --- | --- | --- |
 | `onb.lang.title` | Мова гри | Game language |
 | `onb.age.title` | Місяць і рік народження | Month and year of birth |
-| `onb.age.blocked` | Гра для 13+. Спробувати знову можна після {date} | This game is for ages 13+. You can try again after {date} |
+| `onb.age.blocked` | Зараз ця гра тобі не підходить | This game isn't for you right now |
 | `onb.nick.title` | Як тебе звати в грі? | What should we call you? |
 | `onb.nick.reroll` | Інший | Another |
 | `onb.nick.login` | Вже маєш акаунт? Увійти | Already have an account? Sign in |
@@ -1807,7 +1807,7 @@ Desktop і планшет горизонтально (каркас партії 
 | --- | --- | --- |
 | `ui.role.timeoutNote` | Торкнися картки, щоб обрати. Не встигнеш: роль дістанеться випадково | Tap a card to choose. If time runs out, you get a random role |
 | `onb.lang.hint` | Торкнися мови, щоб продовжити | Tap a language to continue |
-| `onb.age.why` | Лише щоб перевірити, що тобі вже є 13 | Only to check that you're 13 or older |
+| `onb.age.why` | Щоб налаштувати гру під твій вік | So the game can set itself up for your age |
 | `ui.goals.replaceTitle` | Замінити ціль? | Replace this goal? |
 | `ui.goals.replaceText` | Нову ціль дамо одразу. Замінити можна одну ціль на тиждень, цю вже не повернути. | You get a new goal at once. One replacement a week, and this goal won't come back. |
 
@@ -1905,6 +1905,13 @@ Desktop і планшет горизонтально (каркас партії 
 | --- | --- | --- |
 | `ui.account.suspended` | Акаунт призупинено модерацією. Якщо це помилка, напиши на {email} і вкажи нік з тегом | Your account is suspended by moderation. If this is a mistake, write to {email} with your nickname and tag |
 | `onb.nick.locked` | Нік замінила модерація, свій поки не можна. Можна взяти інший згенерований | Moderation replaced your nickname, so you can't type your own for now. You can roll another one |
+### 4.104 Екран віку без порогу ✎ v1.12
+
+Аудит безпеки гравців р1 (23.12, H4): питання віку називало поріг, а відмова показувала дату повтору. Тепер питання нейтральне, відмова без порогу і без дати, з рядком для батьків і адресою (spec §25 З60, D320). Змінено також `onb.age.why` (§4.88) і `onb.age.blocked` (§4.1). Рекомендоване, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `onb.age.parents` | Для батьків: питання і прохання видалити дані надсилайте на {email} | For parents: send questions and data deletion requests to {email} |
 
 ### 4.103 Скарга з причиною ✎ v1.12
 

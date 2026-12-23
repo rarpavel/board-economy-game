@@ -3,7 +3,7 @@
  * then the nick. Nothing reaches the server before the age step passes (decision 1): the guest sign-in of #69 is the
  * first request. The one exception is a session moved from another browser (decision 6): its code, sent instead of
  * the age answer, is the first request, and only the code is sent. A player with an account signs in from the nick
- * step (issue 109): the age step has run by then, so the account inherits nothing it should not. Under 13 the player sees «Гра для 13+» and the device keeps only a «retry after» mark.
+ * step (issue 109): the age step has run by then, so the account inherits nothing it should not. Under 13 the player sees a neutral «not for you» screen (D320) and the device keeps only a «retry after» mark.
  */
 import { inviteFromUrl, reportBlocked } from '../net/invite.ts';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
@@ -16,6 +16,7 @@ import { changeNick, type NickResult } from '../net/profile.ts';
 import { claimSession, normalizeTransferCode } from '../net/sessionTransfer.ts';
 import { readSessionMoved, takeSessionMoved } from '../net/sessionMoved.ts';
 import { deviceStorage, tabStorage } from '../app/storage.ts';
+import { OPERATOR_EMAIL } from '../legal/links.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { Banner, Button, ContextButton, Icon } from '../ui/index.ts';
 import { LinkEmail } from '../account/LinkEmail.tsx';
@@ -75,12 +76,12 @@ const NICK_ERROR: Record<Exclude<NickResult, { ok: true }>['error'], MessageKey>
   failed: 'ui.hub.noConnection',
 };
 
-/** «Гра для 13+» (M14b): no buttons; the app opens here until the mark passes. */
-export function AgeBlocked({ until }: { readonly until: number }) {
-  const { t, locale } = useI18n();
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' }).format(
-    until,
-  );
+/**
+ * The «not for you» screen (M14b; safety audit r1 H4, D320): no age threshold and no retry date on screen, a line
+ * for parents with the operator address. No buttons; the app opens here until the mark passes.
+ */
+export function AgeBlocked() {
+  const { t } = useI18n();
   return (
     <main className="screen rl-onb" data-testid="age-blocked">
       <p className="rl-onb-brand" aria-hidden="true">
@@ -88,7 +89,10 @@ export function AgeBlocked({ until }: { readonly until: number }) {
       </p>
       <section className="rl-card rl-onb-card">
         <p role="alert" className="rl-onb-blocked">
-          {t('onb.age.blocked', { date })}
+          {t('onb.age.blocked')}
+        </p>
+        <p className="meta" data-testid="age-parents">
+          {t('onb.age.parents', { email: OPERATOR_EMAIL })}
         </p>
       </section>
     </main>
@@ -157,7 +161,7 @@ export function Onboarding({
     });
   }, [step.kind, checkInvite]);
 
-  if (step.kind === 'blocked') return <AgeBlocked until={step.until} />;
+  if (step.kind === 'blocked') return <AgeBlocked />;
 
   const monthName = (m: number): string =>
     new Intl.DateTimeFormat(locale, { month: 'long' }).format(new Date(2000, m - 1, 1));

@@ -108,7 +108,7 @@ export function Gate() {
     if (phase.kind === 'app') void analytics().sync();
     if (phase.kind === 'onboarding') setScreen('onboarding');
   }, [phase.kind]);
-  if (phase.kind === 'blocked') return <AgeBlocked until={phase.until} />;
+  if (phase.kind === 'blocked') return <AgeBlocked />;
   if (phase.kind === 'onboarding') {
     return (
       <Onboarding
