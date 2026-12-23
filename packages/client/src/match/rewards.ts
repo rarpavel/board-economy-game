@@ -53,13 +53,57 @@ export function movedGoal(before: GoalsView | null, after: GoalsView | null): Go
   return moved.find((g) => g.done) ?? moved[0] ?? null;
 }
 
+/** Reads only the weekly goals (for the read taken while the match runs). */
+export type GoalsBeforeLoader = () => Promise<GoalsView | null>;
+
+const loadGoalsNow: GoalsBeforeLoader = async () => {
+  const token = await TOKENS.get();
+  return token === null ? null : loadGoals(ENDPOINT, token);
+};
+
+/**
+ * Scenario audit r2 G6-M1: the results screen opens after the finale, and by then the meta worker (polling every 2 s)
+ * has usually counted the match, so its first read already shows the moved goal and there is nothing to compare. The
+ * match screen therefore reads the goals once while the match runs; the results compare against that read. Null until
+ * it answers, without a token, or for a spectator (`active` false).
+ */
+export function useGoalsBefore(
+  matchId: string,
+  active: boolean,
+  load: GoalsBeforeLoader = loadGoalsNow,
+): GoalsView | null {
+  const [before, setBefore] = useState<{
+    readonly matchId: string;
+    readonly goals: GoalsView;
+  } | null>(null);
+  const have = before?.matchId === matchId;
+  useEffect(() => {
+    if (!active || matchId === '' || have) return;
+    let cancelled = false;
+    load()
+      .catch(() => null)
+      .then((goals) => {
+        if (!cancelled && goals !== null) setBefore({ matchId, goals });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [active, matchId, have, load]);
+  return have ? (before?.goals ?? null) : null;
+}
+
 /** The goal a match most likely moves, before it is counted: the first unfinished game goal, else the first game goal. */
 export function pickGoal(view: GoalsView | null): GoalView | null {
   const game = view?.goals.filter((g) => g.group === 'game') ?? [];
   return game.find((g) => !g.done) ?? game[0] ?? null;
 }
 
-export function useMatchRewards(enabled: boolean, load: RewardsLoader): MatchRewards | null {
+export function useMatchRewards(
+  enabled: boolean,
+  load: RewardsLoader,
+  /** The goals read while the match ran (G6-M1); the first read here stands in without it. */
+  goalsBefore: GoalsView | null = null,
+): MatchRewards | null {
   const [rewards, setRewards] = useState<MatchRewards | null>(null);
   useEffect(() => {
     if (!enabled) return;
@@ -70,7 +114,7 @@ export function useMatchRewards(enabled: boolean, load: RewardsLoader): MatchRew
     // The goal picked on the first read stays until a later read shows which goal this match really moved; that one
     // then stays too, so a goal this match finished keeps its row and its check.
     let slot: number | null = null;
-    let first: GoalsView | null = null;
+    let first: GoalsView | null = goalsBefore;
     let settled = false;
     const read = async (step: number): Promise<void> => {
       let r: RewardsRead;
@@ -85,6 +129,9 @@ export function useMatchRewards(enabled: boolean, load: RewardsLoader): MatchRew
         base ??= r.progress.xpTotal;
         startLevel ??= r.progress.view.level;
         gained = Math.max(0, r.progress.xpTotal - base);
+        // A read from before the weekly reset says nothing about this week's goals: this read stands in.
+        if (first !== null && r.goals !== null && first.resetsAt !== r.goals.resetsAt)
+          first = r.goals;
         first ??= r.goals;
         const moved = settled ? null : movedGoal(first, r.goals);
         if (moved !== null) {
@@ -109,6 +156,6 @@ export function useMatchRewards(enabled: boolean, load: RewardsLoader): MatchRew
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [enabled, load]);
+  }, [enabled, load, goalsBefore]);
   return rewards;
 }
