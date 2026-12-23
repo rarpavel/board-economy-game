@@ -697,6 +697,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.timer.buy': 'Buy',
   'ui.hub.returnText': 'Your match is still on',
   'ui.hub.returnGo': 'Back to the match',
+  'ui.hub.away.title': 'Your match ended while you were away',
+  'ui.hub.away.ok': 'Got it',
   'ui.turn.other': 'Turn: {nick}',
   'ui.auction.start': 'Open at {amount}',
   'ui.auction.step': '+{amount}',

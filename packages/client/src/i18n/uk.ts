@@ -673,6 +673,8 @@ export const uk = {
   'ui.timer.buy': 'Купівля',
   'ui.hub.returnText': 'Твоя партія ще триває',
   'ui.hub.returnGo': 'Повернутися в партію',
+  'ui.hub.away.title': 'Поки тебе не було, партію завершено',
+  'ui.hub.away.ok': 'Зрозуміло',
   'ui.turn.other': 'Хід: {nick}',
 
   // ux-spec-v2 §6.5 і §9 (оголошення ставки): аукціон; стеля і «Власник не ставить» = texts-v1 §9.2 картка #7
