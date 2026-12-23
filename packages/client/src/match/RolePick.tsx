@@ -12,6 +12,7 @@ import type { Config } from '../board/model.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { focusIfFree } from '../plan/matchKeys.ts';
 import { SkinArt } from '../skin/SkinArt.tsx';
+import { formatAmount } from '../i18n/i18n.ts';
 import { roleValues, type RoleId } from './roleText.ts';
 import { TimerRing } from './TimerRing.tsx';
 // The card frame and ribbon are the decision card's (redesign line E).
@@ -19,6 +20,23 @@ import '../ui/hud/cards.css';
 
 /** Р6-К7: roles with no decisions of their own. */
 export const SIMPLE_ROLES: ReadonlySet<RoleId> = new Set<RoleId>(['builder', 'logist', 'traveler']);
+
+/** The viewer's place in the turn order and its start cash; null when every seat starts the same (spec §11). */
+export interface StartOrder {
+  readonly n: number;
+  readonly players: number;
+  readonly cash: number;
+}
+
+/** Scenario audit r1 L-1: seats are in turn order and each later seat starts with the step more (D192, D200). */
+export function startOrder(
+  config: Config,
+  seat: number | null,
+  players: number,
+): StartOrder | null {
+  if (seat === null || config.startCashStepPerSeat <= 0) return null;
+  return { n: seat + 1, players, cash: config.startCash + config.startCashStepPerSeat * seat };
+}
 
 export interface RolePickProps {
   readonly roles: readonly [RoleId, RoleId];
@@ -29,6 +47,8 @@ export interface RolePickProps {
   readonly deadline: { readonly msLeft: number; readonly receivedAt: number } | null;
   /** D53: what the viewer already owns (the start object on 5 players), as «name · nominal». */
   readonly holdings?: readonly string[];
+  /** Scenario audit r1 L-1: why the start cash differs by seat. */
+  readonly order?: StartOrder | null;
   readonly onPick: (role: RoleId) => void;
 }
 
@@ -40,6 +60,7 @@ export function RolePick({
   skin,
   deadline,
   holdings = [],
+  order = null,
   onPick,
 }: RolePickProps) {
   const { t, locale } = useI18n();
@@ -63,6 +84,15 @@ export function RolePick({
           )}
         </div>
         <div className="body">
+          {order !== null && (
+            <p className="role-pick-holdings" data-testid="role-order">
+              {t('ui.role.order', {
+                n: order.n,
+                players: order.players,
+                cash: formatAmount(locale, order.cash),
+              })}
+            </p>
+          )}
           {holdings.length > 0 && (
             <p className="role-pick-holdings" data-testid="role-pick-holdings">
               {t('ui.property.open')}: {holdings.join(', ')}

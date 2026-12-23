@@ -13,7 +13,7 @@ import { useSeatName } from './seatNames.ts';
 import type { RoomSession } from '../net/session.ts';
 import { roleValues, type RoleId } from './roleText.ts';
 import { TimerRing } from './TimerRing.tsx';
-import { RolePick } from './RolePick.tsx';
+import { RolePick, startOrder } from './RolePick.tsx';
 import { BuyCard } from './BuyCard.tsx';
 import { CardHint } from './CardHint.tsx';
 import { Button } from '../ui/index.ts';
@@ -293,6 +293,7 @@ export function ActionBar({
             (c) =>
               `${cellName(t, c, skin, locale)} · ${formatAmount(locale, nominalOf(config, c) ?? 0)}`,
           )}
+          order={startOrder(config, me, state.seats.length)}
           onPick={(role) => act({ type: 'PICK_ROLE', role })}
         />
       )}
