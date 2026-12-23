@@ -2,9 +2,11 @@
  * Slot of the PixiJS board. The canvas is hidden from assistive technology: the «План» DOM layer next to it carries
  * the board for screen readers and the keyboard (ADR 0007). `BoardView` draws the island on it.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Application } from 'pixi.js';
 import { colorNumber } from '../design/tokens.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
+import { Button } from '../ui/index.ts';
 import { layoutClass } from '../layout/layoutClass.ts';
 import { onPowerStep } from './autoPower.ts';
 import { createBoardApp, fittedResolution, lowPowerHere } from './pixiApp.ts';
@@ -66,6 +68,12 @@ export function fillHeight(slotWidth: number, slotHeight: number): number {
   return Math.round(Math.min(FILL_MAX, Math.max(FILL_MIN, (WIDTH * slotHeight) / slotWidth)));
 }
 
+/**
+ * Compat audit r1 M1: a lost WebGL context that does not come back leaves only water. After this long without
+ * `webglcontextrestored` the board offers a reload (the match lives on the server); a later restore takes it away.
+ */
+export const LOST_GIVE_UP_MS = 8000;
+
 export interface BoardCanvasProps {
   readonly onReady?: (app: Application) => void;
   /**
@@ -100,6 +108,8 @@ export function BoardCanvas({
   /** Read by the effects without making them run again: the page sets it once per layout. */
   const filled = useRef(fill);
   filled.current = fill;
+  const { t } = useI18n();
+  const [gone, setGone] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
 
@@ -195,6 +205,21 @@ export function BoardCanvas({
       filled.current && slot !== undefined && slot.width > 0 && slot.height > 0 ? slot : null;
     const height =
       fillAt !== null ? fillHeight(fillAt.width, fillAt.height) : boardHeight(window.innerWidth);
+    let giveUp = 0;
+    const onLost = (): void => {
+      window.clearTimeout(giveUp);
+      giveUp = window.setTimeout(() => setGone(true), LOST_GIVE_UP_MS);
+    };
+    const onRestored = (): void => {
+      window.clearTimeout(giveUp);
+      setGone(false);
+    };
+    let watched: HTMLCanvasElement | null = null;
+    const watchContext = (c: HTMLCanvasElement): void => {
+      watched = c;
+      c.addEventListener('webglcontextlost', onLost);
+      c.addEventListener('webglcontextrestored', onRestored);
+    };
     void createBoardApp({
       width: WIDTH,
       height,
@@ -222,12 +247,17 @@ export function BoardCanvas({
         app = created;
         canvas.current = created.canvas;
         host.current?.append(created.canvas);
+        watchContext(created.canvas);
         onReady?.(created);
       },
       (e: unknown) => console.error('board canvas failed', e),
     );
     return () => {
       cancelled = true;
+      window.clearTimeout(giveUp);
+      watched?.removeEventListener('webglcontextlost', onLost);
+      watched?.removeEventListener('webglcontextrestored', onRestored);
+      setGone(false);
       canvas.current = null;
       app?.destroy(true);
       app = null;
@@ -235,27 +265,35 @@ export function BoardCanvas({
   }, [onReady]);
 
   return (
-    <div
-      ref={host}
-      className={fill ? 'board-slot fill' : 'board-slot'}
-      aria-hidden="true"
-      data-testid="board-slot"
-      onPointerMove={(e) => {
-        if (onHover === undefined || e.pointerType !== 'mouse') return;
-        const box = canvas.current?.getBoundingClientRect();
-        if (box === undefined || box.width === 0) return;
-        const k = WIDTH / box.width;
-        onHover((e.clientX - box.left) * k, (e.clientY - box.top) * k, e.clientX, e.clientY);
-      }}
-      onClick={(e) => {
-        const box = canvas.current?.getBoundingClientRect();
-        if (box === undefined || box.width === 0) {
-          onTap?.(-1, -1);
-          return;
-        }
-        const k = WIDTH / box.width;
-        onTap?.((e.clientX - box.left) * k, (e.clientY - box.top) * k);
-      }}
-    />
+    <>
+      <div
+        ref={host}
+        className={fill ? 'board-slot fill' : 'board-slot'}
+        aria-hidden="true"
+        data-testid="board-slot"
+        onPointerMove={(e) => {
+          if (onHover === undefined || e.pointerType !== 'mouse') return;
+          const box = canvas.current?.getBoundingClientRect();
+          if (box === undefined || box.width === 0) return;
+          const k = WIDTH / box.width;
+          onHover((e.clientX - box.left) * k, (e.clientY - box.top) * k, e.clientX, e.clientY);
+        }}
+        onClick={(e) => {
+          const box = canvas.current?.getBoundingClientRect();
+          if (box === undefined || box.width === 0) {
+            onTap?.(-1, -1);
+            return;
+          }
+          const k = WIDTH / box.width;
+          onTap?.((e.clientX - box.left) * k, (e.clientY - box.top) * k);
+        }}
+      />
+      {gone && (
+        <div className="board-lost" role="alert" data-testid="board-lost">
+          <p>{t('ui.crash.text')}</p>
+          <Button onClick={() => window.location.reload()}>{t('ui.crash.reload')}</Button>
+        </div>
+      )}
+    </>
   );
 }
