@@ -418,6 +418,11 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
+  /* Retention audit M1: level and weekly goals under the wordmark, a quiet link into «Профіль». */
+  .hub-progress {
+    align-self: flex-start;
+    font-variant-numeric: tabular-nums;
+  }
   .settings-head {
     justify-content: flex-start;
   }

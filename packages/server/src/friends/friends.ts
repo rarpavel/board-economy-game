@@ -715,7 +715,8 @@ export async function incomingOf(db: Db, userId: string, now: Date): Promise<Inc
 
 export interface RecentPlayer {
   readonly userId: string;
-  readonly nick: string;
+  /** Null for a 13–17 player (D191, D336): the nick hidden in the room stays hidden after the match. */
+  readonly nick: string | null;
   readonly tag: number | null;
   /** Shared match for a one-tap after-game request; null when it ended more than 7 days ago (needs the code). */
   readonly matchId: string | null;
@@ -737,6 +738,7 @@ export async function recentPlayers(db: Db, userId: string, now: Date): Promise<
       userId: users.id,
       nick: users.nick,
       tag: users.tag,
+      minorUntil: users.minorUntil,
     })
     .from(matchSeats)
     .innerJoin(users, eq(users.id, matchSeats.userId))
@@ -768,10 +770,11 @@ export async function recentPlayers(db: Db, userId: string, now: Date): Promise<
     if (excluded.has(o.userId) || seen.has(o.userId)) continue;
     seen.add(o.userId);
     const end = finished.get(o.matchId) ?? null;
+    const minor = isMinor(o, now);
     out.push({
       userId: o.userId,
-      nick: o.nick,
-      tag: o.tag,
+      nick: minor ? null : o.nick,
+      tag: minor ? null : o.tag,
       matchId: end !== null && now.getTime() - end.getTime() <= AFTER_GAME_MS ? o.matchId : null,
     });
   }

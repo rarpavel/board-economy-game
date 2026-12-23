@@ -59,6 +59,12 @@ if [ -n "$DRY_RUN" ]; then
   sizes=$(cd "$BACKUP_DIR" && find backups -type f -name '*.age' -printf '%p\t%s\n' 2> /dev/null | sort || true)
 else
   : "${R2_ACCOUNT_ID:?}" "${R2_BUCKET:?}"
+  # A secret pasted with a trailing newline or space signs every request wrong (SignatureDoesNotMatch); the VPS reads
+  # the same values line by line and never sees it. Keys and ids hold no whitespace, so drop it.
+  for name in R2_ACCOUNT_ID R2_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+    value=${!name:-}
+    export "$name=${value//[[:space:]]/}"
+  done
   endpoint="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
   export AWS_DEFAULT_REGION=auto
   if [ -z "$CHECK_ONLY" ]; then
