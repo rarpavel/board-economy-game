@@ -267,7 +267,9 @@ export const friendships = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.userLo, t.userHi] }),
-    check('friendships_order', sql`${t.userLo} < ${t.userHi}`),
+    // Byte order, as friends.ts `pair` compares in JS: the database's own collation (en_US) orders mixed-case ids
+    // differently, and then accepting a friend request failed on this check for about half of the pairs.
+    check('friendships_order', sql`${t.userLo} collate "C" < ${t.userHi} collate "C"`),
     index('friendships_hi').on(t.userHi),
   ],
 );

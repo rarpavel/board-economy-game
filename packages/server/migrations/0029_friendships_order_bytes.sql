@@ -1,0 +1,2 @@
+ALTER TABLE "friendships" DROP CONSTRAINT "friendships_order";--> statement-breakpoint
+ALTER TABLE "friendships" ADD CONSTRAINT "friendships_order" CHECK ("friendships"."user_lo" collate "C" < "friendships"."user_hi" collate "C");
