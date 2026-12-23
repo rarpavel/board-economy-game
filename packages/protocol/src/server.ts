@@ -375,6 +375,18 @@ export const ServerMessage = z.discriminatedUnion('type', [
    */
   z.strictObject({ type: z.literal('league'), points: z.int().min(1).max(3) }),
   /**
+   * Scenario audit g6 G3-H1: what the finished match gave this seat, for the results screen: XP with the weekly
+   * goals, the level it reached (null = the level stayed) and the achievement ids it unlocked. Only to that seat's
+   * members, once the meta job has written the results, and again to a member who rejoins. Not sent without XP.
+   * Additive message (protocol 8): older clients ignore it.
+   */
+  z.strictObject({
+    type: z.literal('matchRewards'),
+    xp: z.int().min(1).max(10_000),
+    level: z.int().min(2).max(1_000).nullable(),
+    unlocked: z.array(z.string().regex(/^[A-Z]\d{2}$/)).max(60),
+  }),
+  /**
    * З7 (spec §25): why this seat of a finished match with another human earned no weekly-league points, for the
    * results line instead of «Ліга: +N»: `guest` no linked sign-in, `short` the clock stopped too early, `ownTurns`
    * under half of its own turns, `callFriend` started with «Покликати друга», `people` fewer than two humans
