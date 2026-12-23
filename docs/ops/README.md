@@ -1,6 +1,12 @@
 # Operations: promises, alerts, setup (#74, D212)
 
-Production runs on one Fly machine in `fra`, Neon in the same region, the client on Cloudflare Pages (spec §16, D189, #72). This page lists every operations promise of spec §16 «Експлуатація», «Відновлення» and «Хостинг», marks it **авто** or **вручну** (D212), and names what keeps it. Target: manual work ≤ 60 min per week. The playtest VPS has its own page: [playtest.md](playtest.md).
+**Production is one VPS** ([ADR 0009](../adr/0009-single-vps-hosting.md)): the game server in two slots, Caddy and Postgres in Docker, at `https://play.rollisle.com`. The files and scripts still say «playtest» from before; that is the production machine. Start here, then:
+
+- running it, updates, a restore on the living machine: [playtest.md](playtest.md)
+- the machine is gone: [disaster-recovery.md](disaster-recovery.md)
+- backups: [backups.md](backups.md); secrets and how to replace each: [secrets.md](secrets.md)
+
+The Fly.io and Neon setup (fly.toml, `docs/ops/deploy.md`) is kept unused, for a later move (ADR 0009); rows below that name Fly describe that setup. This page lists every operations promise of spec §16 «Експлуатація», «Відновлення» and «Хостинг», marks it **авто** or **вручну** (D212), and names what keeps it. Target: manual work ≤ 60 min per week.
 
 ## Promises (D212)
 
@@ -10,7 +16,7 @@ Production runs on one Fly machine in `fra`, Neon in the same region, the client
 | Neon down: matches go on in memory up to 5 min, then pause; no new matches (D91, D123) | авто              | writer queue and storage pause (#63), `/healthz` 503; alert «Storage pause»                                                  | 0                               |
 | Errors are seen (D92)                                                                  | авто              | Sentry, server now, client with the client part of #74; alert «Error spike»                                                  | 10 (read new issues)            |
 | Metrics and alerts (D92)                                                               | авто              | `/metrics` on `METRICS_PORT` scraped by Fly; Grafana panel `ops/grafana/game-server.json`; alerts below                      | 5                               |
-| Daily pg_dump to R2, monthly restore test, RPO/RTO written (D92)                       | авто              | #75, `rollisle-backup` on the VPS (ADR 0009)                                                                                                                        | 0 (a failed run opens an issue) |
+| Daily pg_dump to R2, weekly restore test, RPO/RTO written (D92)                       | авто              | #75, `rollisle-backup` on the VPS (ADR 0009)                                                                                                                        | 0 (a failed run alerts, tag `ops`) |
 | Hosting cost under the budget (D80)                                                    | авто              | daily bill check, 50/80/100% alerts, scale-down at 150% (#73, `docs/ops/costs.md`)                                           | 5                               |
 | Neon and Cloudflare budget alerts (D80)                                                | вручну, once      | set in their dashboards (#73)                                                                                                | 0                               |
 | Security updates within 48 h (D88)                                                     | авто              | Dependabot PRs + auto-merge; manual only when an update fails CI                                                             | 10                              |
@@ -22,18 +28,23 @@ Production runs on one Fly machine in `fra`, Neon in the same region, the client
 
 ## Alerts (#74 decision 4)
 
-All go to Pasha's email (the only owner).
+**One channel:** an error event in the server's Sentry project with the tag `ops`. One Sentry alert rule («an event's
+tag `ops` is set» → email and the Sentry mobile app's push) wakes Pasha for all of them. The game server sends its own
+(`reportOps`), the VPS and the workflows send theirs with `deploy/playtest/rollisle-alert <kind> <message>` (DSN from
+`server.env` on the VPS, the variable `SENTRY_SERVER_DSN` in GitHub; at most once per kind in 6 hours). GitHub issues
+labelled `ops:alert` stay as a log only.
 
-| Alert                    | Source                                                                                                          | Rule                                 |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| Match lost               | Sentry event `match.abandoned` (level error, tag `ops`)                                                         | any                                  |
-| Storage pause            | Sentry event `storage.paused`                                                                                   | any                                  |
-| Optimistic-lock conflict | Sentry event `journal.conflict`                                                                                 | any                                  |
-| Retention failed         | Sentry event `retention.failed` (a retention rule failed on two daily runs in a row, #122)                      | any                                  |
-| Retention blocked        | Sentry event `retention.blocked` (finished matches past 30 days without their summary: a failed meta job, #122) | any                                  |
-| Error spike              | Sentry issue alert                                                                                              | > 20 events in 5 min, or a new issue |
-| Server down              | Sentry uptime monitor on `GET /healthz`                                                                         | 2 failures in a row                  |
-| Slow actions             | Grafana alert on `histogram_quantile(0.95, sum(rate(action_latency_seconds_bucket[5m])) by (le))`               | > 0.25 s for 10 min                  |
+| Alert | Source | Rule |
+| --- | --- | --- |
+| Server down, certificate expiring | Sentry uptime monitor on `https://play.rollisle.com/game/healthz` | 2 failures in a row |
+| Match lost, storage pause, journal conflict, retention failed or blocked | server `reportOps`: `match.abandoned`, `storage.paused`, `journal.conflict`, `retention.failed`, `retention.blocked` | tag `ops` |
+| Disk ≥ 85 %, memory < 10 %, OOM kill, a container down, local dump > 26 h, update waiting > 7 h | VPS `rollisle-hostcheck` every 5 min: `ops.disk`, `ops.memory`, `ops.oom`, `ops.container`, `ops.backup`, `ops.deploy` | tag `ops` |
+| An update failed on the VPS (also one that waited and ran later) | `rollisle-deploy`: `ops.deploy` | tag `ops` |
+| A deploy workflow failed | `deploy-playtest.yml` job `alert`: `ops.deploy` | tag `ops` |
+| Off-site backup stale, too small or without its secrets copy | `backup.yml` daily: `ops.backup` | tag `ops` |
+| Weekly restore test failed | `restore-test.yml`: `ops.restore-test` | tag `ops` |
+| Error spike | Sentry issue alert | > 20 events in 5 min, or a new issue |
+| Slow actions | Grafana alert on `histogram_quantile(0.95, sum(rate(action_latency_seconds_bucket[5m])) by (le))` (needs `/metrics` scraped) | > 0.25 s for 10 min |
 
 ## Metrics
 
@@ -58,8 +69,8 @@ What Sentry never receives (server and client): the user, request headers, cooki
 ## One-time setup (Pasha's accounts)
 
 1. Sentry (free tier): create the organisation and a Node project; put its DSN into `fly secrets set SENTRY_DSN=…` on the production and staging apps. Add a Browser JavaScript project for the client; its DSN goes into the repo variable `SENTRY_CLIENT_DSN` (the deploy workflow passes it to the client build as `VITE_SENTRY_DSN`) and its slug into the repo variable `SENTRY_CLIENT_PROJECT`. Client crashes carry the tag `boundary:react` (the error-budget query). For readable client stack traces, an org auth token with `project:releases` (and `org:read`) as repo secret `SENTRY_AUTH_TOKEN` and the repo variable `SENTRY_ORG`: the deploy then builds hidden source maps, uploads them with `@sentry/cli` (release = commit) and deletes them before publishing to Pages.
-2. Sentry alerts: five issue alerts «event message is `match.abandoned` / `storage.paused` / `journal.conflict` / `retention.failed` / `retention.blocked`» → email; one issue alert «> 20 events in 5 min or a new issue» → email.
-3. Sentry uptime monitor: `https://<app>.fly.dev/healthz`, every minute, alert after 2 failures.
+2. Sentry alerts: one issue alert in the server project «an event's tag `ops` is set» (every event, not only new issues; action interval 5 min) → email **and** the Sentry mobile app signed in on the phone with push on; one issue alert «> 20 events in 5 min or a new issue» → email. Repository variable `SENTRY_SERVER_DSN` = the server project's DSN (the workflows' alerts use it). Test: on the VPS run `sudo rollisle-alert ops.test "test alert"` and see the push.
+3. Sentry uptime monitor: `https://play.rollisle.com/game/healthz`, every minute, alert after 2 failures, to the same email and app.
 4. Grafana (fly-metrics.net): import `ops/grafana/game-server.json`, choose the Prometheus on Fly data source; add the «Slow actions» alert from the table above.
 5. Cost check (#73): repo secret `FLY_ORG_TOKEN` and variable `FLY_ORG`, the budgets in `ops/budget.json`, Neon and Cloudflare limits: `docs/ops/costs.md`.
 6. Error budget report (#128): a read-only Fly token (`fly tokens create readonly`) as repo secret `FLY_METRICS_TOKEN`; a Sentry auth token with `org:read` as `SENTRY_READ_TOKEN`; repo variables `FLY_ORG`, `FLY_APP`, `SENTRY_ORG`, `SENTRY_UPTIME_MONITOR_ID` (the id of the monitor of step 3) and, once the client reports to Sentry, `SENTRY_CLIENT_PROJECT`. Planned drain deploys go into the variable `SLO_PLANNED_WINDOWS` as `[{"from":"ISO","to":"ISO"}]`.

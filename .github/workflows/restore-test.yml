@@ -1,10 +1,10 @@
 name: Restore test
-# Monthly proof that the newest backup restores (#75 decision 4, docs/ops/backups.md): download from R2, decrypt,
+# Weekly proof that the newest backup restores (#75 decision 4, docs/ops/backups.md): download from R2, decrypt,
 # pg_restore into a fresh postgres:17 container, migrations must be a no-op, replay(journal) = snapshot for 5 random
 # finished matches. Without the secrets (#71) it runs the dry round trip. Pull requests are covered by backup.yml.
 on:
   schedule:
-    - cron: '0 4 2 * *'
+    - cron: '0 7 * * 1'
   workflow_dispatch:
 concurrency:
   group: restore-test
@@ -77,6 +77,14 @@ jobs:
               RESTORE_DATABASE_URL=postgres://postgres:postgres@localhost:5432/rollisle_restore \
               bash scripts/backup-roundtrip.sh
           fi
+      - name: Alert to the ops channel
+        if: failure()
+        env:
+          SENTRY_DSN: ${{ vars.SENTRY_SERVER_DSN }}
+          ALERT_SOURCE: github
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          bash deploy/playtest/rollisle-alert ops.restore-test "the weekly restore test failed: $RUN"
       - name: Alert
         if: failure()
         env:
@@ -84,4 +92,4 @@ jobs:
           REPO: ${{ github.repository }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          bash scripts/ops-alert.sh "Monthly restore test failed" "The monthly restore test failed: $RUN (docs/ops/backups.md)."
+          bash scripts/ops-alert.sh "Weekly restore test failed" "The weekly restore test failed: $RUN (docs/ops/backups.md)."
