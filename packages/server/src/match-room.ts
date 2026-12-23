@@ -6,7 +6,7 @@
  * The room syncs no Colyseus schema state: the whole match is server-side and each client gets messages built for
  * its viewer, so hidden state never reaches a socket (spec §16, D84).
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   CloseCode,
   matchMaker,
@@ -244,6 +244,37 @@ export interface SeatUser {
   readonly deviceHash?: string | null;
   /** #112 decision 5: what the user wears (frame ring, title); absent = unknown (the wardrobe could not be read). */
   readonly appearance?: Appearance;
+}
+
+/**
+ * Network audit r1 M4: the sessions this process checked lately, by a hash of the token, so a player whose session
+ * the DB cannot check right now can still come back to a seat of a match running here (`onAuth` would answer 503).
+ * Used only for a rejoin by match id to a live room where that user still holds a seat.
+ */
+const KNOWN_SESSIONS = new Map<string, SeatUser>();
+export const KNOWN_SESSIONS_MAX = 20_000;
+
+function tokenKey(token: string): string {
+  return createHash('sha256').update(token).digest('base64url');
+}
+
+function rememberSession(token: string, user: SeatUser): void {
+  const key = tokenKey(token);
+  KNOWN_SESSIONS.delete(key);
+  KNOWN_SESSIONS.set(key, user);
+  if (KNOWN_SESSIONS.size > KNOWN_SESSIONS_MAX) {
+    const oldest = KNOWN_SESSIONS.keys().next().value;
+    if (oldest !== undefined) KNOWN_SESSIONS.delete(oldest);
+  }
+}
+
+/** The remembered user of `token` when `options` rejoin a live room here that still holds this user's seat. */
+function knownRejoin(token: string, options: unknown): SeatUser | null {
+  const user = KNOWN_SESSIONS.get(tokenKey(token));
+  const rejoin = JoinOptions.safeParse(options);
+  if (user === undefined || !rejoin.success) return null;
+  const room = [...MatchRoom.live].find((r) => r.roomId === rejoin.data.matchId);
+  return room?.canReturn(user.userId) === true ? user : null;
 }
 
 function seatUserOf(client: Client): SeatUser | null {
@@ -505,7 +536,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         user = await seatUserOfToken(auth, token);
       } catch (e) {
         console.error('session check failed', (e as Error).message);
-        throw new ServerError(503, 'auth unavailable');
+        // M4: storage is down, but a member of a match running here comes back to the seat.
+        const known = knownRejoin(token, options);
+        if (known === null) throw new ServerError(503, 'auth unavailable');
+        admitJoinById(options, known.userId);
+        return known;
       }
       if (user === null) throw new ServerError(401, 'invalid session');
       const ip = context?.headers?.get(CLIENT_IP_HEADER) ?? 'unknown';
@@ -536,7 +571,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       const appearance = SpectateOptions.safeParse(options).success
         ? null
         : await wardrobeOf(user.id);
-      return {
+      const seatUser: SeatUser = {
         userId: user.id,
         finishedMatches: counted ? user.finishedMatches : null,
         botLevel: user.botLevel,
@@ -546,6 +581,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         deviceHash: deviceHash(MatchRoom.deviceKey, context?.headers?.get('user-agent'), ip),
         ...(appearance === null ? {} : { appearance }),
       };
+      rememberSession(token, seatUser);
+      return seatUser;
     }
     if (SpectateOptions.safeParse(options).success) {
       admitJoinById(options, null);
