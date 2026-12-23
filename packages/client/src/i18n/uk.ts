@@ -492,6 +492,8 @@ export const uk = {
   'ui.room.full': 'Кімната повна',
   'ui.room.started': 'Партія вже йде',
   'ui.room.tooManyAttempts': 'Забагато спроб, спробуй за хвилину',
+  'ui.room.noSuchCode': 'Кімнати з таким кодом немає. Код друга вводять у «Друзях»',
+  'ui.room.gone': 'Цієї кімнати вже немає. Попроси в друга новий код',
 
   // texts-v1 §4.10 Ролі: опис (числа з ядра, texts-v1 §6.1)
   'role.builder.desc': 'Рівні тобі дешевші на {rules.builderDiscount}.',

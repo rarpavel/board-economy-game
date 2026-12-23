@@ -588,6 +588,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.full': 'The room is full',
   'ui.room.started': 'The game has already started',
   'ui.room.tooManyAttempts': 'Too many tries, try again in a minute',
+  'ui.room.noSuchCode': 'No room with this code. Friend codes go in Friends',
+  'ui.room.gone': 'This room is gone. Ask your friend for a new code',
   'ui.role.waiting': 'Waiting for the others',
   'ui.turn.rollAgain': 'Roll again',
   'ui.turn.buy': 'Buy for {amount}',
