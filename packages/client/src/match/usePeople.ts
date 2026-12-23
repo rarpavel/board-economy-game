@@ -32,8 +32,11 @@ export interface PeopleView {
   readonly add: (userId: string) => Promise<void>;
   /** Null when another action was still running. */
   readonly block: (userId: string) => Promise<boolean | null>;
-  /** Null when another action was still running (the report was not sent). */
-  readonly report: (userId: string) => Promise<boolean | null>;
+  /** D314: the nick by default; «Інша скарга» names another reason. Null when another action was still running. */
+  readonly report: (
+    userId: string,
+    kind?: 'nick' | 'request' | 'behavior' | 'other',
+  ) => Promise<boolean | null>;
   /** M6: «Розблокувати» a player blocked here; null when another action was still running. */
   readonly unblock: (userId: string) => Promise<boolean | null>;
 }
@@ -135,8 +138,11 @@ export function usePeople(session: RoomSession, fetchFn: typeof fetch = fetch): 
     return ok;
   };
 
-  const report = async (userId: string): Promise<boolean | null> => {
-    const ok = await run((a) => a.report(userId, 'nick', matchId));
+  const report = async (
+    userId: string,
+    kind: 'nick' | 'request' | 'behavior' | 'other' = 'nick',
+  ): Promise<boolean | null> => {
+    const ok = await run((a) => a.report(userId, kind, matchId));
     if (ok === null) return null;
     noteFor(userId, ok ? 'ui.friends.reported' : 'ui.hub.noConnection');
     return ok;

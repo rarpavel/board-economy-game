@@ -466,6 +466,12 @@ export const uk = {
   'ui.friends.changeCodeConfirm': 'Старий код перестане діяти. Друзі лишаться друзями',
   'ui.friends.codeChanged': 'Код змінено: старий більше не діє',
   'ui.friends.err.closed': 'Цей гравець зараз не приймає запитів',
+  'ui.report.more': 'Інша скарга',
+  'ui.report.title': 'На що скарга?',
+  'ui.report.request': 'Запити й запрошення',
+  'ui.report.behavior': 'Поведінка в партії',
+  'ui.report.other': 'Щось інше',
+  'ui.friends.reportRequest': 'Поскаржитися на запит',
   'ui.account.suspended':
     'Акаунт призупинено модерацією. Якщо це помилка, напиши на {email} і вкажи нік з тегом',
   'onb.nick.locked': 'Нік замінила модерація, свій поки не можна. Можна взяти інший згенерований',

@@ -76,7 +76,7 @@ const RequestBody = z.discriminatedUnion('source', [
 const UserBody = z.strictObject({ userId: Id });
 const ReportBody = z.strictObject({
   userId: Id,
-  kind: z.enum(['nick', 'request', 'invite']),
+  kind: z.enum(['nick', 'request', 'invite', 'behavior', 'other']),
   matchId: Uuid.optional(),
 });
 const ShowBody = z.strictObject({ show: z.boolean() });
@@ -344,7 +344,9 @@ export async function handleFriends(
       const body = await json(req, ReportBody);
       if (body === null) return send(res, 400, { error: 'invalid' });
       const ok = await report(db, me, body.userId, body.kind, body.matchId ?? null, now);
-      if (ok) void deps.analytics?.track(me, 'report', { target: body.kind }, now);
+      // #100 events name the three first kinds; the D314 reasons are not tracked (no protocol change for them).
+      if (ok && (body.kind === 'nick' || body.kind === 'request' || body.kind === 'invite'))
+        void deps.analytics?.track(me, 'report', { target: body.kind }, now);
       return send(res, ok ? 200 : 404);
     }
     if (path === SHOW_ONLINE_PATH && method === 'GET') {
