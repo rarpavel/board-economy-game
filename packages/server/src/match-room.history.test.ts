@@ -148,7 +148,7 @@ describe('history after a return', () => {
     expect(
       history.batches
         .flatMap((b) => b.events)
-        .some((e) => e.type === 'ROUND_STARTED' || e.type === 'DICE_ROLLED'),
+        .some((e) => e.type === 'ROLES_RESOLVED' || e.type === 'TURN_STARTED'),
     ).toBe(true);
     const stateAt = back.inbox.findIndex((m) => m.type === 'state');
     expect(stateAt).toBeGreaterThan(-1);
