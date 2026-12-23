@@ -6,7 +6,7 @@
  * step (issue 109): the age step has run by then, so the account inherits nothing it should not. Under 13 the player sees a neutral «not for you» screen (D320) and the device keeps only a «retry after» mark.
  */
 import { inviteFromUrl, reportBlocked } from '../net/invite.ts';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { analytics } from '../analytics/instance.ts';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -92,7 +92,15 @@ export function AgeBlocked() {
           {t('onb.age.blocked')}
         </p>
         <p className="meta" data-testid="age-parents">
-          {t('onb.age.parents', { email: OPERATOR_EMAIL })}
+          {/* Safety audit r2 L6 (D342): the address opens the mail app, like «Допомога». */}
+          {t('onb.age.parents', { email: '\u0000' })
+            .split('\u0000')
+            .map((part, i) => (
+              <Fragment key={i}>
+                {i > 0 && <a href={`mailto:${OPERATOR_EMAIL}`}>{OPERATOR_EMAIL}</a>}
+                {part}
+              </Fragment>
+            ))}
         </p>
       </section>
     </main>
