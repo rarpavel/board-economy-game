@@ -12,7 +12,7 @@ export const uk = {
   'ui.banner.serverRestore': 'Сервер оновлюється, годинник стоїть',
   'ui.match.botPlayed': 'Поки тебе не було, бот зіграв за тебе ходів: {n}',
   'ui.banner.botPlays': 'Бот грає за тебе · Я тут',
-  'ui.banner.out': 'Ти поза грою: можна дивитись до кінця або піти',
+  'ui.banner.out': 'Ти поза грою: дивись до кінця чи виходь',
   'ui.banner.calmTempo': 'Спокійний темп: усі таймери ×2',
   'ui.banner.learnTempo': 'Увімкнено Навчальний темп',
   'ui.banner.bankLow': '«Запас» спливає: далі {sec} с на хід',

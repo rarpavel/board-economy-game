@@ -1259,9 +1259,9 @@ export function MatchScreen({
         {outOfMatch && (
           <Banner tone="hint" className="banner" testId="out-banner">
             {t('ui.banner.out')}{' '}
-            <button type="button" data-testid="out-leave" onClick={onLeave}>
+            <Button variant="text" data-testid="out-leave" onClick={onLeave}>
               {t('ui.room.toHub')}
-            </button>
+            </Button>
           </Banner>
         )}
         {state?.status === 'playing' && zapasLine !== null && (

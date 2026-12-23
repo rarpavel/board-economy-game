@@ -224,7 +224,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.banner.reconnecting` | Відновлюємо зв'язок… | Reconnecting… |
 | `ui.banner.serverRestore` | Сервер оновлюється, годинник стоїть | Server updating, clock paused |
 | `ui.banner.botPlays` | Бот грає за тебе · Я тут | A bot is playing for you · I'm back |
-| `ui.banner.out` ✎ 23.12 | Ти поза грою: можна дивитись до кінця або піти | You're out: watch to the end or leave |
+| `ui.banner.out` ✎ 23.12 | Ти поза грою: дивись до кінця чи виходь | You're out: watch to the end or leave |
 | `ui.banner.calmTempo` | Спокійний темп: усі таймери ×2 | Relaxed pace: all timers ×2 |
 | `ui.banner.learnTempo` | Увімкнено Навчальний темп | Learning pace is on |
 | `ui.banner.bankLow` | «Запас» спливає: далі {sec} с на хід ✎ v1.1 | Spare time low: {sec} s per turn next |
