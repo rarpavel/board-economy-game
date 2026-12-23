@@ -175,3 +175,43 @@ export function threeDoublesText(
         'term.jail': jail,
       });
 }
+
+/** The viewer's doubles this turn, and whether the warning of a third one was shown (clarity audit r1 M4). */
+export interface DoublesWatch {
+  readonly count: number;
+  readonly warned: boolean;
+}
+export const NO_DOUBLES: DoublesWatch = { count: 0, warned: false };
+
+/**
+ * Clarity audit r1 M4: the hold hint came only after the third double. After the viewer's second double, as the token
+ * lands, one toast says that a third sends it to «Затримка». A double that frees from «Затримка» does not count
+ * (engine `roll`: no extra roll there).
+ */
+export function doublesWarning(
+  t: Translate,
+  watch: DoublesWatch,
+  e: GameEvent,
+  me: number | null,
+): { readonly watch: DoublesWatch; readonly text: string | null } {
+  const mine = (seat: number): boolean => me !== null && seat === me;
+  switch (e.type) {
+    case 'TURN_STARTED':
+      return { watch: NO_DOUBLES, text: null };
+    case 'DICE_ROLLED': {
+      if (!mine(e.payload.seat)) return { watch, text: null };
+      const [a, b] = e.payload.dice;
+      return { watch: { ...watch, count: a === b ? watch.count + 1 : watch.count }, text: null };
+    }
+    case 'RELEASED':
+      return mine(e.payload.seat) ? { watch: NO_DOUBLES, text: null } : { watch, text: null };
+    case 'MOVED':
+      if (!mine(e.payload.seat) || watch.count !== 2 || watch.warned) return { watch, text: null };
+      return {
+        watch: { ...watch, warned: true },
+        text: t('ui.toast.doublesTwo', { 'term.jail': t('term.jail') }),
+      };
+    default:
+      return { watch, text: null };
+  }
+}

@@ -22,6 +22,8 @@ export function DeletionBanner({ api: given, done }: DeletionBannerProps) {
   const [at, setAt] = useState<Date | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  /** g6 F5-L1: the cancel says the account stays, until «Зрозуміло». */
+  const [kept, setKept] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -33,6 +35,15 @@ export function DeletionBanner({ api: given, done }: DeletionBannerProps) {
     };
   }, [api]);
 
+  if (kept)
+    return (
+      <section className="rl-card rl-deletion" data-testid="deletion-kept">
+        <p role="status">{t('ui.account.deletionCancelled')}</p>
+        <Button variant="text" onClick={() => setKept(false)} data-testid="deletion-kept-ok">
+          {t('ui.account.ok')}
+        </Button>
+      </section>
+    );
   if (at === null) return null;
   return (
     <section className="rl-card rl-deletion" role="alert" data-testid="deletion-banner">
@@ -51,8 +62,10 @@ export function DeletionBanner({ api: given, done }: DeletionBannerProps) {
           setFailed(false);
           void api.cancelDeletion().then((ok) => {
             setBusy(false);
-            if (ok) setAt(null);
-            else setFailed(true);
+            if (ok) {
+              setAt(null);
+              setKept(true);
+            } else setFailed(true);
           });
         }}
       >

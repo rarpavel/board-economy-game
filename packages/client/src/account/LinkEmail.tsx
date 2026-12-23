@@ -3,7 +3,7 @@
  * address → code → done; when the address already has an account, «Цей вхід уже має акаунт…» with «Продовжити»
  * (the guest is merged into it, D165) and «Скасувати». The server decides everything; this only walks the steps.
  */
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { ENDPOINT } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { MessageKey } from '../i18n/i18n.ts';
@@ -52,6 +52,11 @@ export function LinkEmail({
   const providers = useSocialProviders(given);
   /** «Цей вхід уже має акаунт» came from this provider (null: from the email code). */
   const [existsVia, setExistsVia] = useState<SocialProvider | null>(null);
+  const codeRef = useRef<HTMLFormElement>(null);
+  // g6 F1-M2 and clarity H4: on a phone each step (its «Скасувати» too) can open under the bottom bar.
+  useEffect(() => {
+    codeRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [step]);
 
   // A provider flow does not lock the steps: the player may close its popup, and a new tap replaces it.
   const socialStart = (): void => {
@@ -68,7 +73,8 @@ export function LinkEmail({
     setLine(socialLine(r));
   };
 
-  const send = async (e?: FormEvent): Promise<void> => {
+  /** `again`: «Надіслати ще раз» on the code step (g6 F1-M1) keeps the step and says the code went. */
+  const send = async (e?: FormEvent, again = false): Promise<void> => {
     e?.preventDefault();
     const address = email.trim().toLowerCase();
     if (busy || !plausibleEmail(address)) return;
@@ -80,6 +86,7 @@ export function LinkEmail({
       setEmail(address);
       setOtp('');
       setStep('code');
+      if (again) setLine('ui.account.codeResent');
     } else if (r === 'notGuest') onLinked();
     else
       setLine(
@@ -168,6 +175,7 @@ export function LinkEmail({
   if (step === 'code')
     return (
       <form
+        ref={codeRef}
         className="link-email rl-link"
         onSubmit={(e) => void confirm(e)}
         data-testid="link-code-step"
@@ -199,6 +207,14 @@ export function LinkEmail({
         </ContextButton>
         <Button
           variant="text"
+          disabled={busy}
+          onClick={() => void send(undefined, true)}
+          data-testid="link-resend"
+        >
+          {t('ui.account.resend')}
+        </Button>
+        <Button
+          variant="text"
           onClick={() => {
             setStep('email');
             setLine(null);
@@ -212,6 +228,7 @@ export function LinkEmail({
 
   return (
     <form
+      ref={codeRef}
       className="link-email rl-link"
       onSubmit={(e) => void send(e)}
       data-testid="link-email-step"

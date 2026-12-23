@@ -4,7 +4,7 @@
  * landing cell, so every row is unit-tested.
  */
 import type { GameEvent } from '../events/eventQueue.ts';
-import { formatAmount, type Locale, type Translate } from '../i18n/i18n.ts';
+import { formatAmount, type Locale, type MessageKey, type Translate } from '../i18n/i18n.ts';
 import type { SeatNamer } from './seatNames.ts';
 import type { RentPart } from './why.ts';
 
@@ -70,4 +70,27 @@ export function moneyNote(e: GameEvent, c: MoneyNoteContext): string | null {
   }
   if (to !== c.me || at === null) return null;
   return why(c.t('ui.money.rentGot', { nick: c.name(from), amount, cell: c.cellName(at) }));
+}
+
+/**
+ * Scenario audit r1 group 5 H1: the seat picked a role and the room gave it another (an earlier seat in D104 order
+ * kept the same pick). Says who has the picked role and which one this seat got; null when the pick stood.
+ */
+export function lostRoleText(
+  t: Translate,
+  roles: readonly (string | null)[],
+  me: number | null,
+  picked: string | null,
+  name: SeatNamer,
+): string | null {
+  if (me === null || picked === null) return null;
+  const got = roles[me] ?? null;
+  if (got === null || got === picked) return null;
+  const holder = roles.findIndex((r, seat) => r === picked && seat !== me);
+  if (holder < 0) return null;
+  return t('ui.role.lost', {
+    picked: t(`role.${picked}.name` as MessageKey),
+    nick: name(holder),
+    got: t(`role.${got}.name` as MessageKey),
+  });
 }

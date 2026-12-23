@@ -16,13 +16,20 @@ import {
   type LeagueTab,
   type LeagueView,
 } from '../net/league.ts';
-import { Banner, Icon, Tabs, tabId } from '../ui/index.ts';
+import { Banner, Button, Icon, Tabs, tabId } from '../ui/index.ts';
 import './friends.css';
 
 /** Rows shown before the own row is pinned below them (UX v2 §4.1). */
 const VISIBLE_ROWS = 10;
 
-export function League({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch }) {
+export function League({
+  fetchFn = fetch,
+  onLink,
+}: {
+  readonly fetchFn?: typeof fetch;
+  /** Scenario audit g6 / clarity M: the guest's call opens «Профіль → Акаунт» on the linking form. */
+  readonly onLink?: () => void;
+}) {
   const { t } = useI18n();
   const [tab, setTab] = useState<LeagueTab>('week');
   const tabs = useId();
@@ -46,7 +53,8 @@ export function League({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch })
       key={r.userId}
       className={`league-row${r.me ? ' me' : ''}`}
       data-testid="league-row"
-      data-place={places && r.place <= 3 ? r.place : undefined}
+      // Clarity audit M5: no medal for a week with 0 points (all-time rows always rank by wins and games).
+      data-place={places && r.place <= 3 && (tab !== 'week' || r.points > 0) ? r.place : undefined}
     >
       {places && <span className="num place">{r.place}</span>}
       {/* Decorative: the initials come from CSS so the row's text stays «place nick points». */}
@@ -97,6 +105,11 @@ export function League({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch })
               {t('ui.league.rule')}
             </p>
           )}
+          {view.tab === 'week' && (
+            <p className="meta league-rule" data-testid="league-counts">
+              {t('ui.league.counts')}
+            </p>
+          )}
           <ol className="league" data-testid="league-rows">
             {(() => {
               const places = view.rows.length >= 2;
@@ -113,7 +126,18 @@ export function League({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch })
           </ol>
           {view.linkToCompete && (
             <p className="league-guest" data-testid="league-guest">
-              {t('ui.league.guest')}
+              {onLink === undefined ? (
+                t('ui.league.guest')
+              ) : (
+                <Button
+                  variant="text"
+                  className="league-guest-link"
+                  data-testid="league-guest-link"
+                  onClick={onLink}
+                >
+                  {t('ui.league.guest')}
+                </Button>
+              )}
             </p>
           )}
         </div>

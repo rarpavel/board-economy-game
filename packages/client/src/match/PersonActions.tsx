@@ -1,10 +1,11 @@
 /**
  * Issue 110 decisions 5 and 9: the person part of a player card (avatar menu in a match, a results row):
  * «Додати в друзі» (not for a friend, a blocked player or a sent request), «Заблокувати» behind a confirmation,
- * «Поскаржитися на нік», and the answer of the last action as a status line.
+ * «Поскаржитися на нік», «Розблокувати» once blocked here (scenario audit r1 group 4 M6), and the answer of the last action as a status line.
  */
 import { useState } from 'react';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { Button } from '../ui/index.ts';
 import type { PeopleView, Person } from './usePeople.ts';
 
 export function PersonActions({
@@ -23,14 +24,14 @@ export function PersonActions({
   showName?: boolean;
 }) {
   const { t } = useI18n();
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState<'block' | null>(null);
   const id = person.userId;
   const note = people.note(id);
   const blocked = people.blocked(id);
   return (
     <span className="person-actions" data-testid="person-actions" data-seat={person.seat}>
       {showName && <span className="nick">{name}</span>}
-      {!confirm && people.canAdd(id) && (
+      {confirm === null && people.canAdd(id) && (
         <button
           type="button"
           className="rl-btn2"
@@ -41,18 +42,27 @@ export function PersonActions({
           {t('ui.people.addFriend')}
         </button>
       )}
-      {!confirm && !blocked && (
+      {confirm === null && !blocked && (
         <button
           type="button"
           className="rl-btn2"
           data-testid="block"
           aria-disabled={people.busy}
-          onClick={() => setConfirm(true)}
+          onClick={() => setConfirm('block')}
         >
           {t('ui.friends.block')}
         </button>
       )}
-      {!confirm && (
+      {confirm === null && blocked && (
+        <Button
+          data-testid="unblock"
+          aria-disabled={people.busy}
+          onClick={() => void people.unblock(id)}
+        >
+          {t('ui.friends.unblock')}
+        </Button>
+      )}
+      {confirm === null && (
         <button
           type="button"
           className="rl-btn2"
@@ -63,7 +73,7 @@ export function PersonActions({
           {t('ui.friends.report')}
         </button>
       )}
-      {confirm && (
+      {confirm === 'block' && (
         <span className="person-menu" role="group" data-testid="block-confirm">
           <span>{t('ui.friends.blockConfirm', { nick: name })}</span>
           <button
@@ -72,14 +82,14 @@ export function PersonActions({
             onClick={() =>
               void people.block(id).then((ok) => {
                 if (ok === null) return;
-                setConfirm(false);
+                setConfirm(null);
                 if (ok) onBlocked?.();
               })
             }
           >
             {t('ui.friends.block')}
           </button>
-          <button type="button" onClick={() => setConfirm(false)}>
+          <button type="button" onClick={() => setConfirm(null)}>
             {t('ui.friends.cancel')}
           </button>
         </span>

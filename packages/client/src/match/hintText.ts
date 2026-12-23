@@ -29,6 +29,8 @@ export function hintView(
   t: Translate,
   /** Round-2 audit H7: the seat's nick; the seat number without it. */
   name: SeatNamer = seatNumber,
+  /** Clarity audit r1 M7: the button names the cell it asks for. */
+  cellName: (cell: number) => string = String,
 ): HintView | null {
   if (ON_CARD_CONCEPTS.includes(hint.concept)) return null;
   const money = (n: number): string => formatAmount(locale, n);
@@ -50,7 +52,7 @@ export function hintView(
             ...view,
             button: {
               key: 'hint.L04.offer',
-              values: { nick, amount: money(b.amount) },
+              values: { nick, amount: money(b.amount), cell: cellName(b.cell) },
               action: { kind: 'trade', target: b.target, cell: b.cell, cash: b.amount, give: null },
             },
           }
@@ -58,7 +60,7 @@ export function hintView(
             ...view,
             button: {
               key: 'hint.L04.swap',
-              values: { nick },
+              values: { nick, cell: cellName(b.cell) },
               action: { kind: 'trade', target: b.target, cell: b.cell, cash: 0, give: b.give },
             },
           };
