@@ -48,13 +48,17 @@ if ss -ltnH '( sport = :80 or sport = :443 )' | grep -q . && [ ! -f /opt/rollisl
   exit 1
 fi
 
-# Ubuntu's own packages: unattended-upgrades keeps them patched.
+# Ubuntu's own packages: unattended-upgrades keeps them patched, Docker excepted (below).
 if ! command -v docker > /dev/null; then
   apt-get update -q < /dev/null
   # needrestart would restart other services (cloudalert) after an install; only list them.
   DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get install -y -q --no-install-recommends docker.io docker-compose-v2 < /dev/null
 fi
 systemctl enable --now docker
+# An unattended Docker upgrade restarts every container, the database and live matches included, at any hour; the
+# rest of Ubuntu stays on unattended-upgrades. Docker is upgraded by hand (docs/ops/playtest.md, «Docker updates»).
+printf '%s\n' '// Rollisle: Docker is upgraded by hand (docs/ops/playtest.md).' 'Unattended-Upgrade::Package-Blacklist {' \
+  '  "^docker"; "^containerd"; "^runc$";' '};' > /etc/apt/apt.conf.d/51rollisle-docker
 # age (pinned release, >= 1.3 for the post-quantum key) encrypts the off-site copy of the nightly dump.
 bash install-age.sh
 

@@ -49,7 +49,9 @@ describe('«Покликати друга» in the match menu (scenario audit r1
       onCallFriend,
     });
     const section = byTestId('menu-call');
-    expect(section?.textContent).toContain('Друг може сісти на місце бота до кінця 3-го раунду');
+    expect(section?.textContent).toContain(
+      'Друг може сісти на місце бота, доки не минула половина часу партії',
+    );
     const seats = [
       ...document.querySelectorAll<HTMLButtonElement>('[data-testid="menu-call-friend"]'),
     ];
@@ -62,7 +64,7 @@ describe('«Покликати друга» in the match menu (scenario audit r1
     const onRematchTogether = vi.fn();
     openMenu({ callSeats: [], onCallFriend: vi.fn(), onRematchTogether });
     expect(byTestId('menu-call-friend')).toBeNull();
-    expect(byTestId('menu-call')?.textContent).toContain('3-й раунд минув');
+    expect(byTestId('menu-call')?.textContent).toContain('Половина часу партії минула');
     act(() => byTestId('menu-rematch-together')?.click());
     expect(onRematchTogether).toHaveBeenCalledOnce();
   });

@@ -77,7 +77,6 @@ import { botPlaysForMe, newFriendSeats, newTakeovers, presenceBySeat } from '../
 import type { RoomSession } from '../net/session.ts';
 import { useMotionSettings } from '../motion/settings.ts';
 import { audio } from '../audio/engine.ts';
-import { useSoundSettings } from '../audio/settings.ts';
 import type { ReactionId } from '@rollisle/protocol';
 import { canReact, reactionText } from '../reactions/reactions.ts';
 import { ReactionPicker } from '../reactions/ReactionPicker.tsx';
@@ -311,10 +310,6 @@ export function MatchScreen({
   timersRef.current = session.timers;
   const skinRef = useRef(skin);
   skinRef.current = skin;
-  const sound = useSoundSettings();
-  useEffect(() => {
-    audio().setSettings(sound);
-  }, [sound]);
   useEffect(() => {
     audio().setMode(motion.mode);
   }, [motion.mode]);
@@ -793,6 +788,7 @@ export function MatchScreen({
       presenceBySeat(session.presence),
       session.welcome?.seat ?? null,
       firstGame,
+      session.timers?.clockMs ?? 0,
     );
   const callable =
     hudState === null
@@ -802,6 +798,7 @@ export function MatchScreen({
           presenceBySeat(session.presence),
           session.welcome?.seat ?? null,
           firstGame,
+          session.timers?.clockMs ?? 0,
         );
   const zapasLine = zapasBanner(session.timers, session.welcome?.seat ?? null);
   // Scenario audit r1 group 2 M6: the first time the viewer's own «Запас» starts running, one toast says that it is for

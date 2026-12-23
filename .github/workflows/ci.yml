@@ -400,14 +400,27 @@ jobs:
         env:
           GOLDEN_DIR: ${{ runner.temp }}/golden-full
   nightly-report:
-    # A red nightly run opens (or comments on) one issue labelled `ci-nightly`, since nobody watches scheduled runs.
+    # A red nightly run opens (or comments on) one issue labelled `ci-nightly` (the record) and goes to the ops channel
+    # (deploy/playtest/rollisle-alert, Sentry tag `ops`), since nobody watches scheduled runs.
     needs: [check, db, recovery, e2e, e2e-kit, e2e-db, playtest-images, golden]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       issues: write
     steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: deploy/playtest/rollisle-alert
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - env:
+          SENTRY_DSN: ${{ vars.SENTRY_SERVER_DSN }}
+          ALERT_SOURCE: github
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          bash deploy/playtest/rollisle-alert ops.nightly "nightly CI failed on main: $RUN"
       - env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}

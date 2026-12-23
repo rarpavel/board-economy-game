@@ -42,7 +42,8 @@ import { WaitingRoom } from '../screens/WaitingRoom.tsx';
 import { DEFAULT_ROOM_SKIN, roomSkinPref, skinAnswered, type SkinWait } from '../skin/roomSkin.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
-import { installAudio } from '../audio/engine.ts';
+import { audio, installAudio } from '../audio/engine.ts';
+import { soundStore } from '../audio/settings.ts';
 import { ENDPOINT, TOKENS } from './endpoint.ts';
 import { useOwnNick } from './ownNick.ts';
 import { callFromUrl, createInviteLink, inviteFromUrl, openInvite } from '../net/invite.ts';
@@ -108,7 +109,7 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset['motion'] = motion.mode;
   }, [motion.mode]);
-  useEffect(() => installAudio(document), []);
+  useEffect(() => installAudio(document, audio(), soundStore()), []);
   const { t } = useI18n();
   /** Network audit r1 M1: an offline device is told «Відновлюємо зв'язок…», not that the server updates. */
   const online = useOnline();

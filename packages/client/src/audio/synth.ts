@@ -34,6 +34,7 @@ const C5 = 523.25;
 const E5 = 659.25;
 const G5 = 783.99;
 const C6 = 1046.5;
+const D6 = 1174.66;
 const A4 = 440;
 const G4 = 392;
 const E4 = 329.63;
@@ -71,11 +72,12 @@ export const SOUNDS: Readonly<Record<SfxId, readonly Note[]>> = {
   ],
   'sfx.card': [n(0, 0, 120, 'noise', 0.2), n(E5, 60, 120, 'sine', 0.2, 5)],
   'sfx.global': [n(C4, 0, 300, 'sine', 0.35), n(G4, 0, 300, 'sine', 0.25)],
-  'sfx.auction.tick': [n(C6, 0, 40, 'square', 0.12)],
+  'sfx.auction.tick': [n(C6, 0, 60, 'square', 0.16), n(C6, 0, 60, 'triangle', 0.22)],
   'sfx.auction.bid': [n(G5, 0, 80, 'triangle', 0.35, 2)],
   'sfx.auction.sold': [n(0, 0, 50, 'noise', 0.4), n(C5, 40, 240, 'triangle', 0.4)],
   'sfx.trade.in': [n(E5, 0, 90, 'sine', 0.35), n(A4 * 2, 110, 140, 'sine', 0.35)],
-  'sfx.timer.warn': [n(A4 * 2, 0, 70, 'square', 0.12)],
+  // Sound audit H2 (D316): as loud as the dice, not 10 LU under them; a square for bite plus a triangle body, 120 ms.
+  'sfx.timer.warn': [n(A4 * 2, 0, 120, 'square', 0.16), n(A4 * 2, 0, 120, 'triangle', 0.3)],
   'sfx.bankrupt': [
     n(G4, 0, 200, 'triangle', 0.4, -2),
     n(E4, 200, 200, 'triangle', 0.4, -2),
@@ -110,6 +112,20 @@ export const ISLAND_SOUNDS: Readonly<
     n(C6 * 2, 45, 60, 'square', 0.09),
     n(C6 * 2, 100, 420, 'sine', 0.2),
     n(C6 * 3, 100, 260, 'sine', 0.06),
+  ],
+  // Sound audit H1 (D316) «Твій хід»: a rising two-note bell in the band a phone speaker plays (G5 → D6, octave sheen).
+  'sfx.island.turn': [
+    n(G5, 0, 90, 'sine', 0.3),
+    n(D6, 80, 260, 'sine', 0.34),
+    n(D6 * 2, 80, 180, 'sine', 0.08),
+    n(G5, 0, 90, 'triangle', 0.1),
+  ],
+  // Sound audit H2 (D316): the last two seconds, a fourth above the warning and doubled, so the warning climbs.
+  'sfx.island.timer.last': [
+    n(D6, 0, 70, 'square', 0.16),
+    n(D6, 0, 70, 'triangle', 0.3),
+    n(D6, 100, 90, 'square', 0.16),
+    n(D6, 100, 90, 'triangle', 0.3),
   ],
   // Paid by me: lower and shorter, no ring.
   'sfx.island.coins.out': [n(G5, 0, 45, 'square', 0.11), n(E5, 40, 70, 'square', 0.09, -1)],

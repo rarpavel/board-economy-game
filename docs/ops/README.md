@@ -44,6 +44,8 @@ labelled `ops:alert` stay as a log only.
 | A deploy workflow failed | `deploy-playtest.yml` job `alert`: `ops.deploy` | tag `ops` |
 | Off-site backup stale, too small or without its secrets copy | `backup.yml` daily: `ops.backup` | tag `ops` |
 | Weekly restore test failed | `restore-test.yml`: `ops.restore-test` | tag `ops` |
+| Nightly CI red on main | `ci.yml` job `nightly-report`: `ops.nightly` (and a comment on the `ci-nightly` issue) | tag `ops` |
+| Sign-in mail not sent (provider down, over its limit, key refused) | server `reportOps`: `email.failed` | tag `ops` |
 | Error spike | Sentry issue alert | > 20 events in 5 min, or a new issue |
 | Slow actions | Grafana alert on `histogram_quantile(0.95, sum(rate(action_latency_seconds_bucket[5m])) by (le))` (needs `/metrics` scraped) | > 0.25 s for 10 min |
 

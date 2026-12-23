@@ -55,21 +55,30 @@ export const DUCKING: ReadonlySet<SfxId> = new Set<SfxId>(['sfx.win', 'sfx.bankr
  * Island plan I-M8 (island audit 3 H6): sounds of the island itself, synthesized in code like the kit's until packs
  * ship samples (with redesign G6). Kept apart from SFX_IDS, the skin's effect table of #91: a landing, coins paid to
  * the viewer (higher, with a bell) and by the viewer (lower, shorter), and the sea under a match on the music bus.
+ * Sound audit D316: «Твій хід» (a rising two-note bell) and the last two seconds of the viewer's own timer (a tone above
+ * `sfx.timer.warn`, so the warning climbs).
  */
 export const ISLAND_SFX_IDS = [
   'sfx.island.land',
   'sfx.island.coins.in',
   'sfx.island.coins.out',
   'sfx.island.sea',
+  'sfx.island.turn',
+  'sfx.island.timer.last',
 ] as const;
 
 export type IslandSfxId = (typeof ISLAND_SFX_IDS)[number];
 export type AnySfxId = SfxId | IslandSfxId;
 
-/** State cues among the island's sounds: money is state, so «Без анімацій» keeps them. */
+/**
+ * State cues among the island's sounds: money is state, so «Без анімацій» keeps them; so are the start of the viewer's
+ * turn and the last two seconds of the viewer's timer (sound audit H1, H2; D316).
+ */
 export const ISLAND_STATE_CUES: ReadonlySet<IslandSfxId> = new Set<IslandSfxId>([
   'sfx.island.coins.in',
   'sfx.island.coins.out',
+  'sfx.island.turn',
+  'sfx.island.timer.last',
 ]);
 
 /** True for a cue about the state (#91 decision 7), of the kit or of the island. */

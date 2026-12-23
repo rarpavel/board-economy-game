@@ -36,9 +36,25 @@ Start by hand: Actions → Deploy playtest → Run workflow. **Rollback:** the s
 | Database (Postgres 17.12) | container `rollisle-db-1`, Docker volume `rollisle_pg-data` |
 | Logins, email codes, Sentry (written by the deploy) | `/opt/rollisle/server.env` (root only) |
 | Database password, guest session secret (#69) | `DB_PASSWORD`, `AUTH_SECRET` in `/opt/rollisle/env` (root only) |
+| Docker kept out of unattended-upgrades (upgraded by hand, below) | `/etc/apt/apt.conf.d/51rollisle-docker` |
 | Nightly dumps, last 7 days | `/var/backups/rollisle/` (`rollisle-backup.timer`, 03:30 UTC) |
 
 These files are copies of `deploy/playtest/`. The workflow updates only the images and the files inside them (client, Caddyfile), so after a change to `compose.yml`, the scripts or the units, run `deploy/playtest/install.sh` again. A changed `compose.yml` restarts everything once: it waits for an empty server (at most 6 hours).
+
+## Docker updates
+Ubuntu patches itself, except Docker (`docker.io`, `containerd`, `runc`, `docker-compose-v2`): an upgrade restarts
+every container, the database too. Upgrade it by hand **on the first Monday of the month**, and the same day when
+Ubuntu publishes a security notice for Docker, containerd or runc, at a quiet hour (04:00–06:00 Kyiv). **VPS:**
+```bash
+sudo apt-get update -q && apt list --upgradable 2> /dev/null | grep -E '^(docker|containerd|runc)' || echo 'nothing to do'
+sudo docker exec rollisle-db-1 psql -U rollisle -XAtc "select count(*) from matches where status in ('playing','paused')"
+sudo apt-get install -y --only-upgrade docker.io containerd runc docker-compose-v2   # only if the count above is 0
+sudo rollisle-deploy apply   # starts the active game slot now instead of at the next timer run
+sudo rollisle-hostcheck && curl -fsS https://play.rollisle.com/game/healthz
+```
+The database and Caddy come back by themselves; `rollisle-hostcheck` prints `host check: ok`.
+Check that the rule is in place: `apt-config dump | grep -A3 Package-Blacklist` lists `^docker`, `^containerd`,
+`^runc$`.
 
 ## Server settings
 Sign-in with Google, Apple and Discord, email codes and Sentry (#109, #209, #74) come from GitHub: every deploy sends them with `env`, and `rollisle-deploy` writes the non-empty ones to `/opt/rollisle/server.env`, the server's `env_file`. It accepts only the names in its `ENV_NAMES` list, never the database password or the session secret. A changed file starts the running version again in the other slot, like an update: matches in progress finish on the old slot (ADR 0009). To change a value: edit it in GitHub, then Actions → Deploy playtest → Run workflow.

@@ -46,7 +46,9 @@ test('«☰» has «Покликати друга» for a bot seat and copies it
 
     await page.getByTestId('menu-open').click();
     const section = page.getByTestId('menu-call');
-    await expect(section).toContainText('Друг може сісти на місце бота до кінця 3-го раунду');
+    await expect(section).toContainText(
+      'Друг може сісти на місце бота, доки не минула половина часу партії',
+    );
     const seat = section.getByTestId('menu-call-friend').first();
     await expect(seat).toHaveText(/^Замість: /);
     await seat.click();
