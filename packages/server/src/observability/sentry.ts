@@ -14,7 +14,9 @@ export type OpsEvent =
   | 'journal.conflict'
   | 'retention.failed'
   | 'retention.blocked'
-  | 'email.failed';
+  | 'email.failed'
+  /** Safety audit r1 C1 (D311): player reports wait for moderation (daily while any is open). */
+  | 'reports.open';
 
 /** Keys whose values never leave the server, wherever they sit in extra, contexts or breadcrumb data. */
 const SECRET_KEYS =
