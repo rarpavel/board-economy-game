@@ -371,6 +371,7 @@ export const uk = {
   'ui.skins.unlocked': 'Відкрито',
   'ui.skins.owned': 'Уже твоє',
   'ui.skins.forRooms': 'Для твоїх кімнат',
+  'ui.skins.cantBuy': 'Цей предмет не можна купити в твоєму акаунті',
   'ui.skins.buy': 'Купити · {price}',
   'ui.skins.buyA11y': 'Купити {name}, {price}',
   'ui.skins.want': 'Хочу цей скін',
@@ -435,6 +436,7 @@ export const uk = {
   'ui.account.deleteAgree': 'Я розумію, що через 7 днів це не скасувати',
   'ui.account.deleteAgreeGuest': 'Я розумію, що це не скасувати',
   'ui.account.deleteForever': 'Видалити назавжди',
+  'ui.account.deleteKeepIt': 'Залишити акаунт',
   'ui.account.deleteScheduled': 'Акаунт буде видалено {date}',
   'ui.account.deleteUndo':
     'Передумаєш — увійди тим самим входом до цієї дати й натисни «Скасувати видалення»',
@@ -856,6 +858,7 @@ export const uk = {
   'ui.jail.pay': 'Сплатити {rules.jailFine}',
   'ui.jail.attempt': 'Спроба {n} з {max}',
   'ui.jail.last': 'Якщо не дубль: штраф {rules.jailFine} і рух',
+  'ui.jail.how': 'Сплатиш: кидаєш одразу. Після {max}-ї спроби: штраф і рух',
   'ui.fair.discount': '{term.fair}: рівень −{rules.fairDiscount}',
   'ui.fair.expires': 'Знижка згорить наприкінці ходу',
   'ui.fair.fullSetsOnly': '{term.fair}: знижка лише для повної групи',
@@ -869,6 +872,7 @@ export const uk = {
   'ui.results.holdings': 'Майно',
   'ui.results.levels': 'Рівні',
   'ui.results.rematch': 'Реванш',
+  'ui.results.rematchHow': 'Реванш можна обрати протягом хвилини після фіналу',
   'ui.results.rematchCount': '{ready} з {of} готові · 0:{sec}',
   'ui.results.rematchWaiting': 'Чекаємо: {names}',
   'ui.results.rematchMissed': 'Реванш почався без тебе: час на «Реванш» вийшов',
@@ -889,7 +893,7 @@ export const uk = {
   'ui.role.timeoutNote': 'Торкнися картки, щоб обрати. Не встигнеш: роль дістанеться випадково',
   // texts-v1 §4.1, §4.27: first launch (#94)
   'onb.lang.title': 'Мова гри',
-  'onb.lang.hint': 'Торкнися мови, щоб продовжити',
+  'onb.lang.hint': 'Обери мову, щоб продовжити',
   'onb.age.title': 'Місяць і рік народження',
   'onb.age.why': 'Щоб налаштувати гру під твій вік',
   'onb.age.blocked': 'Зараз ця гра тобі не підходить',
@@ -1099,6 +1103,7 @@ export const uk = {
   'ui.cardQueue.a11y': 'Картка {n} з {total}',
   'ui.cardQueue.next': 'Далі в черзі',
   'ui.cardQueue.nextNamed': 'Наступна картка: {card}',
+  'ui.cardQueue.backNamed': 'Це остання. Назад до першої: {card}',
   'ui.toasts.label': 'Події партії',
   // texts-v1 §4.70 Картки рішень v2: купівля, аукціон, обмін
   'ui.buy.after': 'Лишиться {amount}',
