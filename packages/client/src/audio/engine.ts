@@ -6,7 +6,7 @@
  */
 import type { MotionMode } from '../motion/timing.ts';
 import { TIMING } from '../motion/timing.ts';
-import { DROPPABLE, DUCKING, isStateCue, type AnySfxId, type SfxId } from './ids.ts';
+import { DROPPABLE, DUCKING, isStateCue, type AnySfxId } from './ids.ts';
 import { synthesize } from './synth.ts';
 
 export const MAX_VOICES = 8;
@@ -35,8 +35,9 @@ export interface SoundSettings {
 type Vibrate = (pattern: number | readonly number[]) => void;
 
 /** Cues that also buzz (audit game feel H6): a warning and an incoming offer 40 ms, the win a short «ta-da». */
-export const SFX_HAPTICS: Partial<Record<SfxId, number | readonly number[]>> = {
+export const SFX_HAPTICS: Partial<Record<AnySfxId, number | readonly number[]>> = {
   'sfx.timer.warn': 40,
+  'sfx.island.timer.last': 40,
   'sfx.trade.in': 40,
   'sfx.win': [30, 60, 30],
 };
@@ -83,8 +84,15 @@ export class AudioEngine {
     this.vibrate = vibrate;
   }
 
-  /** On a user gesture or back in the foreground: creates the context once and resumes it. */
+  /**
+   * On a user gesture or back in the foreground: creates the context once and resumes it from any state but
+   * `running` (sound audit H4, D315). iOS leaves a context `interrupted` after a call, Siri or the app switcher, and
+   * WebKit lets `resume()` start audio only inside a gesture that counts as user activation (`touchend`, `pointerup`,
+   * `click`, `keydown`; a touch `pointerdown` does not), so every one of them calls this. A context that closed or
+   * refused to resume is dropped and made anew on the next gesture.
+   */
   unlock(): void {
+    if (this.ctx !== null && this.ctx.state === 'closed') this.drop();
     if (this.ctx === null) {
       try {
         this.ctx = this.make();
@@ -108,8 +116,40 @@ export class AudioEngine {
       this.applyVolumes();
       this.applySea();
     }
-    // Safari can refuse to resume outside a gesture; the next gesture retries.
-    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => undefined);
+    const ctx = this.ctx;
+    if (ctx.state === 'running') return;
+    // After an interruption iOS may restart the output only once a source plays inside the gesture: a one-sample
+    // silent buffer does it. (A first unlock from `suspended` needs only resume() in the gesture.)
+    if ((ctx.state as string) === 'interrupted') this.nudge(ctx);
+    ctx.resume().catch(() => {
+      // Outside a gesture Safari may refuse; a context that cannot come back is replaced on the next gesture.
+      // A call refused while another one already started the sound leaves it `running`: keep that context.
+      const state = ctx.state as string;
+      if (this.ctx === ctx && (state === 'closed' || state === 'interrupted')) this.drop();
+    });
+  }
+
+  private nudge(ctx: AudioContext): void {
+    try {
+      const silent = ctx.createBufferSource();
+      silent.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+      silent.connect(ctx.destination);
+      silent.start();
+    } catch {
+      // Not every context accepts a source before it runs; resume() is what matters.
+    }
+  }
+
+  /** Forget a dead context and its graph (voices and the sea go with it; the sea restarts if still wanted). */
+  private drop(): void {
+    const ctx = this.ctx;
+    this.ctx = null;
+    this.music = null;
+    this.effects = null;
+    this.voices = [];
+    this.sea = null;
+    this.buffers.clear();
+    if (ctx !== null && ctx.state !== 'closed') ctx.close().catch(() => undefined);
   }
 
   setSettings(s: SoundSettings): void {
@@ -132,7 +172,7 @@ export class AudioEngine {
   }
 
   play(id: AnySfxId, opts: PlayOptions = {}): void {
-    const buzz = SFX_HAPTICS[id as SfxId];
+    const buzz = SFX_HAPTICS[id];
     if (buzz !== undefined) this.haptic(buzz);
     const ctx = this.ctx;
     const bus = this.effects;
@@ -317,7 +357,17 @@ export function tapKind(target: EventTarget | null): 'confirm' | 'tap' | null {
  * comes back to the foreground. Every control answers a tap with a quiet click and a light buzz; the main action with
  * a lower «confirm» and a stronger buzz (redesign G6). Returns the cleanup.
  */
-export function installAudio(doc: Document, engine: AudioEngine = audio()): () => void {
+/** The stored sound settings (settings.ts `soundStore()`), passed in to keep this module free of storage. */
+export interface SoundSource {
+  readonly get: () => SoundSettings;
+  readonly subscribe: (listener: () => void) => () => void;
+}
+
+export function installAudio(
+  doc: Document,
+  engine: AudioEngine = audio(),
+  sound: SoundSource | null = null,
+): () => void {
   const unlock = (): void => engine.unlock();
   const visible = (): void => {
     if (doc.visibilityState === 'visible') engine.unlock();
@@ -328,14 +378,44 @@ export function installAudio(doc: Document, engine: AudioEngine = audio()): () =
     engine.play(kind === 'confirm' ? 'sfx.ui.confirm' : 'sfx.ui.tap');
     engine.haptic(kind === 'confirm' ? CONFIRM_HAPTIC_MS : TAP_HAPTIC_MS);
   };
-  doc.addEventListener('pointerdown', unlock, true);
-  doc.addEventListener('keydown', unlock, true);
+  // Sound audit H3 (D315): the stored switches and volumes rule the whole page, the hub and menus included.
+  const apply = (): void => {
+    if (sound !== null) engine.setSettings(sound.get());
+  };
+  apply();
+  const unsubscribe = sound?.subscribe(apply);
+  ambientSession(doc);
+  for (const type of UNLOCK_EVENTS) doc.addEventListener(type, unlock, true);
   doc.addEventListener('visibilitychange', visible);
   doc.addEventListener('click', tap, true);
   return () => {
-    doc.removeEventListener('pointerdown', unlock, true);
-    doc.removeEventListener('keydown', unlock, true);
+    for (const type of UNLOCK_EVENTS) doc.removeEventListener(type, unlock, true);
     doc.removeEventListener('visibilitychange', visible);
     doc.removeEventListener('click', tap, true);
+    unsubscribe?.();
   };
+}
+
+/**
+ * Gestures that may start audio (sound audit H4): the user-activation events of the HTML standard and WebKit
+ * (`touchend`, `pointerup`, `click`, `keydown`), plus `pointerdown`, which is one for a mouse. The click unlock runs
+ * before the tap sound of the same click (both capture, unlock added first), so even the first tap is heard.
+ */
+export const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
+
+/**
+ * Sound audit D315: the game never stops the player's own music and stays silent with the iPhone's ring switch off.
+ * Safari 16.4+ exposes the Audio Session API; `ambient` mixes with other audio and obeys the silent switch. Elsewhere
+ * there is no such API and Web Audio already mixes.
+ */
+export function ambientSession(doc: Document): void {
+  const nav = doc.defaultView?.navigator as
+    (Navigator & { audioSession?: { type: string } }) | undefined;
+  const session = nav?.audioSession;
+  if (session === undefined) return;
+  try {
+    session.type = 'ambient';
+  } catch {
+    // Read-only in some builds: the default already behaves the same for Web Audio alone.
+  }
 }
