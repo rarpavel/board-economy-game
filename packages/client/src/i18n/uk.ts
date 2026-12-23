@@ -335,6 +335,7 @@ export const uk = {
   'ui.a11y.slow': 'Таймери ×2',
   'ui.friends.invite': 'Запросити',
   'ui.friends.invited': 'Запрошення надіслано',
+  'ui.friends.invitedTo': 'Запрошення надіслано: {nick}',
   'ui.friends.err.inMatch': 'Друг зараз у партії',
   'ui.friends.err.notFriends': 'Запросити не вийшло',
   'ui.inbox.invite': '{nick} кличе в кімнату',
@@ -419,7 +420,7 @@ export const uk = {
   'ui.account.title': 'Акаунт',
   'ui.account.guest': "Ти граєш як гість. Прив'яжи вхід, щоб не втратити прогрес",
   'ui.account.link': 'Зберегти прогрес',
-  'ui.account.guestBanner': "Ти гість · Прив'язати вхід",
+  'ui.account.guestBanner': 'Ти гість · Зберегти прогрес',
   'ui.account.signInTitle': 'Вхід в акаунт',
   'ui.results.league': 'Ліга: +{points}',
   'ui.results.leagueSkip.guest': "У лігу не пішло: прив'яжи вхід",
@@ -429,7 +430,7 @@ export const uk = {
   'ui.results.leagueSkip.people': 'У лігу не пішло: треба двоє з акаунтами, що грають свої ходи',
   'ui.results.leagueSkip.device':
     'У лігу не пішло: один пристрій або одна мережа, а ви ще не друзі',
-  'ui.results.role': 'Роль: +{amount}',
+  'ui.results.role': 'Роль дала +{amount} за партію, вони вже в капіталі',
   'ui.account.signOut': 'Вийти',
   'ui.account.delete': 'Видалити акаунт',
   'ui.account.deleteNotYet': 'Акаунт ще не видалено',
@@ -608,7 +609,7 @@ export const uk = {
   'ui.room.tooManyAttempts': 'Забагато спроб. Спробуй ще раз за 10 хвилин',
   'ui.room.tooManyGuests':
     'Забагато нових гравців з цієї мережі. Спробуй пізніше або увійди в акаунт',
-  'ui.room.noSuchCode': 'Кімнати з таким кодом немає. Код друга вводять у «Друзях»',
+  'ui.room.noSuchCode': 'Кімнати з таким кодом немає. Перевір літери або попроси новий',
   'ui.room.gone': 'Цієї кімнати вже немає. Попроси в друга новий код',
 
   // texts-v1 §4.10 Ролі: опис (числа з ядра, texts-v1 §6.1)
@@ -691,7 +692,7 @@ export const uk = {
   'ui.turn.roll': 'Кинути',
   'ui.turn.rollAgain': 'Кинути ще',
   'ui.turn.buy': 'Купити за {amount}',
-  'ui.turn.toAuction': 'На аукціон',
+  'ui.turn.toAuction': 'Не купувати',
   'ui.turn.buyShort': 'Бракує {amount} · Заставити або продати',
   'ui.turn.end': 'Завершити хід',
   'ui.turn.autoEnd': 'Хід завершується',
@@ -720,6 +721,7 @@ export const uk = {
   'ui.auction.ownerOut': 'Власник не ставить',
   'ui.auction.stillIn': 'ще в грі',
   'ui.auction.sold': 'Продано: {nick} · {amount}',
+  'ui.auction.soldYou': 'Ти купуєш за {amount}',
   'ui.auction.unsold': "Ставок немає, об'єкт вільний",
   'ui.auction.soldBonus': 'Продано за {amount} + бонус {bonus}',
   'ui.auction.why.free': 'Не купили з ходу: ставить кожен, платить лише переможець',
@@ -728,6 +730,7 @@ export const uk = {
   'ui.auction.passedWait': 'Ти спасував: пас остаточний, чекаємо решту',
   'ui.auction.steps': 'Кроки ставки: {steps} від номіналу {amount}',
   'ui.auction.late': 'Ставка не встигла',
+  'ui.auction.timeEnd': 'Час вийде: перемагає найвища ставка',
 
   // ux-spec-v2 §6.7 обмін; «Відхилено: {nick}» = texts-v1 §6.7; рядок вартості = #53
   'ui.trade.open': 'Обмін',
@@ -1113,7 +1116,7 @@ export const uk = {
   // texts-v1 §4.70 Картки рішень v2: купівля, аукціон, обмін
   'ui.buy.after': 'Лишиться {amount}',
   'ui.buy.groupAfter': '{group.name}: після купівлі {n} з {total}',
-  'ui.buy.status': 'Вільний · рівень за {level}',
+  'ui.buy.status': 'Вільний · рівень коштує {level}',
   'ui.buy.statusInfra': 'Вільний',
   'ui.auction.bidBy': 'Ставка: {nick}',
   'ui.auction.state.in': 'у грі',
@@ -1142,7 +1145,7 @@ export const uk = {
   // texts-v1 §4.78 Продаж рівня, кошик і картка клітинки
   'ui.property.sellConfirm': 'Так, продати · +{amount}',
   'ui.property.sellRent': 'Рента {from} → {to}',
-  'ui.build.row': 'Рівень за {amount} · рента {from} → {to}',
+  'ui.build.row': 'Рівень коштує {amount} · рента {from} → {to}',
   'ui.cell.priceRent': 'Ціна {price} · рента {rent}',
   'ui.cell.rentWhy': 'Рента зараз: {why}',
   // texts-v1 §4.72 Підсумки з переможцем

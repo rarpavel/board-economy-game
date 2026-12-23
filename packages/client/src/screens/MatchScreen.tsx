@@ -523,10 +523,13 @@ export function MatchScreen({
                 amount: formatAmount(loc, amount),
                 bonus: formatAmount(loc, sellerBonus),
               })
-            : tr('ui.auction.sold', {
-                nick: text.current.name(winner),
-                amount: formatAmount(loc, amount),
-              }),
+            : // Clarity audit r2 match M2: the winner reads «Ти», not their own nick.
+              winner === seatRef.current
+              ? tr('ui.auction.soldYou', { amount: formatAmount(loc, amount) })
+              : tr('ui.auction.sold', {
+                  nick: text.current.name(winner),
+                  amount: formatAmount(loc, amount),
+                }),
       );
     }
   };
