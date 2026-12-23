@@ -43,7 +43,13 @@ import { restoreMatch, restoreMatches, shutdown, startLeaseRenewal } from './rec
 import { ownersOfUserMatches, routeByCode, routeById } from './db/matches-repo.ts';
 import { DeployDrain } from './deploy/drain.ts';
 import { installOpsRoutes } from './deploy/ops-http.ts';
-import { FORWARDED_HEADER, installRouting, MATCH_ID, type ClaimOutcome } from './deploy/routing.ts';
+import {
+  FORWARDED_HEADER,
+  installRouting,
+  MATCH_ID,
+  relayTargetOf,
+  type ClaimOutcome,
+} from './deploy/routing.ts';
 import { forwardRematch, parseRematchBody } from './deploy/rematch-elsewhere.ts';
 import {
   askPeerMatch,
@@ -223,18 +229,19 @@ function relayInvite(): NonNullable<GameServerOptions['relayInvite']> | null {
   if (peers.length === 0) return null;
   const gameDb = db.db;
   const relay = relayHttp(port);
-  return async (roomId, req, res, body) => {
-    if (req.headers[FORWARDED_HEADER] !== undefined || !MATCH_ID.test(roomId)) return false;
+  const self = vpsInstance;
+  return async (room, req, res, body) => {
+    if (req.headers[FORWARDED_HEADER] !== undefined) return false;
+    if ('id' in room && !MATCH_ID.test(room.id)) return false;
     let row: Awaited<ReturnType<typeof routeById>>;
     try {
-      row = await routeById(gameDb, roomId);
+      row = 'id' in room ? await routeById(gameDb, room.id) : await routeByCode(gameDb, room.code);
     } catch (e) {
       console.error('invite routing lookup failed', (e as Error).message);
       return false;
     }
-    if (row === null || !peers.includes(row.ownerMachine) || row.leaseUntil <= Date.now())
-      return false;
-    return relay(row.ownerMachine, req, res, body);
+    const target = relayTargetOf(row, self, peers, Date.now());
+    return target !== null && relay(target, req, res, body);
   };
 }
 const server = createGameServer({

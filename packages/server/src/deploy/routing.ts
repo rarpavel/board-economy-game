@@ -264,3 +264,19 @@ export function installRouting(server: Server, deps: RoutingDeps): () => void {
   uninstall = restore;
   return restore;
 }
+
+/**
+ * Network audit r2 N9: the peer an API request about this room goes to, or null (answer here). A live room: its live
+ * lease. A finished match keeps its results room (rematch, «Реванш разом») on the owner, whose lease is not renewed
+ * after the end: the owner is trusted while it is a peer; a room that is gone there answers 404 as here.
+ */
+export function relayTargetOf(
+  row: RouteRow | null,
+  self: string,
+  peers: readonly string[],
+  now: number,
+): string | null {
+  if (row === null || row.ownerMachine === self || !peers.includes(row.ownerMachine)) return null;
+  if (row.status === 'finished') return row.ownerMachine;
+  return row.leaseUntil > now ? row.ownerMachine : null;
+}

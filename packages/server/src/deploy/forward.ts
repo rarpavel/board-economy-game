@@ -134,7 +134,13 @@ export function relayHttp(
       console.error(`relay to ${instance} failed`, (e as Error).message);
       return false;
     }
-    const text = await answer.text().catch(() => '');
+    let text: string;
+    try {
+      text = await answer.text();
+    } catch (e) {
+      console.error(`relay answer from ${instance} lost`, (e as Error).message);
+      return false;
+    }
     const type = answer.headers.get('content-type');
     res.writeHead(answer.status, {
       ...(type === null ? {} : { 'content-type': type }),

@@ -34,6 +34,7 @@ import { botLevelView, readBody, send } from '../profile.ts';
 import { RoomCode } from '@rollisle/protocol';
 import type { BotLevel } from '@rollisle/bots';
 import { CLIENT_IP_HEADER, isLoopback, LIMITS, type RateLimitStore } from '../rate-limit.ts';
+import { FORWARDED_HEADER } from '../deploy/routing.ts';
 import { createInvite, INVITE_ID, liveInvite, ROOM_SKIN } from './invites.ts';
 
 export const INVITES_PATH = /^\/api\/invites(?:\/.*)?$/;
@@ -124,9 +125,11 @@ export interface InvitesDeps {
   /**
    * Network audit r2 N9: a room that is not in this process but in the other server container (a rollout drains the
    * old one while the new one answers the API): the request is answered there. True = answered; absent = no peers.
+   * A request a peer relayed here (`x-rollisle-forwarded`, which the proxy strips from clients) was counted against
+   * the limits there, so with `relay` set it is not counted again.
    */
   readonly relay?: (
-    roomId: string,
+    room: { readonly id: string } | { readonly code: string },
     req: IncomingMessage,
     res: ServerResponse,
     body: string | null,
@@ -238,20 +241,26 @@ export async function handleInvites(
     const path = (req.url ?? '').split('?')[0] ?? '';
     const method = req.method ?? 'GET';
     const ip = ipOf(req);
+    // Network audit r2 N9: counted once, on the slot the client reached (only where relaying is set up).
+    const relayed = deps.relay !== undefined && req.headers[FORWARDED_HEADER] !== undefined;
     const byIp = async (
       what: string,
       limit: { readonly windowMs: number; readonly max: number },
     ): Promise<boolean> =>
-      isLoopback(ip) || (await allowed(deps.limits, `${what}:${ip}`, limit, now));
+      relayed || isLoopback(ip) || (await allowed(deps.limits, `${what}:${ip}`, limit, now));
 
-    const elsewhere = async (roomId: string, body: string | null = null): Promise<boolean> =>
-      deps.relay !== undefined && (await deps.relay(roomId, req, res, body));
+    const elsewhere = async (
+      room: string | { readonly code: string },
+      body: string | null = null,
+    ): Promise<boolean> =>
+      deps.relay !== undefined &&
+      (await deps.relay(typeof room === 'string' ? { id: room } : room, req, res, body));
 
     const roomPreview = /^\/api\/rooms\/([^/]+)\/preview$/.exec(path);
     if (roomPreview !== null && method === 'GET') {
       if (!(await byIp('invite-preview', PREVIEW_LIMIT))) return send(res, 429);
       // A miss counts as a failed code join (#70 `codeMiss`), so this route is no faster a code-guessing oracle.
-      const loop = isLoopback(ip);
+      const loop = isLoopback(ip) || relayed;
       const missKey = `codeMiss:${ip}`;
       const { windowMs, max } = LIMITS.codeMiss;
       if (!loop && deps.limits !== null) {
@@ -267,7 +276,9 @@ export async function handleInvites(
         }
       }
       const code = RoomCode.safeParse(roomPreview[1]);
-      const p = code.success ? await preview(deps.db, deps.rooms.byCode(code.data), now) : null;
+      const local = code.success ? deps.rooms.byCode(code.data) : null;
+      if (code.success && local === null && (await elsewhere({ code: code.data }))) return;
+      const p = code.success ? await preview(deps.db, local, now) : null;
       if (p === null) {
         if (!loop && deps.limits !== null)
           await deps.limits.hit(missKey, windowMs, max, now.getTime()).catch((e: unknown) => {
@@ -308,7 +319,8 @@ export async function handleInvites(
         if (
           invite !== null &&
           invite.kind !== 'friend' &&
-          (await allowed(deps.limits, `invite-blocked:${invite.id}`, BLOCKED_PER_INVITE, now))
+          (relayed ||
+            (await allowed(deps.limits, `invite-blocked:${invite.id}`, BLOCKED_PER_INVITE, now)))
         )
           deps.rooms.byId(invite.roomId)?.notifyHostCannotJoin();
         return send(res, 204);
@@ -384,7 +396,7 @@ export async function handleInvites(
       if (isDeleting(user)) return send(res, 403, { error: 'deleting' });
       // D313: a suspended player invites nobody.
       if (isSuspended(user, now)) return send(res, 403, { error: 'suspended' });
-      if (!(await allowed(deps.limits, `invite-create:${user.id}`, CREATE_LIMIT, now)))
+      if (!relayed && !(await allowed(deps.limits, `invite-create:${user.id}`, CREATE_LIMIT, now)))
         return send(res, 429);
       const raw = await readBody(req, 1024);
       let body: z.infer<typeof CreateBody> | null = null;
