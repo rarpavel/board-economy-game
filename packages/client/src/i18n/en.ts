@@ -88,7 +88,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.tempo.learn.desc': 'More time for every decision',
   'ui.tempo.learn.auto': 'On because a newcomer is here: more time for every decision',
   'ui.tempo.calm.name': 'Relaxed pace',
-  'ui.tempo.calm.desc': 'All timers ×2',
+  'ui.tempo.calm.desc': 'Twice the time for every decision',
+  'ui.tempo.notimers.hint': 'Nobody hurries you: each turn takes as long as you need',
   'ui.tempo.notimers.desc': 'No timers',
   'ui.tempo.realNote':
     'The game clock pauses while someone thinks long, so play runs longer than the clock',
@@ -852,7 +853,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'onb.rules.4.text':
     'Offer anyone, any time: at most one property each way, plus cash. The deal must be fair to both.',
   'onb.fork.q': 'New to games like this?',
-  'onb.fork.yes': "No, show me what's different",
+  'onb.fork.yes': "No, just what's different here",
   'onb.fork.no': 'Yes, start a practice game',
   'onb.first.cta': 'Play your first game',
   'onb.first.skip': 'Skip',

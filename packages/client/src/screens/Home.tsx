@@ -394,6 +394,7 @@ export function Home({
             checked={noTimers}
             onChange={setNoTimers}
             label={t('ui.tempo.notimers.desc')}
+            hint={t('ui.tempo.notimers.hint')}
           />
           <Switch
             testId="solo-calm"
@@ -401,6 +402,7 @@ export function Home({
             disabled={noTimers}
             onChange={setCalmPace}
             label={t('ui.tempo.calm.name')}
+            hint={t('ui.tempo.calm.desc')}
           />
           <ContextButton disabled={busy} onClick={startBots}>
             {t('ui.hub.startBots')}
@@ -443,6 +445,8 @@ export function Home({
         <p className="meta" data-testid="friends-length">
           {t('ui.tempo.normal.desc', { 'room.realMin': friendsReal })}
         </p>
+        {/* Menus clarity r1 re-check: the clock (20 min) beside the length (about 50) read as a contradiction. */}
+        <p className="meta">{t('ui.tempo.realNote')}</p>
         <Button
           variant="primary"
           disabled={busy}

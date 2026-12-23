@@ -139,7 +139,7 @@
 | `onb.nick.reroll` | Інший | Another |
 | `onb.nick.login` | Вже маєш акаунт? Увійти | Already have an account? Sign in |
 | `onb.fork.q` | Вперше в такій грі? | New to games like this? |
-| `onb.fork.yes` | Ні, покажи, чим ця гра інша | No, show me what's different |
+| `onb.fork.yes` | Ні, лише коротко: чим ця гра інша | No, just what's different here |
 | `onb.fork.no` | Так, почати навчальну партію | Yes, start a practice game |
 | `onb.first.cta` | Зіграти першу гру | Play your first game |
 | `onb.first.skip` | Пропустити | Skip |
@@ -311,7 +311,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.tempo.learn.name` | Навчальний темп | Learning pace |
 | `ui.tempo.learn.desc` | Більше часу на кожне рішення | More time for every decision |
 | `ui.tempo.calm.name` | Спокійний темп | Relaxed pace |
-| `ui.tempo.calm.desc` | Усі таймери ×2 | All timers ×2 |
+| `ui.tempo.calm.desc` | Удвічі більше часу на кожне рішення | Twice the time for every decision |
 | `ui.tempo.notimers.desc` | Без таймерів | No timers |
 | `ui.tempo.realNote` | Годинник партії стоїть, поки хтось довго думає, тому гра довша за годинник | The game clock pauses while someone thinks long, so play runs longer than the clock |
 
@@ -862,7 +862,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `onb.fork.q` | Вперше в такій грі? | New to games like this? |
-| `onb.fork.yes` | Ні, покажи, чим ця гра інша | No, show me what's different |
+| `onb.fork.yes` | Ні, лише коротко: чим ця гра інша | No, just what's different here |
 | `onb.fork.no` | Так, почати навчальну партію | Yes, start a practice game |
 | `onb.first.cta` | Зіграти першу гру | Play your first game |
 | `onb.first.skip` | Пропустити | Skip |
@@ -1808,6 +1808,13 @@ Desktop і планшет горизонтально (каркас партії 
 ### 4.99 Дрібні правки після аудиту сценаріїв ✎ v1.11
 
 Аудит сценаріїв р1, група 7 (22.12, L1, L2), рекомендоване, прийнято за дорученням Pasha: EN `ui.results.yourCapital` «Your net worth» замість «Your capital», бо той самий показник у таблиці підсумків і в партії зветься «Net worth». Глосарій 17 «Борг і банкрутство»: у дужках лише «Навчальний темп» (60 с), бо {room.debtSec} уже каже 45 с, і число стояло двічі поспіль.
+### 4.89.1 Годинник і час гри поруч, різниця темпів ✎ v1.10
+
+Сліпа перевірка фіксів меню r1 (23.12): четверо з чотирьох читачів бачили «Годинник партії 20 хв» поруч із «Гра триватиме близько 50 хв» і не могли сказати, скільки йде гра; троє не розрізняли «Без таймерів» і «Спокійний темп»; двоє читали «Ні, покажи, чим ця гра інша» як ще одне навчання. Тепер `ui.tempo.realNote` стоїть одразу під рядком довжини в шторці (блок «З друзями», де видно годинник) і в кімнаті; перемикачі шторки мають підписи; друга відповідь розвилки каже, що це коротко. Чернетка, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.tempo.notimers.hint` | Ніхто не підганяє: на кожен хід скільки треба | Nobody hurries you: each turn takes as long as you need |
 
 ## 5. Дані укр-скіна «Україна»
 

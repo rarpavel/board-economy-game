@@ -119,6 +119,8 @@ function SettingsPanel({
           ? t('ui.tempo.notimers.desc')
           : t('ui.tempo.normal.desc', { 'room.realMin': real })}
       </p>
+      {/* Menus clarity r1 re-check: right under the length, not after the switches, so «Годинник партії» below reads. */}
+      {!settings.noTimers && <p className="note">{t('ui.tempo.realNote')}</p>}
       {select(
         'set-limit',
         t('ui.room.limit'),
@@ -170,7 +172,6 @@ function SettingsPanel({
       {/* Р6-К5: only a solo room (one person, the rest bots) can play without timers. */}
       {lobby.members.length === 1 &&
         check('set-notimers', t('ui.tempo.notimers.desc'), '', settings.noTimers, 'noTimers')}
-      <p className="note">{t('ui.tempo.realNote')}</p>
     </section>
   );
 }
