@@ -337,6 +337,11 @@
     flex: 1 1 10ch;
     min-width: 0;
   }
+  /* Scenario audit r1 H-5: a refused join shows right under the field, inside the sheet. */
+  .hub-code-error {
+    margin: 0;
+    color: var(--danger);
+  }
   .play-option h3 {
     margin: var(--space-2) 0 0;
   }
@@ -682,6 +687,11 @@
      answers go in one row and «Як граємо?» waits, the question above already asks it. */
   @media (max-height: 700px) {
     .hub-home.forking:not(.wide, .landscape) .hub-stage {
+      display: none;
+    }
+    /* Menus clarity audit r1 H3: at 360×640 the tiles «З друзями» and «Ввести код» were half under the tab bar. The
+       question asks what «Як граємо?» asks, so that heading waits. */
+    .hub-home.forking:not(.wide, .landscape) .hub-ask {
       display: none;
     }
   }

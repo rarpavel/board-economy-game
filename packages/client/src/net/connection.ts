@@ -109,6 +109,8 @@ export function joinFailure(e: unknown): RoomEnd {
     case 403:
       if (String((e as { message?: unknown }).message).includes('invite unavailable'))
         return 'inviteGone';
+      // D275: the host removed this player from the waiting room; the code does not bring them back.
+      if (String((e as { message?: unknown }).message) === 'kicked') return 'kicked';
       // «room is full» and «unknown seat token» are both 403; a rejoin with a bad token reads as a gone room.
       return String((e as { message?: unknown }).message).includes('full')
         ? 'roomFull'
@@ -117,6 +119,9 @@ export function joinFailure(e: unknown): RoomEnd {
       return String((e as { message?: unknown }).message).includes('match started')
         ? 'matchStarted'
         : 'network';
+    // A code of a room that ended on the server lately (scenario audit r1 H-3): «Цієї кімнати вже немає».
+    case 410:
+      return 'roomGone';
     case 404:
     case 521: // MATCHMAKE_INVALID_CRITERIA: no waiting room with this code.
       return 'codeInvalid';

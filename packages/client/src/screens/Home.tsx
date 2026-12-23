@@ -75,13 +75,13 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
   expired: 'ui.room.closed',
   // Network audit r1 L1: the seat went to another tab or device of the same player; the match goes on.
   replaced: 'ui.room.replaced',
-  roomGone: 'ui.room.closed',
-  codeInvalid: 'ui.room.codeInvalid',
+  roomGone: 'ui.room.gone',
+  codeInvalid: 'ui.room.noSuchCode',
   roomFull: 'ui.room.full',
   matchStarted: 'ui.room.started',
   versionMismatch: 'ui.hub.noConnection',
-  // #70: no own copy yet; the code stays in the field to retry later.
-  rateLimited: 'ui.reject.serverError',
+  // #70: the code stays in the field to retry later.
+  rateLimited: 'ui.room.tooManyAttempts',
   inviteGone: 'ui.call.gone',
   payingReleased: 'ui.room.payingReleased',
   network: 'ui.hub.noConnection',
@@ -132,6 +132,14 @@ export function Home({
   /** The «Грати» sheet of a phone (UI redesign S1). */
   const [playSheet, setPlaySheet] = useState(false);
   const valid = normaliseCode(code);
+  /** The last join came from the code field: its refusal shows under the field, not at the top of the hub. */
+  const [fieldJoin, setFieldJoin] = useState(false);
+  const fieldNotice = fieldJoin ? notice : null;
+  const fieldError = useRef<HTMLParagraphElement>(null);
+  // A small phone's sheet scrolls: the reason must land in view, with the field just above it.
+  useEffect(() => {
+    if (fieldNotice !== null) fieldError.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [fieldNotice]);
   const [settings, setSettings] = useState(false);
   const layout = useLayoutClass();
   const still = useHubStill();
@@ -203,7 +211,9 @@ export function Home({
     if (valid === null || busy) return;
     closeFork();
     choose('friends');
-    setPlaySheet(false);
+    // Scenario audit r1 H-5, M-5: the sheet stays open, so a refusal shows under the field and one letter is fixed
+    // in place; a join that works leaves the hub.
+    setFieldJoin(true);
     onJoin(valid);
   };
 
@@ -227,6 +237,25 @@ export function Home({
     if (next !== tab && (next === 'friends' || next === 'league')) setFriendsOpen((n) => n + 1);
     setTab(next);
   };
+  // Menus clarity audit r1 M11: the system «back» (browser button, phone gesture) closed the whole game from a hub
+  // screen. A screen other than «Грати» adds one history entry (at most one: a screen closed on screen leaves it for
+  // the next one), and «back» returns to «Грати». No programmatic `history.back()`: it is async and would race the
+  // next screen (and StrictMode's double effects).
+  const away = settings || tab !== 'play';
+  useEffect(() => {
+    if (!away) return;
+    if ((history.state as { rlHubScreen?: boolean } | null)?.rlHubScreen !== true)
+      history.pushState({ rlHubScreen: true }, '');
+  }, [away]);
+  useEffect(() => {
+    const onPop = (): void => {
+      setSettings(false);
+      setLinked(null);
+      setTab('play');
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   if (checkout !== null) {
     // Round-4 audit u4 M5: the purchase page is a hub page, with the bar (the rail on a desktop) marked at «Скіни».
     const leave = (next: HubTab): void => {
@@ -313,6 +342,7 @@ export function Home({
                 setLinked(null);
                 choose('friends');
                 closeFork();
+                setFieldJoin(false);
                 onInviteFriend(userId);
               },
             })}
@@ -326,6 +356,7 @@ export function Home({
     choose('bots');
     // Back on the hub, so a failed start shows its notice there instead of behind the sheet.
     setPlaySheet(false);
+    setFieldJoin(false);
     onSolo(bots + 1, { noTimers, calmPace: calmPace && !noTimers });
   };
   // The ways to play (UX v2 §3 «Шторка Грати»): «Проти ботів» first, then «З друзями» with the room and the code.
@@ -418,6 +449,7 @@ export function Home({
           onClick={() => {
             closeFork();
             choose('friends');
+            setFieldJoin(false);
             setPlaySheet(false);
             onCreate(seats, limit);
           }}
@@ -436,10 +468,16 @@ export function Home({
             spellCheck={false}
             onChange={(e) => setCode(e.target.value)}
           />
+          {/* Menus clarity audit r1 M2: the button says what it does, not the heading again. */}
           <button type="submit" disabled={busy || valid === null}>
-            {t('ui.hub.enterCode')}
+            {t('ui.hub.join')}
           </button>
         </form>
+        {fieldNotice !== null && (
+          <p ref={fieldError} className="hub-code-error" role="alert" data-testid="notice">
+            {t(NOTICE[fieldNotice])}
+          </p>
+        )}
       </section>
       <p className="note">{t('ui.hub.quickLater')}</p>
     </>
@@ -550,7 +588,11 @@ export function Home({
         }}
       />
       <LeagueSummary />
-      <ConsentCard hidden={fork && onFirstGame !== undefined} />
+      {/* Menus clarity audit r1 M12: not behind an open hub screen (a desktop panel) and not beside a room error, where
+          readers took the question for part of the error. */}
+      <ConsentCard
+        hidden={(fork && onFirstGame !== undefined) || sub !== null || notice !== null}
+      />
     </>
   );
   // Group 4 M3: a friend's room invite reaches every hub screen, not only «Грати». One banner at a time, so the
@@ -564,6 +606,7 @@ export function Home({
         setSettings(false);
         setTab('play');
         choose('friends');
+        setFieldJoin(false);
         onJoin(c);
       }}
     />
@@ -616,7 +659,7 @@ export function Home({
               </p>
               {!rail && <SettingsButton onClick={() => setSettings(true)} />}
             </header>
-            {notice !== null && (
+            {notice !== null && fieldNotice === null && (
               <Banner tone="hint" role="alert" testId="notice">
                 {t(NOTICE[notice])}
               </Banner>
@@ -626,6 +669,7 @@ export function Home({
                 busy={busy}
                 onReturn={(id) => {
                   closeFork();
+                  setFieldJoin(false);
                   onReturn(id);
                 }}
               />
@@ -636,10 +680,13 @@ export function Home({
             {fork && onFirstGame !== undefined && (
               <Fork
                 track={trackFork}
+                onClose={() => setFork(false)}
                 onDone={(next) => {
                   setFork(false);
-                  if (next === 'firstGame') onFirstGame();
-                  else startBots();
+                  if (next === 'firstGame') {
+                    setFieldJoin(false);
+                    onFirstGame();
+                  } else startBots();
                 }}
               />
             )}

@@ -21,8 +21,9 @@ test('a phone opens the ways to play in the «Грати» sheet', async ({ brow
     await expect(sheet).toBeVisible();
     await expect(sheet.getByTestId('play-bots')).toBeVisible();
     await expect(sheet.getByRole('button', { name: 'Створити кімнату' })).toBeVisible();
-    // The hub behind the modal sheet is inert: one «Ввести код» button to find.
-    await expect(page.getByRole('button', { name: 'Ввести код', exact: true })).toHaveCount(1);
+    // The hub behind the modal sheet is inert: its «Ввести код» tile is not a button to find, the sheet's «Зайти» is.
+    await expect(page.getByRole('button', { name: 'Ввести код', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Зайти', exact: true })).toHaveCount(1);
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
 
