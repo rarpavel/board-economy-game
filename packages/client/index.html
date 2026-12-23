@@ -8,9 +8,70 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- Compat audit r1 H3: on a slow network the main script takes seconds; until React takes over #root, show the
+         name and a moving bar instead of an empty cream page. Inline and tiny on purpose: no request, no text to translate. -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #fbf6ee;
+      }
+      .boot {
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+      }
+      .boot-name {
+        font:
+          800 2rem/1 system-ui,
+          sans-serif;
+        color: #a84a22;
+        letter-spacing: 0.02em;
+      }
+      .boot-bar {
+        width: 120px;
+        height: 4px;
+        border-radius: 2px;
+        background: #ebe0cf;
+        overflow: hidden;
+      }
+      .boot-bar::before {
+        content: '';
+        display: block;
+        width: 40%;
+        height: 100%;
+        border-radius: 2px;
+        background: #a84a22;
+        animation: boot 1.2s ease-in-out infinite alternate;
+      }
+      @keyframes boot {
+        from {
+          transform: translateX(-10%);
+        }
+        to {
+          transform: translateX(160%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-bar::before {
+          animation: none;
+          width: 100%;
+          opacity: 0.5;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot" role="status" aria-label="Rollisle">
+        <div class="boot-name" aria-hidden="true">Rollisle</div>
+        <div class="boot-bar"></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

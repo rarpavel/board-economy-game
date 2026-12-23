@@ -15,7 +15,7 @@ import { signInAfterAgeStep } from '../net/guest.ts';
 import { changeNick, type NickResult } from '../net/profile.ts';
 import { claimSession, normalizeTransferCode } from '../net/sessionTransfer.ts';
 import { readSessionMoved, takeSessionMoved } from '../net/sessionMoved.ts';
-import { deviceStorage } from '../app/storage.ts';
+import { deviceStorage, tabStorage } from '../app/storage.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { Banner, Button, ContextButton, Icon } from '../ui/index.ts';
 import { LinkEmail } from '../account/LinkEmail.tsx';
@@ -123,9 +123,9 @@ export function Onboarding({
   const [code, setCode] = useState('');
   const [claimError, setClaimError] = useState<MessageKey | null>(null);
   // Group 3 H4: this browser's session was moved to another device by a transfer code.
-  const [moved] = useState(() => readSessionMoved(sessionStorage));
+  const [moved] = useState(() => readSessionMoved(tabStorage()));
   useEffect(() => {
-    if (moved) takeSessionMoved(sessionStorage);
+    if (moved) takeSessionMoved(tabStorage());
   }, [moved]);
   /**
    * g6 F5-H2: «Вже маєш акаунт? Увійти» from the first step. The age step still comes first (D165: it makes the guest

@@ -3,6 +3,7 @@
  * toggle next to the camera buttons and the board stay in step without going through the match screen.
  */
 import { useSyncExternalStore } from 'react';
+import { deviceStorage } from '../app/storage.ts';
 import type { LabelMode } from './labels.ts';
 
 const KEY = 'rl.boardLabels';
@@ -10,7 +11,7 @@ const MODES: readonly LabelMode[] = ['prices', 'names', 'clean'];
 
 function storage(): Storage | null {
   try {
-    return typeof window === 'undefined' ? null : window.localStorage;
+    return typeof window === 'undefined' ? null : deviceStorage();
   } catch {
     return null;
   }

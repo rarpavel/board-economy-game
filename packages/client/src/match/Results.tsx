@@ -26,6 +26,7 @@ import { useCountUp } from '../motion/countUp.ts';
 import type { MotionMode } from '../motion/timing.ts';
 import { clockText, resultRows } from './results.ts';
 import { recordMatchEnd } from '../onboarding/remind.ts';
+import { deviceStorage } from '../app/storage.ts';
 import type { WhyLines } from './why.ts';
 import type { LeagueSkipWhy, MatchRewardsMsg } from '../net/session.ts';
 import { Button } from '../ui/index.ts';
@@ -214,7 +215,7 @@ export function Results({
       else audio().play(cue);
     }
     // #94 «Нагадаємо»: a player's finished match restarts the 14-day count.
-    if (place !== null) recordMatchEnd(localStorage, Date.now());
+    if (place !== null) recordMatchEnd(deviceStorage(), Date.now());
     return () => window.clearTimeout(sound);
     // Once per place: a motion setting changed while the screen is open does not replay the sound.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
