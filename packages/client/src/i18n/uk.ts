@@ -195,6 +195,8 @@ export const uk = {
   'ui.profile.title': 'Профіль',
   'ui.profile.nickSave': 'Зберегти',
   'ui.profile.nickEdit': 'Змінити нік',
+  'ui.profile.nickReplaced':
+    'Нік замінила модерація: попередній порушував правила гри. Питання й оскарження: {email}',
   'ui.profile.nickNew': 'Новий нік',
   'ui.appearance.title': 'Вигляд',
   'ui.appearance.tab.frame': 'Рамка',

@@ -291,6 +291,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.profile.title': 'Profile',
   'ui.profile.nickSave': 'Save',
   'ui.profile.nickEdit': 'Change nickname',
+  'ui.profile.nickReplaced':
+    'Moderation replaced your nick: the previous one broke the game rules. Questions and appeals: {email}',
   'ui.profile.nickNew': 'New nickname',
   'ui.appearance.title': 'Appearance',
   'ui.appearance.tab.frame': 'Frame',

@@ -265,7 +265,7 @@ function mountAuth(
     });
     // #121: the 13–17 policy flags (D191) for the client; no age or date.
     app.all(new RegExp(`^${ME_PATH}$`), (req, res) => {
-      void handleMe(auth, req, res);
+      void handleMe(auth, req, res, db);
     });
     // Network audit r1 H3: «Повернутися в партію» on the hub of a new tab, browser or device.
     app.all(new RegExp(`^${ME_MATCH_PATH}$`), (req, res) => {
