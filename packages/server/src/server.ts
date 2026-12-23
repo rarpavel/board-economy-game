@@ -28,6 +28,7 @@ import {
   handleTimeZone,
   PROFILE_TIME_ZONE_PATH,
 } from './accounts/account-http.ts';
+import { ACCOUNT_EXPORT_PATH, handleAccountExport } from './accounts/export-http.ts';
 import type { Db } from './db/client.ts';
 import {
   BLOCKS_PATH,
@@ -282,6 +283,10 @@ function mountAuth(
     });
     // #110: friends, blocks, reports, «show online»; they need the database.
     if (db !== null) {
+      // Safety audit r2 H1 (D338): the player's own copy of their data, for every way in.
+      app.all(new RegExp(`^${ACCOUNT_EXPORT_PATH}$`), (req, res) => {
+        void handleAccountExport(auth, db, limits, req, res);
+      });
       // #120: a push goes in the background; the policy may drop it, a failure is only logged.
       const push = pushTransport === null ? undefined : pushSender(db, pushTransport);
       const friends = (req: IncomingMessage, res: ServerResponse): void => {

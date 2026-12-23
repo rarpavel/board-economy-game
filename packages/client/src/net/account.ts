@@ -122,6 +122,16 @@ export class AccountApi {
     };
   }
 
+  /**
+   * «Завантажити мої дані» (safety audit r2 H1, D338): the player's copy as a JSON file; null when it failed, or when
+   * too many copies were asked for this hour.
+   */
+  async exportData(): Promise<Blob | null> {
+    const res = await this.call('/api/account/export', 'GET');
+    if (res === null || !res.ok) return null;
+    return res.blob().catch(() => null);
+  }
+
   /** «Скасувати видалення» within the 7 days. */
   async cancelDeletion(): Promise<boolean> {
     const res = await this.call('/api/account/delete/cancel', 'POST');

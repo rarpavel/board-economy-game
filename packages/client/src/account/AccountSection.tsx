@@ -54,6 +54,8 @@ export function AccountSection({
   /** The account's linked providers (null: not known yet). */
   const [linked, setLinked] = useState<ReadonlySet<string> | null>(null);
   const [line, setLine] = useState<MessageKey | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportLine, setExportLine] = useState<MessageKey | null>(null);
   const isAccount = state === 'account' || state === 'linked';
   const ref = useRef<HTMLElement>(null);
   const focused = useRef(false);
@@ -176,6 +178,40 @@ export function AccountSection({
       )}
       {/* F3-H2: moving the game to another device is an account matter; it stays in «Налаштування» too. */}
       {state !== 'linking' && <TransferSession />}
+      {/* D338: a copy of the player's data for every way in (support cannot recognise a guest by email). */}
+      {state !== 'linking' && state !== 'loading' && state !== null && (
+        <>
+          <Button
+            variant="text"
+            disabled={exporting}
+            data-testid="account-export"
+            onClick={() => {
+              setExporting(true);
+              setExportLine(null);
+              void api
+                .exportData()
+                .then((blob) => {
+                  if (blob === null) return setExportLine('ui.account.exportFailed');
+                  const href = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = href;
+                  a.download = 'rollisle-data.json';
+                  // In the page and revoked a moment later: Safari and in-app browsers lose a download otherwise.
+                  document.body.append(a);
+                  a.click();
+                  a.remove();
+                  setTimeout(() => URL.revokeObjectURL(href), 10_000);
+                })
+                .finally(() => setExporting(false));
+            }}
+          >
+            {t('ui.account.export')}
+          </Button>
+          <p role="status" data-testid="export-line">
+            {exportLine === null ? '' : t(exportLine)}
+          </p>
+        </>
+      )}
       {state !== 'linking' &&
         (deleting ? (
           <DeleteAccount
