@@ -40,6 +40,7 @@ import {
 } from './rewards.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { WinScene } from './WinScene.tsx';
+import { LevelReward, type Wear } from './LevelReward.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
 import './results.css';
 
@@ -87,6 +88,8 @@ export interface ResultsProps {
   readonly leagueSkip?: LeagueSkipWhy | null;
   /** g6 G3-H1: what the match gave, from the room (XP, a new level, achievements); null until it says. */
   readonly matchRewards?: MatchRewardsMsg | null;
+  /** Retention audit H4: puts a level reward on from the results (tests pass a fake). */
+  readonly wear?: Wear;
   /** D9: the money the viewer's role gave it («Роль: +N»); null or absent = no line. */
   readonly roleGain?: number | null;
   /** Issue 112 decision 5: what each seat wears; the title shows under the player in its row. */
@@ -187,6 +190,7 @@ export function Results({
   league = null,
   leagueSkip = null,
   matchRewards = null,
+  wear,
   roleGain = null,
   appearance,
   clockMs = null,
@@ -336,6 +340,88 @@ export function Results({
         </ol>
       </div>
       <div className="results-body">
+        {/* G3-H1: the room's rewards show even when the progress read failed (no token, 401). Retention audit H4: first in
+            the body, above the capital breakdown, so a phone sees the new level and its reward without scrolling. */}
+        {(rewards !== null || matchRewards !== null) && (
+          <section className="results-xp" data-testid="results-xp" aria-labelledby="results-level">
+            <p className="results-xp-row">
+              {level > 0 && (
+                <strong id="results-level">{t('ui.profile.level', { n: level })}</strong>
+              )}
+              {/* G3-H1: the room's number is this match's own; the growth of the total is the fallback. */}
+              {gained > 0 && (
+                <span className="plus" role="status" data-testid="results-xp-gained">
+                  {t('ui.results.xp', { n: gained })}
+                </span>
+              )}
+            </p>
+            {matchRewards !== null && matchRewards.level !== null && (
+              <p className="results-xp-row" role="status" data-testid="results-level-up">
+                <Icon name="star" size={18} />
+                <span className="what">{t('ui.results.levelUp', { n: matchRewards.level })}</span>
+              </p>
+            )}
+            {matchRewards !== null && matchRewards.level !== null && (
+              <LevelReward
+                level={matchRewards.level}
+                {...(rewards?.fromLevel === undefined ? {} : { from: rewards.fromLevel })}
+                {...(wear === undefined ? {} : { wear })}
+              />
+            )}
+            {matchRewards !== null && matchRewards.unlocked.length > 0 && (
+              <p className="results-xp-row" data-testid="results-achievements">
+                <Icon name="crown" size={18} />
+                <span className="what">
+                  {t('ui.results.achievements', {
+                    names: matchRewards.unlocked
+                      .map((id) => t(`meta.ach.${id}.name` as MessageKey))
+                      .join(', '),
+                  })}
+                </span>
+              </p>
+            )}
+            {matchRewards !== null &&
+              (matchRewards.level !== null || matchRewards.unlocked.length > 0) && (
+                <p className="meta" data-testid="results-rewards-where">
+                  {t('ui.results.rewardsWhere')}
+                </p>
+              )}
+            {/* The bar is the progress read's; hidden while it still shows the level before this match's. */}
+            {rewards !== null &&
+              rewards.progress.next !== null &&
+              level === rewards.progress.level && (
+                <span
+                  className="bar"
+                  role="img"
+                  aria-label={t('ui.profile.xp', {
+                    xp: rewards.progress.xp,
+                    next: rewards.progress.next,
+                    level: rewards.progress.level + 1,
+                  })}
+                >
+                  <b
+                    style={{
+                      width: `${Math.min(100, Math.round((100 * rewards.progress.xp) / rewards.progress.next))}%`,
+                    }}
+                  />
+                </span>
+              )}
+            {rewards !== null && rewards.goal !== null && (
+              <p className="results-xp-row results-goal" data-testid="results-goal">
+                {rewards.goal.done && <Icon name="check" size={18} label={t('ui.goals.done')} />}
+                <span className="what">
+                  {t('ui.results.goal', { goal: t(`meta.goal.${rewards.goal.id}` as MessageKey) })}
+                </span>
+                <b className="num">
+                  {t('ui.goals.progress', {
+                    progress: rewards.goal.progress,
+                    target: rewards.goal.target,
+                  })}
+                </b>
+              </p>
+            )}
+          </section>
+        )}
         {me !== undefined && (
           <section
             className="results-mine"
@@ -394,80 +480,6 @@ export function Results({
             </p>
           ))}
         </div>
-        {/* G3-H1: the room's rewards show even when the progress read failed (no token, 401). */}
-        {(rewards !== null || matchRewards !== null) && (
-          <section className="results-xp" data-testid="results-xp" aria-labelledby="results-level">
-            <p className="results-xp-row">
-              {level > 0 && (
-                <strong id="results-level">{t('ui.profile.level', { n: level })}</strong>
-              )}
-              {/* G3-H1: the room's number is this match's own; the growth of the total is the fallback. */}
-              {gained > 0 && (
-                <span className="plus" role="status" data-testid="results-xp-gained">
-                  {t('ui.results.xp', { n: gained })}
-                </span>
-              )}
-            </p>
-            {matchRewards !== null && matchRewards.level !== null && (
-              <p className="results-xp-row" role="status" data-testid="results-level-up">
-                <Icon name="star" size={18} />
-                <span className="what">{t('ui.results.levelUp', { n: matchRewards.level })}</span>
-              </p>
-            )}
-            {matchRewards !== null && matchRewards.unlocked.length > 0 && (
-              <p className="results-xp-row" data-testid="results-achievements">
-                <Icon name="crown" size={18} />
-                <span className="what">
-                  {t('ui.results.achievements', {
-                    names: matchRewards.unlocked
-                      .map((id) => t(`meta.ach.${id}.name` as MessageKey))
-                      .join(', '),
-                  })}
-                </span>
-              </p>
-            )}
-            {matchRewards !== null &&
-              (matchRewards.level !== null || matchRewards.unlocked.length > 0) && (
-                <p className="meta" data-testid="results-rewards-where">
-                  {t('ui.results.rewardsWhere')}
-                </p>
-              )}
-            {/* The bar is the progress read's; hidden while it still shows the level before this match's. */}
-            {rewards !== null &&
-              rewards.progress.next !== null &&
-              level === rewards.progress.level && (
-                <span
-                  className="bar"
-                  role="img"
-                  aria-label={t('ui.profile.xp', {
-                    xp: rewards.progress.xp,
-                    next: rewards.progress.next,
-                    level: rewards.progress.level + 1,
-                  })}
-                >
-                  <b
-                    style={{
-                      width: `${Math.min(100, Math.round((100 * rewards.progress.xp) / rewards.progress.next))}%`,
-                    }}
-                  />
-                </span>
-              )}
-            {rewards !== null && rewards.goal !== null && (
-              <p className="results-xp-row results-goal" data-testid="results-goal">
-                {rewards.goal.done && <Icon name="check" size={18} label={t('ui.goals.done')} />}
-                <span className="what">
-                  {t('ui.results.goal', { goal: t(`meta.goal.${rewards.goal.id}` as MessageKey) })}
-                </span>
-                <b className="num">
-                  {t('ui.goals.progress', {
-                    progress: rewards.goal.progress,
-                    target: rewards.goal.target,
-                  })}
-                </b>
-              </p>
-            )}
-          </section>
-        )}
         {firstGame !== null && bankrupt && firstGame.why !== null && (
           <section className="rl-card why" data-testid="why" aria-labelledby="why-title">
             <h2 id="why-title">{t('ui.why.title')}</h2>

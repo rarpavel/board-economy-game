@@ -22,6 +22,9 @@ export interface MatchRewards {
   /** XP the running total grew by since the screen opened; 0 until the meta worker has counted the match. */
   readonly gained: number;
   readonly goal: GoalView | null;
+  /** Retention audit H4: the level of the first read when it came before the worker counted this match (so a match
+   * that climbed two levels names both rewards); absent when the first read already had this match. */
+  readonly fromLevel?: number;
 }
 
 /** Re-reads after the first one while nothing was gained yet (the meta worker polls every 2 s). */
@@ -63,6 +66,7 @@ export function useMatchRewards(enabled: boolean, load: RewardsLoader): MatchRew
     let cancelled = false;
     let timer: number | undefined;
     let base: number | null = null;
+    let startLevel: number | null = null;
     // The goal picked on the first read stays until a later read shows which goal this match really moved; that one
     // then stays too, so a goal this match finished keeps its row and its check.
     let slot: number | null = null;
@@ -79,6 +83,7 @@ export function useMatchRewards(enabled: boolean, load: RewardsLoader): MatchRew
       let gained = 0;
       if (r.progress !== null) {
         base ??= r.progress.xpTotal;
+        startLevel ??= r.progress.view.level;
         gained = Math.max(0, r.progress.xpTotal - base);
         first ??= r.goals;
         const moved = settled ? null : movedGoal(first, r.goals);
@@ -88,7 +93,12 @@ export function useMatchRewards(enabled: boolean, load: RewardsLoader): MatchRew
         }
         const goal = r.goals?.goals.find((g) => g.slot === slot) ?? pickGoal(r.goals);
         slot ??= goal?.slot ?? null;
-        setRewards({ progress: r.progress.view, gained, goal });
+        setRewards({
+          progress: r.progress.view,
+          gained,
+          goal,
+          ...(gained > 0 && startLevel !== null ? { fromLevel: startLevel } : {}),
+        });
       }
       const wait = REWARDS_RECHECK_MS[step];
       if (gained === 0 && wait !== undefined)
