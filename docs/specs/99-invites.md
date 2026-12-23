@@ -7,6 +7,7 @@ A friend joins smoothly from a link: the link shows a preview with the host's ni
 
 ## Context
 - Spec §12 «Покликати друга» (D19: one-time link to a specific bot seat until the end of round 3, since 23.12 while the match clock is under half of the limit (spec ✎ З35, D295); later the button offers «Реванш разом»; the friend sees «Ти граєш за Бота 2: Логіст, 1450, 3 об'єкти»; such a match does not count in statistics; return only by token), «Друг посеред партії» (D65: 3 cards, double timer for the first 2 turns), «Кімната» (D86, D87), «Вік» (D148: host sees «Гравець не може приєднатися» without a reason), D129 (invitee order language → age → nick → room), D186 (OG preview with host nick and skin; invitee: language from the browser, nick automatic, age one screen, the rest after the match).
+- ✎ 23.12 (spec §25 З35, D295): everywhere this spec says «before/after the end of round 3» for «Покликати друга» and «Реванш разом», read «while the match clock is under half of the limit / from half of it». The `call_friend` row still expires after 90 min; the room refuses it past half of the clock.
 - UX v2 §3 deep links, §6.2 «Другу менше 13», §6.11 «Друг посеред партії»; texts-v1 §4.6 «Твоя ситуація»; §10 `invite_created`, `invite_opened`, `invite_first_roll`.
 - Missing screens C7, C18, C22. Code: client `?room=CODE` invite (#46), `net/connection.ts`; server `lobby.ts`, `match-room.ts`, #67 bot substitution (seat ↔ bot), #66 timers, #69 sessions, #70 rate limits, #72 deploy (Cloudflare Pages for the client).
 
