@@ -91,6 +91,33 @@
     max-width: 560px;
     margin-inline: auto;
   }
+  /* Group 4 M3: the room invite over a hub destination (Друзі, Профіль, Скіни, Налаштування), above the page on a
+     phone and above the panel from 768 px, in the safe area. */
+  .hub-inbox-float {
+    position: fixed;
+    inset-inline: var(--space-3);
+    /* Under the screen's own header (as the toast stack), so «Назад» and the title stay reachable. */
+    top: calc(env(safe-area-inset-top, 0px) + 4.5rem);
+    z-index: var(--z-toast);
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+  }
+  /* From 768 px the destination is a 480 px panel on the right: the invite sits over the hub beside it (and the rail). */
+  .hub-inbox-float.over-panel {
+    inset-inline-end: calc(min(480px, 100vw) + var(--space-3));
+  }
+  .hub-inbox-float.beside-rail {
+    /* The rail is 100 px wide (ui/nav .rl-sidenav). */
+    inset-inline-start: calc(100px + var(--space-3));
+  }
+  .hub-inbox-float > * {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 560px;
+    pointer-events: auto;
+    box-shadow: var(--shadow-card);
+  }
   .hub-home:not(.wide) .wordmark {
     color: var(--cream-hi);
     text-shadow:
