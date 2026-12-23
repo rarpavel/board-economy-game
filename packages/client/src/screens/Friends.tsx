@@ -157,6 +157,20 @@ export function Friends({
     if (waiting !== null) requestsTo.current?.(waiting);
   }, [waiting]);
 
+  // Scenario audit r2 group 6 L5: «Запит надіслано» goes away once the request is answered (a friend more in the list).
+  const friendCount = view !== null && view !== 'loading' ? view.friends.length : null;
+  const friendsWhenSent = useRef<number | null>(null);
+  useEffect(() => {
+    if (line !== 'ui.friends.sent') {
+      friendsWhenSent.current = null;
+      return;
+    }
+    if (friendCount === null) return;
+    if (friendsWhenSent.current === null || friendCount < friendsWhenSent.current)
+      friendsWhenSent.current = friendCount;
+    else if (friendCount > friendsWhenSent.current) setLine(null);
+  }, [line, friendCount]);
+
   const submit = async (e: FormEvent): Promise<void> => {
     e.preventDefault();
     if (api === null || busy) return;
@@ -682,6 +696,39 @@ export function Friends({
                 </>
               )}
             </section>
+            {view.blocked.length > 0 && (
+              <section
+                aria-labelledby="blocked-h"
+                className="fr-panel fr-blocked"
+                data-testid="blocked"
+              >
+                <h2 id="blocked-h" className="fr-sec">
+                  {t('ui.friends.blockedList')}
+                </h2>
+                <ul className="fr-list">
+                  {view.blocked.map((b) => (
+                    <li key={b.userId} className="fr-row friend-row" data-testid="blocked-player">
+                      {avatar(b.nick ?? t('ui.friends.blockedNoNick'))}
+                      <strong className="grow fr-nick">
+                        {b.nick === null ? t('ui.friends.blockedNoNick') : withTag(b.nick, b.tag)}
+                      </strong>
+                      <Button
+                        data-testid="unblock"
+                        aria-disabled={busy}
+                        onClick={() =>
+                          void act(
+                            () => api?.unblock(b.userId) ?? Promise.resolve(false),
+                            'ui.friends.unblocked',
+                          )
+                        }
+                      >
+                        {t('ui.friends.unblock')}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </>
         )}
       </div>

@@ -10,7 +10,7 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "pnpm -r --parallel typecheck && tsc -p test/tsconfig.json",
-    "test": "pnpm -r test && vitest run --dir test",
+    "test": "pnpm -r --workspace-concurrency=1 test && vitest run --dir test",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

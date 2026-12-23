@@ -16,7 +16,14 @@ import { cryptoRng } from './cli.ts';
 import { createExploiterBot } from './exploiter.ts';
 import { ANIM, ROLE_IDS, runMatch, type AnimTable, type MatchRun, type Tempo } from './match.ts';
 import { createNewbieBot } from './newbie.ts';
-import { formatGateReport, GATE_CELLS, GATE_MATCHES, playCell, REPORT_PATH } from './gate.ts';
+import {
+  formatGateReport,
+  GATE_CELLS,
+  GATE_MATCHES,
+  HUMAN_TABLE_CELLS,
+  playCell,
+  REPORT_PATH,
+} from './gate.ts';
 import { summarize } from './report.ts';
 
 /** D4-M6: roll and move overlapped with the camera, ≈5.4 min instead of 10 per 40-min match on 4 players. */
@@ -251,7 +258,7 @@ if (import.meta.url === `file://${process.argv[1] ?? ''}`) {
     process.stdout.write(`${line}\n`);
   };
   if (values.gate) {
-    const results = GATE_CELLS.map((cell) => {
+    const results = [...GATE_CELLS, ...HUMAN_TABLE_CELLS].map((cell) => {
       const r = playCell(cell, n, cryptoRng);
       out(`${cell.id}: ${r.share.toFixed(1)}% (${r.low.toFixed(1)}–${r.high.toFixed(1)}), N ${n}`);
       return r;

@@ -20,6 +20,23 @@ export interface HistoryBatch {
 }
 
 /**
+ * Scenario audit r2 group 3 M-1: the batches of a `history` that go under the journal's lines, as older ones: those
+ * up to the first state this screen got (`firstState`, never played here), when live events were played already
+ * (`played`; the batches after it go on top). A reload whose live events came before the skin takes the whole
+ * history here; a screen started from the waiting room only the start, which it never played. Null `firstState`
+ * once a history was written.
+ */
+export function olderBatches(
+  batches: readonly HistoryBatch[],
+  firstState: number | null,
+  played: number | null,
+): HistoryBatch[] {
+  if (firstState === null || played === null) return [];
+  const upTo = Math.min(firstState, played);
+  return batches.filter((b) => b.seq <= upTo);
+}
+
+/**
  * The journal lines of the batches after seq `after` (all of them for null), newest first as the journal holds
  * them, at most `max`; ids go on from `lastId`.
  */
