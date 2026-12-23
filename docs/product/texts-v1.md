@@ -706,6 +706,8 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.results.rematchCount` | {ready} з {of} готові · 0:{sec} | {ready} of {of} ready · 0:{sec} |
+| `ui.results.rematchWaiting` | Чекаємо: {names} | Waiting for: {names} |
+| `ui.results.rematchMissed` | Реванш почався без тебе: час на «Реванш» вийшов | The rematch started without you: time for "Rematch" ran out |
 | `ui.playOn.text` | Суперник вийшов: дограй проти бота, щоб партія зарахувалась | Your opponent left: play on against a bot so the game counts |
 | `ui.playOn.continue` | Грати далі | Play on |
 
@@ -1183,11 +1185,11 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 ### 4.51 «Реванш разом»: ключі ✎ v1.4
 
-Після 3-го раунду кнопка в меню аватара бота «Покликати друга» стає «Реванш разом» (spec §12, D19); вона ж є на підсумках, поки за столом є бот. Посилання багаторазове: друг потрапляє в реванш цієї партії після її кінця, на місце бота (issue #99, прочитання прийнято за дорученням Pasha). Друг, що відкрив посилання, чекає кінця партії на окремому екрані; коли реваншу немає або місць не лишилось — `ui.call.gone` на головному. EN — чернетка цього розділу.
+Після 3-го раунду кнопка в меню аватара бота «Покликати друга» стає «Реванш разом» (spec §12, D19; з 23.12 підпис кнопки «Покликати друга в реванш», spec §25 З11); вона ж є на підсумках, поки за столом є бот. Посилання багаторазове: друг потрапляє в реванш цієї партії після її кінця, на місце бота (issue #99, прочитання прийнято за дорученням Pasha). Друг, що відкрив посилання, чекає кінця партії на окремому екрані; коли реваншу немає або місць не лишилось — `ui.call.gone` на головному. EN — чернетка цього розділу.
 
 | Ключ | UK | EN |
 | --- | --- | --- |
-| `ui.rematchTogether.button` | Реванш разом | Rematch together |
+| `ui.rematchTogether.button` | Покликати друга в реванш | Invite a friend to the rematch |
 | `ui.rematchTogether.copied` | Посилання скопійовано: друг зіграє з тобою в реванші | Link copied: your friend joins you in the rematch |
 | `ui.rematchTogether.notInvitable` | Для друга в реванші вже немає місця | There's no seat left for a friend in the rematch |
 | `ui.rematchTogether.waiting` | Партія друга ще йде. Ти зіграєш у реванші, щойно вона закінчиться | Your friend's game is still on. You'll join the rematch as soon as it ends |

@@ -64,6 +64,11 @@ export interface ResultsProps {
   readonly mode?: MotionMode;
   /** The newest rematch count; null until the first vote. */
   readonly rematch?: Extract<ServerMessage, { type: 'rematch' }> | null;
+  /**
+   * Scenario audit r1 group 2 C1: the other people who could still vote (connected, not bots), so the count names who
+   * the rematch waits for; absent = no names.
+   */
+  readonly voters?: readonly number[];
   /** Sends the vote; without it (spectators, tests) there is no «Реванш». */
   readonly onRematch?: () => void;
   /** «Нова гра» once the results room has closed after a solo match (round-5 audit ui-4 L7). */
@@ -169,6 +174,7 @@ export function Results({
   wake = NO_FRAMES,
   mode = 'normal',
   rematch = null,
+  voters = [],
   onRematch,
   onPlayAgain,
   firstGame = null,
@@ -220,6 +226,10 @@ export function Results({
   const sec = useSecondsLeft(rematch?.msLeft ?? null);
   const ready = voted || counted;
   const closed = sec === 0;
+  // C1: the window ended with others ready and the viewer not: they went on without the viewer, say so.
+  const missed = closed && you !== null && !ready && rematch !== null && rematch.ready.length > 0;
+  const waitingFor =
+    rematch === null ? [] : voters.filter((s) => s !== you && !rematch.ready.some((r) => r === s));
   const shown = useCountUp(
     rows.map((r) => [r.capital.cash, r.capital.holdings, r.capital.levels, r.capital.pass]),
     skipped ? 'none' : mode,
@@ -491,10 +501,27 @@ export function Results({
                   of: rematch.of,
                   sec: String(sec).padStart(2, '0'),
                 })}
+                {waitingFor.length > 0 && (
+                  <span className="results-rematch-waiting" data-testid="rematch-waiting">
+                    {t('ui.results.rematchWaiting', {
+                      names: waitingFor.map((s) => nick(s)).join(', '),
+                    })}
+                  </span>
+                )}
+              </p>
+            )}
+            {missed && (
+              <p role="status" data-testid="rematch-missed">
+                {t('ui.results.rematchMissed')}
               </p>
             )}
             {onRematchTogether !== undefined && !closed && (
-              <button type="button" data-testid="rematch-together" onClick={onRematchTogether}>
+              <button
+                type="button"
+                className="results-rematch-together"
+                data-testid="rematch-together"
+                onClick={onRematchTogether}
+              >
                 {t('ui.rematchTogether.button')}
               </button>
             )}

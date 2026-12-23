@@ -313,7 +313,7 @@ export const ServerMessage = z.discriminatedUnion('type', [
   /**
    * Rematch vote on the results screen (#93 decision 4), broadcast on every change: `ready` = seats of the finished
    * match whose members pressed «Реванш», `of` = humans still connected (bot seats are not counted), `msLeft` = what
-   * is left of the 20 s window (relative, like `timers`, so clock skew does not matter).
+   * is left of the 45 s window (spec §25 З11) (relative, like `timers`, so clock skew does not matter).
    */
   z.strictObject({
     type: z.literal('rematch'),

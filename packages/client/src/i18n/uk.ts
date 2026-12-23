@@ -241,7 +241,7 @@ export const uk = {
   'ui.money.rentPaid': 'Рента → {nick}: {amount} за «{cell}»',
   'ui.money.rentGot': 'Рента від {nick}: +{amount} за «{cell}»',
   'ui.people.addFriend': 'Додати в друзі',
-  'ui.rematchTogether.button': 'Реванш разом',
+  'ui.rematchTogether.button': 'Покликати друга в реванш',
   'ui.rematchTogether.copied': 'Посилання скопійовано: друг зіграє з тобою в реванші',
   'ui.rematchTogether.notInvitable': 'Для друга в реванші вже немає місця',
   'ui.rematchTogether.waiting': 'Партія друга ще йде. Ти зіграєш у реванші, щойно вона закінчиться',
@@ -760,6 +760,8 @@ export const uk = {
   'ui.results.levels': 'Рівні',
   'ui.results.rematch': 'Реванш',
   'ui.results.rematchCount': '{ready} з {of} готові · 0:{sec}',
+  'ui.results.rematchWaiting': 'Чекаємо: {names}',
+  'ui.results.rematchMissed': 'Реванш почався без тебе: час на «Реванш» вийшов',
   'ui.goal.title': 'Мета',
   'ui.goal.text':
     "Купуй об'єкти, збирай групи й будуй рівні. Коли годинник дійде до {limit} хв, переможе найбільший капітал. Хто лишиться єдиним гравцем, перемагає раніше.",
