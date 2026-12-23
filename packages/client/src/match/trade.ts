@@ -159,6 +159,40 @@ export function unfairGap(
   return null;
 }
 
+/**
+ * Clarity audit r2 H2: the money one side may put in for the trade to pass the 67 % rule, all else as drafted. `field`
+ * is the side whose cash moves: the one that already has cash (cash goes one way, D269), else the one the gap says to
+ * add to. The bounds hold the other side's cash at 0 and stop at the payer's cash; null when no amount works.
+ */
+export interface CashRange {
+  readonly field: 'give' | 'get';
+  readonly min: number;
+  readonly max: number;
+}
+
+export function cashRange(state: State, config: Config, d: Draft): CashRange | null {
+  const minBp = config.trade.minReceiveBp;
+  const giveItems = bundleValue(state, config, { ...d.give, cash: 0 });
+  const getItems = bundleValue(state, config, { ...d.get, cash: 0 });
+  let field: 'give' | 'get';
+  if (d.give.cash > 0) field = 'give';
+  else if (d.get.cash > 0) field = 'get';
+  else {
+    const gap = unfairGap(config, { giveValue: giveItems, getValue: getItems });
+    if (gap === null) return null;
+    field = gap.side === 'ask' ? 'give' : 'get';
+  }
+  // The cash side's items `mine` plus x against the other side's `theirs`: minBp × (mine + x) ≤ 10000 × theirs and
+  // minBp × theirs ≤ 10000 × (mine + x).
+  const mine = field === 'give' ? giveItems : getItems;
+  const theirs = field === 'give' ? getItems : giveItems;
+  const payer = field === 'give' ? d.from : d.to;
+  const cash = state.seats.find((x) => x.seat === payer)?.cash ?? 0;
+  const min = Math.max(0, Math.ceil((minBp * theirs) / 10000) - mine);
+  const max = Math.min(cash, Math.floor((10000 * theirs) / minBp) - mine);
+  return min <= max && max > 0 ? { field, min, max } : null;
+}
+
 /** The fair badge only when the sides are close (within 10 %): an overpayment that the rules allow is not «Чесно». */
 export function nearlyEven(check: Pick<Check, 'giveValue' | 'getValue'>): boolean {
   const lo = Math.min(check.giveValue, check.getValue);
