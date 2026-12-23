@@ -282,6 +282,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | --- | --- | --- | --- | --- | --- |
 | `ui.toast.timeout.roll` | Тайм-аут до кидка | Час вийшов: кубики кинуто | Time's up: dice rolled | — | — |
 | `ui.toast.timeout.buy` | Тайм-аут на картці купівлі | Час вийшов: {cell} на аукціоні | Time's up: {cell} to auction | Аукціон: {cell} | Auction: {cell} |
+| `ui.toast.timeout.bought` ✎ 23.12 | Тайм-аут на картці купівлі, готівки вистачило: гра купила за номінал (D249, spec §25 З12) | Час вийшов: куплено {cell}, {amount} | Time's up: bought {cell}, {amount} | `ui.toast.timeout.bought.others`: {nick}: час вийшов, куплено {cell} | {nick}: time's up, bought {cell} |
 | `ui.toast.timeout.card` | Тайм-аут на картці з вибором | Час вийшов: обрано «{option}» | Time's up: "{option}" chosen | — | — |
 | `ui.toast.timeout.jail` | Тайм-аут на «Затримці» | Час вийшов: кидок на дубль | Time's up: rolling for a double | — | — |
 | `ui.toast.timeout.end` | Тайм-аут після дії (не рахується) | Хід завершено | Turn ended | — | — |
@@ -1381,6 +1382,7 @@ UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рі�
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.log.bought` | Купівля → {nick}: {cell}, {amount} | Purchase → {nick}: {cell}, {amount} |
+| `ui.log.boughtBySubstitute` ✎ 23.12 | Купівля → {nick} (бот-підміна): {cell}, {amount} | Purchase → {nick} (bot stand-in): {cell}, {amount} |
 | `ui.log.built` | {nick}: {cell}, рівень {level} | {nick}: {cell}, level {level} |
 | `ui.log.sold` | {nick}: {cell}, продано рівень {level} | {nick}: {cell}, level {level} sold |
 | `ui.log.mortgaged` | Застава → {nick}: {cell} | Mortgage → {nick}: {cell} |
