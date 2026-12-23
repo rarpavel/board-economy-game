@@ -54,7 +54,11 @@ for (const c of CASES) {
       await expect(guest.getByTestId('seat')).toHaveCount(5);
       // Never below the people in the room: 2 is the floor here.
       const minus = host.getByRole('button', { name: `${c.seats} −` });
-      for (let i = 0; i < 3; i++) await minus.click();
+      // One step at a time: the value comes back from the room.
+      for (const n of ['4', '3', '2']) {
+        await minus.click();
+        await expect(host.getByTestId('room-seats')).toHaveText(n);
+      }
       await expect(host.getByTestId('room-seats')).toHaveText('2');
       await expect(minus).toBeDisabled();
       await expect(guest.getByTestId('seat')).toHaveCount(2);
