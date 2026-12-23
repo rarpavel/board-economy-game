@@ -371,6 +371,7 @@ export const uk = {
   'ui.skins.unlocked': 'Відкрито',
   'ui.skins.owned': 'Уже твоє',
   'ui.skins.forRooms': 'Для твоїх кімнат',
+  'ui.skins.cantBuy': 'Цей предмет не можна купити в твоєму акаунті',
   'ui.skins.buy': 'Купити · {price}',
   'ui.skins.buyA11y': 'Купити {name}, {price}',
   'ui.skins.want': 'Хочу цей скін',
