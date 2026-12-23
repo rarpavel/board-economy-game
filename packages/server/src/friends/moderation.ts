@@ -130,6 +130,12 @@ async function log(
 }
 
 /**
+ * Safety audit r2 M2 (D340): days a `reset-nick` from the CLI locks typed nicks unless the operator says otherwise
+ * (`--lock 0` for an honest mistake), so the same nick cannot come back with the next request.
+ */
+export const RESET_NICK_LOCK_DAYS = 7;
+
+/**
  * Replaces the nick (and display name) with a generated one (#69); returns it, or null for an unknown user. With a
  * decision it is logged; `lockDays` > 0 also keeps typed nicks out for that long (D313), so the player cannot type
  * the old nick back at once.
@@ -151,7 +157,10 @@ export async function resetNick(
         nick,
         name: nick,
         updatedAt: now,
-        ...(until === null ? {} : { nickLockedUntil: until }),
+        // D340: a longer lock already set (lock-nick, an earlier --lock 30) stays as it is.
+        ...(until === null
+          ? {}
+          : { nickLockedUntil: sql`greatest(${users.nickLockedUntil}, ${until})` }),
       })
       .where(eq(users.id, userId))
       .returning({ id: users.id });
