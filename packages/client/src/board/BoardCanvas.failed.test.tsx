@@ -54,7 +54,7 @@ const card = (): Element | null => host.querySelector('[data-testid="board-lost"
 describe('BoardCanvas, renderer failed to start', () => {
   it('offers a reload when the browser has WebGL', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
-      () => ({}) as unknown as null,
+      () => ({ getExtension: () => null }) as unknown as null,
     );
     await mount();
     expect(card()?.textContent).toContain('Перезавантажити');

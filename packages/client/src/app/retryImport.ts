@@ -73,6 +73,9 @@ export async function refetchFailedScripts(giveUpMs = 5000): Promise<void> {
 
 /** A reload that first replaces failed scripts in WebKit's cache (`refetchFailedScripts`), for every «Перезавантажити». */
 export async function reloadPage(): Promise<void> {
-  await refetchFailedScripts();
-  window.location.reload();
+  try {
+    await refetchFailedScripts();
+  } finally {
+    window.location.reload();
+  }
 }

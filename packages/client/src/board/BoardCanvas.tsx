@@ -80,7 +80,9 @@ export const LOST_GIVE_UP_MS = 8000;
 function webglAvailable(): boolean {
   try {
     const probe = document.createElement('canvas');
-    return (probe.getContext('webgl2') ?? probe.getContext('webgl')) !== null;
+    const gl = probe.getContext('webgl2') ?? probe.getContext('webgl');
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return gl !== null;
   } catch {
     return false;
   }
