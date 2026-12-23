@@ -226,6 +226,31 @@ describe('rematch after a short drop (network audit r2 N6)', () => {
   });
 });
 
+describe('rematch after leaving on purpose (network audit r2 N6)', () => {
+  it('a voter who went to the hub is not counted and not taken', async () => {
+    MatchRoom.resultsWindowMs = 10_000;
+    MatchRoom.rematchWindowMs = 8_000;
+    MatchRoom.reconnectWindowSec = 30;
+    const { players, seats } = await startedMatch(3, 3);
+    const [a, b, c] = players as [Player, Player, Player];
+    await surrender(b, at(seats, 1));
+    await surrender(c, at(seats, 2));
+    await until(() => (last(a, 'state')?.state.status === 'finished' ? true : undefined), 'end');
+    a.room.send('rematch', { type: 'rematch' });
+    await until(() => last(b, 'rematch'), 'broadcast');
+    await a.room.leave(true);
+    // At once, not after a reconnect window.
+    await until(() => (last(b, 'rematch')?.of === 2 ? true : undefined), 'of = 2', 100);
+    b.room.send('rematch', { type: 'rematch' });
+    c.room.send('rematch', { type: 'rematch' });
+    const room = await until(() => last(b, 'rematchRoom'), 'rematchRoom B');
+    const b2 = await rejoin(b, room.roomId);
+    const st = await until(() => last(b2, 'state'), 'state B2');
+    expect(st.state.seats.filter((s) => s.playerRef.startsWith('bot-'))).toHaveLength(1);
+    for (const p of [b, c, b2]) await p.room.leave();
+  });
+});
+
 describe('rematch on a draining server (network audit r2 N5)', () => {
   it('the room is made by the server that takes new rooms, from a body it can check', async () => {
     MatchRoom.resultsWindowMs = 10_000;

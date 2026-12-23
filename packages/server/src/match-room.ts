@@ -1563,6 +1563,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
     // A closed tab after the start: the seat is disconnected for the substitute and the budget (#67).
     if (this.lobby.started) this.setConnected(slot, false);
+    // Network audit r2 N6: a member who left on purpose (to the hub) is not waited for by the rematch vote.
+    if (code === CloseCode.CONSENTED && seat !== null) {
+      this.seatDroppedAt.delete(seat);
+      if (this.rematch !== null && !this.rematch.done) {
+        this.broadcastRematch();
+        this.rematchStep();
+      }
+    }
     this.lobby.leave(slot);
     if (seat !== null && this.leftSeats.has(seat)) this.maybeOfferPlayOn();
     if (!this.lobby.started) {

@@ -12,7 +12,8 @@ import { INSTANCE_ID } from './forward.ts';
 
 export const REMATCH_PATH = '/internal/rematch';
 
-const TIMEOUT_MS = 10_000;
+// Well above the peer's slowest room store: a late answer would leave a rematch room nobody is told about.
+const TIMEOUT_MS = 30_000;
 const Id = z.string().min(1).max(200);
 
 /** The body of `POST /internal/rematch`: a `PendingRematch` as the draining slot built it. */
