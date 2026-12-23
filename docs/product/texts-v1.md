@@ -1623,6 +1623,7 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.property.sellRent` | Рента {from} → {to} | Rent {from} → {to} |
 | `ui.build.row` | Рівень за {amount} · рента {from} → {to} | Level for {amount} · rent {from} → {to} |
 | `ui.cell.priceRent` | Ціна {price} · рента {rent} | Price {price} · rent {rent} |
+| `ui.cell.rentWhy` (✎ v9) | Рента зараз: {why} | Rent now: {why} |
 
 ### 4.79 Документи: умови, приватність, оператор ✎ v1.8
 
@@ -1688,6 +1689,12 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.money.eventPay` | Подія раунду → банку: {amount} | Round event → bank: {amount} |
 | `ui.money.rentPaid` | Рента → {nick}: {amount} за «{cell}» | Rent → {nick}: {amount} for {cell} |
 | `ui.money.rentGot` | Рента від {nick}: +{amount} за «{cell}» | Rent from {nick}: +{amount} for {cell} |
+| `ui.money.withWhy` (✎ v9) | {text} ({why}) | {text} ({why}) |
+| `ui.money.why.level` (✎ v9) | рівень {level} ×{mult} | level {level} ×{mult} |
+| `ui.money.why.group` (✎ v9) | уся група ×{mult} | full set ×{mult} |
+| `ui.money.why.infra` (✎ v9) | {n} інфраструктури | {n} infrastructure |
+| `ui.money.why.event` (✎ v9) | подія ×{mult} | event ×{mult} |
+| `ui.money.why.logist` (✎ v9) | {role.name} | {role.name} |
 
 ## 5. Дані укр-скіна «Україна»
 
