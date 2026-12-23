@@ -534,7 +534,8 @@ redeemCost(cell, seat)    = principal + (role(seat) = financier || mortgage.feeP
 value(bundle) = bundle.cash
               + Σ cells: mortgaged ? nominal − redeemCost(cell, owner) : nominal   // ✎ v6 D142: поточний власник, як у EC #46
               + bundle.jailPass × jailFine                     // ⚠ F-20
-fair(give, get) = value(get) ≥ ceil(0.67 × value(give)) && value(give) ≥ ceil(0.67 × value(get))   // ✎ v3 К2
+fair(give, get) = (give.cash = 0 || get.cash = 0)   // ✎ після v9 D269 (spec §25 З8): гроші лише з одного боку, перевірка перед усіма іншими
+             && value(get) ≥ ceil(0.67 × value(give)) && value(give) ≥ ceil(0.67 × value(get))   // ✎ v3 К2
 // + pairTrades(from,to) < (from або to — Переговник ? 3 : 2)  (✎ v4 D58); жоден предмет не повертається тій самій стороні раніше ніж за 3 раунди; !lastRound
 // ✎ v4 Р4-К1: купівля за гроші — це той самий обмін, тож ціна ≤ ~1,49× номіналу; середній бот просить ≤ 1,45×
 // ✎ v4 D50: redeemCost рахується для поточного власника; отримувач одразу платить 10%, і далі викуп без +10%

@@ -12,7 +12,8 @@ import { markReminded, shouldRemind } from '../onboarding/remind.ts';
 import { markForkPending } from '../onboarding/Fork.tsx';
 import { Remind } from '../onboarding/Remind.tsx';
 import { App } from './App.tsx';
-import { callFromUrl, inviteFromUrl } from '../net/invite.ts';
+import { callFromUrl, callLinkGone, inviteFromUrl } from '../net/invite.ts';
+import { ENDPOINT } from './endpoint.ts';
 import { deviceStorage } from './storage.ts';
 import { isInAppBrowser } from '../onboarding/webview.ts';
 
@@ -28,6 +29,18 @@ function anyInvite(): boolean {
     inviteFromUrl(location.pathname, location.search) !== null ||
     callFromUrl(location.pathname) !== null
   );
+}
+
+/**
+ * Scenario audit r1 group 4 M2: a used or closed `/c/` link says so during the onboarding, not after it. Asked once
+ * the age step has passed (nothing reaches the server before it, issue 100); a gone link is dropped from the address,
+ * so the hub opens after the onboarding as on a plain launch.
+ */
+async function checkCallLink(): Promise<boolean> {
+  const id = callFromUrl(location.pathname);
+  if (id === null || !(await callLinkGone(ENDPOINT, id))) return false;
+  history.replaceState(null, '', '/');
+  return true;
 }
 
 function phaseAtLaunch(): Phase {
@@ -99,6 +112,7 @@ export function Gate() {
   if (phase.kind === 'onboarding') {
     return (
       <Onboarding
+        {...(callFromUrl(location.pathname) === null ? {} : { checkInvite: checkCallLink })}
         onDone={() => {
           markOnboarded(deviceStorage());
           // D129: an invite link goes to its room; the solo fork waits on the hub for the others (#95).

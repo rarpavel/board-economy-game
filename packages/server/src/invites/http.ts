@@ -15,7 +15,7 @@
  *   round 3 or on its results screen before the vote is decided, while a bot seat is left) → `{ id, path: '/c/{id}' }`;
  *   409 `notInvitable` otherwise. The link is reusable until the seats are gone. `GET /api/invites/{id}` →
  *   `{ kind: 'rematch', matchId }`. `POST /api/invites/{id}/rematch` (bearer session) accepts it, `GET` the same path
- *   polls; both → `{ status: 'waiting' } | { status: 'ready', roomId } | { status: 'gone' }` (POST: 403
+ *   polls; both → `{ status: 'waiting', clockMs?, limitMs? } | { status: 'ready', roomId } | { status: 'gone' }` (POST: 403
  *   `unavailable` when refused). On `ready` the client joins `joinById(roomId, { protocolVersion, matchId: roomId })`
  *   with the session: the rematch room holds the seat by user, as for the members (#93).
  * Rate limited per IP (previews, blocked, open) and per user (create) through the #70 store.
@@ -104,6 +104,8 @@ export interface InviteRoom {
   ): Promise<boolean>;
   /** #99 «Реванш разом»: what the friend waits for. */
   rematchGuestStatus?(userId: string): 'waiting' | 'gone' | { readonly roomId: string };
+  /** Scenario audit r1 group 4 M8: the match clock and limit for the guest's waiting screen; null = not running. */
+  rematchGuestClock?(): { readonly clockMs: number; readonly limitMs: number } | null;
   /** #99 «Реванш разом» preview: seats taken by people and all seats. */
   readonly table?: { readonly taken: number; readonly seats: number } | null;
 }
@@ -195,7 +197,10 @@ async function rematchPreview(db: Db, room: InviteRoom | null, createdBy: string
   return { nick, skin: room?.roomSkin ?? ROOM_SKIN, taken: t.taken, seats: t.seats };
 }
 
-type GuestStatus = { status: 'waiting' } | { status: 'ready'; roomId: string } | { status: 'gone' };
+type GuestStatus =
+  | { status: 'waiting'; clockMs?: number; limitMs?: number }
+  | { status: 'ready'; roomId: string }
+  | { status: 'gone' };
 
 function guestStatus(
   deps: InvitesDeps,
@@ -204,7 +209,10 @@ function guestStatus(
   userId: string,
 ): GuestStatus {
   const s = room?.rematchGuestStatus?.(userId) ?? null;
-  if (s === 'waiting') return { status: 'waiting' };
+  if (s === 'waiting') {
+    const clock = room?.rematchGuestClock?.() ?? null;
+    return clock === null ? { status: 'waiting' } : { status: 'waiting', ...clock };
+  }
   if (s !== null && s !== 'gone') return { status: 'ready', roomId: s.roomId };
   const went = deps.rooms.rematchGuestRoom?.(matchId, userId) ?? null;
   return went === null ? { status: 'gone' } : { status: 'ready', roomId: went };

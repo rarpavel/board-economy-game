@@ -101,6 +101,11 @@ export interface NoticeContext {
   readonly pickedRole: boolean;
   /** Label of the option the room chose on a card timeout, from that step's CARD_RESOLVED. */
   readonly cardOption: string | null;
+  /**
+   * Scenario audit r1 group 2 H3: the purchase the room made on a buy timeout (D249: bought at nominal when the cash
+   * covers it), from that step's PROPERTY_BOUGHT; null or absent = the property went to auction.
+   */
+  readonly bought?: { readonly cell: number; readonly price: number } | null;
   /** The room's pack and the viewer's locale for cell names; without them a cell shows as its number. */
   readonly skin?: SkinManifest | null;
   readonly locale?: Locale;
@@ -138,6 +143,14 @@ export function noticeText(t: Translate, n: Notice, ctx: NoticeContext): string 
         ? t('ui.toast.timeout.card', { option: ctx.cardOption })
         : null;
     case 'buy': {
+      const bought = ctx.bought ?? null;
+      if (bought !== null) {
+        const name = cellName(t, bought.cell, ctx.skin ?? null, ctx.locale);
+        const amount = formatAmount(ctx.locale ?? 'uk', bought.price);
+        return mine
+          ? t('ui.toast.timeout.bought', { cell: name, amount })
+          : t('ui.toast.timeout.bought.others', { nick, cell: name, amount });
+      }
       const cell = ctx.state.seats.find((s) => s.seat === n.seat)?.position;
       if (cell === undefined) return null;
       const name = cellName(t, cell, ctx.skin ?? null, ctx.locale);
@@ -174,4 +187,44 @@ export function threeDoublesText(
         nick: name(e.payload.seat),
         'term.jail': jail,
       });
+}
+
+/** The viewer's doubles this turn, and whether the warning of a third one was shown (clarity audit r1 M4). */
+export interface DoublesWatch {
+  readonly count: number;
+  readonly warned: boolean;
+}
+export const NO_DOUBLES: DoublesWatch = { count: 0, warned: false };
+
+/**
+ * Clarity audit r1 M4: the hold hint came only after the third double. After the viewer's second double, as the token
+ * lands, one toast says that a third sends it to «Затримка». A double that frees from «Затримка» does not count
+ * (engine `roll`: no extra roll there).
+ */
+export function doublesWarning(
+  t: Translate,
+  watch: DoublesWatch,
+  e: GameEvent,
+  me: number | null,
+): { readonly watch: DoublesWatch; readonly text: string | null } {
+  const mine = (seat: number): boolean => me !== null && seat === me;
+  switch (e.type) {
+    case 'TURN_STARTED':
+      return { watch: NO_DOUBLES, text: null };
+    case 'DICE_ROLLED': {
+      if (!mine(e.payload.seat)) return { watch, text: null };
+      const [a, b] = e.payload.dice;
+      return { watch: { ...watch, count: a === b ? watch.count + 1 : watch.count }, text: null };
+    }
+    case 'RELEASED':
+      return mine(e.payload.seat) ? { watch: NO_DOUBLES, text: null } : { watch, text: null };
+    case 'MOVED':
+      if (!mine(e.payload.seat) || watch.count !== 2 || watch.warned) return { watch, text: null };
+      return {
+        watch: { ...watch, warned: true },
+        text: t('ui.toast.doublesTwo', { 'term.jail': t('term.jail') }),
+      };
+    default:
+      return { watch, text: null };
+  }
 }

@@ -10,6 +10,8 @@ import { blockedAmong } from '../friends/friends.ts';
 import { rankWeek, type LeagueMatch, type WeekRow } from './league.ts';
 import { zoneOf } from './goals-store.ts';
 import { weekKey } from './time.ts';
+import { LeagueSkipWhy } from '@rollisle/protocol';
+import type { LeagueSkip } from './xp.ts';
 
 type Exec = Pick<Db, 'insert' | 'update' | 'select'>;
 
@@ -47,6 +49,7 @@ async function rankIn(
       points: matchResults.leaguePoints,
       win: matchResults.countedWin,
       finishedAt: matchResults.finishedAt,
+      home: sql<boolean>`coalesce((${matchResults.xpBreakdown} ->> 'home')::boolean, false)`,
     })
     .from(matchResults)
     .where(
@@ -60,7 +63,15 @@ async function rankIn(
   const matches: LeagueMatch[] = rows.flatMap((r) =>
     r.userId === null || r.points === null || r.finishedAt === null
       ? []
-      : [{ userId: r.userId, points: r.points, win: r.win, finishedAt: r.finishedAt }],
+      : [
+          {
+            userId: r.userId,
+            points: r.points,
+            win: r.win,
+            finishedAt: r.finishedAt,
+            home: r.home,
+          },
+        ],
   );
   return rankWeek(userIds, matches);
 }
@@ -220,15 +231,69 @@ export async function summarySeen(
 
 /**
  * Decision 7: the league points of each seat of a finished match, for the results line «Ліга: +N»; null while the
- * meta job has not written the match's results (it writes every seat in one transaction).
+ * meta job has not written the match's results (it writes every seat in one transaction). З7: `skip` says why a
+ * seat of a match with another human got none.
  */
 export async function leaguePointsOfMatch(
   db: Pick<Db, 'select'>,
   matchId: string,
-): Promise<{ seat: number; points: number | null }[] | null> {
+): Promise<
+  | {
+      seat: number;
+      points: number | null;
+      skip?: LeagueSkip | null;
+      rewards?: MatchRewards;
+    }[]
+  | null
+> {
   const rows = await db
-    .select({ seat: matchResults.seat, points: matchResults.leaguePoints })
+    .select({
+      seat: matchResults.seat,
+      points: matchResults.leaguePoints,
+      skip: sql<string | null>`${matchResults.xpBreakdown} ->> 'leagueSkip'`,
+      // g6 G3-H1: written by the meta job with the XP (worker.ts).
+      gained: sql<unknown>`${matchResults.xpBreakdown} -> 'gained'`,
+      levelTo: sql<unknown>`${matchResults.xpBreakdown} -> 'levelTo'`,
+      unlocked: sql<unknown>`${matchResults.xpBreakdown} -> 'unlocked'`,
+    })
     .from(matchResults)
     .where(eq(matchResults.matchId, matchId));
-  return rows.length === 0 ? null : rows;
+  return rows.length === 0
+    ? null
+    : rows.map((r) => {
+        const skip = asSkip(r.skip);
+        const rewards = asRewards(r.gained, r.levelTo, r.unlocked);
+        // Only with a reason or rewards: a seat without them keeps the shape `{ seat, points }`.
+        return {
+          seat: r.seat,
+          points: r.points,
+          ...(skip === null ? {} : { skip }),
+          ...(rewards === null ? {} : { rewards }),
+        };
+      });
+}
+
+const SKIPS: readonly LeagueSkip[] = LeagueSkipWhy.options;
+const asSkip = (v: string | null): LeagueSkip | null => SKIPS.find((s) => s === v) ?? null;
+
+/** g6 G3-H1: what a finished match gave a seat (the results screen): XP with the goals, a new level, new achievements. */
+export interface MatchRewards {
+  readonly xp: number;
+  /** The level reached by this match; null when the level stayed. */
+  readonly level: number | null;
+  /** Achievement ids unlocked by this match. */
+  readonly unlocked: readonly string[];
+}
+
+const ACH_ID = /^[A-Z]\d{2}$/;
+
+function asRewards(gained: unknown, levelTo: unknown, unlocked: unknown): MatchRewards | null {
+  if (typeof gained !== 'number' || !Number.isSafeInteger(gained) || gained <= 0) return null;
+  return {
+    xp: gained,
+    level: typeof levelTo === 'number' && Number.isSafeInteger(levelTo) ? levelTo : null,
+    unlocked: Array.isArray(unlocked)
+      ? unlocked.filter((id): id is string => typeof id === 'string' && ACH_ID.test(id))
+      : [],
+  };
 }

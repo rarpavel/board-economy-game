@@ -4,6 +4,7 @@
  * join the journal where they are made. Nicks are not declined: the colon form as in UX v2 §7.2.
  */
 import type { WireEvent } from '@rollisle/protocol';
+import type { State } from '../board/model.ts';
 import { seatNumber, type SeatNamer } from './seatNames.ts';
 import { formatAmount, type Locale, type Translate } from '../i18n/i18n.ts';
 import { cardKey } from './CardPanel.tsx';
@@ -16,6 +17,13 @@ export interface JournalContext {
   readonly threeDoubles?: boolean;
   /** Round-2 audit H7: the seat's nick; the seat number without it. */
   readonly name?: SeatNamer;
+  /**
+   * Scenario audit r1 group 2 M5: the cells `seat` got from `from` in the trade just accepted (state `tradeMoves`); the
+   * line then says what went where, not only who traded.
+   */
+  readonly tradeGot?: (seat: number, from: number) => readonly number[];
+  /** Scenario audit r1 group 2 H3: the substitute bot plays this seat now, so its purchase is marked as the bot's. */
+  readonly substitute?: (seat: number) => boolean;
 }
 
 /** A card's title; a card without copy (never in a valid pack) gives no line rather than a broken screen. */
@@ -36,11 +44,14 @@ export function journalLine(e: WireEvent, c: JournalContext): string | null {
     case 'ROUND_STARTED':
       return c.t('ui.plan.round', { round: String(p['round']) });
     case 'PROPERTY_BOUGHT':
-      return c.t('ui.log.bought', {
-        nick: nick(p['seat']),
-        cell: cell(),
-        amount: formatAmount(c.locale, Number(p['price'])),
-      });
+      return c.t(
+        c.substitute?.(Number(p['seat'])) === true ? 'ui.log.boughtBySubstitute' : 'ui.log.bought',
+        {
+          nick: nick(p['seat']),
+          cell: cell(),
+          amount: formatAmount(c.locale, Number(p['price'])),
+        },
+      );
     case 'UPGRADE_BUILT':
       return c.t('ui.log.built', {
         nick: nick(p['seat']),
@@ -62,8 +73,30 @@ export function journalLine(e: WireEvent, c: JournalContext): string | null {
       const title = cardTitle(c, p['card']);
       return title === null ? null : c.t('ui.plan.global', { title });
     }
-    case 'TRADE_ACCEPTED':
-      return c.t('ui.log.trade', { a: nick(p['from']), b: nick(p['to']) });
+    case 'TRADE_ACCEPTED': {
+      const [a, b] = [Number(p['from']), Number(p['to'])];
+      const got = (seat: number, from: number): string | null => {
+        const cells = c.tradeGot?.(seat, from) ?? [];
+        return cells.length === 0
+          ? null
+          : c.t('ui.log.tradeGot', {
+              nick: nick(seat),
+              what: cells.map((x) => `«${c.cellName(x)}»`).join(', '),
+            });
+      };
+      return [c.t('ui.log.trade', { a: nick(a), b: nick(b) }), got(a, b), got(b, a)]
+        .filter((x) => x !== null)
+        .join('. ');
+    }
+    case 'MONEY':
+      // The cash side of a trade (engine pays the net after TRADE_ACCEPTED).
+      return p['cause'] === 'trade' && typeof p['from'] === 'number' && typeof p['to'] === 'number'
+        ? c.t('ui.log.tradeCash', {
+            from: nick(p['from']),
+            to: nick(p['to']),
+            amount: formatAmount(c.locale, Number(p['amount'])),
+          })
+        : null;
     case 'JAILED':
       return c.threeDoubles === true ? null : `${nick(p['seat'])}: ${c.t('term.jail')}`;
     case 'TURN_SKIPPED':
@@ -75,6 +108,18 @@ export function journalLine(e: WireEvent, c: JournalContext): string | null {
     default:
       return null;
   }
+}
+
+/** Cells `seat` got from `from` in the trade of this round, by the state's `tradeMoves` (D-trade reverse lock). */
+export function tradeGot(state: State | null, seat: number, from: number): number[] {
+  if (state === null) return [];
+  return Object.entries(state.tradeMoves)
+    .filter(
+      ([, mv]) =>
+        mv !== undefined && mv.from === from && mv.to === seat && mv.round === state.round,
+    )
+    .map(([cell]) => Number(cell))
+    .filter((cell) => state.cells[cell]?.owner === seat);
 }
 
 /**

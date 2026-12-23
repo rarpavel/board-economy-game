@@ -33,6 +33,8 @@ export interface PeopleView {
   /** Null when another action was still running. */
   readonly block: (userId: string) => Promise<boolean | null>;
   readonly report: (userId: string) => Promise<void>;
+  /** M6: «Розблокувати» a player blocked here; null when another action was still running. */
+  readonly unblock: (userId: string) => Promise<boolean | null>;
 }
 
 const REFUSAL_TEXT: Partial<Record<RequestRefusal, MessageKey>> = {
@@ -119,6 +121,19 @@ export function usePeople(session: RoomSession, fetchFn: typeof fetch = fetch): 
     return ok;
   };
 
+  const unblock = async (userId: string): Promise<boolean | null> => {
+    const ok = await run((a) => a.unblock(userId));
+    if (ok === null) return null;
+    if (ok)
+      setBlocked((s) => {
+        const next = new Set(s);
+        next.delete(userId);
+        return next;
+      });
+    noteFor(userId, ok ? 'ui.friends.unblocked' : 'ui.hub.noConnection');
+    return ok;
+  };
+
   const report = async (userId: string): Promise<void> => {
     const ok = await run((a) => a.report(userId, 'nick', matchId));
     if (ok === null) return;
@@ -138,5 +153,6 @@ export function usePeople(session: RoomSession, fetchFn: typeof fetch = fetch): 
     add,
     block,
     report,
+    unblock,
   };
 }

@@ -8,7 +8,7 @@ import type { EasyParams } from './easy.ts';
 import type { MediumParams } from './medium.ts';
 import type { BotLevel } from './types.ts';
 
-export const BOTS_CONFIG_VERSION = '1.1.0';
+export const BOTS_CONFIG_VERSION = '1.2.0';
 
 const MEDIUM: MediumParams = Object.freeze({
   buyReserve: 100,
@@ -24,6 +24,7 @@ const MEDIUM: MediumParams = Object.freeze({
   noSaleToLeader: false,
   noSaleToGroupOwner: false,
   groupCashSale: 'parityWithHumans',
+  swapCoverBp: 6700,
   offersToHumans: true,
   jailPayUntilRound: 10,
   cardReserve: 300,

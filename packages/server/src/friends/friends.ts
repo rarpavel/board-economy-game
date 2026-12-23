@@ -129,7 +129,10 @@ export async function blockedAmong(
   return [...new Set(rows.map((r) => (r.blocker === userId ? r.blocked : r.blocker)))];
 }
 
-/** Both users held human seats in this match, and it finished within 7 days. */
+/**
+ * Both users hold human seats in this match, and it is still going or finished within 7 days. A request from the
+ * player card during the match counts (scenario audit r1 group 4 H6: it was refused and the button just vanished).
+ */
 async function sharedRecentMatch(
   db: Db,
   a: string,
@@ -141,8 +144,11 @@ async function sharedRecentMatch(
     .select({ status: matches.status, finishedAt: matches.finishedAt })
     .from(matches)
     .where(eq(matches.id, matchId));
-  if (m?.status !== 'finished' || m.finishedAt === null) return false;
-  if (now.getTime() - m.finishedAt.getTime() > AFTER_GAME_MS) return false;
+  if (m === undefined) return false;
+  if (m.status !== 'playing' && m.status !== 'paused') {
+    if (m.status !== 'finished' || m.finishedAt === null) return false;
+    if (now.getTime() - m.finishedAt.getTime() > AFTER_GAME_MS) return false;
+  }
   const seats = await db
     .select({ userId: matchSeats.userId })
     .from(matchSeats)
@@ -401,6 +407,18 @@ export async function block(db: Db, userId: string, otherId: string, now: Date):
       );
     return added.length > 0;
   });
+}
+
+/**
+ * Scenario audit r1 group 4 M6: the user lifts their own block. Only the blocker's row goes (a block from the other
+ * side stays); friendship, requests and invites cancelled by the block do not come back. True when a row went.
+ */
+export async function unblock(db: Db, userId: string, otherId: string): Promise<boolean> {
+  const gone = await db
+    .delete(blocks)
+    .where(and(eq(blocks.blocker, userId), eq(blocks.blocked, otherId)))
+    .returning({ blocker: blocks.blocker });
+  return gone.length > 0;
 }
 
 export type ReportKind = 'nick' | 'request' | 'invite';

@@ -103,6 +103,17 @@ export const Appearance = z.strictObject({
 });
 export type Appearance = z.infer<typeof Appearance>;
 
+/** Spec §25 З7: why a seat of a finished match with another human earned no league points (`leagueSkip`). */
+export const LeagueSkipWhy = z.enum([
+  'guest',
+  'short',
+  'ownTurns',
+  'callFriend',
+  'people',
+  'device',
+]);
+export type LeagueSkipWhy = z.infer<typeof LeagueSkipWhy>;
+
 export const ServerMessage = z.discriminatedUnion('type', [
   /**
    * First join only: the member's lobby slot and the seat token for `joinById(matchId, { seatToken })` (ADR 0006).
@@ -302,7 +313,7 @@ export const ServerMessage = z.discriminatedUnion('type', [
   /**
    * Rematch vote on the results screen (#93 decision 4), broadcast on every change: `ready` = seats of the finished
    * match whose members pressed «Реванш», `of` = humans still connected (bot seats are not counted), `msLeft` = what
-   * is left of the 20 s window (relative, like `timers`, so clock skew does not matter).
+   * is left of the 45 s window (spec §25 З11) (relative, like `timers`, so clock skew does not matter).
    */
   z.strictObject({
     type: z.literal('rematch'),
@@ -363,6 +374,29 @@ export const ServerMessage = z.discriminatedUnion('type', [
    * ignore it.
    */
   z.strictObject({ type: z.literal('league'), points: z.int().min(1).max(3) }),
+  /**
+   * Scenario audit g6 G3-H1: what the finished match gave this seat, for the results screen: XP with the weekly
+   * goals, the level it reached (null = the level stayed) and the achievement ids it unlocked. Only to that seat's
+   * members, once the meta job has written the results, and again to a member who rejoins. Not sent without XP.
+   * Additive message (protocol 8): older clients ignore it.
+   */
+  z.strictObject({
+    type: z.literal('matchRewards'),
+    xp: z.int().min(1).max(10_000),
+    level: z.int().min(2).max(1_000).nullable(),
+    unlocked: z.array(z.string().regex(/^[A-Z]\d{2}$/)).max(60),
+  }),
+  /**
+   * З7 (spec §25): why this seat of a finished match with another human earned no weekly-league points, for the
+   * results line instead of «Ліга: +N»: `guest` no linked sign-in, `short` the clock stopped too early, `ownTurns`
+   * under half of its own turns, `callFriend` started with «Покликати друга», `people` fewer than two humans
+   * counted, `device` one device (or one network without a friendship). Sent like `league`, never with it.
+   * Additive message (protocol 8): older clients ignore it.
+   */
+  z.strictObject({
+    type: z.literal('leagueSkip'),
+    why: LeagueSkipWhy,
+  }),
   /**
    * D209, D224 (spec 106 decision 6): seats that play with personal ×2 timers (screen reader or «План»), for the
    * mark «Таймери ×2» every viewer sees. Sent to everyone when a seat is added and on join when not empty; a seat
