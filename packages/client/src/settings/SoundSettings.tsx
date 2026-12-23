@@ -1,7 +1,8 @@
 /**
  * «Звук» (#91 decision 6, UX v2 §4.4; redesign S2): sound on/off, music and effects volume as a slider between «−» and
  * «+» buttons (≥44 px, the value read out by screen readers) and vibration. The sound switch stops music in one action
- * (WCAG 1.4.2). On a browser without vibration (iOS web) the switch reads «Візуальний сигнал» (D168). Same component
+ * (WCAG 1.4.2). On a browser without vibration (iOS web) the switch is hidden (sound audit M9, D319; it was «Візуальний
+ * сигнал», D168, and changed nothing). «Музика» reads «Музика і море»: the only music is the sea. Same component
  * in the match menu and in Settings (#93).
  */
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -43,12 +44,15 @@ export function SoundSettings() {
       />
       {volume('music')}
       {volume('effects')}
-      <SettingSwitch
-        icon="vibrate"
-        label={t(canVibrate() ? 'ui.settings.vibration' : 'ui.settings.visualSignal')}
-        checked={s.vibration}
-        onChange={(vibration) => store.set({ vibration })}
-      />
+      {/* Sound audit M9 (D319): with no vibration (iOS web) the switch did nothing, so it is not shown. */}
+      {canVibrate() && (
+        <SettingSwitch
+          icon="vibrate"
+          label={t('ui.settings.vibration')}
+          checked={s.vibration}
+          onChange={(vibration) => store.set({ vibration })}
+        />
+      )}
     </div>
   );
 }

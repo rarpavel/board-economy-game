@@ -23,6 +23,23 @@ const HOP_PITCH_CENTS = [-200, -100, 0, 100, 200] as const;
  */
 export const SEA_GAIN = 0.25;
 export const SEA_FADE_MS = 1500;
+/** Sound audit M3 (D317): the same coin or bid cue started this close to the last one is the same moment, played once. */
+export const NO_STACK_MS = 40;
+const NO_STACK: ReadonlySet<AnySfxId> = new Set<AnySfxId>([
+  'sfx.auction.bid',
+  'sfx.coins.small',
+  'sfx.coins.big',
+  'sfx.island.coins.in',
+  'sfx.island.coins.out',
+]);
+/** Sound audit M2/L1 (D317): others' motion cues (their dice, hops, landing) sit 6 dB under the viewer's own. */
+export const OTHERS_GAIN = 0.5;
+/**
+ * Sound audit M2/M7: the dice and the landing, heard some 220 times a match, change colour from roll to roll in a
+ * fixed cycle (cents), never by chance.
+ */
+const VARIANT_CENTS = [0, -120, 90, -60] as const;
+const VARIED: ReadonlySet<AnySfxId> = new Set<AnySfxId>(['sfx.dice', 'sfx.island.land']);
 
 export interface SoundSettings {
   /** 0–100. */
@@ -57,6 +74,8 @@ export interface PlayOptions {
   readonly index?: number;
   /** Stereo position −1…1 (left…right); none in «Менше руху». */
   readonly pan?: number;
+  /** Another player's motion (dice, hops, landing): played OTHERS_GAIN quieter (sound audit M2, D317). */
+  readonly others?: boolean;
 }
 
 interface Voice {
@@ -75,6 +94,10 @@ export class AudioEngine {
   private seaWanted = false;
   private sea: { readonly source: AudioBufferSourceNode; readonly gain: GainNode } | null = null;
   private voices: Voice[] = [];
+  /** When each no-stack cue last started (context time, s). */
+  private readonly lastStart = new Map<AnySfxId, number>();
+  /** Plays of each varied cue, for its colour cycle. */
+  private readonly variant = new Map<AnySfxId, number>();
   private settings: SoundSettings = DEFAULT_SOUND;
   private mode: MotionMode = 'normal';
   private readonly vibrate: Vibrate | null;
@@ -108,11 +131,14 @@ export class AudioEngine {
       limiter.ratio.value = 20;
       limiter.attack.value = 0.003;
       limiter.release.value = 0.1;
-      limiter.connect(ctx.destination);
       this.music = ctx.createGain();
       this.effects = ctx.createGain();
       this.music.connect(limiter);
       this.effects.connect(limiter);
+      // Sound audit M6 (D317): the limiter's own make-up gain (+3,5 dB) is kept on purpose: with others' motion 6 dB
+      // under and no stacked bids the mix peaks near −2 dBFS before it, and taking it back would leave the game
+      // 3,5 dB quieter on a phone speaker.
+      limiter.connect(ctx.destination);
       this.applyVolumes();
       this.applySea();
     }
@@ -149,6 +175,7 @@ export class AudioEngine {
     this.voices = [];
     this.sea = null;
     this.buffers.clear();
+    this.lastStart.clear();
     if (ctx !== null && ctx.state !== 'closed') ctx.close().catch(() => undefined);
   }
 
@@ -179,6 +206,11 @@ export class AudioEngine {
     if (ctx === null || bus === null || ctx.state !== 'running') return;
     if (!this.settings.on || this.settings.effects === 0) return;
     if (this.mode === 'none' && !isStateCue(id)) return;
+    if (NO_STACK.has(id)) {
+      const last = this.lastStart.get(id);
+      if (last !== undefined && ctx.currentTime - last < NO_STACK_MS / 1000) return;
+      this.lastStart.set(id, ctx.currentTime);
+    }
     if (this.voices.length >= MAX_VOICES) {
       const victim = this.voices.find((v) => DROPPABLE.has(v.id)) ?? this.voices[0];
       if (victim !== undefined) this.release(victim, FADE_OUT_MS);
@@ -187,9 +219,14 @@ export class AudioEngine {
     source.buffer = this.buffer(ctx, id);
     if (id === 'sfx.hop') {
       source.detune.value = HOP_PITCH_CENTS[(opts.index ?? 0) % HOP_PITCH_CENTS.length] ?? 0;
+    } else if (VARIED.has(id)) {
+      const k = this.variant.get(id) ?? 0;
+      this.variant.set(id, k + 1);
+      source.detune.value = VARIANT_CENTS[k % VARIANT_CENTS.length] ?? 0;
     }
+    const level = opts.others === true ? OTHERS_GAIN : 1;
     const gain = ctx.createGain();
-    gain.gain.value = 1;
+    gain.gain.value = level;
     let tail: AudioNode = gain;
     if (opts.pan !== undefined && this.mode !== 'reduced') {
       const panner = ctx.createStereoPanner();
@@ -208,7 +245,7 @@ export class AudioEngine {
     // «Швидкі»: the cue is cut with the pause factor and faded, never sped up (no pitch shift).
     if (this.mode === 'fast' && source.buffer !== null) {
       const end = ctx.currentTime + source.buffer.duration * TIMING.fast.k;
-      gain.gain.setValueAtTime(1, Math.max(ctx.currentTime, end - FADE_OUT_MS / 1000));
+      gain.gain.setValueAtTime(level, Math.max(ctx.currentTime, end - FADE_OUT_MS / 1000));
       gain.gain.linearRampToValueAtTime(0, end);
       source.stop(end);
     }
