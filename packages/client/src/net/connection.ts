@@ -91,6 +91,8 @@ export type RoomEnd =
   | 'versionMismatch'
   /** #70: too many attempts from this address for now (HTTP 429). */
   | 'rateLimited'
+  /** Scenario audit r2 group 1 M-2 review: the guest sign-in's hourly or daily limit for this address, not 10 min. */
+  | 'guestLimited'
   /** issue 99 «Покликати друга»: the `/c/` link is used, expired, or its seat or match moved on. */
   | 'inviteGone'
   /** Issue 237 (D208): the match started without this member, who was still paying after 2 min. */
@@ -104,6 +106,11 @@ export type RoomEnd =
   | 'serverRestarted'
   /** Safety audit r1 H2 (D313): moderation suspended this account for a while (HTTP 403 «suspended»). */
   | 'suspended'
+  /**
+   * Network audit r2 L4: the server answered 503 to a new room or a code join (storage down or a deploy draining
+   * this server). Only the hub says it; rejoins treat it as `network` and try again.
+   */
+  | 'serverBusy'
   | 'network';
 
 export function serverEndpoint(env: string | undefined, location: Location): string {
@@ -121,7 +128,9 @@ export function joinFailure(e: unknown): RoomEnd {
     case 426:
       return 'versionMismatch';
     case 429:
-      return 'rateLimited';
+      return String((e as { message?: unknown }).message).includes('guest sign-in')
+        ? 'guestLimited'
+        : 'rateLimited';
     case 403:
       if (String((e as { message?: unknown }).message).includes('invite unavailable'))
         return 'inviteGone';
@@ -149,6 +158,20 @@ export function joinFailure(e: unknown): RoomEnd {
     default:
       return 'network';
   }
+}
+
+/**
+ * The notice of a hub action that failed: as `joinFailure`, but the room's «storage unavailable» (503 to a new room or
+ * a code join) is the server that cannot start a game right now, not this device's network (network audit r2 L4).
+ * Other 503s («auth unavailable», «match server unavailable») also come to rejoins of a match in play: those stay
+ * «Немає зв'язку».
+ */
+export function hubFailure(e: unknown): RoomEnd {
+  const failure = joinFailure(e);
+  const err = e as { code?: unknown; message?: unknown } | null;
+  return failure === 'network' && err?.code === 503 && err.message === 'storage unavailable'
+    ? 'serverBusy'
+    : failure;
 }
 
 /** Network audit r1 L2: an expiry close that came after the room's `serverMoving` notice was a restart, not expiry. */
@@ -463,8 +486,31 @@ export class RoomConnection {
 }
 
 /** Normalises a typed code: upper case, no spaces; null when it cannot be a room code (D86). */
+/**
+ * Scenario audit r2 group 1 M-1 review: a Ukrainian keyboard types Cyrillic letters that look like the code's Latin
+ * ones (Р, К, Н…); they mean the same letter.
+ */
+const LOOKALIKES: Readonly<Record<string, string>> = {
+  А: 'A',
+  В: 'B',
+  С: 'C',
+  Е: 'E',
+  Н: 'H',
+  К: 'K',
+  М: 'M',
+  Р: 'P',
+  Т: 'T',
+  Х: 'X',
+  У: 'Y',
+};
+
+/** The code as typed: no spaces, upper case, Cyrillic look-alikes as their Latin letter. */
+export function codeChars(input: string): string {
+  return [...input.replace(/\s+/g, '').toUpperCase()].map((c) => LOOKALIKES[c] ?? c).join('');
+}
+
 export function normaliseCode(input: string): string | null {
-  const code = input.replace(/\s+/g, '').toUpperCase();
+  const code = codeChars(input);
   return RoomCode.safeParse(code).success ? code : null;
 }
 

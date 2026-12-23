@@ -104,6 +104,19 @@
     border-radius: var(--r-md);
     background: var(--surface-1);
   }
+  /* Safety r2 L1: an open «…» menu takes its own line under the row, so on 390 px nothing is cut off. */
+  .waiting-room .seats li:has(.seat-safety-open) {
+    flex-wrap: wrap;
+  }
+  /* The «…» stays beside the name; its menu or note goes last, on a line of its own. */
+  .waiting-room .seats .seat-safety-open {
+    display: contents;
+  }
+  .waiting-room .seats .seat-safety-open > .person-menu,
+  .waiting-room .seats .seat-safety-open > .person-note {
+    flex-basis: 100%;
+    order: 1;
+  }
   .waiting-room .seats li[aria-current='true'] {
     border-color: var(--honey);
     background: var(--honey-soft);
