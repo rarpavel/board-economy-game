@@ -18,6 +18,7 @@ import { SettingRow } from '../settings/SettingRow.tsx';
 import { ScreenReaderSetting } from '../settings/ScreenReaderSetting.tsx';
 import { TextScaleSetting } from '../settings/TextScaleSetting.tsx';
 import { LeftHandSetting } from '../settings/LeftHandSetting.tsx';
+import { ShortcutsSetting } from '../settings/ShortcutsSetting.tsx';
 import { Button } from '../ui/index.ts';
 import { Icon } from '../ui/icon/index.ts';
 import { ConfirmModal, SheetOverlay } from '../ui/overlay/index.ts';
@@ -168,6 +169,7 @@ export function MatchMenu({
         <Section title={t('ui.settings.section.a11y')}>
           <TextScaleSetting />
           <LeftHandSetting />
+          <ShortcutsSetting />
           <ScreenReaderSetting {...(onA11yTempo === undefined ? {} : { onTurnOn: onA11yTempo })} />
         </Section>
         {running && (

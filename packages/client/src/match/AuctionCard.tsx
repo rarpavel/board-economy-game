@@ -27,6 +27,7 @@ import { useMotionSettings } from '../motion/settings.ts';
 import type { MotionMode } from '../motion/timing.ts';
 import './cards-v2.css';
 import { useReceivedAt } from './useReceivedAt.ts';
+import { focusIfFree } from '../plan/matchKeys.ts';
 
 /** D172: «Пас» ignores taps for this long after the card or the high bid changes. */
 export const PASS_GUARD_MS = 500;
@@ -229,6 +230,24 @@ function AuctionView({
     return () => window.clearTimeout(id);
   }, [shake]);
 
+  // Spec §25 З40 (scenario audit r1 group 7 M4): an auction the player can bid in takes free focus to its heading, so
+  // «Пас» and the bids are the next Tab stops. Never a bid itself (a reflex Enter must not spend money), never from a
+  // player who is typing or reading elsewhere (focusIfFree), never while the card waits in the phone's queue.
+  // Once per auction: being outbid later does not move focus again.
+  const heading = useRef<HTMLSpanElement>(null);
+  const focused = useRef(false);
+  const bidder = role.kind === 'bidder';
+  useEffect(() => {
+    if (!bidder || focused.current) return;
+    const id = requestAnimationFrame(() => {
+      const el = heading.current;
+      if (el === null || el.closest('[data-queued]') !== null) return;
+      focused.current = true;
+      focusIfFree(document, el);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [bidder]);
+
   const busy = sentAt !== null && sentAt === state.seq;
   const act = (action: ClientIntent): boolean => {
     if (busy) return false;
@@ -321,7 +340,7 @@ function AuctionView({
       art={art}
       artSize="sm"
       kicker={
-        <span role="heading" aria-level={2} id="auction-title">
+        <span role="heading" aria-level={2} id="auction-title" ref={heading} tabIndex={-1}>
           {t('ui.auction.title')}
           {card !== null && card.groupName !== null && <> · {card.groupName}</>}
         </span>
