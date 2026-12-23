@@ -2,7 +2,7 @@
  * Gate C calibration of the bot levels (issue #98; spec §12, D133, D214). Measures the frozen config.ts against
  * the targets with benchmark stand-ins and writes docs/specs/98-bot-calibration-report.md.
  *
- *   pnpm --filter @rollisle/bots calibrate --gate                 # 1 600 matches per cell (≈ 10 min)
+ *   pnpm --filter @rollisle/bots calibrate --gate                 # 1 600 matches per cell (≈ 30 min)
  *   pnpm --filter @rollisle/bots calibrate --gate --matches 200   # quick look, report not written
  */
 import type { RoleId, SeatId } from '@rollisle/engine';
@@ -12,6 +12,7 @@ import type { Bot, BotLevel, Rng, Table } from '../types.ts';
 import { createExploiterBot } from './exploiter.ts';
 import { runMatch, type Tempo } from './match.ts';
 import { createNewbieBot, POST_FIRST_GAME } from './newbie.ts';
+import { createSwapfitBot } from './swapfit.ts';
 
 /** People at the table (reference room.py `time2`), as in the stage A calibration (#59). */
 const PEOPLE = { roll: 0.4, buy: 1, card: 0.75 } as const;
@@ -38,13 +39,22 @@ export interface GateCell {
   readonly bots: BotLevel;
   readonly focusRole?: RoleId;
   readonly newcomer: boolean;
-  /** Whether the share counts for the focus seat or for the bots. */
-  readonly measure: 'focus' | 'bots';
+  /**
+   * Whether the share counts the focus seat's wins, the bots' wins, or matches in which nobody built a level at a
+   * table with the focus seat as a person (spec §25 З100: code audit r2 H1 went unseen while the gate counted wins only).
+   */
+  readonly measure: 'focus' | 'bots' | 'noBuild';
   readonly opponent?: () => Bot;
   readonly people: boolean;
   /** Inclusive target band, percent; null = report only. */
   readonly band: readonly [number, number] | null;
 }
+
+/** «Swapfit» may win up to 7 p.p. above the fair share (D360; it was +18 p.p. on 4 players with config 1.2.0). */
+const SWAPFIT_BANDS: Readonly<Record<2 | 4, readonly [number, number]>> = {
+  2: [0, 57],
+  4: [0, 32],
+};
 
 export const GATE_CELLS: readonly GateCell[] = [
   {
@@ -102,6 +112,66 @@ export const GATE_CELLS: readonly GateCell[] = [
   },
 ];
 
+/**
+ * Spec §25 З100 (D360, code audit r2 H1, H2): tables with a person, as the room deals them. Run with `GATE_CELLS` by
+ * `calibrate --gate`; the spec puts matches without a group at 1–2% (D146), so a table with a person where nobody
+ * builds stays rare; a seat that buys group pieces with a decent cell plus cash stays near its fair share.
+ */
+export const HUMAN_TABLE_CELLS: readonly GateCell[] = [
+  ...([3, 4, 5] as const).map((players): GateCell => ({
+    id: `B${players}`,
+    what: `after the first game vs ${players - 1} intermediate, ${players} players, 40 min`,
+    players,
+    limitMin: 40,
+    tempo: 'normal',
+    focus: () => createNewbieBot(POST_FIRST_GAME),
+    bots: 'intermediate',
+    newcomer: false,
+    measure: 'noBuild',
+    people: true,
+    band: [0, 10],
+  })),
+  {
+    id: 'I3',
+    what: 'after the first game vs 2 intermediate, 3 players, 40 min, normal tempo',
+    players: 3,
+    limitMin: 40,
+    tempo: 'normal',
+    focus: () => createNewbieBot(POST_FIRST_GAME),
+    bots: 'intermediate',
+    newcomer: false,
+    measure: 'focus',
+    people: true,
+    band: null,
+  },
+  {
+    id: 'I4',
+    what: 'after the first game vs 3 intermediate, 4 players, 20 min, normal tempo',
+    players: 4,
+    limitMin: 20,
+    tempo: 'normal',
+    focus: () => createNewbieBot(POST_FIRST_GAME),
+    bots: 'intermediate',
+    newcomer: false,
+    measure: 'focus',
+    people: true,
+    band: null,
+  },
+  ...([2, 4] as const).map((players): GateCell => ({
+    id: `X${players}`,
+    what: `«swapfit» (a decent cell plus cash for the third piece) vs ${players - 1} intermediate, ${players} players, 40 min`,
+    players,
+    limitMin: 40,
+    tempo: 'normal',
+    focus: () => createSwapfitBot(),
+    bots: 'intermediate',
+    newcomer: false,
+    measure: 'focus',
+    people: true,
+    band: SWAPFIT_BANDS[players],
+  })),
+];
+
 export interface GateResult {
   readonly cell: GateCell;
   readonly n: number;
@@ -123,7 +193,7 @@ export function playCell(cell: GateCell, n: number, rng: Rng): GateResult {
     );
     // M1 is a bot-only table (#37); a stand-in sits as a human, a newcomer in E1 (issue #163, К6).
     const table: Table =
-      cell.measure === 'focus'
+      cell.measure !== 'bots'
         ? { humans: [seat], newcomers: cell.newcomer ? [seat] : [] }
         : { humans: [], newcomers: [] };
     const run = runMatch(
@@ -148,7 +218,13 @@ export function playCell(cell: GateCell, n: number, rng: Rng): GateResult {
     if (run.rejections.length > 0 || run.botErrors.length > 0)
       throw new Error(`gate run broke: ${[...run.rejections, ...run.botErrors][0]}`);
     const focusWon = run.state.result?.ranking[0] === seat;
-    if (cell.measure === 'focus' ? focusWon : !focusWon) wins += 1;
+    const counts =
+      cell.measure === 'noBuild'
+        ? !run.journal.some((a) => a.type === 'BUILD' || a.type === 'BUILD_BASKET')
+        : cell.measure === 'focus'
+          ? focusWon
+          : !focusWon;
+    if (counts) wins += 1;
   }
   const p = wins / n;
   const half = 1.96 * Math.sqrt((p * (1 - p)) / n);
@@ -179,10 +255,15 @@ export function formatGateReport(results: readonly GateResult[], date: string): 
     '',
     `Stand-ins (benchmark only, \`packages/bots/src/sim/\`): newcomer = \`newbie\` (hints 60/70%, accepts from 1.2×); after the first game = \`newbie\` with \`POST_FIRST_GAME\` (hints 80/85%, accepts from 1.1×). A stand-in decides in ${HUMAN_SEC} s per purchase (0.4 of it per roll, 0.75 per card, as in #59); room bots act in ${ROOM_BOT_SEC} s (server \`BOT_DELAY_MS\`). The measured seat rotates. Pass = the point estimate is inside the band and the 95% interval overlaps it.`,
     '',
-    '| cell | table | N | wins, % | 95% interval | target | result |',
+    '| cell | table | N | share, % | 95% interval | target | result |',
     '|---|---|---|---|---|---|---|',
     ...results.map((r) => {
-      const who = r.cell.measure === 'bots' ? `${r.cell.bots} bot wins` : 'stand-in wins';
+      const who =
+        r.cell.measure === 'bots'
+          ? `${r.cell.bots} bot wins`
+          : r.cell.measure === 'noBuild'
+            ? 'no level built'
+            : 'stand-in wins';
       const b = r.cell.band;
       const target = b === null ? 'report only' : b[1] === 100 ? `≥${b[0]}` : `${b[0]}–${b[1]}`;
       const res = r.pass === null ? '–' : r.pass ? 'pass' : '**fail**';
