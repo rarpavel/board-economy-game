@@ -931,6 +931,8 @@ export const en: Partial<Record<MessageKey, string>> = {
     "That code is wrong or has expired. A friend's room code goes on the home screen: «Enter a code»",
   'onb.claim.rate': 'Too many tries, wait 10 min',
   'onb.moved': 'Your session moved to another device. You can start over here.',
+  'onb.signedOut':
+    'This device is signed out: the account was deleted, moved to another device, or the sign-in expired. Sign in again or start over.',
   'ui.settings.howToPlay': 'How to play',
   'ui.glossary.title': 'Glossary',
   'ui.glossary.onBoard': 'On this board: {names}.',

@@ -56,6 +56,7 @@ import { audio, installAudio } from '../audio/engine.ts';
 import { soundStore } from '../audio/settings.ts';
 import { ENDPOINT, TOKENS } from './endpoint.ts';
 import { importOrReloadOnce, reloadPage } from './retryImport.ts';
+import { watchSession } from './sessionCheck.ts';
 import { deviceStorage, keepInTabOverReload, tabStorage } from './storage.ts';
 import { useOwnNick } from './ownNick.ts';
 import { callFromUrl, createInviteLink, inviteFromUrl, openInvite } from '../net/invite.ts';
@@ -149,6 +150,8 @@ export function App({
     document.documentElement.dataset['motion'] = motion.mode;
   }, [motion.mode]);
   useEffect(() => installAudio(document, audio(), soundStore()), []);
+  // Scenario audit r2 group 6 H-1: a session deleted or moved elsewhere starts this device over, not a silent guest.
+  useEffect(() => watchSession(), []);
   // Sound audit r2 L2 (D400): «Без анімацій» and «Швидкі» rule the sound in the hub and menus too, not from a match on.
   useEffect(() => {
     audio().setMode(motion.mode);

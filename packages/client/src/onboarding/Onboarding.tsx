@@ -15,6 +15,7 @@ import { signInAfterAgeStep } from '../net/guest.ts';
 import { changeNick, type NickResult } from '../net/profile.ts';
 import { claimSession, normalizeTransferCode } from '../net/sessionTransfer.ts';
 import { readSessionMoved, takeSessionMoved } from '../net/sessionMoved.ts';
+import { readSignedOut, takeSignedOut } from '../app/sessionCheck.ts';
 import { deviceStorage, tabStorage } from '../app/storage.ts';
 import { OPERATOR_EMAIL } from '../legal/links.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
@@ -150,6 +151,11 @@ export function Onboarding({
   useEffect(() => {
     if (moved) takeSessionMoved(tabStorage());
   }, [moved]);
+  // Scenario audit r2 group 6 H-1: the account was deleted or moved on another device (app/sessionCheck.ts).
+  const [signedOut] = useState(() => readSignedOut(tabStorage()));
+  useEffect(() => {
+    if (signedOut) takeSignedOut(tabStorage());
+  }, [signedOut]);
   /**
    * g6 F5-H2: «Вже маєш акаунт? Увійти» from the first step. The age step still comes first (D165: it makes the guest
    * the sign-in takes in), then the sign-in instead of the nick.
@@ -307,6 +313,11 @@ export function Onboarding({
       {moved && (
         <Banner tone="hint" role="status" testId="session-moved">
           {t('onb.moved')}
+        </Banner>
+      )}
+      {signedOut && !moved && (
+        <Banner tone="hint" role="status" testId="session-signed-out">
+          {t('onb.signedOut')}
         </Banner>
       )}
       {step.kind === 'webview' && (
