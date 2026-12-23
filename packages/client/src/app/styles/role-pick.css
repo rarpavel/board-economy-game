@@ -41,7 +41,8 @@
     border-radius: 50%;
     background: var(--card);
   }
-  .role-pick-holdings {
+  .role-pick-holdings,
+  .role-pick-note {
     margin: 0;
     color: var(--ink-muted);
     font: 600 0.8125rem/1.25rem var(--font-ui);

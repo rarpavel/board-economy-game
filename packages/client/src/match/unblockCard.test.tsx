@@ -85,6 +85,8 @@ describe('«Розблокувати» in the player card (M6)', () => {
       await flush();
     };
     expect(card()?.querySelector('[data-testid="unblock"]')).toBeNull();
+    // Menus clarity audit r1 M3: with the name shown (results), block and report wait behind «…».
+    await tap('[data-testid="person-more"]');
     await tap('[data-testid="block"]');
     await tap('[data-testid="block-confirm"] button');
     expect(card()?.querySelector('[data-testid="block"]')).toBeNull();
