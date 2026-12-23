@@ -53,8 +53,8 @@ import { useMotionSettings } from '../motion/settings.ts';
 import { audio, installAudio } from '../audio/engine.ts';
 import { soundStore } from '../audio/settings.ts';
 import { ENDPOINT, TOKENS } from './endpoint.ts';
-import { retryImport } from './retryImport.ts';
-import { deviceStorage, tabStorage } from './storage.ts';
+import { importOrReloadOnce, reloadPage } from './retryImport.ts';
+import { deviceStorage, keepInTabOverReload, tabStorage } from './storage.ts';
 import { useOwnNick } from './ownNick.ts';
 import { callFromUrl, createInviteLink, inviteFromUrl, openInvite } from '../net/invite.ts';
 import { FIRST_GAME_LIMIT_MIN, FIRST_GAME_SEATS } from '../onboarding/Fork.tsx';
@@ -86,9 +86,17 @@ type View =
     };
 
 // PixiJS loads only with the match screen, so the hub and the waiting room stay light (spike #8: weak phones).
-// A dropped request on a bad network tries again before the crash screen (compat audit r1 M2).
+// A dropped request on a bad network tries again before the crash screen (compat audit r1 M2), then reloads the page
+// once where the browser will not fetch the failed module again (r2 N1).
 const MatchScreen = lazy(async () => ({
-  default: (await retryImport(() => import('../screens/MatchScreen.tsx'))).MatchScreen,
+  default: (
+    await importOrReloadOnce(
+      () => import('../screens/MatchScreen.tsx'),
+      tabStorage(),
+      keepInTabOverReload,
+      reloadPage,
+    )
+  ).MatchScreen,
 }));
 
 /** Drops the invite (`/r/CODE?i=…` or `?room=`) from the address bar once used, so a reload does not join again. */
