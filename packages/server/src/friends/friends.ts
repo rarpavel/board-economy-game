@@ -38,7 +38,10 @@ export const ONLINE_MS = 2 * MIN;
 export const TOUCH_EVERY_MS = MIN;
 /** Decision 8: recent players come from this many last finished matches. */
 export const RECENT_MATCHES = 10;
-/** Safety audit r1 C2 (D310): open incoming requests a player can hold; past it new requests are refused. */
+/**
+ * Safety audit r1 C2 (D310): open incoming requests a player can hold; past it new requests are refused. Counted
+ * apart for guests and for accounts (D354).
+ */
 export const MAX_OPEN_INCOMING = 10;
 /** D310: a guest younger than this sends at most `FRESH_GUEST_REQUESTS` code or link requests a day. */
 export const FRESH_GUEST_MS = DAY;
@@ -326,14 +329,24 @@ export async function sendRequest(
         if (mode === 'off') return { refused: 'closed' as const };
         if (mode === 'played' && !(await playedTogether(tx, fromId, toId)))
           return { refused: 'closed' as const };
+        // D354: requests to one receiver count one at a time (the row lock holds until this one is stored), so
+        // parallel requests cannot all pass a count that does not see each other.
+        await tx
+          .select({ id: users.id })
+          .from(users)
+          .where(eq(users.id, toId))
+          .for('no key update');
+        // D354: guests and accounts have a ceiling each, so cheap new guests cannot fill it for real players.
         const waiting = await tx
           .select({ n: sql<number>`count(*)::int` })
           .from(friendRequests)
+          .innerJoin(users, eq(users.id, friendRequests.fromUser))
           .where(
             and(
               eq(friendRequests.toUser, toId),
               isNull(friendRequests.decidedAt),
               gt(friendRequests.expiresAt, now),
+              eq(users.isAnonymous, from?.isAnonymous === true),
             ),
           );
         if ((waiting[0]?.n ?? 0) >= MAX_OPEN_INCOMING) return { refused: 'closed' as const };
