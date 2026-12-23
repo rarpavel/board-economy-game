@@ -33,6 +33,7 @@ import { SkinArtProvider, type SkinImageUrl } from '../skin/SkinArt.tsx';
 import { CardPanel, GlobalBanner, withSpareDie, type DrawnCard } from '../match/CardPanel.tsx';
 import { ClockBar } from '../match/ClockBar.tsx';
 import { roleGain } from '../match/roleGain.ts';
+import { historyJournal } from '../match/historyJournal.ts';
 import { journalLine, journalSeat, tradeGot } from '../match/journal.ts';
 import { JournalList } from '../match/JournalList.tsx';
 import { Results } from '../match/Results.tsx';
@@ -204,6 +205,8 @@ export function MatchScreen({
   const text = useRef({ t, locale, name });
   text.current = { t, locale, name };
   const seatRef = useRef<number | null>(null);
+  /** Group 3 M1: the seq of the newest event written to the journal (played live or taken from `history`). */
+  const playedSeq = useRef<number | null>(null);
   seatRef.current = session.welcome?.seat ?? null;
   /** Bank bonus of «Торги на площі» paid to this seat, waiting for its AUCTION_CLOSED. */
   const bonus = useRef<number | null>(null);
@@ -336,6 +339,7 @@ export function MatchScreen({
   };
   /** The screen's side of a played event (toasts, journal, announcements, cards); the board moves in `useBoardEvents`. */
   const onEvent = ({ seq, event: e }: PlayedEvent): void => {
+    playedSeq.current = Math.max(playedSeq.current ?? 0, seq);
     sayMove();
     // UI redesign G2: «Твій хід» and «думає…» follow the turn as the board plays it.
     setTurnCue((cue) => nextTurnCue(cue, e, seatRef.current));
@@ -479,6 +483,31 @@ export function MatchScreen({
       );
     }
   };
+  // Scenario audit r1 group 3 M1: after a reload, a drop or a server restart the journal gets the room's last events
+  // (`history`): all of them on an empty journal, only those after the last one played here on a kept journal (a
+  // rejoin with the screen still up). Only the journal: they are not played, said or toasted again.
+  const history = session.history;
+  useEffect(() => {
+    // The lines name cells by the skin: wait for it (the effect runs again when it comes).
+    if (history === null || skin === null) return;
+    const { t: tr, locale: loc, name: nm } = text.current;
+    const c = {
+      me: seatRef.current,
+      t: tr,
+      locale: loc,
+      name: nm,
+      cellName: (cell: number) => skinCellName(skin, cell, loc) ?? cellName(tr, cell),
+    };
+    const after = playedSeq.current;
+    // The events up to the history's seq are written now; a later reconnect adds only newer ones.
+    playedSeq.current = Math.max(after ?? 0, history.seq);
+    setJournal((j) => {
+      const missed = historyJournal(history.batches, c, JOURNAL_MAX, after, j[0]?.id ?? 0);
+      if (missed.length === 0) return j;
+      // A fresh screen: lines written while the skin loaded are newer than the whole history.
+      return (after === null ? [...j, ...missed] : [...missed, ...j]).slice(0, JOURNAL_MAX);
+    });
+  }, [history, skin]);
   const {
     board,
     view,
