@@ -239,6 +239,24 @@ export class RoomTimers {
     return this.zapas.map((ms, seat) => ({ seat: seat as SeatId, msLeft: Math.floor(ms) }));
   }
 
+  /**
+   * Scenario audit group 3 H3: the seat whose «Запас» runs down now, and in how many ms from `now` it starts (the free
+   * time and the animation window first; negative = it began that long ago). `zapasLeft` holds the pool as of then.
+   * null = nobody's runs (no timers, a pause, an interrupt, a frozen seat, or the turn budget after «Запас»).
+   */
+  zapasRun(now: number): { seat: SeatId; inMs: number } | null {
+    const s = this.prev;
+    const z = this.turnZapas;
+    if (this.standing || this.timing === null || this.timing.noTimers || s === null || z === null)
+      return null;
+    if (this.deciding(s) === null || this.frozen.has(z.seat) || z.budgetLeft !== null) return null;
+    if ((this.zapas[z.seat] ?? 0) <= 0) return null;
+    return {
+      seat: z.seat,
+      inMs: Math.floor(Math.max(this.last, this.animUntil) + z.freeLeft - now),
+    };
+  }
+
   /** The turn budget after «Запас» (D219), ms; null while «Запас» lasts or outside a turn. */
   get turnBudgetMsLeft(): number | null {
     return this.turnZapas?.budgetLeft ?? null;

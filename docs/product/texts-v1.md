@@ -46,10 +46,10 @@
 | 2 | Група (`group.*`) · Україна: регіони (Поділля…) · Острів: Рибальська бухта… | Три об'єкти одного кольору: хто має всі три, бере подвійну ренту і може будувати. | Set — three properties of one colour: own all three to double the rent and start building. | Картка об'єкта, рядок «1 з 3» |
 | 3 | Інфраструктура (`cell.5, 12, 21, 28`) · Україна: Залізниця, Морський порт, Енергомережа, Зв'язок · Острів: Вітряки, Канатна дорога, Маяк, Голубина пошта | Чотири клітинки, рента яких росте з їхньою кількістю у власника: 30, 60, 100, 160. | Infrastructure — four spaces whose rent grows with how many the owner has: 30, 60, 100, 160. | Картка купівлі інфраструктури |
 | 4 | Рента | Плата власнику, коли стаєш на його незаставлений об'єкт: 16 без групи, 32 з групою. | Rent — what you pay the owner when you land on their unmortgaged property: 16 alone, 32 with the full set. | Перший платіж або отримання ренти |
-| 5 | Рівень (`stage.1–3`) · обидва скіни: Оновлення, Розквіт, Перлина острова | Покращення об'єкта повної групи, до 3 рівнів; на 3-му рента у 24 рази більша: 16 → 384. | Level — an upgrade on a full-set property, up to 3; level 3 rent is 24× the base: 16 → 384. | Перша повна група, кнопка «Будувати» |
+| 5 | Рівень (`stage.1–3`) · обидва скіни: Оновлення, Розквіт, Перлина острова | Будівля на об'єкті повної групи, до 3 рівнів; на 3-му рента у 24 рази більша: 16 → 384. | Level — a building on a full-set property, up to 3 levels; level 3 rent is 24× the base: 16 → 384. | Перша повна група, кнопка «Будувати» |
 | 6 | Застава | Банк дає 50% номіналу, і об'єкт не бере ренту; викуп = застава + 10% номіналу: за 190 отримаєш 95, викупиш за 114. | Mortgage — the bank pays 50% of the price and the property stops earning; to redeem, repay it plus 10%: 95 now, 114 to redeem. | «Моє майно» або екран боргу |
 | 7 | Аукціон | Якщо об'єкт не купили за номінал, торгуються всі, від 50%: для 190 старт 95. | Auction — if nobody buys at full price, everyone bids, starting at 50%: 95 for a 190 property. | Перша відмова від купівлі |
-| 8 | Обмін, власність | Угода з будь-ким у будь-який момент: не більше 1 власності з кожного боку плюс гроші. Власність = об'єкт або інфраструктура. ✎ v1.1 | Trade, holding — a deal with anyone at any time: at most one holding each way, plus cash. A holding is a property or an infrastructure space. | Кнопка «Обмін» або підказка ledger |
+| 8 | Обмін, власність | Угода з будь-ким у будь-який момент: не більше 1 власності з кожного боку плюс гроші. Власність = об'єкт або інфраструктура. ✎ v1.1 | Trade, property — a deal with anyone at any time: at most one property each way, plus cash. A property is a set space or an infrastructure space. | Кнопка «Обмін» або підказка ledger |
 | 9 | Стеля ціни | Кожен в обміні отримує ≥67% вартості того, що віддає, тож об'єкт за 190 не продати дорожче 283. | Price cap — each side must get ≥67% of what it gives, so a 190 property sells for 283 at most. | Картка обміну |
 | 10 | Старт (`term.start`) · Україна: Роздоріжжя · Острів: Причал | Кут, з якого всі рушають; кожен прохід дає +240. | Start — the corner everyone sets off from; each pass pays +240. | Перший прохід |
 | 11 | Затримка (`term.jail`), пропуск (`term.pass`) · Україна: Карантин документів, Довідка · Острів: Штиль, Попутний вітер | Кут, де чекаєш до 3 ходів; виходиш дублем, штрафом 40 або карткою-пропуском. | Hold — the corner where you wait up to 3 turns; leave with a double, a 40 fine or a pass card. | Перша зупинка в утриманні |
@@ -65,6 +65,20 @@
 
 Вільні 12 с за хід — `{room.freeDecisionSec}` у тексті «Як грати». EN-назва «Запасу» — **Spare time**, не "Time bank": банк часу — лише частина «Запасу» (R8-4 L3). ✎ v1.1
 
+**Терміни в інтерфейсі (одна річ = одна назва)** ✎ v1.10. Аудит зрозумілості партії r1 (22.12) знайшов кілька назв для однієї речі. Відтепер у всіх екранах гри, у партії й поза нею, чернетка, прийнято за дорученням Pasha (23.12):
+
+| Що | UK | EN | Не вживаємо |
+| --- | --- | --- | --- |
+| Усе, чим гравець володіє (вкладка, док, підсумки) | майно («Моє майно», «Майно») | properties («My properties», «Properties») | UK «власність» як назва списку; EN holdings |
+| Одна річ, яку можна купити, заставити, обміняти (об'єкт або інфраструктура) | власність | property | EN holding |
+| Клітинка групи | об'єкт | property | — |
+| Три клітинки одного кольору | група | set | EN group |
+| Будівля на об'єкті, 1–3 | рівень | level | UK покращення (виняток до зміни закоміченого тесту: `ui.card.globalUpgrade` «Покращення −{pct}»); EN upgrade |
+| Сума на картці купівлі, в обміні | ціна | price | номінал в обміні |
+| База ставок аукціону, застави, капіталу | номінал | face value | — |
+| Головний екран поза партією | головна | home | хаб |
+
+
 Повні назви UA для глосарію й a11y: Чутки → «Чутки з базару» / Market Rumours; Пляшка → «Пляшка з запискою» / Message in a Bottle (нейтральний скін §2).
 
 ## 3. Ledger: 16 понять (D62, D63, D117)
@@ -77,7 +91,7 @@
 | L02 | Аукціон | Перший аукціон (текст на картці) | Став більше або пасуй: пас остаточний | Bid higher or pass: passing is final | — | 1 ставка |
 | L03 | Рента | Перша рента, сплачена або отримана | Платнику: Плати ренту, коли стаєш на чужий об'єкт · Отримувачу: Отримуй ренту, коли стають на твій об'єкт ✎ v1.1 | Payer: Pay rent when you land on another's property · Receiver: Collect rent when others land on your property | — | 2 покази |
 | L04 | Група | Маєш 2 з 3, третій у когось іншого | Збери групу: рента ×{rules.groupRentMult} і можна будувати | Complete the set: rent ×{rules.groupRentMult}, then build | «Запропонувати: {nick} · {amount}» або «Запропонувати: {nick} · обмін» → готова чернетка (D245) ✎ v1.1 | 1 повна група |
-| L05 | Обмін | Перша вхідна пропозиція або перший тап «Обмін» | Міняйся: до 1 власності з кожного боку плюс гроші ✎ v1.1 | Trade: up to one holding each way, plus cash | — | 1 обмін |
+| L05 | Обмін | Перша вхідна пропозиція або перший тап «Обмін» | Міняйся: до 1 власності з кожного боку плюс гроші ✎ v1.1 | Trade: up to one property each way, plus cash | — | 1 обмін |
 | L06 | Будівництво | Перша повна група | Будуй рівні: рента зросте до ×{rules.levelRentMult3} | Build levels: rent grows up to ×{rules.levelRentMult3} | «Будувати» → заповнений кошик | 1 рівень |
 | L07 | Рівень за коло | «+» недоступний через межу D56 | Чекай {n, plural, one {# хід} few {# ходи} many {# ходів} other {# ходу}}: 1 рівень за коло | Wait {n, plural, one {# turn} other {# turns}}: one level per round | — | 2 покази |
 | L08 | Застава | Бракує готівки на купівлю чи рівень (поза боргом) | Застав об'єкт, щоб отримати {amount} | Mortgage a property to raise {amount} | «Моє майно» | 1 застава |
@@ -152,7 +166,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | 1. Мета | **Мета.** Партія йде {limit} хв за годинником. Перемагає найбільший капітал: готівка плюс майно. | **Goal.** The game runs {limit} min on the clock. Highest net worth wins: cash plus property. |
 | 2. Група | **Група.** Збери всі 3 об'єкти одного кольору: рента подвоїться, і можна будувати до 3 рівнів. | **Sets.** Own all 3 properties of a colour: rent doubles and you can build up to 3 levels. |
 | 3. Аукціон | **Аукціон.** Не купуєш за номінал — торгуються всі, від половини ціни. Пас остаточний. | **Auction.** Don't buy at full price and everyone bids, from half the price. Passing is final. |
-| 4. Обмін | **Обмін.** Пропонуй будь-кому і будь-коли: не більше 1 власності з кожного боку плюс гроші. Угода має бути чесною для обох. ✎ v1.1 | **Trade.** Offer anyone, any time: at most one holding each way, plus cash. The deal must be fair to both. |
+| 4. Обмін | **Обмін.** Пропонуй будь-кому і будь-коли: не більше 1 власності з кожного боку плюс гроші. Угода має бути чесною для обох. ✎ v1.1 | **Trade.** Offer anyone, any time: at most one property each way, plus cash. The deal must be fair to both. |
 
 ### 4.4 Екран «3 відмінності» (для тих, хто знає подібні ігри)
 
@@ -160,7 +174,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 1. **Гра на час.** {limit} хв за годинником, потім «Останній раунд»; перемагає капітал, а не лише банкрутство суперників. / **Timed games.** {limit} min on the clock, then a final round; net worth wins, not only bankrupting everyone.
 2. **Будуєш вільно, але по рівню.** До 3 рівнів на об'єкт без рівномірності по групі, проте не більше 1 рівня на об'єкт за коло. / **Build freely, one level at a time.** Up to 3 levels per property with no even-building rule, but one level per property per round.
-3. **Чесні обміни.** Кожна сторона отримує ≥{rules.tradeMinShare} вартості, не більше 1 власності з кожного боку. / **Fair trades.** Each side gets ≥{rules.tradeMinShare} of the value, at most one holding each way. ✎ v1.1
+3. **Чесні обміни.** Кожна сторона отримує ≥{rules.tradeMinShare} вартості, не більше 1 власності з кожного боку. / **Fair trades.** Each side gets ≥{rules.tradeMinShare} of the value, at most one property each way. ✎ v1.1
 
 Підпис: «А ще ролі й події острова — побачиш у грі.» / "Plus roles and island events: you'll see them in play." Кнопка «Грати» / "Play".
 
@@ -170,7 +184,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | --- | --- | --- |
 | 1 | **Час і мета.** Партія триває {limit} хв за годинником, далі «Останній раунд». Перемагає капітал. | **Time and goal.** A game runs {limit} min on the clock, then a final round. Net worth wins. |
 | 2 | **Групи й рівні.** Повна група подвоює ренту. Рівень на об'єкт — раз за коло. | **Sets and levels.** A full set doubles rent. One level per property per round. |
-| 3 | **Обміни й аукціони.** Не купуєш — аукціон для всіх. Обмін: не більше 1 власності з кожного боку. ✎ v1.1 | **Trades and auctions.** Don't buy and it goes to auction. Trades: at most one holding each way. |
+| 3 | **Обміни й аукціони.** Не купуєш — аукціон для всіх. Обмін: не більше 1 власності з кожного боку. ✎ v1.1 | **Trades and auctions.** Don't buy and it goes to auction. Trades: at most one property each way. |
 
 Кнопки: «Далі» / «Пропустити» (Next / Skip).
 
@@ -311,8 +325,8 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.reject.interrupt` | Спершу аукціон або борг | Auction or debt comes first |
 | `ui.reject.noCash` | Не вистачає готівки | Not enough cash |
 | `ui.reject.notOwner` | Це не твоя власність | That property isn't yours |
-| `ui.reject.groupIncomplete` | Потрібна вся група | You need the whole group |
-| `ui.reject.groupMortgage` | У групі є застава | The group has a mortgage |
+| `ui.reject.groupIncomplete` | Потрібна вся група | You need the whole set |
+| `ui.reject.groupMortgage` | У групі є застава | The set has a mortgage |
 | `ui.reject.maxLevel` | Це вже найвищий рівень | Already at the top level |
 | `ui.reject.levelCooldown` | Наступний рівень пізніше | Next level comes later |
 | `ui.reject.hasLevels` | Спершу продай рівні | Sell the levels first |
@@ -329,7 +343,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.reject.tradeStale` | Пропозиція вже не діє | The offer is no longer valid |
 | `ui.reject.tradeUnfair` | Обмін нерівний | The trade isn't fair |
 | `ui.reject.tradeItem` | Цього вже немає для обміну | That is no longer available |
-| `ui.reject.tradeLevels` | У групі є рівні | The group has levels |
+| `ui.reject.tradeLevels` | У групі є рівні | The set has levels |
 | `ui.reject.passLimit` | {term.pass}: лише одна в гравця | {term.pass}: one per player |
 | `ui.reject.debtOpen` | Борг ще не покрито | The debt isn't covered yet |
 | `ui.reject.noBankruptcy` | Банкрутство поки недоступне | Bankruptcy isn't available yet |
@@ -484,6 +498,18 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.trade.incoming` | {nick} пропонує обмін | {nick} offers a trade |
 | `ui.trade.sent` | Надіслано: {nick} | Sent to {nick} |
 
+### 4.20а Аукціон: чому він іде і хто платить ✎ v1.10
+
+Аудит зрозумілості партії r1 H3 (22.12): у чужий хід картка аукціону з кнопками ставок не казала, чи це до мене і коли спишуть гроші; після власного паса кнопки зникали без пояснення; кроки «+10 · +19 · +48» здавались випадковими. Тепер на картці причина й правило оплати, кроки у відсотках від номіналу і рядок після паса. «Пас» лишається окремо від ставок (D172, захист від випадкового дотику). Чернетка, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.auction.why.free` | Не купили з ходу: ставить кожен, платить лише переможець | Not bought on the turn: anyone bids, only the winner pays |
+| `ui.auction.why.liquidation` | Майно банкрута: ставить кожен, платить лише переможець | A bankrupt's property: anyone bids, only the winner pays |
+| `ui.auction.why.cardTrade` | Продає {nick}: ставить кожен, платить лише переможець | {nick} is selling: anyone bids, only the winner pays |
+| `ui.auction.passedWait` | Ти спасував: пас остаточний, чекаємо решту | You passed: passing is final, waiting for the others |
+| `ui.auction.steps` | Кроки ставки: {steps} від номіналу {amount} | Raise steps: {steps} of the face value {amount} |
+
 ### 4.21 Екран завантаження ✎ v1.4
 
 Чернетка, прийнято за дорученням Pasha (17.12, issue #92, C23, D205): поки поле не намалювало перший кадр, на його місці знак гри і рядок завантаження. 🔵
@@ -546,7 +572,8 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.limitValue` | {limit} хв | {limit} min |
 | `ui.room.settings` | Налаштування кімнати | Room settings |
 | `ui.room.step` | Крок ходу | Turn step |
-| `ui.room.reserve` | Особистий резерв | Personal reserve |
+| `ui.room.reserve` (✎ v9) | «Запас»: резерв | Spare time: reserve |
+| `ui.room.zapasTotal` (✎ v9) | «Запас» на старті: {total} (резерв {reserve} + банк часу {bank}) | Spare time at the start: {total} (reserve {reserve} + time bank {bank}) |
 | `ui.room.secValue` | {sec} с | {sec} s |
 | `ui.room.newcomer` | Новачок | Newcomer |
 | `ui.room.learnOff` | Вимкнути | Turn off |
@@ -566,6 +593,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.createNew` | Створити нову | Create a new one |
 | `ui.room.codeInvalid` | Код невірний | Wrong code |
 | `ui.room.closed` | Кімната закрилася | The room has closed |
+| `ui.room.replaced` | Гру відкрито в іншій вкладці чи на іншому пристрої. Партія триває там. | The game was opened in another tab or on another device. The match goes on there. |
 | `ui.room.full` | Кімната повна | The room is full |
 | `ui.room.started` | Партія вже йде | The game has already started |
 | `ui.room.tooManyAttempts` | Забагато спроб, спробуй за хвилину | Too many tries, try again in a minute |
@@ -592,7 +620,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.trade.give` | Даєш | You give |
 | `ui.trade.get` | Отримуєш | You get |
 | `ui.trade.values` | Віддаєш {give} · отримуєш {get} ({pct}) | You give {give} · you get {get} ({pct}) |
-| `ui.trade.oneHolding` | Лише 1 власність з кожного боку | Only 1 holding each way |
+| `ui.trade.oneHolding` | Лише 1 власність з кожного боку | Only 1 property each way |
 | `ui.trade.unfair` | Обмін нерівний: кожен має отримати ≥ {pct} вартості | Uneven trade: each side must get ≥ {pct} of the value |
 | `ui.trade.cap` | Не дорожче {mult}× номіналу: {amount} | No more than {mult}× face value: {amount} |
 | `ui.trade.pairLimit` | Ліміт обмінів · {nick}: {used} з {limit} | Trade limit · {nick}: {used} of {limit} |
@@ -618,6 +646,11 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.build.cooldown` | Наступний рівень через {n, plural, one {# хід} few {# ходи} many {# ходів} other {# ходу}} | Next level in {n, plural, one {# turn} other {# turns}} |
 | `ui.build.mortgage` | У групі є застава | A property in the set is mortgaged |
 | `ui.build.noCash` | Не вистачає готівки | Not enough cash |
+| `ui.build.remove` ✎ v1.10 | Прибрати рівень | Remove a level |
+| `ui.build.usual` ✎ v1.10 | (звичайна ціна {amount}) | (usual price {amount}) |
+| `ui.build.empty` ✎ v1.10 | Натисни + біля об'єкта: за раз один рівень на кожен | Tap + next to a property: one level on each at a time |
+| `ui.build.fairIn` ✎ v1.10 | {term.fair}: −{pct} на один рівень, уже в сумі | {term.fair}: −{pct} on one level, already in the total |
+| `ui.build.roleIn` ✎ v1.10 | {role.name}: −{amount}, уже в сумі | {role.name}: −{amount}, already in the total |
 | `ui.property.open` | Моє майно | My properties |
 | `ui.property.mortgage` | Заставити · +{amount} | Mortgage · +{amount} |
 | `ui.property.redeem` | Викупити · −{amount} | Redeem · −{amount} |
@@ -635,16 +668,22 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.match.leaveInfo` | Повернутися не можна, за тебе гратиме бот, місце останнє | You can't come back, a bot plays for you, last place |
 | `ui.match.cancel` | Скасувати | Cancel |
 | `ui.card.skip` | Пропускаєш наступний хід | You skip your next turn |
-| `ui.card.discount` | Наступне покращення −{pct} | Next upgrade −{pct} |
+| `ui.card.discount` | Наступний рівень −{pct} | Next level −{pct} |
 | `ui.card.squareAuction` | Стеля {amount} · бонус банку {rules.squareBonusPct} | Cap {amount} · bank bonus {rules.squareBonusPct} |
 | `ui.card.globalInfraMult` | Рента інфраструктури ×{mult} | Infrastructure rent ×{mult} |
 | `ui.card.globalPropMult` | Рента об'єктів ×{mult} | Property rent ×{mult} |
-| `ui.card.globalUpgrade` | Покращення −{pct} | Upgrades −{pct} |
+| `ui.card.globalUpgrade` | Покращення −{pct} | Levels −{pct} |
 | `ui.card.globalPay` | Кожен платить {pct} готівки, не більше {amount} | Everyone pays {pct} of cash, at most {amount} |
 | `ui.card.globalGet` | Кожен отримує {amount} | Everyone gets {amount} |
 | `ui.card.hasPass` | Пропуск уже є | You already have a pass |
 | `ui.card.lastRoundClosed` | Закрито в Останньому раунді | Closed in the Final round |
 | `ui.card.intoDebt` | Веде в борг | Leads into debt |
+| `ui.card.defaultOpt` ✎ v1.10 | Час мине: обереться «{label}» | If time runs out: {label} |
+| `ui.card.what.pass` ✎ v1.10 | {term.pass} виводить із «{term.jail}» без штрафу | {term.pass} gets you out of {term.jail} with no fine |
+| `ui.card.what.moveTo` ✎ v1.10 | Фішка стане на «{cell}» | Your token goes to {cell} |
+| `ui.card.what.gain` ✎ v1.10 | Банк дасть {amount} | The bank pays you {amount} |
+| `ui.card.what.pay` ✎ v1.10 | Заплатиш банку {amount} | You pay the bank {amount} |
+| `ui.card.what.square` ✎ v1.10 | Обереш свою власність: інші торгуються, тобі виручка і бонус банку {pct} | Pick one of your properties: others bid, you get the price and a bank bonus of {pct} |
 | `ui.jail.roll` | Кинути на дубль | Roll for a double |
 | `ui.jail.attempt` | Спроба {n} з {max} | Try {n} of {max} |
 | `ui.fair.expires` | Знижка згорить наприкінці ходу | The discount expires at the end of the turn |
@@ -653,7 +692,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.results.leader` | Місце {place} | Place {place} |
 | `ui.results.capital` | Капітал | Net worth |
 | `ui.results.cash` | Готівка | Cash |
-| `ui.results.holdings` | Власність | Holdings |
+| `ui.results.holdings` | Майно | Properties |
 | `ui.results.levels` | Рівні | Levels |
 | `ui.results.rematch` | Реванш | Rematch |
 
@@ -703,7 +742,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `onb.remind.2.title` | Групи й рівні | Sets and levels |
 | `onb.remind.2.text` | Повна група подвоює ренту. Рівень на об'єкт — раз за коло. | A full set doubles rent. One level per property per round. |
 | `onb.remind.3.title` | Обміни й аукціони | Trades and auctions |
-| `onb.remind.3.text` | Не купуєш — аукціон для всіх. Обмін: не більше 1 власності з кожного боку. | Don't buy and it goes to auction. Trades: at most one holding each way. |
+| `onb.remind.3.text` | Не купуєш — аукціон для всіх. Обмін: не більше 1 власності з кожного боку. | Don't buy and it goes to auction. Trades: at most one property each way. |
 | `onb.remind.skip` | Пропустити | Skip |
 
 ### 4.29 Нік: свій і «Інший» ✎ v1.4
@@ -743,6 +782,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | --- | --- | --- |
 | `ui.settings.howToPlay` | Як грати | How to play |
 | `ui.glossary.title` | Глосарій | Glossary |
+| `ui.glossary.onBoard` (✎ v9) | На цьому полі: {names}. | On this board: {names}. |
 
 ### 4.32 Картки правил у кімнаті очікування: ключі ✎ v1.4
 
@@ -757,12 +797,12 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `onb.rules.3.title` | Аукціон | Auction |
 | `onb.rules.3.text` | Не купуєш за номінал — торгуються всі, від половини ціни. Пас остаточний. | Don't buy at full price and everyone bids, from half the price. Passing is final. |
 | `onb.rules.4.title` | Обмін | Trade |
-| `onb.rules.4.text` | Пропонуй будь-кому і будь-коли: не більше 1 власності з кожного боку плюс гроші. Угода має бути чесною для обох. | Offer anyone, any time: at most one holding each way, plus cash. The deal must be fair to both. |
+| `onb.rules.4.text` | Пропонуй будь-кому і будь-коли: не більше 1 власності з кожного боку плюс гроші. Угода має бути чесною для обох. | Offer anyone, any time: at most one property each way, plus cash. The deal must be fair to both. |
 | `onb.rules.done` | Готово | Done |
 
 ### 4.33 Підказки ledger: ключі ✎ v1.4
 
-Ключі каталогу для підказок розділу 3 (issue #96): той самий текст, L03 розділено на платника й отримувача, кнопки окремими ключами. «Будувати» (L06, L11) і «Моє майно» (L08) — кнопки дії; EN «Моє майно» = "My holdings". Для мандрівника `{cell.0}` — назва «Старту» скіна (рід дієслова в UK за назвою скіна дає `role.traveler.hint`, коли скін його має). L01, L02, L09 стоять рядком на самій картці (купівлі, аукціону, власного боргу) при її першій появі, тим самим текстом розділу 3.
+Ключі каталогу для підказок розділу 3 (issue #96): той самий текст, L03 розділено на платника й отримувача, кнопки окремими ключами. «Будувати» (L06, L11) і «Моє майно» (L08) — кнопки дії; EN «Моє майно» = "My properties". Для мандрівника `{cell.0}` — назва «Старту» скіна (рід дієслова в UK за назвою скіна дає `role.traveler.hint`, коли скін його має). L01, L02, L09 стоять рядком на самій картці (купівлі, аукціону, власного боргу) при її першій появі, тим самим текстом розділу 3.
 
 | Ключ | UK | EN |
 | --- | --- | --- |
@@ -774,12 +814,12 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `hint.L04` | Збери групу: рента ×{rules.groupRentMult} і можна будувати | Complete the set: rent ×{rules.groupRentMult}, then build |
 | `hint.L04.offer` | Запропонувати: {nick} · {amount} | Offer: {nick} · {amount} |
 | `hint.L04.swap` | Запропонувати: {nick} · обмін | Offer: {nick} · swap |
-| `hint.L05` | Міняйся: до 1 власності з кожного боку плюс гроші | Trade: up to one holding each way, plus cash |
+| `hint.L05` | Міняйся: до 1 власності з кожного боку плюс гроші | Trade: up to one property each way, plus cash |
 | `hint.L06` | Будуй рівні: рента зросте до ×{rules.levelRentMult3} | Build levels: rent grows up to ×{rules.levelRentMult3} |
 | `hint.build` | Будувати | Build |
 | `hint.L07` | Чекай {n, plural, one {# хід} few {# ходи} many {# ходів} other {# ходу}}: 1 рівень за коло | Wait {n, plural, one {# turn} other {# turns}}: one level per round |
 | `hint.L08` | Застав об'єкт, щоб отримати {amount} | Mortgage a property to raise {amount} |
-| `hint.L08.manage` | Моє майно | My holdings |
+| `hint.L08.manage` | Моє майно | My properties |
 | `hint.L10` | Вийди дублем, штрафом {rules.jailFine} або карткою-пропуском | Leave with a double, a {rules.jailFine} fine or a pass |
 | `hint.L11` | Купи рівень −{rules.fairDiscount} до кінця ходу | Buy a level at −{rules.fairDiscount} this turn |
 | `hint.L12` | Збирай інфраструктуру: що більше, то вища рента | Collect infrastructure: more means higher rent |
@@ -811,7 +851,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `onb.diff.2.title` | Будуєш вільно, але по рівню | Build freely, one level at a time |
 | `onb.diff.2.text` | До 3 рівнів на об'єкт без рівномірності по групі, проте не більше 1 рівня на об'єкт за коло. | Up to 3 levels per property with no even-building rule, but one level per property per round. |
 | `onb.diff.3.title` | Чесні обміни | Fair trades |
-| `onb.diff.3.text` | Кожна сторона отримує ≥{rules.tradeMinShare} вартості, не більше 1 власності з кожного боку. | Each side gets ≥{rules.tradeMinShare} of the value, at most one holding each way. |
+| `onb.diff.3.text` | Кожна сторона отримує ≥{rules.tradeMinShare} вартості, не більше 1 власності з кожного боку. | Each side gets ≥{rules.tradeMinShare} of the value, at most one property each way. |
 | `onb.diff.more` | А ще ролі й події острова — побачиш у грі. | Plus roles and island events: you'll see them in play. |
 | `onb.diff.play` | Грати | Play |
 
@@ -828,6 +868,25 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.why.tip.group` | Наступного разу збери групу: рента ×{rules.groupRentMult}. | Next time, complete a set: rent ×{rules.groupRentMult}. |
 | `ui.why.tip.cash` | Тримай готівку на одну велику ренту. | Keep enough cash for one big rent. |
 | `ui.why.tip.trade` | Обмін рятує: пропонуй, поки є що міняти. | Trading saves games: offer while you still can. |
+
+### 4.36а Борг: кому, за що і що далі ✎ v1.10
+
+Аудит зрозумілості партії r1 H2 (22.12): картка «Збери 29» не казала, кому й за що борг, а рядок «Збери суму…» стояв двічі. Тепер під заголовком рядок «за що → кому», далі «Маєш X, бракує Y», що робити і що буде, коли вийде час (spec §10: автоліквідація, потім банкрутство). Підказка L09 на картці боргу більше не показується: її заміняє постійний рядок `ui.debt.how` (D61 виконано сильніше). Чернетка, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.debt.why` | {why} → {to} | {why} → {to} |
+| `ui.debt.bank` | банку | bank |
+| `ui.debt.cause.rent` | Рента за «{cell}» | Rent for {cell} |
+| `ui.debt.cause.tax` | Платіж на «{cell}» | Payment on {cell} |
+| `ui.debt.cause.card` | Картка події | Event card |
+| `ui.debt.cause.jailFine` | Штраф: «{cell}» | Fine: {cell} |
+| `ui.debt.cause.redeemFee` | 10 % за заставлений об'єкт | 10% on a mortgaged property |
+| `ui.debt.cause.globalPay` | Подія раунду | Round event |
+| `ui.debt.short` | Маєш {cash}, бракує {short} | You have {cash}, {short} short |
+| `ui.debt.how` | Застав, продай рівні в списку нижче або міняйся, потім натисни «Сплатити» | Mortgage or sell levels in the list below, or trade, then tap Pay |
+| `ui.debt.ready` | Суми досить: натисни «Сплатити» | You have enough: tap Pay |
+| `ui.debt.timeout` | Час вийде: гра сама продасть рівні й заставить майно. Не вистачить і так: банкрутство | If time runs out, the game sells levels and mortgages for you. Still short: bankruptcy |
 
 ### 4.37 Реакції: ключі ✎ v1.4
 
@@ -986,7 +1045,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `meta.goal.W02` | Збери повну групу | Complete a set |
 | `meta.goal.W03` | Виграй аукціон | Win an auction |
 | `meta.goal.W04` | Заверши 2 обміни | Make 2 trades |
-| `meta.goal.W05` | Збудуй 3 рівні покращень | Build 3 upgrade levels |
+| `meta.goal.W05` | Збудуй 3 рівні | Build 3 levels |
 | `meta.goal.W06` | Посядь 1-ше або 2-ге місце в партії з 3 і більше гравцями | Finish 1st or 2nd (games of 3+ players) |
 | `meta.goal.W07` | Зіграй двома різними ролями | Play 2 different roles |
 | `meta.goal.W08` | Отримай ренту 10 разів | Collect rent 10 times |
@@ -1449,7 +1508,7 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.trade.cash` | Гроші | Cash |
 | `ui.trade.cashLess` | Менше грошей | Less cash |
 | `ui.trade.cashMore` | Більше грошей | More cash |
-| `ui.build.needGroup` | Збери повну групу, щоб будувати | Complete a group to build |
+| `ui.build.needGroup` | Збери повну групу, щоб будувати | Complete a set to build |
 
 ### 4.71 Шторка «Моє майно» ✎ v1.6
 
@@ -1604,6 +1663,14 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.hub.returnText` | Твоя партія ще триває | Your match is still on |
 | `ui.hub.returnGo` | Повернутися в партію | Back to the match |
 
+### 4.82 Бот грав за тебе, поки тебе не було ✎ v1.10
+
+Сценарний аудит групи 3, H1 (22.12): гравець повернувся після обриву, а бот-підміна тим часом зіграв його ходи. Одразу після повернення тост (і рядок журналу) каже, скільки ходів зіграв бот. Якщо бот не зіграв жодного ходу, нічого не показуємо. `{n}` = кількість ходів (1 і більше). Чернетка, прийнято за дорученням Pasha (22.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.match.botPlayed` | Поки тебе не було, бот зіграв за тебе ходів: {n} | While you were away, the bot played turns for you: {n} |
+
 ### 4.83 Сесію перенесено на інший пристрій ✎ v1.10
 
 Аудит сценаріїв r1, група 3 H4 (22.12): після «Перенести сесію» старий пристрій не знав, що сесію забрали, і показував робочий на вигляд хаб з «Немає зв'язку». Тепер, поки код діє, старий пристрій перевіряє сесію; коли код використали деінде, він починає з перших кроків і зверху пише причину. Чернетка, прийнято за дорученням Pasha (22.12).
@@ -1611,6 +1678,31 @@ Desktop і планшет горизонтально (каркас партії 
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `onb.moved` | Сесію перенесено на інший пристрій. Тут можна почати знову. | Your session moved to another device. You can start over here. |
+
+### 4.90 Зрозумілість партії: чому змінились гроші ✎ v1.10
+
+Аудит зрозумілості партії r1 H1 (22.12): готівка падала на податковій клітинці, а на екрані був лише «−100» біля фішки. Тепер тост каже, куди пішли гроші, коли гравець платить банку або ренту і коли отримує ренту. Тост іде й у журнал. Чернетка, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.money.tax` | {cell} → банку: {amount}. Тут нема власника, платиш банку | {cell} → bank: {amount}. No owner here: you pay the bank |
+| `ui.money.eventPay` | Подія раунду → банку: {amount} | Round event → bank: {amount} |
+| `ui.money.rentPaid` | Рента → {nick}: {amount} за «{cell}» | Rent → {nick}: {amount} for {cell} |
+| `ui.money.rentGot` | Рента від {nick}: +{amount} за «{cell}» | Rent from {nick}: +{amount} for {cell} |
+
+### 4.96 Чому партія не пішла в лігу ✎ v1.10
+
+Аудит сценаріїв р1 група 6 (22.12, G2-H1): після партії двох друзів ліга показувала 0 очок без пояснення. Тепер підсумки замість «Ліга: +N» кажуть одним рядком, чому партія не пішла в лігу (лише коли в партії була ще людина), а вкладка «Ліга» під правилом пише, коли партія рахується (spec §25 З7). Чернетка, прийнято за дорученням Pasha (22.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.league.counts` | Партія йде в лігу, коли двоє з акаунтами самі грають свої ходи і годинник дійшов хоча б до чверті ліміту. На одному Wi‑Fi з різних пристроїв рахується, якщо ви друзі ще до старту: до 3 таких партій із 5 за тиждень. | A game counts for the league when two players with accounts play their own turns and the clock reaches at least a quarter of the limit. From different devices on one Wi‑Fi it counts if you were friends before the start: up to 3 such games of 5 a week. |
+| `ui.results.leagueSkip.guest` | У лігу не пішло: прив'яжи вхід | Not counted for the league: link a sign-in |
+| `ui.results.leagueSkip.short` | У лігу не пішло: партія закінчилась зарано | Not counted for the league: the game ended too early |
+| `ui.results.leagueSkip.ownTurns` | У лігу не пішло: менше половини ходів зіграно самому | Not counted for the league: under half of your turns played by you |
+| `ui.results.leagueSkip.callFriend` | У лігу не пішло: партія з «Покликати друга» | Not counted for the league: a «Call a friend» game |
+| `ui.results.leagueSkip.people` | У лігу не пішло: треба двоє з акаунтами, що грають свої ходи | Not counted for the league: it needs two players with accounts playing their turns |
+| `ui.results.leagueSkip.device` | У лігу не пішло: один пристрій або одна мережа, а ви ще не друзі | Not counted for the league: one device, or one network and you are not friends yet |
 
 ## 5. Дані укр-скіна «Україна»
 
@@ -1695,7 +1787,7 @@ Desktop і планшет горизонтально (каркас партії 
 
 **Одне джерело** (D246, R8-4 M4). UK-текст картки = рядок «Текст» таблиці design/event-deck.md (v7.1) дослівно; тут його не переписуємо. Цей розділ дає те, чого в колоді немає: назву, EN, варіанти, бейдж. Якщо текст треба змінити, змінюємо event-deck і переносимо сюди; CI порівнює `card.N.text` маніфесту з event-deck. Тексти v1 (#1 «Борщ», #14 «помилка в протоколі») прибрано: #14 саме той, що D216 велів переписати.
 
-**Будова картки.** Назва (`card.N.title`, скін) · текст (`card.N.text`, скін) · рядок ефекту (`ui.card.*`, UX, числа з ядра, розділ 6) · варіанти (`card.N.opt1`, `opt2`, скін) · бейдж тривалої дії (`card.N.badge`, скін). Числа й назви клітинок стоять лише в рядку ефекту й варіантах; текст картки чисел не має. Перший варіант лівіше; варіант тайм-ауту UX позначає підписом `ui.card.default` «Обереться, коли мине час» / "Picked when time runs out" (раунд 2 u4 M2, 21.12: «За замовчуванням» не казало, що станеться).
+**Будова картки.** Назва (`card.N.title`, скін) · текст (`card.N.text`, скін) · рядок ефекту (`ui.card.*`, UX, числа з ядра, розділ 6) · варіанти (`card.N.opt1`, `opt2`, скін) · бейдж тривалої дії (`card.N.badge`, скін). Числа й назви клітинок стоять лише в рядку ефекту й варіантах; текст картки чисел не має. Перший варіант лівіше; варіант тайм-ауту UX позначає підписом `ui.card.default` «Обереться, коли мине час» / "Picked when time runs out" (раунд 2 u4 M2, 21.12: «За замовчуванням» не казало, що станеться). ✎ v1.10 (аудит сценаріїв r1, група 5 H3): замість підпису під варіантом під обома варіантами один рядок `ui.card.defaultOpt` з назвою варіанта, лише коли йде таймер; під кожним варіантом коротко, що він робить (`ui.card.what.*`).
 
 | id | UK: назва · текст · ефект · варіанти | EN: title · text · effect · options |
 | --- | --- | --- |
@@ -1706,7 +1798,7 @@ Desktop і планшет горизонтально (каркас партії 
 | 5 | **Паркування.** Штраф за паркування біля ринку. · «Сплатити {amount}» / «Пропустити хід» | **Parking.** A parking ticket by the market. · "Pay {amount}" / "Skip a turn" |
 | 6 | **Ремонт.** Ремонт пішов не за планом. · −{amount} | **Renovation.** The renovation went off plan. · −{amount} |
 | 7 | **Торги на площі.** Гукни покупців! · Стеля {amount} · бонус банку {rules.squareBonusPct} · «Виставити власність» / «Не зараз» | **Square Auction.** Call the buyers! · Cap {amount} · bank bonus {rules.squareBonusPct} · "Auction a holding" / "Not now" |
-| 8 | **Сусідська толока.** Усі прийшли допомогти. · Наступне покращення −{rules.tolokaDiscount} · бейдж «Толока» | **Street Work Day.** Everyone came to help. · Next upgrade −{rules.tolokaDiscount} · badge "Work Day" |
+| 8 | **Сусідська толока.** Усі прийшли допомогти. · Наступний рівень −{rules.tolokaDiscount} · бейдж «Толока» | **Street Work Day.** Everyone came to help. · Next level −{rules.tolokaDiscount} · badge "Work Day" |
 | 9 | **Пором.** Пором через затоку якраз відходить. · {n, plural, one {+# клітинка} few {+# клітинки} many {+# клітинок} other {+# клітинки}} | **Ferry.** The ferry across the bay is just leaving. · {n, plural, one {+# space} other {+# spaces}} |
 | 10 | **Тітка з Подолу.** Тітка з Подолу кличе в гості. · Рух: {cell} | **Auntie from Podil.** Auntie from Podil invites you over. · Move to: {cell} |
 | 11 | **Час додому.** Час додому. · «Додому: {cell}» / «Лишитися: +{amount}» | **Time to Go Home.** Time to head home. · "Home: {cell}" / "Stay: +{amount}" |
@@ -1714,7 +1806,7 @@ Desktop і планшет горизонтально (каркас партії 
 | 13 | **Попутка.** Попутка! Сусід підвезе. · Кубик сусіда: {n} · {n, plural, one {+# клітинка} few {+# клітинки} many {+# клітинок} other {+# клітинки}} | **A Lift.** A lift! A neighbour will drive you. · Neighbour's die: {n} · {n, plural, one {+# space} other {+# spaces}} |
 | 14 | **Юристка.** Сусідка-юристка оформила тобі довідку наперед. · «Зберегти: {term.pass}» / «Взяти {amount}» | **The Lawyer.** Your lawyer neighbour sorted your paperwork in advance. · "Keep: {term.pass}" / "Take {amount}" |
 | G1 | **Сезон відпусток.** Сезон відпусток: усі в дорозі. · Рента інфраструктури ×{rules.g1Mult} · бейдж «Відпустки» | **Holiday Season.** Holiday season: everyone's travelling. · Infrastructure rent ×{rules.g1Mult} · badge "Holidays" |
-| G2 | **Будівельний бум.** Будівельний бум. · Покращення −{rules.g2Discount} · бейдж «Бум» | **Building Boom.** A building boom. · Upgrades −{rules.g2Discount} · badge "Boom" |
+| G2 | **Будівельний бум.** Будівельний бум. · Покращення −{rules.g2Discount} · бейдж «Бум» | **Building Boom.** A building boom. · Levels −{rules.g2Discount} · badge "Boom" |
 | G3 | **Нові тарифи.** Нові тарифи. · Кожен платить {rules.g3Pct} готівки, не більше {amount} | **New Tariffs.** New tariffs. · Everyone pays {rules.g3Pct} of cash, up to {amount} |
 | G4 | **Базарний день.** Базарний день. · Рента об'єктів ×{rules.g4Mult} · бейдж «Базар» | **Market Day.** Market day. · Property rent ×{rules.g4Mult} · badge "Market" |
 | G5 | **Санітарний день.** Санітарний день на ринку. · Рента об'єктів ×{rules.g5Mult} · бейдж «Прибирання» | **Cleaning Day.** Cleaning day at the market. · Property rent ×{rules.g5Mult} · badge "Cleaning" |
@@ -1727,7 +1819,7 @@ Desktop і планшет горизонтально (каркас партії 
 - Тривалі глобальні: під рядком ефекту `ui.card.lasting` «До кінця наступного раунду» / "Until the end of next round".
 - Коли назва й текст збігаються (G2, G3, G4, G6, #11), UX показує лише назву; текст лишається в маніфесті для скрінрідера й журналу.
 
-**Ключі рядка ефекту** (UX, `ui.card.*`): `gain` «+{amount}», `pay` «−{amount}», `shift` і `extraDie` (plural вище), `moveTo` «Рух: {cell}», `skip` «Пропускаєш наступний хід», `discount` «Наступне покращення −{pct}», `squareAuction`, `globalInfraMult`, `globalPropMult`, `globalUpgrade`, `globalPay`, `globalGet`, `lasting`. Однакові для обох скінів. 🔵
+**Ключі рядка ефекту** (UX, `ui.card.*`): `gain` «+{amount}», `pay` «−{amount}», `shift` і `extraDie` (plural вище), `moveTo` «Рух: {cell}», `skip` «Пропускаєш наступний хід», `discount` «Наступний рівень −{pct}», `squareAuction`, `globalInfraMult`, `globalPropMult`, `globalUpgrade`, `globalPay`, `globalGet`, `lasting`. Однакові для обох скінів. 🔵
 
 ## 6. Числа в текстах: плейсхолдери з ядра і кімнати (M16) ✎ v1.1
 
@@ -1796,14 +1888,14 @@ Desktop і планшет горизонтально (каркас партії 
 | §2, клітинка 16 | один рівень на 25% дешевше | Свіжі дошки: один рівень −{rules.fairDiscount}. | Fresh timber: one level −{rules.fairDiscount}. |
 | #1 | Твоя риба перемогла на конкурсі | Рибний ринок забрав увесь твій улов. · +{amount} | The fish market bought your whole catch. · +{amount} |
 | #3 ✎ | Ти продав бурштин, знайдений на пляжі | Бурштин з пляжу знайшов покупця. · +{amount} | Amber from the beach found a buyer. · +{amount} |
-| #8 | на 25% дешевше | Сусіди прийшли з молотками. · Наступне покращення −{rules.tolokaDiscount} · бейдж «Допомога» ✎ | Neighbours turn up with hammers. · Next upgrade −{rules.tolokaDiscount} · badge "Helping Hands" |
+| #8 | на 25% дешевше | Сусіди прийшли з молотками. · Наступний рівень −{rules.tolokaDiscount} · бейдж «Допомога» ✎ | Neighbours turn up with hammers. · Next level −{rules.tolokaDiscount} · badge "Helping Hands" |
 | #9 | на 8 клітинок уперед | Дельфіни штовхають твій човен. · {n, plural, one {+# клітинка} few {+# клітинки} many {+# клітинок} other {+# клітинки}} | A pod of dolphins pushes your boat. · {n, plural, one {+# space} other {+# spaces}} |
 | #10 ✎ | Тебе кличуть на {cell}. Рушай просто зараз. | Тебе запрошують у гості просто зараз. · Рух: {cell} | You're invited over right now. · Move to: {cell} |
 | #11 ✎ | «Повертайся на {cell}!» · «Плисти на {cell}» / «Лишитися і взяти {amount}» | «Повертайся додому!» · «Додому: {cell}» / «Лишитися: +{amount}» | "Come back home!" · "Home: {cell}" / "Stay: +{amount}" |
 | #13 ✎ | Куля підхопила тебе: кинь ще один кубик і рушай. | Повітряна куля підхопила тебе. · Кубик вітру: {n} · {n, plural, one {+# клітинка} few {+# клітинки} many {+# клітинок} other {+# клітинки}} | A balloon picks you up. · Wind die: {n} · {n, plural, one {+# space} other {+# spaces}} |
 | #14 ✎ | Ти впіймав попутний вітер. · «Зберегти: вийти зі Штилю без плати» / «Продати мапу вітрів за {amount}» | Вітер дме тобі в спину. · «Зберегти: {term.pass}» / «Продати мапу вітрів: {amount}» | The wind is at your back. · "Keep: {term.pass}" / "Sell the wind map: {amount}" |
 | G1 | ×2 | Острів повний гостей. · Рента інфраструктури ×{rules.g1Mult} | The island is packed. · Infrastructure rent ×{rules.g1Mult} |
-| G2 | −25% | Будматеріали подешевшали. · Покращення −{rules.g2Discount} | Building supplies are cheap. · Upgrades −{rules.g2Discount} |
+| G2 | −25% | Будматеріали подешевшали. · Покращення −{rules.g2Discount} | Building supplies are cheap. · Levels −{rules.g2Discount} |
 | G3 | 3% | Усі скидаються на дамбу. · Кожен платить {rules.g3Pct} готівки, не більше {amount} | Everyone chips in for the sea wall. · Everyone pays {rules.g3Pct} of cash, up to {amount} |
 | G4 | ×1,25 | Усі гуляють і витрачають. · Рента об'єктів ×{rules.g4Mult} | Everyone's out spending. · Property rent ×{rules.g4Mult} |
 | G5 | ×0,75 | Усі сидять удома. · Рента об'єктів ×{rules.g5Mult} | Everyone stays home. · Property rent ×{rules.g5Mult} |

@@ -73,7 +73,7 @@ shift
 
 out=$repo/packages/server/load/out/vps-$(date -u +%Y%m%dT%H%M%SZ)
 mkdir -p "$out"
-target='' stack=''
+target='' stack='' serving='' # serving: the stack that is up has answered
 # For whoever started this script (the workflow): a stack of this run may be on the VPS while the file is there.
 marker=$repo/packages/server/load/out/stack-is-up
 
@@ -98,7 +98,16 @@ finish() {
   set +e
   if [ -n "$stack" ]; then
     echo '== collecting logs and removing the load stack'
+    broken=$stack served=$serving
     down "$stack" || code=1
+    # A stack that never served: the state of its containers and the end of each one's log, since they say why.
+    if [ -z "$served" ]; then
+      echo '== the stack did not start:'
+      cat "$out/$broken/containers.txt" 2> /dev/null
+      for log in web containers; do
+        [ ! -f "$out/$broken/$log.log" ] || { echo "-- $log.log"; grep -v '^db-1 ' "$out/$broken/$log.log" | tail -n 30; }
+      done
+    fi
   fi
   forget
   echo "results: $out"
@@ -110,6 +119,7 @@ trap 'exit 130' INT TERM HUP
 # Starts the stack with this CPU quota per server slot; sets `target`.
 up() {
   local name=$1 cpus=$2 answer token
+  serving=''
   echo "== starting the load stack ($name: $cpus CPU per server slot)"
   mkdir -p "$out/$name"
   [[ "$cpus" =~ ^[1-9](\.[0-9])?$ ]] || { echo 'server cpus: a number like 1 or 1.5' >&2; exit 2; }
@@ -134,6 +144,7 @@ up() {
   done
   curl -fsS -o /dev/null "$target/healthz" || { echo "the load stack does not answer on $vps:$port (firewall?)" >&2; exit 1; }
   curl -fsS -o /dev/null "$target/metrics/server-a" || { echo 'no metrics from the load stack' >&2; exit 1; }
+  serving=1
 }
 
 steps() {

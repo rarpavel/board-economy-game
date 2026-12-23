@@ -45,10 +45,26 @@ const press = (target: Element, init: KeyboardEventInit, shortcuts = true): bool
 };
 
 describe('Enter (F3)', () => {
-  it('off a control, or on a disabled one, is the main action', () => {
+  it('off a control, or on a spent button of the action bar, is the main action', () => {
     expect(press(document.body, { key: 'Enter' })).toBe(true);
-    expect(press(off, { key: 'Enter' })).toBe(true);
+    const spent = document.createElement('button');
+    spent.setAttribute('aria-disabled', 'true');
+    document.querySelector('.action-bar')?.append(spent);
+    expect(press(spent, { key: 'Enter' })).toBe(true);
     expect(clicks).toEqual(['main', 'main']);
+  });
+
+  it('on a disabled control elsewhere does nothing (spec §25 З10, scenario r1 g7 H4)', () => {
+    expect(press(off, { key: 'Enter' })).toBe(false);
+    // A decision card's disabled button in the bar (the jail card's «Сплатити» with no money) does not roll either.
+    const card = document.createElement('div');
+    card.className = 'rl-card';
+    const pay = document.createElement('button');
+    pay.setAttribute('aria-disabled', 'true');
+    card.append(pay);
+    document.querySelector('.action-bar')?.append(card);
+    expect(press(pay, { key: 'Enter' })).toBe(false);
+    expect(clicks).toEqual([]);
   });
 
   it('on an enabled control is that control (left to the browser), and nothing while a modal is open', () => {
