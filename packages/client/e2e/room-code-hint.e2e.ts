@@ -40,7 +40,7 @@ test('a refusal stays under the field only while it holds the code that was sent
   await field.fill('RQ7RQ7');
   await page.getByRole('button', { name: 'Зайти', exact: true }).click();
   const notice = page.getByTestId('notice');
-  await expect(notice).toHaveText('Кімнати з таким кодом немає. Код друга вводять у «Друзях»');
+  await expect(notice).toHaveText('Кімнати з таким кодом немає. Перевір літери або попроси новий');
   await field.fill('RQ7RQ9');
   await expect(notice).toHaveCount(0);
   await field.fill('RQ7RQ7');
