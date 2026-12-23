@@ -1861,6 +1861,22 @@ Desktop і планшет горизонтально (каркас партії 
 
 Сліпа перевірка фіксів меню r1 (23.12), читач англійською. Рядки змінено на місці, UK без змін: `ui.account.guest`, `ui.account.guestBanner` (було «Link a login», тепер «Save progress», як кнопка `ui.account.link`), `ui.room.freeSeatBot` (було «if nobody comes»), `ui.legal.operator` (було «Write to us:»; юридичне формулювання не чіпали). Прийнято за дорученням Pasha (23.12).
 
+### 4.101 Хто може надіслати запит у друзі, новий код ✎ v1.12
+
+Аудит безпеки гравців р1 (23.12, C2): той, хто знає код друга, міг слати запити з нових гостей і після блоку, а код не змінити. «Хто може надіслати запит» стоїть у «Друзях» під кодом; для 13–17 за замовчуванням «Лише гравці зі спільних партій» (spec §25 З50, D310). Рекомендоване, прийнято за дорученням Pasha (23.12). Без роду (D172): «гравці зі спільних партій», не «з ким я грав».
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.friends.requestsFrom` | Хто може надіслати запит у друзі | Who can send you a friend request |
+| `ui.friends.requestsFrom.all` | Усі, хто знає мій код | Anyone with my code |
+| `ui.friends.requestsFrom.played` | Лише гравці зі спільних партій | Only people I've played with |
+| `ui.friends.requestsFrom.off` | Ніхто | Nobody |
+| `ui.friends.changeCode` | Змінити код | Change code |
+| `ui.friends.changeCodeConfirm` | Старий код перестане діяти. Друзі лишаться друзями | The old code stops working. Your friends stay friends |
+| `ui.friends.codeChanged` | Код змінено: старий більше не діє | Code changed: the old one no longer works |
+| `ui.friends.err.closed` | Цей гравець зараз не приймає запитів | This player isn't taking requests right now |
+| `ui.friends.err.codeLimit` | Код можна змінити 5 разів на добу, спробуй завтра | The code can be changed 5 times a day, try tomorrow |
+
 ## 5. Дані укр-скіна «Україна»
 
 Чинні назви — spec v8 §15 (робочі, рішення Pasha 15.12); перевірка 18 назв у базах УКРНОІВІ і ЄДР ще попереду (D95), тож при перейменуванні міняємо лише рядки цієї таблиці. Тон: гумор, побут, традиції, без воєнної тематики.

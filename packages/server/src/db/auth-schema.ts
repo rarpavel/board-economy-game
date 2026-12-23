@@ -79,6 +79,11 @@ export const users = pgTable(
     analyticsConsentAt: at('analytics_consent_at'),
     /** #118 decision 5: the app language of the account for server texts (push, email, OG); null = not set yet. */
     locale: text('locale'),
+    /**
+     * Safety audit r1 C2 (D310): who may send a friend request: `all` (anyone with the code), `played` (only people
+     * who shared a match with this player), `off` (nobody). Null = the default: `played` for 13–17, else `all`.
+     */
+    friendRequestsFrom: text('friend_requests_from'),
   },
   (t) => [
     check('users_bot_level', sql`${t.botLevel} in ('easy', 'intermediate', 'medium')`),
@@ -88,6 +93,10 @@ export const users = pgTable(
     ),
     check('users_bot_loss_streak', sql`${t.botLossStreak} >= 0`),
     check('users_locale', sql`${t.locale} is null or ${t.locale} in ('uk', 'en')`),
+    check(
+      'users_friend_requests_from',
+      sql`${t.friendRequestsFrom} is null or ${t.friendRequestsFrom} in ('all', 'played', 'off')`,
+    ),
   ],
 );
 
