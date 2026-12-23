@@ -6,6 +6,7 @@
  */
 import { OPERATOR_EMAIL } from '../legal/links.ts';
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -144,6 +145,10 @@ export function Home({
   const fieldNotice = fieldJoin ? notice : null;
   /** Clarity audit r2 menus H2: «Поки тебе не було» on the hub says how the stored seat's match ended. */
   const [awayShown, setAwayShown] = useState(false);
+  // Once the card told the end, closing it does not bring the notice back.
+  const markAwayShown = useCallback((shown: boolean) => {
+    if (shown) setAwayShown(true);
+  }, []);
   const hubNotice = notice === 'seatGone' && awayShown ? null : notice;
   const fieldError = useRef<HTMLParagraphElement>(null);
   // A small phone's sheet scrolls: the reason must land in view, with the field just above it.
@@ -603,7 +608,7 @@ export function Home({
         }}
       />
       <LeagueSummary />
-      <AwayResult onShown={setAwayShown} />
+      <AwayResult onShown={markAwayShown} />
       {/* Menus clarity audit r1 M12: not behind an open hub screen (a desktop panel) and not beside a room error, where
           readers took the question for part of the error. */}
       <ConsentCard
