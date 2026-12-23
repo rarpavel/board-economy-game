@@ -152,6 +152,8 @@ export function Home({
   ];
   /** The last join came from the code field: its refusal shows under the field, not at the top of the hub. */
   const [fieldJoin, setFieldJoin] = useState(false);
+  /** Scenario audit r2 group 3 M-2: «Твоя партія ще триває» shows, so «Партія вже йде. Попроси друга…» is not said. */
+  const [returnShown, setReturnShown] = useState(false);
   /** The code the last field join sent: its refusal stays under the field only while the field still holds it. */
   const [sentCode, setSentCode] = useState<string | null>(null);
   const fieldNotice = fieldJoin && (sentCode === null || valid === sentCode) ? notice : null;
@@ -706,7 +708,7 @@ export function Home({
               {!rail && <SettingsButton onClick={() => setSettings(true)} />}
             </header>
             <HubProgress onOpen={() => select('profile')} />
-            {notice !== null && !fieldJoin && (
+            {notice !== null && !fieldJoin && !(notice === 'matchStarted' && returnShown) && (
               <Banner tone="hint" role="alert" testId="notice">
                 {t(NOTICE[notice], { email: OPERATOR_EMAIL })}
               </Banner>
@@ -717,6 +719,7 @@ export function Home({
                 {...((notice === 'network' || notice === 'serverBusy') && onReachable !== undefined
                   ? { onReachable }
                   : {})}
+                onShown={setReturnShown}
                 onReturn={(id) => {
                   closeFork();
                   setFieldJoin(false);
