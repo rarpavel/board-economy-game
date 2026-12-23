@@ -1329,6 +1329,11 @@ export function MatchScreen({
             wake={wakeMotion}
             mode={motion.mode}
             rematch={session.rematch}
+            rematchFailed={
+              session.rematchFailed?.notice.kind === 'rematchFailed'
+                ? session.rematchFailed.notice
+                : null
+            }
             voters={(session.presence?.seats ?? [])
               .filter((p) => p.control !== 'bot' && p.connected)
               .map((p) => p.seat)}
