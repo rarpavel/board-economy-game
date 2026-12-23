@@ -398,6 +398,11 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.plan.out': 'out',
   'ui.plan.you': 'you',
   'ui.settings.shortcuts': 'Keys B (Build) and T (Trade)',
+  'ui.keys.hint':
+    "Enter: the turn's main action · B: Build · T: Trade · arrows: move across the board's cells · Esc: close a panel",
+  'ui.keys.hintOff':
+    "Enter: the turn's main action · arrows: move across the board's cells · Esc: close a panel",
+  'ui.keys.skip': 'To actions',
   'ui.settings.leftHand': 'Left-handed layout',
   'ui.settings.textScale': 'Text size',
   'ui.settings.screenReader': 'I use a screen reader',

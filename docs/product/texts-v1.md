@@ -1840,6 +1840,16 @@ Desktop і планшет горизонтально (каркас партії 
 
 Аудит сценаріїв р1, група 7 (22.12, L1, L2), рекомендоване, прийнято за дорученням Pasha: EN `ui.results.yourCapital` «Your net worth» замість «Your capital», бо той самий показник у таблиці підсумків і в партії зветься «Net worth». Глосарій 17 «Борг і банкрутство»: у дужках лише «Навчальний темп» (60 с), бо {room.debtSec} уже каже 45 с, і число стояло двічі поспіль.
 
+### 4.100 Клавіатура в партії ✎ v1.11
+
+Аудит сценаріїв р1 група 7 (23.12, M6): у грі ніде не сказано, що Enter — головна дія, що є B і T і що стрілками ходять по клітинках поля. Рядок клавіш стоїть під перемикачем «Клавіші B і T» (налаштування і меню партії) і в описі кнопки «До дій», першого Tab у партії (spec §25 З41). Чернетка, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.keys.hint` | Enter — головна дія ходу · B — «Будувати» · T — «Обмін» · стрілки — по клітинках поля · Esc — закрити панель | Enter: the turn's main action · B: Build · T: Trade · arrows: move across the board's cells · Esc: close a panel |
+| `ui.keys.hintOff` | Enter — головна дія ходу · стрілки — по клітинках поля · Esc — закрити панель | Enter: the turn's main action · arrows: move across the board's cells · Esc: close a panel |
+| `ui.keys.skip` | До дій | To actions |
+
 ### 4.89.2 Англійські рядки після сліпої перевірки ✎ v1.11
 
 Сліпа перевірка фіксів меню r1 (23.12), читач англійською. Рядки змінено на місці, UK без змін: `ui.account.guest`, `ui.account.guestBanner` (було «Link a login», тепер «Save progress», як кнопка `ui.account.link`), `ui.room.freeSeatBot` (було «if nobody comes»), `ui.legal.operator` (було «Write to us:»; юридичне формулювання не чіпали). Прийнято за дорученням Pasha (23.12).
