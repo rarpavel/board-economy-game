@@ -41,9 +41,15 @@ else
   # The secrets a new machine needs (deploy/playtest/rollisle-backup): they must decrypt with the same key. Their
   # lines are only counted, never printed.
   aws s3 cp --only-show-errors --endpoint-url "$endpoint" "s3://$R2_BUCKET/${key%.dump.age}.env.age" "$work/env.age"
+  secrets=$(age --decrypt --identity "$AGE_IDENTITY_FILE" "$work/env.age" | cut -d= -f1 | sort -u)
   names=$(age --decrypt --identity "$AGE_IDENTITY_FILE" "$work/env.age" | grep -cE '^(AUTH_SECRET|ANALYTICS_SECRET)=.{32,}$' || true)
   rm -f "$work/env.age"
   [ "$names" -eq 2 ] || { echo "error: the secrets copy next to $key lacks AUTH_SECRET or ANALYTICS_SECRET" >&2; exit 1; }
+  # After a rotation the derived keys hang on KEYS_SECRET (install.sh writes both): one without the other is a bad copy.
+  if grep -qx AUTH_SECRET_PREVIOUS <<< "$secrets" && ! grep -qx KEYS_SECRET <<< "$secrets"; then
+    echo "error: the secrets copy next to $key has AUTH_SECRET_PREVIOUS but no KEYS_SECRET" >&2
+    exit 1
+  fi
   echo "restore test: the secrets copy decrypts"
 fi
 echo "restore test: $key"
@@ -58,4 +64,11 @@ age --decrypt --identity "$AGE_IDENTITY_FILE" --output "$work/db.dump" "$work/db
 pg_restore --no-owner --no-privileges --exit-on-error --dbname="$RESTORE_DATABASE_URL" "$work/db.dump"
 # A migration merged after the dump was taken applies here as it would on the VPS; the dump must still carry its own
 # migration history.
-DATABASE_URL="$RESTORE_DATABASE_URL" VERIFY_ALLOW_MIGRATIONS=1 node packages/server/scripts/verify-restore.ts
+status=0
+report=$(DATABASE_URL="$RESTORE_DATABASE_URL" VERIFY_ALLOW_MIGRATIONS=1 node packages/server/scripts/verify-restore.ts) || status=$?
+printf '%s\n' "$report"
+[ "$status" -eq 0 ] || exit "$status"
+# Rows alone do not prove the journals replay: say so when no finished match of the current engine was in the dump.
+if grep -q ' 0 replays compared' <<< "$report"; then
+  echo "::warning::restore test: no match of the current engine version was replayed; the journals were not checked this time"
+fi

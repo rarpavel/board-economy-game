@@ -102,7 +102,8 @@ describe('trade cooldown (20 s to the same seat)', () => {
     expect(gate.refuses(state(), 0 as SeatId, other, 2000)).toBe(false);
   });
 
-  it('a cancelled or accepted offer starts no cooldown; other actions pass', () => {
+  // З102 (D362): a cancel cools the pair down for 5 s only; see trade-gate.cancel.test.ts.
+  it('a cancelled offer starts no 20 s cooldown; other actions pass', () => {
     const gate = new TradeGate(20_000, state({ trades: { o1: offer } }));
     gate.observe(
       state(),
@@ -114,7 +115,7 @@ describe('trade cooldown (20 s to the same seat)', () => {
       ],
       1000,
     );
-    expect(gate.refuses(state(), 0 as SeatId, again(), 1000)).toBe(false);
+    expect(gate.refuses(state(), 0 as SeatId, again(), 6000)).toBe(false);
     expect(closedGate().refuses(state(), 0 as SeatId, { type: 'ROLL' }, 1000)).toBe(false);
   });
 });
