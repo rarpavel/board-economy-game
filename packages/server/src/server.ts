@@ -13,6 +13,8 @@ import {
   handleBotLevel,
   handleLocale,
   handleMe,
+  handleMyMatch,
+  ME_MATCH_PATH,
   ME_PATH,
   PROFILE_BOT_LEVEL_PATH,
   PROFILE_LOCALE_PATH,
@@ -158,7 +160,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
   const http = createServer();
   guardHttpServer(http, options.ipPolicy ?? { header: null });
   // Without a store only the shape checks run (tests, tools); production always has one (main.ts).
-  guardMatchmaking(options.limits ?? null);
+  guardMatchmaking(options.limits ?? null, Date.now, (code) => MatchRoom.startedWithCode(code));
   MatchRoom.limits = options.limits ?? null;
   // #117, #119: the host's skin is checked against the same catalogue the shop sells from.
   const catalogue =
@@ -237,6 +239,10 @@ function mountAuth(
     // #121: the 13–17 policy flags (D191) for the client; no age or date.
     app.all(new RegExp(`^${ME_PATH}$`), (req, res) => {
       void handleMe(auth, req, res);
+    });
+    // Network audit r1 H3: «Повернутися в партію» on the hub of a new tab, browser or device.
+    app.all(new RegExp(`^${ME_MATCH_PATH}$`), (req, res) => {
+      void handleMyMatch(auth, (id) => MatchRoom.returnMatchOf(id), req, res);
     });
     // #94: onboarding nick and moving a session out of an in-app browser.
     app.all(new RegExp(`^${PROFILE_NICK_PATH}$`), (req, res) => {

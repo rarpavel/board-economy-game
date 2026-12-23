@@ -185,6 +185,8 @@ export function xpThresholdMs(limitMin: number): number {
 
 /** How long a shutting-down room waits for its queued writes (#64; Fly's kill_timeout is 60 s, #72). */
 export const SHUTDOWN_FLUSH_MS = 20_000;
+/** Network audit r1 H2: how long a closed room's journal keeps trying to land (a long storage outage). */
+export const UNWRITTEN_GIVE_UP_MS = 30 * 60_000;
 
 const BOT_LEVELS: readonly BotLevel[] = ['easy', 'intermediate', 'medium'];
 
@@ -594,8 +596,43 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** #93: results room after the end and the rematch vote window (tests shorten them). */
   static resultsWindowMs = RESULTS_WINDOW_MS;
   static rematchWindowMs = REMATCH_WINDOW_MS;
+  /** A code join found no waiting room: did a match of this process start from a room with this code? */
+  static startedWithCode(code: string): boolean {
+    return [...MatchRoom.live].some((r) => r.startedCode === code);
+  }
+
   /** Rooms of this process, for the shutdown. */
   static readonly live = new Set<MatchRoom>();
+  /**
+   * Network audit r1 H2: journals of disposed rooms still being written (storage was down when the room closed, e.g.
+   * a match that finished during an outage). The shutdown waits for them like for the rooms.
+   */
+  static readonly unwritten = new Set<Promise<boolean>>();
+
+  /** Network audit r1 H2: keeps `writer` writing after its room is gone, on process timers, until it lands. */
+  static keepWriting(matchId: string, writer: MatchWriter): void {
+    console.error(`match ${matchId}: room closed with unwritten journal, still writing`);
+    const done = writer.handOver(
+      {
+        now: () => MatchRoom.now(),
+        setTimer: (fn, ms) => {
+          const t = setTimeout(fn, ms * MatchRoom.timeScale);
+          return { clear: () => clearTimeout(t) };
+        },
+        // D81: another machine owns the match now; its journal is that machine's.
+        onConflict: () => writer.stop(),
+        // No room, no clients: nothing stands or resumes.
+        onPause: () => undefined,
+        onResume: () => undefined,
+      },
+      UNWRITTEN_GIVE_UP_MS,
+    );
+    MatchRoom.unwritten.add(done);
+    void done.then((landed) => {
+      MatchRoom.unwritten.delete(done);
+      if (landed) console.log(`match ${matchId}: journal of the closed room written`);
+    });
+  }
 
   // Seat and spectator limits live in the lobby and onJoin; maxClients only caps the room's places (`roomPlaces`).
   override maxClients = roomPlaces(2);
@@ -604,6 +641,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private setup!: MatchSetup;
   private settings!: RoomSettingsModel;
   private code: string | null = null;
+  /** The waiting room's code once its match started: a late code join is told «Партія вже йде» (http-guard). */
+  private startedCode: string | null = null;
   private creatorJoined = false;
   /** #110 decision 5: code joins wait for each other's block check, so two blocked people cannot slip in at once. */
   private codeJoins: Promise<void> = Promise.resolve();
@@ -640,6 +679,25 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (this.rematchGuests.has(userId) && this.rematch?.done !== true && !this.shuttingDown)
       return true;
     return this.phase !== 'finished' && lobby !== undefined && lobby.slotOfUser(userId) !== null;
+  }
+
+  /**
+   * Network audit r1 H3: this user's seat here is still theirs to come back to: the match is in play, the seat is
+   * active (not surrendered or bankrupt) and was not left on purpose (D243). The room rejoins it by session.
+   */
+  canReturn(userId: string): boolean {
+    const match = this.match;
+    if (this.shuttingDown || match === null || match.state.status === 'finished') return false;
+    const slot = this.lobby.slotOfUser(userId);
+    const seat = slot === null ? null : this.lobby.seatOf(slot);
+    if (seat === null || this.leftSeats.has(seat)) return false;
+    return match.state.seats.find((x) => x.seat === seat)?.status === 'active';
+  }
+
+  /** Network audit r1 H3: the match of this process that `userId` can come back to («Повернутися в партію»). */
+  static returnMatchOf(userId: string): string | null {
+    for (const room of MatchRoom.live) if (room.canReturn(userId)) return room.roomId;
+    return null;
   }
 
   /** #99 «Реванш разом»: a person of this match (results screen included), who may invite a friend to the rematch. */
@@ -1363,7 +1421,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         }),
       ]);
       clearTimeout(timer);
-      writer.stop();
+      if (writer.pending) MatchRoom.keepWriting(this.roomId, writer);
+      else writer.stop();
     } else if (this.match === null && MatchRoom.persistence !== null) {
       // A waiting room that never started: its routing row ends (and frees its code in the DB).
       await MatchRoom.persistence.store
@@ -1374,6 +1433,20 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   private onHost(client: Client, raw: unknown): void {
     const slot = this.slotBySession.get(client.sessionId);
+    // D83: the same token bucket as actions; spectators and unbound sockets are dropped silently when over it.
+    let bucket =
+      slot === undefined ? this.spectatorBuckets.get(client.sessionId) : this.buckets.get(slot);
+    if (bucket === undefined) {
+      bucket = new TokenBucket(MatchRoom.now());
+      if (slot === undefined) this.spectatorBuckets.set(client.sessionId, bucket);
+      else this.buckets.set(slot, bucket);
+    }
+    if (!bucket.take(MatchRoom.now())) {
+      if (slot === undefined) return;
+      metrics.rateLimited.inc('room');
+      send(client, { type: 'rejected', clientActionId: null, code: 'RATE_LIMITED' });
+      return;
+    }
     const parsed = HostCommand.safeParse(raw);
     if (slot === undefined || !parsed.success) {
       send(client, { type: 'rejected', clientActionId: null, code: 'INVALID_MESSAGE' });
@@ -1381,16 +1454,19 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
     if (parsed.data.type === 'settings') {
       // D86, #68: only the host, only before the start; bounds were checked by the schema.
+      const people = this.lobby.list().length;
+      const before = this.settings.intentKey();
       const refusal = this.lobby.started
         ? 'WRONG_PHASE'
         : slot !== this.lobby.host
           ? 'NOT_HOST'
-          : this.settings.apply(parsed.data.settings, this.lobby.list().length);
+          : this.settings.apply(parsed.data.settings, people);
       if (refusal !== null) {
         send(client, { type: 'rejected', clientActionId: null, code: refusal });
         return;
       }
-      this.broadcastLobby();
+      // Nothing changed: the others need no new lobby.
+      if (this.settings.intentKey() !== before) this.broadcastLobby();
       return;
     }
     if (parsed.data.type === 'skin') {
@@ -2348,6 +2424,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.setup = matchSetup(this.lobby.seats, host);
     this.startSettings = host;
     // The code is free again and nobody can find the room by it; rejoin stays by matchId.
+    this.startedCode = this.code;
     if (this.code !== null) roomCodes.release(this.code);
     this.code = null;
     void this.setMetadata({ code: null });

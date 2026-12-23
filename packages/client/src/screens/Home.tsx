@@ -41,6 +41,7 @@ import { HubPanel } from '../layout/HubPanel.tsx';
 import { useLayoutClass } from '../layout/useLayoutClass.ts';
 import { Profile } from './Profile.tsx';
 import { Friends } from './Friends.tsx';
+import { ReturnBanner } from './ReturnBanner.tsx';
 import { InboxBanner } from './InboxBanner.tsx';
 import { useWeekStart } from '../profile/useWeekStart.ts';
 import { LeagueSummary } from './LeagueSummary.tsx';
@@ -76,6 +77,7 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
   roomGone: 'ui.room.closed',
   codeInvalid: 'ui.room.codeInvalid',
   roomFull: 'ui.room.full',
+  matchStarted: 'ui.room.started',
   versionMismatch: 'ui.hub.noConnection',
   // #70: no own copy yet; the code stays in the field to retry later.
   rateLimited: 'ui.reject.serverError',
@@ -98,6 +100,8 @@ export interface HomeProps {
   readonly onFirstGame?: () => void;
   /** «Скіни» → «Спробувати з ботами» (D76): a solo match with bots on the trial skin. */
   readonly onTrySkin?: (trial: SkinTrial) => void;
+  /** Network audit r1 H3: «Повернутися в партію» to the match this session still holds a seat in. */
+  readonly onReturn?: (matchId: string) => void;
 }
 
 export function Home({
@@ -109,6 +113,7 @@ export function Home({
   onFirstGame,
   onInviteFriend,
   onTrySkin,
+  onReturn,
 }: HomeProps) {
   const { t } = useI18n();
   const [last, setLast] = useState<PlayChoice | null>(() => loadPlayChoice(localStorage));
@@ -558,6 +563,15 @@ export function Home({
               <Banner tone="hint" role="alert" testId="notice">
                 {t(NOTICE[notice])}
               </Banner>
+            )}
+            {onReturn !== undefined && (
+              <ReturnBanner
+                busy={busy}
+                onReturn={(id) => {
+                  closeFork();
+                  onReturn(id);
+                }}
+              />
             )}
             <InboxBanner
               onJoin={(c) => {

@@ -551,6 +551,10 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.newcomer` | Новачок | Newcomer |
 | `ui.room.learnOff` | Вимкнути | Turn off |
 | `ui.room.bot` | Бот | Bot |
+| `ui.room.freeSeat` | Вільне місце | Open seat |
+| `ui.room.freeSeatBot` | На старті займе бот, якщо ніхто не прийде | A bot takes it at the start if nobody comes |
+| `ui.room.invite` | Надішли друзям код або посилання: вони сядуть на вільні місця | Send your friends the code or the link: they take the open seats |
+| `ui.room.waitHost` | Чекаємо друзів: хост натисне «Старт», коли всі зберуться | Waiting for friends: the host presses Start once everyone is here |
 | `ui.room.share` | Поділитися | Share |
 | `ui.room.copy` | Копіювати | Copy |
 | `ui.room.kick` | Вигнати | Remove |
@@ -563,6 +567,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.codeInvalid` | Код невірний | Wrong code |
 | `ui.room.closed` | Кімната закрилася | The room has closed |
 | `ui.room.full` | Кімната повна | The room is full |
+| `ui.room.started` | Партія вже йде | The game has already started |
 | `ui.room.tooManyAttempts` | Забагато спроб, спробуй за хвилину | Too many tries, try again in a minute |
 | `ui.role.waiting` | Чекаємо інших | Waiting for the others |
 | `ui.turn.rollAgain` | Кинути ще | Roll again |
@@ -1590,6 +1595,23 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.turn.endWhyRedeem` | Можна викупити заставу | You can redeem a mortgage |
 | `ui.timer.turn` | Хід | Turn |
 | `ui.timer.buy` | Купівля | Buy |
+
+### 4.81 Повернення в партію з хабу ✎ v1.10
+
+Аудит мережі r1 H3 (22.12): гравець закрив вкладку посеред партії (або система вивантажила її, або він відкрив гру в іншому браузері чи на іншому пристрої з тією ж сесією). На хабі зверху картка з однією кнопкою, поки місце в партії ще його: партія йде, місце не здане і не покинуте кнопкою «Вийти». Кнопка повертає на те саме місце. Чернетка, прийнято за дорученням Pasha (22.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.hub.returnText` | Твоя партія ще триває | Your match is still on |
+| `ui.hub.returnGo` | Повернутися в партію | Back to the match |
+
+### 4.83 Сесію перенесено на інший пристрій ✎ v1.10
+
+Аудит сценаріїв r1, група 3 H4 (22.12): після «Перенести сесію» старий пристрій не знав, що сесію забрали, і показував робочий на вигляд хаб з «Немає зв'язку». Тепер, поки код діє, старий пристрій перевіряє сесію; коли код використали деінде, він починає з перших кроків і зверху пише причину. Чернетка, прийнято за дорученням Pasha (22.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `onb.moved` | Сесію перенесено на інший пристрій. Тут можна почати знову. | Your session moved to another device. You can start over here. |
 
 ## 5. Дані укр-скіна «Україна»
 

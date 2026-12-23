@@ -53,6 +53,9 @@ export const FRIEND_INVITES = { windowMs: 60_000, max: 20 } as const;
 /** Spec 110 decision 3: code lookups per user per minute. */
 export const CODE_LOOKUPS = { windowMs: 60_000, max: 10 } as const;
 
+/** Reports and blocks per user: far above what a person sends, low enough to keep a script from filling the tables. */
+export const SAFETY_ACTIONS = { windowMs: 60 * 60_000, max: 30 } as const;
+
 const Id = z.string().min(1).max(64);
 const FriendSource = z.enum(['after_game', 'code', 'link']);
 const Uuid = z.uuid();
@@ -256,6 +259,22 @@ export async function handleFriends(
       }
       await removeFriend(db, me, other, now);
       return send(res, 200);
+    }
+    if (
+      (path === BLOCKS_PATH || path === REPORTS_PATH) &&
+      method === 'POST' &&
+      deps.limits !== null
+    ) {
+      const hit = await deps.limits.hit(
+        `safety:${me}`,
+        SAFETY_ACTIONS.windowMs,
+        SAFETY_ACTIONS.max,
+        now.getTime(),
+      );
+      if (!hit.allowed) {
+        metrics.rateLimited.inc('safety');
+        return send(res, 429);
+      }
     }
     if (path === BLOCKS_PATH && method === 'POST') {
       const body = await json(req, UserBody);

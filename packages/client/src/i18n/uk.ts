@@ -150,6 +150,10 @@ export const uk = {
   'ui.room.newcomer': 'Новачок',
   'ui.room.learnOff': 'Вимкнути',
   'ui.room.bot': 'Бот',
+  'ui.room.freeSeat': 'Вільне місце',
+  'ui.room.freeSeatBot': 'На старті займе бот, якщо ніхто не прийде',
+  'ui.room.invite': 'Надішли друзям код або посилання: вони сядуть на вільні місця',
+  'ui.room.waitHost': 'Чекаємо друзів: хост натисне «Старт», коли всі зберуться',
   'ui.room.share': 'Поділитися',
   'ui.room.copy': 'Копіювати',
   'ui.room.start': 'Старт',
@@ -481,6 +485,7 @@ export const uk = {
   'ui.room.codeInvalid': 'Код невірний',
   'ui.room.closed': 'Кімната закрилася',
   'ui.room.full': 'Кімната повна',
+  'ui.room.started': 'Партія вже йде',
   'ui.room.tooManyAttempts': 'Забагато спроб, спробуй за хвилину',
 
   // texts-v1 §4.10 Ролі: опис (числа з ядра, texts-v1 §6.1)
@@ -571,6 +576,8 @@ export const uk = {
   'ui.turn.endWhyRedeem': 'Можна викупити заставу',
   'ui.timer.turn': 'Хід',
   'ui.timer.buy': 'Купівля',
+  'ui.hub.returnText': 'Твоя партія ще триває',
+  'ui.hub.returnGo': 'Повернутися в партію',
   'ui.turn.other': 'Хід: {nick}',
 
   // ux-spec-v2 §6.5 і §9 (оголошення ставки): аукціон; стеля і «Власник не ставить» = texts-v1 §9.2 картка #7
@@ -731,6 +738,7 @@ export const uk = {
   'onb.claim.submit': 'Перенести сюди',
   'onb.claim.notFound': 'Код не підходить або вже не діє',
   'onb.claim.rate': 'Забагато спроб, спробуй за 10 хв',
+  'onb.moved': 'Сесію перенесено на інший пристрій. Тут можна почати знову.',
   'ui.settings.howToPlay': 'Як грати',
   'ui.glossary.title': 'Глосарій',
   'onb.rules.1.title': 'Мета',

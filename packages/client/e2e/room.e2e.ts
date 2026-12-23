@@ -14,9 +14,9 @@ test('two browsers join the same room by link and code, the host starts', async 
   await host.getByRole('button', { name: 'Створити кімнату' }).click();
   const code = (await host.getByTestId('room-code').textContent())?.trim() ?? '';
   expect(code).toMatch(/^[A-Z0-9]{6}$/);
-  // Default 4 seats: the host and three bots.
+  // Default 4 seats: the host and three open seats (bots take them only at the start).
   await expect(host.getByTestId('seat')).toHaveCount(4);
-  await expect(host.locator('[data-testid=seat][data-kind=bot]')).toHaveCount(3);
+  await expect(host.locator('[data-testid=seat][data-kind=free]')).toHaveCount(3);
 
   // A reload in the waiting room keeps the seat (ADR 0006).
   await host.reload();

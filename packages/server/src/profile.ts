@@ -131,6 +131,34 @@ export async function handleMe(
   }
 }
 
+/** Network audit r1 H3: the match in play that holds this session's seat, so a new tab or device can come back. */
+export const ME_MATCH_PATH = '/api/me/match';
+
+/**
+ * Handles `GET /api/me/match` → `{ matchId: string | null }` (null = nothing to come back to); 401 without a session.
+ * `returnMatchOf` answers from the rooms of this process. Never throws.
+ */
+export async function handleMyMatch(
+  auth: GameAuth,
+  returnMatchOf: (userId: string) => string | null,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  try {
+    if (req.method !== 'GET') return send(res, 405);
+    const headers = new Headers();
+    const authorization = req.headers.authorization;
+    if (authorization !== undefined) headers.set('authorization', authorization);
+    const session = await auth.api.getSession({ headers });
+    if (session === null) return send(res, 401);
+    return send(res, 200, { matchId: returnMatchOf(session.user.id) });
+  } catch (e) {
+    console.error('my match request failed', (e as Error).message);
+    if (!res.headersSent) send(res, 500);
+    else res.end();
+  }
+}
+
 /** #118 decision 5: the account's app language for server texts (push, email, OG preview). */
 export const PROFILE_LOCALE_PATH = '/api/profile/locale';
 export const LOCALES = ['uk', 'en'] as const;

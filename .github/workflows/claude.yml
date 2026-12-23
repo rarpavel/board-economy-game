@@ -6,7 +6,12 @@ on:
     types: [created]
 jobs:
   claude:
-    if: contains(github.event.comment.body, '@claude')
+    # Only people with write access may call the agent, and only on issues and PRs that such a person opened: the
+    # repo is public, and the agent here can push. (Bots and outside users have another author_association.)
+    if: >-
+      contains(github.event.comment.body, '@claude') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association || github.event.pull_request.author_association)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

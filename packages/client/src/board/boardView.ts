@@ -1568,7 +1568,10 @@ export class BoardView {
 
   /** Draws the current stage once, unless the running ticker draws the next frame anyway. */
   private redraw(): void {
-    if (!this.app.ticker.started) this.app.render();
+    // Network audit r1 H1: BoardCanvas may destroy the app before this view (ticker null); nothing to draw then.
+    const ticker = this.app.ticker as Application['ticker'] | null;
+    if (this.gone || ticker === null) return;
+    if (!ticker.started) this.app.render();
   }
 
   /** The viewer's player number (null for a spectator), read by the next `render`. */
