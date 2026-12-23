@@ -71,8 +71,11 @@ upload() { # upload <file> <object key>; the secret goes to curl on stdin, never
     curl -fsS --retry 3 --retry-all-errors --config - --aws-sigv4 "aws:amz:$region:s3" \
       -H 'content-type: application/octet-stream' -T "$1" "$endpoint/$R2_BUCKET/$2" > /dev/null
 }
+# monthly/ gets the first dump of the 1st: with an hourly timer (docs/ops/backups.md) the later ones of that day stay
+# under backups/ only.
+first_today=$(find "$BACKUP_DIR" -maxdepth 1 -name "rollisle-$(date -u +%Y%m%d)T*.dump" | wc -l)
 for prefix in "backups/$(date -u +%Y/%m/%d)" "monthly/$(date -u +%Y/%m)"; do
-  [ "${prefix%%/*}" = backups ] || [ "$(date -u +%d)" = "01" ] || continue
+  [ "${prefix%%/*}" = backups ] || { [ "$(date -u +%d)" = "01" ] && [ "$first_today" = 1 ]; } || continue
   # The env copy first: a dump in R2 always has its secrets next to it.
   upload "$encrypted_env" "$prefix/rollisle-$stamp.env.age"
   upload "$encrypted" "$prefix/rollisle-$stamp.dump.age"

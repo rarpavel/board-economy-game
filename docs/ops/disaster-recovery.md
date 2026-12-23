@@ -76,6 +76,12 @@ Commands marked **Mac** run in the repository on the Mac; **VPS** run over SSH a
     empty the bin). Revoke the R2 token of step 3 if you made one. In the hosting console, delete the old VPS if it is
     still listed.
 
+## Admin access without the usual laptop
+The VPS itself is fine but the admin SSH key is not at hand: Hetzner Cloud Console → the server → **Console** (a
+browser terminal, sign in as the admin user), or **Rescue** → enable → reboot to mount the disk. From there add a new
+public key to `~<admin>/.ssh/authorized_keys`. Keep a second admin key (with its passphrase) in the password manager
+so this is a fallback, not the plan.
+
 ## After a recovery
 - Sentry: the uptime monitor already watches `https://play.rollisle.com/game/healthz`; nothing to change.
 - If the old machine might have been compromised (not just lost), rotate the secrets afterwards: [secrets.md](secrets.md).
