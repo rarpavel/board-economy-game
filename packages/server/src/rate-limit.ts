@@ -88,14 +88,20 @@ const HOUR = 60 * MIN;
 /** #70 limits (operational numbers, not game rules; spec 70 decision 3). */
 export const LIMITS = {
   /** Join by code attempts per IP. */
-  codeJoin: { windowMs: 10 * MIN, max: 20 },
-  /** Join by code to a code with no room, per IP (code guessing). */
-  codeMiss: { windowMs: 10 * MIN, max: 10 },
+  codeJoin: { windowMs: 10 * MIN, max: 40 },
+  /**
+   * Join by code to a code with no room, per IP (code guessing). Friends on one Wi‑Fi share it (scenario audit r1
+   * H-4): 30 misses still leave a guess at a live room about 1 in 10^6 per window (25^6 codes).
+   */
+  codeMiss: { windowMs: 10 * MIN, max: 30 },
   createIp: { windowMs: 10 * MIN, max: 10 },
   createUser: { windowMs: 10 * MIN, max: 5 },
-  /** D88: guest sign-ups per IP. */
-  guestHour: { windowMs: HOUR, max: 5 },
-  guestDay: { windowMs: 24 * HOUR, max: 20 },
+  /**
+   * D88: guest sign-ups per IP. A full room of new players on one Wi‑Fi, a dorm or a mobile carrier's shared address
+   * must fit (scenario audit r1 H-4: 5 an hour ran out at the sixth device).
+   */
+  guestHour: { windowMs: HOUR, max: 20 },
+  guestDay: { windowMs: 24 * HOUR, max: 60 },
   spectate: { windowMs: 10 * MIN, max: 30 },
 } as const;
 

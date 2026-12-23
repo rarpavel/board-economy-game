@@ -29,6 +29,11 @@ import {
 const NO_ROOM_CODES: readonly unknown[] = [521, 404];
 
 /** A code join to a waiting room whose match has already started (the client says «Партія вже йде»). */
+/** A code join for a room of this process that has gone lately (expired or emptied): «Цієї кімнати вже немає». */
+export function roomGone(): ServerError {
+  return new ServerError(410, 'room gone');
+}
+
 export function matchStarted(): ServerError {
   return new ServerError(409, 'match started');
 }
@@ -104,6 +109,7 @@ export function guardMatchmaking(
   store: RateLimitStore | null,
   now: () => number = Date.now,
   startedWithCode: (code: string) => boolean = () => false,
+  recentCode: (code: string) => boolean = () => false,
 ): () => void {
   // One guard per process: a second server (tests) replaces the first one's.
   uninstall?.();
@@ -118,6 +124,8 @@ export function guardMatchmaking(
       if (method === 'join' && NO_ROOM_CODES.includes((e as { code?: unknown }).code)) {
         const byCode = JoinByCodeOptions.safeParse(clientOptions);
         if (byCode.success && startedWithCode(byCode.data.code)) throw matchStarted();
+        // Scenario audit r1 H-3, H-4: a code of a room that ended here lately is a gone room, not a guess.
+        if (byCode.success && recentCode(byCode.data.code)) throw roomGone();
       }
       throw e;
     }

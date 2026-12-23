@@ -36,12 +36,12 @@ describe('limits table (spec 70 decision 3)', () => {
 
   it('the numbers of the spec', () => {
     expect(LIMITS).toEqual({
-      codeJoin: { windowMs: 600_000, max: 20 },
-      codeMiss: { windowMs: 600_000, max: 10 },
+      codeJoin: { windowMs: 600_000, max: 40 },
+      codeMiss: { windowMs: 600_000, max: 30 },
       createIp: { windowMs: 600_000, max: 10 },
       createUser: { windowMs: 600_000, max: 5 },
-      guestHour: { windowMs: 3_600_000, max: 5 },
-      guestDay: { windowMs: 86_400_000, max: 20 },
+      guestHour: { windowMs: 3_600_000, max: 20 },
+      guestDay: { windowMs: 86_400_000, max: 60 },
       spectate: { windowMs: 600_000, max: 30 },
     });
   });
