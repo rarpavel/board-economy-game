@@ -4,7 +4,7 @@
  * over cash, and «Торги на площі» asking which holding to put up. Others see the same card without the buttons.
  * The global event shows as a banner with its effect until the end of next round.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ClientIntent } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
 import type { Config, State } from '../board/model.ts';
@@ -34,6 +34,7 @@ import { bpPercent } from './roleText.ts';
 import { TimerRing } from './TimerRing.tsx';
 import { nominalOf } from './trade.ts';
 import { useReceivedAt } from './useReceivedAt.ts';
+import { focusIfFree } from '../plan/matchKeys.ts';
 
 type Seat = State['seats'][number]['seat'];
 
@@ -364,6 +365,23 @@ function ChoiceCard({
   useEffect(() => setSent(false), [session.lastRejection]);
 
   const choice = state.cardChoice;
+  // Scenario audit r2 group 7 M-4 (UX v2 §7.3, as the auction's З40): the player's own choice takes free focus to its
+  // heading once, so its two options are the next Tab stops (it was 17 Tab away). Never an option itself (a reflex
+  // Enter must not choose), never from a player who is typing or reading elsewhere, never from the phone's queue.
+  const heading = useRef<HTMLSpanElement>(null);
+  const focusedFor = useRef<string | null>(null);
+  const focusKey = choice !== null && mine && !held ? `${choice.seat}:${choice.cardId}` : null;
+  useEffect(() => {
+    if (focusKey === null || focusedFor.current === focusKey) return;
+    const id = requestAnimationFrame(() => {
+      const el = heading.current;
+      if (el === null || el.closest('[data-queued]') !== null) return;
+      focusedFor.current = focusKey;
+      focusIfFree(document, el);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [focusKey]);
+
   const def = choice === null ? null : cardDef(config, choice.cardId);
   if (choice === null || def === null || def.effect.type !== 'choice') return null;
   const { options, timeoutPick } = def.effect;
@@ -390,7 +408,11 @@ function ChoiceCard({
       tone="honey"
       icon={<Icon name="star" />}
       kicker={<span data-testid="deck-badge">{badge}</span>}
-      title={face.title}
+      title={
+        <span ref={heading} tabIndex={-1}>
+          {face.title}
+        </span>
+      }
     >
       {/* Round 2 fix H17: another seat's choice is a compact row (who, «думає…»), not the full card for seconds. */}
       {mine && (
