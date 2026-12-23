@@ -514,11 +514,15 @@
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-card);
   }
-  /* M08s: own debt is a decision card that stays over the board (Z1, D130 puts it first). */
+  /* M08s: own debt is a decision card that stays over the board (Z1, D130 puts it first). Clarity audit r1 H2: it sits
+   above the property list, so it sticks to the top: scrolling to a «Заставити» further down keeps «Сплатити» in view. */
   .debt-card {
     position: sticky;
-    bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+    top: 0;
     z-index: var(--z-raise-3);
+  }
+  .debt-card .debt-why {
+    font-weight: 600;
   }
   /* S5: the clay card's title is the sum to collect. */
   .debt-card .rib h3 {
