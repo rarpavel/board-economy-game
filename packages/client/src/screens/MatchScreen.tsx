@@ -84,6 +84,7 @@ import {
   journalSay,
   type Say,
 } from '../plan/announce.ts';
+import { moneyNote } from '../match/moneyNote.ts';
 import { useTimerSay } from '../plan/useTimerSay.ts';
 import { focusMainOnTurn, onMatchKey } from '../plan/matchKeys.ts';
 import { shortcutsOn } from '../settings/shortcuts.ts';
@@ -310,6 +311,8 @@ export function MatchScreen({
    * Re-audit r3 u3 M1: «Гліб: 4 і 3, клітинка: 12» is said (and written in the journal) when the token lands, not when
    * it sets off: at the next played event or when the board has played them all (a skip plays the rest at once).
    */
+  /** Clarity audit r1 H1: each seat's last landing cell, for the rent and tax toasts. */
+  const landed = useRef(new Map<number, number>());
   const pendingMove = useRef<{ say: Say | null; seat: number | undefined } | null>(null);
   const sayMove = (): void => {
     const move = pendingMove.current;
@@ -380,6 +383,18 @@ export function MatchScreen({
         skinCellName(skinRef.current, cell, text.current.locale) ?? cellName(text.current.t, cell),
     });
     if (line !== null) log(line, { seat: journalSeat(e), round: e.type === 'ROUND_STARTED' });
+    if (e.type === 'MOVED') landed.current.set(e.payload.seat, e.payload.to);
+    // Clarity audit r1 H1: the viewer's cash moved for a tax, a round event or rent; the toast says why.
+    const paid = moneyNote(e, {
+      me: seatRef.current,
+      t: text.current.t,
+      locale: text.current.locale,
+      name: text.current.name,
+      cellName: (cell) =>
+        skinCellName(skinRef.current, cell, text.current.locale) ?? cellName(text.current.t, cell),
+      at: (seat) => landed.current.get(seat) ?? null,
+    });
+    if (paid !== null) showToast(paid);
     if (e.type === 'MOVED' || e.type === 'TURN_STARTED') rolled.current = null;
     if (e.type === 'MOVED') {
       // #13 (D141): the move right after the card is its spare die; the card's line shows it.
