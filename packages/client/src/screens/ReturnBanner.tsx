@@ -67,6 +67,15 @@ export function ReturnBanner({
     reachable.current?.();
   }, [fetchFn, retryMs]);
 
+  // Network audit r2 L4: a notice that came while the hub was up (a failed create) is checked again a bit later, so it
+  // goes once the server answers; at once would drop it before the server had a chance to recover.
+  const wantsReachable = onReachable !== undefined;
+  useEffect(() => {
+    if (!wantsReachable) return;
+    const id = window.setTimeout(() => void load(), retryMs);
+    return () => window.clearTimeout(id);
+  }, [wantsReachable, load, retryMs]);
+
   useEffect(() => {
     mounted.current = true;
     void load();

@@ -92,6 +92,8 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
   // Network audit r1 L2: a restart closed the waiting room.
   serverRestarted: 'ui.room.serverRestarted',
   suspended: 'ui.account.suspended',
+  // Network audit r2 L4: the server, not the player's network.
+  serverBusy: 'ui.hub.serverBusy',
   network: 'ui.hub.noConnection',
 };
 
@@ -698,7 +700,9 @@ export function Home({
             {onReturn !== undefined && (
               <ReturnBanner
                 busy={busy}
-                {...(notice === 'network' && onReachable !== undefined ? { onReachable } : {})}
+                {...((notice === 'network' || notice === 'serverBusy') && onReachable !== undefined
+                  ? { onReachable }
+                  : {})}
                 onReturn={(id) => {
                   closeFork();
                   setFieldJoin(false);

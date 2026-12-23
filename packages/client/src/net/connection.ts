@@ -100,6 +100,11 @@ export type RoomEnd =
   | 'serverRestarted'
   /** Safety audit r1 H2 (D313): moderation suspended this account for a while (HTTP 403 «suspended»). */
   | 'suspended'
+  /**
+   * Network audit r2 L4: the server answered 503 to a new room or a code join (storage down or a deploy draining
+   * this server). Only the hub says it; rejoins treat it as `network` and try again.
+   */
+  | 'serverBusy'
   | 'network';
 
 export function serverEndpoint(env: string | undefined, location: Location): string {
@@ -145,6 +150,20 @@ export function joinFailure(e: unknown): RoomEnd {
     default:
       return 'network';
   }
+}
+
+/**
+ * The notice of a hub action that failed: as `joinFailure`, but the room's «storage unavailable» (503 to a new room or
+ * a code join) is the server that cannot start a game right now, not this device's network (network audit r2 L4).
+ * Other 503s («auth unavailable», «match server unavailable») also come to rejoins of a match in play: those stay
+ * «Немає зв'язку».
+ */
+export function hubFailure(e: unknown): RoomEnd {
+  const failure = joinFailure(e);
+  const err = e as { code?: unknown; message?: unknown } | null;
+  return failure === 'network' && err?.code === 503 && err.message === 'storage unavailable'
+    ? 'serverBusy'
+    : failure;
 }
 
 /** Network audit r1 L2: an expiry close that came after the room's `serverMoving` notice was a restart, not expiry. */

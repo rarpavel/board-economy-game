@@ -692,6 +692,7 @@ export const uk = {
   'ui.timer.buy': 'Купівля',
   'ui.hub.returnText': 'Твоя партія ще триває',
   'ui.hub.returnGo': 'Повернутися в партію',
+  'ui.hub.serverBusy': 'Сервер зараз не приймає нових ігор. Спробуй ще раз за хвилину',
   'ui.hub.away.title': 'Поки тебе не було, партію завершено',
   'ui.hub.away.ok': 'Зрозуміло',
   'ui.turn.other': 'Хід: {nick}',
