@@ -101,11 +101,13 @@ async function start(room: Room): Promise<{ table: Table; people: number[]; matc
 async function storedSettings(matchId: string): Promise<Record<string, unknown>> {
   for (let i = 0; i < 100; i++) {
     const [row] = await h.db
-      .select({ settings: matches.settings })
+      .select({ settings: matches.settings, status: matches.status })
       .from(matches)
       .where(eq(matches.id, matchId));
+    // The waiting room already stores its creation options; the match's own settings come with status 'playing'
+    // (startMatch writes both in one update), so a read before the start does not count.
     const s = row?.settings as Record<string, unknown> | undefined;
-    if (s?.['protocolVersion'] !== undefined) return s;
+    if (row?.status === 'playing' && s?.['protocolVersion'] !== undefined) return s;
     await new Promise((r) => setTimeout(r, 20));
   }
   throw new Error('settings not stored');
