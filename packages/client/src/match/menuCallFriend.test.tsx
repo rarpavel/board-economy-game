@@ -49,7 +49,9 @@ describe('«Покликати друга» in the match menu (scenario audit r1
       onCallFriend,
     });
     const section = byTestId('menu-call');
-    expect(section?.textContent).toContain('Друг може сісти на місце бота, доки не минула половина часу партії');
+    expect(section?.textContent).toContain(
+      'Друг може сісти на місце бота, доки не минула половина часу партії',
+    );
     const seats = [
       ...document.querySelectorAll<HTMLButtonElement>('[data-testid="menu-call-friend"]'),
     ];
