@@ -179,7 +179,7 @@ export function AccountSection({
       {/* F3-H2: moving the game to another device is an account matter; it stays in «Налаштування» too. */}
       {state !== 'linking' && <TransferSession />}
       {/* D338: a copy of the player's data for every way in (support cannot recognise a guest by email). */}
-      {state !== 'linking' && state !== 'loading' && state !== null && (
+      {state !== 'linking' && (
         <>
           <Button
             variant="text"
