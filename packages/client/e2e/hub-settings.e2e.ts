@@ -25,10 +25,10 @@ test('Settings: language switches at once and survives a reload, Esc goes back',
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('heading', { name: 'How do we play?' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Choose a game' })).toBeVisible();
 
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'How do we play?' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Choose a game' })).toBeVisible();
     await page.getByTestId('open-settings').click();
     await page.getByRole('combobox', { name: 'Language' }).click();
     await page.getByRole('option', { name: 'Same as system' }).click();

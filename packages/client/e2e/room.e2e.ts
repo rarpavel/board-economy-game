@@ -35,7 +35,7 @@ test('two browsers join the same room by link and code, the host starts', async 
   await third.goto('/');
   await openPlay(third);
   await third.getByRole('textbox', { name: 'Код кімнати' }).fill(code.toLowerCase());
-  await third.getByRole('button', { name: 'Ввести код' }).click();
+  await third.getByRole('button', { name: 'Зайти' }).click();
   await expect(third.getByTestId('room-code')).toHaveText(code);
 
   for (const p of [host, guest, third]) {
@@ -82,5 +82,8 @@ test('host kicks a member; a wrong code says so', async ({ browser }) => {
 
   const stranger = await newPlayer(browser);
   await stranger.goto('/?room=XXXXXX');
-  await expect(stranger.getByTestId('notice')).toHaveText('Код невірний');
+  // Scenario audit r1 H-3: a link names a room, the stranger typed no code.
+  await expect(stranger.getByTestId('notice')).toHaveText(
+    'Цієї кімнати вже немає. Попроси в друга новий код',
+  );
 });

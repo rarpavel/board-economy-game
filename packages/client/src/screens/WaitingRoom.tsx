@@ -7,7 +7,7 @@
  * then an open place says so, so a fresh room does not look full of bots.
  */
 import { RuleCards } from '../onboarding/RuleCards.tsx';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Appearance, RoomSettingsInput, ServerMessage } from '@rollisle/protocol';
 import { FrameRing, WornTitle } from '../profile/Worn.tsx';
 import { initialsOf } from './League.tsx';
@@ -24,7 +24,9 @@ import {
   RESERVE_CHOICES,
   STEP_CHOICES,
   withValue,
+  startZapasMs,
 } from './roomSettings.ts';
+import { zapasText } from '../match/zapas.ts';
 
 type Lobby = Extract<ServerMessage, { type: 'lobby' }>;
 
@@ -62,10 +64,7 @@ function SettingsPanel({
 }) {
   const { t } = useI18n();
   const real = realMin(settings);
-  // Round-5 audit ui-4 L12: each pace promises its own length (D254, «для кожного темпу»), not the current one three
-  // times; the clock line above keeps the length of what is set now.
-  const learnReal = realMin({ limitMin: settings.limitMin, learningPace: true, calmPace: false });
-  const calmReal = realMin({ limitMin: settings.limitMin, learningPace: false, calmPace: true });
+  const zapas = startZapasMs(settings, seatRows(lobby).length);
   // Round 2 re-audit u5 M1 / u4 M4: the kit's Select, not the browser's (a guest reads it disabled).
   const select = (
     id: string,
@@ -114,16 +113,12 @@ function SettingsPanel({
           {t(`ui.hub.botLevel.${botLevel}`)}
         </p>
       )}
-      {lobby.learningAuto === true && (
-        <Banner tone="hint" className="banner" testId="learn-auto">
-          {t('ui.banner.learnTempo')}{' '}
-          {editable && (
-            <button type="button" onClick={() => onSettings({ learningPace: false })}>
-              {t('ui.room.learnOff')}
-            </button>
-          )}
-        </Banner>
-      )}
+      {/* Menus clarity audit r1 H1: one line says how long the game takes, above every clock and timer. */}
+      <p className="room-length" data-testid="tempo-desc">
+        {settings.noTimers
+          ? t('ui.tempo.notimers.desc')
+          : t('ui.tempo.normal.desc', { 'room.realMin': real })}
+      </p>
       {select(
         'set-limit',
         t('ui.room.limit'),
@@ -148,24 +143,27 @@ function SettingsPanel({
         (v) => t('ui.room.secValue', { sec: v }),
         'reserveSec',
       )}
-      {settings.noTimers ? (
-        <p data-testid="tempo-desc">{t('ui.tempo.notimers.desc')}</p>
-      ) : (
-        <p data-testid="tempo-desc">
-          {t('ui.tempo.normal.desc', { limit: settings.limitMin, 'room.realMin': real })}
+      {!settings.noTimers && (
+        <p className="meta" data-testid="zapas-total">
+          {t('ui.room.zapasTotal', {
+            total: zapasText(zapas.reserveMs + zapas.bankMs),
+            reserve: zapasText(zapas.reserveMs),
+            bank: zapasText(zapas.bankMs),
+          })}
         </p>
       )}
       {check(
         'set-learning',
         t('ui.tempo.learn.name'),
-        t('ui.tempo.learn.desc', { 'room.realMin': learnReal }),
+        // H1: the auto-on learning pace says why it is on; one switch, no second «Вимкнути» banner.
+        lobby.learningAuto === true ? t('ui.tempo.learn.auto') : t('ui.tempo.learn.desc'),
         settings.learningPace,
         'learningPace',
       )}
       {check(
         'set-calm',
         t('ui.tempo.calm.name'),
-        t('ui.tempo.calm.desc', { 'room.realMin': calmReal }),
+        t('ui.tempo.calm.desc'),
         settings.calmPace,
         'calmPace',
       )}
@@ -177,6 +175,8 @@ function SettingsPanel({
   );
 }
 
+/** How long «Скопійовано» stays on the copy button. */
+const COPIED_MS = 2000;
 const NOBODY_PAYING = { slots: [], startInMs: null } as const;
 const NOBODY_WEARS: ReadonlyMap<number, Appearance> = new Map();
 const NO_NICKS: readonly { readonly slot: number; readonly nick: string | null }[] = [];
@@ -213,6 +213,21 @@ export function WaitingRoom({
   // Round-3 audit u4 M3: the host sees whom they kick.
   const kickNick = kickRow === undefined ? null : nickOf(kickRow);
 
+  /** Scenario audit r1 M-2: a copy says so on its button for a moment. */
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const id = setTimeout(() => setCopied(false), COPIED_MS);
+    return () => clearTimeout(id);
+  }, [copied]);
+  const copy = async (): Promise<void> => {
+    try {
+      await navigator.clipboard?.writeText(link);
+      setCopied(true);
+    } catch {
+      // Not allowed: the link stays on screen as the code.
+    }
+  };
   const share = async (): Promise<void> => {
     if (typeof navigator.share === 'function') {
       try {
@@ -222,11 +237,25 @@ export function WaitingRoom({
         // Cancelled or not allowed: fall back to copying.
       }
     }
-    await navigator.clipboard?.writeText(link);
+    await copy();
   };
+  const people = lobby.members.length;
+  const free = rows.length - people;
+  const hostNick = (() => {
+    const row = rows.find((r) => r.isHost);
+    return row === undefined ? null : nickOf(row);
+  })();
 
   return (
     <main className="screen waiting-room">
+      {/* Clarity r1 H6, scenario group 2 M2: a guest learns first who starts the game, also on a 360×640 phone. */}
+      {!amHost && (
+        <p className="wr-wait-host" data-testid="room-wait-host">
+          {hostNick === null
+            ? t('ui.room.waitHost')
+            : t('ui.room.waitHostNick', { nick: hostNick })}
+        </p>
+      )}
       <section aria-labelledby="code-h" className="wr-code">
         <h2 id="code-h">{t('ui.room.code')}</h2>
         <p className="room-code" data-testid="room-code" lang="en">
@@ -235,29 +264,36 @@ export function WaitingRoom({
         <p className="wr-invite" data-testid="room-invite">
           {t('ui.room.invite')}
         </p>
+        {amHost && free > 0 && (
+          <p className="wr-status" data-testid="room-status">
+            {t('ui.room.waitFriends')}
+          </p>
+        )}
         <div className="room-code-actions">
           <Button onClick={() => void share()}>
             <Icon name="share" size={20} />
             {t('ui.room.share')}
           </Button>
-          <Button onClick={() => void navigator.clipboard?.writeText(link)}>
-            <Icon name="copy" size={20} />
-            {t('ui.room.copy')}
+          <Button onClick={() => void copy()} data-testid="room-copy">
+            <Icon name={copied ? 'check' : 'copy'} size={20} />
+            <span aria-live="polite">{t(copied ? 'ui.room.copied' : 'ui.room.copy')}</span>
           </Button>
         </div>
       </section>
 
       <section aria-labelledby="seats-h" className="wr-panel wr-seats">
         <h2 id="seats-h">{t('ui.room.seats')}</h2>
+        <p className="wr-count" data-testid="room-count" aria-live="polite">
+          {t('ui.room.peopleCount', { people, seats: rows.length })}
+        </p>
         <ol className="seats" data-testid="seats-list">
           {rows.map((row) => {
             const nick = nickOf(row);
             if (row.member === null) {
               return (
                 <li key={row.index} data-testid="seat" data-kind="free">
-                  <span className="seat-free-mark" aria-hidden="true">
-                    <Icon name="plus" size={20} />
-                  </span>
+                  {/* Clarity r1 H6: no «+», the row is not a button. */}
+                  <span className="seat-free-mark" aria-hidden="true" />
                   <span className="seat-name">
                     <span className="seat-title">{t('ui.room.freeSeat')}</span>{' '}
                     <span className="seat-sub">{t('ui.room.freeSeatBot')}</span>
@@ -331,12 +367,6 @@ export function WaitingRoom({
         <Banner tone="hint" className="banner" testId="paying-hold">
           {t('ui.room.payingHold')}
         </Banner>
-      )}
-
-      {!amHost && (
-        <p className="wr-wait-host" data-testid="room-wait-host">
-          {t('ui.room.waitHost')}
-        </p>
       )}
 
       <div className="actions room-actions">

@@ -1,5 +1,5 @@
 /**
- * #95 decisions 1, 2 and 5: «Ні, навчи мене» opens the room's «Перша гра» preset (UI redesign S10: at once). The newcomer sees «Твоя роль:
+ * #95 decisions 1, 2 and 5: «Так, почати навчальну партію» opens the room's «Перша гра» preset (UI redesign S10: at once). The newcomer sees «Твоя роль:
  * Будівельник» instead of the role pick, then the goal card «Мета» with the match's 20 min, whose «Кинути» rolls.
  */
 import { expect, test } from '@playwright/test';
@@ -19,7 +19,7 @@ test('first game: role card, goal card, «Кинути» rolls', async ({ browse
     await page.getByRole('button', { name: 'Далі' }).click();
     await expect(page.getByRole('heading', { name: 'Як тебе звати в грі?' })).toBeVisible();
     await page.getByRole('button', { name: 'Далі' }).click();
-    await page.getByRole('button', { name: 'Ні, навчи мене' }).click();
+    await page.getByRole('button', { name: 'Так, почати навчальну партію' }).click();
 
     await expect(page.getByTestId('first-role')).toContainText('Твоя роль: Будівельник', {
       timeout: 20_000,

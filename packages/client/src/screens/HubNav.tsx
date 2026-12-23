@@ -16,7 +16,7 @@ export const HUB_TABS: readonly HubTab[] = ['play', 'friends', 'league', 'skins'
 /** The phone bar puts «Грати» in the middle, under the thumb. */
 const BAR_ORDER: readonly HubTab[] = ['friends', 'league', 'play', 'skins', 'profile'];
 
-function useItems(order: readonly HubTab[]): NavItem<HubTab>[] {
+function useItems(order: readonly HubTab[], requests = 0): NavItem<HubTab>[] {
   const { t } = useI18n();
   const item: Record<HubTab, NavItem<HubTab>> = {
     play: { id: 'play', label: t('ui.hub.play'), icon: <Icon name="dice" /> },
@@ -25,6 +25,10 @@ function useItems(order: readonly HubTab[]): NavItem<HubTab>[] {
       label: t('ui.friends.title'),
       icon: <Icon name="people" />,
       testId: 'open-friends',
+      // Scenario audit g6 G2-H2: waiting friend requests show on the bar, not only inside «Друзі».
+      ...(requests > 0
+        ? { badge: requests, badgeLabel: `${t('ui.friends.incoming')}: ${String(requests)}` }
+        : {}),
     },
     league: {
       id: 'league',
@@ -51,12 +55,14 @@ function useItems(order: readonly HubTab[]): NavItem<HubTab>[] {
 interface HubNavProps {
   readonly current: HubTab;
   readonly onSelect: (tab: HubTab) => void;
+  /** Friend requests waiting (the badge on «Друзі»). */
+  readonly requests?: number;
 }
 
 /** The bar's height as `--hub-bar-h` on the root, so a hub panel on a tablet ends above the bar (re-audit H8). */
 const BAR_HEIGHT_VAR = '--hub-bar-h';
 
-export function HubTabBar({ current, onSelect }: HubNavProps) {
+export function HubTabBar({ current, onSelect, requests = 0 }: HubNavProps) {
   const { t } = useI18n();
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -77,7 +83,7 @@ export function HubTabBar({ current, onSelect }: HubNavProps) {
     <div className="hub-tabbar" ref={box}>
       <TabBar
         label={t('ui.nav.label')}
-        items={useItems(BAR_ORDER)}
+        items={useItems(BAR_ORDER, requests)}
         current={current}
         onSelect={onSelect}
       />
@@ -90,6 +96,7 @@ export function HubRail({
   onSelect,
   onSettings,
   settingsOpen = false,
+  requests = 0,
 }: HubNavProps & { onSettings: () => void; settingsOpen?: boolean }) {
   const { t } = useI18n();
   return (
@@ -97,7 +104,7 @@ export function HubRail({
       {/* Round-4 audit ui-2 L13: with «Налаштування» open only it is marked, not «Грати» as well. */}
       <SideNav
         label={t('ui.nav.label')}
-        items={useItems(HUB_TABS)}
+        items={useItems(HUB_TABS, requests)}
         current={settingsOpen ? null : current}
         onSelect={onSelect}
         footer={<SettingsButton onClick={onSettings} withLabel current={settingsOpen} />}

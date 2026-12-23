@@ -72,6 +72,23 @@ export function callFromUrl(pathname: string): string | null {
   return CALL_PATH.exec(pathname)?.[1] ?? null;
 }
 
+/**
+ * Scenario audit r1 group 4 M2: before a new person's onboarding, is this `/c/` link already used or closed? Asks the
+ * session-free preview; true only for its 404, so a network error or a 429 never hides a working invite.
+ */
+export async function callLinkGone(
+  endpoint: string,
+  id: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<boolean> {
+  try {
+    const res = await fetchFn(`${endpoint}/api/invites/${id}/preview`);
+    return res.status === 404;
+  } catch {
+    return false;
+  }
+}
+
 export type CallLink = { readonly link: string } | { readonly refused: 'notCallable' | 'failed' };
 
 /** A person of a running match asks for a one-time link to a bot seat (`POST /api/invites` kind `call_friend`). */
@@ -190,7 +207,12 @@ export async function createRematchLink(
 
 /** The friend's place in a rematch: waiting for the vote, the new room, or no rematch / no seat (`gone`). */
 export type RematchStatus =
-  | { readonly status: 'waiting' }
+  | {
+      readonly status: 'waiting';
+      /** Scenario audit r1 group 4 M8: the friend's match clock and limit, when the server knows them. */
+      readonly clockMs?: number;
+      readonly limitMs?: number;
+    }
   | { readonly status: 'ready'; readonly roomId: string }
   | { readonly status: 'gone' };
 
@@ -216,8 +238,18 @@ export async function rematchStatus(
     const body = (await res.json().catch(() => null)) as {
       status?: unknown;
       roomId?: unknown;
+      clockMs?: unknown;
+      limitMs?: unknown;
     } | null;
-    if (body?.status === 'waiting') return { status: 'waiting' };
+    if (body?.status === 'waiting') {
+      const { clockMs, limitMs } = body;
+      return Number.isSafeInteger(clockMs) &&
+        Number.isSafeInteger(limitMs) &&
+        (clockMs as number) >= 0 &&
+        (limitMs as number) > 0
+        ? { status: 'waiting', clockMs: clockMs as number, limitMs: limitMs as number }
+        : { status: 'waiting' };
+    }
     if (body?.status === 'ready' && typeof body.roomId === 'string' && ROOM_ID.test(body.roomId)) {
       return { status: 'ready', roomId: body.roomId };
     }

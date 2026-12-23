@@ -34,10 +34,10 @@ test('13+: language, age, nick, then the hub; the guest is made after the age st
     await expect(page.getByTestId('nick')).toHaveText(/^[\p{L}]+ \d{4}$/u);
     expect(api.some((u) => u.includes('/api/auth/sign-in/anonymous'))).toBe(true);
     await page.getByRole('button', { name: 'Далі' }).click();
-    await expect(page.getByRole('heading', { name: 'Як граємо?' })).toBeVisible();
+    await expect(page.getByTestId('hub-play').or(page.locator('.hub-side'))).toBeVisible();
 
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Як граємо?' })).toBeVisible();
+    await expect(page.getByTestId('hub-play').or(page.locator('.hub-side'))).toBeVisible();
   } finally {
     await close();
   }
@@ -101,9 +101,9 @@ test('«Нагадаємо» after 14 days without a match, once; skip goes to t
     await page.getByRole('button', { name: 'Далі' }).click();
     await expect(page.getByTestId('remind')).toContainText('Групи й рівні');
     await page.getByRole('button', { name: 'Пропустити' }).click();
-    await expect(page.getByRole('heading', { name: 'Як граємо?' })).toBeVisible();
+    await expect(page.getByTestId('hub-play').or(page.locator('.hub-side'))).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Як граємо?' })).toBeVisible();
+    await expect(page.getByTestId('hub-play').or(page.locator('.hub-side'))).toBeVisible();
     await expect(page.getByTestId('remind')).toHaveCount(0);
 
     // 13 days: no cards.
@@ -112,7 +112,7 @@ test('«Нагадаємо» after 14 days without a match, once; skip goes to t
       localStorage.setItem('rl.lastMatchAt', String(Date.now() - 13 * 24 * 60 * 60 * 1000));
     });
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Як граємо?' })).toBeVisible();
+    await expect(page.getByTestId('hub-play').or(page.locator('.hub-side'))).toBeVisible();
     await expect(page.getByTestId('remind')).toHaveCount(0);
   } finally {
     await context.close();

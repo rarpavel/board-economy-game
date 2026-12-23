@@ -45,6 +45,47 @@ export function cellRent(state: State, config: Config, cell: number): number {
   return ceilBp(base * mult, mod?.kind === 'propertyRentMult' ? [mod.multBp] : []);
 }
 
+/** Parts of a rent that make it differ from the base, for the rent toast (clarity audit r1 M5). */
+export type RentPart =
+  | { readonly kind: 'level'; readonly level: number; readonly mult: number }
+  | { readonly kind: 'group'; readonly mult: number }
+  | { readonly kind: 'infra'; readonly count: number }
+  | { readonly kind: 'event'; readonly multBp: number }
+  | { readonly kind: 'logist' };
+
+/** Why `cell`'s rent is what it is now, by the same rules as `cellRent`; empty for a plain base rent. */
+export function rentParts(state: State, config: Config, cell: number): RentPart[] {
+  const x = state.cells[cell];
+  const owner = x?.owner ?? null;
+  if (x === undefined || owner === null || x.mortgage !== null) return [];
+  const mod = state.globalEvent?.mod ?? null;
+  const out: RentPart[] = [];
+  const g = groupOf(config, cell);
+  if (g === null) {
+    if (config.board[cell]?.kind !== 'infra') return [];
+    const count = config.board.filter(
+      (d, i) => d.kind === 'infra' && state.cells[i]?.owner === owner,
+    ).length;
+    if (count > 1) out.push({ kind: 'infra', count });
+    if (mod?.kind === 'infraRentMult') out.push({ kind: 'event', multBp: mod.multBp });
+    const role = state.seats.find((s) => s.seat === owner)?.role ?? null;
+    if (role === 'logist' && config.roles.logist.id === 'logist') out.push({ kind: 'logist' });
+    return out;
+  }
+  const full = groupCells(config, g).every((c) => state.cells[c]?.owner === owner);
+  if (x.level > 0) {
+    out.push({
+      kind: 'level',
+      level: x.level,
+      mult: config.levelRentMultipliers[x.level - 1] ?? 1,
+    });
+  } else if (full) {
+    out.push({ kind: 'group', mult: config.groupRentMultiplier });
+  }
+  if (mod?.kind === 'propertyRentMult') out.push({ kind: 'event', multBp: mod.multBp });
+  return out;
+}
+
 /** Rent of a property if its level were `level` (the build basket and a level sale say what changes). */
 export function rentAtLevel(state: State, config: Config, cell: number, level: number): number {
   const x = state.cells[cell];

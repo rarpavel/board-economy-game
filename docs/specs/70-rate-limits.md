@@ -17,9 +17,9 @@ Protect the room and the auth endpoints from floods and code guessing, with limi
    | What | Key | Limit |
    | --- | --- | --- |
    | Room messages (exists, D83) | member slot / spectator session | 10/s, burst 20 → `RATE_LIMITED` |
-   | Join by code attempts | IP | 20 per 10 min; failed (no such room) 10 per 10 min → 429 |
+   | Join by code attempts | IP | 40 per 10 min; failed (no such room) 30 per 10 min → 429 (✎ scenario audit r1 H-4: was 20 and 10; a code of a room that started or ended here within the last hour is 409/410, not a failure) |
    | Room creation | IP and user | 10 per 10 min per IP, 5 per 10 min per user |
-   | Anonymous sign-in (D88) | IP | 5 per hour and 20 per day |
+   | Anonymous sign-in (D88) | IP | 20 per hour and 60 per day (✎ scenario audit r1 H-4: was 5 and 20, the sixth device of friends on one Wi‑Fi could not start) |
    | Other `/api/auth/*` | IP | Better Auth default (100 per 10 s) |
    | Open WebSockets | IP | 20 at a time → refuse the upgrade |
    | Spectator joins | IP | 30 per 10 min |
@@ -32,7 +32,7 @@ Protect the room and the auth endpoints from floods and code guessing, with limi
 - [ ] Two server processes on one DB share the code-join counter (integration test with two `RateLimitStore` instances on one DB).
 - [ ] `fly-client-ip` is trusted only with `FLY_APP_NAME` set; without it a forged header does not change the key (test).
 - [ ] The message token bucket behaviour of stage A is unchanged (existing tests stay green).
-- [ ] Code guessing: 11 wrong codes from one IP in 10 min → the 11th gets 429, a right code from another IP still works.
+- [ ] Code guessing: 31 wrong codes from one IP in 10 min → the 31st gets 429 (✎ H-4: was 11), a right code from another IP still works.
 - [ ] Anonymous sign-in limit enforced through Better Auth `customRules` (or its own hook), not a second mechanism.
 
 ## Must not change

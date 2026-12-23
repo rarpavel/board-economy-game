@@ -19,7 +19,7 @@ import {
   type StoredSeat,
 } from '../net/connection.ts';
 import { withGuest } from '../net/guest.ts';
-import { rejoinWithBackoff } from '../net/rejoin.ts';
+import { LOBBY_REJOIN_WINDOW_MS, rejoinWithBackoff } from '../net/rejoin.ts';
 import {
   answeredStillThere,
   applyMessage,
@@ -30,7 +30,12 @@ import {
 } from '../net/session.ts';
 import { Home } from '../screens/Home.tsx';
 import type { SkinTrial } from '../net/shop.ts';
-import { DEFAULT_BOTS, savePlayChoice, type SoloOptions } from '../screens/playChoice.ts';
+import {
+  DEFAULT_BOTS,
+  replayOptions,
+  savePlayChoice,
+  type SoloOptions,
+} from '../screens/playChoice.ts';
 import { WaitingRoom } from '../screens/WaitingRoom.tsx';
 import { DEFAULT_ROOM_SKIN, roomSkinPref, skinAnswered, type SkinWait } from '../skin/roomSkin.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -80,6 +85,20 @@ function clearInviteFromUrl(): void {
 
 /** The `/c/` link no longer leads to a seat (used, expired, round 3 over): «Запрошення вже недійсне». */
 const INVITE_GONE = { code: 403, message: 'invite unavailable' };
+/**
+ * A `/r/` link names a room, the player typed nothing: a room that is not there reads «Цієї кімнати вже немає», not
+ * «Код невірний» (scenario audit r1 H-3). MATCHMAKE_INVALID_ROOM_ID maps to `roomGone`.
+ */
+const ROOM_GONE = { code: 522, message: 'room gone' };
+
+/** A link join: «no room with this code» becomes a gone room. */
+async function linkJoin(join: () => Promise<RoomConnection>): Promise<RoomConnection> {
+  try {
+    return await join();
+  } catch (e) {
+    throw joinFailure(e) === 'codeInvalid' ? ROOM_GONE : e;
+  }
+}
 
 export function App() {
   // #89: CSS reads the mode from <html data-motion> (reduced / none: opacity only).
@@ -158,10 +177,12 @@ export function App() {
         setView((v) => (v.kind === 'room' ? { ...v, dropped: false, ended: true } : v));
         return;
       }
-      // A match outlives a server restart (#64, D81): keep the screen, show the banner and rejoin.
-      if (reason === 'network' && seat !== null && phaseRef.current === 'match') {
+      // A match outlives a server restart (#64, D81): keep the screen, show the banner and rejoin. The waiting room
+      // holds a dropped seat for minutes (scenario audit r1 C-1): the host who switched apps comes back into it.
+      const rejoinable = phaseRef.current === 'match' || phaseRef.current === 'lobby';
+      if (reason === 'network' && seat !== null && rejoinable) {
         setView((v) => (v.kind === 'room' ? { ...v, dropped: false, restoring: true } : v));
-        void restore.current(seat);
+        void restore.current(seat, phaseRef.current === 'lobby');
         return;
       }
       setView({ kind: 'home', notice: reason, busy: false });
@@ -175,7 +196,7 @@ export function App() {
   const finishedRef = useRef(false);
   /** Bumped when the player leaves on purpose, so a running rejoin stops. */
   const generation = useRef(0);
-  const restore = useRef(async (seat: StoredSeat): Promise<void> => {
+  const restore = useRef(async (seat: StoredSeat, lobby = false): Promise<void> => {
     const gen = generation.current;
     early.current = [];
     try {
@@ -185,6 +206,8 @@ export function App() {
             RoomConnection.rejoin(ENDPOINT, seat, sessionStorage, stable, token),
           ),
         () => generation.current !== gen,
+        undefined,
+        lobby ? LOBBY_REJOIN_WINDOW_MS : undefined,
       );
       if (generation.current !== gen) {
         void c?.leave();
@@ -257,8 +280,10 @@ export function App() {
           if (joinFailure(e) !== 'network') {
             saveSeat(sessionStorage, null);
             if (code !== null) {
-              return withGuest(ENDPOINT, TOKENS, (token) =>
-                RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable, token),
+              return linkJoin(() =>
+                withGuest(ENDPOINT, TOKENS, (token) =>
+                  RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable, token),
+                ),
               );
             }
           }
@@ -292,8 +317,10 @@ export function App() {
       );
     } else if (code !== null) {
       void enter(() =>
-        withGuest(ENDPOINT, TOKENS, (token) =>
-          RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable, token),
+        linkJoin(() =>
+          withGuest(ENDPOINT, TOKENS, (token) =>
+            RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable, token),
+          ),
         ),
       );
     } else {
@@ -380,11 +407,28 @@ export function App() {
     pendingSolo.current = null;
     // A refused trial (an error, a reconnect; the token lives 10 min) still plays, on the default field: a solo waiting
     // room has no line that would explain the stop.
-    if (options.noTimers || options.calmPace) {
+    if (options.noTimers || options.calmPace || options.learningPace === true) {
       conn.current?.sendHost({
         type: 'settings',
-        settings: { noTimers: options.noTimers, calmPace: options.calmPace },
+        settings: {
+          noTimers: options.noTimers,
+          calmPace: options.calmPace,
+          ...(options.learningPace === true ? { learningPace: true } : {}),
+        },
       });
+    }
+    // Scenario audit r1 group 5 H4: «Нова гра» after this match plays the same clock and pace again.
+    const played = soloLobby.settings;
+    if (played !== undefined && trial === undefined) {
+      setLastSolo((last) =>
+        last === null
+          ? last
+          : // The lobby is read before this start's own settings land: a pace sent here counts too.
+            {
+              ...last,
+              options: replayOptions(last.options, played, options.learningPace === true),
+            },
+      );
     }
     conn.current?.sendHost({ type: 'start' });
   }, [soloLobby, lobbyMatch, roomSkinNow, rejection]);
@@ -456,7 +500,14 @@ export function App() {
     pendingSolo.current = options;
     void enter(() =>
       withGuest(ENDPOINT, TOKENS, (token) =>
-        RoomConnection.create(ENDPOINT, seats, null, sessionStorage, stable, token),
+        RoomConnection.create(
+          ENDPOINT,
+          seats,
+          options.limitMin ?? null,
+          sessionStorage,
+          stable,
+          token,
+        ),
       ),
     );
     setLastSolo({ seats, options });
@@ -591,7 +642,9 @@ export function App() {
   return (
     <>
       <OnlineSay dropped={dropped} />
-      {(dropped || (phase === 'match' && restoring && !online && !session.storagePaused)) && (
+      {(dropped ||
+        (phase === 'lobby' && restoring) ||
+        (phase === 'match' && restoring && !online && !session.storagePaused)) && (
         <Banner tone="hint" className="banner">
           {t('ui.banner.reconnecting')}
         </Banner>

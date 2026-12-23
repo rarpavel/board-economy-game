@@ -13,7 +13,6 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  defaultLimitMin,
   LIMIT_STEP_MIN,
   MAX_LIMIT_MIN,
   MAX_ROOM_SEATS,
@@ -31,6 +30,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { setScreen } from '../analytics/taps.ts';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { soloLimitMin, useNewcomer } from './soloLimit.ts';
+import { realMin } from './roomSettings.ts';
 import { loadBotLevel, type BotLevel } from '../net/botLevel.ts';
 import { Badge, Banner, Button, ContextButton, Icon } from '../ui/index.ts';
 import { Stepper, Switch } from '../ui/forms/index.ts';
@@ -73,14 +73,15 @@ const trackFork = (e: EventProps<'onboarding_step'>): void =>
 const NOTICE: Record<RoomEnd, MessageKey> = {
   kicked: 'ui.room.kicked',
   expired: 'ui.room.closed',
-  replaced: 'ui.room.closed',
-  roomGone: 'ui.room.closed',
-  codeInvalid: 'ui.room.codeInvalid',
+  // Network audit r1 L1: the seat went to another tab or device of the same player; the match goes on.
+  replaced: 'ui.room.replaced',
+  roomGone: 'ui.room.gone',
+  codeInvalid: 'ui.room.noSuchCode',
   roomFull: 'ui.room.full',
   matchStarted: 'ui.room.started',
   versionMismatch: 'ui.hub.noConnection',
-  // #70: no own copy yet; the code stays in the field to retry later.
-  rateLimited: 'ui.reject.serverError',
+  // #70: the code stays in the field to retry later.
+  rateLimited: 'ui.room.tooManyAttempts',
   inviteGone: 'ui.call.gone',
   payingReleased: 'ui.room.payingReleased',
   network: 'ui.hub.noConnection',
@@ -126,12 +127,19 @@ export function Home({
   const [calmPace, setCalmPace] = useState(false);
   const [seats, setSeats] = useState(4);
   const [limit, setLimit] = useState<number | null>(null);
-  const shownLimit = limit ?? defaultLimitMin(seats);
   const [code, setCode] = useState('');
   const codeInput = useRef<HTMLInputElement>(null);
   /** The «Грати» sheet of a phone (UI redesign S1). */
   const [playSheet, setPlaySheet] = useState(false);
   const valid = normaliseCode(code);
+  /** The last join came from the code field: its refusal shows under the field, not at the top of the hub. */
+  const [fieldJoin, setFieldJoin] = useState(false);
+  const fieldNotice = fieldJoin ? notice : null;
+  const fieldError = useRef<HTMLParagraphElement>(null);
+  // A small phone's sheet scrolls: the reason must land in view, with the field just above it.
+  useEffect(() => {
+    if (fieldNotice !== null) fieldError.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [fieldNotice]);
   const [settings, setSettings] = useState(false);
   const layout = useLayoutClass();
   const still = useHubStill();
@@ -142,15 +150,22 @@ export function Home({
   }, [wide]);
   /** S1: a desktop navigates by the left rail, a phone and a tablet by the bottom bar. */
   const rail = layout === 'desktop';
+  /** Friend requests waiting, from the inbox poll and «Друзі» (scenario audit g6 G2-H2). */
+  const [requests, setRequests] = useState(0);
   /** Issue 237: the provider sent the buyer back to `/shop/checkout/{id}`. */
   const [checkout, setCheckout] = useState(() => checkoutFromUrl(location.pathname));
   /** A `/f/{code}` link opens «Друзі» with that code once; the address goes back to `/`. */
   const [linked, setLinked] = useState(() => friendFromUrl(location.pathname));
   /** The hub destination on screen; `/f/{code}` opens «Друзі», `/league` opens «Ліга» once. */
+  /** g6 F1-H1: «Профіль» opened from the guest banner lands on «Акаунт». */
+  const [profileFocus, setProfileFocus] = useState(false);
   const [tab, setTab] = useState<HubTab>(() =>
     leagueFromUrl(location.pathname) ? 'league' : linked !== null ? 'friends' : 'play',
   );
-  const toPlay = (): void => setTab('play');
+  const toPlay = (): void => {
+    setProfileFocus(false);
+    setTab('play');
+  };
   /** Bumped when the bar opens «Друзі» or «Ліга», so the screen starts on that tab. */
   const [friendsOpen, setFriendsOpen] = useState(0);
   useEffect(() => {
@@ -173,6 +188,12 @@ export function Home({
   // Round-3 audit u4 M7: «Грати» names the limit the solo room will really get (20 min for a newcomer, D143).
   const newcomer = useNewcomer();
   const soloLimit = soloLimitMin(bots + 1, newcomer);
+  // Menus clarity audit r1 H1: the sheet promises what the room will say. A newcomer's room turns «Навчальний темп»
+  // on by itself (D143), so its clock is 20 min, not the host default of 40; the length line is the room's headline.
+  const learning = newcomer === true;
+  const shownLimit = limit ?? soloLimitMin(seats, newcomer);
+  const soloReal = realMin({ limitMin: soloLimit, learningPace: learning, calmPace });
+  const friendsReal = realMin({ limitMin: shownLimit, learningPace: learning, calmPace: false });
   const soloOffered = onSolo !== undefined;
   useEffect(() => {
     if (!soloOffered || settings) return;
@@ -190,7 +211,9 @@ export function Home({
     if (valid === null || busy) return;
     closeFork();
     choose('friends');
-    setPlaySheet(false);
+    // Scenario audit r1 H-5, M-5: the sheet stays open, so a refusal shows under the field and one letter is fixed
+    // in place; a join that works leaves the hub.
+    setFieldJoin(true);
     onJoin(valid);
   };
 
@@ -200,17 +223,39 @@ export function Home({
 
   // Issue 103 decision 6: from 768 px a hub screen is a panel over the hub; on a phone it is the whole screen.
   const closeFriends = (): void => {
+    setProfileFocus(false);
     setTab('play');
     setLinked(null);
   };
   const select = (next: HubTab): void => {
     // From «Налаштування» (a panel beside the live rail) straight to another destination.
     setSettings(false);
+    // A bar tap opens Profile as it is, not on «Акаунт» again (only the banner and the league call do).
+    setProfileFocus(false);
     if (next !== 'friends') setLinked(null);
     // «Друзі» and «Ліга» are one screen with two tabs: a bar tap opens it again on that tab.
     if (next !== tab && (next === 'friends' || next === 'league')) setFriendsOpen((n) => n + 1);
     setTab(next);
   };
+  // Menus clarity audit r1 M11: the system «back» (browser button, phone gesture) closed the whole game from a hub
+  // screen. A screen other than «Грати» adds one history entry (at most one: a screen closed on screen leaves it for
+  // the next one), and «back» returns to «Грати». No programmatic `history.back()`: it is async and would race the
+  // next screen (and StrictMode's double effects).
+  const away = settings || tab !== 'play';
+  useEffect(() => {
+    if (!away) return;
+    if ((history.state as { rlHubScreen?: boolean } | null)?.rlHubScreen !== true)
+      history.pushState({ rlHubScreen: true }, '');
+  }, [away]);
+  useEffect(() => {
+    const onPop = (): void => {
+      setSettings(false);
+      setLinked(null);
+      setTab('play');
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   if (checkout !== null) {
     // Round-4 audit u4 M5: the purchase page is a hub page, with the bar (the rail on a desktop) marked at «Скіни».
     const leave = (next: HubTab): void => {
@@ -224,6 +269,7 @@ export function Home({
           <HubRail
             current="skins"
             onSelect={leave}
+            requests={requests}
             onSettings={() => {
               leave('play');
               setSettings(true);
@@ -234,7 +280,7 @@ export function Home({
           checkoutId={checkout}
           onDone={(to) => leave(to === 'skins' ? 'skins' : 'play')}
         />
-        {!rail && <HubTabBar current="skins" onSelect={leave} />}
+        {!rail && <HubTabBar current="skins" onSelect={leave} requests={requests} />}
       </div>
     );
   }
@@ -242,7 +288,10 @@ export function Home({
   const sub: { label: string; el: ReactNode } | null = settings
     ? { label: t('ui.settings.title'), el: <Settings onBack={() => setSettings(false)} /> }
     : tab === 'profile'
-      ? { label: t('ui.profile.title'), el: <Profile onBack={toPlay} /> }
+      ? {
+          label: t('ui.profile.title'),
+          el: <Profile onBack={toPlay} focusAccount={profileFocus} />,
+        }
       : tab === 'skins'
         ? { label: t('ui.skins.title'), el: skinsScreen() }
         : tab === 'friends' || tab === 'league'
@@ -280,6 +329,11 @@ export function Home({
         tab={tab === 'league' ? 'league' : 'friends'}
         // Its own tabs keep the bar's mark in step.
         onTab={setTab}
+        onLink={() => {
+          setProfileFocus(true);
+          setTab('profile');
+        }}
+        onRequests={setRequests}
         {...(onInviteFriend === undefined
           ? {}
           : {
@@ -288,6 +342,7 @@ export function Home({
                 setLinked(null);
                 choose('friends');
                 closeFork();
+                setFieldJoin(false);
                 onInviteFriend(userId);
               },
             })}
@@ -301,6 +356,7 @@ export function Home({
     choose('bots');
     // Back on the hub, so a failed start shows its notice there instead of behind the sheet.
     setPlaySheet(false);
+    setFieldJoin(false);
     onSolo(bots + 1, { noTimers, calmPace: calmPace && !noTimers });
   };
   // The ways to play (UX v2 §3 «Шторка Грати»): «Проти ботів» first, then «З друзями» with the room and the code.
@@ -314,7 +370,9 @@ export function Home({
           </h2>
           <p className="meta">{t('ui.hub.vsBotsDesc')}</p>
           <p className="meta" data-testid="solo-limit">
-            {t('ui.room.limitValue', { limit: soloLimit })}
+            {noTimers
+              ? t('ui.tempo.notimers.desc')
+              : t('ui.tempo.normal.desc', { 'room.realMin': soloReal })}
           </p>
           {botLevel !== null && (
             <p className="meta" data-testid="solo-bot-level">
@@ -382,12 +440,16 @@ export function Home({
           format={(v) => t('ui.room.limitValue', { limit: v })}
           valueTestId="limit"
         />
+        <p className="meta" data-testid="friends-length">
+          {t('ui.tempo.normal.desc', { 'room.realMin': friendsReal })}
+        </p>
         <Button
           variant="primary"
           disabled={busy}
           onClick={() => {
             closeFork();
             choose('friends');
+            setFieldJoin(false);
             setPlaySheet(false);
             onCreate(seats, limit);
           }}
@@ -406,10 +468,16 @@ export function Home({
             spellCheck={false}
             onChange={(e) => setCode(e.target.value)}
           />
+          {/* Menus clarity audit r1 M2: the button says what it does, not the heading again. */}
           <button type="submit" disabled={busy || valid === null}>
-            {t('ui.hub.enterCode')}
+            {t('ui.hub.join')}
           </button>
         </form>
+        {fieldNotice !== null && (
+          <p ref={fieldError} className="hub-code-error" role="alert" data-testid="notice">
+            {t(NOTICE[fieldNotice])}
+          </p>
+        )}
       </section>
       <p className="note">{t('ui.hub.quickLater')}</p>
     </>
@@ -419,10 +487,9 @@ export function Home({
     setPlaySheet(true);
     if (focusCode) requestAnimationFrame(() => codeInput.current?.focus());
   };
-  const summary =
-    last === 'friends'
-      ? t('ui.hub.withFriends')
-      : `${t('ui.hub.vsBots')} · ${t('ui.hub.lastSummary', { bots, limit: soloLimit })}`;
+  // Menus clarity audit r1 M1: the subtitle names both ways the sheet offers, not the last one (after a match with
+  // friends the hub read as «two buttons about friends and none to play alone»).
+  const summary = t('ui.hub.playSub');
   const hubPlay = wide ? (
     <>
       <HubStage still={still} />
@@ -514,9 +581,18 @@ export function Home({
   const cards = (
     <>
       <DeletionBanner />
-      <GuestBanner onOpen={() => setTab('profile')} />
+      <GuestBanner
+        onOpen={() => {
+          setProfileFocus(true);
+          setTab('profile');
+        }}
+      />
       <LeagueSummary />
-      <ConsentCard hidden={fork && onFirstGame !== undefined} />
+      {/* Menus clarity audit r1 M12: not behind an open hub screen (a desktop panel) and not beside a room error, where
+          readers took the question for part of the error. */}
+      <ConsentCard
+        hidden={(fork && onFirstGame !== undefined) || sub !== null || notice !== null}
+      />
     </>
   );
   // One shell for every state, so the bar keeps its focus and the hub its scroll when a destination opens. Under a
@@ -537,6 +613,7 @@ export function Home({
             onSelect={select}
             onSettings={() => setSettings(true)}
             settingsOpen={settings}
+            requests={requests}
           />
         )}
         {page ? (
@@ -559,7 +636,7 @@ export function Home({
               </p>
               {!rail && <SettingsButton onClick={() => setSettings(true)} />}
             </header>
-            {notice !== null && (
+            {notice !== null && fieldNotice === null && (
               <Banner tone="hint" role="alert" testId="notice">
                 {t(NOTICE[notice])}
               </Banner>
@@ -569,15 +646,18 @@ export function Home({
                 busy={busy}
                 onReturn={(id) => {
                   closeFork();
+                  setFieldJoin(false);
                   onReturn(id);
                 }}
               />
             )}
             <InboxBanner
+              onRequests={setRequests}
               onJoin={(c) => {
                 if (busy) return;
                 closeFork();
                 choose('friends');
+                setFieldJoin(false);
                 onJoin(c);
               }}
             />
@@ -586,10 +666,13 @@ export function Home({
             {fork && onFirstGame !== undefined && (
               <Fork
                 track={trackFork}
+                onClose={() => setFork(false)}
                 onDone={(next) => {
                   setFork(false);
-                  if (next === 'firstGame') onFirstGame();
-                  else startBots();
+                  if (next === 'firstGame') {
+                    setFieldJoin(false);
+                    onFirstGame();
+                  } else startBots();
                 }}
               />
             )}
@@ -599,7 +682,9 @@ export function Home({
             {landscape && cards}
           </main>
         )}
-        {!rail && !(page && settings) && <HubTabBar current={current} onSelect={select} />}
+        {!rail && !(page && settings) && (
+          <HubTabBar current={current} onSelect={select} requests={requests} />
+        )}
       </div>
     </>
   );

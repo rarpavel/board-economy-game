@@ -59,8 +59,9 @@
     justify-self: center;
   }
   .room-code-actions .rl-btn2 {
-    /* Side by side where both fit; on a 320 px phone they wrap one under the other. */
-    flex: 1 1 128px;
+    /* Side by side where both labels fit; else one under the other («Копіювати посилання» is long). */
+    flex: 1 1 auto;
+    white-space: nowrap;
     padding: 0 var(--space-3);
   }
 
@@ -119,8 +120,9 @@
     font: var(--text-money);
   }
   /* An open place waits for a person (a bot takes it only at the start): a dashed outline, no portrait. */
+  /* Clarity r1 H6: an open seat is a quiet row, not a dashed button. */
   .waiting-room .seats li[data-kind='free'] {
-    border: 2px dashed var(--line-strong);
+    border-color: transparent;
     background: transparent;
   }
   .waiting-room .seats li[data-kind='free'] .seat-title {
@@ -132,7 +134,7 @@
     place-items: center;
     width: var(--control-sm);
     height: var(--control-sm);
-    border: 2px dashed var(--line-strong);
+    border: 2px solid var(--line);
     border-radius: 50%;
     color: var(--ink-muted);
   }
@@ -147,11 +149,23 @@
     font: var(--text-caption-soft);
     opacity: 0.85;
   }
+  /* Clarity r1 H6: the guest's first line says who starts the game. */
   .wr-wait-host {
+    margin: 0;
+    color: var(--ink);
+    font: var(--text-body);
+    text-align: center;
+  }
+  .wr-status {
+    max-width: 32ch;
+    margin: 0;
+    color: var(--on-espresso);
+    font: var(--text-caption-soft);
+  }
+  .wr-count {
     margin: 0;
     color: var(--ink-muted);
     font: var(--text-caption-soft);
-    text-align: center;
   }
   .seat-host {
     color: var(--honey-ink);
@@ -200,8 +214,10 @@
     color: var(--ink-muted);
     font: var(--text-label-soft);
   }
-  .room-settings > .banner {
+  /* Menus clarity audit r1 H1: how long the game takes is the panel's first and largest line. */
+  .room-settings > p.room-length {
     color: var(--ink);
+    font: var(--text-title);
   }
   /* A guest reads the host's choices: the text stays at full contrast, only the switch looks inactive. */
   .room-settings .rl-form-row[data-disabled] {

@@ -7,3 +7,4 @@ export { Segmented, type SegmentedOption, type SegmentedProps } from './Segmente
 export { Slider, sliderFill, type SliderProps } from './Slider.tsx';
 export { Select, typeaheadIndex, type SelectOption, type SelectProps } from './Select.tsx';
 export { Stepper, stepTo, type StepperProps } from './Stepper.tsx';
+export { TextInput, type TextInputProps } from './TextInput.tsx';

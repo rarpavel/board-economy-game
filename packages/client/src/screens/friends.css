@@ -179,6 +179,13 @@
     font: 800 0.75rem/1.3 var(--font-ui);
     color: var(--ink-muted);
   }
+  /* Menus clarity audit r1 H2: under the code and its buttons, what this code is for. */
+  .fr-code-hint {
+    flex-basis: 100%;
+    order: 1;
+    font: var(--text-caption);
+    color: var(--ink-muted);
+  }
   .fr-code-value {
     flex: 1;
     font: 800 1.75rem/1.1 var(--font-display);
@@ -307,5 +314,19 @@
     background: var(--teal);
     color: var(--ink-inverse);
     font-weight: 700;
+  }
+  /* The whole call is the tap target: it opens «Профіль → Акаунт». */
+  .league-guest .league-guest-link {
+    display: block;
+    width: 100%;
+    min-height: var(--control-sm);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    text-decoration: underline;
+    cursor: pointer;
   }
 }

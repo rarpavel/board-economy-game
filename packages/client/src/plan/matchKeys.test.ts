@@ -83,6 +83,12 @@ describe('Enter (F3)', () => {
 });
 
 describe('B and T (2.1.4)', () => {
+  it('B puts focus on «Будувати» once its panel is shown (scenario r1 g7 M5)', async () => {
+    press(document.body, { code: 'KeyB' });
+    await new Promise((r) => requestAnimationFrame(r));
+    expect(document.activeElement).toBe(build);
+  });
+
   it('press «Будувати» and «Обмін» by code, on any layout', () => {
     expect(press(document.body, { key: 'и', code: 'KeyB' })).toBe(true);
     expect(press(document.body, { key: 't', code: 'KeyT' })).toBe(true);

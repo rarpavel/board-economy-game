@@ -4,6 +4,7 @@
  * arithmetic in basis points, one floor at the end (M2). Pure: the caller supplies what the database knows.
  */
 import type { SeatId } from '@rollisle/engine';
+import type { LeagueSkipWhy } from '@rollisle/protocol';
 import type { MatchFacts, SeatFacts } from './facts.ts';
 
 export const BP = 10_000;
@@ -41,7 +42,17 @@ export interface HumanContext {
   readonly linked: boolean;
   /** Salted device hash at join (#111 decision 5); null = unknown. */
   readonly deviceHash: string | null;
+  /** Seats of mutual friends whose friendship predates the match start (З7: a home match needs them). */
+  readonly friendSeats?: readonly SeatId[];
 }
+
+/**
+ * Why a human seat of a match with another human got no league points (З7, shown on the results): `guest` no
+ * linked sign-in, `short` the clock stopped under the D243 threshold, `ownTurns` under 50% own turns (or no XP),
+ * `callFriend` started with «Покликати друга», `people` fewer than two humans counted, `device` one device, or one
+ * network without a friendship between the players.
+ */
+export type LeagueSkip = LeagueSkipWhy;
 
 export interface XpBreakdown {
   readonly base: number;
@@ -61,6 +72,10 @@ export interface SeatXp {
   readonly countedWin: boolean;
   readonly countedProgress: boolean;
   readonly leagueEligible: boolean;
+  /** З7: eligible only through a home match (one network, different browsers, friends); capped in the week. */
+  readonly leagueHome: boolean;
+  /** Set when another human played the match and this seat got no league points. */
+  readonly leagueSkip: LeagueSkip | null;
 }
 
 /**
@@ -96,11 +111,13 @@ export function seatXp(
   match: MatchFacts,
   m: MatchContext,
   h: HumanContext,
-): Omit<SeatXp, 'leagueEligible'> {
+): Omit<SeatXp, 'leagueEligible' | 'leagueHome' | 'leagueSkip'> {
   const f = match.seats[h.seat];
   if (f === undefined) throw new Error(`no facts for seat ${h.seat}`);
   const share = ownShareBp(f, h.turnsSubstituted);
-  const zero = (why: XpBreakdown['zero']): Omit<SeatXp, 'leagueEligible'> => ({
+  const zero = (
+    why: XpBreakdown['zero'],
+  ): Omit<SeatXp, 'leagueEligible' | 'leagueHome' | 'leagueSkip'> => ({
     seat: h.seat,
     xp: 0,
     breakdown: { base: 0, place: 0, friend: 0, multiplierBp: 0, zero: why },
@@ -146,7 +163,20 @@ export function differentDevices(a: string, b: string): boolean {
   return ua1 !== ua2 && ip1 !== ip2;
 }
 
-/** XP and flags of every human of a match (decision 5: league needs ≥2 humans with ≥50% own turns on different devices). */
+/**
+ * З7: the same IP part with another user agent: another browser or device on one network (friends on one Wi-Fi).
+ * Counts for the league only between friends (`matchXp`); a dotless hash has no IP part to share.
+ */
+export function sameNetwork(a: string, b: string): boolean {
+  const [ua1 = '', ip1] = a.split('.');
+  const [ua2 = '', ip2] = b.split('.');
+  return ip1 !== undefined && ip2 !== undefined && ua1 !== ua2 && ip1 === ip2;
+}
+
+/**
+ * XP and flags of every human of a match (decision 5: league needs ≥2 humans with ≥50% own turns on different
+ * devices; З7: or on one network with different browsers when they are friends).
+ */
 export function matchXp(
   match: MatchFacts,
   m: MatchContext,
@@ -155,11 +185,41 @@ export function matchXp(
   const results = humans.map((h) => seatXp(match, m, h));
   const qualified = humans.filter((h, i) => (results[i]?.ownShareBp ?? 0) >= 5_000);
   // An unknown device never counts as a different one (fail closed).
-  const known = qualified.flatMap((h) => (h.deviceHash === null ? [] : [h.deviceHash]));
-  const twoDevices = known.some((a, i) => known.slice(i + 1).some((b) => differentDevices(a, b)));
-  const leagueMatch = qualified.length >= 2 && twoDevices && !m.callFriend;
-  return results.map((r, i) => ({
-    ...r,
-    leagueEligible: r.countedProgress && leagueMatch && (humans[i]?.linked ?? false),
-  }));
+  const known = qualified.filter((h) => h.deviceHash !== null);
+  const hash = (h: HumanContext): string => h.deviceHash ?? '';
+  const pairs = known.flatMap((a, i) => known.slice(i + 1).map((b) => [a, b] as const));
+  const twoDevices = pairs.some(([a, b]) => differentDevices(hash(a), hash(b)));
+  const friends = (a: HumanContext, b: HumanContext): boolean =>
+    (a.friendSeats ?? []).includes(b.seat) || (b.friendSeats ?? []).includes(a.seat);
+  const home =
+    !twoDevices && pairs.some(([a, b]) => sameNetwork(hash(a), hash(b)) && friends(a, b));
+  const leagueMatch = qualified.length >= 2 && (twoDevices || home) && !m.callFriend;
+  const counts = clockCounts(m);
+  const skip = (h: HumanContext, r: (typeof results)[number] | undefined): LeagueSkip | null => {
+    // Left or surrendered before round 5: the player knows why, no line.
+    if (r?.breakdown.zero === 'leave' || r?.breakdown.zero === 'earlySurrender') return null;
+    if (!h.linked) return 'guest';
+    if (!counts) return 'short';
+    if (r === undefined || !r.countedProgress || r.ownShareBp < 5_000) return 'ownTurns';
+    if (m.callFriend) return 'callFriend';
+    return qualified.length < 2 ? 'people' : 'device';
+  };
+  return results.map((r, i) => {
+    const h = humans[i];
+    const eligible = r.countedProgress && leagueMatch && (h?.linked ?? false);
+    return {
+      ...r,
+      leagueEligible: eligible,
+      leagueHome: eligible && home,
+      // A newcomer's own «Навчальний темп» counts XP from 25% own turns, the league still needs 50% (D176).
+      leagueSkip:
+        h === undefined || humans.length < 2
+          ? null
+          : eligible
+            ? r.ownShareBp < 5_000
+              ? 'ownTurns'
+              : null
+            : skip(h, r),
+    };
+  });
 }

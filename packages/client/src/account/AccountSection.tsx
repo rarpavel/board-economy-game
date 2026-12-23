@@ -4,7 +4,7 @@
  * both (spec §16а). Google, Apple and Discord: a guest finds them in «Прив'язати»; an account sees «Способи входу», each
  * provider the server offers with «Прив'язано» or «Прив'язати» (UX v2 §4.3 item 7).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { AccountApi, type SocialProvider, type SocialResult } from '../net/account.ts';
@@ -14,6 +14,7 @@ import { Button, Icon } from '../ui/index.ts';
 import './account.css';
 import { DeleteAccount, startOver } from './DeleteAccount.tsx';
 import { LinkEmail } from './LinkEmail.tsx';
+import { TransferSession } from '../settings/TransferSession.tsx';
 import { SocialButtons, socialLine, useSocialProviders, type RunSocial } from './SocialButtons.tsx';
 
 export interface AccountSectionProps {
@@ -24,6 +25,13 @@ export interface AccountSectionProps {
   /** Injected in tests: the providers on offer and the flow that runs one. */
   readonly providers?: readonly SocialProvider[];
   readonly runSocial?: RunSocial;
+  /**
+   * Opened from the hub banner «Прив'язати вхід» (scenario audit g6 F1-H1): the block scrolls into view and a guest
+   * starts on the linking steps.
+   */
+  readonly focus?: boolean;
+  /** The account changed under this screen (linked or merged, g6 F4-M1): the caller rereads the nick. */
+  readonly onAccountChange?: () => void;
 }
 
 type State = 'loading' | 'guest' | 'linking' | 'account' | 'linked' | null;
@@ -33,6 +41,8 @@ export function AccountSection({
   done,
   providers: offered,
   runSocial,
+  focus = false,
+  onAccountChange,
 }: AccountSectionProps) {
   const { t } = useI18n();
   const [api] = useState(() => given ?? new AccountApi(ENDPOINT, TOKENS));
@@ -45,6 +55,16 @@ export function AccountSection({
   const [linked, setLinked] = useState<ReadonlySet<string> | null>(null);
   const [line, setLine] = useState<MessageKey | null>(null);
   const isAccount = state === 'account' || state === 'linked';
+  const ref = useRef<HTMLElement>(null);
+  const focused = useRef(false);
+
+  // F1-H1: once the block knows the player, a banner tap lands on it (a guest straight on the email field).
+  useEffect(() => {
+    if (!focus || focused.current || state === 'loading' || state === null) return;
+    focused.current = true;
+    if (state === 'guest') setState('linking');
+    ref.current?.scrollIntoView?.({ block: 'start' });
+  }, [focus, state]);
 
   useEffect(() => {
     if (!isAccount) return;
@@ -78,7 +98,12 @@ export function AccountSection({
   // Unknown (no guest yet, no connection): nothing to say about the account.
   if (state === null || state === 'loading') return null;
   return (
-    <section aria-labelledby="account-h" className="account rl-account" data-testid="account">
+    <section
+      ref={ref}
+      aria-labelledby="account-h"
+      className="account rl-account"
+      data-testid="account"
+    >
       <h2 id="account-h" className="rl-account-head">
         <Icon name="key" />
         {t('ui.account.title')}
@@ -96,7 +121,10 @@ export function AccountSection({
           api={api}
           {...(offered === undefined ? {} : { providers: offered })}
           {...(runSocial === undefined ? {} : { runSocial })}
-          onLinked={() => setState('linked')}
+          onLinked={() => {
+            setState('linked');
+            onAccountChange?.();
+          }}
           onCancel={() => setState('guest')}
         />
       )}
@@ -146,6 +174,8 @@ export function AccountSection({
           </Button>
         </>
       )}
+      {/* F3-H2: moving the game to another device is an account matter; it stays in «Налаштування» too. */}
+      {state !== 'linking' && <TransferSession />}
       {state !== 'linking' &&
         (deleting ? (
           <DeleteAccount

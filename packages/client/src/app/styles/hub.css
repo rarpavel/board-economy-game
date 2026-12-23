@@ -22,6 +22,10 @@
     box-sizing: border-box;
     width: 100%;
   }
+  /* g6 F3-M1: the transfer code scrolls into view above the phone's bottom bar, not under it. */
+  .rl-transfer-code {
+    scroll-margin-bottom: calc(var(--hub-bar-h, 0px) + var(--space-3));
+  }
   .hub-tabbar {
     position: sticky;
     bottom: 0;
@@ -80,6 +84,9 @@
     background: var(--hub-water, var(--island-water));
   }
   .hub-home:not(.wide) > * {
+    /* Scenario audit r1 group 4 L2: a padded card (the inbox invite, the first-run question) is 100 % plus its
+       padding with content-box, 16 px past a 390 px screen, and «Не зараз» was cut at the edge. */
+    box-sizing: border-box;
     width: 100%;
     max-width: 560px;
     margin-inline: auto;
@@ -301,6 +308,11 @@
   .hub-code input {
     flex: 1 1 10ch;
     min-width: 0;
+  }
+  /* Scenario audit r1 H-5: a refused join shows right under the field, inside the sheet. */
+  .hub-code-error {
+    margin: 0;
+    color: var(--danger);
   }
   .play-option h3 {
     margin: var(--space-2) 0 0;
@@ -647,6 +659,11 @@
      answers go in one row and «Як граємо?» waits, the question above already asks it. */
   @media (max-height: 700px) {
     .hub-home.forking:not(.wide, .landscape) .hub-stage {
+      display: none;
+    }
+    /* Menus clarity audit r1 H3: at 360×640 the tiles «З друзями» and «Ввести код» were half under the tab bar. The
+       question asks what «Як граємо?» asks, so that heading waits. */
+    .hub-home.forking:not(.wide, .landscape) .hub-ask {
       display: none;
     }
   }

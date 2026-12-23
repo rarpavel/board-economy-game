@@ -27,6 +27,7 @@ import type { MotionMode } from '../motion/timing.ts';
 import { clockText, resultRows } from './results.ts';
 import { recordMatchEnd } from '../onboarding/remind.ts';
 import type { WhyLines } from './why.ts';
+import type { LeagueSkipWhy, MatchRewardsMsg } from '../net/session.ts';
 import { Button } from '../ui/index.ts';
 import { Money } from '../ui/hud/index.ts';
 import { SeatPortrait } from './SeatPortrait.tsx';
@@ -63,6 +64,11 @@ export interface ResultsProps {
   readonly mode?: MotionMode;
   /** The newest rematch count; null until the first vote. */
   readonly rematch?: Extract<ServerMessage, { type: 'rematch' }> | null;
+  /**
+   * Scenario audit r1 group 2 C1: the other people who could still vote (connected, not bots), so the count names who
+   * the rematch waits for; absent = no names.
+   */
+  readonly voters?: readonly number[];
   /** Sends the vote; without it (spectators, tests) there is no «Реванш». */
   readonly onRematch?: () => void;
   /** «Нова гра» once the results room has closed after a solo match (round-5 audit ui-4 L7). */
@@ -76,6 +82,10 @@ export interface ResultsProps {
   readonly aside?: ReactNode;
   /** Issue 115 decision 7: this seat's league points («Ліга: +N»); null or absent = no line. */
   readonly league?: number | null;
+  /** З7: why the match did not count for this seat's league (another human played it); null = no line. */
+  readonly leagueSkip?: LeagueSkipWhy | null;
+  /** g6 G3-H1: what the match gave, from the room (XP, a new level, achievements); null until it says. */
+  readonly matchRewards?: MatchRewardsMsg | null;
   /** D9: the money the viewer's role gave it («Роль: +N»); null or absent = no line. */
   readonly roleGain?: number | null;
   /** Issue 112 decision 5: what each seat wears; the title shows under the player in its row. */
@@ -166,6 +176,7 @@ export function Results({
   wake = NO_FRAMES,
   mode = 'normal',
   rematch = null,
+  voters = [],
   onRematch,
   onPlayAgain,
   firstGame = null,
@@ -173,6 +184,8 @@ export function Results({
   onRematchTogether,
   aside,
   league = null,
+  leagueSkip = null,
+  matchRewards = null,
   roleGain = null,
   appearance,
   clockMs = null,
@@ -216,6 +229,10 @@ export function Results({
   const sec = useSecondsLeft(rematch?.msLeft ?? null);
   const ready = voted || counted;
   const closed = sec === 0;
+  // C1: the window ended with others ready and the viewer not: they went on without the viewer, say so.
+  const missed = closed && you !== null && !ready && rematch !== null && rematch.ready.length > 0;
+  const waitingFor =
+    rematch === null ? [] : voters.filter((s) => s !== you && !rematch.ready.some((r) => r === s));
   const shown = useCountUp(
     rows.map((r) => [r.capital.cash, r.capital.holdings, r.capital.levels, r.capital.pass]),
     skipped ? 'none' : mode,
@@ -239,6 +256,9 @@ export function Results({
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   useInertOutside(layer);
   const rewards = useMatchRewards(you !== null, loadRewards);
+  /** 0 = not known (no progress read and no new level from the room). */
+  const level = Math.max(rewards?.progress.level ?? 0, matchRewards?.level ?? 0);
+  const gained = matchRewards?.xp ?? rewards?.gained ?? 0;
   // The layer opens over whatever had focus; focus starts on its heading.
   useEffect(() => headingRef.current?.focus({ preventScroll: true }), []);
   return (
@@ -357,6 +377,11 @@ export function Results({
               {t('ui.results.league', { points: String(league) })}
             </p>
           )}
+          {league === null && leagueSkip !== null && (
+            <p role="status" className="results-chip" data-testid="results-league-skip">
+              {t(`ui.results.leagueSkip.${leagueSkip}`)}
+            </p>
+          )}
           {rows.slice(3).map((r) => (
             <p key={r.seat} className="results-chip" data-testid="results-other">
               {t('ui.results.other', {
@@ -367,36 +392,65 @@ export function Results({
             </p>
           ))}
         </div>
-        {rewards !== null && (
+        {/* G3-H1: the room's rewards show even when the progress read failed (no token, 401). */}
+        {(rewards !== null || matchRewards !== null) && (
           <section className="results-xp" data-testid="results-xp" aria-labelledby="results-level">
             <p className="results-xp-row">
-              <strong id="results-level">
-                {t('ui.profile.level', { n: rewards.progress.level })}
-              </strong>
-              {rewards.gained > 0 && (
+              {level > 0 && (
+                <strong id="results-level">{t('ui.profile.level', { n: level })}</strong>
+              )}
+              {/* G3-H1: the room's number is this match's own; the growth of the total is the fallback. */}
+              {gained > 0 && (
                 <span className="plus" role="status" data-testid="results-xp-gained">
-                  {t('ui.results.xp', { n: rewards.gained })}
+                  {t('ui.results.xp', { n: gained })}
                 </span>
               )}
             </p>
-            {rewards.progress.next !== null && (
-              <span
-                className="bar"
-                role="img"
-                aria-label={t('ui.profile.xp', {
-                  xp: rewards.progress.xp,
-                  next: rewards.progress.next,
-                  level: rewards.progress.level + 1,
-                })}
-              >
-                <b
-                  style={{
-                    width: `${Math.min(100, Math.round((100 * rewards.progress.xp) / rewards.progress.next))}%`,
-                  }}
-                />
-              </span>
+            {matchRewards !== null && matchRewards.level !== null && (
+              <p className="results-xp-row" role="status" data-testid="results-level-up">
+                <Icon name="star" size={18} />
+                <span className="what">{t('ui.results.levelUp', { n: matchRewards.level })}</span>
+              </p>
             )}
-            {rewards.goal !== null && (
+            {matchRewards !== null && matchRewards.unlocked.length > 0 && (
+              <p className="results-xp-row" data-testid="results-achievements">
+                <Icon name="crown" size={18} />
+                <span className="what">
+                  {t('ui.results.achievements', {
+                    names: matchRewards.unlocked
+                      .map((id) => t(`meta.ach.${id}.name` as MessageKey))
+                      .join(', '),
+                  })}
+                </span>
+              </p>
+            )}
+            {matchRewards !== null &&
+              (matchRewards.level !== null || matchRewards.unlocked.length > 0) && (
+                <p className="meta" data-testid="results-rewards-where">
+                  {t('ui.results.rewardsWhere')}
+                </p>
+              )}
+            {/* The bar is the progress read's; hidden while it still shows the level before this match's. */}
+            {rewards !== null &&
+              rewards.progress.next !== null &&
+              level === rewards.progress.level && (
+                <span
+                  className="bar"
+                  role="img"
+                  aria-label={t('ui.profile.xp', {
+                    xp: rewards.progress.xp,
+                    next: rewards.progress.next,
+                    level: rewards.progress.level + 1,
+                  })}
+                >
+                  <b
+                    style={{
+                      width: `${Math.min(100, Math.round((100 * rewards.progress.xp) / rewards.progress.next))}%`,
+                    }}
+                  />
+                </span>
+              )}
+            {rewards !== null && rewards.goal !== null && (
               <p className="results-xp-row results-goal" data-testid="results-goal">
                 {rewards.goal.done && <Icon name="check" size={18} label={t('ui.goals.done')} />}
                 <span className="what">
@@ -482,10 +536,27 @@ export function Results({
                   of: rematch.of,
                   sec: String(sec).padStart(2, '0'),
                 })}
+                {waitingFor.length > 0 && (
+                  <span className="results-rematch-waiting" data-testid="rematch-waiting">
+                    {t('ui.results.rematchWaiting', {
+                      names: waitingFor.map((s) => nick(s)).join(', '),
+                    })}
+                  </span>
+                )}
+              </p>
+            )}
+            {missed && (
+              <p role="status" data-testid="rematch-missed">
+                {t('ui.results.rematchMissed')}
               </p>
             )}
             {onRematchTogether !== undefined && !closed && (
-              <button type="button" data-testid="rematch-together" onClick={onRematchTogether}>
+              <button
+                type="button"
+                className="results-rematch-together"
+                data-testid="rematch-together"
+                onClick={onRematchTogether}
+              >
                 {t('ui.rematchTogether.button')}
               </button>
             )}

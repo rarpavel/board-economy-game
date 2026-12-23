@@ -94,7 +94,17 @@ export function AgeBlocked({ until }: { readonly until: number }) {
   );
 }
 
-export function Onboarding({ onDone }: { readonly onDone: () => void }) {
+export function Onboarding({
+  onDone,
+  checkInvite,
+}: {
+  readonly onDone: () => void;
+  /**
+   * Scenario audit r1 group 4 M2: the app was opened by a `/c/` link; asked once past the age step, true when the link
+   * is already used or closed (then a notice shows on the rest of the steps).
+   */
+  readonly checkInvite?: () => Promise<boolean>;
+}) {
   const { t, locale } = useI18n();
   const [step, setStep] = useState<Step>(() =>
     isInAppBrowser(navigator.userAgent) ? { kind: 'webview' } : { kind: 'lang' },
@@ -116,6 +126,11 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
   useEffect(() => {
     if (moved) takeSessionMoved(sessionStorage);
   }, [moved]);
+  /**
+   * g6 F5-H2: «Вже маєш акаунт? Увійти» from the first step. The age step still comes first (D165: it makes the guest
+   * the sign-in takes in), then the sign-in instead of the nick.
+   */
+  const [toSignIn, setToSignIn] = useState(false);
   // Each new step moves focus to its heading, so a screen reader announces the new screen (UX v2 §6.1).
   const focusHeading = useCallback((el: HTMLHeadingElement | null) => el?.focus(), [step.kind]);
   // Hooks above the early return of «Гра для 13+»: the nick step's guards against a double tap.
@@ -129,6 +144,16 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
     shown.current = step.kind;
     analytics().track('onboarding_step', { step: counted, action: 'shown' });
   }, [step.kind]);
+
+  const [inviteGone, setInviteGone] = useState(false);
+  const inviteAsked = useRef(false);
+  useEffect(() => {
+    if (step.kind !== 'nick' || checkInvite === undefined || inviteAsked.current) return;
+    inviteAsked.current = true;
+    void checkInvite().then((gone) => {
+      if (gone) setInviteGone(true);
+    });
+  }, [step.kind, checkInvite]);
 
   if (step.kind === 'blocked') return <AgeBlocked until={step.until} />;
 
@@ -158,7 +183,7 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
       // Issue 120 decision 7: the push card never shows by itself for 13–17.
       rememberAge(deviceStorage(), until);
       analytics().track('onboarding_step', { step: 'age', action: 'done' });
-      setStep({ kind: 'nick', nick });
+      setStep(toSignIn ? { kind: 'signIn', nick } : { kind: 'nick', nick });
     } catch {
       setFailed(true);
     } finally {
@@ -237,6 +262,11 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
       <p className="rl-onb-brand" aria-hidden="true">
         {BRAND}
       </p>
+      {inviteGone && (
+        <Banner tone="hint" role="status" testId="invite-gone">
+          {t('ui.call.gone')}
+        </Banner>
+      )}
       {moved && (
         <Banner tone="hint" role="status" testId="session-moved">
           {t('onb.moved')}
@@ -281,6 +311,8 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
           <h1 id="onb-lang" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.lang.title')}
           </h1>
+          {/* Menus clarity audit r1 M8: one language is ticked already and there is no «Далі»; a tap goes on. */}
+          <p className="meta">{t('onb.lang.hint')}</p>
           <div className="rl-onb-choices">
             {(['uk', 'en'] as const).map((l) => (
               <Button
@@ -297,6 +329,19 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
               </Button>
             ))}
           </div>
+          <Button
+            variant="text"
+            data-testid="onb-sign-in-first"
+            onClick={() => {
+              setToSignIn(true);
+              // The language on screen is the one chosen.
+              localeStore().set(locale);
+              analytics().track('onboarding_step', { step: 'lang', action: 'done' });
+              setStep({ kind: 'age' });
+            }}
+          >
+            {t('onb.nick.login')}
+          </Button>
         </section>
       )}
 
@@ -309,6 +354,8 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
           <h1 id="onb-claim" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.claim.title')}
           </h1>
+          {/* Menus clarity audit r1 M6: where the code comes from. */}
+          <p className="meta">{t('onb.claim.where')}</p>
           <label className="rl-onb-field">
             {t('onb.claim.code')}
             <input
@@ -353,6 +400,14 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
           <h1 id="onb-age" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.age.title')}
           </h1>
+          {/* Menus clarity audit r1 M8: why the game asks (three readers were wary); on the way to sign in, that line instead. */}
+          {toSignIn ? (
+            <p className="meta" data-testid="onb-sign-in-age">
+              {t('onb.signIn.ageFirst')}
+            </p>
+          ) : (
+            <p className="meta">{t('onb.age.why')}</p>
+          )}
           {/* UX v2 §6.1: two lists, not a wheel, so the keyboard and screen readers work as the platform does. They stay the
               platform's own lists (its picker on a phone) in a field drawn like the kit's Select (round 2, u1 M1). */}
           <div className="rl-onb-pair">
