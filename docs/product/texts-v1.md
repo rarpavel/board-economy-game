@@ -1223,6 +1223,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.people.addFriend` | Додати в друзі | Add friend |
+| `ui.people.wantsFriend` ✎ v1.12 | {nick} просить дружби. Відповісти можна в картці гравця | {nick} sent you a friend request. Answer it on their player card |
 
 ### 4.51 «Реванш разом»: ключі ✎ v1.4
 
@@ -1983,6 +1984,14 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.trade.rangeGive` | Можна дати від {min} до {max}. | You can give {min} to {max}. |
 | `ui.trade.rangeGet` | Можна попросити від {min} до {max}. | You can ask {min} to {max}. |
 | `ui.trade.setCash` | Поставити {amount} | Set {amount} |
+### 4.107 Борг: чому банкрутство сіре ✎ v1.12
+
+Аудит зрозумілості партії р2 (23.12, H1): у боргу список майна відкривався на вкладці, яку гравець дивився раніше (часто бота), а сіре «Оголосити банкрутство» нічого не пояснювало. Тепер власний борг завжди відкриває «Моє» і підкручує до першої кнопки, що дає гроші; під кнопкою банкрутства рядок, коли воно можливе і що зробить (spec §25 З128, D388). Рекомендоване, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.debt.bankruptLocked` | Можна, лише коли застава й продаж усього не покриють борг | Only if mortgaging and selling everything can't cover the debt |
+| `ui.debt.bankruptWhat` | Майно піде на аукціони, а ти дивитимешся партію до кінця | Your property goes to auction and you watch the rest of the match |
 
 ## 5. Дані укр-скіна «Україна»
 

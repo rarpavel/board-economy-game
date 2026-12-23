@@ -373,6 +373,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.money.why.infra': '{n} infrastructure',
   'ui.money.why.event': 'event ×{mult}',
   'ui.money.why.logist': '{role.name}',
+  'ui.people.wantsFriend': '{nick} sent you a friend request. Answer it on their player card',
   'ui.people.addFriend': 'Add friend',
   'ui.rematchTogether.button': 'Invite a friend to the rematch',
   'ui.rematchTogether.copied': 'Link copied: your friend joins you in the rematch',
@@ -819,6 +820,8 @@ export const en: Partial<Record<MessageKey, string>> = {
     'If time runs out, the game sells levels and mortgages for you. Still short: bankruptcy',
   'ui.debt.other': '{nick} is raising {amount}',
   'ui.debt.bankrupt': 'Declare bankruptcy',
+  'ui.debt.bankruptWhat': 'Your property goes to auction and you watch the rest of the match',
+  'ui.debt.bankruptLocked': "Only if mortgaging and selling everything can't cover the debt",
   'ui.debt.bankruptConfirm': 'Yes, go bankrupt',
   'ui.match.surrender': 'Surrender',
   'ui.match.pauseNote':
