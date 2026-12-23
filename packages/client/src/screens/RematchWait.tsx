@@ -47,7 +47,8 @@ export function RematchWait({ invite, onReady, onGone, onHub, fetchFn = fetch }:
       if (s?.status === 'waiting' && s.clockMs !== undefined && s.limitMs !== undefined)
         setClock({ clockMs: s.clockMs, limitMs: s.limitMs });
       if (s?.status === 'ready') {
-        audio().play('sfx.trade.in');
+        // Sound audit L4 (D319): «everyone is in» sounds like a friend joining, not like an incoming offer.
+        audio().play('sfx.island.join');
         done.current.onReady(s.roomId);
       } else if (s?.status === 'gone') done.current.onGone();
       // Waiting, or the network failed: ask again; an accept that did not get through is sent again.

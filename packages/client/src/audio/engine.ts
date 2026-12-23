@@ -242,8 +242,9 @@ export class AudioEngine {
       this.voices = this.voices.filter((v) => v !== voice);
     };
     source.start();
-    // «Швидкі»: the cue is cut with the pause factor and faded, never sped up (no pitch shift).
-    if (this.mode === 'fast' && source.buffer !== null) {
+    // «Швидкі»: a motion cue is cut with the pause factor and faded, never sped up (no pitch shift). A state cue runs to
+    // its end (sound audit M8, D319): cut at 40 %, the win, a full group or level 3 lost their final note.
+    if (this.mode === 'fast' && source.buffer !== null && !isStateCue(id)) {
       const end = ctx.currentTime + source.buffer.duration * TIMING.fast.k;
       gain.gain.setValueAtTime(level, Math.max(ctx.currentTime, end - FADE_OUT_MS / 1000));
       gain.gain.linearRampToValueAtTime(0, end);

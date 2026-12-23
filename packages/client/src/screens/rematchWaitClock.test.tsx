@@ -87,6 +87,6 @@ describe('RematchWait shows the clock and sounds when ready', () => {
     expect(play).not.toHaveBeenCalled();
     await act(async () => vi.advanceTimersByTimeAsync(REMATCH_POLL_MS));
     expect(onReady).toHaveBeenCalledWith('r_9');
-    expect(play).toHaveBeenCalledWith('sfx.trade.in');
+    expect(play).toHaveBeenCalledWith('sfx.island.join');
   });
 });
