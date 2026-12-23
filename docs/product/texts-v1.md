@@ -290,13 +290,13 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.tempo.normal.name` | Звичайний темп | Normal pace |
-| `ui.tempo.normal.desc` | {limit} хв за годинником · близько {room.realMin} хв гри | {limit} min on the clock · about {room.realMin} min of play |
+| `ui.tempo.normal.desc` | Гра триватиме близько {room.realMin} хв | The game takes about {room.realMin} min |
 | `ui.tempo.learn.name` | Навчальний темп | Learning pace |
-| `ui.tempo.learn.desc` | Більше часу на хід · близько {room.realMin} хв гри | More time per turn · about {room.realMin} min of play |
+| `ui.tempo.learn.desc` | Більше часу на кожне рішення | More time for every decision |
 | `ui.tempo.calm.name` | Спокійний темп | Relaxed pace |
-| `ui.tempo.calm.desc` | Усі таймери ×2 · близько {room.realMin} хв гри | All timers ×2 · about {room.realMin} min of play |
-| `ui.tempo.notimers.desc` | Без таймерів · гра триває, скільки треба | No timers · the game takes as long as it takes |
-| `ui.tempo.realNote` | Годинник не рахує довгих роздумів, тому гра довша за ліміт | The clock skips long thinking, so play runs past the limit |
+| `ui.tempo.calm.desc` | Усі таймери ×2 | All timers ×2 |
+| `ui.tempo.notimers.desc` | Без таймерів | No timers |
+| `ui.tempo.realNote` | Годинник партії стоїть, поки хтось довго думає, тому гра довша за годинник | The game clock pauses while someone thinks long, so play runs longer than the clock |
 
 Приклади для стандартних налаштувань (D254, сим R9-1): звичайний темп, 40 хв — «близько 60 хв гри» (стіл 20–30 с: 54–66 хв); «Навчальний», 20 хв — «близько 50 хв гри» (стіл 45 с: 47–51 хв, макс 53); «Спокійний», 40 хв — «близько 90 хв гри» (89–96 хв, макс 99). Слово «близько» обов'язкове: межу не обіцяємо, бо аварійна межа 2,5 × партію не закінчує (D220), а найдовші партії в симі 2,7–2,9 ×. Для «Навчального темпу» обіцяємо саме реальні хвилини, бо новачок інакше прочитає «20 хв» як тривалість і піде на 20-й хвилині. 🔵
 
@@ -542,11 +542,11 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.hub.noConnection` | Немає зв'язку | No connection |
 | `ui.room.code` | Код кімнати | Room code |
 | `ui.room.seats` | Місця | Seats |
-| `ui.room.limit` | Ліміт партії | Game limit |
+| `ui.room.limit` | Годинник партії | Game clock |
 | `ui.room.limitValue` | {limit} хв | {limit} min |
 | `ui.room.settings` | Налаштування кімнати | Room settings |
-| `ui.room.step` | Крок ходу | Turn step |
-| `ui.room.reserve` | Особистий резерв | Personal reserve |
+| `ui.room.step` | Час на хід | Time per turn |
+| `ui.room.reserve` | Запас часу | Spare time |
 | `ui.room.secValue` | {sec} с | {sec} s |
 | `ui.room.newcomer` | Новачок | Newcomer |
 | `ui.room.learnOff` | Вимкнути | Turn off |
@@ -1485,7 +1485,6 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | --- | --- | --- |
 | `ui.nav.label` | Розділи | Sections |
 | `ui.hub.play` | Грати | Play |
-| `ui.hub.lastSummary` | {bots, plural, one {# бот} few {# боти} many {# ботів} other {# бота}} · {limit} хв | {bots, plural, one {# bot} other {# bots}} · {limit} min |
 | `ui.hub.enterCodeDesc` | Кімната друга | A friend's room |
 | `ui.hub.friendsOnline` | Друзі в мережі | Friends online |
 | `ui.common.all` | Усі | All |
@@ -1611,6 +1610,15 @@ Desktop і планшет горизонтально (каркас партії 
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `onb.moved` | Сесію перенесено на інший пристрій. Тут можна почати знову. | Your session moved to another device. You can start over here. |
+
+### 4.86 Скільки триває партія, підпис «Грати» ✎ v1.10
+
+Аудит зрозумілості меню r1 H1, M1 (22.12): у шторці «Грати» було 40 хв, у кімнаті 20 хв і «близько 50 хв гри»; ніхто з читачів не міг сказати, скільки йде партія. Тепер один рядок `ui.tempo.normal.desc` «Гра триватиме близько N хв» скрізь, де обирають гру: у шторці (обидва блоки) і першим, великим рядком у налаштуваннях кімнати. Шторка показує той самий годинник, що поставить кімната (новачку 20 хв, D143). Темпи в описах перемикачів більше не обіцяють своїх хвилин: обіцянка одна, для того, що ввімкнено зараз (D254). «Навчальний темп», увімкнений сам, показано одним перемикачем з причиною, без другої смужки з «Вимкнути». «Ліміт партії» → «Годинник партії», «Крок ходу» → «Час на хід», «Особистий резерв» → «Запас часу» (EN «Spare time», як «Запас» у v1.1 L3). Підпис великої «Грати» сталий, бо кнопка завжди відкриває обидва способи; `ui.hub.lastSummary` прибрано. Чернетка, прийнято за дорученням Pasha (22.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.tempo.learn.auto` | Увімкнено, бо в кімнаті новачок: більше часу на кожне рішення | On because a newcomer is here: more time for every decision |
+| `ui.hub.playSub` | З ботами або з друзями | With bots or with friends |
 
 ## 5. Дані укр-скіна «Україна»
 

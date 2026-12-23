@@ -62,10 +62,6 @@ function SettingsPanel({
 }) {
   const { t } = useI18n();
   const real = realMin(settings);
-  // Round-5 audit ui-4 L12: each pace promises its own length (D254, «для кожного темпу»), not the current one three
-  // times; the clock line above keeps the length of what is set now.
-  const learnReal = realMin({ limitMin: settings.limitMin, learningPace: true, calmPace: false });
-  const calmReal = realMin({ limitMin: settings.limitMin, learningPace: false, calmPace: true });
   // Round 2 re-audit u5 M1 / u4 M4: the kit's Select, not the browser's (a guest reads it disabled).
   const select = (
     id: string,
@@ -114,16 +110,12 @@ function SettingsPanel({
           {t(`ui.hub.botLevel.${botLevel}`)}
         </p>
       )}
-      {lobby.learningAuto === true && (
-        <Banner tone="hint" className="banner" testId="learn-auto">
-          {t('ui.banner.learnTempo')}{' '}
-          {editable && (
-            <button type="button" onClick={() => onSettings({ learningPace: false })}>
-              {t('ui.room.learnOff')}
-            </button>
-          )}
-        </Banner>
-      )}
+      {/* Menus clarity audit r1 H1: one line says how long the game takes, above every clock and timer. */}
+      <p className="room-length" data-testid="tempo-desc">
+        {settings.noTimers
+          ? t('ui.tempo.notimers.desc')
+          : t('ui.tempo.normal.desc', { 'room.realMin': real })}
+      </p>
       {select(
         'set-limit',
         t('ui.room.limit'),
@@ -148,24 +140,18 @@ function SettingsPanel({
         (v) => t('ui.room.secValue', { sec: v }),
         'reserveSec',
       )}
-      {settings.noTimers ? (
-        <p data-testid="tempo-desc">{t('ui.tempo.notimers.desc')}</p>
-      ) : (
-        <p data-testid="tempo-desc">
-          {t('ui.tempo.normal.desc', { limit: settings.limitMin, 'room.realMin': real })}
-        </p>
-      )}
       {check(
         'set-learning',
         t('ui.tempo.learn.name'),
-        t('ui.tempo.learn.desc', { 'room.realMin': learnReal }),
+        // H1: the auto-on learning pace says why it is on; one switch, no second «Вимкнути» banner.
+        lobby.learningAuto === true ? t('ui.tempo.learn.auto') : t('ui.tempo.learn.desc'),
         settings.learningPace,
         'learningPace',
       )}
       {check(
         'set-calm',
         t('ui.tempo.calm.name'),
-        t('ui.tempo.calm.desc', { 'room.realMin': calmReal }),
+        t('ui.tempo.calm.desc'),
         settings.calmPace,
         'calmPace',
       )}

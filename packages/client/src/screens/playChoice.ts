@@ -31,4 +31,10 @@ export const DEFAULT_BOTS = 3;
 export interface SoloOptions {
   readonly noTimers: boolean;
   readonly calmPace: boolean;
+  /**
+   * Scenario audit r1 group 5 H4: «Нова гра» replays the clock and the learning pace the last solo room really had (a
+   * newcomer's room is 20 min with «Навчальний темп», D143), not the default it would get now. Omitted = the default.
+   */
+  readonly limitMin?: number;
+  readonly learningPace?: boolean;
 }

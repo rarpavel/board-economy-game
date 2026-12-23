@@ -24,6 +24,5 @@
   "src/screens/MatchScreen.tsx": 1,
   "src/screens/Profile.tsx": 4,
   "src/screens/Skins.tsx": 9,
-  "src/screens/WaitingRoom.tsx": 1,
   "src/settings/SettingRow.tsx": 2
 }

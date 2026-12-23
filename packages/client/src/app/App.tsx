@@ -380,11 +380,31 @@ export function App() {
     pendingSolo.current = null;
     // A refused trial (an error, a reconnect; the token lives 10 min) still plays, on the default field: a solo waiting
     // room has no line that would explain the stop.
-    if (options.noTimers || options.calmPace) {
+    if (options.noTimers || options.calmPace || options.learningPace === true) {
       conn.current?.sendHost({
         type: 'settings',
-        settings: { noTimers: options.noTimers, calmPace: options.calmPace },
+        settings: {
+          noTimers: options.noTimers,
+          calmPace: options.calmPace,
+          ...(options.learningPace === true ? { learningPace: true } : {}),
+        },
       });
+    }
+    // Scenario audit r1 group 5 H4: «Нова гра» after this match plays the same clock and pace again.
+    const played = soloLobby.settings;
+    if (played !== undefined && trial === undefined) {
+      setLastSolo((last) =>
+        last === null
+          ? last
+          : {
+              ...last,
+              options: {
+                ...last.options,
+                limitMin: played.limitMin,
+                learningPace: played.learningPace,
+              },
+            },
+      );
     }
     conn.current?.sendHost({ type: 'start' });
   }, [soloLobby, lobbyMatch, roomSkinNow, rejection]);
@@ -456,7 +476,14 @@ export function App() {
     pendingSolo.current = options;
     void enter(() =>
       withGuest(ENDPOINT, TOKENS, (token) =>
-        RoomConnection.create(ENDPOINT, seats, null, sessionStorage, stable, token),
+        RoomConnection.create(
+          ENDPOINT,
+          seats,
+          options.limitMin ?? null,
+          sessionStorage,
+          stable,
+          token,
+        ),
       ),
     );
     setLastSolo({ seats, options });
