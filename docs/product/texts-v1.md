@@ -608,12 +608,13 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.toHub` | На головну | Back to home |
 | `ui.room.createNew` | Створити нову | Create a new one |
 | `ui.room.codeInvalid` | Код невірний | Wrong code |
-| `ui.room.closed` | Кімната закрилася | The room has closed |
-| `ui.room.replaced` | Гру відкрито в іншій вкладці чи на іншому пристрої. Партія триває там. | The game was opened in another tab or on another device. The match goes on there. |
+| `ui.room.closed` | Кімната закрилася: за 30 хв партію так і не почали ✎ v1.12 | The room has closed: nobody started the game within 30 minutes |
+| `ui.room.replaced` | Гру відкрито в іншій вкладці чи на іншому пристрої. Гра триває там. ✎ v1.12 | The game was opened in another tab or on another device. The game goes on there. |
 | `ui.room.serverRestarted` | Сервер оновився, тож кімнату закрито. Створи нову або попроси в друга новий код. | The server was updated, so the room was closed. Create a new one or ask your friend for a new code. |
 | `ui.room.full` | Кімната повна | The room is full |
-| `ui.room.started` | Партія вже йде | The game has already started |
-| `ui.room.tooManyAttempts` | Забагато спроб, спробуй за хвилину | Too many tries, try again in a minute |
+| `ui.room.started` | Партія вже йде. Попроси друга покликати тебе на місце бота: «Меню» → «Покликати друга» ✎ v1.12 | The game has already started. Ask your friend to call you in to a bot's seat: «Menu» → «Call a friend» |
+| `ui.room.codeBadChar` | У кодах кімнат немає символів: {chars}. Перевір код у друга ✎ v1.12 | Room codes never contain: {chars}. Check the code with your friend |
+| `ui.room.tooManyAttempts` | Забагато спроб. Спробуй ще раз за 10 хвилин ✎ v1.12 | Too many tries. Try again in 10 minutes |
 | `ui.room.noSuchCode` | Кімнати з таким кодом немає. Код друга вводять у «Друзях» | No room with this code. Friend codes go in Friends |
 | `ui.room.gone` | Цієї кімнати вже немає. Попроси в друга новий код | This room is gone. Ask your friend for a new code |
 | `ui.role.waiting` | Чекаємо інших | Waiting for the others |

@@ -19,6 +19,7 @@ import {
   MAX_ROOM_SEATS,
   MIN_LIMIT_MIN,
   MIN_ROOM_SEATS,
+  ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   type EventProps,
 } from '@rollisle/protocol';
@@ -138,6 +139,12 @@ export function Home({
   /** The «Грати» sheet of a phone (UI redesign S1). */
   const [playSheet, setPlaySheet] = useState(false);
   const valid = normaliseCode(code);
+  /** Scenario audit r2 group 1 M-1: characters no room code has (0, O, 1, I…) say so, not a stale refusal. */
+  const badChars = [
+    ...new Set(
+      [...code.replace(/\s+/g, '').toUpperCase()].filter((c) => !ROOM_CODE_ALPHABET.includes(c)),
+    ),
+  ];
   /** The last join came from the code field: its refusal shows under the field, not at the top of the hub. */
   const [fieldJoin, setFieldJoin] = useState(false);
   const fieldNotice = fieldJoin ? notice : null;
@@ -483,10 +490,16 @@ export function Home({
             {t('ui.hub.join')}
           </button>
         </form>
-        {fieldNotice !== null && (
-          <p ref={fieldError} className="hub-code-error" role="alert" data-testid="notice">
-            {t(NOTICE[fieldNotice], { email: OPERATOR_EMAIL })}
+        {badChars.length > 0 ? (
+          <p className="hub-code-error" role="alert" data-testid="code-bad-char">
+            {t('ui.room.codeBadChar', { chars: badChars.join(' ') })}
           </p>
+        ) : (
+          fieldNotice !== null && (
+            <p ref={fieldError} className="hub-code-error" role="alert" data-testid="notice">
+              {t(NOTICE[fieldNotice], { email: OPERATOR_EMAIL })}
+            </p>
+          )
         )}
       </section>
       <p className="note">{t('ui.hub.quickLater')}</p>
