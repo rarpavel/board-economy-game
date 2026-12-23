@@ -507,7 +507,12 @@ export function Results({
               </p>
             )}
             {onRematchTogether !== undefined && !closed && (
-              <button type="button" data-testid="rematch-together" onClick={onRematchTogether}>
+              <button
+                type="button"
+                className="results-rematch-together"
+                data-testid="rematch-together"
+                onClick={onRematchTogether}
+              >
                 {t('ui.rematchTogether.button')}
               </button>
             )}

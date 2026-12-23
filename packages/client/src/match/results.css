@@ -308,6 +308,11 @@
     font-variant-numeric: tabular-nums;
     color: var(--ink-muted);
   }
+  /* M7: «Покликати друга в реванш» is longer than «Реванш разом» was; on a narrow phone it takes two lines, not clipped. */
+  .results-actions > .results-rematch-together {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   /* Scenario audit r1 group 2 C1: who the rematch waits for, on its own line under the count. */
   .results-rematch-waiting {
     display: block;
