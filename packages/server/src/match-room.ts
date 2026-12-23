@@ -246,6 +246,9 @@ export interface SeatUser {
   readonly appearance?: Appearance;
 }
 
+/** A match id as the DB stores it; a room refused in onCreate still has Colyseus's short id. */
+const STORED_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function seatUserOf(client: Client): SeatUser | null {
   const a: unknown = client.auth;
   if (typeof a !== 'object' || a === null) return null;
@@ -1423,8 +1426,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       clearTimeout(timer);
       if (writer.pending) MatchRoom.keepWriting(this.roomId, writer);
       else writer.stop();
-    } else if (this.match === null && MatchRoom.persistence !== null) {
-      // A waiting room that never started: its routing row ends (and frees its code in the DB).
+    } else if (this.match === null && MatchRoom.persistence !== null && STORED_ID.test(this.roomId)) {
+      // A waiting room that never started: its routing row ends (and frees its code in the DB). A room refused in
+      // onCreate (drain) kept Colyseus's short id and has no row (network audit r1 L5: a log line per refusal).
       await MatchRoom.persistence.store
         .abandon(this.roomId, new Date(MatchRoom.now()))
         .catch((e: unknown) => console.error('abandoning the room failed', (e as Error).message));

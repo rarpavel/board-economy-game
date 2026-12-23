@@ -580,6 +580,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.createNew': 'Create a new one',
   'ui.room.codeInvalid': 'Wrong code',
   'ui.room.closed': 'The room has closed',
+  'ui.room.replaced': 'The game was opened in another tab or device. The match goes on there.',
   'ui.room.full': 'The room is full',
   'ui.room.started': 'The game has already started',
   'ui.room.tooManyAttempts': 'Too many tries, try again in a minute',
