@@ -36,6 +36,7 @@ export const RETENTION_RULES = [
   'deletedAccounts',
   'closedFriendRequests',
   'closedReports',
+  'oldModerationLog',
   'oldSkinTrials',
   'oldAnalyticsEvents',
   'oldInvites',
@@ -119,6 +120,15 @@ const closedRequests = (now: Date, limit: number | null): SQL =>
 const closedReports = (now: Date, limit: number | null): SQL =>
   sql`select id from reports
     where status <> 'open' and closed_at < ${monthsBefore(now, REPORT_KEEP_MONTHS)}
+    ${limit === null ? sql`` : sql`limit ${limit}`}`;
+
+/**
+ * Safety audit r2 M5 (D341): a moderation decision stays as long as a closed report (REPORT_KEEP_MONTHS), counted
+ * from the decision or from the end of its lock or suspension, whichever is later.
+ */
+const oldModerationLog = (now: Date, limit: number | null): SQL =>
+  sql`select id from moderation_log
+    where greatest(at, coalesce(until, at)) < ${monthsBefore(now, REPORT_KEEP_MONTHS)}
     ${limit === null ? sql`` : sql`limit ${limit}`}`;
 
 /** #100 decision 8: raw product events 13 months (placeholder until the lawyer); day counters stay. */
@@ -282,6 +292,12 @@ export const RULES: readonly RetentionRule[] = [
     count: (db, now) => countOf(db, closedReports(now, null)),
     deleteBatch: (db, now, limit) =>
       deleted(db, sql`delete from reports where id in (${closedReports(now, limit)})`),
+  },
+  {
+    name: 'oldModerationLog',
+    count: (db, now) => countOf(db, oldModerationLog(now, null)),
+    deleteBatch: (db, now, limit) =>
+      deleted(db, sql`delete from moderation_log where id in (${oldModerationLog(now, limit)})`),
   },
   {
     name: 'oldSkinTrials',
