@@ -22,6 +22,31 @@ export function isRetryable(e: unknown): boolean {
   return (e as { code?: unknown } | null)?.code === INVALID_ROOM_ID || joinFailure(e) === 'network';
 }
 
+/**
+ * Network audit r2 N3: the refusal came from the server side (the proxy or the server answered 5xx, or 522 «room not
+ * there yet»), so the server is restarting or busy; a fetch that got no answer at all is this device's network.
+ */
+export function serverAnswered(e: unknown): boolean {
+  const code = (e as { code?: unknown } | null)?.code;
+  return typeof code === 'number' && code >= 500 && code < 600;
+}
+
+/** Network audit r2 N7, N8: the server answered that it has no such room (Colyseus 522). */
+export function isRoomMissing(e: unknown): boolean {
+  return (e as { code?: unknown } | null)?.code === INVALID_ROOM_ID;
+}
+
+/** Network audit r2 N7, N8: after this many 522 in a row (about 3.5 s of backoff) the room is gone for good. */
+export const ROOM_GONE_AFTER = 3;
+
+/** The rejoin's final «room gone» (joinFailure: 410 → roomGone; not retried). */
+export class RoomGoneError extends Error {
+  readonly code = 410;
+  constructor() {
+    super('room gone');
+  }
+}
+
 export interface RejoinClock {
   now(): number;
   sleep(ms: number): Promise<void>;
@@ -29,7 +54,17 @@ export interface RejoinClock {
 
 const realClock: RejoinClock = {
   now: () => Date.now(),
-  sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  // Network audit r2 L1: the network coming back ends the wait, so the next try does not sit out a backoff.
+  sleep: (ms) =>
+    new Promise((r) => {
+      const done = (): void => {
+        clearTimeout(timer);
+        window.removeEventListener('online', done);
+        r();
+      };
+      const timer = setTimeout(done, ms);
+      window.addEventListener('online', done);
+    }),
 };
 
 /**

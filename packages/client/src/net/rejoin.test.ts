@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { isRetryable, rejoinDelay, rejoinWithBackoff, REJOIN_WINDOW_MS } from './rejoin.ts';
+import { joinFailure } from './connection.ts';
+import {
+  isRetryable,
+  isRoomMissing,
+  rejoinDelay,
+  rejoinWithBackoff,
+  REJOIN_WINDOW_MS,
+  RoomGoneError,
+  serverAnswered,
+} from './rejoin.ts';
 
 function fakeClock() {
   const slept: number[] = [];
@@ -73,5 +82,23 @@ describe('rejoin after a server restart (#64)', () => {
     );
     expect(r).toBeNull();
     expect(calls).toBe(2);
+  });
+});
+
+describe('who is at fault while rejoining (network audit r2 N3, N7)', () => {
+  it('a 5xx or 522 answer is the server side; a fetch with no answer is this device', () => {
+    expect(serverAnswered({ code: 502 })).toBe(true);
+    expect(serverAnswered({ code: 503 })).toBe(true);
+    expect(serverAnswered({ code: 522 })).toBe(true);
+    expect(serverAnswered(new TypeError('Failed to fetch'))).toBe(false);
+    expect(serverAnswered({ code: 'ECONNREFUSED' })).toBe(false);
+    expect(serverAnswered({ code: 403 })).toBe(false);
+  });
+
+  it('the final «room gone» is not retried and reads as roomGone', () => {
+    expect(isRoomMissing({ code: 522 })).toBe(true);
+    expect(isRoomMissing({ code: 503 })).toBe(false);
+    expect(isRetryable(new RoomGoneError())).toBe(false);
+    expect(joinFailure(new RoomGoneError())).toBe('roomGone');
   });
 });
