@@ -63,10 +63,35 @@ function preferPageDecodeOnWebKit(): void {
   }
 }
 
+/** Waits before the second and third try of a skin request (compat audit r2 N2). */
+export const SKIN_FETCH_WAITS_MS: readonly number[] = [1000, 3000];
+
+/**
+ * Compat audit r2 N2: one failed request for the manifest or a pack file left the whole match without names, prices,
+ * portraits or buildings until a reload. A dropped connection or a server-side answer (5xx, 408, 429) is tried again
+ * after a short wait; any other answer (404, 403…) is returned at once, as is the last try's.
+ */
+export async function fetchRetrying(
+  url: string,
+  waitsMs: readonly number[] = SKIN_FETCH_WAITS_MS,
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+): Promise<Response> {
+  for (const wait of waitsMs) {
+    try {
+      const res = await fetch(url);
+      if (res.ok || !(res.status >= 500 || res.status === 408 || res.status === 429)) return res;
+    } catch {
+      // Dropped: try again below.
+    }
+    await sleep(wait);
+  }
+  return fetch(url);
+}
+
 /** null when the pack is missing, does not verify, or is a draft where drafts are not allowed. */
 export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null> {
   preferPageDecodeOnWebKit();
-  const res = await fetch(`${opts.baseUrl}manifest.json`);
+  const res = await fetchRetrying(`${opts.baseUrl}manifest.json`);
   if (!res.ok) return null;
   const manifest = await verifiedManifest(await res.text(), opts.publicKey);
   if (manifest === null || (manifest.draft && !opts.allowDraft)) return null;
@@ -77,7 +102,7 @@ export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null
   const fetchFile = async (path: string): Promise<ArrayBuffer> => {
     const expected = output.files[path];
     if (expected === undefined) throw new Error(`skin file not in manifest: ${path}`);
-    const r = await fetch(`${opts.baseUrl}${path}`);
+    const r = await fetchRetrying(`${opts.baseUrl}${path}`);
     if (!r.ok) throw new Error(`skin file ${path}: HTTP ${r.status}`);
     const bytes = await r.arrayBuffer();
     if ((await sha256Hex(bytes)) !== expected.sha256)

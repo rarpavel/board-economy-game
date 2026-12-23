@@ -571,6 +571,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.hub.createRoom` | Створити кімнату | Create a room |
 | `ui.hub.enterCode` | Ввести код | Enter a code |
 | `ui.hub.noConnection` | Немає зв'язку | No connection |
+| `ui.hub.serverBusy` 🔵 | Сервер зараз не приймає нових ігор. Спробуй ще раз за хвилину | The server isn't taking new games right now. Try again in a minute |
 | `ui.room.code` | Код кімнати | Room code |
 | `ui.room.seats` | Місця | Seats |
 | `ui.room.limit` | Годинник партії | Game clock |
@@ -610,12 +611,14 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.toHub` | На головну | Back to home |
 | `ui.room.createNew` | Створити нову | Create a new one |
 | `ui.room.codeInvalid` | Код невірний | Wrong code |
-| `ui.room.closed` | Кімната закрилася | The room has closed |
-| `ui.room.replaced` | Гру відкрито в іншій вкладці чи на іншому пристрої. Партія триває там. | The game was opened in another tab or on another device. The match goes on there. |
+| `ui.room.closed` | Кімната закрилася: за 30 хв партію так і не почали ✎ v1.12 | The room has closed: nobody started the game within 30 minutes |
+| `ui.room.replaced` | Гру відкрито в іншій вкладці чи на іншому пристрої. Гра триває там. ✎ v1.12 | The game was opened in another tab or on another device. The game goes on there. |
 | `ui.room.serverRestarted` | Сервер оновився, тож кімнату закрито. Створи нову або попроси в друга новий код. | The server was updated, so the room was closed. Create a new one or ask your friend for a new code. |
 | `ui.room.full` | Кімната повна | The room is full |
-| `ui.room.started` | Партія вже йде | The game has already started |
-| `ui.room.tooManyAttempts` | Забагато спроб, спробуй за хвилину | Too many tries, try again in a minute |
+| `ui.room.started` | Партія вже йде. Попроси друга покликати тебе на місце бота: «Меню» → «Покликати друга» ✎ v1.12 | The game has already started. Ask your friend to call you in to a bot's seat: «Menu» → «Call a friend» |
+| `ui.room.codeBadChar` | У кодах кімнат немає символів: {chars}. Перевір код у друга ✎ v1.12 | Room codes never contain: {chars}. Check the code with your friend |
+| `ui.room.tooManyAttempts` | Забагато спроб. Спробуй ще раз за 10 хвилин ✎ v1.12 | Too many tries. Try again in 10 minutes |
+| `ui.room.tooManyGuests` | Забагато нових гравців з цієї мережі. Спробуй пізніше або увійди в акаунт ✎ v1.12 | Too many new players on this network. Try later or sign in |
 | `ui.room.noSuchCode` | Кімнати з таким кодом немає. Код друга вводять у «Друзях» | No room with this code. Friend codes go in Friends |
 | `ui.room.gone` | Цієї кімнати вже немає. Попроси в друга новий код | This room is gone. Ask your friend for a new code |
 | `ui.role.waiting` | Чекаємо інших | Waiting for the others |
@@ -802,7 +805,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | --- | --- | --- |
 | `ui.settings.transfer` | Перейти на інший пристрій | Move to another device |
 | `ui.settings.transfer.why` | Покажемо код переносу. Введи його на новому пристрої чи в іншому браузері: тоді тут ти вийдеш, а прогрес переїде. | We'll show a transfer code. Enter it on the new device or browser: you'll be signed out here and your progress moves over. |
-| `ui.settings.transfer.code` | Код: {code}. Діє до {time}, один раз. | Code: {code}. Valid until {time}, once. |
+| `ui.settings.transfer.code` ✎ v1.12 | Код: {code}. Діє 10 хвилин, до {time}, один раз. | Code: {code}. Valid for 10 minutes, until {time}, once. |
 | `ui.settings.transfer.rate` | Забагато кодів, спробуй за 10 хв | Too many codes, try again in 10 min |
 | `onb.claim.open` | Переношу гру зі старого пристрою | Moving from another device |
 | `onb.claim.title` | Код переносу зі старого пристрою | Transfer code from your old device |
@@ -1220,6 +1223,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.people.addFriend` | Додати в друзі | Add friend |
+| `ui.people.wantsFriend` ✎ v1.12 | {nick} просить дружби. Відповісти можна в картці гравця | {nick} sent you a friend request. Answer it on their player card |
 
 ### 4.51 «Реванш разом»: ключі ✎ v1.4
 
@@ -1386,6 +1390,8 @@ UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рі�
 | `ui.account.continue` | Продовжити | Continue |
 | `ui.account.inMatch` | Спершу заверши партію, потім входь | Finish your match first, then sign in |
 | `ui.account.linked` | Вхід прив'язано | Login linked |
+| `ui.account.linkedTo` ✎ v1.12 | Пошта: {email} | Email: {email} |
+| `ui.account.linkWhy` ✎ v1.12 | Надішлемо на пошту код із 6 цифр. З цією поштою увійдеш на іншому пристрої з тим самим прогресом | We'll send a 6-digit code to your email. With this email you can sign in on another device and keep your progress |
 | `ui.account.title` | Акаунт | Account |
 | `ui.account.guest` | Ти граєш як гість. Прив'яжи вхід, щоб не втратити прогрес | You're playing as a guest. Save your progress so you don't lose it |
 | `ui.account.link` | Зберегти прогрес ✎ v1.9 | Save progress |
@@ -1715,6 +1721,13 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.hub.returnText` | Твоя партія ще триває | Your match is still on |
 | `ui.hub.returnGo` | Повернутися в партію | Back to the match |
 
+🔵 Мережевий аудит р2 N10 (23.12): так само для кімнати очікування до старту, поки кімната тримає місце того, хто закрив вкладку (10 хв), і місце не зайняте іншою вкладкою. Кнопка повертає в ту саму кімнату, господар лишається господарем. Чернетка, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.hub.returnWaitingText` | Твоя кімната ще чекає | Your room is still waiting |
+| `ui.hub.returnWaitingGo` | Повернутися в кімнату | Back to the room |
+
 ### 4.81.1 Партія завершилась без тебе ✎ v1.11
 
 Аудит утримання r1 H3 (23.12): гравець закрив вкладку, партія чекала 30 хв і завершилась без нього (UX v2 §4.3 «підсумок, партія завершена»). Наступного разу на хабі один раз картка: заголовок, місце (`ui.results.won` або `ui.results.placeTitle`) і XP (`ui.results.xp`), за новим рівнем ще `ui.results.levelUp`. Лише для партії, у яку грали з цього пристрою і чиїх підсумків тут не бачили, не старшої за 3 дні; партія, з якої вийшли кнопкою, XP не дає і картки не має. Чернетка, прийнято за дорученням Pasha (23.12).
@@ -1791,11 +1804,12 @@ Desktop і планшет горизонтально (каркас партії 
 
 ### 4.97 Акаунт: нік, повторний код, як передумати ✎ v1.9
 
-Аудит сценаріїв р1 група 6 (22.12, F1, F5, F6): нік змінюється в героїні «Профілю» тими самими полем і «Інший», що й на кроці ніку онбордингу (`onb.nick.custom`, `onb.nick.reroll`, помилки `onb.nick.*`). На кроці коду є «Надіслати ще раз». Після «Видалити назавжди» екран каже, як передумати; скасування видалення підтверджує, що акаунт лишається. «Вже маєш акаунт? Увійти» (`onb.nick.login`) є й на першому кроці; вік однаково йде перед входом (D165), тож крок віку каже про це одним рядком. Аудит ясності меню (H5): кнопка гостя в «Акаунті» тепер «Зберегти прогрес» (`ui.account.link`, було «Прив'язати»), бо гість не знає, що таке «вхід»; заклик ліги для гостя відкриває «Профіль → Акаунт». Блок видалення (H4) починається з «Акаунт ще не видалено» і прокручується над нижнім меню. Чернетка, прийнято за дорученням Pasha (22.12).
+Аудит сценаріїв р1 група 6 (22.12, F1, F5, F6): нік змінюється в героїні «Профілю» тими самими полем і «Інший», що й на кроці ніку онбордингу (`onb.nick.custom`, `onb.nick.reroll`, помилки `onb.nick.*`). На кроці коду є «Надіслати ще раз». Після «Видалити назавжди» екран каже, як передумати; скасування видалення підтверджує, що акаунт лишається. «Вже маєш акаунт? Увійти» (`onb.nick.login`) є й на першому кроці; вік однаково йде перед входом (D165), тож крок віку каже про це одним рядком. Аудит ясності меню (H5): кнопка гостя в «Акаунті» тепер «Зберегти прогрес» (`ui.account.link`, було «Прив'язати»), бо гість не знає, що таке «вхід»; заклик ліги для гостя відкриває «Профіль → Акаунт». Блок видалення (H4) починається з «Акаунт ще не видалено» і прокручується над нижнім меню. Чернетка, прийнято за дорученням Pasha (22.12). ✎ v1.12 (аудит сценаріїв р2, група 6 L1–L4, 23.12): поле зміни ніку в «Профілі» підписане `ui.profile.nickNew` («Або впиши свій» лишився онбордингу, де перед ним є варіант); після прив'язки «Акаунт» показує пошту (`ui.account.linkedTo`); форма пошти пояснює, навіщо вона і що прийде код із 6 цифр (`ui.account.linkWhy`); код переносу каже строк «10 хвилин». Прийнято за дорученням.
 
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.profile.nickEdit` | Змінити нік | Change nickname |
+| `ui.profile.nickNew` ✎ v1.12 | Новий нік | New nickname |
 | `ui.profile.nickSave` | Зберегти | Save |
 | `ui.account.resend` | Надіслати ще раз | Send again |
 | `ui.account.codeResent` | Код надіслано ще раз | Code sent again |
@@ -1970,6 +1984,14 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.trade.rangeGive` | Можна дати від {min} до {max}. | You can give {min} to {max}. |
 | `ui.trade.rangeGet` | Можна попросити від {min} до {max}. | You can ask {min} to {max}. |
 | `ui.trade.setCash` | Поставити {amount} | Set {amount} |
+### 4.107 Борг: чому банкрутство сіре ✎ v1.12
+
+Аудит зрозумілості партії р2 (23.12, H1): у боргу список майна відкривався на вкладці, яку гравець дивився раніше (часто бота), а сіре «Оголосити банкрутство» нічого не пояснювало. Тепер власний борг завжди відкриває «Моє» і підкручує до першої кнопки, що дає гроші; під кнопкою банкрутства рядок, коли воно можливе і що зробить (spec §25 З128, D388). Рекомендоване, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.debt.bankruptLocked` | Можна, лише коли застава й продаж усього не покриють борг | Only if mortgaging and selling everything can't cover the debt |
+| `ui.debt.bankruptWhat` | Майно піде на аукціони, а ти дивитимешся партію до кінця | Your property goes to auction and you watch the rest of the match |
 
 ## 5. Дані укр-скіна «Україна»
 

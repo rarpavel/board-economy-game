@@ -12,6 +12,7 @@ import { layoutClass } from '../layout/layoutClass.ts';
 import { onPowerStep } from './autoPower.ts';
 import { createBoardApp, fittedResolution, lowPowerHere } from './pixiApp.ts';
 import { wirePowerAnalytics } from './powerAnalytics.ts';
+import { reloadPage } from '../app/retryImport.ts';
 
 /** Canvas px; CSS scales the canvas to the slot, so the dice and marks keep their share of it (`sizes.ts`). */
 const WIDTH = 600;
@@ -74,6 +75,18 @@ export function fillHeight(slotWidth: number, slotHeight: number): number {
  * `webglcontextrestored` the board offers a reload (the match lives on the server); a later restore takes it away.
  */
 export const LOST_GIVE_UP_MS = 8000;
+
+/** This browser can make a WebGL context (a fresh canvas, so the board's own state does not matter). */
+function webglAvailable(): boolean {
+  try {
+    const probe = document.createElement('canvas');
+    const gl = probe.getContext('webgl2') ?? probe.getContext('webgl');
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return gl !== null;
+  } catch {
+    return false;
+  }
+}
 
 export interface BoardCanvasProps {
   readonly onReady?: (app: Application) => void;
@@ -237,7 +250,12 @@ export function BoardCanvas({
         unwatchContext = watchLostContext(created.canvas, LOST_GIVE_UP_MS, setGone);
         onReady?.(created);
       },
-      (e: unknown) => console.error('board canvas failed', e),
+      (e: unknown) => {
+        console.error('board canvas failed', e);
+        // Compat audit r2 N3: the renderer's code did not load (one failed request), so only the background showed and
+        // the player moved blind. A reload brings the board back; without WebGL at all it would not, so no card there.
+        if (!cancelled && webglAvailable()) setGone(true);
+      },
     );
     return () => {
       cancelled = true;
@@ -276,7 +294,7 @@ export function BoardCanvas({
       {gone && (
         <div className="board-lost" role="alert" data-testid="board-lost">
           <p>{t('ui.crash.text')}</p>
-          <Button onClick={() => window.location.reload()}>{t('ui.crash.reload')}</Button>
+          <Button onClick={() => void reloadPage()}>{t('ui.crash.reload')}</Button>
         </div>
       )}
     </>
