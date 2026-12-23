@@ -120,7 +120,12 @@ async function linkJoin(join: () => Promise<RoomConnection>): Promise<RoomConnec
   }
 }
 
-export function App() {
+export function App({
+  startNotice = null,
+}: {
+  /** The hub's line when the launch opens on it (a «Покликати друга» link found gone during the onboarding). */
+  readonly startNotice?: RoomEnd | null;
+} = {}) {
   // #89: CSS reads the mode from <html data-motion> (reduced / none: opacity only).
   const motion = useMotionSettings();
   useEffect(() => {
@@ -426,9 +431,9 @@ export function App() {
         ),
       );
     } else {
-      setView({ kind: 'home', notice: null, busy: false });
+      setView({ kind: 'home', notice: startNotice, busy: false });
     }
-  }, [enter, stable]);
+  }, [enter, stable, startNotice]);
 
   // #93 rematch: leave the results room quietly and join the new match, where this session already has a seat.
   useEffect(() => {
