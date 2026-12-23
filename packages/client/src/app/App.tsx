@@ -46,6 +46,7 @@ import { audio, installAudio } from '../audio/engine.ts';
 import { soundStore } from '../audio/settings.ts';
 import { ENDPOINT, TOKENS } from './endpoint.ts';
 import { retryImport } from './retryImport.ts';
+import { watchSession } from './sessionCheck.ts';
 import { deviceStorage, tabStorage } from './storage.ts';
 import { useOwnNick } from './ownNick.ts';
 import { callFromUrl, createInviteLink, inviteFromUrl, openInvite } from '../net/invite.ts';
@@ -113,6 +114,8 @@ export function App() {
     document.documentElement.dataset['motion'] = motion.mode;
   }, [motion.mode]);
   useEffect(() => installAudio(document, audio(), soundStore()), []);
+  // Scenario audit r2 group 6 H-1: a session deleted or moved elsewhere starts this device over, not a silent guest.
+  useEffect(() => watchSession(), []);
   const { t } = useI18n();
   /** Network audit r1 M1: an offline device is told «Відновлюємо зв'язок…», not that the server updates. */
   const online = useOnline();

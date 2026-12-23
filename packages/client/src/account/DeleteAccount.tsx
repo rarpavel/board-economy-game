@@ -5,22 +5,18 @@
  * over from the first-launch steps (age included), like a moved session.
  */
 import { useEffect, useRef, useState } from 'react';
-import { TOKENS } from '../app/endpoint.ts';
-import { deviceStorage } from '../app/storage.ts';
+import { startOver as startOverDevice } from '../app/sessionCheck.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { AccountApi } from '../net/account.ts';
-import { forgetOnboarded } from '../onboarding/state.ts';
 import { Button, ContextButton } from '../ui/index.ts';
 import { Checkbox } from '../ui/forms/index.ts';
 import './account.css';
 import { LinkEmail } from './LinkEmail.tsx';
 
 /** The device forgets the player and goes back to the first-launch steps. */
-export async function startOver(reload: () => void = () => location.reload()): Promise<void> {
-  await TOKENS.clear();
-  forgetOnboarded(deviceStorage());
-  reload();
+export function startOver(reload: () => void = () => location.reload()): Promise<void> {
+  return startOverDevice(null, reload);
 }
 
 export interface DeleteAccountProps {
