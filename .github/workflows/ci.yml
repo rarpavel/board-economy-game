@@ -76,9 +76,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
-          BODY: ${{ github.event.pull_request.body }}
         run: |
           set -euo pipefail
+          # The body as it is now (not the event's copy), so a re-run of this job sees a line added after a red run.
+          body=$(gh api "repos/$REPO/pulls/$PR" --jq '.body // ""')
           files=$(mktemp)
           for page in $(seq 1 30); do
             batch=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100&page=$page" --jq '.[].filename')
@@ -90,11 +91,12 @@ jobs:
           if [ -z "$rules" ]; then echo "No rule files changed."; exit 0; fi
           echo "Rule files changed:"; echo "$rules"
           if grep -qx 'packages/engine/src/version.ts' "$files"; then echo "ENGINE_VERSION bumped."; exit 0; fi
-          if printf '%s' "$BODY" | grep -qiE '^engine-version: unchanged .+'; then
-            echo "Not bumped, the PR says why: $(printf '%s' "$BODY" | grep -iE '^engine-version: unchanged')"
+          marker='^[-*` ]*engine-version: unchanged .+'
+          if grep -qiE "$marker" <<< "$body"; then
+            echo "Not bumped, the PR says why: $(grep -m1 -iE "$marker" <<< "$body")"
             exit 0
           fi
-          echo "::error::Rule files changed but ENGINE_VERSION (packages/engine/src/version.ts) did not. Bump it, or add a line 'engine-version: unchanged <reason>' to the PR body if the rules behave the same."
+          echo "::error::Rule files changed but ENGINE_VERSION (packages/engine/src/version.ts) did not. Bump it, or add a line 'engine-version: unchanged <reason>' to the PR body if the rules behave the same, then re-run this job."
           exit 1
   check:
     needs: changes
