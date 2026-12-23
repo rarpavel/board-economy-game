@@ -55,8 +55,9 @@ function touch(
 }
 
 /**
- * Waits until the camera rests. When a bot moved first, its camera cue is still easing back to the whole board after
- * the board's motion is idle, and a cell read then is not where the double tap lands.
+ * Waits until the camera rests. The camera also eases with the board's motion `idle`: when the bar with «Кинути» comes
+ * up, the board's safe area changes and the camera eases to the new inset (boardEvents `easeCamera`). A cell read then
+ * is not where the double tap lands.
  */
 async function cameraAtRest(page: Page): Promise<void> {
   let last = '';
