@@ -787,7 +787,8 @@ export function App() {
   };
   return (
     <>
-      <OnlineSay dropped={dropped} />
+      {/* Scenario audit r2 group 3 L-5: a rejoin after a drop is still offline: «Зв'язок відновлено» waits for it. */}
+      <OnlineSay dropped={dropped || restoring} />
       {(dropped ||
         (phase === 'lobby' && restoring) ||
         (phase === 'match' && restoring && !serverSide && !session.storagePaused)) && (

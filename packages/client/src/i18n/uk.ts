@@ -29,6 +29,7 @@ export const uk = {
   'ui.toast.timeout.buy.others': 'Аукціон: {cell}',
   'ui.toast.timeout.bought': 'Час вийшов: куплено {cell}, {amount}',
   'ui.toast.timeout.bought.others': '{nick}: час вийшов, куплено {cell}',
+  'ui.toast.timeout.roll.others': '{nick}: час вийшов, кубики кинуто',
   'ui.toast.timeout.card': 'Час вийшов: обрано «{option}»',
   'ui.toast.timeout.jail': 'Час вийшов: кидок на дубль',
   'ui.toast.timeout.end': 'Хід завершено',
