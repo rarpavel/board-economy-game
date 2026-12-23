@@ -65,6 +65,14 @@ describe('MatchMenu', () => {
     expect(menu?.querySelector('[data-testid="how-to-play"]')).not.toBeNull();
   });
 
+  it('has «Розмір тексту» and «Для лівої руки», so large text can be undone without leaving (scenario r1 g7 H2)', () => {
+    renderMenu(true);
+    click(byTestId('menu-open'));
+    const menu = byTestId('match-menu');
+    expect(menu?.querySelector('[data-testid="text-scale-setting"]')).not.toBeNull();
+    expect(menu?.querySelector('[data-testid="left-hand-setting"]')).not.toBeNull();
+  });
+
   it('«Здатися» acts only after the modal confirms; «Скасувати» does nothing', () => {
     const { onSurrender, onLeave } = renderMenu(true);
     click(byTestId('menu-open'));
