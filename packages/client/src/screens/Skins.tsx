@@ -30,6 +30,7 @@ import { drawable, forgetUnowned, roomSkinPref, setRoomSkinPref } from '../skin/
 import { BuyCard } from '../shop/BuyCard.tsx';
 import { itemName } from '../shop/itemName.ts';
 import { clearPending, pendingCheckout } from '../shop/pendingCheckout.ts';
+import { takeRetryBuy } from '../shop/retryBuy.ts';
 import { SkinPreview } from '../shop/SkinPreview.tsx';
 import {
   boughtItem,
@@ -151,6 +152,22 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Scenario audit r2 group 6 L7: «Спробувати ще» after a failed payment reopens that item's buy card, once.
+  const retried = useRef(false);
+  useEffect(() => {
+    if (retried.current || view === null || view === 'loading' || sale === null) return;
+    retried.current = true;
+    const id = takeRetryBuy();
+    if (id === null || !buyAllowed) return;
+    for (const t of SKIN_TABS) {
+      const row = skinRows(t, view, sale.catalogue).find((r) => r.item.id === id);
+      if (row?.state.kind !== 'buy') continue;
+      setTab(t);
+      setBuying({ row, price: row.state.price });
+      return;
+    }
+  }, [view, sale, buyAllowed]);
 
   // g6 H2-M2: ask until the pending payment settles, then show the item as bought (or «Купити» again).
   useEffect(() => {
@@ -304,7 +321,13 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
           </button>
         );
       case 'buy': {
-        if (!buyAllowed) return null;
+        if (!buyAllowed)
+          return (
+            // Scenario audit r2 group 5 M4: a 13–17 player is told that the item is not for sale to them, not a half-loaded card (no age: D320, issue 123).
+            <span className="skin-card-note" data-testid="skin-cant-buy">
+              {t('ui.skins.cantBuy')}
+            </span>
+          );
         if (pending?.itemId === row.item.id)
           return (
             <Button variant="primary" disabled data-testid="skin-paying">
@@ -333,7 +356,13 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
         );
       }
       case 'noPrice':
-        if (!buyAllowed) return null;
+        if (!buyAllowed)
+          return (
+            // Scenario audit r2 group 5 M4, as above.
+            <span className="skin-card-note" data-testid="skin-cant-buy">
+              {t('ui.skins.cantBuy')}
+            </span>
+          );
         return (
           <span className="skin-card-note" data-testid="skin-no-price">
             {t('ui.hub.noConnection')}
@@ -383,7 +412,7 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
           {refunded.map((id) => {
             const item = boughtItem(id);
             return (
-              <Banner key={id} tone="warn" testId="skins-refunded">
+              <Banner key={id} tone="warn" testId="skins-refunded" className="skins-refunded">
                 <span>
                   {t('ui.skins.refunded', {
                     name: item === undefined ? id : itemName(t, locale, item),
