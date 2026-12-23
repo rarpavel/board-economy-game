@@ -47,6 +47,7 @@ import { InboxBanner } from './InboxBanner.tsx';
 import { useWeekStart } from '../profile/useWeekStart.ts';
 import { LeagueSummary } from './LeagueSummary.tsx';
 import { AwayResult } from './AwayResult.tsx';
+import { HubProgress } from './HubProgress.tsx';
 import { deviceStorage } from '../app/storage.ts';
 import { Fork, forkPending, forkSeen } from '../onboarding/Fork.tsx';
 import { CheckoutReturn, checkoutFromUrl } from '../shop/CheckoutReturn.tsx';
@@ -670,6 +671,7 @@ export function Home({
               </p>
               {!rail && <SettingsButton onClick={() => setSettings(true)} />}
             </header>
+            <HubProgress onOpen={() => select('profile')} />
             {notice !== null && fieldNotice === null && (
               <Banner tone="hint" role="alert" testId="notice">
                 {t(NOTICE[notice], { email: OPERATOR_EMAIL })}
