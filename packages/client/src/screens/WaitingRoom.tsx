@@ -342,14 +342,18 @@ export function WaitingRoom({
                 aria-current={row.isYou || undefined}
               >
                 <FrameRing frame={worn(row.member)?.frame}>
+                  {/* Scenario audit r1 L-2: the colour follows the member's slot, so it stays when someone leaves. */}
                   <Portrait
-                    player={row.index + 1}
-                    initials={nick !== null ? initialsOf(nick) : `${row.index + 1}`}
+                    player={(row.member?.slot ?? row.index) + 1}
+                    initials={
+                      nick !== null ? initialsOf(nick) : `${(row.member?.slot ?? row.index) + 1}`
+                    }
                   />
                 </FrameRing>
                 <span className="seat-name">
                   <span className="seat-title">
-                    {nick ?? t('ui.react.player', { nick: `${row.index + 1}` })}
+                    {nick ??
+                      t('ui.react.player', { nick: `${(row.member?.slot ?? row.index) + 1}` })}
                     {row.isHost && <Icon name="crown" size={16} className="seat-host" />}
                     {row.isYou && <span className="seat-you">{t('ui.hud.you')}</span>}
                   </span>
