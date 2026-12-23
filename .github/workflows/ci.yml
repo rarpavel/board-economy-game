@@ -61,6 +61,41 @@ jobs:
             echo "client=$(has "^packages/(client|engine|protocol|skins|server)/|$shared")"
           } >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
+  engine-version:
+    # Tech-lead audit r1 M5: matches store ENGINE_VERSION and a restore abandons a match of another version (D164),
+    # so a pull request that changes rule behaviour bumps it (AGENTS.md). A rule file or golden replay changed without
+    # packages/engine/src/version.ts is red, unless the PR body says why the rules behave the same, with a line
+    # `engine-version: unchanged <reason>` (a refactor, a comment).
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -euo pipefail
+          files=$(mktemp)
+          for page in $(seq 1 30); do
+            batch=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100&page=$page" --jq '.[].filename')
+            [ -n "$batch" ] || break
+            printf '%s\n' "$batch" >> "$files"
+          done
+          rules=$(grep -E '^(packages/engine/src/(rules/|reduce\.ts$|config\.ts$|money\.ts$)|golden/)' "$files" \
+            | grep -vE '\.test\.ts$' || true)
+          if [ -z "$rules" ]; then echo "No rule files changed."; exit 0; fi
+          echo "Rule files changed:"; echo "$rules"
+          if grep -qx 'packages/engine/src/version.ts' "$files"; then echo "ENGINE_VERSION bumped."; exit 0; fi
+          if printf '%s' "$BODY" | grep -qiE '^engine-version: unchanged .+'; then
+            echo "Not bumped, the PR says why: $(printf '%s' "$BODY" | grep -iE '^engine-version: unchanged')"
+            exit 0
+          fi
+          echo "::error::Rule files changed but ENGINE_VERSION (packages/engine/src/version.ts) did not. Bump it, or add a line 'engine-version: unchanged <reason>' to the PR body if the rules behave the same."
+          exit 1
   check:
     needs: changes
     if: needs.changes.outputs.code == 'true'

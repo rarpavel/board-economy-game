@@ -97,6 +97,7 @@ export function Select<T extends string>({
     const el = document.getElementById(optionId(active));
     el?.scrollIntoView?.({ block: 'nearest' });
     // optionId depends only on `base`, which is stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [open, active]);
 
   const typeahead = (key: string): number | null => {

@@ -290,6 +290,7 @@ export function App() {
       }
       setView({ kind: 'home', notice: joinFailure(e), busy: false });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, []);
 
   // First load: rejoin the seat of this tab, else follow an invite link, else the hub.

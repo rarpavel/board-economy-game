@@ -888,6 +888,7 @@ export function useBoardEvents({
       q.dispose();
       queue.current = null;
       // The queue goes without resting: what waited for the board (round 2 fix C1) must not wait for it any more.
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
       debug.current?.setAttribute('data-motion', 'idle');
       onEventsRef.current?.(false);
       onBusyRef.current?.(false);
@@ -896,6 +897,7 @@ export function useBoardEvents({
       app.ticker?.remove(frame);
       app.ticker?.stop();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [board, feed, pickCell]);
 
   // Re-audit r2 H19: the island rests while the page under a modal or the results goes `inert` (ui/overlay/layers.ts,
@@ -949,6 +951,7 @@ export function useBoardEvents({
       v.snapCamera();
     }
     onResyncRef.current?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [welcome]);
 
   // Plan I-L2: the labels' density follows the toggle next to the camera buttons.
@@ -984,6 +987,7 @@ export function useBoardEvents({
       // its own (re-audit r5 i3 L4: no queue runs the ticker here, and the results wait for the finale).
       if (!finaleShown.current && showFinale(view, state, finaleShown)) easeRef.current?.();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [board, state, locale]);
   // Island plan I-M7: the lasting global event's badge on the plaza, while it lasts.
   const globalCard = state?.globalEvent?.cardId ?? null;

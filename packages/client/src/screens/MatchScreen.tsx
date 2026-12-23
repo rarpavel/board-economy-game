@@ -685,6 +685,7 @@ export function MatchScreen({
       name: text.current.name,
     });
     if (line !== null) showToast(line);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [session.lastNotice, state]);
   /**
    * Scenario audit group 3 H1: «Поки тебе не було…» once per return. Unlike other notices it comes right after the
@@ -704,6 +705,7 @@ export function MatchScreen({
     seenRejection.current = r;
     const line = rejectionText(text.current.t, r.code);
     if (line !== null) showToast(line);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [session.lastRejection]);
 
   // #67: «Бот-підміна: {nick}» once when the substitute takes another player's seat.
@@ -718,6 +720,7 @@ export function MatchScreen({
     // M1: a friend called in by «Покликати друга» took a bot's seat.
     for (const seat of newFriendSeats(prev, session.presence, seatRef.current))
       showToast(text.current.t('ui.call.joined', { n: String(playerOfSeat(seat)) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [session.presence]);
 
   /** issue 99 «Покликати друга»: a one-time link to this bot seat, shared or copied. */
