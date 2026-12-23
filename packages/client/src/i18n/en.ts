@@ -893,7 +893,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   // texts-v1 §4.68 HUD і капсули гравців
   'ui.hud.you': 'You',
   'ui.hud.place':
-    '{place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place · {amount} behind the leader',
+    '{place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} · leader +{amount}',
   'ui.hud.first': '1st place',
   'ui.hud.placeA11y': 'Place {place} of {players}, {amount} behind the leader',
   'ui.hud.yourTurn': 'Your turn',

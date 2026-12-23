@@ -1450,7 +1450,7 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.hud.you` | Ти | You |
-| `ui.hud.place` (✎ v9) | {place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце · −{amount} до лідера | {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place · {amount} behind the leader |
+| `ui.hud.place` (✎ v9) | {place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} · лідер +{amount} | {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} · leader +{amount} |
 | `ui.hud.first` | 1-ше місце | 1st place |
 | `ui.hud.placeA11y` | Місце {place} з {players}, до лідера {amount} | Place {place} of {players}, {amount} behind the leader |
 | `ui.hud.yourTurn` | Твій хід | Your turn |

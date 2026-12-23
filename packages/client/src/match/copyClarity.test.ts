@@ -12,10 +12,8 @@ const config = createRulesetConfig(40, 4) as unknown as Config;
 
 describe('clarity copy', () => {
   it('M6: the gap reads as a gap to the leader, not a debt', () => {
-    expect(uk('ui.hud.place', { place: 3, amount: '280' })).toBe('3-тє місце · −280 до лідера');
-    expect(en('ui.hud.place', { place: 3, amount: '280' })).toBe(
-      '3rd place · 280 behind the leader',
-    );
+    expect(uk('ui.hud.place', { place: 3, amount: '280' })).toBe('3-тє · лідер +280');
+    expect(en('ui.hud.place', { place: 3, amount: '280' })).toBe('3rd · leader +280');
   });
 
   it('M7: the L04 button names the cell it asks for', () => {

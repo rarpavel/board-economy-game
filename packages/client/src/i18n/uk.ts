@@ -914,7 +914,7 @@ export const uk = {
   // texts-v1 §4.68 HUD і капсули гравців
   'ui.hud.you': 'Ти',
   'ui.hud.place':
-    '{place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце · −{amount} до лідера',
+    '{place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} · лідер +{amount}',
   'ui.hud.first': '1-ше місце',
   'ui.hud.placeA11y': 'Місце {place} з {players}, до лідера {amount}',
   'ui.hud.yourTurn': 'Твій хід',
