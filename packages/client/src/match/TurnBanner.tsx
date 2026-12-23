@@ -4,20 +4,32 @@
  * phone buzzes once (TURN_HAPTIC_MS, when vibration is on). The screen reader already
  * hears «Твій хід» from the announcer, so the banner is hidden from it.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { audio } from '../audio/engine.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { TURN_BANNER_MS, TURN_HAPTIC_MS } from './turnCue.ts';
 import './turn.css';
 
-export function TurnBanner({ own }: { readonly own: number }) {
+export interface TurnBannerProps {
+  /** Counts the own turns played: a new value shows the banner. */
+  readonly own: number;
+  /**
+   * Sound audit r2 M1 (D396): true when the bell already rang for this turn while the tab was hidden (and forgets it);
+   * the banner then shows without a second bell.
+   */
+  readonly heard?: () => boolean;
+}
+
+export function TurnBanner({ own, heard }: TurnBannerProps) {
   const { t } = useI18n();
   const [shown, setShown] = useState(0);
+  const heardRef = useRef(heard);
+  heardRef.current = heard;
   useEffect(() => {
     if (own === 0) return;
     setShown(own);
     // Sound audit H1 (D316): the turn is heard too, not only seen and felt (iOS web has no vibration at all).
-    audio().play('sfx.island.turn');
+    if (heardRef.current?.() !== true) audio().play('sfx.island.turn');
     audio().haptic(TURN_HAPTIC_MS);
     const id = window.setTimeout(() => setShown(0), TURN_BANNER_MS);
     return () => window.clearTimeout(id);

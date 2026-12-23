@@ -248,6 +248,13 @@ export function Results({
   useEffect(() => {
     if (rematchFailed?.again === true) setVoted(false);
   }, [rematchFailed]);
+  // Sound audit r2 M2 (D399): another player's vote for the rematch is heard, like a friend coming into the room.
+  const othersReady = rematch === null ? 0 : rematch.ready.filter((seat) => seat !== you).length;
+  const heardReady = useRef(0);
+  useEffect(() => {
+    if (othersReady > heardReady.current) audio().play('sfx.island.join');
+    heardReady.current = othersReady;
+  }, [othersReady]);
   const sec = useSecondsLeft(rematch?.msLeft ?? null);
   const ready = voted || counted;
   const closed = sec === 0 || rematchFailed?.again === false;
