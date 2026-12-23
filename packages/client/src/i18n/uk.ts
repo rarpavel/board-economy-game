@@ -195,6 +195,7 @@ export const uk = {
   'ui.profile.title': 'Профіль',
   'ui.profile.nickSave': 'Зберегти',
   'ui.profile.nickEdit': 'Змінити нік',
+  'ui.profile.nickNew': 'Новий нік',
   'ui.appearance.title': 'Вигляд',
   'ui.appearance.tab.frame': 'Рамка',
   'ui.appearance.tab.title': 'Титул',
@@ -371,6 +372,7 @@ export const uk = {
   'ui.skins.unlocked': 'Відкрито',
   'ui.skins.owned': 'Уже твоє',
   'ui.skins.forRooms': 'Для твоїх кімнат',
+  'ui.skins.cantBuy': 'Цей предмет не можна купити в твоєму акаунті',
   'ui.skins.buy': 'Купити · {price}',
   'ui.skins.buyA11y': 'Купити {name}, {price}',
   'ui.skins.want': 'Хочу цей скін',
@@ -410,6 +412,9 @@ export const uk = {
   'ui.account.continue': 'Продовжити',
   'ui.account.inMatch': 'Спершу заверши партію, потім входь',
   'ui.account.linked': "Вхід прив'язано",
+  'ui.account.linkedTo': 'Пошта: {email}',
+  'ui.account.linkWhy':
+    'Надішлемо на пошту код із 6 цифр. З цією поштою увійдеш на іншому пристрої з тим самим прогресом',
   'ui.account.title': 'Акаунт',
   'ui.account.guest': "Ти граєш як гість. Прив'яжи вхід, щоб не втратити прогрес",
   'ui.account.link': 'Зберегти прогрес',
@@ -432,6 +437,7 @@ export const uk = {
   'ui.account.deleteAgree': 'Я розумію, що через 7 днів це не скасувати',
   'ui.account.deleteAgreeGuest': 'Я розумію, що це не скасувати',
   'ui.account.deleteForever': 'Видалити назавжди',
+  'ui.account.deleteKeepIt': 'Залишити акаунт',
   'ui.account.deleteScheduled': 'Акаунт буде видалено {date}',
   'ui.account.deleteUndo':
     'Передумаєш — увійди тим самим входом до цієї дати й натисни «Скасувати видалення»',
@@ -694,6 +700,8 @@ export const uk = {
   'ui.timer.buy': 'Купівля',
   'ui.hub.returnText': 'Твоя партія ще триває',
   'ui.hub.returnGo': 'Повернутися в партію',
+  'ui.hub.returnWaitingText': 'Твоя кімната ще чекає',
+  'ui.hub.returnWaitingGo': 'Повернутися в кімнату',
   'ui.hub.serverBusy': 'Сервер зараз не приймає нових ігор. Спробуй ще раз за хвилину',
   'ui.hub.away.title': 'Поки тебе не було, партію завершено',
   'ui.hub.away.ok': 'Зрозуміло',
@@ -864,6 +872,7 @@ export const uk = {
   'ui.results.holdings': 'Майно',
   'ui.results.levels': 'Рівні',
   'ui.results.rematch': 'Реванш',
+  'ui.results.rematchHow': 'Реванш можна обрати протягом хвилини після фіналу',
   'ui.results.rematchCount': '{ready} з {of} готові · 0:{sec}',
   'ui.results.rematchWaiting': 'Чекаємо: {names}',
   'ui.results.rematchMissed': 'Реванш почався без тебе: час на «Реванш» вийшов',
@@ -884,7 +893,7 @@ export const uk = {
   'ui.role.timeoutNote': 'Торкнися картки, щоб обрати. Не встигнеш: роль дістанеться випадково',
   // texts-v1 §4.1, §4.27: first launch (#94)
   'onb.lang.title': 'Мова гри',
-  'onb.lang.hint': 'Торкнися мови, щоб продовжити',
+  'onb.lang.hint': 'Обери мову, щоб продовжити',
   'onb.age.title': 'Місяць і рік народження',
   'onb.age.why': 'Щоб налаштувати гру під твій вік',
   'onb.age.blocked': 'Зараз ця гра тобі не підходить',
@@ -901,7 +910,7 @@ export const uk = {
   'ui.settings.transfer': 'Перейти на інший пристрій',
   'ui.settings.transfer.why':
     'Покажемо код переносу. Введи його на новому пристрої чи в іншому браузері: тоді тут ти вийдеш, а прогрес переїде.',
-  'ui.settings.transfer.code': 'Код: {code}. Діє до {time}, один раз.',
+  'ui.settings.transfer.code': 'Код: {code}. Діє 10 хвилин, до {time}, один раз.',
   'ui.oldBrowser.text':
     'Цей браузер застарий: щось може не працювати. Онови його або відкрий гру в іншому.',
   'ui.oldBrowser.dismiss': 'Зрозуміло',
