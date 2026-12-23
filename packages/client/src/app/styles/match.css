@@ -670,6 +670,11 @@
   .cell-actions button {
     min-height: var(--control-sm);
   }
+  /* Clarity audit r1 M2: what a mortgage costs later, on the button itself. */
+  .btn-note {
+    display: block;
+    font: var(--text-caption-soft);
+  }
   .basket-group li,
   .property-list li {
     display: flex;

@@ -37,6 +37,7 @@ export const uk = {
   'ui.toast.emergency': 'Партія затяглася: {sec} с на хід',
   'ui.toast.emergency.others': 'Партія затяглася: {sec} с на хід',
   'ui.toast.threeDoubles': 'Три дублі: {term.jail}',
+  'ui.toast.doublesTwo': 'Два дублі: третій веде в «{term.jail}»',
   'ui.toast.threeDoubles.others': 'Три дублі: {nick} · {term.jail}',
   'ui.toast.timeout.rolePick': 'Роль обрано випадково: {role.name}',
 
@@ -652,6 +653,7 @@ export const uk = {
   'ui.build.noCash': 'Не вистачає готівки',
   'ui.property.open': 'Моє майно',
   'ui.property.mortgage': 'Заставити · +{amount}',
+  'ui.property.mortgageNote': 'рента 0, викуп {amount}',
   'ui.property.redeem': 'Викупити · −{amount}',
   'ui.property.sell': 'Продати рівень · +{amount}',
   'ui.debt.collect': 'Збери {amount}',

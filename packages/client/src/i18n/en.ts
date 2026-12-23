@@ -35,6 +35,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.toast.emergency': 'Game running long: {sec} s a turn',
   'ui.toast.emergency.others': 'Game running long: {sec} s a turn',
   'ui.toast.threeDoubles': 'Three doubles: {term.jail}',
+  'ui.toast.doublesTwo': 'Two doubles: a third sends you to «{term.jail}»',
   'ui.toast.threeDoubles.others': 'Three doubles: {nick} · {term.jail}',
   'ui.toast.timeout.rolePick': 'Role picked at random: {role.name}',
 
@@ -659,6 +660,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.build.noCash': 'Not enough cash',
   'ui.property.open': 'My properties',
   'ui.property.mortgage': 'Mortgage · +{amount}',
+  'ui.property.mortgageNote': 'rent 0, redeem {amount}',
   'ui.property.redeem': 'Redeem · −{amount}',
   'ui.property.sell': 'Sell a level · +{amount}',
   'ui.debt.collect': 'Raise {amount}',

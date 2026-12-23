@@ -62,7 +62,15 @@ import { useBoardHold, useBoardPlaying, useFinalePlayed } from '../match/boardHo
 import { activeAuction } from '../match/auction.ts';
 import { ThinkingBubble } from '../match/ThinkingBubble.tsx';
 import { zapasBanner, zapasBySeat } from '../match/zapas.ts';
-import { cardOptionLabel, noticeText, rejectionText, threeDoublesText } from '../match/toasts.ts';
+import {
+  cardOptionLabel,
+  doublesWarning,
+  NO_DOUBLES,
+  noticeText,
+  rejectionText,
+  threeDoublesText,
+  type DoublesWatch,
+} from '../match/toasts.ts';
 import { botPlaysForMe, newTakeovers, presenceBySeat } from '../match/presence.ts';
 import type { RoomSession } from '../net/session.ts';
 import { useMotionSettings } from '../motion/settings.ts';
@@ -313,6 +321,7 @@ export function MatchScreen({
    */
   /** Clarity audit r1 H1: each seat's last landing cell, for the rent and tax toasts. */
   const landed = useRef(new Map<number, number>());
+  const doubles = useRef<DoublesWatch>(NO_DOUBLES);
   const pendingMove = useRef<{ say: Say | null; seat: number | undefined } | null>(null);
   const sayMove = (): void => {
     const move = pendingMove.current;
@@ -333,6 +342,10 @@ export function MatchScreen({
       text.current.name,
     );
     if (three !== null) showToast(three);
+    // Clarity audit r1 M4: the second double warns before the third.
+    const twice = doublesWarning(text.current.t, doubles.current, e, seatRef.current);
+    doubles.current = twice.watch;
+    if (twice.text !== null) showToast(twice.text);
     // D9: a toast each time the viewer's own role earns it something.
     const earned =
       latest.current === null || config === null ? null : roleGain(e, latest.current, config);
