@@ -91,7 +91,7 @@ export const LIMITS = {
   codeJoin: { windowMs: 10 * MIN, max: 40 },
   /**
    * Join by code to a code with no room, per IP (code guessing). Friends on one Wi‑Fi share it (scenario audit r1
-   * H-4): 30 misses still leave a guess at a live room about 1 in 10^6 per window (25^6 codes).
+   * H-4): 30 misses per window against 25^6 ≈ 2.4·10^8 codes still make a guess at any one live room hopeless.
    */
   codeMiss: { windowMs: 10 * MIN, max: 30 },
   createIp: { windowMs: 10 * MIN, max: 10 },

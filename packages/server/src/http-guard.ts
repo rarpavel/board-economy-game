@@ -28,12 +28,12 @@ import {
  */
 const NO_ROOM_CODES: readonly unknown[] = [521, 404];
 
-/** A code join to a waiting room whose match has already started (the client says «Партія вже йде»). */
 /** A code join for a room of this process that has gone lately (expired or emptied): «Цієї кімнати вже немає». */
 export function roomGone(): ServerError {
   return new ServerError(410, 'room gone');
 }
 
+/** A code join to a waiting room whose match has already started (the client says «Партія вже йде»). */
 export function matchStarted(): ServerError {
   return new ServerError(409, 'match started');
 }
