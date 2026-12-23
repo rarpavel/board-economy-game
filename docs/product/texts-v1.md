@@ -291,6 +291,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.toast.timeout.auction` | Аукціон закрито за часом | Аукціон закрито | Auction closed | Аукціон закрито | Auction closed |
 | `ui.toast.timeout.offer` | Пропозиція обміну сплила | Пропозиція сплила: {nick} | Offer expired: {nick} | — | — |
 | `ui.toast.botTakeover` | Бот-підміна після 2 тайм-аутів ходу | Бот грає за тебе · Я тут | A bot is playing for you · I'm back | Бот-підміна: {nick} | Bot stand-in: {nick} |
+| `ui.toast.zapasStarts` ✎ 23.12 | Свій «Запас» уперше почав іти в цій партії (аудит сценаріїв р1 група 2 M6) | Іде «Запас»: він не поповнюється | Spare time running: it doesn't refill | — | — |
 | `ui.toast.emergency` ✎ v1.2 | Аварійна межа 2,5 × ліміт (SYS_EMERGENCY_TIME, D220, D250) | Партія затяглася: {sec} с на хід | Game running long: {sec} s a turn | Партія затяглася: {sec} с на хід | Game running long: {sec} s a turn |
 | `ui.toast.threeDoubles` | Третій дубль поспіль | Три дублі: {term.jail} | Three doubles: {term.jail} | Три дублі: {nick} · {term.jail} | Three doubles: {nick} · {term.jail} |
 | `ui.toast.doublesTwo` ✎ v9 | Другий дубль поспіль у свій хід (аудит зрозумілості р1 M4) | Два дублі: третій веде в «{term.jail}» | Two doubles: a third sends you to «{term.jail}» | — | — |
@@ -1196,6 +1197,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.rematchTogether.copied` | Посилання скопійовано: друг зіграє з тобою в реванші | Link copied: your friend joins you in the rematch |
 | `ui.rematchTogether.notInvitable` | Для друга в реванші вже немає місця | There's no seat left for a friend in the rematch |
 | `ui.rematchTogether.waiting` | Партія друга ще йде. Ти зіграєш у реванші, щойно вона закінчиться | Your friend's game is still on. You'll join the rematch as soon as it ends |
+| `ui.rematchTogether.clock` ✎ 23.12 | Годинник їхньої партії: {clock} з {limit} | Their game clock: {clock} of {limit} |
 
 ### 4.52 Шар «План»: орієнтири і рядки ✎ v1.4
 

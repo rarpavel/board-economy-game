@@ -766,6 +766,22 @@ export function MatchScreen({
           firstGame,
         );
   const zapasLine = zapasBanner(session.timers, session.welcome?.seat ?? null);
+  // Scenario audit r1 group 2 M6: the first time the viewer's own «Запас» starts running, one toast says that it is for
+  // the whole match and does not refill (a long think early leaves the short turn budget to the end).
+  const zapasToldRef = useRef(false);
+  useEffect(() => {
+    const run = session.zapasRun;
+    const own = session.welcome?.seat ?? null;
+    if (zapasToldRef.current || run === null || own === null || run.seat !== own) return;
+    const id = window.setTimeout(
+      () => {
+        zapasToldRef.current = true;
+        showToast(text.current.t('ui.toast.zapasStarts'));
+      },
+      Math.max(0, run.inMs),
+    );
+    return () => window.clearTimeout(id);
+  }, [session.zapasRun, session.welcome, showToast]);
   /** Issue 110 decision 9: the person part of a seat's card; a block also mutes the seat's reactions here. */
   const personCard = (seat: number, showName: boolean) => {
     const p = people.bySeat.get(seat);

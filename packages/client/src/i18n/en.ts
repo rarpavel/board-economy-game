@@ -16,6 +16,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.banner.learnTempo': 'Learning pace is on',
   'ui.banner.bankLow': 'Spare time low: {sec} s per turn next',
   'ui.banner.spareOut': 'Spare time gone: {sec} s this turn',
+  'ui.toast.zapasStarts': "Spare time running: it doesn't refill",
   'ui.banner.emergency': 'Running long · {sec} s a turn',
   'ui.chip.doubles': 'Doubles in a row: {n}',
   'ui.solo.stillThere': 'Still there?',
@@ -341,6 +342,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.rematchTogether.notInvitable': "There's no seat left for a friend in the rematch",
   'ui.rematchTogether.waiting':
     "Your friend's game is still on. You'll join the rematch as soon as it ends",
+  'ui.rematchTogether.clock': 'Their game clock: {clock} of {limit}',
   'ui.plan.actions': 'Actions',
   'ui.plan.state': 'Game status',
   'ui.plan.players': 'Players',
