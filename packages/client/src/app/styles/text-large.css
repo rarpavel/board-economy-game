@@ -110,6 +110,12 @@
   .screen.match.frame.phonePortrait.left-hand[data-zoom-room='row'] .zoom-buttons {
     flex-direction: row;
   }
+  /* The toast stack keeps clear of the column the other way round (Round 3 u1 M7, match-frame.css). */
+  body:has(.screen.match.frame.phonePortrait.left-hand) .rl-toasts {
+    left: auto;
+    right: max(var(--space-3), env(safe-area-inset-right));
+    align-items: flex-end;
+  }
   /* Issue 105: the trade draft scrolls into view on open; room below it for a sticky hint or situation card. */
   .screen.match:not(.side-grid):not(.phoneLandscape) .trade-draft {
     scroll-margin-bottom: 8rem;

@@ -83,9 +83,10 @@ describe('Enter (F3)', () => {
 });
 
 describe('B and T (2.1.4)', () => {
-  it('leave focus on the button they pressed (scenario r1 g7 M5)', () => {
-    press(document.body, { code: 'KeyT' });
-    expect(document.activeElement).toBe(trade);
+  it('B puts focus on «Будувати» once its panel is shown (scenario r1 g7 M5)', async () => {
+    press(document.body, { code: 'KeyB' });
+    await new Promise((r) => requestAnimationFrame(r));
+    expect(document.activeElement).toBe(build);
   });
 
   it('press «Будувати» and «Обмін» by code, on any layout', () => {

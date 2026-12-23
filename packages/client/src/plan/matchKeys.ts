@@ -70,15 +70,16 @@ export function onMatchKey(e: KeyboardEvent, doc: Document, o: KeyOptions): bool
   if (e.code === 'Equal' || e.code === 'NumpadAdd') return act(pick(doc, 'zoomIn'));
   if (e.code === 'Minus' || e.code === 'NumpadSubtract') return act(pick(doc, 'zoomOut'));
   if (e.shiftKey) return false;
-  // Scenario r1 g7 M5: B and T leave focus on the slot they pressed, so the sheet it opens takes it in (MatchSheet) and
-  // Esc gives it back there, not to the start of the page.
-  if (e.code === 'KeyB') return act(focused(pick(doc, 'build')));
-  if (e.code === 'KeyT') return act(focused(pick(doc, 'trade')));
+  // Scenario r1 g7 M5: B puts focus on «Будувати» once its panel is shown (a hidden tab or sheet takes no focus until
+  // the press opens it), so the list it opens is the next Tab. T's button goes away with the draft, which takes the
+  // focus itself (TradePanel).
+  if (e.code === 'KeyB') return act(focusAfter(pick(doc, 'build')));
+  if (e.code === 'KeyT') return act(pick(doc, 'trade'));
   return false;
 }
 
-function focused(el: HTMLElement | null): HTMLElement | null {
-  el?.focus({ preventScroll: true });
+function focusAfter(el: HTMLElement | null): HTMLElement | null {
+  if (el !== null) requestAnimationFrame(() => el.isConnected && el.focus({ preventScroll: true }));
   return el;
 }
 

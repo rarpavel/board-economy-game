@@ -22,7 +22,7 @@ import { Icon } from '../ui/icon/index.ts';
 import { bpPercent } from './roleText.ts';
 import { skinCellName } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
-import { FOCUSABLE } from './slotQueue.ts';
+import { focusIfFree } from '../plan/matchKeys.ts';
 import {
   EMPTY_BUNDLE,
   acceptWait,
@@ -53,6 +53,9 @@ interface Editing {
   /** Set when the draft answers an incoming offer (TRADE_COUNTER). */
   readonly counter: Offer | null;
 }
+
+/** What a keyboard can land on in the draft (not an icon's `<use href>`). */
+const DRAFT_FOCUSABLE = 'button:not([disabled]), a[href], input, select, textarea, [tabindex="0"]';
 
 export function TradePanel({ session, send, skin = null, beside = null }: TradePanelProps) {
   const { t, locale } = useI18n();
@@ -433,10 +436,9 @@ function DraftCard({
     // After the frame's own «show the newest» scroll, which runs on the same change.
     const id = requestAnimationFrame(() => {
       draftRef.current?.scrollIntoView?.({ block: 'start' });
-      // Scenario r1 g7 M5: «Почати обмін» (or T) is gone with the draft open, so a keyboard player lands in the draft,
-      // not at the start of the page.
-      if (document.activeElement === null || document.activeElement === document.body)
-        draftRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true });
+      // Scenario r1 g7 M5: «Почати обмін» (or T) is gone with the draft open, so a free focus (the page, the action
+      // bar) lands in the draft, not at the start of the page.
+      focusIfFree(document, draftRef.current?.querySelector<HTMLElement>(DRAFT_FOCUSABLE));
     });
     return () => cancelAnimationFrame(id);
   }, []);
@@ -451,6 +453,10 @@ function DraftCard({
       if (at !== null && at !== document.body && draftRef.current?.contains(at) !== true) return;
       e.preventDefault();
       closeRef.current();
+      // M5: focus goes back to «Почати обмін», which comes back with the draft closed.
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>('[data-key="trade"]')?.focus({ preventScroll: true }),
+      );
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
