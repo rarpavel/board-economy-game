@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { Application } from 'pixi.js';
 import { audio } from '../audio/engine.ts';
-import { hapticFor, islandCue, sfxFor, type CueContext } from '../audio/cues.ts';
+import { hapticFor, islandCue, sfxFor, viewerCue, type CueContext } from '../audio/cues.ts';
 import { STATE_CUES, type AnySfxId } from '../audio/ids.ts';
 import type { GameEvent, PlayedEvent } from '../events/eventQueue.ts';
 import type { LayoutClass } from '../layout/layoutClass.ts';
@@ -583,6 +583,8 @@ export function useBoardEvents({
 
   /** Set while a skip flushes the queue: the last state cue among the flushed events (#91 decision 2). */
   const skipping = useRef<{ cue: AnySfxId | null } | null>(null);
+  /** Seat of the standing auction bid, for «перебили» (sound audit M5). */
+  const lastBidder = useRef<number | null>(null);
   /** Seat whose turn the queue is playing: others' turns play ×0.7 (#88 decision 6). */
   const turnSeat = useRef<number | null>(state?.turn?.seat ?? null);
   /** The last TURN_STARTED the queue played: a state that has not caught up with it does not take the turn back. */
@@ -658,7 +660,19 @@ export function useBoardEvents({
       }
       const sfx = sfxFor(e, { ...cues, me: seatRef.current });
       if (skipping.current === null) {
-        for (const id of sfx) audio().play(islandCue(id, e, seatRef.current));
+        // Sound audit M2 (D317): others' dice sit 6 dB under the viewer's own; a double and every state cue stay.
+        const othersRoll =
+          e.type === 'DICE_ROLLED' &&
+          seatRef.current !== null &&
+          e.payload.seat !== seatRef.current;
+        for (const id of sfx) {
+          const cue = islandCue(id, e, seatRef.current);
+          if (othersRoll && id === 'sfx.dice') audio().play(cue, { others: true });
+          else audio().play(cue);
+        }
+        // Sound audit M4/M5 (D318): the viewer's bank money, trades, debt, «Затримка», last round, outbid.
+        const extra = viewerCue(e, seatRef.current, lastBidder.current);
+        if (extra !== null) audio().play(extra);
         // Redesign G1: the viewer's own purchase and rent buzz in the hand.
         const buzz = hapticFor(e, seatRef.current);
         if (buzz !== null) audio().haptic(buzz);
@@ -666,7 +680,12 @@ export function useBoardEvents({
         // Skip (#91 decision 2): flushed events stay silent, only the last state cue sounds once the queue is done.
         const last = sfx.filter((id) => STATE_CUES.has(id)).at(-1);
         if (last !== undefined) skipping.current.cue = islandCue(last, e, seatRef.current);
+        // Sound audit M5: the viewer's own moments are state cues too, and count as the last one.
+        const extra = viewerCue(e, seatRef.current, lastBidder.current);
+        if (extra !== null) skipping.current.cue = extra;
       }
+      if (e.type === 'AUCTION_OPENED' || e.type === 'AUCTION_CLOSED') lastBidder.current = null;
+      else if (e.type === 'BID_PLACED') lastBidder.current = e.payload.seat;
       const cue = cameraCue(e, seatRef.current);
       if (cue?.kind === 'focus') view.focusToken(playerOfSeat(cue.seat), cue.zoom);
       else if (cue?.kind === 'follow') view.followToken(playerOfSeat(cue.seat), cue.zoom);
@@ -685,6 +704,8 @@ export function useBoardEvents({
         );
       } else if (e.type === 'MOVED') {
         const player = playerOfSeat(e.payload.seat);
+        // Sound audit M2 (D317): 1533 hops a match, three quarters of them others': theirs 6 dB under the viewer's own.
+        const others = seatRef.current !== null && e.payload.seat !== seatRef.current;
         positions.current.set(player, e.payload.to);
         // Island plan I-A2: with no time to hop (no animations) the landing mark comes at once; else when it lands.
         if (durationMs === 0 && skipping.current === null) view.markLanding(e.payload.to, player);
@@ -702,11 +723,11 @@ export function useBoardEvents({
             q.currentMode,
             (index, pan) => {
               // A skip ends the hop with progress(1), which fires every call it jumps over: stay silent (#91 decision 2).
-              if (skipping.current === null) audio().play('sfx.hop', { index, pan });
+              if (skipping.current === null) audio().play('sfx.hop', { index, pan, others });
             },
             // Island plan I-M8: a dull thock when the token lands, from where it lands.
             (pan) => {
-              if (skipping.current === null) audio().play('sfx.island.land', { pan });
+              if (skipping.current === null) audio().play('sfx.island.land', { pan, others });
             },
           );
       } else if (e.type === 'UPGRADE_BUILT' || e.type === 'UPGRADE_SOLD') {

@@ -51,7 +51,7 @@ jobs:
           done
           echo "Changed files:"; cat "$files"
           has() { grep -qE "$1" "$files" && echo true || echo false; }
-          shared='^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.nvmrc|tsconfig[^/]*\.json|\.github/workflows/ci\.yml)$'
+          shared='^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.nvmrc|tsconfig[^/]*\.json|\.github/workflows/(ci|critical)\.yml)$'
           {
             echo "all=false"
             echo "code=true"
@@ -73,9 +73,6 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      # Server tests listen on fixed ports 25_000-45_999 (base + pid % 1000). Keep outgoing
-      # connections out of that range, or a client socket can take the port first (EADDRINUSE).
-      - run: sudo sysctl -w net.ipv4.ip_local_port_range='46000 60999'
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm lint
@@ -121,9 +118,6 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      # Server tests listen on fixed ports 25_000-45_999 (base + pid % 1000). Keep outgoing
-      # connections out of that range, or a client socket can take the port first (EADDRINUSE).
-      - run: sudo sysctl -w net.ipv4.ip_local_port_range='46000 60999'
       - run: pnpm install --frozen-lockfile
       # The committed migrations match the schema: generating again must produce nothing new.
       - run: pnpm --filter @rollisle/server db:generate
@@ -217,6 +211,12 @@ jobs:
           retention-days: 7
       - if: failure()
         run: find packages/client/test-results -name error-context.md -exec sed -n '/# Page snapshot/,/# Test source/p' {} +
+  e2e-critical:
+    # Tech-lead audit r1 H2: the critical browser scenarios and the restart with two tabs on every pull request that
+    # touches the client or the server (critical.yml, also run on main before each deploy). About 4 minutes.
+    needs: changes
+    if: needs.changes.outputs.client == 'true' && needs.changes.outputs.all != 'true'
+    uses: ./.github/workflows/critical.yml
   e2e-kit:
     # Re-audit r3 u5 M3: the UI kit's pixel baselines on every pull request that touches the client, so a broken shared
     # component fails its own PR. Text renders with a committed fontconfig (packages/client/e2e/fonts/fonts.conf), so the

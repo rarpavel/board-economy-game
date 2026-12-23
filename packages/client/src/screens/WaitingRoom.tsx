@@ -9,7 +9,8 @@
 import { RuleCards } from '../onboarding/RuleCards.tsx';
 import { skinName } from '../og/og.ts';
 import { DEFAULT_ROOM_SKIN } from '../skin/roomSkin.ts';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { audio } from '../audio/engine.ts';
 import type { Appearance, RoomSettingsInput, ServerMessage } from '@rollisle/protocol';
 import { FrameRing, WornTitle } from '../profile/Worn.tsx';
 import { initialsOf } from './League.tsx';
@@ -275,6 +276,12 @@ export function WaitingRoom({
         t('ui.react.player', { nick: `${nextHost.slot + 1}` }));
   const people = lobby.members.length;
   const free = rows.length - people;
+  // Sound audit M5 (D318): a friend who comes in is heard; the player waits with the phone in hand, eyes elsewhere.
+  const seenPeople = useRef(people);
+  useEffect(() => {
+    if (people > seenPeople.current) audio().play('sfx.island.join');
+    seenPeople.current = people;
+  }, [people]);
   const hostNick = (() => {
     const row = rows.find((r) => r.isHost);
     return row === undefined ? null : nickOf(row);

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createGameServer } from '../server.ts';
 import { installOpsRoutes } from './ops-http.ts';
 
-const PORT = 32_000 + (process.pid % 1000);
+const PORT = 8_000 + (process.pid % 1000);
 const URL_ = `http://127.0.0.1:${PORT}`;
 let server: Server;
 let healthy = true;

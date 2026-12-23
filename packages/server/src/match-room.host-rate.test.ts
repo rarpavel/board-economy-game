@@ -5,7 +5,7 @@ import { PROTOCOL_VERSION, ServerMessage } from '@rollisle/protocol';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createGameServer, MATCH_ROOM } from './server.ts';
 
-const PORT = 33_000 + (process.pid % 1000);
+const PORT = 10_000 + (process.pid % 1000);
 const ENDPOINT = `http://127.0.0.1:${PORT}`;
 const TYPES = [
   'joined',

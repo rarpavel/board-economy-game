@@ -18,16 +18,20 @@ interface Note {
   readonly gain: number;
   /** Pitch glide over the note, in semitones. */
   readonly glide?: number;
+  /** One-pole low-pass cutoff in Hz (noise only), to take the hiss off (sound audit M7). */
+  readonly lp?: number;
 }
 
-const n = (f: number, at: number, ms: number, wave: Wave, gain: number, glide = 0): Note => ({
-  f,
-  at,
-  ms,
-  wave,
-  gain,
-  glide,
-});
+const n = (
+  f: number,
+  at: number,
+  ms: number,
+  wave: Wave,
+  gain: number,
+  glide = 0,
+  lp?: number,
+): Note =>
+  lp === undefined ? { f, at, ms, wave, gain, glide } : { f, at, ms, wave, gain, glide, lp };
 
 /** C major steps from A4 = 440 Hz. */
 const C5 = 523.25;
@@ -35,19 +39,26 @@ const E5 = 659.25;
 const G5 = 783.99;
 const C6 = 1046.5;
 const D6 = 1174.66;
+const B5 = 987.77;
+const D5 = 587.33;
 const A4 = 440;
 const G4 = 392;
 const E4 = 329.63;
 const C4 = 261.63;
 
 export const SOUNDS: Readonly<Record<SfxId, readonly Note[]>> = {
+  // Sound audit M7 (D317): three knocks of the dice, noise under 3,5 kHz with a short wooden tone, not white hiss.
   'sfx.dice': [
-    n(0, 0, 60, 'noise', 0.35),
-    n(0, 120, 50, 'noise', 0.3),
-    n(0, 220, 40, 'noise', 0.25),
+    n(0, 0, 60, 'noise', 0.45, 0, 3500),
+    n(1400, 0, 35, 'triangle', 0.16, -5),
+    n(0, 120, 50, 'noise', 0.4, 0, 3500),
+    n(1250, 120, 30, 'triangle', 0.14, -5),
+    n(0, 220, 40, 'noise', 0.33, 0, 3500),
+    n(1100, 220, 28, 'triangle', 0.12, -5),
   ],
   'sfx.double': [n(C5, 0, 90, 'triangle', 0.4), n(G5, 90, 160, 'triangle', 0.4)],
-  'sfx.hop': [n(A4, 0, 70, 'sine', 0.25, 3)],
+  // Sound audit M1: a faint octave so the hop is not only below a phone speaker's range.
+  'sfx.hop': [n(A4, 0, 70, 'sine', 0.24, 3), n(A4 * 2, 0, 50, 'sine', 0.05, 3)],
   'sfx.buy': [n(E5, 0, 80, 'triangle', 0.4), n(C6, 80, 160, 'triangle', 0.35)],
   'sfx.coins.small': [n(C6, 0, 60, 'square', 0.12), n(C6 * 1.5, 50, 90, 'square', 0.1)],
   'sfx.coins.big': [
@@ -71,7 +82,13 @@ export const SOUNDS: Readonly<Record<SfxId, readonly Note[]>> = {
     n(C6, 360, 360, 'triangle', 0.4),
   ],
   'sfx.card': [n(0, 0, 120, 'noise', 0.2), n(E5, 60, 120, 'sine', 0.2, 5)],
-  'sfx.global': [n(C4, 0, 300, 'sine', 0.35), n(G4, 0, 300, 'sine', 0.25)],
+  // Sound audit M1 (D317): the low chord gets its octave and a fifth above, so a phone speaker still plays it.
+  'sfx.global': [
+    n(C4, 0, 300, 'sine', 0.26),
+    n(G4, 0, 300, 'sine', 0.2),
+    n(C5, 0, 300, 'triangle', 0.16),
+    n(G5, 0, 260, 'sine', 0.1),
+  ],
   'sfx.auction.tick': [n(C6, 0, 60, 'square', 0.16), n(C6, 0, 60, 'triangle', 0.22)],
   'sfx.auction.bid': [n(G5, 0, 80, 'triangle', 0.35, 2)],
   'sfx.auction.sold': [n(0, 0, 50, 'noise', 0.4), n(C5, 40, 240, 'triangle', 0.4)],
@@ -79,9 +96,12 @@ export const SOUNDS: Readonly<Record<SfxId, readonly Note[]>> = {
   // Sound audit H2 (D316): as loud as the dice, not 10 LU under them; a square for bite plus a triangle body, 120 ms.
   'sfx.timer.warn': [n(A4 * 2, 0, 120, 'square', 0.16), n(A4 * 2, 0, 120, 'triangle', 0.3)],
   'sfx.bankrupt': [
-    n(G4, 0, 200, 'triangle', 0.4, -2),
-    n(E4, 200, 200, 'triangle', 0.4, -2),
-    n(C4, 400, 420, 'triangle', 0.4, -3),
+    n(G4, 0, 200, 'triangle', 0.36, -2),
+    n(G5, 0, 200, 'triangle', 0.14, -2),
+    n(E4, 200, 200, 'triangle', 0.36, -2),
+    n(E5, 200, 200, 'triangle', 0.14, -2),
+    n(C4, 400, 420, 'triangle', 0.36, -3),
+    n(C5, 400, 420, 'triangle', 0.16, -3),
   ],
   'sfx.win': [
     n(C5, 0, 140, 'triangle', 0.4),
@@ -90,7 +110,12 @@ export const SOUNDS: Readonly<Record<SfxId, readonly Note[]>> = {
     n(C6, 420, 600, 'triangle', 0.4),
     n(G5, 420, 600, 'sine', 0.2),
   ],
-  'sfx.lose': [n(E4, 0, 240, 'sine', 0.35), n(C4, 240, 420, 'sine', 0.35)],
+  'sfx.lose': [
+    n(E4, 0, 240, 'sine', 0.3),
+    n(E5, 0, 240, 'triangle', 0.14),
+    n(C4, 240, 420, 'sine', 0.3),
+    n(C5, 240, 420, 'triangle', 0.14),
+  ],
   'sfx.ui.tap': [n(E5, 0, 30, 'sine', 0.12)],
   // Redesign G6: the main action (CTA) answers a little lower and longer than a plain tap.
   'sfx.ui.confirm': [n(C5, 0, 60, 'sine', 0.14), n(G5, 20, 40, 'sine', 0.06)],
@@ -101,10 +126,14 @@ export const ISLAND_SOUNDS: Readonly<
   Record<Exclude<IslandSfxId, 'sfx.island.sea'>, readonly Note[]>
 > = {
   // A dull «thock» of a clay pawn on a wooden tile: a low falling body, a short wooden knock, a breath of noise.
+  // Sound audit M1 (D317): the body 5 dB lower and a knock at 900 Hz, so it is not the loudest thing in headphones and
+  // not silent on a phone speaker.
   'sfx.island.land': [
-    n(130, 0, 110, 'sine', 0.45, -7),
+    n(130, 0, 110, 'sine', 0.25, -7),
     n(G4, 0, 45, 'triangle', 0.16, -4),
-    n(0, 0, 30, 'noise', 0.12),
+    n(900, 0, 40, 'triangle', 0.22, -5),
+    n(1800, 0, 25, 'sine', 0.06, -5),
+    n(0, 0, 30, 'noise', 0.14, 0, 4000),
   ],
   // Paid to me: higher coins that end in a bell.
   'sfx.island.coins.in': [
@@ -126,6 +155,42 @@ export const ISLAND_SOUNDS: Readonly<
     n(D6, 0, 70, 'triangle', 0.3),
     n(D6, 100, 90, 'square', 0.16),
     n(D6, 100, 90, 'triangle', 0.3),
+  ],
+  // Sound audit M5 (D318): moments that had no sound. Kept in the 500 Hz–2 kHz band a phone speaker plays.
+  'sfx.island.trade.done': [
+    n(C5, 0, 70, 'triangle', 0.3),
+    n(G5, 70, 70, 'triangle', 0.3),
+    n(C6, 140, 220, 'sine', 0.32),
+  ],
+  'sfx.island.trade.no': [
+    n(E5, 0, 90, 'triangle', 0.26, -1),
+    n(C5, 100, 170, 'triangle', 0.24, -2),
+  ],
+  'sfx.island.debt': [
+    n(D5, 0, 120, 'square', 0.1),
+    n(D5, 0, 120, 'triangle', 0.26),
+    n(A4, 140, 220, 'triangle', 0.28, -1),
+  ],
+  'sfx.island.jail': [
+    n(0, 0, 40, 'noise', 0.2, 0, 5000),
+    n(620, 0, 180, 'square', 0.08, -3),
+    n(930, 0, 160, 'triangle', 0.2, -3),
+  ],
+  'sfx.island.lastround': [
+    n(G4, 0, 520, 'triangle', 0.18),
+    n(G5, 0, 520, 'sine', 0.26),
+    n(D6, 0, 320, 'sine', 0.08),
+  ],
+  'sfx.island.outbid': [n(G5, 0, 70, 'triangle', 0.3), n(D5, 70, 150, 'triangle', 0.3, -1)],
+  'sfx.island.won': [
+    n(0, 0, 50, 'noise', 0.3, 0, 4000),
+    n(C5, 40, 120, 'triangle', 0.36),
+    n(G5, 160, 240, 'triangle', 0.36),
+  ],
+  'sfx.island.join': [
+    n(E5, 0, 80, 'sine', 0.3),
+    n(B5, 90, 200, 'sine', 0.3),
+    n(E5 * 4, 90, 150, 'sine', 0.05),
   ],
   // Paid by me: lower and shorter, no ring.
   'sfx.island.coins.out': [n(G5, 0, 45, 'square', 0.11), n(E5, 40, 70, 'square', 0.09, -1)],
@@ -205,12 +270,16 @@ export function synthesize(id: AnySfxId, sampleRate: number): Float32Array<Array
     const len = Math.floor((x.ms / 1000) * sampleRate);
     const attack = Math.max(1, Math.floor(0.005 * sampleRate));
     let phase = 0;
+    // One-pole low-pass: y += a·(x − y), a = 1 − e^(−2π·fc/fs).
+    const a = x.lp === undefined ? 1 : 1 - Math.exp((-2 * Math.PI * x.lp) / sampleRate);
+    let y = 0;
     for (let i = 0; i < len && start + i < out.length; i++) {
       const t = i / len;
       const env = Math.min(1, i / attack) * (1 - t) * (1 - t);
       const f = x.f * 2 ** (((x.glide ?? 0) * t) / 12);
       phase += f / sampleRate;
-      out[start + i] = (out[start + i] ?? 0) + wave(x.wave, phase, rnd) * x.gain * env;
+      y += a * (wave(x.wave, phase, rnd) - y);
+      out[start + i] = (out[start + i] ?? 0) + y * x.gain * env;
     }
   }
   return out;

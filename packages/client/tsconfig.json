@@ -21,6 +21,7 @@
     "e2e-restart",
     "playwright.restart.config.ts",
     "e2e-db",
-    "playwright.db.config.ts"
+    "playwright.db.config.ts",
+    "playwright.critical.config.ts"
   ]
 }

@@ -17,7 +17,7 @@ import {
 import { createGameServer } from './server.ts';
 import { FakeBillingProvider } from './shop/fake-billing.ts';
 
-const PORT = 44_000 + (process.pid % 1000);
+const PORT = 21_000 + (process.pid % 1000);
 const HOST = `http://127.0.0.1:${PORT}`;
 let server: Server;
 const codes = new DevEmailCodes();

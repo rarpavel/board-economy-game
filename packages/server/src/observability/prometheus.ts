@@ -126,6 +126,15 @@ export function createExporter(rooms: () => Iterable<RoomView>, defaults = true)
   gauge(registry, 'storage_paused_matches', 'Matches paused because storage is down', () => {
     return metrics.storagePausedMatches.value;
   });
+  gauge(registry, 'reports_open', 'Open player reports at the last daily check', () => {
+    return metrics.reportsOpen.value;
+  });
+  gauge(
+    registry,
+    'reports_oldest_open_seconds',
+    'Age of the oldest open player report at the last daily check',
+    () => metrics.reportsOldestOpenMs.value / 1000,
+  );
   plainCounter(registry, 'journal_write_errors_total', 'Failed journal writes', () => {
     return metrics.journalWriteErrors.value;
   });

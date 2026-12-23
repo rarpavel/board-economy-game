@@ -631,7 +631,7 @@ export const uk = {
   'em.pray': 'Будь ласка',
   'ui.settings.hints': 'Підказки',
   'ui.settings.sound': 'Звук',
-  'ui.settings.music': 'Музика',
+  'ui.settings.music': 'Музика і море',
   'ui.settings.effects': 'Ефекти',
   'ui.settings.volumeDown': '{name}: тихіше',
   'ui.settings.volumeUp': '{name}: гучніше',

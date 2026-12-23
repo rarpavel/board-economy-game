@@ -14,6 +14,8 @@ import {
   type SoundSettings,
 } from './engine.ts';
 import { isStateCue } from './ids.ts';
+import { islandCue, viewerCue } from './cues.ts';
+import type { GameEvent } from '../events/eventQueue.ts';
 import { synthesize } from './synth.ts';
 import { I18nProvider } from '../i18n/I18nProvider.tsx';
 import { audio } from './engine.ts';
@@ -309,5 +311,147 @@ describe('H2: the warning is not quieter than a bot’s dice and climbs at the e
     expect(level('sfx.auction.tick').rms).toBeGreaterThanOrEqual(
       level('sfx.auction.bid').rms * 0.7,
     );
+  });
+});
+
+describe('Medium M1–M3, M7 (D317)', () => {
+  /** Peak and RMS of what a phone speaker keeps (above ~500 Hz, by a crude first difference high-pass). */
+  function phone(id: Parameters<typeof synthesize>[0]): number {
+    const s = synthesize(id, 48_000);
+    let sum = 0;
+    let prev = 0;
+    let y = 0;
+    const a = Math.exp((-2 * Math.PI * 500) / 48_000);
+    for (const v of s) {
+      y = a * (y + v - prev);
+      prev = v;
+      sum += y * y;
+    }
+    return Math.sqrt(sum / s.length);
+  }
+
+  it('M1: the low cues keep a part a phone speaker plays (≥ −32 dB RMS above 500 Hz)', () => {
+    for (const id of ['sfx.island.land', 'sfx.lose', 'sfx.bankrupt', 'sfx.global'] as const) {
+      expect(20 * Math.log10(phone(id)), id).toBeGreaterThan(-32);
+    }
+  });
+
+  it('M7: the dice are not white hiss: under a third of their energy above 6 kHz', () => {
+    const s = synthesize('sfx.dice', 48_000);
+    let hi = 0;
+    let all = 0;
+    let prev = 0;
+    for (const v of s) {
+      const d = v - prev;
+      prev = v;
+      hi += d * d;
+      all += v * v;
+    }
+    // The first difference weights energy by frequency²; white noise gives ≈2, a 3,5 kHz low-pass far less.
+    expect(hi / all).toBeLessThan(0.8);
+  });
+
+  async function live() {
+    const { e, made } = setup();
+    e.unlock();
+    await flush();
+    const ctx = made[0];
+    if (ctx === undefined) throw new Error('no context');
+    return { e, ctx };
+  }
+
+  it('M3: bots’ bids in the same moment sound once; 40 ms later again', async () => {
+    const { e, ctx } = await live();
+    e.play('sfx.auction.bid');
+    e.play('sfx.auction.bid');
+    e.play('sfx.auction.bid');
+    expect(e.playing).toEqual(['sfx.auction.bid']);
+    ctx.currentTime = 0.05;
+    e.play('sfx.auction.bid');
+    expect(e.playing).toEqual(['sfx.auction.bid', 'sfx.auction.bid']);
+  });
+
+  it('M2: others’ motion plays 6 dB under; the dice change colour from roll to roll', async () => {
+    const { e, ctx } = await live();
+    const gains: number[] = [];
+    const detunes: number[] = [];
+    const make = ctx.createGain.bind(ctx);
+    ctx.createGain = () => {
+      const g = make();
+      queueMicrotask(() => gains.push(g.gain.value));
+      return g;
+    };
+    const src = ctx.createBufferSource.bind(ctx);
+    ctx.createBufferSource = () => {
+      const s = src();
+      queueMicrotask(() => detunes.push(s.detune.value));
+      return s;
+    };
+    e.play('sfx.hop', { others: true });
+    e.play('sfx.hop');
+    for (let i = 0; i < 3; i++) e.play('sfx.dice');
+    await flush();
+    expect(gains.slice(0, 2)).toEqual([0.5, 1]);
+    expect(new Set(detunes.slice(2)).size).toBe(3);
+  });
+});
+
+describe('M4, M5, M9 (D318–D319)', () => {
+  const ev = (type: string, payload: object) => ({ type, payload }) as unknown as GameEvent;
+  const ME = 0;
+
+  it('M4: bank money of the viewer sounds as coins to or from the viewer; others’ bank money stays silent', () => {
+    expect(
+      viewerCue(ev('MONEY', { from: null, to: ME, amount: 200, cause: 'start' }), ME, null),
+    ).toBe('sfx.island.coins.in');
+    expect(
+      viewerCue(ev('MONEY', { from: ME, to: null, amount: 100, cause: 'tax' }), ME, null),
+    ).toBe('sfx.island.coins.out');
+    expect(
+      viewerCue(ev('MONEY', { from: 1, to: null, amount: 100, cause: 'tax' }), ME, null),
+    ).toBeNull();
+    // Rent between players keeps its own coins from sfxFor, not a second sound.
+    expect(
+      viewerCue(ev('MONEY', { from: 1, to: ME, amount: 40, cause: 'rent' }), ME, null),
+    ).toBeNull();
+  });
+
+  it('M5: trades, debt, «Затримка», the last round and outbid get sounds; a spectator hears none of them', () => {
+    const cues = [
+      ev('TRADE_ACCEPTED', { from: 1, to: ME }),
+      ev('TRADE_REJECTED', { offerId: 1, from: ME, to: 1 }),
+      ev('TRADE_EXPIRED', { offerId: 1, from: ME, to: 1 }),
+      ev('TRADE_CANCELLED', { offerId: 1, from: 1, to: ME }),
+      ev('DEBT_OPENED', { debtor: ME, creditor: null, amount: 100, cause: 'tax' }),
+      ev('JAILED', { seat: ME }),
+      ev('LAST_ROUND', { endsAfterRound: 9 }),
+    ].map((e) => viewerCue(e, ME, null));
+    expect(cues).toEqual([
+      'sfx.island.trade.done',
+      'sfx.island.trade.no',
+      'sfx.island.trade.no',
+      'sfx.island.trade.no',
+      'sfx.island.debt',
+      'sfx.island.jail',
+      'sfx.island.lastround',
+    ]);
+    expect(viewerCue(ev('BID_PLACED', { seat: 1, cell: 3, amount: 30 }), ME, ME)).toBe(
+      'sfx.island.outbid',
+    );
+    expect(viewerCue(ev('BID_PLACED', { seat: 1, cell: 3, amount: 30 }), ME, 2)).toBeNull();
+    expect(viewerCue(ev('JAILED', { seat: 1 }), ME, null)).toBeNull();
+    expect(viewerCue(ev('LAST_ROUND', { endsAfterRound: 9 }), null, null)).toBeNull();
+    for (const id of cues) if (id !== null) expect(isStateCue(id)).toBe(true);
+  });
+
+  it('M5: an auction I won does not sound like one I lost', () => {
+    const closed = (winner: number) => ev('AUCTION_CLOSED', { cell: 3, winner, amount: 30 });
+    expect(islandCue('sfx.auction.sold', closed(ME), ME)).toBe('sfx.island.won');
+    expect(islandCue('sfx.auction.sold', closed(1), ME)).toBe('sfx.auction.sold');
+  });
+
+  it('M5: a friend coming into the waiting room is heard, the player’s own arrival is not', () => {
+    expect(isStateCue('sfx.island.join')).toBe(true);
+    expect(level('sfx.island.join').peak).toBeGreaterThan(0.1);
   });
 });

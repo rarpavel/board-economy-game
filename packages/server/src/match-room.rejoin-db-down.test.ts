@@ -11,7 +11,7 @@ import { MatchRoom, RECONNECT_WINDOW_SEC } from './match-room.ts';
 import { createGameServer, MATCH_ROOM } from './server.ts';
 
 type Msg = ServerMessage;
-const PORT = 35_000 + (process.pid % 1000);
+const PORT = 12_000 + (process.pid % 1000);
 const ENDPOINT = `http://127.0.0.1:${PORT}`;
 const TYPES = ['joined', 'lobby', 'welcome', 'state', 'timers', 'events', 'accepted', 'rejected'];
 

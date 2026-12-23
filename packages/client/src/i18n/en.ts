@@ -166,7 +166,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'em.pray': 'Please',
   'ui.settings.hints': 'Hints',
   'ui.settings.sound': 'Sound',
-  'ui.settings.music': 'Music',
+  'ui.settings.music': 'Music and sea',
   'ui.settings.effects': 'Effects',
   'ui.settings.volumeDown': '{name}: quieter',
   'ui.settings.volumeUp': '{name}: louder',
