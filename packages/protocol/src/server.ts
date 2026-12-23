@@ -194,6 +194,15 @@ export const ServerMessage = z.discriminatedUnion('type', [
     seat: SeatId.nullable(),
     inMs: z.int().min(-86_400_000).max(86_400_000),
   }),
+  /**
+   * Scenario audit r1 group 3 M1: the viewer's last events before a (re)join, oldest first, for the match journal
+   * only (no animation, no toast). Sent after `state` to a member or spectator who joins a running match.
+   */
+  z.strictObject({
+    type: z.literal('history'),
+    seq: NonNegInt,
+    events: z.array(WireEvent).max(MAX_EVENTS_PER_MESSAGE),
+  }),
   /** Projected events of the action journaled at `seq`. */
   z.strictObject({
     type: z.literal('events'),

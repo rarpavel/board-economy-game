@@ -18,6 +18,8 @@ export interface RoomSession {
   readonly timers: Msg<'timers'> | null;
   /** Scenario audit group 3 H3: whose «Запас» runs down now (after the latest `timers`). */
   readonly zapasRun: Msg<'zapasRun'> | null;
+  /** Group 3 M1: the events before this (re)join, for the match journal only. */
+  readonly history: Msg<'history'> | null;
   readonly lastRejection: Msg<'rejected'> | null;
   /** The newest room notice (texts-v1 §4.12 toasts, issue 174). */
   readonly lastNotice: Msg<'notice'> | null;
@@ -76,6 +78,7 @@ export function emptySession(matchId: string): RoomSession {
     presence: null,
     timers: null,
     zapasRun: null,
+    history: null,
     lastRejection: null,
     lastNotice: null,
     storagePaused: false,
@@ -151,6 +154,8 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       return s.timers !== null && msg.seq < s.timers.seq ? s : { ...s, timers: msg };
     case 'zapasRun':
       return s.zapasRun !== null && msg.seq < s.zapasRun.seq ? s : { ...s, zapasRun: msg };
+    case 'history':
+      return { ...s, history: msg };
     case 'rejected':
       return { ...s, lastRejection: msg };
     case 'notice':

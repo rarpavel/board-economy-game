@@ -58,7 +58,7 @@ import type { PushPayload } from './push/push.ts';
 import { isNewcomer, Lobby, type StartedTable } from './lobby.ts';
 import { CHECKOUT_HOLD_MS, CHECKOUTS, type CheckoutRegistry } from './shop/checkout-registry.ts';
 import { RoomSettingsModel } from './room-settings.ts';
-import { Match } from './match.ts';
+import { Match, recentEvents } from './match.ts';
 import { MatchWriter, type MatchStore, type StorageHealth } from './persistence.ts';
 import { drainDeadline } from './deploy/drain.ts';
 import { RoomSnapshot, roomSnapshot, ROOM_SNAPSHOT_VERSION } from './room-snapshot.ts';
@@ -70,12 +70,15 @@ import {
   emergencyNotices,
   eventMessages,
   frameBytes,
+  HISTORY_KEPT,
+  historyMessage,
   noticeMessages,
   stateMessage,
   timeoutNotice,
   type Notice,
   type EventBatch,
   type EventsMessage,
+  type HistoryMessage,
   type Outgoing,
 } from './outbound.ts';
 import { cryptoRng, type RoomRng } from './random.ts';
@@ -417,7 +420,7 @@ function jsonBytes(raw: unknown): number {
   }
 }
 
-function send(client: Client, msg: Outgoing | EventsMessage): void {
+function send(client: Client, msg: Outgoing | EventsMessage | HistoryMessage): void {
   // D83: room messages fit a 16 KB frame (the protocol tests bound the largest state); log if one does not.
   if (msg.type === 'state' || msg.type === 'events') {
     const bytes = frameBytes(msg);
@@ -933,6 +936,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** Journal entries up to this seq are queued for writing. */
   private queuedSeq = 0;
   private wake: Delayed | null = null;
+  /** Group 3 M1: the last events of the match, for the journal of one who (re)joins (`history`). */
+  private recent: DomainEvent[] = [];
   /** After a timer action the engine refused (a room bug): no timer fires again before this. */
   private timersRetryAt = 0;
   /** Every session bound to a member, dropped ones in their reconnection window included. */
@@ -2230,6 +2235,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private push(batches: readonly EventBatch[], notices: readonly Notice[]): void {
     const match = this.match;
     if (match === null) return;
+    for (const b of batches) this.recent.push(...b.events);
+    if (this.recent.length > HISTORY_KEPT) this.recent = this.recent.slice(-HISTORY_KEPT);
     for (const c of this.clients) {
       const viewer = this.viewerOf(c);
       if (viewer === null) continue;
@@ -2599,6 +2606,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       noTimers: settings.noTimers,
     };
     const match = Match.restore(rec.journal, rec.snapshot, MatchRoom.rng);
+    this.recent = recentEvents(rec.journal, HISTORY_KEPT);
     // #74: a match that already ended before the restart was counted by the machine that ran it.
     this.finishCounted = match.state.status === 'finished';
     this.startedAtMs = rec.match.startedAt?.getTime() ?? MatchRoom.now();
@@ -3339,6 +3347,13 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
     this.sendWelcome(client);
     send(client, stateMessage(this.match.state, viewer));
+    try {
+      const history = historyMessage(this.recent, this.match.state, viewer);
+      if (history !== null) send(client, history);
+    } catch (e) {
+      console.error('history projection failed', e);
+      reportError('history projection', e);
+    }
     const presence = this.presenceMessage();
     if (presence !== null) send(client, presence);
     const slow = this.slowMessage();

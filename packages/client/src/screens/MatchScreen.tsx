@@ -32,6 +32,7 @@ import { SkinArtProvider, type SkinImageUrl } from '../skin/SkinArt.tsx';
 import { CardPanel, GlobalBanner, withSpareDie, type DrawnCard } from '../match/CardPanel.tsx';
 import { ClockBar } from '../match/ClockBar.tsx';
 import { roleGain } from '../match/roleGain.ts';
+import { historyJournal } from '../match/historyJournal.ts';
 import { journalLine, journalSeat } from '../match/journal.ts';
 import { JournalList } from '../match/JournalList.tsx';
 import { Results } from '../match/Results.tsx';
@@ -436,6 +437,31 @@ export function MatchScreen({
       );
     }
   };
+  // Scenario audit r1 group 3 M1: after a reload, a drop or a server restart the journal starts from the room's
+  // last events (`history`), not empty. Only the journal: they are not played, said or toasted again.
+  const history = session.history;
+  /** The journal as seeded from `history`: rebuilt once the skin's cell names arrive, if nothing new came since. */
+  const seeded = useRef<readonly JournalLine[] | null>(null);
+  useEffect(() => {
+    if (history === null) return;
+    const { t: tr, locale: loc, name: nm } = text.current;
+    const lines = historyJournal(
+      history.events,
+      {
+        me: seatRef.current,
+        t: tr,
+        locale: loc,
+        name: nm,
+        cellName: (cell) => skinCellName(skinRef.current, cell, loc) ?? cellName(tr, cell),
+      },
+      JOURNAL_MAX,
+    );
+    if (lines.length === 0) return;
+    // A journal that already holds live lines (an in-place reconnect) keeps them.
+    const before = seeded.current;
+    seeded.current = lines;
+    setJournal((j) => (j.length === 0 || j === before ? lines : j));
+  }, [history, skin]);
   const {
     board,
     view,

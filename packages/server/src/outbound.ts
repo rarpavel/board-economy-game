@@ -86,6 +86,31 @@ export function eventMessages(
   return out;
 }
 
+/** Scenario audit r1 group 3 M1: raw events a room keeps for the journal of one who (re)joins. */
+export const HISTORY_KEPT = 256;
+export type HistoryMessage = Extract<ServerMessage, { type: 'history' }>;
+
+/**
+ * The viewer's last events (oldest first) for its match journal after a (re)join: projected like live events, at
+ * most `MAX_EVENTS_PER_MESSAGE` and one frame; null when nothing is left to show.
+ */
+export function historyMessage(
+  recent: readonly DomainEvent[],
+  state: MatchState,
+  viewer: Viewer,
+): HistoryMessage | null {
+  const wire: WireEvent[] = [];
+  for (const e of projectEvents(recent, state, viewer)) {
+    const checked = ProjectedEvent.safeParse(e);
+    if (!checked.success) throw new Error(`event ${e.type} fails the protocol schema`);
+    wire.push(checked.data as WireEvent);
+  }
+  let events = wire.slice(-MAX_EVENTS_PER_MESSAGE);
+  const msg = (): HistoryMessage => ({ type: 'history', seq: state.seq, events });
+  while (events.length > 0 && frameBytes(msg()) > MAX_FRAME_BYTES) events = events.slice(1);
+  return events.length === 0 ? null : msg();
+}
+
 /** A notice and who receives it: every viewer, or only these seats (an offer's two sides). */
 export interface Notice {
   readonly seq: number;
