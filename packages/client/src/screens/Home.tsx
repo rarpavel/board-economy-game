@@ -111,6 +111,8 @@ export interface HomeProps {
   readonly onTrySkin?: (trial: SkinTrial) => void;
   /** Network audit r1 H3: «Повернутися в партію» to the match this session still holds a seat in. */
   readonly onReturn?: (matchId: string) => void;
+  /** Network audit r2 N4: the server answers again; the app drops a «Немає зв'язку» notice. */
+  readonly onReachable?: () => void;
 }
 
 export function Home({
@@ -123,6 +125,7 @@ export function Home({
   onInviteFriend,
   onTrySkin,
   onReturn,
+  onReachable,
 }: HomeProps) {
   const { t } = useI18n();
   const [last, setLast] = useState<PlayChoice | null>(() => loadPlayChoice(deviceStorage()));
@@ -689,6 +692,7 @@ export function Home({
             {onReturn !== undefined && (
               <ReturnBanner
                 busy={busy}
+                {...(notice === 'network' && onReachable !== undefined ? { onReachable } : {})}
                 onReturn={(id) => {
                   closeFork();
                   setFieldJoin(false);
