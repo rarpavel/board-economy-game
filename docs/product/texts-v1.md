@@ -727,13 +727,14 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 ### 4.25 Реванш і «Грати далі» ✎ v1.4
 
-Чернетка, прийнято за дорученням Pasha (17.12, issue #93, C14, C19, D243): лічильник реваншу з'являється після першого «Реванш»; картка «Грати далі» — коли друга людина здалася чи вийшла до порогу XP, її місце вже грає бот. 🔵
+Чернетка, прийнято за дорученням Pasha (17.12, issue #93, C14, C19, D243): лічильник реваншу з'являється після першого «Реванш»; картка «Грати далі» — коли друга людина здалася чи вийшла до порогу XP, її місце вже грає бот. 🔵 `ui.results.rematchFailed` — усім за столом, коли сервер не зміг створити нову партію реваншу (немає бази, викат); кнопка «Реванш» знову активна, крім останньої (третьої) спроби (мережевий аудит р2 N5, 23.12, за дорученням Pasha).
 
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.results.rematchCount` | {ready} з {of} готові · 0:{sec} | {ready} of {of} ready · 0:{sec} |
 | `ui.results.rematchWaiting` | Чекаємо: {names} | Waiting for: {names} |
 | `ui.results.rematchMissed` | Реванш почався без тебе: час на «Реванш» вийшов | The rematch started without you: time for "Rematch" ran out |
+| `ui.results.rematchFailed` | Реванш не вийшов: не вдалося створити нову партію | The rematch didn't start: the new game couldn't be created |
 | `ui.playOn.text` | Суперник вийшов: дограй проти бота, щоб партія зарахувалась | Your opponent left: play on against a bot so the game counts |
 | `ui.playOn.continue` | Грати далі | Play on |
 
@@ -1955,6 +1956,17 @@ Desktop і планшет горизонтально (каркас партії 
 | --- | --- | --- |
 | `ui.friends.recentNoNick` | Гравець зі спільної партії | Player from a shared match |
 | `ui.friends.blockConfirmNoNick` | Заблокувати цього гравця? Дружба й запити зникнуть, у кімнати за посиланням ви одне до одного не потрапите | Block this player? Friendship and requests go away, and neither of you can join the other's room by link |
+
+### 4.110 Обмін: межі суми замість нездійсненної поради ✎ v1.12
+
+Аудит зрозумілості партії р2 (23.12, H2): «Нерівно: попроси ще N» радило поле, яке вимкнено (гроші лише з одного боку, D269), а правила 67 % ніде не було. Тепер під «Нерівно» межі суми для того боку, де гроші, і кнопка, що ставить найближчу дозволену суму. Якщо стара порада нездійсненна, замість неї правило (`{pct}` = мінімальна частка з ядра, 67 %). Межа зверху та сама, що в `ui.trade.cap` (стеля 1,49×). Згода бота не обіцяється: дозволена сума ще не означає «так» (spec §25 З129, D389). Рекомендоване, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.trade.unfairRule` | Нерівно: кожен має отримати не менше {pct} від того, що віддає | Uneven: each side must get at least {pct} of what it gives |
+| `ui.trade.rangeGive` | Можна дати від {min} до {max}. | You can give {min} to {max}. |
+| `ui.trade.rangeGet` | Можна попросити від {min} до {max}. | You can ask {min} to {max}. |
+| `ui.trade.setCash` | Поставити {amount} | Set {amount} |
 
 ## 5. Дані укр-скіна «Україна»
 

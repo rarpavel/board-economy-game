@@ -78,6 +78,13 @@
     font-weight: 800;
     overflow-wrap: anywhere;
   }
+  /* Scenario audit r2 group 4 M-3: on a phone «Прийняти», «Відхилити» and «…» squeezed the nick of a request to one
+     letter a line. The nick takes the first line whole; the buttons go together to a line under it. */
+  @media (max-width: 479.98px) {
+    .friends .fr-incoming .fr-row .grow {
+      flex-basis: calc(100% - 4rem);
+    }
+  }
   .friends .fr-row .meta[data-status='online'] {
     color: var(--success);
     font-weight: 700;

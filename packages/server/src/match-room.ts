@@ -146,6 +146,11 @@ const RestoreOptions = z.strictObject({ restore: z.uuid() });
 export interface PendingRematch {
   readonly seats: number;
   readonly settings: HostSettings;
+  /**
+   * Network audit r2 N5: the results room this rematch is for. A peer that already made its room answers that room
+   * again (a retry after a lost answer must not make a second one).
+   */
+  readonly from?: string;
   /** #117: the host's own board skin, when the rematch host is the same person (never a trial skin). */
   readonly skin?: string;
   /** D12: the user of each seat of the finished match in turn order (null = a bot); the rematch moves it by 1. */
@@ -271,6 +276,8 @@ export interface SeatUser {
   readonly deviceHash?: string | null;
   /** #112 decision 5: what the user wears (frame ring, title); absent = unknown (the wardrobe could not be read). */
   readonly appearance?: Appearance;
+  /** D313, D353: suspended by moderation; such a socket only comes back to a seat it played (`suspendedMayReturn`). */
+  readonly suspended?: true;
 }
 
 /**
@@ -313,7 +320,7 @@ const STORED_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 function seatUserOf(client: Client): SeatUser | null {
   const a: unknown = client.auth;
   if (typeof a !== 'object' || a === null) return null;
-  const { userId, finishedMatches, botLevel, nick, tag, deviceHash, appearance } =
+  const { userId, finishedMatches, botLevel, nick, tag, deviceHash, appearance, suspended } =
     a as Partial<SeatUser>;
   const worn = Appearance.safeParse(appearance);
   return typeof userId === 'string' &&
@@ -326,6 +333,7 @@ function seatUserOf(client: Client): SeatUser | null {
         ...(tag === undefined ? {} : { tag: typeof tag === 'number' ? tag : null }),
         deviceHash: typeof deviceHash === 'string' ? deviceHash : null,
         ...(worn.success ? { appearance: worn.data } : {}),
+        ...(suspended === true ? { suspended } : {}),
       }
     : null;
 }
@@ -380,7 +388,7 @@ function versionMismatch(): ServerError {
  * `MatchRoom.onAuth` for a join by match id (rejoin, invite, rematch, spectator): refuses before Colyseus reserves a
  * seat what `onJoin` would refuse after it. http-guard already checked that the options name the match of the path.
  */
-function admitJoinById(options: unknown, userId: string | null): void {
+function admitJoinById(options: unknown, userId: string | null, suspended = false): void {
   if (!JoinOptions.safeParse(options).success && !SpectateOptions.safeParse(options).success)
     return;
   const req = parseJoin(options);
@@ -388,6 +396,9 @@ function admitJoinById(options: unknown, userId: string | null): void {
   const room = [...MatchRoom.live].find((r) => r.roomId === req.matchId);
   // Not here (yet): joinById answers for a room it does not know, and a restore is retried by the client.
   if (room === undefined) return;
+  // Code security audit r2 H1 (D353): the seat token only says «a rejoin»; a suspended user must really hold a seat.
+  if (suspended && (userId === null || !room.suspendedMayReturn(userId)))
+    throw new ServerError(403, 'suspended');
   const answer = room.admitsJoinById(req, userId);
   if (answer !== true) throw answer;
 }
@@ -582,7 +593,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         // M4: storage is down, but a member of a match running here comes back to the seat.
         const known = knownRejoin(token, options);
         if (known === null) throw new ServerError(503, 'auth unavailable');
-        admitJoinById(options, known.userId);
+        admitJoinById(options, known.userId, known.suspended === true);
         return known;
       }
       if (user === null) {
@@ -614,7 +625,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         }
         if (!ok) throw new ServerError(400, 'first game used');
       }
-      admitJoinById(options, user.id);
+      admitJoinById(options, user.id, user.suspended);
       // Matches are counted only where they are stored (#63); in memory the count says nothing (D132).
       const counted = MatchRoom.persistence !== null;
       // A spectator's appearance is never shown, so it is not read.
@@ -630,6 +641,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         tag: user.tag,
         deviceHash: deviceHash(MatchRoom.deviceKey, context?.headers?.get('user-agent'), ip),
         ...(appearance === null ? {} : { appearance }),
+        ...(user.suspended ? { suspended: true as const } : {}),
       };
       rememberSession(token, seatUser);
       return seatUser;
@@ -744,6 +756,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** #100: «Покликати друга» seats whose friend has not rolled yet, with the user and the invite they came by. */
   /** #111 decision 5: device hash of each user's latest socket here (null = unknown). */
   private readonly devices = new Map<string, string | null>();
+  /** D353: this room continues a stored match (`restore`), so its seats were taken before this process. */
+  private restoredMatch = false;
+  /** D353: users whose socket joined this room (a rematch seats its members before anyone joins). */
+  private readonly joinedUsers = new Set<string>();
   private readonly friendFirstRolls = new Map<SeatId, { userId: string; inviteId: string }>();
   /** #99 «Реванш разом»: friends who accepted a rematch invite, by user, in accept order. */
   private readonly rematchGuests = new Map<string, RematchGuest>();
@@ -779,6 +795,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const seat = slot === null ? null : this.lobby.seatOf(slot);
     if (seat === null || this.leftSeats.has(seat)) return false;
     return match.state.seats.find((x) => x.seat === seat)?.status === 'active';
+  }
+
+  /**
+   * Code security audit r2 H1 (D313, D353): a suspended user comes back only to a match in play where they hold an
+   * active seat they already joined here (a restored match: any of its seats, nobody has joined it yet). A seat in a
+   * rematch or one offered by «Покликати друга» is a new place, refused like any other.
+   */
+  suspendedMayReturn(userId: string): boolean {
+    return this.canReturn(userId) && (this.restoredMatch || this.joinedUsers.has(userId));
   }
 
   /** Network audit r1 H3: the match of this process that `userId` can come back to («Повернутися в партію»). */
@@ -1242,7 +1267,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   override onJoin(client: Client, options: unknown): void | Promise<void> {
     const req = parseJoin(options);
-    if (req.kind !== 'spectate') this.notePerson(seatUserOf(client));
+    const joining = seatUserOf(client);
+    // D353: checked here too, in the room's own process (onAuth may run where the room is not live).
+    if (joining?.suspended === true && !this.suspendedMayReturn(joining.userId))
+      throw new ServerError(403, 'suspended');
+    if (req.kind !== 'spectate') this.notePerson(joining);
     if (req.kind === 'rejoin' && req.invite !== null) {
       const user = seatUserOf(client);
       // A user who already holds a seat here (or an old seat token) rejoins it; the invite stays unused.
@@ -1449,6 +1478,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.seatPresence?.addHuman(seat, now);
     const humans = this.humanSeats();
     timers.setPeople(humans);
+    // Spec §25 З101: «Без таймерів» is for one person; with a friend the ordinary timers run from now on.
+    timers.timersOn(now);
     timers.doubleSteps(seat);
     if (this.hintBots !== null) {
       const seats = new Set(this.hintBots.seats);
@@ -1960,6 +1991,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** Remembers a joining user's public name; a later join of the same user refreshes it. */
   private notePerson(user: SeatUser | null): void {
     if (user === null) return;
+    this.joinedUsers.add(user.userId);
     // #111 decision 5: the device of the user's latest socket; the start records it per seat.
     this.devices.set(user.userId, user.deviceHash ?? null);
     if (user.appearance !== undefined) this.looks.set(user.userId, user.appearance);
@@ -2809,6 +2841,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     };
     const match = Match.restore(rec.journal, rec.snapshot, MatchRoom.rng);
     this.recentFromJournal = true;
+    this.restoredMatch = true;
     // #74: a match that already ended before the restart was counted by the machine that ran it.
     this.finishCounted = match.state.status === 'finished';
     this.startedAtMs = rec.match.startedAt?.getTime() ?? MatchRoom.now();
@@ -3203,24 +3236,26 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (!vote.done) {
       const connected = this.rematchSeats(now);
       const outcome = vote.decide(now, connected);
-      if (outcome.kind !== 'wait' && vote.of(connected) > 0) {
+      // A start is reported once its room exists (network audit r2 N5: a failed one reopens the vote).
+      if (outcome.kind === 'none' && vote.of(connected) > 0) {
         try {
-          this.reportRematch(vote, connected, outcome.kind === 'start');
+          this.reportRematch(vote, connected, false);
         } catch (e) {
           reportError('analytics rematch', e);
         }
       }
       if (outcome.kind === 'start') {
-        this.rematchStarting = this.startRematch(outcome.ready).catch((e: unknown) =>
-          console.error('rematch failed', (e as Error).message),
-        );
+        this.rematchStarting = this.startRematch(vote, outcome.ready);
       }
     }
     this.rematchWake?.clear();
     this.rematchWake = null;
     if (vote.done && now >= vote.closeAt) {
       // The ready members must get `rematchRoom` before their sockets close.
-      void (this.rematchStarting ?? Promise.resolve()).then(() => this.disconnect());
+      void (this.rematchStarting ?? Promise.resolve()).then(() => {
+        // Network audit r2 N5: a rematch that failed opened a new vote; the results room stays for it.
+        if (this.rematch === vote) void this.disconnect();
+      });
       return;
     }
     const grace = vote.done ? null : this.rematchGraceEnd(now);
@@ -3341,13 +3376,55 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static rematchElsewhere: ((pending: PendingRematch) => Promise<string>) | null = null;
 
   /** A new room with the ready members, the same settings and bots; each ready member is told where it is. */
-  private async startRematch(ready: readonly SeatId[]): Promise<void> {
+  private async startRematch(vote: RematchVote, ready: readonly SeatId[]): Promise<void> {
     this.rematchCreating = true;
+    let started = false;
     try {
       await this.createRematchRoom(ready);
+      started = true;
+    } catch (e) {
+      console.error('rematch failed', (e as Error).message);
+      this.rematchFailed();
     } finally {
       this.rematchCreating = false;
     }
+    // One `rematch` event per results room: a failure that opened a new vote leaves it to that vote.
+    if (this.rematch !== vote) return;
+    const connected = this.rematchSeats(MatchRoom.now());
+    if (vote.of(connected) === 0 && !started) return;
+    try {
+      this.reportRematch(vote, connected, started);
+    } catch (e) {
+      reportError('analytics rematch', e);
+    }
+  }
+
+  /** Votes for a rematch this results room takes: the first one and the ones opened after a failure. */
+  static readonly MAX_REMATCH_VOTES = 3;
+  private rematchVotes = 1;
+  /** The last `rematchFailed`, for a member whose socket was gone when it was sent. */
+  private lastRematchFailed: { readonly kind: 'rematchFailed'; readonly again: boolean } | null =
+    null;
+
+  /**
+   * Network audit r2 N5: no new room (the database or the peer slot did not answer). Every person at the table is
+   * told (a count left on a screen would end in «Реванш почався без тебе»), and the vote opens again with a new results
+   * window, so «Реванш» works again; after the last failure (`again: false`) the room closes as it would have.
+   */
+  private rematchFailed(): void {
+    if (this.shuttingDown || this.disposed || this.rematchRoomFor !== null) return;
+    const again = this.rematchVotes < MatchRoom.MAX_REMATCH_VOTES;
+    this.lastRematchFailed = { kind: 'rematchFailed', again };
+    this.notifyPeople(this.lastRematchFailed);
+    if (!again) return;
+    this.rematchVotes += 1;
+    this.rematch = new RematchVote(
+      this.humanSeats(),
+      MatchRoom.now(),
+      MatchRoom.resultsWindowMs,
+      MatchRoom.rematchWindowMs,
+    );
+    this.rematchStep();
   }
 
   private async createRematchRoom(ready: readonly SeatId[]): Promise<void> {
@@ -3381,6 +3458,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const rematchHost = members[0]?.userId ?? null;
     const pending: PendingRematch = {
       seats: this.lobby.seats,
+      from: this.roomId,
       settings: this.startSettings,
       ...(this.skinOwner !== null && rematchHost === this.skinOwner ? { skin: this.skin } : {}),
       order: (this.lobby.startedTable?.participants ?? []).map((p) =>
@@ -3704,6 +3782,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const going = this.rematchRoomFor;
     if (going !== null && slot !== undefined && going.slots.has(slot))
       send(client, { type: 'rematchRoom', roomId: going.roomId });
+    // Network audit r2 N5: a member away when the rematch failed drops its old count too, then hears the new one.
+    else if (this.lastRematchFailed !== null && viewer.kind === 'seat') {
+      send(client, {
+        type: 'notice',
+        seq: this.match.state.seq,
+        notice: this.lastRematchFailed,
+      });
+      this.broadcastRematch();
+    }
   }
 
   private sendWelcome(client: Client): void {

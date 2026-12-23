@@ -739,6 +739,10 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.trade.empty': 'Pick what you give and what you want',
   'ui.trade.unfairAsk': 'Uneven: add {amount} more or ask for less',
   'ui.trade.unfairGive': 'Uneven: ask for {amount} more or give less',
+  'ui.trade.unfairRule': 'Uneven: each side must get at least {pct} of what it gives',
+  'ui.trade.rangeGive': 'You can give {min} to {max}.',
+  'ui.trade.rangeGet': 'You can ask {min} to {max}.',
+  'ui.trade.setCash': 'Set {amount}',
   'ui.trade.noCash': 'Someone lacks the cash for this amount',
   'ui.trade.even': 'Even',
   'ui.trade.giveMore': 'You give {amount} more than you get',
@@ -847,6 +851,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.rematchCount': '{ready} of {of} ready · 0:{sec}',
   'ui.results.rematchWaiting': 'Waiting for: {names}',
   'ui.results.rematchMissed': 'The rematch started without you: time for "Rematch" ran out',
+  'ui.results.rematchFailed': "The rematch didn't start: the new game couldn't be created",
   'ui.goal.title': 'Your goal',
   'ui.goal.text':
     'Buy properties, complete sets and build levels. When the clock reaches {limit} min, the highest net worth wins. Be the last player standing to win early.',

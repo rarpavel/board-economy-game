@@ -91,7 +91,12 @@ function SeatSafety({
     });
   };
   return (
-    <span className="person-actions" data-testid="seat-safety">
+    <span
+      className={
+        mode === 'closed' && note === null ? 'person-actions' : 'person-actions seat-safety-open'
+      }
+      data-testid="seat-safety"
+    >
       <Button
         className="person-more"
         data-testid="seat-more"
@@ -402,7 +407,8 @@ export function WaitingRoom({
             {t('ui.room.nowHost')}
           </p>
         )}
-        {amHost && free > 0 && (
+        {/* Scenario audit r2 group 1 L-2: «Чекаємо друзів…» only while nobody has come yet. */}
+        {amHost && free > 0 && people === 1 && (
           <p className="wr-status" data-testid="room-status">
             {t('ui.room.waitFriends')}
           </p>
@@ -462,26 +468,36 @@ export function WaitingRoom({
                 </FrameRing>
                 <span className="seat-name">
                   <span className="seat-title">
-                    {nick ??
-                      t('ui.react.player', { nick: `${(row.member?.slot ?? row.index) + 1}` })}
+                    <span className="seat-nick">
+                      {nick ??
+                        t('ui.react.player', { nick: `${(row.member?.slot ?? row.index) + 1}` })}
+                    </span>
                     {row.isHost && <Icon name="crown" size={16} className="seat-host" />}
                     {row.isYou && <span className="seat-you">{t('ui.hud.you')}</span>}
                   </span>
                   <WornTitle id={worn(row.member)?.title} />
+                  {/* Scenario audit r2 group 1 H-1: the chips and «Відновлюємо зв'язок…» sit under the nick, so on a
+                      phone they no longer squeeze it to nothing next to «…» and «Вигнати». */}
+                  {(row.member?.newcomer === true ||
+                    (row.member !== null && paying.slots.includes(row.member.slot)) ||
+                    (row.member !== null && !row.member.connected)) && (
+                    <span className="seat-tags">
+                      {row.member?.newcomer === true && (
+                        <span className="seat-chip" data-testid="newcomer">
+                          {t('ui.room.newcomer')}
+                        </span>
+                      )}
+                      {row.member !== null && paying.slots.includes(row.member.slot) && (
+                        <span className="seat-chip" data-testid="seat-paying">
+                          {t('ui.room.paying')}
+                        </span>
+                      )}
+                      {row.member !== null && !row.member.connected && (
+                        <span className="dropped">{t('ui.banner.reconnecting')}</span>
+                      )}
+                    </span>
+                  )}
                 </span>
-                {row.member?.newcomer === true && (
-                  <span className="seat-chip" data-testid="newcomer">
-                    {t('ui.room.newcomer')}
-                  </span>
-                )}
-                {row.member !== null && paying.slots.includes(row.member.slot) && (
-                  <span className="seat-chip" data-testid="seat-paying">
-                    {t('ui.room.paying')}
-                  </span>
-                )}
-                {row.member !== null && !row.member.connected && (
-                  <span className="dropped">{t('ui.banner.reconnecting')}</span>
-                )}
                 {onSafety !== undefined && row.member !== null && !row.isYou && (
                   <SeatSafety
                     name={nick ?? t('ui.react.player', { nick: `${row.member.slot + 1}` })}

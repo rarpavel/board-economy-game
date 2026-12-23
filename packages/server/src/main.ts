@@ -50,7 +50,11 @@ import {
   relayTargetOf,
   type ClaimOutcome,
 } from './deploy/routing.ts';
-import { forwardRematch, parseRematchBody } from './deploy/rematch-elsewhere.ts';
+import {
+  forwardRematch,
+  onceForResultsRoom,
+  parseRematchBody,
+} from './deploy/rematch-elsewhere.ts';
 import {
   askPeerMatch,
   forwardMatchmaking,
@@ -293,6 +297,8 @@ const drain = new DeployDrain({
   },
   exit: stop,
 });
+// Network audit r2 N5: a draining peer that retries after a lost answer gets the room already made.
+const rematchHere = onceForResultsRoom((p) => MatchRoom.createRematchHere(p));
 installOpsRoutes(server, {
   token: env('INTERNAL_TOKEN'),
   storageHealthy: () => MatchRoom.persistence?.health.healthy ?? true,
@@ -304,7 +310,7 @@ installOpsRoutes(server, {
   rematch: async (body) => {
     const pending = parseRematchBody(body);
     if (pending === null) throw new Error('invalid rematch');
-    return MatchRoom.createRematchHere(pending);
+    return rematchHere(pending);
   },
 });
 // Network audit r2 N5: while this slot drains, a rematch room is made on the peer that takes new rooms.

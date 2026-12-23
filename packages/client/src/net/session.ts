@@ -52,6 +52,8 @@ export interface RoomSession {
   readonly calledIn: boolean;
   /** Scenario audit group 3 H1: back after a drop, the substitute played this seat's turns meanwhile. */
   readonly botPlayed: Msg<'notice'> | null;
+  /** Network audit r2 N5: the rematch this seat voted for could not be made; the vote is open again. */
+  readonly rematchFailed: Msg<'notice'> | null;
   /** Issue 110 decision 9: who sits at each human seat (absent until seen), for the player card and results. */
   readonly players: Msg<'players'>['seats'];
   /** Issue 237: waiting-room members paying on the web («в оплаті») and whether the host's start waits for them. */
@@ -105,6 +107,7 @@ export function emptySession(matchId: string): RoomSession {
     newcomerRoom: false,
     calledIn: false,
     botPlayed: null,
+    rematchFailed: null,
     players: [],
     paying: { slots: [], startInMs: null },
     leaguePoints: null,
@@ -118,6 +121,25 @@ export function emptySession(matchId: string): RoomSession {
     lobbyBotLevel: null,
     appearance: [],
   };
+}
+
+/**
+ * Network audit r2 N11: the session after a rejoin of the same room. Like the SDK's own reconnect, the new welcome and
+ * state land on the session the screen holds, so the match screen stays mounted (an open trade draft, a sheet, the
+ * board) instead of starting over from an empty session that is not yet a match.
+ */
+export function rejoinedSession(
+  held: RoomSession | null,
+  matchId: string,
+  messages: readonly ServerMessage[],
+): RoomSession {
+  // The seq-guarded pictures go: after a restart the room can be back at an earlier seq (D167), and its new presence,
+  // timers and «Запас» run would be dropped as older than the held ones.
+  const base =
+    held !== null && held.matchId === matchId
+      ? { ...held, presence: null, timers: null, zapasRun: null, hint: null }
+      : emptySession(matchId);
+  return messages.reduce(applyMessage, base);
 }
 
 /**
@@ -198,6 +220,9 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       if (msg.notice.kind === 'stillThere') return { ...s, lastNotice: msg, stillThere: true };
       if (msg.notice.kind === 'calledIn') return { ...s, lastNotice: msg, calledIn: true };
       if (msg.notice.kind === 'botPlayed') return { ...s, lastNotice: msg, botPlayed: msg };
+      // The count is gone with the failed vote; a new one arrives with the next press.
+      if (msg.notice.kind === 'rematchFailed')
+        return { ...s, lastNotice: msg, rematch: null, rematchFailed: msg };
       return { ...s, lastNotice: msg };
     case 'accepted':
       // An accepted action answers «Продовжити?» too (#68).

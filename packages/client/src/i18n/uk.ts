@@ -722,6 +722,10 @@ export const uk = {
   'ui.trade.empty': 'Обери, що віддаєш і що хочеш отримати',
   'ui.trade.unfairAsk': 'Нерівно: додай ще {amount} або попроси менше',
   'ui.trade.unfairGive': 'Нерівно: попроси ще {amount} або віддай менше',
+  'ui.trade.unfairRule': 'Нерівно: кожен має отримати не менше {pct} від того, що віддає',
+  'ui.trade.rangeGive': 'Можна дати від {min} до {max}.',
+  'ui.trade.rangeGet': 'Можна попросити від {min} до {max}.',
+  'ui.trade.setCash': 'Поставити {amount}',
   'ui.trade.noCash': 'Комусь бракує грошей на цю суму',
   'ui.trade.even': 'Порівну',
   'ui.trade.giveMore': 'Ти віддаєш на {amount} більше, ніж отримуєш',
@@ -851,6 +855,7 @@ export const uk = {
   'ui.results.rematchCount': '{ready} з {of} готові · 0:{sec}',
   'ui.results.rematchWaiting': 'Чекаємо: {names}',
   'ui.results.rematchMissed': 'Реванш почався без тебе: час на «Реванш» вийшов',
+  'ui.results.rematchFailed': 'Реванш не вийшов: не вдалося створити нову партію',
   'ui.goal.title': 'Мета',
   'ui.goal.text':
     "Купуй об'єкти, збирай групи й будуй рівні. Коли годинник дійде до {limit} хв, переможе найбільший капітал. Хто лишиться єдиним гравцем, перемагає раніше.",
