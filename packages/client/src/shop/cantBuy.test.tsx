@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Scenario audit r2 group 5 M4: a 13–17 player sees why an item for sale has no «Купити» («Купити можна лише з 18
- * років»), not a card that looks half-loaded. An adult sees «Купити» and no such line.
+ * Scenario audit r2 group 5 M4: a 13–17 player sees why an item for sale has no «Купити», not a card that looks half-loaded. An adult sees «Купити» and no such line.
  */
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -29,13 +28,13 @@ afterEach(() => {
   localStorage.clear();
 });
 
-const server = (minor: boolean) =>
+const server = (minor: boolean, priced = true) =>
   vi.fn<typeof fetch>(async (url) => {
     const u = String(url);
     if (u.endsWith('/api/config')) return Response.json({ shopEnabled: true });
     if (u.includes('/api/shop/prices'))
       return Response.json({
-        prices: { t1: { amountMinor: 9900, currency: 'UAH' } },
+        prices: priced ? { t1: { amountMinor: 9900, currency: 'UAH' } } : {},
         items: { [PAID]: 't1' },
         waiverRequired: false,
       });
@@ -59,22 +58,28 @@ const row = (id: string) => host.querySelector(`[data-item="${id}"]`);
 describe('«Купити» for 13–17', () => {
   it('a minor reads why there is no button', async () => {
     await render(server(true));
-    expect(row(PAID)?.querySelector('[data-testid=skin-adult-only]')?.textContent).toBe(
-      'Купити можна лише з 18 років',
+    expect(row(PAID)?.querySelector('[data-testid=skin-cant-buy]')?.textContent).toBe(
+      'Цей предмет не можна купити в твоєму акаунті',
     );
     expect(row(PAID)?.querySelector('[data-testid=skin-buy]')).toBeNull();
   });
 
   it('in English', async () => {
     await render(server(true), 'en');
-    expect(row(PAID)?.querySelector('[data-testid=skin-adult-only]')?.textContent).toBe(
-      'Only players 18 and over can buy this',
+    expect(row(PAID)?.querySelector('[data-testid=skin-cant-buy]')?.textContent).toBe(
+      "This item can't be bought on your account",
     );
+  });
+
+  it('also when the item has no price here', async () => {
+    await render(server(true, false));
+    expect(row(PAID)?.querySelector('[data-testid=skin-cant-buy]')).not.toBeNull();
+    expect(row(PAID)?.querySelector('[data-testid=skin-no-price]')).toBeNull();
   });
 
   it('an adult has «Купити» and no such line', async () => {
     await render(server(false));
     expect(row(PAID)?.querySelector('[data-testid=skin-buy]')).not.toBeNull();
-    expect(row(PAID)?.querySelector('[data-testid=skin-adult-only]')).toBeNull();
+    expect(row(PAID)?.querySelector('[data-testid=skin-cant-buy]')).toBeNull();
   });
 });
