@@ -569,6 +569,9 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.full` | Кімната повна | The room is full |
 | `ui.room.started` | Партія вже йде | The game has already started |
 | `ui.room.tooManyAttempts` | Забагато спроб, спробуй за хвилину | Too many tries, try again in a minute |
+| `ui.room.noSuchCode` | Кімнати з таким кодом немає. Код друга вводять у «Друзях» | No room with this code. Friend codes go in Friends |
+| `ui.room.gone` | Цієї кімнати вже немає. Попроси в друга новий код | This room is gone. Ask your friend for a new code |
+| `ui.room.otherDevice` | Цю кімнату відкрито на іншому пристрої або вкладці | This room is open on another device or tab |
 | `ui.role.waiting` | Чекаємо інших | Waiting for the others |
 | `ui.turn.rollAgain` | Кинути ще | Roll again |
 | `ui.turn.buy` | Купити за {amount} | Buy for {amount} |
