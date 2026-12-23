@@ -13,6 +13,7 @@ import { onPowerStep } from './autoPower.ts';
 import { createBoardApp, fittedResolution, lowPowerHere } from './pixiApp.ts';
 import { wirePowerAnalytics } from './powerAnalytics.ts';
 import { reloadPage } from '../app/retryImport.ts';
+import { matchSurvivesReload } from '../app/storage.ts';
 
 /** Canvas px; CSS scales the canvas to the slot, so the dice and marks keep their share of it (`sizes.ts`). */
 const WIDTH = 600;
@@ -293,7 +294,8 @@ export function BoardCanvas({
       />
       {gone && (
         <div className="board-lost" role="alert" data-testid="board-lost">
-          <p>{t('ui.crash.text')}</p>
+          {/* Compat audit r2 M4: no promise of the match when the reload cannot bring it back. */}
+          <p>{matchSurvivesReload() ? t('ui.crash.text') : t('ui.crash.title')}</p>
           <Button onClick={() => void reloadPage()}>{t('ui.crash.reload')}</Button>
         </div>
       )}
