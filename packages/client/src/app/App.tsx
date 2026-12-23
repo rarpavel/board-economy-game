@@ -11,6 +11,7 @@ import {
   RoomConnection,
   inviteLink,
   isFirstGame,
+  hubFailure,
   joinFailure,
   restartedReason,
   loadSeat,
@@ -53,8 +54,8 @@ import { useMotionSettings } from '../motion/settings.ts';
 import { audio, installAudio } from '../audio/engine.ts';
 import { soundStore } from '../audio/settings.ts';
 import { ENDPOINT, TOKENS } from './endpoint.ts';
-import { retryImport } from './retryImport.ts';
-import { deviceStorage, tabStorage } from './storage.ts';
+import { importOrReloadOnce, reloadPage } from './retryImport.ts';
+import { deviceStorage, keepInTabOverReload, tabStorage } from './storage.ts';
 import { useOwnNick } from './ownNick.ts';
 import { callFromUrl, createInviteLink, inviteFromUrl, openInvite } from '../net/invite.ts';
 import { FIRST_GAME_LIMIT_MIN, FIRST_GAME_SEATS } from '../onboarding/Fork.tsx';
@@ -86,9 +87,17 @@ type View =
     };
 
 // PixiJS loads only with the match screen, so the hub and the waiting room stay light (spike #8: weak phones).
-// A dropped request on a bad network tries again before the crash screen (compat audit r1 M2).
+// A dropped request on a bad network tries again before the crash screen (compat audit r1 M2), then reloads the page
+// once where the browser will not fetch the failed module again (r2 N1).
 const MatchScreen = lazy(async () => ({
-  default: (await retryImport(() => import('../screens/MatchScreen.tsx'))).MatchScreen,
+  default: (
+    await importOrReloadOnce(
+      () => import('../screens/MatchScreen.tsx'),
+      tabStorage(),
+      keepInTabOverReload,
+      reloadPage,
+    )
+  ).MatchScreen,
 }));
 
 /** Drops the invite (`/r/CODE?i=…` or `?room=`) from the address bar once used, so a reload does not join again. */
@@ -353,7 +362,7 @@ export function App() {
         setView({ kind: 'rematchWait', invite: wait });
         return;
       }
-      setView({ kind: 'home', notice: joinFailure(e), busy: false });
+      setView({ kind: 'home', notice: hubFailure(e), busy: false });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, []);
@@ -656,7 +665,11 @@ export function App() {
         }}
         onSolo={startSolo}
         onReachable={() =>
-          setView((v) => (v.kind === 'home' && v.notice === 'network' ? { ...v, notice: null } : v))
+          setView((v) =>
+            v.kind === 'home' && (v.notice === 'network' || v.notice === 'serverBusy')
+              ? { ...v, notice: null }
+              : v,
+          )
         }
         onReturn={(matchId) => {
           // Network audit r1 H3: the room knows the seat by session; keep the match for a reload of this tab.
@@ -754,7 +767,8 @@ export function App() {
         <div
           role="alertdialog"
           aria-label={t('ui.solo.stillThere')}
-          className="rl-banner hint banner"
+          aria-describedby="still-there-why"
+          className="rl-banner hint banner still-there"
         >
           <button
             type="button"
@@ -768,6 +782,10 @@ export function App() {
           >
             {t('ui.solo.stillThere')}
           </button>
+          {/* Scenario audit r2 group 5 M5: why it asks and what happens without an answer. */}
+          <span id="still-there-why" className="meta" data-testid="still-there-why">
+            {t(session.soloPaused ? 'ui.solo.pausedWhy' : 'ui.solo.stillThereWhy')}
+          </span>
         </div>
       )}
       {phase === 'lobby' && (
