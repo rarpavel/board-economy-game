@@ -11,6 +11,7 @@ import {
   RoomConnection,
   inviteLink,
   isFirstGame,
+  hubFailure,
   joinFailure,
   restartedReason,
   loadSeat,
@@ -356,7 +357,7 @@ export function App() {
         setView({ kind: 'rematchWait', invite: wait });
         return;
       }
-      setView({ kind: 'home', notice: joinFailure(e), busy: false });
+      setView({ kind: 'home', notice: hubFailure(e), busy: false });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, []);
@@ -659,7 +660,11 @@ export function App() {
         }}
         onSolo={startSolo}
         onReachable={() =>
-          setView((v) => (v.kind === 'home' && v.notice === 'network' ? { ...v, notice: null } : v))
+          setView((v) =>
+            v.kind === 'home' && (v.notice === 'network' || v.notice === 'serverBusy')
+              ? { ...v, notice: null }
+              : v,
+          )
         }
         onReturn={(matchId) => {
           // Network audit r1 H3: the room knows the seat by session; keep the match for a reload of this tab.
@@ -757,7 +762,8 @@ export function App() {
         <div
           role="alertdialog"
           aria-label={t('ui.solo.stillThere')}
-          className="rl-banner hint banner"
+          aria-describedby="still-there-why"
+          className="rl-banner hint banner still-there"
         >
           <button
             type="button"
@@ -771,6 +777,10 @@ export function App() {
           >
             {t('ui.solo.stillThere')}
           </button>
+          {/* Scenario audit r2 group 5 M5: why it asks and what happens without an answer. */}
+          <span id="still-there-why" className="meta" data-testid="still-there-why">
+            {t(session.soloPaused ? 'ui.solo.pausedWhy' : 'ui.solo.stillThereWhy')}
+          </span>
         </div>
       )}
       {phase === 'lobby' && (
