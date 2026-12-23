@@ -35,7 +35,14 @@ export function TimerRing({
     if (id !== null) audio().play(id);
   }, [sound, sec]);
   return (
-    <span className={`timer${sec <= 5 ? ' critical' : ''}`} data-testid="timer">
+    // Scenario audit r2 group 7 M-3: the ring sits in live regions (the action bar, the role pick), where its digits were
+    // read out every second over the text. A timer is not live (ARIA `timer`, live off): the digits stay readable.
+    <span
+      className={`timer${sec <= 5 ? ' critical' : ''}`}
+      data-testid="timer"
+      role="timer"
+      aria-live="off"
+    >
       <svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
         <circle cx="22" cy="22" r={R} className="track" />
         <circle
@@ -48,11 +55,7 @@ export function TimerRing({
           transform="rotate(-90 22 22)"
         />
       </svg>
-      {/* Scenario audit r2 group 7 M-3: the ring sits in live regions (the action bar, the role pick), where the digits
-          were read out every second over the text. A screen reader hears «Залишилось 10 / 5 секунд» instead. */}
-      <span className={sec >= 60 ? 'sec long' : 'sec'} aria-hidden="true">
-        {ringLabel(sec)}
-      </span>
+      <span className={sec >= 60 ? 'sec long' : 'sec'}>{ringLabel(sec)}</span>
       {label !== undefined && <span className="timer-label">{label}</span>}
     </span>
   );

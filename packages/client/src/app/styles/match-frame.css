@@ -831,11 +831,15 @@
   }
   /* Scenario audit r2 group 7 H-2: the zoom buttons grow with the text, so at 150–200 % on a small phone the stack
      beside them shrank to 48 px and its words fell out of it, down onto «Кинути». With large text the stack takes the
-     width under the HUD (over the zoom buttons for its few seconds), and it never reaches the dock. */
+     width under the HUD (over the zoom buttons for its few seconds), and it never reaches the dock. Taps go through it
+     to the buttons under it: a toast there only tells, and the first tap on «Кинути» or the zoom must not be lost. */
   html[data-text-large] body:has(.screen.match.frame:not(.phoneLandscape, .tablet)) .rl-toasts {
     --rl-zoom-col: calc(-1 * var(--space-2));
   }
-  body:has(.screen.match.frame:not(.phoneLandscape)) .rl-toasts {
+  html[data-text-large] body:has(.screen.match.frame:not(.phoneLandscape, .tablet)) .rl-toastx {
+    pointer-events: none;
+  }
+  html[data-text-large] body:has(.screen.match.frame:not(.phoneLandscape)) .rl-toasts {
     max-height: calc(
       100dvh - var(--rl-toast-top, 0px) - var(--rl-sheet-bottom, 0px) - var(--space-2)
     );

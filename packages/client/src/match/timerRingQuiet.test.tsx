@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * Scenario audit r2 group 7 M-3: the ring's digits are hidden from screen readers, so a live region around it (the
- * action bar, the role pick) does not read the countdown every second; the label stays readable.
+ * Scenario audit r2 group 7 M-3: the ring is an ARIA timer with live off, so a live region around it (the action bar,
+ * the role pick) does not read the countdown every second; the digits and the label stay readable.
  */
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -23,13 +23,16 @@ afterEach(() => {
 });
 
 describe('timer ring in a live region (scenario r2 g7 M-3)', () => {
-  it('hides the digits and keeps the label', () => {
+  it('is a timer outside the live region, digits and label readable', () => {
     act(() =>
       root.render(<TimerRing msLeft={20_000} receivedAt={performance.now()} label="Хід" />),
     );
     const sec = host.querySelector('.sec');
     expect(sec?.textContent).toMatch(/\d/);
-    expect(sec?.closest('[aria-hidden="true"]')).not.toBeNull();
+    const ring = host.querySelector('[data-testid="timer"]');
+    expect(ring?.getAttribute('role')).toBe('timer');
+    expect(ring?.getAttribute('aria-live')).toBe('off');
+    expect(sec?.closest('[aria-hidden="true"]')).toBeNull();
     expect(host.querySelector('.timer-label')?.closest('[aria-hidden="true"]')).toBeNull();
   });
 });

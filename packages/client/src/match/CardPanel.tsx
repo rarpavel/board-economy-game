@@ -373,13 +373,25 @@ function ChoiceCard({
   const focusKey = choice !== null && mine && !held ? `${choice.seat}:${choice.cardId}` : null;
   useEffect(() => {
     if (focusKey === null || focusedFor.current === focusKey) return;
-    const id = requestAnimationFrame(() => {
+    // A card waiting in the phone's queue takes focus once it comes to the front, checked a few times a second.
+    let poll: number | undefined;
+    const tryFocus = (): boolean => {
       const el = heading.current;
-      if (el === null || el.closest('[data-queued]') !== null) return;
+      if (el === null || el.closest('[data-queued]') !== null) return false;
       focusedFor.current = focusKey;
       focusIfFree(document, el);
+      return true;
+    };
+    const id = requestAnimationFrame(() => {
+      if (tryFocus()) return;
+      poll = window.setInterval(() => {
+        if (tryFocus()) window.clearInterval(poll);
+      }, 250);
     });
-    return () => cancelAnimationFrame(id);
+    return () => {
+      cancelAnimationFrame(id);
+      window.clearInterval(poll);
+    };
   }, [focusKey]);
 
   const def = choice === null ? null : cardDef(config, choice.cardId);

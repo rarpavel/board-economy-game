@@ -145,12 +145,14 @@
   }
   /* Scenario audit r2 group 7 M-2: at 120–140 % three or four amounts ran past their chips by 1–7 px on 360–390 px phones
      («1 440 1 569 1 660»); three or more chips go two a row from 120 %, as they do from 150 %. */
-  html[data-text-grown] .screen.match.frame:not(.phoneLandscape) .players:has(> li:nth-child(3)) {
+  html[data-text-grown]
+    .screen.match.frame:not(.phoneLandscape, .tablet)
+    .players:has(> li:nth-child(3)) {
     flex-wrap: wrap;
     row-gap: var(--space-3);
   }
   html[data-text-grown]
-    .screen.match.frame:not(.phoneLandscape)
+    .screen.match.frame:not(.phoneLandscape, .tablet)
     .players:has(> li:nth-child(3))
     > li {
     flex: 1 1 calc(50% - var(--space-1));

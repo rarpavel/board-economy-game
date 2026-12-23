@@ -437,7 +437,7 @@ export function Home({
         className="rl-card play-option"
         data-testid="play-friends"
       >
-        <h2 id="friends-h">
+        <h2 id="friends-h" tabIndex={-1}>
           {t('ui.hub.withFriends')} {last === 'friends' && <Badge>{t('ui.hub.lastChoice')}</Badge>}
         </h2>
         <p className="meta">{t('ui.hub.withFriendsDesc')}</p>
@@ -522,9 +522,13 @@ export function Home({
     setPlaySheet(true);
     if (at === 'code') requestAnimationFrame(() => codeInput.current?.focus());
     if (at === 'friends') {
-      requestAnimationFrame(() =>
-        friendsMode.current?.scrollIntoView({ block: 'start', behavior: 'instant' }),
-      );
+      // Keyboard and screen reader start there too: focus on its heading (a free focus from the sheet's own start).
+      requestAnimationFrame(() => {
+        friendsMode.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+        friendsMode.current
+          ?.querySelector<HTMLElement>('#friends-h')
+          ?.focus({ preventScroll: true });
+      });
     }
   };
   // Menus clarity audit r1 M1: the subtitle names both ways the sheet offers, not the last one (after a match with

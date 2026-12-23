@@ -13,8 +13,8 @@ export const TEXT_SCALE_STEP = 10;
 /** From this scale the avatar row, cards and button pairs follow the large-text rules (D172). */
 export const TEXT_LARGE_FROM = 150;
 /**
- * From this scale four cash amounts no longer fit the phone's chip row (scenario audit r2 group 7 M-2): the root
- * carries `data-text-grown`, and the upright frame puts four chips two a row as it does from 150 %.
+ * From this scale three or four cash amounts no longer fit the phone's chip row (scenario audit r2 group 7 M-2): the
+ * root carries `data-text-grown`, and the upright phone frame puts three or more chips two a row as it does from 150 %.
  */
 export const TEXT_GROWN_FROM = 120;
 const listeners = new Set<() => void>();

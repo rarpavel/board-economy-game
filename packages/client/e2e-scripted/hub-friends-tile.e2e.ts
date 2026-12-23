@@ -1,7 +1,7 @@
 /**
  * Scenario audit r2 group 7 M-7. On a phone the hub's «З друзями · Створити кімнату» tile opened the «Грати» sheet on
  * «Проти ботів», with «Створити кімнату» under the sheet's edge. Now it opens the sheet at the room: the «З друзями»
- * heading and «Створити кімнату» are in view without scrolling.
+ * heading and «Створити кімнату» are in view without scrolling, and focus starts on that heading.
  */
 import { expect, test } from '@playwright/test';
 
@@ -26,6 +26,7 @@ for (const size of [
       await expect(friends.getByRole('button', { name: 'Створити кімнату' })).toBeInViewport({
         ratio: 1,
       });
+      await expect(friends.getByRole('heading', { name: 'З друзями' })).toBeFocused();
     } finally {
       await context.close();
     }
