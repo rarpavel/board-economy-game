@@ -110,6 +110,24 @@ export function journalSay(
   return say;
 }
 
+/** Scenario audit r2 group 7 M-5: what a screen reader hears from the journal alone (purchases, levels, event cards). */
+const SPOKEN_LINES: ReadonlySet<string> = new Set([
+  'PROPERTY_BOUGHT',
+  'UPGRADE_BUILT',
+  'CARD_DRAWN',
+  'GLOBAL_DRAWN',
+]);
+
+/**
+ * Scenario audit r2 group 7 M-5 (spec §14, UX v2 §7.2): a purchase, a new level and an event card, the player's own or
+ * a rival's, are spoken politely with the journal's own line, so a screen reader hears what happened without going to
+ * the journal. The line is already in the journal: the announcement does not write it again.
+ */
+export function lineSay(e: WireEvent, line: string | null): Say | null {
+  if (line === null || !SPOKEN_LINES.has(e.type)) return null;
+  return { level: 'polite', text: line, journal: null };
+}
+
 /** Round-2 audit (u1 M9): the seat an announcement of `e` is about, for its flag in the journal. */
 export function announcementSeat(e: WireEvent): number | undefined {
   const p = e.payload as Record<string, unknown>;
