@@ -4,7 +4,8 @@
  * Now a session the server once confirmed and then no longer knows (401) sends this device back to the first-launch
  * steps, which say why, instead of a silent new guest. Checked on launch and whenever the page shows again; a join
  * that meets the 401 asks here before it makes a new guest.
- * A token the server never confirmed (a test token, a guest of a restarted memory-only server) keeps the old path.
+ * A token the server never confirmed (a test token) keeps the old path. A memory-only dev server that restarts forgets
+ * its guests, so there a confirmed guest also starts over with the note; production keeps sessions in the database.
  */
 import { onSessionGone } from '../net/guest.ts';
 import { MOVED_KEY, sessionState } from '../net/sessionMoved.ts';
