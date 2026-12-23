@@ -31,4 +31,23 @@ export const DEFAULT_BOTS = 3;
 export interface SoloOptions {
   readonly noTimers: boolean;
   readonly calmPace: boolean;
+  /**
+   * Scenario audit r1 group 5 H4: «Нова гра» replays the clock and the learning pace the last solo room really had (a
+   * newcomer's room is 20 min with «Навчальний темп», D143), not the default it would get now. Omitted = the default.
+   */
+  readonly limitMin?: number;
+  readonly learningPace?: boolean;
+}
+
+/**
+ * Scenario audit r1 group 5 H4: the options «Нова гра» replays after a solo start. `played` is the room's clock and pace
+ * as its lobby showed them; `sentPace` is whether this start sent «Навчальний темп» itself, which may not have landed in
+ * that lobby yet.
+ */
+export function replayOptions(
+  last: SoloOptions,
+  played: { readonly limitMin: number; readonly learningPace: boolean },
+  sentPace: boolean,
+): SoloOptions {
+  return { ...last, limitMin: played.limitMin, learningPace: sentPace || played.learningPace };
 }

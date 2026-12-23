@@ -13,7 +13,6 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  defaultLimitMin,
   LIMIT_STEP_MIN,
   MAX_LIMIT_MIN,
   MAX_ROOM_SEATS,
@@ -31,6 +30,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { setScreen } from '../analytics/taps.ts';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { soloLimitMin, useNewcomer } from './soloLimit.ts';
+import { realMin } from './roomSettings.ts';
 import { loadBotLevel, type BotLevel } from '../net/botLevel.ts';
 import { Badge, Banner, Button, ContextButton, Icon } from '../ui/index.ts';
 import { Stepper, Switch } from '../ui/forms/index.ts';
@@ -127,7 +127,6 @@ export function Home({
   const [calmPace, setCalmPace] = useState(false);
   const [seats, setSeats] = useState(4);
   const [limit, setLimit] = useState<number | null>(null);
-  const shownLimit = limit ?? defaultLimitMin(seats);
   const [code, setCode] = useState('');
   const codeInput = useRef<HTMLInputElement>(null);
   /** The «Грати» sheet of a phone (UI redesign S1). */
@@ -181,6 +180,12 @@ export function Home({
   // Round-3 audit u4 M7: «Грати» names the limit the solo room will really get (20 min for a newcomer, D143).
   const newcomer = useNewcomer();
   const soloLimit = soloLimitMin(bots + 1, newcomer);
+  // Menus clarity audit r1 H1: the sheet promises what the room will say. A newcomer's room turns «Навчальний темп»
+  // on by itself (D143), so its clock is 20 min, not the host default of 40; the length line is the room's headline.
+  const learning = newcomer === true;
+  const shownLimit = limit ?? soloLimitMin(seats, newcomer);
+  const soloReal = realMin({ limitMin: soloLimit, learningPace: learning, calmPace });
+  const friendsReal = realMin({ limitMin: shownLimit, learningPace: learning, calmPace: false });
   const soloOffered = onSolo !== undefined;
   useEffect(() => {
     if (!soloOffered || settings) return;
@@ -334,7 +339,9 @@ export function Home({
           </h2>
           <p className="meta">{t('ui.hub.vsBotsDesc')}</p>
           <p className="meta" data-testid="solo-limit">
-            {t('ui.room.limitValue', { limit: soloLimit })}
+            {noTimers
+              ? t('ui.tempo.notimers.desc')
+              : t('ui.tempo.normal.desc', { 'room.realMin': soloReal })}
           </p>
           {botLevel !== null && (
             <p className="meta" data-testid="solo-bot-level">
@@ -402,6 +409,9 @@ export function Home({
           format={(v) => t('ui.room.limitValue', { limit: v })}
           valueTestId="limit"
         />
+        <p className="meta" data-testid="friends-length">
+          {t('ui.tempo.normal.desc', { 'room.realMin': friendsReal })}
+        </p>
         <Button
           variant="primary"
           disabled={busy}
@@ -439,10 +449,9 @@ export function Home({
     setPlaySheet(true);
     if (focusCode) requestAnimationFrame(() => codeInput.current?.focus());
   };
-  const summary =
-    last === 'friends'
-      ? t('ui.hub.withFriends')
-      : `${t('ui.hub.vsBots')} · ${t('ui.hub.lastSummary', { bots, limit: soloLimit })}`;
+  // Menus clarity audit r1 M1: the subtitle names both ways the sheet offers, not the last one (after a match with
+  // friends the hub read as «two buttons about friends and none to play alone»).
+  const summary = t('ui.hub.playSub');
   const hubPlay = wide ? (
     <>
       <HubStage still={still} />
