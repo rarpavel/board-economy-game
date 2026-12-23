@@ -166,6 +166,13 @@ export function Onboarding({
   }, [step.kind]);
 
   const [inviteGone, setInviteGone] = useState(false);
+  /** Scenario audit r1 group 1 L-4 (r2): a room link says, on each step, that a friend waits in a room. */
+  const [toRoom] = useState(() => inviteFromUrl(location.pathname, location.search) !== null);
+  const roomWaits = toRoom ? (
+    <p className="meta" data-testid="onb-room-waits">
+      {t('onb.roomWaits')}
+    </p>
+  ) : null;
   const inviteAsked = useRef(false);
   useEffect(() => {
     if (step.kind !== 'nick' || checkInvite === undefined || inviteAsked.current) return;
@@ -294,6 +301,7 @@ export function Onboarding({
       )}
       {step.kind === 'webview' && (
         <section className="rl-card rl-onb-card" aria-labelledby="onb-webview">
+          {roomWaits}
           <h1 id="onb-webview" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.webview.title')}
           </h1>
@@ -328,6 +336,7 @@ export function Onboarding({
       {step.kind === 'lang' && (
         <section className="rl-card rl-onb-card" aria-labelledby="onb-lang">
           {dots !== undefined && <StepDots at={dots} />}
+          {roomWaits}
           <h1 id="onb-lang" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.lang.title')}
           </h1>
@@ -417,6 +426,7 @@ export function Onboarding({
           onSubmit={(e) => void submitAge(e)}
         >
           {dots !== undefined && <StepDots at={dots} />}
+          {roomWaits}
           <h1 id="onb-age" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.age.title')}
           </h1>
@@ -507,6 +517,7 @@ export function Onboarding({
           onSubmit={(e) => void finishNick(e)}
         >
           {dots !== undefined && <StepDots at={dots} />}
+          {roomWaits}
           <h1 id="onb-nick" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.nick.title')}
           </h1>
