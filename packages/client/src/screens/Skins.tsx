@@ -304,7 +304,13 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
           </button>
         );
       case 'buy': {
-        if (!buyAllowed) return null;
+        if (!buyAllowed)
+          return (
+            // Scenario audit r2 group 5 M4: a 13–17 player is told why there is no «Купити», not a half-loaded card.
+            <span className="skin-card-note" data-testid="skin-adult-only">
+              {t('ui.skins.adultOnly')}
+            </span>
+          );
         if (pending?.itemId === row.item.id)
           return (
             <Button variant="primary" disabled data-testid="skin-paying">
@@ -333,7 +339,13 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
         );
       }
       case 'noPrice':
-        if (!buyAllowed) return null;
+        if (!buyAllowed)
+          return (
+            // Scenario audit r2 group 5 M4, as above.
+            <span className="skin-card-note" data-testid="skin-adult-only">
+              {t('ui.skins.adultOnly')}
+            </span>
+          );
         return (
           <span className="skin-card-note" data-testid="skin-no-price">
             {t('ui.hub.noConnection')}

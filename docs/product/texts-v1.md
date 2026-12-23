@@ -1337,6 +1337,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.skins.unlocked` | Відкрито | Unlocked |
 | `ui.skins.owned` | Уже твоє | Already yours |
 | `ui.skins.forRooms` | Для твоїх кімнат | For your rooms |
+| `ui.skins.adultOnly` ✎ v1.12 | Купити можна лише з 18 років | Only players 18 and over can buy this |
 | `ui.skins.buy` | Купити · {price} | Buy · {price} |
 | `ui.skins.buyA11y` | Купити {name}, {price} | Buy {name}, {price} |
 | `ui.skins.want` | Хочу цей скін | I want this skin |
