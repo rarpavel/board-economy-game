@@ -816,6 +816,8 @@ export const en: Partial<Record<MessageKey, string>> = {
     'If time runs out, the game sells levels and mortgages for you. Still short: bankruptcy',
   'ui.debt.other': '{nick} is raising {amount}',
   'ui.debt.bankrupt': 'Declare bankruptcy',
+  'ui.debt.bankruptWhat': 'Your property goes to auction and you watch the rest of the match',
+  'ui.debt.bankruptLocked': "Only if mortgaging and selling everything can't cover the debt",
   'ui.debt.bankruptConfirm': 'Yes, go bankrupt',
   'ui.match.surrender': 'Surrender',
   'ui.match.pauseNote':
