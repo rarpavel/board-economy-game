@@ -1035,6 +1035,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private payingSent = JSON.stringify({ type: 'paying', slots: [], startInMs: null });
   /** The rematch room being created: the results room waits for it before it closes. */
   private rematchStarting: Promise<void> | null = null;
+  /**
+   * Network audit r2 N6: when each seat of the started match lost its socket (absent = connected). A seat that voted
+   * «Реванш» and dropped still counts for the vote for one reconnect window.
+   */
+  private readonly seatDroppedAt = new Map<SeatId, number>();
+  /** Network audit r2 N6: the rematch room and the slots that go there; a member who comes back later is told. */
+  private rematchRoomFor: { readonly roomId: string; readonly slots: ReadonlySet<number> } | null =
+    null;
   /** C14, D243: the «play on against the bot» offer goes once per match; its seat gets it again on a rejoin. */
   private playOnOffered = false;
   private playOnSeat: SeatId | null = null;
@@ -2971,6 +2979,36 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     return out;
   }
 
+  /**
+   * Network audit r2 N6: the seats the rematch vote counts: the connected ones, and those that already voted and lost
+   * their socket less than a reconnect window ago (a 4 s blip must not leave them out of the rematch).
+   */
+  private rematchSeats(now: number = MatchRoom.now()): Set<SeatId> {
+    const out = this.connectedSeats();
+    const vote = this.rematch;
+    if (vote === null) return out;
+    const graceMs = MatchRoom.reconnectWindowSec * 1000;
+    for (const seat of vote.readyOf(new Set(this.humanSeats()))) {
+      const at = this.seatDroppedAt.get(seat);
+      if (at !== undefined && now - at < graceMs) out.add(seat);
+    }
+    return out;
+  }
+
+  /** Network audit r2 N6: when the next counted voter's grace ends (the vote is decided again then); null = none. */
+  private rematchGraceEnd(now: number): number | null {
+    const vote = this.rematch;
+    if (vote === null) return null;
+    const graceMs = MatchRoom.reconnectWindowSec * 1000;
+    let next: number | null = null;
+    for (const seat of vote.readyOf(new Set(this.humanSeats()))) {
+      const at = this.seatDroppedAt.get(seat);
+      if (at === undefined || now - at >= graceMs) continue;
+      next = next === null ? at + graceMs : Math.min(next, at + graceMs);
+    }
+    return next;
+  }
+
   /** #100 `game_start` for every person at the table (texts-v1 §10). */
   private reportStart(
     table: StartedTable,
@@ -3155,7 +3193,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (vote === null || this.shuttingDown) return;
     const now = MatchRoom.now();
     if (!vote.done) {
-      const connected = this.connectedSeats();
+      const connected = this.rematchSeats(now);
       const outcome = vote.decide(now, connected);
       if (outcome.kind !== 'wait' && vote.of(connected) > 0) {
         try {
@@ -3177,9 +3215,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       void (this.rematchStarting ?? Promise.resolve()).then(() => this.disconnect());
       return;
     }
-    const next = vote.done ? vote.closeAt : (vote.deadlineAt ?? vote.closeAt);
+    const grace = vote.done ? null : this.rematchGraceEnd(now);
+    const due = vote.done ? vote.closeAt : (vote.deadlineAt ?? vote.closeAt);
+    const next = grace === null ? due : Math.min(due, grace);
     this.rematchWake = this.clock.setTimeout(
-      () => this.rematchStep(),
+      () => {
+        // A dropped voter's grace may have ended: the others see the new count.
+        if (!vote.done) this.broadcastRematch();
+        this.rematchStep();
+      },
       Math.max(1, (next - now) * MatchRoom.timeScale),
     );
   }
@@ -3187,7 +3231,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private broadcastRematch(): void {
     const vote = this.rematch;
     if (vote === null || vote.deadlineAt === null) return;
-    const connected = this.connectedSeats();
+    const connected = this.rematchSeats();
     const msg: Outgoing = {
       type: 'rematch',
       ready: vote.readyOf(connected),
@@ -3343,6 +3387,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.pushRematchGuests(guests, now);
     }
     const going = new Set(members.map((m) => m.slot));
+    this.rematchRoomFor = { roomId, slots: going };
     for (const c of this.clients) {
       const slot = this.slotBySession.get(c.sessionId);
       if (slot !== undefined && going.has(slot)) send(c, { type: 'rematchRoom', roomId });
@@ -3558,6 +3603,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.soloChanged(back ?? drop);
     }
     if (!connected) this.droppedAtTurns.set(seat, this.seatPresence.substitutedTurns(seat));
+    if (connected) this.seatDroppedAt.delete(seat);
+    else this.seatDroppedAt.set(seat, MatchRoom.now());
     this.seatPresence.setConnected(seat, connected, MatchRoom.now());
     this.presenceChanged();
     if (this.rematch !== null && !this.rematch.done) {
@@ -3626,6 +3673,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
     this.sendLeague(client);
     this.sendRoleGain(client);
+    // Network audit r2 N6: a ready member whose socket was gone when the rematch started follows it now.
+    const going = this.rematchRoomFor;
+    if (going !== null && slot !== undefined && going.slots.has(slot))
+      send(client, { type: 'rematchRoom', roomId: going.roomId });
   }
 
   private sendWelcome(client: Client): void {
