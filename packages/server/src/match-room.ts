@@ -911,6 +911,20 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     return this.rematch?.done === true && !this.rematchCreating ? 'gone' : 'waiting';
   }
 
+  /**
+   * Scenario audit r1 group 4 M8: how far the match a «Реванш разом» guest waits for has come (the clock at its last
+   * action and the limit), so the waiting screen can say about how long; null when it does not run.
+   */
+  rematchGuestClock(): { readonly clockMs: number; readonly limitMs: number } | null {
+    const match = this.match;
+    const timers = this.timers;
+    if (match === null || timers === null || match.state.status !== 'playing') return null;
+    return {
+      clockMs: Math.max(0, Math.floor(timers.clockMs)),
+      limitMs: match.state.settings.matchLimitMin * 60_000,
+    };
+  }
+
   /** #99 «Реванш разом»: the rematch room a guest of finished match `matchId` was seated in; null if none. */
   static rematchGuestRoom(matchId: string, userId: string): string | null {
     const went = rematchGuestRooms.get(matchId);

@@ -22,6 +22,8 @@ export interface JournalContext {
    * line then says what went where, not only who traded.
    */
   readonly tradeGot?: (seat: number, from: number) => readonly number[];
+  /** Scenario audit r1 group 2 H3: the substitute bot plays this seat now, so its purchase is marked as the bot's. */
+  readonly substitute?: (seat: number) => boolean;
 }
 
 /** A card's title; a card without copy (never in a valid pack) gives no line rather than a broken screen. */
@@ -42,11 +44,14 @@ export function journalLine(e: WireEvent, c: JournalContext): string | null {
     case 'ROUND_STARTED':
       return c.t('ui.plan.round', { round: String(p['round']) });
     case 'PROPERTY_BOUGHT':
-      return c.t('ui.log.bought', {
-        nick: nick(p['seat']),
-        cell: cell(),
-        amount: formatAmount(c.locale, Number(p['price'])),
-      });
+      return c.t(
+        c.substitute?.(Number(p['seat'])) === true ? 'ui.log.boughtBySubstitute' : 'ui.log.bought',
+        {
+          nick: nick(p['seat']),
+          cell: cell(),
+          amount: formatAmount(c.locale, Number(p['price'])),
+        },
+      );
     case 'UPGRADE_BUILT':
       return c.t('ui.log.built', {
         nick: nick(p['seat']),

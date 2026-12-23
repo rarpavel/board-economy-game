@@ -224,6 +224,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.banner.reconnecting` | Відновлюємо зв'язок… | Reconnecting… |
 | `ui.banner.serverRestore` | Сервер оновлюється, годинник стоїть | Server updating, clock paused |
 | `ui.banner.botPlays` | Бот грає за тебе · Я тут | A bot is playing for you · I'm back |
+| `ui.banner.out` ✎ 23.12 | Ти поза грою: дивись до кінця чи виходь | You're out: watch to the end or leave |
 | `ui.banner.calmTempo` | Спокійний темп: усі таймери ×2 | Relaxed pace: all timers ×2 |
 | `ui.banner.bankLow` | «Запас» спливає: далі {sec} с на хід ✎ v1.1 | Spare time low: {sec} s per turn next |
 | `ui.banner.spareOut` | «Запас» скінчився: {sec} с на хід | Spare time gone: {sec} s this turn |
@@ -281,6 +282,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | --- | --- | --- | --- | --- | --- |
 | `ui.toast.timeout.roll` | Тайм-аут до кидка | Час вийшов: кубики кинуто | Time's up: dice rolled | — | — |
 | `ui.toast.timeout.buy` | Тайм-аут на картці купівлі | Час вийшов: {cell} на аукціоні | Time's up: {cell} to auction | Аукціон: {cell} | Auction: {cell} |
+| `ui.toast.timeout.bought` ✎ 23.12 | Тайм-аут на картці купівлі, готівки вистачило: гра купила за номінал (D249, spec §25 З12) | Час вийшов: куплено {cell}, {amount} | Time's up: bought {cell}, {amount} | `ui.toast.timeout.bought.others`: {nick}: час вийшов, куплено {cell} | {nick}: time's up, bought {cell} |
 | `ui.toast.timeout.card` | Тайм-аут на картці з вибором | Час вийшов: обрано «{option}» | Time's up: "{option}" chosen | — | — |
 | `ui.toast.timeout.jail` | Тайм-аут на «Затримці» | Час вийшов: кидок на дубль | Time's up: rolling for a double | — | — |
 | `ui.toast.timeout.end` | Тайм-аут після дії (не рахується) | Хід завершено | Turn ended | — | — |
@@ -288,6 +290,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.toast.timeout.auction` | Аукціон закрито за часом | Аукціон закрито | Auction closed | Аукціон закрито | Auction closed |
 | `ui.toast.timeout.offer` | Пропозиція обміну сплила | Пропозиція сплила: {nick} | Offer expired: {nick} | — | — |
 | `ui.toast.botTakeover` | Бот-підміна після 2 тайм-аутів ходу | Бот грає за тебе · Я тут | A bot is playing for you · I'm back | Бот-підміна: {nick} | Bot stand-in: {nick} |
+| `ui.toast.zapasStarts` ✎ 23.12 | Свій «Запас» уперше почав іти в цій партії (аудит сценаріїв р1 група 2 M6) | Іде «Запас»: він не поповнюється | Spare time running: it doesn't refill | — | — |
 | `ui.toast.emergency` ✎ v1.2 | Аварійна межа 2,5 × ліміт (SYS_EMERGENCY_TIME, D220, D250) | Партія затяглася: {sec} с на хід | Game running long: {sec} s a turn | Партія затяглася: {sec} с на хід | Game running long: {sec} s a turn |
 | `ui.toast.threeDoubles` | Третій дубль поспіль | Три дублі: {term.jail} | Three doubles: {term.jail} | Три дублі: {nick} · {term.jail} | Three doubles: {nick} · {term.jail} |
 | `ui.toast.doublesTwo` ✎ v9 | Другий дубль поспіль у свій хід (аудит зрозумілості р1 M4) | Два дублі: третій веде в «{term.jail}» | Two doubles: a third sends you to «{term.jail}» | — | — |
@@ -673,6 +676,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.match.surrenderInfo` | Останнє місце, майно піде на аукціон; XP 0 до 5-го раунду | Last place, your properties go to auction; 0 XP before round 5 |
 | `ui.match.leave` | Вийти | Leave |
 | `ui.match.leaveInfo` | Повернутися не можна, за тебе гратиме бот, місце останнє | You can't come back, a bot plays for you, last place |
+| `ui.match.leaveOut` ✎ 23.12 | Ти вже поза грою: місце не зміниться, партія йде далі без тебе | You're already out: your place stays, the game goes on without you |
 | `ui.match.cancel` | Скасувати | Cancel |
 | `ui.card.skip` | Пропускаєш наступний хід | You skip your next turn |
 | `ui.card.discount` | Наступний рівень −{pct} | Next level −{pct} |
@@ -1200,6 +1204,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.rematchTogether.copied` | Посилання скопійовано: друг зіграє з тобою в реванші | Link copied: your friend joins you in the rematch |
 | `ui.rematchTogether.notInvitable` | Для друга в реванші вже немає місця | There's no seat left for a friend in the rematch |
 | `ui.rematchTogether.waiting` | Партія друга ще йде. Ти зіграєш у реванші, щойно вона закінчиться | Your friend's game is still on. You'll join the rematch as soon as it ends |
+| `ui.rematchTogether.clock` ✎ 23.12 | Годинник їхньої партії: {clock} з {limit} | Their game clock: {clock} of {limit} |
 
 ### 4.52 Шар «План»: орієнтири і рядки ✎ v1.4
 
@@ -1388,6 +1393,7 @@ UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рі�
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.log.bought` | Купівля → {nick}: {cell}, {amount} | Purchase → {nick}: {cell}, {amount} |
+| `ui.log.boughtBySubstitute` ✎ 23.12 | Купівля → {nick} (бот-підміна): {cell}, {amount} | Purchase → {nick} (bot stand-in): {cell}, {amount} |
 | `ui.log.built` | {nick}: {cell}, рівень {level} | {nick}: {cell}, level {level} |
 | `ui.log.sold` | {nick}: {cell}, продано рівень {level} | {nick}: {cell}, level {level} sold |
 | `ui.log.mortgaged` | Застава → {nick}: {cell} | Mortgage → {nick}: {cell} |

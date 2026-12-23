@@ -101,6 +101,11 @@ export interface NoticeContext {
   readonly pickedRole: boolean;
   /** Label of the option the room chose on a card timeout, from that step's CARD_RESOLVED. */
   readonly cardOption: string | null;
+  /**
+   * Scenario audit r1 group 2 H3: the purchase the room made on a buy timeout (D249: bought at nominal when the cash
+   * covers it), from that step's PROPERTY_BOUGHT; null or absent = the property went to auction.
+   */
+  readonly bought?: { readonly cell: number; readonly price: number } | null;
   /** The room's pack and the viewer's locale for cell names; without them a cell shows as its number. */
   readonly skin?: SkinManifest | null;
   readonly locale?: Locale;
@@ -138,6 +143,14 @@ export function noticeText(t: Translate, n: Notice, ctx: NoticeContext): string 
         ? t('ui.toast.timeout.card', { option: ctx.cardOption })
         : null;
     case 'buy': {
+      const bought = ctx.bought ?? null;
+      if (bought !== null) {
+        const name = cellName(t, bought.cell, ctx.skin ?? null, ctx.locale);
+        const amount = formatAmount(ctx.locale ?? 'uk', bought.price);
+        return mine
+          ? t('ui.toast.timeout.bought', { cell: name, amount })
+          : t('ui.toast.timeout.bought.others', { nick, cell: name, amount });
+      }
       const cell = ctx.state.seats.find((s) => s.seat === n.seat)?.position;
       if (cell === undefined) return null;
       const name = cellName(t, cell, ctx.skin ?? null, ctx.locale);

@@ -566,10 +566,19 @@
   .slot-queue > .slot-queue-next {
     min-width: 0;
   }
+  /* Scenario audit r1 group 2 L2: the name takes up to two lines on a phone («Суперник вийшов: дограй проти бота…»)
+     and the «2 з 2» chip keeps one line instead of breaking into a column. */
   .slot-queue-next > .slot-queue-name {
     min-width: 0;
     overflow: hidden;
-    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: anywhere;
+  }
+  .slot-queue > .rl-chip {
+    flex-shrink: 0;
     white-space: nowrap;
   }
   @keyframes rl-cards-out {
