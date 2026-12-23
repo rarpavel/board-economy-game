@@ -98,7 +98,8 @@
     inset-inline: var(--space-3);
     /* Under the screen's own header (as the toast stack), so «Назад» and the title stay reachable. */
     top: calc(env(safe-area-inset-top, 0px) + 4.5rem);
-    z-index: var(--z-toast);
+    /* Over the page and the panel (z-hud), under sheets, modals and toasts of the destination itself. */
+    z-index: calc(var(--z-hud) + 1);
     display: flex;
     justify-content: center;
     pointer-events: none;
