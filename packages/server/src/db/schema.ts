@@ -328,7 +328,8 @@ export const blocks = pgTable(
   ],
 );
 
-export const REPORT_KINDS = ['nick', 'request', 'invite'] as const;
+/** Safety audit r1 H3 (D314): also the behaviour in a match and anything else, not only the nick. */
+export const REPORT_KINDS = ['nick', 'request', 'invite', 'behavior', 'other'] as const;
 
 export const reports = pgTable(
   'reports',
@@ -346,7 +347,7 @@ export const reports = pgTable(
     closedAt: at('closed_at'),
   },
   (t) => [
-    check('reports_kind', sql`${t.kind} in ('nick', 'request', 'invite')`),
+    check('reports_kind', sql`${t.kind} in ('nick', 'request', 'invite', 'behavior', 'other')`),
     check('reports_status', sql`${t.status} in ('open', 'actioned', 'dismissed')`),
     index('reports_status').on(t.status, t.createdAt),
   ],

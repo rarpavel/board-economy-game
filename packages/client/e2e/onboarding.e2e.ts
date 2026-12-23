@@ -43,7 +43,7 @@ test('13+: language, age, nick, then the hub; the guest is made after the age st
   }
 });
 
-test('under 13: «Гра для 13+», only the anonymous counter, no token, only the retry mark', async ({
+test('under 13: the neutral screen, only the anonymous counter, no token, only the retry mark', async ({
   browser,
 }) => {
   const { page, close } = await freshDevice(browser);
@@ -64,7 +64,10 @@ test('under 13: «Гра для 13+», only the anonymous counter, no token, onl
     await page.getByTestId('birth-month').selectOption('1');
     await page.getByTestId('birth-year').selectOption(year);
     await page.getByRole('button', { name: 'Далі' }).click();
-    await expect(page.getByTestId('age-blocked')).toContainText('Гра для 13+');
+    // Safety audit r1 H4 (D320): no threshold and no retry date on screen; a line for parents.
+    await expect(page.getByTestId('age-blocked')).toContainText('Зараз ця гра тобі не підходить');
+    await expect(page.getByTestId('age-blocked')).not.toContainText('13');
+    await expect(page.getByTestId('age-parents')).toContainText('admin@ralevio.com');
     await expect.poll(() => counters.length).toBe(1);
     expect(counters[0]?.body).toEqual({ platform: 'web' });
     expect(counters[0]?.auth).toBeUndefined();

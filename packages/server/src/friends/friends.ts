@@ -523,7 +523,7 @@ export async function unblock(db: Db, userId: string, otherId: string): Promise<
   return gone.length > 0;
 }
 
-export type ReportKind = 'nick' | 'request' | 'invite';
+export type ReportKind = 'nick' | 'request' | 'invite' | 'behavior' | 'other';
 
 /** Decision 5: a row for moderation, nothing visible. The nick is kept as it was. */
 /** A second report of the same kind on the same player within this window is not stored again. */

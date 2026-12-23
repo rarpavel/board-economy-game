@@ -74,11 +74,17 @@ const RequestBody = z.discriminatedUnion('source', [
   z.strictObject({ source: z.enum(['code', 'link']), code: z.string().min(1).max(16) }),
 ]);
 const UserBody = z.strictObject({ userId: Id });
-const ReportBody = z.strictObject({
-  userId: Id,
-  kind: z.enum(['nick', 'request', 'invite']),
-  matchId: Uuid.optional(),
-});
+/**
+ * Safety audit r1 H3 (D314): in a waiting room the client knows a member only by seat, so a block or a report may
+ * name the room and the seat; the server finds the user, and only for a member of that room.
+ */
+const RoomSeat = { roomId: z.string().min(1).max(64), slot: z.number().int().min(0).max(7) };
+const BlockBody = z.union([UserBody, z.strictObject(RoomSeat)]);
+const ReportKind = z.enum(['nick', 'request', 'invite', 'behavior', 'other']);
+const ReportBody = z.union([
+  z.strictObject({ userId: Id, kind: ReportKind, matchId: Uuid.optional() }),
+  z.strictObject({ ...RoomSeat, kind: ReportKind }),
+]);
 const ShowBody = z.strictObject({ show: z.boolean() });
 const RequestsFromBody = z.strictObject({ requestsFrom: z.enum(REQUESTS_FROM) });
 const InviteBody = z.strictObject({ roomId: z.string().min(1).max(64) });
@@ -124,10 +130,23 @@ export interface FriendsDeps {
     byId(roomId: string): {
       readonly waitingRoom: { readonly code: string } | null;
       holdsSeat(userId: string): boolean;
+      /** D314: the user in a seat of this room, for a block or a report from its waiting room. */
+      userOfSlot?(slot: number): string | null;
     } | null;
   };
   /** #120: a push to the invited friend (fire and forget; the policy may drop it). */
   readonly push?: (userId: string, payload: PushPayload) => void;
+}
+
+/** D314: the user in `slot` of a room `me` sits in; null when `me` is not a member or the seat is empty. */
+function userInRoom(
+  deps: FriendsDeps,
+  me: string,
+  at: { readonly roomId: string; readonly slot: number },
+): string | null {
+  const room = deps.rooms?.byId(at.roomId) ?? null;
+  if (room === null || !room.holdsSeat(me)) return null;
+  return room.userOfSlot?.(at.slot) ?? null;
 }
 
 /** Routes every friends, blocks, reports and show-online request; answers 404 for an unknown path. */
@@ -321,15 +340,15 @@ export async function handleFriends(
       }
     }
     if (path === BLOCKS_PATH && method === 'POST') {
-      const body = await json(req, UserBody);
-      if (body === null || body.userId === me) return send(res, 400, { error: 'invalid' });
-      const [target] = await db
-        .select({ id: users.id })
-        .from(users)
-        .where(eq(users.id, body.userId));
+      const body = await json(req, BlockBody);
+      if (body === null) return send(res, 400, { error: 'invalid' });
+      const other = 'userId' in body ? body.userId : userInRoom(deps, me, body);
+      if (other === me) return send(res, 400, { error: 'invalid' });
+      if (other === null) return send(res, 404);
+      const [target] = await db.select({ id: users.id }).from(users).where(eq(users.id, other));
       if (target === undefined) return send(res, 404);
       // The API has no source yet, so every block counts as `nick` (request/invite blocks come with their UI).
-      if (await block(db, me, body.userId, now))
+      if (await block(db, me, other, now))
         void deps.analytics?.track(me, 'block', { target: 'nick' }, now);
       return send(res, 200);
     }
@@ -343,8 +362,13 @@ export async function handleFriends(
     if (path === REPORTS_PATH && method === 'POST') {
       const body = await json(req, ReportBody);
       if (body === null) return send(res, 400, { error: 'invalid' });
-      const ok = await report(db, me, body.userId, body.kind, body.matchId ?? null, now);
-      if (ok) void deps.analytics?.track(me, 'report', { target: body.kind }, now);
+      const other = 'userId' in body ? body.userId : userInRoom(deps, me, body);
+      if (other === null) return send(res, 404);
+      const matchId = 'matchId' in body ? (body.matchId ?? null) : null;
+      const ok = await report(db, me, other, body.kind, matchId, now);
+      // #100 events name the three first kinds; the D314 reasons are not tracked (no protocol change for them).
+      if (ok && (body.kind === 'nick' || body.kind === 'request' || body.kind === 'invite'))
+        void deps.analytics?.track(me, 'report', { target: body.kind }, now);
       return send(res, ok ? 200 : 404);
     }
     if (path === SHOW_ONLINE_PATH && method === 'GET') {

@@ -47,6 +47,9 @@ for (const height of [640, 560]) {
       await expect(
         page.getByTestId('auction').getByRole('heading', { name: 'Аукціон' }),
       ).toBeVisible();
+      // A bot bids 2 s after the auction opens (D133): a loaded runner gets here before or after it. The baseline is the
+      // state after that opening bid, which then waits for the host.
+      await expect(page.getByTestId('auction-high')).toHaveText(/^Ставка 35, /, SETTLED);
       await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       await expect(page).toHaveScreenshot(`auction-${height}.png`, OPTIONS);
     } finally {
