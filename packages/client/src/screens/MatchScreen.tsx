@@ -770,6 +770,18 @@ export function MatchScreen({
       name: text.current.name,
     });
     if (line !== null) showToast(line);
+    // Scenario audit r2 group 2 L-6: the others see that the game rolled for a seat whose time ran out, not a turn
+    // like any other.
+    const { notice } = n;
+    if (
+      notice.kind === 'timeout' &&
+      notice.scope === 'roll' &&
+      notice.seat !== null &&
+      notice.seat !== seatRef.current
+    )
+      showToast(
+        text.current.t('ui.toast.timeout.roll.others', { nick: text.current.name(notice.seat) }),
+      );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [session.lastNotice, state]);
   /**
@@ -1055,8 +1067,13 @@ export function MatchScreen({
     state.status === 'playing' &&
     buildGroups(state, config, me).length === 0;
   // The sheet's summary row gives way to the dock in the frame: the place by capital (D5) shows in the HUD band.
+  // Scenario audit r2 group 2 L-7: a seat out of the game has no place among the active ones («Місце 4 з 3»).
   const at =
-    frame && shownState !== null && config !== null && me !== null
+    frame &&
+    shownState !== null &&
+    config !== null &&
+    me !== null &&
+    shownState.seats.find((s) => s.seat === me)?.status === 'active'
       ? placeOf(shownState, config, me)
       : null;
   const placeLine =

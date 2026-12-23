@@ -282,7 +282,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 | Ключ | Коли | Тобі UK | Тобі EN | Іншим UK | Others EN |
 | --- | --- | --- | --- | --- | --- |
-| `ui.toast.timeout.roll` | Тайм-аут до кидка | Час вийшов: кубики кинуто | Time's up: dice rolled | — | — |
+| `ui.toast.timeout.roll` | Тайм-аут до кидка (іншим з 23.12: сценарний аудит r2 гр. 2 L-6, за дорученням Pasha, щоб хід за тайм-аутом не виглядав звичайним) 🔵 | Час вийшов: кубики кинуто | Time's up: dice rolled | {nick}: час вийшов, кубики кинуто | {nick}: time's up, dice rolled |
 | `ui.toast.timeout.buy` | Тайм-аут на картці купівлі | Час вийшов: {cell} на аукціоні | Time's up: {cell} to auction | Аукціон: {cell} | Auction: {cell} |
 | `ui.toast.timeout.bought` ✎ 23.12 | Тайм-аут на картці купівлі, готівки вистачило: гра купила за номінал (D249, spec §25 З12) | Час вийшов: куплено {cell}, {amount} | Time's up: bought {cell}, {amount} | `ui.toast.timeout.bought.others`: {nick}: час вийшов, куплено {cell} | {nick}: time's up, bought {cell} |
 | `ui.toast.timeout.card` | Тайм-аут на картці з вибором | Час вийшов: обрано «{option}» | Time's up: "{option}" chosen | — | — |
