@@ -60,6 +60,7 @@ import { isNewcomer, Lobby, type StartedTable } from './lobby.ts';
 import { CHECKOUT_HOLD_MS, CHECKOUTS, type CheckoutRegistry } from './shop/checkout-registry.ts';
 import { RoomSettingsModel } from './room-settings.ts';
 import { Match } from './match.ts';
+import type { Person } from './room-people.ts';
 import { MatchWriter, type MatchStore, type StorageHealth } from './persistence.ts';
 import { drainDeadline } from './deploy/drain.ts';
 import { RoomSnapshot, roomSnapshot, ROOM_SNAPSHOT_VERSION } from './room-snapshot.ts';
@@ -536,6 +537,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static skins: RoomSkins = roomSkins(null, catalogueOf(SHOP_ITEMS));
   /** #112 decision 5: what a user wears (shop/appearance.ts appearanceOf); null = off (no DB): nobody shows any. */
   static appearance: ((userId: string) => Promise<Appearance>) | null = null;
+  /** Group 3 L2: nicks of a restored match's seat users (room-people.ts); null without a DB. */
+  static people: ((userIds: readonly string[]) => Promise<Map<string, Person>>) | null = null;
 
   /**
    * Runs at matchmaking, before a seat is reserved (spec #69 §5): the session token arrives as the Colyseus auth
@@ -1034,6 +1037,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       if (rec === undefined) throw new ServerError(400, 'invalid create options');
       pendingRestores.delete(restore.data.restore);
       this.restoreMatch(rec);
+      void this.loadPeople();
       MatchRoom.live.add(this);
       this.onMessage(HOST_MESSAGE, (client: Client, raw: unknown) => this.onHost(client, raw));
       this.onMessage(ACTION_MESSAGE, (client: Client, raw: unknown) => this.onAction(client, raw));
@@ -1846,6 +1850,41 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         connected: p.connected(x.seat),
       })),
     };
+  }
+
+  /**
+   * Group 3 L2: after a restart the room knows a seat's nick only once its user joins again; the others would see
+   * «Гравець 3» meanwhile. The names of the seat users it does not know yet are read from the DB, and `players` goes
+   * out again. A failed read leaves the names unknown, as before.
+   */
+  private async loadPeople(): Promise<void> {
+    const read = MatchRoom.people;
+    const table = this.lobby.startedTable;
+    if (read === null || table === null) return;
+    const ids = table.participants.flatMap((p) => {
+      const userId = p.kind === 'human' ? (this.lobby.member(p.slot)?.userId ?? null) : null;
+      return userId === null || this.people.has(userId) ? [] : [userId];
+    });
+    if (ids.length === 0) return;
+    let found: Map<string, Person>;
+    try {
+      found = await read(ids);
+    } catch (e) {
+      console.error('restored names read failed', (e as Error).message);
+      return;
+    }
+    let added = false;
+    for (const [userId, person] of found) {
+      // A join meanwhile brought a fresher name.
+      if (this.people.has(userId)) continue;
+      const nick =
+        person.nick !== null && person.nick.length > 0 && person.nick.length <= MAX_PLAYER_NICK
+          ? person.nick
+          : null;
+      this.people.set(userId, { nick, tag: person.tag });
+      added = true;
+    }
+    if (added) this.broadcastPlayers();
   }
 
   /** Remembers a joining user's public name; a later join of the same user refreshes it. */
