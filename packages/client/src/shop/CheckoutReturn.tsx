@@ -15,6 +15,7 @@ import type { CosmeticItem } from '@rollisle/skins';
 import { equipItem } from '../net/appearance.ts';
 import { ShopApi } from '../net/shop.ts';
 import { clearPending, markPending } from './pendingCheckout.ts';
+import { markRetryBuy } from './retryBuy.ts';
 import { drawable, setRoomSkinPref } from '../skin/roomSkin.ts';
 import { ContextButton, Icon, TopBar } from '../ui/index.ts';
 import { itemName } from './itemName.ts';
@@ -183,7 +184,14 @@ export function CheckoutReturn({
       {phase === 'failed' && (
         <>
           <p role="alert">{t('ui.shop.failed')}</p>
-          <ContextButton onClick={() => onDone('skins')} data-testid="checkout-retry">
+          <ContextButton
+            onClick={() => {
+              // Scenario audit r2 group 6 L7: back to this item's buy card, not only to «Скіни».
+              if (itemId !== null) markRetryBuy(itemId);
+              onDone('skins');
+            }}
+            data-testid="checkout-retry"
+          >
             {t('ui.shop.retry')}
           </ContextButton>
         </>
