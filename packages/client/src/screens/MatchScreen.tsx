@@ -491,6 +491,13 @@ export function MatchScreen({
   // (`history`): all of them on an empty journal, only those after the last one played here on a kept journal (a
   // rejoin with the screen still up). Only the journal: they are not played, said or toasted again.
   const history = session.history;
+  // Network audit r2 N11: a rejoin after a restart can bring the match back to an earlier seq (D167) with the screen
+  // still up; the events from there on are played again, so their lines are written again too.
+  const stateSeq = session.state?.seq ?? null;
+  useEffect(() => {
+    if (stateSeq !== null && playedSeq.current !== null && stateSeq < playedSeq.current)
+      playedSeq.current = stateSeq;
+  }, [stateSeq]);
   useEffect(() => {
     // The lines name cells by the skin: wait for it (the effect runs again when it comes).
     if (history === null || skin === null) return;

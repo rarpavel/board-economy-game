@@ -6,10 +6,12 @@
  * Rules the room relies on:
  * - A concept hints at most once per match and never once it is learned (`done`).
  * - On-card concepts (L01, L02, L09) come with their decision card and cost no hint budget (D61).
- * - At most one line hint per seat per turn (D16), never while an auction is open or during the seat's own debt.
+ * - At most one line hint per seat per turn (D16), never while an auction is open or during the seat's own debt. The
+ *   one exception is L06 for a group completed in this action (clarity audit r2 H3, spec §25 З130).
  * - When several line hints are due at once, the first of `LINE_PRIORITY` wins: the ones with an action button first.
  *   The others are not queued: event triggers come again (still unlearned), and a hint tied to a one-off change
- *   (L04 and L06 of that group, L15) waits for the next match, as «перша поява» in any match allows.
+ *   (L04, L15) waits for the next match, as «перша поява» in any match allows. L06 comes back when the seat's turn starts
+ *   while it holds a full group it can build on.
  * - L07 approximates «"+" недоступний через D56» by the seat's own level: the built cell is on cooldown from then.
  */
 import type {
@@ -97,7 +99,14 @@ export function hintsFor(input: HintInput): HintMessage[] {
   if (input.after.seats[input.seat]?.status !== 'active') return [];
   const out: HintMessage[] = [];
   for (const h of onCardHints(input)) if (due(h.concept)) out.push(h);
-  if (input.lineSentThisTurn || lineBlocked(input.after, input.seat)) return out;
+  if (lineBlocked(input.after, input.seat)) return out;
+  if (input.lineSentThisTurn) {
+    // Clarity audit r2 H3: a group completed later in a turn that already had its line hint (often a turn with a
+    // double) still gets L06, the one hint with a build button; any other line hint waits for the next turn (D16).
+    const fresh = newGroupHint(input.before, input.after, input.seat);
+    if (fresh !== null && due(fresh.concept)) out.push(fresh);
+    return out;
+  }
   const line = lineHints(input).filter((h) => due(h.concept));
   line.sort((a, b) => LINE_PRIORITY.indexOf(a.concept) - LINE_PRIORITY.indexOf(b.concept));
   const first = line[0];
@@ -240,7 +249,12 @@ function lineHints(input: HintInput): HintMessage[] {
     }
   }
   add(groupHints(input));
-  add(newGroupHint(before, after, seat));
+  add(
+    newGroupHint(before, after, seat) ??
+      (events.some((e) => e.type === 'TURN_STARTED' && e.payload.seat === seat)
+        ? heldGroupHint(after, seat)
+        : null),
+  );
   add(mortgageHint(before, after, seat, input.signals?.levelShort === true));
   add(roleHint(input));
   if (input.signals?.zapasStarted === true) add({ type: 'hint', concept: 'L16', params: {} });
@@ -285,6 +299,21 @@ function newGroupHint(before: MatchState, after: MatchState, seat: SeatId): Hint
     return { type: 'hint', concept: 'L06', params: { button: cell === null ? null : { cell } } };
   }
   return null;
+}
+
+/**
+ * L06 not yet shown although the seat holds a full group it can build on (clarity audit r2 H3): the group was
+ * completed during an auction or a debt, or the hint was blocked then. Due when the seat's turn starts, not in the last
+ * round (building no longer pays, D68).
+ */
+function heldGroupHint(s: MatchState, seat: SeatId): HintMessage | null {
+  if (s.lastRound) return null;
+  const cell = cheapestBuildable(
+    s,
+    seat,
+    groupIds(s).filter((g) => ownsGroup(s, g, seat)),
+  );
+  return cell === null ? null : { type: 'hint', concept: 'L06', params: { button: { cell } } };
 }
 
 /** L11: stopped on «Ярмарок» holding a full group. */

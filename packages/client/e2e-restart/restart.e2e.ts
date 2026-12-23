@@ -1,6 +1,8 @@
 /**
  * #64 acceptance: the game server dies mid match (kill -9) and starts again; both tabs show the restore banner,
  * rejoin by matchId with their stored seat and can act. The test owns the server process.
+ * Network audit r2 N3: with no proxy in front and no word from the server, a tab cannot tell a dead server from its
+ * own lost line, so the banner says «Відновлюємо зв'язок…» (on the VPS, Caddy's 502 makes it «Сервер оновлюється»).
  */
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -89,13 +91,13 @@ test('kill -9 mid match: both tabs show the banner, rejoin and play on', async (
 
   await killServer();
   for (const p of [host, guest]) {
-    await expect(p.getByText('Сервер оновлюється, годинник стоїть')).toBeVisible({
+    await expect(p.getByText("Відновлюємо зв'язок…")).toBeVisible({
       timeout: 20_000,
     });
   }
   await startServer();
   for (const [i, p] of [host, guest].entries()) {
-    await expect(p.getByText('Сервер оновлюється, годинник стоїть')).toHaveCount(0, {
+    await expect(p.getByText("Відновлюємо зв'язок…")).toHaveCount(0, {
       timeout: 30_000,
     });
     await expect(p.getByTestId('match')).toHaveAttribute('data-seat', seats[i] ?? '');
