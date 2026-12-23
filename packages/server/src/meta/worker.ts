@@ -233,18 +233,20 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
   const ctx: HumanContext[] = [];
   for (const s of humans) {
     const userId = s.userId ?? '';
+    const friendSeats = friendSeatsOf(userId);
     ctx.push({
       seat: s.seat as HumanContext['seat'],
       turnsSubstituted: s.turnsSubstituted,
       finishedBefore: context.finishedBefore[String(s.seat)] ?? 0,
-      friendInMatch: false,
+      // M3: a mutual friend from before the start is in the match (+30 XP; retention audit M2).
+      friendInMatch: friendSeats.length > 0,
       joinedBotSeat: s.joinedSeq !== null,
       botsOnlyOrdinalToday: botsOnly
         ? (await botsOnlyBefore(tx, userId, matchId, m.finishedAt)) + 1
         : null,
       linked: s.isAnonymous === false,
       deviceHash: s.deviceHash,
-      friendSeats: friendSeatsOf(userId),
+      friendSeats,
     });
   }
   const xp = matchXp(
