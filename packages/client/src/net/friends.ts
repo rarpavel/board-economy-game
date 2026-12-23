@@ -268,6 +268,28 @@ export class FriendsApi {
     return res?.ok === true;
   }
 
+  /**
+   * Safety audit r1 H3 (D314): blocks or reports a member of the waiting room `roomId` by seat; the server finds
+   * the user, for a member of that room only.
+   */
+  async inRoom(
+    roomId: string,
+    slot: number,
+    action: 'block' | 'nick' | 'request' | 'other',
+  ): Promise<boolean> {
+    const res =
+      action === 'block'
+        ? await this.call('/api/blocks', {
+            method: 'POST',
+            body: JSON.stringify({ roomId, slot }),
+          })
+        : await this.call('/api/reports', {
+            method: 'POST',
+            body: JSON.stringify({ roomId, slot, kind: action }),
+          });
+    return res?.ok === true;
+  }
+
   /** Scenario audit r1 group 4 M6: lifts this user's own block (friendship does not come back). */
   async unblock(userId: string): Promise<boolean> {
     const res = await this.call('/api/blocks', {
