@@ -97,10 +97,12 @@ export function PersonActions({
           <Button
             data-testid="report-send"
             aria-disabled={people.busy}
-            onClick={() => {
-              setConfirm(null);
-              void people.report(id);
-            }}
+            onClick={() =>
+              // As the block: the question stays open while another action still runs (nothing was sent).
+              void people.report(id).then((ok) => {
+                if (ok !== null) setConfirm(null);
+              })
+            }
           >
             {t('ui.friends.report')}
           </Button>

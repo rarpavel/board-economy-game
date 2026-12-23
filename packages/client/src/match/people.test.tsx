@@ -153,7 +153,7 @@ describe('player card actions (issue 110 decisions 5, 9)', () => {
     // Scenario audit r1 group 4 M5: the report waits for a confirmation, as the block does.
     expect(posts).toHaveLength(2);
     expect(other()?.querySelector('[data-testid="report-confirm"]')?.textContent).toContain(
-      'Поскаржитися на нік',
+      'Ми його перевіримо',
     );
     await act(async () =>
       other()?.querySelector<HTMLButtonElement>('[data-testid="report-send"]')?.click(),
