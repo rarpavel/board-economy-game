@@ -9,7 +9,7 @@
  * - `GET|PUT /api/profile/show-online` → `{ show }` (Settings «Показувати, що я в мережі»; 13–17 always false)
  * - #110 decision 7: `POST /api/friends/{userId}/invite` `{ roomId }` (the caller sits in that waiting room) →
  *   `{ id }`; 403 `notMember`, 409 `{ refused: 'notFriends' | 'inMatch' | 'notWaiting' }`. `GET /api/inbox` →
- *   `{ requests, invites: [{ id, fromUserId, nick, tag, code, expiresAt }] }` (poll every 30 s while visible).
+ *   `{ requests, invites: [{ id, fromUserId, nick, tag, code, expiresAt }] }` (the client polls every 10 s while visible, group 4 M3).
  *   `POST /api/inbox/invites/{id}/accept` → `{ code }` (join by that code), `…/dismiss` → 200; 404 when gone.
  * Each call counts as activity for the status. Code requests: 10 a minute per user (#70 store).
  */
