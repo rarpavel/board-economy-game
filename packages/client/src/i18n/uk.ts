@@ -298,6 +298,11 @@ export const uk = {
   'ui.plan.out': 'вибув',
   'ui.plan.you': 'ти',
   'ui.settings.shortcuts': 'Клавіші B («Будувати») і T («Обмін»)',
+  'ui.keys.hint':
+    'Enter — головна дія ходу · B — «Будувати» · T — «Обмін» · стрілки — по клітинках поля · Esc — закрити панель',
+  'ui.keys.hintOff':
+    'Enter — головна дія ходу · стрілки — по клітинках поля · Esc — закрити панель',
+  'ui.keys.skip': 'До дій',
   'ui.settings.screenReader': 'Я користуюсь скрінрідером',
   'ui.settings.leftHand': 'Для лівої руки',
   'ui.settings.textScale': 'Розмір тексту',

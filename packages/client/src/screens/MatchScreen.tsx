@@ -25,6 +25,7 @@ import { formatAmount } from '../i18n/i18n.ts';
 import { TranslateProvider, useI18n } from '../i18n/I18nProvider.tsx';
 import { ActionBar, firstGameCard, offerFor } from '../match/ActionBar.tsx';
 import { AuctionCard } from '../match/AuctionCard.tsx';
+import { SkipToActions } from '../match/SkipToActions.tsx';
 import { ZoomControls } from '../board/ZoomControls.tsx';
 import { ZoomButtons } from '../match/ZoomButtons.tsx';
 import { useLandscape, useLayoutClass } from '../layout/useLayoutClass.ts';
@@ -1210,6 +1211,7 @@ export function MatchScreen({
       className={`screen match ${layout}${sideGrid ? ' side-grid' : ''}${frame ? ' frame' : ''}${leftHand && (layout === 'phoneLandscape' || layout === 'phonePortrait') ? ' left-hand' : ''}`}
       style={skinGroupVars(skin)}
     >
+      <SkipToActions />
       {/* Issue 103: on desktop each area is a grid cell; elsewhere the areas are `display: contents`. M1: in the frame the
        clock and the players are the HUD band over the island. */}
       {frame ? (

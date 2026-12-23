@@ -844,4 +844,21 @@
     min-height: var(--control-sm);
     border-radius: var(--radius-pill);
   }
+  /* Spec §25 З41 (scenario audit r1 group 7 M6): «До дій», the first Tab stop, only in view under keyboard focus. */
+  .screen.match > .skip-to-actions {
+    position: absolute;
+    top: max(var(--space-2), env(safe-area-inset-top));
+    left: max(var(--space-2), env(safe-area-inset-left));
+    z-index: var(--z-toast);
+  }
+  .screen.match > .skip-to-actions:not(:focus-visible) {
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
