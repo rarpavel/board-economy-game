@@ -25,6 +25,8 @@ export function guestBannerDue(store: Store, now: number): boolean {
 
 export interface GuestBannerProps {
   readonly onOpen: () => void;
+  /** Scenario audit r1 L-4: a desktop panel covers the hub (inert there): hidden, but the banner stays due. */
+  readonly covered?: boolean;
   /** Injected in tests. */
   readonly api?: AccountApi;
   readonly now?: () => number;
@@ -35,6 +37,7 @@ const serverPolicy = (): Promise<PlayerPolicy | null> => loadPolicy(ENDPOINT, TO
 
 export function GuestBanner({
   onOpen,
+  covered = false,
   api,
   now = Date.now,
   policy = serverPolicy,
@@ -59,7 +62,7 @@ export function GuestBanner({
     };
   }, [api, now, policy]);
 
-  if (!show) return null;
+  if (!show || covered) return null;
   return (
     <p className="rl-guest-banner" role="status">
       <Button data-testid="guest-banner" onClick={onOpen}>

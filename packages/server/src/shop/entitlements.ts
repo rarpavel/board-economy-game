@@ -3,7 +3,7 @@
  * Rewards (#112) and later purchases (#129) all grant through `grant`; a refund revokes and keeps the row.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, eq, gt, gte, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import type { Tx } from '../accounts/delete.ts';
 import { entitlements, skinTrialTokens, skinTrials, skinWants, users } from '../db/schema.ts';
@@ -81,6 +81,32 @@ export async function revoke(
     )
     .returning({ id: entitlements.id });
   return rows.length > 0;
+}
+
+/** Scenario audit g6 H2-H1: how long «Скіни» says a purchase was refunded. */
+export const REFUNDED_SHOWN_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Purchases refunded (or charged back) in the last 30 days that the user does not own again: «Скіни» says the item
+ * went away because the money went back, instead of letting it vanish without a word.
+ */
+export async function refundedItems(db: Db, userId: string, now: Date): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ itemId: entitlements.itemId })
+    .from(entitlements)
+    .where(
+      and(
+        eq(entitlements.userId, userId),
+        eq(entitlements.source, 'purchase'),
+        eq(entitlements.status, 'revoked'),
+        gte(entitlements.revokedAt, new Date(now.getTime() - REFUNDED_SHOWN_MS)),
+      ),
+    );
+  const owned = new Set(await ownedItems(db, userId));
+  return rows
+    .map((r) => r.itemId)
+    .filter((id) => !owned.has(id))
+    .sort();
 }
 
 /** Active items of the user (free items are owned by everyone and not listed). */

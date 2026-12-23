@@ -86,6 +86,55 @@ export function eventMessages(
   return out;
 }
 
+/** Scenario audit r1 group 3 M1: raw events a room keeps for the journal of one who (re)joins. */
+export const HISTORY_KEPT = 256;
+export type HistoryMessage = Extract<ServerMessage, { type: 'history' }>;
+
+/** The newest batches of `batches` holding at most `keep` events (a batch is kept whole or not at all). */
+export function keepRecent<B extends { readonly events: readonly unknown[] }>(
+  batches: readonly B[],
+  keep: number,
+): B[] {
+  let n = 0;
+  let from = batches.length;
+  while (from > 0) {
+    const size = batches[from - 1]?.events.length ?? 0;
+    if (n + size > keep) break;
+    n += size;
+    from--;
+  }
+  return batches.slice(from);
+}
+
+/**
+ * The viewer's last events (oldest first, by action seq) for its match journal after a (re)join: projected like
+ * live events, at most `MAX_EVENTS_PER_MESSAGE` and one frame; null when nothing is left to show.
+ *
+ * Projected against the current state, as live events are against the state after their action: what a viewer may
+ * see of an event (an auctioneer's passes, a role offer, a trade's sides) does not change later in a match, since
+ * roles are dealt once (start.ts) and a trade's sides are in the event itself.
+ */
+export function historyMessage(
+  recent: readonly EventBatch[],
+  state: MatchState,
+  viewer: Viewer,
+): HistoryMessage | null {
+  const wire: { seq: number; events: WireEvent[] }[] = [];
+  for (const b of recent) {
+    const events: WireEvent[] = [];
+    for (const e of projectEvents(b.events, state, viewer)) {
+      const checked = ProjectedEvent.safeParse(e);
+      if (!checked.success) throw new Error(`event ${e.type} fails the protocol schema`);
+      events.push(checked.data as WireEvent);
+    }
+    if (events.length > 0) wire.push({ seq: b.seq, events });
+  }
+  let batches = keepRecent(wire, MAX_EVENTS_PER_MESSAGE);
+  const msg = (): HistoryMessage => ({ type: 'history', seq: state.seq, batches });
+  while (batches.length > 0 && frameBytes(msg()) > MAX_FRAME_BYTES) batches = batches.slice(1);
+  return batches.length === 0 ? null : msg();
+}
+
 /** A notice and who receives it: every viewer, or only these seats (an offer's two sides). */
 export interface Notice {
   readonly seq: number;

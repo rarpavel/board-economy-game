@@ -153,7 +153,9 @@ export const uk = {
   'ui.room.limitValue': '{limit} хв',
   'ui.room.settings': 'Налаштування кімнати',
   'ui.room.step': 'Час на хід',
-  'ui.room.reserve': '«Запас»: резерв',
+  'ui.room.reserve': '«Запас»: базова частина',
+  'ui.room.zapasStart':
+    '«Запас» на старті: {total}. З нього йде час, коли думаєш над ходом довше 12 с',
   'ui.room.zapasTotal': '«Запас» на старті: {total} (резерв {reserve} + банк часу {bank})',
   'ui.room.secValue': '{sec} с',
   'ui.room.newcomer': 'Новачок',
@@ -259,7 +261,7 @@ export const uk = {
   'ui.money.rentPaid': 'Рента → {nick}: {amount} за «{cell}»',
   'ui.money.rentGot': 'Рента від {nick}: +{amount} за «{cell}»',
   'ui.money.withWhy': '{text} ({why})',
-  'ui.money.why.level': 'рівень {level} ×{mult}',
+  'ui.money.why.level': 'рівень {level}: рента ×{mult} від бази',
   'ui.money.why.group': 'уся група ×{mult}',
   'ui.money.why.infra': '{n} інфраструктури',
   'ui.money.why.event': 'подія ×{mult}',
@@ -304,6 +306,11 @@ export const uk = {
   'ui.plan.out': 'вибув',
   'ui.plan.you': 'ти',
   'ui.settings.shortcuts': 'Клавіші B («Будувати») і T («Обмін»)',
+  'ui.keys.hint':
+    'Enter — головна дія ходу · B — «Будувати» · T — «Обмін» · стрілки — по клітинках поля · Esc — закрити панель',
+  'ui.keys.hintOff':
+    'Enter — головна дія ходу · стрілки — по клітинках поля · Esc — закрити панель',
+  'ui.keys.skip': 'До дій',
   'ui.settings.screenReader': 'Я користуюсь скрінрідером',
   'ui.settings.leftHand': 'Для лівої руки',
   'ui.settings.textScale': 'Розмір тексту',
@@ -367,6 +374,11 @@ export const uk = {
   'ui.shop.slowOk': 'Зрозуміло',
   'ui.shop.success': 'Скін твій',
   'ui.shop.chooseNow': 'Обрати зараз',
+  'ui.shop.fieldNotYet':
+    "Поле вже твоє. Обрати його для кімнат можна буде, щойно воно з'явиться в грі",
+  'ui.shop.toSkins': 'До «Скінів»',
+  'ui.skins.paying': 'Оплата обробляється',
+  'ui.skins.refunded': 'Гроші за «{name}» повернуто, тож цього предмета більше немає серед твоїх',
   'ui.account.email': 'Пошта',
   'ui.account.sendCode': 'Надіслати код',
   'ui.account.codeSent': 'Код надіслано на {email}',
@@ -682,7 +694,7 @@ export const uk = {
   'ui.trade.even': 'Порівну',
   'ui.trade.giveMore': 'Ти віддаєш на {amount} більше, ніж отримуєш',
   'ui.trade.getMore': 'Ти отримуєш на {amount} більше, ніж віддаєш',
-  'ui.trade.cap': 'Межа ціни: {amount} ({mult} × ціни)',
+  'ui.trade.cap': 'Не більше {amount} за цю власність ({mult} × ціни)',
   'ui.trade.pairLimit': 'Ліміт обмінів · {nick}: {used} з {limit}',
   'ui.trade.send': 'Надіслати',
   'ui.trade.waiting': 'Чекаю відповіді',
@@ -813,6 +825,8 @@ export const uk = {
   'ui.results.friends': 'Зіграти з друзями',
   'ui.playOn.text': 'Суперник вийшов: дограй проти бота, щоб партія зарахувалась',
   'ui.playOn.continue': 'Грати далі',
+  'ui.role.order':
+    'Твоя черга: {n} з {players} · старт {cash}. Хто ходить пізніше, починає з більшими грошима',
   'ui.role.pick': 'Обери роль',
   'ui.role.simple': 'Проста',
   'ui.role.simpleTip': 'Працює сама, без рішень',
@@ -855,6 +869,7 @@ export const uk = {
   'ui.settings.howToPlay': 'Як грати',
   'ui.glossary.title': 'Глосарій',
   'ui.glossary.onBoard': 'На цьому полі: {names}.',
+  'ui.glossary.passName': 'Картка-пропуск тут зветься «{name}».',
   'onb.rules.1.title': 'Мета',
   'onb.rules.1.text':
     'Партія йде {limit} хв за годинником. Перемагає найбільший капітал: готівка плюс майно.',
@@ -897,7 +912,7 @@ export const uk = {
   'hint.L06': 'Будуй рівні: рента зросте до ×{rules.levelRentMult3}',
   'hint.build': 'Будувати',
   'hint.L07':
-    'Чекай {n, plural, one {# хід} few {# ходи} many {# ходів} other {# ходу}}: 1 рівень за коло',
+    "На тому ж об'єкті новий рівень через {n, plural, one {# хід} few {# ходи} many {# ходів} other {# ходу}}",
   'hint.L08': "Застав об'єкт, щоб отримати {amount}",
   'hint.L08.manage': 'Моє майно',
   'hint.L10': 'Вийди дублем, штрафом {rules.jailFine} або карткою-пропуском',

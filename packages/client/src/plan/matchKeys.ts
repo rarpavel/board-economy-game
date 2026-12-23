@@ -107,3 +107,34 @@ export function focusIfFree(doc: Document, el: HTMLElement | null | undefined): 
   el.focus();
   return true;
 }
+
+/** Where «До дій» looks after the main action, in this order: the auction's bids, a decision card, the bar, the dock. */
+const ACTIONS = [
+  '.dock-bids button',
+  // The phone's card slot, or the desktop's «Хід» panel.
+  ':is(.card-slot, [data-testid="panel-turn"]) :is(.rl-card, .rl2-card) button',
+  '.action-bar button',
+  '[data-testid="dock-slots"] button',
+] as const;
+
+/**
+ * «До дій» (spec §25 З41, scenario audit r1 group 7 M6): the skip button at the top of the match moves focus to the
+ * main action, else to the first control in view of the auction bids, the newest decision card, the bar or the dock.
+ * The player pressed it, so it moves focus from anywhere.
+ */
+export function focusActions(doc: Document): boolean {
+  const main = mainAction(doc);
+  if (main !== null) {
+    main.focus();
+    return true;
+  }
+  for (const selector of ACTIONS) {
+    for (const el of doc.querySelectorAll(selector)) {
+      if (enabled(el) && !unseen(el)) {
+        el.focus();
+        return true;
+      }
+    }
+  }
+  return false;
+}

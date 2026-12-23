@@ -588,6 +588,7 @@ export function Home({
     <>
       <DeletionBanner />
       <GuestBanner
+        covered={sub !== null && wide}
         onOpen={() => {
           setProfileFocus(true);
           setTab('profile');

@@ -1,7 +1,7 @@
 /**
  * Shop API client (issue 119, issue 237 / spec 129 decisions 4–6; server PR 321):
  * - `GET /api/config` → `{ shopEnabled, logins }` (no session; logins = sign-in methods this server offers, issue 109).
- * - `GET /api/items` → `{ owned, wanted }`; `POST /api/items/{id}/want` → «Хочу цей скін» (D71).
+ * - `GET /api/items` → `{ owned, wanted, refunded }`; `POST /api/items/{id}/want` → «Хочу цей скін» (D71).
  * - `POST /api/items/{id}/trial` → `{ token, left }` for one solo match with bots on that skin (D76, D208);
  *   429 at 3 a day, 409 owned, 404 unknown.
  * - `GET /api/shop/prices?country=&locale=` → `{ prices: { [tier]: { amountMinor, currency, taxIncluded } },
@@ -26,6 +26,8 @@ export interface Price {
 export interface ShopItems {
   readonly owned: readonly string[];
   readonly wanted: readonly string[];
+  /** Purchases refunded in the last 30 days and not owned again (scenario audit g6 H2-H1); [] from an older server. */
+  readonly refunded: readonly string[];
 }
 
 export type CheckoutStatus = 'open' | 'paid' | 'failed' | 'cancelled' | 'expired';
@@ -190,10 +192,14 @@ export class ShopApi {
   async items(): Promise<ShopItems | null> {
     const res = await this.call('/api/items');
     if (res === null || !res.ok) return null;
-    const b = (await res.json().catch(() => null)) as { owned?: unknown; wanted?: unknown } | null;
+    const b = (await res.json().catch(() => null)) as {
+      owned?: unknown;
+      wanted?: unknown;
+      refunded?: unknown;
+    } | null;
     return b === null || !Array.isArray(b.owned)
       ? null
-      : { owned: ids(b.owned), wanted: ids(b.wanted) };
+      : { owned: ids(b.owned), wanted: ids(b.wanted), refunded: ids(b.refunded) };
   }
 
   /** True once recorded (also when it already was); false = no connection. */
