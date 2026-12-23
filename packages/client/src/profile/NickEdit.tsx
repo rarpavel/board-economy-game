@@ -8,6 +8,7 @@ import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { changeNick, type NickResult } from '../net/profile.ts';
 import { Banner, Button, ContextButton, Icon } from '../ui/index.ts';
+import { TextInput } from '../ui/forms/index.ts';
 
 const NICK_ERROR: Record<Exclude<NickResult, { ok: true }>['error'], MessageKey> = {
   invalid: 'onb.nick.invalid',
@@ -87,7 +88,7 @@ export function NickEdit({ nick, onChanged, fetchFn = fetch }: NickEditProps) {
       </span>
       <label className="rl-link-field">
         {t('onb.nick.custom')}{' '}
-        <input
+        <TextInput
           data-testid="nick-edit-input"
           value={typed}
           maxLength={32}

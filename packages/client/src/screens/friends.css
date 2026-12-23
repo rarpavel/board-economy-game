@@ -312,7 +312,7 @@
   .league-guest .league-guest-link {
     display: block;
     width: 100%;
-    min-height: 44px;
+    min-height: var(--control-sm);
     padding: 0;
     border: 0;
     background: none;
