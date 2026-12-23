@@ -566,6 +566,12 @@ export function Results({
                 {t('ui.results.rematch')}
               </Button>
             )}
+            {/* Clarity audit r2 menus M9: before the first vote nothing said the button goes when the room closes. */}
+            {you !== null && onRematch !== undefined && rematch === null && !closed && (
+              <p className="meta" data-testid="rematch-how">
+                {t('ui.results.rematchHow')}
+              </p>
+            )}
             {rematch !== null && sec !== null && !closed && (
               <p role="status" data-testid="rematch-count">
                 {t('ui.results.rematchCount', {

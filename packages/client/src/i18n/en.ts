@@ -530,6 +530,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.account.deleteAgree': "I understand this can't be undone after 7 days",
   'ui.account.deleteAgreeGuest': "I understand this can't be undone",
   'ui.account.deleteForever': 'Delete forever',
+  'ui.account.deleteKeepIt': 'Keep my account',
   'ui.account.deleteScheduled': 'Your account will be deleted on {date}',
   'ui.account.deleteUndo':
     'Changed your mind? Sign in the same way before this date and tap «Cancel deletion»',
@@ -858,6 +859,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.holdings': 'Properties',
   'ui.results.levels': 'Levels',
   'ui.results.rematch': 'Rematch',
+  'ui.results.rematchHow': 'Rematch is open for a minute after the end',
   'ui.results.rematchCount': '{ready} of {of} ready · 0:{sec}',
   'ui.results.rematchWaiting': 'Waiting for: {names}',
   'ui.results.rematchMissed': 'The rematch started without you: time for "Rematch" ran out',

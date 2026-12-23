@@ -431,6 +431,7 @@ export const uk = {
   'ui.account.deleteAgree': 'Я розумію, що через 7 днів це не скасувати',
   'ui.account.deleteAgreeGuest': 'Я розумію, що це не скасувати',
   'ui.account.deleteForever': 'Видалити назавжди',
+  'ui.account.deleteKeepIt': 'Залишити акаунт',
   'ui.account.deleteScheduled': 'Акаунт буде видалено {date}',
   'ui.account.deleteUndo':
     'Передумаєш — увійди тим самим входом до цієї дати й натисни «Скасувати видалення»',
@@ -863,6 +864,7 @@ export const uk = {
   'ui.results.holdings': 'Майно',
   'ui.results.levels': 'Рівні',
   'ui.results.rematch': 'Реванш',
+  'ui.results.rematchHow': 'Реванш можна обрати протягом хвилини після фіналу',
   'ui.results.rematchCount': '{ready} з {of} готові · 0:{sec}',
   'ui.results.rematchWaiting': 'Чекаємо: {names}',
   'ui.results.rematchMissed': 'Реванш почався без тебе: час на «Реванш» вийшов',
