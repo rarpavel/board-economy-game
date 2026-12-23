@@ -28,6 +28,9 @@ for (const height of [560, 760]) {
     try {
       const slot = page.getByTestId('dock-property');
       await expect(slot).toHaveAttribute('aria-pressed', 'false');
+      // Up to 600 px high the slots step aside while a decision card (the role pick too) is in the bar (D207);
+      // on a busy runner that card can still be there, so wait for the row to come back before measuring.
+      await expect(slot).toBeVisible();
       const box = await slot.boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
       const manage = page.getByTestId('match-sheet').getByTestId('manage');
@@ -94,6 +97,8 @@ test('640×360 (phone held sideways, M4a): the dock in the right column opens th
     await page.locator('.role-card').first().click();
     const slot = page.getByTestId('dock-property');
     await expect(slot).toHaveAttribute('aria-pressed', 'false');
+    // As above: the slots come back once no decision card holds the bar (D207, up to 600 px high).
+    await expect(slot).toBeVisible();
     expect((await slot.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     const manage = page.getByTestId('match-sheet').getByTestId('manage');
     await slot.click();
