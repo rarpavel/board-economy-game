@@ -1479,6 +1479,7 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.hud.yourTurn` | Твій хід | Your turn |
 | `ui.hud.thinking` | думає… | thinking… |
 | `ui.hud.offline` | без зв'язку | offline |
+| `ui.hud.botPlays` (сценарний аудит r1 гр. 3 M2, 23.12, за дорученням Pasha) | грає бот | bot plays |
 | `ui.hud.chipA11y` | {nick}: {role.name}, готівка {amount} | {nick}: {role.name}, cash {amount} |
 | `ui.hud.chipYouA11y` | Ти: {role.name}, готівка {amount} | You: {role.name}, cash {amount} |
 

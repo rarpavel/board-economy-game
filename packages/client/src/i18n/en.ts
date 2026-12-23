@@ -945,6 +945,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.hud.yourTurn': 'Your turn',
   'ui.hud.thinking': 'thinking…',
   'ui.hud.offline': 'offline',
+  'ui.hud.botPlays': 'bot plays',
   'ui.hud.chipA11y': '{nick}: {role.name}, cash {amount}',
   'ui.hud.chipYouA11y': 'You: {role.name}, cash {amount}',
   // texts-v1 §4.69 Док і слот картки
