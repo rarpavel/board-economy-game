@@ -35,7 +35,7 @@ test('two browsers join the same room by link and code, the host starts', async 
   await third.goto('/');
   await openPlay(third);
   await third.getByRole('textbox', { name: 'Код кімнати' }).fill(code.toLowerCase());
-  await third.getByRole('button', { name: 'Ввести код' }).click();
+  await third.getByRole('button', { name: 'Зайти' }).click();
   await expect(third.getByTestId('room-code')).toHaveText(code);
 
   for (const p of [host, guest, third]) {

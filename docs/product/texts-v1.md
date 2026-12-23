@@ -524,7 +524,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 | Ключ | UK | EN |
 | --- | --- | --- |
-| `ui.hub.howPlay` | Як граємо? | How do we play? |
+| `ui.hub.howPlay` | Як граємо? | Choose a game |
 | `ui.hub.vsBots` | Проти ботів | Against bots |
 | `ui.hub.vsBotsDesc` | Соло, з ботами · можна без таймерів | Solo, with bots · timers optional |
 | `ui.hub.bots` | Ботів | Bots |
@@ -534,7 +534,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.hub.botLevel.medium` | Боти: середні | Bots: medium |
 | `ui.hub.withFriendsDesc` | Створи кімнату або введи код | Create a room or enter a code |
 | `ui.hub.lastChoice` | Останній вибір | Last choice |
-| `ui.hub.quickLater` | Швидка гра з'явиться разом з публічним підбором гравців. | Quick play arrives with public matchmaking. |
+| `ui.hub.quickLater` | Швидка гра з'явиться разом з публічним підбором гравців. | Quick play is coming soon. |
 
 ### 4.23 Налаштування ✎ v1.4
 
@@ -548,7 +548,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.settings.language.uk` | Українська | Українська |
 | `ui.settings.language.en` | English | English |
 | `ui.settings.botLevel` | Рівень ботів | Bot level |
-| `ui.settings.botLevel.auto` | Авто за результатом | Auto by results |
+| `ui.settings.botLevel.auto` | Авто: під твою гру | Auto (adapts to you) |
 | `ui.settings.botLevel.easy` | Легкий | Easy |
 | `ui.settings.botLevel.intermediate` | Проміжний | Intermediate |
 | `ui.settings.botLevel.medium` | Середній | Medium |
@@ -773,12 +773,12 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 | Ключ | UK | EN |
 | --- | --- | --- |
-| `ui.settings.transfer` | Перенести сесію | Move session |
-| `ui.settings.transfer.why` | Код переносить тебе в інший браузер чи на інший пристрій. Тут сесія завершиться. | The code moves you to another browser or device. This session will end here. |
+| `ui.settings.transfer` | Перейти на інший пристрій | Move to another device |
+| `ui.settings.transfer.why` | Покажемо код переносу. Введи його на новому пристрої чи в іншому браузері: тоді тут ти вийдеш, а прогрес переїде. | We'll show a transfer code. Enter it on the new device or browser: you'll be signed out here and your progress moves over. |
 | `ui.settings.transfer.code` | Код: {code}. Діє до {time}, один раз. | Code: {code}. Valid until {time}, once. |
 | `ui.settings.transfer.rate` | Забагато кодів, спробуй за 10 хв | Too many codes, try again in 10 min |
 | `onb.claim.open` | Маю код переносу | I have a transfer code |
-| `onb.claim.title` | Код з іншого браузера | Code from another browser |
+| `onb.claim.title` | Код переносу зі старого пристрою | Transfer code from your old device |
 | `onb.claim.code` | Код переносу | Transfer code |
 | `onb.claim.submit` | Перенести сюди | Move here |
 | `onb.claim.notFound` | Код не підходить або вже не діє | That code is wrong or has expired |
@@ -1764,6 +1764,15 @@ Desktop і планшет горизонтально (каркас партії 
 | `onb.age.why` | Лише щоб перевірити, що тобі вже є 13 | Only to check that you're 13 or older |
 | `ui.goals.replaceTitle` | Замінити ціль? | Replace this goal? |
 | `ui.goals.replaceText` | Нову ціль дамо одразу. Замінити можна одну ціль на тиждень, цю вже не повернути. | You get a new goal at once. One replacement a week, and this goal won't come back. |
+
+### 4.89 Перенос на інший пристрій, «Зайти», англійська ✎ v1.10
+
+Аудит зрозумілості меню r1 M2, M6, M13 (22.12). «Перенести сесію» → «Перейти на інший пристрій»; пояснення каже, що код треба ввести на новому пристрої і що лише тоді тут ти вийдеш (дев'ятеро читали «тут сесія завершиться» як «викине одразу»); екран введення каже, де взяти код. «Як грати» стоїть окремою карткою вгорі Налаштувань. Кнопка поля коду кімнати «Зайти», а не вдруге «Ввести код». EN за таблицею замін звіту: Choose a game, Quick play is coming soon, Auto (adapts to you). Чернетка, прийнято за дорученням Pasha (22.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.hub.join` | Зайти | Join |
+| `onb.claim.where` | Код показує старий пристрій: Налаштування, унизу «Перейти на інший пристрій» | Your old device shows it: Settings, at the bottom, «Move to another device» |
 
 ## 5. Дані укр-скіна «Україна»
 

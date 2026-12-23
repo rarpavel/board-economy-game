@@ -354,6 +354,8 @@ export function Onboarding({
           <h1 id="onb-claim" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.claim.title')}
           </h1>
+          {/* Menus clarity audit r1 M6: where the code comes from. */}
+          <p className="meta">{t('onb.claim.where')}</p>
           <label className="rl-onb-field">
             {t('onb.claim.code')}
             <input

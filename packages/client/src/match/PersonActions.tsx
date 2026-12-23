@@ -49,16 +49,15 @@ export function PersonActions({
         </button>
       )}
       {showName && confirm === null && (
-        <button
-          type="button"
-          className="rl-btn2 person-more"
+        <Button
+          className="person-more"
           data-testid="person-more"
           aria-expanded={more}
           aria-label={t('ui.react.player', { nick: name })}
           onClick={() => setMore((m) => !m)}
         >
           …
-        </button>
+        </Button>
       )}
       {more && confirm === null && !blocked && (
         <button

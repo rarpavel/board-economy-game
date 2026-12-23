@@ -436,8 +436,9 @@ export function Home({
             spellCheck={false}
             onChange={(e) => setCode(e.target.value)}
           />
+          {/* Menus clarity audit r1 M2: the button says what it does, not the heading again. */}
           <button type="submit" disabled={busy || valid === null}>
-            {t('ui.hub.enterCode')}
+            {t('ui.hub.join')}
           </button>
         </form>
       </section>
