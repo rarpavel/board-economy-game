@@ -145,11 +145,8 @@ function SettingsPanel({
       )}
       {!settings.noTimers && (
         <p className="meta" data-testid="zapas-total">
-          {t('ui.room.zapasTotal', {
-            total: zapasText(zapas.reserveMs + zapas.bankMs),
-            reserve: zapasText(zapas.reserveMs),
-            bank: zapasText(zapas.bankMs),
-          })}
+          {/* Menus clarity check r1: «резерв + банк часу» read by no one; one number and what it is for. */}
+          {t('ui.room.zapasStart', { total: zapasText(zapas.reserveMs + zapas.bankMs) })}
         </p>
       )}
       {check(

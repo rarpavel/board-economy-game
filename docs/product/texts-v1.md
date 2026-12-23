@@ -93,7 +93,7 @@
 | L04 | Група | Маєш 2 з 3, третій у когось іншого | Збери групу: рента ×{rules.groupRentMult} і можна будувати | Complete the set: rent ×{rules.groupRentMult}, then build | «Запропонувати: {nick} · {amount}» або «Запропонувати: {nick} · обмін» → готова чернетка (D245) ✎ v1.1 | 1 повна група |
 | L05 | Обмін | Перша вхідна пропозиція або перший тап «Обмін» | Міняйся: до 1 власності з кожного боку плюс гроші ✎ v1.1 | Trade: up to one property each way, plus cash | — | 1 обмін |
 | L06 | Будівництво | Перша повна група | Будуй рівні: рента зросте до ×{rules.levelRentMult3} | Build levels: rent grows up to ×{rules.levelRentMult3} | «Будувати» → заповнений кошик | 1 рівень |
-| L07 | Рівень за коло | «+» недоступний через межу D56 | Чекай {n, plural, one {# хід} few {# ходи} many {# ходів} other {# ходу}}: 1 рівень за коло | Wait {n, plural, one {# turn} other {# turns}}: one level per round | — | 2 покази |
+| L07 | Рівень за коло | «+» недоступний через межу D56 | На тому ж об'єкті новий рівень через {n, plural, one {# хід} few {# ходи} many {# ходів} other {# ходу}} | Same property: next level in {n, plural, one {# turn} other {# turns}} | — | 2 покази |
 | L08 | Застава | Бракує готівки на купівлю чи рівень (поза боргом) | Застав об'єкт, щоб отримати {amount} | Mortgage a property to raise {amount} | «Моє майно» | 1 застава |
 | L09 | Борг | Перша фаза боргу (текст на картці) | Збери суму: застав, продай рівні або міняйся | Raise it: mortgage, sell levels or trade | — | 1 закритий борг |
 | L10 | Затримка | Перше утримання на `term.jail` | Вийди дублем, штрафом {rules.jailFine} або карткою-пропуском | Leave with a double, a {rules.jailFine} fine or a pass | — | 1 вихід |
@@ -575,7 +575,8 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.limitValue` | {limit} хв | {limit} min |
 | `ui.room.settings` | Налаштування кімнати | Room settings |
 | `ui.room.step` | Час на хід | Time per turn |
-| `ui.room.reserve` (✎ v9) | «Запас»: резерв | Spare time: reserve |
+| `ui.room.reserve` (✎ v9) | «Запас»: базова частина | Spare time: base part |
+| `ui.room.zapasStart` (✎ v9) | «Запас» на старті: {total}. З нього йде час, коли думаєш над ходом довше 12 с | Spare time at the start: {total}. It runs when you think over a turn for more than 12 s |
 | `ui.room.zapasTotal` (✎ v9) | «Запас» на старті: {total} (резерв {reserve} + банк часу {bank}) | Spare time at the start: {total} (reserve {reserve} + time bank {bank}) |
 | `ui.room.secValue` | {sec} с | {sec} s |
 | `ui.room.newcomer` | Новачок | Newcomer |
@@ -631,7 +632,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.trade.values` | Віддаєш {give} · отримуєш {get} ({pct}) | You give {give} · you get {get} ({pct}) |
 | `ui.trade.oneHolding` | Лише 1 власність з кожного боку | Only 1 property each way |
 | `ui.trade.cashOneSide` | Гроші лише з одного боку | Cash goes one way only |
-| `ui.trade.cap` (✎ v9) | Межа ціни: {amount} ({mult} × ціни) | Price limit: {amount} ({mult} × the price) |
+| `ui.trade.cap` (✎ v9) | Не більше {amount} за цю власність ({mult} × ціни) | No more than {amount} for this holding ({mult} × the price) |
 | `ui.trade.empty` (✎ v9) | Обери, що віддаєш і що хочеш отримати | Pick what you give and what you want |
 | `ui.trade.unfairAsk` (✎ v9) | Нерівно: додай ще {amount} або попроси менше | Uneven: add {amount} more or ask for less |
 | `ui.trade.unfairGive` (✎ v9) | Нерівно: попроси ще {amount} або віддай менше | Uneven: ask for {amount} more or give less |
@@ -838,7 +839,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `hint.L05` | Міняйся: до 1 власності з кожного боку плюс гроші | Trade: up to one property each way, plus cash |
 | `hint.L06` | Будуй рівні: рента зросте до ×{rules.levelRentMult3} | Build levels: rent grows up to ×{rules.levelRentMult3} |
 | `hint.build` | Будувати | Build |
-| `hint.L07` | Чекай {n, plural, one {# хід} few {# ходи} many {# ходів} other {# ходу}}: 1 рівень за коло | Wait {n, plural, one {# turn} other {# turns}}: one level per round |
+| `hint.L07` (✎ v9) | На тому ж об'єкті новий рівень через {n, plural, one {# хід} few {# ходи} many {# ходів} other {# ходу}} | Same property: next level in {n, plural, one {# turn} other {# turns}} |
 | `hint.L08` | Застав об'єкт, щоб отримати {amount} | Mortgage a property to raise {amount} |
 | `hint.L08.manage` | Моє майно | My properties |
 | `hint.L10` | Вийди дублем, штрафом {rules.jailFine} або карткою-пропуском | Leave with a double, a {rules.jailFine} fine or a pass |
@@ -1732,7 +1733,7 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.money.rentPaid` | Рента → {nick}: {amount} за «{cell}» | Rent → {nick}: {amount} for {cell} |
 | `ui.money.rentGot` | Рента від {nick}: +{amount} за «{cell}» | Rent from {nick}: +{amount} for {cell} |
 | `ui.money.withWhy` (✎ v9) | {text} ({why}) | {text} ({why}) |
-| `ui.money.why.level` (✎ v9) | рівень {level} ×{mult} | level {level} ×{mult} |
+| `ui.money.why.level` (✎ v9) | рівень {level}: рента ×{mult} від бази | level {level}: rent ×{mult} of base |
 | `ui.money.why.group` (✎ v9) | уся група ×{mult} | full set ×{mult} |
 | `ui.money.why.infra` (✎ v9) | {n} інфраструктури | {n} infrastructure |
 | `ui.money.why.event` (✎ v9) | подія ×{mult} | event ×{mult} |
