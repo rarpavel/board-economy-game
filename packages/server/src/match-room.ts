@@ -146,6 +146,11 @@ const RestoreOptions = z.strictObject({ restore: z.uuid() });
 export interface PendingRematch {
   readonly seats: number;
   readonly settings: HostSettings;
+  /**
+   * Network audit r2 N5: the results room this rematch is for. A peer that already made its room answers that room
+   * again (a retry after a lost answer must not make a second one).
+   */
+  readonly from?: string;
   /** #117: the host's own board skin, when the rematch host is the same person (never a trial skin). */
   readonly skin?: string;
   /** D12: the user of each seat of the finished match in turn order (null = a bot); the rematch moves it by 1. */
@@ -3203,15 +3208,16 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (!vote.done) {
       const connected = this.rematchSeats(now);
       const outcome = vote.decide(now, connected);
-      if (outcome.kind !== 'wait' && vote.of(connected) > 0) {
+      // A start is reported once its room exists (network audit r2 N5: a failed one reopens the vote).
+      if (outcome.kind === 'none' && vote.of(connected) > 0) {
         try {
-          this.reportRematch(vote, connected, outcome.kind === 'start');
+          this.reportRematch(vote, connected, false);
         } catch (e) {
           reportError('analytics rematch', e);
         }
       }
       if (outcome.kind === 'start') {
-        this.rematchStarting = this.startRematch(outcome.ready);
+        this.rematchStarting = this.startRematch(vote, outcome.ready);
       }
     }
     this.rematchWake?.clear();
@@ -3342,36 +3348,47 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static rematchElsewhere: ((pending: PendingRematch) => Promise<string>) | null = null;
 
   /** A new room with the ready members, the same settings and bots; each ready member is told where it is. */
-  private async startRematch(ready: readonly SeatId[]): Promise<void> {
+  private async startRematch(vote: RematchVote, ready: readonly SeatId[]): Promise<void> {
     this.rematchCreating = true;
+    let started = false;
     try {
       await this.createRematchRoom(ready);
+      started = true;
     } catch (e) {
       console.error('rematch failed', (e as Error).message);
-      this.rematchFailed(ready);
+      this.rematchFailed();
     } finally {
       this.rematchCreating = false;
+    }
+    // One `rematch` event per results room: a failure that opened a new vote leaves it to that vote.
+    if (this.rematch !== vote) return;
+    const connected = this.rematchSeats(MatchRoom.now());
+    if (vote.of(connected) === 0 && !started) return;
+    try {
+      this.reportRematch(vote, connected, started);
+    } catch (e) {
+      reportError('analytics rematch', e);
     }
   }
 
   /** Votes for a rematch this results room takes: the first one and the ones opened after a failure. */
   static readonly MAX_REMATCH_VOTES = 3;
   private rematchVotes = 1;
+  /** The last `rematchFailed`, for a member whose socket was gone when it was sent. */
+  private lastRematchFailed: { readonly kind: 'rematchFailed'; readonly again: boolean } | null =
+    null;
 
   /**
-   * Network audit r2 N5: no new room (the database or the peer slot did not answer). The ready members are told, and
-   * the vote opens again with a new results window, so «Реванш» works again; after a few failures the room closes.
+   * Network audit r2 N5: no new room (the database or the peer slot did not answer). Every person at the table is
+   * told (a count left on a screen would end in «Реванш почався без тебе»), and the vote opens again with a new results
+   * window, so «Реванш» works again; after the last failure (`again: false`) the room closes as it would have.
    */
-  private rematchFailed(ready: readonly SeatId[]): void {
-    if (this.shuttingDown || this.rematchRoomFor !== null) return;
-    const told = new Set(ready);
-    const seq = this.match?.state.seq ?? 0;
-    for (const c of this.clients) {
-      const viewer = this.viewerOf(c);
-      if (viewer?.kind === 'seat' && told.has(viewer.seat))
-        send(c, { type: 'notice', seq, notice: { kind: 'rematchFailed' } });
-    }
-    if (this.rematchVotes >= MatchRoom.MAX_REMATCH_VOTES) return;
+  private rematchFailed(): void {
+    if (this.shuttingDown || this.disposed || this.rematchRoomFor !== null) return;
+    const again = this.rematchVotes < MatchRoom.MAX_REMATCH_VOTES;
+    this.lastRematchFailed = { kind: 'rematchFailed', again };
+    this.notifyPeople(this.lastRematchFailed);
+    if (!again) return;
     this.rematchVotes += 1;
     this.rematch = new RematchVote(
       this.humanSeats(),
@@ -3413,6 +3430,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const rematchHost = members[0]?.userId ?? null;
     const pending: PendingRematch = {
       seats: this.lobby.seats,
+      from: this.roomId,
       settings: this.startSettings,
       ...(this.skinOwner !== null && rematchHost === this.skinOwner ? { skin: this.skin } : {}),
       order: (this.lobby.startedTable?.participants ?? []).map((p) =>
@@ -3736,6 +3754,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const going = this.rematchRoomFor;
     if (going !== null && slot !== undefined && going.slots.has(slot))
       send(client, { type: 'rematchRoom', roomId: going.roomId });
+    // Network audit r2 N5: a member away when the rematch failed drops its old count too, then hears the new one.
+    else if (this.lastRematchFailed !== null && viewer.kind === 'seat') {
+      send(client, {
+        type: 'notice',
+        seq: this.match.state.seq,
+        notice: this.lastRematchFailed,
+      });
+      this.broadcastRematch();
+    }
   }
 
   private sendWelcome(client: Client): void {

@@ -50,7 +50,11 @@ describe('results: a rematch that failed (network audit r2 N5)', () => {
   });
 
   type Count = { type: 'rematch'; ready: (0 | 1 | 2 | 3)[]; of: number; msLeft: number };
-  const render = (rematch: Count | null, failed: object | null, onRematch: () => void): void =>
+  const render = (
+    rematch: Count | null,
+    failed: { again: boolean } | null,
+    onRematch: () => void,
+  ): void =>
     act(() =>
       root.render(
         <I18nProvider locale="uk">
@@ -77,7 +81,7 @@ describe('results: a rematch that failed (network audit r2 N5)', () => {
     const notice = {
       type: 'notice',
       seq: 9,
-      notice: { kind: 'rematchFailed' },
+      notice: { kind: 'rematchFailed', again: true },
     } as const;
     const before = applyMessage(
       { ...emptySession('m'), rematch: { type: 'rematch', ready: [0, 2], of: 2, msLeft: 40_000 } },
@@ -91,12 +95,22 @@ describe('results: a rematch that failed (network audit r2 N5)', () => {
     expect(button().getAttribute('aria-disabled')).toBe('true');
     expect(text('rematch-failed')).toBeNull();
 
-    render(null, before.rematchFailed, votes);
+    render(null, { again: true }, votes);
     expect(text('rematch-failed')).toBe('Реванш не вийшов: не вдалося створити нову партію');
     expect(button().getAttribute('aria-disabled')).toBe('false');
     act(() => button().click());
     expect(votes).toHaveBeenCalledTimes(1);
     // Pressed again: the line about the failure gives way to the new vote.
     expect(text('rematch-failed')).toBeNull();
+  });
+
+  it('after the last try the line stays and «Реванш» stays off', () => {
+    const votes = vi.fn();
+    render({ type: 'rematch', ready: [0, 2], of: 2, msLeft: 40_000 }, null, votes);
+    render(null, { again: false }, votes);
+    expect(text('rematch-failed')).toBe('Реванш не вийшов: не вдалося створити нову партію');
+    expect(button().getAttribute('aria-disabled')).toBe('true');
+    act(() => button().click());
+    expect(votes).not.toHaveBeenCalled();
   });
 });

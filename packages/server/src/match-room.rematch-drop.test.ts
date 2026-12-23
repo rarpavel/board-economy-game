@@ -313,7 +313,9 @@ describe('rematch on a draining server (network audit r2 N5)', () => {
     };
     MatchRoom.deployDraining = true;
     const failed = (p: Player): true | undefined =>
-      p.inbox.some((m) => m.type === 'notice' && m.notice.kind === 'rematchFailed')
+      p.inbox.some(
+        (m) => m.type === 'notice' && m.notice.kind === 'rematchFailed' && m.notice.again,
+      )
         ? true
         : undefined;
     try {
@@ -329,6 +331,41 @@ describe('rematch on a draining server (network audit r2 N5)', () => {
       expect(last(b, 'rematchRoom')?.roomId).toBe(room.roomId);
       expect(calls).toBe(2);
       for (const p of [a, b]) await p.room.leave();
+    } finally {
+      MatchRoom.deployDraining = false;
+      MatchRoom.rematchElsewhere = null;
+    }
+  });
+
+  it('after the last failed try every seat is told it is over, and the results room closes', async () => {
+    MatchRoom.resultsWindowMs = 1_500;
+    MatchRoom.rematchWindowMs = 1_000;
+    MatchRoom.reconnectWindowSec = 3;
+    const { players, seats } = await startedMatch(2, 2);
+    const [a, b] = players as [Player, Player];
+    await surrender(b, at(seats, 1));
+    await until(() => (last(a, 'state')?.state.status === 'finished' ? true : undefined), 'end');
+    let calls = 0;
+    MatchRoom.rematchElsewhere = () => {
+      calls += 1;
+      return Promise.reject(new Error('no database'));
+    };
+    MatchRoom.deployDraining = true;
+    const fails = (p: Player): boolean[] =>
+      p.inbox.flatMap((m) =>
+        m.type === 'notice' && m.notice.kind === 'rematchFailed' ? [m.notice.again] : [],
+      );
+    try {
+      for (let i = 0; i < 3; i += 1) {
+        // Only A votes: B, who did not press, hears each failure too.
+        a.room.send('rematch', { type: 'rematch' });
+        await until(() => (fails(b).length === i + 1 ? true : undefined), `failure ${i + 1}`);
+      }
+      expect(calls).toBe(3);
+      expect(fails(a)).toEqual([true, true, false]);
+      expect(fails(b)).toEqual([true, true, false]);
+      const timeout = new Promise<number>((r) => setTimeout(() => r(-1), 5_000));
+      expect(await Promise.race([a.closed, timeout])).not.toBe(-1);
     } finally {
       MatchRoom.deployDraining = false;
       MatchRoom.rematchElsewhere = null;
