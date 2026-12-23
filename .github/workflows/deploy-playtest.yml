@@ -201,10 +201,13 @@ jobs:
           ALERT_SOURCE: github
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           CHECKS: ${{ needs.critical.result }}
+          # Through env, not expressions in the script: image_sha is free text of a manual run (code security r2 L2).
+          MAIN_SHA: ${{ github.sha }}
+          IMAGE_SHA: ${{ inputs.image_sha || github.sha }}
         run: |
           if [ "$CHECKS" = failure ]; then
-            what="main at ${{ github.sha }} failed its checks and was not deployed (the site keeps the previous build)"
+            what="main at $MAIN_SHA failed its checks and was not deployed (the site keeps the previous build)"
           else
-            what="the deploy of ${{ inputs.image_sha || github.sha }} failed"
+            what="the deploy of $IMAGE_SHA failed"
           fi
           bash deploy/playtest/rollisle-alert ops.deploy "$what: $RUN"
