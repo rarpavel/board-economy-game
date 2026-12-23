@@ -8,7 +8,7 @@ import { I18nProvider } from '../i18n/I18nProvider.tsx';
 import type { MatchRewardsMsg } from '../net/session.ts';
 import type { RewardsLoader } from './rewards.ts';
 import { Results } from './Results.tsx';
-import type { Wear } from './LevelReward.tsx';
+import { LevelReward, rewardsOfLevel, type Wear } from './LevelReward.tsx';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -93,6 +93,45 @@ describe('results: the reward of the new level', () => {
     await render(5, vi.fn<Wear>());
     expect(rows()).toHaveLength(1);
     expect(rows()[0]?.textContent).toBe('Нове: «Ремесла острова»');
+  });
+
+  it('a refused or broken wear says there is no connection and frees the button', async () => {
+    await render(2, vi.fn<Wear>().mockRejectedValue(new Error('net')));
+    await act(async () => rows()[0]?.querySelector('button')?.click());
+    expect(host.querySelector('[data-testid="results-wear-failed"]')?.textContent).toBe(
+      "Немає зв'язку",
+    );
+    expect(rows()[0]?.querySelector('button')?.getAttribute('aria-busy')).toBeNull();
+  });
+
+  it('a match that climbed two levels names the rewards of both', () => {
+    const one = rewardsOfLevel(3).map((i) => i.id);
+    const both = rewardsOfLevel(3, 1).map((i) => i.id);
+    expect(both).toContain('frame.first-shore');
+    expect(both.length).toBeGreaterThan(one.length);
+  });
+
+  it('level 30: each «Вдягнути» is described by its own item; one call at a time', async () => {
+    let done: (ok: boolean) => void = () => {};
+    const wear = vi.fn<Wear>(() => new Promise<boolean>((r) => (done = r)));
+    act(() =>
+      root.render(
+        <I18nProvider locale="en">
+          <LevelReward level={30} wear={wear} />
+        </I18nProvider>,
+      ),
+    );
+    const buttons = [...host.querySelectorAll('button')];
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const b of buttons) {
+      const what = document.getElementById(b.getAttribute('aria-describedby') ?? '');
+      expect(what?.textContent).toMatch(/^New: /);
+    }
+    await act(async () => buttons[0]?.click());
+    expect(buttons[0]?.getAttribute('aria-busy')).toBe('true');
+    if (buttons[1] !== undefined) expect(buttons[1].disabled).toBe(true);
+    await act(async () => done(true));
+    expect(host.textContent).toContain('Chosen');
   });
 
   it('the rewards block comes before the capital breakdown', async () => {

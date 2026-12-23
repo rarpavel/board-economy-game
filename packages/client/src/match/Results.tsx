@@ -362,7 +362,11 @@ export function Results({
               </p>
             )}
             {matchRewards !== null && matchRewards.level !== null && (
-              <LevelReward level={matchRewards.level} {...(wear === undefined ? {} : { wear })} />
+              <LevelReward
+                level={matchRewards.level}
+                {...(rewards?.fromLevel === undefined ? {} : { from: rewards.fromLevel })}
+                {...(wear === undefined ? {} : { wear })}
+              />
             )}
             {matchRewards !== null && matchRewards.unlocked.length > 0 && (
               <p className="results-xp-row" data-testid="results-achievements">
