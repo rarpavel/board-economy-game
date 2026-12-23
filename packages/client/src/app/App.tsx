@@ -30,7 +30,12 @@ import {
 } from '../net/session.ts';
 import { Home } from '../screens/Home.tsx';
 import type { SkinTrial } from '../net/shop.ts';
-import { DEFAULT_BOTS, savePlayChoice, type SoloOptions } from '../screens/playChoice.ts';
+import {
+  DEFAULT_BOTS,
+  replayOptions,
+  savePlayChoice,
+  type SoloOptions,
+} from '../screens/playChoice.ts';
 import { WaitingRoom } from '../screens/WaitingRoom.tsx';
 import { DEFAULT_ROOM_SKIN, roomSkinPref, skinAnswered, type SkinWait } from '../skin/roomSkin.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -400,14 +405,10 @@ export function App() {
       setLastSolo((last) =>
         last === null
           ? last
-          : {
+          : // The lobby is read before this start's own settings land: a pace sent here counts too.
+            {
               ...last,
-              options: {
-                ...last.options,
-                limitMin: played.limitMin,
-                // The lobby is read before this start's own settings land: a pace sent here counts too.
-                learningPace: options.learningPace === true || played.learningPace,
-              },
+              options: replayOptions(last.options, played, options.learningPace === true),
             },
       );
     }

@@ -38,3 +38,16 @@ export interface SoloOptions {
   readonly limitMin?: number;
   readonly learningPace?: boolean;
 }
+
+/**
+ * Scenario audit r1 group 5 H4: the options «Нова гра» replays after a solo start. `played` is the room's clock and pace
+ * as its lobby showed them; `sentPace` is whether this start sent «Навчальний темп» itself, which may not have landed in
+ * that lobby yet.
+ */
+export function replayOptions(
+  last: SoloOptions,
+  played: { readonly limitMin: number; readonly learningPace: boolean },
+  sentPace: boolean,
+): SoloOptions {
+  return { ...last, limitMin: played.limitMin, learningPace: sentPace || played.learningPace };
+}
