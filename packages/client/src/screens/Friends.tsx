@@ -645,8 +645,10 @@ export function Friends({
                   <ul className="fr-list" data-testid="recent">
                     {recent.map((p) => (
                       <li key={p.userId} className="fr-row friend-row" data-testid="recent-player">
-                        {avatar(p.nick)}
-                        <span className="grow fr-nick">{withTag(p.nick, p.tag)}</span>
+                        {avatar(p.nick ?? '')}
+                        <span className="grow fr-nick">
+                          {p.nick === null ? t('ui.friends.recentNoNick') : withTag(p.nick, p.tag)}
+                        </span>
                         {p.matchId !== null && (
                           <button
                             type="button"
@@ -657,7 +659,12 @@ export function Friends({
                             {t('ui.friends.add')}
                           </button>
                         )}
-                        {personMenu(p, false)}
+                        {personMenu(
+                          p.nick === null
+                            ? { userId: p.userId, nick: t('ui.friends.recentNoNick'), tag: null }
+                            : { userId: p.userId, nick: p.nick, tag: p.tag },
+                          false,
+                        )}
                       </li>
                     ))}
                   </ul>

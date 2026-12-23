@@ -26,7 +26,8 @@ export interface IncomingRequest {
 /** Decision 8: a person from the last 10 matches; `matchId` null after 7 days (only the code adds them then). */
 export interface RecentPlayer {
   readonly userId: string;
-  readonly nick: string;
+  /** Null for a 13–17 player (D191, D336): the row says `ui.friends.recentNoNick` instead. */
+  readonly nick: string | null;
   readonly tag: number | null;
   readonly matchId: string | null;
 }
@@ -151,7 +152,7 @@ export function parseRecent(body: unknown): RecentPlayer[] | null {
     const r = (p ?? {}) as Record<string, unknown>;
     const userId = str(r['userId']);
     const nick = str(r['nick']);
-    if (userId === null || nick === null) continue;
+    if (userId === null || (nick === null && r['nick'] !== null)) continue;
     const m = r['matchId'];
     out.push({
       userId,
