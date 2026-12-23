@@ -50,12 +50,14 @@ function render(locale: 'uk' | 'en'): HTMLElement {
 }
 
 describe('room «Запас» select', () => {
-  it('shows the start total (1:00 + 40 min / 8 = 6:00), not a base part', () => {
+  it('shows the start total in minutes (1 min + 40 min / 8 = 6 хв), not a base part', () => {
     const host = render('uk');
     const box = host.querySelector('[data-testid="room-settings"]');
     const text = box?.textContent ?? '';
     expect(text).toContain('«Запас» на старті');
-    expect(text).toContain('6:00');
+    expect(text).toContain('6 хв');
+    expect(text).toContain('6 хв 30 с');
+    expect(text).not.toContain('6:00');
     expect(text).not.toContain('базова частина');
     expect(host.querySelector('[data-testid="zapas-total"]')?.textContent).toBe(
       'З «Запасу» йде час, коли думаєш над ходом довше 12 с',
@@ -65,7 +67,7 @@ describe('room «Запас» select', () => {
   it('EN reads the same way', () => {
     const text = render('en').querySelector('[data-testid="room-settings"]')?.textContent ?? '';
     expect(text).toContain('Spare time at the start');
-    expect(text).toContain('6:00');
+    expect(text).toContain('6 min');
     expect(text).not.toContain('base part');
   });
 });

@@ -28,7 +28,6 @@ import {
   withValue,
   startZapasMs,
 } from './roomSettings.ts';
-import { zapasText } from '../match/zapas.ts';
 
 type Lobby = Extract<ServerMessage, { type: 'lobby' }>;
 
@@ -147,7 +146,7 @@ function SettingsPanel({
         t('ui.room.zapasPick'),
         settings.reserveSec,
         RESERVE_CHOICES,
-        (v) => zapasText(startTotalMs({ ...settings, reserveSec: v }, seats)),
+        (v) => minSecText(t, startTotalMs({ ...settings, reserveSec: v }, seats)),
         'reserveSec',
       )}
       {!settings.noTimers && (
@@ -178,6 +177,15 @@ function SettingsPanel({
 }
 
 /** How long «Скопійовано» stays on the copy button. */
+/** «6 хв 30 с», not «6:30», which a reader took for a time of day (clarity check r3). */
+function minSecText(t: ReturnType<typeof useI18n>['t'], ms: number): string {
+  const sec = Math.floor(ms / 1000);
+  const min = Math.floor(sec / 60);
+  return sec % 60 === 0
+    ? t('ui.room.limitValue', { limit: min })
+    : t('ui.room.minSecValue', { min, sec: sec % 60 });
+}
+
 /** «Запас» a seat starts the match with: the reserve plus its share of the clock (server matchSetup). */
 function startTotalMs(s: RoomSettingsInput, seats: number): number {
   const z = startZapasMs(s, seats);
