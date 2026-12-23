@@ -484,6 +484,18 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.trade.incoming` | {nick} пропонує обмін | {nick} offers a trade |
 | `ui.trade.sent` | Надіслано: {nick} | Sent to {nick} |
 
+### 4.20а Аукціон: чому він іде і хто платить ✎ v1.10
+
+Аудит зрозумілості партії r1 H3 (22.12): у чужий хід картка аукціону з кнопками ставок не казала, чи це до мене і коли спишуть гроші; після власного паса кнопки зникали без пояснення; кроки «+10 · +19 · +48» здавались випадковими. Тепер на картці причина й правило оплати, кроки у відсотках від номіналу і рядок після паса. «Пас» лишається окремо від ставок (D172, захист від випадкового дотику). Чернетка, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.auction.why.free` | Не купили з ходу: ставить кожен, платить лише переможець | Not bought on the turn: anyone bids, only the winner pays |
+| `ui.auction.why.liquidation` | Майно банкрута: ставить кожен, платить лише переможець | A bankrupt's property: anyone bids, only the winner pays |
+| `ui.auction.why.cardTrade` | Продає {nick}: ставить кожен, платить лише переможець | {nick} is selling: anyone bids, only the winner pays |
+| `ui.auction.passedWait` | Ти спасував: пас остаточний, чекаємо решту | You passed: passing is final, waiting for the others |
+| `ui.auction.steps` | Кроки ставки: {steps} від номіналу {amount} | Raise steps: {steps} of the face value {amount} |
+
 ### 4.21 Екран завантаження ✎ v1.4
 
 Чернетка, прийнято за дорученням Pasha (17.12, issue #92, C23, D205): поки поле не намалювало перший кадр, на його місці знак гри і рядок завантаження. 🔵

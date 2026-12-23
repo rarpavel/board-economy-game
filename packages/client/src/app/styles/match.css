@@ -254,6 +254,15 @@
     flex-direction: column;
     gap: var(--space-3);
   }
+  /* Clarity audit r1 H3: why the auction is open and who pays; the raise steps; one's own pass. */
+  .auction-card .auction-why {
+    margin: 0;
+    font-weight: 600;
+  }
+  .auction-card .auction-steps,
+  .auction-card .status.passed {
+    margin: 0;
+  }
   .auction-card header {
     display: flex;
     align-items: center;
