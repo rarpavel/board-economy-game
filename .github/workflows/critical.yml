@@ -1,0 +1,90 @@
+name: Critical
+# Tech-lead audit r1 H1/H2: the checks a commit must pass before players get it. Called by ci.yml on pull requests
+# that touch the client or the server (browser half only: `check` already runs the rest there) and by
+# deploy-playtest.yml on main before every deploy (both halves), so two green pull requests that break each other
+# on main stop at the deploy instead of reaching play.rollisle.com. About 6 minutes, the two jobs in parallel.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to check (default the caller's).
+        required: false
+        type: string
+      unit:
+        description: Also run format, lint, typecheck and the unit tests.
+        required: false
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  unit:
+    if: inputs.unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      # Server tests listen on fixed ports below 46_000; keep outgoing connections above (EADDRINUSE).
+      - run: sudo sysctl -w net.ipv4.ip_local_port_range='46000 60999'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+  e2e:
+    # A turn (buy, auction, end turn), «Моє майно», a trade draft and a new device into a room by code against the
+    # real server, then two tabs across a kill -9 of the server with Postgres (#64).
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: rollisle_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @rollisle/client exec playwright install --with-deps chromium
+      # Without a database: the e2e servers keep matches in memory, as on a pull request in `e2e-scripted`.
+      - run: pnpm --filter @rollisle/client e2e:critical
+        env:
+          CI: 'true'
+      - run: pnpm --filter @rollisle/server db:migrate
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/rollisle_test
+      - run: pnpm --filter @rollisle/client e2e:restart
+        env:
+          CI: 'true'
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/rollisle_test
+          # Signs only throwaway CI guests (#69).
+          BETTER_AUTH_SECRET: ci-only-not-a-secret-0123456789abcdef
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-critical-results
+          path: packages/client/test-results/
+          retention-days: 7
+      - if: failure()
+        run: find packages/client/test-results -name error-context.md -exec sed -n '/# Page snapshot/,/# Test source/p' {} +

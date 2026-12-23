@@ -1,5 +1,5 @@
 name: Deploy playtest
-# Builds the game images and updates the playtest VPS (docs/ops/playtest.md).
+# Builds the game images and updates the playtest VPS (docs/ops/playtest.md), once main itself passes critical.yml.
 # auto-merge.yml starts it after each merge: a merge made with GITHUB_TOKEN does not emit a `push` run.
 on:
   push:
@@ -51,12 +51,23 @@ jobs:
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha,scope=${{ matrix.target }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target }}
+  critical:
+    # Tech-lead audit r1 H1: main itself passes lint, typecheck, the unit tests and the critical browser scenarios
+    # before players get it. Each pull request was green on its own head, but two of them can break each other on main
+    # (21.12: a typecheck error reached the site for 15 minutes). Runs beside the image build; a rollback skips it.
+    if: github.ref == 'refs/heads/main' && !inputs.image_sha
+    permissions:
+      contents: read
+    uses: ./.github/workflows/critical.yml
+    with:
+      ref: ${{ github.sha }}
+      unit: true
   deploy:
-    needs: build
+    needs: [build, critical]
     # Without PLAYTEST_HOST the server is not set up yet: build only.
     if: >-
       vars.PLAYTEST_HOST != '' && github.ref == 'refs/heads/main' && !cancelled() &&
-      (needs.build.result == 'success' || inputs.image_sha)
+      ((needs.build.result == 'success' && needs.critical.result == 'success') || inputs.image_sha)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -150,7 +161,7 @@ jobs:
   alert:
     # Runs are started by a bot (auto-merge.yml), so GitHub's own failure mail reaches nobody: a failed build or
     # deploy goes to the ops channel (deploy/playtest/rollisle-alert, Sentry tag `ops`).
-    needs: [build, deploy]
+    needs: [build, critical, deploy]
     if: failure()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -166,5 +177,11 @@ jobs:
           SENTRY_DSN: ${{ vars.SENTRY_SERVER_DSN }}
           ALERT_SOURCE: github
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          CHECKS: ${{ needs.critical.result }}
         run: |
-          bash deploy/playtest/rollisle-alert ops.deploy "the deploy of ${{ inputs.image_sha || github.sha }} failed: $RUN"
+          if [ "$CHECKS" = failure ]; then
+            what="main at ${{ github.sha }} failed its checks and was not deployed (the site keeps the previous build)"
+          else
+            what="the deploy of ${{ inputs.image_sha || github.sha }} failed"
+          fi
+          bash deploy/playtest/rollisle-alert ops.deploy "$what: $RUN"
