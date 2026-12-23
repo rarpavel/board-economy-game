@@ -643,6 +643,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.build.basket': '{n, plural, one {# level} other {# levels}} · {amount}',
   'ui.build.left': 'Left: {amount}',
   'ui.build.role': '{role.name}: −{amount}',
+  'ui.role.lost': '{nick} picked {picked} too and got it. Your role: {got}',
   'ui.role.gain': '{role.name}: +{amount}',
   'ui.build.remove': 'Remove a level',
   'ui.build.usual': '(usual price {amount})',

@@ -693,6 +693,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.role.pick` | Обери роль | Pick a role |
 | `ui.role.simple` | Проста | Simple |
 | `ui.role.simpleTip` | Працює сама, без рішень | Works on its own, no decisions |
+| `ui.role.lost` ✎ v1.10 | «{picked}» у {nick}: ви обрали одне й те саме. Твоя роль: {got} | {nick} picked {picked} too and got it. Your role: {got} |
 
 ### 4.27 Перший запуск: кнопки й вбудований браузер ✎ v1.4
 

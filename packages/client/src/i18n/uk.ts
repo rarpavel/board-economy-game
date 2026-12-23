@@ -636,6 +636,7 @@ export const uk = {
     '{n, plural, one {# рівень} few {# рівні} many {# рівнів} other {# рівня}} · {amount}',
   'ui.build.left': 'Залишок: {amount}',
   'ui.build.role': '{role.name}: −{amount}',
+  'ui.role.lost': '«{picked}» у {nick}: ви обрали одне й те саме. Твоя роль: {got}',
   'ui.role.gain': '{role.name}: +{amount}',
   'ui.build.remove': 'Прибрати рівень',
   'ui.build.usual': '(звичайна ціна {amount})',
