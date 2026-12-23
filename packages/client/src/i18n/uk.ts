@@ -255,6 +255,8 @@ export const uk = {
   'ui.friends.blocked': 'Заблоковано',
   'ui.friends.unblock': 'Розблокувати',
   'ui.friends.unblocked': 'Розблоковано. Дружба сама не повернеться',
+  'ui.friends.blockedList': 'Заблоковані',
+  'ui.friends.blockedNoNick': 'Заблокований гравець',
   'ui.friends.report': 'Поскаржитися на нік',
   'ui.friends.reportConfirm': 'Поскаржитися на нік {nick}? Ми його перевіримо',
   'ui.friends.reported': 'Скаргу надіслано',
