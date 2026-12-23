@@ -601,6 +601,22 @@ export function Home({
       />
     </>
   );
+  // Group 4 M3: a friend's room invite reaches every hub screen, not only «Грати». One banner at a time, so the
+  // inbox is asked once per poll; over a destination it floats above the page or the panel.
+  const inbox = (
+    <InboxBanner
+      onRequests={setRequests}
+      onJoin={(c) => {
+        if (busy) return;
+        closeFork();
+        setSettings(false);
+        setTab('play');
+        choose('friends');
+        setFieldJoin(false);
+        onJoin(c);
+      }}
+    />
+  );
   // One shell for every state, so the bar keeps its focus and the hub its scroll when a destination opens. Under a
   // panel only the hub's content is inert: the rail and the bar stay live (round 2 re-audit H8).
   const hidden = sub !== null && wide ? { inert: true, 'aria-hidden': true } : {};
@@ -613,6 +629,13 @@ export function Home({
         </HubPanel>
       )}
       <div className={rail ? 'hub-shell hub-shell-rail' : 'hub-shell'}>
+        {sub !== null && (
+          <div
+            className={`hub-inbox-float${wide ? ' over-panel' : ''}${rail ? ' beside-rail' : ''}`}
+          >
+            {inbox}
+          </div>
+        )}
         {rail && (
           <HubRail
             current={current}
@@ -657,16 +680,7 @@ export function Home({
                 }}
               />
             )}
-            <InboxBanner
-              onRequests={setRequests}
-              onJoin={(c) => {
-                if (busy) return;
-                closeFork();
-                choose('friends');
-                setFieldJoin(false);
-                onJoin(c);
-              }}
-            />
+            {sub === null && inbox}
             {!landscape && cards}
 
             {fork && onFirstGame !== undefined && (
