@@ -1093,7 +1093,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 ### 4.45 «Покликати друга»: ключі ✎ v1.4
 
-Кнопка в меню аватара бота (spec §12, D19; issue #99, рішення 4): лише для місця бота, не бот-підміни, до кінця 3-го раунду, не в «Першій грі». Посилання одноразове; копіюється або йде в «Поділитися». `ui.call.gone` — головний екран, коли посилання вже використане або місце зайняте. EN — чернетка цього розділу.
+Кнопка в меню аватара бота (spec §12, D19; issue #99, рішення 4): лише для місця бота, не бот-підміни, до кінця 3-го раунду, не в «Першій грі». Посилання одноразове; копіюється або йде в «Поділитися». `ui.call.gone` — головний екран, коли посилання вже використане або місце зайняте. Меню партії «☰» має розділ «Покликати друга» (аудит сценаріїв р1, група 4, H1, 23.12): `ui.call.window` і кнопка `ui.call.seat` на кожне місце бота; після вікна там і в меню аватара бота `ui.call.closed` над «Реванш разом». EN — чернетка цього розділу.
 
 | Ключ | UK | EN |
 | --- | --- | --- |
@@ -1101,6 +1101,9 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.call.copied` | Посилання скопійовано: друг займе місце бота {n} | Link copied: your friend takes bot {n}'s seat |
 | `ui.call.notCallable` | Це місце вже не можна віддати другу | This seat can no longer go to a friend |
 | `ui.call.gone` | Запрошення вже недійсне: місце зайняте або партія пішла далі | This invite no longer works: the seat is taken or the game has moved on |
+| `ui.call.window` | Друг може сісти на місце бота до кінця 3-го раунду | A friend can take a bot's seat until the end of round 3 |
+| `ui.call.seat` | Замість: {name} | Instead of {name} |
+| `ui.call.closed` | 3-й раунд минув: місце бота вже не віддати. Друг може зіграти з тобою в реванші | Round 3 is over, a bot's seat can't go to a friend now. They can join you in the rematch |
 
 ### 4.46 «Твоя ситуація»: ключі ✎ v1.4
 

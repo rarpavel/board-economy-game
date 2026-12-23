@@ -228,6 +228,9 @@ export function PlayerPanel({
               </button>
             )}
             {menu === s.seat && together && (
+              <p className="call-friend-note">{t('ui.call.closed')}</p>
+            )}
+            {menu === s.seat && together && (
               <button
                 type="button"
                 className="rl-btn2 call-friend"
