@@ -214,6 +214,11 @@
     /* Scenario audit r1 group 2 H4: PlayerPanel shifts a card that would run past the screen's edge. */
     translate: var(--more-shift, 0) 0;
   }
+  /* Scenario audit r2 group 4 H-2: on a 360×640 phone the card is taller than its max-height; its lines keep their
+     height and the card scrolls, instead of the nick (overflow: hidden) shrinking to 0 px first. */
+  .screen.match.frame .players li[data-open] > .player-more > * {
+    flex-shrink: 0;
+  }
   .screen.match.frame
     .players
     li:nth-child(n + 3):nth-last-child(-n + 2)[data-open]
