@@ -159,11 +159,11 @@ describe('weekly goals in the profile (issue 114, UX v2 §4.3)', () => {
       'Заверши партію з другом',
     ]);
     expect(rows()[1]?.textContent).toContain('Виконано');
-    // Only the open «Гра» goal can be replaced.
+    // Any open goal can be replaced, «Разом» too (retention audit r1 M7, З148); not a done one.
     expect(rows().map((r) => r.querySelector('button')?.textContent ?? null)).toEqual([
       'Замінити',
       null,
-      null,
+      'Замінити',
     ]);
     act(() => rows()[0]?.querySelector('button')?.click());
     // Menus clarity audit r1 M10: it asks first.
