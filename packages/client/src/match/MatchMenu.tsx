@@ -177,7 +177,7 @@ export function MatchMenu({
         </Section>
         {running && (
           <div className="match-menu-exit">
-            {soloPause === true && (
+            {soloPause === true && playing && (
               <p className="match-menu-call-note" data-testid="solo-pause-note">
                 {t('ui.match.pauseNote')}
               </p>

@@ -67,11 +67,14 @@ export function clockText(ms: number): string {
 
 /**
  * Retention audit M5: one tip for a player who did not win, from the plain facts of their own capital: no property
- * at all, property without a single level, else the trade tip. Null for the winner.
+ * at all, property without a single level, else the trade tip. Null for the winner, and for a seat that went out
+ * (bankrupt or surrendered): its cells are gone by the end, so «no property» would be a wrong reading.
  */
 export type LossTip = 'buy' | 'group' | 'trade';
-export function lossTip(row: Pick<ResultRow, 'place' | 'capital'> | undefined): LossTip | null {
-  if (row === undefined || row.place === 1) return null;
+export function lossTip(
+  row: Pick<ResultRow, 'place' | 'capital' | 'out'> | undefined,
+): LossTip | null {
+  if (row === undefined || row.place === 1 || row.out) return null;
   if (row.capital.holdings === 0) return 'buy';
   if (row.capital.levels === 0) return 'group';
   return 'trade';

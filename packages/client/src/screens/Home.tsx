@@ -671,7 +671,7 @@ export function Home({
               </p>
               {!rail && <SettingsButton onClick={() => setSettings(true)} />}
             </header>
-            <HubProgress onOpen={() => setTab('profile')} />
+            <HubProgress onOpen={() => select('profile')} />
             {notice !== null && fieldNotice === null && (
               <Banner tone="hint" role="alert" testId="notice">
                 {t(NOTICE[notice], { email: OPERATOR_EMAIL })}

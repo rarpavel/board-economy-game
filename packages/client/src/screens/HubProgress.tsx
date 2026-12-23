@@ -44,10 +44,13 @@ export function HubProgress({
 
   useEffect(() => {
     let live = true;
+    // The newest read wins: an older answer that comes late does not overwrite it.
+    let seq = 0;
     const read = (): void => {
       if (document.visibilityState !== 'visible') return;
+      const mine = ++seq;
       void load().then((l) => {
-        if (live) setLine(l);
+        if (live && mine === seq) setLine(l);
       });
     };
     read();

@@ -21,12 +21,12 @@ afterEach(() => {
   delete document.documentElement.dataset['motion'];
 });
 
-const open = (soloPause: boolean | undefined): void => {
+const open = (soloPause: boolean | undefined, playing = true): void => {
   act(() =>
     root.render(
       <MatchMenu
         config={null}
-        playing
+        playing={playing}
         running
         {...(soloPause === undefined ? {} : { soloPause })}
         onSurrender={() => {}}
@@ -51,6 +51,10 @@ describe('MatchMenu solo pause note', () => {
     act(() => root.unmount());
     root = createRoot(host);
     open(undefined);
+    expect(note()).toBeNull();
+  });
+  it('says nothing to a spectator of a solo match', () => {
+    open(true, false);
     expect(note()).toBeNull();
   });
 });
