@@ -8,7 +8,7 @@ import { Client, type Room } from '@colyseus/sdk';
 import type { SeatId } from '@rollisle/engine';
 import { PROTOCOL_VERSION, ServerMessage } from '@rollisle/protocol';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { CALL_FRIEND_LAST_ROUND, MatchRoom } from './match-room.ts';
+import { MatchRoom, callFriendWindowOpen } from './match-room.ts';
 import { createGameServer, MATCH_ROOM } from './server.ts';
 
 type Msg = ServerMessage;
@@ -74,7 +74,10 @@ function last<T extends Msg['type']>(p: Player, type: T): Extract<Msg, { type: T
 interface Internals {
   readonly solo: unknown;
   readonly bots: { nextWake(): number | null } | null;
-  readonly match: { readonly state: { round: number } } | null;
+  readonly match: {
+    readonly state: { readonly settings: { readonly matchLimitMin: number } };
+  } | null;
+  readonly timers: { readonly clockMs: number } | null;
 }
 
 /** A started solo match of 3 seats (1 person, 2 bots). */
@@ -152,25 +155,33 @@ describe('«Покликати друга» in the room (#99 decisions 4–5)', 
     await expect(joinByInvite(room.roomId, 'Friend0004')).rejects.toThrow(/invite unavailable/);
   });
 
-  it('after round 3 the room refuses the call (D19)', async () => {
+  it('from half of the match clock the room refuses the call (D19 ✎ З35)', async () => {
     const { room, bots } = await soloMatch();
     const seat = bots[1];
     if (seat === undefined) throw new Error('no bot seat');
-    const match = (room as unknown as Internals).match;
-    if (match === null) throw new Error('no match');
-    const real = match.state;
-    Object.defineProperty(match, 'state', {
-      configurable: true,
-      get: () => ({ ...real, round: CALL_FRIEND_LAST_ROUND + 1 }),
-    });
+    const { match, timers } = room as unknown as Internals;
+    if (match === null || timers === null) throw new Error('no match or timers');
+    const limitMs = match.state.settings.matchLimitMin * 60_000;
+    // Just under half: still open.
+    Object.defineProperty(timers, 'clockMs', { configurable: true, value: limitMs / 2 - 1 });
     try {
+      expect(room.canCallFriend(seat)).toBe(true);
+      Object.defineProperty(timers, 'clockMs', { configurable: true, value: limitMs / 2 });
       expect(room.canCallFriend(seat)).toBe(false);
       expect(room.callFriendTable).toBeNull();
       invites.set('Friend0005', { matchId: room.roomId, seat });
       await expect(joinByInvite(room.roomId, 'Friend0005')).rejects.toThrow(/invite unavailable/);
     } finally {
-      Reflect.deleteProperty(match, 'state');
+      Reflect.deleteProperty(timers, 'clockMs');
     }
+  });
+
+  it('the window is the first half of the limit (10:00 of 20, 20:00 of 40)', () => {
+    expect(callFriendWindowOpen(0, 20 * 60_000)).toBe(true);
+    expect(callFriendWindowOpen(10 * 60_000 - 1, 20 * 60_000)).toBe(true);
+    expect(callFriendWindowOpen(10 * 60_000, 20 * 60_000)).toBe(false);
+    expect(callFriendWindowOpen(19 * 60_000, 40 * 60_000)).toBe(true);
+    expect(callFriendWindowOpen(20 * 60_000, 40 * 60_000)).toBe(false);
   });
 
   it('the friend rejoins by the seat token; a human seat is never callable', async () => {

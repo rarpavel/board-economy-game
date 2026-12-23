@@ -296,11 +296,11 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.call.copied': "Link copied: your friend takes bot {n}'s seat",
   'ui.call.notCallable': 'This seat can no longer go to a friend',
   'ui.call.gone': 'This invite no longer works: the seat is taken or the game has moved on',
-  'ui.call.window': "A friend can take a bot's seat until the end of round 3",
+  'ui.call.window': "A friend can take a bot's seat until half of the match time has run",
   'ui.call.seat': 'Instead of {name}',
   'ui.call.joined': "A friend took bot {n}'s seat",
   'ui.call.closed':
-    "Round 3 is over, a bot's seat can't go to a friend now. They can join you in the rematch",
+    "Half the match time is over, a bot's seat can't go to a friend now. They can join you in the rematch",
   'ui.situation.seat': 'Bot {n}',
   'ui.situation.1.title': "You're playing as {seat}.",
   'ui.situation.1.text':
