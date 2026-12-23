@@ -88,7 +88,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.tempo.learn.desc': 'More time for every decision',
   'ui.tempo.learn.auto': 'On because a newcomer is here: more time for every decision',
   'ui.tempo.calm.name': 'Relaxed pace',
-  'ui.tempo.calm.desc': 'All timers ×2',
+  'ui.tempo.calm.desc': 'Twice the time for every decision',
+  'ui.tempo.notimers.hint': 'Nobody hurries you: each turn takes as long as you need',
   'ui.tempo.notimers.desc': 'No timers',
   'ui.tempo.realNote':
     'The game clock pauses while someone thinks long, so play runs longer than the clock',
@@ -463,6 +464,11 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.shop.slowOk': 'Got it',
   'ui.shop.success': 'The skin is yours',
   'ui.shop.chooseNow': 'Choose now',
+  'ui.shop.fieldNotYet':
+    'The field is yours. You can choose it for your rooms as soon as it arrives in the game',
+  'ui.shop.toSkins': 'To Skins',
+  'ui.skins.paying': 'Payment in progress',
+  'ui.skins.refunded': 'The payment for «{name}» was refunded, so it is no longer among your items',
   'ui.account.email': 'Email',
   'ui.account.sendCode': 'Send code',
   'ui.account.codeSent': 'We sent a code to {email}',
@@ -646,6 +652,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.closed': 'The room has closed',
   'ui.room.replaced':
     'The game was opened in another tab or on another device. The match goes on there.',
+  'ui.room.serverRestarted':
+    'The server was updated, so the room was closed. Create a new one or ask your friend for a new code.',
   'ui.room.full': 'The room is full',
   'ui.room.started': 'The game has already started',
   'ui.room.tooManyAttempts': 'Too many tries, try again in a minute',
@@ -834,12 +842,13 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.crash.text': 'Your match is safe on the server. Reload the page to get back to it.',
   'ui.crash.reload': 'Reload',
   'ui.settings.transfer.rate': 'Too many codes, try again in 10 min',
-  'onb.claim.open': 'I have a transfer code',
+  'onb.claim.open': 'Moving from another device',
   'onb.claim.title': 'Transfer code from your old device',
   'onb.claim.where': 'Your old device shows it: Settings, at the bottom, «Move to another device»',
   'onb.claim.code': 'Transfer code',
   'onb.claim.submit': 'Move here',
-  'onb.claim.notFound': 'That code is wrong or has expired',
+  'onb.claim.notFound':
+    "That code is wrong or has expired. A friend's room code goes on the home screen: «Enter a code»",
   'onb.claim.rate': 'Too many tries, wait 10 min',
   'onb.moved': 'Your session moved to another device. You can start over here.',
   'ui.settings.howToPlay': 'How to play',
@@ -859,7 +868,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'onb.rules.4.text':
     'Offer anyone, any time: at most one property each way, plus cash. The deal must be fair to both.',
   'onb.fork.q': 'New to games like this?',
-  'onb.fork.yes': "No, show me what's different",
+  'onb.fork.yes': "No, just what's different here",
   'onb.fork.no': 'Yes, start a practice game',
   'onb.first.cta': 'Play your first game',
   'onb.first.skip': 'Skip',

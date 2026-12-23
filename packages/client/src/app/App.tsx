@@ -12,6 +12,7 @@ import {
   inviteLink,
   isFirstGame,
   joinFailure,
+  restartedReason,
   loadSeat,
   saveSeat,
   type RoomEnd,
@@ -149,8 +150,11 @@ export function App() {
     };
   }, []);
 
+  /** Network audit r1 L2: the room said a restart is coming; its close then means the restart, not expiry. */
+  const movingNoticed = useRef(false);
   const handlers: RoomHandlers = {
     onMessage: (msg) => {
+      if (msg.type === 'notice' && msg.notice.kind === 'serverMoving') movingNoticed.current = true;
       if (msg.type === 'events') {
         for (const l of eventListeners.current) l(msg.seq, msg.events);
       }
@@ -167,7 +171,9 @@ export function App() {
       setView((v) => (v.kind === 'room' ? { ...v, dropped: true } : v));
     },
     onReconnect: () => setView((v) => (v.kind === 'room' ? { ...v, dropped: false } : v)),
-    onLeave: (reason) => {
+    onLeave: (closed) => {
+      const reason = restartedReason(closed, movingNoticed.current);
+      movingNoticed.current = false;
       conn.current = null;
       inRoom.current = false;
       const seat = loadSeat(sessionStorage);

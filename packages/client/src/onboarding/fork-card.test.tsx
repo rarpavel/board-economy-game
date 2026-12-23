@@ -58,7 +58,7 @@ describe('solo fork card', () => {
     const onDone = vi.fn();
     const track = vi.fn();
     show(onDone, track);
-    act(() => button('Ні, покажи, чим ця гра інша')?.click());
+    act(() => button('Ні, лише коротко: чим ця гра інша')?.click());
     expect(host.querySelector('[data-testid=onb-diff]')).not.toBeNull();
     expect(onDone).not.toHaveBeenCalled();
     act(() => button('Грати')?.click());
@@ -70,7 +70,7 @@ describe('solo fork card', () => {
   it('coming back after «Так» shows «3 відмінності» without asking or counting again', () => {
     const track = vi.fn();
     show(() => undefined, track);
-    act(() => button('Ні, покажи, чим ця гра інша')?.click());
+    act(() => button('Ні, лише коротко: чим ця гра інша')?.click());
     act(() => root.render(<></>));
     show(() => undefined, track);
     expect(host.querySelector('[data-testid=onb-diff]')).not.toBeNull();

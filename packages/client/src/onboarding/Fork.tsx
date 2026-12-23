@@ -1,6 +1,6 @@
 /**
  * The solo fork (#95 decision 4, D66, UX v2 §6.1): a card on the hub after the first-launch steps. «Так, почати навчальну партію»
- * starts the first game at once; «Ні, покажи, чим ця гра інша» shows «3 відмінності» (texts-v1 §4.4), whose «Грати» starts a
+ * starts the first game at once; «Ні, лише коротко: чим ця гра інша» shows «3 відмінності» (texts-v1 §4.4), whose «Грати» starts a
  * match against bots (UI redesign S10: one tap each instead of two, persona playtest H6). Invite-link players skip it
  * (D129). On the hub, not between the steps, so the hub stays one tap away.
  */
