@@ -21,6 +21,7 @@ import { Select, Switch } from '../ui/forms/index.ts';
 import { Portrait } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
 import { ConfirmModal } from '../ui/overlay/index.ts';
+import { ReportReasons } from '../match/ReportReasons.tsx';
 import {
   LIMIT_CHOICES,
   realMin,
@@ -51,6 +52,96 @@ export interface WaitingRoomProps {
   readonly ownNick?: string | null;
   /** Scenario audit r1 group 4 M7: the room's board skin (`roomSkin`), named in the seats panel. */
   readonly skin?: string;
+  /**
+   * Safety audit r1 H3 (D314): block or report another member by seat (the room knows seats, not ids); resolves to
+   * whether the server took it. Absent = no person menu.
+   */
+  readonly onSafety?: (slot: number, action: RoomSafetyAction) => Promise<boolean>;
+}
+
+export type RoomSafetyAction = 'block' | 'nick' | 'request' | 'other';
+
+/** D314: «…» on another member's row: report the nick, another reason, or block behind a confirmation. */
+function SeatSafety({
+  name,
+  onAction,
+}: {
+  readonly name: string;
+  readonly onAction: (action: RoomSafetyAction) => Promise<boolean>;
+}) {
+  const { t } = useI18n();
+  const [mode, setMode] = useState<'closed' | 'menu' | 'reasons' | 'block'>('closed');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<
+    'ui.friends.reported' | 'ui.friends.blocked' | 'ui.hub.noConnection' | null
+  >(null);
+  const act = (action: RoomSafetyAction): void => {
+    if (busy) return;
+    setBusy(true);
+    void onAction(action).then((ok) => {
+      setBusy(false);
+      setMode('closed');
+      setNote(
+        ok
+          ? action === 'block'
+            ? 'ui.friends.blocked'
+            : 'ui.friends.reported'
+          : 'ui.hub.noConnection',
+      );
+    });
+  };
+  return (
+    <span className="person-actions" data-testid="seat-safety">
+      <Button
+        className="person-more"
+        data-testid="seat-more"
+        aria-expanded={mode !== 'closed'}
+        aria-label={t('ui.react.player', { nick: name })}
+        onClick={() => setMode((m) => (m === 'closed' ? 'menu' : 'closed'))}
+      >
+        …
+      </Button>
+      {mode === 'menu' && (
+        <span className="person-menu" role="group">
+          <Button data-testid="seat-report" aria-disabled={busy} onClick={() => act('nick')}>
+            {t('ui.friends.report')}
+          </Button>
+          <Button
+            data-testid="seat-report-more"
+            aria-disabled={busy}
+            onClick={() => setMode('reasons')}
+          >
+            {t('ui.report.more')}
+          </Button>
+          <Button data-testid="seat-block" aria-disabled={busy} onClick={() => setMode('block')}>
+            {t('ui.friends.block')}
+          </Button>
+        </span>
+      )}
+      {mode === 'reasons' && (
+        <ReportReasons
+          busy={busy}
+          reasons={['request', 'other']}
+          onCancel={() => setMode('closed')}
+          onPick={(reason) => act(reason === 'behavior' ? 'other' : reason)}
+        />
+      )}
+      {mode === 'block' && (
+        <span className="person-menu" role="group" data-testid="seat-block-confirm">
+          <span>{t('ui.friends.blockConfirm', { nick: name })}</span>
+          <Button aria-disabled={busy} data-testid="seat-block-yes" onClick={() => act('block')}>
+            {t('ui.friends.block')}
+          </Button>
+          <Button onClick={() => setMode('closed')}>{t('ui.friends.cancel')}</Button>
+        </span>
+      )}
+      {note !== null && (
+        <span role="status" className="person-note" data-testid="seat-safety-note">
+          {t(note)}
+        </span>
+      )}
+    </span>
+  );
 }
 
 function SettingsPanel({
@@ -211,6 +302,7 @@ export function WaitingRoom({
   nicks = NO_NICKS,
   ownNick = null,
   skin = DEFAULT_ROOM_SKIN,
+  onSafety,
 }: WaitingRoomProps) {
   const { t } = useI18n();
   /** Round-3 audit u4 M3: who sits in a row, by nick; «Гравець N» for a member the room names to nobody. */
@@ -389,6 +481,12 @@ export function WaitingRoom({
                 )}
                 {row.member !== null && !row.member.connected && (
                   <span className="dropped">{t('ui.banner.reconnecting')}</span>
+                )}
+                {onSafety !== undefined && row.member !== null && !row.isYou && (
+                  <SeatSafety
+                    name={nick ?? t('ui.react.player', { nick: `${row.member.slot + 1}` })}
+                    onAction={(action) => onSafety(row.member?.slot ?? -1, action)}
+                  />
                 )}
                 {amHost && row.member !== null && !row.isYou && (
                   <Button className="kick" onClick={() => setKickSlot(row.member?.slot ?? null)}>
