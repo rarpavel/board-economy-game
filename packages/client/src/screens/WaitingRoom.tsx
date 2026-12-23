@@ -28,7 +28,6 @@ import {
   withValue,
   startZapasMs,
 } from './roomSettings.ts';
-import { zapasText } from '../match/zapas.ts';
 
 type Lobby = Extract<ServerMessage, { type: 'lobby' }>;
 
@@ -68,7 +67,7 @@ function SettingsPanel({
 }) {
   const { t } = useI18n();
   const real = realMin(settings);
-  const zapas = startZapasMs(settings, seatRows(lobby).length);
+  const seats = seatRows(lobby).length;
   // Round 2 re-audit u5 M1 / u4 M4: the kit's Select, not the browser's (a guest reads it disabled).
   const select = (
     id: string,
@@ -141,18 +140,18 @@ function SettingsPanel({
         (v) => t('ui.room.secValue', { sec: v }),
         'stepSec',
       )}
+      {/* Clarity check r3: «базова частина 60 с» beside «на старті 7:40» read by no one; each choice is the start total. */}
       {select(
         'set-reserve',
-        t('ui.room.reserve'),
+        t('ui.room.zapasPick'),
         settings.reserveSec,
         RESERVE_CHOICES,
-        (v) => t('ui.room.secValue', { sec: v }),
+        (v) => minSecText(t, startTotalMs({ ...settings, reserveSec: v }, seats)),
         'reserveSec',
       )}
       {!settings.noTimers && (
         <p className="meta" data-testid="zapas-total">
-          {/* Menus clarity check r1: «резерв + банк часу» read by no one; one number and what it is for. */}
-          {t('ui.room.zapasStart', { total: zapasText(zapas.reserveMs + zapas.bankMs) })}
+          {t('ui.room.zapasHow')}
         </p>
       )}
       {check(
@@ -178,6 +177,21 @@ function SettingsPanel({
 }
 
 /** How long «Скопійовано» stays on the copy button. */
+/** «6 хв 30 с», not «6:30», which a reader took for a time of day (clarity check r3). */
+function minSecText(t: ReturnType<typeof useI18n>['t'], ms: number): string {
+  const sec = Math.floor(ms / 1000);
+  const min = Math.floor(sec / 60);
+  return sec % 60 === 0
+    ? t('ui.room.limitValue', { limit: min })
+    : t('ui.room.minSecValue', { min, sec: sec % 60 });
+}
+
+/** «Запас» a seat starts the match with: the reserve plus its share of the clock (server matchSetup). */
+function startTotalMs(s: RoomSettingsInput, seats: number): number {
+  const z = startZapasMs(s, seats);
+  return z.reserveMs + z.bankMs;
+}
+
 const COPIED_MS = 2000;
 const NOBODY_PAYING = { slots: [], startInMs: null } as const;
 const NOBODY_WEARS: ReadonlyMap<number, Appearance> = new Map();

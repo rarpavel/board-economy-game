@@ -73,7 +73,7 @@ export function PlayerPanel({
   /** issue 99 «Покликати друга»: bot seats whose avatar menu offers a link for a friend. */
   callable?: ReadonlySet<number>;
   onCallFriend?: (seat: number) => void;
-  /** «Реванш разом» (D19): after round 3 every bot seat's menu offers the rematch link instead. */
+  /** «Реванш разом» (D19): from half of the match clock (spec З35) every bot seat's menu offers the rematch link instead. */
   onRematchTogether?: () => void;
   /** Issue 110 decision 9: «Додати в друзі», «Заблокувати», «Поскаржитися» of a seat the room named; null otherwise. */
   person?: (seat: number) => ReactNode;

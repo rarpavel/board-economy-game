@@ -1,0 +1,2 @@
+ALTER TABLE "users" ADD COLUMN "friend_requests_from" text;--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_friend_requests_from" CHECK ("users"."friend_requests_from" is null or "users"."friend_requests_from" in ('all', 'played', 'off'));

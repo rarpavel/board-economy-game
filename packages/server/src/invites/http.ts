@@ -7,12 +7,12 @@
  * - `POST /api/invites/{id}/blocked` (no session, no body; the invitee's age gate refused, D148) → 204; the host's
  *   sockets get the `cannotJoin` notice. Nothing about the invitee is stored.
  * - #99 part 2 «Покликати друга» (decision 4): `POST /api/invites` `{ kind: 'call_friend', roomId, seat }` (a person
- *   of that running match, `seat` a bot's seat before the end of round 3) → `{ id, path: '/c/{id}' }`; 409
+ *   of that running match, `seat` a bot's seat while the clock is under half of the limit) → `{ id, path: '/c/{id}' }`; 409
  *   `notCallable` otherwise. `GET /api/invites/{id}` (bearer session; the invitee after onboarding) →
  *   `{ kind: 'call_friend', matchId }` or `{ kind: 'link' | 'code', code }`; 404 for an unknown, used or expired one.
  *   The client then joins with `joinById(matchId, { protocolVersion, matchId, invite: id })`.
  * - #99 «Реванш разом» (D19): `POST /api/invites` `{ kind: 'rematch', roomId }` (a person of that match, after
- *   round 3 or on its results screen before the vote is decided, while a bot seat is left) → `{ id, path: '/c/{id}' }`;
+ *   half of the clock or on its results screen before the vote is decided, while a bot seat is left) → `{ id, path: '/c/{id}' }`;
  *   409 `notInvitable` otherwise. The link is reusable until the seats are gone. `GET /api/invites/{id}` →
  *   `{ kind: 'rematch', matchId }`. `POST /api/invites/{id}/rematch` (bearer session) accepts it, `GET` the same path
  *   polls; both → `{ status: 'waiting', clockMs?, limitMs? } | { status: 'ready', roomId } | { status: 'gone' }` (POST: 403
@@ -49,7 +49,7 @@ export const CREATE_LIMIT = { windowMs: 60_000, max: 20 } as const;
 /** A room invite lives as long as a waiting room can (match-room WAITING_ROOM_TTL_MS). */
 export const ROOM_INVITE_TTL_MS = 30 * 60 * 1000;
 /**
- * A `call_friend` invite's row lives at most this long; the room itself refuses it after round 3 (D19), which comes
+ * A `call_friend` invite's row lives at most this long; the room itself refuses it past half of the match clock (D19 ✎ З35), which comes
  * much sooner in a timed match.
  */
 export const CALL_FRIEND_TTL_MS = 90 * 60 * 1000;

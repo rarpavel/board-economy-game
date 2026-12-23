@@ -29,8 +29,13 @@ export interface RecentPlayer {
   readonly matchId: string | null;
 }
 
+/** Safety audit r1 C2 (D310): who may send this player a friend request. */
+export type RequestsFrom = 'all' | 'played' | 'off';
+
 export interface FriendsView {
   readonly code: string;
+  /** Null when the server did not say (an older server): the choice is not shown then. */
+  readonly requestsFrom: RequestsFrom | null;
   readonly tag: number | null;
   readonly friends: readonly Friend[];
   readonly incoming: readonly IncomingRequest[];
@@ -43,6 +48,7 @@ export type RequestRefusal =
   | 'requestOpen'
   | 'notShared'
   | 'limit'
+  | 'closed'
   | 'rate'
   | 'failed';
 
@@ -72,6 +78,7 @@ const REFUSALS = new Set<string>([
   'requestOpen',
   'notShared',
   'limit',
+  'closed',
 ]);
 
 const str = (v: unknown, max = 64): string | null =>
@@ -112,7 +119,10 @@ export function parseFriends(body: unknown): FriendsView | null {
     if (id === null || !REQUEST_ID.test(id) || nick === null) continue;
     incoming.push({ id, nick, tag: tagOf(r['tag']) });
   }
-  return { code, tag: tagOf(b['tag']), friends, incoming };
+  const from = b['requestsFrom'];
+  const requestsFrom: RequestsFrom | null =
+    from === 'all' || from === 'played' || from === 'off' ? from : null;
+  return { code, tag: tagOf(b['tag']), requestsFrom, friends, incoming };
 }
 
 /** The invites of `GET /api/inbox`; null for any other answer. Requests are read on the «Друзі» screen. */
@@ -191,6 +201,23 @@ export class FriendsApi {
     const res = await this.call('/api/friends');
     if (res === null || !res.ok) return null;
     return parseFriends(await res.json().catch(() => null));
+  }
+
+  /** D310: stores who may send requests; false on any failure. */
+  async setRequestsFrom(requestsFrom: RequestsFrom): Promise<boolean> {
+    const res = await this.call('/api/friends/requests-from', {
+      method: 'PUT',
+      body: JSON.stringify({ requestsFrom }),
+    });
+    return res?.ok === true;
+  }
+
+  /** D310: a new friend code (the old one stops working); `limit` past 5 a day, null on any other failure. */
+  async changeCode(): Promise<string | 'limit' | null> {
+    const res = await this.call('/api/friends/code', { method: 'POST' });
+    if (res?.status === 429) return 'limit';
+    if (res === null || !res.ok) return null;
+    return str(((await res.json().catch(() => null)) as { code?: unknown } | null)?.code, 16);
   }
 
   async requestByCode(code: string, source: 'code' | 'link' = 'code'): Promise<RequestResult> {

@@ -1,6 +1,6 @@
 /**
  * #99 «Реванш разом» (D19) on a real server with guest sessions: a friend accepted into the rematch of a match with
- * a bot seat (only after round 3 or on the results screen), seat limits and blocks, and the friend seated in the
+ * a bot seat (only from half of the match clock, spec З35, or on the results screen), seat limits and blocks, and the friend seated in the
  * rematch room by user.
  */
 import { randomUUID } from 'node:crypto';
