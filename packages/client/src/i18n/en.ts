@@ -710,6 +710,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.timer.buy': 'Buy',
   'ui.hub.returnText': 'Your match is still on',
   'ui.hub.returnGo': 'Back to the match',
+  'ui.hub.serverBusy': "The server isn't taking new games right now. Try again in a minute",
   'ui.hub.away.title': 'Your match ended while you were away',
   'ui.hub.away.ok': 'Got it',
   'ui.turn.other': 'Turn: {nick}',
