@@ -149,33 +149,133 @@
     right: var(--space-3);
   }
 
-  /* Re-audit r5 u4 M2: on a phone upright up to 700 px high the auction card fits the slot instead of making it scroll: the ribbon (the object's name) stays on top, «Пас» at the
-     foot, and the middle (leader, cap, hint, bidders) scrolls inside the card when a hint or a global event's banner
-     leaves the slot short. */
+  /* Re-audit r5 u4 M2, scenario audit r2 group 7 H-1: in the phone frame the auction card fits the slot instead of
+     making it scroll: the ribbon (the object's name) stays on top, «Пас» at the foot, and the middle (leader, cap, hint,
+     bidders) scrolls inside the card when a hint, a global event's banner or large text leaves the slot short. Once only
+     up to 700 px high; a 390×844 phone at 150 % text pushed «Пас» under the dock the same way, and so did the phone on
+     its side. */
+  .screen.match.frame .card-slot > .rl2-card.auction-card {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 1;
+    min-height: 0;
+  }
+  .screen.match.frame .card-slot > .auction-card > .rib {
+    flex: none;
+  }
+  .screen.match.frame .card-slot > .auction-card > .body {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: 0;
+  }
+  /* The middle scrolls; its rows keep their height (a flex column would squeeze the high bid under its own label). */
+  .screen.match.frame .card-slot > .auction-card > .body > * {
+    flex-shrink: 0;
+  }
+  .screen.match.frame .card-slot > .auction-card > .body > .foot {
+    position: sticky;
+    bottom: 0;
+    margin-top: auto;
+    padding-bottom: 14px;
+    background: var(--surface-0);
+  }
+  /* Clarity audit r2 H4: on a phone up to 700 px high the dock's slot row steps aside while the auction is open (as it
+     does up to 600 px for every decision), so the nominal, the timer and why there is an auction stay in the card. */
   @media (max-height: 700px) {
-    .screen.match.frame:not(.phoneLandscape) .card-slot > .rl2-card.auction-card {
-      display: flex;
-      flex-direction: column;
-      flex-shrink: 1;
-      min-height: 0;
+    .screen.match.frame
+      .match-area--panel:has(> .card-slot .auction-card:not([data-queued]))
+      .match-dock
+      > .slots {
+      display: none;
     }
-    .screen.match.frame:not(.phoneLandscape) .card-slot > .auction-card > .rib {
-      flex: none;
+  }
+  /* H-1: with large text the ribbon keeps the name to a line or two (no preview; the name and the high bid under it
+     no larger than at 150 % text, by `zoom` against `--text-scale`, since type itself takes only tokens), so the high
+     bid and «Пас» share what is left; the raises in the dock share one row instead of wrapping the third one under the
+     screen. */
+  html[data-text-large] .screen.match.frame .card-slot > .auction-card > .rib > .rl2-thumb {
+    display: none;
+  }
+  html[data-text-large] .screen.match.frame .card-slot > .auction-card > .rib h3 {
+    zoom: min(1, calc(1.5 / var(--text-scale, 1)));
+  }
+  html[data-text-large] .screen.match.frame .card-slot > .auction-card .auction-bid > .rl2-money {
+    zoom: min(1, calc(1.5 / var(--text-scale, 1)));
+  }
+  /* The bar under the bids is empty while they are docked: it gives its row to the card. */
+  html[data-text-large]
+    .screen.match.frame
+    .match-area--panel:has(> .card-slot > .auction-card:not([data-queued]))
+    .match-dock
+    > .action-bar:empty {
+    display: none;
+  }
+  /* «Ставка: Бот 2» already names the leader: the portrait gives its width to that line, so it does not wrap. */
+  html[data-text-large]
+    .screen.match.frame
+    .card-slot
+    > .auction-card
+    .auction-lead
+    > .rl2-portrait {
+    display: none;
+  }
+  /* On its side (a column under 400 px high) and on a phone up to 700 px high the name takes one line where it can. */
+  html[data-text-large] .screen.match.frame.phoneLandscape .card-slot > .auction-card > .rib h3 {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
+  @media (max-height: 700px) {
+    html[data-text-large] .screen.match.frame .card-slot > .auction-card > .rib h3 {
+      zoom: min(1, calc(1.25 / var(--text-scale, 1)));
     }
-    .screen.match.frame:not(.phoneLandscape) .card-slot > .auction-card > .body {
-      flex: 0 1 auto;
-      min-height: 0;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      padding-bottom: 0;
+    /* «Ставка: Бот 2» and the amount on one line, so the high bid stays over «Пас» with four players in the HUD. */
+    html[data-text-large] .screen.match.frame .card-slot > .auction-card .auction-bid {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: baseline;
+      column-gap: var(--space-2);
     }
-    .screen.match.frame:not(.phoneLandscape) .card-slot > .auction-card > .body > .foot {
-      position: sticky;
-      bottom: 0;
-      margin-top: auto;
-      padding-bottom: 14px;
-      background: var(--surface-0);
+    html[data-text-large] .screen.match.frame .card-slot > .auction-card .auction-bid > .rl2-money {
+      zoom: min(1, calc(1.2 / var(--text-scale, 1)));
     }
+    /* Four players in the HUD leave the card ~250 px: the ribbon, the body's top, the leader and the foot give up some
+       padding, so the high bid stays above «Пас». */
+    html[data-text-large] .screen.match.frame .card-slot > .auction-card > .rib {
+      padding-block: 6px;
+    }
+    html[data-text-large] .screen.match.frame .card-slot > .auction-card > .body {
+      padding-top: 4px;
+    }
+    html[data-text-large] .screen.match.frame .card-slot > .auction-card .auction-lead {
+      padding-block: 0;
+    }
+    html[data-text-large] .screen.match.frame .card-slot > .auction-card > .body > .foot {
+      padding-bottom: var(--space-1);
+    }
+  }
+  /* H-1 (jail): the jail card's body is its buttons alone, so they cannot stick over its ribbon; at 200 % «Карантин
+     документів» took three lines and the card outgrew the room under the HUD. Its name is capped as the auction's. */
+  html[data-text-large] .screen.match.frame [data-testid='jail-card'] > .rib h3 {
+    zoom: min(1, calc(1.5 / var(--text-scale, 1)));
+    overflow-wrap: normal;
+  }
+  @media (max-height: 700px) {
+    html[data-text-large] .screen.match.frame [data-testid='jail-card'] > .rib h3 {
+      zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+    }
+  }
+  /* The bids are the dock: it keeps its height while the auction is open, and the card gives up the room instead. */
+  html[data-text-large]
+    .screen.match.frame
+    .match-area--panel:has(> .card-slot > .auction-card:not([data-queued]))
+    .match-dock {
+    flex-shrink: 0;
+    padding-top: var(--space-2);
+  }
+  html[data-text-large] .screen.match.frame .auction-bids.docked > .bid {
+    flex: 1 1 0;
+    min-width: 0;
   }
   /* Re-audit r5 u2 L2: an incoming offer fits the slot the same way on a phone upright up to 700 px high: its title
      («… пропонує обмін») stays on top, the answer buttons at the foot, and the terms scroll inside the card. */
