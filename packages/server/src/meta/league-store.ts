@@ -10,6 +10,8 @@ import { blockedAmong } from '../friends/friends.ts';
 import { rankWeek, type LeagueMatch, type WeekRow } from './league.ts';
 import { zoneOf } from './goals-store.ts';
 import { weekKey } from './time.ts';
+import { LeagueSkipWhy } from '@rollisle/protocol';
+import type { LeagueSkip } from './xp.ts';
 
 type Exec = Pick<Db, 'insert' | 'update' | 'select'>;
 
@@ -47,6 +49,7 @@ async function rankIn(
       points: matchResults.leaguePoints,
       win: matchResults.countedWin,
       finishedAt: matchResults.finishedAt,
+      home: sql<boolean>`coalesce((${matchResults.xpBreakdown} ->> 'home')::boolean, false)`,
     })
     .from(matchResults)
     .where(
@@ -60,7 +63,15 @@ async function rankIn(
   const matches: LeagueMatch[] = rows.flatMap((r) =>
     r.userId === null || r.points === null || r.finishedAt === null
       ? []
-      : [{ userId: r.userId, points: r.points, win: r.win, finishedAt: r.finishedAt }],
+      : [
+          {
+            userId: r.userId,
+            points: r.points,
+            win: r.win,
+            finishedAt: r.finishedAt,
+            home: r.home,
+          },
+        ],
   );
   return rankWeek(userIds, matches);
 }
@@ -220,15 +231,31 @@ export async function summarySeen(
 
 /**
  * Decision 7: the league points of each seat of a finished match, for the results line «Ліга: +N»; null while the
- * meta job has not written the match's results (it writes every seat in one transaction).
+ * meta job has not written the match's results (it writes every seat in one transaction). З7: `skip` says why a
+ * seat of a match with another human got none.
  */
 export async function leaguePointsOfMatch(
   db: Pick<Db, 'select'>,
   matchId: string,
-): Promise<{ seat: number; points: number | null }[] | null> {
+): Promise<{ seat: number; points: number | null; skip?: LeagueSkip | null }[] | null> {
   const rows = await db
-    .select({ seat: matchResults.seat, points: matchResults.leaguePoints })
+    .select({
+      seat: matchResults.seat,
+      points: matchResults.leaguePoints,
+      skip: sql<string | null>`${matchResults.xpBreakdown} ->> 'leagueSkip'`,
+    })
     .from(matchResults)
     .where(eq(matchResults.matchId, matchId));
-  return rows.length === 0 ? null : rows;
+  return rows.length === 0
+    ? null
+    : rows.map((r) => {
+        const skip = asSkip(r.skip);
+        // Only with a reason: a seat without one keeps the shape `{ seat, points }`.
+        return skip === null
+          ? { seat: r.seat, points: r.points }
+          : { seat: r.seat, points: r.points, skip };
+      });
 }
+
+const SKIPS: readonly LeagueSkip[] = LeagueSkipWhy.options;
+const asSkip = (v: string | null): LeagueSkip | null => SKIPS.find((s) => s === v) ?? null;

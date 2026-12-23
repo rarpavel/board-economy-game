@@ -14,6 +14,11 @@ export interface Member {
   /** Better Auth user of this seat (#69, D87: seat = userId); null without auth (tests, stage A). */
   readonly userId: string | null;
   connected: boolean;
+  /**
+   * Before the start: disconnected longer than the match window. The seat is still held for a rejoin, but the member
+   * is not the host meanwhile and does not take a seat at the start (scenario audit r1 C-1, H-2).
+   */
+  away?: boolean;
   /** Finished matches of the player; null = unknown (no signed-in user), which counts as not new. */
   finishedMatches: number | null;
   /** #97: bot level of the player's solo matches when they joined; null = unknown (counts as easy, D120). */
@@ -104,9 +109,17 @@ export class Lobby {
     return this.table;
   }
 
-  /** Host slot, or null when the room is empty. */
+  /**
+   * Host slot, or null when the room is empty: the earliest member who is not away, so the host role waits for a
+   * short drop and comes back with the earliest member's return.
+   */
   get host(): number | null {
-    return this.members[0]?.slot ?? null;
+    return (this.members.find((m) => m.away !== true) ?? this.members[0])?.slot ?? null;
+  }
+
+  /** Members away before the start (their seats are freed when the match starts). */
+  get awaySlots(): number[] {
+    return this.members.flatMap((m) => (m.away === true ? [m.slot] : []));
   }
 
   list(): readonly Readonly<Member>[] {
