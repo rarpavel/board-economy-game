@@ -32,6 +32,13 @@ else
   key=$(printf '%s\n' "$raw" | tr '\t' '\n' | { grep '\.dump\.age$' || true; } | sort | tail -n 1)
   [ -n "$key" ] || { echo "error: no dump in s3://$R2_BUCKET/backups/" >&2; exit 1; }
   aws s3 cp --only-show-errors --endpoint-url "$endpoint" "s3://$R2_BUCKET/$key" "$work/db.dump.age"
+  # The secrets a new machine needs (deploy/playtest/rollisle-backup): they must decrypt with the same key. Their
+  # lines are only counted, never printed.
+  aws s3 cp --only-show-errors --endpoint-url "$endpoint" "s3://$R2_BUCKET/${key%.dump.age}.env.age" "$work/env.age"
+  names=$(age --decrypt --identity "$AGE_IDENTITY_FILE" "$work/env.age" | grep -cE '^(AUTH_SECRET|ANALYTICS_SECRET)=.{32,}$' || true)
+  rm -f "$work/env.age"
+  [ "$names" -eq 2 ] || { echo "error: the secrets copy next to $key lacks AUTH_SECRET or ANALYTICS_SECRET" >&2; exit 1; }
+  echo "restore test: the secrets copy decrypts"
 fi
 echo "restore test: $key"
 
@@ -43,4 +50,6 @@ fi
 
 age --decrypt --identity "$AGE_IDENTITY_FILE" --output "$work/db.dump" "$work/db.dump.age"
 pg_restore --no-owner --no-privileges --exit-on-error --dbname="$RESTORE_DATABASE_URL" "$work/db.dump"
-DATABASE_URL="$RESTORE_DATABASE_URL" node packages/server/scripts/verify-restore.ts
+# A migration merged after the dump was taken applies here as it would on the VPS; the dump must still carry its own
+# migration history.
+DATABASE_URL="$RESTORE_DATABASE_URL" VERIFY_ALLOW_MIGRATIONS=1 node packages/server/scripts/verify-restore.ts

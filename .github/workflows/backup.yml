@@ -20,6 +20,7 @@ on:
       - 'packages/server/src/ops/**'
       - '.github/workflows/backup.yml'
       - '.github/workflows/restore-test.yml'
+      - 'deploy/playtest/rollisle-alert'
 concurrency:
   group: backup-${{ github.ref }}
   cancel-in-progress: false
@@ -90,6 +91,14 @@ jobs:
               RESTORE_DATABASE_URL=postgres://postgres:postgres@localhost:5432/rollisle_restore \
               bash scripts/backup-roundtrip.sh
           fi
+      - name: Alert to the ops channel
+        if: failure() && github.event_name != 'pull_request'
+        env:
+          SENTRY_DSN: ${{ vars.SENTRY_SERVER_DSN }}
+          ALERT_SOURCE: github
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          bash deploy/playtest/rollisle-alert ops.backup "the daily backup check failed: $RUN"
       - name: Alert
         if: failure() && github.event_name != 'pull_request'
         env:

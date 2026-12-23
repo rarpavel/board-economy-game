@@ -104,7 +104,7 @@ internal_token=$(keep INTERNAL_TOKEN)
 analytics_secret=$(take ANALYTICS_SECRET)
 [ -n "$analytics_secret" ] || analytics_secret=$(openssl rand -hex 32)
 aliases=${aliases//,/, }
-[ -n "$aliases" ] || aliases=$(keep SITE_ALIASES)
+[ -n "$aliases" ] || aliases=$(take SITE_ALIASES)
 [ -n "$aliases" ] || aliases=www.$site
 old_env=$(cat /opt/rollisle/env 2>/dev/null || true)
 (umask 077; printf 'SITE_ADDRESS=%s\nSITE_ALIASES=%s\nDB_PASSWORD=%s\nAUTH_SECRET=%s\nINTERNAL_TOKEN=%s\nANALYTICS_SECRET=%s\n' \

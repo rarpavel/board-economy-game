@@ -8,7 +8,9 @@
 # Live: R2_ACCOUNT_ID, R2_BUCKET, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (an R2 API token).
 # DRY_RUN=1: the encrypted dump is copied to $BACKUP_DIR (default /tmp/rollisle-backups) instead of R2.
 # CHECK_ONLY=1: no dump; the database lives on the VPS, which uploads its own nightly dump (deploy/playtest/
-# rollisle-backup). Checks that the newest backups/ object is at most MAX_AGE_HOURS (default 25) old, then retention.
+# rollisle-backup). Checks that the newest backups/ object is at most MAX_AGE_HOURS (default 25) old, at least
+# MIN_DUMP_BYTES (default 10000) and not under half of the dump before it, that the copy of the secrets
+# (rollisle-<utc>.env.age) sits next to it, then retention.
 # Never `set -x`: the connection string holds a password.
 set -euo pipefail
 
@@ -54,6 +56,7 @@ if [ -n "$DRY_RUN" ]; then
     echo "backup (dry run): $BACKUP_DIR/$key, $size bytes"
   fi
   listing=$(cd "$BACKUP_DIR" && find backups monthly -type f -name '*.dump.age' 2> /dev/null | sort || true)
+  sizes=$(cd "$BACKUP_DIR" && find backups -type f -name '*.age' -printf '%p\t%s\n' 2> /dev/null | sort || true)
 else
   : "${R2_ACCOUNT_ID:?}" "${R2_BUCKET:?}"
   endpoint="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
@@ -71,6 +74,11 @@ else
     raw+=$'\n'
   done
   listing=$(printf '%s' "$raw" | tr '\t' '\n' | { grep -v -e '^None$' -e '^$' || true; } | sort)
+  sizes=""
+  if [ -n "$CHECK_ONLY" ]; then
+    sizes=$(aws s3api list-objects-v2 --endpoint-url "$endpoint" --bucket "$R2_BUCKET" --prefix backups/ \
+      --query 'Contents[].[Key,Size]' --output text | { grep -v '^None$' || true; } | sort)
+  fi
 fi
 
 # Decision 3: backups/ live 35 days, monthly/ 12 months. Two days of slack for the lifecycle rules, which R2 runs
@@ -114,4 +122,24 @@ if [ -n "$CHECK_ONLY" ]; then
     exit 1
   fi
   echo "freshness: ok (newest $newest UTC, $hours hours old)"
+  # Size: an empty or cut dump must not look like a good one (the restore test reads it only once a week).
+  dumps=$(printf '%s\n' "$sizes" | awk -F '\t' '$1 ~ /\.dump\.age$/' | sort)
+  newest_size=$(printf '%s\n' "$dumps" | tail -n 1 | cut -f 2)
+  before_size=$(printf '%s\n' "$dumps" | tail -n 2 | head -n 1 | cut -f 2)
+  newest_key=$(printf '%s\n' "$dumps" | tail -n 1 | cut -f 1)
+  if [ "${newest_size:-0}" -lt "${MIN_DUMP_BYTES:-10000}" ]; then
+    echo "error: the newest backup $newest_key has ${newest_size:-0} bytes: check rollisle-backup on the VPS" >&2
+    exit 1
+  fi
+  if [ $((newest_size * 2)) -lt "${before_size:-0}" ]; then
+    echo "error: the newest backup ($newest_size bytes) is under half of the one before ($before_size bytes)" >&2
+    exit 1
+  fi
+  echo "size: ok ($newest_size bytes, before it $before_size)"
+  # The secrets a new machine needs (deploy/playtest/rollisle-backup) go up next to every dump.
+  if ! grep -qxF "${newest_key%.dump.age}.env.age" <<< "$(printf '%s\n' "$sizes" | cut -f 1)"; then
+    echo "error: no ${newest_key%.dump.age}.env.age next to the newest dump: run install.sh on the VPS" >&2
+    exit 1
+  fi
+  echo "secrets copy: ok"
 fi
