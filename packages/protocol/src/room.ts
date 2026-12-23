@@ -8,6 +8,7 @@
  * - `join('match', JoinByCodeOptions)`: a free slot in a waiting room found by its code.
  * - `joinById(matchId, JoinOptions)`: rejoin with the seat token from `joined` (ADR 0006 §2).
  */
+import { MAX_LIMIT_MIN, MIN_LIMIT_MIN } from '@rollisle/engine';
 import { z } from 'zod';
 
 /** D86: 6 characters without look-alikes (no 0, O, 1, I, L, 2, Z, 5, S, 8, V; B and U stay). Codes are upper case. */
@@ -27,9 +28,8 @@ export const LobbySlot = z
   .min(0)
   .max(MAX_ROOM_SEATS - 1);
 
-/** D122 «Ліміт партії»: 15–90 min, set in steps of 5 (ux-spec-v2 §6.2). */
-export const MIN_LIMIT_MIN = 15;
-export const MAX_LIMIT_MIN = 90;
+/** D122 «Ліміт партії»: 15–90 min (the engine's bounds), set in steps of 5 (ux-spec-v2 §6.2). */
+export { MAX_LIMIT_MIN, MIN_LIMIT_MIN };
 export const LIMIT_STEP_MIN = 5;
 
 /** D122: the limit a room gets when the host leaves it: 40 min, 25 min on 5 players. */

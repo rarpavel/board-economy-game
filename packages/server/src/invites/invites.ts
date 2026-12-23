@@ -1,10 +1,11 @@
 /** #99 decision 1: invite records. The id is the secret in the link; nothing about the invitee is stored. */
 import { randomInt } from 'node:crypto';
 import { and, eq, gt, isNull } from 'drizzle-orm';
+import { INVITE_ID_LENGTH } from '@rollisle/protocol';
 import type { Db } from '../db/client.ts';
 import { invites, type InviteKind } from '../db/schema.ts';
 
-export const INVITE_ID_LENGTH = 10;
+export { INVITE_ID_LENGTH };
 const ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 /** What an invite id looks like on the wire (routes and the client parse it with this). */
 export const INVITE_ID = new RegExp(`^[0-9A-Za-z]{${INVITE_ID_LENGTH}}$`);
