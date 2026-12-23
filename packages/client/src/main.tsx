@@ -10,7 +10,7 @@ import { I18nProvider } from './i18n/I18nProvider.tsx';
 import { resolveLocale, useLocaleChoice } from './i18n/localeSettings.ts';
 import { PushWorker } from './push/PushWorker.tsx';
 import { ENDPOINT, TOKENS } from './app/endpoint.ts';
-import { deviceStorage } from './app/storage.ts';
+import { deviceStorage, tabStorage } from './app/storage.ts';
 import { AccountApi } from './net/account.ts';
 import { resumeSocialReturn } from './net/social.ts';
 import { markOnboarded } from './onboarding/state.ts';
@@ -51,7 +51,7 @@ const root = document.getElementById('root');
 if (root === null) throw new Error('#root is missing in index.html');
 // Issue 109: a provider flow that ran in this window (its popup was blocked) left its result; claim it before the app
 // reads the token. A sign-in reaches an account, so onboarding is over on this device.
-void resumeSocialReturn(new AccountApi(ENDPOINT, TOKENS))
+void resumeSocialReturn(new AccountApi(ENDPOINT, TOKENS), tabStorage())
   .then((r) => {
     if (r === 'signedIn') markOnboarded(deviceStorage());
   })

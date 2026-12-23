@@ -119,9 +119,9 @@ export function Home({
   onReturn,
 }: HomeProps) {
   const { t } = useI18n();
-  const [last, setLast] = useState<PlayChoice | null>(() => loadPlayChoice(localStorage));
+  const [last, setLast] = useState<PlayChoice | null>(() => loadPlayChoice(deviceStorage()));
   const choose = (c: PlayChoice): void => {
-    savePlayChoice(localStorage, c);
+    savePlayChoice(deviceStorage(), c);
     setLast(c);
   };
   const [bots, setBots] = useState(DEFAULT_BOTS);
