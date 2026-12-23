@@ -39,7 +39,7 @@ test('a code from Settings moves the guest to a new browser, once', async ({ bro
 
     await fresh.page.goto('/');
     await fresh.page.getByRole('button', { name: 'Українська' }).click();
-    await fresh.page.getByRole('button', { name: 'Маю код переносу' }).click();
+    await fresh.page.getByRole('button', { name: 'Переношу гру зі старого пристрою' }).click();
     await expect(
       fresh.page.getByRole('heading', { name: 'Код переносу зі старого пристрою' }),
     ).toBeVisible();
@@ -47,7 +47,7 @@ test('a code from Settings moves the guest to a new browser, once', async ({ bro
     await fresh.page.getByTestId('transfer-input').fill('ABC');
     await fresh.page.getByRole('button', { name: 'Перенести сюди' }).click();
     await expect(fresh.page.getByTestId('claim-error')).toHaveText(
-      'Код не підходить або вже не діє',
+      'Код не підходить або вже не діє. Код кімнати від друга вводять на головній: «Ввести код»',
     );
     await fresh.page.getByTestId('transfer-input').fill(` ${(code ?? '').toLowerCase()} `);
     await fresh.page.getByRole('button', { name: 'Перенести сюди' }).click();
@@ -73,11 +73,11 @@ test('a code from Settings moves the guest to a new browser, once', async ({ bro
     try {
       await third.page.goto('/');
       await third.page.getByRole('button', { name: 'Українська' }).click();
-      await third.page.getByRole('button', { name: 'Маю код переносу' }).click();
+      await third.page.getByRole('button', { name: 'Переношу гру зі старого пристрою' }).click();
       await third.page.getByTestId('transfer-input').fill(code ?? '');
       await third.page.getByRole('button', { name: 'Перенести сюди' }).click();
       await expect(third.page.getByTestId('claim-error')).toHaveText(
-        'Код не підходить або вже не діє',
+        'Код не підходить або вже не діє. Код кімнати від друга вводять на головній: «Ввести код»',
       );
     } finally {
       await third.close();

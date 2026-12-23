@@ -35,8 +35,6 @@ export function RuleCards({ limit }: { readonly limit: number }) {
         {t(`onb.rules.${card}.title` as MessageKey)}
       </h2>
       <p>{t(`onb.rules.${card}.text` as MessageKey, { limit })}</p>
-      {/* Menus clarity check r1: «20 хв за годинником» next to «близько 50 хв»; the card says why both are true. */}
-      {card === 1 && <p className="meta">{t('ui.tempo.realNote')}</p>}
       <div className="card-actions">
         {card > 1 && (
           <Button variant="text" onClick={() => setCard((c) => c - 1)}>

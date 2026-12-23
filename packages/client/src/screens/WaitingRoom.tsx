@@ -7,6 +7,8 @@
  * then an open place says so, so a fresh room does not look full of bots.
  */
 import { RuleCards } from '../onboarding/RuleCards.tsx';
+import { skinName } from '../og/og.ts';
+import { DEFAULT_ROOM_SKIN } from '../skin/roomSkin.ts';
 import { useEffect, useState } from 'react';
 import type { Appearance, RoomSettingsInput, ServerMessage } from '@rollisle/protocol';
 import { FrameRing, WornTitle } from '../profile/Worn.tsx';
@@ -47,6 +49,8 @@ export interface WaitingRoomProps {
   readonly nicks?: readonly { readonly slot: number; readonly nick: string | null }[];
   /** Round-3 audit u4 M2: the viewer's own nick for their own row, which the room may name to nobody (D191). */
   readonly ownNick?: string | null;
+  /** Scenario audit r1 group 4 M7: the room's board skin (`roomSkin`), named in the seats panel. */
+  readonly skin?: string;
 }
 
 function SettingsPanel({
@@ -119,6 +123,8 @@ function SettingsPanel({
           ? t('ui.tempo.notimers.desc')
           : t('ui.tempo.normal.desc', { 'room.realMin': real })}
       </p>
+      {/* Menus clarity r1 re-check: right under the length, not after the switches, so «Годинник партії» below reads. */}
+      {!settings.noTimers && <p className="note">{t('ui.tempo.realNote')}</p>}
       {select(
         'set-limit',
         t('ui.room.limit'),
@@ -167,7 +173,6 @@ function SettingsPanel({
       {/* Р6-К5: only a solo room (one person, the rest bots) can play without timers. */}
       {lobby.members.length === 1 &&
         check('set-notimers', t('ui.tempo.notimers.desc'), '', settings.noTimers, 'noTimers')}
-      <p className="note">{t('ui.tempo.realNote')}</p>
     </section>
   );
 }
@@ -190,6 +195,7 @@ export function WaitingRoom({
   botLevel = null,
   nicks = NO_NICKS,
   ownNick = null,
+  skin = DEFAULT_ROOM_SKIN,
 }: WaitingRoomProps) {
   const { t } = useI18n();
   /** Round-3 audit u4 M3: who sits in a row, by nick; «Гравець N» for a member the room names to nobody. */
@@ -236,6 +242,23 @@ export function WaitingRoom({
     }
     await copy();
   };
+  /** Scenario audit r1 M-8: the host role came to this player while in the room (the host left or is away). */
+  const [wasHost, setWasHost] = useState(amHost);
+  const [becameHost, setBecameHost] = useState(false);
+  useEffect(() => {
+    if (amHost && !wasHost) setBecameHost(true);
+    if (!amHost) setBecameHost(false);
+    setWasHost(amHost);
+  }, [amHost, wasHost]);
+  /** Scenario audit r1 M-8: the host's «Вийти» asks first, saying what happens to the room. */
+  const [leaveAsk, setLeaveAsk] = useState(false);
+  // The room hands the role to the earliest other member (D86); members come in join order.
+  const nextHost = lobby.members.find((m) => m.slot !== lobby.you) ?? null;
+  const nextHostNick =
+    nextHost === null
+      ? null
+      : (nicks.find((n) => n.slot === nextHost.slot)?.nick ??
+        t('ui.react.player', { nick: `${nextHost.slot + 1}` }));
   const people = lobby.members.length;
   const free = rows.length - people;
   const hostNick = (() => {
@@ -261,6 +284,11 @@ export function WaitingRoom({
         <p className="wr-invite" data-testid="room-invite">
           {t('ui.room.invite')}
         </p>
+        {becameHost && (
+          <p className="wr-status" data-testid="room-now-host" role="status">
+            {t('ui.room.nowHost')}
+          </p>
+        )}
         {amHost && free > 0 && (
           <p className="wr-status" data-testid="room-status">
             {t('ui.room.waitFriends')}
@@ -282,6 +310,10 @@ export function WaitingRoom({
         <h2 id="seats-h">{t('ui.room.seats')}</h2>
         <p className="wr-count" data-testid="room-count" aria-live="polite">
           {t('ui.room.peopleCount', { people, seats: rows.length })}
+        </p>
+        {/* Scenario audit r1 group 4 M7: the board of the match, before the start. */}
+        <p className="wr-count" data-testid="room-field">
+          {t('ui.room.field', { skin: skinName(t, skin) })}
         </p>
         <ol className="seats" data-testid="seats-list">
           {rows.map((row) => {
@@ -366,12 +398,30 @@ export function WaitingRoom({
         </Banner>
       )}
 
-      <div className="actions room-actions">
+      <div className={amHost ? 'actions room-actions' : 'actions room-actions guest'}>
         {amHost && <ContextButton onClick={onStart}>{t('ui.room.start')}</ContextButton>}
         {/* Re-audit u5 L1: a button beside «Старт», not an underlined link. */}
-        <Button onClick={onLeave}>{t('ui.room.leave')}</Button>
+        <Button onClick={amHost ? () => setLeaveAsk(true) : onLeave}>{t('ui.room.leave')}</Button>
       </div>
 
+      <ConfirmModal
+        open={leaveAsk}
+        title={t('ui.room.leaveAsk')}
+        description={
+          people > 1
+            ? t('ui.room.leaveNextHost', { nick: nextHostNick ?? '' })
+            : t('ui.room.leaveCloses')
+        }
+        confirmLabel={t('ui.room.leave')}
+        cancelLabel={t('ui.room.back')}
+        danger
+        testId="leave-room"
+        onConfirm={() => {
+          setLeaveAsk(false);
+          onLeave();
+        }}
+        onCancel={() => setLeaveAsk(false)}
+      />
       <ConfirmModal
         open={kickSlot !== null}
         title={t('ui.room.kick')}

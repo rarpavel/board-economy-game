@@ -34,7 +34,7 @@ for (const width of [360, 390, 412]) {
       const barTop = (await page.locator('.hub-tabbar').boundingBox())?.y ?? 0;
       const code = await page.getByTestId('hub-code').boundingBox();
       expect((code?.y ?? 0) + (code?.height ?? 0)).toBeLessThanOrEqual(barTop);
-      await page.getByRole('button', { name: 'Ні, покажи, чим ця гра інша' }).click();
+      await page.getByRole('button', { name: 'Ні, лише коротко: чим ця гра інша' }).click();
       await expect(page.getByTestId('onb-diff')).toBeVisible();
       expect(await overflow(page)).toBeLessThanOrEqual(0);
     } finally {

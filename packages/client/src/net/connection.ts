@@ -90,6 +90,11 @@ export type RoomEnd =
   | 'payingReleased'
   /** A code join after the room's match started (HTTP 409 «match started»): «Партія вже йде». */
   | 'matchStarted'
+  /**
+   * Network audit r1 L2: the server restarted and closed the waiting room (it is not saved): the room's `serverMoving`
+   * notice came before its close (App, `restartedReason`).
+   */
+  | 'serverRestarted'
   | 'network';
 
 export function serverEndpoint(env: string | undefined, location: Location): string {
@@ -109,6 +114,8 @@ export function joinFailure(e: unknown): RoomEnd {
     case 403:
       if (String((e as { message?: unknown }).message).includes('invite unavailable'))
         return 'inviteGone';
+      // D275: the host removed this player from the waiting room; the code does not bring them back.
+      if (String((e as { message?: unknown }).message) === 'kicked') return 'kicked';
       // «room is full» and «unknown seat token» are both 403; a rejoin with a bad token reads as a gone room.
       return String((e as { message?: unknown }).message).includes('full')
         ? 'roomFull'
@@ -130,6 +137,11 @@ export function joinFailure(e: unknown): RoomEnd {
     default:
       return 'network';
   }
+}
+
+/** Network audit r1 L2: an expiry close that came after the room's `serverMoving` notice was a restart, not expiry. */
+export function restartedReason(reason: RoomEnd, movingNoticed: boolean): RoomEnd {
+  return reason === 'expired' && movingNoticed ? 'serverRestarted' : reason;
 }
 
 export function leaveReason(code: number): RoomEnd {

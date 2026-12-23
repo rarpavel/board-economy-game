@@ -1,17 +1,10 @@
-// @vitest-environment jsdom
 /**
  * Clarity check r1 (blind readers on fresh screens, and the menus check): «Чекай 3 ходи: 1 рівень за коло» next to
- * «Можна ще будувати», «(рівень 2 ×12)», «Межа ціни: 283», «Запас на старті: 7:00 (резерв 2:00 + банк часу 5:00)», and
- * «20 хв за годинником» next to «близько 50 хв» were read wrong or not at all.
+ * «Можна ще будувати», «(рівень 2 ×12)», «Межа ціни: 283», «Запас на старті: 7:00 (резерв 2:00 + банк часу 5:00)»: read
+ * wrong or not at all. (The «Мета» card's 20 vs 50 min is answered by PR 669's clock note in the room.)
  */
-import { act } from 'react';
-import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
 import { createTranslator } from '../i18n/i18n.ts';
-import { I18nProvider } from '../i18n/I18nProvider.tsx';
-import { RuleCards } from '../onboarding/RuleCards.tsx';
-
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const t = createTranslator('uk');
 
 describe('clarity check copy', () => {
@@ -33,20 +26,5 @@ describe('clarity check copy', () => {
     const line = t('ui.room.zapasStart', { total: '7:00' });
     expect(line).toBe('«Запас» на старті: 7:00. З нього йде час, коли думаєш над ходом довше 12 с');
     expect(line).not.toMatch(/резерв|банк/);
-  });
-
-  it('the «Мета» card says why the clock is shorter than the game', () => {
-    const host = document.createElement('div');
-    const root = createRoot(host);
-    act(() =>
-      root.render(
-        <I18nProvider locale="uk">
-          <RuleCards limit={20} />
-        </I18nProvider>,
-      ),
-    );
-    expect(host.textContent).toContain('Партія йде 20 хв за годинником.');
-    expect(host.textContent).toContain(t('ui.tempo.realNote'));
-    act(() => root.unmount());
   });
 });

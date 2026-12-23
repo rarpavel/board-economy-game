@@ -388,6 +388,7 @@ export function MatchScreen({
         stepSec: step === undefined ? null : Math.round(step.msLeft / 1000),
       }),
       text.current.t,
+      me,
     );
     if (e.type === 'MOVED') pendingMove.current = { say, seat: announcementSeat(e) };
     else announcer.current?.push(say, announcementSeat(e));
@@ -409,7 +410,8 @@ export function MatchScreen({
       seatRef.current !== e.payload.from &&
       seatRef.current !== e.payload.to
     ) {
-      showToast(line);
+      // The line is already in the journal: only the toast.
+      pushToast(line);
     }
     if (e.type === 'MOVED') landed.current.set(e.payload.seat, e.payload.to);
     // Clarity audit r1 H1: the viewer's cash moved for a tax, a round event or rent; the toast says why.
@@ -1112,6 +1114,7 @@ export function MatchScreen({
   const matchMenu = (
     <MatchMenu
       config={config}
+      skin={skin}
       playing={stillPlaying}
       running={state?.status === 'playing'}
       out={outOfMatch}

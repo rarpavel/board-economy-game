@@ -14,6 +14,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { CosmeticItem } from '@rollisle/skins';
 import { equipItem } from '../net/appearance.ts';
 import { ShopApi } from '../net/shop.ts';
+import { clearPending, markPending } from './pendingCheckout.ts';
 import { drawable, setRoomSkinPref } from '../skin/roomSkin.ts';
 import { ContextButton, Icon, TopBar } from '../ui/index.ts';
 import { itemName } from './itemName.ts';
@@ -79,12 +80,17 @@ export function CheckoutReturn({
         const c = await api.checkout(checkoutId);
         if (!live) return;
         if (c !== null) setItemId(c.itemId);
+        // g6 H2-M1: «Скіни» keeps «Купити» of a payment still in progress waiting.
+        if (c !== null && c.status !== 'open') clearPending(checkoutId);
         if (c?.status === 'paid') return setPhase('paid');
         if (c?.status === 'failed') return setPhase('failed');
         if (c?.status === 'cancelled' || c?.status === 'expired') return done.current('skins');
         const age = now() - start;
         if (age >= GIVE_UP_AFTER_MS) return;
-        if (age >= SLOW_AFTER_MS) setPhase('slow');
+        if (age >= SLOW_AFTER_MS) {
+          setPhase('slow');
+          if (c !== null) markPending({ checkoutId, itemId: c.itemId, since: start });
+        }
         timer = window.setTimeout(() => void poll(), age >= SLOW_AFTER_MS ? SLOW_POLL_MS : POLL_MS);
       };
       void poll();
@@ -113,6 +119,9 @@ export function CheckoutReturn({
     }
     onDone('skins');
   };
+
+  /** g6 H1-H1: a field whose pack this client does not carry yet cannot be chosen; say so instead of a silent button. */
+  const notYet = item?.class === 'skin' && !drawable(item.id);
 
   const figure =
     item === undefined ? null : (
@@ -156,12 +165,17 @@ export function CheckoutReturn({
           {/* Round-5 audit ui-1 L2: the item and «Обрати зараз» as one block in the middle; sideways side by side. */}
           <div className="checkout-body">
             {figure}
+            {notYet && (
+              <p className="checkout-status" data-testid="checkout-not-yet">
+                {t('ui.shop.fieldNotYet')}
+              </p>
+            )}
             <ContextButton
               busy={choosing}
               onClick={() => void chooseNow()}
               data-testid="checkout-choose"
             >
-              {t('ui.shop.chooseNow')}
+              {t(notYet ? 'ui.shop.toSkins' : 'ui.shop.chooseNow')}
             </ContextButton>
           </div>
         </>

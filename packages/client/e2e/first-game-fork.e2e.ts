@@ -1,6 +1,6 @@
 /**
  * #95 decision 4: after onboarding without an invite link the hub shows the solo fork once. «Так, почати навчальну партію» starts
- * the first game at once; «Ні, покажи, чим ця гра інша» → «3 відмінності» → «Грати» starts a match against bots (UI redesign
+ * the first game at once; «Ні, лише коротко: чим ця гра інша» → «3 відмінності» → «Грати» starts a match against bots (UI redesign
  * S10, one tap each); the fork does not come back.
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
@@ -38,12 +38,12 @@ test('«Так, почати навчальну партію» starts the first 
   }
 });
 
-test('«Ні, покажи, чим ця гра інша» → «3 відмінності» → «Грати» starts a match; the fork does not come back', async ({
+test('«Ні, лише коротко: чим ця гра інша» → «3 відмінності» → «Грати» starts a match; the fork does not come back', async ({
   browser,
 }) => {
   const { page, close } = await onboarded(browser);
   try {
-    await page.getByRole('button', { name: 'Ні, покажи, чим ця гра інша' }).click();
+    await page.getByRole('button', { name: 'Ні, лише коротко: чим ця гра інша' }).click();
     const diff = page.getByTestId('onb-diff');
     await expect(diff.getByRole('heading', { name: 'Що тут інакше' })).toBeVisible();
     await expect(diff.locator('li')).toHaveCount(3);
