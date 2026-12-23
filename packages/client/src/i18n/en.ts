@@ -280,6 +280,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.call.gone': 'This invite no longer works: the seat is taken or the game has moved on',
   'ui.call.window': "A friend can take a bot's seat until the end of round 3",
   'ui.call.seat': 'Instead of {name}',
+  'ui.call.joined': "A friend took bot {n}'s seat",
   'ui.call.closed':
     "Round 3 is over, a bot's seat can't go to a friend now. They can join you in the rematch",
   'ui.situation.seat': 'Bot {n}',
@@ -316,6 +317,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.friends.blockConfirm':
     "Block {nick}? Friendship and requests go away, and neither of you can join the other's room by link",
   'ui.friends.blocked': 'Blocked',
+  'ui.friends.unblock': 'Unblock',
+  'ui.friends.unblocked': "Unblocked. The friendship doesn't come back by itself",
   'ui.friends.report': 'Report nickname',
   'ui.friends.reported': 'Report sent',
   'ui.friends.cancel': 'Cancel',

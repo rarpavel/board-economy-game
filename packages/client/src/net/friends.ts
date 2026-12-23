@@ -236,6 +236,15 @@ export class FriendsApi {
     return res?.ok === true;
   }
 
+  /** Scenario audit r1 group 4 M6: lifts this user's own block (friendship does not come back). */
+  async unblock(userId: string): Promise<boolean> {
+    const res = await this.call('/api/blocks', {
+      method: 'DELETE',
+      body: JSON.stringify({ userId }),
+    });
+    return res?.ok === true;
+  }
+
   /** `matchId` ties a report from the player card or the results to the match it came from. */
   async report(
     userId: string,
