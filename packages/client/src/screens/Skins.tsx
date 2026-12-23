@@ -28,8 +28,10 @@ import {
 import { drawable, forgetUnowned, roomSkinPref, setRoomSkinPref } from '../skin/roomSkin.ts';
 import { BuyCard } from '../shop/BuyCard.tsx';
 import { itemName } from '../shop/itemName.ts';
+import { clearPending, pendingCheckout } from '../shop/pendingCheckout.ts';
 import { SkinPreview } from '../shop/SkinPreview.tsx';
 import {
+  boughtItem,
   SKIN_TABS,
   withOffer,
   skinRows,
@@ -43,6 +45,20 @@ import './skins.css';
 
 const TOAST_MS = 4_000;
 const FOR_SALE = COSMETICS.some((i) => i.price !== undefined);
+
+/** How often «Скіни» asks about a payment still in progress (g6 H2-M2). */
+const PENDING_POLL_MS = 10_000;
+
+/** Refunds the player already acknowledged on this device (scenario audit g6 H2-H1). */
+export const REFUND_SEEN_KEY = 'rl.refundSeen';
+const seenRefunds = (): string[] => {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(REFUND_SEEN_KEY) ?? '[]');
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+};
 
 export interface SkinsProps {
   readonly onBack: () => void;
@@ -93,6 +109,10 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
   }, [buying]);
   /** UX v2 §4.2: the field of the player's rooms, sent to every room they host (skin/roomSkin.ts). */
   const [roomSkin, setRoomSkin] = useState(roomSkinPref);
+  /** g6 H2-H1: refunded purchases not yet acknowledged; the item went away because the money went back. */
+  const [refunded, setRefunded] = useState<readonly string[]>([]);
+  /** g6 H2-M1/M2: a payment left «обробляється» on this device. */
+  const [pending, setPending] = useState(() => pendingCheckout(Date.now()));
 
   const load = useCallback(async (): Promise<void> => {
     const token = await hubToken(fetchFn);
@@ -107,18 +127,20 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
     // Shop on: the server's prices and items for sale. Shop off: «Ти вже хочеш», when the catalogue sells anything.
     const country = enabled ? await geoCountry() : null;
     const [items, offer, allowed] = await Promise.all([
-      FOR_SALE && !enabled ? shop.items() : Promise.resolve(null),
+      FOR_SALE || enabled ? shop.items() : Promise.resolve(null),
       enabled ? shop.prices(country, locale) : Promise.resolve(null),
       enabled ? shop.purchaseAllowed() : Promise.resolve(true),
     ]);
     setApi(shop);
     setBuyAllowed(allowed);
+    const seen = seenRefunds();
+    setRefunded((items?.refunded ?? []).filter((id) => !seen.includes(id)));
     // A refunded field stops being the field of the player's rooms (UX v2 «Повернення коштів»).
     setRoomSkin(forgetUnowned(wardrobe.owned, undefined, undefined, packs));
     setSale({ catalogue: withOffer(COSMETICS, offer?.items ?? null), offer, country });
     setView({
       owned: wardrobe.owned,
-      wanted: items?.wanted ?? [],
+      wanted: enabled ? [] : (items?.wanted ?? []),
       worn: wardrobe.appearance,
       shopEnabled: enabled,
       prices: offer?.prices ?? null,
@@ -128,6 +150,24 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // g6 H2-M2: ask until the pending payment settles, then show the item as bought (or «Купити» again).
+  useEffect(() => {
+    if (pending === null || api === null) return;
+    let live = true;
+    const timer = window.setInterval(() => {
+      void api.checkout(pending.checkoutId).then((c) => {
+        if (!live || c === null || c.status === 'open') return;
+        clearPending();
+        setPending(null);
+        void load();
+      });
+    }, PENDING_POLL_MS);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, [pending, api, load]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -264,6 +304,12 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
         );
       case 'buy': {
         if (!buyAllowed) return null;
+        if (pending?.itemId === row.item.id)
+          return (
+            <Button variant="primary" disabled data-testid="skin-paying">
+              {t('ui.skins.paying')}
+            </Button>
+          );
         const price = formatPrice(locale, s.price);
         return (
           <Button
@@ -333,6 +379,28 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
       )}
       {view !== null && view !== 'loading' && (
         <div className="skins-body" {...(buying !== null ? { inert: true } : {})}>
+          {refunded.map((id) => {
+            const item = boughtItem(id);
+            return (
+              <Banner key={id} tone="warn" testId="skins-refunded">
+                <span>
+                  {t('ui.skins.refunded', {
+                    name: item === undefined ? id : itemName(t, locale, item),
+                  })}
+                </span>
+                <Button
+                  variant="text"
+                  data-testid="skins-refunded-ok"
+                  onClick={() => {
+                    localStorage.setItem(REFUND_SEEN_KEY, JSON.stringify([...seenRefunds(), id]));
+                    setRefunded((r) => r.filter((x) => x !== id));
+                  }}
+                >
+                  {t('ui.shop.slowOk')}
+                </Button>
+              </Banner>
+            );
+          })}
           <Tabs
             label={t('ui.skins.title')}
             items={tabs}

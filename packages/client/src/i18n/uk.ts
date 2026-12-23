@@ -349,6 +349,11 @@ export const uk = {
   'ui.shop.slowOk': 'Зрозуміло',
   'ui.shop.success': 'Скін твій',
   'ui.shop.chooseNow': 'Обрати зараз',
+  'ui.shop.fieldNotYet':
+    "Поле вже твоє. Обрати його для кімнат можна буде, щойно воно з'явиться в грі",
+  'ui.shop.toSkins': 'До «Скінів»',
+  'ui.skins.paying': 'Оплата обробляється',
+  'ui.skins.refunded': 'Гроші за «{name}» повернуто, тож цього предмета більше немає серед твоїх',
   'ui.account.email': 'Пошта',
   'ui.account.sendCode': 'Надіслати код',
   'ui.account.codeSent': 'Код надіслано на {email}',

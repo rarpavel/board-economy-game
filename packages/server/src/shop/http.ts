@@ -1,7 +1,7 @@
 /**
  * #119 HTTP routes (bearer session like the other profile routes):
  * - `GET  /api/config` → `{ shopEnabled, logins }` (no session needed; `logins` = sign-in methods the client may offer)
- * - `GET  /api/items` → `{ owned, wanted }` (button states «Ти вже хочеш» and the showcase badge, on every device)
+ * - `GET  /api/items` → `{ owned, wanted, refunded }` (refunded: purchases refunded in 30 days, g6 H2-H1) (button states «Ти вже хочеш» and the showcase badge, on every device)
  * - `POST /api/items/{id}/want` → «Хочу цей скін» (D71)
  * - `POST /api/items/{id}/trial` → `{ token, left }`, «Спробувати з ботами» (D76, D208)
  * - `POST /api/showcase/offer` → `{ show }`, the results offer at most once a week, never for 13–17 (D76, D191)
@@ -52,6 +52,7 @@ import {
   issueTrial,
   ownedItems,
   owns,
+  refundedItems,
   takeShowcaseOffer,
   want,
   wantedItems,
@@ -346,7 +347,11 @@ export async function handleShop(
     if ((path === '/api/items' || path === APPEARANCE_PATH) && method !== 'POST')
       await healLevelRewards(db, me);
     if (path === '/api/items' && method === 'GET') {
-      return send(res, 200, { owned: await ownedItems(db, me), wanted: await wantedItems(db, me) });
+      return send(res, 200, {
+        owned: await ownedItems(db, me),
+        wanted: await wantedItems(db, me),
+        refunded: await refundedItems(db, me, now),
+      });
     }
     const item = /^\/api\/items\/([^/]+)\/(want|trial)$/.exec(path);
     if (item !== null && method === 'POST') {

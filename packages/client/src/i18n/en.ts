@@ -446,6 +446,11 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.shop.slowOk': 'Got it',
   'ui.shop.success': 'The skin is yours',
   'ui.shop.chooseNow': 'Choose now',
+  'ui.shop.fieldNotYet':
+    'The field is yours. You can choose it for your rooms as soon as it arrives in the game',
+  'ui.shop.toSkins': 'To Skins',
+  'ui.skins.paying': 'Payment in progress',
+  'ui.skins.refunded': 'The payment for «{name}» was refunded, so it is no longer among your items',
   'ui.account.email': 'Email',
   'ui.account.sendCode': 'Send code',
   'ui.account.codeSent': 'We sent a code to {email}',
