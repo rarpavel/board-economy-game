@@ -121,6 +121,20 @@ export function emptySession(matchId: string): RoomSession {
 }
 
 /**
+ * Network audit r2 N11: the session after a rejoin of the same room. Like the SDK's own reconnect, the new welcome and
+ * state land on the session the screen holds, so the match screen stays mounted (an open trade draft, a sheet, the
+ * board) instead of starting over from an empty session that is not yet a match.
+ */
+export function rejoinedSession(
+  held: RoomSession | null,
+  matchId: string,
+  messages: readonly ServerMessage[],
+): RoomSession {
+  const base = held !== null && held.matchId === matchId ? held : emptySession(matchId);
+  return messages.reduce(applyMessage, base);
+}
+
+/**
  * Network audit r1 H1: a reconnect in place sends `welcome` again with the same match config as a new object. The
  * board is built from the config, so a new object rebuilt the Pixi app under a live view («Щось зламалось»). The
  * same content keeps the held config object; the welcome itself is still new (its full state resets the queue).

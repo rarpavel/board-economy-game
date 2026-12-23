@@ -25,6 +25,7 @@ import { LOBBY_REJOIN_WINDOW_MS, rejoinWithBackoff } from '../net/rejoin.ts';
 import {
   answeredStillThere,
   applyMessage,
+  rejoinedSession,
   dismissedPlayOn,
   emptySession,
   phaseOf,
@@ -253,10 +254,15 @@ export function App() {
       }
       conn.current = c;
       // The welcome and state of the rejoin replace the local match (D167); the screen resets its event queue.
-      const session = early.current.reduce(applyMessage, emptySession(c.matchId));
+      const messages = early.current;
       early.current = [];
       inRoom.current = true;
-      setView({ kind: 'room', session, dropped: false, restoring: false });
+      setView((v) => ({
+        kind: 'room',
+        session: rejoinedSession(v.kind === 'room' ? v.session : null, c.matchId, messages),
+        dropped: false,
+        restoring: false,
+      }));
       // The welcome and state may have come before the join resolved, or come now.
       flushOutbox();
     } catch (e) {
