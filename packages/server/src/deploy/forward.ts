@@ -17,6 +17,7 @@ const PASSED = [
   'x-real-ip',
 ] as const;
 const TIMEOUT_MS = 10_000;
+const PEER_MATCH_TIMEOUT_MS = 3_000;
 /** Instance ids are Docker service names: they become a host name here. */
 export const INSTANCE_ID = /^[a-z][a-z0-9-]{0,62}$/;
 
@@ -82,7 +83,8 @@ export function askPeerMatch(
     try {
       const res = await fetchFn(`http://${instance}:${port}/api/me/match`, {
         headers: { authorization, [FORWARDED_HEADER]: '1' },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        // The hub waits for this answer (and polls it while a transfer code is shown): shorter than matchmaking.
+        signal: AbortSignal.timeout(PEER_MATCH_TIMEOUT_MS),
       });
       if (!res.ok) return null;
       const body = (await res.json()) as { matchId?: unknown };

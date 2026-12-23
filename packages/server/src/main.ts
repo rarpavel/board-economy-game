@@ -191,7 +191,14 @@ function elsewhereMatchOf():
   const self = vpsInstance;
   const ask = askPeerMatch(port);
   return async (userId, authorization) => {
-    const owners = await ownersOfUserMatches(gameDb, userId, self, new Date());
+    let owners: string[];
+    try {
+      owners = await ownersOfUserMatches(gameDb, userId, self, new Date());
+    } catch (e) {
+      // Without the database the hub answers as before: nothing to come back to here.
+      console.error('looking up matches on other slots failed', (e as Error).message);
+      return null;
+    }
     for (const owner of owners.filter((o) => peers.includes(o))) {
       const matchId = await ask(owner, authorization);
       if (matchId !== null) return matchId;
