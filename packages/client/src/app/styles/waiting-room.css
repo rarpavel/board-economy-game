@@ -95,6 +95,7 @@
   }
   .waiting-room .seats li {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
     min-height: 60px;
@@ -115,9 +116,22 @@
   }
   .seat-title {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-1) var(--space-2);
     font: var(--text-money);
+  }
+  /* Scenario audit r2 group 1 H-1: the nick is the row's one flexible part; a long one breaks between words. */
+  .seat-nick {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  .seat-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    margin-top: 2px;
   }
   /* An open place waits for a person (a bot takes it only at the start): a dashed outline, no portrait. */
   /* Clarity r1 H6: an open seat is a quiet row, not a dashed button. */
@@ -189,6 +203,30 @@
     color: var(--ink-muted);
     font: var(--text-caption-soft);
   }
+  /* Scenario audit r2 group 1 H-1: «…» and its menu are items of the row; the open menu takes a line of its own under
+     the row instead of running past the screen's right edge. */
+  .waiting-room .seats .person-actions {
+    display: contents;
+  }
+  .waiting-room .seats .person-menu,
+  .waiting-room .seats .person-note {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .waiting-room .seats .person-more {
+    flex: none;
+    min-height: var(--control-sm);
+    margin-left: auto;
+    padding: 0 var(--space-3);
+  }
+  .waiting-room .seats .person-actions + .kick {
+    margin-left: 0;
+  }
+  /* The nick keeps room for a short name and a number; when «…» and «Вигнати» do not fit beside it (a phone), they
+     move to a line under it, at the right. */
+  .waiting-room .seats .seat-name {
+    min-width: min(9rem, 100%);
+  }
   .waiting-room .seats .kick {
     flex: none;
     min-height: var(--control-sm);
@@ -259,6 +297,13 @@
     .waiting-room .seats li {
       min-height: var(--control);
       padding: var(--space-1) var(--space-3);
+    }
+  }
+  /* Scenario audit r2 group 1 H-1: on a phone the nick takes the first line whole; «…» and «Вигнати» go together to a
+     line under it, at the right. */
+  @media (max-width: 479.98px) {
+    .waiting-room .seats li[data-kind='member'] .seat-name {
+      flex-basis: calc(100% - 4rem);
     }
     .waiting-room .wr-setting > .rl-select-field {
       display: grid;
