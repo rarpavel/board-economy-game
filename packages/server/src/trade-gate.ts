@@ -3,8 +3,12 @@
  * edge-cases 13). The room refuses a new offer with TRADE_COOLDOWN:
  * - for 20 s (`tradeCooldownSec`) to the same seat after that seat rejected the sender's offer or the offer ran out;
  *   not for the negotiator (spec §9) and not for a debtor in its own debt phase (D48);
+ * - for 5 s (`CANCEL_COOLDOWN_MS`) to the same seat after the sender cancelled its own offer (spec §25 З102, D362):
+ *   «запропонувати, скасувати» no longer repeats a card, a sound and a vibration on the receiver without end, and
+ *   the one who fixes a wrong sum waits only a moment; same exemptions;
  * - when it is the same offer again (the same items, each cash sum within ±10%) and no item of it has changed
- *   since: owner, level, mortgage of its cells, the pass cards of the two seats.
+ *   since: owner, level, mortgage of its cells, the pass cards of the two seats. The pair keeps its last
+ *   `CLOSED_PER_PAIR` closed offers (З103, D363), so two sums in turn do not lift the block.
  *
  * The memory lives with the room: after a restart (#63) the cooldowns start empty, which only ever allows more.
  */
@@ -38,12 +42,17 @@ const near = (now: number, then: number): boolean => Math.abs(now - then) * 10 <
 const sameBundle = (a: Bundle, b: Bundle): boolean =>
   sameCells(a.cells, b.cells) && a.jailPass === b.jailPass && near(a.cash, b.cash);
 
+/** З102 (D362): the cooldown after the sender cancelled its own offer, ms. */
+export const CANCEL_COOLDOWN_MS = 5000;
+/** З103 (D363): closed offers kept per pair for the same-offer block; the oldest goes first. */
+export const CLOSED_PER_PAIR = 8;
+
 export class TradeGate {
   private seen: MatchState | null;
   /** "from>to" → when the pair's cooldown ends, room clock ms. */
   private readonly until = new Map<string, number>();
-  /** "from>to" → the last offer of the pair that was rejected or ran out. */
-  private readonly closed = new Map<string, Closed>();
+  /** "from>to" → the pair's latest offers that were rejected or ran out, oldest first. */
+  private readonly closed = new Map<string, Closed[]>();
 
   private readonly cooldownMs: number;
 
@@ -71,35 +80,45 @@ export class TradeGate {
       const until = this.until.get(pair);
       if (until !== undefined && now < until) return true;
     }
-    const last = this.closed.get(pair);
-    if (last === undefined) return false;
-    if (itemsOf(s, seat, to, last.give, last.get) !== last.items) {
-      this.closed.delete(pair);
-      return false;
-    }
-    return sameBundle(action.give, last.give) && sameBundle(action.get, last.get);
+    const list = this.closed.get(pair);
+    if (list === undefined) return false;
+    // An offer whose items changed since it closed blocks nothing any more.
+    const live = list.filter((c) => itemsOf(s, seat, to, c.give, c.get) === c.items);
+    if (live.length === 0) this.closed.delete(pair);
+    else if (live.length !== list.length) this.closed.set(pair, live);
+    return live.some((c) => sameBundle(action.give, c.give) && sameBundle(action.get, c.get));
   }
 
-  /** After every change of the match: remembers offers that were rejected or ran out since the last call. */
+  /**
+   * After every change of the match: remembers offers that were rejected or ran out since the last call, and
+   * cools the pair down after those and after an offer its sender cancelled.
+   */
   observe(s: MatchState, events: readonly DomainEvent[], now: number): void {
     const before = this.seen;
     this.seen = s;
     for (const e of events) {
-      if (e.type !== 'TRADE_REJECTED' && e.type !== 'TRADE_EXPIRED') continue;
+      if (e.type !== 'TRADE_REJECTED' && e.type !== 'TRADE_EXPIRED' && e.type !== 'TRADE_CANCELLED')
+        continue;
       const { from, to, offerId } = e.payload;
       const pair = `${from}>${to}`;
       // D48: an offer of a debtor in its own debt phase leaves no cooldown behind.
       const debt = before?.interrupts.at(-1);
-      if (!(debt?.kind === 'debt' && debt.debtor === from))
-        this.until.set(pair, now + this.cooldownMs);
+      if (!(debt?.kind === 'debt' && debt.debtor === from)) {
+        const ms = e.type === 'TRADE_CANCELLED' ? CANCEL_COOLDOWN_MS : this.cooldownMs;
+        // A cancel never shortens a longer cooldown that still runs.
+        this.until.set(pair, Math.max(this.until.get(pair) ?? 0, now + ms));
+      }
+      // A cancelled offer was the sender's own to take back: it does not block the same offer again.
+      if (e.type === 'TRADE_CANCELLED') continue;
       // An offer opened and closed between two calls was never seen; its pair still cools down.
       const o = before?.trades[offerId];
-      if (o !== undefined)
-        this.closed.set(pair, {
-          give: o.give,
-          get: o.get,
-          items: itemsOf(s, from, to, o.give, o.get),
-        });
+      if (o !== undefined) {
+        const list = [
+          ...(this.closed.get(pair) ?? []),
+          { give: o.give, get: o.get, items: itemsOf(s, from, to, o.give, o.get) },
+        ];
+        this.closed.set(pair, list.slice(-CLOSED_PER_PAIR));
+      }
     }
   }
 }
