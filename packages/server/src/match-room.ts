@@ -1661,9 +1661,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.awayWakes.delete(slot);
     // D243: «Вийти» closes the socket on purpose (Colyseus CONSENTED); a dropped one went through onDrop.
     const seat = this.lobby.started ? this.lobby.seatOf(slot) : null;
-    if (code === CloseCode.CONSENTED && seat !== null && this.match?.state.status !== 'finished') {
+    // M-3 review: only a seat still in the game leaves it; one that surrendered or went bankrupt and then goes
+    // home keeps its exit (D176) and its place, here and on the results.
+    const state = this.match?.state;
+    const inGame =
+      state === undefined || state.seats.find((x) => x.seat === seat)?.status === 'active';
+    if (code === CloseCode.CONSENTED && seat !== null && state?.status !== 'finished' && inGame) {
       this.leftSeats.add(seat);
-      if (this.match !== null) this.leftAt.set(seat, this.match.state.seq);
+      if (state !== undefined) this.leftAt.set(seat, state.seq);
     }
     // A closed tab after the start: the seat is disconnected for the substitute and the budget (#67).
     if (this.lobby.started) this.setConnected(slot, false);
