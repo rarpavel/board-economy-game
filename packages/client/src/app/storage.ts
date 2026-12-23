@@ -54,6 +54,16 @@ class PageSafeStorage implements Storage {
     }
   }
 
+  /** The device holds `value` under `key` (not only this page). */
+  keptOnDevice(key: string, value: string): boolean {
+    if (this.page.has(key)) return false;
+    try {
+      return this.device?.getItem(key) === value;
+    } catch {
+      return false;
+    }
+  }
+
   /** Another tab wrote this key (a `storage` event): the device has the newer value now. */
   forget(key: string | null): void {
     if (key === null) this.page.clear();
@@ -127,6 +137,16 @@ export function deviceStorage(): Storage {
 export function tabStorage(): Storage {
   tab ??= new PageSafeStorage(reach(() => window.sessionStorage));
   return tab;
+}
+
+/**
+ * Writes `value` under `key` in the tab's storage and tells whether it reached the browser's sessionStorage, so it
+ * outlives a reload (false when the storage is blocked or full and the value lives only in this page).
+ */
+export function keepInTabOverReload(key: string, value: string): boolean {
+  const s = tabStorage();
+  s.setItem(key, value);
+  return s instanceof PageSafeStorage && s.keptOnDevice(key, value);
 }
 
 /** For tests: wrap the given storages (null = blocked) instead of the window's. */

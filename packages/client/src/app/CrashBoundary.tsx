@@ -7,6 +7,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Button } from '../ui/index.ts';
 import { reportCrash } from './sentry.ts';
+import { reloadPage } from './retryImport.ts';
 
 function CrashScreen() {
   const { t } = useI18n();
@@ -14,7 +15,7 @@ function CrashScreen() {
     <main className="rl-crash" role="alert" data-testid="crash">
       <h1>{t('ui.crash.title')}</h1>
       <p>{t('ui.crash.text')}</p>
-      <Button onClick={() => window.location.reload()}>{t('ui.crash.reload')}</Button>
+      <Button onClick={() => void reloadPage()}>{t('ui.crash.reload')}</Button>
     </main>
   );
 }
