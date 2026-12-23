@@ -143,6 +143,12 @@ export interface GameServerOptions {
   readonly devEmailCodes?: DevEmailCodes | null;
   /** e2e only (DEV_PROGRESS=1, never production): serves `POST /dev/level`. */
   readonly devProgress?: boolean;
+  /**
+   * Network audit r2 N1: the match in play of another server container (a deploy drains the old slot) that this
+   * session can come back to; null = only the rooms of this process count.
+   */
+  readonly elsewhereMatchOf?:
+    ((userId: string, authorization: string) => Promise<string | null>) | null;
 }
 
 export function createGameServer(options: GameServerOptions = {}): Server {
@@ -201,6 +207,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
             options.devEmailCodes ?? null,
             options.authBaseURL ?? null,
             options.devProgress ?? false,
+            options.elsewhereMatchOf ?? null,
           ),
         }),
   });
@@ -225,6 +232,7 @@ function mountAuth(
   devEmailCodes: DevEmailCodes | null,
   authBaseURL: string | null,
   devProgress: boolean,
+  elsewhereMatchOf: ((userId: string, authorization: string) => Promise<string | null>) | null,
 ) {
   const handler = toNodeHandler(auth);
   const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
@@ -257,6 +265,7 @@ function mountAuth(
         (id) => MatchRoom.returnMatchOf(id),
         req,
         res,
+        elsewhereMatchOf,
         (id) => MatchRoom.isWaitingRoom(id),
       );
     });

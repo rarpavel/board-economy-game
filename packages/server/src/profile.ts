@@ -10,6 +10,7 @@ import { minorPolicy } from './accounts/minor.ts';
 import { BOT_LEVELS, effectiveBotLevel, type BotLevel } from '@rollisle/bots';
 import { z } from 'zod';
 import type { GameAuth } from './auth/auth.ts';
+import { FORWARDED_HEADER } from './deploy/routing.ts';
 
 export const PROFILE_BOT_LEVEL_PATH = '/api/profile/bot-level';
 /** A body above this is not a bot-level request. */
@@ -137,13 +138,15 @@ export const ME_MATCH_PATH = '/api/me/match';
 /**
  * Handles `GET /api/me/match` → `{ matchId: string | null, waiting?: true }` (null = nothing to come back to; `waiting`
  * for a waiting room before its start, network audit r2 N10); 401 without a session. `returnMatchOf` answers from the
- * rooms of this process. Never throws.
+ * rooms of this process; `elsewhere` (network audit r2 N1) asks the other server container that still holds matches
+ * during a deploy, unless the request came from it. Never throws.
  */
 export async function handleMyMatch(
   auth: GameAuth,
   returnMatchOf: (userId: string) => string | null,
   req: IncomingMessage,
   res: ServerResponse,
+  elsewhere: ((userId: string, authorization: string) => Promise<string | null>) | null = null,
   isWaitingRoom: (matchId: string) => boolean = () => false,
 ): Promise<void> {
   try {
@@ -153,8 +156,16 @@ export async function handleMyMatch(
     if (authorization !== undefined) headers.set('authorization', authorization);
     const session = await auth.api.getSession({ headers });
     if (session === null) return send(res, 401);
-    const matchId = returnMatchOf(session.user.id);
-    // Older clients read only `matchId`; a match in play keeps the old answer.
+    let matchId = returnMatchOf(session.user.id);
+    if (
+      matchId === null &&
+      elsewhere !== null &&
+      authorization !== undefined &&
+      req.headers[FORWARDED_HEADER] === undefined
+    )
+      matchId = await elsewhere(session.user.id, authorization);
+    // Older clients read only `matchId`; a match in play keeps the old answer. A room of the other container is a
+    // match (its peer lookup reads only matches in play).
     return send(
       res,
       200,
