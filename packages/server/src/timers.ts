@@ -246,7 +246,8 @@ export class RoomTimers {
   /**
    * Spec §25 З101 (D361, code audit r2 M1): «Без таймерів» is a solo setting (Р6-К5); a friend called in (#99) ends
    * it, or an idle friend with an open tab would hold the match forever. From `now` the room's ordinary timers run:
-   * «Запас» is dealt in full at the next sync and decision timers start with their full duration. Kept in the snapshot.
+   * «Запас» is dealt in full at the next sync, decision timers start with their full duration and the D220 emergency
+   * limit counts real time from here. Kept in the snapshot.
    */
   timersOn(now: number): void {
     const t = this.timing;
@@ -254,6 +255,8 @@ export class RoomTimers {
     this.accrue(now);
     this.timing = { ...t, noTimers: false };
     this.timersCameOn = true;
+    // The D220 emergency limit counts from here: real time without timers is no table holding the match up.
+    this.realMs = 0;
     this.restartDecisions(now);
   }
 
@@ -927,7 +930,10 @@ export class RoomTimers {
     t.emergencySeen = snap.emergencySeen ?? false;
     for (const [seat, ids] of snap.friendTurns ?? []) t.friendTurns.set(seat as SeatId, [...ids]);
     for (const seat of snap.slow ?? []) t.slowSeats.add(seat as SeatId);
-    if (snap.timersOn === true) t.timersOn(now);
+    if (snap.timersOn === true && timing?.noTimers === true) {
+      t.timing = { ...timing, noTimers: false };
+      t.timersCameOn = true;
+    }
     return t;
   }
 

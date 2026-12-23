@@ -118,9 +118,19 @@ describe('«Без таймерів» with a friend called in (spec §25 З101)'
 
     t.timersOn(1_000);
     expect(t.noTimers).toBe(false);
+    // D220 counts from the call, not from the start of the solo match.
+    expect(t.realTimeMs).toBe(0);
     const snap = RoomSnapshot.parse(roomSnapshot(t.snapshot()));
     expect(snap.timersOn).toBe(true);
-    expect(RoomTimers.restore(setup.settings, 5_000, snap, setup.timing).noTimers).toBe(false);
+    const back = RoomTimers.restore(
+      setup.settings,
+      5_000,
+      { ...snap, realMs: 7_000 },
+      setup.timing,
+    );
+    expect(back.noTimers).toBe(false);
+    // Real time since the call carries over a restart; it is not reset again.
+    expect(back.realTimeMs).toBe(7_000);
     // An older snapshot without the field loads as before.
     const older: Record<string, unknown> = { ...snap };
     delete older['timersOn'];
