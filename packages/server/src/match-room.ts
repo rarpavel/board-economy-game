@@ -584,6 +584,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         forgetSession(token);
         throw new ServerError(401, 'invalid session');
       }
+      // D313: a suspended account joins nothing until the suspension ends (the client names the appeal address).
+      if (user.suspended) throw new ServerError(403, 'suspended');
       const ip = context?.headers?.get(CLIENT_IP_HEADER) ?? 'unknown';
       if (
         MatchRoom.limits !== null &&

@@ -49,6 +49,7 @@ export type RequestRefusal =
   | 'notShared'
   | 'limit'
   | 'closed'
+  | 'suspended'
   | 'rate'
   | 'failed';
 
@@ -232,6 +233,8 @@ export class FriendsApi {
     if (res === null) return { refused: 'failed' };
     if (res.status === 429) return { refused: 'rate' };
     const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    // D313: moderation suspended this account for a while.
+    if (res.status === 403 && body?.['error'] === 'suspended') return { refused: 'suspended' };
     if (res.ok && (body?.['ok'] === 'sent' || body?.['ok'] === 'accepted'))
       return { ok: body['ok'] };
     const refused = body?.['refused'];

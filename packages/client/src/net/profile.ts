@@ -4,7 +4,7 @@
  */
 export type NickResult =
   | { readonly ok: true; readonly nick: string }
-  | { readonly ok: false; readonly error: 'invalid' | 'denied' | 'rate' | 'failed' };
+  | { readonly ok: false; readonly error: 'invalid' | 'denied' | 'locked' | 'rate' | 'failed' };
 
 export async function changeNick(
   endpoint: string,
@@ -35,6 +35,8 @@ export async function changeNick(
       : { ok: false, error: 'failed' };
   }
   if (res.status === 429) return { ok: false, error: 'rate' };
+  // D313: moderation fixed the nick for a while; a generated one still works.
+  if (res.status === 403 && body?.error === 'locked') return { ok: false, error: 'locked' };
   if (res.status === 400 && body?.error === 'denied') return { ok: false, error: 'denied' };
   if (res.status === 400) return { ok: false, error: 'invalid' };
   return { ok: false, error: 'failed' };

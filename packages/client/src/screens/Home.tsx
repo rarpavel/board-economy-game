@@ -4,6 +4,7 @@
  * remembered and marked. The sheet is open on the hub, so both ways to play are one tap away; why the last room
  * ended shows on top.
  */
+import { OPERATOR_EMAIL } from '../legal/links.ts';
 import {
   useEffect,
   useRef,
@@ -86,6 +87,7 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
   payingReleased: 'ui.room.payingReleased',
   // Network audit r1 L2: a restart closed the waiting room.
   serverRestarted: 'ui.room.serverRestarted',
+  suspended: 'ui.account.suspended',
   network: 'ui.hub.noConnection',
 };
 
@@ -481,7 +483,7 @@ export function Home({
         </form>
         {fieldNotice !== null && (
           <p ref={fieldError} className="hub-code-error" role="alert" data-testid="notice">
-            {t(NOTICE[fieldNotice])}
+            {t(NOTICE[fieldNotice], { email: OPERATOR_EMAIL })}
           </p>
         )}
       </section>
@@ -668,7 +670,7 @@ export function Home({
             </header>
             {notice !== null && fieldNotice === null && (
               <Banner tone="hint" role="alert" testId="notice">
-                {t(NOTICE[notice])}
+                {t(NOTICE[notice], { email: OPERATOR_EMAIL })}
               </Banner>
             )}
             {onReturn !== undefined && (
