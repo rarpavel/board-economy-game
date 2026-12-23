@@ -51,20 +51,28 @@ export function replay(journal: readonly JournalEntry[]): MatchState {
 }
 
 /**
- * Scenario audit r1 group 3 M1: the events of the journal's last actions, rebuilt by a replay after a restart so the
- * journal of one who comes back is not empty. Empty when the journal does not replay (the restore itself throws).
+ * Scenario audit r1 group 3 M1: the event batches of the journal's last actions (by seq), rebuilt by a replay after
+ * a restart so the journal of one who comes back is not empty. History only: a journal that does not replay (or an
+ * engine error) gives none rather than failing anything.
  */
-export function recentEvents(journal: readonly JournalEntry[], keep: number): DomainEvent[] {
-  let state = null as unknown as MatchState;
-  let out: DomainEvent[] = [];
-  for (const e of journal) {
-    const r = reduce(state, e.action);
-    if (!r.ok) return [];
-    state = r.state;
-    out.push(...r.events);
-    if (out.length > keep * 2) out = out.slice(-keep);
+export function recentEvents(
+  journal: readonly JournalEntry[],
+  keep: number,
+): { seq: number; events: readonly DomainEvent[] }[] {
+  try {
+    let state = null as unknown as MatchState;
+    let out: { seq: number; events: readonly DomainEvent[] }[] = [];
+    for (const e of journal) {
+      const r = reduce(state, e.action);
+      if (!r.ok) return [];
+      state = r.state;
+      if (r.events.length > 0) out.push({ seq: e.seq, events: r.events });
+      if (out.length > keep * 2) out = out.slice(-keep);
+    }
+    return out;
+  } catch {
+    return [];
   }
-  return out.slice(-keep);
 }
 
 /** D108, D230: 3 spare dice and an order of all 20 cards for a reshuffle in the middle of an action. */

@@ -7,9 +7,7 @@ type History = Extract<ServerMessage, { type: 'history' }>;
 const history = (seq: number): History => ({
   type: 'history',
   seq,
-  events: [
-    { type: 'ROUND_STARTED', payload: { round: 2 } } as unknown as History['events'][number],
-  ],
+  batches: [{ seq, events: [{ type: 'ROUND_STARTED', payload: { round: 2 } }] }],
 });
 
 describe('session history (scenario audit r1 group 3 M1)', () => {
@@ -18,7 +16,7 @@ describe('session history (scenario audit r1 group 3 M1)', () => {
     expect(s.history).toBeNull();
     s = applyMessage(s, history(7));
     expect(s.history?.seq).toBe(7);
-    expect(s.history?.events).toHaveLength(1);
+    expect(s.history?.batches).toHaveLength(1);
     s = applyMessage(s, history(9));
     expect(s.history?.seq).toBe(9);
   });

@@ -72,6 +72,7 @@ import {
   frameBytes,
   HISTORY_KEPT,
   historyMessage,
+  keepRecent,
   noticeMessages,
   stateMessage,
   timeoutNotice,
@@ -936,8 +937,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** Journal entries up to this seq are queued for writing. */
   private queuedSeq = 0;
   private wake: Delayed | null = null;
-  /** Group 3 M1: the last events of the match, for the journal of one who (re)joins (`history`). */
-  private recent: DomainEvent[] = [];
+  /** Group 3 M1: the last event batches of the match, for the journal of one who (re)joins (`history`). */
+  private recent: EventBatch[] = [];
+  /** Group 3 M1: a restored match rebuilds `recent` from its journal when someone first needs it, not at restore. */
+  private recentFromJournal = false;
   /** After a timer action the engine refused (a room bug): no timer fires again before this. */
   private timersRetryAt = 0;
   /** Every session bound to a member, dropped ones in their reconnection window included. */
@@ -2235,8 +2238,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private push(batches: readonly EventBatch[], notices: readonly Notice[]): void {
     const match = this.match;
     if (match === null) return;
-    for (const b of batches) this.recent.push(...b.events);
-    if (this.recent.length > HISTORY_KEPT) this.recent = this.recent.slice(-HISTORY_KEPT);
+    if (!this.recentFromJournal)
+      this.recent = keepRecent([...this.recent, ...batches], HISTORY_KEPT);
     for (const c of this.clients) {
       const viewer = this.viewerOf(c);
       if (viewer === null) continue;
@@ -2606,7 +2609,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       noTimers: settings.noTimers,
     };
     const match = Match.restore(rec.journal, rec.snapshot, MatchRoom.rng);
-    this.recent = recentEvents(rec.journal, HISTORY_KEPT);
+    this.recentFromJournal = true;
     // #74: a match that already ended before the restart was counted by the machine that ran it.
     this.finishCounted = match.state.status === 'finished';
     this.startedAtMs = rec.match.startedAt?.getTime() ?? MatchRoom.now();
@@ -3348,6 +3351,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.sendWelcome(client);
     send(client, stateMessage(this.match.state, viewer));
     try {
+      if (this.recentFromJournal) {
+        // One replay of the whole journal (a snapshot skipped it at restore); empty if it does not replay.
+        this.recentFromJournal = false;
+        this.recent = keepRecent(recentEvents(this.match.journal, HISTORY_KEPT), HISTORY_KEPT);
+      }
       const history = historyMessage(this.recent, this.match.state, viewer);
       if (history !== null) send(client, history);
     } catch (e) {

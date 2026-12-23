@@ -144,10 +144,12 @@ describe('history after a return', () => {
       }),
     );
     const history = await until(() => last(back, 'history'), 'history');
-    expect(history.events.length).toBeGreaterThan(0);
-    expect(history.events.some((e) => e.type === 'ROUND_STARTED' || e.type === 'DICE_ROLLED')).toBe(
-      true,
-    );
+    expect(history.batches.length).toBeGreaterThan(0);
+    expect(
+      history.batches
+        .flatMap((b) => b.events)
+        .some((e) => e.type === 'ROUND_STARTED' || e.type === 'DICE_ROLLED'),
+    ).toBe(true);
     const stateAt = back.inbox.findIndex((m) => m.type === 'state');
     expect(stateAt).toBeGreaterThan(-1);
     expect(back.inbox.indexOf(history)).toBeGreaterThan(stateAt);

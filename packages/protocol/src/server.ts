@@ -195,13 +195,18 @@ export const ServerMessage = z.discriminatedUnion('type', [
     inMs: z.int().min(-86_400_000).max(86_400_000),
   }),
   /**
-   * Scenario audit r1 group 3 M1: the viewer's last events before a (re)join, oldest first, for the match journal
-   * only (no animation, no toast). Sent after `state` to a member or spectator who joins a running match.
+   * Scenario audit r1 group 3 M1: the viewer's last events before a (re)join, oldest first, by the seq of the
+   * action that made them, for the match journal only (no animation, no toast). Sent after `state` to a member or
+   * spectator who joins or reconnects to a running match; a client that already wrote some of them skips those seqs.
+   * At most MAX_EVENTS_PER_MESSAGE events in all.
    */
   z.strictObject({
     type: z.literal('history'),
     seq: NonNegInt,
-    events: z.array(WireEvent).max(MAX_EVENTS_PER_MESSAGE),
+    batches: z
+      .array(z.strictObject({ seq: NonNegInt, events: z.array(WireEvent).min(1) }))
+      .max(MAX_EVENTS_PER_MESSAGE)
+      .refine((b) => b.reduce((n, x) => n + x.events.length, 0) <= MAX_EVENTS_PER_MESSAGE),
   }),
   /** Projected events of the action journaled at `seq`. */
   z.strictObject({

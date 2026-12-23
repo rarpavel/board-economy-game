@@ -13,39 +13,53 @@ export interface HistoryContext extends JournalContext {
   readonly me: number | null;
 }
 
-/** The journal lines of `events` (oldest first), newest first as the journal holds them, at most `max`. */
+/** One action's events, by its seq, as `history` sends them. */
+export interface HistoryBatch {
+  readonly seq: number;
+  readonly events: readonly WireEvent[];
+}
+
+/**
+ * The journal lines of the batches after seq `after` (all of them for null), newest first as the journal holds
+ * them, at most `max`; ids go on from `lastId`.
+ */
 export function historyJournal(
-  events: readonly WireEvent[],
+  batches: readonly HistoryBatch[],
   c: HistoryContext,
   max: number,
+  after: number | null = null,
+  lastId = 0,
 ): JournalLine[] {
   const lines: Omit<JournalLine, 'id'>[] = [];
   let dice: readonly [number, number] | null = null;
-  for (const e of events) {
-    if (e.type === 'DICE_ROLLED')
-      dice = (e.payload as { readonly dice: readonly [number, number] }).dice;
-    const say = journalSay(
-      e,
-      announcement(e, {
-        me: c.me,
-        t: c.t,
-        locale: c.locale,
-        cellName: c.cellName,
-        dice,
-        stepSec: null,
-        ...(c.name === undefined ? {} : { name: c.name }),
-      }),
-      c.t,
-    );
-    // A bid is said at most once per 2 s live; here each would be a line, so the history keeps none of them.
-    if (say !== null && say.journal !== null && say.bid !== true)
-      lines.push({ text: say.journal ?? say.text, seat: announcementSeat(e) ?? null });
-    const line = journalLine(e, c);
-    if (line !== null)
-      lines.push({ text: line, seat: journalSeat(e), round: e.type === 'ROUND_STARTED' });
-  }
+  for (const b of batches)
+    for (const e of b.events) {
+      if (e.type === 'DICE_ROLLED')
+        dice = (e.payload as { readonly dice: readonly [number, number] }).dice;
+      // Already in the journal; a roll before `after` still gives its dice to a move after it.
+      if (after !== null && b.seq <= after) continue;
+      const say = journalSay(
+        e,
+        announcement(e, {
+          me: c.me,
+          t: c.t,
+          locale: c.locale,
+          cellName: c.cellName,
+          dice,
+          stepSec: null,
+          ...(c.name === undefined ? {} : { name: c.name }),
+        }),
+        c.t,
+      );
+      // A bid is said at most once per 2 s live; here each would be a line, so the history keeps none of them.
+      if (say !== null && say.journal !== null && say.bid !== true)
+        lines.push({ text: say.journal ?? say.text, seat: announcementSeat(e) ?? null });
+      const line = journalLine(e, c);
+      if (line !== null)
+        lines.push({ text: line, seat: journalSeat(e), round: e.type === 'ROUND_STARTED' });
+    }
   return lines
     .slice(-max)
-    .map((l, i) => ({ id: i + 1, ...l }))
+    .map((l, i) => ({ id: lastId + i + 1, ...l }))
     .reverse();
 }
