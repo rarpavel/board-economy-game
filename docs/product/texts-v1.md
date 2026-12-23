@@ -402,7 +402,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | 34 | Риф | Reef |
 | 35 | Прибій | Surf |
 | 36 | Зоря | Star |
-| 37 | Місяць | Moon |
+| 37 | Сокіл | Falcon |
 | 38 | Сонях | Sunflower |
 | 39 | Мандарин | Tangerine |
 | 40 | Лимон | Lemon |
@@ -588,7 +588,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.start` | Старт | Start |
 | `ui.room.back` | Назад | Back |
 | `ui.room.kicked` | Тебе прибрали з кімнати | You were removed from the room |
-| `ui.room.toHub` | На хаб | To the hub |
+| `ui.room.toHub` | На головну | Back to home |
 | `ui.room.createNew` | Створити нову | Create a new one |
 | `ui.room.codeInvalid` | Код невірний | Wrong code |
 | `ui.room.closed` | Кімната закрилася | The room has closed |
@@ -922,7 +922,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.goal.title` | Мета | Your goal |
 | `ui.goal.text` | Купуй об'єкти, збирай групи й будуй рівні. Коли годинник дійде до {limit} хв, переможе найбільший капітал. Хто лишиться єдиним гравцем, перемагає раніше. | Buy properties, complete sets and build levels. When the clock reaches {limit} min, the highest net worth wins. Be the last player standing to win early. |
 | `ui.goal.roll` | Кинути | Roll |
-| `ui.results.newGame` | Нова гра | Play again |
+| `ui.results.newGame` | Грати ще | Play again |
 | `ui.results.friends` | Зіграти з друзями | Play with friends |
 
 ### 4.39 Запрошення: ключі ✎ v1.4
@@ -1752,6 +1752,18 @@ Desktop і планшет горизонтально (каркас партії 
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.friends.myCodeHint` | Щоб додати тебе в друзі. У гру кличуть кодом кімнати | For adding you as a friend. To join a game, use a room code |
+
+### 4.88 Підсумки, роль, перші кроки, заміна цілі ✎ v1.10
+
+Аудит зрозумілості меню r1 M3, M7, M8, M10, M12 (22.12). «На хаб» → «На головну» (слово «хаб» не зрозуміли 5 з 7; «головна» / home за таблицею термінів §2); «Нова гра» → «Грати ще». У списку гравців на підсумках «Заблокувати» і «Поскаржитися на нік» сховано за «…», як у Друзях. Вибір ролі каже, що дотик обирає і що буде без вибору; «Проста» роль «діє сама, без твоїх рішень» (двоє читали «грає за мене»). Крок мови каже, що дотик іде далі; крок віку каже, навіщо питаємо. Нік гостя «Місяць» → «Сокіл» (ніки «Місяць 1864» одразу після питання про місяць народження читали як помилку з датою; §4.15 рядок 37). «Замінити» ціль тижня питає підтвердження. Картка згоди не стоїть поруч із помилкою кімнати і за відкритою панеллю хабу. Чернетка, прийнято за дорученням Pasha (22.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.role.timeoutNote` | Торкнися картки, щоб обрати. Не встигнеш: роль дістанеться випадково | Tap a card to choose. If time runs out, you get a random role |
+| `onb.lang.hint` | Торкнися мови, щоб продовжити | Tap a language to continue |
+| `onb.age.why` | Лише щоб перевірити, що тобі вже є 13 | Only to check that you're 13 or older |
+| `ui.goals.replaceTitle` | Замінити ціль? | Replace this goal? |
+| `ui.goals.replaceText` | Нову ціль дамо одразу. Замінити можна одну ціль на тиждень, цю вже не повернути. | You get a new goal at once. One replacement a week, and this goal won't come back. |
 
 ## 5. Дані укр-скіна «Україна»
 

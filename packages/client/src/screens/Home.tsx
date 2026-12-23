@@ -550,7 +550,11 @@ export function Home({
         }}
       />
       <LeagueSummary />
-      <ConsentCard hidden={fork && onFirstGame !== undefined} />
+      {/* Menus clarity audit r1 M12: not behind an open hub screen (a desktop panel) and not beside a room error, where
+          readers took the question for part of the error. */}
+      <ConsentCard
+        hidden={(fork && onFirstGame !== undefined) || sub !== null || notice !== null}
+      />
     </>
   );
   // One shell for every state, so the bar keeps its focus and the hub its scroll when a destination opens. Under a

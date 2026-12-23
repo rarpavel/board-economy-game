@@ -68,6 +68,12 @@ export function RolePick({
               {t('ui.property.open')}: {holdings.join(', ')}
             </p>
           )}
+          {/* Menus clarity audit r1 M7: one tap picks, and what happens without a pick. */}
+          {deadline !== null && (
+            <p className="role-pick-note" data-testid="role-pick-note">
+              {t('ui.role.timeoutNote')}
+            </p>
+          )}
           <div className={busy && picked !== null ? 'role-cards has-pick' : 'role-cards'}>
             {roles.map((role) => {
               const simple = newcomerRoom && SIMPLE_ROLES.has(role);
