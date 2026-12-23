@@ -81,6 +81,7 @@ export function AuctionCard({ session, send, skin = null, bidsTarget = null }: A
     setClosed(was);
     const id = window.setTimeout(() => setClosed(null), SOLD_MS[mode]);
     return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [live?.auction]);
   if (state === null || config === null || auction === null) {
     return closed === null ? null : (
@@ -207,6 +208,7 @@ function AuctionView({
   useEffect(() => {
     if (session.lastRejection !== null && lastBid !== null) setLate(true);
     setLastBid(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [session.lastRejection]);
   useEffect(() => {
     if (!late) return;
@@ -223,6 +225,7 @@ function AuctionView({
     if (was !== null && me !== null && was.seat === me && high !== null && high.seat !== me) {
       setShake(true);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [high?.bid, high?.seat]);
   useEffect(() => {
     if (!shake) return;

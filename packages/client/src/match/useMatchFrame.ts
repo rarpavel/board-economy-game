@@ -281,6 +281,7 @@ export function useShowNewest(on: boolean, boxes: readonly RefObject<HTMLElement
     for (const e of els) watch.observe(e, { childList: true, subtree: true });
     return () => watch.disconnect();
     // The refs are stable objects; their elements are read when the frame turns on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [on, boxes.length]);
 }
 
@@ -330,6 +331,7 @@ export function useDecisionCloses(
     });
     for (const e of els) watch.observe(e, { childList: true, subtree: true });
     return () => watch.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [on, boxes.length, selector]);
 }
 

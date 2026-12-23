@@ -89,6 +89,7 @@ export function CellCard({
     else el?.focus();
     onFocused?.();
     // Only a new request moves focus: not a new cell or a re-render (`onFocused` is a fresh arrow each render).
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [focusKey]);
   const input = cellInputs(state, config, you, { t, locale, skin, name: seatName })[cell];
   if (input === undefined) return null;

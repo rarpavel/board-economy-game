@@ -61,6 +61,7 @@ export function useCountUp(rows: Table, mode: MotionMode, wake: () => boolean): 
     if (!wake()) stop();
     return stop;
     // `key` stands for `rows`; a new `wake` is not a reason to count again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [key, mode]);
   return shown;
 }

@@ -1,6 +1,7 @@
 // @ts-check
 import js from '@eslint/js';
 import globals from 'globals';
+import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 import bareButtons from './packages/client/bare-buttons.json' with { type: 'json' };
 
@@ -134,6 +135,16 @@ export default tseslint.config(
   {
     files: ['packages/client/**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser } },
+  },
+  {
+    // Tech-lead audit r1 M6: hooks in a fixed order, and every value an effect reads in its dependencies (network
+    // audit r1 H1 was a missing dependency). Only the two core rules, not the React Compiler set.
+    files: ['packages/client/src/**/*.{ts,tsx}'],
+    plugins: { 'react-hooks': reactHooks },
+    rules: {
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'error',
+    },
   },
   {
     // Re-audit r3 u5 M3: screens take their buttons from the kit (src/ui: Button, ContextButton, IconButton …), not a
