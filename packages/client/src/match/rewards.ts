@@ -37,7 +37,20 @@ export const loadRewards: RewardsLoader = async () => {
   return { progress, goals };
 };
 
-/** The goal a match moves: the first unfinished game goal, else the first game goal. */
+/**
+ * The goal this match moved, read against the goals before the meta worker counted it (retention audit H2): one it
+ * finished first, else one whose progress grew. Null when nothing moved or there is no earlier read.
+ */
+export function movedGoal(before: GoalsView | null, after: GoalsView | null): GoalView | null {
+  if (before === null || after === null) return null;
+  const moved = after.goals.filter((g) => {
+    const was = before.goals.find((b) => b.slot === g.slot && b.id === g.id);
+    return was !== undefined && (g.progress > was.progress || (g.done && !was.done));
+  });
+  return moved.find((g) => g.done) ?? moved[0] ?? null;
+}
+
+/** The goal a match most likely moves, before it is counted: the first unfinished game goal, else the first game goal. */
 export function pickGoal(view: GoalsView | null): GoalView | null {
   const game = view?.goals.filter((g) => g.group === 'game') ?? [];
   return game.find((g) => !g.done) ?? game[0] ?? null;
@@ -50,8 +63,11 @@ export function useMatchRewards(enabled: boolean, load: RewardsLoader): MatchRew
     let cancelled = false;
     let timer: number | undefined;
     let base: number | null = null;
-    // The goal picked on the first read stays: one this match finished keeps its row and its check.
+    // The goal picked on the first read stays until a later read shows which goal this match really moved; that one
+    // then stays too, so a goal this match finished keeps its row and its check.
     let slot: number | null = null;
+    let first: GoalsView | null = null;
+    let settled = false;
     const read = async (step: number): Promise<void> => {
       let r: RewardsRead;
       try {
@@ -64,6 +80,12 @@ export function useMatchRewards(enabled: boolean, load: RewardsLoader): MatchRew
       if (r.progress !== null) {
         base ??= r.progress.xpTotal;
         gained = Math.max(0, r.progress.xpTotal - base);
+        first ??= r.goals;
+        const moved = settled ? null : movedGoal(first, r.goals);
+        if (moved !== null) {
+          slot = moved.slot;
+          settled = true;
+        }
         const goal = r.goals?.goals.find((g) => g.slot === slot) ?? pickGoal(r.goals);
         slot ??= goal?.slot ?? null;
         setRewards({ progress: r.progress.view, gained, goal });

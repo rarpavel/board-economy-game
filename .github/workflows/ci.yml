@@ -235,9 +235,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @rollisle/client exec playwright install --with-deps chromium
-      # Pixel baselines are rendered in the agents' containers and differ from this runner's font rasterisation, so
-      # the job checks the layout, text-large and flows and leaves the screenshots to the local run (--ignore-snapshots).
-      - run: pnpm --filter @rollisle/client exec playwright test --project=scripted --trace off --ignore-snapshots
+      # The pixel baselines are compared here too: the scripted project renders text with the UI kit's pinned fonts
+      # (e2e/fonts/fonts.conf), so baselines made in an agent's container hold on this runner. A deliberate look change
+      # updates them in its own PR: `playwright test --project=scripted <file> --update-snapshots=all`.
+      - run: pnpm --filter @rollisle/client exec playwright test --project=scripted --trace off
         env:
           CI: 'true'
       - uses: actions/upload-artifact@v7
@@ -285,8 +286,15 @@ jobs:
     needs: changes
     if: needs.changes.outputs.all == 'true'
     runs-on: ubuntu-latest
-    # 183 tests (chromium, scripted with baselines, the @release smoke on four more engines) plus the bench: on 22.12
-    # the run was cancelled at 15 min on test 155 (issue 341), so the job gets room for the whole suite.
+    # The whole suite (chromium, scripted with baselines, the @release smoke on four more engines), a third per shard,
+    # plus the bench on shard 1. On 22.12 one runner was cancelled at 15 min on test 155 (issue 341).
+    # Tech-lead audit r1: by 23.12 one runner took 32 of these 35 minutes for 221 tests, and timing tests failed under
+    # the load of two workers, four servers and the browsers. Three shards take about a third each; on a public
+    # repository standard runners cost no minutes.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
@@ -298,18 +306,19 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # #128: firefox and webkit run the @release smoke (playwright.config.ts projects).
       - run: pnpm --filter @rollisle/client exec playwright install --with-deps chromium firefox webkit
-      - run: pnpm --filter @rollisle/client e2e
+      - run: pnpm --filter @rollisle/client e2e --shard=${{ matrix.shard }}/3
         env:
           CI: 'true'
       # #79: diorama bench with CPU ×4, a regression guard against the committed baseline (not the device verdict).
-      - run: pnpm --filter @rollisle/client bench
+      - if: matrix.shard == 1
+        run: pnpm --filter @rollisle/client bench
         env:
           CI: 'true'
       # A failed run keeps Playwright's error context (page snapshot, call log) to find rare e2e failures.
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: e2e-test-results
+          name: e2e-test-results-${{ matrix.shard }}
           path: packages/client/test-results/
           retention-days: 7
       # The same error context in the log, readable without downloading the artifact.

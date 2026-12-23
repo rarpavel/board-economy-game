@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
 
 /**
@@ -9,6 +10,8 @@ const WEB_PORT = 5183;
 /** A second pair for tests that need known dice: the server's e2e entry point with scripted randomness. */
 const SCRIPTED_SERVER_PORT = 2578;
 const SCRIPTED_WEB_PORT = 5184;
+/** The UI kit's pinned text rendering (playwright.kit.config.ts), so pixel baselines made in an agent's container hold on CI. */
+const FONTCONFIG_FILE = fileURLToPath(new URL('./e2e/fonts/fonts.conf', import.meta.url));
 
 export default defineConfig({
   testDir: 'e2e',
@@ -58,7 +61,16 @@ export default defineConfig({
       // Every roll is 1 + 2 and the host moves first (packages/server/src/e2e-main.ts).
       name: 'scripted',
       testDir: 'e2e-scripted',
-      use: { ...devices['Desktop Chrome'], baseURL: `http://127.0.0.1:${SCRIPTED_WEB_PORT}` },
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: `http://127.0.0.1:${SCRIPTED_WEB_PORT}`,
+        // Tech-lead audit r1 (nightly red): the match, desktop and tablet baselines render text as the kit's do, so the
+        // pull request job compares them too instead of leaving every look change to the nightly.
+        launchOptions: {
+          args: ['--font-render-hinting=full'],
+          env: { ...process.env, FONTCONFIG_FILE },
+        },
+      },
     },
   ],
   webServer: [
@@ -83,7 +95,11 @@ export default defineConfig({
     {
       // A second dev server of the same project: Vite 8 would refuse it without --bypass-lock.
       command: `pnpm exec vite --port ${SCRIPTED_WEB_PORT} --strictPort --host 127.0.0.1 --bypass-lock`,
-      env: { VITE_SERVER_URL: `http://127.0.0.1:${SCRIPTED_SERVER_PORT}` },
+      // Its own dependency cache (vite.config.ts): sharing the first server's made pages reload mid-test.
+      env: {
+        VITE_SERVER_URL: `http://127.0.0.1:${SCRIPTED_SERVER_PORT}`,
+        VITE_CACHE_DIR: 'node_modules/.vite-scripted',
+      },
       url: `http://127.0.0.1:${SCRIPTED_WEB_PORT}`,
       reuseExistingServer: false,
     },
