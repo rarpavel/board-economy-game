@@ -130,10 +130,14 @@ export async function readMetrics(db: Db, now: Date): Promise<Metrics> {
   const weeks = await one<'w'>(sql`
     select count(distinct date_trunc('week', ts at time zone 'UTC'))::int as w
     from analytics_events where ${inTs}`);
+  // Retention audit r1 H5 (З72, З149): the first match and the returns count every player from the game's own
+  // tables (day 0 = the first started match); the consent-based v_d1_d7 and v_first_match_finished missed the first
+  // match (consent is asked after it) and everyone who did not agree.
+  const inDays = sql`day >= ${from}::date and day < ${to}::date`;
   const r = await one<'c1' | 'd1' | 'c7' | 'd7'>(sql`
-    select sum(cohort_d1) c1, sum(d1) d1, sum(cohort_d7) c7, sum(d7) d7 from v_d1_d7 where ${inWeeks}`);
+    select sum(cohort_d1) c1, sum(d1) d1, sum(cohort_d7) c7, sum(d7) d7 from v_returns_daily where ${inDays}`);
   const f = await one<'s' | 'f'>(sql`
-    select sum(started) s, sum(finished) f from v_first_match_finished where ${inWeeks}`);
+    select sum(started) s, sum(finished) f from v_first_match_daily where ${inDays}`);
   const h = await one<'m' | 'h'>(sql`
     select sum(matches) m, sum(with_humans) h from v_humans_ge2 where ${inWeeks}`);
   const re = await one<'m' | 'r'>(sql`
