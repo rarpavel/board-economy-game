@@ -50,7 +50,7 @@ export function PlayerPanel({
   mode = 'none',
   wake,
   thinking = null,
-  left,
+  left: leftSeats,
   skin = null,
   onTrade,
   holdings,
@@ -318,7 +318,7 @@ export function PlayerPanel({
         const away =
           s.seat === you || p === undefined || s.status !== 'active'
             ? null
-            : left?.has(s.seat) === true
+            : leftSeats?.has(s.seat) === true
               ? t('ui.hud.left')
               : p.control === 'substitute'
                 ? t('ui.hud.botPlays')
@@ -377,7 +377,7 @@ export function PlayerPanel({
             title={
               s.status !== 'active'
                 ? undefined
-                : left?.has(s.seat) === true
+                : leftSeats?.has(s.seat) === true
                   ? t('ui.hud.leftToast', { nick: who })
                   : p?.control === 'substitute'
                     ? t('ui.toast.botTakeover.others', { nick: who })
