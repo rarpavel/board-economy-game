@@ -46,6 +46,7 @@ import { ReturnBanner } from './ReturnBanner.tsx';
 import { InboxBanner } from './InboxBanner.tsx';
 import { useWeekStart } from '../profile/useWeekStart.ts';
 import { LeagueSummary } from './LeagueSummary.tsx';
+import { AwayResult } from './AwayResult.tsx';
 import { deviceStorage } from '../app/storage.ts';
 import { Fork, forkPending, forkSeen } from '../onboarding/Fork.tsx';
 import { CheckoutReturn, checkoutFromUrl } from '../shop/CheckoutReturn.tsx';
@@ -597,6 +598,7 @@ export function Home({
         }}
       />
       <LeagueSummary />
+      <AwayResult />
       {/* Menus clarity audit r1 M12: not behind an open hub screen (a desktop panel) and not beside a room error, where
           readers took the question for part of the error. */}
       <ConsentCard
