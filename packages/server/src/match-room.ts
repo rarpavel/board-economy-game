@@ -1426,7 +1426,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       clearTimeout(timer);
       if (writer.pending) MatchRoom.keepWriting(this.roomId, writer);
       else writer.stop();
-    } else if (this.match === null && MatchRoom.persistence !== null && STORED_ID.test(this.roomId)) {
+    } else if (
+      this.match === null &&
+      MatchRoom.persistence !== null &&
+      STORED_ID.test(this.roomId)
+    ) {
       // A waiting room that never started: its routing row ends (and frees its code in the DB). A room refused in
       // onCreate (drain) kept Colyseus's short id and has no row (network audit r1 L5: a log line per refusal).
       await MatchRoom.persistence.store
