@@ -89,10 +89,14 @@ describe('first game results (#95 decision 7, D67, D68)', () => {
   const buttons = (): string[] =>
     [...host.querySelectorAll('.results-actions button')].map((b) => b.textContent ?? '');
 
-  it('a finished first game leads to friends, then the hub; no rematch', () => {
+  it('a finished first game leads to friends, then «Грати ще», then the hub; no rematch', () => {
     const onFriends = vi.fn();
-    render(finished('active'), { onFriends, onNewGame: vi.fn(), why: null, cellLabel: String });
-    expect(buttons()).toEqual(['Зіграти з друзями', 'На головну']);
+    const onNewGame = vi.fn();
+    render(finished('active'), { onFriends, onNewGame, why: null, cellLabel: String });
+    // Retention audit r1 M3 (З75, changes D67): a winner who came alone also gets «Грати ще».
+    expect(buttons()).toEqual(['Зіграти з друзями', 'Грати ще', 'На головну']);
+    act(() => host.querySelector<HTMLButtonElement>('[data-testid="new-game"]')?.click());
+    expect(onNewGame).toHaveBeenCalledOnce();
     expect(host.querySelector('[data-testid="play-friends"]')?.className).toBe('rl-cta rl-cta-md');
     expect(host.querySelector('[data-testid="why"]')).toBeNull();
     act(() => host.querySelector<HTMLButtonElement>('[data-testid="play-friends"]')?.click());
