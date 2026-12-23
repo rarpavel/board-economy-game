@@ -35,7 +35,11 @@ export function rentWhyText(
     .map((p) => {
       switch (p.kind) {
         case 'level':
-          return t('ui.money.why.level', { level: p.level, mult: p.mult });
+          return t('ui.money.why.levelBase', {
+            level: p.level,
+            mult: p.mult,
+            base: formatAmount(locale, p.base),
+          });
         case 'group':
           return t('ui.money.why.group', { mult: p.mult });
         case 'infra':

@@ -2,8 +2,9 @@
  * Keys the server can derive from its auth secret when the environment does not set them, like `deviceKey`
  * (device.ts): the VPS keeps one secret (`BETTER_AUTH_SECRET`, made once by install.sh) and every key of its own
  * follows from it, so a new key needs no new secret and no change on the machine. An explicit environment value
- * always wins. Rotating the auth secret signs every player out anyway; it also changes these keys (weekly goals not
- * chosen yet; push subscriptions stop working until the player turns push on again).
+ * always wins. The seed is KEYS_SECRET when set (main.ts): a rotation of the auth secret pins it to the old one, so
+ * these keys stay. A new seed changes them (weekly goals not chosen yet; push subscriptions stop working until the
+ * player turns push on again).
  */
 import { createECDH, createHash } from 'node:crypto';
 import type { VapidConfig } from './push/transport.ts';

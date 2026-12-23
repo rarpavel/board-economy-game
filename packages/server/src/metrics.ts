@@ -116,4 +116,5 @@ export type RateLimitedWhat =
   | 'analytics'
   | 'push'
   | 'friendInvite'
-  | 'safety';
+  | 'safety'
+  | 'friendCodeChange';

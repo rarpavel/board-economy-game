@@ -147,3 +147,24 @@ jobs:
         run: |
           curl -fsS --retry 10 --retry-delay 6 --retry-all-errors -o /dev/null "https://$HOST/"
           echo "https://$HOST/ answers" | tee -a "$GITHUB_STEP_SUMMARY"
+  alert:
+    # Runs are started by a bot (auto-merge.yml), so GitHub's own failure mail reaches nobody: a failed build or
+    # deploy goes to the ops channel (deploy/playtest/rollisle-alert, Sentry tag `ops`).
+    needs: [build, deploy]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: deploy/playtest/rollisle-alert
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - env:
+          SENTRY_DSN: ${{ vars.SENTRY_SERVER_DSN }}
+          ALERT_SOURCE: github
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          bash deploy/playtest/rollisle-alert ops.deploy "the deploy of ${{ inputs.image_sha || github.sha }} failed: $RUN"

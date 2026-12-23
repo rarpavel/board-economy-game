@@ -47,7 +47,7 @@ export function cellRent(state: State, config: Config, cell: number): number {
 
 /** Parts of a rent that make it differ from the base, for the rent toast (clarity audit r1 M5). */
 export type RentPart =
-  | { readonly kind: 'level'; readonly level: number; readonly mult: number }
+  | { readonly kind: 'level'; readonly level: number; readonly mult: number; readonly base: number }
   | { readonly kind: 'group'; readonly mult: number }
   | { readonly kind: 'infra'; readonly count: number }
   | { readonly kind: 'event'; readonly multBp: number }
@@ -78,6 +78,8 @@ export function rentParts(state: State, config: Config, cell: number): RentPart[
       kind: 'level',
       level: x.level,
       mult: config.levelRentMultipliers[x.level - 1] ?? 1,
+      // Clarity check r3: readers could not check «×5 від бази» without the base number.
+      base: config.groups[g]?.baseRent ?? 0,
     });
   } else if (full) {
     out.push({ kind: 'group', mult: config.groupRentMultiplier });

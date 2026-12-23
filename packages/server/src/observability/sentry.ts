@@ -13,7 +13,8 @@ export type OpsEvent =
   | 'storage.paused'
   | 'journal.conflict'
   | 'retention.failed'
-  | 'retention.blocked';
+  | 'retention.blocked'
+  | 'email.failed';
 
 /** Keys whose values never leave the server, wherever they sit in extra, contexts or breadcrumb data. */
 const SECRET_KEYS =

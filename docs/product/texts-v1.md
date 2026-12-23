@@ -576,6 +576,9 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.settings` | Налаштування кімнати | Room settings |
 | `ui.room.step` | Час на хід | Time per turn |
 | `ui.room.reserve` (✎ v9) | «Запас»: базова частина | Spare time: base part |
+| `ui.room.minSecValue` (✎ v9) | {min} хв {sec} с | {min} min {sec} s |
+| `ui.room.zapasPick` (✎ v9) | «Запас» на старті | Spare time at the start |
+| `ui.room.zapasHow` (✎ v9) | З «Запасу» йде час, коли думаєш над ходом довше 12 с | Spare time runs when you think over a turn for more than 12 s |
 | `ui.room.zapasStart` (✎ v9) | «Запас» на старті: {total}. З нього йде час, коли думаєш над ходом довше 12 с | Spare time at the start: {total}. It runs when you think over a turn for more than 12 s |
 | `ui.room.zapasTotal` (✎ v9) | «Запас» на старті: {total} (резерв {reserve} + банк часу {bank}) | Spare time at the start: {total} (reserve {reserve} + time bank {bank}) |
 | `ui.room.secValue` | {sec} с | {sec} s |
@@ -1743,6 +1746,7 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.money.rentGot` | Рента від {nick}: +{amount} за «{cell}» | Rent from {nick}: +{amount} for {cell} |
 | `ui.money.withWhy` (✎ v9) | {text} ({why}) | {text} ({why}) |
 | `ui.money.why.level` (✎ v9) | рівень {level}: рента ×{mult} від бази | level {level}: rent ×{mult} of base |
+| `ui.money.why.levelBase` (✎ v9) | рівень {level}: база {base} ×{mult} | level {level}: base {base} ×{mult} |
 | `ui.money.why.group` (✎ v9) | уся група ×{mult} | full set ×{mult} |
 | `ui.money.why.infra` (✎ v9) | {n} інфраструктури | {n} infrastructure |
 | `ui.money.why.event` (✎ v9) | подія ×{mult} | event ×{mult} |
@@ -1856,6 +1860,22 @@ Desktop і планшет горизонтально (каркас партії 
 ### 4.89.2 Англійські рядки після сліпої перевірки ✎ v1.11
 
 Сліпа перевірка фіксів меню r1 (23.12), читач англійською. Рядки змінено на місці, UK без змін: `ui.account.guest`, `ui.account.guestBanner` (було «Link a login», тепер «Save progress», як кнопка `ui.account.link`), `ui.room.freeSeatBot` (було «if nobody comes»), `ui.legal.operator` (було «Write to us:»; юридичне формулювання не чіпали). Прийнято за дорученням Pasha (23.12).
+
+### 4.101 Хто може надіслати запит у друзі, новий код ✎ v1.12
+
+Аудит безпеки гравців р1 (23.12, C2): той, хто знає код друга, міг слати запити з нових гостей і після блоку, а код не змінити. «Хто може надіслати запит» стоїть у «Друзях» під кодом; для 13–17 за замовчуванням «Лише гравці зі спільних партій» (spec §25 З50, D310). Рекомендоване, прийнято за дорученням Pasha (23.12). Без роду (D172): «гравці зі спільних партій», не «з ким я грав».
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.friends.requestsFrom` | Хто може надіслати запит у друзі | Who can send you a friend request |
+| `ui.friends.requestsFrom.all` | Усі, хто знає мій код | Anyone with my code |
+| `ui.friends.requestsFrom.played` | Лише гравці зі спільних партій | Only people I've played with |
+| `ui.friends.requestsFrom.off` | Ніхто | Nobody |
+| `ui.friends.changeCode` | Змінити код | Change code |
+| `ui.friends.changeCodeConfirm` | Старий код перестане діяти. Друзі лишаться друзями | The old code stops working. Your friends stay friends |
+| `ui.friends.codeChanged` | Код змінено: старий більше не діє | Code changed: the old one no longer works |
+| `ui.friends.err.closed` | Цей гравець зараз не приймає запитів | This player isn't taking requests right now |
+| `ui.friends.err.codeLimit` | Код можна змінити 5 разів на добу, спробуй завтра | The code can be changed 5 times a day, try tomorrow |
 
 ## 5. Дані укр-скіна «Україна»
 
