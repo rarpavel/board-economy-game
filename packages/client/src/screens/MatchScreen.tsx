@@ -84,7 +84,7 @@ import {
   journalSay,
   type Say,
 } from '../plan/announce.ts';
-import { moneyNote } from '../match/moneyNote.ts';
+import { lostRoleText, moneyNote } from '../match/moneyNote.ts';
 import { useTimerSay } from '../plan/useTimerSay.ts';
 import { focusMainOnTurn, onMatchKey } from '../plan/matchKeys.ts';
 import { shortcutsOn } from '../settings/shortcuts.ts';
@@ -405,6 +405,16 @@ export function MatchScreen({
       at: (seat) => landed.current.get(seat) ?? null,
     });
     if (paid !== null) showToast(paid);
+    if (e.type === 'ROLES_RESOLVED') {
+      const lost = lostRoleText(
+        text.current.t,
+        e.payload.roles,
+        seatRef.current,
+        myPick.current,
+        text.current.name,
+      );
+      if (lost !== null) showToast(lost);
+    }
     if (e.type === 'MOVED' || e.type === 'TURN_STARTED') rolled.current = null;
     if (e.type === 'MOVED') {
       // #13 (D141): the move right after the card is its spare die; the card's line shows it.
@@ -568,9 +578,12 @@ export function MatchScreen({
   // §4.12 and §4.14 toasts (issue 174). What a notice needs from before it: whether this seat picked a role, and the
   // option the room chose on a card timeout (the step's CARD_RESOLVED arrives just before the notice).
   const pickedRole = useRef(false);
+  /** Scenario audit r1 group 5 H1: the role this seat picked, to say who took it when the room gave another. */
+  const myPick = useRef<string | null>(null);
   if (state?.status === 'rolePick' && seatRef.current !== null) {
     const pick = state.rolePick?.picks[seatRef.current as 0 | 1 | 2 | 3 | 4];
     pickedRole.current = pick !== undefined && pick !== null;
+    myPick.current = pick ?? null;
   }
   const chosen = useRef<{ readonly seq: number; readonly label: string } | null>(null);
   useEffect(() => {

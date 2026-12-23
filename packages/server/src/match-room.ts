@@ -2518,6 +2518,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       MatchRoom.rng,
       builderFor,
       newcomers,
+      // D285: with bots at the table, they are dealt around the people's role cards.
+      botSeatList.length > 0 ? humans : [],
     );
     if (builderFor !== null) {
       const r = this.match.submit(builderFor, randomUUID(), { type: 'PICK_ROLE', role: 'builder' });
