@@ -41,6 +41,17 @@ is older than 37 days or under `monthly/` older than 368 days (two days of slack
   loses minutes, not a day.
 - Matches live at the moment the database is lost are lost; finished ones survive up to the last dump.
 
+### Before the shop takes payments: hourly dumps
+Purchases live in the same database, so a day of RPO is a day of payments to reconcile. Before the shop goes on,
+dump every hour. **VPS:**
+```bash
+sudo systemctl edit rollisle-backup.timer   # in the editor: [Timer] / OnCalendar= / OnCalendar=hourly
+sudo systemctl list-timers rollisle-backup.timer
+```
+The override lives in `/etc/systemd/system/rollisle-backup.timer.d/` and survives `install.sh`. Nothing else
+changes: `monthly/` still gets one dump (the first of the 1st), the checks read the newest dump, R2 keeps 35 days
+(about 840 small objects). After any restore, compare checkouts after the dump with the payment provider's list.
+
 ## Manual restore runbook
 
 On the living VPS (a bad migration, a mistake): `sudo rollisle-deploy restore /var/backups/rollisle/<file>.dump`
