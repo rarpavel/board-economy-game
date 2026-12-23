@@ -1,7 +1,11 @@
 /**
  * Keyboard of the match screen (issue 106 decisions 3, 5; UX v2 §7.3):
- * - Enter on an enabled control is that control (native). Enter elsewhere, or on a disabled control, is the main
- *   action of the moment (F3); never while a modal card is open. Space is only ever the control under focus.
+ * - Enter on an enabled control is that control (native). Enter off any control is the main action of the moment
+ *   (F3); never while a modal card is open. Space is only ever the control under focus.
+ * - Enter on a disabled control (spec §25 З10, scenario audit r1 group 7 H4) is the main action only for the action
+ *   bar's own buttons (not a decision card's in it), where focus is left on the turn's own button once it is spent (F8: «Завершити хід», then «Кинути»). On any
+ *   other disabled control («Збудувати» with no level picked, «Надіслати») it does nothing: pressing a control never
+ *   runs a different, irreversible action.
  * - KeyB «Будувати», KeyT «Обмін», Equal/Minus zoom (issue 103) by `code` (so «И» / «Е» on a Ukrainian layout too), unless switched off in
  *   Settings, never inside an input and never with a modifier.
  * The buttons are found in the DOM by `data-key`, so the panels keep their own logic and guards.
@@ -11,6 +15,13 @@
 const CONTROL = 'button, a[href], summary, [role="button"], [role="tab"], [role="checkbox"]';
 const TYPING = 'input, select, textarea, [contenteditable="true"]';
 const MODAL = 'dialog[open], [role="dialog"][aria-modal="true"]';
+/**
+ * The turn's own spent button (F8: «Завершити хід», «Кинути» once used): a button of the action bar itself, not of a
+ * decision card in it (the jail card's «Сплатити» when there is no money must not roll).
+ */
+const spentMain = (control: Element): boolean =>
+  control.closest('.action-bar, [data-key="main"]') !== null &&
+  control.closest('.rl-card, .role-pick, [data-testid="jail-card"]') === null;
 
 const enabled = (el: Element | null): el is HTMLElement =>
   el instanceof HTMLElement &&
@@ -50,7 +61,7 @@ export function onMatchKey(e: KeyboardEvent, doc: Document, o: KeyOptions): bool
   if (e.key === 'Enter') {
     if (doc.querySelector(MODAL) !== null) return false;
     const control = target?.closest(CONTROL) ?? null;
-    if (control !== null && enabled(control)) return false;
+    if (control !== null && (enabled(control) || !spentMain(control))) return false;
     return act(mainAction(doc));
   }
   if (!o.shortcuts) return false;
@@ -74,10 +85,17 @@ function pick(doc: Document, key: string): HTMLElement | null {
  * bar; anywhere else it stays, and the assertive line tells the player.
  */
 export function focusMainOnTurn(doc: Document): boolean {
+  return focusIfFree(doc, mainAction(doc));
+}
+
+/**
+ * Moves focus to `el` when the player's focus is free (on the page body or in the action bar), as at «Твій хід»
+ * (F8). Also used by a timed decision that is not the main button, the role pick (scenario audit r1 group 7 H3).
+ */
+export function focusIfFree(doc: Document, el: HTMLElement | null | undefined): boolean {
   const at = doc.activeElement;
   const free = at === null || at === doc.body || at.closest('.action-bar') !== null;
-  const main = mainAction(doc);
-  if (!free || main === null) return false;
-  main.focus();
+  if (!free || el === null || el === undefined) return false;
+  el.focus();
   return true;
 }

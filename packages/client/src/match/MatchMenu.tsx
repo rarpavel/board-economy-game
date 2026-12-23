@@ -1,6 +1,7 @@
 /**
  * UI redesign M2 (plan, decision 6): «☰» in the match HUD opens the menu with what is not part of a turn: sound,
- * the labels' density, animations, «Як грати», then «Здатися» and «Вийти». Each of the two asks first in a
+ * the labels' density, animations, accessibility (text size, left hand, screen reader), «Як грати», then «Здатися»
+ * and «Вийти». Each of the two asks first in a
  * ConfirmModal with its consequence (texts-v1 `ui.match.*Info`), in place of the inline consequence card. Every layout
  * has it since M4b: in the phone and tablet frame it sits in the HUD, on desktop and a sideways tablet it heads the panel.
  */
@@ -14,6 +15,8 @@ import { MotionSettings } from '../settings/MotionSettings.tsx';
 import { SoundSettings } from '../settings/SoundSettings.tsx';
 import { SettingRow } from '../settings/SettingRow.tsx';
 import { ScreenReaderSetting } from '../settings/ScreenReaderSetting.tsx';
+import { TextScaleSetting } from '../settings/TextScaleSetting.tsx';
+import { LeftHandSetting } from '../settings/LeftHandSetting.tsx';
 import { Icon } from '../ui/icon/index.ts';
 import { ConfirmModal, SheetOverlay } from '../ui/overlay/index.ts';
 
@@ -95,6 +98,11 @@ export function MatchMenu({
             </SettingRow>
           )}
           <MotionSettings />
+        </Section>
+        {/* Scenario audit r1 group 7 H2: text size and the left hand change here too, without leaving the match. */}
+        <Section title={t('ui.settings.section.a11y')}>
+          <TextScaleSetting />
+          <LeftHandSetting />
           <ScreenReaderSetting {...(onA11yTempo === undefined ? {} : { onTurnOn: onA11yTempo })} />
         </Section>
         <div className="rl-set-card rl-set-card--more">
