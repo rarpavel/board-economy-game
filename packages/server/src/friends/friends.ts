@@ -216,12 +216,6 @@ async function sharedRecentMatch(
 }
 
 /**
- * D183 request. Refusals: own code, no such code (also when blocked either way or the target is pending deletion),
- * already friends, an open request from this user, no shared match ≤ 7 days, 20 a day. A decline less than 14 days
- * ago is stored silently as declined and answered like a sent request. A request crossing an open one from the
- * other side makes them friends at once.
- */
-/**
  * Scenario audit r2 group 4 H-1: who a shared `/f/{code}` link adds, for the card that opens with it. `null` for an
  * unknown or deleted code and for a block either way (answered alike, as `sendRequest` does). The nick and tag are
  * shown only for an owner anyone may send a request to (D310 «all»), and never for a 13–17 owner (D191, D336).
@@ -254,6 +248,12 @@ export async function ownerOfCode(
   return { own: false, nick: named ? owner.nick : null, tag: named ? owner.tag : null };
 }
 
+/**
+ * D183 request. Refusals: own code, no such code (also when blocked either way or the target is pending deletion),
+ * already friends, an open request from this user, no shared match ≤ 7 days, 20 a day. A decline less than 14 days
+ * ago is stored silently as declined and answered like a sent request. A request crossing an open one from the
+ * other side makes them friends at once.
+ */
 export async function sendRequest(
   db: Db,
   fromId: string,

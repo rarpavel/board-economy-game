@@ -167,6 +167,9 @@ export function Friends({
   useEffect(() => {
     if (api === null || linkedCode === null) return;
     let live = true;
+    setOwner('loading');
+    setLinkDone(false);
+    setLinkLine(null);
     void api.ownerOfCode(linkedCode).then((o) => {
       if (live) setOwner(o);
     });
