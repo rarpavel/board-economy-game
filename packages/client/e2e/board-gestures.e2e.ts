@@ -54,6 +54,35 @@ function touch(
   });
 }
 
+/**
+ * A double tap 100 ms apart by the page's clock. The events carry their own time stamps: under load each CDP round trip
+ * can take long enough that two plain taps land past the 300 ms window, which no finger does.
+ */
+async function doubleTap(cdp: CDPSession, p: Point): Promise<void> {
+  const t0 = Date.now() / 1000;
+  const at = [{ x: p.x, y: p.y, id: 0 }];
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: at,
+    timestamp: t0,
+  });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchEnd',
+    touchPoints: [],
+    timestamp: t0 + 0.03,
+  });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: at,
+    timestamp: t0 + 0.1,
+  });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchEnd',
+    touchPoints: [],
+    timestamp: t0 + 0.13,
+  });
+}
+
 test('phone: double tap zooms in on its cell, a drag pans, a pinch zooms', async ({ browser }) => {
   test.setTimeout(120_000);
   const context = await browser.newContext({
@@ -69,9 +98,7 @@ test('phone: double tap zooms in on its cell, a drag pans, a pinch zooms', async
   const whole = await spread(page);
 
   const c = await cell(page, 9);
-  await page.touchscreen.tap(c.x, c.y);
-  await page.waitForTimeout(100);
-  await page.touchscreen.tap(c.x, c.y);
+  await doubleTap(cdp, c);
   await expect.poll(() => spread(page)).toBeGreaterThan(whole * 1.4);
   await expect.poll(() => hook(page, 'selectedCell()')).toBe(9);
   // The zoom eases there: the cell is back under the finger once it settles (mid-ease it drifts 5–14 px).
@@ -96,9 +123,7 @@ test('phone: double tap zooms in on its cell, a drag pans, a pinch zooms', async
 
   // Double tap again: back to the whole board.
   const p = { x: before.x, y: before.y + 60 };
-  await page.touchscreen.tap(p.x, p.y);
-  await page.waitForTimeout(100);
-  await page.touchscreen.tap(p.x, p.y);
+  await doubleTap(cdp, p);
   await expect.poll(() => spread(page)).toBeLessThan(whole * 1.05);
 
   const mid = await cell(page, 4);

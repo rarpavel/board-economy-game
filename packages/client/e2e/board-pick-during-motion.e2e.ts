@@ -49,12 +49,31 @@ test('a picked cell survives the motion, a tap on a cell picks during it, water 
     await expect(page.getByTestId('cell-card')).toBeVisible();
 
     // A tap on another cell while the board plays picks it and does not skip.
-    const c8 = await hook<Point>(page, 'cellOnPage(8)');
-    await page.mouse.click(c8.x, c8.y);
-    // The board moves under the pointer: the cell there may be a neighbour of 8 by now, but it is a cell, picked.
+    // The camera moves while the board plays and, zoomed in on cell 20, can leave a given cell off the canvas: then a
+    // click at it lands on the water and skips (nightly 23.12). So the cell is one in view now, found and clicked in
+    // one task, before the next frame moves the camera.
+    const target = await page.evaluate(() => {
+      const board = (
+        window as unknown as {
+          __rollisleBoard: {
+            cellOnPage(c: number): Point | null;
+            cellAtPage(x: number, y: number): number | null;
+          };
+        }
+      ).__rollisleBoard;
+      for (const c of [8, 7, 9, 6, 10, 4, 12, 3, 13, 1, 15, 17, 19, 21, 23, 25, 27, 29, 31]) {
+        const p = board.cellOnPage(c);
+        if (p === null || board.cellAtPage(p.x, p.y) !== c) continue;
+        document
+          .elementFromPoint(p.x, p.y)
+          ?.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: p.x, clientY: p.y }));
+        return c;
+      }
+      return null;
+    });
+    expect(target).not.toBeNull();
     const picked = await hook<number | null>(page, 'selectedCell()');
-    expect(picked).not.toBeNull();
-    expect(picked).not.toBe(20);
+    expect(picked).toBe(target);
     expect(await match.getAttribute('data-motion')).toBe('busy');
 
     // Water or the plaza is no cell: a tap there fast-forwards to the final state.
