@@ -64,3 +64,29 @@ it('shows the placeholder instead of a nick, and «Додати» sends the id',
   await act(async () => add?.click());
   expect(posts).toContainEqual(expect.objectContaining({ toUserId: 't1', matchId: MATCH }));
 });
+
+it('the menu and the block confirmation name the player without a nick', async () => {
+  const fetchFn = vi.fn<typeof fetch>(async (url) =>
+    String(url).endsWith('/recent')
+      ? Response.json({ players: [{ userId: 't1', nick: null, tag: null, matchId: null }] })
+      : Response.json({ code: 'ABCD34', tag: 5, friends: [], incoming: [] }),
+  );
+  act(() =>
+    root.render(
+      <I18nProvider locale="uk">
+        <Friends onBack={() => {}} fetchFn={fetchFn} />
+      </I18nProvider>,
+    ),
+  );
+  for (let i = 0; i < 6; i++) await act(async () => Promise.resolve());
+  const more = host.querySelector<HTMLButtonElement>('[data-testid="recent-player"] .fr-more');
+  expect(more?.getAttribute('aria-label')).toBe('Гравець зі спільної партії');
+  await act(async () => more?.click());
+  const block = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
+    (b) => b.textContent === 'Заблокувати',
+  );
+  await act(async () => block?.click());
+  expect(host.querySelector('[data-testid="block-confirm"]')?.textContent).toContain(
+    'Заблокувати цього гравця?',
+  );
+});

@@ -221,15 +221,21 @@ export function Friends({
   };
 
   /** «…» of a friend or a recent player: remove (friends only), block with a confirmation, report the nick. */
-  const personMenu = (p: { userId: string; nick: string; tag: number | null }, friend: boolean) => {
-    const name = withTag(p.nick, p.tag);
+  /** A null nick is a 13–17 recent player (D336): the menu names them without one. */
+  const personMenu = (
+    p: { userId: string; nick: string | null; tag: number | null },
+    friend: boolean,
+  ) => {
+    const name = p.nick === null ? null : withTag(p.nick, p.tag);
     return (
       <>
         <button
           type="button"
           className="fr-more"
           aria-expanded={menu === p.userId}
-          aria-label={t('ui.react.player', { nick: name })}
+          aria-label={
+            name === null ? t('ui.friends.recentNoNick') : t('ui.react.player', { nick: name })
+          }
           onClick={() => {
             setMenu((m) => (m === p.userId ? null : p.userId));
             setConfirm(null);
@@ -287,7 +293,11 @@ export function Friends({
         )}
         {menu === p.userId && confirm === p.userId && (
           <span className="person-menu" role="group" data-testid="block-confirm">
-            <span>{t('ui.friends.blockConfirm', { nick: name })}</span>
+            <span>
+              {name === null
+                ? t('ui.friends.blockConfirmNoNick')
+                : t('ui.friends.blockConfirm', { nick: name })}
+            </span>
             <button
               type="button"
               aria-disabled={busy}
@@ -326,7 +336,9 @@ export function Friends({
           className="fr-more"
           data-testid="request-more"
           aria-expanded={menu === key}
-          aria-label={t('ui.react.player', { nick: name })}
+          aria-label={
+            name === null ? t('ui.friends.recentNoNick') : t('ui.react.player', { nick: name })
+          }
           onClick={() => {
             setMenu((m) => (m === key ? null : key));
             setConfirm(null);
@@ -355,7 +367,11 @@ export function Friends({
         )}
         {menu === key && confirm === key && (
           <span className="person-menu" role="group" data-testid="block-confirm">
-            <span>{t('ui.friends.blockConfirm', { nick: name })}</span>
+            <span>
+              {name === null
+                ? t('ui.friends.blockConfirmNoNick')
+                : t('ui.friends.blockConfirm', { nick: name })}
+            </span>
             <Button
               aria-disabled={busy}
               onClick={() =>
@@ -659,12 +675,7 @@ export function Friends({
                             {t('ui.friends.add')}
                           </button>
                         )}
-                        {personMenu(
-                          p.nick === null
-                            ? { userId: p.userId, nick: t('ui.friends.recentNoNick'), tag: null }
-                            : { userId: p.userId, nick: p.nick, tag: p.tag },
-                          false,
-                        )}
+                        {personMenu(p, false)}
                       </li>
                     ))}
                   </ul>
