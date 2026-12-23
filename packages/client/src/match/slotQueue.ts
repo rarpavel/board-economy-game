@@ -31,7 +31,7 @@ const ROLL = '.action-bar > .turn-go';
 /** A cell picked on the board: shown first unless a decision is up. */
 const PICKED = '.cell-card';
 
-const FOCUSABLE = 'button:not([disabled]), [href], input, select, textarea, [tabindex="0"]';
+export const FOCUSABLE = 'button:not([disabled]), [href], input, select, textarea, [tabindex="0"]';
 
 /** The attribute that keeps a waiting card out of view (match-frame.css). */
 export const QUEUED = 'data-queued';

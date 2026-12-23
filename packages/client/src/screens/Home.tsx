@@ -75,13 +75,13 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
   expired: 'ui.room.closed',
   // Network audit r1 L1: the seat went to another tab or device of the same player; the match goes on.
   replaced: 'ui.room.replaced',
-  roomGone: 'ui.room.closed',
-  codeInvalid: 'ui.room.codeInvalid',
+  roomGone: 'ui.room.gone',
+  codeInvalid: 'ui.room.noSuchCode',
   roomFull: 'ui.room.full',
   matchStarted: 'ui.room.started',
   versionMismatch: 'ui.hub.noConnection',
-  // #70: no own copy yet; the code stays in the field to retry later.
-  rateLimited: 'ui.reject.serverError',
+  // #70: the code stays in the field to retry later.
+  rateLimited: 'ui.room.tooManyAttempts',
   inviteGone: 'ui.call.gone',
   payingReleased: 'ui.room.payingReleased',
   network: 'ui.hub.noConnection',
@@ -132,6 +132,14 @@ export function Home({
   /** The «Грати» sheet of a phone (UI redesign S1). */
   const [playSheet, setPlaySheet] = useState(false);
   const valid = normaliseCode(code);
+  /** The last join came from the code field: its refusal shows under the field, not at the top of the hub. */
+  const [fieldJoin, setFieldJoin] = useState(false);
+  const fieldNotice = fieldJoin ? notice : null;
+  const fieldError = useRef<HTMLParagraphElement>(null);
+  // A small phone's sheet scrolls: the reason must land in view, with the field just above it.
+  useEffect(() => {
+    if (fieldNotice !== null) fieldError.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [fieldNotice]);
   const [settings, setSettings] = useState(false);
   const layout = useLayoutClass();
   const still = useHubStill();
@@ -203,7 +211,9 @@ export function Home({
     if (valid === null || busy) return;
     closeFork();
     choose('friends');
-    setPlaySheet(false);
+    // Scenario audit r1 H-5, M-5: the sheet stays open, so a refusal shows under the field and one letter is fixed
+    // in place; a join that works leaves the hub.
+    setFieldJoin(true);
     onJoin(valid);
   };
 
@@ -313,6 +323,7 @@ export function Home({
                 setLinked(null);
                 choose('friends');
                 closeFork();
+                setFieldJoin(false);
                 onInviteFriend(userId);
               },
             })}
@@ -326,6 +337,7 @@ export function Home({
     choose('bots');
     // Back on the hub, so a failed start shows its notice there instead of behind the sheet.
     setPlaySheet(false);
+    setFieldJoin(false);
     onSolo(bots + 1, { noTimers, calmPace: calmPace && !noTimers });
   };
   // The ways to play (UX v2 §3 «Шторка Грати»): «Проти ботів» first, then «З друзями» with the room and the code.
@@ -418,6 +430,7 @@ export function Home({
           onClick={() => {
             closeFork();
             choose('friends');
+            setFieldJoin(false);
             setPlaySheet(false);
             onCreate(seats, limit);
           }}
@@ -440,6 +453,11 @@ export function Home({
             {t('ui.hub.enterCode')}
           </button>
         </form>
+        {fieldNotice !== null && (
+          <p ref={fieldError} className="hub-code-error" role="alert" data-testid="notice">
+            {t(NOTICE[fieldNotice])}
+          </p>
+        )}
       </section>
       <p className="note">{t('ui.hub.quickLater')}</p>
     </>
@@ -594,7 +612,7 @@ export function Home({
               </p>
               {!rail && <SettingsButton onClick={() => setSettings(true)} />}
             </header>
-            {notice !== null && (
+            {notice !== null && fieldNotice === null && (
               <Banner tone="hint" role="alert" testId="notice">
                 {t(NOTICE[notice])}
               </Banner>
@@ -604,6 +622,7 @@ export function Home({
                 busy={busy}
                 onReturn={(id) => {
                   closeFork();
+                  setFieldJoin(false);
                   onReturn(id);
                 }}
               />
@@ -614,6 +633,7 @@ export function Home({
                 if (busy) return;
                 closeFork();
                 choose('friends');
+                setFieldJoin(false);
                 onJoin(c);
               }}
             />
@@ -624,8 +644,10 @@ export function Home({
                 track={trackFork}
                 onDone={(next) => {
                   setFork(false);
-                  if (next === 'firstGame') onFirstGame();
-                  else startBots();
+                  if (next === 'firstGame') {
+                    setFieldJoin(false);
+                    onFirstGame();
+                  } else startBots();
                 }}
               />
             )}

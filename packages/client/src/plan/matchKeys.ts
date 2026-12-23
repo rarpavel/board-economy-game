@@ -70,9 +70,17 @@ export function onMatchKey(e: KeyboardEvent, doc: Document, o: KeyOptions): bool
   if (e.code === 'Equal' || e.code === 'NumpadAdd') return act(pick(doc, 'zoomIn'));
   if (e.code === 'Minus' || e.code === 'NumpadSubtract') return act(pick(doc, 'zoomOut'));
   if (e.shiftKey) return false;
-  if (e.code === 'KeyB') return act(pick(doc, 'build'));
+  // Scenario r1 g7 M5: B puts focus on «Будувати» once its panel is shown (a hidden tab or sheet takes no focus until
+  // the press opens it), so the list it opens is the next Tab. T's button goes away with the draft, which takes the
+  // focus itself (TradePanel).
+  if (e.code === 'KeyB') return act(focusAfter(pick(doc, 'build')));
   if (e.code === 'KeyT') return act(pick(doc, 'trade'));
   return false;
+}
+
+function focusAfter(el: HTMLElement | null): HTMLElement | null {
+  if (el !== null) requestAnimationFrame(() => el.isConnected && el.focus({ preventScroll: true }));
+  return el;
 }
 
 function pick(doc: Document, key: string): HTMLElement | null {
