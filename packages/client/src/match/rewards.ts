@@ -129,6 +129,9 @@ export function useMatchRewards(
         base ??= r.progress.xpTotal;
         startLevel ??= r.progress.view.level;
         gained = Math.max(0, r.progress.xpTotal - base);
+        // A read from before the weekly reset says nothing about this week's goals: this read stands in.
+        if (first !== null && r.goals !== null && first.resetsAt !== r.goals.resetsAt)
+          first = r.goals;
         first ??= r.goals;
         const moved = settled ? null : movedGoal(first, r.goals);
         if (moved !== null) {

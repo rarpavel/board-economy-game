@@ -55,6 +55,13 @@ describe('results find the moved goal against the read taken during the match', 
     expect(seen?.goal?.done).toBe(true);
   });
 
+  it('an earlier read from last week is not the baseline: the guess, as without it', async () => {
+    await act(async () =>
+      root.render(<Probe before={{ ...view(0, 1), resetsAt: '2026-12-21T00:00:00Z' }} />),
+    );
+    expect(seen?.goal?.id).toBe('W06');
+  });
+
   it('without the earlier read it falls back to the guess (the first unfinished game goal)', async () => {
     await act(async () => root.render(<Probe before={null} />));
     expect(seen?.goal?.id).toBe('W06');
