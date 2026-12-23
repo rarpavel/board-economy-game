@@ -58,7 +58,7 @@
 | 14 | Подія острова (`term.islandEvent`) | Картка для всіх: разова діє одразу, тривала до кінця наступного раунду, наприклад рента об'єктів ×1,25. | Island event — a card for everyone: one-off ones apply at once, lasting ones until the end of next round, e.g. property rent ×1.25. | Бейдж у центрі поля |
 | 15 | Податок (`term.tax`) · Україна: Комуналка, Плата за вивіску · Острів: Портовий збір, Штормовий фонд | Платиш банку 100 або 10% готівки, менше з двох: з 600 готівки це 60. | Tax — pay the bank 100 or 10% of your cash, whichever is less: 60 if you hold 600. | Перша зупинка на податку |
 | 16 | Роль (`role.*`) | Здібність на всю партію: Будівельник платить за рівень на 15% менше, 120 → 102. | Role — a perk for the whole game: the Builder pays 15% less per level, 120 → 102. | Вибір ролі |
-| 17 | Борг і банкрутство | Не вистачає готівки на платіж: {room.debtSec} с, щоб заставити, продати або обмінятися (45 с, у «Навчальному темпі» 60 с); не вистачає всього майна — банкрутство, і ти глядач. ✎ v1.1 | Debt and bankruptcy — short of cash: {room.debtSec} s to mortgage, sell or trade (45 s, 60 s at Learning pace); if everything isn't enough, you're bankrupt and watch. | Перший платіж понад готівку |
+| 17 | Борг і банкрутство | Не вистачає готівки на платіж: {room.debtSec} с, щоб заставити, продати або обмінятися (у «Навчальному темпі» 60 с); не вистачає всього майна — банкрутство, і ти глядач. ✎ v1.11 | Debt and bankruptcy — short of cash: {room.debtSec} s to mortgage, sell or trade (60 s at Learning pace); if everything isn't enough, you're bankrupt and watch. | Перший платіж понад готівку |
 | 18 | Капітал | Готівка + номінал незаставленої власності + 50% вартості рівнів + заставлені за мінусом викупу + {rules.jailPassValue} за картку-пропуск; коли час вийшов, місця йдуть за ним. ✎ v1.1 | Net worth — cash + unmortgaged prices + 50% of levels + mortgaged minus redemption + {rules.jailPassValue} for a pass card; when time runs out, it decides places. | Смуга капіталу, «Місце 2 · −180» |
 | 19 | Годинник партії, Останній раунд | Партія йде {limit} хв за годинником; потім догравається «Останній раунд», обміни закриті. ✎ v1.1 | Game clock, Final round — the game runs {limit} min on the clock; then one final round is played, trades closed. | Годинник біля аватарів |
 | 20 | Запас | Твій час на роздуми: резерв + банк часу. Перші 12 с рішень за хід безкоштовні, далі час іде із «Запасу»; коли він скінчиться, на весь хід лишається {room.postSpareTurnSec} с (12 с, у «Навчальному» і «Спокійному темпі» 24 с). Якщо партія затяглася до 2,5 × ліміт, «Запас» вимикається в усіх і кожному лишається 12 с на хід, також у темпах. ✎ v1.2 | Spare time — your thinking time: reserve plus time bank. The first 12 s of decisions each turn are free, then it draws on Spare time; once it's gone, you get {room.postSpareTurnSec} s for the whole turn (12 s, 24 s at Learning or Relaxed pace). If a game runs to 2.5 × the limit, Spare time switches off for everyone and each turn gets 12 s, at any pace. | Кільце біля аватара, перше спрацювання |
@@ -1508,7 +1508,7 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.results.placeTitle` | {place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце | {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place |
 | `ui.results.won` | Перемога | Victory |
 | `ui.results.gap` | До лідера бракувало {amount} | {amount} short of the leader |
-| `ui.results.yourCapital` | Твій капітал | Your capital |
+| `ui.results.yourCapital` | Твій капітал | Your net worth ✎ v1.11 |
 | `ui.results.other` | {place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце: {nick} · {amount} | {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place: {nick} · {amount} |
 | `ui.results.xp` | +{n} XP | +{n} XP |
 | `ui.results.goal` | Ціль тижня: {goal} | Weekly goal: {goal} |
@@ -1666,6 +1666,10 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.money.eventPay` | Подія раунду → банку: {amount} | Round event → bank: {amount} |
 | `ui.money.rentPaid` | Рента → {nick}: {amount} за «{cell}» | Rent → {nick}: {amount} for {cell} |
 | `ui.money.rentGot` | Рента від {nick}: +{amount} за «{cell}» | Rent from {nick}: +{amount} for {cell} |
+
+### 4.91 Дрібні правки після аудиту сценаріїв ✎ v1.11
+
+Аудит сценаріїв р1, група 7 (22.12, L1, L2), рекомендоване, прийнято за дорученням Pasha: EN `ui.results.yourCapital` «Your net worth» замість «Your capital», бо той самий показник у таблиці підсумків і в партії зветься «Net worth». Глосарій 17 «Борг і банкрутство»: у дужках лише «Навчальний темп» (60 с), бо {room.debtSec} уже каже 45 с, і число стояло двічі поспіль.
 
 ## 5. Дані укр-скіна «Україна»
 

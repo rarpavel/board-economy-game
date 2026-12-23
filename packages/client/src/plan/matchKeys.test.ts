@@ -83,6 +83,11 @@ describe('Enter (F3)', () => {
 });
 
 describe('B and T (2.1.4)', () => {
+  it('leave focus on the button they pressed (scenario r1 g7 M5)', () => {
+    press(document.body, { code: 'KeyT' });
+    expect(document.activeElement).toBe(trade);
+  });
+
   it('press «Будувати» and «Обмін» by code, on any layout', () => {
     expect(press(document.body, { key: 'и', code: 'KeyB' })).toBe(true);
     expect(press(document.body, { key: 't', code: 'KeyT' })).toBe(true);

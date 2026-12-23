@@ -22,6 +22,7 @@ import { Icon } from '../ui/icon/index.ts';
 import { bpPercent } from './roleText.ts';
 import { skinCellName } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
+import { FOCUSABLE } from './slotQueue.ts';
 import {
   EMPTY_BUNDLE,
   acceptWait,
@@ -430,7 +431,13 @@ function DraftCard({
   const draftRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // After the frame's own «show the newest» scroll, which runs on the same change.
-    const id = requestAnimationFrame(() => draftRef.current?.scrollIntoView?.({ block: 'start' }));
+    const id = requestAnimationFrame(() => {
+      draftRef.current?.scrollIntoView?.({ block: 'start' });
+      // Scenario r1 g7 M5: «Почати обмін» (or T) is gone with the draft open, so a keyboard player lands in the draft,
+      // not at the start of the page.
+      if (document.activeElement === null || document.activeElement === document.body)
+        draftRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true });
+    });
     return () => cancelAnimationFrame(id);
   }, []);
   // Re-audit r5 u3 L7: Esc closes the draft like its «✕», when the focus is in the draft or nowhere (a dialog over it
