@@ -6,6 +6,7 @@
 import type { GameEvent } from '../events/eventQueue.ts';
 import { formatAmount, type Locale, type MessageKey, type Translate } from '../i18n/i18n.ts';
 import type { SeatNamer } from './seatNames.ts';
+import type { RentPart } from './why.ts';
 
 export interface MoneyNoteContext {
   readonly me: number | null;
@@ -15,6 +16,37 @@ export interface MoneyNoteContext {
   readonly cellName: (cell: number) => string;
   /** The cell the seat last landed on (MOVED `to`), null before its first move. */
   readonly at: (seat: number) => number | null;
+  /** Clarity audit r1 M5: why that cell's rent is what it is («група ×2», «рівень 2 ×6», «подія ×0,75»). */
+  readonly rentWhy?: (cell: number) => readonly RentPart[];
+}
+
+function multText(locale: Locale, bp: number): string {
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(bp / 10000);
+}
+
+/** «група ×2 · подія ×0,75», or null for a plain base rent. */
+export function rentWhyText(
+  t: Translate,
+  locale: Locale,
+  parts: readonly RentPart[],
+): string | null {
+  if (parts.length === 0) return null;
+  return parts
+    .map((p) => {
+      switch (p.kind) {
+        case 'level':
+          return t('ui.money.why.level', { level: p.level, mult: p.mult });
+        case 'group':
+          return t('ui.money.why.group', { mult: p.mult });
+        case 'infra':
+          return t('ui.money.why.infra', { n: p.count });
+        case 'event':
+          return t('ui.money.why.event', { mult: multText(locale, p.multBp) });
+        case 'logist':
+          return t('ui.money.why.logist', { 'role.name': t('role.logist.name') });
+      }
+    })
+    .join(' · ');
 }
 
 export function moneyNote(e: GameEvent, c: MoneyNoteContext): string | null {
@@ -28,12 +60,16 @@ export function moneyNote(e: GameEvent, c: MoneyNoteContext): string | null {
   }
   if (cause !== 'rent' || from === null || to === null) return null;
   const at = c.at(from);
+  const why = (text: string): string => {
+    const w = at === null ? null : rentWhyText(c.t, c.locale, c.rentWhy?.(at) ?? []);
+    return w === null ? text : c.t('ui.money.withWhy', { text, why: w });
+  };
   if (from === c.me) {
     if (at === null) return c.t('ui.a11y.say.rent', { nick: c.name(to), amount });
-    return c.t('ui.money.rentPaid', { nick: c.name(to), amount, cell: c.cellName(at) });
+    return why(c.t('ui.money.rentPaid', { nick: c.name(to), amount, cell: c.cellName(at) }));
   }
   if (to !== c.me || at === null) return null;
-  return c.t('ui.money.rentGot', { nick: c.name(from), amount, cell: c.cellName(at) });
+  return why(c.t('ui.money.rentGot', { nick: c.name(from), amount, cell: c.cellName(at) }));
 }
 
 /**

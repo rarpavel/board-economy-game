@@ -21,7 +21,8 @@ import { requestHintAction } from './hintAction.ts';
 import { buildGroups, holdings, manageMode, redeemAfterMortgage } from './manage.ts';
 import { SellLevel } from './SellLevel.tsx';
 import { useArmed } from './useArmed.ts';
-import { cellRent, rentAtLevel } from './why.ts';
+import { cellRent, rentAtLevel, rentParts } from './why.ts';
+import { rentWhyText } from './moneyNote.ts';
 
 export function CellCard({
   state,
@@ -108,6 +109,7 @@ export function CellCard({
             ...(model.stageNames ?? model.rents.slice(1).map((_, i) => String(i + 1))),
           ];
   const group = model?.group ?? null;
+  const rentWhy = rentWhyText(t, locale, rentParts(state, config, cell));
   const tone = group === null ? 'var(--infra)' : `var(--group-${group.toLowerCase()})`;
   return (
     <div
@@ -137,6 +139,12 @@ export function CellCard({
         <p className="meta">
           <span className="cell-meta">{meta}</span>
         </p>
+        {/* Scenario audit r1 group 5 H5: «рента 9» stood beside «база 12» without a reason (a round event ×0,75). */}
+        {rentWhy !== null && (
+          <p className="meta" data-testid="cell-rent-why">
+            {t('ui.cell.rentWhy', { why: rentWhy })}
+          </p>
+        )}
         {model !== null && state.cells[cell]?.owner == null && (
           // Re-audit r3 u4 M9: where the rents table does not fit (phone, phone held sideways), a free cell keeps its
           // price and base rent in one line; an owned cell's line above already names its rent now.

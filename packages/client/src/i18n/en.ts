@@ -339,6 +339,12 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.money.eventPay': 'Round event → bank: {amount}',
   'ui.money.rentPaid': 'Rent → {nick}: {amount} for {cell}',
   'ui.money.rentGot': 'Rent from {nick}: +{amount} for {cell}',
+  'ui.money.withWhy': '{text} ({why})',
+  'ui.money.why.level': 'level {level} ×{mult}',
+  'ui.money.why.group': 'full set ×{mult}',
+  'ui.money.why.infra': '{n} infrastructure',
+  'ui.money.why.event': 'event ×{mult}',
+  'ui.money.why.logist': '{role.name}',
   'ui.people.addFriend': 'Add friend',
   'ui.rematchTogether.button': 'Invite a friend to the rematch',
   'ui.rematchTogether.copied': 'Link copied: your friend joins you in the rematch',
@@ -963,6 +969,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.hud.yourTurn': 'Your turn',
   'ui.hud.thinking': 'thinking…',
   'ui.hud.offline': 'offline',
+  'ui.hud.botPlays': 'bot plays',
   'ui.hud.chipA11y': '{nick}: {role.name}, cash {amount}',
   'ui.hud.chipYouA11y': 'You: {role.name}, cash {amount}',
   // texts-v1 §4.69 Док і слот картки
@@ -1014,6 +1021,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.property.sellRent': 'Rent {from} → {to}',
   'ui.build.row': 'Level for {amount} · rent {from} → {to}',
   'ui.cell.priceRent': 'Price {price} · rent {rent}',
+  'ui.cell.rentWhy': 'Rent now: {why}',
   // texts-v1 §4.72 Підсумки з переможцем
   'ui.results.title': 'Results',
   'ui.results.finished': 'Match over · {clock}',

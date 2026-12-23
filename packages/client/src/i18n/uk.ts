@@ -246,6 +246,12 @@ export const uk = {
   'ui.money.eventPay': 'Подія раунду → банку: {amount}',
   'ui.money.rentPaid': 'Рента → {nick}: {amount} за «{cell}»',
   'ui.money.rentGot': 'Рента від {nick}: +{amount} за «{cell}»',
+  'ui.money.withWhy': '{text} ({why})',
+  'ui.money.why.level': 'рівень {level} ×{mult}',
+  'ui.money.why.group': 'уся група ×{mult}',
+  'ui.money.why.infra': '{n} інфраструктури',
+  'ui.money.why.event': 'подія ×{mult}',
+  'ui.money.why.logist': '{role.name}',
   'ui.people.addFriend': 'Додати в друзі',
   'ui.rematchTogether.button': 'Покликати друга в реванш',
   'ui.rematchTogether.copied': 'Посилання скопійовано: друг зіграє з тобою в реванші',
@@ -979,6 +985,7 @@ export const uk = {
   'ui.hud.yourTurn': 'Твій хід',
   'ui.hud.thinking': 'думає…',
   'ui.hud.offline': "без зв'язку",
+  'ui.hud.botPlays': 'грає бот',
   'ui.hud.chipA11y': '{nick}: {role.name}, готівка {amount}',
   'ui.hud.chipYouA11y': 'Ти: {role.name}, готівка {amount}',
   // texts-v1 §4.69 Док і слот картки
@@ -1033,6 +1040,7 @@ export const uk = {
   'ui.property.sellRent': 'Рента {from} → {to}',
   'ui.build.row': 'Рівень за {amount} · рента {from} → {to}',
   'ui.cell.priceRent': 'Ціна {price} · рента {rent}',
+  'ui.cell.rentWhy': 'Рента зараз: {why}',
   // texts-v1 §4.72 Підсумки з переможцем
   'ui.results.title': 'Підсумки',
   'ui.results.finished': 'Партію завершено · {clock}',
