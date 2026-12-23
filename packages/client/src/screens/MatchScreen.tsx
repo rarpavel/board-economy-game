@@ -117,6 +117,7 @@ import { createBoardSignal, createMoneyFeed } from '../match/moneyFeed.ts';
 import { DecisionCard } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
 import { markJoined, markResultSeen } from '../net/lastResult.ts';
+import { useGoalsBefore } from '../match/rewards.ts';
 
 export interface MatchScreenProps {
   readonly session: RoomSession;
@@ -241,6 +242,16 @@ export function MatchScreen({
     },
     [log, pushToast],
   );
+  // Scenario audit r2 group 4 M-2: a friend request from someone at this table is told once per person, in the match
+  // (by user, so a person who takes a seat over later is still told).
+  const toldIncoming = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    for (const { seat, userId } of people.incomingSeats) {
+      if (toldIncoming.current.has(userId)) continue;
+      toldIncoming.current.add(userId);
+      showToast(text.current.t('ui.people.wantsFriend', { nick: name(seat) }));
+    }
+  }, [people.incomingSeats, name, showToast]);
   /** Spec 121 decision 7 (13–17 only): a toast after 90 min of play, then a card on the next results. */
   const rest = useBreakReminder(() => showToast(text.current.t('ui.break.text')));
   const announcer = useRef<Announcer | null>(null);
@@ -279,6 +290,11 @@ export function MatchScreen({
   );
   // Retention audit H3: the hub tells once about a match this device joined and whose results it never showed.
   const resultsShown = state?.status === 'finished' && finalePlayed;
+  // Scenario audit r2 G6-M1: the goals before the meta worker counts this match, for the results' moved goal.
+  const goalsBefore = useGoalsBefore(
+    session.matchId,
+    state?.status === 'playing' && (session.welcome?.seat ?? null) !== null,
+  );
   useEffect(() => {
     if (session.matchId === '') return;
     if (resultsShown) markResultSeen(session.matchId);
@@ -491,6 +507,13 @@ export function MatchScreen({
   // (`history`): all of them on an empty journal, only those after the last one played here on a kept journal (a
   // rejoin with the screen still up). Only the journal: they are not played, said or toasted again.
   const history = session.history;
+  // Network audit r2 N11: a rejoin after a restart can bring the match back to an earlier seq (D167) with the screen
+  // still up; the events from there on are played again, so their lines are written again too.
+  const stateSeq = session.state?.seq ?? null;
+  useEffect(() => {
+    if (stateSeq !== null && playedSeq.current !== null && stateSeq < playedSeq.current)
+      playedSeq.current = stateSeq;
+  }, [stateSeq]);
   useEffect(() => {
     // The lines name cells by the skin: wait for it (the effect runs again when it comes).
     if (history === null || skin === null) return;
@@ -1074,6 +1097,11 @@ export function MatchScreen({
           : {})}
       />
     ) : null;
+  // D324: offers from a player blocked here are rejected without a card.
+  const blockedSeat = (seat: number): boolean => {
+    const p = people.bySeat.get(seat);
+    return p !== undefined && people.blocked(p.userId);
+  };
   // M4c: on desktop and a sideways tablet the reactions sit under the journal (mock «Desktop»), not in «Обмін».
   const tradePanel = (
     <TradePanel
@@ -1081,6 +1109,7 @@ export function MatchScreen({
       send={send}
       skin={skin}
       beside={sideGrid || frame ? null : reactionPicker}
+      blockedSeat={blockedSeat}
     />
   );
   const hintCard = (
@@ -1325,6 +1354,7 @@ export function MatchScreen({
             config={config}
             you={session.welcome?.seat ?? null}
             onLeave={onLeave}
+            goalsBefore={goalsBefore}
             clockMs={session.timers?.clockMs ?? null}
             wake={wakeMotion}
             mode={motion.mode}
