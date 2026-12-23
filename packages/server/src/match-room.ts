@@ -1441,6 +1441,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.seatPresence?.addHuman(seat, now);
     const humans = this.humanSeats();
     timers.setPeople(humans);
+    // Spec §25 З101: «Без таймерів» is for one person; with a friend the ordinary timers run from now on.
+    timers.timersOn(now);
     timers.doubleSteps(seat);
     if (this.hintBots !== null) {
       const seats = new Set(this.hintBots.seats);
