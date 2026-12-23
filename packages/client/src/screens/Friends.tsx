@@ -157,6 +157,20 @@ export function Friends({
     if (waiting !== null) requestsTo.current?.(waiting);
   }, [waiting]);
 
+  // Scenario audit r2 group 6 L5: «Запит надіслано» goes away once the request is answered (a friend more in the list).
+  const friendCount = view !== null && view !== 'loading' ? view.friends.length : null;
+  const friendsWhenSent = useRef<number | null>(null);
+  useEffect(() => {
+    if (line !== 'ui.friends.sent') {
+      friendsWhenSent.current = null;
+      return;
+    }
+    if (friendCount === null) return;
+    if (friendsWhenSent.current === null || friendCount < friendsWhenSent.current)
+      friendsWhenSent.current = friendCount;
+    else if (friendCount > friendsWhenSent.current) setLine(null);
+  }, [line, friendCount]);
+
   const submit = async (e: FormEvent): Promise<void> => {
     e.preventDefault();
     if (api === null || busy) return;
