@@ -93,8 +93,10 @@
     white-space: nowrap;
     animation: turn-thinking 900ms ease-in-out infinite;
   }
-  /* Scenario audit r1 group 3 M2: «без зв'язку» / «грає бот» is a state, not a wait: it does not pulse. */
-  .players .thinking.away {
+  /* Scenario audit r1 group 3 M2: «без зв'язку» / «грає бот» is a state, not a wait: it does not pulse. Scenario
+     audit r2 group 2 H-1: nor does «думає · 6:12», a number that changes each second is read, not watched. */
+  .players .thinking.away,
+  .players .thinking.zapas-run {
     animation: none;
   }
   /* The phone rows have no room under the cash: a small pill over the avatar's foot instead. */
@@ -116,6 +118,14 @@
     color: var(--ink);
     box-shadow: var(--shadow-card);
     pointer-events: none;
+  }
+  /* «думає · 6:12» is twice «думає…»: within the chip it wraps to two lines rather than cover the next avatar. */
+  .screen.match.phonePortrait .players .thinking.zapas-run,
+  .screen.match.phoneLandscape .players .thinking.zapas-run {
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.1;
   }
   /* Re-audit r4 (u1 M4): the cash delta floats over the avatar where the pill sits; while it shows, the pill steps
      aside, so «−150» is not read over «думає…» over a face. */

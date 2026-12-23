@@ -1522,6 +1522,7 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.hud.placeA11y` | Місце {place} з {players}, до лідера {amount} | Place {place} of {players}, {amount} behind the leader |
 | `ui.hud.yourTurn` | Твій хід | Your turn |
 | `ui.hud.thinking` | думає… | thinking… |
+| `ui.hud.thinkingZapas` (сценарний аудит r2 гр. 2 H-1, 23.12, за дорученням Pasha: людина думає довше за хід і йде її «Запас»; видно на чипі й на телефоні) | думає · {time} | thinking · {time} |
 | `ui.hud.offline` | без зв'язку | offline |
 | `ui.hud.botPlays` (сценарний аудит r1 гр. 3 M2, 23.12, за дорученням Pasha) | грає бот | bot plays |
 | `ui.hud.chipA11y` | {nick}: {role.name}, готівка {amount} | {nick}: {role.name}, cash {amount} |
@@ -1984,6 +1985,15 @@ Desktop і планшет горизонтально (каркас партії 
 | --- | --- | --- |
 | `ui.friends.recentNoNick` | Гравець зі спільної партії | Player from a shared match |
 | `ui.friends.blockConfirmNoNick` | Заблокувати цього гравця? Дружба й запити зникнуть, у кімнати за посиланням ви одне до одного не потрапите | Block this player? Friendship and requests go away, and neither of you can join the other's room by link |
+
+### 4.108 Список заблокованих ✎ v1.12
+
+Аудит безпеки гравців р1 (23.12, M2): зняти блок можна було лише в картці гравця одразу після блоку. Тепер у «Друзях» є список заблокованих, і в кожному рядку кнопка «Розблокувати» (spec §25 З63, D323). Нік гравця 13–17 тут не показано, як і в «Нещодавніх гравцях» (D336): рядок каже «Заблокований гравець». Кнопка і підтвердження використовують наявні ключі `ui.friends.unblock` і `ui.friends.unblocked`. Рекомендоване, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.friends.blockedList` | Заблоковані | Blocked players |
+| `ui.friends.blockedNoNick` | Заблокований гравець | Blocked player |
 
 ### 4.110 Обмін: межі суми замість нездійсненної поради ✎ v1.12
 
