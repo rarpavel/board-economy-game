@@ -92,6 +92,7 @@ import {
   announcement,
   announcementSeat,
   journalSay,
+  lineSay,
   type Say,
 } from '../plan/announce.ts';
 import { rentParts } from '../match/why.ts';
@@ -453,6 +454,7 @@ export function MatchScreen({
         skinCellName(skinRef.current, cell, text.current.locale) ?? cellName(text.current.t, cell),
     });
     if (line !== null) log(line, { seat: journalSeat(e), round: e.type === 'ROUND_STARTED' });
+    announcer.current?.push(lineSay(e, line), journalSeat(e) ?? undefined);
     // Scenario audit r1 group 2 M5: a player outside the trade saw nothing on screen.
     if (
       line !== null &&
