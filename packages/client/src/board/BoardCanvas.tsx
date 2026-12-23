@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { Application } from 'pixi.js';
+import { watchLostContext } from '../app/lostContext.ts';
 import { colorNumber } from '../design/tokens.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Button } from '../ui/index.ts';
@@ -205,21 +206,7 @@ export function BoardCanvas({
       filled.current && slot !== undefined && slot.width > 0 && slot.height > 0 ? slot : null;
     const height =
       fillAt !== null ? fillHeight(fillAt.width, fillAt.height) : boardHeight(window.innerWidth);
-    let giveUp = 0;
-    const onLost = (): void => {
-      window.clearTimeout(giveUp);
-      giveUp = window.setTimeout(() => setGone(true), LOST_GIVE_UP_MS);
-    };
-    const onRestored = (): void => {
-      window.clearTimeout(giveUp);
-      setGone(false);
-    };
-    let watched: HTMLCanvasElement | null = null;
-    const watchContext = (c: HTMLCanvasElement): void => {
-      watched = c;
-      c.addEventListener('webglcontextlost', onLost);
-      c.addEventListener('webglcontextrestored', onRestored);
-    };
+    let unwatchContext: (() => void) | null = null;
     void createBoardApp({
       width: WIDTH,
       height,
@@ -247,16 +234,14 @@ export function BoardCanvas({
         app = created;
         canvas.current = created.canvas;
         host.current?.append(created.canvas);
-        watchContext(created.canvas);
+        unwatchContext = watchLostContext(created.canvas, LOST_GIVE_UP_MS, setGone);
         onReady?.(created);
       },
       (e: unknown) => console.error('board canvas failed', e),
     );
     return () => {
       cancelled = true;
-      window.clearTimeout(giveUp);
-      watched?.removeEventListener('webglcontextlost', onLost);
-      watched?.removeEventListener('webglcontextrestored', onRestored);
+      unwatchContext?.();
       setGone(false);
       canvas.current = null;
       app?.destroy(true);
