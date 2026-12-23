@@ -5,7 +5,11 @@
 export interface GoalView {
   readonly slot: number;
   readonly id: string;
-  readonly group: 'game' | 'social';
+  /**
+   * The server names the group `together` (packages/server/src/meta/goals.ts, PR 638). `social` is the name it
+   * used before; the parser turns it into `together`, and the type keeps it only so older fixtures still compile.
+   */
+  readonly group: 'game' | 'together' | 'social';
   readonly target: number;
   readonly progress: number;
   readonly done: boolean;
@@ -30,14 +34,14 @@ export function parseGoals(body: unknown): GoalsView | null {
     if (typeof g !== 'object' || g === null) continue;
     const { slot, id, group, target, progress, done } = g as Record<string, unknown>;
     if (typeof id !== 'string' || !ID.test(id)) continue;
-    if (group !== 'game' && group !== 'social') continue;
+    if (group !== 'game' && group !== 'together' && group !== 'social') continue;
     if (!Number.isInteger(slot) || !Number.isInteger(target) || !Number.isInteger(progress))
       continue;
     if (typeof done !== 'boolean') continue;
     out.push({
       slot: slot as number,
       id,
-      group,
+      group: group === 'social' ? 'together' : group,
       target: target as number,
       progress: progress as number,
       done,
