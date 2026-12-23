@@ -26,10 +26,12 @@ Start by hand: Actions → Deploy playtest → Run workflow. **Rollback:** the s
 | Compose file, `env` with `SITE_ADDRESS` | `/opt/rollisle/` |
 | Running and waiting version | `/var/lib/rollisle/current`, `pending` |
 | Slots: which is active, the version in each | `/var/lib/rollisle/active-slot`, `slot-a`, `slot-b` |
-| Client and Caddyfile of each release (14 days) | `/var/lib/rollisle/site/releases/`, `current` link, `Caddyfile` |
+| Client and Caddyfile of each release (14 days, newest 30) | `/var/lib/rollisle/site/releases/`, `current` link, `Caddyfile` |
 | Drain token (old slot, from inside its container) | `INTERNAL_TOKEN` in `/opt/rollisle/env` |
 | Analytics pseudonym key (#100, never change it) | `ANALYTICS_SECRET` in `/opt/rollisle/env` |
 | Retry timer | `rollisle-deploy.timer` |
+| Host check every 5 min (disk, memory, OOM, containers, dump age) | `rollisle-hostcheck.timer` → `/usr/local/sbin/rollisle-hostcheck` |
+| Alerts (Sentry event, tag `ops`; DSN from `server.env`) | `/usr/local/sbin/rollisle-alert` |
 | HTTPS certificate (Caddy renews it) | Docker volume `rollisle_caddy-data` |
 | Database (Postgres 17.12) | container `rollisle-db-1`, Docker volume `rollisle_pg-data` |
 | Logins, email codes, Sentry (written by the deploy) | `/opt/rollisle/server.env` (root only) |
@@ -61,14 +63,18 @@ sudo ls -l /var/backups/rollisle/                            # dumps
 sudo docker exec -it rollisle-db-1 psql -U rollisle rollisle # SQL console
 ```
 
-**Restore a dump** (ends the open matches):
+**Restore a dump** (ends the open matches): one command, no other step before or after it.
 
 ```bash
-sudo docker compose -p rollisle stop server-a server-b
-sudo docker exec rollisle-db-1 sh -c 'dropdb -U rollisle rollisle && createdb -U rollisle rollisle'
-sudo docker exec -i rollisle-db-1 pg_restore -U rollisle -d rollisle --no-owner < /var/backups/rollisle/<file>.dump
-sudo rollisle-deploy apply   # starts the active slot again
+sudo rollisle-deploy restore /var/backups/rollisle/<file>.dump
 ```
+
+It holds the deploy lock (the timer and a deploy wait), stops both slots, restores into a new database with
+`--exit-on-error`, ends the matches that were live in the dump, checks the result with
+`packages/server/scripts/verify-restore.ts` (the running version's image), and only then swaps it in and starts the
+active slot. Any failure leaves the database as it was and starts the game again. The previous database stays as
+`rollisle_before_restore` until the next restore. A good run ends with `running: <sha> in server-<slot> on the restored
+database`. After the loss of the whole VPS: [disaster-recovery.md](disaster-recovery.md).
 
 These dumps live on the same disk as the database: they help against a bad migration or a mistake. Against losing the VPS, each night's dump also goes encrypted to R2 once set up ([backups.md](backups.md)).
 
@@ -78,7 +84,7 @@ sudo docker compose -p rollisle ps                          # state
 sudo docker compose -p rollisle logs -f --tail 100 server-a server-b   # log
 ```
 
-A waiting update that fails later does not show in GitHub: the run was already green. To see what runs and why, read `/var/lib/rollisle/current` and `sudo journalctl -u rollisle-deploy.service`.
+A waiting update that fails later goes to the alert channel (`rollisle-alert`, Sentry tag `ops`, kind `ops.deploy`). To see what runs and why, read `/var/lib/rollisle/current` and `sudo journalctl -u rollisle-deploy.service`. An update whose image brings new migrations first runs `rollisle-backup` (local and off-site); without a good dump it waits.
 
 An update that waits for a draining slot (or a compose change that waits for an empty server) goes at once with the line below; the draining slot is stopped and its matches move to the running one from Postgres:
 

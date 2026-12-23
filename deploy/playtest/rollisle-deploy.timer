@@ -2,7 +2,7 @@
 Description=Retry a waiting Rollisle playtest update
 
 [Timer]
-OnBootSec=2min
+OnBootSec=20s
 OnUnitInactiveSec=2min
 
 [Install]
