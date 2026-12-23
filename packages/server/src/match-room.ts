@@ -3312,6 +3312,26 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
   }
 
+  /**
+   * Network audit r2 N5: makes the room of a rematch in this process (also for a draining peer, through
+   * `POST /internal/rematch`); resolves its id, or rejects as `matchMaker.createRoom` does.
+   */
+  static async createRematchHere(pending: PendingRematch): Promise<string> {
+    const key = randomUUID();
+    pendingRematches.set(key, pending);
+    try {
+      return (await matchMaker.createRoom('match', { rematch: key })).roomId;
+    } finally {
+      pendingRematches.delete(key);
+    }
+  }
+
+  /**
+   * Network audit r2 N5: makes a rematch on the server that takes new rooms while this one drains (the VPS peer slot,
+   * main.ts); null = no such server, the rematch is made here.
+   */
+  static rematchElsewhere: ((pending: PendingRematch) => Promise<string>) | null = null;
+
   /** A new room with the ready members, the same settings and bots; each ready member is told where it is. */
   private async startRematch(ready: readonly SeatId[]): Promise<void> {
     this.rematchCreating = true;
@@ -3350,9 +3370,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const guests = [...this.rematchGuests.values()]
       .filter((g) => !members.some((m) => m.userId === g.userId))
       .slice(0, Math.max(0, this.lobby.seats - members.length));
-    const key = randomUUID();
     const rematchHost = members[0]?.userId ?? null;
-    pendingRematches.set(key, {
+    const pending: PendingRematch = {
       seats: this.lobby.seats,
       settings: this.startSettings,
       ...(this.skinOwner !== null && rematchHost === this.skinOwner ? { skin: this.skin } : {}),
@@ -3368,13 +3387,13 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         })),
         ...guests,
       ],
-    });
-    let roomId: string;
-    try {
-      roomId = (await matchMaker.createRoom('match', { rematch: key })).roomId;
-    } finally {
-      pendingRematches.delete(key);
-    }
+    };
+    // Network audit r2 N5: a draining process takes no new rooms, so the slot that takes them makes this one.
+    const elsewhere = MatchRoom.rematchElsewhere;
+    const roomId =
+      (MatchRoom.deployDraining || MatchRoom.draining) && elsewhere !== null
+        ? await elsewhere(pending)
+        : await MatchRoom.createRematchHere(pending);
     if (guests.length > 0) {
       const now = MatchRoom.now();
       for (const [id, went] of rematchGuestRooms)

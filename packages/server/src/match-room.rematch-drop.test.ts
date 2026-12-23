@@ -8,6 +8,7 @@ import { Client, type Room } from '@colyseus/sdk';
 import { PROTOCOL_VERSION, ServerMessage } from '@rollisle/protocol';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAuth, type GameAuth } from './auth/auth.ts';
+import { parseRematchBody } from './deploy/rematch-elsewhere.ts';
 import { MatchRoom, RECONNECT_WINDOW_SEC } from './match-room.ts';
 import { REMATCH_WINDOW_MS, RESULTS_WINDOW_MS } from './rematch.ts';
 import { BOT_DELAY_MS } from './room-bots.ts';
@@ -222,5 +223,46 @@ describe('rematch after a short drop (network audit r2 N6)', () => {
     await until(() => last(c, 'rematchRoom'), 'rematchRoom C');
     expect(last(b, 'rematchRoom')).toBeDefined();
     for (const p of [b, c]) await p.room.leave();
+  });
+});
+
+describe('rematch on a draining server (network audit r2 N5)', () => {
+  it('the room is made by the server that takes new rooms, from a body it can check', async () => {
+    MatchRoom.resultsWindowMs = 10_000;
+    MatchRoom.rematchWindowMs = 8_000;
+    MatchRoom.reconnectWindowSec = 3;
+    const { players, seats } = await startedMatch(2, 2);
+    const [a, b] = players as [Player, Player];
+    await surrender(b, at(seats, 1));
+    await until(() => (last(a, 'state')?.state.status === 'finished' ? true : undefined), 'end');
+    const sent: unknown[] = [];
+    // The peer of the VPS: here the same process, which stops draining only to make the room.
+    MatchRoom.rematchElsewhere = async (pending) => {
+      const body: unknown = JSON.parse(JSON.stringify(pending));
+      sent.push(body);
+      const parsed = parseRematchBody(body);
+      if (parsed === null) throw new Error('the peer would refuse this body');
+      MatchRoom.deployDraining = false;
+      try {
+        return await MatchRoom.createRematchHere(parsed);
+      } finally {
+        MatchRoom.deployDraining = true;
+      }
+    };
+    MatchRoom.deployDraining = true;
+    try {
+      a.room.send('rematch', { type: 'rematch' });
+      b.room.send('rematch', { type: 'rematch' });
+      const room = await until(() => last(a, 'rematchRoom'), 'rematchRoom A');
+      expect(last(b, 'rematchRoom')?.roomId).toBe(room.roomId);
+      expect(sent).toHaveLength(1);
+      MatchRoom.deployDraining = false;
+      const a2 = await rejoin(a, room.roomId);
+      expect((await until(() => last(a2, 'welcome'), 'welcome A2')).matchId).toBe(room.roomId);
+      for (const p of [a, b, a2]) await p.room.leave();
+    } finally {
+      MatchRoom.deployDraining = false;
+      MatchRoom.rematchElsewhere = null;
+    }
   });
 });
