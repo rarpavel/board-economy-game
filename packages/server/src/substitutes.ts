@@ -5,6 +5,7 @@
  *
  * - A human seat is substituted after 30 s with no open socket (D161), or after two own turns in a row with no
  *   action of the player (D263). «Я тут» or any action returns it; a reconnect returns a seat taken for the drop.
+ * - «Вийти» (D243, spec §25 З150): the substitute takes the seat at once, unrestricted, its budget spent.
  * - Disconnect budget: 90 s of disconnected time per seat per match, spent only while another active human is
  *   connected (D177). While it lasts the seat's «Запас» and debt timer stand and the substitute is restricted.
  * - The first 30 s after a restore (#64) spend no budget.
