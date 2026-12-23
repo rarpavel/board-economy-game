@@ -156,7 +156,6 @@ export function Home({
   /** The code the last field join sent: its refusal stays under the field only while the field still holds it. */
   const [sentCode, setSentCode] = useState<string | null>(null);
   const fieldNotice = fieldJoin && (sentCode === null || valid === sentCode) ? notice : null;
-  const fieldNotice = fieldJoin ? notice : null;
   /** Clarity audit r2 menus H2: «Поки тебе не було» on the hub says how the stored seat's match ended. */
   const [awayShown, setAwayShown] = useState(false);
   // Once the card told the end, closing it does not bring the notice back.
@@ -702,8 +701,7 @@ export function Home({
               {!rail && <SettingsButton onClick={() => setSettings(true)} />}
             </header>
             <HubProgress onOpen={() => select('profile')} />
-            {notice !== null && !fieldJoin && (
-            {hubNotice !== null && fieldNotice === null && (
+            {hubNotice !== null && !fieldJoin && (
               <Banner tone="hint" role="alert" testId="notice">
                 {t(NOTICE[hubNotice], { email: OPERATOR_EMAIL })}
               </Banner>
