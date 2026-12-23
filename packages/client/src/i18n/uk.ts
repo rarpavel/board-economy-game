@@ -445,6 +445,8 @@ export const uk = {
     'Передумаєш — увійди тим самим входом до цієї дати й натисни «Скасувати видалення»',
   'ui.account.deleteReauth': 'Щоб видалити акаунт, підтверди вхід кодом з пошти',
   'ui.account.deleteInMatch': 'Спершу вийди з кімнати чи партії',
+  'ui.account.export': 'Завантажити мої дані',
+  'ui.account.exportFailed': 'Не вдалося завантажити. Спробуй пізніше',
   'ui.account.ok': 'Зрозуміло',
   'ui.account.cancelDeletion': 'Скасувати видалення',
   'ui.account.deletionCancelled': 'Видалення скасовано. Акаунт лишається',
