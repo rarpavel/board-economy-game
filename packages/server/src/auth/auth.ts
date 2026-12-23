@@ -262,6 +262,9 @@ export function createAuth(options: AuthOptions) {
         showOnline: { type: 'boolean', required: false, input: false, defaultValue: true },
         // #118: the app language for server texts; set through /api/profile/locale.
         locale: { type: 'string', required: false, input: false },
+        // D313: set only by moderation (friends/moderation.ts).
+        nickLockedUntil: { type: 'date', required: false, input: false },
+        suspendedUntil: { type: 'date', required: false, input: false },
       },
     },
     session: {
@@ -428,6 +431,8 @@ export async function seatUserOfToken(
   readonly tag: number | null;
   /** 13–17 (D191): the nick is not shown to other players. */
   readonly minor: boolean;
+  /** D313: suspended by moderation now (no joins). */
+  readonly suspended: boolean;
 } | null> {
   if (token === null || token === undefined || token === '') return null;
   const session = await auth.api.getSession({
@@ -442,5 +447,14 @@ export async function seatUserOfToken(
     botLevel: botLevelView(session.user).effective,
     tag: typeof session.user.tag === 'number' ? session.user.tag : null,
     minor: isMinor(session.user, new Date()),
+    suspended: isSuspended(session.user, new Date()),
   };
+}
+
+/** D313: a suspension by moderation holds now. */
+export function isSuspended(
+  user: { suspendedUntil?: Date | string | null | undefined },
+  now: Date,
+): boolean {
+  return user.suspendedUntil != null && new Date(user.suspendedUntil) > now;
 }

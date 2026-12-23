@@ -24,7 +24,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Analytics } from '../analytics/analytics.ts';
-import type { GameAuth } from '../auth/auth.ts';
+import { isSuspended, type GameAuth } from '../auth/auth.ts';
 import type { Db } from '../db/client.ts';
 import { users } from '../db/schema.ts';
 import { isDeleting } from '../accounts/deleting.ts';
@@ -306,6 +306,8 @@ export async function handleInvites(
       const room = deps.rooms.byId(invite.roomId);
       if (method === 'POST') {
         if (isDeleting(user)) return send(res, 403, { error: 'deleting' });
+        // D313: a suspended player takes no seat.
+        if (isSuspended(user, now)) return send(res, 403, { error: 'suspended' });
         if (room?.acceptRematchGuest === undefined) {
           const s = guestStatus(deps, invite.roomId, null, user.id);
           return s.status === 'gone' ? send(res, 403, { error: 'unavailable' }) : send(res, 200, s);
@@ -358,6 +360,8 @@ export async function handleInvites(
       const user = await sessionUser(deps.auth, req);
       if (user === null) return send(res, 401);
       if (isDeleting(user)) return send(res, 403, { error: 'deleting' });
+      // D313: a suspended player invites nobody.
+      if (isSuspended(user, now)) return send(res, 403, { error: 'suspended' });
       if (!(await allowed(deps.limits, `invite-create:${user.id}`, CREATE_LIMIT, now)))
         return send(res, 429);
       const raw = await readBody(req, 1024);

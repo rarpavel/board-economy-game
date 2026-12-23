@@ -84,6 +84,10 @@ export const users = pgTable(
      * who shared a match with this player), `off` (nobody). Null = the default: `played` for 13–17, else `all`.
      */
     friendRequestsFrom: text('friend_requests_from'),
+    /** Safety audit r1 H2 (D313): moderation fixed the nick; a typed nick is refused until then (a reroll is not). */
+    nickLockedUntil: at('nick_locked_until'),
+    /** D313: suspended by moderation: no joins, no friend requests or invites until then. */
+    suspendedUntil: at('suspended_until'),
   },
   (t) => [
     check('users_bot_level', sql`${t.botLevel} in ('easy', 'intermediate', 'medium')`),

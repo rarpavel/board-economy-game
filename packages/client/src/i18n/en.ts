@@ -567,6 +567,10 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.friends.changeCodeConfirm': 'The old code stops working. Your friends stay friends',
   'ui.friends.codeChanged': 'Code changed: the old one no longer works',
   'ui.friends.err.closed': "This player isn't taking requests right now",
+  'ui.account.suspended':
+    'Your account is suspended by moderation. If this is a mistake, write to {email} with your nickname and tag',
+  'onb.nick.locked':
+    "Moderation replaced your nickname, so you can't type your own for now. You can roll another one",
   'ui.friends.err.codeLimit': 'The code can be changed 5 times a day, try tomorrow',
   'ui.friends.status.online': 'online',
   'ui.friends.status.inMatch': 'in a game · {n} min',
