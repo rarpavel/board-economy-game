@@ -23,9 +23,12 @@ test('a closed tab gets back to its waiting room from the hub', async ({ browser
     await host.close();
 
     const again = await hostContext.newPage();
-    await again.goto('/');
     const card = again.getByTestId('return-match');
-    await expect(card).toContainText('Твоя кімната ще чекає', { timeout: 15_000 });
+    // The hub asks once on load: a load before the room saw the old socket close finds the seat still in use.
+    await expect(async () => {
+      await again.goto('/');
+      await expect(card).toContainText('Твоя кімната ще чекає', { timeout: 3_000 });
+    }).toPass({ timeout: 20_000 });
     await card.getByRole('button', { name: 'Повернутися в кімнату' }).click();
     await expect(again.getByTestId('room-code')).toHaveText(code, { timeout: 20_000 });
     await expect(again.locator('[data-testid=seat][data-kind=member]')).toHaveCount(2);
