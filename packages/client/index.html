@@ -48,6 +48,30 @@
         background: #a84a22;
         animation: boot 1.2s ease-in-out infinite alternate;
       }
+      .boot.failed .boot-bar {
+        display: none;
+      }
+      .boot-fail {
+        max-width: 22rem;
+        padding: 0 16px;
+        text-align: center;
+        font:
+          400 1rem/1.4 system-ui,
+          sans-serif;
+        color: #3b2a1e;
+      }
+      .boot-fail button {
+        margin-top: 12px;
+        min-height: 44px;
+        padding: 0 20px;
+        border: 0;
+        border-radius: 12px;
+        background: #a84a22;
+        color: #fff;
+        font:
+          600 1rem/1 system-ui,
+          sans-serif;
+      }
       @keyframes boot {
         from {
           transform: translateX(-10%);
@@ -72,6 +96,85 @@
         <div class="boot-bar"></div>
       </div>
     </div>
+    <!-- Compat audit r2 N4: the splash above must not spin for ever. When the main script fails to load, cannot run
+         (a browser too old for its syntax) or has not started the app after BOOT_GIVE_UP_MS (well past 3G's ~10 s), it
+         says so with a reload button. Old syntax on purpose, so the oldest browsers run it too. Texts from texts-v1
+         (ui.crash.title, ui.oldBrowser.text, ui.crash.reload); the app, once it starts, replaces all of it. -->
+    <script>
+      (function () {
+        var BOOT_GIVE_UP_MS = 20000;
+        var T = {
+          uk: {
+            title: 'Щось зламалось',
+            old: 'Цей браузер застарий: щось може не працювати. Онови його або відкрий гру в іншому.',
+            reload: 'Перезавантажити',
+          },
+          en: {
+            title: 'Something broke',
+            old: 'This browser is out of date, so some things may not work. Update it or open the game in another one.',
+            reload: 'Reload',
+          },
+        };
+        function locale() {
+          var choice = null;
+          try {
+            choice = window.localStorage.getItem('rl.locale');
+          } catch (e) {}
+          if (choice === 'uk' || choice === 'en') return choice;
+          var langs = navigator.languages || [navigator.language || ''];
+          for (var i = 0; i < langs.length; i++) {
+            var base = String(langs[i]).toLowerCase().split('-')[0];
+            if (base === 'uk' || base === 'en') return base;
+          }
+          return langs.length === 0 ? 'uk' : 'en';
+        }
+        function reload() {
+          // WebKit keeps a failed script in its cache over a reload (compat r2 N1): ask for the scripts past it first.
+          var go = function () {
+            location.reload();
+          };
+          try {
+            var scripts = document.querySelectorAll('script[src]');
+            var asks = [];
+            for (var i = 0; i < scripts.length; i++)
+              asks.push(fetch(scripts[i].src, { cache: 'reload' })['catch'](function () {}));
+            Promise.all(asks).then(go, go);
+            setTimeout(go, 5000);
+          } catch (e) {
+            go();
+          }
+        }
+        var shown = false;
+        function fail(old) {
+          var boot = document.querySelector('.boot');
+          if (shown || boot === null) return;
+          shown = true;
+          boot.className += ' failed';
+          var t = T[locale()];
+          var box = document.createElement('div');
+          box.className = 'boot-fail';
+          box.setAttribute('role', 'alert');
+          var p = document.createElement('p');
+          p.appendChild(document.createTextNode(old ? t.old : t.title));
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.appendChild(document.createTextNode(t.reload));
+          b.onclick = reload;
+          box.appendChild(p);
+          box.appendChild(b);
+          boot.appendChild(box);
+        }
+        function onError(e) {
+          var el = e.target;
+          if (el && el.tagName === 'SCRIPT') fail(false);
+          else if (e.error && e.error.name === 'SyntaxError') fail(true);
+        }
+        window.addEventListener('error', onError, true);
+        setTimeout(function () {
+          fail(false);
+        }, BOOT_GIVE_UP_MS);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
