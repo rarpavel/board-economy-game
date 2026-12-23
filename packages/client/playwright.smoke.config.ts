@@ -14,6 +14,8 @@ export default defineConfig({
   // A 15-minute match clock runs no faster than real time, plus the last round and results.
   timeout: 45 * 60_000,
   retries: 0,
+  // As the e2e suite: a CI runner draws the board slowly.
+  expect: { timeout: 10_000 },
   updateSnapshots: 'none',
   // The loop reads attributes of buttons that may go the next instant: none may wait out the whole test.
   use: { ...db.use, actionTimeout: 15_000 },
