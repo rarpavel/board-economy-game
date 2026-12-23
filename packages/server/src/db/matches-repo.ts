@@ -3,7 +3,7 @@
  * that moves a match forward is guarded by the optimistic lock of D81: `last_seq` must be where the writer thinks
  * it is and `owner_machine` must still be this machine.
  */
-import { and, asc, eq, inArray, lt, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, lt, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { MatchState } from '@rollisle/engine';
 import type { JournalEntry } from '../match.ts';
 import type { Db } from './client.ts';
@@ -358,6 +358,31 @@ export async function routeByCode(db: Db, code: string): Promise<RouteRow | null
     .from(matches)
     .where(and(eq(matches.code, code), eq(matches.status, 'waiting')));
   return r === undefined ? null : { ...r, leaseUntil: r.leaseUntil.getTime() };
+}
+
+/**
+ * Network audit r2 N1: the other live machines that hold a match in play with a seat of `userId` (a deploy drains the
+ * old slot while the new one answers the hub). Only machines whose lease is live; this machine is left out.
+ */
+export async function ownersOfUserMatches(
+  db: Db,
+  userId: string,
+  self: string,
+  now: Date,
+): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ ownerMachine: matches.ownerMachine })
+    .from(matches)
+    .innerJoin(matchSeats, eq(matchSeats.matchId, matches.id))
+    .where(
+      and(
+        inArray(matches.status, ['playing', 'paused']),
+        ne(matches.ownerMachine, self),
+        gt(matches.leaseUntil, now),
+        eq(matchSeats.userId, userId),
+      ),
+    );
+  return rows.map((r) => r.ownerMachine);
 }
 
 /** Extends the lease of every waiting or live match this machine owns; returns how many. */

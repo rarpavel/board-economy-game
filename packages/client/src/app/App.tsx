@@ -11,6 +11,7 @@ import {
   RoomConnection,
   inviteLink,
   isFirstGame,
+  hubFailure,
   joinFailure,
   restartedReason,
   loadSeat,
@@ -21,10 +22,18 @@ import {
 } from '../net/connection.ts';
 import { withGuest } from '../net/guest.ts';
 import { ActionOutbox } from '../net/outbox.ts';
-import { LOBBY_REJOIN_WINDOW_MS, rejoinWithBackoff } from '../net/rejoin.ts';
+import {
+  isRoomMissing,
+  LOBBY_REJOIN_WINDOW_MS,
+  rejoinWithBackoff,
+  RoomGoneError,
+  roomGoneTracker,
+  serverAnswered,
+} from '../net/rejoin.ts';
 import {
   answeredStillThere,
   applyMessage,
+  rejoinedSession,
   dismissedPlayOn,
   emptySession,
   phaseOf,
@@ -68,6 +77,11 @@ type View =
       readonly dropped: boolean;
       /** The server restarted or handed the match over: rejoining with backoff (#64). */
       readonly restoring?: boolean;
+      /**
+       * Network audit r2 N3: the server side is the trouble (it said it restarts, or it answers 5xx through the proxy),
+       * so «Сервер оновлюється» is true. Otherwise the client cannot reach it and says «Відновлюємо зв'язок…».
+       */
+      readonly serverSide?: boolean;
       /** The results room closed (#93): the results stay on screen, without «Реванш». */
       readonly ended?: boolean;
     };
@@ -190,7 +204,18 @@ export function App() {
         early.current.push(msg);
         return;
       }
-      setView((v) => (v.kind === 'room' ? { ...v, session: applyMessage(v.session, msg) } : v));
+      setView((v) =>
+        v.kind === 'room'
+          ? {
+              ...v,
+              session: applyMessage(v.session, msg),
+              // A rejoin's welcome after the join resolved: the held screen is live again (N11).
+              ...((msg.type === 'welcome' || msg.type === 'lobby') && v.restoring === true
+                ? { restoring: false }
+                : {}),
+            }
+          : v,
+      );
     },
     onDrop: () => {
       // Results keep the SDK default: a finished match is not restored, only reconnected in place.
@@ -200,6 +225,7 @@ export function App() {
     onReconnect: () => setView((v) => (v.kind === 'room' ? { ...v, dropped: false } : v)),
     onLeave: (closed) => {
       const reason = restartedReason(closed, movingNoticed.current);
+      const serverSaid = movingNoticed.current;
       movingNoticed.current = false;
       conn.current = null;
       inRoom.current = false;
@@ -214,8 +240,10 @@ export function App() {
       // holds a dropped seat for minutes (scenario audit r1 C-1): the host who switched apps comes back into it.
       const rejoinable = phaseRef.current === 'match' || phaseRef.current === 'lobby';
       if (reason === 'network' && seat !== null && rejoinable) {
-        setView((v) => (v.kind === 'room' ? { ...v, dropped: false, restoring: true } : v));
-        void restore.current(seat, phaseRef.current === 'lobby');
+        setView((v) =>
+          v.kind === 'room' ? { ...v, dropped: false, restoring: true, serverSide: serverSaid } : v,
+        );
+        void restore.current(seat, phaseRef.current === 'lobby', serverSaid);
         return;
       }
       setView({ kind: 'home', notice: reason, busy: false });
@@ -229,43 +257,78 @@ export function App() {
   const finishedRef = useRef(false);
   /** Bumped when the player leaves on purpose, so a running rejoin stops. */
   const generation = useRef(0);
-  const restore = useRef(async (seat: StoredSeat, lobby = false): Promise<void> => {
-    const gen = generation.current;
-    early.current = [];
-    resend.current = { seat: null, seq: null };
-    try {
-      const c = await rejoinWithBackoff(
-        () =>
-          withGuest(ENDPOINT, TOKENS, (token) =>
-            RoomConnection.rejoin(ENDPOINT, seat, tabStorage(), stable, token),
-          ),
-        () => generation.current !== gen,
-        undefined,
-        lobby ? LOBBY_REJOIN_WINDOW_MS : undefined,
-      );
-      if (generation.current !== gen) {
-        void c?.leave();
-        return;
-      }
-      if (c === null) {
-        setView({ kind: 'home', notice: 'network', busy: false });
-        return;
-      }
-      conn.current = c;
-      // The welcome and state of the rejoin replace the local match (D167); the screen resets its event queue.
-      const session = early.current.reduce(applyMessage, emptySession(c.matchId));
+  const restore = useRef(
+    async (seat: StoredSeat, lobby = false, serverSaid = false): Promise<void> => {
+      const gen = generation.current;
       early.current = [];
-      inRoom.current = true;
-      setView({ kind: 'room', session, dropped: false, restoring: false });
-      // The welcome and state may have come before the join resolved, or come now.
-      flushOutbox();
-    } catch (e) {
-      // #72: the match runs on an older server build; its client copy takes the tab, the seat stays stored.
-      if (joinFailure(e) === 'versionMismatch' && (await followMatchBuild(e))) return;
-      saveSeat(tabStorage(), null);
-      setView({ kind: 'home', notice: joinFailure(e), busy: false });
-    }
-  });
+      resend.current = { seat: null, seq: null };
+      const roomGone = roomGoneTracker(serverSaid);
+      try {
+        const c = await rejoinWithBackoff(
+          async () => {
+            try {
+              return await withGuest(ENDPOINT, TOKENS, (token) =>
+                RoomConnection.rejoin(ENDPOINT, seat, tabStorage(), stable, token),
+              );
+            } catch (e) {
+              // «No such room» (522) says nothing about an update: a match that ended answers it too (N7).
+              const serverSide = serverSaid || (serverAnswered(e) && !isRoomMissing(e));
+              setView((v) =>
+                v.kind === 'room' && v.restoring === true && v.serverSide !== serverSide
+                  ? { ...v, serverSide }
+                  : v,
+              );
+              // A server that answers rebuilt its rooms before it listened (#64): a room it keeps saying it does not
+              // have is gone (a match that ended meanwhile, a waiting room lost with a crash), not coming back.
+              if (roomGone(e, Date.now())) throw new RoomGoneError();
+              throw e;
+            }
+          },
+          () => generation.current !== gen,
+          undefined,
+          lobby ? LOBBY_REJOIN_WINDOW_MS : undefined,
+        );
+        if (generation.current !== gen) {
+          void c?.leave();
+          return;
+        }
+        if (c === null) {
+          setView({ kind: 'home', notice: 'network', busy: false });
+          return;
+        }
+        conn.current = c;
+        // The welcome and state of the rejoin replace the local match (D167); the screen resets its event queue.
+        const messages = early.current;
+        early.current = [];
+        inRoom.current = true;
+        setView((v) => ({
+          kind: 'room',
+          session: rejoinedSession(v.kind === 'room' ? v.session : null, c.matchId, messages),
+          dropped: false,
+          // Network audit r2 N11: a held match screen is not live until the room's own welcome (and state) came.
+          restoring:
+            v.kind === 'room' &&
+            v.session.matchId === c.matchId &&
+            phaseOf(v.session) === 'match' &&
+            !messages.some((m) => m.type === 'welcome'),
+        }));
+        // The welcome and state may have come before the join resolved, or come now.
+        flushOutbox();
+      } catch (e) {
+        // The player left on purpose meanwhile: the seat and the view belong to what they did next.
+        if (generation.current !== gen) return;
+        // #72: the match runs on an older server build; its client copy takes the tab, the seat stays stored.
+        if (joinFailure(e) === 'versionMismatch' && (await followMatchBuild(e))) return;
+        saveSeat(tabStorage(), null);
+        const failure = joinFailure(e);
+        // Network audit r2 N7, N8: a match that is gone ended while the player was away (the hub tells its result);
+        // a waiting room that is gone was closed by a server restart. «Попроси в друга новий код» fits neither.
+        // Only the 522 path: a seat the server refused (403, 404, 410) keeps its own notice.
+        const notice = !(e instanceof RoomGoneError) ? failure : lobby ? 'serverRestarted' : null;
+        setView({ kind: 'home', notice, busy: false });
+      }
+    },
+  );
 
   const enter = useCallback(async (connect: () => Promise<RoomConnection>): Promise<void> => {
     setView({ kind: 'home', notice: null, busy: true });
@@ -291,7 +354,7 @@ export function App() {
         setView({ kind: 'rematchWait', invite: wait });
         return;
       }
-      setView({ kind: 'home', notice: joinFailure(e), busy: false });
+      setView({ kind: 'home', notice: hubFailure(e), busy: false });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, []);
@@ -593,6 +656,13 @@ export function App() {
           );
         }}
         onSolo={startSolo}
+        onReachable={() =>
+          setView((v) =>
+            v.kind === 'home' && (v.notice === 'network' || v.notice === 'serverBusy')
+              ? { ...v, notice: null }
+              : v,
+          )
+        }
         onReturn={(matchId) => {
           // Network audit r1 H3: the room knows the seat by session; keep the match for a reload of this tab.
           const seat = { matchId, seatToken: null };
@@ -653,6 +723,8 @@ export function App() {
 
   const { session, dropped } = view;
   const restoring = view.restoring === true;
+  // A device that knows it is offline is never told the server restarts (network audit r1 M1).
+  const serverSide = view.serverSide === true && online;
   const phase = phaseOf(session);
   phaseRef.current = phase;
   finishedRef.current = session.state?.status === 'finished';
@@ -673,12 +745,12 @@ export function App() {
       <OnlineSay dropped={dropped} />
       {(dropped ||
         (phase === 'lobby' && restoring) ||
-        (phase === 'match' && restoring && !online && !session.storagePaused)) && (
+        (phase === 'match' && restoring && !serverSide && !session.storagePaused)) && (
         <Banner tone="hint" className="banner">
           {t('ui.banner.reconnecting')}
         </Banner>
       )}
-      {phase === 'match' && (session.storagePaused || (restoring && online)) && (
+      {phase === 'match' && (session.storagePaused || (restoring && serverSide)) && (
         <Banner tone="hint" className="banner">
           {t('ui.banner.serverRestore')}
         </Banner>
@@ -687,7 +759,8 @@ export function App() {
         <div
           role="alertdialog"
           aria-label={t('ui.solo.stillThere')}
-          className="rl-banner hint banner"
+          aria-describedby="still-there-why"
+          className="rl-banner hint banner still-there"
         >
           <button
             type="button"
@@ -701,6 +774,10 @@ export function App() {
           >
             {t('ui.solo.stillThere')}
           </button>
+          {/* Scenario audit r2 group 5 M5: why it asks and what happens without an answer. */}
+          <span id="still-there-why" className="meta" data-testid="still-there-why">
+            {t(session.soloPaused ? 'ui.solo.pausedWhy' : 'ui.solo.stillThereWhy')}
+          </span>
         </div>
       )}
       {phase === 'lobby' && (
