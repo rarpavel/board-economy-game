@@ -32,7 +32,7 @@ test('a wrong code on a small phone: the reason under the field, fix it in place
     // One letter off: still a well-formed code of no room.
     const wrong = code.slice(0, 5) + (code[5] === 'A' ? 'B' : 'A');
     await field.fill(wrong);
-    await guest.getByRole('button', { name: 'Ввести код' }).click();
+    await guest.getByRole('button', { name: 'Зайти' }).click();
     const sheet = guest.getByTestId('play-sheet');
     const error = sheet.getByTestId('notice');
     await expect(error).toHaveText('Кімнати з таким кодом немає. Код друга вводять у «Друзях»');
@@ -40,7 +40,7 @@ test('a wrong code on a small phone: the reason under the field, fix it in place
     await expect(field).toHaveValue(wrong);
 
     await field.fill(code);
-    await guest.getByRole('button', { name: 'Ввести код' }).click();
+    await guest.getByRole('button', { name: 'Зайти' }).click();
     await expect(guest.getByTestId('room-code')).toHaveText(code);
     await expect(host.locator('[data-testid=seat][data-kind=member]')).toHaveCount(2);
   } finally {

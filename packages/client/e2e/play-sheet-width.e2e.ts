@@ -18,7 +18,7 @@ test('a refusal in the «Грати» sheet does not widen the page on a 390 px 
     await p.goto('/');
     await openPlay(p);
     await p.getByRole('textbox', { name: 'Код кімнати' }).fill('KQTY9X');
-    await p.getByRole('button', { name: 'Ввести код' }).click();
+    await p.getByRole('button', { name: 'Зайти' }).click();
     const sheet = p.getByTestId('play-sheet');
     await expect(sheet.getByTestId('notice')).toBeVisible();
     const width = await p.evaluate(() => document.documentElement.scrollWidth);
