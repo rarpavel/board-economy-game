@@ -34,6 +34,7 @@ import { botLevelView, readBody, send } from '../profile.ts';
 import { RoomCode } from '@rollisle/protocol';
 import type { BotLevel } from '@rollisle/bots';
 import { CLIENT_IP_HEADER, isLoopback, LIMITS, type RateLimitStore } from '../rate-limit.ts';
+import { FORWARDED_HEADER } from '../deploy/routing.ts';
 import { createInvite, INVITE_ID, liveInvite, ROOM_SKIN } from './invites.ts';
 
 export const INVITES_PATH = /^\/api\/invites(?:\/.*)?$/;
@@ -121,6 +122,18 @@ export interface InvitesDeps {
     rematchGuestRoom?(matchId: string, userId: string): string | null;
   };
   readonly now?: () => Date;
+  /**
+   * Network audit r2 N9: a room that is not in this process but in the other server container (a rollout drains the
+   * old one while the new one answers the API): the request is answered there. True = answered; absent = no peers.
+   * A request a peer relayed here (`x-rollisle-forwarded`, which the proxy strips from clients) was counted against
+   * the limits there, so with `relay` set it is not counted again.
+   */
+  readonly relay?: (
+    room: { readonly id: string } | { readonly code: string },
+    req: IncomingMessage,
+    res: ServerResponse,
+    body: string | null,
+  ) => Promise<boolean>;
   /** #100: invite_created for the host (fire and forget). */
   readonly analytics?: Analytics;
 }
@@ -228,17 +241,26 @@ export async function handleInvites(
     const path = (req.url ?? '').split('?')[0] ?? '';
     const method = req.method ?? 'GET';
     const ip = ipOf(req);
+    // Network audit r2 N9: counted once, on the slot the client reached (only where relaying is set up).
+    const relayed = deps.relay !== undefined && req.headers[FORWARDED_HEADER] !== undefined;
     const byIp = async (
       what: string,
       limit: { readonly windowMs: number; readonly max: number },
     ): Promise<boolean> =>
-      isLoopback(ip) || (await allowed(deps.limits, `${what}:${ip}`, limit, now));
+      relayed || isLoopback(ip) || (await allowed(deps.limits, `${what}:${ip}`, limit, now));
+
+    const elsewhere = async (
+      room: string | { readonly code: string },
+      body: string | null = null,
+    ): Promise<boolean> =>
+      deps.relay !== undefined &&
+      (await deps.relay(typeof room === 'string' ? { id: room } : room, req, res, body));
 
     const roomPreview = /^\/api\/rooms\/([^/]+)\/preview$/.exec(path);
     if (roomPreview !== null && method === 'GET') {
       if (!(await byIp('invite-preview', PREVIEW_LIMIT))) return send(res, 429);
       // A miss counts as a failed code join (#70 `codeMiss`), so this route is no faster a code-guessing oracle.
-      const loop = isLoopback(ip);
+      const loop = isLoopback(ip) || relayed;
       const missKey = `codeMiss:${ip}`;
       const { windowMs, max } = LIMITS.codeMiss;
       if (!loop && deps.limits !== null) {
@@ -254,7 +276,9 @@ export async function handleInvites(
         }
       }
       const code = RoomCode.safeParse(roomPreview[1]);
-      const p = code.success ? await preview(deps.db, deps.rooms.byCode(code.data), now) : null;
+      const local = code.success ? deps.rooms.byCode(code.data) : null;
+      if (code.success && local === null && (await elsewhere({ code: code.data }))) return;
+      const p = code.success ? await preview(deps.db, local, now) : null;
       if (p === null) {
         if (!loop && deps.limits !== null)
           await deps.limits.hit(missKey, windowMs, max, now.getTime()).catch((e: unknown) => {
@@ -271,6 +295,7 @@ export async function handleInvites(
         if (!(await byIp('invite-preview', PREVIEW_LIMIT))) return send(res, 429);
         const invite = INVITE_ID.test(id) ? await liveInvite(deps.db, id, now) : null;
         const room = invite === null ? null : deps.rooms.byId(invite.roomId);
+        if (invite !== null && room === null && (await elsewhere(invite.roomId))) return;
         const p =
           invite === null || invite.kind === 'friend'
             ? null
@@ -284,11 +309,18 @@ export async function handleInvites(
       if (one[2] === 'blocked' && method === 'POST') {
         if (!(await byIp('invite-blocked', BLOCKED_LIMIT))) return send(res, 429);
         const invite = INVITE_ID.test(id) ? await liveInvite(deps.db, id, now) : null;
+        if (
+          invite !== null &&
+          deps.rooms.byId(invite.roomId) === null &&
+          (await elsewhere(invite.roomId))
+        )
+          return;
         // The same answer whatever happened: the invitee's device learns nothing about the room.
         if (
           invite !== null &&
           invite.kind !== 'friend' &&
-          (await allowed(deps.limits, `invite-blocked:${invite.id}`, BLOCKED_PER_INVITE, now))
+          (relayed ||
+            (await allowed(deps.limits, `invite-blocked:${invite.id}`, BLOCKED_PER_INVITE, now)))
         )
           deps.rooms.byId(invite.roomId)?.notifyHostCannotJoin();
         return send(res, 204);
@@ -304,6 +336,7 @@ export async function handleInvites(
       const invite = INVITE_ID.test(id) ? await liveInvite(deps.db, id, now) : null;
       if (invite === null || invite.kind !== 'rematch') return send(res, 404);
       const room = deps.rooms.byId(invite.roomId);
+      if (room === null && (await elsewhere(invite.roomId))) return;
       if (method === 'POST') {
         if (isDeleting(user)) return send(res, 403, { error: 'deleting' });
         // D313: a suspended player takes no seat.
@@ -340,6 +373,7 @@ export async function handleInvites(
       const id = open[1] ?? '';
       const invite = INVITE_ID.test(id) ? await liveInvite(deps.db, id, now) : null;
       const room = invite === null ? null : deps.rooms.byId(invite.roomId);
+      if (invite !== null && room === null && (await elsewhere(invite.roomId))) return;
       // #110 friend invites open only through the invitee's inbox.
       if (invite === null || room === null || invite.kind === 'friend') return send(res, 404);
       if (invite.kind === 'call_friend') {
@@ -362,7 +396,7 @@ export async function handleInvites(
       if (isDeleting(user)) return send(res, 403, { error: 'deleting' });
       // D313: a suspended player invites nobody.
       if (isSuspended(user, now)) return send(res, 403, { error: 'suspended' });
-      if (!(await allowed(deps.limits, `invite-create:${user.id}`, CREATE_LIMIT, now)))
+      if (!relayed && !(await allowed(deps.limits, `invite-create:${user.id}`, CREATE_LIMIT, now)))
         return send(res, 429);
       const raw = await readBody(req, 1024);
       let body: z.infer<typeof CreateBody> | null = null;
@@ -374,6 +408,7 @@ export async function handleInvites(
       }
       if (body === null) return send(res, 400, { error: 'invalid' });
       const room = deps.rooms.byId(body.roomId);
+      if (room === null && (await elsewhere(body.roomId, raw))) return;
       // A rematch invite may also come from the results screen, where nobody holds a seat any more.
       const member =
         room !== null &&
