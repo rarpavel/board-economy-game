@@ -641,6 +641,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.closed': 'The room has closed',
   'ui.room.replaced':
     'The game was opened in another tab or on another device. The match goes on there.',
+  'ui.room.serverRestarted':
+    'The server was updated, so the room was closed. Create a new one or ask your friend for a new code.',
   'ui.room.full': 'The room is full',
   'ui.room.started': 'The game has already started',
   'ui.room.tooManyAttempts': 'Too many tries, try again in a minute',

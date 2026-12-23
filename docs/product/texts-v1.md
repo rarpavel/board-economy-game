@@ -601,6 +601,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.codeInvalid` | Код невірний | Wrong code |
 | `ui.room.closed` | Кімната закрилася | The room has closed |
 | `ui.room.replaced` | Гру відкрито в іншій вкладці чи на іншому пристрої. Партія триває там. | The game was opened in another tab or on another device. The match goes on there. |
+| `ui.room.serverRestarted` | Сервер оновився, тож кімнату закрито. Створи нову або попроси в друга новий код. | The server was updated, so the room was closed. Create a new one or ask your friend for a new code. |
 | `ui.room.full` | Кімната повна | The room is full |
 | `ui.room.started` | Партія вже йде | The game has already started |
 | `ui.room.tooManyAttempts` | Забагато спроб, спробуй за хвилину | Too many tries, try again in a minute |
