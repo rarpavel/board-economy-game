@@ -9,7 +9,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18nProvider.tsx';
 import { Skins } from '../screens/Skins.tsx';
 import { CheckoutReturn, SLOW_AFTER_MS } from './CheckoutReturn.tsx';
-import { PENDING_CHECKOUT_KEY, markPending, pendingCheckout } from './pendingCheckout.ts';
+import {
+  PENDING_CHECKOUT_KEY,
+  clearPending,
+  markPending,
+  pendingCheckout,
+} from './pendingCheckout.ts';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -71,6 +76,14 @@ describe('H1-H1: «Обрати зараз» for a field this client cannot draw
 });
 
 describe('H2-M1: the return page marks a payment still in progress', () => {
+  it('another settled checkout leaves the mark of the open one', () => {
+    markPending({ checkoutId: 'a', itemId: PAID, since: Date.now() });
+    clearPending('b');
+    expect(pendingCheckout(Date.now())?.checkoutId).toBe('a');
+    clearPending('a');
+    expect(pendingCheckout(Date.now())).toBeNull();
+  });
+
   it('marks it when slow, clears it once settled', async () => {
     let t = 0;
     const statuses = ['open', 'open', 'paid'];

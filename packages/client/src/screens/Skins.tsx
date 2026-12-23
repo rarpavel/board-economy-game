@@ -13,6 +13,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { COSMETICS, type CosmeticItem } from '@rollisle/skins';
 import { analytics } from '../analytics/instance.ts';
 import { ENDPOINT, TOKENS, hubToken } from '../app/endpoint.ts';
+import { deviceStorage } from '../app/storage.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { equipItem, loadWardrobe } from '../net/appearance.ts';
@@ -53,7 +54,7 @@ const PENDING_POLL_MS = 10_000;
 export const REFUND_SEEN_KEY = 'rl.refundSeen';
 const seenRefunds = (): string[] => {
   try {
-    const v: unknown = JSON.parse(localStorage.getItem(REFUND_SEEN_KEY) ?? '[]');
+    const v: unknown = JSON.parse(deviceStorage().getItem(REFUND_SEEN_KEY) ?? '[]');
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
   } catch {
     return [];
@@ -127,20 +128,20 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
     // Shop on: the server's prices and items for sale. Shop off: «Ти вже хочеш», when the catalogue sells anything.
     const country = enabled ? await geoCountry() : null;
     const [items, offer, allowed] = await Promise.all([
-      FOR_SALE || enabled ? shop.items() : Promise.resolve(null),
+      FOR_SALE && !enabled ? shop.items() : Promise.resolve(null),
       enabled ? shop.prices(country, locale) : Promise.resolve(null),
       enabled ? shop.purchaseAllowed() : Promise.resolve(true),
     ]);
     setApi(shop);
     setBuyAllowed(allowed);
     const seen = seenRefunds();
-    setRefunded((items?.refunded ?? []).filter((id) => !seen.includes(id)));
+    setRefunded((wardrobe.refunded ?? []).filter((id) => !seen.includes(id)));
     // A refunded field stops being the field of the player's rooms (UX v2 «Повернення коштів»).
     setRoomSkin(forgetUnowned(wardrobe.owned, undefined, undefined, packs));
     setSale({ catalogue: withOffer(COSMETICS, offer?.items ?? null), offer, country });
     setView({
       owned: wardrobe.owned,
-      wanted: enabled ? [] : (items?.wanted ?? []),
+      wanted: items?.wanted ?? [],
       worn: wardrobe.appearance,
       shopEnabled: enabled,
       prices: offer?.prices ?? null,
@@ -158,7 +159,7 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
     const timer = window.setInterval(() => {
       void api.checkout(pending.checkoutId).then((c) => {
         if (!live || c === null || c.status === 'open') return;
-        clearPending();
+        clearPending(pending.checkoutId);
         setPending(null);
         void load();
       });
@@ -392,7 +393,10 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
                   variant="text"
                   data-testid="skins-refunded-ok"
                   onClick={() => {
-                    localStorage.setItem(REFUND_SEEN_KEY, JSON.stringify([...seenRefunds(), id]));
+                    deviceStorage().setItem(
+                      REFUND_SEEN_KEY,
+                      JSON.stringify([...seenRefunds(), id]),
+                    );
                     setRefunded((r) => r.filter((x) => x !== id));
                   }}
                 >

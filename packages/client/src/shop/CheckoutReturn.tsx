@@ -81,7 +81,7 @@ export function CheckoutReturn({
         if (!live) return;
         if (c !== null) setItemId(c.itemId);
         // g6 H2-M1: «Скіни» keeps «Купити» of a payment still in progress waiting.
-        if (c !== null && c.status !== 'open') clearPending();
+        if (c !== null && c.status !== 'open') clearPending(checkoutId);
         if (c?.status === 'paid') return setPhase('paid');
         if (c?.status === 'failed') return setPhase('failed');
         if (c?.status === 'cancelled' || c?.status === 'expired') return done.current('skins');

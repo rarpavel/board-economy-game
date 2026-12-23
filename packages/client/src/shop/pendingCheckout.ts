@@ -3,6 +3,8 @@
  * it on this device: the item's «Купити» waits instead of offering a second payment, and the screen asks the server
  * until the purchase settles, so «Предмет з'явиться сам» comes true without leaving the screen.
  */
+import { deviceStorage } from '../app/storage.ts';
+
 export const PENDING_CHECKOUT_KEY = 'rl.pendingCheckout';
 /** After this the page stops trusting the mark (the provider expires its checkout well before). */
 export const PENDING_MAX_MS = 60 * 60 * 1000;
@@ -15,7 +17,7 @@ export interface PendingCheckout {
 
 export function pendingCheckout(now: number): PendingCheckout | null {
   try {
-    const v = JSON.parse(localStorage.getItem(PENDING_CHECKOUT_KEY) ?? 'null') as Partial<
+    const v = JSON.parse(deviceStorage().getItem(PENDING_CHECKOUT_KEY) ?? 'null') as Partial<
       Record<keyof PendingCheckout, unknown>
     > | null;
     if (
@@ -33,9 +35,11 @@ export function pendingCheckout(now: number): PendingCheckout | null {
 }
 
 export function markPending(p: PendingCheckout): void {
-  localStorage.setItem(PENDING_CHECKOUT_KEY, JSON.stringify(p));
+  deviceStorage().setItem(PENDING_CHECKOUT_KEY, JSON.stringify(p));
 }
 
-export function clearPending(): void {
-  localStorage.removeItem(PENDING_CHECKOUT_KEY);
+/** Clears the mark of this checkout only: another purchase that settles leaves a still-open one waiting. */
+export function clearPending(checkoutId: string): void {
+  const p = pendingCheckout(0);
+  if (p?.checkoutId === checkoutId) deviceStorage().removeItem(PENDING_CHECKOUT_KEY);
 }

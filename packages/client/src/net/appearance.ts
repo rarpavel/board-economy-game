@@ -9,6 +9,8 @@ export type Appearance = Partial<Record<AppearanceSlot, string>>;
 export interface Wardrobe {
   readonly owned: readonly string[];
   readonly appearance: Appearance;
+  /** Purchases refunded in the last 30 days and not owned again (scenario audit g6 H2-H1). */
+  readonly refunded?: readonly string[];
 }
 
 const ID = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
@@ -48,11 +50,17 @@ export async function loadWardrobe(
     getJson(fetchFn, `${endpoint}/api/profile/appearance`, token),
   ]);
   const owned = items?.['owned'];
+  const refunded = items?.['refunded'];
   const appearance = parseAppearance(worn?.['appearance']);
   if (!Array.isArray(owned) || appearance === null) return null;
+  const back = Array.isArray(refunded)
+    ? refunded.filter((id): id is string => typeof id === 'string' && ID.test(id))
+    : [];
   return {
     owned: owned.filter((id): id is string => typeof id === 'string' && ID.test(id)),
     appearance,
+    // Only when there is one: the wardrobe of most players keeps its old shape.
+    ...(back.length > 0 ? { refunded: back } : {}),
   };
 }
 
