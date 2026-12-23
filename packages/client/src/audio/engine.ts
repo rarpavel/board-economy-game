@@ -6,7 +6,7 @@
  */
 import type { MotionMode } from '../motion/timing.ts';
 import { TIMING } from '../motion/timing.ts';
-import { DROPPABLE, DUCKING, isStateCue, type AnySfxId, type SfxId } from './ids.ts';
+import { DROPPABLE, DUCKING, isStateCue, type AnySfxId } from './ids.ts';
 import { synthesize } from './synth.ts';
 
 export const MAX_VOICES = 8;
@@ -35,8 +35,9 @@ export interface SoundSettings {
 type Vibrate = (pattern: number | readonly number[]) => void;
 
 /** Cues that also buzz (audit game feel H6): a warning and an incoming offer 40 ms, the win a short «ta-da». */
-export const SFX_HAPTICS: Partial<Record<SfxId, number | readonly number[]>> = {
+export const SFX_HAPTICS: Partial<Record<AnySfxId, number | readonly number[]>> = {
   'sfx.timer.warn': 40,
+  'sfx.island.timer.last': 40,
   'sfx.trade.in': 40,
   'sfx.win': [30, 60, 30],
 };
@@ -122,7 +123,9 @@ export class AudioEngine {
     if ((ctx.state as string) === 'interrupted') this.nudge(ctx);
     ctx.resume().catch(() => {
       // Outside a gesture Safari may refuse; a context that cannot come back is replaced on the next gesture.
-      if (this.ctx === ctx && ctx.state !== 'suspended') this.drop();
+      // A call refused while another one already started the sound leaves it `running`: keep that context.
+      const state = ctx.state as string;
+      if (this.ctx === ctx && (state === 'closed' || state === 'interrupted')) this.drop();
     });
   }
 
@@ -169,7 +172,7 @@ export class AudioEngine {
   }
 
   play(id: AnySfxId, opts: PlayOptions = {}): void {
-    const buzz = SFX_HAPTICS[id as SfxId];
+    const buzz = SFX_HAPTICS[id];
     if (buzz !== undefined) this.haptic(buzz);
     const ctx = this.ctx;
     const bus = this.effects;

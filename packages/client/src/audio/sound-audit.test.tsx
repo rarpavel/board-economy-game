@@ -154,6 +154,24 @@ describe('H4: iPhone unlock (D315)', () => {
     expect(e.playing).toEqual(['sfx.buy']);
   });
 
+  it('a refusal that lands after another gesture started the sound keeps the running context', async () => {
+    const { e, made } = setup();
+    e.unlock();
+    await flush();
+    const ctx = made[0];
+    if (ctx === undefined) throw new Error('no context');
+    ctx.state = 'interrupted';
+    ctx.resumeOk = false;
+    ctx.resume.mockImplementationOnce(async () => {
+      ctx.state = 'running';
+      throw new Error('refused, but a later call won');
+    });
+    e.unlock();
+    await flush();
+    expect(ctx.close).not.toHaveBeenCalled();
+    expect(made).toHaveLength(1);
+  });
+
   it('a closed context is made anew', async () => {
     const { e, made } = setup();
     e.unlock();
@@ -278,6 +296,12 @@ describe('H2: the warning is not quieter than a bot’s dice and climbs at the e
     ]);
     expect(timerCue('tick', 1)).toBe('sfx.auction.tick');
     expect(isStateCue('sfx.island.timer.last')).toBe(true);
+    // The last seconds buzz like the warning before them.
+    const vibrate = vi.fn();
+    const e = new AudioEngine(() => null, vibrate);
+    e.play('sfx.timer.warn');
+    e.play('sfx.island.timer.last');
+    expect(vibrate.mock.calls).toEqual([[40], [40]]);
     expect(level('sfx.island.timer.last').peak).toBeGreaterThanOrEqual(level('sfx.dice').peak);
   });
 
