@@ -367,7 +367,8 @@ function ChoiceCard({
   const def = choice === null ? null : cardDef(config, choice.cardId);
   if (choice === null || def === null || def.effect.type !== 'choice') return null;
   const { options, timeoutPick } = def.effect;
-  const cash = state.seats.find((s) => s.seat === choice.seat)?.cash ?? 0;
+  const chooser = state.seats.find((s) => s.seat === choice.seat);
+  const cash = chooser?.cash ?? 0;
   const deadline = session.timers?.deadlines.find((d) => d.scope === 'cardChoice');
   const choose = (option: 0 | 1, cell?: number): void => {
     if (sent || held) return;
@@ -458,6 +459,7 @@ function ChoiceCard({
                   <span id={`${id}-note`} className="hint">
                     {[
                       optionWhat(t, locale, effect, v, skin),
+                      passStartLine(t, locale, effect, chooser, config, skin),
                       reason === 'hasPass' ? t('ui.card.hasPass') : null,
                       reason === 'lastRound' ? t('ui.card.lastRoundClosed') : null,
                       intoDebt ? t('ui.card.intoDebt') : null,
@@ -501,6 +503,27 @@ function optCell(
 ): string {
   const v = effect === undefined ? {} : optionValues(effect, round);
   return v.cell === undefined ? '' : cellName(t, v.cell, skin, locale);
+}
+
+/**
+ * Scenario audit r2 group 5 M1: a move that passes «Старт» says so with its bonus, so «Додому» is not read as worth
+ * less than «Лишитися» (engine `move`: going past or onto cell 0 from behind pays it, the traveler gets more).
+ */
+function passStartLine(
+  t: Translate,
+  locale: Locale,
+  effect: CardEffect,
+  seat: State['seats'][number] | undefined,
+  config: Config,
+  skin: SkinManifest | null,
+): string | null {
+  if (effect.type !== 'moveTo' || seat === undefined || effect.cell >= seat.position) return null;
+  const role = seat.role === null ? undefined : config.roles[seat.role];
+  const extra = role?.id === 'traveler' ? role.passStartExtra : 0;
+  return t('ui.card.what.passStart', {
+    'cell.0': cellName(t, 0, skin, locale),
+    amount: formatAmount(locale, config.passStartBonus + extra),
+  });
 }
 
 /**
