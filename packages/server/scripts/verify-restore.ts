@@ -2,6 +2,8 @@
  * Monthly restore test, last step (#75 decision 4): on the database just restored from the newest dump, applying
  * the migrations must change nothing, then `verifyRestore` must find no problem. Exit 1 otherwise.
  * `DATABASE_URL=<restored db> node packages/server/scripts/verify-restore.ts`
+ * VERIFY_ALLOW_MIGRATIONS=1: newer migrations may apply (`rollisle-deploy restore` puts an older dump under the
+ * running version); the dump must still carry its own migration history.
  */
 import { sql } from 'drizzle-orm';
 import { connect, databaseUrl, type Db } from '../src/db/client.ts';
@@ -19,6 +21,7 @@ async function appliedMigrations(db: Db): Promise<number> {
   return r.rows[0]?.n ?? 0;
 }
 
+const allowMigrations = process.env['VERIFY_ALLOW_MIGRATIONS'] === '1';
 const h = connect(databaseUrl(), 1);
 try {
   const before = await appliedMigrations(h.db);
@@ -27,7 +30,8 @@ try {
   const report = await verifyRestore(h.db);
   const problems = [...report.problems];
   if (before === 0) problems.unshift('the dump has no migration history');
-  else if (after !== before) problems.unshift(`migrations were not a no-op: ${before} → ${after}`);
+  else if (after < before || (after !== before && !allowMigrations))
+    problems.unshift(`migrations were not a no-op: ${before} → ${after}`);
   console.log(
     `restore check: ${report.matches} matches (${report.finished} finished), ${report.journalRows} journal rows, ` +
       `${report.users} users, ${report.replayed} replays compared, migrations ${before}`,

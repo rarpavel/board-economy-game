@@ -30,8 +30,11 @@ x-server-env: &server-env
   # Matches are saved and come back after a restart (#62–#65); the server applies migrations on boot. Migrations
   # must work with the previous release still running in the other slot (docs/ops/playtest.md).
   DATABASE_URL: postgres://rollisle:${DB_PASSWORD:?}@db:5432/rollisle
-  # Signs guest sessions (#69); required with a database.
+  # Signs guest sessions (#69); required with a database. During a rotation (install.sh ROTATE_AUTH_SECRET=1,
+  # docs/ops/secrets.md) the previous one still verifies tokens, and KEYS_SECRET keeps the derived keys as they were.
   BETTER_AUTH_SECRET: ${AUTH_SECRET:?}
+  BETTER_AUTH_SECRET_PREVIOUS: ${AUTH_SECRET_PREVIOUS:-}
+  KEYS_SECRET: ${KEYS_SECRET:-}
   # Rate limits key on the client IP (#70): Caddy adds it as the last X-Forwarded-For value.
   CLIENT_IP_HEADER: x-forwarded-for
   # The slots route matches to each other by these names (packages/server/src/deploy/routing.ts).
