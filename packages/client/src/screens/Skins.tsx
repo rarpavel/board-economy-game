@@ -321,7 +321,13 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
           </button>
         );
       case 'buy': {
-        if (!buyAllowed) return null;
+        if (!buyAllowed)
+          return (
+            // Scenario audit r2 group 5 M4: a 13–17 player is told that the item is not for sale to them, not a half-loaded card (no age: D320, issue 123).
+            <span className="skin-card-note" data-testid="skin-cant-buy">
+              {t('ui.skins.cantBuy')}
+            </span>
+          );
         if (pending?.itemId === row.item.id)
           return (
             <Button variant="primary" disabled data-testid="skin-paying">
@@ -350,7 +356,13 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
         );
       }
       case 'noPrice':
-        if (!buyAllowed) return null;
+        if (!buyAllowed)
+          return (
+            // Scenario audit r2 group 5 M4, as above.
+            <span className="skin-card-note" data-testid="skin-cant-buy">
+              {t('ui.skins.cantBuy')}
+            </span>
+          );
         return (
           <span className="skin-card-note" data-testid="skin-no-price">
             {t('ui.hub.noConnection')}
