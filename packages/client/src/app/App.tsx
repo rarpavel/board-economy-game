@@ -25,8 +25,8 @@ import {
   isRoomMissing,
   LOBBY_REJOIN_WINDOW_MS,
   rejoinWithBackoff,
-  ROOM_GONE_AFTER,
   RoomGoneError,
+  roomGoneTracker,
   serverAnswered,
 } from '../net/rejoin.ts';
 import {
@@ -249,8 +249,7 @@ export function App() {
       const gen = generation.current;
       early.current = [];
       resend.current = { seat: null, seq: null };
-      /** Network audit r2 N7, N8: answers in a row that the room is not on the server (522). */
-      let gone = 0;
+      const roomGone = roomGoneTracker(serverSaid);
       try {
         const c = await rejoinWithBackoff(
           async () => {
@@ -259,7 +258,8 @@ export function App() {
                 RoomConnection.rejoin(ENDPOINT, seat, tabStorage(), stable, token),
               );
             } catch (e) {
-              const serverSide = serverSaid || serverAnswered(e);
+              // «No such room» (522) says nothing about an update: a match that ended answers it too (N7).
+              const serverSide = serverSaid || (serverAnswered(e) && !isRoomMissing(e));
               setView((v) =>
                 v.kind === 'room' && v.restoring === true && v.serverSide !== serverSide
                   ? { ...v, serverSide }
@@ -267,8 +267,7 @@ export function App() {
               );
               // A server that answers rebuilt its rooms before it listened (#64): a room it keeps saying it does not
               // have is gone (a match that ended meanwhile, a waiting room lost with a crash), not coming back.
-              gone = isRoomMissing(e) ? gone + 1 : 0;
-              if (gone >= ROOM_GONE_AFTER) throw new RoomGoneError();
+              if (roomGone(e, Date.now())) throw new RoomGoneError();
               throw e;
             }
           },
@@ -293,13 +292,16 @@ export function App() {
         // The welcome and state may have come before the join resolved, or come now.
         flushOutbox();
       } catch (e) {
+        // The player left on purpose meanwhile: the seat and the view belong to what they did next.
+        if (generation.current !== gen) return;
         // #72: the match runs on an older server build; its client copy takes the tab, the seat stays stored.
         if (joinFailure(e) === 'versionMismatch' && (await followMatchBuild(e))) return;
         saveSeat(tabStorage(), null);
         const failure = joinFailure(e);
         // Network audit r2 N7, N8: a match that is gone ended while the player was away (the hub tells its result);
         // a waiting room that is gone was closed by a server restart. «Попроси в друга новий код» fits neither.
-        const notice = failure !== 'roomGone' ? failure : lobby ? 'serverRestarted' : null;
+        // Only the 522 path: a seat the server refused (403, 404, 410) keeps its own notice.
+        const notice = !(e instanceof RoomGoneError) ? failure : lobby ? 'serverRestarted' : null;
         setView({ kind: 'home', notice, busy: false });
       }
     },

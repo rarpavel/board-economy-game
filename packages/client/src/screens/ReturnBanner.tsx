@@ -35,27 +35,40 @@ export function ReturnBanner({
   const reachable = useRef(onReachable);
   reachable.current = onReachable;
   const retry = useRef<number | null>(null);
+  /** An answer that comes after unmount schedules nothing and sets nothing. */
+  const mounted = useRef(true);
 
   const load = useCallback(async (): Promise<void> => {
+    const schedule = (): void => {
+      if (retry.current !== null) window.clearTimeout(retry.current);
+      retry.current = window.setTimeout(() => void load(), retryMs);
+    };
     if (document.visibilityState !== 'visible') return;
     // A device with no session has no seat anywhere.
-    const token = await TOKENS.get();
+    const token = await TOKENS.get().catch(() => undefined);
+    if (!mounted.current) return;
+    if (token === undefined) {
+      schedule();
+      return;
+    }
     if (token === null) {
       setMatchId(null);
       return;
     }
     const r = await askMyMatch(ENDPOINT, token, fetchFn);
-    if (retry.current !== null) window.clearTimeout(retry.current);
-    retry.current = null;
+    if (!mounted.current) return;
     if (r === UNREACHABLE) {
-      retry.current = window.setTimeout(() => void load(), retryMs);
+      schedule();
       return;
     }
+    if (retry.current !== null) window.clearTimeout(retry.current);
+    retry.current = null;
     setMatchId(r);
     reachable.current?.();
   }, [fetchFn, retryMs]);
 
   useEffect(() => {
+    mounted.current = true;
     void load();
     const onShow = (): void => void load();
     document.addEventListener('visibilitychange', onShow);
@@ -63,6 +76,7 @@ export function ReturnBanner({
     return () => {
       document.removeEventListener('visibilitychange', onShow);
       window.removeEventListener('online', onShow);
+      mounted.current = false;
       if (retry.current !== null) window.clearTimeout(retry.current);
       retry.current = null;
     };

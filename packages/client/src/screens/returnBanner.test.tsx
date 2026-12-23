@@ -94,4 +94,25 @@ describe('ReturnBanner after a long outage', () => {
     expect(card()).not.toBeNull();
     expect(reachable).toHaveBeenCalled();
   });
+
+  it('stops asking once the hub is gone, even with a question in flight', async () => {
+    let answer: (() => void) | null = null;
+    const fetchFn = vi.fn(
+      () =>
+        new Promise<Response>((_, reject) => {
+          answer = () => reject(new TypeError('Failed to fetch'));
+        }),
+    );
+    const reachable = vi.fn();
+    await render(fetchFn as unknown as typeof fetch, reachable, 10);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    act(() => root.unmount());
+    root = createRoot(host);
+    await act(async () => {
+      answer?.();
+      await new Promise((r) => setTimeout(r, 60));
+    });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(reachable).not.toHaveBeenCalled();
+  });
 });

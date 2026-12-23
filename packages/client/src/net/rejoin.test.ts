@@ -7,6 +7,8 @@ import {
   rejoinWithBackoff,
   REJOIN_WINDOW_MS,
   RoomGoneError,
+  ROOM_GONE_MIN_MS,
+  roomGoneTracker,
   serverAnswered,
 } from './rejoin.ts';
 
@@ -100,5 +102,26 @@ describe('who is at fault while rejoining (network audit r2 N3, N7)', () => {
     expect(isRoomMissing({ code: 503 })).toBe(false);
     expect(isRetryable(new RoomGoneError())).toBe(false);
     expect(joinFailure(new RoomGoneError())).toBe('roomGone');
+  });
+
+  it('a room is gone only after 522s in a row that last longer than a lease, never after serverMoving', () => {
+    const missing = { code: 522 };
+    const gone = roomGoneTracker(false);
+    expect(gone(missing, 0)).toBe(false);
+    expect(gone(missing, 1_000)).toBe(false);
+    // Three in 3.5 s: a routing lookup or a claim that failed once answers like this for a live match.
+    expect(gone(missing, 3_500)).toBe(false);
+    // Another answer starts the count over.
+    expect(gone({ code: 503 }, 5_000)).toBe(false);
+    expect(gone(missing, 6_000)).toBe(false);
+    expect(gone(missing, 7_000)).toBe(false);
+    expect(gone(missing, 6_000 + ROOM_GONE_MIN_MS)).toBe(true);
+
+    const moving = roomGoneTracker(true);
+    for (let t = 0; t <= 60_000; t += 8_000) expect(moving(missing, t)).toBe(false);
+  });
+
+  it('«no such room» is not taken for a server update', () => {
+    expect(isRoomMissing({ code: 522 }) && serverAnswered({ code: 522 })).toBe(true);
   });
 });
