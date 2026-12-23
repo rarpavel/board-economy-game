@@ -247,6 +247,8 @@ export const uk = {
   'ui.log.mortgaged': 'Застава → {nick}: {cell}',
   'ui.log.redeemed': 'Викуп → {nick}: {cell}',
   'ui.log.trade': 'Обмін: {a} і {b}',
+  'ui.log.tradeGot': '{nick} отримує {what}',
+  'ui.log.tradeCash': 'Доплата в обміні: {from} → {to}, {amount}',
   'ui.log.skipped': 'Пропуск ходу: {nick}',
   'ui.log.bankrupt': 'Банкрутство: {nick}',
   'ui.log.surrendered': 'Здача: {nick}',

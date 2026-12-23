@@ -340,6 +340,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.log.mortgaged': 'Mortgage → {nick}: {cell}',
   'ui.log.redeemed': 'Redeem → {nick}: {cell}',
   'ui.log.trade': 'Trade: {a} and {b}',
+  'ui.log.tradeGot': '{nick} gets {what}',
+  'ui.log.tradeCash': 'Trade payment: {from} → {to}, {amount}',
   'ui.log.skipped': 'Turn skipped: {nick}',
   'ui.log.bankrupt': 'Bankrupt: {nick}',
   'ui.log.surrendered': 'Surrendered: {nick}',
