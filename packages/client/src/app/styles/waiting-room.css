@@ -237,6 +237,12 @@
   .room-actions .rl-cta {
     flex: 1;
   }
+  /* Scenario audit r1 group 4 L1, group 1 M-6: a guest's bar holds only «Вийти»; floating, it lay over the rule cards'
+     «Далі». It stays at the end of the room instead. */
+  .room-actions.guest {
+    position: static;
+    background: none;
+  }
 
   /* Re-audit r3 (lead, wave 2; u1 M9): the room on a phone was three screens (1312 px at 390×844). Under 768 px the
      seats are slimmer rows, the code card loses its extra air, and a setting's label stands beside its field. */

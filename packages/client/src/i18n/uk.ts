@@ -156,6 +156,7 @@ export const uk = {
   'ui.room.invite': 'Надішли друзям код або посилання: вони сядуть на вільні місця',
   'ui.room.waitHost': 'Чекаємо друзів: хост натисне «Старт», коли всі зберуться',
   'ui.room.peopleCount': 'У кімнаті {people} з {seats}',
+  'ui.room.field': 'Поле: {skin}',
   'ui.room.waitFriends': "Чекаємо друзів. Коли хтось зайде, він з'явиться тут",
   'ui.room.waitHostNick': 'Чекаємо, поки {nick} почне гру',
   'ui.room.copied': 'Скопійовано',

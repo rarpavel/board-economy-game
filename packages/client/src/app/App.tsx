@@ -666,6 +666,7 @@ export function App() {
           nicks={session.lobbyNicks}
           ownNick={ownNick}
           botLevel={session.lobbyBotLevel}
+          skin={session.roomSkin}
           onLeave={leaveRoom}
         />
       )}

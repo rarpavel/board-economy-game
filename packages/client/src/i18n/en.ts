@@ -250,6 +250,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.invite': 'Send your friends the code or the link: they take the open seats',
   'ui.room.waitHost': 'Waiting for friends: the host presses Start once everyone is here',
   'ui.room.peopleCount': '{people} of {seats} in the room',
+  'ui.room.field': 'Board: {skin}',
   'ui.room.waitFriends': 'Waiting for friends. Anyone who joins shows up here',
   'ui.room.waitHostNick': 'Waiting for {nick} to start the game',
   'ui.room.copied': 'Copied',

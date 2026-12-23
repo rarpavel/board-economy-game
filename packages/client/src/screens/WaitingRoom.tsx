@@ -7,6 +7,8 @@
  * then an open place says so, so a fresh room does not look full of bots.
  */
 import { RuleCards } from '../onboarding/RuleCards.tsx';
+import { skinName } from '../og/og.ts';
+import { DEFAULT_ROOM_SKIN } from '../skin/roomSkin.ts';
 import { useEffect, useState } from 'react';
 import type { Appearance, RoomSettingsInput, ServerMessage } from '@rollisle/protocol';
 import { FrameRing, WornTitle } from '../profile/Worn.tsx';
@@ -45,6 +47,8 @@ export interface WaitingRoomProps {
   readonly nicks?: readonly { readonly slot: number; readonly nick: string | null }[];
   /** Round-3 audit u4 M2: the viewer's own nick for their own row, which the room may name to nobody (D191). */
   readonly ownNick?: string | null;
+  /** Scenario audit r1 group 4 M7: the room's board skin (`roomSkin`), named in the seats panel. */
+  readonly skin?: string;
 }
 
 function SettingsPanel({
@@ -195,6 +199,7 @@ export function WaitingRoom({
   botLevel = null,
   nicks = NO_NICKS,
   ownNick = null,
+  skin = DEFAULT_ROOM_SKIN,
 }: WaitingRoomProps) {
   const { t } = useI18n();
   /** Round-3 audit u4 M3: who sits in a row, by nick; «Гравець N» for a member the room names to nobody. */
@@ -288,6 +293,10 @@ export function WaitingRoom({
         <p className="wr-count" data-testid="room-count" aria-live="polite">
           {t('ui.room.peopleCount', { people, seats: rows.length })}
         </p>
+        {/* Scenario audit r1 group 4 M7: the board of the match, before the start. */}
+        <p className="wr-count" data-testid="room-field">
+          {t('ui.room.field', { skin: skinName(t, skin) })}
+        </p>
         <ol className="seats" data-testid="seats-list">
           {rows.map((row) => {
             const nick = nickOf(row);
@@ -371,7 +380,7 @@ export function WaitingRoom({
         </Banner>
       )}
 
-      <div className="actions room-actions">
+      <div className={amHost ? 'actions room-actions' : 'actions room-actions guest'}>
         {amHost && <ContextButton onClick={onStart}>{t('ui.room.start')}</ContextButton>}
         {/* Re-audit u5 L1: a button beside «Старт», not an underlined link. */}
         <Button onClick={onLeave}>{t('ui.room.leave')}</Button>
