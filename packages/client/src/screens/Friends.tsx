@@ -20,6 +20,7 @@ import {
 import { normaliseCode } from '../net/connection.ts';
 import { Banner, Icon, Tabs, TopBar, tabId } from '../ui/index.ts';
 import { initialsOf, League } from './League.tsx';
+import { INBOX_POLL_MS } from './InboxBanner.tsx';
 import './friends.css';
 
 export interface FriendsProps {
@@ -39,8 +40,8 @@ export interface FriendsProps {
   readonly fetchFn?: typeof fetch;
 }
 
-/** How often an open «Друзі» asks for new requests and statuses (as the hub's inbox, 30 s, only while visible). */
-export const FRIENDS_POLL_MS = 30_000;
+/** How often an open «Друзі» asks for new requests and statuses (as the hub's inbox, only while visible). */
+export const FRIENDS_POLL_MS = INBOX_POLL_MS;
 
 const REFUSAL_TEXT: Record<string, MessageKey> = {
   ownCode: 'ui.friends.err.ownCode',

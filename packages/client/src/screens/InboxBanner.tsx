@@ -1,6 +1,6 @@
 /**
  * Hub inbox (issue 110 decision 7): a friend's room invite as a banner with «Приєднатися» / «Не зараз». Asks
- * `GET /api/inbox` on load and every 30 s while the page is visible (push, issue 120, carries the urgent part).
+ * `GET /api/inbox` on load and every 10 s (group 4 M3: a room invite should not wait half a minute) while the page is visible (push, issue 120, carries the urgent part).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
@@ -8,7 +8,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { FriendsApi, type InboxInvite } from '../net/friends.ts';
 import { Banner, Button } from '../ui/index.ts';
 
-export const INBOX_POLL_MS = 30_000;
+export const INBOX_POLL_MS = 10_000;
 
 export interface InboxBannerProps {
   /** Joins the room by its code, as the code field of the hub does. */
