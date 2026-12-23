@@ -306,7 +306,7 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
       case 'buy': {
         if (!buyAllowed)
           return (
-            // Scenario audit r2 group 5 M4: a 13–17 player is told that the item is not for sale to them, not a half-loaded card (no age: D320, #123).
+            // Scenario audit r2 group 5 M4: a 13–17 player is told that the item is not for sale to them, not a half-loaded card (no age: D320, issue 123).
             <span className="skin-card-note" data-testid="skin-cant-buy">
               {t('ui.skins.cantBuy')}
             </span>
