@@ -711,6 +711,15 @@ export function MatchScreen({
       session.welcome?.seat ?? null,
       firstGame,
     );
+  const callable =
+    hudState === null
+      ? new Set<number>()
+      : callableSeats(
+          hudState,
+          presenceBySeat(session.presence),
+          session.welcome?.seat ?? null,
+          firstGame,
+        );
   const zapasLine = zapasBanner(session.timers, session.welcome?.seat ?? null);
   /** Issue 110 decision 9: the person part of a seat's card; a block also mutes the seat's reactions here. */
   const personCard = (seat: number, showName: boolean) => {
@@ -1041,6 +1050,11 @@ export function MatchScreen({
       }}
       onLeave={leaveMatch}
       {...(onA11yTempo === undefined ? {} : { onA11yTempo })}
+      callSeats={[...callable].map((seat) => ({ seat, name: name(seat) }))}
+      onCallFriend={(seat) => void callFriend(seat)}
+      {...(together && state?.status === 'playing'
+        ? { onRematchTogether: () => void rematchTogether() }
+        : {})}
     />
   );
   const hudAreas = (
@@ -1074,12 +1088,7 @@ export function MatchScreen({
             bubbles={reactions.bubbles}
             muted={reactions.muted}
             onToggleMute={reactions.toggleMute}
-            callable={callableSeats(
-              hudState,
-              presenceBySeat(session.presence),
-              session.welcome?.seat ?? null,
-              firstGame,
-            )}
+            callable={callable}
             onCallFriend={(seat) => void callFriend(seat)}
             {...(together && state?.status === 'playing'
               ? { onRematchTogether: () => void rematchTogether() }
