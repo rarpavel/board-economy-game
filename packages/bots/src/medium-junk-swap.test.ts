@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { Action, MatchState, SeatId } from '@rollisle/engine';
 import { apply, inputFor, own, started } from './helpers.test-util.ts';
-import { MEDIUM_DEFAULTS, tradeIsProfitable } from './medium.ts';
+import { MEDIUM_DEFAULTS, type MediumParams, tradeIsProfitable } from './medium.ts';
 
 // D270 (spec §25 З9, code audit r1 H2). Board: A = cells 1, 3, 4 (70); B = 9, 10, 11 (110).
 // Seat 0 (the bot) holds B 9; seat 1 holds B 10, B 11 and asks for B 9 (bot price 1.45 × 110 = 160).
 
 const human = { humans: [1 as SeatId], newcomers: [] };
 const bots = { humans: [], newcomers: [] };
+// The D270 parameters (config 1.2.0); the frozen config since spec §25 З100 (D360) is checked in medium-group-sale.test.ts.
+const D270: MediumParams = {
+  ...MEDIUM_DEFAULTS,
+  groupCashSale: 'parityWithHumans',
+  noSaleToGroupOwner: false,
+  swapCoverBp: 6700,
+};
 
 function sells(
   st: MatchState,
@@ -23,10 +30,10 @@ function sells(
     get: { cash: extra, cells: [9], jailPass: 0 },
   } as Omit<Action, 'seq'>);
   const input = inputFor(s2, 0, { kind: 'tradeReply', offerId: s2.lastOfferId }, (v) => v, table);
-  return tradeIsProfitable(input, s2.lastOfferId, MEDIUM_DEFAULTS);
+  return tradeIsProfitable(input, s2.lastOfferId, D270);
 }
 
-describe('medium bot: a junk cell on top of cash is a cash sale (D270)', () => {
+describe('medium bot with the D270 parameters: a junk cell on top of cash is a cash sale', () => {
   const three = own(own(started(3), 0, [9]), 1, [1, 10, 11]);
   const duel = own(own(started(2), 0, [9]), 1, [1, 10, 11]);
 
