@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { connect, databaseUrl, type DbHandle } from '../db/client.ts';
 import { migrateDb } from '../db/migrate.ts';
+import { mergeGuestInto } from '../accounts/merge.ts';
 import { reports, users } from '../db/schema.ts';
 import { closeReport, decisionsAbout, lockNick, resetNick, suspend } from './moderation.ts';
 
@@ -18,9 +19,11 @@ afterAll(async () => {
   await h.close();
 });
 
-async function user(nick = 'Поганий нік'): Promise<string> {
+async function user(nick = 'Поганий нік', isAnonymous = false): Promise<string> {
   const id = randomUUID();
-  await h.db.insert(users).values({ id, name: nick, email: `${id}@example.invalid`, nick });
+  await h.db
+    .insert(users)
+    .values({ id, name: nick, email: `${id}@example.invalid`, nick, isAnonymous });
   return id;
 }
 const row = async (id: string) => (await h.db.select().from(users).where(eq(users.id, id)))[0];
@@ -77,4 +80,20 @@ it('suspend and lift; lock and unlock; an unknown user changes nothing', async (
   ]);
   expect(await suspend(h.db, randomUUID(), 7, d)).toBe(false);
   expect(await resetNick(h.db, randomUUID(), 'uk', d)).toBeNull();
+});
+
+it('a guest signing into an account: the suspension, the nick lock and the log follow the person', async () => {
+  const guest = await user('Гість', true);
+  const account = await user('Лис');
+  const d = { actor: 'op', reason: 'спам', reportId: null, now: NOW };
+  expect(await suspend(h.db, guest, 7, d)).toBe(true);
+  expect(await lockNick(h.db, guest, 30, d)).toBe(true);
+  expect(await mergeGuestInto(h.db, guest, account)).toBe('merged');
+  const u = await row(account);
+  expect(u?.suspendedUntil?.getTime()).toBe(NOW.getTime() + 7 * DAY);
+  expect(u?.nickLockedUntil?.getTime()).toBe(NOW.getTime() + 30 * DAY);
+  expect((await decisionsAbout(h.db, account)).map((l) => l.action).sort()).toEqual([
+    'lock-nick',
+    'suspend',
+  ]);
 });
