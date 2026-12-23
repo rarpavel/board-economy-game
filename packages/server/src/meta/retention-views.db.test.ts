@@ -133,4 +133,15 @@ describe('retention views from own tables (H5)', () => {
       d7: 1,
     });
   });
+
+  it('a cohort whose window has not ended yet is not counted', async () => {
+    const now = new Date();
+    const today = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 30),
+    );
+    const added = await grows('v_returns_daily', today.toISOString().slice(0, 10), async () => {
+      await match(await account(), today, false);
+    });
+    expect(added).toMatchObject({ players: 1, cohort_d1: 0, cohort_w1: 0, cohort_d7: 0 });
+  });
 });
