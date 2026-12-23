@@ -287,6 +287,7 @@ export function Onboarding({
       )}
       {step.kind === 'webview' && (
         <section className="rl-card rl-onb-card" aria-labelledby="onb-webview">
+          {roomWaits}
           <h1 id="onb-webview" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.webview.title')}
           </h1>

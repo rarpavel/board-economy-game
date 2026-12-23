@@ -87,9 +87,14 @@ export function ClockBar({
 }: ClockBarProps) {
   const { t } = useI18n();
   const timers = session.timers;
-  const [receivedAt, setReceivedAt] = useState(() => performance.now());
+  /**
+   * When the current `timers` came. Stamped in the same render as the value (state adjusted during render), not in an
+   * effect after it: that render read the new clock with the old stamp, ran up to 12 s ahead, and the hold kept it.
+   */
+  const [stamp, setStamp] = useState(() => ({ timers, at: performance.now() }));
+  if (stamp.timers !== timers) setStamp({ timers, at: performance.now() });
+  const receivedAt = stamp.timers === timers ? stamp.at : performance.now();
   const [now, setNow] = useState(() => performance.now());
-  useEffect(() => setReceivedAt(performance.now()), [timers]);
   useEffect(() => {
     const id = window.setInterval(() => setNow(performance.now()), 1000);
     return () => window.clearInterval(id);

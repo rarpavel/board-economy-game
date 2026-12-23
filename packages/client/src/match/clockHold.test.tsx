@@ -97,6 +97,16 @@ describe('the match clock never steps back', () => {
     expect((seen[4] ?? '') >= '1:04').toBe(true);
   });
 
+  it('a new value is not run on with the time of the previous one', () => {
+    render(session(id('m1'), 1, 100_000));
+    tick(8_000);
+    expect(shown()).toContain('1:48');
+    render(session(id('m1'), 2, 108_000));
+    expect(shown()).toContain('1:48');
+    tick(1_000);
+    expect(shown()).toContain('1:49');
+  });
+
   it('a rejoin (the session briefly without timers) does not step back', () => {
     render(session(id('m1'), 1, 52_000));
     tick(12_000);

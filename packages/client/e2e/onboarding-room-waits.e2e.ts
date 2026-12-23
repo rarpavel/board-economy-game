@@ -1,6 +1,6 @@
 /**
  * Scenario audit r2 group 1 L-4: a new person from a friend's room link went through language, age and nick with no
- * word that a room waits. Each step now says it (390 Ukrainian, 360 and desktop English); a plain launch does not.
+ * word that a room waits. Each step (and the in-app-browser screen) now says it (390 Ukrainian, 360 and desktop English); a plain launch does not.
  */
 import { expect, test } from '@playwright/test';
 
