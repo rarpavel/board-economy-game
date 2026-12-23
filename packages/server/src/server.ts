@@ -59,6 +59,7 @@ import {
 import type { WebBillingProvider } from './shop/billing.ts';
 import { catalogueOf, SHOP_ITEMS, type ShopItem } from './shop/catalogue.ts';
 import { roomSkins } from './shop/room-skins.ts';
+import { peopleOf } from './room-people.ts';
 import { appearanceOf } from './shop/appearance.ts';
 import { FakeBillingProvider } from './shop/fake-billing.ts';
 import {
@@ -175,6 +176,9 @@ export function createGameServer(options: GameServerOptions = {}): Server {
   const wardrobeDb = options.db ?? null;
   MatchRoom.appearance =
     wardrobeDb === null ? null : (userId) => appearanceOf(wardrobeDb, catalogue, userId);
+  // Scenario audit r1 group 3 L2: a restored match names its seats before their users come back.
+  MatchRoom.people =
+    wardrobeDb === null ? null : (ids) => peopleOf(wardrobeDb, ids, new Date(MatchRoom.now()));
   const server = new Server({
     transport: new WebSocketTransport({ maxPayload: MAX_FRAME_BYTES, server: http }),
     gracefullyShutdown: false,
