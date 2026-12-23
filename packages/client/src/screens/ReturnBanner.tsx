@@ -1,36 +1,85 @@
 /**
  * Network audit r1 H3: «Твоя партія ще триває» on the hub when this session still holds a seat in a match in play
  * (a closed tab, a restarted browser, another device). Asked on load and whenever the page shows again.
+ * Network audit r2 N4: also when the network comes back, and again every `RETRY_MS` while the server gives no answer.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import { fetchMyMatch } from '../net/myMatch.ts';
+import { askMyMatch, UNREACHABLE } from '../net/myMatch.ts';
 import { Button } from '../ui/index.ts';
 
 export interface ReturnBannerProps {
   /** Rejoins the match by its id; the room knows the seat by session. */
   readonly onReturn: (matchId: string) => void;
   readonly busy: boolean;
+  /** Network audit r2 N4: the server answered (a «Немає зв'язку» on the hub is out of date then). */
+  readonly onReachable?: () => void;
   readonly fetchFn?: typeof fetch;
+  /** Tests shorten it. */
+  readonly retryMs?: number;
 }
 
-export function ReturnBanner({ onReturn, busy, fetchFn = fetch }: ReturnBannerProps) {
+/** Network audit r2 N4: how often the hub asks again while the server gives no answer. */
+export const RETRY_MS = 10_000;
+
+export function ReturnBanner({
+  onReturn,
+  busy,
+  onReachable,
+  fetchFn = fetch,
+  retryMs = RETRY_MS,
+}: ReturnBannerProps) {
   const { t } = useI18n();
   const [matchId, setMatchId] = useState<string | null>(null);
+  const reachable = useRef(onReachable);
+  reachable.current = onReachable;
+  const retry = useRef<number | null>(null);
+  /** An answer that comes after unmount schedules nothing and sets nothing. */
+  const mounted = useRef(true);
 
   const load = useCallback(async (): Promise<void> => {
+    const schedule = (): void => {
+      if (retry.current !== null) window.clearTimeout(retry.current);
+      retry.current = window.setTimeout(() => void load(), retryMs);
+    };
     if (document.visibilityState !== 'visible') return;
     // A device with no session has no seat anywhere.
-    const token = await TOKENS.get();
-    setMatchId(token === null ? null : await fetchMyMatch(ENDPOINT, token, fetchFn));
-  }, [fetchFn]);
+    const token = await TOKENS.get().catch(() => undefined);
+    if (!mounted.current) return;
+    if (token === undefined) {
+      schedule();
+      return;
+    }
+    if (token === null) {
+      setMatchId(null);
+      return;
+    }
+    const r = await askMyMatch(ENDPOINT, token, fetchFn);
+    if (!mounted.current) return;
+    if (r === UNREACHABLE) {
+      schedule();
+      return;
+    }
+    if (retry.current !== null) window.clearTimeout(retry.current);
+    retry.current = null;
+    setMatchId(r);
+    reachable.current?.();
+  }, [fetchFn, retryMs]);
 
   useEffect(() => {
+    mounted.current = true;
     void load();
     const onShow = (): void => void load();
     document.addEventListener('visibilitychange', onShow);
-    return () => document.removeEventListener('visibilitychange', onShow);
+    window.addEventListener('online', onShow);
+    return () => {
+      document.removeEventListener('visibilitychange', onShow);
+      window.removeEventListener('online', onShow);
+      mounted.current = false;
+      if (retry.current !== null) window.clearTimeout(retry.current);
+      retry.current = null;
+    };
   }, [load]);
 
   if (matchId === null) return null;
