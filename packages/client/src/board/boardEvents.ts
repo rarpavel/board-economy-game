@@ -643,6 +643,9 @@ export function useBoardEvents({
       view.setActivePlayer(seat === null ? null : playerOfSeat(seat));
       onResyncRef.current?.();
     };
+    /** The viewer is still in the match (sound audit r2 M4: only then is an auction opening its own). */
+    const inMatch = (): boolean =>
+      latest.current?.seats.find((x) => x.seat === seatRef.current)?.status === 'active';
     const play = (played: PlayedEvent): void => {
       const before = prevPlayed.current;
       prevPlayed.current = played.event;
@@ -671,7 +674,7 @@ export function useBoardEvents({
           else audio().play(cue);
         }
         // Sound audit M4/M5 (D318): the viewer's bank money, trades, debt, «Затримка», last round, outbid.
-        const extra = viewerCue(e, seatRef.current, lastBidder.current);
+        const extra = viewerCue(e, seatRef.current, lastBidder.current, inMatch());
         if (extra !== null) audio().play(extra);
         // Redesign G1: the viewer's own purchase and rent buzz in the hand.
         const buzz = hapticFor(e, seatRef.current);
@@ -681,7 +684,7 @@ export function useBoardEvents({
         const last = sfx.filter((id) => STATE_CUES.has(id)).at(-1);
         if (last !== undefined) skipping.current.cue = islandCue(last, e, seatRef.current);
         // Sound audit M5: the viewer's own moments are state cues too, and count as the last one.
-        const extra = viewerCue(e, seatRef.current, lastBidder.current);
+        const extra = viewerCue(e, seatRef.current, lastBidder.current, inMatch());
         if (extra !== null) skipping.current.cue = extra;
       }
       if (e.type === 'AUCTION_OPENED' || e.type === 'AUCTION_CLOSED') lastBidder.current = null;

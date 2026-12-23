@@ -135,7 +135,8 @@ export function NickEdit({ nick, onChanged, fetchFn = fetch }: NickEditProps) {
       </span>
       {replacedNote}
       <label className="rl-link-field">
-        {t('onb.nick.custom')}{' '}
+        {/* Scenario audit r2 group 6 L4: no «Або» here, there is no choice before it. */}
+        {t('ui.profile.nickNew')}{' '}
         <TextInput
           data-testid="nick-edit-input"
           value={typed}

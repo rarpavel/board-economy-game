@@ -31,7 +31,7 @@ The Fly.io and Neon setup (fly.toml, `docs/ops/deploy.md`) is kept unused, for a
 **One channel:** an error event in the server's Sentry project with the tag `ops`. One Sentry alert rule («an event's
 tag `ops` is set» → email and the Sentry mobile app's push) wakes Pasha for all of them. The game server sends its own
 (`reportOps`), the VPS and the workflows send theirs with `deploy/playtest/rollisle-alert <kind> <message>` (DSN from
-`server.env` on the VPS, the variable `SENTRY_SERVER_DSN` in GitHub; at most once per kind in 6 hours). GitHub issues
+`server.env` on the VPS, the variable `SENTRY_SERVER_DSN` in GitHub; at most once per kind and subject in 6 hours, and at once again after the check was green). GitHub issues
 labelled `ops:alert` stay as a log only.
 
 | Alert | Source | Rule |
