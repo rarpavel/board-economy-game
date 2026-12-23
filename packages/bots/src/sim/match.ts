@@ -335,8 +335,10 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
     if (au?.kind === 'debt') {
       const sameDebt = same && next?.kind === 'debt' && next.debtor === au.debtor;
       if (!sameDebt) {
-        clock += capped(debtCost);
-        real += debtCost;
+        // The debt timer (spec §10, 45 s) ends the phase: decisions past it never happen (code audit r1 L3).
+        const spent = Math.min(debtCost, after.settings.debtTimerSec);
+        clock += capped(spent);
+        real += spent;
         debtCost = 0;
       }
     }
