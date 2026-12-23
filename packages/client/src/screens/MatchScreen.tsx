@@ -92,6 +92,7 @@ import {
   journalSay,
   type Say,
 } from '../plan/announce.ts';
+import { rentParts } from '../match/why.ts';
 import { lostRoleText, moneyNote } from '../match/moneyNote.ts';
 import { useTimerSay } from '../plan/useTimerSay.ts';
 import { focusMainOnTurn, onMatchKey } from '../plan/matchKeys.ts';
@@ -420,6 +421,8 @@ export function MatchScreen({
       cellName: (cell) =>
         skinCellName(skinRef.current, cell, text.current.locale) ?? cellName(text.current.t, cell),
       at: (seat) => landed.current.get(seat) ?? null,
+      rentWhy: (cell) =>
+        latest.current === null || config === null ? [] : rentParts(latest.current, config, cell),
     });
     if (paid !== null) showToast(paid);
     if (e.type === 'ROLES_RESOLVED') {
