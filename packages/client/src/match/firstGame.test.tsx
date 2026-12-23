@@ -93,7 +93,7 @@ describe('first game results (#95 decision 7, D67, D68)', () => {
     const onFriends = vi.fn();
     const onNewGame = vi.fn();
     render(finished('active'), { onFriends, onNewGame, why: null, cellLabel: String });
-    // Retention audit r1 M3 (З75, changes D67): a winner who came alone also gets «Грати ще».
+    // Retention audit r1 M3 (З147, changes D67): a winner who came alone also gets «Грати ще».
     expect(buttons()).toEqual(['Зіграти з друзями', 'Грати ще', 'На головну']);
     act(() => host.querySelector<HTMLButtonElement>('[data-testid="new-game"]')?.click());
     expect(onNewGame).toHaveBeenCalledOnce();
