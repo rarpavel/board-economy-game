@@ -166,7 +166,8 @@ export function Friends({
       return;
     }
     if (friendCount === null) return;
-    if (friendsWhenSent.current === null) friendsWhenSent.current = friendCount;
+    if (friendsWhenSent.current === null || friendCount < friendsWhenSent.current)
+      friendsWhenSent.current = friendCount;
     else if (friendCount > friendsWhenSent.current) setLine(null);
   }, [line, friendCount]);
 
