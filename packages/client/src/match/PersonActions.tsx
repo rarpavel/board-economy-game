@@ -1,7 +1,8 @@
 /**
  * Issue 110 decisions 5 and 9: the person part of a player card (avatar menu in a match, a results row):
  * «Додати в друзі» (not for a friend, a blocked player or a sent request), «Заблокувати» behind a confirmation,
- * «Поскаржитися на нік», «Розблокувати» once blocked here (scenario audit r1 group 4 M6), and the answer of the last action as a status line.
+ * «Поскаржитися на нік» behind one too (scenario audit r1 group 4 M5: one tap sent it, by mistake, with no way back),
+ * «Розблокувати» once blocked here (M6), and the answer of the last action as a status line.
  */
 import { useState } from 'react';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -24,7 +25,7 @@ export function PersonActions({
   showName?: boolean;
 }) {
   const { t } = useI18n();
-  const [confirm, setConfirm] = useState<'block' | null>(null);
+  const [confirm, setConfirm] = useState<'block' | 'report' | null>(null);
   /**
    * Menus clarity audit r1 M3: on the results list «Заблокувати» and «Поскаржитися на нік» stood right under the win
    * («as if the game suggests reporting a colleague»); there they wait behind «…», as in the friends list. The avatar
@@ -85,10 +86,30 @@ export function PersonActions({
           className="rl-btn2"
           data-testid="report"
           aria-disabled={people.busy}
-          onClick={() => void people.report(id)}
+          onClick={() => setConfirm('report')}
         >
           {t('ui.friends.report')}
         </button>
+      )}
+      {confirm === 'report' && (
+        <span className="person-menu" role="group" data-testid="report-confirm">
+          <span>{t('ui.friends.reportConfirm', { nick: name })}</span>
+          <Button
+            data-testid="report-send"
+            aria-disabled={people.busy}
+            onClick={() =>
+              // As the block: the question stays open while another action still runs (nothing was sent).
+              void people.report(id).then((ok) => {
+                if (ok !== null) setConfirm(null);
+              })
+            }
+          >
+            {t('ui.friends.report')}
+          </Button>
+          <Button variant="text" onClick={() => setConfirm(null)}>
+            {t('ui.friends.cancel')}
+          </Button>
+        </span>
       )}
       {confirm === 'block' && (
         <span className="person-menu" role="group" data-testid="block-confirm">

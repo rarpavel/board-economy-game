@@ -150,6 +150,15 @@ describe('player card actions (issue 110 decisions 5, 9)', () => {
       other()?.querySelector<HTMLButtonElement>('[data-testid="report"]')?.click(),
     );
     await flush();
+    // Scenario audit r1 group 4 M5: the report waits for a confirmation, as the block does.
+    expect(posts).toHaveLength(2);
+    expect(other()?.querySelector('[data-testid="report-confirm"]')?.textContent).toContain(
+      'Ми його перевіримо',
+    );
+    await act(async () =>
+      other()?.querySelector<HTMLButtonElement>('[data-testid="report-send"]')?.click(),
+    );
+    await flush();
     expect(posts[2]).toEqual({
       url: expect.stringContaining('/api/reports'),
       body: { userId: 'u-other', kind: 'nick', matchId: MATCH },

@@ -1,5 +1,5 @@
 {
-  "id": "b7881815-75db-4305-93eb-8bccebca261e",
+  "id": "b30fb3e4-5015-4193-b908-8e912e6b788a",
   "prevId": "bdfe6835-3a9c-46d2-af15-d564c6ac839f",
   "version": "7",
   "dialect": "postgresql",
@@ -852,7 +852,7 @@
       "checkConstraints": {
         "friendships_order": {
           "name": "friendships_order",
-          "value": "\"friendships\".\"user_lo\" < \"friendships\".\"user_hi\""
+          "value": "\"friendships\".\"user_lo\" collate \"C\" < \"friendships\".\"user_hi\" collate \"C\""
         }
       },
       "isRLSEnabled": false
@@ -1661,110 +1661,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.moderation_log": {
-      "name": "moderation_log",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "at": {
-          "name": "at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "actor": {
-          "name": "actor",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "target_user": {
-          "name": "target_user",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "action": {
-          "name": "action",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "report_id": {
-          "name": "report_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "until": {
-          "name": "until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "moderation_log_target": {
-          "name": "moderation_log_target",
-          "columns": [
-            {
-              "expression": "target_user",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "moderation_log_target_user_users_id_fk": {
-          "name": "moderation_log_target_user_users_id_fk",
-          "tableFrom": "moderation_log",
-          "tableTo": "users",
-          "columnsFrom": [
-            "target_user"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "moderation_log_action": {
-          "name": "moderation_log_action",
-          "value": "\"moderation_log\".\"action\" in ('reset-nick', 'lock-nick', 'unlock-nick', 'suspend', 'unsuspend', 'close-report')"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.push_log": {
@@ -3296,18 +3192,6 @@
         "friend_requests_from": {
           "name": "friend_requests_from",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "nick_locked_until": {
-          "name": "nick_locked_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "suspended_until": {
-          "name": "suspended_until",
-          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         }
