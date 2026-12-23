@@ -6,7 +6,7 @@
  * UI redesign S9: TopBar, segmented tabs with icons, friends as rows with an initials avatar (green dot when online),
  * the empty state with an icon, «Мій код» as a large code with copy and share.
  */
-import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { ENDPOINT, hubToken } from '../app/endpoint.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -34,8 +34,13 @@ export interface FriendsProps {
   readonly onTab?: (tab: 'friends' | 'league') => void;
   /** The league's guest call: open «Профіль → Акаунт» on the linking form. */
   readonly onLink?: () => void;
+  /** How many friend requests wait, whenever the list loads (the hub's badge on «Друзі»). */
+  readonly onRequests?: (n: number) => void;
   readonly fetchFn?: typeof fetch;
 }
+
+/** How often an open «Друзі» asks for new requests and statuses (as the hub's inbox, 30 s, only while visible). */
+export const FRIENDS_POLL_MS = 30_000;
 
 const REFUSAL_TEXT: Record<string, MessageKey> = {
   ownCode: 'ui.friends.err.ownCode',
@@ -58,6 +63,7 @@ export function Friends({
   tab: firstTab = 'friends',
   onTab,
   onLink,
+  onRequests,
   fetchFn = fetch,
 }: FriendsProps) {
   const { t } = useI18n();
@@ -109,6 +115,30 @@ export function Friends({
     if (v !== null) setView(v);
     if (r !== null) setRecent(r);
   }, [api]);
+
+  // Scenario audit g6 G2-H2: a request sent while the screen is open shows up without leaving it.
+  useEffect(() => {
+    if (api === null) return;
+    const refresh = (): void => {
+      if (document.visibilityState !== 'visible') return;
+      void api.load().then((v) => {
+        if (v !== null) setView(v);
+      });
+    };
+    const id = window.setInterval(refresh, FRIENDS_POLL_MS);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [api]);
+
+  const requestsTo = useRef(onRequests);
+  requestsTo.current = onRequests;
+  const waiting = view !== null && view !== 'loading' ? view.incoming.length : null;
+  useEffect(() => {
+    if (waiting !== null) requestsTo.current?.(waiting);
+  }, [waiting]);
 
   const submit = async (e: FormEvent): Promise<void> => {
     e.preventDefault();

@@ -272,9 +272,18 @@ export class FriendsApi {
   }
 
   async inbox(): Promise<InboxInvite[] | null> {
+    return (await this.inboxWithRequests())?.invites ?? null;
+  }
+
+  /** The room invites and how many friend requests wait (scenario audit g6 G2-H2: the hub marks «Друзі»). */
+  async inboxWithRequests(): Promise<{ invites: InboxInvite[]; requests: number } | null> {
     const res = await this.call('/api/inbox');
     if (res === null || !res.ok) return null;
-    return parseInbox(await res.json().catch(() => null));
+    const body: unknown = await res.json().catch(() => null);
+    const invites = parseInbox(body);
+    if (invites === null) return null;
+    const requests = (body as { requests?: unknown }).requests;
+    return { invites, requests: Array.isArray(requests) ? requests.length : 0 };
   }
 
   /** «Приєднатися»: the room code to join by, or null (used, expired, gone, refused). */
