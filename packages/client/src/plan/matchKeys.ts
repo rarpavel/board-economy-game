@@ -84,7 +84,9 @@ export function onMatchKey(e: KeyboardEvent, doc: Document, o: KeyOptions): bool
  */
 function showWhyOff(doc: Document, key: string): false {
   const el = doc.querySelector<HTMLElement>(`[data-key="${key}"]`);
-  if (el !== null && !enabled(el) && !unseen(el)) el.focus({ preventScroll: true });
+  if (el !== null && el.getAttribute('aria-disabled') === 'true' && !unseen(el)) {
+    el.focus({ preventScroll: true });
+  }
   return false;
 }
 
