@@ -39,6 +39,29 @@
   .board-slot canvas[data-context-lost] {
     visibility: hidden;
   }
+  /* Compat audit r1 M1: the context never came back; a card over the water offers a reload. At the HUD's level, so
+     a decision card (sheet) stays on top and play goes on. */
+  .board-lost {
+    position: fixed;
+    inset-inline: var(--space-4);
+    top: max(8rem, 20%);
+    z-index: var(--z-hud);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    max-width: 24rem;
+    margin-inline: auto;
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--surface-0);
+    box-shadow: var(--shadow-card);
+    color: var(--ink);
+    text-align: center;
+  }
+  .board-lost p {
+    margin: 0;
+  }
   .board-slot canvas {
     max-width: 100%;
     /* PixiJS writes the canvas's CSS height inline (autoDensity); narrowed by max-width it would squash the board. */

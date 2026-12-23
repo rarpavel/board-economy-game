@@ -54,7 +54,15 @@ export default defineConfig({
         ['firefox', devices['Desktop Firefox']],
         ['webkit', devices['Desktop Safari']],
         ['Pixel 7', devices['Pixel 7']],
-        ['iPhone 13', devices['iPhone 13']],
+        // Playwright's iPhone 13 says iOS 15.0, which the game rightly calls outdated (banner, issue 128), so the release
+        // smoke never reached a match on mobile WebKit (compat audit r1 M5). Real iOS 26 Safari reports OS 18_6.
+        [
+          'iPhone 13',
+          {
+            ...devices['iPhone 13'],
+            userAgent: devices['iPhone 13'].userAgent.replace('OS 15_0 ', 'OS 18_6 '),
+          },
+        ],
       ] as const
     ).map(([name, device]) => ({ name, testDir: 'e2e', grep: /@release/, use: { ...device } })),
     {
