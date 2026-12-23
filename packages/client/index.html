@@ -134,10 +134,12 @@
             location.reload();
           };
           try {
-            var scripts = document.querySelectorAll('script[src]');
+            var files = document.querySelectorAll('script[src], link[rel=modulepreload][href]');
             var asks = [];
-            for (var i = 0; i < scripts.length; i++)
-              asks.push(fetch(scripts[i].src, { cache: 'reload' })['catch'](function () {}));
+            for (var i = 0; i < files.length; i++)
+              asks.push(
+                fetch(files[i].src || files[i].href, { cache: 'reload' })['catch'](function () {}),
+              );
             Promise.all(asks).then(go, go);
             setTimeout(go, 5000);
           } catch (e) {
