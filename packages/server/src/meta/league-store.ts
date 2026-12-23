@@ -237,12 +237,24 @@ export async function summarySeen(
 export async function leaguePointsOfMatch(
   db: Pick<Db, 'select'>,
   matchId: string,
-): Promise<{ seat: number; points: number | null; skip?: LeagueSkip | null }[] | null> {
+): Promise<
+  | {
+      seat: number;
+      points: number | null;
+      skip?: LeagueSkip | null;
+      rewards?: MatchRewards;
+    }[]
+  | null
+> {
   const rows = await db
     .select({
       seat: matchResults.seat,
       points: matchResults.leaguePoints,
       skip: sql<string | null>`${matchResults.xpBreakdown} ->> 'leagueSkip'`,
+      // g6 G3-H1: written by the meta job with the XP (worker.ts).
+      gained: sql<unknown>`${matchResults.xpBreakdown} -> 'gained'`,
+      levelTo: sql<unknown>`${matchResults.xpBreakdown} -> 'levelTo'`,
+      unlocked: sql<unknown>`${matchResults.xpBreakdown} -> 'unlocked'`,
     })
     .from(matchResults)
     .where(eq(matchResults.matchId, matchId));
@@ -250,12 +262,38 @@ export async function leaguePointsOfMatch(
     ? null
     : rows.map((r) => {
         const skip = asSkip(r.skip);
-        // Only with a reason: a seat without one keeps the shape `{ seat, points }`.
-        return skip === null
-          ? { seat: r.seat, points: r.points }
-          : { seat: r.seat, points: r.points, skip };
+        const rewards = asRewards(r.gained, r.levelTo, r.unlocked);
+        // Only with a reason or rewards: a seat without them keeps the shape `{ seat, points }`.
+        return {
+          seat: r.seat,
+          points: r.points,
+          ...(skip === null ? {} : { skip }),
+          ...(rewards === null ? {} : { rewards }),
+        };
       });
 }
 
 const SKIPS: readonly LeagueSkip[] = LeagueSkipWhy.options;
 const asSkip = (v: string | null): LeagueSkip | null => SKIPS.find((s) => s === v) ?? null;
+
+/** g6 G3-H1: what a finished match gave a seat (the results screen): XP with the goals, a new level, new achievements. */
+export interface MatchRewards {
+  readonly xp: number;
+  /** The level reached by this match; null when the level stayed. */
+  readonly level: number | null;
+  /** Achievement ids unlocked by this match. */
+  readonly unlocked: readonly string[];
+}
+
+const ACH_ID = /^[A-Z]\d{2}$/;
+
+function asRewards(gained: unknown, levelTo: unknown, unlocked: unknown): MatchRewards | null {
+  if (typeof gained !== 'number' || !Number.isSafeInteger(gained) || gained <= 0) return null;
+  return {
+    xp: gained,
+    level: typeof levelTo === 'number' && Number.isSafeInteger(levelTo) ? levelTo : null,
+    unlocked: Array.isArray(unlocked)
+      ? unlocked.filter((id): id is string => typeof id === 'string' && ACH_ID.test(id))
+      : [],
+  };
+}

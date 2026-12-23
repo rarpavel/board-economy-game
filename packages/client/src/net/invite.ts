@@ -207,7 +207,12 @@ export async function createRematchLink(
 
 /** The friend's place in a rematch: waiting for the vote, the new room, or no rematch / no seat (`gone`). */
 export type RematchStatus =
-  | { readonly status: 'waiting' }
+  | {
+      readonly status: 'waiting';
+      /** Scenario audit r1 group 4 M8: the friend's match clock and limit, when the server knows them. */
+      readonly clockMs?: number;
+      readonly limitMs?: number;
+    }
   | { readonly status: 'ready'; readonly roomId: string }
   | { readonly status: 'gone' };
 
@@ -233,8 +238,18 @@ export async function rematchStatus(
     const body = (await res.json().catch(() => null)) as {
       status?: unknown;
       roomId?: unknown;
+      clockMs?: unknown;
+      limitMs?: unknown;
     } | null;
-    if (body?.status === 'waiting') return { status: 'waiting' };
+    if (body?.status === 'waiting') {
+      const { clockMs, limitMs } = body;
+      return Number.isSafeInteger(clockMs) &&
+        Number.isSafeInteger(limitMs) &&
+        (clockMs as number) >= 0 &&
+        (limitMs as number) > 0
+        ? { status: 'waiting', clockMs: clockMs as number, limitMs: limitMs as number }
+        : { status: 'waiting' };
+    }
     if (body?.status === 'ready' && typeof body.roomId === 'string' && ROOM_ID.test(body.roomId)) {
       return { status: 'ready', roomId: body.roomId };
     }

@@ -6,7 +6,7 @@
  * role and «Запас» («Запас» по тапу). UI redesign M3: the own chip wears «Ти», and the open chip's role, «Запас» and
  * menu are a card under it (`.player-more`) instead of widening the row; a tap elsewhere or Esc closes it.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Appearance, ReactionId } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
 import { useSkinArtUrl } from '../skin/SkinArt.tsx';
@@ -125,6 +125,30 @@ export function PlayerPanel({
     return () => {
       document.removeEventListener('pointerdown', away);
       document.removeEventListener('keydown', esc);
+    };
+  }, [compact, menu]);
+  // Scenario audit r1 group 2 H4: the open card of a chip near an edge could run past the screen on a phone (its
+  // nick and buttons cut off); it is shifted back inside with a margin, after layout and on resize.
+  useLayoutEffect(() => {
+    if (!compact || menu === null) return;
+    const card = list.current?.querySelector<HTMLElement>(`[data-seat="${menu}"] > .player-more`);
+    if (card == null) return;
+    const fit = (): void => {
+      card.style.removeProperty('--more-shift');
+      const r = card.getBoundingClientRect();
+      const margin = 8;
+      const width = document.documentElement.clientWidth;
+      let shift = 0;
+      if (r.left < margin) shift = margin - r.left;
+      else if (r.right > width - margin)
+        shift = Math.max(margin - r.left, width - margin - r.right);
+      if (shift !== 0) card.style.setProperty('--more-shift', `${Math.round(shift)}px`);
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => {
+      window.removeEventListener('resize', fit);
+      card.style.removeProperty('--more-shift');
     };
   }, [compact, menu]);
   return (
@@ -274,9 +298,24 @@ export function PlayerPanel({
         const roleText = (
           <>{s.role !== null && <span className="role">{t(`role.${s.role}.name`)}</span>}</>
         );
+        // Scenario audit r1 group 3 M2: the others read why a seat waits, on the chip itself (a title is not
+        // shown on a phone): «без зв'язку» while it is away, «грає бот» once the substitute plays it.
+        const away =
+          s.seat === you || p === undefined
+            ? null
+            : p.control === 'substitute'
+              ? t('ui.hud.botPlays')
+              : p.control === 'human' && !p.connected
+                ? t('ui.hud.offline')
+                : null;
         const thinkingText = (
           <>
-            {thinkingHere && (
+            {away !== null && (
+              <span className="thinking away" data-testid="away">
+                {away}
+              </span>
+            )}
+            {away === null && thinkingHere && (
               <span className="thinking" data-testid="thinking">
                 {t('ui.hud.thinking')}
               </span>
@@ -312,6 +351,7 @@ export function PlayerPanel({
             data-control={p?.control}
             data-connected={p === undefined ? undefined : String(p.connected)}
             data-thinking={thinkingHere ? 'true' : undefined}
+            data-away={away === null ? undefined : 'true'}
             title={
               p?.control === 'substitute'
                 ? t('ui.toast.botTakeover.others', { nick: who })
