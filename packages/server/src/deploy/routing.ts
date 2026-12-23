@@ -127,7 +127,7 @@ const REPLAY_STATUS = 409;
 /** Colyseus WebSocket path: `/<processId>/<roomId>`. */
 const UPGRADE_PATH = /^\/[a-zA-Z0-9_-]+\/([a-zA-Z0-9_-]+)$/;
 /** Match ids are UUIDs (ADR 0006 §1); anything else is not looked up (the room answers 404). */
-const MATCH_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const MATCH_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function decide(deps: RoutingDeps, req: RouteRequest): Promise<RouteDecision> {
   if (deps.self === null) return SERVE;
@@ -263,4 +263,20 @@ export function installRouting(server: Server, deps: RoutingDeps): () => void {
   };
   uninstall = restore;
   return restore;
+}
+
+/**
+ * Network audit r2 N9: the peer an API request about this room goes to, or null (answer here). A live room: its live
+ * lease. A finished match keeps its results room (rematch, «Реванш разом») on the owner, whose lease is not renewed
+ * after the end: the owner is trusted while it is a peer; a room that is gone there answers 404 as here.
+ */
+export function relayTargetOf(
+  row: RouteRow | null,
+  self: string,
+  peers: readonly string[],
+  now: number,
+): string | null {
+  if (row === null || row.ownerMachine === self || !peers.includes(row.ownerMachine)) return null;
+  if (row.status === 'finished') return row.ownerMachine;
+  return row.leaseUntil > now ? row.ownerMachine : null;
 }
