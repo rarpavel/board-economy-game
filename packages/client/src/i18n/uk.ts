@@ -718,7 +718,6 @@ export const uk = {
   'ui.auction.passedWait': 'Ти спасував: пас остаточний, чекаємо решту',
   'ui.auction.steps': 'Кроки ставки: {steps} від номіналу {amount}',
   'ui.auction.late': 'Ставка не встигла',
-  'ui.auction.timeEnd': 'Час вийде: перемагає найвища ставка',
 
   // ux-spec-v2 §6.7 обмін; «Відхилено: {nick}» = texts-v1 §6.7; рядок вартості = #53
   'ui.trade.open': 'Обмін',

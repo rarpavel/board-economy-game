@@ -737,7 +737,6 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.auction.passedWait': 'You passed: passing is final, waiting for the others',
   'ui.auction.steps': 'Raise steps: {steps} of the face value {amount}',
   'ui.auction.late': 'Bid too late',
-  'ui.auction.timeEnd': 'When time runs out, the top bid wins',
   'ui.trade.open': 'Trade',
   'ui.trade.give': 'You give',
   'ui.trade.get': 'You get',
