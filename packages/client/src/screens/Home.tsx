@@ -227,6 +227,25 @@ export function Home({
     if (next !== tab && (next === 'friends' || next === 'league')) setFriendsOpen((n) => n + 1);
     setTab(next);
   };
+  // Menus clarity audit r1 M11: the system «back» (browser button, phone gesture) closed the whole game from a hub
+  // screen. A screen other than «Грати» adds one history entry (at most one: a screen closed on screen leaves it for
+  // the next one), and «back» returns to «Грати». No programmatic `history.back()`: it is async and would race the
+  // next screen (and StrictMode's double effects).
+  const away = settings || tab !== 'play';
+  useEffect(() => {
+    if (!away) return;
+    if ((history.state as { rlHubScreen?: boolean } | null)?.rlHubScreen !== true)
+      history.pushState({ rlHubScreen: true }, '');
+  }, [away]);
+  useEffect(() => {
+    const onPop = (): void => {
+      setSettings(false);
+      setLinked(null);
+      setTab('play');
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   if (checkout !== null) {
     // Round-4 audit u4 M5: the purchase page is a hub page, with the bar (the rail on a desktop) marked at «Скіни».
     const leave = (next: HubTab): void => {
