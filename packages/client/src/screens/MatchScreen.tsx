@@ -1074,6 +1074,11 @@ export function MatchScreen({
           : {})}
       />
     ) : null;
+  // D324: offers from a player blocked here are rejected without a card.
+  const blockedSeat = (seat: number): boolean => {
+    const p = people.bySeat.get(seat);
+    return p !== undefined && people.blocked(p.userId);
+  };
   // M4c: on desktop and a sideways tablet the reactions sit under the journal (mock «Desktop»), not in «Обмін».
   const tradePanel = (
     <TradePanel
@@ -1081,6 +1086,7 @@ export function MatchScreen({
       send={send}
       skin={skin}
       beside={sideGrid || frame ? null : reactionPicker}
+      blockedSeat={blockedSeat}
     />
   );
   const hintCard = (

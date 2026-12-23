@@ -49,6 +49,11 @@ export interface TradePanelProps {
   readonly skin?: SkinManifest | null;
   /** Issue 101: the reactions button, on the «Обмін» row when it shows, else on its own row. */
   readonly beside?: ReactNode;
+  /**
+   * Safety audit r1 M3 (D324): seats of players this viewer blocked during the match. Their offers to the viewer are
+   * rejected at once and not shown (the sender sees an ordinary rejection).
+   */
+  readonly blockedSeat?: (seat: number) => boolean;
 }
 
 interface Editing {
@@ -60,7 +65,13 @@ interface Editing {
 /** What a keyboard can land on in the draft (not an icon's `<use href>`). */
 const DRAFT_FOCUSABLE = 'button:not([disabled]), a[href], input, select, textarea, [tabindex="0"]';
 
-export function TradePanel({ session, send, skin = null, beside = null }: TradePanelProps) {
+export function TradePanel({
+  session,
+  send,
+  skin = null,
+  beside = null,
+  blockedSeat,
+}: TradePanelProps) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
   const state = session.state;
@@ -89,6 +100,18 @@ export function TradePanel({ session, send, skin = null, beside = null }: TradeP
 
   useEffect(() => setSentAt(null), [state?.seq, session.lastRejection]);
 
+  // D324: one TRADE_REJECT per offer from a blocked seat; the engine refuses a second one anyway.
+  const autoRejected = useRef(new Set<number>());
+  useEffect(() => {
+    if (state === null || me === null || blockedSeat === undefined || state.status !== 'playing')
+      return;
+    for (const o of Object.values(state.trades)) {
+      if (o.to !== me || !blockedSeat(o.from) || autoRejected.current.has(o.id)) continue;
+      autoRejected.current.add(o.id);
+      send({ type: 'TRADE_REJECT', offerId: o.id });
+    }
+  }, [state, me, blockedSeat, send]);
+
   if (state === null || config === null || me === null || state.status !== 'playing') {
     return beside === null ? null : <div className="trade-open">{beside}</div>;
   }
@@ -106,7 +129,7 @@ export function TradePanel({ session, send, skin = null, beside = null }: TradeP
   const name: CellNamer = (cell) => skinCellName(skin, cell, locale) ?? cellName(t, cell);
   const offers = Object.values(state.trades);
   const outgoing = offers.filter((o) => o.from === me);
-  const incoming = offers.filter((o) => o.to === me);
+  const incoming = offers.filter((o) => o.to === me && blockedSeat?.(o.from) !== true);
   const others = state.seats.filter((s) => s.seat !== me && s.status === 'active');
 
   const startDraft = (to: Seat): void =>
