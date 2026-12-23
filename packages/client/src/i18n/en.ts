@@ -699,6 +699,13 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.card.globalUpgrade': 'Levels −{pct}',
   'ui.card.globalPay': 'Everyone pays {pct} of cash, at most {amount}',
   'ui.card.globalGet': 'Everyone gets {amount}',
+  'ui.card.defaultOpt': 'If time runs out: {label}',
+  'ui.card.what.pass': '{term.pass} gets you out of {term.jail} with no fine',
+  'ui.card.what.moveTo': 'Your token goes to {cell}',
+  'ui.card.what.gain': 'The bank pays you {amount}',
+  'ui.card.what.pay': 'You pay the bank {amount}',
+  'ui.card.what.square':
+    'Pick one of your properties: others bid, you get the price and a bank bonus of {pct}',
   'ui.card.hasPass': 'You already have a pass',
   'ui.card.lastRoundClosed': 'Closed in the Final round',
   'ui.card.intoDebt': 'Leads into debt',

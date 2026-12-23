@@ -677,6 +677,12 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.card.hasPass` | Пропуск уже є | You already have a pass |
 | `ui.card.lastRoundClosed` | Закрито в Останньому раунді | Closed in the Final round |
 | `ui.card.intoDebt` | Веде в борг | Leads into debt |
+| `ui.card.defaultOpt` ✎ v1.10 | Час мине: обереться «{label}» | If time runs out: {label} |
+| `ui.card.what.pass` ✎ v1.10 | {term.pass} виводить із «{term.jail}» без штрафу | {term.pass} gets you out of {term.jail} with no fine |
+| `ui.card.what.moveTo` ✎ v1.10 | Фішка стане на «{cell}» | Your token goes to {cell} |
+| `ui.card.what.gain` ✎ v1.10 | Банк дасть {amount} | The bank pays you {amount} |
+| `ui.card.what.pay` ✎ v1.10 | Заплатиш банку {amount} | You pay the bank {amount} |
+| `ui.card.what.square` ✎ v1.10 | Обереш свою власність: інші торгуються, тобі виручка і бонус банку {pct} | Pick one of your properties: others bid, you get the price and a bank bonus of {pct} |
 | `ui.jail.roll` | Кинути на дубль | Roll for a double |
 | `ui.jail.attempt` | Спроба {n} з {max} | Try {n} of {max} |
 | `ui.fair.expires` | Знижка згорить наприкінці ходу | The discount expires at the end of the turn |
@@ -1765,7 +1771,7 @@ Desktop і планшет горизонтально (каркас партії 
 
 **Одне джерело** (D246, R8-4 M4). UK-текст картки = рядок «Текст» таблиці design/event-deck.md (v7.1) дослівно; тут його не переписуємо. Цей розділ дає те, чого в колоді немає: назву, EN, варіанти, бейдж. Якщо текст треба змінити, змінюємо event-deck і переносимо сюди; CI порівнює `card.N.text` маніфесту з event-deck. Тексти v1 (#1 «Борщ», #14 «помилка в протоколі») прибрано: #14 саме той, що D216 велів переписати.
 
-**Будова картки.** Назва (`card.N.title`, скін) · текст (`card.N.text`, скін) · рядок ефекту (`ui.card.*`, UX, числа з ядра, розділ 6) · варіанти (`card.N.opt1`, `opt2`, скін) · бейдж тривалої дії (`card.N.badge`, скін). Числа й назви клітинок стоять лише в рядку ефекту й варіантах; текст картки чисел не має. Перший варіант лівіше; варіант тайм-ауту UX позначає підписом `ui.card.default` «Обереться, коли мине час» / "Picked when time runs out" (раунд 2 u4 M2, 21.12: «За замовчуванням» не казало, що станеться).
+**Будова картки.** Назва (`card.N.title`, скін) · текст (`card.N.text`, скін) · рядок ефекту (`ui.card.*`, UX, числа з ядра, розділ 6) · варіанти (`card.N.opt1`, `opt2`, скін) · бейдж тривалої дії (`card.N.badge`, скін). Числа й назви клітинок стоять лише в рядку ефекту й варіантах; текст картки чисел не має. Перший варіант лівіше; варіант тайм-ауту UX позначає підписом `ui.card.default` «Обереться, коли мине час» / "Picked when time runs out" (раунд 2 u4 M2, 21.12: «За замовчуванням» не казало, що станеться). ✎ v1.10 (аудит сценаріїв r1, група 5 H3): замість підпису під варіантом під обома варіантами один рядок `ui.card.defaultOpt` з назвою варіанта, лише коли йде таймер; під кожним варіантом коротко, що він робить (`ui.card.what.*`).
 
 | id | UK: назва · текст · ефект · варіанти | EN: title · text · effect · options |
 | --- | --- | --- |
