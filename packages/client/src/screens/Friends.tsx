@@ -110,20 +110,25 @@ export function Friends({
     };
   }, [fetchFn]);
 
+  /** Bumped by every load: a poll answer that started before a later load (an Accept) is dropped as stale. */
+  const loads = useRef(0);
   const reload = useCallback(async (): Promise<void> => {
     if (api === null) return;
+    loads.current += 1;
     const [v, r] = await Promise.all([api.load(), api.recent()]);
     if (v !== null) setView(v);
     if (r !== null) setRecent(r);
   }, [api]);
 
   // Scenario audit g6 G2-H2: a request sent while the screen is open shows up without leaving it.
+  // Only on the «Друзі» tab: «Ліга» renders here too and does not need the list.
   useEffect(() => {
-    if (api === null) return;
+    if (api === null || tab !== 'friends') return;
     const refresh = (): void => {
       if (document.visibilityState !== 'visible') return;
+      const mine = ++loads.current;
       void api.load().then((v) => {
-        if (v !== null) setView(v);
+        if (v !== null && mine === loads.current) setView(v);
       });
     };
     const id = window.setInterval(refresh, FRIENDS_POLL_MS);
@@ -132,7 +137,7 @@ export function Friends({
       window.clearInterval(id);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [api]);
+  }, [api, tab]);
 
   const requestsTo = useRef(onRequests);
   requestsTo.current = onRequests;

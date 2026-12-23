@@ -235,6 +235,7 @@ export function Home({
           <HubRail
             current="skins"
             onSelect={leave}
+            requests={requests}
             onSettings={() => {
               leave('play');
               setSettings(true);
@@ -245,7 +246,7 @@ export function Home({
           checkoutId={checkout}
           onDone={(to) => leave(to === 'skins' ? 'skins' : 'play')}
         />
-        {!rail && <HubTabBar current="skins" onSelect={leave} />}
+        {!rail && <HubTabBar current="skins" onSelect={leave} requests={requests} />}
       </div>
     );
   }
