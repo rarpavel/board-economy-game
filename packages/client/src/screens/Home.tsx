@@ -79,6 +79,7 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
   // Network audit r1 L1: the seat went to another tab or device of the same player; the match goes on.
   replaced: 'ui.room.replaced',
   roomGone: 'ui.room.gone',
+  seatGone: 'ui.room.seatGone',
   codeInvalid: 'ui.room.noSuchCode',
   roomFull: 'ui.room.full',
   matchStarted: 'ui.room.started',
@@ -141,6 +142,9 @@ export function Home({
   /** The last join came from the code field: its refusal shows under the field, not at the top of the hub. */
   const [fieldJoin, setFieldJoin] = useState(false);
   const fieldNotice = fieldJoin ? notice : null;
+  /** Clarity audit r2 menus H2: «Поки тебе не було» on the hub says how the stored seat's match ended. */
+  const [awayShown, setAwayShown] = useState(false);
+  const hubNotice = notice === 'seatGone' && awayShown ? null : notice;
   const fieldError = useRef<HTMLParagraphElement>(null);
   // A small phone's sheet scrolls: the reason must land in view, with the field just above it.
   useEffect(() => {
@@ -599,11 +603,11 @@ export function Home({
         }}
       />
       <LeagueSummary />
-      <AwayResult />
+      <AwayResult onShown={setAwayShown} />
       {/* Menus clarity audit r1 M12: not behind an open hub screen (a desktop panel) and not beside a room error, where
           readers took the question for part of the error. */}
       <ConsentCard
-        hidden={(fork && onFirstGame !== undefined) || sub !== null || notice !== null}
+        hidden={(fork && onFirstGame !== undefined) || sub !== null || hubNotice !== null}
       />
     </>
   );
@@ -672,9 +676,9 @@ export function Home({
               {!rail && <SettingsButton onClick={() => setSettings(true)} />}
             </header>
             <HubProgress onOpen={() => select('profile')} />
-            {notice !== null && fieldNotice === null && (
+            {hubNotice !== null && fieldNotice === null && (
               <Banner tone="hint" role="alert" testId="notice">
-                {t(NOTICE[notice], { email: OPERATOR_EMAIL })}
+                {t(NOTICE[hubNotice], { email: OPERATOR_EMAIL })}
               </Banner>
             )}
             {onReturn !== undefined && (

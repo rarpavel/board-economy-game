@@ -96,6 +96,8 @@ const INVITE_GONE = { code: 403, message: 'invite unavailable' };
  * «Код невірний» (scenario audit r1 H-3). MATCHMAKE_INVALID_ROOM_ID maps to `roomGone`.
  */
 const ROOM_GONE = { code: 522, message: 'room gone' };
+/** The room of the stored seat is gone on opening the game (clarity audit r2 menus H2): `seatGone`, no friend named. */
+const SEAT_GONE = { code: 'seatGone', message: 'seat gone' };
 
 /** A link join: «no room with this code» becomes a gone room. */
 async function linkJoin(join: () => Promise<RoomConnection>): Promise<RoomConnection> {
@@ -325,6 +327,7 @@ export function App() {
                 ),
               );
             }
+            if (joinFailure(e) === 'roomGone') throw SEAT_GONE;
           }
           throw e;
         }

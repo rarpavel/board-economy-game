@@ -13,9 +13,20 @@ import {
 } from '../net/lastResult.ts';
 import { ContextButton } from '../ui/index.ts';
 
-export function AwayResult({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch }) {
+export function AwayResult({
+  fetchFn = fetch,
+  onShown,
+}: {
+  readonly fetchFn?: typeof fetch;
+  /** Clarity audit r2 menus H2: the hub drops its «кімнати вже немає» notice while this card tells the end. */
+  readonly onShown?: (shown: boolean) => void;
+}) {
   const { t } = useI18n();
   const [result, setResult] = useState<LastResult | null>(null);
+  const shown = result !== null;
+  useEffect(() => {
+    onShown?.(shown);
+  }, [shown, onShown]);
 
   useEffect(() => {
     let live = true;

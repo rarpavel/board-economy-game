@@ -82,6 +82,12 @@ export type RoomEnd =
   | 'codeInvalid'
   | 'roomFull'
   | 'roomGone'
+  /**
+   * Clarity audit r2 menus H2: on opening the game, the room of this tab's stored seat is gone (the match ended or
+   * closed without the player). Not a friend's code, so the notice names no friend; the hub's «Поки тебе не було»
+   * card, when it comes, says the rest.
+   */
+  | 'seatGone'
   | 'versionMismatch'
   /** #70: too many attempts from this address for now (HTTP 429). */
   | 'rateLimited'
@@ -110,6 +116,8 @@ export function serverEndpoint(env: string | undefined, location: Location): str
 export function joinFailure(e: unknown): RoomEnd {
   const code = (e as { code?: unknown } | null)?.code;
   switch (code) {
+    case 'seatGone':
+      return 'seatGone';
     case 426:
       return 'versionMismatch';
     case 429:
