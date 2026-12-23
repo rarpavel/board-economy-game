@@ -4,7 +4,7 @@
  * DSA notice-and-action wording waits for the lawyer (#123).
  *
  *   moderation reports
- *   moderation reset-nick <userId> "<reason>" [--lock <days>] [--report <reportId>] [--en]
+ *   moderation reset-nick <userId> "<reason>" [--lock <days>] [--report <reportId>] [--en]   (lock 7 days unless given)
  *   moderation lock-nick <userId> <days> "<reason>"        (0 days lifts the lock)
  *   moderation suspend <userId> <days> "<reason>" [--report <reportId>]   (0 days lifts it)
  *   moderation close <reportId> actioned|dismissed "<reason>"
@@ -19,6 +19,7 @@ import {
   openReports,
   resetNick,
   suspend,
+  RESET_NICK_LOCK_DAYS,
 } from '../src/friends/moderation.ts';
 
 const args = process.argv.slice(2);
@@ -75,17 +76,18 @@ try {
     }
     console.log(`${list.length} open reports`);
   } else if (command === 'reset-nick' && arg !== undefined) {
+    const lockDays = lock === null ? RESET_NICK_LOCK_DAYS : days(lock);
     const nick = await resetNick(
       h.db,
       arg,
       en ? 'en' : 'uk',
       { actor, reason: reason(second), reportId, now },
-      lock === null ? 0 : days(lock),
+      lockDays,
     );
     if (nick === null) fail('no such user');
     else
       console.log(
-        `nick is now «${nick}»${lock === null ? '' : `, typed nicks locked ${lock} days`}`,
+        `nick is now «${nick}»${lockDays === 0 ? '' : `, typed nicks locked ${lockDays} days`}`,
       );
   } else if (command === 'lock-nick' && arg !== undefined) {
     if (!(await lockNick(h.db, arg, days(second), { actor, reason: reason(third), now })))
