@@ -61,6 +61,11 @@
     );
     pointer-events: none;
   }
+  /* Scenario audit r1 group 4 H5: an open player card lies over the card slot and the dock, so its «Поскаржитися» and
+     «Заблокувати» stay tappable when a decision card shows up under it. */
+  .screen.match.frame:has(.players li[data-open]) > .match-hud {
+    z-index: calc(var(--z-hud) + 1);
+  }
   .screen.match.frame > .match-hud > * {
     pointer-events: auto;
   }
