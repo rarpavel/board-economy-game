@@ -136,9 +136,10 @@ export async function handleMe(
 export const ME_MATCH_PATH = '/api/me/match';
 
 /**
- * Handles `GET /api/me/match` → `{ matchId: string | null }` (null = nothing to come back to); 401 without a session.
- * `returnMatchOf` answers from the rooms of this process; `elsewhere` (network audit r2 N1) asks the other server
- * container that still holds matches during a deploy, unless the request came from it. Never throws.
+ * Handles `GET /api/me/match` → `{ matchId: string | null, waiting?: true }` (null = nothing to come back to; `waiting`
+ * for a waiting room before its start, network audit r2 N10); 401 without a session. `returnMatchOf` answers from the
+ * rooms of this process; `elsewhere` (network audit r2 N1) asks the other server container that still holds matches
+ * during a deploy, unless the request came from it. Never throws.
  */
 export async function handleMyMatch(
   auth: GameAuth,
@@ -146,6 +147,7 @@ export async function handleMyMatch(
   req: IncomingMessage,
   res: ServerResponse,
   elsewhere: ((userId: string, authorization: string) => Promise<string | null>) | null = null,
+  isWaitingRoom: (matchId: string) => boolean = () => false,
 ): Promise<void> {
   try {
     if (req.method !== 'GET') return send(res, 405);
@@ -162,7 +164,13 @@ export async function handleMyMatch(
       req.headers[FORWARDED_HEADER] === undefined
     )
       matchId = await elsewhere(session.user.id, authorization);
-    return send(res, 200, { matchId });
+    // Older clients read only `matchId`; a match in play keeps the old answer. A room of the other container is a
+    // match (its peer lookup reads only matches in play).
+    return send(
+      res,
+      200,
+      matchId !== null && isWaitingRoom(matchId) ? { matchId, waiting: true } : { matchId },
+    );
   } catch (e) {
     console.error('my match request failed', (e as Error).message);
     if (!res.headersSent) send(res, 500);
