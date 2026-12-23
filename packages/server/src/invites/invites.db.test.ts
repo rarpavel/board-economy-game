@@ -10,7 +10,7 @@ import { mergeGuestInto } from '../accounts/merge.ts';
 import { connect, databaseUrl, type DbHandle } from '../db/client.ts';
 import { migrateDb } from '../db/migrate.ts';
 import { invites, users } from '../db/schema.ts';
-import { MemoryRateLimitStore } from '../rate-limit.ts';
+import { LIMITS, MemoryRateLimitStore } from '../rate-limit.ts';
 import { RULES } from '../retention/rules.ts';
 import { BLOCKED_LIMIT, handleInvites, ROOM_INVITE_TTL_MS, type InviteRoom } from './http.ts';
 import { createInvite, INVITE_ID, liveInvite } from './invites.ts';
@@ -177,12 +177,16 @@ describe('invites (#99 part 1)', () => {
     expect(await liveInvite(h.db, id, now)).toBeNull();
   });
 
-  it('unknown room codes count as code misses: the 11th miss in 10 minutes is 429', async () => {
+  it('unknown room codes count as code misses: one past the limit in 10 minutes is 429', async () => {
     now = T0;
     limits = new MemoryRateLimitStore();
     const headers = { 'x-rollisle-client-ip': '198.51.100.7' };
-    for (let i = 0; i < 10; i++)
-      expect((await fetch(`${base}/api/rooms/ZZZZZ${i}/preview`, { headers })).status).toBe(404);
+    // Scenario audit r1 H-4: the limit is LIMITS.codeMiss.max (was 10).
+    for (let i = 0; i < LIMITS.codeMiss.max; i++)
+      expect(
+        (await fetch(`${base}/api/rooms/ZZ${String(i).padStart(4, 'Z')}/preview`, { headers }))
+          .status,
+      ).toBe(404);
     expect((await fetch(`${base}/api/rooms/ZZZZZZ/preview`, { headers })).status).toBe(429);
   });
 

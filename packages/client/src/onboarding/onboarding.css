@@ -240,6 +240,19 @@
   .rl-fork .rl-btn-text {
     align-self: center;
   }
+  /* Menus clarity audit r1 M9: the question can be closed without an answer; «Грати» below still plays. */
+  .rl-fork[data-testid='onb-fork'] {
+    position: relative;
+  }
+  .rl-fork[data-testid='onb-fork'] > .rl-ov-close {
+    position: absolute;
+    top: var(--space-2);
+    right: var(--space-2);
+    margin: 0;
+  }
+  .rl-fork[data-testid='onb-fork'] h2 {
+    padding-right: calc(var(--control-sm) + var(--space-2));
+  }
   .rl-fork-diffs {
     margin: 0;
     padding: 0;
@@ -312,8 +325,10 @@
       padding: var(--space-4);
     }
   }
-  @media (orientation: landscape) and (max-height: 340px) {
+  /* 640 × 360 and lower: the age step carries a line on why it asks (menus clarity r1 M8), so the card packs tighter. */
+  @media (orientation: landscape) and (max-height: 379.98px) {
     .rl-onb-card {
+      gap: var(--space-1);
       padding: var(--space-3);
     }
   }

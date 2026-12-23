@@ -2,7 +2,7 @@
 @layer features {
   /* Issue 107 decision 2 (D172): from 150 % text, words wrap instead of widening the screen, button pairs stack in a
    column, cards take the whole width and the avatar row is avatar and cash. */
-  html[data-text-large] button:not(.avatar-menu, .rl-handle, .link),
+  html[data-text-large] button:not(.avatar-menu, .rl-handle, .link, .rl-ov-close),
   html[data-text-large] .rl-cta,
   html[data-text-large] .rl-btn2 {
     white-space: normal;
@@ -92,7 +92,8 @@
 
   /* Issue 107 decision 4 (M6): «Для лівої руки» in portrait mirrors the turn's bar (main button at the left edge, the
    timer beside it, a lone status line on the left) and the auction row («Пас» on the left, the bids keep their
-   spacing, D2). The match menu, «План» and «?» live in the sheet and the clock bar and are not moved here. */
+   spacing, D2). The match menu, «План» and «?» live in the sheet and the clock bar and are not moved here; the zoom
+   buttons are (below). */
   .screen.match.phonePortrait.left-hand .action-bar,
   .screen.match.phonePortrait.left-hand .auction-row {
     flex-direction: row-reverse;
@@ -101,6 +102,20 @@
   .screen.match.phonePortrait.left-hand .auction-row .far {
     margin-left: 0;
   }
+  /* Scenario r1 g7 M3: «+», «−» and «Центрувати» move to the left edge too, where the left thumb reaches them. */
+  .screen.match.frame.phonePortrait.left-hand .zoom-buttons {
+    right: auto;
+    left: max(var(--space-3), env(safe-area-inset-left));
+  }
+  .screen.match.frame.phonePortrait.left-hand[data-zoom-room='row'] .zoom-buttons {
+    flex-direction: row;
+  }
+  /* The toast stack keeps clear of the column the other way round (Round 3 u1 M7, match-frame.css). */
+  body:has(.screen.match.frame.phonePortrait.left-hand) .rl-toasts {
+    left: auto;
+    right: max(var(--space-3), env(safe-area-inset-right));
+    align-items: flex-end;
+  }
   /* Issue 105: the trade draft scrolls into view on open; room below it for a sticky hint or situation card. */
   .screen.match:not(.side-grid):not(.phoneLandscape) .trade-draft {
     scroll-margin-bottom: 8rem;
@@ -108,7 +123,9 @@
 
   /* A dock slot is 64 px wide: from 150 % text its caption would break mid-word («Майн о»). The icon stays, the
      caption is left to the screen reader (the button's name). */
-  html[data-text-large] .rl2-slot > .label {
+  html[data-text-large] .rl2-slot > .label,
+  /* Scenario r1 g7 M2: the hub's tab bar, five tabs on a phone, the same way («Друз і», «Профі ль»). */
+  html[data-text-large] .rl-tabbar-item > .rl-nav-label {
     position: absolute;
     width: 1px;
     height: 1px;

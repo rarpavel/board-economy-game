@@ -7,7 +7,7 @@ import { MAX_FRAME_BYTES } from '@rollisle/protocol';
 import { toNodeHandler } from 'better-auth/node';
 import { AUTH_BASE_PATH, type GameAuth } from './auth/auth.ts';
 import { guardHttpServer, guardMatchmaking } from './http-guard.ts';
-import { MatchRoom } from './match-room.ts';
+import { MatchRoom, roomCodes } from './match-room.ts';
 import type { IpPolicy, RateLimitStore } from './rate-limit.ts';
 import {
   handleBotLevel,
@@ -161,7 +161,12 @@ export function createGameServer(options: GameServerOptions = {}): Server {
   const http = createServer();
   guardHttpServer(http, options.ipPolicy ?? { header: null });
   // Without a store only the shape checks run (tests, tools); production always has one (main.ts).
-  guardMatchmaking(options.limits ?? null, Date.now, (code) => MatchRoom.startedWithCode(code));
+  guardMatchmaking(
+    options.limits ?? null,
+    Date.now,
+    (code) => MatchRoom.startedWithCode(code),
+    (code) => roomCodes.wasRecent(code),
+  );
   MatchRoom.limits = options.limits ?? null;
   // #117, #119: the host's skin is checked against the same catalogue the shop sells from.
   const catalogue =

@@ -41,11 +41,11 @@ function show(onDone: (next: string) => void, track: (e: unknown) => void): void
 }
 
 describe('solo fork card', () => {
-  it('«Ні, навчи мене» starts the first game at once and is not offered again', () => {
+  it('«Так, почати навчальну партію» starts the first game at once and is not offered again', () => {
     const onDone = vi.fn();
     const track = vi.fn();
     show(onDone, track);
-    act(() => button('Ні, навчи мене')?.click());
+    act(() => button('Так, почати навчальну партію')?.click());
     expect(onDone).toHaveBeenCalledWith('firstGame');
     expect(track.mock.calls.map(([e]) => e)).toEqual([
       { step: 'fork', action: 'shown' },
@@ -58,7 +58,7 @@ describe('solo fork card', () => {
     const onDone = vi.fn();
     const track = vi.fn();
     show(onDone, track);
-    act(() => button('Так, покажи різницю')?.click());
+    act(() => button('Ні, лише коротко: чим ця гра інша')?.click());
     expect(host.querySelector('[data-testid=onb-diff]')).not.toBeNull();
     expect(onDone).not.toHaveBeenCalled();
     act(() => button('Грати')?.click());
@@ -70,7 +70,7 @@ describe('solo fork card', () => {
   it('coming back after «Так» shows «3 відмінності» without asking or counting again', () => {
     const track = vi.fn();
     show(() => undefined, track);
-    act(() => button('Так, покажи різницю')?.click());
+    act(() => button('Ні, лише коротко: чим ця гра інша')?.click());
     act(() => root.render(<></>));
     show(() => undefined, track);
     expect(host.querySelector('[data-testid=onb-diff]')).not.toBeNull();

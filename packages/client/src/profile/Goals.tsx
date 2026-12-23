@@ -3,11 +3,13 @@
  * «Виконано» when done, and «Замінити» on a «Гра» goal not done yet while the week's one replacement is left (M11).
  * UI redesign S9 (mockup «Профіль»): a panel with the time left beside the title and a honey bar under each goal.
  */
+import { useState } from 'react';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { GoalsView } from '../net/goals.ts';
 import { resetsIn } from '../net/league.ts';
 import { Icon } from '../ui/index.ts';
+import { ConfirmModal } from '../ui/overlay/index.ts';
 
 export interface GoalsProps {
   readonly view: GoalsView;
@@ -18,6 +20,8 @@ export interface GoalsProps {
 export function Goals({ view, busy, onReplace }: GoalsProps) {
   const { t } = useI18n();
   const left = resetsIn(Date.parse(view.resetsAt), Date.now());
+  /** Menus clarity audit r1 M10: «Замінити» asks first; the week's one replacement cannot be taken back. */
+  const [asking, setAsking] = useState<number | null>(null);
   return (
     <section aria-labelledby="goals-h" className="goals profile-panel" data-testid="goals">
       <div className="profile-panel-head">
@@ -54,7 +58,8 @@ export function Goals({ view, busy, onReplace }: GoalsProps) {
                 type="button"
                 className="rl-btn-text goal-replace"
                 aria-disabled={busy}
-                onClick={() => !busy && onReplace(g.slot)}
+                data-testid="goal-replace"
+                onClick={() => !busy && setAsking(g.slot)}
               >
                 {t('ui.goals.replace')}
               </button>
@@ -62,6 +67,20 @@ export function Goals({ view, busy, onReplace }: GoalsProps) {
           </li>
         ))}
       </ul>
+      <ConfirmModal
+        open={asking !== null}
+        title={t('ui.goals.replaceTitle')}
+        description={t('ui.goals.replaceText')}
+        confirmLabel={t('ui.goals.replace')}
+        cancelLabel={t('ui.friends.cancel')}
+        busy={busy}
+        testId="goal-replace-ask"
+        onCancel={() => setAsking(null)}
+        onConfirm={() => {
+          if (asking !== null) onReplace(asking);
+          setAsking(null);
+        }}
+      />
     </section>
   );
 }

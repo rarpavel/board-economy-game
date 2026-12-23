@@ -22,6 +22,8 @@ import { Icon } from '../ui/icon/index.ts';
 import { bpPercent } from './roleText.ts';
 import { skinCellName } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
+import { isRepeat } from './tradeRepeat.ts';
+import { focusIfFree } from '../plan/matchKeys.ts';
 import {
   EMPTY_BUNDLE,
   acceptWait,
@@ -54,6 +56,9 @@ interface Editing {
   /** Set when the draft answers an incoming offer (TRADE_COUNTER). */
   readonly counter: Offer | null;
 }
+
+/** What a keyboard can land on in the draft (not an icon's `<use href>`). */
+const DRAFT_FOCUSABLE = 'button:not([disabled]), a[href], input, select, textarea, [tabindex="0"]';
 
 export function TradePanel({ session, send, skin = null, beside = null }: TradePanelProps) {
   const { t, locale } = useI18n();
@@ -197,6 +202,7 @@ export function TradePanel({ session, send, skin = null, beside = null }: TradeP
           busy={busy}
           recipients={editing.counter === null ? others.map((s) => s.seat) : [editing.draft.to]}
           name={name}
+          repeat={isRepeat(session.closedOffers, state, editing.draft)}
           onChange={(draft) => setEditing({ ...editing, draft })}
           onClose={() => setEditing(null)}
           onSend={() => {
@@ -421,6 +427,8 @@ interface DraftProps {
   readonly onClose: () => void;
   readonly onSend: () => void;
   readonly name: CellNamer;
+  /** Scenario audit r1 group 2 H1: the room would refuse this draft as the same offer again. */
+  readonly repeat: boolean;
 }
 
 /** Steps of the money stepper; a typed amount can be anything. */
@@ -436,6 +444,7 @@ function DraftCard({
   onClose,
   onSend,
   name,
+  repeat,
 }: DraftProps) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
@@ -444,7 +453,12 @@ function DraftCard({
   const draftRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // After the frame's own «show the newest» scroll, which runs on the same change.
-    const id = requestAnimationFrame(() => draftRef.current?.scrollIntoView?.({ block: 'start' }));
+    const id = requestAnimationFrame(() => {
+      draftRef.current?.scrollIntoView?.({ block: 'start' });
+      // Scenario r1 g7 M5: «Почати обмін» (or T) is gone with the draft open, so a free focus (the page, the action
+      // bar) lands in the draft, not at the start of the page.
+      focusIfFree(document, draftRef.current?.querySelector<HTMLElement>(DRAFT_FOCUSABLE));
+    });
     return () => cancelAnimationFrame(id);
   }, []);
   // Re-audit r5 u3 L7: Esc closes the draft like its «✕», when the focus is in the draft or nowhere (a dialog over it
@@ -458,6 +472,10 @@ function DraftCard({
       if (at !== null && at !== document.body && draftRef.current?.contains(at) !== true) return;
       e.preventDefault();
       closeRef.current();
+      // M5: focus goes back to «Почати обмін», which comes back with the draft closed.
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>('[data-key="trade"]')?.focus({ preventScroll: true }),
+      );
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -480,6 +498,26 @@ function DraftCard({
     return (
       <fieldset className="trade-side">
         <legend id={id}>{t(key === 'give' ? 'ui.trade.give' : 'ui.trade.get')}</legend>
+        {/* Scenario audit r1 group 2 M4: cash first, so a long list of holdings never pushes it under the card's foot. */}
+        <Stepper
+          value={b.cash}
+          min={0}
+          max={cash(owner)}
+          step={CASH_STEP}
+          onChange={(n) => set({ ...b, cash: n })}
+          label={t('ui.trade.cash')}
+          downLabel={t('ui.trade.cashLess')}
+          upLabel={t('ui.trade.cashMore')}
+          hideLabel
+          editable
+          disabled={cashLocked}
+          inputTestId={`${id}-cash`}
+        />
+        {cashLocked && (
+          <span className="hint" data-testid={`${id}-cash-one-side`}>
+            {t('ui.trade.cashOneSide')}
+          </span>
+        )}
         <div className="trade-cells">
           {cells.map((c) => {
             const picked = b.cells.includes(c);
@@ -522,25 +560,6 @@ function DraftCard({
             {t('ui.trade.oneHolding')}
           </span>
         )}
-        <Stepper
-          value={b.cash}
-          min={0}
-          max={cash(owner)}
-          step={CASH_STEP}
-          onChange={(n) => set({ ...b, cash: n })}
-          label={t('ui.trade.cash')}
-          downLabel={t('ui.trade.cashLess')}
-          upLabel={t('ui.trade.cashMore')}
-          hideLabel
-          editable
-          disabled={cashLocked}
-          inputTestId={`${id}-cash`}
-        />
-        {cashLocked && (
-          <span className="hint" data-testid={`${id}-cash-one-side`}>
-            {t('ui.trade.cashOneSide')}
-          </span>
-        )}
       </fieldset>
     );
   };
@@ -549,7 +568,7 @@ function DraftCard({
     holding === undefined
       ? null
       : bundleValue(state, config, { ...EMPTY_BUNDLE, cells: [holding] });
-  const blocked = check.problems.length > 0;
+  const blocked = check.problems.length > 0 || repeat;
   const fair =
     check.giveValue + check.getValue > 0 &&
     nearlyEven(check) &&
@@ -588,6 +607,11 @@ function DraftCard({
                 )}
                 {check.problems.some((p) => p.kind === 'cash') && (
                   <p className="hint">{t('ui.trade.noCash')}</p>
+                )}
+                {repeat && (
+                  <p className="hint" data-testid="trade-repeat">
+                    {t('ui.trade.repeat')}
+                  </p>
                 )}
                 {pair.used >= pair.limit && (
                   <p className="hint">

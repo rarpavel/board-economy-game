@@ -12,6 +12,7 @@ import {
   inviteLink,
   isFirstGame,
   joinFailure,
+  restartedReason,
   loadSeat,
   saveSeat,
   type RoomEnd,
@@ -85,6 +86,20 @@ function clearInviteFromUrl(): void {
 
 /** The `/c/` link no longer leads to a seat (used, expired, round 3 over): «Запрошення вже недійсне». */
 const INVITE_GONE = { code: 403, message: 'invite unavailable' };
+/**
+ * A `/r/` link names a room, the player typed nothing: a room that is not there reads «Цієї кімнати вже немає», not
+ * «Код невірний» (scenario audit r1 H-3). MATCHMAKE_INVALID_ROOM_ID maps to `roomGone`.
+ */
+const ROOM_GONE = { code: 522, message: 'room gone' };
+
+/** A link join: «no room with this code» becomes a gone room. */
+async function linkJoin(join: () => Promise<RoomConnection>): Promise<RoomConnection> {
+  try {
+    return await join();
+  } catch (e) {
+    throw joinFailure(e) === 'codeInvalid' ? ROOM_GONE : e;
+  }
+}
 
 export function App() {
   // #89: CSS reads the mode from <html data-motion> (reduced / none: opacity only).
@@ -135,8 +150,11 @@ export function App() {
     };
   }, []);
 
+  /** Network audit r1 L2: the room said a restart is coming; its close then means the restart, not expiry. */
+  const movingNoticed = useRef(false);
   const handlers: RoomHandlers = {
     onMessage: (msg) => {
+      if (msg.type === 'notice' && msg.notice.kind === 'serverMoving') movingNoticed.current = true;
       if (msg.type === 'events') {
         for (const l of eventListeners.current) l(msg.seq, msg.events);
       }
@@ -153,7 +171,9 @@ export function App() {
       setView((v) => (v.kind === 'room' ? { ...v, dropped: true } : v));
     },
     onReconnect: () => setView((v) => (v.kind === 'room' ? { ...v, dropped: false } : v)),
-    onLeave: (reason) => {
+    onLeave: (closed) => {
+      const reason = restartedReason(closed, movingNoticed.current);
+      movingNoticed.current = false;
       conn.current = null;
       inRoom.current = false;
       const seat = loadSeat(sessionStorage);
@@ -266,8 +286,10 @@ export function App() {
           if (joinFailure(e) !== 'network') {
             saveSeat(sessionStorage, null);
             if (code !== null) {
-              return withGuest(ENDPOINT, TOKENS, (token) =>
-                RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable, token),
+              return linkJoin(() =>
+                withGuest(ENDPOINT, TOKENS, (token) =>
+                  RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable, token),
+                ),
               );
             }
           }
@@ -301,8 +323,10 @@ export function App() {
       );
     } else if (code !== null) {
       void enter(() =>
-        withGuest(ENDPOINT, TOKENS, (token) =>
-          RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable, token),
+        linkJoin(() =>
+          withGuest(ENDPOINT, TOKENS, (token) =>
+            RoomConnection.joinByCode(ENDPOINT, code, sessionStorage, stable, token),
+          ),
         ),
       );
     } else {
@@ -677,6 +701,7 @@ export function App() {
           nicks={session.lobbyNicks}
           ownNick={ownNick}
           botLevel={session.lobbyBotLevel}
+          skin={session.roomSkin}
           onLeave={leaveRoom}
         />
       )}

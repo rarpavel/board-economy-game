@@ -72,7 +72,7 @@ describe('results: «Нова гра» after a solo match', () => {
   it('the room has closed: «Нова гра» is there and starts the match again', () => {
     let started = 0;
     render({ onPlayAgain: () => (started += 1) });
-    expect(playAgain()?.textContent).toBe('Нова гра');
+    expect(playAgain()?.textContent).toBe('Грати ще');
     act(() => playAgain()?.click());
     expect(started).toBe(1);
   });

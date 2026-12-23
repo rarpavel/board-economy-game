@@ -298,9 +298,24 @@ export function PlayerPanel({
         const roleText = (
           <>{s.role !== null && <span className="role">{t(`role.${s.role}.name`)}</span>}</>
         );
+        // Scenario audit r1 group 3 M2: the others read why a seat waits, on the chip itself (a title is not
+        // shown on a phone): «без зв'язку» while it is away, «грає бот» once the substitute plays it.
+        const away =
+          s.seat === you || p === undefined
+            ? null
+            : p.control === 'substitute'
+              ? t('ui.hud.botPlays')
+              : p.control === 'human' && !p.connected
+                ? t('ui.hud.offline')
+                : null;
         const thinkingText = (
           <>
-            {thinkingHere && (
+            {away !== null && (
+              <span className="thinking away" data-testid="away">
+                {away}
+              </span>
+            )}
+            {away === null && thinkingHere && (
               <span className="thinking" data-testid="thinking">
                 {t('ui.hud.thinking')}
               </span>
@@ -336,6 +351,7 @@ export function PlayerPanel({
             data-control={p?.control}
             data-connected={p === undefined ? undefined : String(p.connected)}
             data-thinking={thinkingHere ? 'true' : undefined}
+            data-away={away === null ? undefined : 'true'}
             title={
               p?.control === 'substitute'
                 ? t('ui.toast.botTakeover.others', { nick: who })

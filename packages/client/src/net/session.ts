@@ -3,11 +3,15 @@
  * so every transition is unit-tested.
  */
 import type { ServerMessage } from '@rollisle/protocol';
+import type { Seat } from '../match/trade.ts';
+import { noteClosed, settleClosed, type ClosedOffers } from '../match/tradeRepeat.ts';
 
 type Msg<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
 
 /** З7: the `leagueSkip` reasons of the protocol. */
 export type LeagueSkipWhy = Extract<ServerMessage, { type: 'leagueSkip' }>['why'];
+/** g6 G3-H1: the room's `matchRewards`. */
+export type MatchRewardsMsg = Extract<ServerMessage, { type: 'matchRewards' }>;
 
 export interface RoomSession {
   readonly matchId: string;
@@ -22,6 +26,8 @@ export interface RoomSession {
   /** Scenario audit group 3 H3: whose «Запас» runs down now (after the latest `timers`). */
   readonly zapasRun: Msg<'zapasRun'> | null;
   readonly lastRejection: Msg<'rejected'> | null;
+  /** Scenario audit r1 group 2 H1: this seat's rejected or expired offers, for «the same offer again». */
+  readonly closedOffers: ClosedOffers;
   /** The newest room notice (texts-v1 §4.12 toasts, issue 174). */
   readonly lastNotice: Msg<'notice'> | null;
   /** The server could not save the match: it stands until `resumed` (D91, D123, #63). */
@@ -52,6 +58,8 @@ export interface RoomSession {
   readonly leaguePoints: number | null;
   /** З7: why the match gave this seat no league points (another human played it); null = no line. */
   readonly leagueSkip: LeagueSkipWhy | null;
+  /** g6 G3-H1: what the match gave this seat (XP, a new level, achievements); null until the room says. */
+  readonly matchRewards: MatchRewardsMsg | null;
   /** D9: the money this seat's role gave it in the finished match («Роль: +N»); null = nothing (yet). */
   readonly roleGain: number | null;
   /** D209: seats with personal ×2 timers («Таймери ×2»), from the room's `slow`. */
@@ -82,6 +90,7 @@ export function emptySession(matchId: string): RoomSession {
     timers: null,
     zapasRun: null,
     lastRejection: null,
+    closedOffers: {},
     lastNotice: null,
     storagePaused: false,
     soloPaused: false,
@@ -97,6 +106,7 @@ export function emptySession(matchId: string): RoomSession {
     paying: { slots: [], startInMs: null },
     leaguePoints: null,
     leagueSkip: null,
+    matchRewards: null,
     roleGain: null,
     slowSeats: [],
     roomSkin: 'skin.ua',
@@ -150,7 +160,15 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       return { ...s, hint: msg };
     case 'state':
       // A state can only be older than the one held after a restore; the room always sends the newest.
-      return { ...s, state: msg.state };
+      return {
+        ...s,
+        state: msg.state,
+        closedOffers: settleClosed(
+          s.closedOffers,
+          msg.state,
+          (s.welcome?.seat ?? null) as Seat | null,
+        ),
+      };
     case 'presence':
       return s.presence !== null && msg.seq < s.presence.seq ? s : { ...s, presence: msg };
     case 'timers':
@@ -179,9 +197,16 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
     case 'accepted':
       // An accepted action answers «Продовжити?» too (#68).
       return s.stillThere ? { ...s, stillThere: false } : s;
-    case 'events':
+    case 'events': {
       // Events feed the animation queue (#50); acceptance matters to the action sender (#51+).
-      return s;
+      const closedOffers = noteClosed(
+        s.closedOffers,
+        s.state,
+        (s.welcome?.seat ?? null) as Seat | null,
+        msg.events,
+      );
+      return closedOffers === s.closedOffers ? s : { ...s, closedOffers };
+    }
     case 'rematch':
       return { ...s, rematch: msg };
     case 'playOnOffer':
@@ -205,6 +230,8 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
     case 'league':
       // Issue 115 decision 7: the results screen reads it (issue 116).
       return { ...s, leaguePoints: msg.points, leagueSkip: null };
+    case 'matchRewards':
+      return { ...s, matchRewards: msg };
     case 'leagueSkip':
       // З7: the results say why the match did not count for the league.
       return { ...s, leagueSkip: msg.why };
