@@ -69,6 +69,11 @@ export default defineConfig({
       // Every roll is 1 + 2 and the host moves first (packages/server/src/e2e-main.ts).
       name: 'scripted',
       testDir: 'e2e-scripted',
+      // On a loaded CI runner headless Chromium (software WebGL) now and then stops producing frames for a large
+      // viewport: a screenshot then times out after «fonts loaded», a click waits forever for a stable element (the
+      // page itself is fine, error-context shows the hub before «Місця −»). One retry on CI; a real look or rules
+      // change fails both tries, and the report names the test flaky.
+      retries: process.env['CI'] ? 1 : 0,
       use: {
         ...devices['Desktop Chrome'],
         baseURL: `http://127.0.0.1:${SCRIPTED_WEB_PORT}`,
