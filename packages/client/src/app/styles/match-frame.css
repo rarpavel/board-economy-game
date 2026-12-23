@@ -829,6 +829,18 @@
   body:has(.screen.match.frame[data-zoom-room='none']:not(.phoneLandscape)) .rl-toasts {
     --rl-zoom-col: calc(-1 * var(--space-2));
   }
+  /* Scenario audit r2 group 7 H-2: the zoom buttons grow with the text, so at 150–200 % on a small phone the stack
+     beside them shrank to 48 px and its words fell out of it, down onto «Кинути». With large text the stack takes the
+     width under the HUD (over the zoom buttons for its few seconds), and it never reaches the dock. */
+  html[data-text-large] body:has(.screen.match.frame:not(.phoneLandscape, .tablet)) .rl-toasts {
+    --rl-zoom-col: calc(-1 * var(--space-2));
+  }
+  body:has(.screen.match.frame:not(.phoneLandscape)) .rl-toasts {
+    max-height: calc(
+      100dvh - var(--rl-toast-top, 0px) - var(--rl-sheet-bottom, 0px) - var(--space-2)
+    );
+    overflow: hidden;
+  }
   /* A tablet held upright has room for the stack in the middle, clear of the buttons at its right edge. */
   body:has(.screen.match.frame.tablet:not(.phoneLandscape)) .rl-toasts,
   body:has(.screen.match.frame .results) .rl-toasts {
