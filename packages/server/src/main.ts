@@ -44,6 +44,7 @@ import { ownersOfUserMatches, routeByCode, routeById } from './db/matches-repo.t
 import { DeployDrain } from './deploy/drain.ts';
 import { installOpsRoutes } from './deploy/ops-http.ts';
 import { installRouting, type ClaimOutcome } from './deploy/routing.ts';
+import { forwardRematch, parseRematchBody } from './deploy/rematch-elsewhere.ts';
 import { askPeerMatch, forwardMatchmaking, INSTANCE_ID, peersFromEnv } from './deploy/forward.ts';
 import { matchMaker } from '@colyseus/core';
 import { createGameServer } from './server.ts';
@@ -261,7 +262,22 @@ installOpsRoutes(server, {
   drain: () => {
     if (drain.begin()) drain.startTicking();
   },
+  // Network audit r2 N5: the rematch of a match that ended on the draining peer slot is made here.
+  rematch: async (body) => {
+    const pending = parseRematchBody(body);
+    if (pending === null) throw new Error('invalid rematch');
+    return MatchRoom.createRematchHere(pending);
+  },
 });
+// Network audit r2 N5: while this slot drains, a rematch room is made on the peer that takes new rooms.
+const internalToken = env('INTERNAL_TOKEN');
+if (vpsInstance !== null && internalToken !== null) {
+  const peer = peersFromEnv(env('INSTANCE_PEERS')).find((p) => p !== vpsInstance);
+  if (peer !== undefined) {
+    const send = forwardRematch(port, internalToken);
+    MatchRoom.rematchElsewhere = (pending) => send(peer, pending);
+  }
+}
 if (db !== null && instanceId !== null) {
   // Two requests for the same orphaned match must not build two rooms.
   const claiming = new Map<string, Promise<ClaimOutcome>>();
