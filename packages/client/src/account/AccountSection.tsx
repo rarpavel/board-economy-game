@@ -93,7 +93,7 @@ export function AccountSection({
     void api.isGuest().then((guest) => {
       if (!live) return;
       setState(guest === null ? null : guest ? 'guest' : 'account');
-      // The same session answer names the account's email (no second request).
+      // The same session answer names the account's email (no second request); an `api` stand-in may lack it.
       const known: unknown = (api as { readonly email?: unknown }).email;
       if (guest === false && typeof known === 'string') setEmail(known);
     });

@@ -1390,7 +1390,7 @@ UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рі�
 | `ui.account.inMatch` | Спершу заверши партію, потім входь | Finish your match first, then sign in |
 | `ui.account.linked` | Вхід прив'язано | Login linked |
 | `ui.account.linkedTo` ✎ v1.12 | Пошта: {email} | Email: {email} |
-| `ui.account.linkWhy` ✎ v1.12 | Надішлемо на пошту код із 6 цифр. З ним увійдеш на іншому пристрої з тим самим прогресом | We'll send a 6-digit code to your email. With it you can sign in on another device and keep your progress |
+| `ui.account.linkWhy` ✎ v1.12 | Надішлемо на пошту код із 6 цифр. З цією поштою увійдеш на іншому пристрої з тим самим прогресом | We'll send a 6-digit code to your email. With this email you can sign in on another device and keep your progress |
 | `ui.account.title` | Акаунт | Account |
 | `ui.account.guest` | Ти граєш як гість. Прив'яжи вхід, щоб не втратити прогрес | You're playing as a guest. Save your progress so you don't lose it |
 | `ui.account.link` | Зберегти прогрес ✎ v1.9 | Save progress |

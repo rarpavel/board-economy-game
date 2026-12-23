@@ -129,7 +129,7 @@ export function LinkEmail({
     setLine(null);
     const r = await api.mergeInto(email, otp);
     setBusy(false);
-    if (r === 'merged') return onLinked();
+    if (r === 'merged') return onLinked(email);
     setLine(
       r === 'inMatch'
         ? 'ui.account.inMatch'

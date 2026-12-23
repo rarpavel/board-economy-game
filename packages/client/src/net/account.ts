@@ -80,10 +80,10 @@ export class AccountApi {
     }
   }
 
-  /** True for a guest, false for an account, null when unknown (no session, no connection). */
   /** Scenario audit r2 group 6 L1: the account's email from the last `session()` answer (null: a guest or none). */
   email: string | null = null;
 
+  /** True for a guest, false for an account, null when unknown (no session, no connection). */
   async isGuest(): Promise<boolean | null> {
     return (await this.session())?.guest ?? null;
   }
@@ -120,8 +120,15 @@ export class AccountApi {
     const nick = b?.user?.nick;
     const finished = b?.user?.finishedMatches;
     const rawEmail = b?.user?.email;
+    // A guest's address is a placeholder under the reserved `.invalid` TLD (Better Auth anonymous), and an ex-guest who
+    // linked only a social login keeps it: never shown as «Пошта».
     const email =
-      anon !== true && typeof rawEmail === 'string' && plausibleEmail(rawEmail) ? rawEmail : null;
+      anon !== true &&
+      typeof rawEmail === 'string' &&
+      plausibleEmail(rawEmail) &&
+      !rawEmail.toLowerCase().endsWith('.invalid')
+        ? rawEmail
+        : null;
     this.email = email;
     return {
       guest: anon === true,
@@ -129,7 +136,7 @@ export class AccountApi {
       nick: typeof nick === 'string' && nick.length > 0 && nick.length <= 64 ? nick : null,
       finishedMatches:
         Number.isSafeInteger(finished) && (finished as number) >= 0 ? (finished as number) : null,
-      email: anon !== true && typeof email === 'string' && plausibleEmail(email) ? email : null,
+      email,
     };
   }
 

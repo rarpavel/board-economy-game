@@ -508,7 +508,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.account.linked': 'Login linked',
   'ui.account.linkedTo': 'Email: {email}',
   'ui.account.linkWhy':
-    "We'll send a 6-digit code to your email. With it you can sign in on another device and keep your progress",
+    "We'll send a 6-digit code to your email. With this email you can sign in on another device and keep your progress",
   'ui.account.title': 'Account',
   'ui.account.guest': "You're playing as a guest. Save your progress so you don't lose it",
   'ui.account.link': 'Save progress',

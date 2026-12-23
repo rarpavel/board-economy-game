@@ -50,6 +50,7 @@ describe('which email the login is linked to', () => {
       '/api/auth/get-session': [
         answer(200, { user: { isAnonymous: false, email: 'olia@mail.co' } }),
         answer(200, { user: { isAnonymous: true, email: 'temp@anon.invalid' } }),
+        answer(200, { user: { isAnonymous: false, email: 'x1@anonymous.placeholder.invalid' } }),
       ],
     });
     act(() =>
@@ -70,6 +71,17 @@ describe('which email the login is linked to', () => {
     );
     await flush();
     expect(q('account')).not.toBeNull();
+    expect(q('account-email')).toBeNull();
+    // An ex-guest who linked only Google keeps the placeholder address: not shown.
+    act(() =>
+      root.render(
+        <I18nProvider locale="uk">
+          <AccountSection key="c" api={new AccountApi('http://s', tokens(), f)} />
+        </I18nProvider>,
+      ),
+    );
+    await flush();
+    expect(q('account-linked')).not.toBeNull();
     expect(q('account-email')).toBeNull();
   });
 });
@@ -94,7 +106,7 @@ describe('the email form says why', () => {
   it('linking: a 6-digit code and what it is for', () => {
     render('link');
     expect(q('link-email-why')?.textContent).toBe(
-      'Надішлемо на пошту код із 6 цифр. З ним увійдеш на іншому пристрої з тим самим прогресом',
+      'Надішлемо на пошту код із 6 цифр. З цією поштою увійдеш на іншому пристрої з тим самим прогресом',
     );
     render('link', 'en');
     expect(q('link-email-why')?.textContent).toContain('6-digit code');
