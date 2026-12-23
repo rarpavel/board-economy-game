@@ -136,10 +136,11 @@
           try {
             var files = document.querySelectorAll('script[src], link[rel=modulepreload][href]');
             var asks = [];
-            for (var i = 0; i < files.length; i++)
-              asks.push(
-                fetch(files[i].src || files[i].href, { cache: 'reload' })['catch'](function () {}),
-              );
+            var ignore = function () {};
+            for (var i = 0; i < files.length; i++) {
+              var url = files[i].src || files[i].href;
+              asks.push(fetch(url, { cache: 'reload' })['catch'](ignore));
+            }
             Promise.all(asks).then(go, go);
             setTimeout(go, 5000);
           } catch (e) {

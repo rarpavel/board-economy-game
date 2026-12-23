@@ -37,6 +37,11 @@ describe('boot splash', () => {
     expect(inline).toContain('BOOT_GIVE_UP_MS');
   });
 
+  it('stays in old syntax, so the oldest browsers run it', () => {
+    // No arrows, let/const, template strings or trailing commas in calls (Prettier adds those to long calls).
+    expect(inline).not.toMatch(/=>|\blet\s|\bconst\s|`|,\s*\)/);
+  });
+
   it('offers a reload when the main script fails to load', () => {
     const s = document.createElement('script');
     document.body.append(s);
