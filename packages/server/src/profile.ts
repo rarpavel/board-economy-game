@@ -12,6 +12,7 @@ import type { Db } from './db/client.ts';
 import { BOT_LEVELS, effectiveBotLevel, type BotLevel } from '@rollisle/bots';
 import { z } from 'zod';
 import type { GameAuth } from './auth/auth.ts';
+import { FORWARDED_HEADER } from './deploy/routing.ts';
 
 export const PROFILE_BOT_LEVEL_PATH = '/api/profile/bot-level';
 /** A body above this is not a bot-level request. */
@@ -147,13 +148,15 @@ export const ME_MATCH_PATH = '/api/me/match';
 
 /**
  * Handles `GET /api/me/match` → `{ matchId: string | null }` (null = nothing to come back to); 401 without a session.
- * `returnMatchOf` answers from the rooms of this process. Never throws.
+ * `returnMatchOf` answers from the rooms of this process; `elsewhere` (network audit r2 N1) asks the other server
+ * container that still holds matches during a deploy, unless the request came from it. Never throws.
  */
 export async function handleMyMatch(
   auth: GameAuth,
   returnMatchOf: (userId: string) => string | null,
   req: IncomingMessage,
   res: ServerResponse,
+  elsewhere: ((userId: string, authorization: string) => Promise<string | null>) | null = null,
 ): Promise<void> {
   try {
     if (req.method !== 'GET') return send(res, 405);
@@ -162,7 +165,15 @@ export async function handleMyMatch(
     if (authorization !== undefined) headers.set('authorization', authorization);
     const session = await auth.api.getSession({ headers });
     if (session === null) return send(res, 401);
-    return send(res, 200, { matchId: returnMatchOf(session.user.id) });
+    let matchId = returnMatchOf(session.user.id);
+    if (
+      matchId === null &&
+      elsewhere !== null &&
+      authorization !== undefined &&
+      req.headers[FORWARDED_HEADER] === undefined
+    )
+      matchId = await elsewhere(session.user.id, authorization);
+    return send(res, 200, { matchId });
   } catch (e) {
     console.error('my match request failed', (e as Error).message);
     if (!res.headersSent) send(res, 500);

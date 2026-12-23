@@ -143,6 +143,12 @@ export interface GameServerOptions {
   readonly devEmailCodes?: DevEmailCodes | null;
   /** e2e only (DEV_PROGRESS=1, never production): serves `POST /dev/level`. */
   readonly devProgress?: boolean;
+  /**
+   * Network audit r2 N1: the match in play of another server container (a deploy drains the old slot) that this
+   * session can come back to; null = only the rooms of this process count.
+   */
+  readonly elsewhereMatchOf?:
+    ((userId: string, authorization: string) => Promise<string | null>) | null;
 }
 
 export function createGameServer(options: GameServerOptions = {}): Server {
@@ -201,6 +207,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
             options.devEmailCodes ?? null,
             options.authBaseURL ?? null,
             options.devProgress ?? false,
+            options.elsewhereMatchOf ?? null,
           ),
         }),
   });
@@ -225,6 +232,7 @@ function mountAuth(
   devEmailCodes: DevEmailCodes | null,
   authBaseURL: string | null,
   devProgress: boolean,
+  elsewhereMatchOf: ((userId: string, authorization: string) => Promise<string | null>) | null,
 ) {
   const handler = toNodeHandler(auth);
   const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
@@ -252,7 +260,7 @@ function mountAuth(
     });
     // Network audit r1 H3: «Повернутися в партію» on the hub of a new tab, browser or device.
     app.all(new RegExp(`^${ME_MATCH_PATH}$`), (req, res) => {
-      void handleMyMatch(auth, (id) => MatchRoom.returnMatchOf(id), req, res);
+      void handleMyMatch(auth, (id) => MatchRoom.returnMatchOf(id), req, res, elsewhereMatchOf);
     });
     // #94: onboarding nick and moving a session out of an in-app browser.
     app.all(new RegExp(`^${PROFILE_NICK_PATH}$`), (req, res) => {
