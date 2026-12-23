@@ -54,6 +54,15 @@ describe('medium bot: a junk cell on top of cash is a cash sale (D269)', () => {
     const c = own(own(three, 0, [14, 15]), 1, [13]);
     expect(sells(c, { cash: 10, cells: [13] })).toBe(true);
     expect(sells(own(own(duel, 0, [14, 15]), 1, [13]), { cash: 10, cells: [13] }, bots)).toBe(true);
+    // Mortgaged, C 13 is worth 60 (under 67% of 160) and still completes the bot's C: a swap, cash makes up the rest.
+    const mortgaged = (st: MatchState): MatchState => ({
+      ...st,
+      cells: st.cells.map((x) =>
+        x.index === 13 ? { ...x, mortgage: { principal: 75, feePaid: false } } : x,
+      ),
+    });
+    expect(sells(mortgaged(c), { cash: 100, cells: [13] })).toBe(true);
+    expect(sells(mortgaged(own(three, 1, [13])), { cash: 100, cells: [13] })).toBe(false);
   });
 
   it('at a table of bots only, cash plus a cheap cell still sells as before (spec §6, 1.45×)', () => {
