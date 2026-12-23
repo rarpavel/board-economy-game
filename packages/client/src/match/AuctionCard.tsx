@@ -277,9 +277,10 @@ function AuctionView({
       role="group"
       aria-label={t('ui.auction.title')}
     >
-      {options.map((b) => (
+      {options.map((b, i) => (
         <button
-          key={b.amount}
+          // By place in the row, not amount: a rival's bid moves the amounts, and the button under keyboard focus stays.
+          key={i}
           type="button"
           className={
             b.step === null
