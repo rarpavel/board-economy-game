@@ -4,6 +4,7 @@
  * client as if this container had answered. The client then opens the WebSocket; Caddy replays that upgrade to the
  * owner (`x-rollisle-route`).
  */
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ServerError } from '@colyseus/core';
 import { FORWARDED_HEADER, type ForwardCall } from './routing.ts';
 
@@ -93,5 +94,53 @@ export function askPeerMatch(
       console.error(`asking ${instance} for a match failed`, (e as Error).message);
       return null;
     }
+  };
+}
+
+/** Network audit r2 N9: how long a relayed API request may take on the peer. */
+export const RELAY_TIMEOUT_MS = 10_000;
+
+/**
+ * Network audit r2 N9: an API request about a room of the other server container («Покликати друга», «Реванш
+ * разом», an invite preview during a rollout) is made again there, and its answer goes back as is. `body` is what the
+ * handler already read. Resolves false when the peer gave no answer, so the caller answers as before.
+ */
+export function relayHttp(
+  port: number,
+  fetchFn: typeof fetch = fetch,
+): (
+  instance: string,
+  req: IncomingMessage,
+  res: ServerResponse,
+  body: string | null,
+) => Promise<boolean> {
+  return async (instance, req, res, body) => {
+    if (!INSTANCE_ID.test(instance) || req.headers[FORWARDED_HEADER] !== undefined) return false;
+    const headers = new Headers({ [FORWARDED_HEADER]: '1' });
+    for (const name of [...PASSED, 'content-type'] as const) {
+      const v = req.headers[name];
+      if (typeof v === 'string') headers.set(name, v);
+    }
+    const method = req.method ?? 'GET';
+    let answer: Response;
+    try {
+      answer = await fetchFn(`http://${instance}:${port}${req.url ?? '/'}`, {
+        method,
+        headers,
+        ...(body === null || method === 'GET' || method === 'HEAD' ? {} : { body }),
+        signal: AbortSignal.timeout(RELAY_TIMEOUT_MS),
+      });
+    } catch (e) {
+      console.error(`relay to ${instance} failed`, (e as Error).message);
+      return false;
+    }
+    const text = await answer.text().catch(() => '');
+    const type = answer.headers.get('content-type');
+    res.writeHead(answer.status, {
+      ...(type === null ? {} : { 'content-type': type }),
+      'cache-control': 'no-store',
+    });
+    res.end(text);
+    return true;
   };
 }

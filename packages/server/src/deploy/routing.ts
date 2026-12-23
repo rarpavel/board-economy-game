@@ -127,7 +127,7 @@ const REPLAY_STATUS = 409;
 /** Colyseus WebSocket path: `/<processId>/<roomId>`. */
 const UPGRADE_PATH = /^\/[a-zA-Z0-9_-]+\/([a-zA-Z0-9_-]+)$/;
 /** Match ids are UUIDs (ADR 0006 §1); anything else is not looked up (the room answers 404). */
-const MATCH_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const MATCH_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function decide(deps: RoutingDeps, req: RouteRequest): Promise<RouteDecision> {
   if (deps.self === null) return SERVE;

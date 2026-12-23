@@ -43,11 +43,17 @@ import { restoreMatch, restoreMatches, shutdown, startLeaseRenewal } from './rec
 import { ownersOfUserMatches, routeByCode, routeById } from './db/matches-repo.ts';
 import { DeployDrain } from './deploy/drain.ts';
 import { installOpsRoutes } from './deploy/ops-http.ts';
-import { installRouting, type ClaimOutcome } from './deploy/routing.ts';
+import { FORWARDED_HEADER, installRouting, MATCH_ID, type ClaimOutcome } from './deploy/routing.ts';
 import { forwardRematch, parseRematchBody } from './deploy/rematch-elsewhere.ts';
-import { askPeerMatch, forwardMatchmaking, INSTANCE_ID, peersFromEnv } from './deploy/forward.ts';
+import {
+  askPeerMatch,
+  forwardMatchmaking,
+  INSTANCE_ID,
+  peersFromEnv,
+  relayHttp,
+} from './deploy/forward.ts';
 import { matchMaker } from '@colyseus/core';
-import { createGameServer } from './server.ts';
+import { createGameServer, type GameServerOptions } from './server.ts';
 import { vapidFromEnv, webPushTransport } from './push/transport.ts';
 import { pushSender } from './push/push.ts';
 import { startWeeklyPush } from './push/weekly.ts';
@@ -207,6 +213,30 @@ function elsewhereMatchOf():
     return null;
   };
 }
+/**
+ * Network audit r2 N9: an invite request about a room that lives on the other slot of the VPS (a rollout drains the
+ * old one) is answered there. Only a peer whose lease on that room is live; never a request a peer already relayed.
+ */
+function relayInvite(): NonNullable<GameServerOptions['relayInvite']> | null {
+  if (db === null || vpsInstance === null) return null;
+  const peers = peersFromEnv(env('INSTANCE_PEERS')).filter((p) => p !== vpsInstance);
+  if (peers.length === 0) return null;
+  const gameDb = db.db;
+  const relay = relayHttp(port);
+  return async (roomId, req, res, body) => {
+    if (req.headers[FORWARDED_HEADER] !== undefined || !MATCH_ID.test(roomId)) return false;
+    let row: Awaited<ReturnType<typeof routeById>>;
+    try {
+      row = await routeById(gameDb, roomId);
+    } catch (e) {
+      console.error('invite routing lookup failed', (e as Error).message);
+      return false;
+    }
+    if (row === null || !peers.includes(row.ownerMachine) || row.leaseUntil <= Date.now())
+      return false;
+    return relay(row.ownerMachine, req, res, body);
+  };
+}
 const server = createGameServer({
   auth,
   webOrigin,
@@ -225,6 +255,7 @@ const server = createGameServer({
   devEmailCodes,
   devProgress,
   elsewhereMatchOf: elsewhereMatchOf(),
+  relayInvite: relayInvite(),
 });
 // #120: the «Реванш разом» push from the results room.
 MatchRoom.push = db === null || pushTransport === null ? null : pushSender(db.db, pushTransport);
