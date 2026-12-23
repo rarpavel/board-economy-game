@@ -924,7 +924,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'gloss.16.text': 'A perk for the whole game: the Builder pays 15% less per level, 120 → 102.',
   'gloss.17.term': 'Debt and bankruptcy',
   'gloss.17.text':
-    "Short of cash: {room.debtSec} s to mortgage, sell or trade (45 s, 60 s at Learning pace); if everything isn't enough, you're bankrupt and watch.",
+    "Short of cash: {room.debtSec} s to mortgage, sell or trade (60 s at Learning pace); if everything isn't enough, you're bankrupt and watch.",
   'gloss.18.term': 'Net worth',
   'gloss.18.text':
     'Cash + unmortgaged prices + 50% of levels + mortgaged minus redemption + {rules.jailPassValue} for a pass card; when time runs out, it decides places.',
@@ -1025,7 +1025,7 @@ export const en: Partial<Record<MessageKey, string>> = {
     '{place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place',
   'ui.results.won': 'Victory',
   'ui.results.gap': '{amount} short of the leader',
-  'ui.results.yourCapital': 'Your capital',
+  'ui.results.yourCapital': 'Your net worth',
   'ui.results.other':
     '{place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place: {nick} · {amount}',
   'ui.results.xp': '+{n} XP',
