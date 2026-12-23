@@ -623,8 +623,14 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.trade.values` | Віддаєш {give} · отримуєш {get} ({pct}) | You give {give} · you get {get} ({pct}) |
 | `ui.trade.oneHolding` | Лише 1 власність з кожного боку | Only 1 property each way |
 | `ui.trade.cashOneSide` | Гроші лише з одного боку | Cash goes one way only |
-| `ui.trade.unfair` | Обмін нерівний: кожен має отримати ≥ {pct} вартості | Uneven trade: each side must get ≥ {pct} of the value |
-| `ui.trade.cap` | Не дорожче {mult}× номіналу: {amount} | No more than {mult}× face value: {amount} |
+| `ui.trade.cap` (✎ v9) | Межа ціни: {amount} ({mult} × ціни) | Price limit: {amount} ({mult} × the price) |
+| `ui.trade.empty` (✎ v9) | Обери, що віддаєш і що хочеш отримати | Pick what you give and what you want |
+| `ui.trade.unfairAsk` (✎ v9) | Нерівно: додай ще {amount} або попроси менше | Uneven: add {amount} more or ask for less |
+| `ui.trade.unfairGive` (✎ v9) | Нерівно: попроси ще {amount} або віддай менше | Uneven: ask for {amount} more or give less |
+| `ui.trade.noCash` (✎ v9) | Комусь бракує грошей на цю суму | Someone lacks the cash for this amount |
+| `ui.trade.even` (✎ v9) | Порівну | Even |
+| `ui.trade.giveMore` (✎ v9) | Ти віддаєш на {amount} більше, ніж отримуєш | You give {amount} more than you get |
+| `ui.trade.getMore` (✎ v9) | Ти отримуєш на {amount} більше, ніж віддаєш | You get {amount} more than you give |
 | `ui.trade.pairLimit` | Ліміт обмінів · {nick}: {used} з {limit} | Trade limit · {nick}: {used} of {limit} |
 | `ui.trade.send` | Надіслати | Send |
 | `ui.trade.waiting` | Чекаю відповіді | Waiting for an answer |
@@ -2098,7 +2104,7 @@ Live-оголошення руху бере той самий `{name}`: «Глі
 | §6.10, D5 | Ти 2-й, −180 | Місце {place} · −{amount} | Place {place} · −{amount} |
 | §6.10 | Роль дала +N | Роль: +{amount} | Role: +{amount} |
 | §6.3 | Роль зайнята, твоя: Логіст | Роль зайнята. Твоя роль: {role.name} | Role taken. Yours: {role.name} |
-| §6.7 | Гліб відхилив | Відхилено: {nick} | Declined: {nick} |
+| §6.7 | Гліб відхилив | Відхилено: {nick}. Можна запропонувати більше | Declined: {nick}. You can offer more |
 | §7.1, §7.2 | Затишна кав'ярня | шаблон розділу 7 | template, section 7 |
 
 Бейдж картки #8 для кошика: Толока / Work Day (укр-скін), Допомога / Helping Hands (нейтральний) ✎ v1.1. «Ти 2-й» і «Роль дала» мали рід, тому їх замінено. 🔵

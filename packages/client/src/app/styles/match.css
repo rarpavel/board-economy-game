@@ -480,6 +480,16 @@
     color: var(--teal);
     font: var(--text-caption-strong);
   }
+  /* Clarity audit r1 H5: the reasons for a grey «Надіслати» stand on their own row right above it. */
+  .trade-draft .foot {
+    flex-wrap: wrap;
+  }
+  .trade-why {
+    flex: 1 0 100%;
+  }
+  .trade-why > p {
+    margin: 0;
+  }
   .trade-actions {
     display: flex;
     flex-direction: column;
