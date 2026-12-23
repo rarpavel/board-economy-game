@@ -325,8 +325,10 @@
       padding: var(--space-4);
     }
   }
-  @media (orientation: landscape) and (max-height: 340px) {
+  /* 640 × 360 and lower: the age step carries a line on why it asks (menus clarity r1 M8), so the card packs tighter. */
+  @media (orientation: landscape) and (max-height: 379.98px) {
     .rl-onb-card {
+      gap: var(--space-1);
       padding: var(--space-3);
     }
   }

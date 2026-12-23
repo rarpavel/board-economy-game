@@ -1,6 +1,6 @@
 /**
  * Menus clarity audit r1 M11: the system «back» (browser button, phone gesture) on a hub screen returns to «Грати»
- * instead of closing the game; on-screen «back» leaves no extra entry behind.
+ * instead of closing the game; on-screen «back» reuses the same history entry, so screens do not pile up.
  */
 import { expect, test } from '@playwright/test';
 
