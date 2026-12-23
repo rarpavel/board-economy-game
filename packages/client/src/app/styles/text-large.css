@@ -144,19 +144,30 @@
     width: auto;
   }
   /* Scenario audit r2 group 7 M-2: at 120–140 % three or four amounts ran past their chips by 1–7 px on 360–390 px phones
-     («1 440 1 569 1 660»); three or more chips go two a row from 120 %, as they do from 150 %. */
-  html[data-text-grown]
-    .screen.match.frame:not(.phoneLandscape, .tablet)
-    .players:has(> li:nth-child(3)) {
-    flex-wrap: wrap;
-    row-gap: var(--space-3);
+     («1 440 1 569 1 660»). On a tall phone three or more chips go two a row from 120 %, as they do from 150 %; on a
+     short one that row would push the auction's nominal under «Пас» (H-1), so the amounts stay at 115 % there. */
+  @media (min-height: 701px) {
+    html[data-text-grown]
+      .screen.match.frame:not(.phoneLandscape, .tablet)
+      .players:has(> li:nth-child(3)) {
+      flex-wrap: wrap;
+      row-gap: var(--space-3);
+    }
+    html[data-text-grown]
+      .screen.match.frame:not(.phoneLandscape, .tablet)
+      .players:has(> li:nth-child(3))
+      > li {
+      flex: 1 1 calc(50% - var(--space-1));
+      width: auto;
+    }
   }
-  html[data-text-grown]
-    .screen.match.frame:not(.phoneLandscape, .tablet)
-    .players:has(> li:nth-child(3))
-    > li {
-    flex: 1 1 calc(50% - var(--space-1));
-    width: auto;
+  @media (max-height: 700px) {
+    html[data-text-grown]:not([data-text-large])
+      .screen.match.frame:not(.phoneLandscape, .tablet)
+      .players:has(> li:nth-child(3))
+      .cash {
+      zoom: min(1, calc(1.15 / var(--text-scale, 1)));
+    }
   }
   /* G2's «думає…» pill would cover the grown cash: it sits at the chip's top right, beside the avatar. */
   html[data-text-large] .screen.match.frame:not(.phoneLandscape) .players .thinking {
