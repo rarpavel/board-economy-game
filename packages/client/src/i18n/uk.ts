@@ -190,6 +190,7 @@ export const uk = {
   'ui.call.gone': 'Запрошення вже недійсне: місце зайняте або партія пішла далі',
   'ui.call.window': 'Друг може сісти на місце бота до кінця 3-го раунду',
   'ui.call.seat': 'Замість: {name}',
+  'ui.call.joined': 'На місце бота {n} прийшов друг',
   'ui.call.closed':
     '3-й раунд минув: місце бота вже не віддати. Друг може зіграти з тобою в реванші',
   'ui.situation.seat': 'Бота {n}',
@@ -226,6 +227,8 @@ export const uk = {
   'ui.friends.blockConfirm':
     'Заблокувати {nick}? Дружба й запити зникнуть, у кімнати за посиланням ви одне до одного не потрапите',
   'ui.friends.blocked': 'Заблоковано',
+  'ui.friends.unblock': 'Розблокувати',
+  'ui.friends.unblocked': 'Розблоковано. Дружба сама не повернеться',
   'ui.friends.report': 'Поскаржитися на нік',
   'ui.friends.reported': 'Скаргу надіслано',
   'ui.friends.cancel': 'Скасувати',

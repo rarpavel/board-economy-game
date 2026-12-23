@@ -71,7 +71,7 @@ import {
   threeDoublesText,
   type DoublesWatch,
 } from '../match/toasts.ts';
-import { botPlaysForMe, newTakeovers, presenceBySeat } from '../match/presence.ts';
+import { botPlaysForMe, newFriendSeats, newTakeovers, presenceBySeat } from '../match/presence.ts';
 import type { RoomSession } from '../net/session.ts';
 import { useMotionSettings } from '../motion/settings.ts';
 import { audio } from '../audio/engine.ts';
@@ -685,6 +685,9 @@ export function MatchScreen({
     const first = seats[0];
     if (first !== undefined)
       showToast(text.current.t('ui.toast.botTakeover.others', { nick: text.current.name(first) }));
+    // M1: a friend called in by «Покликати друга» took a bot's seat.
+    for (const seat of newFriendSeats(prev, session.presence, seatRef.current))
+      showToast(text.current.t('ui.call.joined', { n: String(playerOfSeat(seat)) }));
   }, [session.presence]);
 
   /** issue 99 «Покликати друга»: a one-time link to this bot seat, shared or copied. */

@@ -815,6 +815,14 @@
     padding: 0;
     list-style: none;
   }
+  /* Scenario audit g6 G3-M1: «Назва · Стеля N · бонус банку M %» wraps inside a 390 pt phone, not past it. */
+  .square-cells button {
+    width: 100%;
+    min-height: var(--control-md);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
+  }
   .chip {
     min-height: var(--control-sm);
     border-radius: var(--radius-pill);

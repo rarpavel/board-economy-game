@@ -94,7 +94,17 @@ export function AgeBlocked({ until }: { readonly until: number }) {
   );
 }
 
-export function Onboarding({ onDone }: { readonly onDone: () => void }) {
+export function Onboarding({
+  onDone,
+  checkInvite,
+}: {
+  readonly onDone: () => void;
+  /**
+   * Scenario audit r1 group 4 M2: the app was opened by a `/c/` link; asked once past the age step, true when the link
+   * is already used or closed (then a notice shows on the rest of the steps).
+   */
+  readonly checkInvite?: () => Promise<boolean>;
+}) {
   const { t, locale } = useI18n();
   const [step, setStep] = useState<Step>(() =>
     isInAppBrowser(navigator.userAgent) ? { kind: 'webview' } : { kind: 'lang' },
@@ -134,6 +144,16 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
     shown.current = step.kind;
     analytics().track('onboarding_step', { step: counted, action: 'shown' });
   }, [step.kind]);
+
+  const [inviteGone, setInviteGone] = useState(false);
+  const inviteAsked = useRef(false);
+  useEffect(() => {
+    if (step.kind !== 'nick' || checkInvite === undefined || inviteAsked.current) return;
+    inviteAsked.current = true;
+    void checkInvite().then((gone) => {
+      if (gone) setInviteGone(true);
+    });
+  }, [step.kind, checkInvite]);
 
   if (step.kind === 'blocked') return <AgeBlocked until={step.until} />;
 
@@ -242,6 +262,11 @@ export function Onboarding({ onDone }: { readonly onDone: () => void }) {
       <p className="rl-onb-brand" aria-hidden="true">
         {BRAND}
       </p>
+      {inviteGone && (
+        <Banner tone="hint" role="status" testId="invite-gone">
+          {t('ui.call.gone')}
+        </Banner>
+      )}
       {moved && (
         <Banner tone="hint" role="status" testId="session-moved">
           {t('onb.moved')}

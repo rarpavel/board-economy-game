@@ -143,6 +143,8 @@ export function Home({
   }, [wide]);
   /** S1: a desktop navigates by the left rail, a phone and a tablet by the bottom bar. */
   const rail = layout === 'desktop';
+  /** Friend requests waiting, from the inbox poll and «Друзі» (scenario audit g6 G2-H2). */
+  const [requests, setRequests] = useState(0);
   /** Issue 237: the provider sent the buyer back to `/shop/checkout/{id}`. */
   const [checkout, setCheckout] = useState(() => checkoutFromUrl(location.pathname));
   /** A `/f/{code}` link opens «Друзі» with that code once; the address goes back to `/`. */
@@ -233,6 +235,7 @@ export function Home({
           <HubRail
             current="skins"
             onSelect={leave}
+            requests={requests}
             onSettings={() => {
               leave('play');
               setSettings(true);
@@ -243,7 +246,7 @@ export function Home({
           checkoutId={checkout}
           onDone={(to) => leave(to === 'skins' ? 'skins' : 'play')}
         />
-        {!rail && <HubTabBar current="skins" onSelect={leave} />}
+        {!rail && <HubTabBar current="skins" onSelect={leave} requests={requests} />}
       </div>
     );
   }
@@ -296,6 +299,7 @@ export function Home({
           setProfileFocus(true);
           setTab('profile');
         }}
+        onRequests={setRequests}
         {...(onInviteFriend === undefined
           ? {}
           : {
@@ -558,6 +562,7 @@ export function Home({
             onSelect={select}
             onSettings={() => setSettings(true)}
             settingsOpen={settings}
+            requests={requests}
           />
         )}
         {page ? (
@@ -595,6 +600,7 @@ export function Home({
               />
             )}
             <InboxBanner
+              onRequests={setRequests}
               onJoin={(c) => {
                 if (busy) return;
                 closeFork();
@@ -620,7 +626,9 @@ export function Home({
             {landscape && cards}
           </main>
         )}
-        {!rail && !(page && settings) && <HubTabBar current={current} onSelect={select} />}
+        {!rail && !(page && settings) && (
+          <HubTabBar current={current} onSelect={select} requests={requests} />
+        )}
       </div>
     </>
   );
