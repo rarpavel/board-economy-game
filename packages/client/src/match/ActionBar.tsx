@@ -355,9 +355,14 @@ export function ActionBar({
               {t('ui.jail.roll')}
             </Button>
           </div>
-          {offer.attempt >= offer.max && (
+          {offer.attempt >= offer.max ? (
             <span id="jail-last" className="hint">
               {t('ui.jail.last', { 'rules.jailFine': formatAmount(locale, config.jailFine) })}
+            </span>
+          ) : (
+            // Clarity audit r2 match M6: what paying does and what the last try brings, before it comes.
+            <span className="hint" data-testid="jail-how">
+              {t('ui.jail.how', { max: String(offer.max) })}
             </span>
           )}
         </DecisionCard>

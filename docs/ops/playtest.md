@@ -15,7 +15,18 @@ The VPS also runs **cloudalert** (systemd service, its own user, `/opt/cloudaler
 
    If the new server does not get healthy, it is removed and the running version stays. While the previous version still finishes matches, the next update waits (`deferred`); the timer tries every 2 minutes, and after 6 hours the old slot is stopped and the running slot takes its matches from Postgres.
 
-Start by hand: Actions → Deploy playtest → Run workflow. **Rollback:** the same, with `image_sha` = the full commit sha of an earlier deploy; it rolls out like an update. Migrations only go forward and run while the previous release still serves its matches: add columns nullable or with defaults, drop them in a later release. An older server meets the newer schema, so roll back past a migration only with a dump from before it.
+Start by hand: Actions → Deploy playtest → Run workflow.
+
+### Rollback
+In this order, or the next merge deploys the bad change again within minutes:
+1. **Hold** the deploys of merges: GitHub → Settings → Secrets and variables → Actions → Variables → `DEPLOY_HOLD` = the reason (for example `rollback 23.12, bad <sha>`). Merges still build and run their checks; their runs say «Deploys are on hold» and do not touch the VPS.
+2. **Roll back:** Actions → Deploy playtest → Run workflow (main), `image_sha` = the full commit sha of an earlier good deploy. It rolls out like an update; without `DEPLOY_HOLD` the run refuses. A rollback that fails or is cancelled in the queue sends `ops.deploy`.
+3. **Fix main:** revert the bad PR (or merge the fix) and let its checks go green.
+4. **Release the hold:** delete `DEPLOY_HOLD`, then Run workflow (main, `image_sha` empty) so the fixed main goes out now.
+
+A bad migration as well: roll back the version first (steps 1–2), then `sudo rollisle-deploy restore <dump from before it>` on the VPS: the restore checks the dump with the running version's image, so it must already be the old one.
+
+Migrations only go forward and run while the previous release still serves its matches: add columns nullable or with defaults, drop them in a later release. An older server meets the newer schema, so roll back past a migration only with a dump from before it.
 
 ## On the VPS
 | What | Where |
@@ -89,8 +100,20 @@ It holds the deploy lock (the timer and a deploy wait), stops both slots, restor
 `--exit-on-error`, ends the matches that were live in the dump, checks the result with
 `packages/server/scripts/verify-restore.ts` (the running version's image), and only then swaps it in and starts the
 active slot. Any failure leaves the database as it was and starts the game again. The previous database stays as
-`rollisle_before_restore` until the next restore. A good run ends with `running: <sha> in server-<slot> on the restored
-database`. After the loss of the whole VPS: [disaster-recovery.md](disaster-recovery.md).
+`rollisle_before_restore`; a second restore first dumps it to
+`/var/backups/rollisle/rollisle-before-restore-<utc>.dump`, so taking the wrong dump first loses nothing. A good run
+ends with `running: <sha> in server-<slot> on the restored database`. After the loss of the whole VPS:
+[disaster-recovery.md](disaster-recovery.md).
+
+Back to the database from before the restore:
+```bash
+sudo docker exec rollisle-db-1 psql -U rollisle -d postgres -c 'ALTER DATABASE rollisle_before_restore WITH ALLOW_CONNECTIONS true'
+sudo docker exec rollisle-db-1 pg_dump -U rollisle -d rollisle_before_restore --format=custom | sudo tee /var/backups/rollisle/rollisle-back.dump > /dev/null
+sudo rollisle-deploy restore /var/backups/rollisle/rollisle-back.dump
+```
+
+Before an update with new migrations `rollisle-deploy` dumps the database once per version. If only the off-site copy
+of that dump fails (R2 down), the update goes on with the local dump and `ops.backup` reports the upload.
 
 These dumps live on the same disk as the database: they help against a bad migration or a mistake. Against losing the VPS, each night's dump also goes encrypted to R2 once set up ([backups.md](backups.md)).
 
