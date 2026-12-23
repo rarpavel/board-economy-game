@@ -1064,6 +1064,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.hud.placeA11y': 'Place {place} of {players}, {amount} behind the leader',
   'ui.hud.yourTurn': 'Your turn',
   'ui.hud.thinking': 'thinking…',
+  'ui.hud.thinkingZapas': 'thinking · {time}',
   'ui.hud.offline': 'offline',
   'ui.hud.botPlays': 'bot plays',
   'ui.hud.chipA11y': '{nick}: {role.name}, cash {amount}',

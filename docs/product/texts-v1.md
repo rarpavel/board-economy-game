@@ -1521,6 +1521,7 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.hud.placeA11y` | Місце {place} з {players}, до лідера {amount} | Place {place} of {players}, {amount} behind the leader |
 | `ui.hud.yourTurn` | Твій хід | Your turn |
 | `ui.hud.thinking` | думає… | thinking… |
+| `ui.hud.thinkingZapas` (сценарний аудит r2 гр. 2 H-1, 23.12, за дорученням Pasha: людина думає довше за хід і йде її «Запас»; видно на чипі й на телефоні) | думає · {time} | thinking · {time} |
 | `ui.hud.offline` | без зв'язку | offline |
 | `ui.hud.botPlays` (сценарний аудит r1 гр. 3 M2, 23.12, за дорученням Pasha) | грає бот | bot plays |
 | `ui.hud.chipA11y` | {nick}: {role.name}, готівка {amount} | {nick}: {role.name}, cash {amount} |

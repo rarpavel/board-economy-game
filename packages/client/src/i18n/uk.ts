@@ -1078,6 +1078,7 @@ export const uk = {
   'ui.hud.placeA11y': 'Місце {place} з {players}, до лідера {amount}',
   'ui.hud.yourTurn': 'Твій хід',
   'ui.hud.thinking': 'думає…',
+  'ui.hud.thinkingZapas': 'думає · {time}',
   'ui.hud.offline': "без зв'язку",
   'ui.hud.botPlays': 'грає бот',
   'ui.hud.chipA11y': '{nick}: {role.name}, готівка {amount}',
