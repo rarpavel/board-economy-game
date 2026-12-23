@@ -24,6 +24,7 @@
     "cost:fly-config": "node scripts/check-fly-config.ts",
     "cost-check": "node scripts/cost-check.ts",
     "moderation": "node scripts/moderation.ts",
+    "support": "node scripts/support.ts",
     "metrics": "node scripts/metrics.ts"
   },
   "dependencies": {

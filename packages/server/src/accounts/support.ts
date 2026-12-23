@@ -1,0 +1,266 @@
+/**
+ * Support by email (safety audit r1 H5, D321): find a player, give a copy of their data, delete them on request. The
+ * operator runs these from `scripts/support.ts`; docs/ops/support.md has the reply templates. Nothing here is
+ * reachable from the network.
+ */
+import { and, asc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import type { Db } from '../db/client.ts';
+import {
+  accounts,
+  blocks,
+  checkouts,
+  entitlements,
+  friendRequests,
+  friendships,
+  invites,
+  leagueWeekSummaries,
+  matchResults,
+  matchSeats,
+  matches,
+  moderationLog,
+  pushLog,
+  pushPrefs,
+  pushSubscriptions,
+  reports,
+  sessions,
+  skinTrials,
+  skinWants,
+  userAchievementSets,
+  userAchievements,
+  userAppearance,
+  userLedger,
+  userProgress,
+  userWeeklyGoals,
+  users,
+} from '../db/schema.ts';
+import { deleteUsersIn } from './delete.ts';
+
+export interface FoundUser {
+  readonly id: string;
+  readonly nick: string;
+  readonly tag: number | null;
+  readonly guest: boolean;
+  readonly createdAt: Date;
+  readonly lastSeenAt: Date | null;
+}
+
+/** How many rows `findUsers` lists at most (a nick alone can match many players). */
+export const FIND_LIMIT = 20;
+
+/**
+ * `who` is an email, `nick#1234` (the tag the player sees next to the nick), a friend code, a user id, or a nick
+ * alone. Nick matching ignores case.
+ */
+export async function findUsers(db: Db, who: string): Promise<FoundUser[]> {
+  const q = who.trim();
+  const tagged = /^(.+)#(\d{1,4})$/u.exec(q);
+  const where = q.includes('@')
+    ? eq(sql`lower(${users.email})`, q.toLowerCase())
+    : tagged !== null
+      ? and(ilike(users.nick, escapeLike(tagged[1] ?? '')), eq(users.tag, Number(tagged[2])))
+      : or(
+          eq(users.id, q),
+          eq(users.friendCode, q.toUpperCase()),
+          ilike(users.nick, escapeLike(q)),
+        );
+  return db
+    .select({
+      id: users.id,
+      nick: users.nick,
+      tag: users.tag,
+      guest: users.isAnonymous,
+      createdAt: users.createdAt,
+      lastSeenAt: users.lastSeenAt,
+    })
+    .from(users)
+    .where(where)
+    .orderBy(asc(users.createdAt))
+    .limit(FIND_LIMIT);
+}
+
+function escapeLike(s: string): string {
+  return s.replace(/[\\%_]/gu, (c) => `\\${c}`);
+}
+
+/**
+ * Every table that points at a user, and how the export covers it (D321): `export` = the player's rows are in the
+ * copy (secrets and other players' data left out field by field), otherwise why it is left out. A new per-user table
+ * fails support-coverage.test.ts until it is named here.
+ */
+export const EXPORT_COVERAGE: Readonly<Record<string, string>> = {
+  accounts: 'export: provider and date (no password, no provider tokens)',
+  sessions: 'export: created, expires, IP address, user agent (no token)',
+  match_seats: 'export: match, seat, turns (no seat-token or device hash)',
+  match_results: 'export',
+  user_progress: 'export',
+  user_appearance: 'export',
+  user_achievements: 'export',
+  user_achievement_sets: 'export',
+  user_weekly_goals: 'export',
+  league_week_summaries: 'export',
+  user_ledger: 'export',
+  entitlements: 'export',
+  checkouts: 'export: item, status, country, waiver (no provider session id)',
+  skin_wants: 'export',
+  skin_trials: 'export',
+  push_subscriptions: 'export: user agent and dates (no endpoint or keys)',
+  push_prefs: 'export',
+  push_log: 'export: kind and time',
+  friendships: 'export: a count (the other side is another player)',
+  friend_requests: 'export: counts sent and received (the other side is another player)',
+  blocks: "export: a count of the player's own blocks (blocks of the player protect others)",
+  invites: 'export: counts sent and received (the other side is another player)',
+  reports:
+    "export: the player's own reports, kind and time (reports about the player protect the reporter)",
+  moderation_log:
+    'export: decisions about the player, with time, reason and end (not the moderator)',
+  skin_trial_tokens: 'left out: single-use secrets for one solo match',
+};
+
+/** A copy of what the game keeps about the player (GDPR access), as EXPORT_COVERAGE says. Null when there is no such user. */
+export async function exportUser(db: Db, userId: string): Promise<Record<string, unknown> | null> {
+  const [u] = await db.select().from(users).where(eq(users.id, userId));
+  if (u === undefined) return null;
+  const count = async (q: Promise<{ n: number }[]>): Promise<number> => (await q)[0]?.n ?? 0;
+  const n = sql<number>`count(*)::int`;
+  return {
+    exportedAt: new Date().toISOString(),
+    // A guest's address is a placeholder that never receives mail.
+    account: { ...u, email: u.isAnonymous ? null : u.email },
+    logins: await db
+      .select({ provider: accounts.providerId, createdAt: accounts.createdAt })
+      .from(accounts)
+      .where(eq(accounts.userId, userId)),
+    sessions: await db
+      .select({
+        createdAt: sessions.createdAt,
+        expiresAt: sessions.expiresAt,
+        ipAddress: sessions.ipAddress,
+        userAgent: sessions.userAgent,
+      })
+      .from(sessions)
+      .where(eq(sessions.userId, userId)),
+    progress: await db.select().from(userProgress).where(eq(userProgress.userId, userId)),
+    appearance: await db.select().from(userAppearance).where(eq(userAppearance.userId, userId)),
+    achievements: await db
+      .select()
+      .from(userAchievements)
+      .where(eq(userAchievements.userId, userId)),
+    achievementSets: await db
+      .select()
+      .from(userAchievementSets)
+      .where(eq(userAchievementSets.userId, userId)),
+    weeklyGoals: await db.select().from(userWeeklyGoals).where(eq(userWeeklyGoals.userId, userId)),
+    league: await db
+      .select()
+      .from(leagueWeekSummaries)
+      .where(eq(leagueWeekSummaries.userId, userId)),
+    tips: await db.select().from(userLedger).where(eq(userLedger.userId, userId)),
+    purchases: await db
+      .select({
+        itemId: entitlements.itemId,
+        source: entitlements.source,
+        platform: entitlements.platform,
+        status: entitlements.status,
+        createdAt: entitlements.createdAt,
+        revokedAt: entitlements.revokedAt,
+      })
+      .from(entitlements)
+      .where(eq(entitlements.userId, userId)),
+    checkouts: await db
+      .select({
+        itemId: checkouts.itemId,
+        provider: checkouts.provider,
+        status: checkouts.status,
+        country: checkouts.country,
+        waiverShown: checkouts.waiverShown,
+        waiverAcceptedAt: checkouts.waiverAcceptedAt,
+        createdAt: checkouts.createdAt,
+        closedAt: checkouts.closedAt,
+      })
+      .from(checkouts)
+      .where(eq(checkouts.userId, userId)),
+    skinWishes: await db.select().from(skinWants).where(eq(skinWants.userId, userId)),
+    skinTrials: await db.select().from(skinTrials).where(eq(skinTrials.userId, userId)),
+    pushDevices: await db
+      .select({
+        userAgent: pushSubscriptions.userAgent,
+        createdAt: pushSubscriptions.createdAt,
+        lastOkAt: pushSubscriptions.lastOkAt,
+      })
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.userId, userId)),
+    pushSettings: await db.select().from(pushPrefs).where(eq(pushPrefs.userId, userId)),
+    pushSent: await db
+      .select({ kind: pushLog.kind, sentAt: pushLog.sentAt })
+      .from(pushLog)
+      .where(eq(pushLog.userId, userId)),
+    matches: await db
+      .select({
+        matchId: matchSeats.matchId,
+        seat: matchSeats.seat,
+        turnsTotal: matchSeats.turnsTotal,
+        turnsSubstituted: matchSeats.turnsSubstituted,
+      })
+      .from(matchSeats)
+      .where(eq(matchSeats.userId, userId)),
+    results: await db
+      .select({
+        matchId: matchResults.matchId,
+        place: matchResults.place,
+        xp: matchResults.xp,
+        leaguePoints: matchResults.leaguePoints,
+        finishedAt: matchResults.finishedAt,
+      })
+      .from(matchResults)
+      .where(eq(matchResults.userId, userId)),
+    reportsSent: await db
+      .select({ kind: reports.kind, createdAt: reports.createdAt })
+      .from(reports)
+      .where(eq(reports.reporter, userId)),
+    moderation: await db
+      .select({
+        at: moderationLog.at,
+        action: moderationLog.action,
+        reason: moderationLog.reason,
+        until: moderationLog.until,
+      })
+      .from(moderationLog)
+      .where(eq(moderationLog.targetUser, userId)),
+    friends: await count(
+      db
+        .select({ n })
+        .from(friendships)
+        .where(or(eq(friendships.userLo, userId), eq(friendships.userHi, userId))),
+    ),
+    friendRequestsSent: await count(
+      db.select({ n }).from(friendRequests).where(eq(friendRequests.fromUser, userId)),
+    ),
+    friendRequestsReceived: await count(
+      db.select({ n }).from(friendRequests).where(eq(friendRequests.toUser, userId)),
+    ),
+    invitesSent: await count(db.select({ n }).from(invites).where(eq(invites.createdBy, userId))),
+    invitesReceived: await count(db.select({ n }).from(invites).where(eq(invites.toUser, userId))),
+    blocked: await count(db.select({ n }).from(blocks).where(eq(blocks.blocker, userId))),
+  };
+}
+
+/**
+ * Why `deleteUserNow` refused: the player holds a seat in a match that is not over (as the in-game delete answers
+ * 409 inMatch: the room would write results for a deleted id at the end).
+ */
+export type DeleteNow = 'deleted' | 'missing' | 'inMatch';
+
+/** Deletes the player at once (a request by email, after the checks in docs/ops/support.md). */
+export async function deleteUserNow(db: Db, userId: string): Promise<DeleteNow> {
+  const [seat] = await db
+    .select({ matchId: matchSeats.matchId })
+    .from(matchSeats)
+    .innerJoin(matches, eq(matches.id, matchSeats.matchId))
+    .where(
+      and(eq(matchSeats.userId, userId), inArray(matches.status, ['waiting', 'playing', 'paused'])),
+    )
+    .limit(1);
+  if (seat !== undefined) return 'inMatch';
+  return (await db.transaction((tx) => deleteUsersIn(tx, [userId]))) === 1 ? 'deleted' : 'missing';
+}
