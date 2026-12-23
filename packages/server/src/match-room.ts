@@ -813,7 +813,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   }
 
   /** D356: reservations of a rejoin by key (`rejoinKey`), as times; a join of that key frees one. */
-  private readonly pendingRejoins = new Map<string, number[]>();
+  private pendingRejoinsMap: Map<string, number[]> | undefined;
+  /** Made on first use, so rooms built without the constructor (tests of single methods) have it too. */
+  private get pendingRejoins(): Map<string, number[]> {
+    this.pendingRejoinsMap ??= new Map();
+    return this.pendingRejoinsMap;
+  }
 
   /** D356: room for one more reservation of `key`? Counts it when there is. */
   holdRejoin(key: string, now: number): boolean {
@@ -831,6 +836,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (live === undefined) return;
     live.shift();
     if (live.length === 0) this.pendingRejoins.delete(key);
+  }
+
   /**
    * Code security audit r2 H1 (D313, D353): a suspended user comes back only to a match in play where they hold an
    * active seat they already joined here (a restored match: any of its seats, nobody has joined it yet). A seat in a
@@ -1305,7 +1312,6 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       // D356: the reservation became a socket; it no longer counts.
       this.releaseRejoin(rejoinKey(seatUserOf(client)?.userId ?? null, req.seatToken));
     }
-    if (req.kind !== 'spectate') this.notePerson(seatUserOf(client));
     const joining = seatUserOf(client);
     // D353: checked here too, in the room's own process (onAuth may run where the room is not live).
     if (joining?.suspended === true && !this.suspendedMayReturn(joining.userId))

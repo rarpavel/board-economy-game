@@ -7,9 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { MatchRoom, REJOIN_PENDING_MAX } from './match-room.ts';
 
 function room(): MatchRoom {
-  const r = Object.create(MatchRoom.prototype) as MatchRoom;
-  Object.assign(r, { pendingRejoins: new Map() });
-  return r;
+  return Object.create(MatchRoom.prototype) as MatchRoom;
 }
 
 describe('D356: half-open rejoins per person', () => {
