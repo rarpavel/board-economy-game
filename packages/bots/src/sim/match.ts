@@ -47,6 +47,9 @@ export const ANIM = { roll: 4, card: 3, endTurn: 1, camera: 1 } as const;
 /** К8, D45: decision time the match clock takes from one turn. */
 export const DECISION_CAP_SEC = 12;
 
+/** Debt timer of the normal tempo (spec §10). */
+const DEBT_TIMER_SEC = 45;
+
 /** Room settings defaults (engine-draft §2). */
 export function defaultSettings(matchLimitMin: number): RoomSettings {
   return {
@@ -57,7 +60,7 @@ export function defaultSettings(matchLimitMin: number): RoomSettings {
     rolePickSec: 10,
     tradeTtlSec: 30,
     tradeCooldownSec: 20,
-    debtTimerSec: 45,
+    debtTimerSec: DEBT_TIMER_SEC,
     matchClockStepCapSec: DECISION_CAP_SEC,
     firstAuctionSec: 10,
   };
@@ -155,6 +158,17 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
   const untimed = tempo === 'noTimers' || firstGame || tempo === 'firstGameRoom';
   const think = (i: number): number =>
     setup.thinkSec?.[i] ?? setup.decisionSec ?? (firstGame || tempo === 'firstGameRoom' ? 2 : 8);
+  /**
+   * Debt timer of the room (server deal.ts, timers.ts): 45 s, ×2 in calm, at least 60 s in training, none without
+   * timers. The sim still plays the decisions after it; only their time is bounded.
+   */
+  const debtTimerSec = untimed
+    ? null
+    : tempo === 'calm'
+      ? 2 * DEBT_TIMER_SEC
+      : tempo === 'training'
+        ? Math.max(DEBT_TIMER_SEC, 60)
+        : DEBT_TIMER_SEC;
   /** D45: decision time the clock takes from one turn or debt; «Перша гра» counts real time. */
   const capped = (sec: number): number => (firstGame ? sec : Math.min(sec, DECISION_CAP_SEC));
   /** D219, D178: turn budget once «Запас» is 0. */
@@ -335,8 +349,10 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
     if (au?.kind === 'debt') {
       const sameDebt = same && next?.kind === 'debt' && next.debtor === au.debtor;
       if (!sameDebt) {
-        clock += capped(debtCost);
-        real += debtCost;
+        // Code audit r1 L3: time in a debt phase is bounded by its timer (spec §10), as the server sets it.
+        const spent = debtTimerSec === null ? debtCost : Math.min(debtCost, debtTimerSec);
+        clock += capped(spent);
+        real += spent;
         debtCost = 0;
       }
     }

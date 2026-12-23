@@ -462,6 +462,8 @@ function DraftCard({
     const cells = tradableCells(state, config, owner, other);
     const set = (next: Bundle): void => onChange({ ...draft, [key]: next });
     const id = `trade-${key}`;
+    // D269: cash goes one way only, so this side's cash waits while the other side has some.
+    const cashLocked = b.cash === 0 && draft[key === 'give' ? 'get' : 'give'].cash > 0;
     return (
       <fieldset className="trade-side">
         <legend id={id}>{t(key === 'give' ? 'ui.trade.give' : 'ui.trade.get')}</legend>
@@ -518,8 +520,14 @@ function DraftCard({
           upLabel={t('ui.trade.cashMore')}
           hideLabel
           editable
+          disabled={cashLocked}
           inputTestId={`${id}-cash`}
         />
+        {cashLocked && (
+          <span className="hint" data-testid={`${id}-cash-one-side`}>
+            {t('ui.trade.cashOneSide')}
+          </span>
+        )}
       </fieldset>
     );
   };
@@ -530,7 +538,8 @@ function DraftCard({
       : bundleValue(state, config, { ...EMPTY_BUNDLE, cells: [holding] });
   const blocked = check.problems.length > 0;
   const fair =
-    check.giveValue + check.getValue > 0 && !check.problems.some((p) => p.kind === 'unfair');
+    check.giveValue + check.getValue > 0 &&
+    !check.problems.some((p) => p.kind === 'unfair' || p.kind === 'cashBothSides');
   const groups = groupChanges(state, config, draft);
   const title = t('ui.trade.title', { nick: seatName(draft.to) });
 
@@ -593,6 +602,11 @@ function DraftCard({
         {check.problems.some((p) => p.kind === 'unfair') && (
           <p className="hint" data-testid="trade-unfair">
             {t('ui.trade.unfair', { pct: minPct })}
+          </p>
+        )}
+        {check.problems.some((p) => p.kind === 'cashBothSides') && (
+          <p className="hint" data-testid="trade-cash-both">
+            {t('ui.trade.cashOneSide')}
           </p>
         )}
         {pair.used >= pair.limit && (

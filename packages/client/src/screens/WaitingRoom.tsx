@@ -24,7 +24,9 @@ import {
   RESERVE_CHOICES,
   STEP_CHOICES,
   withValue,
+  startZapasMs,
 } from './roomSettings.ts';
+import { zapasText } from '../match/zapas.ts';
 
 type Lobby = Extract<ServerMessage, { type: 'lobby' }>;
 
@@ -62,6 +64,7 @@ function SettingsPanel({
 }) {
   const { t } = useI18n();
   const real = realMin(settings);
+  const zapas = startZapasMs(settings, seatRows(lobby).length);
   // Round 2 re-audit u5 M1 / u4 M4: the kit's Select, not the browser's (a guest reads it disabled).
   const select = (
     id: string,
@@ -139,6 +142,15 @@ function SettingsPanel({
         RESERVE_CHOICES,
         (v) => t('ui.room.secValue', { sec: v }),
         'reserveSec',
+      )}
+      {!settings.noTimers && (
+        <p className="meta" data-testid="zapas-total">
+          {t('ui.room.zapasTotal', {
+            total: zapasText(zapas.reserveMs + zapas.bankMs),
+            reserve: zapasText(zapas.reserveMs),
+            bank: zapasText(zapas.bankMs),
+          })}
+        </p>
       )}
       {check(
         'set-learning',

@@ -290,6 +290,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.toast.botTakeover` | Бот-підміна після 2 тайм-аутів ходу | Бот грає за тебе · Я тут | A bot is playing for you · I'm back | Бот-підміна: {nick} | Bot stand-in: {nick} |
 | `ui.toast.emergency` ✎ v1.2 | Аварійна межа 2,5 × ліміт (SYS_EMERGENCY_TIME, D220, D250) | Партія затяглася: {sec} с на хід | Game running long: {sec} s a turn | Партія затяглася: {sec} с на хід | Game running long: {sec} s a turn |
 | `ui.toast.threeDoubles` | Третій дубль поспіль | Три дублі: {term.jail} | Three doubles: {term.jail} | Три дублі: {nick} · {term.jail} | Three doubles: {nick} · {term.jail} |
+| `ui.toast.doublesTwo` ✎ v9 | Другий дубль поспіль у свій хід (аудит зрозумілості р1 M4) | Два дублі: третій веде в «{term.jail}» | Two doubles: a third sends you to «{term.jail}» | — | — |
 | `ui.toast.timeout.rolePick` ✎ v1.3 | Тайм-аут вибору ролі | Роль обрано випадково: {role.name} | Role picked at random: {role.name} | — | — |
 
 ✎ v1.3 (#57, прийнято за дорученням Pasha): клієнт не показує `ui.toast.timeout.auction`, бо аукціон за часом завжди закінчується тостом результату («Продано: …» або «Ставок немає, об'єкт вільний»), який каже більше; два тости в ту саму мить перекривали результат.
@@ -571,7 +572,8 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.limitValue` | {limit} хв | {limit} min |
 | `ui.room.settings` | Налаштування кімнати | Room settings |
 | `ui.room.step` | Час на хід | Time per turn |
-| `ui.room.reserve` | Запас часу | Spare time |
+| `ui.room.reserve` (✎ v9) | «Запас»: резерв | Spare time: reserve |
+| `ui.room.zapasTotal` (✎ v9) | «Запас» на старті: {total} (резерв {reserve} + банк часу {bank}) | Spare time at the start: {total} (reserve {reserve} + time bank {bank}) |
 | `ui.room.secValue` | {sec} с | {sec} s |
 | `ui.room.newcomer` | Новачок | Newcomer |
 | `ui.room.bot` | Бот | Bot |
@@ -590,6 +592,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.createNew` | Створити нову | Create a new one |
 | `ui.room.codeInvalid` | Код невірний | Wrong code |
 | `ui.room.closed` | Кімната закрилася | The room has closed |
+| `ui.room.replaced` | Гру відкрито в іншій вкладці чи на іншому пристрої. Партія триває там. | The game was opened in another tab or on another device. The match goes on there. |
 | `ui.room.full` | Кімната повна | The room is full |
 | `ui.room.started` | Партія вже йде | The game has already started |
 | `ui.room.tooManyAttempts` | Забагато спроб, спробуй за хвилину | Too many tries, try again in a minute |
@@ -617,6 +620,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.trade.get` | Отримуєш | You get |
 | `ui.trade.values` | Віддаєш {give} · отримуєш {get} ({pct}) | You give {give} · you get {get} ({pct}) |
 | `ui.trade.oneHolding` | Лише 1 власність з кожного боку | Only 1 property each way |
+| `ui.trade.cashOneSide` | Гроші лише з одного боку | Cash goes one way only |
 | `ui.trade.unfair` | Обмін нерівний: кожен має отримати ≥ {pct} вартості | Uneven trade: each side must get ≥ {pct} of the value |
 | `ui.trade.cap` | Не дорожче {mult}× номіналу: {amount} | No more than {mult}× face value: {amount} |
 | `ui.trade.pairLimit` | Ліміт обмінів · {nick}: {used} з {limit} | Trade limit · {nick}: {used} of {limit} |
@@ -649,6 +653,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.build.roleIn` ✎ v1.10 | {role.name}: −{amount}, уже в сумі | {role.name}: −{amount}, already in the total |
 | `ui.property.open` | Моє майно | My properties |
 | `ui.property.mortgage` | Заставити · +{amount} | Mortgage · +{amount} |
+| `ui.property.mortgageNote` (✎ v9) | рента 0, викуп {amount} | rent 0, redeem {amount} |
 | `ui.property.redeem` | Викупити · −{amount} | Redeem · −{amount} |
 | `ui.property.sell` | Продати рівень · +{amount} | Sell a level · +{amount} |
 | `ui.debt.collect` | Збери {amount} | Raise {amount} |
@@ -674,6 +679,12 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.card.hasPass` | Пропуск уже є | You already have a pass |
 | `ui.card.lastRoundClosed` | Закрито в Останньому раунді | Closed in the Final round |
 | `ui.card.intoDebt` | Веде в борг | Leads into debt |
+| `ui.card.defaultOpt` ✎ v1.10 | Час мине: обереться «{label}» | If time runs out: {label} |
+| `ui.card.what.pass` ✎ v1.10 | {term.pass} виводить із «{term.jail}» без штрафу | {term.pass} gets you out of {term.jail} with no fine |
+| `ui.card.what.moveTo` ✎ v1.10 | Фішка стане на «{cell}» | Your token goes to {cell} |
+| `ui.card.what.gain` ✎ v1.10 | Банк дасть {amount} | The bank pays you {amount} |
+| `ui.card.what.pay` ✎ v1.10 | Заплатиш банку {amount} | You pay the bank {amount} |
+| `ui.card.what.square` ✎ v1.10 | Обереш свою власність: інші торгуються, тобі виручка і бонус банку {pct} | Pick one of your properties: others bid, you get the price and a bank bonus of {pct} |
 | `ui.jail.roll` | Кинути на дубль | Roll for a double |
 | `ui.jail.attempt` | Спроба {n} з {max} | Try {n} of {max} |
 | `ui.fair.expires` | Знижка згорить наприкінці ходу | The discount expires at the end of the turn |
@@ -705,6 +716,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.role.pick` | Обери роль | Pick a role |
 | `ui.role.simple` | Проста | Simple |
 | `ui.role.simpleTip` | Працює сама, без рішень | Works on its own, no decisions |
+| `ui.role.lost` ✎ v1.10 | «{picked}» у {nick}: ви обрали одне й те саме. Твоя роль: {got} | {nick} picked {picked} too and got it. Your role: {got} |
 
 ### 4.27 Перший запуск: кнопки й вбудований браузер ✎ v1.4
 
@@ -772,6 +784,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | --- | --- | --- |
 | `ui.settings.howToPlay` | Як грати | How to play |
 | `ui.glossary.title` | Глосарій | Glossary |
+| `ui.glossary.onBoard` (✎ v9) | На цьому полі: {names}. | On this board: {names}. |
 
 ### 4.32 Картки правил у кімнаті очікування: ключі ✎ v1.4
 
@@ -1329,7 +1342,7 @@ UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рі�
 | `ui.account.linked` | Вхід прив'язано | Login linked |
 | `ui.account.title` | Акаунт | Account |
 | `ui.account.guest` | Ти граєш як гість. Прив'яжи вхід, щоб не втратити прогрес | You're playing as a guest. Link a login so you don't lose your progress |
-| `ui.account.link` | Прив'язати | Link |
+| `ui.account.link` | Зберегти прогрес ✎ v1.9 | Save progress |
 | `ui.account.guestBanner` | Ти гість · Прив'язати вхід | You're a guest · Link a login |
 | `ui.account.signInTitle` | Вхід в акаунт | Sign in to your account |
 | `ui.account.signOut` | Вийти | Sign out |
@@ -1366,6 +1379,8 @@ UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рі�
 | `ui.log.mortgaged` | Застава → {nick}: {cell} | Mortgage → {nick}: {cell} |
 | `ui.log.redeemed` | Викуп → {nick}: {cell} | Redeem → {nick}: {cell} |
 | `ui.log.trade` | Обмін: {a} і {b} | Trade: {a} and {b} |
+| `ui.log.tradeGot` (✎ v9) | {nick} отримує {what} | {nick} gets {what} |
+| `ui.log.tradeCash` (✎ v9) | Доплата в обміні: {from} → {to}, {amount} | Trade payment: {from} → {to}, {amount} |
 | `ui.log.skipped` | Пропуск ходу: {nick} | Turn skipped: {nick} |
 | `ui.log.bankrupt` | Банкрутство: {nick} | Bankrupt: {nick} |
 | `ui.log.surrendered` | Здача: {nick} | Surrendered: {nick} |
@@ -1669,7 +1684,7 @@ Desktop і планшет горизонтально (каркас партії 
 
 ### 4.86 Скільки триває партія, підпис «Грати» ✎ v1.10
 
-Аудит зрозумілості меню r1 H1, M1 (22.12): у шторці «Грати» було 40 хв, у кімнаті 20 хв і «близько 50 хв гри»; ніхто з читачів не міг сказати, скільки йде партія. Тепер один рядок `ui.tempo.normal.desc` «Гра триватиме близько N хв» скрізь, де обирають гру: у шторці (обидва блоки) і першим, великим рядком у налаштуваннях кімнати. Шторка показує той самий годинник, що поставить кімната (новачку 20 хв, D143). Темпи в описах перемикачів більше не обіцяють своїх хвилин: обіцянка одна, для того, що ввімкнено зараз (D254). «Навчальний темп», увімкнений сам, показано одним перемикачем з причиною, без другої смужки з «Вимкнути». «Ліміт партії» → «Годинник партії», «Крок ходу» → «Час на хід», «Особистий резерв» → «Запас часу» (EN «Spare time», як «Запас» у v1.1 L3). Підпис великої «Грати» сталий, бо кнопка завжди відкриває обидва способи; `ui.hub.lastSummary` прибрано. Чернетка, прийнято за дорученням Pasha (22.12).
+Аудит зрозумілості меню r1 H1, M1 (22.12): у шторці «Грати» було 40 хв, у кімнаті 20 хв і «близько 50 хв гри»; ніхто з читачів не міг сказати, скільки йде партія. Тепер один рядок `ui.tempo.normal.desc` «Гра триватиме близько N хв» скрізь, де обирають гру: у шторці (обидва блоки) і першим, великим рядком у налаштуваннях кімнати. Шторка показує той самий годинник, що поставить кімната (новачку 20 хв, D143). Темпи в описах перемикачів більше не обіцяють своїх хвилин: обіцянка одна, для того, що ввімкнено зараз (D254). «Навчальний темп», увімкнений сам, показано одним перемикачем з причиною, без другої смужки з «Вимкнути». «Ліміт партії» → «Годинник партії», «Крок ходу» → «Час на хід» (підпис резерву лишається «Запас»: резерв, бо «Запас» = резерв + банк часу). Підпис великої «Грати» сталий, бо кнопка завжди відкриває обидва способи; `ui.hub.lastSummary` прибрано. Чернетка, прийнято за дорученням Pasha (22.12).
 
 | Ключ | UK | EN |
 | --- | --- | --- |
@@ -1686,6 +1701,35 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.money.eventPay` | Подія раунду → банку: {amount} | Round event → bank: {amount} |
 | `ui.money.rentPaid` | Рента → {nick}: {amount} за «{cell}» | Rent → {nick}: {amount} for {cell} |
 | `ui.money.rentGot` | Рента від {nick}: +{amount} за «{cell}» | Rent from {nick}: +{amount} for {cell} |
+
+### 4.96 Чому партія не пішла в лігу ✎ v1.10
+
+Аудит сценаріїв р1 група 6 (22.12, G2-H1): після партії двох друзів ліга показувала 0 очок без пояснення. Тепер підсумки замість «Ліга: +N» кажуть одним рядком, чому партія не пішла в лігу (лише коли в партії була ще людина), а вкладка «Ліга» під правилом пише, коли партія рахується (spec §25 З7). Чернетка, прийнято за дорученням Pasha (22.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.league.counts` | Партія йде в лігу, коли двоє з акаунтами самі грають свої ходи і годинник дійшов хоча б до чверті ліміту. На одному Wi‑Fi з різних пристроїв рахується, якщо ви друзі ще до старту: до 3 таких партій із 5 за тиждень. | A game counts for the league when two players with accounts play their own turns and the clock reaches at least a quarter of the limit. From different devices on one Wi‑Fi it counts if you were friends before the start: up to 3 such games of 5 a week. |
+| `ui.results.leagueSkip.guest` | У лігу не пішло: прив'яжи вхід | Not counted for the league: link a sign-in |
+| `ui.results.leagueSkip.short` | У лігу не пішло: партія закінчилась зарано | Not counted for the league: the game ended too early |
+| `ui.results.leagueSkip.ownTurns` | У лігу не пішло: менше половини ходів зіграно самому | Not counted for the league: under half of your turns played by you |
+| `ui.results.leagueSkip.callFriend` | У лігу не пішло: партія з «Покликати друга» | Not counted for the league: a «Call a friend» game |
+| `ui.results.leagueSkip.people` | У лігу не пішло: треба двоє з акаунтами, що грають свої ходи | Not counted for the league: it needs two players with accounts playing their turns |
+| `ui.results.leagueSkip.device` | У лігу не пішло: один пристрій або одна мережа, а ви ще не друзі | Not counted for the league: one device, or one network and you are not friends yet |
+
+### 4.97 Акаунт: нік, повторний код, як передумати ✎ v1.9
+
+Аудит сценаріїв р1 група 6 (22.12, F1, F5, F6): нік змінюється в героїні «Профілю» тими самими полем і «Інший», що й на кроці ніку онбордингу (`onb.nick.custom`, `onb.nick.reroll`, помилки `onb.nick.*`). На кроці коду є «Надіслати ще раз». Після «Видалити назавжди» екран каже, як передумати; скасування видалення підтверджує, що акаунт лишається. «Вже маєш акаунт? Увійти» (`onb.nick.login`) є й на першому кроці; вік однаково йде перед входом (D165), тож крок віку каже про це одним рядком. Аудит ясності меню (H5): кнопка гостя в «Акаунті» тепер «Зберегти прогрес» (`ui.account.link`, було «Прив'язати»), бо гість не знає, що таке «вхід»; заклик ліги для гостя відкриває «Профіль → Акаунт». Блок видалення (H4) починається з «Акаунт ще не видалено» і прокручується над нижнім меню. Чернетка, прийнято за дорученням Pasha (22.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.profile.nickEdit` | Змінити нік | Change nickname |
+| `ui.profile.nickSave` | Зберегти | Save |
+| `ui.account.resend` | Надіслати ще раз | Send again |
+| `ui.account.codeResent` | Код надіслано ще раз | Code sent again |
+| `ui.account.deleteUndo` | Передумаєш — увійди тим самим входом до цієї дати й натисни «Скасувати видалення» | Changed your mind? Sign in the same way before this date and tap «Cancel deletion» |
+| `ui.account.deletionCancelled` | Видалення скасовано. Акаунт лишається | Deletion cancelled. Your account stays |
+| `ui.account.deleteNotYet` | Акаунт ще не видалено | Your account is not deleted yet |
+| `onb.signIn.ageFirst` | Спершу місяць і рік народження, далі одразу вхід в акаунт | First your birth month and year, then straight to signing in |
 
 ## 5. Дані укр-скіна «Україна»
 
@@ -1770,7 +1814,7 @@ Desktop і планшет горизонтально (каркас партії 
 
 **Одне джерело** (D246, R8-4 M4). UK-текст картки = рядок «Текст» таблиці design/event-deck.md (v7.1) дослівно; тут його не переписуємо. Цей розділ дає те, чого в колоді немає: назву, EN, варіанти, бейдж. Якщо текст треба змінити, змінюємо event-deck і переносимо сюди; CI порівнює `card.N.text` маніфесту з event-deck. Тексти v1 (#1 «Борщ», #14 «помилка в протоколі») прибрано: #14 саме той, що D216 велів переписати.
 
-**Будова картки.** Назва (`card.N.title`, скін) · текст (`card.N.text`, скін) · рядок ефекту (`ui.card.*`, UX, числа з ядра, розділ 6) · варіанти (`card.N.opt1`, `opt2`, скін) · бейдж тривалої дії (`card.N.badge`, скін). Числа й назви клітинок стоять лише в рядку ефекту й варіантах; текст картки чисел не має. Перший варіант лівіше; варіант тайм-ауту UX позначає підписом `ui.card.default` «Обереться, коли мине час» / "Picked when time runs out" (раунд 2 u4 M2, 21.12: «За замовчуванням» не казало, що станеться).
+**Будова картки.** Назва (`card.N.title`, скін) · текст (`card.N.text`, скін) · рядок ефекту (`ui.card.*`, UX, числа з ядра, розділ 6) · варіанти (`card.N.opt1`, `opt2`, скін) · бейдж тривалої дії (`card.N.badge`, скін). Числа й назви клітинок стоять лише в рядку ефекту й варіантах; текст картки чисел не має. Перший варіант лівіше; варіант тайм-ауту UX позначає підписом `ui.card.default` «Обереться, коли мине час» / "Picked when time runs out" (раунд 2 u4 M2, 21.12: «За замовчуванням» не казало, що станеться). ✎ v1.10 (аудит сценаріїв r1, група 5 H3): замість підпису під варіантом під обома варіантами один рядок `ui.card.defaultOpt` з назвою варіанта, лише коли йде таймер; під кожним варіантом коротко, що він робить (`ui.card.what.*`).
 
 | id | UK: назва · текст · ефект · варіанти | EN: title · text · effect · options |
 | --- | --- | --- |

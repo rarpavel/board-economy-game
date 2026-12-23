@@ -32,6 +32,8 @@ export interface FriendsProps {
   readonly tab?: 'friends' | 'league';
   /** The screen switched its own tab (the hub's bar marks «Друзі» or «Ліга» to match). */
   readonly onTab?: (tab: 'friends' | 'league') => void;
+  /** The league's guest call: open «Профіль → Акаунт» on the linking form. */
+  readonly onLink?: () => void;
   readonly fetchFn?: typeof fetch;
 }
 
@@ -55,6 +57,7 @@ export function Friends({
   onInvite,
   tab: firstTab = 'friends',
   onTab,
+  onLink,
   fetchFn = fetch,
 }: FriendsProps) {
   const { t } = useI18n();
@@ -273,7 +276,9 @@ export function Friends({
       </p>
       {/* Re-audit u5 L3: the tabs name the panel they switch; `display: contents` keeps the page's gaps. */}
       <div role="tabpanel" id={panel} aria-labelledby={tabId(tabs, tab)} className="fr-tabpanel">
-        {tab === 'league' && <League fetchFn={fetchFn} />}
+        {tab === 'league' && (
+          <League fetchFn={fetchFn} {...(onLink === undefined ? {} : { onLink })} />
+        )}
         {tab === 'friends' && view === 'loading' && <p role="status" className="meta" />}
         {tab === 'friends' && view === null && (
           <Banner tone="hint" role="alert" testId="friends-offline">
