@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 /**
- * Keyboard focus survives a rival's bid: the bid buttons keep their place in the row, so the one under focus stays in
- * the document (and focused) when the amounts move up, instead of dropping focus to the page.
+ * Spec §25 З40 (scenario audit r1 group 7 M4): an auction the player can bid in takes free focus to its heading, so
+ * «Пас» and the bids are the next Tab stops. Focus held elsewhere (typing, reading) stays, and no bid takes focus.
  */
 import { createRulesetConfig } from '@rollisle/engine';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config, State } from '../board/model.ts';
 import { I18nProvider } from '../i18n/I18nProvider.tsx';
 import { emptySession, type RoomSession } from '../net/session.ts';
@@ -16,10 +16,14 @@ import { AuctionCard } from './AuctionCard.tsx';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const config = createRulesetConfig(40, 3) as unknown as Config;
-
 let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
+  vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => {
+    f(0);
+    return 1;
+  });
+  vi.stubGlobal('cancelAnimationFrame', () => {});
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -27,48 +31,58 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
+  vi.unstubAllGlobals();
 });
 
-function session(high: { seat: number; bid: number } | null, seq: number): RoomSession {
-  const auction = {
-    kind: 'auction',
-    cell: 3,
-    reason: 'declined',
-    nominal: 60,
-    minBid: 30,
-    maxBid: null,
-    high,
-    eligible: [0, 1, 2],
-    mortgaged: false,
-    proceedsTo: { kind: 'bank' },
-  } as unknown as Auction;
-  const state = {
-    seq,
-    interrupts: [auction],
-    seats: [0, 1, 2].map((seat) => ({ seat, cash: 1500 })),
-  } as unknown as State;
-  return { ...emptySession('m'), welcome: { config, seat: 0 }, state } as unknown as RoomSession;
-}
+const auction = {
+  kind: 'auction',
+  cell: 3,
+  reason: 'declined',
+  nominal: 190,
+  minBid: 95,
+  maxBid: null,
+  high: null,
+  eligible: [0, 1, 2],
+  mortgaged: false,
+  proceedsTo: { kind: 'bank' },
+} as unknown as Auction;
 
-const render = (s: RoomSession): void =>
+function show(seat: number, eligible: readonly number[] = [0, 1, 2]): void {
+  const session = {
+    ...emptySession('m'),
+    welcome: { config, seat },
+    state: {
+      seq: 1,
+      interrupts: [{ ...auction, eligible }],
+      seats: [0, 1, 2].map((s) => ({ seat: s, cash: 1500 })),
+    } as unknown as State,
+  } as unknown as RoomSession;
   act(() =>
     root.render(
       <I18nProvider locale="uk">
-        <AuctionCard session={s} send={() => {}} />
+        <AuctionCard session={session} send={() => {}} />
       </I18nProvider>,
     ),
   );
+}
 
-it('keeps focus on the first bid when a rival bids', () => {
-  render(session(null, 1));
-  const first = host.querySelector<HTMLButtonElement>('.auction-bids > button');
-  if (first === null) throw new Error('no bid buttons');
-  const before = first.getAttribute('data-amount');
-  first.focus();
-  expect(document.activeElement).toBe(first);
+describe('auction focus (spec §25 З40)', () => {
+  it('free focus moves to the heading, not to a bid', () => {
+    show(0);
+    expect(document.activeElement?.id).toBe('auction-title');
+  });
 
-  render(session({ seat: 1, bid: 35 }, 2));
-  const now = host.querySelector<HTMLButtonElement>('.auction-bids > button');
-  expect(now?.getAttribute('data-amount')).not.toBe(before);
-  expect(document.activeElement).toBe(now);
+  it('focus in a field elsewhere stays', () => {
+    const input = document.createElement('input');
+    document.body.append(input);
+    input.focus();
+    show(0);
+    expect(document.activeElement).toBe(input);
+    input.remove();
+  });
+
+  it('a seat that cannot bid keeps its focus where it was', () => {
+    show(1, [0, 2]);
+    expect(document.activeElement).toBe(document.body);
+  });
 });

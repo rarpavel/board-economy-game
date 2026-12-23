@@ -64,9 +64,13 @@ test('a picked cell survives the motion, a tap on a cell picks during it, water 
       for (const c of [8, 7, 9, 6, 10, 4, 12, 3, 13, 1, 15, 17, 19, 21, 23, 25, 27, 29, 31]) {
         const p = board.cellOnPage(c);
         if (p === null || board.cellAtPage(p.x, p.y) !== c) continue;
-        document
-          .elementFromPoint(p.x, p.y)
-          ?.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: p.x, clientY: p.y }));
+        // The whole press, so the board's gesture handlers run during the motion as for a real click.
+        const at = document.elementFromPoint(p.x, p.y);
+        const init = { bubbles: true, clientX: p.x, clientY: p.y, button: 0 };
+        const ptr = { ...init, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+        at?.dispatchEvent(new PointerEvent('pointerdown', ptr));
+        at?.dispatchEvent(new PointerEvent('pointerup', ptr));
+        at?.dispatchEvent(new MouseEvent('click', init));
         return c;
       }
       return null;

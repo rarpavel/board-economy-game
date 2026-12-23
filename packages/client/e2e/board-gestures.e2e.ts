@@ -55,8 +55,8 @@ function touch(
 }
 
 /**
- * A double tap 100 ms apart by the page's clock. The events carry their own time stamps: under load each CDP round trip
- * can take long enough that two plain taps land past the 300 ms window, which no finger does.
+ * A double tap 100 ms apart. The events carry their own time stamps (the board reads `PointerEvent.timeStamp`): under
+ * load each CDP round trip can take long enough that two plain taps land past the 300 ms window, which no finger does.
  */
 async function doubleTap(cdp: CDPSession, p: Point): Promise<void> {
   const t0 = Date.now() / 1000;
