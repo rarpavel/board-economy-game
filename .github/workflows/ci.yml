@@ -225,7 +225,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.all == 'true' || needs.changes.outputs.client == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The suite takes 9–14 minutes on a runner; 15 left no room for a retry (a retried test was cut off at 15:02 on
+    # 23.12 and the job cancelled).
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6

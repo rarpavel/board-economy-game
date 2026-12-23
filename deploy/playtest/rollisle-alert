@@ -3,16 +3,27 @@
 # the tag `ops`, the same tag as the game server's own ops events, so one Sentry alert rule (email and the Sentry app
 # on the phone) covers the game, the VPS and GitHub. Installed root-owned as /usr/local/sbin/rollisle-alert on the VPS
 # and run from the workflows as `bash deploy/playtest/rollisle-alert`.
-#   rollisle-alert <kind> <message>
-# kind: lower-case words and dots (ops.disk, ops.backup, ops.deploy …); it names the Sentry issue. The DSN comes from
-# SENTRY_DSN, else from /opt/rollisle/server.env (written by the deploy). Without one the alert goes to the log only.
-# The same kind is sent at most once in ALERT_EVERY_SEC (default 6 hours) from one machine (STATE_DIR/alerts/).
+#   rollisle-alert <kind> <message> [subject]
+#   rollisle-alert --ok <kind> [subject]      the thing is fine again: its next failure alerts at once
+# kind: lower-case words and dots (ops.disk, ops.backup, ops.deploy …); subject: what failed (a container, a version).
+# Kind and subject name the Sentry issue. The DSN comes from SENTRY_DSN, else from /opt/rollisle/server.env (written by
+# the deploy). Without one the alert goes to the log only. The same kind and subject are sent at most once in
+# ALERT_EVERY_SEC (default 6 hours) from one machine (STATE_DIR/alerts/), so one failure does not hide another.
 # Never blocks the caller: a failed send is logged and exits 0.
 set -uo pipefail
 
-kind=${1:-} message=${2:-}
-[[ "$kind" =~ ^[a-z][a-z0-9.-]{0,63}$ ]] && [ -n "$message" ] || { echo 'usage: rollisle-alert <kind> <message>' >&2; exit 2; }
-echo "alert $kind: $message" >&2
+state=${ALERT_STATE_DIR:-${STATE_DIR:-/var/lib/rollisle}/alerts}
+# One file name per kind and subject: the subject as lower-case letters, digits, dots and dashes.
+key() { local subject=${2:-}; subject=${subject,,}; subject=${subject//[^a-z0-9.-]/-}; printf '%s%s' "$1" "${subject:+@${subject:0:64}}"; }
+
+if [ "${1:-}" = --ok ]; then
+  [[ "${2:-}" =~ ^[a-z][a-z0-9.-]{0,63}$ ]] || { echo 'usage: rollisle-alert --ok <kind> [subject]' >&2; exit 2; }
+  rm -f "$state/$(key "$2" "${3:-}")"
+  exit 0
+fi
+kind=${1:-} message=${2:-} subject=${3:-}
+[[ "$kind" =~ ^[a-z][a-z0-9.-]{0,63}$ ]] && [ -n "$message" ] || { echo 'usage: rollisle-alert <kind> <message> [subject]' >&2; exit 2; }
+echo "alert $kind${subject:+ ($subject)}: $message" >&2
 
 dsn=${SENTRY_DSN:-}
 [ -n "$dsn" ] || dsn=$(sed -n 's/^SENTRY_DSN=//p' "${APP_DIR:-/opt/rollisle}/server.env" 2> /dev/null || true)
@@ -21,12 +32,12 @@ dsn=${SENTRY_DSN:-}
 [[ "$dsn" =~ ^(https?)://([0-9a-f]+)@([A-Za-z0-9.:-]+)/([0-9]+)$ ]] || { echo 'alert: SENTRY_DSN is not a DSN' >&2; exit 0; }
 scheme=${BASH_REMATCH[1]} key=${BASH_REMATCH[2]} host=${BASH_REMATCH[3]} project=${BASH_REMATCH[4]}
 
-state=${ALERT_STATE_DIR:-${STATE_DIR:-/var/lib/rollisle}/alerts}
 every=${ALERT_EVERY_SEC:-21600}
+file=$(key "$kind" "$subject")
 if mkdir -p "$state" 2> /dev/null; then
-  last=$(cat "$state/$kind" 2> /dev/null || echo 0)
+  last=$(cat "$state/$file" 2> /dev/null || echo 0)
   now=$(date +%s)
-  if [ $((now - last)) -lt "$every" ]; then echo "alert: $kind already sent at $(date -u -d "@$last" +%H:%MZ)" >&2; exit 0; fi
+  if [ $((now - last)) -lt "$every" ]; then echo "alert: $file already sent at $(date -u -d "@$last" +%H:%MZ)" >&2; exit 0; fi
 fi
 
 json() { # a JSON string of $1
@@ -39,12 +50,13 @@ json() { # a JSON string of $1
 id=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
 ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 source=${ALERT_SOURCE:-vps}
-event=$(printf '{"event_id":"%s","timestamp":"%s","level":"error","platform":"other","logger":"rollisle-alert","environment":%s,"message":{"formatted":%s},"tags":{"ops":%s,"source":%s},"fingerprint":["ops",%s]}' \
-  "$id" "$ts" "$(json "${SENTRY_ENVIRONMENT:-production}")" "$(json "$kind: $message")" "$(json "$kind")" "$(json "$source")" "$(json "$kind")")
+event=$(printf '{"event_id":"%s","timestamp":"%s","level":"error","platform":"other","logger":"rollisle-alert","environment":%s,"message":{"formatted":%s},"tags":{"ops":%s,"source":%s},"fingerprint":["ops",%s,%s]}' \
+  "$id" "$ts" "$(json "${SENTRY_ENVIRONMENT:-production}")" "$(json "$kind: $message")" "$(json "$kind")" "$(json "$source")" \
+  "$(json "$kind")" "$(json "$subject")")
 if printf '{"event_id":"%s","sent_at":"%s"}\n{"type":"event"}\n%s\n' "$id" "$ts" "$event" |
   curl -fsS --max-time 20 --retry 3 --retry-all-errors -o /dev/null -H 'content-type: application/x-sentry-envelope' \
     --data-binary @- "$scheme://$host/api/$project/envelope/?sentry_version=7&sentry_key=$key&sentry_client=rollisle-alert/1"; then
-  [ ! -d "$state" ] || date +%s > "$state/$kind"
+  [ ! -d "$state" ] || date +%s > "$state/$file"
   echo "alert: sent to Sentry ($kind)" >&2
 else
   echo 'alert: Sentry did not take it' >&2
