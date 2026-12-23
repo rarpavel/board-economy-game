@@ -69,7 +69,7 @@ function show(a: Auction): Element | null {
 
 describe('clarity audit r2 match: timers and queues say what comes next', () => {
   it('L5: a bidder is told the top bid wins when time runs out', () => {
-    const card = show(auction());
+    const card = show(auction({ high: { seat: 1, bid: 120 } } as Partial<Auction>));
     expect(card?.querySelector('[data-testid="auction-time-end"]')?.textContent).toBe(
       'Час вийде: перемагає найвища ставка',
     );
@@ -79,6 +79,10 @@ describe('clarity audit r2 match: timers and queues say what comes next', () => 
     const card = show(auction({ passed: [0] } as Partial<Auction>));
     expect(card?.querySelector('[data-testid="auction-passed"]')).not.toBeNull();
     expect(card?.querySelector('[data-testid="auction-time-end"]')).toBeNull();
+  });
+
+  it('L5: with no bid yet the line is not shown', () => {
+    expect(show(auction())?.querySelector('[data-testid="auction-time-end"]')).toBeNull();
   });
 
   it('M6: «Карантин» names what paying does and what the last try brings', () => {
