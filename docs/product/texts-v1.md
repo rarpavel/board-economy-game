@@ -581,8 +581,13 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.freeSeatBot` | На старті займе бот, якщо ніхто не прийде | A bot takes it at the start if nobody comes |
 | `ui.room.invite` | Надішли друзям код або посилання: вони сядуть на вільні місця | Send your friends the code or the link: they take the open seats |
 | `ui.room.waitHost` | Чекаємо друзів: хост натисне «Старт», коли всі зберуться | Waiting for friends: the host presses Start once everyone is here |
+| `ui.room.peopleCount` | У кімнаті {people} з {seats} | {people} of {seats} in the room |
+| `ui.room.waitFriends` | Чекаємо друзів. Коли хтось зайде, він з'явиться тут | Waiting for friends. Anyone who joins shows up here |
+| `ui.room.waitHostNick` | Чекаємо, поки {nick} почне гру | Waiting for {nick} to start the game |
+| `ui.room.copied` | Скопійовано | Copied |
+| `ui.rules.counter` | Правила · {card} з {total} | Rules · {card} of {total} |
 | `ui.room.share` | Поділитися | Share |
-| `ui.room.copy` | Копіювати | Copy |
+| `ui.room.copy` | Копіювати посилання | Copy link |
 | `ui.room.kick` | Вигнати | Remove |
 | `ui.room.leave` | Вийти | Leave |
 | `ui.room.start` | Старт | Start |
