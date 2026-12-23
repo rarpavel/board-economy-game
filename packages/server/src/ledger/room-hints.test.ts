@@ -207,8 +207,9 @@ describe('offerButton (D245)', () => {
   });
 
   it('no button when the bot takes neither cash nor a swap', () => {
+    // Spec §25 З100 (D360): the medium bot sells to a person too, but not to a seat that holds a full group.
     const table = { humans: [0 as SeatId], newcomers: [] };
-    expect(offerButton(s, 0, 1, 4, { level: 'medium', table })).toBeNull();
+    expect(offerButton(own(s, 0, [9, 10, 11]), 0, 1, 4, { level: 'medium', table })).toBeNull();
   });
 });
 

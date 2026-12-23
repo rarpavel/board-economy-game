@@ -3,7 +3,7 @@
  * operator runs these from `scripts/support.ts`; docs/ops/support.md has the reply templates. Nothing here is
  * reachable from the network.
  */
-import { and, asc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import {
   accounts,
@@ -33,6 +33,7 @@ import {
   userWeeklyGoals,
   users,
 } from '../db/schema.ts';
+import { DELETION_GRACE_MS } from './account-http.ts';
 import { deleteUsersIn } from './delete.ts';
 
 export interface FoundUser {
@@ -251,8 +252,7 @@ export async function exportUser(db: Db, userId: string): Promise<Record<string,
  */
 export type DeleteNow = 'deleted' | 'missing' | 'inMatch';
 
-/** Deletes the player at once (a request by email, after the checks in docs/ops/support.md). */
-export async function deleteUserNow(db: Db, userId: string): Promise<DeleteNow> {
+async function inOpenMatch(db: Db, userId: string): Promise<boolean> {
   const [seat] = await db
     .select({ matchId: matchSeats.matchId })
     .from(matchSeats)
@@ -261,6 +261,48 @@ export async function deleteUserNow(db: Db, userId: string): Promise<DeleteNow> 
       and(eq(matchSeats.userId, userId), inArray(matches.status, ['waiting', 'playing', 'paused'])),
     )
     .limit(1);
-  if (seat !== undefined) return 'inMatch';
+  return seat !== undefined;
+}
+
+/**
+ * Deletes the player at once. Only for a child under 13 after the confirmation in docs/ops/support.md; any other
+ * request by email goes through `scheduleDeletion` (safety audit r2 H2, D337).
+ */
+export async function deleteUserNow(db: Db, userId: string): Promise<DeleteNow> {
+  if (await inOpenMatch(db, userId)) return 'inMatch';
   return (await db.transaction((tx) => deleteUsersIn(tx, [userId]))) === 1 ? 'deleted' : 'missing';
+}
+
+export type ScheduleDeletion =
+  { readonly scheduled: Date } | { readonly refused: 'missing' | 'inMatch' | 'guest' };
+
+/**
+ * A deletion asked by email, as «Видалити акаунт» in the game (safety audit r2 H2, D337): `deletionAt` in 7 days,
+ * every session ends, and the player can cancel by signing in before then; the daily run deletes after. An
+ * already scheduled deletion keeps its date.
+ */
+export async function scheduleDeletion(
+  db: Db,
+  userId: string,
+  now: Date,
+): Promise<ScheduleDeletion> {
+  if (await inOpenMatch(db, userId)) return { refused: 'inMatch' };
+  return db.transaction(async (tx) => {
+    const [u] = await tx
+      .select({ deletionAt: users.deletionAt, isAnonymous: users.isAnonymous })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update');
+    if (u === undefined) return { refused: 'missing' };
+    // A guest cannot sign in again to cancel (the game deletes a guest at once too); support.md: in the game.
+    if (u.isAnonymous === true) return { refused: 'guest' };
+    if (u.deletionAt !== null) return { scheduled: u.deletionAt };
+    const scheduled = new Date(now.getTime() + DELETION_GRACE_MS);
+    await tx
+      .update(users)
+      .set({ deletionAt: scheduled })
+      .where(and(eq(users.id, userId), isNull(users.deletionAt)));
+    await tx.delete(sessions).where(eq(sessions.userId, userId));
+    return { scheduled };
+  });
 }
