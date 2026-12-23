@@ -78,7 +78,8 @@ const NICK_ERROR: Record<Exclude<NickResult, { ok: true }>['error'], MessageKey>
 
 /**
  * The «not for you» screen (M14b; safety audit r1 H4, D320): no age threshold and no retry date on screen, a line
- * for parents with the operator address. No buttons; the app opens here until the mark passes.
+ * for parents with the operator address. The app opens here until the mark passes; the one way out is a letter to
+ * support for a wrong year (clarity audit r2 menus H1, D391).
  */
 export function AgeBlocked() {
   const { t } = useI18n();
@@ -91,6 +92,16 @@ export function AgeBlocked() {
         <p role="alert" className="rl-onb-blocked">
           {t('onb.age.blocked')}
         </p>
+        {/* Clarity audit r2 menus H1: the reason and a way out, still with no threshold and no date (D320). */}
+        <p data-testid="age-reason">{t('onb.age.reason')}</p>
+        <p>{t('onb.age.wrongYear')}</p>
+        <a
+          className="rl-cta rl-cta-md"
+          href={`mailto:${OPERATOR_EMAIL}?subject=${encodeURIComponent(t('onb.age.subject'))}`}
+          data-testid="age-write"
+        >
+          {t('ui.help.write')}
+        </a>
         <p className="meta" data-testid="age-parents">
           {/* Safety audit r2 L6 (D342): the address opens the mail app, like «Допомога». */}
           {t('onb.age.parents', { email: '\u0000' })
