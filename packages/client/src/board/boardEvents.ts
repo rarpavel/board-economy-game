@@ -658,7 +658,13 @@ export function useBoardEvents({
       }
       const sfx = sfxFor(e, { ...cues, me: seatRef.current });
       if (skipping.current === null) {
-        for (const id of sfx) audio().play(islandCue(id, e, seatRef.current));
+        // Sound audit M2 (D317): others' dice sit 6 dB under the viewer's own; a double and every state cue stay.
+        const othersRoll = e.type === 'DICE_ROLLED' && e.payload.seat !== seatRef.current;
+        for (const id of sfx) {
+          const cue = islandCue(id, e, seatRef.current);
+          if (othersRoll && id === 'sfx.dice') audio().play(cue, { others: true });
+          else audio().play(cue);
+        }
         // Redesign G1: the viewer's own purchase and rent buzz in the hand.
         const buzz = hapticFor(e, seatRef.current);
         if (buzz !== null) audio().haptic(buzz);
@@ -685,6 +691,8 @@ export function useBoardEvents({
         );
       } else if (e.type === 'MOVED') {
         const player = playerOfSeat(e.payload.seat);
+        // Sound audit M2 (D317): 1533 hops a match, three quarters of them others': theirs 6 dB under the viewer's own.
+        const others = e.payload.seat !== seatRef.current;
         positions.current.set(player, e.payload.to);
         // Island plan I-A2: with no time to hop (no animations) the landing mark comes at once; else when it lands.
         if (durationMs === 0 && skipping.current === null) view.markLanding(e.payload.to, player);
@@ -702,11 +710,11 @@ export function useBoardEvents({
             q.currentMode,
             (index, pan) => {
               // A skip ends the hop with progress(1), which fires every call it jumps over: stay silent (#91 decision 2).
-              if (skipping.current === null) audio().play('sfx.hop', { index, pan });
+              if (skipping.current === null) audio().play('sfx.hop', { index, pan, others });
             },
             // Island plan I-M8: a dull thock when the token lands, from where it lands.
             (pan) => {
-              if (skipping.current === null) audio().play('sfx.island.land', { pan });
+              if (skipping.current === null) audio().play('sfx.island.land', { pan, others });
             },
           );
       } else if (e.type === 'UPGRADE_BUILT' || e.type === 'UPGRADE_SOLD') {

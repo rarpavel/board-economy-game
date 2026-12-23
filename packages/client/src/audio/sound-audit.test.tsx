@@ -311,3 +311,90 @@ describe('H2: the warning is not quieter than a bot’s dice and climbs at the e
     );
   });
 });
+
+describe('Medium M1–M3, M6, M7 (D317)', () => {
+  /** Peak and RMS of what a phone speaker keeps (above ~500 Hz, by a crude first difference high-pass). */
+  function phone(id: Parameters<typeof synthesize>[0]): number {
+    const s = synthesize(id, 48_000);
+    let sum = 0;
+    let prev = 0;
+    let y = 0;
+    const a = Math.exp((-2 * Math.PI * 500) / 48_000);
+    for (const v of s) {
+      y = a * (y + v - prev);
+      prev = v;
+      sum += y * y;
+    }
+    return Math.sqrt(sum / s.length);
+  }
+
+  it('M1: the low cues keep a part a phone speaker plays (≥ −32 dB RMS above 500 Hz)', () => {
+    for (const id of ['sfx.island.land', 'sfx.lose', 'sfx.bankrupt', 'sfx.global'] as const) {
+      expect(20 * Math.log10(phone(id)), id).toBeGreaterThan(-32);
+    }
+  });
+
+  it('M7: the dice are not white hiss: under a third of their energy above 6 kHz', () => {
+    const s = synthesize('sfx.dice', 48_000);
+    let hi = 0;
+    let all = 0;
+    let prev = 0;
+    for (const v of s) {
+      const d = v - prev;
+      prev = v;
+      hi += d * d;
+      all += v * v;
+    }
+    // The first difference weights energy by frequency²; white noise gives ≈2, a 3,5 kHz low-pass far less.
+    expect(hi / all).toBeLessThan(0.8);
+  });
+
+  async function live() {
+    const { e, made } = setup();
+    e.unlock();
+    await flush();
+    const ctx = made[0];
+    if (ctx === undefined) throw new Error('no context');
+    return { e, ctx };
+  }
+
+  it('M3: bots’ bids in the same moment sound once; 40 ms later again', async () => {
+    const { e, ctx } = await live();
+    e.play('sfx.auction.bid');
+    e.play('sfx.auction.bid');
+    e.play('sfx.auction.bid');
+    expect(e.playing).toEqual(['sfx.auction.bid']);
+    ctx.currentTime = 0.05;
+    e.play('sfx.auction.bid');
+    expect(e.playing).toEqual(['sfx.auction.bid', 'sfx.auction.bid']);
+  });
+
+  it('M2: others’ motion plays 6 dB under; the dice change colour from roll to roll', async () => {
+    const { e, ctx } = await live();
+    const gains: number[] = [];
+    const detunes: number[] = [];
+    const make = ctx.createGain.bind(ctx);
+    ctx.createGain = () => {
+      const g = make();
+      queueMicrotask(() => gains.push(g.gain.value));
+      return g;
+    };
+    const src = ctx.createBufferSource.bind(ctx);
+    ctx.createBufferSource = () => {
+      const s = src();
+      queueMicrotask(() => detunes.push(s.detune.value));
+      return s;
+    };
+    e.play('sfx.hop', { others: true });
+    e.play('sfx.hop');
+    for (let i = 0; i < 3; i++) e.play('sfx.dice');
+    await flush();
+    expect(gains.slice(0, 2)).toEqual([0.5, 1]);
+    expect(new Set(detunes.slice(2)).size).toBe(3);
+  });
+
+  it('M6: a trim after the limiter takes back its make-up gain', async () => {
+    const { LIMITER_TRIM } = await import('./engine.ts');
+    expect(LIMITER_TRIM).toBeCloseTo(10 ** (-3.5 / 20), 1);
+  });
+});
