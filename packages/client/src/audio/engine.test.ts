@@ -243,7 +243,7 @@ describe('animation modes (decision 7)', () => {
   it('fast: motion cues end early with a fade, never sped up (no pitch shift)', async () => {
     const { ctx, e } = await running();
     e.setMode('fast');
-    e.play('sfx.dice');
+    e.play('sfx.double');
     const src = ctx.sources[0];
     expect(src?.detune.value).toBe(1);
     expect(src?.stoppedAt).toBeCloseTo(10 + (src?.buffer?.duration ?? 0) * 0.4);
