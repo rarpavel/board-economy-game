@@ -14,6 +14,7 @@ import { SoundSettings } from '../settings/SoundSettings.tsx';
 import { TransferSession } from '../settings/TransferSession.tsx';
 import { HowToPlay } from '../glossary/HowToPlay.tsx';
 import { AnalyticsSetting } from '../settings/AnalyticsSetting.tsx';
+import { HelpSetting } from '../settings/HelpSetting.tsx';
 import { LegalSetting } from '../settings/LegalSetting.tsx';
 import { BotLevelSetting } from '../settings/BotLevelSetting.tsx';
 import { HintsSetting } from '../settings/HintsSetting.tsx';
@@ -84,6 +85,7 @@ export function Settings({ onBack }: { readonly onBack: () => void }) {
       </Section>
       <NotificationsSetting />
       <AnalyticsSetting />
+      <HelpSetting />
       <LegalSetting />
       <div className="rl-set-card rl-set-card--more">
         <TransferSession />
