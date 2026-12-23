@@ -776,6 +776,7 @@ export const uk = {
   'onb.moved': 'Сесію перенесено на інший пристрій. Тут можна почати знову.',
   'ui.settings.howToPlay': 'Як грати',
   'ui.glossary.title': 'Глосарій',
+  'ui.glossary.onBoard': 'На цьому полі: {names}.',
   'onb.rules.1.title': 'Мета',
   'onb.rules.1.text':
     'Партія йде {limit} хв за годинником. Перемагає найбільший капітал: готівка плюс майно.',
