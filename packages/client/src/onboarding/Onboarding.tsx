@@ -132,6 +132,7 @@ export function Onboarding({
    */
   const [toSignIn, setToSignIn] = useState(false);
   // Each new step moves focus to its heading, so a screen reader announces the new screen (UX v2 §6.1).
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   const focusHeading = useCallback((el: HTMLHeadingElement | null) => el?.focus(), [step.kind]);
   // Hooks above the early return of «Гра для 13+»: the nick step's guards against a double tap.
   const nickBusy = useRef(false);

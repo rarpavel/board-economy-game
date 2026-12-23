@@ -341,6 +341,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.friends.unblock': 'Unblock',
   'ui.friends.unblocked': "Unblocked. The friendship doesn't come back by itself",
   'ui.friends.report': 'Report nickname',
+  'ui.friends.reportConfirm': 'Report the nickname {nick}? We will check it',
   'ui.friends.reported': 'Report sent',
   'ui.friends.cancel': 'Cancel',
   'ui.a11y.say.yourTurn': 'Your turn. {sec, plural, one {# second} other {# seconds}}',

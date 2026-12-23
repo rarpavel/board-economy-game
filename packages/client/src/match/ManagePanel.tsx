@@ -159,6 +159,7 @@ export function ManagePanel({
     if (session.lastRejection !== null && sent?.basket === true) setBasketChanged(true);
     setSent(null);
     // Only a new rejection counts, so `sent` is read, not watched.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [session.lastRejection]);
   // I-A1: the board follows the basket and the own debt. Keyed by content, so a re-render without a change does
   // not redraw the board.
@@ -170,6 +171,7 @@ export function ManagePanel({
   useEffect(() => {
     onHighlights?.(lit);
     // `lit` is read through its key: a new object with the same cells is no change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [litKey, onHighlights]);
   useEffect(() => () => onHighlights?.(null), [onHighlights]);
   // S5: the cell card's actions run through this panel's guards and its one pending action.

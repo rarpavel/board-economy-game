@@ -218,6 +218,7 @@ export function Results({
     if (place !== null) recordMatchEnd(deviceStorage(), Date.now());
     return () => window.clearTimeout(sound);
     // Once per place: a motion setting changed while the screen is open does not replay the sound.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [place]);
   const [voted, setVoted] = useState(false);
   const counted = you !== null && rematch !== null && rematch.ready.some((seat) => seat === you);

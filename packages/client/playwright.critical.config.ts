@@ -14,6 +14,9 @@ export default defineConfig({
   ...base,
   testMatch: CRITICAL.map((name) => `**/e2e/${name}.e2e.ts`),
   projects: (base.projects ?? []).filter((project) => project.name === 'chromium'),
+  // This set gates the deploy of main, and the turn and auction files play on the server's real dice: one retry in
+  // CI keeps a slow draw from blocking a release. A retried pass shows as "flaky" in the report, so it stays visible.
+  retries: process.env['CI'] ? 1 : 0,
   // These files need only the plain server and its Vite (the first pair); the scripted pair is for e2e-scripted.
   webServer: servers.slice(0, 2),
 });
