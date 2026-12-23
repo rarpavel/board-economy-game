@@ -39,7 +39,7 @@ for (const viewport of [
 
       for (const button of [
         page.getByTestId('rematch'),
-        page.getByRole('button', { name: 'На хаб' }),
+        page.getByRole('button', { name: 'На головну' }),
       ]) {
         const box = await button.boundingBox();
         if (box === null) throw new Error('no button');

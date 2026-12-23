@@ -20,7 +20,7 @@ async function onboard(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Далі' }).click();
   await expect(page.getByTestId('nick')).toBeVisible();
   await page.getByRole('button', { name: 'Далі' }).click();
-  await expect(page.getByRole('heading', { name: 'Як граємо?' })).toBeVisible();
+  await expect(page.getByTestId('hub-play').or(page.locator('.hub-side'))).toBeVisible();
 }
 
 const token = (page: Page): Promise<string | null> =>
@@ -32,7 +32,7 @@ test('a code from Settings moves the guest to a new browser, once', async ({ bro
   try {
     await onboard(old.page);
     await old.page.getByTestId('open-settings').click();
-    await old.page.getByRole('button', { name: 'Перенести сесію' }).click();
+    await old.page.getByRole('button', { name: 'Перейти на інший пристрій' }).click();
     const shown = await old.page.getByTestId('transfer-code').textContent();
     const code = /Код: ([A-Z0-9]{6})\./.exec(shown ?? '')?.[1];
     expect(code).toBeDefined();
@@ -40,7 +40,9 @@ test('a code from Settings moves the guest to a new browser, once', async ({ bro
     await fresh.page.goto('/');
     await fresh.page.getByRole('button', { name: 'Українська' }).click();
     await fresh.page.getByRole('button', { name: 'Маю код переносу' }).click();
-    await expect(fresh.page.getByRole('heading', { name: 'Код з іншого браузера' })).toBeVisible();
+    await expect(
+      fresh.page.getByRole('heading', { name: 'Код переносу зі старого пристрою' }),
+    ).toBeVisible();
     // A code that cannot be one is refused on the device, without a request.
     await fresh.page.getByTestId('transfer-input').fill('ABC');
     await fresh.page.getByRole('button', { name: 'Перенести сюди' }).click();
@@ -49,16 +51,20 @@ test('a code from Settings moves the guest to a new browser, once', async ({ bro
     );
     await fresh.page.getByTestId('transfer-input').fill(` ${(code ?? '').toLowerCase()} `);
     await fresh.page.getByRole('button', { name: 'Перенести сюди' }).click();
-    await expect(fresh.page.getByRole('heading', { name: 'Як граємо?' })).toBeVisible();
+    await expect(
+      fresh.page.getByTestId('hub-play').or(fresh.page.locator('.hub-side')),
+    ).toBeVisible();
     const before = await token(old.page);
     const moved = await token(fresh.page);
     expect(moved).not.toBeNull();
     expect(moved).not.toBe(before);
     await fresh.page.reload();
-    await expect(fresh.page.getByRole('heading', { name: 'Як граємо?' })).toBeVisible();
+    await expect(
+      fresh.page.getByTestId('hub-play').or(fresh.page.locator('.hub-side')),
+    ).toBeVisible();
 
     // The old browser's session moved: asking again starts it over from the first-launch steps.
-    await old.page.getByRole('button', { name: 'Перенести сесію' }).click();
+    await old.page.getByRole('button', { name: 'Перейти на інший пристрій' }).click();
     await expect(old.page.getByRole('heading', { name: 'Мова гри' })).toBeVisible();
     expect(await token(old.page)).toBeNull();
 

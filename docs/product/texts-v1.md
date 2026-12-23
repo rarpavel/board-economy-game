@@ -138,9 +138,9 @@
 | `onb.nick.title` | Як тебе звати в грі? | What should we call you? |
 | `onb.nick.reroll` | Інший | Another |
 | `onb.nick.login` | Вже маєш акаунт? Увійти | Already have an account? Sign in |
-| `onb.fork.q` | Є досвід у настільних іграх про купівлю вулиць? | Played property-trading board games before? |
-| `onb.fork.yes` | Так, покажи різницю | Yes, show me what's different |
-| `onb.fork.no` | Ні, навчи мене | No, teach me |
+| `onb.fork.q` | Вперше в такій грі? | New to games like this? |
+| `onb.fork.yes` | Ні, покажи, чим ця гра інша | No, show me what's different |
+| `onb.fork.no` | Так, почати навчальну партію | Yes, start a practice game |
 | `onb.first.cta` | Зіграти першу гру | Play your first game |
 | `onb.first.skip` | Пропустити | Skip |
 | `onb.first.role` | Твоя роль: Будівельник. Рівні для тебе на {rules.builderDiscount} дешевші | Your role: Builder. Levels cost you {rules.builderDiscount} less |
@@ -209,7 +209,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
     - готівки менше за найбільшу ренту на полі: «Тримай готівку на одну велику ренту.» / "Keep enough cash for one big rent."
     - інакше: «Обмін рятує: пропонуй, поки є що міняти.» / "Trading saves games: offer while you still can."
 
-Кнопки: «Нова гра» (головна), «Зіграти з друзями» (Play again / Play with friends).
+Кнопки: «Грати ще» (головна), «Зіграти з друзями» (Play again / Play with friends).
 
 ### 4.8 «Що нового» (D67)
 
@@ -405,7 +405,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | 34 | Риф | Reef |
 | 35 | Прибій | Surf |
 | 36 | Зоря | Star |
-| 37 | Місяць | Moon |
+| 37 | Сокіл | Falcon |
 | 38 | Сонях | Sunflower |
 | 39 | Мандарин | Tangerine |
 | 40 | Лимон | Lemon |
@@ -527,7 +527,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 | Ключ | UK | EN |
 | --- | --- | --- |
-| `ui.hub.howPlay` | Як граємо? | How do we play? |
+| `ui.hub.howPlay` | Як граємо? | Choose a game |
 | `ui.hub.vsBots` | Проти ботів | Against bots |
 | `ui.hub.vsBotsDesc` | Соло, з ботами · можна без таймерів | Solo, with bots · timers optional |
 | `ui.hub.bots` | Ботів | Bots |
@@ -537,7 +537,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.hub.botLevel.medium` | Боти: середні | Bots: medium |
 | `ui.hub.withFriendsDesc` | Створи кімнату або введи код | Create a room or enter a code |
 | `ui.hub.lastChoice` | Останній вибір | Last choice |
-| `ui.hub.quickLater` | Швидка гра з'явиться разом з публічним підбором гравців. | Quick play arrives with public matchmaking. |
+| `ui.hub.quickLater` | Швидка гра з'явиться разом з публічним підбором гравців. | Quick play is coming soon. |
 
 ### 4.23 Налаштування ✎ v1.4
 
@@ -551,7 +551,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.settings.language.uk` | Українська | Українська |
 | `ui.settings.language.en` | English | English |
 | `ui.settings.botLevel` | Рівень ботів | Bot level |
-| `ui.settings.botLevel.auto` | Авто за результатом | Auto by results |
+| `ui.settings.botLevel.auto` | Авто: під твою гру | Auto (adapts to you) |
 | `ui.settings.botLevel.easy` | Легкий | Easy |
 | `ui.settings.botLevel.intermediate` | Проміжний | Intermediate |
 | `ui.settings.botLevel.medium` | Середній | Medium |
@@ -596,7 +596,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.start` | Старт | Start |
 | `ui.room.back` | Назад | Back |
 | `ui.room.kicked` | Тебе прибрали з кімнати | You were removed from the room |
-| `ui.room.toHub` | На хаб | To the hub |
+| `ui.room.toHub` | На головну | Back to home |
 | `ui.room.createNew` | Створити нову | Create a new one |
 | `ui.room.codeInvalid` | Код невірний | Wrong code |
 | `ui.room.closed` | Кімната закрилася | The room has closed |
@@ -784,12 +784,12 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 | Ключ | UK | EN |
 | --- | --- | --- |
-| `ui.settings.transfer` | Перенести сесію | Move session |
-| `ui.settings.transfer.why` | Код переносить тебе в інший браузер чи на інший пристрій. Тут сесія завершиться. | The code moves you to another browser or device. This session will end here. |
+| `ui.settings.transfer` | Перейти на інший пристрій | Move to another device |
+| `ui.settings.transfer.why` | Покажемо код переносу. Введи його на новому пристрої чи в іншому браузері: тоді тут ти вийдеш, а прогрес переїде. | We'll show a transfer code. Enter it on the new device or browser: you'll be signed out here and your progress moves over. |
 | `ui.settings.transfer.code` | Код: {code}. Діє до {time}, один раз. | Code: {code}. Valid until {time}, once. |
 | `ui.settings.transfer.rate` | Забагато кодів, спробуй за 10 хв | Too many codes, try again in 10 min |
 | `onb.claim.open` | Маю код переносу | I have a transfer code |
-| `onb.claim.title` | Код з іншого браузера | Code from another browser |
+| `onb.claim.title` | Код переносу зі старого пристрою | Transfer code from your old device |
 | `onb.claim.code` | Код переносу | Transfer code |
 | `onb.claim.submit` | Перенести сюди | Move here |
 | `onb.claim.notFound` | Код не підходить або вже не діє | That code is wrong or has expired |
@@ -861,9 +861,9 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 | Ключ | UK | EN |
 | --- | --- | --- |
-| `onb.fork.q` | Є досвід у настільних іграх про купівлю вулиць? | Played property-trading board games before? |
-| `onb.fork.yes` | Так, покажи різницю | Yes, show me what's different |
-| `onb.fork.no` | Ні, навчи мене | No, teach me |
+| `onb.fork.q` | Вперше в такій грі? | New to games like this? |
+| `onb.fork.yes` | Ні, покажи, чим ця гра інша | No, show me what's different |
+| `onb.fork.no` | Так, почати навчальну партію | Yes, start a practice game |
 | `onb.first.cta` | Зіграти першу гру | Play your first game |
 | `onb.first.skip` | Пропустити | Skip |
 | `onb.diff.title` | Що тут інакше | What's different here |
@@ -926,14 +926,14 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 ### 4.38 «Перша гра»: картка «Мета» і результати, ключі ✎ v1.4
 
-Ключі тексту розділу 4.2 (картка «Мета» перед першим кидком, `{limit}` = ліміт цієї партії, 20) і кнопок результатів першої гри (розділ 4.7, D67, D68; issue #95, рішення 5 і 7). Без банкрутства головна кнопка «Зіграти з друзями», друга «На хаб» (`ui.room.toHub`); банкрут бачить «Нова гра» і «Зіграти з друзями».
+Ключі тексту розділу 4.2 (картка «Мета» перед першим кидком, `{limit}` = ліміт цієї партії, 20) і кнопок результатів першої гри (розділ 4.7, D67, D68; issue #95, рішення 5 і 7). Без банкрутства головна кнопка «Зіграти з друзями», друга «На головну» (`ui.room.toHub`); банкрут бачить «Грати ще» і «Зіграти з друзями».
 
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.goal.title` | Мета | Your goal |
 | `ui.goal.text` | Купуй об'єкти, збирай групи й будуй рівні. Коли годинник дійде до {limit} хв, переможе найбільший капітал. Хто лишиться єдиним гравцем, перемагає раніше. | Buy properties, complete sets and build levels. When the clock reaches {limit} min, the highest net worth wins. Be the last player standing to win early. |
 | `ui.goal.roll` | Кинути | Roll |
-| `ui.results.newGame` | Нова гра | Play again |
+| `ui.results.newGame` | Грати ще | Play again |
 | `ui.results.friends` | Зіграти з друзями | Play with friends |
 
 ### 4.39 Запрошення: ключі ✎ v1.4
@@ -1088,9 +1088,9 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.friends.accept` | Прийняти | Accept |
 | `ui.friends.decline` | Відхилити | Decline |
 | `ui.friends.remove` | Видалити з друзів | Remove friend |
-| `ui.friends.empty` | Тут будуть друзі. Зіграй разом і додай після партії | Your friends will appear here. Play together and add them after the game |
+| `ui.friends.empty` | Тут будуть друзі. Додай за кодом друга нижче або після спільної партії | Your friends will appear here. Add one by friend code below or after a game together |
 | `ui.friends.add` | Додати | Add |
-| `ui.friends.myCode` | Мій код | My code |
+| `ui.friends.myCode` | Твій код друга | Your friend code |
 | `ui.friends.copy` | Копіювати | Copy |
 | `ui.friends.copied` | Скопійовано | Copied |
 | `ui.friends.share` | Поділитися | Share |
@@ -1767,6 +1767,34 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.account.deleteNotYet` | Акаунт ще не видалено | Your account is not deleted yet |
 | `onb.signIn.ageFirst` | Спершу місяць і рік народження, далі одразу вхід в акаунт | First your birth month and year, then straight to signing in |
 
+### 4.87 Код друга і перша картка хабу ✎ v1.10
+
+Аудит зрозумілості меню r1 H2, H3, M9 (22.12). Код кімнати і «Мій код» у Друзях виглядали однаково, троє з тринадцяти читачів надіслали б другові не той. Назви кодів однакові в усіх тредах: «код кімнати» / room code кличе в гру, «код друга» / friend code додає в друзі, «код переносу» / transfer code веде на інший пристрій. Під своїм кодом рядок, для чого він. Перша картка хабу питає «Вперше в такій грі?» і закривається «✕»; на телефоні до 700 px заввишки «Як граємо?» чекає, поки картка на екрані, тож «З друзями» і «Ввести код» лишаються над нижнім меню. Чернетка, прийнято за дорученням Pasha (22.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.friends.myCodeHint` | Щоб додати тебе в друзі. У гру кличуть кодом кімнати | For adding you as a friend. To join a game, use a room code |
+
+### 4.88 Підсумки, роль, перші кроки, заміна цілі ✎ v1.10
+
+Аудит зрозумілості меню r1 M3, M7, M8, M10, M12 (22.12). «На хаб» → «На головну» (слово «хаб» не зрозуміли 5 з 7; «головна» / home за таблицею термінів §2); «Нова гра» → «Грати ще». У списку гравців на підсумках «Заблокувати» і «Поскаржитися на нік» сховано за «…», як у Друзях. Вибір ролі каже, що дотик обирає і що буде без вибору; «Проста» роль «діє сама, без твоїх рішень» (двоє читали «грає за мене»). Крок мови каже, що дотик іде далі; крок віку каже, навіщо питаємо. Нік гостя «Місяць» → «Сокіл» (ніки «Місяць 1864» одразу після питання про місяць народження читали як помилку з датою; §4.15 рядок 37). «Замінити» ціль тижня питає підтвердження. Картка згоди не стоїть поруч із помилкою кімнати і за відкритою панеллю хабу. Чернетка, прийнято за дорученням Pasha (22.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.role.timeoutNote` | Торкнися картки, щоб обрати. Не встигнеш: роль дістанеться випадково | Tap a card to choose. If time runs out, you get a random role |
+| `onb.lang.hint` | Торкнися мови, щоб продовжити | Tap a language to continue |
+| `onb.age.why` | Лише щоб перевірити, що тобі вже є 13 | Only to check that you're 13 or older |
+| `ui.goals.replaceTitle` | Замінити ціль? | Replace this goal? |
+| `ui.goals.replaceText` | Нову ціль дамо одразу. Замінити можна одну ціль на тиждень, цю вже не повернути. | You get a new goal at once. One replacement a week, and this goal won't come back. |
+
+### 4.89 Перенос на інший пристрій, «Зайти», англійська ✎ v1.10
+
+Аудит зрозумілості меню r1 M2, M6, M13 (22.12). «Перенести сесію» → «Перейти на інший пристрій»; пояснення каже, що код треба ввести на новому пристрої і що лише тоді тут ти вийдеш (дев'ятеро читали «тут сесія завершиться» як «викине одразу»); екран введення каже, де взяти код. «Як грати» стоїть окремою карткою вгорі Налаштувань. Кнопка поля коду кімнати «Зайти», а не вдруге «Ввести код». EN за таблицею замін звіту: Choose a game, Quick play is coming soon, Auto (adapts to you). Чернетка, прийнято за дорученням Pasha (22.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.hub.join` | Зайти | Join |
+| `onb.claim.where` | Код показує старий пристрій: Налаштування, унизу «Перейти на інший пристрій» | Your old device shows it: Settings, at the bottom, «Move to another device» |
 ### 4.98 Що дала партія на підсумках ✎ v1.10
 
 Аудит сценаріїв р1 група 6 (22.12, G3-H1): підсумки показували лише «Рів. N», хоча партія дала XP, новий рівень, досягнення й рамку. Тепер кімната каже, що дала саме ця партія (повідомлення `matchRewards`): «+N XP» із цього числа, рядок нового рівня, рядок нових досягнень їхніми назвами (`meta.ach.*.name`) і підказка, де нагороди. Чернетка, прийнято за дорученням Pasha (22.12).

@@ -125,6 +125,12 @@ describe('player card actions (issue 110 decisions 5, 9)', () => {
 
     const other = (): Element | undefined =>
       [...host.querySelectorAll('[data-testid="person-actions"]')][1];
+    // Menus clarity audit r1 M3: on the results list block and report wait behind «…».
+    expect(other()?.querySelector('[data-testid="block"]')).toBeNull();
+    expect(other()?.querySelector('[data-testid="report"]')).toBeNull();
+    await act(async () =>
+      other()?.querySelector<HTMLButtonElement>('[data-testid="person-more"]')?.click(),
+    );
     await act(async () =>
       other()?.querySelector<HTMLButtonElement>('[data-testid="block"]')?.click(),
     );

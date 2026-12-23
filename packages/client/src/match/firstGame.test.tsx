@@ -92,7 +92,7 @@ describe('first game results (#95 decision 7, D67, D68)', () => {
   it('a finished first game leads to friends, then the hub; no rematch', () => {
     const onFriends = vi.fn();
     render(finished('active'), { onFriends, onNewGame: vi.fn(), why: null, cellLabel: String });
-    expect(buttons()).toEqual(['Зіграти з друзями', 'На хаб']);
+    expect(buttons()).toEqual(['Зіграти з друзями', 'На головну']);
     expect(host.querySelector('[data-testid="play-friends"]')?.className).toBe('rl-cta rl-cta-md');
     expect(host.querySelector('[data-testid="why"]')).toBeNull();
     act(() => host.querySelector<HTMLButtonElement>('[data-testid="play-friends"]')?.click());
@@ -107,7 +107,7 @@ describe('first game results (#95 decision 7, D67, D68)', () => {
       why: { payment: { amount: 120, cell: 1, owner: 1 }, cash: 40, assets: 30, tip: 'group' },
       cellLabel: (c) => `Клітинка ${c}`,
     });
-    expect(buttons()).toEqual(['Нова гра', 'Зіграти з друзями']);
+    expect(buttons()).toEqual(['Грати ще', 'Зіграти з друзями']);
     const why = host.querySelector('[data-testid="why"]');
     expect(why?.querySelectorAll('p')).toHaveLength(3);
     expect(why?.textContent).toContain('Клітинка 1');

@@ -61,6 +61,11 @@ export function Settings({ onBack }: { readonly onBack: () => void }) {
   return (
     <main className="screen settings" data-testid="settings">
       <TopBar title={t('ui.settings.title')} onBack={onBack} backLabel={t('ui.room.back')} />
+      {/* Menus clarity audit r1 M6, Low: «Як грати» on its own card at the top, not at the bottom under the legal documents
+          with the transfer text reading as its description. */}
+      <div className="rl-set-card rl-set-card--more">
+        <HowToPlay />
+      </div>
       <Section title={t('ui.settings.sound')}>
         <SoundSettings />
       </Section>
@@ -81,7 +86,6 @@ export function Settings({ onBack }: { readonly onBack: () => void }) {
       <AnalyticsSetting />
       <LegalSetting />
       <div className="rl-set-card rl-set-card--more">
-        <HowToPlay />
         <TransferSession />
       </div>
     </main>

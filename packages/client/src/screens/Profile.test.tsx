@@ -166,6 +166,10 @@ describe('weekly goals in the profile (issue 114, UX v2 §4.3)', () => {
       null,
     ]);
     act(() => rows()[0]?.querySelector('button')?.click());
+    // Menus clarity audit r1 M10: it asks first.
+    act(() =>
+      document.querySelector<HTMLButtonElement>('[data-testid=goal-replace-ask-confirm]')?.click(),
+    );
     await flush();
     expect(rows()[0]?.querySelector('strong')?.textContent).toBe('Отримай ренту 10 разів');
     expect(rows()[0]?.textContent).toContain('0 / 10');

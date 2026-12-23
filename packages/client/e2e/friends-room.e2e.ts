@@ -32,7 +32,7 @@ async function joinByCode(page: Page, code: string): Promise<void> {
   await page.goto('/');
   await openPlay(page);
   await page.getByRole('textbox', { name: 'Код кімнати' }).fill(code);
-  await page.getByRole('button', { name: 'Ввести код' }).click();
+  await page.getByRole('button', { name: 'Зайти' }).click();
 }
 
 test('default room: open seats wait for friends, link and code join, bots fill the rest at the start', async ({
