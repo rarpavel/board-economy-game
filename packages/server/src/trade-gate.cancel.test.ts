@@ -74,6 +74,14 @@ describe('a cancel cools the pair down for 5 s (M2)', () => {
     expect(gate.refuses(debt, 0 as SeatId, intent(300), 1000)).toBe(false);
   });
 
+  it('a cancel in the sender`s own debt leaves no cooldown (D48)', () => {
+    const debt = { interrupts: [{ kind: 'debt', debtor: 0 }] };
+    const o = offerOf('o1', 200);
+    const gate = new TradeGate(20_000, state({ ...debt, trades: { o1: o } }));
+    gate.observe(state(debt), ev('TRADE_CANCELLED', o), 1000);
+    expect(gate.refuses(state(), 0 as SeatId, intent(300), 1000)).toBe(false);
+  });
+
   it('does not shorten a running 20 s cooldown', () => {
     const gate = new TradeGate(20_000, state());
     close(gate, offerOf('o1', 200), 'TRADE_REJECTED', 1000);

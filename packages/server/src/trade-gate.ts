@@ -1,5 +1,5 @@
 /**
- * Trade rules the engine cannot check because it knows no time (spec §7 «Життя пропозиції», D25, D161, D231,
+ * Trade rules the engine cannot check because it knows no time (spec §6 «Життя пропозиції», D25, D161, D231,
  * edge-cases 13). The room refuses a new offer with TRADE_COOLDOWN:
  * - for 20 s (`tradeCooldownSec`) to the same seat after that seat rejected the sender's offer or the offer ran out;
  *   not for the negotiator (spec §9) and not for a debtor in its own debt phase (D48);
@@ -113,8 +113,11 @@ export class TradeGate {
       // An offer opened and closed between two calls was never seen; its pair still cools down.
       const o = before?.trades[offerId];
       if (o !== undefined) {
+        // Entries whose items changed block nothing; they go first, so the limit never drops a live one for them.
         const list = [
-          ...(this.closed.get(pair) ?? []),
+          ...(this.closed.get(pair) ?? []).filter(
+            (c) => itemsOf(s, from, to, c.give, c.get) === c.items,
+          ),
           { give: o.give, get: o.get, items: itemsOf(s, from, to, o.give, o.get) },
         ];
         this.closed.set(pair, list.slice(-CLOSED_PER_PAIR));
