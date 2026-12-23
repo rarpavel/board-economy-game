@@ -13,6 +13,11 @@ describe('503 from the server', () => {
     expect(hubFailure(busy)).toBe('serverBusy');
   });
 
+  it('is not said about a match in play that cannot be reached', () => {
+    expect(hubFailure({ code: 503, message: 'auth unavailable' })).toBe('network');
+    expect(hubFailure({ code: 503, message: 'match server unavailable' })).toBe('network');
+  });
+
   it('stays a network failure for rejoins, which try again', () => {
     expect(joinFailure(busy)).toBe('network');
     expect(isRetryable(busy)).toBe(true);

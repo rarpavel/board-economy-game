@@ -149,12 +149,15 @@ export function joinFailure(e: unknown): RoomEnd {
 }
 
 /**
- * The notice of a hub action that failed: as `joinFailure`, but a 503 is the server that cannot start a game right
- * now, not this device's network (network audit r2 L4).
+ * The notice of a hub action that failed: as `joinFailure`, but the room's «storage unavailable» (503 to a new room or
+ * a code join) is the server that cannot start a game right now, not this device's network (network audit r2 L4).
+ * Other 503s («auth unavailable», «match server unavailable») also come to rejoins of a match in play: those stay
+ * «Немає зв'язку».
  */
 export function hubFailure(e: unknown): RoomEnd {
   const failure = joinFailure(e);
-  return failure === 'network' && (e as { code?: unknown } | null)?.code === 503
+  const err = e as { code?: unknown; message?: unknown } | null;
+  return failure === 'network' && err?.code === 503 && err.message === 'storage unavailable'
     ? 'serverBusy'
     : failure;
 }
