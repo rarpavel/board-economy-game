@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { audio } from '../audio/engine.ts';
-import { msRemaining, ringFraction, ringLabel, timerSound, type TimerSound } from './countdown.ts';
+import { msRemaining, ringFraction, ringLabel, timerCue, type TimerSound } from './countdown.ts';
 
 const R = 18;
 const C = 2 * Math.PI * R;
@@ -31,7 +31,7 @@ export function TimerRing({
   const frac = ringFraction(left, msLeft);
   useEffect(() => {
     // Runs once per shown second, so the sound is at most once a second.
-    const id = sound === undefined ? null : timerSound(sound, sec);
+    const id = sound === undefined ? null : timerCue(sound, sec);
     if (id !== null) audio().play(id);
   }, [sound, sec]);
   return (

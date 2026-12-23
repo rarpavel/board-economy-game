@@ -20,7 +20,7 @@ import { StorageHealth } from './persistence.ts';
 import { BOT_DELAY_MS } from './room-bots.ts';
 import { createGameServer, MATCH_ROOM } from './server.ts';
 
-const PORT = 34_000 + (process.pid % 1000);
+const PORT = 11_000 + (process.pid % 1000);
 const ENDPOINT = `http://127.0.0.1:${PORT}`;
 
 let h: DbHandle;

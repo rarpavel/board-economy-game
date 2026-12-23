@@ -7,7 +7,7 @@ import { MatchRoom } from './match-room.ts';
 import { CLIENT_IP_HEADER } from './rate-limit.ts';
 import { createGameServer } from './server.ts';
 
-const PORT = 44_000 + (process.pid % 1000);
+const PORT = 21_000 + (process.pid % 1000);
 const ENDPOINT = `http://127.0.0.1:${PORT}`;
 const SECRET = 'test-secret-0123456789-abcdefghijklmnop';
 const UA = 'Mozilla/5.0 (Android 14; Mobile)';

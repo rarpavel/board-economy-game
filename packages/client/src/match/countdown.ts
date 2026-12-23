@@ -1,4 +1,4 @@
-import type { SfxId } from '../audio/ids.ts';
+import type { AnySfxId, SfxId } from '../audio/ids.ts';
 
 /** Countdown to a server deadline (engine-draft §5, D85): `msLeft` is relative, and the client ends ~300 ms early. */
 export const EARLY_MS = 300;
@@ -22,6 +22,15 @@ const SOUND_FROM: Readonly<Record<TimerSound, number>> = { warn: 5, tick: 3 };
 export function timerSound(sound: TimerSound, sec: number): SfxId | null {
   if (sec <= 0 || sec > SOUND_FROM[sound]) return null;
   return sound === 'warn' ? 'sfx.timer.warn' : 'sfx.auction.tick';
+}
+
+/** Sound audit H2 (D316): the viewer's own warning climbs a fourth for its last seconds. */
+export const WARN_LAST_SEC = 2;
+
+/** What the ring plays for second `sec`: `timerSound`, with the own warning's last seconds a tone higher. */
+export function timerCue(sound: TimerSound, sec: number): AnySfxId | null {
+  const id = timerSound(sound, sec);
+  return id === 'sfx.timer.warn' && sec <= WARN_LAST_SEC ? 'sfx.island.timer.last' : id;
 }
 
 /**

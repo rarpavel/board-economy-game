@@ -6,7 +6,7 @@
  */
 import type { MotionMode } from '../motion/timing.ts';
 import { TIMING } from '../motion/timing.ts';
-import { DROPPABLE, DUCKING, isStateCue, type AnySfxId, type SfxId } from './ids.ts';
+import { DROPPABLE, DUCKING, isStateCue, type AnySfxId } from './ids.ts';
 import { synthesize } from './synth.ts';
 
 export const MAX_VOICES = 8;
@@ -23,6 +23,23 @@ const HOP_PITCH_CENTS = [-200, -100, 0, 100, 200] as const;
  */
 export const SEA_GAIN = 0.25;
 export const SEA_FADE_MS = 1500;
+/** Sound audit M3 (D317): the same coin or bid cue started this close to the last one is the same moment, played once. */
+export const NO_STACK_MS = 40;
+const NO_STACK: ReadonlySet<AnySfxId> = new Set<AnySfxId>([
+  'sfx.auction.bid',
+  'sfx.coins.small',
+  'sfx.coins.big',
+  'sfx.island.coins.in',
+  'sfx.island.coins.out',
+]);
+/** Sound audit M2/L1 (D317): others' motion cues (their dice, hops, landing) sit 6 dB under the viewer's own. */
+export const OTHERS_GAIN = 0.5;
+/**
+ * Sound audit M2/M7: the dice and the landing, heard some 220 times a match, change colour from roll to roll in a
+ * fixed cycle (cents), never by chance.
+ */
+const VARIANT_CENTS = [0, -120, 90, -60] as const;
+const VARIED: ReadonlySet<AnySfxId> = new Set<AnySfxId>(['sfx.dice', 'sfx.island.land']);
 
 export interface SoundSettings {
   /** 0–100. */
@@ -35,8 +52,9 @@ export interface SoundSettings {
 type Vibrate = (pattern: number | readonly number[]) => void;
 
 /** Cues that also buzz (audit game feel H6): a warning and an incoming offer 40 ms, the win a short «ta-da». */
-export const SFX_HAPTICS: Partial<Record<SfxId, number | readonly number[]>> = {
+export const SFX_HAPTICS: Partial<Record<AnySfxId, number | readonly number[]>> = {
   'sfx.timer.warn': 40,
+  'sfx.island.timer.last': 40,
   'sfx.trade.in': 40,
   'sfx.win': [30, 60, 30],
 };
@@ -56,6 +74,8 @@ export interface PlayOptions {
   readonly index?: number;
   /** Stereo position −1…1 (left…right); none in «Менше руху». */
   readonly pan?: number;
+  /** Another player's motion (dice, hops, landing): played OTHERS_GAIN quieter (sound audit M2, D317). */
+  readonly others?: boolean;
 }
 
 interface Voice {
@@ -74,6 +94,10 @@ export class AudioEngine {
   private seaWanted = false;
   private sea: { readonly source: AudioBufferSourceNode; readonly gain: GainNode } | null = null;
   private voices: Voice[] = [];
+  /** When each no-stack cue last started (context time, s). */
+  private readonly lastStart = new Map<AnySfxId, number>();
+  /** Plays of each varied cue, for its colour cycle. */
+  private readonly variant = new Map<AnySfxId, number>();
   private settings: SoundSettings = DEFAULT_SOUND;
   private mode: MotionMode = 'normal';
   private readonly vibrate: Vibrate | null;
@@ -83,8 +107,15 @@ export class AudioEngine {
     this.vibrate = vibrate;
   }
 
-  /** On a user gesture or back in the foreground: creates the context once and resumes it. */
+  /**
+   * On a user gesture or back in the foreground: creates the context once and resumes it from any state but
+   * `running` (sound audit H4, D315). iOS leaves a context `interrupted` after a call, Siri or the app switcher, and
+   * WebKit lets `resume()` start audio only inside a gesture that counts as user activation (`touchend`, `pointerup`,
+   * `click`, `keydown`; a touch `pointerdown` does not), so every one of them calls this. A context that closed or
+   * refused to resume is dropped and made anew on the next gesture.
+   */
   unlock(): void {
+    if (this.ctx !== null && this.ctx.state === 'closed') this.drop();
     if (this.ctx === null) {
       try {
         this.ctx = this.make();
@@ -100,16 +131,52 @@ export class AudioEngine {
       limiter.ratio.value = 20;
       limiter.attack.value = 0.003;
       limiter.release.value = 0.1;
-      limiter.connect(ctx.destination);
       this.music = ctx.createGain();
       this.effects = ctx.createGain();
       this.music.connect(limiter);
       this.effects.connect(limiter);
+      // Sound audit M6 (D317): the limiter's own make-up gain (+3,5 dB) is kept on purpose: with others' motion 6 dB
+      // under and no stacked bids the mix peaks near −2 dBFS before it, and taking it back would leave the game
+      // 3,5 dB quieter on a phone speaker.
+      limiter.connect(ctx.destination);
       this.applyVolumes();
       this.applySea();
     }
-    // Safari can refuse to resume outside a gesture; the next gesture retries.
-    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => undefined);
+    const ctx = this.ctx;
+    if (ctx.state === 'running') return;
+    // After an interruption iOS may restart the output only once a source plays inside the gesture: a one-sample
+    // silent buffer does it. (A first unlock from `suspended` needs only resume() in the gesture.)
+    if ((ctx.state as string) === 'interrupted') this.nudge(ctx);
+    ctx.resume().catch(() => {
+      // Outside a gesture Safari may refuse; a context that cannot come back is replaced on the next gesture.
+      // A call refused while another one already started the sound leaves it `running`: keep that context.
+      const state = ctx.state as string;
+      if (this.ctx === ctx && (state === 'closed' || state === 'interrupted')) this.drop();
+    });
+  }
+
+  private nudge(ctx: AudioContext): void {
+    try {
+      const silent = ctx.createBufferSource();
+      silent.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+      silent.connect(ctx.destination);
+      silent.start();
+    } catch {
+      // Not every context accepts a source before it runs; resume() is what matters.
+    }
+  }
+
+  /** Forget a dead context and its graph (voices and the sea go with it; the sea restarts if still wanted). */
+  private drop(): void {
+    const ctx = this.ctx;
+    this.ctx = null;
+    this.music = null;
+    this.effects = null;
+    this.voices = [];
+    this.sea = null;
+    this.buffers.clear();
+    this.lastStart.clear();
+    if (ctx !== null && ctx.state !== 'closed') ctx.close().catch(() => undefined);
   }
 
   setSettings(s: SoundSettings): void {
@@ -132,13 +199,18 @@ export class AudioEngine {
   }
 
   play(id: AnySfxId, opts: PlayOptions = {}): void {
-    const buzz = SFX_HAPTICS[id as SfxId];
+    const buzz = SFX_HAPTICS[id];
     if (buzz !== undefined) this.haptic(buzz);
     const ctx = this.ctx;
     const bus = this.effects;
     if (ctx === null || bus === null || ctx.state !== 'running') return;
     if (!this.settings.on || this.settings.effects === 0) return;
     if (this.mode === 'none' && !isStateCue(id)) return;
+    if (NO_STACK.has(id)) {
+      const last = this.lastStart.get(id);
+      if (last !== undefined && ctx.currentTime - last < NO_STACK_MS / 1000) return;
+      this.lastStart.set(id, ctx.currentTime);
+    }
     if (this.voices.length >= MAX_VOICES) {
       const victim = this.voices.find((v) => DROPPABLE.has(v.id)) ?? this.voices[0];
       if (victim !== undefined) this.release(victim, FADE_OUT_MS);
@@ -147,9 +219,14 @@ export class AudioEngine {
     source.buffer = this.buffer(ctx, id);
     if (id === 'sfx.hop') {
       source.detune.value = HOP_PITCH_CENTS[(opts.index ?? 0) % HOP_PITCH_CENTS.length] ?? 0;
+    } else if (VARIED.has(id)) {
+      const k = this.variant.get(id) ?? 0;
+      this.variant.set(id, k + 1);
+      source.detune.value = VARIANT_CENTS[k % VARIANT_CENTS.length] ?? 0;
     }
+    const level = opts.others === true ? OTHERS_GAIN : 1;
     const gain = ctx.createGain();
-    gain.gain.value = 1;
+    gain.gain.value = level;
     let tail: AudioNode = gain;
     if (opts.pan !== undefined && this.mode !== 'reduced') {
       const panner = ctx.createStereoPanner();
@@ -168,7 +245,7 @@ export class AudioEngine {
     // «Швидкі»: the cue is cut with the pause factor and faded, never sped up (no pitch shift).
     if (this.mode === 'fast' && source.buffer !== null) {
       const end = ctx.currentTime + source.buffer.duration * TIMING.fast.k;
-      gain.gain.setValueAtTime(1, Math.max(ctx.currentTime, end - FADE_OUT_MS / 1000));
+      gain.gain.setValueAtTime(level, Math.max(ctx.currentTime, end - FADE_OUT_MS / 1000));
       gain.gain.linearRampToValueAtTime(0, end);
       source.stop(end);
     }
@@ -317,7 +394,17 @@ export function tapKind(target: EventTarget | null): 'confirm' | 'tap' | null {
  * comes back to the foreground. Every control answers a tap with a quiet click and a light buzz; the main action with
  * a lower «confirm» and a stronger buzz (redesign G6). Returns the cleanup.
  */
-export function installAudio(doc: Document, engine: AudioEngine = audio()): () => void {
+/** The stored sound settings (settings.ts `soundStore()`), passed in to keep this module free of storage. */
+export interface SoundSource {
+  readonly get: () => SoundSettings;
+  readonly subscribe: (listener: () => void) => () => void;
+}
+
+export function installAudio(
+  doc: Document,
+  engine: AudioEngine = audio(),
+  sound: SoundSource | null = null,
+): () => void {
   const unlock = (): void => engine.unlock();
   const visible = (): void => {
     if (doc.visibilityState === 'visible') engine.unlock();
@@ -328,14 +415,44 @@ export function installAudio(doc: Document, engine: AudioEngine = audio()): () =
     engine.play(kind === 'confirm' ? 'sfx.ui.confirm' : 'sfx.ui.tap');
     engine.haptic(kind === 'confirm' ? CONFIRM_HAPTIC_MS : TAP_HAPTIC_MS);
   };
-  doc.addEventListener('pointerdown', unlock, true);
-  doc.addEventListener('keydown', unlock, true);
+  // Sound audit H3 (D315): the stored switches and volumes rule the whole page, the hub and menus included.
+  const apply = (): void => {
+    if (sound !== null) engine.setSettings(sound.get());
+  };
+  apply();
+  const unsubscribe = sound?.subscribe(apply);
+  ambientSession(doc);
+  for (const type of UNLOCK_EVENTS) doc.addEventListener(type, unlock, true);
   doc.addEventListener('visibilitychange', visible);
   doc.addEventListener('click', tap, true);
   return () => {
-    doc.removeEventListener('pointerdown', unlock, true);
-    doc.removeEventListener('keydown', unlock, true);
+    for (const type of UNLOCK_EVENTS) doc.removeEventListener(type, unlock, true);
     doc.removeEventListener('visibilitychange', visible);
     doc.removeEventListener('click', tap, true);
+    unsubscribe?.();
   };
+}
+
+/**
+ * Gestures that may start audio (sound audit H4): the user-activation events of the HTML standard and WebKit
+ * (`touchend`, `pointerup`, `click`, `keydown`), plus `pointerdown`, which is one for a mouse. The click unlock runs
+ * before the tap sound of the same click (both capture, unlock added first), so even the first tap is heard.
+ */
+export const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
+
+/**
+ * Sound audit D315: the game never stops the player's own music and stays silent with the iPhone's ring switch off.
+ * Safari 16.4+ exposes the Audio Session API; `ambient` mixes with other audio and obeys the silent switch. Elsewhere
+ * there is no such API and Web Audio already mixes.
+ */
+export function ambientSession(doc: Document): void {
+  const nav = doc.defaultView?.navigator as
+    (Navigator & { audioSession?: { type: string } }) | undefined;
+  const session = nav?.audioSession;
+  if (session === undefined) return;
+  try {
+    session.type = 'ambient';
+  } catch {
+    // Read-only in some builds: the default already behaves the same for Web Audio alone.
+  }
 }

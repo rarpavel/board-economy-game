@@ -10,6 +10,7 @@ import { retentionState } from '../db/schema.ts';
 import { metrics } from '../metrics.ts';
 import { reportError, reportOps } from '../observability/sentry.ts';
 import { RULES, type RetentionRule, type RetentionRuleName } from './rules.ts';
+import { checkOpenReports } from '../friends/report-watch.ts';
 
 export const RETENTION_BATCH = 1000;
 /** Time budget of one run. */
@@ -166,6 +167,12 @@ export async function runRetention(
     )
     .join(', ');
   console.log(`retention: ${summary}`);
+  // D311: the daily look at open player reports rides on the same lease (one process, once a day).
+  try {
+    await checkOpenReports(db, clock());
+  } catch (e) {
+    reportError('reports-watch', e);
+  }
   return outcomes;
 }
 

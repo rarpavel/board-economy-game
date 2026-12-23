@@ -11,7 +11,7 @@ import { MemoryRateLimitStore } from '../rate-limit.ts';
 import { createGameServer } from '../server.ts';
 import { LINK_EMAIL_PATH, LINK_EMAIL_VERIFY_PATH } from './link-email.ts';
 
-const PORT = 36_000 + (process.pid % 1000);
+const PORT = 13_000 + (process.pid % 1000);
 const ROOT = `http://127.0.0.1:${PORT}`;
 const IP_HEADER = 'x-test-client-ip';
 const SECRET = 'test-secret-0123456789-abcdefghijklmnop';
