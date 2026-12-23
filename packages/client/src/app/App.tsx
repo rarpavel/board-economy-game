@@ -19,7 +19,7 @@ import {
   type StoredSeat,
 } from '../net/connection.ts';
 import { withGuest } from '../net/guest.ts';
-import { rejoinWithBackoff } from '../net/rejoin.ts';
+import { LOBBY_REJOIN_WINDOW_MS, rejoinWithBackoff } from '../net/rejoin.ts';
 import {
   answeredStillThere,
   applyMessage,
@@ -158,10 +158,12 @@ export function App() {
         setView((v) => (v.kind === 'room' ? { ...v, dropped: false, ended: true } : v));
         return;
       }
-      // A match outlives a server restart (#64, D81): keep the screen, show the banner and rejoin.
-      if (reason === 'network' && seat !== null && phaseRef.current === 'match') {
+      // A match outlives a server restart (#64, D81): keep the screen, show the banner and rejoin. The waiting room
+      // holds a dropped seat for minutes (scenario audit r1 C-1): the host who switched apps comes back into it.
+      const rejoinable = phaseRef.current === 'match' || phaseRef.current === 'lobby';
+      if (reason === 'network' && seat !== null && rejoinable) {
         setView((v) => (v.kind === 'room' ? { ...v, dropped: false, restoring: true } : v));
-        void restore.current(seat);
+        void restore.current(seat, phaseRef.current === 'lobby');
         return;
       }
       setView({ kind: 'home', notice: reason, busy: false });
@@ -175,7 +177,7 @@ export function App() {
   const finishedRef = useRef(false);
   /** Bumped when the player leaves on purpose, so a running rejoin stops. */
   const generation = useRef(0);
-  const restore = useRef(async (seat: StoredSeat): Promise<void> => {
+  const restore = useRef(async (seat: StoredSeat, lobby = false): Promise<void> => {
     const gen = generation.current;
     early.current = [];
     try {
@@ -185,6 +187,8 @@ export function App() {
             RoomConnection.rejoin(ENDPOINT, seat, sessionStorage, stable, token),
           ),
         () => generation.current !== gen,
+        undefined,
+        lobby ? LOBBY_REJOIN_WINDOW_MS : undefined,
       );
       if (generation.current !== gen) {
         void c?.leave();
@@ -591,7 +595,9 @@ export function App() {
   return (
     <>
       <OnlineSay dropped={dropped} />
-      {(dropped || (phase === 'match' && restoring && !online && !session.storagePaused)) && (
+      {(dropped ||
+        (phase === 'lobby' && restoring) ||
+        (phase === 'match' && restoring && !online && !session.storagePaused)) && (
         <Banner tone="hint" className="banner">
           {t('ui.banner.reconnecting')}
         </Banner>

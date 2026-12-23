@@ -118,6 +118,12 @@ import { roomSkins, type RoomSkinCheck, type RoomSkins } from './shop/room-skins
 export const WAITING_ROOM_TTL_MS = 30 * 60 * 1000;
 /** Short drops within one process: the seat waits this long before the client counts as gone (ADR 0006 §6). */
 export const RECONNECT_WINDOW_SEC = 20;
+/**
+ * Before the start a dropped member keeps its seat (and an empty room its code) much longer: the host who went to a
+ * messenger to send the code, or a phone that slept, comes back into the same room (scenario audit r1 C-1, H-2).
+ * The waiting room's own 30 minutes still bound it.
+ */
+export const LOBBY_RECONNECT_WINDOW_SEC = 10 * 60;
 
 /** Codes of waiting rooms in this process (one machine at launch, ADR 0006). */
 export const roomCodes = new RoomCodes(cryptoRng);
@@ -430,6 +436,8 @@ function send(client: Client, msg: Outgoing | EventsMessage): void {
 export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** Seconds a dropped socket may come back (tests shorten it). */
   static reconnectWindowSec = RECONNECT_WINDOW_SEC;
+  /** Seconds a dropped socket keeps its waiting-room seat (tests shorten it). */
+  static lobbyReconnectWindowSec = LOBBY_RECONNECT_WINDOW_SEC;
   /** Wall time of match timers, ms (tests move it). */
   static now: () => number = () => Date.now();
   /** D133: a bot acts this long after a decision reaches it; tests shorten it. */
@@ -905,6 +913,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** Slot → the checkout that held the start; released at its end only if that checkout is still open. */
   private readonly heldSlots = new Map<number, string>();
   private payingWake: Delayed | null = null;
+  /** Before the start: a dropped member turns away after the match window (its seat stays held for the lobby window). */
+  private readonly awayWakes = new Map<number, Delayed>();
   private payingOff: (() => void) | null = null;
   /** The last `paying` broadcast, so an unchanged list is not sent again. */
   private payingSent = JSON.stringify({ type: 'paying', slots: [], startInMs: null });
@@ -915,6 +925,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private playOnSeat: SeatId | null = null;
   /** Seats whose member left the match on purpose (consented leave) after the start (D243). */
   private readonly leftSeats = new Set<SeatId>();
+  /** Group 3 H1: the seat's substituted-turn count when its last socket dropped, for «бот зіграв за тебе». */
+  private readonly droppedAtTurns = new Map<SeatId, number>();
   /** #95 «Перша гра»: 4 seats with 3 easy bots, 20 min, no human timers, the Builder given, starts on join. */
   private preset = false;
   /** Spec §25 З5: a newcomer's solo match without the preset; its easy bots play as in «Перша гра». */
@@ -1166,6 +1178,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.bind(client, slot);
       metrics.reconnects.inc('rejoin');
       this.sync(client);
+      this.tellBotPlayed(client, slot);
       if (!this.lobby.started) this.broadcastLobby();
       return;
     }
@@ -1353,7 +1366,17 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const slot = this.slotBySession.get(client.sessionId);
     if (slot === undefined) return;
     this.setConnected(slot, false);
-    const window = this.allowReconnection(client, MatchRoom.reconnectWindowSec);
+    if (!this.lobby.started) {
+      this.awayWakes.get(slot)?.clear();
+      this.awayWakes.set(
+        slot,
+        this.clock.setTimeout(() => this.markAway(slot), MatchRoom.reconnectWindowSec * 1000),
+      );
+    }
+    const window = this.allowReconnection(
+      client,
+      this.lobby.started ? MatchRoom.reconnectWindowSec : MatchRoom.lobbyReconnectWindowSec,
+    );
     this.reconnections.set(client.sessionId, window);
     try {
       await window;
@@ -1375,6 +1398,23 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.setConnected(slot, true);
     metrics.reconnects.inc('sdk');
     this.sync(client);
+    this.tellBotPlayed(client, slot);
+  }
+
+  /**
+   * Scenario audit group 3 H1: after the welcome of a seat that came back, how many of its turns the substitute played
+   * while it was away (nothing when it played none). Once per drop.
+   */
+  private tellBotPlayed(client: Client, slot: number): void {
+    const seat = this.lobby.seatOf(slot);
+    const match = this.match;
+    if (seat === null || match === null || this.seatPresence === null) return;
+    const before = this.droppedAtTurns.get(seat);
+    if (before === undefined) return;
+    this.droppedAtTurns.delete(seat);
+    const turns = Math.min(999, this.seatPresence.substitutedTurns(seat) - before);
+    if (turns < 1 || match.state.status === 'finished') return;
+    send(client, { type: 'notice', seq: match.state.seq, notice: { kind: 'botPlayed', turns } });
   }
 
   override onLeave(client: Client, code?: number): void {
@@ -1384,6 +1424,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.slotBySession.delete(client.sessionId);
     // A replaced or kicked socket was unbound before it closed.
     if (slot === undefined) return;
+    this.awayWakes.get(slot)?.clear();
+    this.awayWakes.delete(slot);
     // D243: «Вийти» closes the socket on purpose (Colyseus CONSENTED); a dropped one went through onDrop.
     const seat = this.lobby.started ? this.lobby.seatOf(slot) : null;
     if (code === CloseCode.CONSENTED && seat !== null && this.match?.state.status !== 'finished') {
@@ -2263,6 +2305,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       turnBudgetMsLeft:
         timers.turnBudgetMsLeft === null ? null : Math.floor(timers.turnBudgetMsLeft),
     });
+    // Group 3 H3: no run while storage pauses the match (no deadline runs then either).
+    const run = this.writer?.paused === true ? null : timers.zapasRun(now);
+    send(client, {
+      type: 'zapasRun',
+      seq: match.state.seq,
+      seat: run?.seat ?? null,
+      inMs: run?.inMs ?? 0,
+    });
   }
 
   private start(client: Client, by: number): void {
@@ -2281,6 +2331,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.resolveHeldStart();
       return;
     }
+    if (by === this.lobby.host) this.releaseAway();
     const table = this.lobby.start(by, MatchRoom.rng);
     if (typeof table === 'string') {
       send(client, { type: 'rejected', clientActionId: null, code: table });
@@ -2369,6 +2420,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       const host = this.lobby.host;
       this.cancelHeldStart();
       if (host === null) return;
+      this.releaseAway();
       const table = this.lobby.start(host, MatchRoom.rng);
       if (typeof table === 'string') {
         this.broadcastPaying();
@@ -3264,12 +3316,39 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
   }
 
+  /** Before the start, a member still disconnected after the match window is away: the host role moves on. */
+  private markAway(slot: number): void {
+    this.awayWakes.delete(slot);
+    const m = this.lobby.member(slot);
+    if (this.lobby.started || m === undefined || m.connected) return;
+    m.away = true;
+    this.broadcastLobby();
+    if (this.heldStart) this.resolveHeldStart();
+  }
+
+  /**
+   * At the start, members away from the waiting room lose their seats (bots take them, as when they left): a seat of
+   * someone gone for minutes would start as a dropped human.
+   */
+  private releaseAway(): void {
+    for (const slot of this.lobby.awaySlots) {
+      this.lobby.leave(slot);
+      this.unbindSlot(slot, null, REPLACED_CLOSE_CODE);
+    }
+  }
+
   private setConnected(slot: number, connected: boolean): void {
     const m = this.lobby.member(slot);
     if (m === undefined || m.connected === connected) return;
     m.connected = connected;
     if (!this.lobby.started) {
+      if (connected) {
+        this.awayWakes.get(slot)?.clear();
+        this.awayWakes.delete(slot);
+        m.away = false;
+      }
       this.broadcastLobby();
+      if (connected && this.heldStart) this.resolveHeldStart();
       return;
     }
     // #67: a drop starts the 30 s and the disconnect budget; a reconnect returns a seat taken for the drop.
@@ -3284,6 +3363,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       const drop = solo.set('disconnected', !connected, now);
       this.soloChanged(back ?? drop);
     }
+    if (!connected) this.droppedAtTurns.set(seat, this.seatPresence.substitutedTurns(seat));
     this.seatPresence.setConnected(seat, connected, MatchRoom.now());
     this.presenceChanged();
     if (this.rematch !== null && !this.rematch.done) {
