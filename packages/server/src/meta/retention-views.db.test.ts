@@ -82,29 +82,48 @@ const row = async (view: string, day: string): Promise<Row | undefined> => {
   const r = await h.db.execute(sql`select * from ${sql.identifier(view)} where day = ${day}::date`);
   return (r.rows as Row[])[0];
 };
+/** The test database keeps rows of earlier runs: compare what this run added to a day's counts. */
+async function grows(
+  view: string,
+  day: string,
+  act: () => Promise<void>,
+): Promise<Record<string, number>> {
+  const num = (r: Row | undefined): Record<string, number> =>
+    Object.fromEntries(
+      Object.entries(r ?? {})
+        .filter(([k]) => k !== 'day')
+        .map(([k, v]) => [k, Number(v)]),
+    );
+  const before = num(await row(view, day));
+  await act();
+  const after = num(await row(view, day));
+  return Object.fromEntries(Object.entries(after).map(([k, v]) => [k, v - (before[k] ?? 0)]));
+}
 
 describe('retention views from own tables (H5)', () => {
   it('first match: started and played to the end, by the day of the first match', async () => {
     const day0 = new Date('2003-03-03T10:00:00Z');
     const [a, b] = [await account(), await account()];
-    await match(a, day0, true);
-    await match(b, day0, false);
-    // A later match is not the first one.
-    await match(a, new Date(day0.getTime() + DAY), true);
-    expect(await row('v_first_match_daily', '2003-03-03')).toMatchObject({
-      started: 2,
-      finished: 1,
+    const next = await row('v_first_match_daily', '2003-03-04');
+    const added = await grows('v_first_match_daily', '2003-03-03', async () => {
+      await match(a, day0, true);
+      await match(b, day0, false);
+      // A later match is not the first one.
+      await match(a, new Date(day0.getTime() + DAY), true);
     });
-    expect(await row('v_first_match_daily', '2003-03-04')).toBeUndefined();
+    expect(added).toMatchObject({ started: 2, finished: 1 });
+    expect(await row('v_first_match_daily', '2003-03-04')).toEqual(next);
   });
 
   it('returns: next day, within 7 days and 6–8 days after the first match', async () => {
     const day0 = new Date('2004-04-04T10:00:00Z');
     const [a, b, c] = [await account(), await account(), await account()];
-    for (const u of [a, b, c]) await match(u, day0, false);
-    await match(a, new Date(day0.getTime() + DAY), false);
-    await match(b, new Date(day0.getTime() + 8 * DAY), false);
-    expect(await row('v_returns_daily', '2004-04-04')).toMatchObject({
+    const added = await grows('v_returns_daily', '2004-04-04', async () => {
+      for (const u of [a, b, c]) await match(u, day0, false);
+      await match(a, new Date(day0.getTime() + DAY), false);
+      await match(b, new Date(day0.getTime() + 8 * DAY), false);
+    });
+    expect(added).toMatchObject({
       players: 3,
       cohort_d1: 3,
       d1: 1,
