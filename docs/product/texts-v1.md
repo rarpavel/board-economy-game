@@ -902,6 +902,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.why.tip.group` | Наступного разу збери групу: рента ×{rules.groupRentMult}. | Next time, complete a set: rent ×{rules.groupRentMult}. |
 | `ui.why.tip.cash` | Тримай готівку на одну велику ренту. | Keep enough cash for one big rent. |
 | `ui.why.tip.trade` | Обмін рятує: пропонуй, поки є що міняти. | Trading saves games: offer while you still can. |
+| `ui.why.tip.buy` ✎ v1.11 | Купуй вільні клітинки в перших колах: без майна нема ренти. | Buy free cells in the first laps: no property, no rent. |
 
 ### 4.36а Борг: кому, за що і що далі ✎ v1.10
 

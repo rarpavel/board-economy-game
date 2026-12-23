@@ -786,6 +786,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.why.tip.group': 'Next time, complete a set: rent ×{rules.groupRentMult}.',
   'ui.why.tip.cash': 'Keep enough cash for one big rent.',
   'ui.why.tip.trade': 'Trading saves games: offer while you still can.',
+  'ui.why.tip.buy': 'Buy free cells in the first laps: no property, no rent.',
   'ui.debt.hint': 'Raise the sum: mortgage, sell levels or trade',
   'ui.debt.why': '{why} → {to}',
   'ui.debt.bank': 'bank',

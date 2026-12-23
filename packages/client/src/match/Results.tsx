@@ -24,7 +24,7 @@ import { audio } from '../audio/engine.ts';
 import { resultCue } from '../audio/cues.ts';
 import { useCountUp } from '../motion/countUp.ts';
 import type { MotionMode } from '../motion/timing.ts';
-import { clockText, resultRows } from './results.ts';
+import { clockText, lossTip, resultRows } from './results.ts';
 import { recordMatchEnd } from '../onboarding/remind.ts';
 import { forkSeen } from '../onboarding/Fork.tsx';
 import { deviceStorage } from '../app/storage.ts';
@@ -249,6 +249,7 @@ export function Results({
   );
   const mine = rows.findIndex((r) => r.seat === you);
   const me = rows[mine];
+  const tip = lossTip(me);
   const [myCash = 0, myHoldings = 0, myLevels = 0, myPass = 0] = shown[mine] ?? [];
   const heading =
     place === null
@@ -507,6 +508,12 @@ export function Results({
               })}
             </p>
           </section>
+        )}
+        {/* Retention audit M5: a loss teaches one thing; the first game's «Чому так сталося» already does. */}
+        {tip !== null && !(firstGame !== null && bankrupt && firstGame.why !== null) && (
+          <p className="meta results-tip" data-testid="results-tip">
+            {t(`ui.why.tip.${tip}`, { 'rules.groupRentMult': config.groupRentMultiplier })}
+          </p>
         )}
         {firstGame !== null ? (
           <div className="results-actions">
