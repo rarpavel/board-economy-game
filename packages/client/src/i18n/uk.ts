@@ -243,6 +243,9 @@ export const uk = {
   'ui.league.summary.played': 'Партій у лізі за тиждень: {n}',
   'ui.league.summary.ok': 'Зрозуміло',
   'ui.friends.recent': 'Нещодавні гравці',
+  'ui.friends.recentNoNick': 'Гравець зі спільної партії',
+  'ui.friends.blockConfirmNoNick':
+    'Заблокувати цього гравця? Дружба й запити зникнуть, у кімнати за посиланням ви одне до одного не потрапите',
   'ui.friends.block': 'Заблокувати',
   'ui.friends.blockConfirm':
     'Заблокувати {nick}? Дружба й запити зникнуть, у кімнати за посиланням ви одне до одного не потрапите',
