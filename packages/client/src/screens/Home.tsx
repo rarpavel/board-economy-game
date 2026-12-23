@@ -77,6 +77,7 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
   roomGone: 'ui.room.closed',
   codeInvalid: 'ui.room.codeInvalid',
   roomFull: 'ui.room.full',
+  matchStarted: 'ui.room.started',
   versionMismatch: 'ui.hub.noConnection',
   // #70: no own copy yet; the code stays in the field to retry later.
   rateLimited: 'ui.reject.serverError',

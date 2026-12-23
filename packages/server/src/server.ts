@@ -160,7 +160,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
   const http = createServer();
   guardHttpServer(http, options.ipPolicy ?? { header: null });
   // Without a store only the shape checks run (tests, tools); production always has one (main.ts).
-  guardMatchmaking(options.limits ?? null);
+  guardMatchmaking(options.limits ?? null, Date.now, (code) => MatchRoom.startedWithCode(code));
   MatchRoom.limits = options.limits ?? null;
   // #117, #119: the host's skin is checked against the same catalogue the shop sells from.
   const catalogue =
