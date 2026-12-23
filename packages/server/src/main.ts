@@ -40,11 +40,11 @@ import { ipPolicy, MemoryRateLimitStore, type RateLimitStore } from './rate-limi
 import { MatchRoom, roomCodes } from './match-room.ts';
 import { StorageHealth } from './persistence.ts';
 import { restoreMatch, restoreMatches, shutdown, startLeaseRenewal } from './recovery.ts';
-import { routeByCode, routeById } from './db/matches-repo.ts';
+import { ownersOfUserMatches, routeByCode, routeById } from './db/matches-repo.ts';
 import { DeployDrain } from './deploy/drain.ts';
 import { installOpsRoutes } from './deploy/ops-http.ts';
 import { installRouting, type ClaimOutcome } from './deploy/routing.ts';
-import { forwardMatchmaking, INSTANCE_ID, peersFromEnv } from './deploy/forward.ts';
+import { askPeerMatch, forwardMatchmaking, INSTANCE_ID, peersFromEnv } from './deploy/forward.ts';
 import { matchMaker } from '@colyseus/core';
 import { createGameServer } from './server.ts';
 import { vapidFromEnv, webPushTransport } from './push/transport.ts';
@@ -178,6 +178,27 @@ const vapid = vapidEnv
 if (db === null || vapid === null)
   console.warn('web push off: no database or VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY/VAPID_SUBJECT');
 const pushTransport = db === null || vapid === null ? null : webPushTransport(vapid);
+/**
+ * Network audit r2 N1: during a deploy the old slot keeps its matches while the hub's requests reach the new one, so a
+ * player who closed the tab is looked up in the other container too (only the VPS proxy relay; Fly has no peers).
+ */
+function elsewhereMatchOf():
+  ((userId: string, authorization: string) => Promise<string | null>) | null {
+  if (db === null || vpsInstance === null) return null;
+  const peers = peersFromEnv(env('INSTANCE_PEERS'));
+  if (peers.length === 0) return null;
+  const gameDb = db.db;
+  const self = vpsInstance;
+  const ask = askPeerMatch(port);
+  return async (userId, authorization) => {
+    const owners = await ownersOfUserMatches(gameDb, userId, self, new Date());
+    for (const owner of owners.filter((o) => peers.includes(o))) {
+      const matchId = await ask(owner, authorization);
+      if (matchId !== null) return matchId;
+    }
+    return null;
+  };
+}
 const server = createGameServer({
   auth,
   webOrigin,
@@ -195,6 +216,7 @@ const server = createGameServer({
   authBaseURL: env('BETTER_AUTH_URL'),
   devEmailCodes,
   devProgress,
+  elsewhereMatchOf: elsewhereMatchOf(),
 });
 // #120: the «Реванш разом» push from the results room.
 MatchRoom.push = db === null || pushTransport === null ? null : pushSender(db.db, pushTransport);
