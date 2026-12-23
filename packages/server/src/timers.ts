@@ -181,6 +181,8 @@ export interface TimersSnapshot {
   readonly friendTurns?: readonly (readonly [number, readonly number[]])[];
   /** D209, D224: seats that asked for personal ×2 timers during the match (#106). */
   readonly slow?: readonly number[];
+  /** Spec §25 З101: «Без таймерів» ended when a friend was called in; the ordinary timers run. */
+  readonly timersOn?: boolean;
 }
 
 /** D65: a «Покликати друга» friend has a double step timer for this many own turns. */
@@ -207,7 +209,9 @@ export class RoomTimers {
   private prev: MatchState | null = null;
 
   private readonly settings: RoomSettings;
-  private readonly timing: RoomTiming | null;
+  /** Not readonly for one change only: «Без таймерів» ends when a friend is called in (`timersOn`, spec §25 З101). */
+  private timing: RoomTiming | null;
+  private timersCameOn = false;
   /** «Запас» per seat, ms; filled at the first sync with seats. */
   private zapas: number[] = [];
   private turnZapas: TurnZapas | null = null;
@@ -232,6 +236,28 @@ export class RoomTimers {
     this.settings = settings;
     this.timing = timing;
     this.last = now;
+  }
+
+  /** «Без таймерів» (Р6-К5, D224) is on. */
+  get noTimers(): boolean {
+    return this.timing?.noTimers === true;
+  }
+
+  /**
+   * Spec §25 З101 (D361, code audit r2 M1): «Без таймерів» is a solo setting (Р6-К5); a friend called in (#99) ends
+   * it, or an idle friend with an open tab would hold the match forever. From `now` the room's ordinary timers run:
+   * «Запас» is dealt in full at the next sync, decision timers start with their full duration and the D220 emergency
+   * limit counts real time from here. Kept in the snapshot.
+   */
+  timersOn(now: number): void {
+    const t = this.timing;
+    if (t === null || !t.noTimers) return;
+    this.accrue(now);
+    this.timing = { ...t, noTimers: false };
+    this.timersCameOn = true;
+    // The D220 emergency limit counts from here: real time without timers is no table holding the match up.
+    this.realMs = 0;
+    this.restartDecisions(now);
   }
 
   /** «Запас» left per seat, ms (D179), for the `timers` message; empty without a `RoomTiming`. */
@@ -877,6 +903,7 @@ export class RoomTimers {
         ? {}
         : { friendTurns: [...this.friendTurns].map(([seat, ids]) => [seat, [...ids]] as const) }),
       ...(this.slowSeats.size === 0 ? {} : { slow: [...this.slowSeats] }),
+      ...(this.timersCameOn ? { timersOn: true } : {}),
     };
   }
 
@@ -903,6 +930,10 @@ export class RoomTimers {
     t.emergencySeen = snap.emergencySeen ?? false;
     for (const [seat, ids] of snap.friendTurns ?? []) t.friendTurns.set(seat as SeatId, [...ids]);
     for (const seat of snap.slow ?? []) t.slowSeats.add(seat as SeatId);
+    if (snap.timersOn === true && timing?.noTimers === true) {
+      t.timing = { ...timing, noTimers: false };
+      t.timersCameOn = true;
+    }
     return t;
   }
 

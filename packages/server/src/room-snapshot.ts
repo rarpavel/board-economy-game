@@ -55,6 +55,8 @@ export const RoomSnapshot = z.object({
     .default([]),
   /** #106 D209: seats with personal ×2 timers asked for during the match. */
   slow: z.array(z.int().min(0).max(4)).max(5).default([]),
+  /** Spec §25 З101: «Без таймерів» ended when a friend was called in. */
+  timersOn: z.boolean().default(false),
 });
 export type RoomSnapshot = z.infer<typeof RoomSnapshot>;
 
@@ -79,5 +81,6 @@ export function roomSnapshot(
     pauseStartedAt: solo?.pauseStartedAt ?? null,
     friendTurns: (timers.friendTurns ?? []).map(([seat, ids]) => [seat, [...ids]]),
     slow: [...(timers.slow ?? [])],
+    timersOn: timers.timersOn ?? false,
   };
 }
