@@ -1,13 +1,15 @@
 /**
  * Results screen and «Реванш» (spec #93 decision 4). Pure model: the room owns sockets and timers. After the match
- * ends the room stays open `resultsMs` (60 s); the first vote opens a `windowMs` (20 s) window. The rematch starts
+ * ends the room stays open `resultsMs` (60 s); the first vote opens a `windowMs` (45 s) window. The rematch starts
  * when every connected human is ready, or when the window ends with at least one ready human; nobody ready = no
  * rematch. Bot seats never vote and are not counted.
+ * Scenario audit r1 group 2 C1 (spec §25 З7): 45 s, not 20 s, so a person still reading the results is not left out;
+ * whoever has decided waits no longer than that, and a full table starts at once.
  */
 import type { SeatId } from '@rollisle/engine';
 
 export const RESULTS_WINDOW_MS = 60_000;
-export const REMATCH_WINDOW_MS = 20_000;
+export const REMATCH_WINDOW_MS = 45_000;
 
 export type RematchOutcome =
   | { readonly kind: 'wait' }

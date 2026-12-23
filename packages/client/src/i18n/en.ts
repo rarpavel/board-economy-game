@@ -318,7 +318,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.a11y.say.trade': 'Trade offer: {nick}',
   'ui.a11y.say.online': 'Connection restored',
   'ui.people.addFriend': 'Add friend',
-  'ui.rematchTogether.button': 'Rematch together',
+  'ui.rematchTogether.button': 'Invite a friend to the rematch',
   'ui.rematchTogether.copied': 'Link copied: your friend joins you in the rematch',
   'ui.rematchTogether.notInvitable': "There's no seat left for a friend in the rematch",
   'ui.rematchTogether.waiting':
@@ -685,6 +685,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.levels': 'Levels',
   'ui.results.rematch': 'Rematch',
   'ui.results.rematchCount': '{ready} of {of} ready · 0:{sec}',
+  'ui.results.rematchWaiting': 'Waiting for: {names}',
+  'ui.results.rematchMissed': 'The rematch started without you: time for "Rematch" ran out',
   'ui.goal.title': 'Your goal',
   'ui.goal.text':
     'Buy properties, complete sets and build levels. When the clock reaches {limit} min, the highest net worth wins. Be the last player standing to win early.',

@@ -308,6 +308,11 @@
     font-variant-numeric: tabular-nums;
     color: var(--ink-muted);
   }
+  /* Scenario audit r1 group 2 C1: who the rematch waits for, on its own line under the count. */
+  .results-rematch-waiting {
+    display: block;
+    font-weight: 400;
+  }
 
   /* Details: the six columns scroll in their own box on a phone (issue 105, WCAG 1.4.10) */
   .results-table {
