@@ -37,4 +37,16 @@ describe('rejoinedSession', () => {
     expect(phaseOf(rejoinedSession(held, OTHER, []))).toBe('connecting');
     expect(phaseOf(rejoinedSession(null, MATCH, []))).toBe('connecting');
   });
+
+  it('after a restart the room may be back at an earlier seq: its presence and timers are not dropped as old', () => {
+    const held = {
+      ...applyMessage(emptySession(MATCH), welcome()),
+      presence: { type: 'presence', seq: 90 },
+      timers: { type: 'timers', seq: 90 },
+    } as unknown as ReturnType<typeof emptySession>;
+    const s = rejoinedSession(held, MATCH, []);
+    expect(s.presence).toBeNull();
+    expect(s.timers).toBeNull();
+    expect(phaseOf(s)).toBe('match');
+  });
 });

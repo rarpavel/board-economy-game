@@ -130,7 +130,12 @@ export function rejoinedSession(
   matchId: string,
   messages: readonly ServerMessage[],
 ): RoomSession {
-  const base = held !== null && held.matchId === matchId ? held : emptySession(matchId);
+  // The seq-guarded pictures go: after a restart the room can be back at an earlier seq (D167), and its new presence,
+  // timers and «Запас» run would be dropped as older than the held ones.
+  const base =
+    held !== null && held.matchId === matchId
+      ? { ...held, presence: null, timers: null, zapasRun: null, hint: null }
+      : emptySession(matchId);
   return messages.reduce(applyMessage, base);
 }
 

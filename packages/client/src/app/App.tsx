@@ -191,7 +191,18 @@ export function App() {
         early.current.push(msg);
         return;
       }
-      setView((v) => (v.kind === 'room' ? { ...v, session: applyMessage(v.session, msg) } : v));
+      setView((v) =>
+        v.kind === 'room'
+          ? {
+              ...v,
+              session: applyMessage(v.session, msg),
+              // A rejoin's welcome after the join resolved: the held screen is live again (N11).
+              ...((msg.type === 'welcome' || msg.type === 'lobby') && v.restoring === true
+                ? { restoring: false }
+                : {}),
+            }
+          : v,
+      );
     },
     onDrop: () => {
       // Results keep the SDK default: a finished match is not restored, only reconnected in place.
@@ -261,7 +272,12 @@ export function App() {
         kind: 'room',
         session: rejoinedSession(v.kind === 'room' ? v.session : null, c.matchId, messages),
         dropped: false,
-        restoring: false,
+        // Network audit r2 N11: a held match screen is not live until the room's own welcome (and state) came.
+        restoring:
+          v.kind === 'room' &&
+          v.session.matchId === c.matchId &&
+          phaseOf(v.session) === 'match' &&
+          !messages.some((m) => m.type === 'welcome'),
       }));
       // The welcome and state may have come before the join resolved, or come now.
       flushOutbox();
