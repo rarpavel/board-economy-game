@@ -576,6 +576,8 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.settings` | Налаштування кімнати | Room settings |
 | `ui.room.step` | Час на хід | Time per turn |
 | `ui.room.reserve` (✎ v9) | «Запас»: базова частина | Spare time: base part |
+| `ui.room.zapasPick` (✎ v9) | «Запас» на старті | Spare time at the start |
+| `ui.room.zapasHow` (✎ v9) | З «Запасу» йде час, коли думаєш над ходом довше 12 с | Spare time runs when you think over a turn for more than 12 s |
 | `ui.room.zapasStart` (✎ v9) | «Запас» на старті: {total}. З нього йде час, коли думаєш над ходом довше 12 с | Spare time at the start: {total}. It runs when you think over a turn for more than 12 s |
 | `ui.room.zapasTotal` (✎ v9) | «Запас» на старті: {total} (резерв {reserve} + банк часу {bank}) | Spare time at the start: {total} (reserve {reserve} + time bank {bank}) |
 | `ui.room.secValue` | {sec} с | {sec} s |
