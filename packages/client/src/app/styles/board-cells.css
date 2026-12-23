@@ -47,9 +47,11 @@
   }
 
   /* issue 120: the 2 install steps for iPhone on the push card. */
+  /* Clarity audit r2 menus L8: the step texts carry their numbers, so the list adds none («1. 1.»). */
   .push-steps {
     margin: 0;
-    padding-left: var(--space-4);
+    padding-left: 0;
+    list-style: none;
   }
 
   /* issue 109 «Прив'язка входу» by email inside the purchase card: label over a full-width field (D172: the field lifts

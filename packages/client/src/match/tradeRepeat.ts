@@ -1,6 +1,7 @@
 /**
  * Scenario audit r1 group 2 H1: the room refuses the same offer again (the same items, each cash sum within ±10%)
  * after the receiver rejected it or it ran out, until an item of it changes (server trade-gate.ts, edge-cases 13).
+ * The room keeps the pair's last CLOSED_PER_PAIR closed offers (spec §25 З103, D363), and so does this mirror.
  * This mirrors that rule for this seat's own offers, so the draft can say so instead of a vague «later» toast. The
  * room stays the judge; after a reload this memory starts empty and only the toast is left.
  */
@@ -17,8 +18,11 @@ export interface ClosedOffer {
   readonly settled: boolean;
 }
 
-/** This seat's last rejected or expired offer to each seat, by the receiver. */
-export type ClosedOffers = Readonly<Partial<Record<Seat, ClosedOffer>>>;
+/** This seat's latest rejected or expired offers to each seat, by the receiver, oldest first. */
+export type ClosedOffers = Readonly<Partial<Record<Seat, readonly ClosedOffer[]>>>;
+
+/** As the room's trade gate (server trade-gate.ts): closed offers kept per pair. */
+export const CLOSED_PER_PAIR = 8;
 
 function itemsOf(state: State, from: Seat, to: Seat, give: Bundle, get: Bundle): string {
   const cells = [...give.cells, ...get.cells].map((c) => {
@@ -61,10 +65,13 @@ export function noteClosed(
     if (p.from !== me) continue;
     const o = state.trades[p.offerId];
     if (o === undefined) continue;
-    next = {
-      ...next,
-      [p.to]: { give: o.give, get: o.get, items: itemsOf(state, me, p.to, o.give, o.get) },
+    const c: ClosedOffer = {
+      give: o.give,
+      get: o.get,
+      items: itemsOf(state, me, p.to, o.give, o.get),
+      settled: false,
     };
+    next = { ...next, [p.to]: [...(next[p.to] ?? []), c].slice(-CLOSED_PER_PAIR) };
   }
   return next;
 }
@@ -76,24 +83,30 @@ export function noteClosed(
 export function settleClosed(closed: ClosedOffers, state: State, me: Seat | null): ClosedOffers {
   if (me === null) return closed;
   let changed = false;
-  const next: Partial<Record<Seat, ClosedOffer>> = {};
-  for (const [key, c] of Object.entries(closed)) {
-    if (c === undefined) continue;
+  const next: Partial<Record<Seat, readonly ClosedOffer[]>> = {};
+  for (const [key, list] of Object.entries(closed)) {
+    if (list === undefined) continue;
     const to = Number(key) as Seat;
-    const items = itemsOf(state, me, to, c.give, c.get);
-    if (c.settled && items === c.items) next[to] = c;
-    else {
-      changed = true;
-      if (!c.settled) next[to] = { ...c, items, settled: true };
+    const kept: ClosedOffer[] = [];
+    for (const c of list) {
+      const items = itemsOf(state, me, to, c.give, c.get);
+      if (c.settled && items === c.items) kept.push(c);
+      else {
+        changed = true;
+        if (!c.settled) kept.push({ ...c, items, settled: true });
+      }
     }
+    if (kept.length > 0) next[to] = kept;
   }
   return changed ? next : closed;
 }
 
 /** Whether the room would refuse this draft as the same offer again. */
 export function isRepeat(closed: ClosedOffers, state: State, d: Draft): boolean {
-  const last = closed[d.to];
-  if (last === undefined) return false;
-  if (itemsOf(state, d.from, d.to, last.give, last.get) !== last.items) return false;
-  return sameBundle(d.give, last.give) && sameBundle(d.get, last.get);
+  return (closed[d.to] ?? []).some(
+    (c) =>
+      itemsOf(state, d.from, d.to, c.give, c.get) === c.items &&
+      sameBundle(d.give, c.give) &&
+      sameBundle(d.get, c.get),
+  );
 }

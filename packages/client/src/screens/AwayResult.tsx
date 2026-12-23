@@ -13,22 +13,47 @@ import {
 } from '../net/lastResult.ts';
 import { ContextButton } from '../ui/index.ts';
 
-export function AwayResult({ fetchFn = fetch }: { readonly fetchFn?: typeof fetch }) {
+export interface AwayResultProps {
+  readonly fetchFn?: typeof fetch;
+  /**
+   * Scenario audit r2 group 3 H-2: the hub's notice. A change (a «Немає зв'язку» dropped once the server answers
+   * again) asks again: a hub that came up without the network asked while nothing could answer.
+   */
+  readonly recheck?: string | null;
+}
+
+export function AwayResult({ fetchFn = fetch, recheck = null }: AwayResultProps) {
   const { t } = useI18n();
   const [result, setResult] = useState<LastResult | null>(null);
+  const [asks, setAsks] = useState(0);
+
+  // The network or the page came back: ask again (scenario audit r2 group 3 H-2).
+  useEffect(() => {
+    const again = (): void => {
+      if (document.visibilityState === 'visible') setAsks((n) => n + 1);
+    };
+    window.addEventListener('online', again);
+    document.addEventListener('visibilitychange', again);
+    return () => {
+      window.removeEventListener('online', again);
+      document.removeEventListener('visibilitychange', again);
+    };
+  }, []);
 
   useEffect(() => {
     let live = true;
-    void TOKENS.get().then(async (token) => {
-      if (token === null) return;
-      const r = await loadLastResult(ENDPOINT, token, fetchFn);
-      // A match left on purpose gives no XP and is no news.
-      if (live && r !== null && r.xp > 0 && isAwayResult(r.matchId)) setResult(r);
-    });
+    void TOKENS.get()
+      .then(async (token) => {
+        if (token === null) return;
+        const r = await loadLastResult(ENDPOINT, token, fetchFn);
+        // A match left on purpose gives no XP and is no news.
+        if (live && r !== null && r.xp > 0 && isAwayResult(r.matchId)) setResult(r);
+      })
+      .catch(() => undefined);
     return () => {
       live = false;
     };
-  }, [fetchFn]);
+  }, [fetchFn, recheck, asks]);
 
   if (result === null) return null;
   return (

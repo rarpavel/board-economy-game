@@ -166,10 +166,13 @@ export const ISLAND_SOUNDS: Readonly<
     n(E5, 0, 90, 'triangle', 0.26, -1),
     n(C5, 100, 170, 'triangle', 0.24, -2),
   ],
+  // Sound audit r2 L5 (D400): an octave above, so a phone speaker plays it as loud as the other state cues.
   'sfx.island.debt': [
     n(D5, 0, 120, 'square', 0.1),
     n(D5, 0, 120, 'triangle', 0.26),
+    n(D5 * 2, 0, 120, 'triangle', 0.14),
     n(A4, 140, 220, 'triangle', 0.28, -1),
+    n(A4 * 2, 140, 220, 'triangle', 0.14, -1),
   ],
   'sfx.island.jail': [
     n(0, 0, 40, 'noise', 0.2, 0, 5000),
@@ -192,8 +195,14 @@ export const ISLAND_SOUNDS: Readonly<
     n(B5, 90, 200, 'sine', 0.3),
     n(E5 * 4, 90, 150, 'sine', 0.05),
   ],
-  // Paid by me: lower and shorter, no ring.
-  'sfx.island.coins.out': [n(G5, 0, 45, 'square', 0.11), n(E5, 40, 70, 'square', 0.09, -1)],
+  // Sound audit r2 M4 (D398): an auction opened that I can bid in, two quick knocks of a gavel and a rising tone.
+  'sfx.island.auction': [
+    n(0, 0, 30, 'noise', 0.22, 0, 3000),
+    n(C5, 0, 60, 'triangle', 0.3),
+    n(G5, 70, 160, 'triangle', 0.3, 1),
+  ],
+  // Paid by me: lower and shorter, no ring. Sound audit r2 M3 (D397): 8 dB up, it sat under the hop of a bot's token.
+  'sfx.island.coins.out': [n(G5, 0, 45, 'square', 0.27), n(E5, 40, 70, 'square', 0.22, -1)],
 };
 
 /** The sea's loop, in ms: long enough not to be heard as a loop, its swells dividing it evenly. */
