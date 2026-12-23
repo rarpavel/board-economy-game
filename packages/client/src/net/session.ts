@@ -6,6 +6,9 @@ import type { ServerMessage } from '@rollisle/protocol';
 
 type Msg<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
 
+/** З7: the `leagueSkip` reasons of the protocol. */
+export type LeagueSkipWhy = Extract<ServerMessage, { type: 'leagueSkip' }>['why'];
+
 export interface RoomSession {
   readonly matchId: string;
   /** Lobby slot from `joined`, or from the stored seat on rejoin. */
@@ -16,6 +19,8 @@ export interface RoomSession {
   /** Who plays each seat and who is connected (#67): the substitute's banner, toast and seat badges. */
   readonly presence: Msg<'presence'> | null;
   readonly timers: Msg<'timers'> | null;
+  /** Scenario audit group 3 H3: whose «Запас» runs down now (after the latest `timers`). */
+  readonly zapasRun: Msg<'zapasRun'> | null;
   readonly lastRejection: Msg<'rejected'> | null;
   /** The newest room notice (texts-v1 §4.12 toasts, issue 174). */
   readonly lastNotice: Msg<'notice'> | null;
@@ -37,12 +42,16 @@ export interface RoomSession {
   readonly newcomerRoom: boolean;
   /** issue 99 «Покликати друга»: this session took a bot's seat mid-match; «Твоя ситуація» shows once. */
   readonly calledIn: boolean;
+  /** Scenario audit group 3 H1: back after a drop, the substitute played this seat's turns meanwhile. */
+  readonly botPlayed: Msg<'notice'> | null;
   /** Issue 110 decision 9: who sits at each human seat (absent until seen), for the player card and results. */
   readonly players: Msg<'players'>['seats'];
   /** Issue 237: waiting-room members paying on the web («в оплаті») and whether the host's start waits for them. */
   readonly paying: Omit<Msg<'paying'>, 'type'>;
   /** Issue 115 decision 7: this seat's league points in the finished match («Ліга: +N»); null = none (yet). */
   readonly leaguePoints: number | null;
+  /** З7: why the match gave this seat no league points (another human played it); null = no line. */
+  readonly leagueSkip: LeagueSkipWhy | null;
   /** D9: the money this seat's role gave it in the finished match («Роль: +N»); null = nothing (yet). */
   readonly roleGain: number | null;
   /** D209: seats with personal ×2 timers («Таймери ×2»), from the room's `slow`. */
@@ -71,6 +80,7 @@ export function emptySession(matchId: string): RoomSession {
     state: null,
     presence: null,
     timers: null,
+    zapasRun: null,
     lastRejection: null,
     lastNotice: null,
     storagePaused: false,
@@ -82,9 +92,11 @@ export function emptySession(matchId: string): RoomSession {
     reactions: [],
     newcomerRoom: false,
     calledIn: false,
+    botPlayed: null,
     players: [],
     paying: { slots: [], startInMs: null },
     leaguePoints: null,
+    leagueSkip: null,
     roleGain: null,
     slowSeats: [],
     roomSkin: 'skin.ua',
@@ -143,6 +155,8 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       return s.presence !== null && msg.seq < s.presence.seq ? s : { ...s, presence: msg };
     case 'timers':
       return s.timers !== null && msg.seq < s.timers.seq ? s : { ...s, timers: msg };
+    case 'zapasRun':
+      return s.zapasRun !== null && msg.seq < s.zapasRun.seq ? s : { ...s, zapasRun: msg };
     case 'rejected':
       return { ...s, lastRejection: msg };
     case 'notice':
@@ -160,6 +174,7 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       if (msg.notice.kind === 'soloPause') return { ...s, lastNotice: msg, soloPaused: true };
       if (msg.notice.kind === 'stillThere') return { ...s, lastNotice: msg, stillThere: true };
       if (msg.notice.kind === 'calledIn') return { ...s, lastNotice: msg, calledIn: true };
+      if (msg.notice.kind === 'botPlayed') return { ...s, lastNotice: msg, botPlayed: msg };
       return { ...s, lastNotice: msg };
     case 'accepted':
       // An accepted action answers «Продовжити?» too (#68).
@@ -189,7 +204,10 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       return { ...s, roomSkin: msg.skin };
     case 'league':
       // Issue 115 decision 7: the results screen reads it (issue 116).
-      return { ...s, leaguePoints: msg.points };
+      return { ...s, leaguePoints: msg.points, leagueSkip: null };
+    case 'leagueSkip':
+      // З7: the results say why the match did not count for the league.
+      return { ...s, leagueSkip: msg.why };
     case 'slow':
       return { ...s, slowSeats: msg.seats };
     case 'roleGain':

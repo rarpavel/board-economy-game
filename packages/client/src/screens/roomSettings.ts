@@ -27,6 +27,19 @@ export function realMin(
   return Math.round((s.limitMin * factor) / 5) * 5;
 }
 
+/**
+ * Group 3 M3 (scenario audit r1): the «Запас» a seat starts with, so the room shows the same number the match does
+ * (reserve + time bank, server `matchSetup`: bank = limit / (2 × seats), ×2 in a slow tempo).
+ */
+export function startZapasMs(
+  s: Pick<RoomSettingsInput, 'limitMin' | 'reserveSec' | 'calmPace' | 'learningPace'>,
+  seats: number,
+): { reserveMs: number; bankMs: number } {
+  const slow = s.learningPace || s.calmPace;
+  const bankMs = Math.floor((s.limitMin * 60_000) / (2 * Math.max(1, seats))) * (slow ? 2 : 1);
+  return { reserveMs: s.reserveSec * 1000, bankMs };
+}
+
 const range = (lo: number, hi: number, step: number): number[] =>
   Array.from({ length: Math.floor((hi - lo) / step) + 1 }, (_, i) => lo + i * step);
 

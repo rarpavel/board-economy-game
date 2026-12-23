@@ -19,16 +19,22 @@ import { formatAmount } from '../i18n/i18n.ts';
 import type { SeatPresence } from './presence.ts';
 import { Avatar } from '../ui/index.ts';
 import { Icon } from '../ui/icon/index.ts';
+import type { RoomSession } from '../net/session.ts';
+import { useZapasLive } from './useZapasLive.ts';
 import { zapasText } from './zapas.ts';
 import { CashCounter } from './CashCounter.tsx';
 import type { MoneyFeed } from './moneyFeed.ts';
 import type { MotionMode } from '../motion/timing.ts';
 import { thinks } from './turnCue.ts';
 
+/** A stable empty default, so the live «Запас» hook does not recompute every render. */
+const NO_ZAPAS: ReadonlyMap<number, number> = new Map();
+
 export function PlayerPanel({
   state,
   you,
-  zapas = new Map(),
+  zapas: zapasPool = NO_ZAPAS,
+  zapasRun = null,
   presence = new Map(),
   slow = new Set(),
   bubbles = new Map(),
@@ -52,6 +58,8 @@ export function PlayerPanel({
   you: number | null;
   /** «Запас» per seat, ms; empty without timers. */
   zapas?: ReadonlyMap<number, number>;
+  /** Scenario audit group 3 H3: whose «Запас» runs down now; that seat's value counts down here. */
+  zapasRun?: RoomSession['zapasRun'];
   /** Who plays each seat and who is connected (#67); empty before the first `presence`. */
   presence?: ReadonlyMap<number, SeatPresence>;
   /** D209: seats with personal ×2 timers, marked «Таймери ×2» for everyone. */
@@ -91,6 +99,7 @@ export function PlayerPanel({
   /** Round-2 audit (u2 L6): how many properties each seat owns, for the player card of another seat. */
   holdings?: ReadonlyMap<number, number>;
 }) {
+  const zapas = useZapasLive(zapasPool, zapasRun);
   const { t, locale } = useI18n();
   const seatName = useSeatName();
   const [menu, setMenu] = useState<number | null>(null);

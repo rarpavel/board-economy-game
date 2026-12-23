@@ -103,6 +103,17 @@ export const Appearance = z.strictObject({
 });
 export type Appearance = z.infer<typeof Appearance>;
 
+/** Spec §25 З7: why a seat of a finished match with another human earned no league points (`leagueSkip`). */
+export const LeagueSkipWhy = z.enum([
+  'guest',
+  'short',
+  'ownTurns',
+  'callFriend',
+  'people',
+  'device',
+]);
+export type LeagueSkipWhy = z.infer<typeof LeagueSkipWhy>;
+
 export const ServerMessage = z.discriminatedUnion('type', [
   /**
    * First join only: the member's lobby slot and the seat token for `joinById(matchId, { seatToken })` (ADR 0006).
@@ -181,6 +192,18 @@ export const ServerMessage = z.discriminatedUnion('type', [
         }),
       )
       .max(MAX_ROOM_SEATS),
+  }),
+  /**
+   * Scenario audit group 3 H3: whose «Запас» runs down now, so every screen counts it down (the `timers` value is the
+   * pool at its last change). Sent right after every `timers`; `seat` null = nobody's runs. `inMs` = ms until it
+   * starts (free time and animation first), negative = it began that long ago. Relative, like `timers`. A message of
+   * its own: an older client ignores a type it does not know, while a new key in `timers` would fail its parse.
+   */
+  z.strictObject({
+    type: z.literal('zapasRun'),
+    seq: NonNegInt,
+    seat: SeatId.nullable(),
+    inMs: z.int().min(-86_400_000).max(86_400_000),
   }),
   /** Projected events of the action journaled at `seq`. */
   z.strictObject({
@@ -280,6 +303,11 @@ export const ServerMessage = z.discriminatedUnion('type', [
        * the seat's step timer for its first `turns` turns (the bank is not changed, spec §3 D65).
        */
       z.strictObject({ kind: z.literal('calledIn'), turns: z.int().min(1).max(2) }),
+      /**
+       * Network audit r1, scenario audit group 3 H1: this seat is back after a drop, and the substitute played
+       * `turns` of its turns meanwhile. Only to that seat's returning socket, right after its welcome.
+       */
+      z.strictObject({ kind: z.literal('botPlayed'), turns: z.int().min(1).max(999) }),
     ]),
   }),
   /**
@@ -346,6 +374,17 @@ export const ServerMessage = z.discriminatedUnion('type', [
    * ignore it.
    */
   z.strictObject({ type: z.literal('league'), points: z.int().min(1).max(3) }),
+  /**
+   * З7 (spec §25): why this seat of a finished match with another human earned no weekly-league points, for the
+   * results line instead of «Ліга: +N»: `guest` no linked sign-in, `short` the clock stopped too early, `ownTurns`
+   * under half of its own turns, `callFriend` started with «Покликати друга», `people` fewer than two humans
+   * counted, `device` one device (or one network without a friendship). Sent like `league`, never with it.
+   * Additive message (protocol 8): older clients ignore it.
+   */
+  z.strictObject({
+    type: z.literal('leagueSkip'),
+    why: LeagueSkipWhy,
+  }),
   /**
    * D209, D224 (spec 106 decision 6): seats that play with personal ×2 timers (screen reader or «План»), for the
    * mark «Таймери ×2» every viewer sees. Sent to everyone when a seat is added and on join when not empty; a seat

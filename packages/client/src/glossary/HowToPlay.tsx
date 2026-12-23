@@ -9,12 +9,25 @@ import { createRulesetConfig } from '@rollisle/engine';
 import { defaultLimitMin } from '@rollisle/protocol';
 import type { Config } from '../board/model.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import type { MessageKey } from '../i18n/i18n.ts';
+import type { MessageKey, SkinKey } from '../i18n/i18n.ts';
 import { Button } from '../ui/index.ts';
 import { Modal } from '../ui/overlay/index.ts';
 
 const TERMS = Array.from({ length: 20 }, (_, i) => i + 1);
 const DEFAULT_SEATS = 4;
+/**
+ * Scenario audit r1 group 5 H5: the board says «Карантин документів» and «Довідка», the glossary «Затримка» and
+ * «пропуск». A term the skin renames also shows the names the player sees on this board.
+ */
+const BOARD_NAMES: Readonly<Partial<Record<number, readonly SkinKey[]>>> = {
+  1: ['term.property'],
+  10: ['term.start'],
+  11: ['term.jail', 'term.pass'],
+  12: ['term.fair'],
+  13: ['term.event'],
+  14: ['term.islandEvent'],
+  15: ['term.tax'],
+};
 /** texts-v1 §6.2 room defaults: debt timer and the turn after «Запас». */
 const ROOM_DEBT_SEC = 45;
 const ROOM_POST_SPARE_TURN_SEC = 12;
@@ -42,12 +55,26 @@ export function HowToPlay({
   };
   const terms = (
     <dl id={listId} className="glossary" aria-label={t('ui.glossary.title')}>
-      {TERMS.map((n) => (
-        <div key={n} className="glossary-row">
-          <dt>{t(`gloss.${n}.term` as MessageKey)}</dt>
-          <dd>{t(`gloss.${n}.text` as MessageKey, params)}</dd>
-        </div>
-      ))}
+      {TERMS.map((n) => {
+        const term = t(`gloss.${n}.term` as MessageKey);
+        const names = (BOARD_NAMES[n] ?? [])
+          .map((k) => t(k))
+          .filter((name) => !term.toLowerCase().includes(name.toLowerCase()));
+        return (
+          <div key={n} className="glossary-row">
+            <dt>{term}</dt>
+            <dd>
+              {t(`gloss.${n}.text` as MessageKey, params)}
+              {names.length > 0 && (
+                <span className="glossary-board" data-testid={`gloss-board-${n}`}>
+                  {' '}
+                  {t('ui.glossary.onBoard', { names: names.join(' · ') })}
+                </span>
+              )}
+            </dd>
+          </div>
+        );
+      })}
     </dl>
   );
   return (
