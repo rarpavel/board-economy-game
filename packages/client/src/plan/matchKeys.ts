@@ -2,7 +2,7 @@
  * Keyboard of the match screen (issue 106 decisions 3, 5; UX v2 §7.3):
  * - Enter on an enabled control is that control (native). Enter off any control is the main action of the moment
  *   (F3); never while a modal card is open. Space is only ever the control under focus.
- * - Enter on a disabled control (spec §25 З7, scenario audit r1 group 7 H4) is the main action only for the action
+ * - Enter on a disabled control (spec §25 З10, scenario audit r1 group 7 H4) is the main action only for the action
  *   bar's own buttons (not a decision card's in it), where focus is left on the turn's own button once it is spent (F8: «Завершити хід», then «Кинути»). On any
  *   other disabled control («Збудувати» with no level picked, «Надіслати») it does nothing: pressing a control never
  *   runs a different, irreversible action.

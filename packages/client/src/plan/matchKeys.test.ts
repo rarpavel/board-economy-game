@@ -54,7 +54,7 @@ describe('Enter (F3)', () => {
     expect(clicks).toEqual(['main', 'main']);
   });
 
-  it('on a disabled control elsewhere does nothing (spec §25 З7, scenario r1 g7 H4)', () => {
+  it('on a disabled control elsewhere does nothing (spec §25 З10, scenario r1 g7 H4)', () => {
     expect(press(off, { key: 'Enter' })).toBe(false);
     // A decision card's disabled button in the bar (the jail card's «Сплатити» with no money) does not roll either.
     const card = document.createElement('div');
