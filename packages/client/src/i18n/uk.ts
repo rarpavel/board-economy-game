@@ -686,6 +686,8 @@ export const uk = {
   'ui.timer.buy': 'Купівля',
   'ui.hub.returnText': 'Твоя партія ще триває',
   'ui.hub.returnGo': 'Повернутися в партію',
+  'ui.hub.returnWaitingText': 'Твоя кімната ще чекає',
+  'ui.hub.returnWaitingGo': 'Повернутися в кімнату',
   'ui.hub.away.title': 'Поки тебе не було, партію завершено',
   'ui.hub.away.ok': 'Зрозуміло',
   'ui.turn.other': 'Хід: {nick}',

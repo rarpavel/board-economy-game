@@ -252,7 +252,13 @@ function mountAuth(
     });
     // Network audit r1 H3: «Повернутися в партію» on the hub of a new tab, browser or device.
     app.all(new RegExp(`^${ME_MATCH_PATH}$`), (req, res) => {
-      void handleMyMatch(auth, (id) => MatchRoom.returnMatchOf(id), req, res);
+      void handleMyMatch(
+        auth,
+        (id) => MatchRoom.returnMatchOf(id),
+        req,
+        res,
+        (id) => MatchRoom.isWaitingRoom(id),
+      );
     });
     // #94: onboarding nick and moving a session out of an in-app browser.
     app.all(new RegExp(`^${PROFILE_NICK_PATH}$`), (req, res) => {

@@ -135,14 +135,16 @@ export async function handleMe(
 export const ME_MATCH_PATH = '/api/me/match';
 
 /**
- * Handles `GET /api/me/match` → `{ matchId: string | null }` (null = nothing to come back to); 401 without a session.
- * `returnMatchOf` answers from the rooms of this process. Never throws.
+ * Handles `GET /api/me/match` → `{ matchId: string | null, waiting?: true }` (null = nothing to come back to; `waiting`
+ * for a waiting room before its start, network audit r2 N10); 401 without a session. `returnMatchOf` answers from the
+ * rooms of this process. Never throws.
  */
 export async function handleMyMatch(
   auth: GameAuth,
   returnMatchOf: (userId: string) => string | null,
   req: IncomingMessage,
   res: ServerResponse,
+  isWaitingRoom: (matchId: string) => boolean = () => false,
 ): Promise<void> {
   try {
     if (req.method !== 'GET') return send(res, 405);
@@ -151,7 +153,13 @@ export async function handleMyMatch(
     if (authorization !== undefined) headers.set('authorization', authorization);
     const session = await auth.api.getSession({ headers });
     if (session === null) return send(res, 401);
-    return send(res, 200, { matchId: returnMatchOf(session.user.id) });
+    const matchId = returnMatchOf(session.user.id);
+    // Older clients read only `matchId`; a match in play keeps the old answer.
+    return send(
+      res,
+      200,
+      matchId !== null && isWaitingRoom(matchId) ? { matchId, waiting: true } : { matchId },
+    );
   } catch (e) {
     console.error('my match request failed', (e as Error).message);
     if (!res.headersSent) send(res, 500);
