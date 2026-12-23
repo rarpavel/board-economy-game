@@ -81,6 +81,9 @@ export class AccountApi {
   }
 
   /** True for a guest, false for an account, null when unknown (no session, no connection). */
+  /** Scenario audit r2 group 6 L1: the account's email from the last `session()` answer (null: a guest or none). */
+  email: string | null = null;
+
   async isGuest(): Promise<boolean | null> {
     return (await this.session())?.guest ?? null;
   }
@@ -95,6 +98,8 @@ export class AccountApi {
     nick: string | null;
     /** Matches the server counted as finished (D132: 0 = a newcomer); null when it sent none. */
     finishedMatches: number | null;
+    /** Scenario audit r2 group 6 L1: an account's own email (null for a guest or when none came). */
+    email: string | null;
   } | null> {
     if ((await this.tokens.get()) === null) return null;
     const res = await this.call('/api/auth/get-session', 'GET');
@@ -105,6 +110,7 @@ export class AccountApi {
         deletionAt?: unknown;
         nick?: unknown;
         finishedMatches?: unknown;
+        email?: unknown;
       };
     } | null;
     const anon = b?.user?.isAnonymous;
@@ -113,12 +119,17 @@ export class AccountApi {
     const at = typeof raw === 'string' ? new Date(raw) : null;
     const nick = b?.user?.nick;
     const finished = b?.user?.finishedMatches;
+    const rawEmail = b?.user?.email;
+    const email =
+      anon !== true && typeof rawEmail === 'string' && plausibleEmail(rawEmail) ? rawEmail : null;
+    this.email = email;
     return {
       guest: anon === true,
       deletionAt: at !== null && !Number.isNaN(at.getTime()) ? at : null,
       nick: typeof nick === 'string' && nick.length > 0 && nick.length <= 64 ? nick : null,
       finishedMatches:
         Number.isSafeInteger(finished) && (finished as number) >= 0 ? (finished as number) : null,
+      email: anon !== true && typeof email === 'string' && plausibleEmail(email) ? email : null,
     };
   }
 

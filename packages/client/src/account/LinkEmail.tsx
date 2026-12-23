@@ -22,7 +22,8 @@ import { SocialButtons, socialLine, useSocialProviders, type RunSocial } from '.
 export interface LinkEmailProps {
   readonly api: AccountApi;
   /** The player has an account now (linked or merged): the caller goes back to what needed it. */
-  readonly onLinked: () => void;
+  /** `email`: the address just linked by code (scenario audit r2 group 6 L1); absent after a social login. */
+  readonly onLinked: (email?: string) => void;
   readonly onCancel: () => void;
   /** `signIn`: a fresh device signs in to an existing account (the code goes straight to the sign-in). */
   readonly mode?: 'link' | 'signIn';
@@ -106,7 +107,7 @@ export function LinkEmail({
     setLine(null);
     const r = await api.verify(email, otp);
     setBusy(false);
-    if (r === 'linked') return onLinked();
+    if (r === 'linked') return onLinked(email);
     if (r === 'accountExists') return setStep('exists');
     if (r === 'taken') {
       // The address got an account between the steps: the next code is a sign-in code.
@@ -243,6 +244,12 @@ export function LinkEmail({
         {...(runSocial === undefined ? {} : { run: runSocial })}
       />
       {providers.length > 0 && <p className="rl-link-or">{t('ui.account.orEmail')}</p>}
+      {/* Scenario audit r2 group 6 L2: why the email, and that a 6-digit code comes. */}
+      {mode === 'link' && (
+        <p className="meta" data-testid="link-email-why">
+          {t('ui.account.linkWhy')}
+        </p>
+      )}
       <label className="rl-link-field">
         {t('ui.account.email')}{' '}
         <input
