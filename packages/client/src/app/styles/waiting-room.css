@@ -222,11 +222,6 @@
   .waiting-room .seats .person-actions + .kick {
     margin-left: 0;
   }
-  /* The nick keeps room for a short name and a number; when «…» and «Вигнати» do not fit beside it (a phone), they
-     move to a line under it, at the right. */
-  .waiting-room .seats .seat-name {
-    min-width: min(9rem, 100%);
-  }
   .waiting-room .seats .kick {
     flex: none;
     min-height: var(--control-sm);
@@ -298,18 +293,18 @@
       min-height: var(--control);
       padding: var(--space-1) var(--space-3);
     }
+    .waiting-room .wr-setting > .rl-select-field {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 10rem);
+      align-items: center;
+      gap: var(--space-2);
+    }
   }
   /* Scenario audit r2 group 1 H-1: on a phone the nick takes the first line whole; «…» and «Вигнати» go together to a
      line under it, at the right. */
   @media (max-width: 479.98px) {
     .waiting-room .seats li[data-kind='member'] .seat-name {
       flex-basis: calc(100% - 4rem);
-    }
-    .waiting-room .wr-setting > .rl-select-field {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 10rem);
-      align-items: center;
-      gap: var(--space-2);
     }
   }
 

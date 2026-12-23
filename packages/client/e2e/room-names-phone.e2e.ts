@@ -9,6 +9,7 @@ import { openPlay } from './hub.ts';
 for (const viewport of [
   { width: 360, height: 640 },
   { width: 390, height: 844 },
+  { width: 768, height: 1024 },
   { width: 1440, height: 900 },
 ]) {
   test(`the host reads every guest's nick ${viewport.width} px wide`, async ({ browser }) => {
