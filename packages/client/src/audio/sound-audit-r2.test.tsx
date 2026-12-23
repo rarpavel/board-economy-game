@@ -136,6 +136,7 @@ describe('M4 (D398): an auction that opens is heard by the players', () => {
   it('a seated viewer hears its own cue, a state cue; a spectator hears nothing', () => {
     expect(viewerCue(opened, 1, null)).toBe('sfx.island.auction');
     expect(viewerCue(opened, null, null)).toBeNull();
+    expect(viewerCue(opened, 1, null, false)).toBeNull();
     expect(isStateCue('sfx.island.auction')).toBe(true);
     expect(peak('sfx.island.auction')).toBeGreaterThan(0.2);
   });

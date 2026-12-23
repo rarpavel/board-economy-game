@@ -114,6 +114,8 @@ export class AudioEngine {
   private readonly lastStart = new Map<AnySfxId, number>();
   /** When the last duck of the music bus ends (context seconds); 0 with none. */
   private duckEnd = 0;
+  /** The music level applyVolumes last set. */
+  private musicSet = -1;
   /** When the cues of AFTER_OF were last scheduled to start (context seconds). */
   private readonly startsAt = new Map<AnySfxId, number>();
   /** Plays of each varied cue, for its colour cycle. */
@@ -366,7 +368,15 @@ export class AudioEngine {
 
   private applyVolumes(): void {
     // Sound audit r2 L1 (D400): a duck still running would bring the music bus back to its old level after this.
-    if (this.music !== null && this.ctx !== null && this.ctx.currentTime < this.duckEnd) {
+    // Only when the music level changes: another slider moved under a fanfare leaves its duck alone.
+    const changed = this.musicLevel() !== this.musicSet;
+    this.musicSet = this.musicLevel();
+    if (
+      changed &&
+      this.music !== null &&
+      this.ctx !== null &&
+      this.ctx.currentTime < this.duckEnd
+    ) {
       this.music.gain.cancelScheduledValues(0);
       this.duckEnd = 0;
     }

@@ -115,6 +115,8 @@ export function viewerCue(
   e: GameEvent,
   me: number | null,
   lastBidder: number | null,
+  /** The viewer is still in the match (not bankrupt or surrendered): only then can it bid. */
+  inMatch = true,
 ): AnySfxId | null {
   if (me === null) return null;
   switch (e.type) {
@@ -141,7 +143,7 @@ export function viewerCue(
       return 'sfx.island.lastround';
     // Sound audit r2 M4 (D398): the auction's 10 s start without a bid; every seat still in the match may bid (D225).
     case 'AUCTION_OPENED':
-      return 'sfx.island.auction';
+      return inMatch ? 'sfx.island.auction' : null;
     case 'BID_PLACED':
       return lastBidder === me && e.payload.seat !== me ? 'sfx.island.outbid' : null;
     default:

@@ -321,15 +321,19 @@ export function MatchScreen({
     state.turn.seat === (session.welcome?.seat ?? null)
       ? state.turn.turnId
       : null;
-  const heardHidden = useRef(false);
+  /** Own turns (turnId) whose bell rang in a hidden tab, and the own turn the board played last. */
+  const heardHidden = useRef(new Set<number>());
+  const playedOwnTurn = useRef<number | null>(null);
   useEffect(() => {
     if (ownTurnId === null || document.visibilityState !== 'hidden') return;
-    heardHidden.current = true;
+    heardHidden.current.add(ownTurnId);
     audio().play('sfx.island.turn');
   }, [ownTurnId]);
   const takeHeardHidden = useCallback((): boolean => {
-    const heard = heardHidden.current;
-    heardHidden.current = false;
+    const played = playedOwnTurn.current;
+    if (played === null) return false;
+    const heard = heardHidden.current.has(played);
+    for (const id of heardHidden.current) if (id <= played) heardHidden.current.delete(id);
     return heard;
   }, []);
   /** The roll a move belongs to, so «Гліб: 4 і 3, клітинка: 12» is one message. */
@@ -365,6 +369,8 @@ export function MatchScreen({
     playedSeq.current = Math.max(playedSeq.current ?? 0, seq);
     sayMove();
     // UI redesign G2: «Твій хід» and «думає…» follow the turn as the board plays it.
+    if (e.type === 'TURN_STARTED' && e.payload.seat === seatRef.current)
+      playedOwnTurn.current = e.payload.turnId;
     setTurnCue((cue) => nextTurnCue(cue, e, seatRef.current));
     const three = threeDoublesText(
       text.current.t,
@@ -565,14 +571,19 @@ export function MatchScreen({
     seatRef,
     latest,
     onEvent,
-    onResync: () =>
+    onResync: () => {
+      // Sound audit r2 M1 (D396): dropped events held the turn; the banner after a jump is for the state's turn.
+      const turn = latest.current?.status === 'playing' ? latest.current.turn : null;
+      if (turn !== null && turn !== undefined && turn.seat === seatRef.current)
+        playedOwnTurn.current = turn.turnId;
       setTurnCue((cue) =>
         resyncTurnCue(
           cue,
           latest.current?.status === 'playing' ? (latest.current.turn?.seat ?? null) : null,
           seatRef.current,
         ),
-      ),
+      );
+    },
     diceLabel: ([a, b]) =>
       text.current.t(a === b ? 'ui.dice.double' : 'ui.dice.sum', {
         a: String(a),
