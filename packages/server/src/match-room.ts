@@ -118,6 +118,12 @@ import { roomSkins, type RoomSkinCheck, type RoomSkins } from './shop/room-skins
 export const WAITING_ROOM_TTL_MS = 30 * 60 * 1000;
 /** Short drops within one process: the seat waits this long before the client counts as gone (ADR 0006 §6). */
 export const RECONNECT_WINDOW_SEC = 20;
+/**
+ * Before the start a dropped member keeps its seat (and an empty room its code) much longer: the host who went to a
+ * messenger to send the code, or a phone that slept, comes back into the same room (scenario audit r1 C-1, H-2).
+ * The waiting room's own 30 minutes still bound it.
+ */
+export const LOBBY_RECONNECT_WINDOW_SEC = 10 * 60;
 
 /** Codes of waiting rooms in this process (one machine at launch, ADR 0006). */
 export const roomCodes = new RoomCodes(cryptoRng);
@@ -430,6 +436,8 @@ function send(client: Client, msg: Outgoing | EventsMessage): void {
 export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** Seconds a dropped socket may come back (tests shorten it). */
   static reconnectWindowSec = RECONNECT_WINDOW_SEC;
+  /** Seconds a dropped socket keeps its waiting-room seat (tests shorten it). */
+  static lobbyReconnectWindowSec = LOBBY_RECONNECT_WINDOW_SEC;
   /** Wall time of match timers, ms (tests move it). */
   static now: () => number = () => Date.now();
   /** D133: a bot acts this long after a decision reaches it; tests shorten it. */
@@ -1346,7 +1354,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const slot = this.slotBySession.get(client.sessionId);
     if (slot === undefined) return;
     this.setConnected(slot, false);
-    const window = this.allowReconnection(client, MatchRoom.reconnectWindowSec);
+    const window = this.allowReconnection(
+      client,
+      this.lobby.started ? MatchRoom.reconnectWindowSec : MatchRoom.lobbyReconnectWindowSec,
+    );
     this.reconnections.set(client.sessionId, window);
     try {
       await window;

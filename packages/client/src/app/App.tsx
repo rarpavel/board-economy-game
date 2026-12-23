@@ -158,8 +158,10 @@ export function App() {
         setView((v) => (v.kind === 'room' ? { ...v, dropped: false, ended: true } : v));
         return;
       }
-      // A match outlives a server restart (#64, D81): keep the screen, show the banner and rejoin.
-      if (reason === 'network' && seat !== null && phaseRef.current === 'match') {
+      // A match outlives a server restart (#64, D81): keep the screen, show the banner and rejoin. The waiting room
+      // holds a dropped seat for minutes (scenario audit r1 C-1): the host who switched apps comes back into it.
+      const rejoinable = phaseRef.current === 'match' || phaseRef.current === 'lobby';
+      if (reason === 'network' && seat !== null && rejoinable) {
         setView((v) => (v.kind === 'room' ? { ...v, dropped: false, restoring: true } : v));
         void restore.current(seat);
         return;
@@ -591,7 +593,9 @@ export function App() {
   return (
     <>
       <OnlineSay dropped={dropped} />
-      {(dropped || (phase === 'match' && restoring && !online && !session.storagePaused)) && (
+      {(dropped ||
+        (phase === 'lobby' && restoring) ||
+        (phase === 'match' && restoring && !online && !session.storagePaused)) && (
         <Banner tone="hint" className="banner">
           {t('ui.banner.reconnecting')}
         </Banner>
