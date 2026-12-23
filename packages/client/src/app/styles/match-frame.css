@@ -592,6 +592,17 @@
   html[data-text-large] .screen.match.frame .match-dock:has(> .action-bar > .rl-card) {
     padding-top: var(--space-2);
   }
+  /* Scenario audit r1 group 7 H1: at 200 % a decision card in the bar is taller than the room under the HUD. Upright
+     (sideways the HUD is beside the column, which keeps its own full height), the bar,
+     not the dock, is then the scroll box: it opens at the card's top (name, price) and keeps its buttons sticky at its
+     bottom, instead of the dock scrolling to the focused button and hiding the card's top under the players. */
+  html[data-text-large] .screen.match.frame:not(.phoneLandscape) .match-dock > .action-bar {
+    max-height: calc(
+      100dvh - var(--rl-hud-h, 0px) - var(--space-4) - env(safe-area-inset-bottom, 0px)
+    );
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
   html[data-text-large] .screen.match.frame .match-dock,
   .screen.match.frame
     .match-dock:has(> .action-bar > :is(.rl-card, .role-pick, [data-testid='jail-card'])) {
