@@ -73,7 +73,7 @@ shift
 
 out=$repo/packages/server/load/out/vps-$(date -u +%Y%m%dT%H%M%SZ)
 mkdir -p "$out"
-target='' stack=''
+target='' stack='' serving='' # serving: the stack that is up has answered
 # For whoever started this script (the workflow): a stack of this run may be on the VPS while the file is there.
 marker=$repo/packages/server/load/out/stack-is-up
 
@@ -98,7 +98,13 @@ finish() {
   set +e
   if [ -n "$stack" ]; then
     echo '== collecting logs and removing the load stack'
+    failed=$stack served=$serving
     down "$stack" || code=1
+    # A stack that never served (no address yet): its containers' last words, since they say why.
+    if [ -z "$served" ] && [ -f "$out/$failed/containers.log" ]; then
+      echo "== the stack did not start; the end of its containers' logs:"
+      tail -n 40 "$out/$failed/containers.log"
+    fi
   fi
   forget
   echo "results: $out"
@@ -121,6 +127,7 @@ up() {
     exit "$code"
   }
   stack=$name # from here on there is something to remove
+  serving=''
   touch "$marker"
   token=$(printf '%s\n' "$answer" | sed -n 's/^token: //p')
   [[ "$token" =~ ^[0-9a-f]{32}$ ]] || { echo 'the VPS did not answer with a path token' >&2; exit 1; }
@@ -134,6 +141,7 @@ up() {
   done
   curl -fsS -o /dev/null "$target/healthz" || { echo "the load stack does not answer on $vps:$port (firewall?)" >&2; exit 1; }
   curl -fsS -o /dev/null "$target/metrics/server-a" || { echo 'no metrics from the load stack' >&2; exit 1; }
+  serving=1
 }
 
 steps() {

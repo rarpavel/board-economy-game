@@ -53,10 +53,11 @@ services:
     environment:
       LOAD_PATH_TOKEN: ${LOAD_PATH_TOKEN:?}
       # For the live Caddyfile, imported for its routing between the slots: its own sites listen where nothing is
-      # published.
+      # published. Bare host names, no scheme: that file also builds names from the address (`stats.{$SITE_ADDRESS}`).
+      # CI adapts the two files together (ci.yml, playtest-images), so a change there cannot break the test unseen.
       GAME_UPSTREAMS: server-a:2567 server-b:2567
-      SITE_ADDRESS: http://site.invalid:8082
-      SITE_ALIASES: http://alias.invalid:8083
+      SITE_ADDRESS: site.invalid:8082
+      SITE_ALIASES: alias.invalid:8083
     ports:
       - '${LOAD_PORT:-8081}:8081'
     cap_drop: [ALL]
