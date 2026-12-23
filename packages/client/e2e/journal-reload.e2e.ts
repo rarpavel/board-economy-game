@@ -43,7 +43,7 @@ test('a reload with a slow skin keeps the journal', async ({ browser }) => {
         .getByTestId('journal')
         .locator('li')
         .filter({ hasText: /: \d і \d, клітинка: / });
-      expect(await lines.count({ timeout: 1_000 })).toBeGreaterThanOrEqual(1);
+      expect(await lines.count()).toBeGreaterThanOrEqual(1);
       line = (await lines.last().textContent({ timeout: 1_000 })) ?? '';
       expect(line).not.toBe('');
     }).toPass({ timeout: 120_000 });
