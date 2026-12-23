@@ -480,6 +480,16 @@
     color: var(--teal);
     font: var(--text-caption-strong);
   }
+  /* Clarity audit r1 H5: the reasons for a grey «Надіслати» stand on their own row right above it. */
+  .trade-draft .foot {
+    flex-wrap: wrap;
+  }
+  .trade-why {
+    flex: 1 0 100%;
+  }
+  .trade-why > p {
+    margin: 0;
+  }
   .trade-actions {
     display: flex;
     flex-direction: column;
@@ -670,6 +680,11 @@
   .cell-actions button {
     min-height: var(--control-sm);
   }
+  /* Clarity audit r1 M2: what a mortgage costs later, on the button itself. */
+  .btn-note {
+    display: block;
+    font: var(--text-caption-soft);
+  }
   .basket-group li,
   .property-list li {
     display: flex;
@@ -809,6 +824,14 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  /* Scenario audit g6 G3-M1: «Назва · Стеля N · бонус банку M %» wraps inside a 390 pt phone, not past it. */
+  .square-cells button {
+    width: 100%;
+    min-height: var(--control-md);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
   }
   .chip {
     min-height: var(--control-sm);

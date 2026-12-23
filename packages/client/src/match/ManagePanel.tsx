@@ -26,6 +26,7 @@ import {
   recommendDebtStep,
   type ActionHighlights,
   type BuildBlock,
+  redeemAfterMortgage,
 } from './manage.ts';
 import { bpPercent } from './roleText.ts';
 import { TimerRing } from './TimerRing.tsx';
@@ -682,6 +683,11 @@ function PropertyList({
                       onClick={() => !off && act({ type: 'MORTGAGE', cell: h.cell })}
                     >
                       {t('ui.property.mortgage', { amount: amount(h.mortgage) })}
+                      <small className="btn-note">
+                        {t('ui.property.mortgageNote', {
+                          amount: amount(redeemAfterMortgage(state, config, me, h.cell)),
+                        })}
+                      </small>
                     </button>
                   )}
                   {h.redeem !== null && (

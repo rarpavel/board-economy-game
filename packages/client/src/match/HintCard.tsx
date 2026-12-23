@@ -11,7 +11,14 @@ import { Button } from '../ui/index.ts';
 import { requestHintAction } from './hintAction.ts';
 import { hintView } from './hintText.ts';
 
-export function HintCard({ session }: { readonly session: RoomSession }) {
+export function HintCard({
+  session,
+  cellName,
+}: {
+  readonly session: RoomSession;
+  /** Clarity audit r1 M7: names the cell an L04 offer asks for (the room's pack). */
+  readonly cellName?: (cell: number) => string;
+}) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
   const hint = session.hint;
@@ -26,7 +33,7 @@ export function HintCard({ session }: { readonly session: RoomSession }) {
 
   if (hint === null || hint === gone || config === null || session.state?.status !== 'playing')
     return null;
-  const view = hintView(hint, config, locale, t, seatName);
+  const view = hintView(hint, config, locale, t, seatName, cellName);
   if (view === null) return null;
   return (
     <aside className="hint-card" role="status" data-testid="hint" data-concept={hint.concept}>

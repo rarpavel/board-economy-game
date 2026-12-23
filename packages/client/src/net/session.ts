@@ -8,6 +8,8 @@ type Msg<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
 
 /** З7: the `leagueSkip` reasons of the protocol. */
 export type LeagueSkipWhy = Extract<ServerMessage, { type: 'leagueSkip' }>['why'];
+/** g6 G3-H1: the room's `matchRewards`. */
+export type MatchRewardsMsg = Extract<ServerMessage, { type: 'matchRewards' }>;
 
 export interface RoomSession {
   readonly matchId: string;
@@ -52,6 +54,8 @@ export interface RoomSession {
   readonly leaguePoints: number | null;
   /** З7: why the match gave this seat no league points (another human played it); null = no line. */
   readonly leagueSkip: LeagueSkipWhy | null;
+  /** g6 G3-H1: what the match gave this seat (XP, a new level, achievements); null until the room says. */
+  readonly matchRewards: MatchRewardsMsg | null;
   /** D9: the money this seat's role gave it in the finished match («Роль: +N»); null = nothing (yet). */
   readonly roleGain: number | null;
   /** D209: seats with personal ×2 timers («Таймери ×2»), from the room's `slow`. */
@@ -97,6 +101,7 @@ export function emptySession(matchId: string): RoomSession {
     paying: { slots: [], startInMs: null },
     leaguePoints: null,
     leagueSkip: null,
+    matchRewards: null,
     roleGain: null,
     slowSeats: [],
     roomSkin: 'skin.ua',
@@ -205,6 +210,8 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
     case 'league':
       // Issue 115 decision 7: the results screen reads it (issue 116).
       return { ...s, leaguePoints: msg.points, leagueSkip: null };
+    case 'matchRewards':
+      return { ...s, matchRewards: msg };
     case 'leagueSkip':
       // З7: the results say why the match did not count for the league.
       return { ...s, leagueSkip: msg.why };

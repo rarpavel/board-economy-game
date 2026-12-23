@@ -34,3 +34,19 @@ export function newTakeovers(
     )
     .map((s) => s.seat);
 }
+
+/**
+ * Scenario audit r1 group 4 M1: seats a person took from a bot since the last presence («Покликати друга»), so the
+ * others are told; the bot's name used to change into a nick without a word. Not the own seat.
+ */
+export function newFriendSeats(
+  prev: Presence | null,
+  next: Presence | null,
+  me: number | null,
+): number[] {
+  if (prev === null || next === null) return [];
+  const before = presenceBySeat(prev);
+  return next.seats
+    .filter((s) => s.seat !== me && s.control === 'human' && before.get(s.seat)?.control === 'bot')
+    .map((s) => s.seat);
+}

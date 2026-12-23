@@ -3,6 +3,7 @@
  * carries the guest's session token (#69) as the Colyseus auth token; the room binds the seat to that user. Every server
  * message passes the protocol schema before the UI sees it (AGENTS.md: Zod for every room message).
  */
+import { watchSilence, type SilenceWatch } from './silence.ts';
 import { Client, type Room } from '@colyseus/sdk';
 import {
   ACTION_MESSAGE,
@@ -61,6 +62,7 @@ const MESSAGE_TYPES: Record<ServerMessage['type'], true> = {
   roomSkin: true,
   league: true,
   leagueSkip: true,
+  matchRewards: true,
   roleGain: true,
   slow: true,
   lobbyAppearance: true,
@@ -199,6 +201,9 @@ export function saveSeat(storage: Storage, seat: StoredSeat | null): void {
   else storage.setItem(SEAT_KEY, JSON.stringify(seat));
 }
 
+/** The SDK's MAY_TRY_RECONNECT: a close with this code is a drop, not a leave. */
+const DROP_CLOSE_CODE = 4010;
+
 /** SDK in-place reconnect tries after a drop mid match, before the rejoin by seat takes over. */
 export const MATCH_RECONNECT_TRIES = 5;
 
@@ -215,6 +220,8 @@ export class RoomConnection {
 
   private readonly room: Room;
   private readonly storage: Storage;
+  /** Network audit r1 M2: drops a socket that went silent without a close. */
+  private silence: SilenceWatch | null = null;
 
   // No parameter properties: the repo builds with erasableSyntaxOnly (plain Node 22 type stripping).
   private constructor(room: Room, storage: Storage) {
@@ -348,6 +355,7 @@ export class RoomConnection {
     const conn = new RoomConnection(room, storage);
     for (const type of Object.keys(MESSAGE_TYPES)) {
       room.onMessage(type, (raw: unknown) => {
+        conn.silence?.heard();
         // After `leave()` (a rematch moves on) late messages of this room must not reach the next one's view.
         if (conn.leaving) return;
         const parsed = ServerMessage.safeParse(raw);
@@ -363,9 +371,20 @@ export class RoomConnection {
         h.onMessage(msg);
       });
     }
+    conn.silence = watchSilence({
+      // A reconnect attempt waits for the server to let the old socket go: that wait is not silence.
+      isOpen: () => room.connection?.isOpen === true && !room.reconnection.isReconnecting,
+      ping: (answered) => room.ping(() => answered()),
+      // 4010 = MAY_TRY_RECONNECT: the SDK reports the drop at once and reconnects in place.
+      drop: () => room.connection?.close(DROP_CLOSE_CODE, 'silent'),
+    });
     room.onDrop(() => h.onDrop());
-    room.onReconnect(() => h.onReconnect());
+    room.onReconnect(() => {
+      conn.silence?.heard();
+      h.onReconnect();
+    });
     room.onLeave((code: number) => {
+      conn.silence?.stop();
       if (conn.leaving) return;
       const reason = leaveReason(code);
       // Only a lost network keeps the seat for a later rejoin.
@@ -410,6 +429,7 @@ export class RoomConnection {
   /** Leaves on purpose: the seat is given up (D86: a member who leaves before the start frees the slot). */
   async leave(): Promise<void> {
     this.leaving = true;
+    this.silence?.stop();
     saveSeat(this.storage, null);
     await this.room.leave(true);
   }
