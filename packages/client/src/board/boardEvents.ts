@@ -661,7 +661,10 @@ export function useBoardEvents({
       const sfx = sfxFor(e, { ...cues, me: seatRef.current });
       if (skipping.current === null) {
         // Sound audit M2 (D317): others' dice sit 6 dB under the viewer's own; a double and every state cue stay.
-        const othersRoll = e.type === 'DICE_ROLLED' && e.payload.seat !== seatRef.current;
+        const othersRoll =
+          e.type === 'DICE_ROLLED' &&
+          seatRef.current !== null &&
+          e.payload.seat !== seatRef.current;
         for (const id of sfx) {
           const cue = islandCue(id, e, seatRef.current);
           if (othersRoll && id === 'sfx.dice') audio().play(cue, { others: true });
@@ -677,6 +680,9 @@ export function useBoardEvents({
         // Skip (#91 decision 2): flushed events stay silent, only the last state cue sounds once the queue is done.
         const last = sfx.filter((id) => STATE_CUES.has(id)).at(-1);
         if (last !== undefined) skipping.current.cue = islandCue(last, e, seatRef.current);
+        // Sound audit M5: the viewer's own moments are state cues too, and count as the last one.
+        const extra = viewerCue(e, seatRef.current, lastBidder.current);
+        if (extra !== null) skipping.current.cue = extra;
       }
       if (e.type === 'AUCTION_OPENED' || e.type === 'AUCTION_CLOSED') lastBidder.current = null;
       else if (e.type === 'BID_PLACED') lastBidder.current = e.payload.seat;
@@ -699,7 +705,7 @@ export function useBoardEvents({
       } else if (e.type === 'MOVED') {
         const player = playerOfSeat(e.payload.seat);
         // Sound audit M2 (D317): 1533 hops a match, three quarters of them others': theirs 6 dB under the viewer's own.
-        const others = e.payload.seat !== seatRef.current;
+        const others = seatRef.current !== null && e.payload.seat !== seatRef.current;
         positions.current.set(player, e.payload.to);
         // Island plan I-A2: with no time to hop (no animations) the landing mark comes at once; else when it lands.
         if (durationMs === 0 && skipping.current === null) view.markLanding(e.payload.to, player);

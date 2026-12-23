@@ -29,6 +29,8 @@ const NO_STACK: ReadonlySet<AnySfxId> = new Set<AnySfxId>([
   'sfx.auction.bid',
   'sfx.coins.small',
   'sfx.coins.big',
+  'sfx.island.coins.in',
+  'sfx.island.coins.out',
 ]);
 /** Sound audit M2/L1 (D317): others' motion cues (their dice, hops, landing) sit 6 dB under the viewer's own. */
 export const OTHERS_GAIN = 0.5;
