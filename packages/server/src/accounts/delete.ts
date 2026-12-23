@@ -15,6 +15,7 @@ import {
   leagueWeekSummaries,
   matchResults,
   matchSeats,
+  moderationLog,
   reports,
   skinTrialTokens,
   skinTrials,
@@ -75,7 +76,16 @@ export const DELETE_STEPS: readonly DeleteStep[] = [
         .delete(blocks)
         .where(or(inArray(blocks.blocker, list), inArray(blocks.blocked, list)));
       await tx.update(reports).set({ reporter: null }).where(inArray(reports.reporter, list));
-      await tx.update(reports).set({ targetUser: null }).where(inArray(reports.targetUser, list));
+      // Safety audit r2 M5 (D341): the reported nick and the operator's text about the person go with them; the
+      // rows stay for their term (retention) without anything that names who it was.
+      await tx
+        .update(reports)
+        .set({ targetUser: null, targetNick: '' })
+        .where(inArray(reports.targetUser, list));
+      await tx
+        .update(moderationLog)
+        .set({ targetUser: null, reason: '' })
+        .where(inArray(moderationLog.targetUser, list));
     },
   },
   {
