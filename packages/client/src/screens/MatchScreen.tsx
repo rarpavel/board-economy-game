@@ -32,7 +32,7 @@ import { SkinArtProvider, type SkinImageUrl } from '../skin/SkinArt.tsx';
 import { CardPanel, GlobalBanner, withSpareDie, type DrawnCard } from '../match/CardPanel.tsx';
 import { ClockBar } from '../match/ClockBar.tsx';
 import { roleGain } from '../match/roleGain.ts';
-import { journalLine, journalSeat } from '../match/journal.ts';
+import { journalLine, journalSeat, tradeGot } from '../match/journal.ts';
 import { JournalList } from '../match/JournalList.tsx';
 import { Results } from '../match/Results.tsx';
 import { Banner, Button, ContextButton } from '../ui/index.ts';
@@ -376,6 +376,7 @@ export function MatchScreen({
     else announcer.current?.push(say, announcementSeat(e));
     const line = journalLine(e, {
       threeDoubles: three !== null,
+      tradeGot: (seat, from) => tradeGot(latest.current, seat, from),
       name: text.current.name,
       t: text.current.t,
       locale: text.current.locale,
@@ -383,6 +384,15 @@ export function MatchScreen({
         skinCellName(skinRef.current, cell, text.current.locale) ?? cellName(text.current.t, cell),
     });
     if (line !== null) log(line, { seat: journalSeat(e), round: e.type === 'ROUND_STARTED' });
+    // Scenario audit r1 group 2 M5: a player outside the trade saw nothing on screen.
+    if (
+      line !== null &&
+      e.type === 'TRADE_ACCEPTED' &&
+      seatRef.current !== e.payload.from &&
+      seatRef.current !== e.payload.to
+    ) {
+      showToast(line);
+    }
     if (e.type === 'MOVED') landed.current.set(e.payload.seat, e.payload.to);
     // Clarity audit r1 H1: the viewer's cash moved for a tax, a round event or rent; the toast says why.
     const paid = moneyNote(e, {

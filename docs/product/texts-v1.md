@@ -1377,6 +1377,8 @@ UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рі�
 | `ui.log.mortgaged` | Застава → {nick}: {cell} | Mortgage → {nick}: {cell} |
 | `ui.log.redeemed` | Викуп → {nick}: {cell} | Redeem → {nick}: {cell} |
 | `ui.log.trade` | Обмін: {a} і {b} | Trade: {a} and {b} |
+| `ui.log.tradeGot` (✎ v9) | {nick} отримує {what} | {nick} gets {what} |
+| `ui.log.tradeCash` (✎ v9) | Доплата в обміні: {from} → {to}, {amount} | Trade payment: {from} → {to}, {amount} |
 | `ui.log.skipped` | Пропуск ходу: {nick} | Turn skipped: {nick} |
 | `ui.log.bankrupt` | Банкрутство: {nick} | Bankrupt: {nick} |
 | `ui.log.surrendered` | Здача: {nick} | Surrendered: {nick} |
