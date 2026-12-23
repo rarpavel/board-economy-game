@@ -71,7 +71,12 @@ import {
 } from './auth/logins.ts';
 import type { PgAnalytics } from './analytics/analytics.ts';
 import { COUNTERS_PATH, CONSENT_PATH, EVENTS_PATH, handleAnalytics } from './analytics/http.ts';
-import { handleInvites, INVITES_PATH, ROOM_PREVIEW_PATH } from './invites/http.ts';
+import {
+  handleInvites,
+  INVITES_PATH,
+  ROOM_PREVIEW_PATH,
+  type InvitesDeps,
+} from './invites/http.ts';
 import { handlePush, PUSH_PATH } from './push/http.ts';
 import { pushSender } from './push/push.ts';
 import type { PushTransport } from './push/transport.ts';
@@ -143,6 +148,14 @@ export interface GameServerOptions {
   readonly devEmailCodes?: DevEmailCodes | null;
   /** e2e only (DEV_PROGRESS=1, never production): serves `POST /dev/level`. */
   readonly devProgress?: boolean;
+  /**
+   * Network audit r2 N1: the match in play of another server container (a deploy drains the old slot) that this
+   * session can come back to; null = only the rooms of this process count.
+   */
+  readonly elsewhereMatchOf?:
+    ((userId: string, authorization: string) => Promise<string | null>) | null;
+  /** Network audit r2 N9: answers an invite request about a room of the other server container there. */
+  readonly relayInvite?: NonNullable<InvitesDeps['relay']> | null;
 }
 
 export function createGameServer(options: GameServerOptions = {}): Server {
@@ -201,6 +214,8 @@ export function createGameServer(options: GameServerOptions = {}): Server {
             options.devEmailCodes ?? null,
             options.authBaseURL ?? null,
             options.devProgress ?? false,
+            options.elsewhereMatchOf ?? null,
+            options.relayInvite ?? null,
           ),
         }),
   });
@@ -225,6 +240,8 @@ function mountAuth(
   devEmailCodes: DevEmailCodes | null,
   authBaseURL: string | null,
   devProgress: boolean,
+  elsewhereMatchOf: ((userId: string, authorization: string) => Promise<string | null>) | null,
+  relayInvite: NonNullable<InvitesDeps['relay']> | null,
 ) {
   const handler = toNodeHandler(auth);
   const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
@@ -252,7 +269,7 @@ function mountAuth(
     });
     // Network audit r1 H3: «Повернутися в партію» on the hub of a new tab, browser or device.
     app.all(new RegExp(`^${ME_MATCH_PATH}$`), (req, res) => {
-      void handleMyMatch(auth, (id) => MatchRoom.returnMatchOf(id), req, res);
+      void handleMyMatch(auth, (id) => MatchRoom.returnMatchOf(id), req, res, elsewhereMatchOf);
     });
     // #94: onboarding nick and moving a session out of an in-app browser.
     app.all(new RegExp(`^${PROFILE_NICK_PATH}$`), (req, res) => {
@@ -322,6 +339,7 @@ function mountAuth(
               rematchGuestRoom: (matchId, userId) => MatchRoom.rematchGuestRoom(matchId, userId),
             },
             ...(analytics === null ? {} : { analytics }),
+            ...(relayInvite === null ? {} : { relay: relayInvite }),
           },
           req,
           res,
