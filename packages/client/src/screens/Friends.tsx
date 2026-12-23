@@ -16,9 +16,11 @@ import {
   type Friend,
   type FriendsView,
   type RecentPlayer,
+  type RequestsFrom,
 } from '../net/friends.ts';
 import { normaliseCode } from '../net/connection.ts';
 import { Banner, Button, Icon, Tabs, TopBar, tabId } from '../ui/index.ts';
+import { Select } from '../ui/forms/index.ts';
 import { initialsOf, League } from './League.tsx';
 import { INBOX_POLL_MS } from './InboxBanner.tsx';
 import './friends.css';
@@ -50,6 +52,7 @@ const REFUSAL_TEXT: Record<string, MessageKey> = {
   alreadyFriends: 'ui.friends.err.alreadyFriends',
   requestOpen: 'ui.friends.err.requestOpen',
   limit: 'ui.friends.err.limit',
+  closed: 'ui.friends.err.closed',
   rate: 'ui.friends.err.rate',
   failed: 'ui.hub.noConnection',
 };
@@ -87,6 +90,8 @@ export function Friends({
   /** Block asks first (decision 5): the person whose confirmation is open. */
   const [confirm, setConfirm] = useState<string | null>(null);
   const [note, setNote] = useState<MessageKey | null>(null);
+  /** D310: «Змінити код» asks first. */
+  const [codeConfirm, setCodeConfirm] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -187,6 +192,7 @@ export function Friends({
     setBusy(false);
     setMenu(null);
     setConfirm(null);
+    setCodeConfirm(false);
     setNote(ok ? done : 'ui.hub.noConnection');
     if (ok) await reload();
   };
@@ -418,6 +424,23 @@ export function Friends({
                 </strong>
                 {/* Menus clarity audit r1 H2: this code adds a friend; a game is joined by a room code. */}
                 <span className="fr-code-hint">{t('ui.friends.myCodeHint')}</span>
+                {codeConfirm && (
+                  <span className="person-menu" role="group" data-testid="change-code-confirm">
+                    <span>{t('ui.friends.changeCodeConfirm')}</span>
+                    <Button
+                      aria-disabled={busy}
+                      onClick={() =>
+                        void act(
+                          async () => (await api?.changeCode()) != null,
+                          'ui.friends.codeChanged',
+                        )
+                      }
+                    >
+                      {t('ui.friends.changeCode')}
+                    </Button>
+                    <Button onClick={() => setCodeConfirm(false)}>{t('ui.friends.cancel')}</Button>
+                  </span>
+                )}
                 <span className="fr-code-actions">
                   <button
                     type="button"
@@ -465,8 +488,32 @@ export function Friends({
                       {t('ui.friends.share')}
                     </button>
                   )}
+                  {!codeConfirm && (
+                    <Button
+                      className="fr-btn"
+                      data-testid="change-code"
+                      onClick={() => setCodeConfirm(true)}
+                    >
+                      {t('ui.friends.changeCode')}
+                    </Button>
+                  )}
                 </span>
               </div>
+              {view.requestsFrom !== null && (
+                <Select<RequestsFrom>
+                  label={t('ui.friends.requestsFrom')}
+                  testId="requests-from"
+                  value={view.requestsFrom}
+                  disabled={busy}
+                  options={(['all', 'played', 'off'] as const).map((v) => ({
+                    value: v,
+                    label: t(`ui.friends.requestsFrom.${v}`),
+                  }))}
+                  onChange={(v) =>
+                    void act(() => api?.setRequestsFrom(v) ?? Promise.resolve(false))
+                  }
+                />
+              )}
               <form onSubmit={(e) => void submit(e)} className="code-form">
                 <label className="fr-field">
                   <span className="fr-code-label">{t('ui.friends.friendCode')}</span>
