@@ -233,10 +233,17 @@ describe('animation modes (decision 7)', () => {
     expect(e.playing).toHaveLength(3);
   });
 
-  it('fast: cues end early with a fade, never sped up (no pitch shift)', async () => {
+  it('fast: state cues keep their final note (sound audit M8)', async () => {
     const { ctx, e } = await running();
     e.setMode('fast');
     e.play('sfx.win');
+    expect(ctx.sources[0]?.stoppedAt).toBeNull();
+  });
+
+  it('fast: motion cues end early with a fade, never sped up (no pitch shift)', async () => {
+    const { ctx, e } = await running();
+    e.setMode('fast');
+    e.play('sfx.dice');
     const src = ctx.sources[0];
     expect(src?.detune.value).toBe(1);
     expect(src?.stoppedAt).toBeCloseTo(10 + (src?.buffer?.duration ?? 0) * 0.4);
