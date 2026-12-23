@@ -581,7 +581,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.newcomer` | Новачок | Newcomer |
 | `ui.room.bot` | Бот | Bot |
 | `ui.room.freeSeat` | Вільне місце | Open seat |
-| `ui.room.freeSeatBot` | На старті займе бот, якщо ніхто не прийде | A bot takes it at the start if nobody comes |
+| `ui.room.freeSeatBot` | На старті займе бот, якщо ніхто не прийде | A bot takes it at the start if no one joins |
 | `ui.room.invite` | Надішли друзям код або посилання: вони сядуть на вільні місця | Send your friends the code or the link: they take the open seats |
 | `ui.room.waitHost` | Чекаємо друзів: хост натисне «Старт», коли всі зберуться | Waiting for friends: the host presses Start once everyone is here |
 | `ui.room.peopleCount` | У кімнаті {people} з {seats} | {people} of {seats} in the room |
@@ -1368,9 +1368,9 @@ UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рі�
 | `ui.account.inMatch` | Спершу заверши партію, потім входь | Finish your match first, then sign in |
 | `ui.account.linked` | Вхід прив'язано | Login linked |
 | `ui.account.title` | Акаунт | Account |
-| `ui.account.guest` | Ти граєш як гість. Прив'яжи вхід, щоб не втратити прогрес | You're playing as a guest. Link a login so you don't lose your progress |
+| `ui.account.guest` | Ти граєш як гість. Прив'яжи вхід, щоб не втратити прогрес | You're playing as a guest. Save your progress so you don't lose it |
 | `ui.account.link` | Зберегти прогрес ✎ v1.9 | Save progress |
-| `ui.account.guestBanner` | Ти гість · Прив'язати вхід | You're a guest · Link a login |
+| `ui.account.guestBanner` | Ти гість · Прив'язати вхід | You're a guest · Save progress |
 | `ui.account.signInTitle` | Вхід в акаунт | Sign in to your account |
 | `ui.account.signOut` | Вийти | Sign out |
 | `ui.account.delete` | Видалити акаунт | Delete account |
@@ -1670,7 +1670,7 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.legal.refund` | Повернення коштів | Refund Policy |
 | `ui.legal.licenses` | Ліцензії відкритого ПЗ | Open source licences |
 | `ui.legal.newTab` | (відкриється в новій вкладці) | (opens in a new tab) |
-| `ui.legal.operator` | Rollisle робить Ralevio (ФОП Раранецький Павло Іванович). Пиши нам: | Rollisle is made by Ralevio, a trading name of Pavlo Raranetskyi, individual entrepreneur (FOP). Write to us: |
+| `ui.legal.operator` | Rollisle робить Ralevio (ФОП Раранецький Павло Іванович). Пиши нам: | Rollisle is made by Ralevio, a trading name of Pavlo Raranetskyi, individual entrepreneur (FOP). Contact us: |
 | `ui.legal.accept` | Продовжуючи, ти приймаєш {terms} і {privacy}. | By continuing, you accept the {terms} and the {privacy}. |
 | `ui.legal.acceptTerms` | Умови користування | Terms of Service |
 | `ui.legal.acceptPrivacy` | Політику приватності | Privacy Policy |
@@ -1808,6 +1808,10 @@ Desktop і планшет горизонтально (каркас партії 
 ### 4.99 Дрібні правки після аудиту сценаріїв ✎ v1.11
 
 Аудит сценаріїв р1, група 7 (22.12, L1, L2), рекомендоване, прийнято за дорученням Pasha: EN `ui.results.yourCapital` «Your net worth» замість «Your capital», бо той самий показник у таблиці підсумків і в партії зветься «Net worth». Глосарій 17 «Борг і банкрутство»: у дужках лише «Навчальний темп» (60 с), бо {room.debtSec} уже каже 45 с, і число стояло двічі поспіль.
+
+### 4.89.2 Англійські рядки після сліпої перевірки ✎ v1.11
+
+Сліпа перевірка фіксів меню r1 (23.12), читач англійською. Рядки змінено на місці, UK без змін: `ui.account.guest`, `ui.account.guestBanner` (було «Link a login», тепер «Save progress», як кнопка `ui.account.link`), `ui.room.freeSeatBot` (було «if nobody comes»), `ui.legal.operator` (було «Write to us:»; юридичне формулювання не чіпали). Прийнято за дорученням Pasha (23.12).
 
 ## 5. Дані укр-скіна «Україна»
 
