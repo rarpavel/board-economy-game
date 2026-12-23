@@ -142,6 +142,7 @@ export function Home({
   const [limit, setLimit] = useState<number | null>(null);
   const [code, setCode] = useState('');
   const codeInput = useRef<HTMLInputElement>(null);
+  const friendsMode = useRef<HTMLElement>(null);
   /** The «Грати» sheet of a phone (UI redesign S1). */
   const [playSheet, setPlaySheet] = useState(false);
   const valid = normaliseCode(code);
@@ -431,6 +432,7 @@ export function Home({
       )}
 
       <section
+        ref={friendsMode}
         aria-labelledby="friends-h"
         className="rl-card play-option"
         data-testid="play-friends"
@@ -512,10 +514,18 @@ export function Home({
       <p className="note">{t('ui.hub.quickLater')}</p>
     </>
   );
-  /** Opens the «Грати» sheet; «Ввести код» puts the cursor in the code field. */
-  const openPlay = (focusCode = false): void => {
+  /**
+   * Opens the «Грати» sheet; «Ввести код» puts the cursor in the code field, and «З друзями» opens it at the room
+   * (scenario audit r2 group 7 M-7: on a phone the sheet opened on «Проти ботів», «Створити кімнату» under its edge).
+   */
+  const openPlay = (at: 'code' | 'friends' | null = null): void => {
     setPlaySheet(true);
-    if (focusCode) requestAnimationFrame(() => codeInput.current?.focus());
+    if (at === 'code') requestAnimationFrame(() => codeInput.current?.focus());
+    if (at === 'friends') {
+      requestAnimationFrame(() =>
+        friendsMode.current?.scrollIntoView({ block: 'start', behavior: 'instant' }),
+      );
+    }
   };
   // Menus clarity audit r1 M1: the subtitle names both ways the sheet offers, not the last one (after a match with
   // friends the hub read as «two buttons about friends and none to play alone»).
@@ -559,7 +569,7 @@ export function Home({
             className="hub-tile"
             aria-labelledby="hub-tile-friends-t"
             aria-describedby="hub-tile-friends"
-            onClick={() => openPlay()}
+            onClick={() => openPlay('friends')}
           >
             <span className="hub-tile-icon teal" aria-hidden="true">
               <Icon name="people" />
@@ -579,7 +589,7 @@ export function Home({
             aria-labelledby="hub-tile-code-t"
             aria-describedby="hub-tile-code"
             data-testid="hub-code"
-            onClick={() => openPlay(true)}
+            onClick={() => openPlay('code')}
           >
             <span className="hub-tile-icon honey" aria-hidden="true">
               <Icon name="key" />
