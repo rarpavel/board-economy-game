@@ -286,8 +286,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.all == 'true'
     runs-on: ubuntu-latest
-    # 183 tests (chromium, scripted with baselines, the @release smoke on four more engines) plus the bench: on 22.12
-    # the run was cancelled at 15 min on test 155 (issue 341), so the job gets room for the whole suite.
+    # The whole suite (chromium, scripted with baselines, the @release smoke on four more engines), a third per shard,
+    # plus the bench on shard 1. On 22.12 one runner was cancelled at 15 min on test 155 (issue 341).
     # Tech-lead audit r1: by 23.12 one runner took 32 of these 35 minutes for 221 tests, and timing tests failed under
     # the load of two workers, four servers and the browsers. Three shards take about a third each; on a public
     # repository standard runners cost no minutes.
