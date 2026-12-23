@@ -607,7 +607,9 @@ export function Results({
             )}
             {missed && (
               // Scenario audit r2 group 2 M-4: the seat is a bot there, and the friends can call this player in.
-              <p data-testid="rematch-call-in">{t('ui.results.rematchCallIn')}</p>
+              <p role="status" data-testid="rematch-call-in">
+                {t('ui.results.rematchCallIn')}
+              </p>
             )}
             {onRematchTogether !== undefined && !closed && (
               <button
