@@ -11,7 +11,7 @@ import { metrics } from '../metrics.ts';
 import { readBody, send } from '../profile.ts';
 import type { RateLimitStore } from '../rate-limit.ts';
 import type { GameAuth } from './auth.ts';
-import { generateNick, MAX_NICK_LENGTH, nickLocale, readDenylist } from './nick.ts';
+import { generateNick, MAX_NICK_LENGTH, nickLocale, readDenylistEntries } from './nick.ts';
 
 export const PROFILE_NICK_PATH = '/api/profile/nick';
 export const NICK_CHANGES = { windowMs: 60 * 60_000, max: 20 } as const;
@@ -53,13 +53,42 @@ function fold(s: string): string {
     .join('');
 }
 
-const DENYLIST = readDenylist();
-const DENIED_WORDS = DENYLIST.filter((e) => !/^\d+$/.test(e)).map((w) => fold(w));
-const DENIED_NUMBERS = DENYLIST.filter((e) => /^\d{4}$/.test(e));
+/**
+ * Safety audit r1 H1 (D312): digits written for letters (`0` for o, `3` for e…) and stretched letters («fuuuck»).
+ * `1` reads as i and as l, so both spellings are tried. Applied after `fold`, to both sides of a comparison.
+ */
+const LEET: Readonly<Record<string, string>> = {
+  '0': 'o',
+  '3': 'e',
+  '4': 'a',
+  '5': 's',
+  '6': 'b',
+  '7': 't',
+  '8': 'b',
+  '9': 'g',
+  '@': 'a',
+};
+const squeeze = (s: string): string => s.replace(/(.)\1+/gu, '$1');
+function variants(folded: string): string[] {
+  const base = [...folded].map((c) => LEET[c] ?? c).join('');
+  return [...new Set([folded, base.replaceAll('1', 'i'), base.replaceAll('1', 'l')].map(squeeze))];
+}
+/** Our names also with i and l swapped («RoIIisle»): one letter stands for both. */
+const nameForm = (s: string): string => squeeze(s.replaceAll('i', 'l'));
+
+const ENTRIES = readDenylistEntries();
+const DENIED_NUMBERS = ENTRIES.filter((e) => /^\d{4}$/.test(e.entry)).map((e) => e.entry);
+const DENIED_WORDS = ENTRIES.filter((e) => !/^\d+$/.test(e.entry)).map((e) => ({
+  word: squeeze(fold(e.entry)),
+  wholeWord: e.wholeWord,
+}));
 
 /** Our names: no nick may contain them (a player passing as the game or the studio). */
-const RESERVED_NAMES = ['rollisle', 'ralevio'].map((w) => fold(w));
-/** Staff roles: refused as the whole nick, digits aside («Admin», «Підтримка 2»), not inside other words. */
+const RESERVED_NAMES = ['rollisle', 'ralevio'].map((w) => nameForm(fold(w)));
+/**
+ * Staff roles and what the game itself shows: refused as any word of the nick, digits aside («Admin Team»,
+ * «Модератор гри», «Бот 3»), not inside other words («Admiral», «Supporter»). Stems catch the case endings.
+ */
 const RESERVED_ROLES = [
   'admin',
   'administrator',
@@ -68,12 +97,73 @@ const RESERVED_ROLES = [
   'mod',
   'staff',
   'official',
+  'system',
+  'bot',
+  'gm',
   'адмін',
+  'админ',
   'адміністратор',
+  'администратор',
   'підтримка',
   'модератор',
   'офіційний',
+  'система',
+  'бот',
 ].map((w) => fold(w));
+const RESERVED_STEMS = [
+  'адміністрац',
+  'администрац',
+  'підтримк',
+  'поддержк',
+  'модерат',
+  'moderat',
+  'administrat',
+  'офіційн',
+  'официальн',
+].map((w) => fold(w));
+/** What the game shows in place of a hidden or missing name (D191): refused as the whole nick, digits aside. */
+const RESERVED_WHOLE = ['гравець', 'player', 'гость', 'гість', 'guest'].map((w) => fold(w));
+
+/**
+ * D312: a nick is not a way to hand out a contact. Messenger names anywhere, short handles as a word, and a run of
+ * 7 or more digits (a phone number), spaces and hyphens between the digits included.
+ */
+const CONTACT_WORDS = [
+  'telegram',
+  'телеграм',
+  'телега',
+  'instagram',
+  'інстаграм',
+  'инстаграм',
+  'whatsapp',
+  'ватсап',
+  'viber',
+  'вайбер',
+  'snapchat',
+  'discord',
+  'дискорд',
+  'onlyfans',
+  'tiktok',
+  'тікток',
+  'тикток',
+  'школяр',
+  'школьн',
+  'schoolgirl',
+  'schoolboy',
+].map((w) => fold(w));
+const CONTACT_HANDLES = [
+  'tg',
+  'тг',
+  'ig',
+  'dm',
+  'snap',
+  'inst',
+  'insta',
+  'інста',
+  'инста',
+  'ws',
+].map((w) => fold(w));
+const PHONE = /\d{7,}/u;
 
 /** Hangul fillers are letters that draw nothing. */
 const INVISIBLE = /[\u115F\u1160\u3164\uFFA0]/u;
@@ -92,11 +182,41 @@ export function checkNick(raw: string): NickCheck {
     return { ok: false, error: 'invalid' };
   if (!/[\p{L}\p{N}]/u.test(nick) || INVISIBLE.test(nick)) return { ok: false, error: 'invalid' };
   const folded = fold(nick);
-  if (DENIED_WORDS.some((w) => w !== '' && folded.includes(w)))
-    return { ok: false, error: 'denied' };
+  const whole = variants(folded);
+  const words = nick
+    .split(/[\s'’ʼ-]+/u)
+    .map((w) => fold(w))
+    .filter((w) => w !== '');
+  const wordForms = words.flatMap((w) => [...variants(w), squeeze(w.replace(/\p{N}/gu, ''))]);
+  for (const { word, wholeWord } of DENIED_WORDS) {
+    if (word === '') continue;
+    if (
+      wholeWord
+        ? wordForms.includes(word) || whole.includes(word)
+        : whole.some((v) => v.includes(word))
+    )
+      return { ok: false, error: 'denied' };
+  }
   if (DENIED_NUMBERS.some((n) => nick.includes(n))) return { ok: false, error: 'denied' };
-  if (RESERVED_NAMES.some((w) => folded.includes(w))) return { ok: false, error: 'denied' };
-  if (RESERVED_ROLES.includes(folded.replace(/\p{N}/gu, ''))) return { ok: false, error: 'denied' };
+  if (whole.some((v) => RESERVED_NAMES.some((w) => nameForm(v).includes(w))))
+    return { ok: false, error: 'denied' };
+  const bare = words.map((w) => w.replace(/\p{N}/gu, '')).filter((w) => w !== '');
+  if (
+    bare.some(
+      (w) =>
+        RESERVED_ROLES.includes(w) ||
+        RESERVED_STEMS.some((stem) => w.startsWith(stem)) ||
+        variants(w).some((v) => RESERVED_ROLES.includes(v)),
+    )
+  )
+    return { ok: false, error: 'denied' };
+  if (RESERVED_WHOLE.includes(bare.join(''))) return { ok: false, error: 'denied' };
+  if (
+    whole.some((v) => CONTACT_WORDS.some((w) => v.includes(w))) ||
+    words.some((w) => CONTACT_HANDLES.includes(w.replace(/\p{N}/gu, ''))) ||
+    PHONE.test(nick.replace(/[\s-]/gu, ''))
+  )
+    return { ok: false, error: 'denied' };
   return { ok: true, nick };
 }
 

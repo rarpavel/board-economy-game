@@ -12,12 +12,26 @@ export type NickLocale = 'uk' | 'en';
 /** D173: a nick is at most 16 characters. */
 export const MAX_NICK_LENGTH = 16;
 
-/** Entries of nick-denylist.txt, lowercase, comments and blank lines dropped. */
-export function readDenylist(): readonly string[] {
+export interface DenylistEntry {
+  readonly entry: string;
+  /** `=` in the file: only a whole word counts (short entries that sit inside place and family names). */
+  readonly wholeWord: boolean;
+}
+
+/** Entries of nick-denylist.txt with their marks, lowercase, comments and blank lines dropped. */
+export function readDenylistEntries(): readonly DenylistEntry[] {
   return readFileSync(new URL('./nick-denylist.txt', import.meta.url), 'utf8')
     .split('\n')
     .map((l) => l.trim().toLowerCase())
-    .filter((l) => l !== '' && !l.startsWith('#'));
+    .filter((l) => l !== '' && !l.startsWith('#'))
+    .map((l) =>
+      l.startsWith('=') ? { entry: l.slice(1), wholeWord: true } : { entry: l, wholeWord: false },
+    );
+}
+
+/** Entries of nick-denylist.txt, lowercase, without marks. */
+export function readDenylist(): readonly string[] {
+  return readDenylistEntries().map((e) => e.entry);
 }
 
 const DENIED_DIGITS: ReadonlySet<string> = new Set(readDenylist().filter((e) => /^\d{4}$/.test(e)));
