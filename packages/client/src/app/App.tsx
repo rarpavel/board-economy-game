@@ -137,11 +137,29 @@ export function App() {
   }, []);
 
   /** Network audit r1 L4: actions the room has not answered yet, sent again after a rejoin (net/outbox.ts). */
-  const outbox = useRef(new ActionOutbox()).current;
+  const outboxRef = useRef<ActionOutbox | null>(null);
+  outboxRef.current ??= new ActionOutbox();
+  const outbox = outboxRef.current;
+  /** Set by a rejoin: the outbox goes once the new connection holds the room's welcome and state. */
+  const resend = useRef<{ seat: number | null; seq: number | null } | null>(null);
+  const flushOutbox = (): void => {
+    const r = resend.current;
+    const c = conn.current;
+    if (r === null || c === null || r.seat === null || r.seq === null) return;
+    resend.current = null;
+    // Taps made while the connection was down go now, with their ids (the room answers a repeat once).
+    for (const e of outbox.due(r.seat, r.seq, Date.now())) c.sendAction(e.seat, e.action, e.id);
+  };
   const handlers: RoomHandlers = {
     onMessage: (msg) => {
       if ((msg.type === 'accepted' || msg.type === 'rejected') && msg.clientActionId !== null)
         outbox.settle(msg.clientActionId);
+      const r = resend.current;
+      if (r !== null && msg.type === 'welcome') r.seat = msg.seat;
+      if (r !== null && msg.type === 'state') {
+        r.seq = msg.state.seq;
+        flushOutbox();
+      }
       if (msg.type === 'events') {
         for (const l of eventListeners.current) l(msg.seq, msg.events);
       }
@@ -190,6 +208,7 @@ export function App() {
   const restore = useRef(async (seat: StoredSeat, lobby = false): Promise<void> => {
     const gen = generation.current;
     early.current = [];
+    resend.current = { seat: null, seq: null };
     try {
       const c = await rejoinWithBackoff(
         () =>
@@ -214,10 +233,8 @@ export function App() {
       early.current = [];
       inRoom.current = true;
       setView({ kind: 'room', session, dropped: false, restoring: false });
-      // Taps made while the connection was down go now, with their ids (the room answers a repeat once).
-      const own: number | null | undefined = session.welcome?.seat;
-      if (own !== null && own !== undefined)
-        for (const e of outbox.due(own, Date.now())) c.sendAction(e.seat, e.action, e.id);
+      // The welcome and state may have come before the join resolved, or come now.
+      flushOutbox();
     } catch (e) {
       // #72: the match runs on an older server build; its client copy takes the tab, the seat stays stored.
       if (joinFailure(e) === 'versionMismatch' && (await followMatchBuild(e))) return;
@@ -229,6 +246,7 @@ export function App() {
   const enter = useCallback(async (connect: () => Promise<RoomConnection>): Promise<void> => {
     setView({ kind: 'home', notice: null, busy: true });
     outbox.clear();
+    resend.current = null;
     // Any new room forgets the solo shape; a solo start sets it again right after calling this.
     setLastSolo(null);
     early.current = [];
@@ -628,6 +646,8 @@ export function App() {
     inRoom.current = false;
     generation.current += 1;
     saveSeat(sessionStorage, null);
+    outbox.clear();
+    resend.current = null;
     setView({ kind: 'home', notice: null, busy: false });
     void c?.leave();
   };
@@ -708,7 +728,8 @@ export function App() {
               if (seat === null || seat === undefined) return;
               // While a rejoin runs there is no connection: the tap waits in the outbox.
               const id = conn.current?.sendAction(seat, action) ?? crypto.randomUUID();
-              outbox.add({ id, seat, action, at: Date.now() });
+              const seq = session.state?.seq;
+              if (seq !== undefined) outbox.add({ id, seat, action, at: Date.now(), seq });
             }}
             onImBack={() => conn.current?.sendSeat({ type: 'imBack' })}
             onA11yTempo={askA11yTempo}
