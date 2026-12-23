@@ -46,7 +46,7 @@ export async function openReports(db: Db): Promise<OpenReport[]> {
 
 async function log(
   db: Pick<Db, 'insert'>,
-  target: string,
+  target: string | null,
   action: 'reset-nick' | 'lock-nick' | 'unlock-nick' | 'suspend' | 'unsuspend' | 'close-report',
   d: Decision,
   until: Date | null = null,
@@ -150,7 +150,8 @@ export async function closeReport(
       .returning({ id: reports.id, target: reports.targetUser });
     const row = rows[0];
     if (row === undefined) return false;
-    if (decision !== null && row.target !== null)
+    // Logged also when the reported player is gone (the row keeps the report id).
+    if (decision !== null)
       await log(tx, row.target, 'close-report', {
         ...decision,
         reason: `${status}: ${decision.reason}`,

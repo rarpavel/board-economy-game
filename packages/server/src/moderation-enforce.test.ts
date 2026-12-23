@@ -9,6 +9,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GameAuth } from './auth/auth.ts';
 import { isSuspended } from './auth/auth.ts';
 import { handleNick } from './auth/nick-edit.ts';
+import { handleInvites } from './invites/http.ts';
+import type { Db } from './db/client.ts';
 import { MatchRoom } from './match-room.ts';
 
 const LATER = new Date(Date.now() + 7 * 86_400_000);
@@ -45,6 +47,47 @@ describe('D313: suspension', () => {
       await expect(MatchRoom.onAuth('tok', create)).resolves.toMatchObject({ userId: 'u1' });
     } finally {
       MatchRoom.auth = before;
+    }
+  });
+  it('the seat a suspended player already holds is not taken: a rejoin with its seat token gets in', async () => {
+    const before = MatchRoom.auth;
+    try {
+      MatchRoom.auth = fakeAuth({ suspendedUntil: LATER });
+      const rejoin = {
+        protocolVersion: PROTOCOL_VERSION,
+        matchId: '00000000-0000-4000-8000-000000000001',
+        seatToken: 'seat-token',
+      };
+      await expect(MatchRoom.onAuth('tok', rejoin)).resolves.toMatchObject({ userId: 'u1' });
+    } finally {
+      MatchRoom.auth = before;
+    }
+  });
+
+  it('a suspended account creates no invite link', async () => {
+    const auth = fakeAuth({ suspendedUntil: LATER });
+    const server = createServer(
+      (req, res) =>
+        void handleInvites(
+          { auth, db: {} as Db, limits: null, rooms: { byId: () => null, byCode: () => null } },
+          req,
+          res,
+        ),
+    );
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    try {
+      const r = await fetch(
+        `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/invites`,
+        {
+          method: 'POST',
+          headers: { authorization: 'Bearer t' },
+          body: JSON.stringify({ roomId: 'r1', kind: 'link' }),
+        },
+      );
+      expect(r.status).toBe(403);
+      expect(await r.json()).toEqual({ error: 'suspended' });
+    } finally {
+      await new Promise((r) => server.close(r));
     }
   });
 });
