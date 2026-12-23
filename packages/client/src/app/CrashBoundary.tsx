@@ -8,13 +8,15 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Button } from '../ui/index.ts';
 import { reportCrash } from './sentry.ts';
 import { reloadPage } from './retryImport.ts';
+import { matchSurvivesReload } from './storage.ts';
 
 function CrashScreen() {
   const { t } = useI18n();
   return (
     <main className="rl-crash" role="alert" data-testid="crash">
       <h1>{t('ui.crash.title')}</h1>
-      <p>{t('ui.crash.text')}</p>
+      {/* Compat audit r2 M4: no promise of the match when the reload cannot bring it back. */}
+      {matchSurvivesReload() && <p>{t('ui.crash.text')}</p>}
       <Button onClick={() => void reloadPage()}>{t('ui.crash.reload')}</Button>
     </main>
   );
