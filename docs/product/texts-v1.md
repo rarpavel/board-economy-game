@@ -558,7 +558,8 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.limitValue` | {limit} хв | {limit} min |
 | `ui.room.settings` | Налаштування кімнати | Room settings |
 | `ui.room.step` | Крок ходу | Turn step |
-| `ui.room.reserve` | Особистий резерв | Personal reserve |
+| `ui.room.reserve` (✎ v9) | «Запас»: резерв | Spare time: reserve |
+| `ui.room.zapasTotal` (✎ v9) | «Запас» на старті: {total} (резерв {reserve} + банк часу {bank}) | Spare time at the start: {total} (reserve {reserve} + time bank {bank}) |
 | `ui.room.secValue` | {sec} с | {sec} s |
 | `ui.room.newcomer` | Новачок | Newcomer |
 | `ui.room.learnOff` | Вимкнути | Turn off |
