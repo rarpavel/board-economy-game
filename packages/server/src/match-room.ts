@@ -202,8 +202,14 @@ export const UNWRITTEN_GIVE_UP_MS = 30 * 60_000;
 
 const BOT_LEVELS: readonly BotLevel[] = ['easy', 'intermediate', 'medium'];
 
-/** D19: «Покликати друга» works until the end of this round. */
-export const CALL_FRIEND_LAST_ROUND = 3;
+/**
+ * D19 ✎ (З35, D295): «Покликати друга» works while the match clock is under half of the match limit (10:00 of 20, 20:00
+ * of 40); until 23.12 it closed after round 3, about 3–4 minutes in, before a late friend usually comes. The client
+ * mirrors it in match/callFriend.ts.
+ */
+export function callFriendWindowOpen(clockMs: number, limitMs: number): boolean {
+  return clockMs * 2 < limitMs;
+}
 /**
  * #115 decision 7: after the end the room asks for the seats' league points this long after the previous try (the
  * meta job runs about 2 s after the finish); the tries fit in the results window (60 s).
@@ -816,7 +822,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   /**
    * #99 «Покликати друга» (D19): may a friend take the bot of engine `seat` now? A running match (not «Перша гра»)
-   * before the end of round 3, the seat a lobby bot's (never a substitute of a human, #67) and still in the game.
+   * while its clock is under half of the limit (D19 ✎ З35), the seat a lobby bot's (never a substitute of a human, #67) and still in the game.
    */
   canCallFriend(seat: number): boolean {
     const match = this.match;
@@ -824,9 +830,17 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (match === null || table === null || this.preset || this.shuttingDown) return false;
     const st = match.state;
     if (st.status !== 'playing' && st.status !== 'rolePick') return false;
-    if (st.round > CALL_FRIEND_LAST_ROUND) return false;
+    if (!this.callFriendWindow()) return false;
     if (table.participants[seat]?.kind !== 'bot') return false;
     return st.seats.find((x) => x.seat === seat)?.status === 'active';
+  }
+
+  /** D19 ✎ (З35): the match clock is still under half of the limit (no timers yet = the match has just started). */
+  private callFriendWindow(): boolean {
+    const match = this.match;
+    if (match === null) return false;
+    const clockMs = this.timers?.clockMs ?? 0;
+    return callFriendWindowOpen(clockMs, match.state.settings.matchLimitMin * 60_000);
   }
 
   /** #99: some bot seat of this match can be taken by a «Покликати друга» invite now. */
@@ -838,7 +852,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   /**
    * #99 decision 2: what the preview of a `call_friend` link may show while it can still be used: seats taken by
-   * people and all seats. Null once no bot seat can be taken (after round 3, finished).
+   * people and all seats. Null once no bot seat can be taken (past half of the clock, finished).
    */
   get callFriendTable(): { readonly taken: number; readonly seats: number } | null {
     const table = this.lobby?.startedTable ?? null;
@@ -851,7 +865,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   }
 
   /**
-   * #99 «Реванш разом» (D19): may a friend be invited to this match's rematch now? After round 3 of a running match
+   * #99 «Реванш разом» (D19): may a friend be invited to this match's rematch now? Past half of a running match's clock
    * (before it a bot seat is «Покликати друга») or on the results screen before the vote is decided; not in «Перша
    * гра»; while a seat of the table played by a bot is left for one more guest.
    */
@@ -863,7 +877,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (st.status === 'finished') {
       if (this.rematch === null || this.rematch.done) return false;
     } else if (st.status !== 'playing' && st.status !== 'rolePick') return false;
-    else if (st.round <= CALL_FRIEND_LAST_ROUND) return false;
+    else if (this.callFriendWindow()) return false;
     const bots = table.participants.filter((p) => p.kind === 'bot').length;
     return this.rematchGuests.size < bots;
   }
@@ -1340,7 +1354,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /**
    * #99 «Покликати друга» (decisions 4–5): a signed-in user without a seat here opens a `call_friend` invite. The room
    * checks the match, a block with any person in it (#110, the same answer as a gone room), then uses the invite up
-   * and gives its bot seat to the user. Refusals: 403 `invite unavailable` (unknown, used, expired, round 3 over).
+   * and gives its bot seat to the user. Refusals: 403 `invite unavailable` (unknown, used, expired, past half of the clock).
    */
   private async joinByInvite(
     client: Client,

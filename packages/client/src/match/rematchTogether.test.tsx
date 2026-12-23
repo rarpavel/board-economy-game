@@ -7,7 +7,7 @@ import type { State } from '../board/model.ts';
 import { I18nProvider } from '../i18n/I18nProvider.tsx';
 import { createRematchLink, openCall, openInvite, rematchStatus } from '../net/invite.ts';
 import { REMATCH_POLL_MS, RematchWait } from '../screens/RematchWait.tsx';
-import { CALL_FRIEND_LAST_ROUND, rematchTogetherOpen } from './callFriend.ts';
+import { rematchTogetherOpen } from './callFriend.ts';
 import type { SeatPresence } from './presence.ts';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -15,7 +15,8 @@ import type { SeatPresence } from './presence.ts';
 const state = (over: Record<string, unknown> = {}): State =>
   ({
     status: 'playing',
-    round: CALL_FRIEND_LAST_ROUND + 1,
+    round: 5,
+    settings: { matchLimitMin: 20 },
     seats: [
       { seat: 0, status: 'active' },
       { seat: 1, status: 'active' },
@@ -30,20 +31,21 @@ const presence = (control: 'bot' | 'substitute'): Map<number, SeatPresence> =>
   ]);
 
 describe('rematchTogetherOpen (D19)', () => {
-  it('opens after round 3 and on the results while a bot sits at the table', () => {
-    expect(rematchTogetherOpen(state(), presence('bot'), 0, false)).toBe(true);
-    expect(rematchTogetherOpen(state({ status: 'finished' }), presence('bot'), 0, false)).toBe(
-      true,
-    );
+  // D19 ✎ З35: «Покликати друга» holds the first half of the match clock (10:00 of 20), «Реванш разом» the rest.
+  const HALF = 10 * 60_000;
+
+  it('opens from half of the match clock and on the results while a bot sits at the table', () => {
+    expect(rematchTogetherOpen(state(), presence('bot'), 0, false, HALF)).toBe(true);
     expect(
-      rematchTogetherOpen(state({ round: CALL_FRIEND_LAST_ROUND }), presence('bot'), 0, false),
-    ).toBe(false);
+      rematchTogetherOpen(state({ status: 'finished' }), presence('bot'), 0, false, HALF - 1),
+    ).toBe(true);
+    expect(rematchTogetherOpen(state(), presence('bot'), 0, false, HALF - 1)).toBe(false);
   });
 
   it('stays shut without a bot (a substitute is a person), for a spectator and in «Перша гра»', () => {
-    expect(rematchTogetherOpen(state(), presence('substitute'), 0, false)).toBe(false);
-    expect(rematchTogetherOpen(state(), presence('bot'), null, false)).toBe(false);
-    expect(rematchTogetherOpen(state(), presence('bot'), 0, true)).toBe(false);
+    expect(rematchTogetherOpen(state(), presence('substitute'), 0, false, HALF)).toBe(false);
+    expect(rematchTogetherOpen(state(), presence('bot'), null, false, HALF)).toBe(false);
+    expect(rematchTogetherOpen(state(), presence('bot'), 0, true, HALF)).toBe(false);
   });
 });
 

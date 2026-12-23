@@ -176,8 +176,8 @@ export type RematchLink =
   { readonly link: string } | { readonly refused: 'notInvitable' | 'failed' };
 
 /**
- * «Реванш разом» (D19, issue 99 decision 4): after round 3 or on the results, a reusable link that seats a friend in
- * this match's rematch. 409 = no bot seat left for a guest, round 3 not over, or «Перша гра».
+ * «Реванш разом» (D19, issue 99 decision 4): from half of the match clock (spec З35) or on the results, a reusable link that seats a friend in
+ * this match's rematch. 409 = no bot seat left for a guest, the clock not yet at half, or «Перша гра».
  */
 export async function createRematchLink(
   endpoint: string,

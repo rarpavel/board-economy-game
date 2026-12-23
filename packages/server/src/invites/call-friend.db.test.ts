@@ -1,6 +1,6 @@
 /**
  * #99 part 2 «Покликати друга» on Postgres: creating a `call_friend` invite (a person of the running match, a bot
- * seat before the end of round 3), its preview and «open» answer, the single-use claim, and the friend seat in
+ * seat while the match clock is under half of the limit, spec З35), its preview and «open» answer, the single-use claim, and the friend seat in
  * `match_seats` / `matches.call_friend` that a restore and the meta step read.
  */
 import { createServer, type Server } from 'node:http';

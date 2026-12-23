@@ -2,13 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 import type { State } from '../board/model.ts';
 import { joinFailure } from '../net/connection.ts';
 import { callFromUrl, createCallLink, openCall } from '../net/invite.ts';
-import { CALL_FRIEND_LAST_ROUND, callableSeats } from './callFriend.ts';
+import { callableSeats } from './callFriend.ts';
 import type { SeatPresence } from './presence.ts';
 
 const state = (over: Record<string, unknown> = {}): State =>
   ({
     status: 'playing',
     round: 2,
+    settings: { matchLimitMin: 20 },
     seats: [
       { seat: 0, status: 'active' },
       { seat: 1, status: 'active' },
@@ -30,20 +31,22 @@ const presence = new Map<number, SeatPresence>(
 );
 
 describe('callableSeats (D19, issue 99 decision 4)', () => {
-  it('offers only active bot seats, not substitutes, up to round 3', () => {
-    expect([...callableSeats(state(), presence, 0, false)]).toEqual([1]);
+  // D19 ✎ З35: open while the match clock is under half of the limit (10:00 of 20, 20:00 of 40).
+  const HALF = 10 * 60_000;
+
+  it('offers only active bot seats, not substitutes, while the clock is under half of the limit', () => {
+    expect([...callableSeats(state(), presence, 0, false, 0)]).toEqual([1]);
+    expect([...callableSeats(state({ round: 9 }), presence, 0, false, HALF - 1)]).toEqual([1]);
+    expect(callableSeats(state(), presence, 0, false, HALF).size).toBe(0);
     expect([
-      ...callableSeats(state({ round: CALL_FRIEND_LAST_ROUND }), presence, 0, false),
+      ...callableSeats(state({ settings: { matchLimitMin: 40 } }), presence, 0, false, HALF),
     ]).toEqual([1]);
-    expect(
-      callableSeats(state({ round: CALL_FRIEND_LAST_ROUND + 1 }), presence, 0, false).size,
-    ).toBe(0);
   });
 
   it('nothing for a spectator, in «Перша гра», or once the match is over', () => {
-    expect(callableSeats(state(), presence, null, false).size).toBe(0);
-    expect(callableSeats(state(), presence, 0, true).size).toBe(0);
-    expect(callableSeats(state({ status: 'finished' }), presence, 0, false).size).toBe(0);
+    expect(callableSeats(state(), presence, null, false, 0).size).toBe(0);
+    expect(callableSeats(state(), presence, 0, true, 0).size).toBe(0);
+    expect(callableSeats(state({ status: 'finished' }), presence, 0, false, 0).size).toBe(0);
   });
 });
 
