@@ -134,6 +134,11 @@ export function Onboarding({
   });
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Scenario audit r2 group 7 L-2: «Далі» without a month or year said nothing; a press marks the empty field and takes
+  // focus to it, whose label («Місяць», «Рік») tells what is missing.
+  const [ageTried, setAgeTried] = useState(false);
+  const monthRef = useRef<HTMLSelectElement>(null);
+  const yearRef = useRef<HTMLSelectElement>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
   const [custom, setCustom] = useState('');
   /** `typed`: the typed nick caused it, so the field is marked invalid (a failed «Інший» is not the field's fault). */
@@ -189,7 +194,12 @@ export function Onboarding({
 
   const submitAge = async (e?: FormEvent): Promise<void> => {
     e?.preventDefault();
-    if (birth.month === null || birth.year === null || busy) return;
+    if (busy) return;
+    if (birth.month === null || birth.year === null) {
+      setAgeTried(true);
+      (birth.month === null ? monthRef : yearRef).current?.focus();
+      return;
+    }
     const answer: BirthMonth = { year: birth.year, month: birth.month };
     const today = new Date();
     if (!ageAllowed(answer, today)) {
@@ -446,6 +456,8 @@ export function Onboarding({
               <span className="rl-onb-select">
                 <select
                   data-testid="birth-month"
+                  ref={monthRef}
+                  aria-invalid={ageTried && birth.month === null ? true : undefined}
                   value={birth.month ?? ''}
                   onChange={(e) =>
                     setBirth((b) => ({
@@ -470,6 +482,8 @@ export function Onboarding({
               <span className="rl-onb-select">
                 <select
                   data-testid="birth-year"
+                  ref={yearRef}
+                  aria-invalid={ageTried && birth.year === null ? true : undefined}
                   value={birth.year ?? ''}
                   onChange={(e) =>
                     setBirth((b) => ({
