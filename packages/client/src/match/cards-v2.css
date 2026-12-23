@@ -191,22 +191,32 @@
       display: none;
     }
   }
-  /* H-1: with large text the ribbon keeps the name to a line or two (no preview; the name and the high bid under it
-     no larger than at 150 % text, by `zoom` against `--text-scale`, since type itself takes only tokens), so the high
-     bid and «Пас» share what is left; the raises in the dock share one row instead of wrapping the third one under the
-     screen. */
-  html[data-text-large] .screen.match.frame .card-slot > .auction-card > .rib > .rl2-thumb {
+  /* H-1 (spec §25 З120): on a phone with large text the ribbon keeps the name to a line or two (no preview; the
+     name and the high bid under it no larger than at 150 % text, by `zoom` against `--text-scale`, since type itself
+     takes only tokens), so the high bid and «Пас» share what is left; the raises in the dock share one row instead of
+     wrapping the third one under the screen. The upright tablet has the room and keeps the full size. */
+  html[data-text-large]
+    .screen.match.frame:not(.tablet)
+    .card-slot
+    > .auction-card
+    > .rib
+    > .rl2-thumb {
     display: none;
   }
-  html[data-text-large] .screen.match.frame .card-slot > .auction-card > .rib h3 {
+  html[data-text-large] .screen.match.frame:not(.tablet) .card-slot > .auction-card > .rib h3 {
     zoom: min(1, calc(1.5 / var(--text-scale, 1)));
   }
-  html[data-text-large] .screen.match.frame .card-slot > .auction-card .auction-bid > .rl2-money {
+  html[data-text-large]
+    .screen.match.frame:not(.tablet)
+    .card-slot
+    > .auction-card
+    .auction-bid
+    > .rl2-money {
     zoom: min(1, calc(1.5 / var(--text-scale, 1)));
   }
   /* The bar under the bids is empty while they are docked: it gives its row to the card. */
   html[data-text-large]
-    .screen.match.frame
+    .screen.match.frame:not(.tablet)
     .match-area--panel:has(> .card-slot > .auction-card:not([data-queued]))
     .match-dock
     > .action-bar:empty {
@@ -214,7 +224,7 @@
   }
   /* «Ставка: Бот 2» already names the leader: the portrait gives its width to that line, so it does not wrap. */
   html[data-text-large]
-    .screen.match.frame
+    .screen.match.frame:not(.tablet)
     .card-slot
     > .auction-card
     .auction-lead
@@ -222,58 +232,77 @@
     display: none;
   }
   /* On its side (a column under 400 px high) and on a phone up to 700 px high the name takes one line where it can. */
-  html[data-text-large] .screen.match.frame.phoneLandscape .card-slot > .auction-card > .rib h3 {
+  html[data-text-large]
+    .screen.match.frame:not(.tablet).phoneLandscape
+    .card-slot
+    > .auction-card
+    > .rib
+    h3 {
     zoom: min(1, calc(1.25 / var(--text-scale, 1)));
   }
   @media (max-height: 700px) {
-    html[data-text-large] .screen.match.frame .card-slot > .auction-card > .rib h3 {
+    html[data-text-large] .screen.match.frame:not(.tablet) .card-slot > .auction-card > .rib h3 {
       zoom: min(1, calc(1.25 / var(--text-scale, 1)));
     }
     /* «Ставка: Бот 2» and the amount on one line, so the high bid stays over «Пас» with four players in the HUD. */
-    html[data-text-large] .screen.match.frame .card-slot > .auction-card .auction-bid {
+    html[data-text-large] .screen.match.frame:not(.tablet) .card-slot > .auction-card .auction-bid {
       flex-direction: row;
       flex-wrap: wrap;
       align-items: baseline;
       column-gap: var(--space-2);
     }
-    html[data-text-large] .screen.match.frame .card-slot > .auction-card .auction-bid > .rl2-money {
+    html[data-text-large]
+      .screen.match.frame:not(.tablet)
+      .card-slot
+      > .auction-card
+      .auction-bid
+      > .rl2-money {
       zoom: min(1, calc(1.2 / var(--text-scale, 1)));
     }
     /* Four players in the HUD leave the card ~250 px: the ribbon, the body's top, the leader and the foot give up some
        padding, so the high bid stays above «Пас». */
-    html[data-text-large] .screen.match.frame .card-slot > .auction-card > .rib {
+    html[data-text-large] .screen.match.frame:not(.tablet) .card-slot > .auction-card > .rib {
       padding-block: 6px;
     }
-    html[data-text-large] .screen.match.frame .card-slot > .auction-card > .body {
+    html[data-text-large] .screen.match.frame:not(.tablet) .card-slot > .auction-card > .body {
       padding-top: 4px;
     }
-    html[data-text-large] .screen.match.frame .card-slot > .auction-card .auction-lead {
+    html[data-text-large]
+      .screen.match.frame:not(.tablet)
+      .card-slot
+      > .auction-card
+      .auction-lead {
       padding-block: 0;
     }
-    html[data-text-large] .screen.match.frame .card-slot > .auction-card > .body > .foot {
+    html[data-text-large]
+      .screen.match.frame:not(.tablet)
+      .card-slot
+      > .auction-card
+      > .body
+      > .foot {
       padding-bottom: var(--space-1);
     }
   }
   /* H-1 (jail): the jail card's body is its buttons alone, so they cannot stick over its ribbon; at 200 % «Карантин
      документів» took three lines and the card outgrew the room under the HUD. Its name is capped as the auction's. */
-  html[data-text-large] .screen.match.frame [data-testid='jail-card'] > .rib h3 {
+  html[data-text-large] .screen.match.frame:not(.tablet) [data-testid='jail-card'] > .rib h3 {
     zoom: min(1, calc(1.5 / var(--text-scale, 1)));
     overflow-wrap: normal;
   }
   @media (max-height: 700px) {
-    html[data-text-large] .screen.match.frame [data-testid='jail-card'] > .rib h3 {
+    html[data-text-large] .screen.match.frame:not(.tablet) [data-testid='jail-card'] > .rib h3 {
       zoom: min(1, calc(1.25 / var(--text-scale, 1)));
     }
   }
   /* The bids are the dock: it keeps its height while the auction is open, and the card gives up the room instead. */
   html[data-text-large]
-    .screen.match.frame
+    .screen.match.frame:not(.tablet)
     .match-area--panel:has(> .card-slot > .auction-card:not([data-queued]))
     .match-dock {
     flex-shrink: 0;
     padding-top: var(--space-2);
   }
-  html[data-text-large] .screen.match.frame .auction-bids.docked > .bid {
+  html[data-text-large] .screen.match.frame:not(.tablet) .auction-bids.docked > .bid {
     flex: 1 1 0;
     min-width: 0;
   }
