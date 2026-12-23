@@ -50,7 +50,10 @@ describe('results: what the match gave', () => {
     host.remove();
   });
 
-  const render = async (matchRewards: MatchRewardsMsg | null): Promise<void> => {
+  const render = async (
+    matchRewards: MatchRewardsMsg | null,
+    load: RewardsLoader = loadRewards,
+  ): Promise<void> => {
     act(() =>
       root.render(
         <I18nProvider locale="uk">
@@ -59,7 +62,7 @@ describe('results: what the match gave', () => {
             config={config}
             you={0}
             onLeave={() => {}}
-            loadRewards={loadRewards}
+            loadRewards={load}
             matchRewards={matchRewards}
           />
         </I18nProvider>,
@@ -76,6 +79,22 @@ describe('results: what the match gave', () => {
     expect(text('results-level-up')).toBe('Новий рівень 2!');
     expect(text('results-achievements')).toBe('Досягнення за партію: Перший крок');
     expect(text('results-rewards-where')).not.toBeNull();
+  });
+
+  it("without the progress read (no token, 401) the room's rewards still show", async () => {
+    await render({ type: 'matchRewards', xp: 40, level: 3, unlocked: [] }, async () => ({
+      progress: null,
+      goals: null,
+    }));
+    expect(text('results-xp-gained')).toBe('+40 XP');
+    expect(host.querySelector('#results-level')?.textContent).toBe('Рів. 3');
+    expect(text('results-level-up')).toBe('Новий рівень 3!');
+  });
+
+  it('a level-up the progress read has not caught yet hides the old bar', async () => {
+    await render({ type: 'matchRewards', xp: 200, level: 3, unlocked: [] });
+    expect(host.querySelector('#results-level')?.textContent).toBe('Рів. 3');
+    expect(host.querySelector('.results-xp .bar')).toBeNull();
   });
 
   it('before the room says: no level-up or achievement lines', async () => {
