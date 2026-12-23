@@ -21,6 +21,7 @@ import {
   type StoredSeat,
 } from '../net/connection.ts';
 import { withGuest } from '../net/guest.ts';
+import { joinedHere } from '../net/lastResult.ts';
 import { ActionOutbox } from '../net/outbox.ts';
 import {
   isRoomMissing,
@@ -118,6 +119,11 @@ const INVITE_GONE = { code: 403, message: 'invite unavailable' };
  * «Код невірний» (scenario audit r1 H-3). MATCHMAKE_INVALID_ROOM_ID maps to `roomGone`.
  */
 const ROOM_GONE = { code: 522, message: 'room gone' };
+/**
+ * Scenario audit r2 group 3 H-2: the stored seat of a match played here is gone (the match ended while the tab was
+ * away). The hub's «Поки тебе не було» card tells how it ended; «Попроси в друга новий код» would be wrong.
+ */
+const MATCH_ENDED = { matchEnded: true };
 
 /** A link join: «no room with this code» becomes a gone room. */
 async function linkJoin(join: () => Promise<RoomConnection>): Promise<RoomConnection> {
@@ -362,7 +368,7 @@ export function App() {
         setView({ kind: 'rematchWait', invite: wait });
         return;
       }
-      setView({ kind: 'home', notice: hubFailure(e), busy: false });
+      setView({ kind: 'home', notice: e === MATCH_ENDED ? null : hubFailure(e), busy: false });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, []);
@@ -396,6 +402,8 @@ export function App() {
                 ),
               );
             }
+            if ((e as { code?: unknown } | null)?.code === 522 && joinedHere(seat.matchId))
+              throw MATCH_ENDED;
           }
           throw e;
         }
