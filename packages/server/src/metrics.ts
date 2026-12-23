@@ -85,6 +85,9 @@ export const metrics = {
   journalOldestUnwrittenMs: new Gauge(),
   /** Matches paused because storage was down for STORAGE_PAUSE_MS. */
   storagePausedMatches: new Gauge(),
+  /** Safety audit r1 C1 (D311): open player reports at the last daily check, and the age of the oldest. */
+  reportsOpen: new Gauge(),
+  reportsOldestOpenMs: new Gauge(),
   /** Message in → `accepted` out for an applied player action, ms (#74). */
   actionLatencyMs: new Summary(),
   /** `sdk` = Colyseus reconnection inside the window; `rejoin` = joinById after a restart or a new socket (#74). */

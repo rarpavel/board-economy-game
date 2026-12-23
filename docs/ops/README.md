@@ -38,6 +38,7 @@ labelled `ops:alert` stay as a log only.
 | --- | --- | --- |
 | Server down, certificate expiring | Sentry uptime monitor on `https://play.rollisle.com/game/healthz` | 2 failures in a row |
 | Match lost, storage pause, journal conflict, retention failed or blocked | server `reportOps`: `match.abandoned`, `storage.paused`, `journal.conflict`, `retention.failed`, `retention.blocked` | tag `ops` |
+| Player reports waiting (daily while any is open; count and oldest age in the log and `/metrics`, never a nick or id, D311) | server `reportOps`: `reports.open` | tag `ops`; act per «Скарги» below |
 | Disk ≥ 85 %, memory < 10 %, OOM kill, a container down, local dump > 26 h, update waiting > 7 h | VPS `rollisle-hostcheck` every 5 min: `ops.disk`, `ops.memory`, `ops.oom`, `ops.container`, `ops.backup`, `ops.deploy` | tag `ops` |
 | An update failed on the VPS (also one that waited and ran later) | `rollisle-deploy`: `ops.deploy` | tag `ops` |
 | A deploy workflow failed | `deploy-playtest.yml` job `alert`: `ops.deploy` | tag `ops` |
@@ -48,9 +49,23 @@ labelled `ops:alert` stay as a log only.
 | Error spike | Sentry issue alert | > 20 events in 5 min, or a new issue |
 | Slow actions | Grafana alert on `histogram_quantile(0.95, sum(rate(action_latency_seconds_bucket[5m])) by (le))` (needs `/metrics` scraped) | > 0.25 s for 10 min |
 
+## Скарги (D311)
+
+Сповіщення `reports.open` приходить раз на добу, поки є відкриті скарги. Строк реакції: 72 години від скарги (у лозі сервера рядок `reports: N open, oldest since … (past 72 h)`, коли строк минув). Скарги читає Pasha.
+
+1. Зайти на сервер і відкрити список (на плейтест-VPS усередині контейнера сервера, `DATABASE_URL` уже задано):
+   `sudo docker exec -it rollisle-server-a-1 node packages/server/scripts/moderation.ts reports`
+   Рядок: дата, id скарги, тип (`nick`, `request`, `invite`), нік на момент скарги і теперішній, id гравця, партія.
+2. Вирішити: нік образливий чи видає себе за адміністрацію → та сама команда, що в кроці 1, з `reset-nick <userId>` замість `reports`; інакше нічого.
+3. Закрити: та сама команда з `close <reportId> actioned` (щось зроблено) або `dismissed` (порушення нема). Закрита скарга зберігається 12 місяців.
+
+Сповіщенням служить подія `reports.open`, а не `reports_open` у `/metrics`: це число з останньої щоденної перевірки лише в того процесу, що її зробив (після рестарту 0 до наступної).
+
+Порушнику гра нічого не пише; той, хто скаржився, бачив «Скаргу надіслано».
+
 ## Metrics
 
-`GET /metrics` on `METRICS_PORT` (9091 in production), internal only: Fly scrapes it through the `[metrics]` section of `fly.toml` (`port = 9091`, `path = "/metrics"`) into its managed Prometheus; Grafana at fly-metrics.net. Labels are fixed words, never ids. Series: `rooms_active{phase}`, `matches_active`, `clients_connected`, `action_latency_seconds`, `journal_write_seconds`, `journal_queue_depth`, `journal_oldest_unwritten_seconds`, `storage_paused_matches`, `journal_write_errors_total`, `journal_conflicts_total`, `reconnects_total{kind}`, `substitutions_total{reason}`, `rate_limited_total{what}`, `matches_finished_total{how}`, `retention_deleted_total{rule}`, plus Node process metrics (`nodejs_eventloop_lag_p99_seconds`, `process_resident_memory_bytes`, CPU).
+`GET /metrics` on `METRICS_PORT` (9091 in production), internal only: Fly scrapes it through the `[metrics]` section of `fly.toml` (`port = 9091`, `path = "/metrics"`) into its managed Prometheus; Grafana at fly-metrics.net. Labels are fixed words, never ids. Series: `rooms_active{phase}`, `matches_active`, `clients_connected`, `action_latency_seconds`, `journal_write_seconds`, `journal_queue_depth`, `journal_oldest_unwritten_seconds`, `storage_paused_matches`, `journal_write_errors_total`, `journal_conflicts_total`, `reconnects_total{kind}`, `substitutions_total{reason}`, `rate_limited_total{what}`, `matches_finished_total{how}`, `retention_deleted_total{rule}`, `reports_open`, `reports_oldest_open_seconds`, plus Node process metrics (`nodejs_eventloop_lag_p99_seconds`, `process_resident_memory_bytes`, CPU).
 
 ## Error budget (#128)
 Four weekly SLOs (Monday–Sunday, Europe/Kyiv): lost matches ≤ 0.5% (≤ 1 in a week under 200 matches), availability ≥ 99.5%, action p95 ≤ 100 ms with «Slow actions» firing at most once, client crashes ≤ 1 per 100 matches. `.github/workflows/slo-weekly.yml` runs `pnpm --filter @rollisle/server slo-report --weeks 2` every Monday 07:00 UTC and writes the issue «Error budget: week of …» (label `ops:report`). A row without data does not pass; the release needs two full weeks in a row that pass every row (`docs/release/checklist.md`).
