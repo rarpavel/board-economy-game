@@ -921,6 +921,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private playOnSeat: SeatId | null = null;
   /** Seats whose member left the match on purpose (consented leave) after the start (D243). */
   private readonly leftSeats = new Set<SeatId>();
+  /** Group 3 H1: the seat's substituted-turn count when its last socket dropped, for «бот зіграв за тебе». */
+  private readonly droppedAtTurns = new Map<SeatId, number>();
   /** #95 «Перша гра»: 4 seats with 3 easy bots, 20 min, no human timers, the Builder given, starts on join. */
   private preset = false;
   /** Spec §25 З5: a newcomer's solo match without the preset; its easy bots play as in «Перша гра». */
@@ -1172,6 +1174,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.bind(client, slot);
       metrics.reconnects.inc('rejoin');
       this.sync(client);
+      this.tellBotPlayed(client, slot);
       if (!this.lobby.started) this.broadcastLobby();
       return;
     }
@@ -1381,6 +1384,23 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.setConnected(slot, true);
     metrics.reconnects.inc('sdk');
     this.sync(client);
+    this.tellBotPlayed(client, slot);
+  }
+
+  /**
+   * Scenario audit group 3 H1: after the welcome of a seat that came back, how many of its turns the substitute played
+   * while it was away (nothing when it played none). Once per drop.
+   */
+  private tellBotPlayed(client: Client, slot: number): void {
+    const seat = this.lobby.seatOf(slot);
+    const match = this.match;
+    if (seat === null || match === null || this.seatPresence === null) return;
+    const before = this.droppedAtTurns.get(seat);
+    if (before === undefined) return;
+    this.droppedAtTurns.delete(seat);
+    const turns = Math.min(999, this.seatPresence.substitutedTurns(seat) - before);
+    if (turns < 1 || match.state.status === 'finished') return;
+    send(client, { type: 'notice', seq: match.state.seq, notice: { kind: 'botPlayed', turns } });
   }
 
   override onLeave(client: Client, code?: number): void {
@@ -3305,6 +3325,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       const drop = solo.set('disconnected', !connected, now);
       this.soloChanged(back ?? drop);
     }
+    if (!connected) this.droppedAtTurns.set(seat, this.seatPresence.substitutedTurns(seat));
     this.seatPresence.setConnected(seat, connected, MatchRoom.now());
     this.presenceChanged();
     if (this.rematch !== null && !this.rematch.done) {
