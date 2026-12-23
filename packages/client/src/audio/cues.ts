@@ -73,6 +73,10 @@ export function sfxFor(e: GameEvent, c: CueContext): SfxId[] {
  * and coins between others (which keep the small/big escalation), stay as they are.
  */
 export function islandCue(id: SfxId, e: GameEvent, me: number | null): AnySfxId {
+  // Sound audit M5 (D318): an auction I won does not sound like one I lost.
+  if (me !== null && e.type === 'AUCTION_CLOSED' && id === 'sfx.auction.sold') {
+    return e.payload.winner === me ? 'sfx.island.won' : id;
+  }
   if (me === null || e.type !== 'MONEY' || (id !== 'sfx.coins.small' && id !== 'sfx.coins.big')) {
     return id;
   }
@@ -99,4 +103,45 @@ export function hapticFor(e: GameEvent, me: number | null): number | null {
 export function resultCue(place: number | null): SfxId | null {
   if (place === null) return null;
   return place === 1 ? 'sfx.win' : 'sfx.lose';
+}
+
+/**
+ * Sound audit M4/M5 (D318): the viewer's moments `sfxFor` leaves silent, played beside its cues. Money between the
+ * viewer and the bank (salary on «Старт», tax, a card's payment, a fine) sounds as coins to or from the viewer; others'
+ * bank money stays silent (it is most of a match's money). `lastBidder` is the seat of the auction's standing bid
+ * before this event, for «перебили».
+ */
+export function viewerCue(
+  e: GameEvent,
+  me: number | null,
+  lastBidder: number | null,
+): AnySfxId | null {
+  if (me === null) return null;
+  switch (e.type) {
+    case 'MONEY': {
+      const { from, to } = e.payload;
+      if (from !== null && to !== null) return null;
+      if (to === me) return 'sfx.island.coins.in';
+      if (from === me) return 'sfx.island.coins.out';
+      return null;
+    }
+    case 'TRADE_ACCEPTED':
+      return e.payload.from === me || e.payload.to === me ? 'sfx.island.trade.done' : null;
+    case 'TRADE_REJECTED':
+    case 'TRADE_EXPIRED':
+    case 'TRADE_CLOSED':
+      return e.payload.from === me ? 'sfx.island.trade.no' : null;
+    case 'TRADE_CANCELLED':
+      return e.payload.to === me ? 'sfx.island.trade.no' : null;
+    case 'DEBT_OPENED':
+      return e.payload.debtor === me ? 'sfx.island.debt' : null;
+    case 'JAILED':
+      return e.payload.seat === me ? 'sfx.island.jail' : null;
+    case 'LAST_ROUND':
+      return 'sfx.island.lastround';
+    case 'BID_PLACED':
+      return lastBidder === me && e.payload.seat !== me ? 'sfx.island.outbid' : null;
+    default:
+      return null;
+  }
 }

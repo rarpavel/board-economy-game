@@ -56,7 +56,9 @@ export const DUCKING: ReadonlySet<SfxId> = new Set<SfxId>(['sfx.win', 'sfx.bankr
  * ship samples (with redesign G6). Kept apart from SFX_IDS, the skin's effect table of #91: a landing, coins paid to
  * the viewer (higher, with a bell) and by the viewer (lower, shorter), and the sea under a match on the music bus.
  * Sound audit D316: «Твій хід» (a rising two-note bell) and the last two seconds of the viewer's own timer (a tone above
- * `sfx.timer.warn`, so the warning climbs).
+ * `sfx.timer.warn`, so the warning climbs). Sound audit M5 (D318): moments that had no sound of their own: a trade of
+ * mine done or turned down, my debt, «Затримка», the last round, outbid at an auction, an auction I won, and a friend
+ * who comes into the waiting room.
  */
 export const ISLAND_SFX_IDS = [
   'sfx.island.land',
@@ -65,6 +67,14 @@ export const ISLAND_SFX_IDS = [
   'sfx.island.sea',
   'sfx.island.turn',
   'sfx.island.timer.last',
+  'sfx.island.trade.done',
+  'sfx.island.trade.no',
+  'sfx.island.debt',
+  'sfx.island.jail',
+  'sfx.island.lastround',
+  'sfx.island.outbid',
+  'sfx.island.won',
+  'sfx.island.join',
 ] as const;
 
 export type IslandSfxId = (typeof ISLAND_SFX_IDS)[number];
@@ -79,6 +89,14 @@ export const ISLAND_STATE_CUES: ReadonlySet<IslandSfxId> = new Set<IslandSfxId>(
   'sfx.island.coins.out',
   'sfx.island.turn',
   'sfx.island.timer.last',
+  'sfx.island.trade.done',
+  'sfx.island.trade.no',
+  'sfx.island.debt',
+  'sfx.island.jail',
+  'sfx.island.lastround',
+  'sfx.island.outbid',
+  'sfx.island.won',
+  'sfx.island.join',
 ]);
 
 /** True for a cue about the state (#91 decision 7), of the kit or of the island. */

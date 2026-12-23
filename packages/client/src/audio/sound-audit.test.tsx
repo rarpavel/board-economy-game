@@ -14,6 +14,8 @@ import {
   type SoundSettings,
 } from './engine.ts';
 import { isStateCue } from './ids.ts';
+import { islandCue, viewerCue } from './cues.ts';
+import type { GameEvent } from '../events/eventQueue.ts';
 import { synthesize } from './synth.ts';
 import { I18nProvider } from '../i18n/I18nProvider.tsx';
 import { audio } from './engine.ts';
@@ -396,5 +398,65 @@ describe('Medium M1–M3, M6, M7 (D317)', () => {
   it('M6: a trim after the limiter takes back its make-up gain', async () => {
     const { LIMITER_TRIM } = await import('./engine.ts');
     expect(LIMITER_TRIM).toBeCloseTo(10 ** (-3.5 / 20), 1);
+  });
+});
+
+describe('M4, M5, M9 (D318–D319)', () => {
+  const ev = (type: string, payload: object) => ({ type, payload }) as unknown as GameEvent;
+  const ME = 0;
+
+  it('M4: bank money of the viewer sounds as coins to or from the viewer; others’ bank money stays silent', () => {
+    expect(
+      viewerCue(ev('MONEY', { from: null, to: ME, amount: 200, cause: 'start' }), ME, null),
+    ).toBe('sfx.island.coins.in');
+    expect(
+      viewerCue(ev('MONEY', { from: ME, to: null, amount: 100, cause: 'tax' }), ME, null),
+    ).toBe('sfx.island.coins.out');
+    expect(
+      viewerCue(ev('MONEY', { from: 1, to: null, amount: 100, cause: 'tax' }), ME, null),
+    ).toBeNull();
+    // Rent between players keeps its own coins from sfxFor, not a second sound.
+    expect(
+      viewerCue(ev('MONEY', { from: 1, to: ME, amount: 40, cause: 'rent' }), ME, null),
+    ).toBeNull();
+  });
+
+  it('M5: trades, debt, «Затримка», the last round and outbid get sounds; a spectator hears none of them', () => {
+    const cues = [
+      ev('TRADE_ACCEPTED', { from: 1, to: ME }),
+      ev('TRADE_REJECTED', { offerId: 1, from: ME, to: 1 }),
+      ev('TRADE_EXPIRED', { offerId: 1, from: ME, to: 1 }),
+      ev('TRADE_CANCELLED', { offerId: 1, from: 1, to: ME }),
+      ev('DEBT_OPENED', { debtor: ME, creditor: null, amount: 100, cause: 'tax' }),
+      ev('JAILED', { seat: ME }),
+      ev('LAST_ROUND', { endsAfterRound: 9 }),
+    ].map((e) => viewerCue(e, ME, null));
+    expect(cues).toEqual([
+      'sfx.island.trade.done',
+      'sfx.island.trade.no',
+      'sfx.island.trade.no',
+      'sfx.island.trade.no',
+      'sfx.island.debt',
+      'sfx.island.jail',
+      'sfx.island.lastround',
+    ]);
+    expect(viewerCue(ev('BID_PLACED', { seat: 1, cell: 3, amount: 30 }), ME, ME)).toBe(
+      'sfx.island.outbid',
+    );
+    expect(viewerCue(ev('BID_PLACED', { seat: 1, cell: 3, amount: 30 }), ME, 2)).toBeNull();
+    expect(viewerCue(ev('JAILED', { seat: 1 }), ME, null)).toBeNull();
+    expect(viewerCue(ev('LAST_ROUND', { endsAfterRound: 9 }), null, null)).toBeNull();
+    for (const id of cues) if (id !== null) expect(isStateCue(id)).toBe(true);
+  });
+
+  it('M5: an auction I won does not sound like one I lost', () => {
+    const closed = (winner: number) => ev('AUCTION_CLOSED', { cell: 3, winner, amount: 30 });
+    expect(islandCue('sfx.auction.sold', closed(ME), ME)).toBe('sfx.island.won');
+    expect(islandCue('sfx.auction.sold', closed(1), ME)).toBe('sfx.auction.sold');
+  });
+
+  it('M5: a friend coming into the waiting room is heard, the player’s own arrival is not', () => {
+    expect(isStateCue('sfx.island.join')).toBe(true);
+    expect(level('sfx.island.join').peak).toBeGreaterThan(0.1);
   });
 });

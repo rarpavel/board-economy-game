@@ -39,6 +39,8 @@ const E5 = 659.25;
 const G5 = 783.99;
 const C6 = 1046.5;
 const D6 = 1174.66;
+const B5 = 987.77;
+const D5 = 587.33;
 const A4 = 440;
 const G4 = 392;
 const E4 = 329.63;
@@ -153,6 +155,42 @@ export const ISLAND_SOUNDS: Readonly<
     n(D6, 0, 70, 'triangle', 0.3),
     n(D6, 100, 90, 'square', 0.16),
     n(D6, 100, 90, 'triangle', 0.3),
+  ],
+  // Sound audit M5 (D318): moments that had no sound. Kept in the 500 Hz–2 kHz band a phone speaker plays.
+  'sfx.island.trade.done': [
+    n(C5, 0, 70, 'triangle', 0.3),
+    n(G5, 70, 70, 'triangle', 0.3),
+    n(C6, 140, 220, 'sine', 0.32),
+  ],
+  'sfx.island.trade.no': [
+    n(E5, 0, 90, 'triangle', 0.26, -1),
+    n(C5, 100, 170, 'triangle', 0.24, -2),
+  ],
+  'sfx.island.debt': [
+    n(D5, 0, 120, 'square', 0.1),
+    n(D5, 0, 120, 'triangle', 0.26),
+    n(A4, 140, 220, 'triangle', 0.28, -1),
+  ],
+  'sfx.island.jail': [
+    n(0, 0, 40, 'noise', 0.2, 0, 5000),
+    n(620, 0, 180, 'square', 0.08, -3),
+    n(930, 0, 160, 'triangle', 0.2, -3),
+  ],
+  'sfx.island.lastround': [
+    n(G4, 0, 520, 'triangle', 0.18),
+    n(G5, 0, 520, 'sine', 0.26),
+    n(D6, 0, 320, 'sine', 0.08),
+  ],
+  'sfx.island.outbid': [n(G5, 0, 70, 'triangle', 0.3), n(D5, 70, 150, 'triangle', 0.3, -1)],
+  'sfx.island.won': [
+    n(0, 0, 50, 'noise', 0.3, 0, 4000),
+    n(C5, 40, 120, 'triangle', 0.36),
+    n(G5, 160, 240, 'triangle', 0.36),
+  ],
+  'sfx.island.join': [
+    n(E5, 0, 80, 'sine', 0.3),
+    n(B5, 90, 200, 'sine', 0.3),
+    n(E5 * 4, 90, 150, 'sine', 0.05),
   ],
   // Paid by me: lower and shorter, no ring.
   'sfx.island.coins.out': [n(G5, 0, 45, 'square', 0.11), n(E5, 40, 70, 'square', 0.09, -1)],

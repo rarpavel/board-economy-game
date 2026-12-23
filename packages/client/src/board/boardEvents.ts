@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { Application } from 'pixi.js';
 import { audio } from '../audio/engine.ts';
-import { hapticFor, islandCue, sfxFor, type CueContext } from '../audio/cues.ts';
+import { hapticFor, islandCue, sfxFor, viewerCue, type CueContext } from '../audio/cues.ts';
 import { STATE_CUES, type AnySfxId } from '../audio/ids.ts';
 import type { GameEvent, PlayedEvent } from '../events/eventQueue.ts';
 import type { LayoutClass } from '../layout/layoutClass.ts';
@@ -583,6 +583,8 @@ export function useBoardEvents({
 
   /** Set while a skip flushes the queue: the last state cue among the flushed events (#91 decision 2). */
   const skipping = useRef<{ cue: AnySfxId | null } | null>(null);
+  /** Seat of the standing auction bid, for «перебили» (sound audit M5). */
+  const lastBidder = useRef<number | null>(null);
   /** Seat whose turn the queue is playing: others' turns play ×0.7 (#88 decision 6). */
   const turnSeat = useRef<number | null>(state?.turn?.seat ?? null);
   /** The last TURN_STARTED the queue played: a state that has not caught up with it does not take the turn back. */
@@ -665,6 +667,9 @@ export function useBoardEvents({
           if (othersRoll && id === 'sfx.dice') audio().play(cue, { others: true });
           else audio().play(cue);
         }
+        // Sound audit M4/M5 (D318): the viewer's bank money, trades, debt, «Затримка», last round, outbid.
+        const extra = viewerCue(e, seatRef.current, lastBidder.current);
+        if (extra !== null) audio().play(extra);
         // Redesign G1: the viewer's own purchase and rent buzz in the hand.
         const buzz = hapticFor(e, seatRef.current);
         if (buzz !== null) audio().haptic(buzz);
@@ -673,6 +678,8 @@ export function useBoardEvents({
         const last = sfx.filter((id) => STATE_CUES.has(id)).at(-1);
         if (last !== undefined) skipping.current.cue = islandCue(last, e, seatRef.current);
       }
+      if (e.type === 'AUCTION_OPENED' || e.type === 'AUCTION_CLOSED') lastBidder.current = null;
+      else if (e.type === 'BID_PLACED') lastBidder.current = e.payload.seat;
       const cue = cameraCue(e, seatRef.current);
       if (cue?.kind === 'focus') view.focusToken(playerOfSeat(cue.seat), cue.zoom);
       else if (cue?.kind === 'follow') view.followToken(playerOfSeat(cue.seat), cue.zoom);
