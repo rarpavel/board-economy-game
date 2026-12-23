@@ -40,6 +40,9 @@ export const STATE_CUES: ReadonlySet<SfxId> = new Set<SfxId>([
   'sfx.group',
   'sfx.card',
   'sfx.global',
+  // Sound audit r2 M5 (D400): the auction's countdown and its bids are its state: heard in «Без анімацій», whole in «Швидкі».
+  'sfx.auction.tick',
+  'sfx.auction.bid',
   'sfx.auction.sold',
   'sfx.trade.in',
   'sfx.timer.warn',
@@ -58,7 +61,7 @@ export const DUCKING: ReadonlySet<SfxId> = new Set<SfxId>(['sfx.win', 'sfx.bankr
  * Sound audit D316: «Твій хід» (a rising two-note bell) and the last two seconds of the viewer's own timer (a tone above
  * `sfx.timer.warn`, so the warning climbs). Sound audit M5 (D318): moments that had no sound of their own: a trade of
  * mine done or turned down, my debt, «Затримка», the last round, outbid at an auction, an auction I won, and a friend
- * who comes into the waiting room.
+ * who comes into the waiting room. Sound audit r2 M4 (D398): an auction opened that the viewer can bid in.
  */
 export const ISLAND_SFX_IDS = [
   'sfx.island.land',
@@ -75,6 +78,7 @@ export const ISLAND_SFX_IDS = [
   'sfx.island.outbid',
   'sfx.island.won',
   'sfx.island.join',
+  'sfx.island.auction',
 ] as const;
 
 export type IslandSfxId = (typeof ISLAND_SFX_IDS)[number];
@@ -97,6 +101,7 @@ export const ISLAND_STATE_CUES: ReadonlySet<IslandSfxId> = new Set<IslandSfxId>(
   'sfx.island.outbid',
   'sfx.island.won',
   'sfx.island.join',
+  'sfx.island.auction',
 ]);
 
 /** True for a cue about the state (#91 decision 7), of the kit or of the island. */

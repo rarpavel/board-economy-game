@@ -139,6 +139,9 @@ export function viewerCue(
       return e.payload.seat === me ? 'sfx.island.jail' : null;
     case 'LAST_ROUND':
       return 'sfx.island.lastround';
+    // Sound audit r2 M4 (D398): the auction's 10 s start without a bid; every seat still in the match may bid (D225).
+    case 'AUCTION_OPENED':
+      return 'sfx.island.auction';
     case 'BID_PLACED':
       return lastBidder === me && e.payload.seat !== me ? 'sfx.island.outbid' : null;
     default:

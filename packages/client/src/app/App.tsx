@@ -125,6 +125,10 @@ export function App() {
     document.documentElement.dataset['motion'] = motion.mode;
   }, [motion.mode]);
   useEffect(() => installAudio(document, audio(), soundStore()), []);
+  // Sound audit r2 L2 (D400): «Без анімацій» and «Швидкі» rule the sound in the hub and menus too, not from a match on.
+  useEffect(() => {
+    audio().setMode(motion.mode);
+  }, [motion.mode]);
   const { t } = useI18n();
   /** Network audit r1 M1: an offline device is told «Відновлюємо зв'язок…», not that the server updates. */
   const online = useOnline();
