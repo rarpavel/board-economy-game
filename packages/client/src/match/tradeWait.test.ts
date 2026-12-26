@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WireEvent } from '@rollisle/protocol';
 import type { State } from '../board/model.ts';
-import { CANCEL_WAIT_MS, CLOSED_WAIT_MS, noteWaits, waitEnds } from './tradeWait.ts';
+import { CANCEL_WAIT_MS, CLOSED_WAIT_MS, noteSent, noteWaits, waitEnds } from './tradeWait.ts';
 
 const ev = (type: string, from = 0, to = 1): WireEvent =>
   ({ type, payload: { offerId: 7, from, to } }) as unknown as WireEvent;
@@ -51,5 +51,24 @@ describe('waitEnds', () => {
       seq: 6,
       at: 21_000,
     });
+  });
+});
+
+describe('noteWaits in one batch', () => {
+  it('a rejection and a cancel to the same seat keep the longer wait', () => {
+    const w = noteWaits({}, state(), 0, [ev('TRADE_REJECTED'), ev('TRADE_CANCELLED')], 4);
+    expect(w[1]).toEqual({ ms: CLOSED_WAIT_MS, seq: 4 });
+  });
+});
+
+describe('noteSent', () => {
+  it("notes this seat's offers and counters by receiver, nothing else", () => {
+    const counter = {
+      type: 'TRADE_COUNTERED',
+      payload: { offerId: 8, replaces: 7, from: 0, to: 2 },
+    } as unknown as WireEvent;
+    expect(noteSent({}, 0, [ev('TRADE_OFFERED'), counter], 9)).toEqual({ 1: 9, 2: 9 });
+    expect(noteSent({}, 0, [ev('TRADE_OFFERED', 1, 0), ev('TRADE_REJECTED')], 9)).toEqual({});
+    expect(noteSent({}, null, [ev('TRADE_OFFERED')], 9)).toEqual({});
   });
 });

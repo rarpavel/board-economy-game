@@ -84,32 +84,34 @@ export function TradePanel({
   const [sentAt, setSentAt] = useState<number | null>(null);
   // Code audit r3 rules M1 (З191): a sent draft stays open until the room takes it, so a refusal keeps what was set.
   const [sending, setSending] = useState<{ readonly to: Seat; readonly seq: number } | null>(null);
-  // When each wait before a new offer to that seat ends, on this device's clock (tradeWait.ts).
-  const [waitEndsAt, setWaitEndsAt] = useState<ReadonlyMap<Seat, { seq: number; at: number }>>(
-    () => new Map(),
-  );
+  // When each wait before a new offer to that seat ends, on this device's clock (tradeWait.ts). The ends live in the
+  // session, so a remount (a layout change) does not start an old wait over.
+  const clock = session.waitClock;
+  const [waitEndsAt, setWaitEndsAt] = useState(() => clock.ends);
   const [now, setNow] = useState(() => Date.now());
-  useEffect(
-    () => setWaitEndsAt((held) => waitEnds(session.tradeWaits, held, Date.now())),
-    [session.tradeWaits],
-  );
+  useEffect(() => {
+    clock.ends = waitEnds(session.tradeWaits, clock.ends, Date.now());
+    setWaitEndsAt(clock.ends);
+  }, [session.tradeWaits, clock]);
   const lastEnd = Math.max(0, ...[...waitEndsAt.values()].map((e) => e.at));
   useEffect(() => {
     if (lastEnd <= Date.now()) return;
     setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 250);
+    const id = setInterval(() => {
+      const t = Date.now();
+      setNow(t);
+      if (t >= lastEnd) clearInterval(id);
+    }, 250);
     return () => clearInterval(id);
   }, [lastEnd]);
   useEffect(() => setSending(null), [session.lastRejection]);
+  // The room took the sent draft: its offer or counter opened in a batch after the send.
+  const takenSeq = sending === null ? undefined : session.sentOffers[sending.to];
   useEffect(() => {
-    if (sending === null || state === null) return;
-    const taken = Object.values(state.trades).some(
-      (o) => o.from === me && o.to === sending.to && o.createdSeq > sending.seq,
-    );
-    if (!taken) return;
+    if (sending === null || takenSeq === undefined || takenSeq <= sending.seq) return;
     setSending(null);
     setEditing(null);
-  }, [state, sending, me]);
+  }, [sending, takenSeq]);
   // #96: L04 «Запропонувати» opens a draft to that player asking for the missing property.
   useEffect(
     () =>
@@ -150,6 +152,8 @@ export function TradePanel({
     return beside === null ? null : <div className="trade-open">{beside}</div>;
   }
 
+  const top = state.interrupts.at(-1);
+  const ownDebt = top?.kind === 'debt' && top.debtor === me;
   const busy = sentAt !== null && sentAt === state.seq;
   const act = (action: ClientIntent): void => {
     if (busy) return;
@@ -256,10 +260,12 @@ export function TradePanel({
           recipients={editing.counter === null ? others.map((s) => s.seat) : [editing.draft.to]}
           name={name}
           repeat={isRepeat(session.closedOffers, state, editing.draft)}
-          waitSec={Math.max(
-            0,
-            Math.ceil(((waitEndsAt.get(editing.draft.to)?.at ?? 0) - now) / 1000),
-          )}
+          waitSec={
+            // D161: «Змінити» is not asked to wait; D48: nor is a debtor in its own debt phase.
+            editing.counter !== null || ownDebt
+              ? 0
+              : Math.max(0, Math.ceil(((waitEndsAt.get(editing.draft.to)?.at ?? 0) - now) / 1000))
+          }
           onChange={(draft) => setEditing({ ...editing, draft })}
           onClose={() => setEditing(null)}
           onSend={() => {

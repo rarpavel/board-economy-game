@@ -56,9 +56,43 @@ export function noteWaits(
     const p = e.data.payload;
     if (p.from !== me) continue;
     const ms = e.data.type === 'TRADE_CANCELLED' ? CANCEL_WAIT_MS : CLOSED_WAIT_MS;
-    next = { ...next, [p.to]: { ms, seq } };
+    // Two closes in one batch: the longer wait holds, as in the room.
+    const same = next[p.to];
+    next = { ...next, [p.to]: { ms: same?.seq === seq ? Math.max(same.ms, ms) : ms, seq } };
   }
   return next;
+}
+
+/** By the receiver: the seq of the latest batch in which this seat's offer or counter to it opened. */
+export type SentOffers = Readonly<Partial<Record<Seat, number>>>;
+
+/** This seat's offers and counters that `events` (batch `seq`) opened: the room took the draft. */
+export function noteSent(
+  sent: SentOffers,
+  me: Seat | null,
+  events: readonly WireEvent[],
+  seq: number,
+): SentOffers {
+  if (me === null) return sent;
+  let next = sent;
+  for (const raw of events) {
+    if (raw.type !== 'TRADE_OFFERED' && raw.type !== 'TRADE_COUNTERED') continue;
+    const e = ProjectedEvent.safeParse(raw);
+    if (!e.success || (e.data.type !== 'TRADE_OFFERED' && e.data.type !== 'TRADE_COUNTERED'))
+      continue;
+    if (e.data.payload.from !== me) continue;
+    next = { ...next, [e.data.payload.to]: seq };
+  }
+  return next;
+}
+
+/** When the waits seen on this device end; kept outside the panel, so a remount does not start them over. */
+export interface WaitClock {
+  ends: Map<Seat, { seq: number; at: number }>;
+}
+
+export function newWaitClock(): WaitClock {
+  return { ends: new Map() };
 }
 
 /**

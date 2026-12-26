@@ -175,9 +175,50 @@ describe('«Надіслати» waits as the room does (code audit r3 M1)', () 
     const seq = (s0.state as State).seq;
     const taken = {
       ...refused,
+      sentOffers: { 2: seq + 1 },
       state: { ...refused.state, seq: seq + 1, trades: { 8: offer(8, seq + 1) } },
     } as unknown as RoomSession;
     render(taken, sent);
     expect(host.querySelector('[data-testid="trade-draft"]')).toBeNull();
+  });
+
+  it('a remount keeps the time already waited (layout change)', () => {
+    vi.useFakeTimers();
+    const s = closed(base(), 'TRADE_REJECTED');
+    open(s);
+    act(() => vi.advanceTimersByTime(12_000));
+    act(() => root.unmount());
+    root = createRoot(host);
+    open(s);
+    expect(sendButton()?.textContent).toBe('Надіслати через 8 с');
+  });
+
+  it("«Змінити» on that seat's offer is not asked to wait (D161)", () => {
+    const s = closed(base(), 'TRADE_REJECTED');
+    const incoming = {
+      ...offer(9, 2),
+      from: 2,
+      to: 0,
+      give: { cash: 0, cells: [4], jailPass: 0 },
+      get: { cash: 100, cells: [], jailPass: 0 },
+    };
+    render({ ...s, state: { ...s.state, trades: { 9: incoming } } } as unknown as RoomSession);
+    const counter = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Змінити');
+    act(() => (counter as HTMLElement).click());
+    expect(sendButton()?.textContent).toBe('Надіслати');
+  });
+
+  it('a debtor in its own debt phase is not asked to wait (D48)', () => {
+    const s = closed(base(), 'TRADE_REJECTED');
+    const debt = {
+      kind: 'debt',
+      debtor: 0,
+      creditor: 'bank',
+      amount: 50,
+      cause: 'tax',
+      resume: { kind: 'postRoll' },
+    };
+    open({ ...s, state: { ...s.state, interrupts: [debt] } } as unknown as RoomSession);
+    expect(sendButton()?.textContent).toBe('Надіслати');
   });
 });

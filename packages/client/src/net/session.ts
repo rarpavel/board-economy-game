@@ -5,7 +5,14 @@
 import type { ServerMessage } from '@rollisle/protocol';
 import type { Seat } from '../match/trade.ts';
 import { noteClosed, settleClosed, type ClosedOffers } from '../match/tradeRepeat.ts';
-import { noteWaits, type TradeWaits } from '../match/tradeWait.ts';
+import {
+  newWaitClock,
+  noteSent,
+  noteWaits,
+  type SentOffers,
+  type TradeWaits,
+  type WaitClock,
+} from '../match/tradeWait.ts';
 
 type Msg<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
 
@@ -35,6 +42,10 @@ export interface RoomSession {
   readonly closedOffers: ClosedOffers;
   /** Code audit r3 rules M1 (З191): this seat's waits before a new offer to the same seat. */
   readonly tradeWaits: TradeWaits;
+  /** З191: when the room last took this seat's offer or counter to each seat (closes the sent draft). */
+  readonly sentOffers: SentOffers;
+  /** З191: when the waits seen in this match end on this device; one per session, so a remount keeps them. */
+  readonly waitClock: WaitClock;
   /** The newest room notice (texts-v1 §4.12 toasts, issue 174). */
   readonly lastNotice: Msg<'notice'> | null;
   /** The server could not save the match: it stands until `resumed` (D91, D123, #63). */
@@ -105,6 +116,8 @@ export function emptySession(matchId: string): RoomSession {
     lastRejection: null,
     closedOffers: {},
     tradeWaits: {},
+    sentOffers: {},
+    waitClock: newWaitClock(),
     lastNotice: null,
     storagePaused: false,
     soloPaused: false,
@@ -244,9 +257,12 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       const me = (s.welcome?.seat ?? null) as Seat | null;
       const closedOffers = noteClosed(s.closedOffers, s.state, me, msg.events);
       const tradeWaits = noteWaits(s.tradeWaits, s.state, me, msg.events, msg.seq);
-      return closedOffers === s.closedOffers && tradeWaits === s.tradeWaits
+      const sentOffers = noteSent(s.sentOffers, me, msg.events, msg.seq);
+      return closedOffers === s.closedOffers &&
+        tradeWaits === s.tradeWaits &&
+        sentOffers === s.sentOffers
         ? s
-        : { ...s, closedOffers, tradeWaits };
+        : { ...s, closedOffers, tradeWaits, sentOffers };
     }
     case 'rematch':
       return { ...s, rematch: msg };
