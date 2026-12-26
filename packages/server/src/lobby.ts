@@ -53,10 +53,26 @@ export class Lobby {
   private readonly members: Member[] = [];
   private table: StartedTable | null = null;
 
-  readonly seats: number;
+  private seatCount: number;
 
   constructor(seats: number) {
-    this.seats = seats;
+    this.seatCount = seats;
+  }
+
+  get seats(): number {
+    return this.seatCount;
+  }
+
+  /**
+   * Scenario audit r2 group 1 M-4 (З111): the host changes the number of seats before the start. Never below a
+   * taken slot (rows are by slot), so a shrink that would drop someone is refused.
+   */
+  resize(by: number, seats: number): 'WRONG_PHASE' | 'NOT_HOST' | 'INVALID_MESSAGE' | null {
+    if (this.started) return 'WRONG_PHASE';
+    if (by !== this.host) return 'NOT_HOST';
+    if (this.members.some((m) => m.slot >= seats)) return 'INVALID_MESSAGE';
+    this.seatCount = seats;
+    return null;
   }
 
   /**
