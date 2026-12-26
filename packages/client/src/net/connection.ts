@@ -60,6 +60,7 @@ const MESSAGE_TYPES: Record<ServerMessage['type'], true> = {
   playOnOffer: true,
   reaction: true,
   players: true,
+  seatSlots: true,
   paying: true,
   roomSkin: true,
   league: true,

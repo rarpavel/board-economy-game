@@ -266,6 +266,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.zapasTotal': 'Spare time at the start: {total} (reserve {reserve} + time bank {bank})',
   'ui.room.secValue': '{sec} s',
   'ui.room.newcomer': 'Newcomer',
+  'ui.room.seenAs': 'Others see you as {name}',
   'ui.room.bot': 'Bot',
   'ui.room.freeSeat': 'Open seat',
   'ui.room.freeSeatBot': 'A bot takes it at the start if no one joins',

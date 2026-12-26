@@ -58,6 +58,8 @@ export interface RoomSession {
   readonly rematchFailed: Msg<'notice'> | null;
   /** Issue 110 decision 9: who sits at each human seat (absent until seen), for the player card and results. */
   readonly players: Msg<'players'>['seats'];
+  /** Scenario audit r2 group 5 H-1: the waiting-room slot of each human seat (empty from an older server). */
+  readonly seatSlots: Msg<'seatSlots'>['seats'];
   /** Issue 237: waiting-room members paying on the web («в оплаті») and whether the host's start waits for them. */
   readonly paying: Omit<Msg<'paying'>, 'type'>;
   /** Issue 115 decision 7: this seat's league points in the finished match («Ліга: +N»); null = none (yet). */
@@ -112,6 +114,7 @@ export function emptySession(matchId: string): RoomSession {
     botPlayed: null,
     rematchFailed: null,
     players: [],
+    seatSlots: [],
     paying: { slots: [], startInMs: null },
     leaguePoints: null,
     leagueSkip: null,
@@ -256,6 +259,8 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
     case 'players':
       // Issue 110 decision 9: the player card and results read it.
       return { ...s, players: msg.seats };
+    case 'seatSlots':
+      return { ...s, seatSlots: msg.seats };
     case 'paying':
       // Issue 237: «в оплаті» on the member's seat in the waiting room.
       return { ...s, paying: { slots: msg.slots, startInMs: msg.startInMs } };
