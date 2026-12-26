@@ -5,7 +5,7 @@
  * who blocked them.
  */
 import { randomInt } from 'node:crypto';
-import { and, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@rollisle/protocol';
 import type { Db } from '../db/client.ts';
 import { onFriendsChanged } from '../meta/achievements-store.ts';
@@ -298,6 +298,15 @@ export async function sendRequest(
 
   try {
     return await db.transaction(async (tx) => {
+      // Code security audit r3 L4 (D436): the sender's daily counts and the receiver's ceiling see each other's
+      // parallel requests: both rows are locked first, in id order, so two requests between the same pair cannot
+      // deadlock (the receiver's lock below is then already held).
+      await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(inArray(users.id, [fromId, toId]))
+        .orderBy(asc(users.id))
+        .for('no key update');
       // Requests past their 14 days are closed here, so the open-pair index lets a new one in.
       await tx
         .update(friendRequests)
