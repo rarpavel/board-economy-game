@@ -195,7 +195,7 @@ const ok = (t: Target): string =>
 /** Plain-text report (one line per target, then the D187 verdict). */
 export function formatMetrics(m: Metrics): string {
   const lines = [
-    `Метрики з ${m.from} (${m.weeksWithData} з ${WINDOW_WEEKS} тижнів з даними), серед гравців зі згодою:`,
+    `Метрики з ${m.from} (${m.weeksWithData} з ${WINDOW_WEEKS} тижнів з даними), перша партія і D1/D7 серед усіх гравців (З149), решта серед гравців зі згодою:`,
   ];
   for (const t of m.targets)
     lines.push(`${ok(t)} ${t.label}: ${show(t)} (ціль ${goal(t)}, база ${t.base})`);
