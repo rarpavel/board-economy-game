@@ -61,7 +61,7 @@ import { deviceStorage, keepInTabOverReload, tabStorage } from './storage.ts';
 import { useOwnNick } from './ownNick.ts';
 import { callFromUrl, createInviteLink, inviteFromUrl, openInvite } from '../net/invite.ts';
 import { FIRST_GAME_LIMIT_MIN, FIRST_GAME_SEATS } from '../onboarding/Fork.tsx';
-import { followMatchBuild, onBuildCopy } from '../net/bundle.ts';
+import { followMatchBuild, followWithResume, onBuildCopy, type Resume } from '../net/bundle.ts';
 import { RematchWait } from '../screens/RematchWait.tsx';
 import { FriendsApi, type Friend } from '../net/friends.ts';
 import { useOnline } from '../net/online.ts';
@@ -359,34 +359,47 @@ export function App({
     },
   );
 
-  const enter = useCallback(async (connect: () => Promise<RoomConnection>): Promise<void> => {
-    setView({ kind: 'home', notice: null, busy: true });
-    outbox.clear();
-    resend.current = null;
-    // Any new room forgets the solo shape; a solo start sets it again right after calling this.
-    setLastSolo(null);
-    early.current = [];
-    skinWait.current = null;
-    inRoom.current = false;
-    try {
-      const c = await connect();
-      conn.current = c;
-      const session = early.current.reduce(applyMessage, emptySession(c.matchId));
+  /**
+   * Opens a room. `resume` says how to come back to it after a 426: the match runs on a server of another build
+   * (network audit r3 H1), so its copy of the client takes the tab with the seat stored, or the code in the query.
+   */
+  const enter = useCallback(
+    async (connect: () => Promise<RoomConnection>, resume?: Resume): Promise<void> => {
+      setView({ kind: 'home', notice: null, busy: true });
+      outbox.clear();
+      resend.current = null;
+      // Any new room forgets the solo shape; a solo start sets it again right after calling this.
+      setLastSolo(null);
       early.current = [];
-      inRoom.current = true;
-      setView({ kind: 'room', session, dropped: false });
-    } catch (e) {
-      // A failed solo start must not start the next room the player creates (PR 242 review).
-      pendingSolo.current = null;
-      const wait = (e as { rematchWait?: unknown } | null)?.rematchWait;
-      if (typeof wait === 'string') {
-        setView({ kind: 'rematchWait', invite: wait });
-        return;
+      skinWait.current = null;
+      inRoom.current = false;
+      try {
+        const c = await connect();
+        conn.current = c;
+        const session = early.current.reduce(applyMessage, emptySession(c.matchId));
+        early.current = [];
+        inRoom.current = true;
+        setView({ kind: 'room', session, dropped: false });
+      } catch (e) {
+        // A failed solo start must not start the next room the player creates (PR 242 review).
+        pendingSolo.current = null;
+        // The page is leaving for the match's build: the hub stays busy until it goes.
+        if (
+          joinFailure(e) === 'versionMismatch' &&
+          (await followWithResume(e, resume, tabStorage()))
+        )
+          return;
+        const wait = (e as { rematchWait?: unknown } | null)?.rematchWait;
+        if (typeof wait === 'string') {
+          setView({ kind: 'rematchWait', invite: wait });
+          return;
+        }
+        setView({ kind: 'home', notice: e === MATCH_ENDED ? null : hubFailure(e), busy: false });
       }
-      setView({ kind: 'home', notice: e === MATCH_ENDED ? null : hubFailure(e), busy: false });
-    }
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
-  }, []);
+    [],
+  );
 
   // First load: rejoin the seat of this tab, else follow an invite link, else the hub.
   useEffect(() => {
@@ -449,12 +462,14 @@ export function App({
         }),
       );
     } else if (code !== null) {
-      void enter(() =>
-        linkJoin(() =>
-          withGuest(ENDPOINT, TOKENS, (token) =>
-            RoomConnection.joinByCode(ENDPOINT, code, tabStorage(), stable, token),
+      void enter(
+        () =>
+          linkJoin(() =>
+            withGuest(ENDPOINT, TOKENS, (token) =>
+              RoomConnection.joinByCode(ENDPOINT, code, tabStorage(), stable, token),
+            ),
           ),
-        ),
+        { code },
       );
     } else {
       setView({ kind: 'home', notice: startNotice, busy: false });
@@ -738,13 +753,16 @@ export function App({
         onReturn={(matchId) => {
           // Network audit r1 H3: the room knows the seat by session; keep the match for a reload of this tab.
           const seat = { matchId, seatToken: null };
-          void enter(async () => {
-            const conn = await withGuest(ENDPOINT, TOKENS, (token) =>
-              RoomConnection.rejoin(ENDPOINT, seat, tabStorage(), stable, token),
-            );
-            saveSeat(tabStorage(), seat);
-            return conn;
-          });
+          void enter(
+            async () => {
+              const conn = await withGuest(ENDPOINT, TOKENS, (token) =>
+                RoomConnection.rejoin(ENDPOINT, seat, tabStorage(), stable, token),
+              );
+              saveSeat(tabStorage(), seat);
+              return conn;
+            },
+            { seat },
+          );
         }}
         onTrySkin={(trial) => {
           // D76, D208: one solo match with bots on the trial field, the room defaults otherwise.
@@ -783,10 +801,12 @@ export function App({
         }}
         onJoin={(code) => {
           pendingSolo.current = null;
-          void enter(() =>
-            withGuest(ENDPOINT, TOKENS, (token) =>
-              RoomConnection.joinByCode(ENDPOINT, code, tabStorage(), stable, token),
-            ),
+          void enter(
+            () =>
+              withGuest(ENDPOINT, TOKENS, (token) =>
+                RoomConnection.joinByCode(ENDPOINT, code, tabStorage(), stable, token),
+              ),
+            { code },
           );
         }}
       />

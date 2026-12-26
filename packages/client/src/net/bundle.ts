@@ -5,6 +5,8 @@
  * a copy goes back to `/`, the current client.
  */
 
+import { saveSeat, type StoredSeat } from './connection.ts';
+
 /** This client's build: the release commit of the deploy (`VITE_RELEASE`, as for Sentry); `dev` locally. */
 export const CLIENT_BUILD: string = import.meta.env.VITE_RELEASE ?? 'dev';
 
@@ -26,11 +28,12 @@ export function matchBundleUrl(
   matchBuild: string | null,
   clientBuild: string,
   here: Pick<Location, 'pathname' | 'search' | 'origin'>,
+  search: string = here.search,
 ): string | null {
   if (matchBuild === null || !SHA.test(matchBuild) || matchBuild === clientBuild) return null;
   const path = `/b/${matchBuild}/`;
   if (here.pathname.startsWith(path)) return null;
-  return `${here.origin}${path}${here.search}`;
+  return `${here.origin}${path}${search}`;
 }
 
 /** A page served from a per-build copy (`/b/<build>/`): it goes back to `/` once no match holds it there. */
@@ -40,14 +43,16 @@ export function onBuildCopy(baseUrl: string): boolean {
 
 /**
  * Moves the tab to the copy of its match's build if the 426 names one and that copy is still published (14 days);
- * resolves true when the page is leaving. Otherwise the caller shows «update».
+ * resolves true when the page is leaving. Otherwise the caller shows «update». `search` replaces the page's query:
+ * a code join passes `?room=<code>` so that the copy opens the same room (network audit r3 H1).
  */
 export async function followMatchBuild(
   e: unknown,
   fetchFn: typeof fetch = fetch,
   here: Location = location,
+  search?: string,
 ): Promise<boolean> {
-  const url = matchBundleUrl(buildFromRefusal(e), CLIENT_BUILD, here);
+  const url = matchBundleUrl(buildFromRefusal(e), CLIENT_BUILD, here, search ?? here.search);
   if (url === null) return false;
   try {
     const res = await fetchFn(url, { method: 'HEAD', cache: 'no-store' });
@@ -57,4 +62,28 @@ export async function followMatchBuild(
   }
   here.assign(url);
   return true;
+}
+
+/** How a room opened from the hub is found again on another build's client copy (network audit r3 H1). */
+export interface Resume {
+  readonly seat?: StoredSeat;
+  readonly code?: string;
+}
+
+/**
+ * Network audit r3 H1: any join that the server refused with 426 follows the match's build, not only a rejoin of a
+ * stored seat. The seat goes to the tab's storage first (the copy rejoins it on load), a code goes in the query
+ * (the copy opens it as an invite link). Resolves true when the page is leaving.
+ */
+export async function followWithResume(
+  e: unknown,
+  resume: Resume | undefined,
+  storage: Storage,
+  fetchFn: typeof fetch = fetch,
+  here: Location = location,
+): Promise<boolean> {
+  if (resume?.seat !== undefined) saveSeat(storage, resume.seat);
+  const search =
+    resume?.code === undefined ? undefined : `?room=${encodeURIComponent(resume.code)}`;
+  return followMatchBuild(e, fetchFn, here, search);
 }
