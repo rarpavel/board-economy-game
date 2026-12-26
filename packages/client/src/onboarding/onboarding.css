@@ -209,6 +209,7 @@
 
   /* «Гра для 13+»: the card alone, no actions. */
   .rl-onb-blocked {
+    margin: 0;
     font: var(--text-body-strong);
     color: var(--ink);
   }

@@ -149,6 +149,22 @@ export function keepInTabOverReload(key: string, value: string): boolean {
   return s instanceof PageSafeStorage && s.keptOnDevice(key, value);
 }
 
+const RELOAD_PROBE = 'rl.reloadProbe';
+
+/**
+ * Compat audit r2 M4: a reload comes back to the match only when the tab keeps the seat and the device keeps the
+ * sign-in. With a blocked or full storage it does not, so the reload cards must not promise it.
+ */
+export function matchSurvivesReload(): boolean {
+  return [deviceStorage(), tabStorage()].every((s) => {
+    if (!(s instanceof PageSafeStorage)) return false;
+    s.setItem(RELOAD_PROBE, '1');
+    const kept = s.keptOnDevice(RELOAD_PROBE, '1');
+    s.removeItem(RELOAD_PROBE);
+    return kept;
+  });
+}
+
 /** For tests: wrap the given storages (null = blocked) instead of the window's. */
 export function resetStoragesForTest(local?: Storage | null, session?: Storage | null): void {
   device = local === undefined ? null : new PageSafeStorage(local);

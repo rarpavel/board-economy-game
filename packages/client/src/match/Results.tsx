@@ -553,6 +553,12 @@ export function Results({
             >
               {t('ui.results.friends')}
             </button>
+            {/* Retention audit r1 M3 (З147): a newcomer who came alone and won has somewhere to go besides friends. */}
+            {!bankrupt && (
+              <Button data-testid="new-game" onClick={firstGame.onNewGame}>
+                {t('ui.results.newGame')}
+              </Button>
+            )}
             {!bankrupt && (
               <button type="button" onClick={onLeave}>
                 {t('ui.room.toHub')}

@@ -33,6 +33,8 @@
     border: 2px solid var(--card);
     box-shadow: var(--e2);
     font: 700 0.875rem/1.25 var(--font-ui);
+    /* A long word wraps inside the pill instead of running out of it (scenario audit r2 group 7 H-2). */
+    overflow-wrap: anywhere;
     animation: rl-toast-in var(--dur-base) var(--ease-spring) both;
   }
   /* Tone dot before the text. */

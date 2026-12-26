@@ -50,7 +50,7 @@ export function PlayerPanel({
   mode = 'none',
   wake,
   thinking = null,
-  left,
+  left: leftSeats,
   skin = null,
   onTrade,
   holdings,
@@ -165,7 +165,18 @@ export function PlayerPanel({
         const together = onRematchTogether !== undefined && p?.control === 'bot';
         const card = s.seat !== you ? (person?.(s.seat) ?? null) : null;
         const worn = appearance.get(s.seat);
-        const thinkingHere = thinking === s.seat && s.seat !== you && thinks(p?.control);
+        const botThinks = thinking === s.seat && s.seat !== you && thinks(p?.control);
+        // Scenario audit r2 group 2 H-1: a person who thinks past the turn's time spends «Запас»; every screen, the
+        // phone chip too, shows it running down, so the wait does not look like a frozen game.
+        const left = zapas.get(s.seat);
+        const zapasRuns =
+          s.seat !== you &&
+          p?.control === 'human' &&
+          zapasRun?.seat === s.seat &&
+          left !== undefined &&
+          left > 0 &&
+          left < (zapasPool.get(s.seat) ?? 0);
+        const thinkingHere = botThinks || zapasRuns;
         const hasMenu =
           compact ||
           (s.seat !== you && (onToggleMute !== undefined || call || together || card !== null));
@@ -307,7 +318,7 @@ export function PlayerPanel({
         const away =
           s.seat === you || p === undefined || s.status !== 'active'
             ? null
-            : left?.has(s.seat) === true
+            : leftSeats?.has(s.seat) === true
               ? t('ui.hud.left')
               : p.control === 'substitute'
                 ? t('ui.hud.botPlays')
@@ -322,8 +333,13 @@ export function PlayerPanel({
               </span>
             )}
             {away === null && thinkingHere && (
-              <span className="thinking" data-testid="thinking">
-                {t('ui.hud.thinking')}
+              <span
+                className={zapasRuns ? 'thinking zapas-run' : 'thinking'}
+                data-testid="thinking"
+              >
+                {zapasRuns
+                  ? t('ui.hud.thinkingZapas', { time: zapasText(left) })
+                  : t('ui.hud.thinking')}
               </span>
             )}
           </>
@@ -361,7 +377,7 @@ export function PlayerPanel({
             title={
               s.status !== 'active'
                 ? undefined
-                : left?.has(s.seat) === true
+                : leftSeats?.has(s.seat) === true
                   ? t('ui.hud.leftToast', { nick: who })
                   : p?.control === 'substitute'
                     ? t('ui.toast.botTakeover.others', { nick: who })
