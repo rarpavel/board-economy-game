@@ -61,4 +61,17 @@ describe('followWithResume', () => {
     ).toBe(false);
     expect(assign).not.toHaveBeenCalled();
   });
+
+  it('a call link stays: the copy could not reopen it', async () => {
+    const assign = vi.fn();
+    const fetchFn = ok();
+    expect(
+      await followWithResume(refusal, { stay: true }, window.sessionStorage, fetchFn, {
+        ...HERE,
+        assign,
+      } as unknown as Location),
+    ).toBe(false);
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
+  });
 });

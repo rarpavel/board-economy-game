@@ -68,6 +68,8 @@ export async function followMatchBuild(
 export interface Resume {
   readonly seat?: StoredSeat;
   readonly code?: string;
+  /** Nothing the copy could reopen (a call link): stay on this page. */
+  readonly stay?: boolean;
 }
 
 /**
@@ -82,6 +84,7 @@ export async function followWithResume(
   fetchFn: typeof fetch = fetch,
   here: Location = location,
 ): Promise<boolean> {
+  if (resume?.stay === true) return false;
   if (resume?.seat !== undefined) saveSeat(storage, resume.seat);
   const search =
     resume?.code === undefined ? undefined : `?room=${encodeURIComponent(resume.code)}`;
