@@ -723,6 +723,13 @@
     right: var(--space-3);
     z-index: var(--z-raise);
   }
+  /* Clarity audit r3 H1: on a short phone the sheet that own debt holds open drops its tabs (the journal waits), so
+     the debt card and a row of «Моє майно» fit together. */
+  @media (max-height: 759px) {
+    .screen.match.frame .match-sheet.framed[data-must-open] .rl-sheettabs {
+      display: none;
+    }
+  }
   .screen.match.frame .match-sheet.framed .rl-sheettabs {
     margin-right: var(--control);
   }

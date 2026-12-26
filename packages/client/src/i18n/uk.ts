@@ -817,6 +817,9 @@ export const uk = {
   'ui.debt.cause.globalPay': 'Подія раунду',
   'ui.debt.short': 'Маєш {cash}, бракує {short}',
   'ui.debt.how': 'Застав, продай рівні в списку нижче або міняйся, потім натисни «Сплатити»',
+  'ui.debt.stepMortgage': 'Заставити «{name}» · +{amount}',
+  'ui.debt.stepSell': 'Продати рівень «{name}» · +{amount}',
+  'ui.debt.more': 'Докладніше',
   'ui.debt.ready': 'Суми досить: натисни «Сплатити»',
   'ui.debt.timeout':
     'Час вийде: гра сама продасть рівні й заставить майно. Не вистачить і так: банкрутство',
