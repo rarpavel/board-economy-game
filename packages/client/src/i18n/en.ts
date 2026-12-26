@@ -38,6 +38,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.toast.timeout.offer': 'Offer expired: {nick}',
   'ui.toast.botTakeover': "A bot is playing for you · I'm back",
   'ui.toast.botTakeover.others': 'Bot stand-in: {nick}',
+  'ui.hud.leftToast': '{nick} left: a bot plays on',
   'ui.toast.emergency': 'Game running long: {sec} s a turn',
   'ui.toast.emergency.others': 'Game running long: {sec} s a turn',
   'ui.toast.threeDoubles': 'Three doubles: {term.jail}',
@@ -265,6 +266,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.zapasTotal': 'Spare time at the start: {total} (reserve {reserve} + time bank {bank})',
   'ui.room.secValue': '{sec} s',
   'ui.room.newcomer': 'Newcomer',
+  'ui.room.seenAs': 'Others see you as {name}',
   'ui.room.bot': 'Bot',
   'ui.room.freeSeat': 'Open seat',
   'ui.room.freeSeatBot': 'A bot takes it at the start if no one joins',
@@ -1088,6 +1090,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.hud.thinkingZapas': 'thinking · {time}',
   'ui.hud.offline': 'offline',
   'ui.hud.botPlays': 'bot plays',
+  'ui.hud.left': 'left',
   'ui.hud.chipA11y': '{nick}: {role.name}, cash {amount}',
   'ui.hud.chipYouA11y': 'You: {role.name}, cash {amount}',
   // texts-v1 §4.69 Док і слот картки

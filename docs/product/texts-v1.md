@@ -1526,6 +1526,8 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.hud.thinking` | думає… | thinking… |
 | `ui.hud.thinkingZapas` (сценарний аудит r2 гр. 2 H-1, 23.12, за дорученням Pasha: людина думає довше за хід і йде її «Запас»; видно на чипі й на телефоні) | думає · {time} | thinking · {time} |
 | `ui.hud.offline` | без зв'язку | offline |
+| `ui.hud.left` (сценарний аудит r2 гр. 2 H-2, 23.12, за дорученням Pasha: на чипі того, хто натиснув «Вийти», замість «без зв'язку»; для того, хто здався чи збанкрутував, позначки нема) 🔵 | вихід з гри | left |
+| `ui.hud.leftToast` (сценарний аудит r2 гр. 2 H-2, 23.12, за дорученням Pasha: тост і рядок журналу іншим, коли гравець натиснув «Вийти» (D243): його місце одразу грає бот, на нього не чекають, spec §25 З150) 🔵 | {nick}: вихід з гри, грає бот | {nick} left: a bot plays on |
 | `ui.hud.botPlays` (сценарний аудит r1 гр. 3 M2, 23.12, за дорученням Pasha) | грає бот | bot plays |
 | `ui.hud.chipA11y` | {nick}: {role.name}, готівка {amount} | {nick}: {role.name}, cash {amount} |
 | `ui.hud.chipYouA11y` | Ти: {role.name}, готівка {amount} | You: {role.name}, cash {amount} |
@@ -2007,6 +2009,14 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.friends.linkFrom` | {nick} кличе тебе в друзі | {nick} wants to be your friend |
 | `ui.friends.linkFromNoNick` | Тебе кличуть у друзі за кодом {code} | A friend invite with the code {code} |
 | `ui.friends.linkOwn` | Це твоє власне посилання. Надішли його другу: за ним тебе додадуть у друзі | This is your own link: send it to a friend so they can add you |
+
+### 4.108 Як тебе бачать інші (13–17) ✎ v1.12
+
+Аудит сценаріїв р2, група 5, H-1 (spec §25 З109, D369): гравець 13–17, чий нік інші не бачать (D191), читає в кімнаті під своїм ніком, яким його бачать. `{name}` це `ui.react.player` з номером місця в кімнаті; той самий номер лишається в партії. Рекомендоване, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.room.seenAs` | Інші бачать тебе як «{name}» | Others see you as {name} |
 
 ### 4.109 Пристрій вийшов з акаунта ✎ v1.12
 
