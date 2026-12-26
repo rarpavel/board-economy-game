@@ -40,6 +40,7 @@ export const uk = {
   'ui.toast.timeout.offer': 'Пропозиція сплила: {nick}',
   'ui.toast.botTakeover': 'Бот грає за тебе · Я тут',
   'ui.toast.botTakeover.others': 'Бот-підміна: {nick}',
+  'ui.hud.leftToast': '{nick}: вихід з гри, грає бот',
   'ui.toast.emergency': 'Партія затяглася: {sec} с на хід',
   'ui.toast.emergency.others': 'Партія затяглася: {sec} с на хід',
   'ui.toast.threeDoubles': 'Три дублі: {term.jail}',
@@ -1099,6 +1100,7 @@ export const uk = {
   'ui.hud.thinkingZapas': 'думає · {time}',
   'ui.hud.offline': "без зв'язку",
   'ui.hud.botPlays': 'грає бот',
+  'ui.hud.left': 'вихід з гри',
   'ui.hud.chipA11y': '{nick}: {role.name}, готівка {amount}',
   'ui.hud.chipYouA11y': 'Ти: {role.name}, готівка {amount}',
   // texts-v1 §4.69 Док і слот картки
