@@ -570,6 +570,103 @@
     top: 0;
     z-index: var(--z-raise-3);
   }
+  /* Clarity audit r3 H1: on a short phone, or with large text, a sticky card hid the list it points to; there it
+   scrolls with the list (its own next step and «Сплатити» are inside the card). */
+  @media (max-height: 759px) {
+    .debt-card {
+      position: static;
+    }
+    /* A short phone keeps the ribbon low, so a «Моє майно» row still fits under the card. */
+    .debt-card > .rib {
+      min-height: var(--control-sm);
+      padding-block: 6px;
+    }
+    .debt-card > .body {
+      gap: var(--space-2);
+    }
+  }
+  html[data-text-large] .debt-card {
+    position: static;
+  }
+  /* Large text: the two buttons stack, each a full line. */
+  html[data-text-large] .debt-card .debt-actions {
+    flex-direction: column;
+  }
+  html[data-text-large] .debt-card .debt-actions > * {
+    flex: none;
+  }
+  /* In one's own debt «Будувати» is shut and others' holdings do not help: the list starts with one's own rows. */
+  .manage-panel:has(> .debt-card) > .manage-buttons,
+  .manage-panel:has(> .debt-card) .holdings-head {
+    display: none;
+  }
+  /* The next step names a property: it wraps instead of running out of the button. */
+  .debt-card .debt-step {
+    min-height: var(--control);
+    padding: var(--space-2) var(--space-4);
+    line-height: 1.25;
+    white-space: normal;
+    text-wrap: balance;
+  }
+  /* The next step and «Сплатити» share a row: the step first, wide, «Сплатити» grey beside it until the sum is there. */
+  .debt-card .debt-actions {
+    display: flex;
+    align-items: stretch;
+    gap: var(--space-2);
+  }
+  .debt-card .debt-actions > * {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .debt-card .debt-actions > .debt-step {
+    flex: 2 1 0;
+  }
+  .debt-card .debt-actions > .debt-step + * {
+    flex: 0 0 auto;
+    padding-inline: var(--space-3);
+  }
+  .debt-card .debt-status {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .debt-card .debt-status .grow {
+    flex: 1;
+    min-width: 0;
+  }
+  .debt-card .debt-more > summary {
+    cursor: pointer;
+    font: var(--text-label);
+    color: var(--ink-muted);
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+  }
+  .debt-card .debt-more[open] > summary {
+    margin-bottom: var(--space-2);
+  }
+  .debt-card .debt-more {
+    display: flex;
+    flex-direction: column;
+  }
+  .debt-card .debt-more > * + * {
+    margin-top: var(--space-2);
+  }
+  /* The bankruptcy button and why it is grey sit on their own lines (the label no longer runs into the note). */
+  .debt-card .debt-bankrupt,
+  .debt-card > .body > .foot {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+  }
+  .debt-card > .body > .foot > .note {
+    margin-left: 0;
+  }
+  .debt-card .debt-bankrupt > span {
+    font: var(--text-caption-soft);
+    color: var(--ink-muted);
+  }
   .debt-card .debt-why {
     font-weight: 600;
   }

@@ -835,6 +835,9 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.debt.cause.globalPay': 'Round event',
   'ui.debt.short': 'You have {cash}, {short} short',
   'ui.debt.how': 'Mortgage or sell levels in the list below, or trade, then tap Pay',
+  'ui.debt.stepMortgage': 'Mortgage {name} · +{amount}',
+  'ui.debt.stepSell': 'Sell a level of {name} · +{amount}',
+  'ui.debt.more': 'More',
   'ui.debt.ready': 'You have enough: tap Pay',
   'ui.debt.timeout':
     'If time runs out, the game sells levels and mortgages for you. Still short: bankruptcy',
