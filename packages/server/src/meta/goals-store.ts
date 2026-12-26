@@ -159,7 +159,7 @@ export interface GoalView {
 export interface GoalsView {
   readonly week: string;
   readonly goals: readonly GoalView[];
-  /** One «Гра» goal can still be replaced this week (M11). */
+  /** One open goal, «Разом» included (З148), can still be replaced this week (M11). */
   readonly canReplace: boolean;
   /** Next Monday 00:00 in the player's zone. */
   readonly resetsAt: string;
@@ -180,7 +180,8 @@ export async function goalsOf(
     goals: rows.map((r) => ({
       slot: r.slot,
       id: r.goalId,
-      group: SLOT_GROUPS[r.slot] ?? 'game',
+      // Retention audit r1 M7 (З148): a replaced «Разом» slot holds a «Гра» goal; the goal says its group.
+      group: goalDef(r.goalId)?.group ?? SLOT_GROUPS[r.slot] ?? 'game',
       target: r.target,
       progress: r.progress,
       done: r.doneAt !== null,
@@ -192,7 +193,11 @@ export async function goalsOf(
 
 export type ReplaceResult = 'ok' | 'used' | 'notGame' | 'done' | 'none';
 
-/** `POST /api/goals/replace { slot }`: once a week, a «Гра» goal not done yet (M11, decision 3). */
+/**
+ * `POST /api/goals/replace { slot }`: once a week, a goal not done yet (M11, decision 3), always for a «Гра» goal.
+ * Retention audit r1 M7 (З148): the «Разом» goal can be replaced too, so a player without friends is not left with a
+ * goal they cannot reach.
+ */
 export async function replaceGoal(
   db: Db,
   userId: string,
@@ -200,7 +205,7 @@ export async function replaceGoal(
   now: Date,
   key: string = goalsKey(),
 ): Promise<ReplaceResult> {
-  if (SLOT_GROUPS[slot] !== 'game') return 'notGame';
+  if (SLOT_GROUPS[slot] === undefined) return 'notGame';
   const zone = await zoneOf(db, userId, now);
   const week = weekKey(now, zone);
   await ensureWeek(db, userId, week, key);
