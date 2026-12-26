@@ -24,7 +24,7 @@ test('event cards show their title; a choice card takes an option', async ({ bro
     .locator('.choice-options button:not([aria-disabled=true])');
   const square = page.getByTestId('square-cells').getByRole('button');
   const turnButton = page.getByRole('button', {
-    name: /^(Кинути|Кинути ще|Кинути на дубль|Завершити хід|На аукціон|Сплатити)$/,
+    name: /^(Кинути|Кинути ще|Кинути на дубль|Завершити хід|Не купувати|Сплатити)$/,
   });
   const pass = page.getByTestId('auction').getByRole('button', { name: 'Пас' });
 

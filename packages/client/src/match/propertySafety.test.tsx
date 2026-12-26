@@ -196,7 +196,7 @@ describe('the build basket says what a level costs and gives (re-audit r3 u4 M8)
     );
     expect(rows).toHaveLength(3);
     for (const r of rows) {
-      const m = /^Рівень за (\d+) · рента (\d+) → (\d+)$/.exec(r);
+      const m = /^Рівень коштує (\d+) · рента (\d+) → (\d+)$/.exec(r);
       expect(m).not.toBeNull();
       expect(Number(m?.[3])).toBeGreaterThan(Number(m?.[2]));
     }

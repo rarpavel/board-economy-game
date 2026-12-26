@@ -56,6 +56,7 @@ import { audio, installAudio } from '../audio/engine.ts';
 import { soundStore } from '../audio/settings.ts';
 import { ENDPOINT, TOKENS } from './endpoint.ts';
 import { importOrReloadOnce, reloadPage } from './retryImport.ts';
+import { watchSession } from './sessionCheck.ts';
 import { deviceStorage, keepInTabOverReload, tabStorage } from './storage.ts';
 import { useOwnNick } from './ownNick.ts';
 import { callFromUrl, createInviteLink, inviteFromUrl, openInvite } from '../net/invite.ts';
@@ -137,13 +138,20 @@ async function linkJoin(join: () => Promise<RoomConnection>): Promise<RoomConnec
 /** Scenario audit r2 group 4 M-1: friends listed in the waiting room to call into it. */
 const ROOM_FRIENDS_MAX = 6;
 
-export function App() {
+export function App({
+  startNotice = null,
+}: {
+  /** The hub's line when the launch opens on it (a «Покликати друга» link found gone during the onboarding). */
+  readonly startNotice?: RoomEnd | null;
+} = {}) {
   // #89: CSS reads the mode from <html data-motion> (reduced / none: opacity only).
   const motion = useMotionSettings();
   useEffect(() => {
     document.documentElement.dataset['motion'] = motion.mode;
   }, [motion.mode]);
   useEffect(() => installAudio(document, audio(), soundStore()), []);
+  // Scenario audit r2 group 6 H-1: a session deleted or moved elsewhere starts this device over, not a silent guest.
+  useEffect(() => watchSession(), []);
   // Sound audit r2 L2 (D400): «Без анімацій» and «Швидкі» rule the sound in the hub and menus too, not from a match on.
   useEffect(() => {
     audio().setMode(motion.mode);
@@ -449,9 +457,9 @@ export function App() {
         ),
       );
     } else {
-      setView({ kind: 'home', notice: null, busy: false });
+      setView({ kind: 'home', notice: startNotice, busy: false });
     }
-  }, [enter, stable]);
+  }, [enter, stable, startNotice]);
 
   // #93 rematch: leave the results room quietly and join the new match, where this session already has a seat.
   useEffect(() => {
@@ -589,14 +597,19 @@ export function App() {
   }, [notice]);
 
   // Issue 110 decision 7: «Запросити» from a friend row opens a waiting room, then invites the friend to it.
-  const pendingFriend = useRef<string | null>(null);
-  const [inviteLine, setInviteLine] = useState<MessageKey | null>(null);
+  const pendingFriend = useRef<{ readonly userId: string; readonly nick: string | null } | null>(
+    null,
+  );
+  const [inviteLine, setInviteLine] = useState<{
+    readonly key: MessageKey;
+    readonly nick?: string;
+  } | null>(null);
   /** Scenario audit r2 group 4 M-1: friends called from this waiting room, so their rows say «Запрошення надіслано». */
   const [invitedHere, setInvitedHere] = useState<{
     readonly roomId: string;
     readonly users: ReadonlySet<string>;
   } | null>(null);
-  const inviteToRoom = useCallback((friend: string, room: string): void => {
+  const inviteToRoom = useCallback((friend: string, room: string, nick?: string | null): void => {
     void TOKENS.get().then(async (token) => {
       if (token === null) return;
       const r = await new FriendsApi(ENDPOINT, token).inviteToRoom(friend, room);
@@ -605,14 +618,20 @@ export function App() {
           roomId: room,
           users: new Set([...(prev?.roomId === room ? prev.users : []), friend]),
         }));
+      // Clarity audit r2 menus L7: from the hub the line names the friend invited.
       setInviteLine(
         'ok' in r
-          ? 'ui.friends.invited'
-          : r.refused === 'inMatch'
-            ? 'ui.friends.err.inMatch'
-            : r.refused === 'notFriends'
-              ? 'ui.friends.err.notFriends'
-              : 'ui.hub.noConnection',
+          ? nick === undefined || nick === null
+            ? { key: 'ui.friends.invited' }
+            : { key: 'ui.friends.invitedTo', nick }
+          : {
+              key:
+                r.refused === 'inMatch'
+                  ? 'ui.friends.err.inMatch'
+                  : r.refused === 'notFriends'
+                    ? 'ui.friends.err.notFriends'
+                    : 'ui.hub.noConnection',
+            },
       );
     });
   }, []);
@@ -620,7 +639,7 @@ export function App() {
     const friend = pendingFriend.current;
     if (friend === null || lobbyCode === null || roomId === null) return;
     pendingFriend.current = null;
-    inviteToRoom(friend, roomId);
+    inviteToRoom(friend.userId, roomId, friend.nick);
   }, [lobbyCode, roomId, inviteToRoom]);
   // Scenario audit r2 group 4 M-1: the viewer's friends, read once per waiting room (not for a solo room).
   const [roomFriends, setRoomFriends] = useState<{
@@ -752,10 +771,10 @@ export function App() {
             }),
           );
         }}
-        onInviteFriend={(userId) => {
+        onInviteFriend={(userId, nick) => {
           // No waiting room yet: one with the host defaults (4 seats, the default limit), as «Створити кімнату».
           pendingSolo.current = null;
-          pendingFriend.current = userId;
+          pendingFriend.current = { userId, nick: nick ?? null };
           void enter(() =>
             withGuest(ENDPOINT, TOKENS, (token) =>
               RoomConnection.create(ENDPOINT, 4, null, tabStorage(), stable, token),
@@ -836,7 +855,11 @@ export function App() {
       )}
       {phase === 'lobby' && (
         <p className="toast" role="status" data-testid="cannot-join">
-          {cannotJoin ? t('ui.room.cannotJoin') : inviteLine !== null ? t(inviteLine) : ''}
+          {cannotJoin
+            ? t('ui.room.cannotJoin')
+            : inviteLine !== null
+              ? t(inviteLine.key, { nick: inviteLine.nick ?? '' })
+              : ''}
         </p>
       )}
       {phase === 'lobby' && session.lobby !== null && (
@@ -850,6 +873,7 @@ export function App() {
           onStart={() => conn.current?.sendHost({ type: 'start' })}
           onKick={(slot) => conn.current?.sendHost({ type: 'kick', slot })}
           onSettings={(settings) => conn.current?.sendHost({ type: 'settings', settings })}
+          onSeats={(seats) => conn.current?.sendHost({ type: 'seats', seats })}
           paying={session.paying}
           appearance={appearanceMap(session.lobbyAppearance, 'slot')}
           nicks={session.lobbyNicks}
