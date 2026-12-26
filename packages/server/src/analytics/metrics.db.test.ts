@@ -1,10 +1,15 @@
 /** #100 decision 7 on Postgres: the dashboard views and the metrics script on seeded events. */
 import { randomUUID } from 'node:crypto';
+import { ENGINE_VERSION } from '@rollisle/engine';
+import { PROTOCOL_VERSION } from '@rollisle/protocol';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { connect, databaseUrl, type DbHandle } from '../db/client.ts';
+import { appendActions, createMatch, finishMatch, startMatch } from '../db/matches-repo.ts';
 import { migrateDb } from '../db/migrate.ts';
-import { analyticsEvents } from '../db/schema.ts';
+import { analyticsEvents, users } from '../db/schema.ts';
+import { runNextMetaJob } from '../meta/worker.ts';
+import { playOut } from '../play-out.test-util.ts';
 import { formatMetrics, readMetrics } from './metrics.ts';
 
 const DAY = 86_400_000;
@@ -25,6 +30,55 @@ const match = (): string => randomUUID();
 const end = (p: string, m: string, first: boolean, realMin: number, ts: Date): void =>
   ev(p, 'game_end', { match_id: m, is_first_match: first, real_min: realMin, clock_min: 40 }, ts);
 
+/** Retention audit r1 H5 (З149): the first match and the returns come from the game's own match tables. */
+const MACHINE = 'm-metrics';
+async function account(): Promise<string> {
+  const id = randomUUID();
+  await h.db.insert(users).values({
+    id,
+    name: 'p',
+    email: `${id}@example.invalid`,
+    nick: `p${id.slice(0, 4)}`,
+    isAnonymous: false,
+  });
+  return id;
+}
+/** A 45-minute match of `user` and three bots started at `start`; played to the end (meta job run) or not. */
+async function play(user: string, start: Date, finished: boolean): Promise<void> {
+  const id = randomUUID();
+  await createMatch(h.db, {
+    id,
+    code: null,
+    seats: 4,
+    settings: { seats: 4, limitMin: 40 },
+    ownerMachine: MACHINE,
+    leaseUntil: new Date(Date.now() + 60_000),
+    engineVersion: ENGINE_VERSION,
+    serverBuild: 'test',
+    protocolVersion: PROTOCOL_VERSION,
+  });
+  await startMatch(
+    h.db,
+    id,
+    [
+      { seat: 0, userId: user, tokenHash: null, botLevel: null },
+      { seat: 1, userId: null, tokenHash: null, botLevel: 'easy' },
+      { seat: 2, userId: null, tokenHash: null, botLevel: 'easy' },
+      { seat: 3, userId: null, tokenHash: null, botLevel: 'easy' },
+    ],
+    start,
+  );
+  if (!finished) return;
+  const m = playOut(31);
+  await appendActions(h.db, id, MACHINE, 0, m.journal, {
+    seq: m.state.seq,
+    state: m.state,
+    room: { v: 1, clockMs: 45 * 60_000 },
+  });
+  await finishMatch(h.db, id, MACHINE, 'finished', new Date(start.getTime() + 45 * 60_000));
+  expect(await runNextMetaJob(h.db)).toBe(id);
+}
+
 beforeAll(async () => {
   h = connect(databaseUrl());
   // The seed below wipes analytics_events: only ever on a throwaway test database.
@@ -35,6 +89,21 @@ beforeAll(async () => {
   await migrateDb(h.db);
   // Files run one at a time; other files' events (fixed 2027 dates) would fall into this window.
   await h.db.execute(sql`delete from analytics_events`);
+  // The same for matches: other files' matches would count as first matches and returns in the window.
+  await h.db.execute(sql`delete from matches`);
+  await h.db.execute(sql`update meta_jobs set status = 'done' where status = 'pending'`);
+
+  // From the match tables (other numbers than the consent-based events above, so the script must read these):
+  // 10 players whose first match is on day 0, 7 of them played to the end; 4 play again the next day; on days 6–8
+  // two come back (day 7 and day 8); one more starts today (not due, outside the window).
+  const players = await Promise.all(Array.from({ length: 10 }, account));
+  for (const [i, u] of players.entries()) {
+    await play(u, at(0, 10), i < 7);
+    if (i < 4) await play(u, at(1, 20), false);
+    if (i === 0) await play(u, at(7, 1), false);
+    if (i === 1) await play(u, at(8, 12), false);
+  }
+  await play(await account(), now, false);
 
   // D1/D7: 10 players first seen on day 0; 3 come back the next day, 1 a week later.
   const cohort = Array.from({ length: 10 }, pid);
@@ -147,9 +216,10 @@ describe('analytics views (#100 decision 7)', () => {
     const m = await readMetrics(h.db, now);
     const by = Object.fromEntries(m.targets.map((t) => [t.key, t.value]));
     expect(by).toEqual({
-      firstMatch: 6000,
-      d1: 3000,
-      d7: 1000,
+      // Retention audit r1 H5 (З149): from v_first_match_daily and v_returns_daily.
+      firstMatch: 7000,
+      d1: 4000,
+      d7: 2000,
       humans: Math.floor((2 * 10_000) / 5),
       rematch: 5000,
       invitees: 300,
