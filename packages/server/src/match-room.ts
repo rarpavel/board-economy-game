@@ -419,8 +419,20 @@ function admitJoinById(options: unknown, userId: string | null, suspended = fals
     throw new ServerError(403, 'suspended');
   const answer = room.admitsJoinById(req, userId);
   if (answer !== true) throw answer;
-  if (req.kind === 'rejoin' && !room.holdRejoin(rejoinKey(userId, req.seatToken), Date.now()))
-    // 503: a real client retries a moment later, like a network error; only a loop is refused.
+  const now = Date.now();
+  // Code security audit r3 L1 (D437): spectator and invite reservations count for the whole room too, so many
+  // addresses cannot fill its places with joins onJoin would refuse. The room-wide cap first: a refused join then
+  // holds nothing of the person's own count.
+  if (req.kind === 'spectate' && !room.holdRejoin(SPECTATE_KEY, now, room.spectatorRoom()))
+    throw new ServerError(403, 'too many spectators');
+  if (
+    req.kind === 'rejoin' &&
+    req.invite !== null &&
+    !room.holdRejoin(INVITE_KEY, now, INVITE_PENDING_MAX)
+  )
+    throw new ServerError(503, 'too many joins');
+  // 503: a real client retries a moment later, like a network error; only a loop is refused.
+  if (req.kind === 'rejoin' && !room.holdRejoin(rejoinKey(userId, req.seatToken), now))
     throw new ServerError(503, 'too many joins');
 }
 
@@ -445,6 +457,10 @@ const RESERVATION_HEADROOM = 64;
  * loop cannot fill the room's places and lock a dropped opponent out.
  */
 export const REJOIN_PENDING_MAX = 3;
+/** D437: open reservations of a room's spectators and of its invite joins, whoever holds them. */
+const SPECTATE_KEY = 'spectate';
+const INVITE_KEY = 'invite';
+export const INVITE_PENDING_MAX = 4;
 const REJOIN_PENDING_MS = 15_000;
 
 function parseJoin(options: unknown): JoinRequest {
@@ -533,6 +549,15 @@ function send(client: Client, msg: Outgoing | EventsMessage | HistoryMessage): v
       console.error(`${msg.type} frame of ${bytes} bytes above the limit`);
   }
   client.send(msg.type, msg);
+}
+
+/** A rejoin by match id to a live room here where `userId` may still come back (`suspendedMayReturn`). */
+function returnsToOwnSeat(options: unknown, userId: string): boolean {
+  if (!JoinOptions.safeParse(options).success) return false;
+  const req = parseJoin(options);
+  if (req.kind !== 'rejoin') return false;
+  const room = [...MatchRoom.live].find((r) => r.roomId === req.matchId);
+  return room?.suspendedMayReturn(userId) === true;
 }
 
 /** A rejoin to a seat the player already holds (its seat token), not a new place. */
@@ -637,7 +662,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       }
       // D313: a suspended account takes no new place until the suspension ends (the client names the appeal
       // address). A seat it already holds is not taken: coming back with its seat token stays allowed (D67).
-      if (user.suspended && !isSeatRejoin(options)) throw new ServerError(403, 'suspended');
+      // Code security audit r3 L3 (D435): from a new device (no seat token) it comes back by the match id alone.
+      if (user.suspended && !isSeatRejoin(options) && !returnsToOwnSeat(options, user.id))
+        throw new ServerError(403, 'suspended');
       const ip = context?.headers?.get(CLIENT_IP_HEADER) ?? 'unknown';
       if (
         MatchRoom.limits !== null &&
@@ -852,13 +879,18 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   }
 
   /** D356: room for one more reservation of `key`? Counts it when there is. */
-  holdRejoin(key: string, now: number): boolean {
+  holdRejoin(key: string, now: number, max = REJOIN_PENDING_MAX): boolean {
     const live = (this.pendingRejoins.get(key) ?? []).filter((t) => now - t < REJOIN_PENDING_MS);
-    const ok = live.length < REJOIN_PENDING_MAX;
+    const ok = live.length < max;
     if (ok) live.push(now);
     if (live.length > 0) this.pendingRejoins.set(key, live);
     else this.pendingRejoins.delete(key);
     return ok;
+  }
+
+  /** D437: spectator places not taken yet by a socket. */
+  spectatorRoom(): number {
+    return Math.max(0, MAX_SPECTATORS - this.spectators.size);
   }
 
   /** D356: a reservation of `key` became a socket: it frees one place in the count (the oldest). */
@@ -1364,7 +1396,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (req.kind === 'rejoin') {
       // D356: the reservation became a socket; it no longer counts.
       this.releaseRejoin(rejoinKey(seatUserOf(client)?.userId ?? null, req.seatToken));
+      if (req.invite !== null) this.releaseRejoin(INVITE_KEY);
     }
+    if (req.kind === 'spectate') this.releaseRejoin(SPECTATE_KEY);
     const joining = seatUserOf(client);
     // D353: checked here too, in the room's own process (onAuth may run where the room is not live).
     if (joining?.suspended === true && !this.suspendedMayReturn(joining.userId))

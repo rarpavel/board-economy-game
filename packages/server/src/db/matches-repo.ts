@@ -578,6 +578,8 @@ export async function finishMatch(
         .from(matchSeats)
         .innerJoin(users, eq(users.id, matchSeats.userId))
         .where(eq(matchSeats.matchId, matchId))
+        // D436: users rows are locked in id order everywhere (friends.ts sendRequest), so the two cannot deadlock.
+        .orderBy(asc(users.id))
         .for('update', { of: users });
       const context: MetaJobContext = {
         finishedBefore: Object.fromEntries(before.map((b) => [String(b.seat), b.finished])),
