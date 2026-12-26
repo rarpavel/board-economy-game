@@ -741,6 +741,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.results.rematchCount` | {ready} з {of} готові · 0:{sec} | {ready} of {of} ready · 0:{sec} |
 | `ui.results.rematchWaiting` | Чекаємо: {names} | Waiting for: {names} |
 | `ui.results.rematchMissed` | Реванш почався без тебе: час на «Реванш» вийшов | The rematch started without you: time for "Rematch" ran out |
+| `ui.results.rematchCallIn` (сценарний аудит r2 гр. 2 M-4, 23.12, за дорученням Pasha: під `rematchMissed`, бо твоє місце в реванші грає бот) 🔵 | Попроси друзів покликати тебе на місце бота: «Меню» → «Покликати друга» | Ask your friends to call you in to a bot's seat: «Menu» → «Call a friend» |
 | `ui.results.rematchFailed` | Реванш не вийшов: не вдалося створити нову партію | The rematch didn't start: the new game couldn't be created |
 | `ui.playOn.text` | Суперник вийшов: дограй проти бота, щоб партія зарахувалась | Your opponent left: play on against a bot so the game counts |
 | `ui.playOn.continue` | Грати далі | Play on |
