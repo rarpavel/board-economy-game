@@ -1447,6 +1447,7 @@ export function MatchScreen({
           <Results
             state={state}
             config={config}
+            left={leftSet}
             you={session.welcome?.seat ?? null}
             onLeave={onLeave}
             goalsBefore={goalsBefore}

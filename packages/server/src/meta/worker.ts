@@ -176,6 +176,7 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
       userId: matchSeats.userId,
       turnsSubstituted: matchSeats.turnsSubstituted,
       joinedSeq: matchSeats.joinedSeq,
+      leftSeq: matchSeats.leftSeq,
       deviceHash: matchSeats.deviceHash,
       isAnonymous: users.isAnonymous,
     })
@@ -186,7 +187,11 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
   const joined = seatRows.flatMap((s) =>
     s.joinedSeq === null ? [] : [{ seat: s.seat as HumanContext['seat'], seq: s.joinedSeq }],
   );
-  const facts = extractFacts(rows.map(toJournalEntry), { left: [], joined });
+  // D158, scenario audit r2 group 2 M-3: seats left with «Вийти» (0 XP, D176; the last place).
+  const left = seatRows.flatMap((s) =>
+    s.leftSeq === null ? [] : [{ seat: s.seat as HumanContext['seat'], seq: s.leftSeq }],
+  );
+  const facts = extractFacts(rows.map(toJournalEntry), { left, joined });
   const [snap] = await tx.select().from(snapshots).where(eq(snapshots.matchId, matchId));
   const state = snap?.state as MatchState | undefined;
   const roomSnap = snap?.room as

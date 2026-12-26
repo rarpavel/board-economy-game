@@ -548,7 +548,7 @@ export async function finishMatch(
   machineId: string,
   status: 'finished' | 'abandoned',
   now: Date,
-  turns: readonly { seat: number; total: number; substituted: number }[] = [],
+  turns: readonly { seat: number; total: number; substituted: number; leftSeq?: number }[] = [],
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
     const r = await tx
@@ -567,7 +567,11 @@ export async function finishMatch(
     for (const t of turns) {
       await tx
         .update(matchSeats)
-        .set({ turnsTotal: t.total, turnsSubstituted: t.substituted })
+        .set({
+          turnsTotal: t.total,
+          turnsSubstituted: t.substituted,
+          ...(t.leftSeq === undefined ? {} : { leftSeq: t.leftSeq }),
+        })
         .where(and(eq(matchSeats.matchId, matchId), eq(matchSeats.seat, t.seat)));
     }
     if (status === 'finished') {
