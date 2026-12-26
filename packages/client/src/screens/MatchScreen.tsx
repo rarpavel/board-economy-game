@@ -223,8 +223,8 @@ export function MatchScreen({
   const state = session.state;
   /** Latest server state, read by queue callbacks. */
   const latest = useRef<State | null>(state);
-  /** Clarity audit r3 M2: the seat of the last own offer sent at the most cash it could hold, until its answer. */
-  const maxedOffer = useRef<number | null>(null);
+  /** Clarity audit r3 M2: seats whose open offer from this viewer went at the most cash it could hold. */
+  const maxedOffer = useRef<Set<number>>(new Set());
   latest.current = state;
 
   /** issue 106: live announcements of UX v2 §7.2, paced by the announcer; a repeat gets a trailing space. */
@@ -532,8 +532,8 @@ export function MatchScreen({
       bonus.current = e.payload.to === seatRef.current ? e.payload.amount : null;
     } else if (e.type === 'TRADE_REJECTED' && e.payload.from === seatRef.current) {
       // Clarity audit r3 M2: after the most one may offer, «можна запропонувати більше» cannot be done.
-      const maxed = maxedOffer.current === e.payload.to;
-      maxedOffer.current = null;
+      const maxed = maxedOffer.current.has(e.payload.to);
+      maxedOffer.current.delete(e.payload.to);
       showToast(
         text.current.t(maxed ? 'ui.trade.rejectedMax' : 'ui.trade.rejected', {
           nick: text.current.name(e.payload.to),
@@ -1211,7 +1211,8 @@ export function MatchScreen({
       beside={sideGrid || frame ? null : reactionPicker}
       blockedSeat={blockedSeat}
       onOffer={(to, maxed) => {
-        maxedOffer.current = maxed ? to : null;
+        if (maxed) maxedOffer.current.add(to);
+        else maxedOffer.current.delete(to);
       }}
     />
   );

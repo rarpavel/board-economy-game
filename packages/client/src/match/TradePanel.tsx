@@ -240,13 +240,9 @@ export function TradePanel({
             const give = { ...draft.give, cells: [...draft.give.cells] };
             const get = { ...draft.get, cells: [...draft.get.cells] };
             setEditing(null);
-            if (counter === null) {
-              const range = cashRange(state, config, draft);
-              onOffer?.(
-                draft.to,
-                range !== null && range.field === 'give' && give.cash >= range.max,
-              );
-            }
+            // A counter is not checked against the range: it never counts as maxed.
+            const range = counter === null ? cashRange(state, config, draft) : null;
+            onOffer?.(draft.to, range !== null && range.field === 'give' && give.cash >= range.max);
             act(
               counter === null
                 ? { type: 'TRADE_OFFER', to: draft.to, give, get }
