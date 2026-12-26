@@ -73,7 +73,14 @@ import {
   threeDoublesText,
   type DoublesWatch,
 } from '../match/toasts.ts';
-import { botPlaysForMe, newFriendSeats, newTakeovers, presenceBySeat } from '../match/presence.ts';
+import {
+  botPlaysForMe,
+  leftSeatSet,
+  newFriendSeats,
+  newLeavers,
+  newTakeovers,
+  presenceBySeat,
+} from '../match/presence.ts';
 import type { RoomSession } from '../net/session.ts';
 import { useMotionSettings } from '../motion/settings.ts';
 import { audio } from '../audio/engine.ts';
@@ -185,8 +192,9 @@ export function MatchScreen({
         presenceBySeat(session.presence),
         t,
         mySeat !== null && ownNick != null ? { seat: mySeat, nick: ownNick } : null,
+        session.seatSlots,
       ),
-    [session.players, session.presence, t, mySeat, ownNick],
+    [session.players, session.presence, t, mySeat, ownNick, session.seatSlots],
   );
   // Round-3 audit u1 M5: the role's portrait from the pack on every face of a seat (auction, cards, podium).
   const seatsNow = session.state?.seats;
@@ -817,7 +825,10 @@ export function MatchScreen({
   useEffect(() => {
     const prev = seenPresence.current;
     seenPresence.current = session.presence;
-    const seats = newTakeovers(prev, session.presence, seatRef.current);
+    // Scenario audit r2 group 2 H-2: a seat left with «Вийти» has its own toast, and one out of the game none.
+    const skip = new Set(leftSeatSet(session.leftSeats));
+    for (const x of session.state?.seats ?? []) if (x.status !== 'active') skip.add(x.seat);
+    const seats = newTakeovers(prev, session.presence, seatRef.current, skip);
     const first = seats[0];
     if (first !== undefined)
       showToast(text.current.t('ui.toast.botTakeover.others', { nick: text.current.name(first) }));
@@ -826,6 +837,16 @@ export function MatchScreen({
       showToast(text.current.t('ui.call.joined', { n: String(playerOfSeat(seat)) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [session.presence]);
+
+  const leftSet = useMemo(() => leftSeatSet(session.leftSeats), [session.leftSeats]);
+  // Scenario audit r2 group 2 H-2: «{nick}: вихід з гри, грає бот» once when another player leaves with «Вийти».
+  const seenLeft = useRef(session.leftSeats);
+  useEffect(() => {
+    const prev = seenLeft.current;
+    seenLeft.current = session.leftSeats;
+    for (const seat of newLeavers(prev, session.leftSeats, seatRef.current))
+      showToast(text.current.t('ui.hud.leftToast', { nick: text.current.name(seat) }));
+  }, [session.leftSeats, showToast]);
 
   /** issue 99 «Покликати друга»: a one-time link to this bot seat, shared or copied. */
   const callFriend = useCallback(
@@ -1303,6 +1324,7 @@ export function MatchScreen({
             you={session.welcome?.seat ?? null}
             compact={frame}
             thinking={turnCue.other}
+            left={leftSet}
             zapas={zapasBySeat(session.timers)}
             zapasRun={session.zapasRun}
             presence={presenceBySeat(session.presence)}

@@ -2087,6 +2087,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.people.set(user.userId, { nick, tag: user.tag ?? null });
   }
 
+  /** Scenario audit r2 group 5 H-1 (З109): the waiting-room slot of each human seat. */
+  private seatSlotsMessage(): Extract<Outgoing, { type: 'seatSlots' }> {
+    const seats = (this.lobby.startedTable?.participants ?? []).flatMap((p, seat) =>
+      p.kind === 'human' ? [{ seat: seat as SeatId, slot: p.slot }] : [],
+    );
+    return { type: 'seatSlots', seats };
+  }
+
   /** #110 decision 9: the people at the human seats whose user this room knows. */
   private playersMessage(): Extract<Outgoing, { type: 'players' }> {
     const table = this.lobby.startedTable;
@@ -2141,11 +2149,16 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     for (const c of this.clients) if (c !== skip && this.viewerOf(c) !== null) send(c, msg);
   }
 
-  /** `players` to every member with a seat (spectators never get user ids), except `skip`. */
+  /** `players` and `seatSlots` to every member with a seat (spectators never get user ids), except `skip`. */
   private broadcastPlayers(skip: Client | null = null): void {
     if (this.match === null) return;
     const msg = this.playersMessage();
-    for (const c of this.clients) if (c !== skip && this.viewerOf(c)?.kind === 'seat') send(c, msg);
+    const slots = this.seatSlotsMessage();
+    for (const c of this.clients)
+      if (c !== skip && this.viewerOf(c)?.kind === 'seat') {
+        send(c, msg);
+        send(c, slots);
+      }
   }
 
   /** D209: the seats with personal ×2 timers, for the mark «Таймери ×2». */
@@ -2160,7 +2173,26 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private broadcastPresence(): void {
     const msg = this.presenceMessage();
     if (msg === null) return;
-    for (const c of this.clients) if (this.viewerOf(c) !== null) send(c, msg);
+    const left = this.leftSeatsMessage();
+    for (const c of this.clients) {
+      if (this.viewerOf(c) === null) continue;
+      if (left !== null) send(c, left);
+      send(c, msg);
+    }
+  }
+
+  /**
+   * Scenario audit r2 group 2 H-2: the seats left with «Вийти» (D243), so the others read «вихід», not «без зв'язку».
+   * Sent before every `presence`, so a client knows a seat left before it sees the substitute take it.
+   */
+  private leftSeatsMessage(): Outgoing | null {
+    const match = this.match;
+    if (match === null) return null;
+    return {
+      type: 'leftSeats',
+      seq: match.state.seq,
+      seats: match.state.seats.map((x) => x.seat).filter((x) => this.leftSeats.has(x)),
+    };
   }
 
   /** Room steps after an action; a failure is a room bug, logged, and the action itself stays journaled. */
@@ -2562,6 +2594,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       }
       try {
         send(c, stateMessage(match.state, viewer));
+        const left = this.leftSeatsMessage();
+        if (left !== null) send(c, left);
         const presence = this.presenceMessage();
         if (presence !== null) send(c, presence);
         this.sendTimers(c);
@@ -3795,6 +3829,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (connected) this.seatDroppedAt.delete(seat);
     else this.seatDroppedAt.set(seat, MatchRoom.now());
     this.seatPresence.setConnected(seat, connected, MatchRoom.now());
+    if (!connected && this.leftSeats.has(seat)) this.seatPresence.leave(seat, MatchRoom.now());
     this.presenceChanged();
     if (this.rematch !== null && !this.rematch.done) {
       this.broadcastRematch();
@@ -3832,6 +3867,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       console.error('history projection failed', e);
       reportError('history projection', e);
     }
+    const left = this.leftSeatsMessage();
+    if (left !== null) send(client, left);
     const presence = this.presenceMessage();
     if (presence !== null) send(client, presence);
     const slow = this.slowMessage();
@@ -3839,6 +3876,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     send(client, this.appearanceMessage());
     if (viewer.kind === 'seat') {
       send(client, this.playersMessage());
+      send(client, this.seatSlotsMessage());
       // A member back (or new) during the match: the others learn who sits there and what they wear.
       this.broadcastPlayers(client);
       this.broadcastAppearance(client);
