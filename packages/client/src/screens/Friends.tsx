@@ -14,6 +14,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import {
   FriendsApi,
   sortFriends,
+  type CodeOwner,
   type Friend,
   type FriendsView,
   type RecentPlayer,
@@ -172,10 +173,29 @@ export function Friends({
     else if (friendCount > friendsWhenSent.current) setLine(null);
   }, [line, friendCount]);
 
-  const submit = async (e: FormEvent): Promise<void> => {
-    e.preventDefault();
+  // Scenario audit r2 group 4 H-1: a `/f/{code}` link opens a card on top that names who it adds (when the privacy
+  // rules let the server say) with «Додати в друзі»; the code field below stays filled as before.
+  const linkedCode = linked === null ? null : normaliseCode(linked);
+  const [owner, setOwner] = useState<CodeOwner | null | 'loading'>('loading');
+  const [linkDone, setLinkDone] = useState(false);
+  const [linkLine, setLinkLine] = useState<MessageKey | null>(null);
+  useEffect(() => {
+    if (api === null || linkedCode === null) return;
+    let live = true;
+    setOwner('loading');
+    setLinkDone(false);
+    setLinkLine(null);
+    void api.ownerOfCode(linkedCode).then((o) => {
+      if (live) setOwner(o);
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, linkedCode]);
+
+  const send = async (raw: string): Promise<void> => {
     if (api === null || busy) return;
-    const normal = normaliseCode(code);
+    const normal = normaliseCode(raw);
     if (normal === null) {
       setLine('ui.friends.err.notFound');
       return;
@@ -183,11 +203,24 @@ export function Friends({
     setBusy(true);
     const result = await api.requestByCode(normal, linked !== null ? 'link' : 'code');
     setBusy(false);
+    const said: MessageKey =
+      'ok' in result
+        ? result.ok === 'sent'
+          ? 'ui.friends.sent'
+          : 'ui.friends.added'
+        : (REFUSAL_TEXT[result.refused] ?? 'ui.hub.noConnection');
+    setLine(said);
+    if (normal === linkedCode) setLinkLine(said);
     if ('ok' in result) {
-      setLine(result.ok === 'sent' ? 'ui.friends.sent' : 'ui.friends.added');
       setCode('');
+      if (normal === linkedCode) setLinkDone(true);
       await reload();
-    } else setLine(REFUSAL_TEXT[result.refused] ?? 'ui.hub.noConnection');
+    }
+  };
+
+  const submit = async (e: FormEvent): Promise<void> => {
+    e.preventDefault();
+    await send(code);
   };
 
   /** Decision 3: one tap after a shared match; the answer goes to the line under the code field. */
@@ -469,6 +502,40 @@ export function Friends({
         )}
         {tab === 'friends' && view !== null && view !== 'loading' && (
           <>
+            {linkedCode !== null && owner !== 'loading' && (
+              <section className="fr-panel fr-link" data-testid="friend-link-card">
+                {owner?.own === true ? (
+                  <p className="meta">{t('ui.friends.linkOwn')}</p>
+                ) : (
+                  <>
+                    <div className="fr-row">
+                      {avatar(owner?.nick ?? '')}
+                      <strong className="grow fr-nick" data-testid="friend-link-title">
+                        {owner?.nick != null
+                          ? t('ui.friends.linkFrom', { nick: withTag(owner.nick, owner.tag) })
+                          : t('ui.friends.linkFromNoNick', { code: linkedCode })}
+                      </strong>
+                    </div>
+                    {/* The friend-line under the form announces the answer; this copy is for the eyes. */}
+                    {linkLine !== null && (
+                      <p className="meta" aria-hidden="true" data-testid="friend-link-line">
+                        {t(linkLine, { email: OPERATOR_EMAIL })}
+                      </p>
+                    )}
+                    {!linkDone && (
+                      <Button
+                        className="fr-btn teal"
+                        data-testid="friend-link-add"
+                        aria-disabled={busy}
+                        onClick={() => void send(linkedCode)}
+                      >
+                        {t('ui.people.addFriend')}
+                      </Button>
+                    )}
+                  </>
+                )}
+              </section>
+            )}
             {view.incoming.length > 0 && (
               <section
                 aria-labelledby="incoming-h"

@@ -2000,6 +2000,16 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.friends.recentNoNick` | Гравець зі спільної партії | Player from a shared match |
 | `ui.friends.blockConfirmNoNick` | Заблокувати цього гравця? Дружба й запити зникнуть, у кімнати за посиланням ви одне до одного не потрапите | Block this player? Friendship and requests go away, and neither of you can join the other's room by link |
 
+### 4.107 Картка посилання «додай у друзі» ✎ v1.12
+
+Аудит сценаріїв р2, група 4, H-1 (spec §25 З108, D368): посилання `/f/{код}` відкриває «Друзі» з карткою вгорі, хто кличе, і кнопкою `ui.people.addFriend`. Ніку немає для 13–17 і для того, хто обмежив запити. Відповідь після натискання ті самі рядки, що в полі коду (`ui.friends.sent`, `ui.friends.err.*`). Рекомендоване, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.friends.linkFrom` | {nick} кличе тебе в друзі | {nick} wants to be your friend |
+| `ui.friends.linkFromNoNick` | Тебе кличуть у друзі за кодом {code} | A friend invite with the code {code} |
+| `ui.friends.linkOwn` | Це твоє власне посилання. Надішли його другу: за ним тебе додадуть у друзі | This is your own link: send it to a friend so they can add you |
+
 ### 4.108 Як тебе бачать інші (13–17) ✎ v1.12
 
 Аудит сценаріїв р2, група 5, H-1 (spec §25 З109, D369): гравець 13–17, чий нік інші не бачать (D191), читає в кімнаті під своїм ніком, яким його бачать. `{name}` це `ui.react.player` з номером місця в кімнаті; той самий номер лишається в партії. Рекомендоване, прийнято за дорученням Pasha (23.12).
