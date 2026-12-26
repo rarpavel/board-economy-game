@@ -15,13 +15,22 @@ export async function sessionGone(
   token: string,
   fetchFn: typeof fetch = fetch,
 ): Promise<boolean> {
+  return (await sessionState(endpoint, token, fetchFn)) === 'gone';
+}
+
+/** `ok` when the server knows this token, `gone` on 401, `unknown` on any other answer or no answer. */
+export async function sessionState(
+  endpoint: string,
+  token: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<'ok' | 'gone' | 'unknown'> {
   try {
     const res = await fetchFn(`${endpoint}/api/me/match`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    return res.status === 401;
+    return res.ok ? 'ok' : res.status === 401 ? 'gone' : 'unknown';
   } catch {
-    return false;
+    return 'unknown';
   }
 }
 

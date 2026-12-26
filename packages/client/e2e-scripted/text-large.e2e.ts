@@ -85,7 +85,7 @@ for (const [width, height, scale] of [
       await expect(buy).toBeInViewport();
       await check(page, 'buy');
 
-      await page.getByRole('button', { name: 'На аукціон' }).click();
+      await page.getByRole('button', { name: 'Не купувати' }).click();
       await expect(
         page.getByTestId('auction').getByRole('heading', { name: 'Аукціон' }),
       ).toBeVisible();

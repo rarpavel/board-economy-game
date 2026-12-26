@@ -1755,6 +1755,19 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       if (this.settings.intentKey() !== before) this.broadcastLobby();
       return;
     }
+    if (parsed.data.type === 'seats') {
+      // Scenario audit r2 group 1 M-4 (З111): a fifth friend fits without a new room. «Перша гра» keeps its 4.
+      const seats = parsed.data.seats;
+      const refusal = this.preset ? 'WRONG_PHASE' : this.lobby.resize(slot, seats);
+      if (refusal !== null) {
+        send(client, { type: 'rejected', clientActionId: null, code: refusal });
+        return;
+      }
+      this.settings.resize(seats);
+      this.maxClients = roomPlaces(seats);
+      this.broadcastLobby();
+      return;
+    }
     if (parsed.data.type === 'skin') {
       void this.onSkin(client, slot, parsed.data.skin, parsed.data.trial);
       return;

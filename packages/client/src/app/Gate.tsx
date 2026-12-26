@@ -40,8 +40,11 @@ async function checkCallLink(): Promise<boolean> {
   const id = callFromUrl(location.pathname);
   if (id === null || !(await callLinkGone(ENDPOINT, id))) return false;
   history.replaceState(null, '', '/');
+  callGoneAtOnboarding = true;
   return true;
 }
+/** Scenario audit r2 group 4 L-1: the hub after the onboarding says again that the invite is gone. */
+let callGoneAtOnboarding = false;
 
 function phaseAtLaunch(): Phase {
   const until = blockedUntil(deviceStorage(), Date.now());
@@ -134,5 +137,5 @@ export function Gate() {
       />
     );
   }
-  return <App />;
+  return <App startNotice={callGoneAtOnboarding ? 'inviteGone' : null} />;
 }

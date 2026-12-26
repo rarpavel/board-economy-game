@@ -73,8 +73,20 @@ export function onMatchKey(e: KeyboardEvent, doc: Document, o: KeyOptions): bool
   // Scenario r1 g7 M5: B puts focus on «Будувати» once its panel is shown (a hidden tab or sheet takes no focus until
   // the press opens it), so the list it opens is the next Tab. T's button goes away with the draft, which takes the
   // focus itself (TradePanel).
-  if (e.code === 'KeyB') return act(focusAfter(pick(doc, 'build')));
+  if (e.code === 'KeyB') return act(focusAfter(pick(doc, 'build'))) || showWhyOff(doc, 'build');
   if (e.code === 'KeyT') return act(pick(doc, 'trade'));
+  return false;
+}
+
+/**
+ * Scenario audit r2 group 7 L-8: B on a «Будувати» that cannot open (no full group) said nothing. Focus goes to the
+ * button in view, whose description («build-why») says why; nothing is pressed, so the key still counts as not acted.
+ */
+function showWhyOff(doc: Document, key: string): false {
+  const el = doc.querySelector<HTMLElement>(`[data-key="${key}"]`);
+  if (el !== null && el.getAttribute('aria-disabled') === 'true' && !unseen(el)) {
+    el.focus({ preventScroll: true });
+  }
   return false;
 }
 

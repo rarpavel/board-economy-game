@@ -37,11 +37,11 @@ test('360×640 left-handed: roll, buy and «Пас» on the left', async ({ brow
     await expect(buy).toBeVisible(SETTLED);
     await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
     const buyBox = await buy.boundingBox();
-    const toAuction = await page.getByRole('button', { name: 'На аукціон' }).boundingBox();
+    const toAuction = await page.getByRole('button', { name: 'Не купувати' }).boundingBox();
     if (buyBox === null || toAuction === null) throw new Error('no boxes');
     expect(buyBox.x + buyBox.width).toBeLessThanOrEqual(toAuction.x);
 
-    await page.getByRole('button', { name: 'На аукціон' }).click();
+    await page.getByRole('button', { name: 'Не купувати' }).click();
     await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
     const pass = await page.getByRole('button', { name: 'Пас' }).boundingBox();
     if (pass === null) throw new Error('no box');

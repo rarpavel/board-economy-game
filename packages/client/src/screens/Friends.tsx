@@ -33,7 +33,8 @@ export interface FriendsProps {
   /** A `/f/{code}` link fills the friend's code (issue 116 decision 1). */
   readonly code?: string | null;
   /** Issue 110 decision 7: «Запросити» in a friend row (not while the friend is in a match). */
-  readonly onInvite?: (userId: string) => void;
+  /** The nick names the friend in the hub's «Запрошення надіслано» line (clarity audit r2 menus L7). */
+  readonly onInvite?: (userId: string, nick: string) => void;
   /** The weekly push opens `/league` (issue 115): the screen starts on «Ліга». */
   readonly tab?: 'friends' | 'league';
   /** The screen switched its own tab (the hub's bar marks «Друзі» or «Ліга» to match). */
@@ -604,7 +605,7 @@ export function Friends({
                           type="button"
                           className="fr-btn teal"
                           data-testid="invite-friend"
-                          onClick={() => onInvite(f.userId)}
+                          onClick={() => onInvite(f.userId, f.nick)}
                         >
                           {t('ui.friends.invite')}
                         </button>
