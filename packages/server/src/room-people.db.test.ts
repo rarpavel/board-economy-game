@@ -38,7 +38,10 @@ describe('names of a restored match (group 3 L2)', () => {
     const matchId = randomUUID();
     const got = await peopleOf(h.db, [lida, teen, grown, leaving, ghost], now, matchId);
     expect(got.get(lida)).toEqual({ nick: 'Ліда', tag: 42 });
-    expect(got.get(teen)).toEqual(minorAlias(teen, matchId, aliasLocale('Тінейджер')));
+    expect(got.get(teen)).toEqual({
+      nick: minorAlias(teen, matchId, aliasLocale('Тінейджер')).nick,
+      tag: null,
+    });
     expect(got.get(grown)).toEqual({ nick: 'Дорослий', tag: null });
     expect(got.has(ghost)).toBe(false);
     expect(got.has(leaving)).toBe(false);

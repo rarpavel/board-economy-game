@@ -16,6 +16,11 @@ export interface Person {
   readonly tag: number | null;
 }
 
+/** D431: the alias has a tag only when the player has one, so the tag tells nothing either. */
+function aliased(a: { nick: string; tag: number }, tag: number | null): Person {
+  return { nick: a.nick, tag: tag === null ? null : a.tag };
+}
+
 export async function peopleOf(
   db: Db,
   userIds: readonly string[],
@@ -40,7 +45,7 @@ export async function peopleOf(
     out.set(
       r.id,
       isMinor(r, now)
-        ? minorAlias(r.id, scope, aliasLocale(r.nick))
+        ? aliased(minorAlias(r.id, scope, aliasLocale(r.nick)), r.tag)
         : { nick: r.nick, tag: r.tag ?? null },
     );
   }

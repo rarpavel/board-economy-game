@@ -98,16 +98,23 @@ describe('players (#110 decision 9)', () => {
     const seatB = (await until(() => last(b, 'welcome'), 'welcome B')).seat;
     const alias = minorAlias(minor.id, a.room.roomId, aliasLocale(minor.nick));
     expect(alias.nick).not.toBe(minor.nick);
+    // The guest has no tag yet, so the alias has none either (D431); the minor gets no name for their own seat.
+    const bySeat = (x: { seat: number | null }, y: { seat: number | null }) =>
+      (x.seat ?? 0) - (y.seat ?? 0);
     const expected = [
       { seat: seatA, userId: adult.id, nick: adult.nick, tag: null },
-      { seat: seatB, userId: minor.id, nick: alias.nick, tag: alias.tag },
-    ].sort((x, y) => (x.seat ?? 0) - (y.seat ?? 0));
+      { seat: seatB, userId: minor.id, nick: alias.nick, tag: null },
+    ].sort(bySeat);
+    const toMinor = [
+      { seat: seatA, userId: adult.id, nick: adult.nick, tag: null },
+      { seat: seatB, userId: minor.id, nick: null, tag: null },
+    ].sort(bySeat);
     for (const p of [a, b]) {
       const msg = await until(
         () => (last(p, 'players')?.seats.length === 2 ? last(p, 'players') : undefined),
         'players',
       );
-      expect(msg.seats).toEqual(expected);
+      expect(msg.seats).toEqual(p === b ? toMinor : expected);
     }
 
     const spectator = track(

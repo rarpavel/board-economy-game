@@ -99,12 +99,17 @@ describe('lobbyNicks', () => {
       { slot: 0, nick: adult.nick },
       { slot: 1, nick: alias },
     ];
+    // The minor is not shown their own alias: the client names their own seat (ownNick).
+    const toMinor = [
+      { slot: 0, nick: adult.nick },
+      { slot: 1, nick: null },
+    ];
     for (const p of [a, b]) {
       const msg = await until(
         () => (last(p, 'lobbyNicks')?.members.length === 2 ? last(p, 'lobbyNicks') : undefined),
         'both nicks',
       );
-      expect(msg.members).toEqual(expected);
+      expect(msg.members).toEqual(p === b ? toMinor : expected);
     }
     for (const p of [a, b]) await p.room.leave();
   });
