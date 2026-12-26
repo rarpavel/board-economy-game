@@ -94,7 +94,7 @@ function SeatSafety({
   const [mode, setMode] = useState<'closed' | 'menu' | 'reasons' | 'block'>('closed');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<
-    'ui.friends.reported' | 'ui.friends.blocked' | 'ui.hub.noConnection' | null
+    'ui.friends.reported' | 'ui.room.blockedHere' | 'ui.hub.noConnection' | null
   >(null);
   const act = (action: RoomSafetyAction): void => {
     if (busy) return;
@@ -105,7 +105,8 @@ function SeatSafety({
       setNote(
         ok
           ? action === 'block'
-            ? 'ui.friends.blocked'
+            ? // Safety audit r2 L4 (D342): the block holds from the next room; this one is shared until someone leaves.
+              'ui.room.blockedHere'
             : 'ui.friends.reported'
           : 'ui.hub.noConnection',
       );

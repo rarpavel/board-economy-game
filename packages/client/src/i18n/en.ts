@@ -352,6 +352,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.friends.blockConfirm':
     "Block {nick}? Friendship and requests go away, and neither of you can join the other's room by link",
   'ui.friends.blocked': 'Blocked',
+  'ui.room.blockedHere': "Blocked. You won't meet in new rooms, and you can leave this one",
   'ui.friends.unblock': 'Unblock',
   'ui.friends.unblocked': "Unblocked. The friendship doesn't come back by itself",
   'ui.friends.blockedList': 'Blocked players',
