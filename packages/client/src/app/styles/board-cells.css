@@ -41,9 +41,13 @@
     display: grid;
     gap: var(--space-1);
   }
+  /* Scenario audit r2 group 7 L-5: a cell's line wraps (buttons do not by default), so its owner is not cut off. */
   .plan [role='group'] button {
     text-align: left;
     min-height: var(--control-sm);
+    white-space: normal;
+    overflow-wrap: break-word;
+    padding-block: var(--space-1);
   }
 
   /* issue 120: the 2 install steps for iPhone on the push card. */

@@ -157,6 +157,6 @@ describe('screens', () => {
     const invites = host.querySelectorAll<HTMLButtonElement>('[data-testid="invite-friend"]');
     expect(invites).toHaveLength(1);
     act(() => invites[0]?.click());
-    expect(onInvite).toHaveBeenCalledWith('u1');
+    expect(onInvite).toHaveBeenCalledWith('u1', 'Оля');
   });
 });

@@ -41,7 +41,7 @@ describe('buy card texts (round 2 u4 M2)', () => {
     );
     const card = host.querySelector('[data-testid="buy-card"]');
     expect(card?.querySelector('.rl2-prop-price .note')?.textContent).toBe(
-      `Вільний · рівень за ${model.levelPrice ?? 0}`,
+      `Вільний · рівень коштує ${model.levelPrice ?? 0}`,
     );
     const cap = card?.querySelector('.rl2-tiles-cap');
     expect(cap?.textContent).toBe('Рента');
