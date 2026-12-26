@@ -23,6 +23,7 @@ import { bpPercent } from './roleText.ts';
 import { skinCellName } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
 import { isRepeat } from './tradeRepeat.ts';
+import { waitEnds } from './tradeWait.ts';
 import { focusIfFree } from '../plan/matchKeys.ts';
 import {
   EMPTY_BUNDLE,
@@ -81,6 +82,34 @@ export function TradePanel({
   const [editing, setEditing] = useState<Editing | null>(null);
   const [confirm, setConfirm] = useState<number | null>(null);
   const [sentAt, setSentAt] = useState<number | null>(null);
+  // Code audit r3 rules M1 (З191): a sent draft stays open until the room takes it, so a refusal keeps what was set.
+  const [sending, setSending] = useState<{ readonly to: Seat; readonly seq: number } | null>(null);
+  // When each wait before a new offer to that seat ends, on this device's clock (tradeWait.ts).
+  const [waitEndsAt, setWaitEndsAt] = useState<ReadonlyMap<Seat, { seq: number; at: number }>>(
+    () => new Map(),
+  );
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(
+    () => setWaitEndsAt((held) => waitEnds(session.tradeWaits, held, Date.now())),
+    [session.tradeWaits],
+  );
+  const lastEnd = Math.max(0, ...[...waitEndsAt.values()].map((e) => e.at));
+  useEffect(() => {
+    if (lastEnd <= Date.now()) return;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, [lastEnd]);
+  useEffect(() => setSending(null), [session.lastRejection]);
+  useEffect(() => {
+    if (sending === null || state === null) return;
+    const taken = Object.values(state.trades).some(
+      (o) => o.from === me && o.to === sending.to && o.createdSeq > sending.seq,
+    );
+    if (!taken) return;
+    setSending(null);
+    setEditing(null);
+  }, [state, sending, me]);
   // #96: L04 «Запропонувати» opens a draft to that player asking for the missing property.
   useEffect(
     () =>
@@ -227,13 +256,17 @@ export function TradePanel({
           recipients={editing.counter === null ? others.map((s) => s.seat) : [editing.draft.to]}
           name={name}
           repeat={isRepeat(session.closedOffers, state, editing.draft)}
+          waitSec={Math.max(
+            0,
+            Math.ceil(((waitEndsAt.get(editing.draft.to)?.at ?? 0) - now) / 1000),
+          )}
           onChange={(draft) => setEditing({ ...editing, draft })}
           onClose={() => setEditing(null)}
           onSend={() => {
             const { draft, counter } = editing;
             const give = { ...draft.give, cells: [...draft.give.cells] };
             const get = { ...draft.get, cells: [...draft.get.cells] };
-            setEditing(null);
+            setSending({ to: draft.to, seq: state.seq });
             act(
               counter === null
                 ? { type: 'TRADE_OFFER', to: draft.to, give, get }
@@ -453,6 +486,8 @@ interface DraftProps {
   readonly name: CellNamer;
   /** Scenario audit r1 group 2 H1: the room would refuse this draft as the same offer again. */
   readonly repeat: boolean;
+  /** З191: seconds before the room takes a new offer to this seat; 0 = now. */
+  readonly waitSec: number;
 }
 
 /** Steps of the money stepper; a typed amount can be anything. */
@@ -469,6 +504,7 @@ function DraftCard({
   onSend,
   name,
   repeat,
+  waitSec,
 }: DraftProps) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
@@ -683,10 +719,10 @@ function DraftCard({
             )}
             <ContextButton
               className="trade-send"
-              aria-disabled={busy || blocked}
-              onClick={() => !blocked && !busy && onSend()}
+              aria-disabled={busy || blocked || waitSec > 0}
+              onClick={() => !blocked && !busy && waitSec === 0 && onSend()}
             >
-              {t('ui.trade.send')}
+              {waitSec > 0 ? t('ui.trade.sendIn', { n: String(waitSec) }) : t('ui.trade.send')}
             </ContextButton>
           </>
         }

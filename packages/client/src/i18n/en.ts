@@ -776,6 +776,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.trade.cap': 'No more than {amount} for this holding ({mult} × the price)',
   'ui.trade.pairLimit': 'Trade limit · {nick}: {used} of {limit}',
   'ui.trade.send': 'Send',
+  'ui.trade.sendIn': 'Send in {n} s',
   'ui.trade.waiting': 'Waiting for an answer',
   'ui.trade.cancel': 'Cancel',
   'ui.trade.changed': 'The offer has changed',

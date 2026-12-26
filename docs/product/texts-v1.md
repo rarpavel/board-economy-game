@@ -658,6 +658,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.trade.getMore` (✎ v9) | Ти отримуєш на {amount} більше, ніж віддаєш | You get {amount} more than you give |
 | `ui.trade.pairLimit` | Ліміт обмінів · {nick}: {used} з {limit} | Trade limit · {nick}: {used} of {limit} |
 | `ui.trade.send` | Надіслати | Send |
+| `ui.trade.sendIn` (✎ З191) | Надіслати через {n} с | Send in {n} s |
 | `ui.trade.waiting` | Чекаю відповіді | Waiting for an answer |
 | `ui.trade.cancel` | Скасувати | Cancel |
 | `ui.trade.changed` | Пропозицію змінено | The offer has changed |

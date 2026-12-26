@@ -5,6 +5,7 @@
 import type { ServerMessage } from '@rollisle/protocol';
 import type { Seat } from '../match/trade.ts';
 import { noteClosed, settleClosed, type ClosedOffers } from '../match/tradeRepeat.ts';
+import { noteWaits, type TradeWaits } from '../match/tradeWait.ts';
 
 type Msg<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
 
@@ -32,6 +33,8 @@ export interface RoomSession {
   readonly lastRejection: Msg<'rejected'> | null;
   /** Scenario audit r1 group 2 H1: this seat's rejected or expired offers, for «the same offer again». */
   readonly closedOffers: ClosedOffers;
+  /** Code audit r3 rules M1 (З191): this seat's waits before a new offer to the same seat. */
+  readonly tradeWaits: TradeWaits;
   /** The newest room notice (texts-v1 §4.12 toasts, issue 174). */
   readonly lastNotice: Msg<'notice'> | null;
   /** The server could not save the match: it stands until `resumed` (D91, D123, #63). */
@@ -101,6 +104,7 @@ export function emptySession(matchId: string): RoomSession {
     history: null,
     lastRejection: null,
     closedOffers: {},
+    tradeWaits: {},
     lastNotice: null,
     storagePaused: false,
     soloPaused: false,
@@ -237,13 +241,12 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       return s.stillThere ? { ...s, stillThere: false } : s;
     case 'events': {
       // Events feed the animation queue (#50); acceptance matters to the action sender (#51+).
-      const closedOffers = noteClosed(
-        s.closedOffers,
-        s.state,
-        (s.welcome?.seat ?? null) as Seat | null,
-        msg.events,
-      );
-      return closedOffers === s.closedOffers ? s : { ...s, closedOffers };
+      const me = (s.welcome?.seat ?? null) as Seat | null;
+      const closedOffers = noteClosed(s.closedOffers, s.state, me, msg.events);
+      const tradeWaits = noteWaits(s.tradeWaits, s.state, me, msg.events, msg.seq);
+      return closedOffers === s.closedOffers && tradeWaits === s.tradeWaits
+        ? s
+        : { ...s, closedOffers, tradeWaits };
     }
     case 'rematch':
       return { ...s, rematch: msg };
