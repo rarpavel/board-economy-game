@@ -223,6 +223,8 @@ export function MatchScreen({
   const state = session.state;
   /** Latest server state, read by queue callbacks. */
   const latest = useRef<State | null>(state);
+  /** Clarity audit r3 M2: the seat of the last own offer sent at the most cash it could hold, until its answer. */
+  const maxedOffer = useRef<number | null>(null);
   latest.current = state;
 
   /** issue 106: live announcements of UX v2 §7.2, paced by the announcer; a repeat gets a trailing space. */
@@ -471,6 +473,24 @@ export function MatchScreen({
       // The line is already in the journal: only the toast.
       pushToast(line);
     }
+    // Clarity audit r3 M1: the proposer's draft just closed; say that the other side agreed and what is now theirs.
+    if (e.type === 'TRADE_ACCEPTED' && seatRef.current === e.payload.from) {
+      const got = tradeGot(latest.current, e.payload.from, e.payload.to);
+      const nick = text.current.name(e.payload.to);
+      pushToast(
+        got.length === 0
+          ? text.current.t('ui.trade.agreed', { nick })
+          : text.current.t('ui.trade.agreedGot', {
+              nick,
+              what: got
+                .map(
+                  (cell) =>
+                    `«${skinCellName(skinRef.current, cell, text.current.locale) ?? cellName(text.current.t, cell)}»`,
+                )
+                .join(', '),
+            }),
+      );
+    }
     if (e.type === 'MOVED') landed.current.set(e.payload.seat, e.payload.to);
     // Clarity audit r1 H1: the viewer's cash moved for a tax, a round event or rent; the toast says why.
     const paid = moneyNote(e, {
@@ -511,7 +531,14 @@ export function MatchScreen({
       // «Торги на площі»: the bank bonus to the seller comes just before AUCTION_CLOSED.
       bonus.current = e.payload.to === seatRef.current ? e.payload.amount : null;
     } else if (e.type === 'TRADE_REJECTED' && e.payload.from === seatRef.current) {
-      showToast(text.current.t('ui.trade.rejected', { nick: text.current.name(e.payload.to) }));
+      // Clarity audit r3 M2: after the most one may offer, «можна запропонувати більше» cannot be done.
+      const maxed = maxedOffer.current === e.payload.to;
+      maxedOffer.current = null;
+      showToast(
+        text.current.t(maxed ? 'ui.trade.rejectedMax' : 'ui.trade.rejected', {
+          nick: text.current.name(e.payload.to),
+        }),
+      );
     } else if (e.type === 'TRADE_EXPIRED' && e.payload.from === seatRef.current) {
       showToast(
         text.current.t('ui.toast.timeout.offer', { nick: text.current.name(e.payload.to) }),
@@ -1183,6 +1210,9 @@ export function MatchScreen({
       skin={skin}
       beside={sideGrid || frame ? null : reactionPicker}
       blockedSeat={blockedSeat}
+      onOffer={(to, maxed) => {
+        maxedOffer.current = maxed ? to : null;
+      }}
     />
   );
   const hintCard = (

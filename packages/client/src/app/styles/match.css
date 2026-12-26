@@ -497,6 +497,14 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
+  /* Clarity audit r3 M3: what the draft asks for and gives, one line each, above the two lists. */
+  .trade-picked {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    font: var(--text-label);
+  }
   .trade-values {
     display: flex;
     flex-wrap: wrap;

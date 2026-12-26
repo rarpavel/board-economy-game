@@ -126,6 +126,8 @@
     white-space: normal;
     text-align: center;
     line-height: 1.1;
+    /* Clarity audit r3 M7: two lines from mid-avatar covered the cash; they sit on the avatar's top instead. */
+    top: 2px;
   }
   /* Re-audit r4 (u1 M4): the cash delta floats over the avatar where the pill sits; while it shows, the pill steps
      aside, so «−150» is not read over «думає…» over a face. */
