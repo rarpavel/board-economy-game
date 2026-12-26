@@ -40,6 +40,7 @@ export const uk = {
   'ui.toast.timeout.offer': 'Пропозиція сплила: {nick}',
   'ui.toast.botTakeover': 'Бот грає за тебе · Я тут',
   'ui.toast.botTakeover.others': 'Бот-підміна: {nick}',
+  'ui.hud.leftToast': '{nick}: вихід з гри, грає бот',
   'ui.toast.emergency': 'Партія затяглася: {sec} с на хід',
   'ui.toast.emergency.others': 'Партія затяглася: {sec} с на хід',
   'ui.toast.threeDoubles': 'Три дублі: {term.jail}',
@@ -169,6 +170,7 @@ export const uk = {
   'ui.room.zapasTotal': '«Запас» на старті: {total} (резерв {reserve} + банк часу {bank})',
   'ui.room.secValue': '{sec} с',
   'ui.room.newcomer': 'Новачок',
+  'ui.room.seenAs': 'Інші бачать тебе як «{name}»',
   'ui.room.bot': 'Бот',
   'ui.room.freeSeat': 'Вільне місце',
   'ui.room.freeSeatBot': 'На старті займе бот, якщо ніхто не прийде',
@@ -254,6 +256,7 @@ export const uk = {
   'ui.friends.blockConfirm':
     'Заблокувати {nick}? Дружба й запити зникнуть, у кімнати за посиланням ви одне до одного не потрапите',
   'ui.friends.blocked': 'Заблоковано',
+  'ui.room.blockedHere': 'Заблоковано. У нових кімнатах ви не зустрінетесь, а з цієї можна вийти',
   'ui.friends.unblock': 'Розблокувати',
   'ui.friends.unblocked': 'Розблоковано. Дружба сама не повернеться',
   'ui.friends.blockedList': 'Заблоковані',
@@ -476,6 +479,10 @@ export const uk = {
   'ui.friends.added': 'Тепер ви друзі',
   'ui.friends.err.notFound': 'Такого коду немає',
   'ui.friends.err.ownCode': 'Це твій код',
+  'ui.friends.linkFrom': '{nick} кличе тебе в друзі',
+  'ui.friends.linkFromNoNick': 'Тебе кличуть у друзі за кодом {code}',
+  'ui.friends.linkOwn':
+    'Це твоє власне посилання. Надішли його другу: за ним тебе додадуть у друзі',
   'ui.friends.err.alreadyFriends': 'Ви вже друзі',
   'ui.friends.err.requestOpen': 'Запит уже надіслано',
   'ui.friends.err.limit': 'Забагато запитів за добу',
@@ -1102,6 +1109,7 @@ export const uk = {
   'ui.hud.thinkingZapas': 'думає · {time}',
   'ui.hud.offline': "без зв'язку",
   'ui.hud.botPlays': 'грає бот',
+  'ui.hud.left': 'вихід з гри',
   'ui.hud.chipA11y': '{nick}: {role.name}, готівка {amount}',
   'ui.hud.chipYouA11y': 'Ти: {role.name}, готівка {amount}',
   // texts-v1 §4.69 Док і слот картки

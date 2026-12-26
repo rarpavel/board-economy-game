@@ -53,6 +53,11 @@ export interface BlockedPlayer {
   readonly tag: number | null;
 }
 
+/** Scenario audit r2 group 4 H-1: who a shared friend link adds. */
+export type CodeOwner =
+  | { readonly own: true }
+  | { readonly own: false; readonly nick: string | null; readonly tag: number | null };
+
 export type RequestRefusal =
   | 'ownCode'
   | 'notFound'
@@ -239,6 +244,19 @@ export class FriendsApi {
     if (res?.status === 429) return 'limit';
     if (res === null || !res.ok) return null;
     return str(((await res.json().catch(() => null)) as { code?: unknown } | null)?.code, 16);
+  }
+
+  /**
+   * Scenario audit r2 group 4 H-1: who a `/f/{code}` link adds. `nick` and `tag` are null when the server keeps them
+   * (13–17, limited requests); null for an unknown code, a block, or any failure.
+   */
+  async ownerOfCode(code: string): Promise<CodeOwner | null> {
+    const res = await this.call(`/api/friends/code/${encodeURIComponent(code)}`);
+    if (res === null || !res.ok) return null;
+    const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    if (body?.['own'] === true) return { own: true };
+    if (body?.['own'] !== false) return null;
+    return { own: false, nick: str(body['nick']), tag: tagOf(body['tag']) };
   }
 
   async requestByCode(code: string, source: 'code' | 'link' = 'code'): Promise<RequestResult> {
