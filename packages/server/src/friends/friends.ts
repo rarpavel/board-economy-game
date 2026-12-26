@@ -9,6 +9,7 @@ import { and, asc, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from 'drizzl
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@rollisle/protocol';
 import type { Db } from '../db/client.ts';
 import { onFriendsChanged } from '../meta/achievements-store.ts';
+import { aliasLocale, minorAlias } from '../accounts/minor-alias.ts';
 import { isMinor } from '../accounts/minor.ts';
 import {
   blocks,
@@ -746,7 +747,7 @@ export const BLOCKED_LIST_MAX = 200;
 
 export interface BlockedRow {
   readonly userId: string;
-  /** Null for a player of 13–17 (D191, D336): a blocked player is never a confirmed friend. */
+  /** A 13–17 player's alias (D191, D336, D431): a blocked player is never a confirmed friend. Null = no name. */
   readonly nick: string | null;
   readonly tag: number | null;
 }
@@ -755,6 +756,15 @@ export interface BlockedRow {
  * Safety audit r1 M2 (D323): the players this user blocked, latest first, so a block can be lifted later. Accounts
  * being deleted are left out.
  */
+/** D431: a 13–17 row by its alias; the tag is there only when the player has one, so it tells nothing either. */
+function aliasRow(
+  userId: string,
+  a: { nick: string; tag: number },
+  tag: number | null,
+): BlockedRow {
+  return { userId, nick: a.nick, tag: tag === null ? null : a.tag };
+}
+
 export async function blockedOf(db: Db, userId: string, now = new Date()): Promise<BlockedRow[]> {
   const rows = await db
     .select({ userId: users.id, nick: users.nick, tag: users.tag, minorUntil: users.minorUntil })
@@ -765,7 +775,7 @@ export async function blockedOf(db: Db, userId: string, now = new Date()): Promi
     .limit(BLOCKED_LIST_MAX);
   return rows.map((r) =>
     isMinor(r, now)
-      ? { userId: r.userId, nick: null, tag: null }
+      ? aliasRow(r.userId, minorAlias(r.userId, `blocked:${userId}`, aliasLocale(r.nick)), r.tag)
       : { userId: r.userId, nick: r.nick, tag: r.tag },
   );
 }
@@ -799,7 +809,7 @@ export async function incomingOf(db: Db, userId: string, now: Date): Promise<Inc
 
 export interface RecentPlayer {
   readonly userId: string;
-  /** Null for a 13–17 player (D191, D336): the nick hidden in the room stays hidden after the match. */
+  /** A 13–17 player's alias from that match (D191, D336, D431): the nick hidden in the room stays hidden after it. */
   readonly nick: string | null;
   readonly tag: number | null;
   /** Shared match for a one-tap after-game request; null when it ended more than 7 days ago (needs the code). */
@@ -855,10 +865,12 @@ export async function recentPlayers(db: Db, userId: string, now: Date): Promise<
     seen.add(o.userId);
     const end = finished.get(o.matchId) ?? null;
     const minor = isMinor(o, now);
+    // D431: the alias this player had in that match, not an empty nick that would tell 13–17 apart.
+    const alias = minor ? minorAlias(o.userId, o.matchId, aliasLocale(o.nick)) : null;
     out.push({
       userId: o.userId,
-      nick: minor ? null : o.nick,
-      tag: minor ? null : o.tag,
+      nick: alias === null ? o.nick : alias.nick,
+      tag: alias === null || o.tag === null ? o.tag : alias.tag,
       matchId: end !== null && now.getTime() - end.getTime() <= AFTER_GAME_MS ? o.matchId : null,
     });
   }

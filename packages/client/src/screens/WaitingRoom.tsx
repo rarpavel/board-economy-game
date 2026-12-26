@@ -52,7 +52,7 @@ export interface WaitingRoomProps {
   readonly appearance?: ReadonlyMap<number, Appearance>;
   /** Issue 97 decision 5: the room's bot level, read-only in the settings; null until the room says. */
   readonly botLevel?: 'easy' | 'intermediate' | 'medium' | null;
-  /** Round-3 audit u4 M3: the members' nicks by lobby slot (`lobbyNicks`; null = a 13–17 player, D191). */
+  /** Round-3 audit u4 M3: the members' nicks by lobby slot (`lobbyNicks`; a 13–17 player's alias, or null for themself, D191, D431). */
   readonly nicks?: readonly { readonly slot: number; readonly nick: string | null }[];
   /** Round-3 audit u4 M2: the viewer's own nick for their own row, which the room may name to nobody (D191). */
   readonly ownNick?: string | null;
@@ -94,7 +94,7 @@ function SeatSafety({
   const [mode, setMode] = useState<'closed' | 'menu' | 'reasons' | 'block'>('closed');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<
-    'ui.friends.reported' | 'ui.friends.blocked' | 'ui.hub.noConnection' | null
+    'ui.friends.reported' | 'ui.room.blockedHere' | 'ui.hub.noConnection' | null
   >(null);
   const act = (action: RoomSafetyAction): void => {
     if (busy) return;
@@ -105,7 +105,8 @@ function SeatSafety({
       setNote(
         ok
           ? action === 'block'
-            ? 'ui.friends.blocked'
+            ? // Safety audit r2 L4 (D342): the block holds from the next room; this one is shared until someone leaves.
+              'ui.room.blockedHere'
             : 'ui.friends.reported'
           : 'ui.hub.noConnection',
       );
@@ -342,7 +343,9 @@ export function WaitingRoom({
   }) => {
     if (row.member === null) return null;
     const slot = row.member.slot;
-    return nicks.find((n) => n.slot === slot)?.nick ?? (row.isYou ? ownNick : null);
+    // D431: the others see a 13–17 player by an alias; the player sees their own nick.
+    const sent = nicks.find((n) => n.slot === slot)?.nick ?? null;
+    return row.isYou ? (ownNick ?? sent) : sent;
   };
   const worn = (member: { readonly slot: number } | null): Appearance | undefined =>
     member === null ? undefined : appearance.get(member.slot);
