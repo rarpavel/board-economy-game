@@ -571,6 +571,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.hub.createRoom` | Створити кімнату | Create a room |
 | `ui.hub.enterCode` | Ввести код | Enter a code |
 | `ui.hub.noConnection` | Немає зв'язку | No connection |
+| `ui.hub.updated` (аудит мережі r3 H1, 26.12, за дорученням Pasha: сервер іншої версії, а збірки для неї немає) 🔵 | Гру оновлено. Онови сторінку, щоб грати далі | The game was updated. Reload the page to keep playing |
 | `ui.hub.serverBusy` 🔵 | Сервер зараз не приймає нових ігор. Спробуй ще раз за хвилину | The server isn't taking new games right now. Try again in a minute |
 | `ui.room.code` | Код кімнати | Room code |
 | `ui.room.seats` | Місця | Seats |
