@@ -12,6 +12,11 @@ export const TEXT_SCALE_MAX = 200;
 export const TEXT_SCALE_STEP = 10;
 /** From this scale the avatar row, cards and button pairs follow the large-text rules (D172). */
 export const TEXT_LARGE_FROM = 150;
+/**
+ * From this scale three or four cash amounts no longer fit the phone's chip row (scenario audit r2 group 7 M-2): the
+ * root carries `data-text-grown`, and the upright phone frame puts three or more chips two a row as it does from 150 %.
+ */
+export const TEXT_GROWN_FROM = 120;
 const listeners = new Set<() => void>();
 
 /** A stored value as a whole step in range; anything else is 100. */
@@ -30,12 +35,14 @@ export function textScale(storage: Pick<Storage, 'getItem'> = deviceStorage()): 
   }
 }
 
-/** Puts the scale on `<html>`: the CSS variable and, from 150 %, `data-text-large`. */
+/** Puts the scale on `<html>`: the CSS variable, from 120 % `data-text-grown` and from 150 % `data-text-large`. */
 export function applyTextScale(percent: number, root: HTMLElement): void {
   const scale = clampTextScale(percent);
   root.style.setProperty('--text-scale', String(scale / 100));
   if (scale >= TEXT_LARGE_FROM) root.dataset['textLarge'] = '';
   else delete root.dataset['textLarge'];
+  if (scale >= TEXT_GROWN_FROM) root.dataset['textGrown'] = '';
+  else delete root.dataset['textGrown'];
 }
 
 export function setTextScale(

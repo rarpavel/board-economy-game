@@ -5,6 +5,7 @@
  *
  * - A human seat is substituted after 30 s with no open socket (D161), or after two own turns in a row with no
  *   action of the player (D263). «Я тут» or any action returns it; a reconnect returns a seat taken for the drop.
+ * - «Вийти» (D243, spec §25 З150): the substitute takes the seat at once, unrestricted, its budget spent.
  * - Disconnect budget: 90 s of disconnected time per seat per match, spent only while another active human is
  *   connected (D177). While it lasts the seat's «Запас» and debt timer stand and the substitute is restricted.
  * - The first 30 s after a restore (#64) spend no budget.
@@ -146,6 +147,24 @@ export class SeatPresence {
     if (connected && s.substituted === 'disconnect') s.substituted = null;
   }
 
+  /**
+   * D243 «Вийти», scenario audit r2 group 2 H-2 (spec §25 З150): the person left on purpose and is not waited for.
+   * The substitute plays the seat at once and unrestricted, and its timers run (the budget is spent), so the table does
+   * not stand for 30 s as for a drop. Coming back (a new socket) returns the seat as after a drop.
+   */
+  leave(seat: SeatId, now: number): void {
+    const s = this.seats.get(seat);
+    if (s === undefined || !this.multiHuman || !this.active.has(seat)) return;
+    this.advance(now);
+    s.connected = false;
+    s.downSince ??= now;
+    s.budgetMs = DISCONNECT_BUDGET_MS;
+    if (s.substituted === null) {
+      s.substituted = 'disconnect';
+      metrics.substitutions.inc('disconnect');
+    }
+  }
+
   /** «Я тут» or an accepted action of the player: the seat is the player's again at once (rule 4). */
   playerBack(seat: SeatId): void {
     const s = this.seats.get(seat);
@@ -210,10 +229,11 @@ export class SeatPresence {
     const before = new Map([...this.seats.keys()].map((k) => [k, this.key(k)]));
     this.advance(now);
     if (this.multiHuman) {
-      for (const s of this.seats.values()) {
+      for (const [k, s] of this.seats) {
         if (
           !s.connected &&
           s.substituted === null &&
+          this.active.has(k) &&
           s.downSince !== null &&
           now - s.downSince >= SUBSTITUTE_AFTER_MS
         ) {

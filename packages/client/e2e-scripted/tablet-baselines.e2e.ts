@@ -88,7 +88,7 @@ for (const [width, height] of [
         expect(apart, 'the buy card stays off the board').toBe(true);
       }
 
-      await page.getByRole('button', { name: 'На аукціон' }).click();
+      await page.getByRole('button', { name: 'Не купувати' }).click();
       await expect(
         page.getByTestId('auction').getByRole('heading', { name: 'Аукціон' }),
       ).toBeVisible();

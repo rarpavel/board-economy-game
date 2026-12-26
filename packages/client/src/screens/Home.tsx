@@ -104,7 +104,7 @@ export interface HomeProps {
   readonly onCreate: (seats: number, limitMin: number | null) => void;
   readonly onJoin: (code: string) => void;
   /** Issue 110 decision 7: «Запросити» in a friend row; the app opens a waiting room first. */
-  readonly onInviteFriend?: (userId: string) => void;
+  readonly onInviteFriend?: (userId: string, nick?: string) => void;
   /** «Проти ботів»: a room of `seats` with this player alone, started at once with these options. */
   readonly onSolo?: (seats: number, options: SoloOptions) => void;
   /** #95: «Зіграти першу гру» of the solo fork. */
@@ -142,6 +142,7 @@ export function Home({
   const [limit, setLimit] = useState<number | null>(null);
   const [code, setCode] = useState('');
   const codeInput = useRef<HTMLInputElement>(null);
+  const friendsMode = useRef<HTMLElement>(null);
   /** The «Грати» sheet of a phone (UI redesign S1). */
   const [playSheet, setPlaySheet] = useState(false);
   const valid = normaliseCode(code);
@@ -151,6 +152,8 @@ export function Home({
   ];
   /** The last join came from the code field: its refusal shows under the field, not at the top of the hub. */
   const [fieldJoin, setFieldJoin] = useState(false);
+  /** Scenario audit r2 group 3 M-2: «Твоя партія ще триває» shows, so «Партія вже йде. Попроси друга…» is not said. */
+  const [returnShown, setReturnShown] = useState(false);
   /** The code the last field join sent: its refusal stays under the field only while the field still holds it. */
   const [sentCode, setSentCode] = useState<string | null>(null);
   const fieldNotice = fieldJoin && (sentCode === null || valid === sentCode) ? notice : null;
@@ -357,13 +360,13 @@ export function Home({
         {...(onInviteFriend === undefined
           ? {}
           : {
-              onInvite: (userId: string) => {
+              onInvite: (userId: string, nick: string) => {
                 setTab('play');
                 setLinked(null);
                 choose('friends');
                 closeFork();
                 setFieldJoin(false);
-                onInviteFriend(userId);
+                onInviteFriend(userId, nick);
               },
             })}
       />
@@ -431,11 +434,12 @@ export function Home({
       )}
 
       <section
+        ref={friendsMode}
         aria-labelledby="friends-h"
         className="rl-card play-option"
         data-testid="play-friends"
       >
-        <h2 id="friends-h">
+        <h2 id="friends-h" tabIndex={-1}>
           {t('ui.hub.withFriends')} {last === 'friends' && <Badge>{t('ui.hub.lastChoice')}</Badge>}
         </h2>
         <p className="meta">{t('ui.hub.withFriendsDesc')}</p>
@@ -512,10 +516,22 @@ export function Home({
       <p className="note">{t('ui.hub.quickLater')}</p>
     </>
   );
-  /** Opens the «Грати» sheet; «Ввести код» puts the cursor in the code field. */
-  const openPlay = (focusCode = false): void => {
+  /**
+   * Opens the «Грати» sheet; «Ввести код» puts the cursor in the code field, and «З друзями» opens it at the room
+   * (scenario audit r2 group 7 M-7: on a phone the sheet opened on «Проти ботів», «Створити кімнату» under its edge).
+   */
+  const openPlay = (at: 'code' | 'friends' | null = null): void => {
     setPlaySheet(true);
-    if (focusCode) requestAnimationFrame(() => codeInput.current?.focus());
+    if (at === 'code') requestAnimationFrame(() => codeInput.current?.focus());
+    if (at === 'friends') {
+      // Keyboard and screen reader start there too: focus on its heading (a free focus from the sheet's own start).
+      requestAnimationFrame(() => {
+        friendsMode.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+        friendsMode.current
+          ?.querySelector<HTMLElement>('#friends-h')
+          ?.focus({ preventScroll: true });
+      });
+    }
   };
   // Menus clarity audit r1 M1: the subtitle names both ways the sheet offers, not the last one (after a match with
   // friends the hub read as «two buttons about friends and none to play alone»).
@@ -559,7 +575,7 @@ export function Home({
             className="hub-tile"
             aria-labelledby="hub-tile-friends-t"
             aria-describedby="hub-tile-friends"
-            onClick={() => openPlay()}
+            onClick={() => openPlay('friends')}
           >
             <span className="hub-tile-icon teal" aria-hidden="true">
               <Icon name="people" />
@@ -579,7 +595,7 @@ export function Home({
             aria-labelledby="hub-tile-code-t"
             aria-describedby="hub-tile-code"
             data-testid="hub-code"
-            onClick={() => openPlay(true)}
+            onClick={() => openPlay('code')}
           >
             <span className="hub-tile-icon honey" aria-hidden="true">
               <Icon name="key" />
@@ -692,7 +708,7 @@ export function Home({
               {!rail && <SettingsButton onClick={() => setSettings(true)} />}
             </header>
             <HubProgress onOpen={() => select('profile')} />
-            {notice !== null && !fieldJoin && (
+            {notice !== null && !fieldJoin && !(notice === 'matchStarted' && returnShown) && (
               <Banner tone="hint" role="alert" testId="notice">
                 {t(NOTICE[notice], { email: OPERATOR_EMAIL })}
               </Banner>
@@ -703,6 +719,7 @@ export function Home({
                 {...((notice === 'network' || notice === 'serverBusy') && onReachable !== undefined
                   ? { onReachable }
                   : {})}
+                onShown={setReturnShown}
                 onReturn={(id) => {
                   closeFork();
                   setFieldJoin(false);

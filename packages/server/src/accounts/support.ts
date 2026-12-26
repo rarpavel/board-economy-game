@@ -1,9 +1,10 @@
 /**
  * Support by email (safety audit r1 H5, D321): find a player, give a copy of their data, delete them on request. The
- * operator runs these from `scripts/support.ts`; docs/ops/support.md has the reply templates. Nothing here is
- * reachable from the network.
+ * operator runs these from `scripts/support.ts`; docs/ops/support.md has the reply templates. `exportUser` also
+ * answers the player's own «Завантажити мої дані» (export-http.ts, D338), so everything it returns is player-facing:
+ * a new column or table goes into the copy only through EXPORT_COVERAGE, on purpose.
  */
-import { and, asc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import {
   accounts,
@@ -114,7 +115,7 @@ export const EXPORT_COVERAGE: Readonly<Record<string, string>> = {
   reports:
     "export: the player's own reports, kind and time (reports about the player protect the reporter)",
   moderation_log:
-    'export: decisions about the player, with time, reason and end (not the moderator)',
+    'export: decisions about the player, action, time and end (no operator text, no closed reports: they name reporters)',
   skin_trial_tokens: 'left out: single-use secrets for one solo match',
 };
 
@@ -219,15 +220,16 @@ export async function exportUser(db: Db, userId: string): Promise<Record<string,
       .select({ kind: reports.kind, createdAt: reports.createdAt })
       .from(reports)
       .where(eq(reports.reporter, userId)),
+    // Safety audit r2 M3 (D339): the decision and its end only. The operator's text can name who reported, and a
+    // closed report is about the reporter's report, so neither is given.
     moderation: await db
       .select({
         at: moderationLog.at,
         action: moderationLog.action,
-        reason: moderationLog.reason,
         until: moderationLog.until,
       })
       .from(moderationLog)
-      .where(eq(moderationLog.targetUser, userId)),
+      .where(and(eq(moderationLog.targetUser, userId), ne(moderationLog.action, 'close-report'))),
     friends: await count(
       db
         .select({ n })

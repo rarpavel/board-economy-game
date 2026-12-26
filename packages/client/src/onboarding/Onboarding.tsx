@@ -15,6 +15,7 @@ import { signInAfterAgeStep } from '../net/guest.ts';
 import { changeNick, type NickResult } from '../net/profile.ts';
 import { claimSession, normalizeTransferCode } from '../net/sessionTransfer.ts';
 import { readSessionMoved, takeSessionMoved } from '../net/sessionMoved.ts';
+import { readSignedOut, takeSignedOut } from '../app/sessionCheck.ts';
 import { deviceStorage, tabStorage } from '../app/storage.ts';
 import { OPERATOR_EMAIL } from '../legal/links.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
@@ -83,15 +84,18 @@ const NICK_ERROR: Record<Exclude<NickResult, { ok: true }>['error'], MessageKey>
  */
 export function AgeBlocked() {
   const { t } = useI18n();
+  // Scenario audit r2 group 7 L-9: the screen has a heading, and focus starts on it (it was a bare alert line).
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
   return (
     <main className="screen rl-onb" data-testid="age-blocked">
       <p className="rl-onb-brand" aria-hidden="true">
         {BRAND}
       </p>
       <section className="rl-card rl-onb-card">
-        <p role="alert" className="rl-onb-blocked">
+        <h1 className="rl-onb-blocked" ref={heading} tabIndex={-1}>
           {t('onb.age.blocked')}
-        </p>
+        </h1>
         {/* Clarity audit r2 menus H1: the reason and a way out, still with no threshold and no date (D320). */}
         <p data-testid="age-reason">{t('onb.age.reason')}</p>
         <p>{t('onb.age.wrongYear')}</p>
@@ -131,6 +135,11 @@ export function Onboarding({
   });
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Scenario audit r2 group 7 L-2: «Далі» without a month or year said nothing; a press marks the empty field and takes
+  // focus to it, whose label («Місяць», «Рік») tells what is missing.
+  const [ageTried, setAgeTried] = useState(false);
+  const monthRef = useRef<HTMLSelectElement>(null);
+  const yearRef = useRef<HTMLSelectElement>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
   const [custom, setCustom] = useState('');
   /** `typed`: the typed nick caused it, so the field is marked invalid (a failed «Інший» is not the field's fault). */
@@ -142,6 +151,11 @@ export function Onboarding({
   useEffect(() => {
     if (moved) takeSessionMoved(tabStorage());
   }, [moved]);
+  // Scenario audit r2 group 6 H-1: the account was deleted or moved on another device (app/sessionCheck.ts).
+  const [signedOut] = useState(() => readSignedOut(tabStorage()));
+  useEffect(() => {
+    if (signedOut) takeSignedOut(tabStorage());
+  }, [signedOut]);
   /**
    * g6 F5-H2: «Вже маєш акаунт? Увійти» from the first step. The age step still comes first (D165: it makes the guest
    * the sign-in takes in), then the sign-in instead of the nick.
@@ -163,6 +177,13 @@ export function Onboarding({
   }, [step.kind]);
 
   const [inviteGone, setInviteGone] = useState(false);
+  /** Scenario audit r1 group 1 L-4 (r2): a room link says, on each step, that a friend waits in a room. */
+  const [toRoom] = useState(() => inviteFromUrl(location.pathname, location.search) !== null);
+  const roomWaits = toRoom ? (
+    <p className="meta" data-testid="onb-room-waits">
+      {t('onb.roomWaits')}
+    </p>
+  ) : null;
   const inviteAsked = useRef(false);
   useEffect(() => {
     if (step.kind !== 'nick' || checkInvite === undefined || inviteAsked.current) return;
@@ -179,7 +200,12 @@ export function Onboarding({
 
   const submitAge = async (e?: FormEvent): Promise<void> => {
     e?.preventDefault();
-    if (birth.month === null || birth.year === null || busy) return;
+    if (busy) return;
+    if (birth.month === null || birth.year === null) {
+      setAgeTried(true);
+      (birth.month === null ? monthRef : yearRef).current?.focus();
+      return;
+    }
     const answer: BirthMonth = { year: birth.year, month: birth.month };
     const today = new Date();
     if (!ageAllowed(answer, today)) {
@@ -289,8 +315,14 @@ export function Onboarding({
           {t('onb.moved')}
         </Banner>
       )}
+      {signedOut && !moved && (
+        <Banner tone="hint" role="status" testId="session-signed-out">
+          {t('onb.signedOut')}
+        </Banner>
+      )}
       {step.kind === 'webview' && (
         <section className="rl-card rl-onb-card" aria-labelledby="onb-webview">
+          {roomWaits}
           <h1 id="onb-webview" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.webview.title')}
           </h1>
@@ -325,6 +357,7 @@ export function Onboarding({
       {step.kind === 'lang' && (
         <section className="rl-card rl-onb-card" aria-labelledby="onb-lang">
           {dots !== undefined && <StepDots at={dots} />}
+          {roomWaits}
           <h1 id="onb-lang" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.lang.title')}
           </h1>
@@ -414,6 +447,7 @@ export function Onboarding({
           onSubmit={(e) => void submitAge(e)}
         >
           {dots !== undefined && <StepDots at={dots} />}
+          {roomWaits}
           <h1 id="onb-age" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.age.title')}
           </h1>
@@ -433,6 +467,8 @@ export function Onboarding({
               <span className="rl-onb-select">
                 <select
                   data-testid="birth-month"
+                  ref={monthRef}
+                  aria-invalid={ageTried && birth.month === null ? true : undefined}
                   value={birth.month ?? ''}
                   onChange={(e) =>
                     setBirth((b) => ({
@@ -457,6 +493,8 @@ export function Onboarding({
               <span className="rl-onb-select">
                 <select
                   data-testid="birth-year"
+                  ref={yearRef}
+                  aria-invalid={ageTried && birth.year === null ? true : undefined}
                   value={birth.year ?? ''}
                   onChange={(e) =>
                     setBirth((b) => ({
@@ -504,6 +542,7 @@ export function Onboarding({
           onSubmit={(e) => void finishNick(e)}
         >
           {dots !== undefined && <StepDots at={dots} />}
+          {roomWaits}
           <h1 id="onb-nick" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.nick.title')}
           </h1>

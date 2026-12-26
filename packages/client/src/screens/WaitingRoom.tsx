@@ -11,13 +11,19 @@ import { skinName } from '../og/og.ts';
 import { DEFAULT_ROOM_SKIN } from '../skin/roomSkin.ts';
 import { useEffect, useRef, useState } from 'react';
 import { audio } from '../audio/engine.ts';
-import type { Appearance, RoomSettingsInput, ServerMessage } from '@rollisle/protocol';
+import {
+  MAX_ROOM_SEATS,
+  MIN_ROOM_SEATS,
+  type Appearance,
+  type RoomSettingsInput,
+  type ServerMessage,
+} from '@rollisle/protocol';
 import { FrameRing, WornTitle } from '../profile/Worn.tsx';
 import { initialsOf } from './League.tsx';
 import { seatRows } from '../net/session.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Banner, Button, ContextButton } from '../ui/index.ts';
-import { Select, Switch } from '../ui/forms/index.ts';
+import { Select, Stepper, Switch } from '../ui/forms/index.ts';
 import { Portrait } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
 import { ConfirmModal } from '../ui/overlay/index.ts';
@@ -57,6 +63,8 @@ export interface WaitingRoomProps {
    * whether the server took it. Absent = no person menu.
    */
   readonly onSafety?: (slot: number, action: RoomSafetyAction) => Promise<boolean>;
+  /** Scenario audit r2 group 1 M-4 (З111): the host changes the number of seats. Absent = not offered. */
+  readonly onSeats?: (seats: number) => void;
   /**
    * Scenario audit r2 group 4 M-1: the viewer's friends who could come (not in a match), called to this room with
    * «Запросити». Absent or empty = no list (guests, solo rooms, no friends yet).
@@ -322,6 +330,7 @@ export function WaitingRoom({
   ownNick = null,
   skin = DEFAULT_ROOM_SKIN,
   onSafety,
+  onSeats,
   friends = NO_FRIENDS,
   onInviteFriend,
 }: WaitingRoomProps) {
@@ -472,6 +481,19 @@ export function WaitingRoom({
         <p className="wr-count" data-testid="room-count" aria-live="polite">
           {t('ui.room.peopleCount', { people, seats: rows.length })}
         </p>
+        {/* Scenario audit r2 group 1 M-4: a fifth friend fits without a new room; never below a taken seat. */}
+        {amHost && onSeats !== undefined && (
+          <Stepper
+            label={t('ui.room.seats')}
+            downLabel={`${t('ui.room.seats')} −`}
+            upLabel={`${t('ui.room.seats')} +`}
+            value={rows.length}
+            min={Math.max(MIN_ROOM_SEATS, ...lobby.members.map((m) => m.slot + 1))}
+            max={MAX_ROOM_SEATS}
+            onChange={onSeats}
+            valueTestId="room-seats"
+          />
+        )}
         {/* Scenario audit r1 group 4 M7: the board of the match, before the start. */}
         <p className="wr-count" data-testid="room-field">
           {t('ui.room.field', { skin: skinName(t, skin) })}
@@ -518,6 +540,16 @@ export function WaitingRoom({
                     {row.isYou && <span className="seat-you">{t('ui.hud.you')}</span>}
                   </span>
                   <WornTitle id={worn(row.member)?.title} />
+                  {/* Scenario audit r2 group 5 H-1: a 13–17 player learns the name the others see (D191). */}
+                  {row.isYou &&
+                    row.member !== null &&
+                    nicks.some((n) => n.slot === row.member?.slot && n.nick === null) && (
+                      <span className="seat-sub" data-testid="seen-as">
+                        {t('ui.room.seenAs', {
+                          name: t('ui.react.player', { nick: `${row.member.slot + 1}` }),
+                        })}
+                      </span>
+                    )}
                   {/* Scenario audit r2 group 1 H-1: the chips and «Відновлюємо зв'язок…» sit under the nick, so on a
                       phone they no longer squeeze it to nothing next to «…» and «Вигнати». */}
                   {(row.member?.newcomer === true ||

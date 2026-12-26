@@ -145,6 +145,10 @@
     position: relative;
     display: block;
   }
+  /* Scenario audit r2 group 7 L-2: the field «Далі» found empty. */
+  .rl-onb-field select[aria-invalid='true'] {
+    border-color: var(--clay);
+  }
   .rl-onb-select::after {
     content: '';
     position: absolute;
@@ -209,6 +213,7 @@
 
   /* «Гра для 13+»: the card alone, no actions. */
   .rl-onb-blocked {
+    margin: 0;
     font: var(--text-body-strong);
     color: var(--ink);
   }

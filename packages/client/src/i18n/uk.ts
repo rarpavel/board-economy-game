@@ -29,6 +29,7 @@ export const uk = {
   'ui.toast.timeout.buy.others': 'Аукціон: {cell}',
   'ui.toast.timeout.bought': 'Час вийшов: куплено {cell}, {amount}',
   'ui.toast.timeout.bought.others': '{nick}: час вийшов, куплено {cell}',
+  'ui.toast.timeout.roll.others': '{nick}: час вийшов, кубики кинуто',
   'ui.toast.timeout.card': 'Час вийшов: обрано «{option}»',
   'ui.toast.timeout.jail': 'Час вийшов: кидок на дубль',
   'ui.toast.timeout.end': 'Хід завершено',
@@ -39,6 +40,7 @@ export const uk = {
   'ui.toast.timeout.offer': 'Пропозиція сплила: {nick}',
   'ui.toast.botTakeover': 'Бот грає за тебе · Я тут',
   'ui.toast.botTakeover.others': 'Бот-підміна: {nick}',
+  'ui.hud.leftToast': '{nick}: вихід з гри, грає бот',
   'ui.toast.emergency': 'Партія затяглася: {sec} с на хід',
   'ui.toast.emergency.others': 'Партія затяглася: {sec} с на хід',
   'ui.toast.threeDoubles': 'Три дублі: {term.jail}',
@@ -168,6 +170,7 @@ export const uk = {
   'ui.room.zapasTotal': '«Запас» на старті: {total} (резерв {reserve} + банк часу {bank})',
   'ui.room.secValue': '{sec} с',
   'ui.room.newcomer': 'Новачок',
+  'ui.room.seenAs': 'Інші бачать тебе як «{name}»',
   'ui.room.bot': 'Бот',
   'ui.room.freeSeat': 'Вільне місце',
   'ui.room.freeSeatBot': 'На старті займе бот, якщо ніхто не прийде',
@@ -337,6 +340,7 @@ export const uk = {
   'ui.a11y.slow': 'Таймери ×2',
   'ui.friends.invite': 'Запросити',
   'ui.friends.invited': 'Запрошення надіслано',
+  'ui.friends.invitedTo': 'Запрошення надіслано: {nick}',
   'ui.friends.err.inMatch': 'Друг зараз у партії',
   'ui.friends.err.notFriends': 'Запросити не вийшло',
   'ui.inbox.invite': '{nick} кличе в кімнату',
@@ -421,7 +425,7 @@ export const uk = {
   'ui.account.title': 'Акаунт',
   'ui.account.guest': "Ти граєш як гість. Прив'яжи вхід, щоб не втратити прогрес",
   'ui.account.link': 'Зберегти прогрес',
-  'ui.account.guestBanner': "Ти гість · Прив'язати вхід",
+  'ui.account.guestBanner': 'Ти гість · Зберегти прогрес',
   'ui.account.signInTitle': 'Вхід в акаунт',
   'ui.results.league': 'Ліга: +{points}',
   'ui.results.leagueSkip.guest': "У лігу не пішло: прив'яжи вхід",
@@ -431,7 +435,7 @@ export const uk = {
   'ui.results.leagueSkip.people': 'У лігу не пішло: треба двоє з акаунтами, що грають свої ходи',
   'ui.results.leagueSkip.device':
     'У лігу не пішло: один пристрій або одна мережа, а ви ще не друзі',
-  'ui.results.role': 'Роль: +{amount}',
+  'ui.results.role': 'Роль дала +{amount} за партію, вони вже в капіталі',
   'ui.account.signOut': 'Вийти',
   'ui.account.delete': 'Видалити акаунт',
   'ui.account.deleteNotYet': 'Акаунт ще не видалено',
@@ -446,6 +450,8 @@ export const uk = {
     'Передумаєш — увійди тим самим входом до цієї дати й натисни «Скасувати видалення»',
   'ui.account.deleteReauth': 'Щоб видалити акаунт, підтверди вхід кодом з пошти',
   'ui.account.deleteInMatch': 'Спершу вийди з кімнати чи партії',
+  'ui.account.export': 'Завантажити мої дані',
+  'ui.account.exportFailed': 'Не вдалося завантажити. Спробуй пізніше',
   'ui.account.ok': 'Зрозуміло',
   'ui.account.cancelDeletion': 'Скасувати видалення',
   'ui.account.deletionCancelled': 'Видалення скасовано. Акаунт лишається',
@@ -610,7 +616,7 @@ export const uk = {
   'ui.room.tooManyAttempts': 'Забагато спроб. Спробуй ще раз за 10 хвилин',
   'ui.room.tooManyGuests':
     'Забагато нових гравців з цієї мережі. Спробуй пізніше або увійди в акаунт',
-  'ui.room.noSuchCode': 'Кімнати з таким кодом немає. Код друга вводять у «Друзях»',
+  'ui.room.noSuchCode': 'Кімнати з таким кодом немає. Перевір літери або попроси новий',
   'ui.room.gone': 'Цієї кімнати вже немає. Попроси в друга новий код',
 
   // texts-v1 §4.10 Ролі: опис (числа з ядра, texts-v1 §6.1)
@@ -693,7 +699,7 @@ export const uk = {
   'ui.turn.roll': 'Кинути',
   'ui.turn.rollAgain': 'Кинути ще',
   'ui.turn.buy': 'Купити за {amount}',
-  'ui.turn.toAuction': 'На аукціон',
+  'ui.turn.toAuction': 'Не купувати',
   'ui.turn.buyShort': 'Бракує {amount} · Заставити або продати',
   'ui.turn.end': 'Завершити хід',
   'ui.turn.autoEnd': 'Хід завершується',
@@ -722,6 +728,7 @@ export const uk = {
   'ui.auction.ownerOut': 'Власник не ставить',
   'ui.auction.stillIn': 'ще в грі',
   'ui.auction.sold': 'Продано: {nick} · {amount}',
+  'ui.auction.soldYou': 'Ти купуєш за {amount}',
   'ui.auction.unsold': "Ставок немає, об'єкт вільний",
   'ui.auction.soldBonus': 'Продано за {amount} + бонус {bonus}',
   'ui.auction.why.free': 'Не купили з ходу: ставить кожен, платить лише переможець',
@@ -730,6 +737,7 @@ export const uk = {
   'ui.auction.passedWait': 'Ти спасував: пас остаточний, чекаємо решту',
   'ui.auction.steps': 'Кроки ставки: {steps} від номіналу {amount}',
   'ui.auction.late': 'Ставка не встигла',
+  'ui.auction.timeEnd': 'Час вийде: перемагає найвища ставка',
 
   // ux-spec-v2 §6.7 обмін; «Відхилено: {nick}» = texts-v1 §6.7; рядок вартості = #53
   'ui.trade.open': 'Обмін',
@@ -897,6 +905,7 @@ export const uk = {
   'ui.role.timeoutNote': 'Торкнися картки, щоб обрати. Не встигнеш: роль дістанеться випадково',
   // texts-v1 §4.1, §4.27: first launch (#94)
   'onb.lang.title': 'Мова гри',
+  'onb.roomWaits': 'Друг чекає тебе в кімнаті. Ще кілька кроків',
   'onb.lang.hint': 'Обери мову, щоб продовжити',
   'onb.age.title': 'Місяць і рік народження',
   'onb.age.why': 'Щоб налаштувати гру під твій вік',
@@ -934,6 +943,8 @@ export const uk = {
     'Код не підходить або вже не діє. Код кімнати від друга вводять на головній: «Ввести код»',
   'onb.claim.rate': 'Забагато спроб, спробуй за 10 хв',
   'onb.moved': 'Сесію перенесено на інший пристрій. Тут можна почати знову.',
+  'onb.signedOut':
+    'Цей пристрій вийшов з акаунта: акаунт видалили, перенесли на інший пристрій або вхід застарів. Увійди знову або почни з початку.',
   'ui.settings.howToPlay': 'Як грати',
   'ui.glossary.title': 'Глосарій',
   'ui.glossary.onBoard': 'На цьому полі: {names}.',
@@ -1089,8 +1100,10 @@ export const uk = {
   'ui.hud.placeA11y': 'Місце {place} з {players}, до лідера {amount}',
   'ui.hud.yourTurn': 'Твій хід',
   'ui.hud.thinking': 'думає…',
+  'ui.hud.thinkingZapas': 'думає · {time}',
   'ui.hud.offline': "без зв'язку",
   'ui.hud.botPlays': 'грає бот',
+  'ui.hud.left': 'вихід з гри',
   'ui.hud.chipA11y': '{nick}: {role.name}, готівка {amount}',
   'ui.hud.chipYouA11y': 'Ти: {role.name}, готівка {amount}',
   // texts-v1 §4.69 Док і слот картки
@@ -1115,7 +1128,7 @@ export const uk = {
   // texts-v1 §4.70 Картки рішень v2: купівля, аукціон, обмін
   'ui.buy.after': 'Лишиться {amount}',
   'ui.buy.groupAfter': '{group.name}: після купівлі {n} з {total}',
-  'ui.buy.status': 'Вільний · рівень за {level}',
+  'ui.buy.status': 'Вільний · рівень коштує {level}',
   'ui.buy.statusInfra': 'Вільний',
   'ui.auction.bidBy': 'Ставка: {nick}',
   'ui.auction.state.in': 'у грі',
@@ -1144,7 +1157,7 @@ export const uk = {
   // texts-v1 §4.78 Продаж рівня, кошик і картка клітинки
   'ui.property.sellConfirm': 'Так, продати · +{amount}',
   'ui.property.sellRent': 'Рента {from} → {to}',
-  'ui.build.row': 'Рівень за {amount} · рента {from} → {to}',
+  'ui.build.row': 'Рівень коштує {amount} · рента {from} → {to}',
   'ui.cell.priceRent': 'Ціна {price} · рента {rent}',
   'ui.cell.rentWhy': 'Рента зараз: {why}',
   // texts-v1 §4.72 Підсумки з переможцем

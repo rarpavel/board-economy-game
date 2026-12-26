@@ -50,6 +50,7 @@ export function PlayerPanel({
   mode = 'none',
   wake,
   thinking = null,
+  left: leftSeats,
   skin = null,
   onTrade,
   holdings,
@@ -92,6 +93,8 @@ export function PlayerPanel({
    * standing in) shows «думає…» and `data-thinking`.
    */
   thinking?: number | null;
+  /** Scenario audit r2 group 2 H-2: seats left with «Вийти» (D243): «вихід» on the chip, not «без зв'язку». */
+  left?: ReadonlySet<number>;
   /** Round-2 audit H7 (u1 H6): the room's pack, for the role's portrait on each avatar. */
   skin?: SkinManifest | null;
   /** Round-2 audit (u4 M5): the player card of another active seat opens a trade draft to it. */
@@ -162,7 +165,18 @@ export function PlayerPanel({
         const together = onRematchTogether !== undefined && p?.control === 'bot';
         const card = s.seat !== you ? (person?.(s.seat) ?? null) : null;
         const worn = appearance.get(s.seat);
-        const thinkingHere = thinking === s.seat && s.seat !== you && thinks(p?.control);
+        const botThinks = thinking === s.seat && s.seat !== you && thinks(p?.control);
+        // Scenario audit r2 group 2 H-1: a person who thinks past the turn's time spends «Запас»; every screen, the
+        // phone chip too, shows it running down, so the wait does not look like a frozen game.
+        const left = zapas.get(s.seat);
+        const zapasRuns =
+          s.seat !== you &&
+          p?.control === 'human' &&
+          zapasRun?.seat === s.seat &&
+          left !== undefined &&
+          left > 0 &&
+          left < (zapasPool.get(s.seat) ?? 0);
+        const thinkingHere = botThinks || zapasRuns;
         const hasMenu =
           compact ||
           (s.seat !== you && (onToggleMute !== undefined || call || together || card !== null));
@@ -300,14 +314,17 @@ export function PlayerPanel({
         );
         // Scenario audit r1 group 3 M2: the others read why a seat waits, on the chip itself (a title is not
         // shown on a phone): «без зв'язку» while it is away, «грає бот» once the substitute plays it.
+        // Scenario audit r2 group 2 H-2: a seat out of the game (surrendered, bankrupt) waits for nobody: no mark.
         const away =
-          s.seat === you || p === undefined
+          s.seat === you || p === undefined || s.status !== 'active'
             ? null
-            : p.control === 'substitute'
-              ? t('ui.hud.botPlays')
-              : p.control === 'human' && !p.connected
-                ? t('ui.hud.offline')
-                : null;
+            : leftSeats?.has(s.seat) === true
+              ? t('ui.hud.left')
+              : p.control === 'substitute'
+                ? t('ui.hud.botPlays')
+                : p.control === 'human' && !p.connected
+                  ? t('ui.hud.offline')
+                  : null;
         const thinkingText = (
           <>
             {away !== null && (
@@ -316,8 +333,13 @@ export function PlayerPanel({
               </span>
             )}
             {away === null && thinkingHere && (
-              <span className="thinking" data-testid="thinking">
-                {t('ui.hud.thinking')}
+              <span
+                className={zapasRuns ? 'thinking zapas-run' : 'thinking'}
+                data-testid="thinking"
+              >
+                {zapasRuns
+                  ? t('ui.hud.thinkingZapas', { time: zapasText(left) })
+                  : t('ui.hud.thinking')}
               </span>
             )}
           </>
@@ -353,9 +375,13 @@ export function PlayerPanel({
             data-thinking={thinkingHere ? 'true' : undefined}
             data-away={away === null ? undefined : 'true'}
             title={
-              p?.control === 'substitute'
-                ? t('ui.toast.botTakeover.others', { nick: who })
-                : undefined
+              s.status !== 'active'
+                ? undefined
+                : leftSeats?.has(s.seat) === true
+                  ? t('ui.hud.leftToast', { nick: who })
+                  : p?.control === 'substitute'
+                    ? t('ui.toast.botTakeover.others', { nick: who })
+                    : undefined
             }
             aria-current={state.turn?.seat === s.seat ? 'step' : undefined}
             className={s.seat === you ? 'you' : undefined}

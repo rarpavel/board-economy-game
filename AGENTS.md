@@ -44,6 +44,7 @@ Dependency direction: engine ← protocol ← {bots, server, client}; skins ← 
 - Spec v9 is normative (D188): rules change only through a change list with an estimate in weeks, approved by the human. Sections 1–16 are current; 19–24 are the decision log.
 - "Object" in the spec = group cell; "property" = object or infrastructure. Purchase, auction, mortgage, trade apply to any property (spec header, D128).
 - Bump ENGINE_VERSION (packages/engine/src/version.ts) in any PR that changes rule behaviour; matches store it for dispute replays (#62). CI job `engine-version` fails a PR that changes engine rules/reduce/config/money or golden/ without it, unless the PR body has a line `engine-version: unchanged <reason>`.
+- A spec §25 entry not yet on main, whatever its number, goes in its own file in docs/product/changes/ (see its README), never appended to spec.md: parallel PRs appending there conflicted and auto-merge skipped them. Open green PRs without a conflict stay as they are.
 - Rules details live in companions, not in spec text: edge-cases.md, event-deck.md, engine-draft.md (✎ v9 marks).
 - Motion timings: prototype v3.1 is the reference; engine-side requirements in docs/product/motion-engine-requirements.md.
 - Copy in UI comes from docs/product/texts-v1.md (UK + EN); do not invent player-facing text.

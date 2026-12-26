@@ -463,6 +463,14 @@ export function ManagePanel({
               {t('ui.build.basket', { n: basket.length, amount: amount(total) })}
             </p>
             {basket.length > 0 && (
+              // Clarity audit r2 H4: on a 360×640 phone the foot covers the rows, so it names what the levels go on.
+              <p className="basket-names" data-testid="basket-names">
+                {new Intl.ListFormat(locale, { type: 'conjunction' }).format(
+                  basket.map((c) => skinCellName(skin, c, locale) ?? cellName(t, c)),
+                )}
+              </p>
+            )}
+            {basket.length > 0 && (
               <p className={left < 0 ? 'hint critical' : 'hint'}>
                 {left < 0 ? t('ui.build.noCash') : t('ui.build.left', { amount: amount(left) })}
               </p>

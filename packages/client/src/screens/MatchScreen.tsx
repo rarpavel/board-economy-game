@@ -33,7 +33,7 @@ import { SkinArtProvider, type SkinImageUrl } from '../skin/SkinArt.tsx';
 import { CardPanel, GlobalBanner, withSpareDie, type DrawnCard } from '../match/CardPanel.tsx';
 import { ClockBar } from '../match/ClockBar.tsx';
 import { roleGain } from '../match/roleGain.ts';
-import { historyJournal } from '../match/historyJournal.ts';
+import { historyJournal, olderBatches } from '../match/historyJournal.ts';
 import { journalLine, journalSeat, tradeGot } from '../match/journal.ts';
 import { JournalList } from '../match/JournalList.tsx';
 import { Results } from '../match/Results.tsx';
@@ -73,7 +73,14 @@ import {
   threeDoublesText,
   type DoublesWatch,
 } from '../match/toasts.ts';
-import { botPlaysForMe, newFriendSeats, newTakeovers, presenceBySeat } from '../match/presence.ts';
+import {
+  botPlaysForMe,
+  leftSeatSet,
+  newFriendSeats,
+  newLeavers,
+  newTakeovers,
+  presenceBySeat,
+} from '../match/presence.ts';
 import type { RoomSession } from '../net/session.ts';
 import { useMotionSettings } from '../motion/settings.ts';
 import { audio } from '../audio/engine.ts';
@@ -92,6 +99,7 @@ import {
   announcement,
   announcementSeat,
   journalSay,
+  lineSay,
   type Say,
 } from '../plan/announce.ts';
 import { rentParts } from '../match/why.ts';
@@ -184,8 +192,9 @@ export function MatchScreen({
         presenceBySeat(session.presence),
         t,
         mySeat !== null && ownNick != null ? { seat: mySeat, nick: ownNick } : null,
+        session.seatSlots,
       ),
-    [session.players, session.presence, t, mySeat, ownNick],
+    [session.players, session.presence, t, mySeat, ownNick, session.seatSlots],
   );
   // Round-3 audit u1 M5: the role's portrait from the pack on every face of a seat (auction, cards, podium).
   const seatsNow = session.state?.seats;
@@ -209,6 +218,12 @@ export function MatchScreen({
   const seatRef = useRef<number | null>(null);
   /** Group 3 M1: the seq of the newest event written to the journal (played live or taken from `history`). */
   const playedSeq = useRef<number | null>(null);
+  /**
+   * Scenario audit r2 group 3 M-1: the seq of the first state this screen got, until a `history` is written (its
+   * events up to there were never played here); null before the first state and after that history.
+   */
+  const firstState = useRef<number | null>(null);
+  const sawState = useRef(false);
   seatRef.current = session.welcome?.seat ?? null;
   /** Bank bonus of «Торги на площі» paid to this seat, waiting for its AUCTION_CLOSED. */
   const bonus = useRef<number | null>(null);
@@ -453,6 +468,7 @@ export function MatchScreen({
         skinCellName(skinRef.current, cell, text.current.locale) ?? cellName(text.current.t, cell),
     });
     if (line !== null) log(line, { seat: journalSeat(e), round: e.type === 'ROUND_STARTED' });
+    announcer.current?.push(lineSay(e, line), journalSeat(e) ?? undefined);
     // Scenario audit r1 group 2 M5: a player outside the trade saw nothing on screen.
     if (
       line !== null &&
@@ -521,10 +537,13 @@ export function MatchScreen({
                 amount: formatAmount(loc, amount),
                 bonus: formatAmount(loc, sellerBonus),
               })
-            : tr('ui.auction.sold', {
-                nick: text.current.name(winner),
-                amount: formatAmount(loc, amount),
-              }),
+            : // Clarity audit r2 match M2: the winner reads «Ти», not their own nick.
+              winner === seatRef.current
+              ? tr('ui.auction.soldYou', { amount: formatAmount(loc, amount) })
+              : tr('ui.auction.sold', {
+                  nick: text.current.name(winner),
+                  amount: formatAmount(loc, amount),
+                }),
       );
     }
   };
@@ -536,6 +555,10 @@ export function MatchScreen({
   // still up; the events from there on are played again, so their lines are written again too.
   const stateSeq = session.state?.seq ?? null;
   useEffect(() => {
+    if (stateSeq !== null && !sawState.current) {
+      sawState.current = true;
+      firstState.current = stateSeq;
+    }
     if (stateSeq !== null && playedSeq.current !== null && stateSeq < playedSeq.current)
       playedSeq.current = stateSeq;
   }, [stateSeq]);
@@ -551,13 +574,24 @@ export function MatchScreen({
       cellName: (cell: number) => skinCellName(skin, cell, loc) ?? cellName(tr, cell),
     };
     const after = playedSeq.current;
+    // Scenario audit r2 group 3 M-1: a live event played before the skin came does not mean the history is shown;
+    // what this screen never played goes under its lines.
+    const older = olderBatches(history.batches, firstState.current, after);
+    firstState.current = null;
     // The events up to the history's seq are written now; a later reconnect adds only newer ones.
     playedSeq.current = Math.max(after ?? 0, history.seq);
     setJournal((j) => {
-      const missed = historyJournal(history.batches, c, JOURNAL_MAX, after, j[0]?.id ?? 0);
-      if (missed.length === 0) return j;
-      // A fresh screen: lines written while the skin loaded are newer than the whole history.
-      return (after === null ? [...j, ...missed] : [...missed, ...j]).slice(0, JOURNAL_MAX);
+      const newer = historyJournal(history.batches, c, JOURNAL_MAX, after);
+      const under = historyJournal(older, c, JOURNAL_MAX);
+      if (newer.length + under.length === 0) return j;
+      // Ids count down from the top, so the next live line (the top id + 1) never repeats one.
+      const top = j.reduce((m, l) => Math.max(m, l.id), 0);
+      // Nothing played here yet: the lines written meanwhile (toasts) are newer than the whole history.
+      const all = (after === null ? [...j, ...newer] : [...newer, ...j, ...under]).slice(
+        0,
+        JOURNAL_MAX,
+      );
+      return all.map((l, k) => ({ ...l, id: top + all.length - k }));
     });
   }, [history, skin]);
   const {
@@ -747,6 +781,18 @@ export function MatchScreen({
       name: text.current.name,
     });
     if (line !== null) showToast(line);
+    // Scenario audit r2 group 2 L-6: the others see that the game rolled for a seat whose time ran out, not a turn
+    // like any other.
+    const { notice } = n;
+    if (
+      notice.kind === 'timeout' &&
+      notice.scope === 'roll' &&
+      notice.seat !== null &&
+      notice.seat !== seatRef.current
+    )
+      showToast(
+        text.current.t('ui.toast.timeout.roll.others', { nick: text.current.name(notice.seat) }),
+      );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [session.lastNotice, state]);
   /**
@@ -775,7 +821,10 @@ export function MatchScreen({
   useEffect(() => {
     const prev = seenPresence.current;
     seenPresence.current = session.presence;
-    const seats = newTakeovers(prev, session.presence, seatRef.current);
+    // Scenario audit r2 group 2 H-2: a seat left with «Вийти» has its own toast, and one out of the game none.
+    const skip = new Set(leftSeatSet(session.leftSeats));
+    for (const x of session.state?.seats ?? []) if (x.status !== 'active') skip.add(x.seat);
+    const seats = newTakeovers(prev, session.presence, seatRef.current, skip);
     const first = seats[0];
     if (first !== undefined)
       showToast(text.current.t('ui.toast.botTakeover.others', { nick: text.current.name(first) }));
@@ -784,6 +833,16 @@ export function MatchScreen({
       showToast(text.current.t('ui.call.joined', { n: String(playerOfSeat(seat)) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [session.presence]);
+
+  const leftSet = useMemo(() => leftSeatSet(session.leftSeats), [session.leftSeats]);
+  // Scenario audit r2 group 2 H-2: «{nick}: вихід з гри, грає бот» once when another player leaves with «Вийти».
+  const seenLeft = useRef(session.leftSeats);
+  useEffect(() => {
+    const prev = seenLeft.current;
+    seenLeft.current = session.leftSeats;
+    for (const seat of newLeavers(prev, session.leftSeats, seatRef.current))
+      showToast(text.current.t('ui.hud.leftToast', { nick: text.current.name(seat) }));
+  }, [session.leftSeats, showToast]);
 
   /** issue 99 «Покликати друга»: a one-time link to this bot seat, shared or copied. */
   const callFriend = useCallback(
@@ -1032,8 +1091,13 @@ export function MatchScreen({
     state.status === 'playing' &&
     buildGroups(state, config, me).length === 0;
   // The sheet's summary row gives way to the dock in the frame: the place by capital (D5) shows in the HUD band.
+  // Scenario audit r2 group 2 L-7: a seat out of the game has no place among the active ones («Місце 4 з 3»).
   const at =
-    frame && shownState !== null && config !== null && me !== null
+    frame &&
+    shownState !== null &&
+    config !== null &&
+    me !== null &&
+    shownState.seats.find((s) => s.seat === me)?.status === 'active'
       ? placeOf(shownState, config, me)
       : null;
   const placeLine =
@@ -1256,6 +1320,7 @@ export function MatchScreen({
             you={session.welcome?.seat ?? null}
             compact={frame}
             thinking={turnCue.other}
+            left={leftSet}
             zapas={zapasBySeat(session.timers)}
             zapasRun={session.zapasRun}
             presence={presenceBySeat(session.presence)}
