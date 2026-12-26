@@ -22,7 +22,7 @@ async function toAuction(page: Page): Promise<void> {
   await roll.click();
   await expect(page.getByRole('button', { name: /^Купити за / })).toBeVisible(SETTLED);
   await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
-  await page.getByRole('button', { name: 'На аукціон' }).click();
+  await page.getByRole('button', { name: 'Не купувати' }).click();
   await expect(page.getByTestId('auction')).toBeVisible(SETTLED);
   await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
 }

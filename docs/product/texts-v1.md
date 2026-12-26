@@ -619,12 +619,12 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.codeBadChar` | У кодах кімнат немає символів: {chars}. Перевір код у друга ✎ v1.12 | Room codes never contain: {chars}. Check the code with your friend |
 | `ui.room.tooManyAttempts` | Забагато спроб. Спробуй ще раз за 10 хвилин ✎ v1.12 | Too many tries. Try again in 10 minutes |
 | `ui.room.tooManyGuests` | Забагато нових гравців з цієї мережі. Спробуй пізніше або увійди в акаунт ✎ v1.12 | Too many new players on this network. Try later or sign in |
-| `ui.room.noSuchCode` | Кімнати з таким кодом немає. Код друга вводять у «Друзях» | No room with this code. Friend codes go in Friends |
+| `ui.room.noSuchCode` | Кімнати з таким кодом немає. Перевір літери або попроси новий | No room with this code. Check the letters or ask for a new one |
 | `ui.room.gone` | Цієї кімнати вже немає. Попроси в друга новий код | This room is gone. Ask your friend for a new code |
 | `ui.role.waiting` | Чекаємо інших | Waiting for the others |
 | `ui.turn.rollAgain` | Кинути ще | Roll again |
 | `ui.turn.buy` | Купити за {amount} | Buy for {amount} |
-| `ui.turn.toAuction` | На аукціон | To auction |
+| `ui.turn.toAuction` | Не купувати | Don't buy |
 | `ui.turn.buyShort` | Бракує {amount} · Заставити або продати | {amount} short · Mortgage or sell |
 | `ui.turn.end` | Завершити хід | End turn |
 | `ui.turn.autoEnd` | Хід завершується | Your turn is ending |
@@ -637,6 +637,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.auction.noCash` | Бракує готівки | Not enough cash |
 | `ui.auction.stillIn` | ще в грі | still in |
 | `ui.auction.sold` | Продано: {nick} · {amount} | Sold: {nick} · {amount} |
+| `ui.auction.soldYou` | Ти купуєш за {amount} | You buy it for {amount} |
 | `ui.auction.unsold` | Ставок немає, об'єкт вільний | No bids, the property stays free |
 | `ui.auction.soldBonus` | Продано за {amount} + бонус {bonus} | Sold for {amount} + bonus {bonus} |
 | `ui.auction.late` | Ставка не встигла | Bid too late |
@@ -1074,7 +1075,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 ### 4.43 Тижневі цілі в профілі: ключі ✎ v1.4
 
-Блок «Тижневі цілі» профілю (UX v2 §4.3 п. 3; issue #116, рішення 4; issue #114). Тексти цілей — meta-game.md §5 (UK без посилань на рішення). «Замінити» — одна ще не виконана ціль групи «Гра» раз на тиждень (M11). `{date}` — наступний понеділок 00:00 за часом гравця.
+Блок «Тижневі цілі» профілю (UX v2 §4.3 п. 3; issue #116, рішення 4; issue #114). Тексти цілей — meta-game.md §5 (UK без посилань на рішення). «Замінити» — одна ще не виконана ціль раз на тиждень (M11; з 23.12 і «Разом», її замінює ціль «Гра», З148). `{date}` — наступний понеділок 00:00 за часом гравця.
 
 | Ключ | UK | EN |
 | --- | --- | --- |
@@ -1181,7 +1182,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.league.summary.played` | Партій у лізі за тиждень: {n} | League games this week: {n} |
 | `ui.league.summary.ok` | Зрозуміло | Got it |
 | `ui.results.league` | Ліга: +{points} | League: +{points} |
-| `ui.results.role` | Роль: +{amount} | Role: +{amount} |
+| `ui.results.role` | Роль дала +{amount} за партію, вони вже в капіталі | Your role gave +{amount} this match, already in your capital |
 
 ### 4.48 Нещодавні гравці, блок і скарга: ключі ✎ v1.4
 
@@ -1278,6 +1279,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | --- | --- | --- |
 | `ui.friends.invite` | Запросити | Invite |
 | `ui.friends.invited` | Запрошення надіслано | Invite sent |
+| `ui.friends.invitedTo` | Запрошення надіслано: {nick} | Invite sent: {nick} |
 | `ui.friends.err.inMatch` | Друг зараз у партії | Your friend is in a game right now |
 | `ui.friends.err.notFriends` | Запросити не вийшло | Couldn't send the invite |
 | `ui.inbox.invite` | {nick} кличе в кімнату | {nick} invites you to a room |
@@ -1396,7 +1398,7 @@ UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рі�
 | `ui.account.title` | Акаунт | Account |
 | `ui.account.guest` | Ти граєш як гість. Прив'яжи вхід, щоб не втратити прогрес | You're playing as a guest. Save your progress so you don't lose it |
 | `ui.account.link` | Зберегти прогрес ✎ v1.9 | Save progress |
-| `ui.account.guestBanner` | Ти гість · Прив'язати вхід | You're a guest · Save progress |
+| `ui.account.guestBanner` | Ти гість · Зберегти прогрес | You're a guest · Save progress |
 | `ui.account.signInTitle` | Вхід в акаунт | Sign in to your account |
 | `ui.account.signOut` | Вийти | Sign out |
 | `ui.account.delete` | Видалити акаунт | Delete account |
@@ -1524,6 +1526,8 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.hud.thinking` | думає… | thinking… |
 | `ui.hud.thinkingZapas` (сценарний аудит r2 гр. 2 H-1, 23.12, за дорученням Pasha: людина думає довше за хід і йде її «Запас»; видно на чипі й на телефоні) | думає · {time} | thinking · {time} |
 | `ui.hud.offline` | без зв'язку | offline |
+| `ui.hud.left` (сценарний аудит r2 гр. 2 H-2, 23.12, за дорученням Pasha: на чипі того, хто натиснув «Вийти», замість «без зв'язку»; для того, хто здався чи збанкрутував, позначки нема) 🔵 | вихід з гри | left |
+| `ui.hud.leftToast` (сценарний аудит r2 гр. 2 H-2, 23.12, за дорученням Pasha: тост і рядок журналу іншим, коли гравець натиснув «Вийти» (D243): його місце одразу грає бот, на нього не чекають, spec §25 З150) 🔵 | {nick}: вихід з гри, грає бот | {nick} left: a bot plays on |
 | `ui.hud.botPlays` (сценарний аудит r1 гр. 3 M2, 23.12, за дорученням Pasha) | грає бот | bot plays |
 | `ui.hud.chipA11y` | {nick}: {role.name}, готівка {amount} | {nick}: {role.name}, cash {amount} |
 | `ui.hud.chipYouA11y` | Ти: {role.name}, готівка {amount} | You: {role.name}, cash {amount} |
@@ -1553,7 +1557,7 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | --- | --- | --- |
 | `ui.buy.after` | Лишиться {amount} | {amount} left after buying |
 | `ui.buy.groupAfter` | {group.name}: після купівлі {n} з {total} | {group.name}: {n} of {total} after buying |
-| `ui.buy.status` (✎ v9) | Вільний · рівень за {level} | Unowned · {level} per level |
+| `ui.buy.status` (✎ v9) | Вільний · рівень коштує {level} | Unowned · {level} per level |
 | `ui.buy.statusInfra` (✎ v9) | Вільний | Unowned |
 | `ui.auction.bidBy` | Ставка: {nick} | Bid: {nick} |
 | `ui.auction.state.in` | у грі | still in |
@@ -1681,7 +1685,7 @@ Desktop і планшет горизонтально (каркас партії 
 | --- | --- | --- |
 | `ui.property.sellConfirm` | Так, продати · +{amount} | Yes, sell · +{amount} |
 | `ui.property.sellRent` | Рента {from} → {to} | Rent {from} → {to} |
-| `ui.build.row` | Рівень за {amount} · рента {from} → {to} | Level for {amount} · rent {from} → {to} |
+| `ui.build.row` | Рівень коштує {amount} · рента {from} → {to} | Level for {amount} · rent {from} → {to} |
 | `ui.cell.priceRent` | Ціна {price} · рента {rent} | Price {price} · rent {rent} |
 | `ui.cell.rentWhy` (✎ v9) | Рента зараз: {why} | Rent now: {why} |
 
@@ -1966,6 +1970,16 @@ Desktop і планшет горизонтально (каркас партії 
 | `onb.age.wrongYear` | Якщо рік указано помилково, напиши нам | If the year is wrong, write to us |
 | `onb.age.subject` | Rollisle: рік народження | Rollisle: birth year |
 
+### 4.113 Тексти, які плутали читачі р2 ✎ v1.12
+
+Аудит зрозумілості р2 (23.12): меню M1, M2, L7; партія M2, M8, L1, L2, L5. Ці рядки були закріплені закоміченими тестами; заміну і зміну тестів та знімків e2e-scripted схвалив Pasha (23.12, картка в треді «Fix confusing debt and trade screens»). Змінено `ui.account.guestBanner` (як кнопка в Профілі), `ui.room.noSuchCode` (код кімнати теж дає друг, тож не відсилати в «Друзі»), `ui.results.role` (гроші ролі вже в капіталі: server role-gains.ts рахує їх як різницю готівки), `ui.turn.toAuction` («На аукціон» читали як «продати моє»), `ui.buy.status` і `ui.build.row` («рівень за 50» читали як вимогу рівня). Нові: `ui.auction.soldYou` (переможець бачить «Ти», а не свій нік), `ui.friends.invitedTo` (з хабу — кого запрошено; у кімнаті очікування лишається `ui.friends.invited` біля імені), `ui.auction.timeEnd` (на картці аукціону, коли вже є ставка). Правил не змінено (spec §25 З135, D395).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.auction.soldYou` | Ти купуєш за {amount} | You buy it for {amount} |
+| `ui.friends.invitedTo` | Запрошення надіслано: {nick} | Invite sent: {nick} |
+| `ui.auction.timeEnd` | Час вийде: перемагає найвища ставка | When time runs out, the top bid wins |
+
 ### 4.105 Допомога в Налаштуваннях ✎ v1.12
 
 Аудит безпеки гравців р1 (23.12, H5): адреса підтримки була лише внизу «Документів», без слова «Допомога» і без того, що написати. Рядок «Допомога» стоїть над «Документами»; лист іде на адресу оператора з темою (spec §25 З61, D321; відповіді: docs/ops/support.md). Рекомендоване, прийнято за дорученням Pasha (23.12).
@@ -1993,6 +2007,31 @@ Desktop і планшет горизонтально (каркас партії 
 | --- | --- | --- |
 | `ui.friends.recentNoNick` | Гравець зі спільної партії | Player from a shared match |
 | `ui.friends.blockConfirmNoNick` | Заблокувати цього гравця? Дружба й запити зникнуть, у кімнати за посиланням ви одне до одного не потрапите | Block this player? Friendship and requests go away, and neither of you can join the other's room by link |
+
+### 4.108 Як тебе бачать інші (13–17) ✎ v1.12
+
+Аудит сценаріїв р2, група 5, H-1 (spec §25 З109, D369): гравець 13–17, чий нік інші не бачать (D191), читає в кімнаті під своїм ніком, яким його бачать. `{name}` це `ui.react.player` з номером місця в кімнаті; той самий номер лишається в партії. Рекомендоване, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.room.seenAs` | Інші бачать тебе як «{name}» | Others see you as {name} |
+
+### 4.109 Пристрій вийшов з акаунта ✎ v1.12
+
+Аудит сценаріїв р2, група 6, H-1 (23.12, spec З110): коли акаунт видалили, перенесли на інший пристрій або вхід застарів, цей пристрій більше не показує звичну головну з «Немає зв'язку» і не створює мовчки нового гостя на «Грати». Він повертається до перших кроків, і банер над ними каже чому.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `onb.signedOut` | Цей пристрій вийшов з акаунта: акаунт видалили, перенесли на інший пристрій або вхід застарів. Увійди знову або почни з початку. | This device is signed out: the account was deleted, moved to another device, or the sign-in expired. Sign in again or start over. |
+
+### 4.107 Копія своїх даних у грі ✎ v1.12
+
+Аудит безпеки гравців р2 (23.12, H1): копію даних поштою не отримати ні гостю, ні тому, хто входить через Google, бо підтримка не може їх упізнати в листі. Тепер «Профіль → Акаунт» має кнопку, що завантажує ту саму копію файлом (D338).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.account.export` | Завантажити мої дані | Download my data |
+| `ui.account.exportFailed` | Не вдалося завантажити. Спробуй пізніше | Couldn't download. Try again later |
 
 ### 4.108 Список заблокованих ✎ v1.12
 
@@ -2023,6 +2062,14 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.debt.bankruptLocked` | Можна, лише коли застава й продаж усього не покриють борг | Only if mortgaging and selling everything can't cover the debt |
 | `ui.debt.bankruptWhat` | Майно піде на аукціони, а ти дивитимешся партію до кінця | Your property goes to auction and you watch the rest of the match |
 
+### 4.130 Посилання в кімнату під час онбордингу ✎ v1.12
+
+Аудит сценаріїв р2, група 1 L-4 (23.12): новий гравець, що відкрив посилання друга в кімнату, проходив мову, вік і нік без жодного слова, що його чекають. На кожному кроці онбордингу (і на екрані «відкрий у браузері» для посилань із месенджерів) над заголовком один рядок каже, що друг чекає в кімнаті; після ніка гравець одразу в кімнаті, як і раніше. Ніку друга тут немає: до кроку віку нічого не йде на сервер (issue 100). Рекомендоване, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `onb.roomWaits` | Друг чекає тебе в кімнаті. Ще кілька кроків | A friend is waiting for you in a room. Just a few steps |
+
 ### 4.112 Реванш на хвилину, вихід із видалення акаунта ✎ v1.12
 
 Аудит зрозумілості меню р2 (23.12, M9, L2): кнопка «Реванш» зникала разом із кімнатою приблизно за хвилину після фіналу без жодного слова (вікно підсумків 60 с, перший голос відкриває 45 с, spec #93). Тепер до першого голосу під нею рядок про хвилину; коли йде відлік, його замінює лічильник. У підтвердженні видалення бліде «Скасувати» стояло поруч із «це не скасувати»: тепер це повна кнопка «Залишити акаунт». Також на картці сповіщень iPhone список більше не додає власних номерів до «1.» і «2.» у текстах (L8, лише стиль). Рекомендоване, прийнято за дорученням Pasha (spec §25 З134, D394, 23.12).
@@ -2031,6 +2078,7 @@ Desktop і планшет горизонтально (каркас партії 
 | --- | --- | --- |
 | `ui.results.rematchHow` | Реванш можна обрати протягом хвилини після фіналу | Rematch is open for a minute after the end |
 | `ui.account.deleteKeepIt` | Залишити акаунт | Keep my account |
+
 ### 4.111 Карантин і остання картка черги ✎ v1.12
 
 Аудит зрозумілості партії р2 (23.12, M6, M9): у «{term.jail}» не було сказано, що після оплати кидаєш одразу і що буде після останньої спроби; на останній картці черги «Наступна картка» вела до першої без пояснення. Тексти не міняють правил (spec §25 З133, D393). Рекомендоване, прийнято за дорученням Pasha (23.12).
@@ -2502,4 +2550,3 @@ Live-оголошення руху бере той самий `{name}`: «Глі
 - Знеособлені агрегати аналітики без згоди і дефолт «увімкнено» для 18+: питання юристу (крок 8); тексти екрана згоди пише юрист.
 - Назви з алкоголем у грі 13+ (Винарня «Лиман», Медоварня «Бортник» / Meadery; нейтральна Сидроварня): у список юристу й анкети сторів (R8-4 L7). Перейменування не робимо до висновку.
 - Поле `trade.maxHoldingsPerSide` і рядки `role.traveler.desc`/`hint` у маніфесті — пропозиція для engine-draft і схеми маніфесту на кроці 4.
-

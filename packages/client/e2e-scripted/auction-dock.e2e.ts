@@ -22,7 +22,7 @@ for (const leftHand of [false, true]) {
       await page.getByRole('button', { name: 'Старт' }).click();
       await page.locator('.role-card').first().click({ timeout: 20_000 });
       await page.getByRole('button', { name: 'Кинути', exact: true }).click({ timeout: 20_000 });
-      await page.getByRole('button', { name: 'На аукціон' }).click();
+      await page.getByRole('button', { name: 'Не купувати' }).click();
 
       const card = page.getByTestId('auction');
       await expect(card.getByRole('heading', { name: 'Аукціон' })).toBeVisible();

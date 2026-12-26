@@ -35,7 +35,7 @@ test('a wrong code on a small phone: the reason under the field, fix it in place
     await guest.getByRole('button', { name: 'Зайти' }).click();
     const sheet = guest.getByTestId('play-sheet');
     const error = sheet.getByTestId('notice');
-    await expect(error).toHaveText('Кімнати з таким кодом немає. Код друга вводять у «Друзях»');
+    await expect(error).toHaveText('Кімнати з таким кодом немає. Перевір літери або попроси новий');
     await expect(error).toBeInViewport();
     await expect(field).toHaveValue(wrong);
 
