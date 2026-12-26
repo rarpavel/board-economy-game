@@ -28,6 +28,7 @@ import { isSuspended, type GameAuth } from '../auth/auth.ts';
 import type { Db } from '../db/client.ts';
 import { users } from '../db/schema.ts';
 import { isDeleting } from '../accounts/deleting.ts';
+import { aliasLocale, minorAlias } from '../accounts/minor-alias.ts';
 import { isMinor } from '../accounts/minor.ts';
 import { metrics } from '../metrics.ts';
 import { botLevelView, readBody, send } from '../profile.ts';
@@ -76,6 +77,8 @@ const CreateBody = z.discriminatedUnion('kind', [
 
 /** What the API needs from a live room of this process. */
 export interface InviteRoom {
+  /** The room's id (= the match's); scopes a 13–17 host's alias (D431). */
+  readonly roomId?: string;
   readonly waitingRoom: {
     readonly code: string;
     readonly hostUserId: string | null;
@@ -169,20 +172,29 @@ function ipOf(req: IncomingMessage): string {
   return typeof ip === 'string' ? ip : 'unknown';
 }
 
-/** The nick a preview may show: none for a 13–17 user (D191) or an unknown one. */
-async function previewNick(db: Db, userId: string | null, now: Date): Promise<string | null> {
+/**
+ * The nick a preview may show: the alias a 13–17 user has in this room (D191, D431), none for an unknown one. The
+ * room's id scopes the alias, so the preview names the host as the room will.
+ */
+async function previewNick(
+  db: Db,
+  userId: string | null,
+  scope: string,
+  now: Date,
+): Promise<string | null> {
   if (userId === null) return null;
   const [u] = await db
     .select({ nick: users.nick, minorUntil: users.minorUntil })
     .from(users)
     .where(eq(users.id, userId));
-  return u !== undefined && !isMinor(u, now) ? u.nick : null;
+  if (u === undefined) return null;
+  return isMinor(u, now) ? minorAlias(userId, scope, aliasLocale(u.nick)).nick : u.nick;
 }
 
-async function preview(db: Db, room: InviteRoom | null, now: Date) {
+async function preview(db: Db, room: InviteRoom | null, scope: string, now: Date) {
   const w = room?.waitingRoom ?? null;
   if (w === null) return null;
-  const nick = await previewNick(db, w.hostUserId, now);
+  const nick = await previewNick(db, w.hostUserId, scope, now);
   return { nick, skin: room?.roomSkin ?? ROOM_SKIN, taken: w.taken, seats: w.seats };
 }
 
@@ -190,7 +202,7 @@ async function preview(db: Db, room: InviteRoom | null, now: Date) {
 async function callFriendPreview(
   db: Db,
   room: InviteRoom | null,
-  invite: { readonly createdBy: string; readonly seat: number | null },
+  invite: { readonly createdBy: string; readonly seat: number | null; readonly roomId: string },
   now: Date,
 ) {
   const t = room?.callFriendTable ?? null;
@@ -198,15 +210,21 @@ async function callFriendPreview(
   if (t === null || invite.seat === null || room?.canCallFriend?.(invite.seat) !== true)
     return null;
   const createdBy = invite.createdBy;
-  const nick = await previewNick(db, createdBy, now);
+  const nick = await previewNick(db, createdBy, invite.roomId, now);
   return { nick, skin: room?.roomSkin ?? ROOM_SKIN, taken: t.taken, seats: t.seats };
 }
 
 /** #99 «Реванш разом»: the preview while the invite can still be accepted. */
-async function rematchPreview(db: Db, room: InviteRoom | null, createdBy: string, now: Date) {
+async function rematchPreview(
+  db: Db,
+  room: InviteRoom | null,
+  createdBy: string,
+  scope: string,
+  now: Date,
+) {
   const t = room?.table ?? null;
   if (t === null || room?.canInviteToRematch?.() !== true) return null;
-  const nick = await previewNick(db, createdBy, now);
+  const nick = await previewNick(db, createdBy, scope, now);
   return { nick, skin: room?.roomSkin ?? ROOM_SKIN, taken: t.taken, seats: t.seats };
 }
 
@@ -278,7 +296,9 @@ export async function handleInvites(
       const code = RoomCode.safeParse(roomPreview[1]);
       const local = code.success ? deps.rooms.byCode(code.data) : null;
       if (code.success && local === null && (await elsewhere({ code: code.data }))) return;
-      const p = code.success ? await preview(deps.db, local, now) : null;
+      const p = code.success
+        ? await preview(deps.db, local, local?.roomId ?? code.data, now)
+        : null;
       if (p === null) {
         if (!loop && deps.limits !== null)
           await deps.limits.hit(missKey, windowMs, max, now.getTime()).catch((e: unknown) => {
@@ -302,8 +322,8 @@ export async function handleInvites(
             : invite.kind === 'call_friend'
               ? await callFriendPreview(deps.db, room, invite, now)
               : invite.kind === 'rematch'
-                ? await rematchPreview(deps.db, room, invite.createdBy, now)
-                : await preview(deps.db, room, now);
+                ? await rematchPreview(deps.db, room, invite.createdBy, invite.roomId, now)
+                : await preview(deps.db, room, invite.roomId, now);
         return p === null ? send(res, 404) : send(res, 200, p);
       }
       if (one[2] === 'blocked' && method === 'POST') {
