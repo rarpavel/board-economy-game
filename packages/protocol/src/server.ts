@@ -194,6 +194,16 @@ export const ServerMessage = z.discriminatedUnion('type', [
       .max(MAX_ROOM_SEATS),
   }),
   /**
+   * Scenario audit r2 group 2 H-2 (spec §25 З150): the seats whose person left with «Вийти» (D243) and is not waited
+   * for; the substitute plays them. Sent before every `presence`. Room facts, spectators get them too. A message of its
+   * own: an older client ignores a type it does not know, while a new key in strict `presence` would fail its parse.
+   */
+  z.strictObject({
+    type: z.literal('leftSeats'),
+    seq: NonNegInt,
+    seats: z.array(SeatId).max(MAX_ROOM_SEATS),
+  }),
+  /**
    * Scenario audit group 3 H3: whose «Запас» runs down now, so every screen counts it down (the `timers` value is the
    * pool at its last change). Sent right after every `timers`; `seat` null = nobody's runs. `inMs` = ms until it
    * starts (free time and animation first), negative = it began that long ago. Relative, like `timers`. A message of
@@ -374,6 +384,15 @@ export const ServerMessage = z.discriminatedUnion('type', [
         }),
       )
       .max(MAX_ROOM_SEATS),
+  }),
+  /**
+   * Scenario audit r2 group 5 H-1 (spec §25 З109): the waiting-room slot of each human seat. «Гравець N» of a person
+   * without a nick (13–17, D191) keeps the room's number (slot + 1) after the turn order reshuffles the seats. Sent
+   * with `players` on join, to members with a seat. A separate message, so an older client ignores it.
+   */
+  z.strictObject({
+    type: z.literal('seatSlots'),
+    seats: z.array(z.strictObject({ seat: SeatId, slot: LobbySlot })).max(MAX_ROOM_SEATS),
   }),
   /**
    * #237 (spec 129 decision 7, D208): waiting-room members who are paying on the web (the lobby shows «в оплаті»).

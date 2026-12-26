@@ -14,7 +14,7 @@ import { resolveHost, type HostSettings } from './deal.ts';
 export type SettingsRefusal = 'INVALID_MESSAGE';
 
 export class RoomSettingsModel {
-  private readonly seats: number;
+  private seats: number;
   /** Only what the host set; unset = default (learning default while learning is on). */
   private intent: Partial<RoomSettingsInput>;
 
@@ -40,6 +40,11 @@ export class RoomSettingsModel {
     }
     this.intent = next;
     return null;
+  }
+
+  /** Scenario audit r2 group 1 M-4: the waiting room got another number of seats (defaults follow it, D122). */
+  resize(seats: number): void {
+    this.seats = seats;
   }
 
   /** What the host has set so far, to tell a change from a repeat (`MatchRoom.onHost`). */

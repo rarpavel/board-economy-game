@@ -21,7 +21,7 @@ test('declining a purchase runs an auction to a result', async ({ browser }) => 
   const card = page.getByTestId('auction');
   const toast = page.getByTestId('toast');
   const turnButton = page.getByRole('button', { name: /^(Кинути|Кинути ще|Завершити хід)$/ });
-  const toAuction = page.getByRole('button', { name: 'На аукціон' });
+  const toAuction = page.getByRole('button', { name: 'Не купувати' });
   // An event card with a choice («Взяти 50» / «Тягнути ще картку») holds the turn until an option is taken.
   const choice = page
     .getByTestId('choice-card')
@@ -33,7 +33,8 @@ test('declining a purchase runs an auction to a result', async ({ browser }) => 
   while (Date.now() < deadline) {
     // The newest toast of the stack, if any (allTextContents does not wait for one to show).
     const result = (await toast.allTextContents())[0] ?? '';
-    if (sawCard && /^(Продано: .+ · .+|Ставок немає, об'єкт вільний)$/.test(result)) break;
+    if (sawCard && /^(Продано: .+ · .+|Ти купуєш за .+|Ставок немає, об'єкт вільний)$/.test(result))
+      break;
     // The card can close between two checks (a bot may end the auction), so each step tolerates it going away.
     if (await card.getByRole('heading', { name: 'Аукціон' }).isVisible()) {
       sawCard = true;
@@ -55,7 +56,7 @@ test('declining a purchase runs an auction to a result', async ({ browser }) => 
             page
               .getByTestId('auction-high')
               .filter({ hasText: /^Ставка .+, .+/ })
-              .or(toast.filter({ hasText: /^Продано: / }))
+              .or(toast.filter({ hasText: /^(Продано: |Ти купуєш за )/ }))
               .first(),
           ).toBeVisible();
         }
@@ -77,6 +78,8 @@ test('declining a purchase runs an auction to a result', async ({ browser }) => 
   }
 
   expect(sawCard).toBe(true);
-  await expect(toast).toHaveText(/^(Продано: .+ · .+|Ставок немає, об'єкт вільний)$/);
+  await expect(toast).toHaveText(
+    /^(Продано: .+ · .+|Ти купуєш за .+|Ставок немає, об'єкт вільний)$/,
+  );
   expect(errors).toEqual([]);
 });

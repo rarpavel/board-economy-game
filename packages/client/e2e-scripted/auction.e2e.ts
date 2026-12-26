@@ -26,7 +26,7 @@ test('declining a purchase runs an auction to a result (scripted dice)', async (
     await page.getByRole('button', { name: 'Кинути', exact: true }).click({ timeout: 20_000 });
     // Round 2 C1: the buy card shows once the board has played the roll (or after the hold cap on a slow runner).
     await expect(page.getByRole('button', { name: /^Купити за / })).toBeVisible(SETTLED);
-    await page.getByRole('button', { name: 'На аукціон' }).click();
+    await page.getByRole('button', { name: 'Не купувати' }).click();
 
     const card = page.getByTestId('auction');
     await expect(card.getByRole('heading', { name: 'Аукціон' })).toBeVisible();
@@ -38,12 +38,12 @@ test('declining a purchase runs an auction to a result (scripted dice)', async (
     // The bid also lands in the journal and the polite live region: any visible copy will do (strict mode).
     await expect(
       page
-        .getByText(/^(Ставка .+, .+|Продано: )/)
+        .getByText(/^(Ставка .+, .+|Продано: |Ти купуєш за )/)
         .filter({ visible: true })
         .first(),
     ).toBeVisible();
     await expect(page.getByTestId('toast')).toHaveText(
-      /^(Продано: .+ · .+|Ставок немає, об'єкт вільний)$/,
+      /^(Продано: .+ · .+|Ти купуєш за .+|Ставок немає, об'єкт вільний)$/,
       { timeout: 30_000 },
     );
     expect(errors).toEqual([]);

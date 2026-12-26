@@ -18,6 +18,7 @@ import type { SeatPresence } from './presence.ts';
 export type SeatNamer = (seat: number) => string;
 
 type Players = Extract<ServerMessage, { type: 'players' }>['seats'];
+type SeatSlots = Extract<ServerMessage, { type: 'seatSlots' }>['seats'];
 
 /** The seat number alone: the fallback before a match screen provides names (and in unit tests). */
 export const seatNumber: SeatNamer = (seat) => String(playerOfSeat(seat));
@@ -27,14 +28,19 @@ export function seatNamer(
   presence: ReadonlyMap<number, SeatPresence>,
   t: Translate,
   own: { readonly seat: number; readonly nick: string } | null = null,
+  seatSlots: SeatSlots = [],
 ): SeatNamer {
   const nicks = new Map<number, string | null>(players.map((p) => [p.seat, p.nick]));
+  // Scenario audit r2 group 5 H-1 (spec §25 З109): a person without a nick keeps the waiting room's «Гравець N»
+  // (slot + 1, as WaitingRoom numbers it); the turn order reshuffles the seats at the start.
+  const slots = new Map<number, number>(seatSlots.map((x) => [x.seat, x.slot]));
   return (seat) => {
     const n = String(playerOfSeat(seat));
     const nick = nicks.get(seat) ?? (seat === own?.seat ? own.nick : null);
     if (nick != null) return nick;
     if (presence.get(seat)?.control === 'bot') return t('ui.player.bot', { n });
-    return t('ui.react.player', { nick: n });
+    const slot = slots.get(seat);
+    return t('ui.react.player', { nick: slot === undefined ? n : String(slot + 1) });
   };
 }
 

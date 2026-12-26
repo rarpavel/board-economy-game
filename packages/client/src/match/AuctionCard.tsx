@@ -448,6 +448,12 @@ function AuctionView({
           })}
         </p>
       )}
+      {/* Clarity audit r2 match L5: what the end of the timer does, once there is a bid to win. */}
+      {high !== null && (role.kind === 'bidder' || role.kind === 'leader') && (
+        <p className="meta" data-testid="auction-time-end">
+          {t('ui.auction.timeEnd')}
+        </p>
+      )}
       {role.kind === 'bidder' && bidsTarget === null && (
         <div className="auction-row">
           {bids}

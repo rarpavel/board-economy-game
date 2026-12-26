@@ -104,7 +104,7 @@ export interface HomeProps {
   readonly onCreate: (seats: number, limitMin: number | null) => void;
   readonly onJoin: (code: string) => void;
   /** Issue 110 decision 7: «Запросити» in a friend row; the app opens a waiting room first. */
-  readonly onInviteFriend?: (userId: string) => void;
+  readonly onInviteFriend?: (userId: string, nick?: string) => void;
   /** «Проти ботів»: a room of `seats` with this player alone, started at once with these options. */
   readonly onSolo?: (seats: number, options: SoloOptions) => void;
   /** #95: «Зіграти першу гру» of the solo fork. */
@@ -360,13 +360,13 @@ export function Home({
         {...(onInviteFriend === undefined
           ? {}
           : {
-              onInvite: (userId: string) => {
+              onInvite: (userId: string, nick: string) => {
                 setTab('play');
                 setLinked(null);
                 choose('friends');
                 closeFork();
                 setFieldJoin(false);
-                onInviteFriend(userId);
+                onInviteFriend(userId, nick);
               },
             })}
       />

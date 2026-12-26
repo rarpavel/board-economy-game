@@ -115,6 +115,8 @@ export async function startMatch(
       .set({
         status: 'playing',
         startedAt: sql`coalesce(${matches.startedAt}, ${now})`,
+        // Scenario audit r2 group 1 M-4: the host may have changed the waiting room's seats since it was created.
+        ...(seats.length > 0 ? { seats: seats.length } : {}),
         ...(settings === undefined ? {} : { settings }),
       })
       .where(

@@ -120,4 +120,5 @@ export type RateLimitedWhat =
   | 'push'
   | 'friendInvite'
   | 'safety'
-  | 'friendCodeChange';
+  | 'friendCodeChange'
+  | 'export';

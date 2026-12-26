@@ -47,7 +47,7 @@ for (const height of [560, 640]) {
       await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       expect(await boardHeight(page)).toBeGreaterThanOrEqual(300);
 
-      await page.getByRole('button', { name: 'На аукціон' }).click();
+      await page.getByRole('button', { name: 'Не купувати' }).click();
       await expect(
         page.getByTestId('auction').getByRole('heading', { name: 'Аукціон' }),
       ).toBeVisible();

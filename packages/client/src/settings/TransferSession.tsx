@@ -4,26 +4,11 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
-import { deviceStorage, tabStorage } from '../app/storage.ts';
+import { startOver } from '../app/sessionCheck.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import { MOVED_KEY, watchTransfer } from '../net/sessionMoved.ts';
+import { watchTransfer } from '../net/sessionMoved.ts';
 import { requestTransferCode, type TransferResult } from '../net/sessionTransfer.ts';
-import { forgetOnboarded } from '../onboarding/state.ts';
 import { Banner, Button } from '../ui/index.ts';
-
-/** This browser forgets its guest and starts over from the first-launch steps; `moved` says why there. */
-async function startOver(moved: boolean): Promise<void> {
-  await TOKENS.clear();
-  forgetOnboarded(deviceStorage());
-  if (moved) {
-    try {
-      tabStorage().setItem(MOVED_KEY, '1');
-    } catch {
-      // Storage blocked: start over without the note.
-    }
-  }
-  location.reload();
-}
 
 export function TransferSession() {
   const { t, locale } = useI18n();
@@ -55,7 +40,7 @@ export function TransferSession() {
     const result = await requestTransferCode(ENDPOINT, token);
     if (!result.ok && result.error === 'ended') {
       // The session moved away (or expired): this browser starts over from the first-launch steps.
-      await startOver(false);
+      await startOver(null);
       return;
     }
     // Group 3 H4: tell this device when the code is claimed elsewhere.
@@ -65,7 +50,7 @@ export function TransferSession() {
         token,
         expiresAt: result.expiresAt,
         currentToken: () => TOKENS.get(),
-        onMoved: () => void startOver(true),
+        onMoved: () => void startOver('moved'),
       });
     setResult(result);
     setBusy(false);

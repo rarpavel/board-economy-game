@@ -120,7 +120,22 @@ export async function withGuest<T>(
     return await join(token);
   } catch (e) {
     if ((e as { code?: unknown } | null)?.code !== 401) throw e;
+    // Scenario audit r2 group 6 H-1: a session deleted or moved elsewhere starts this device over, no quiet guest.
+    if (goneHandler !== null && (await goneHandler())) throw e;
     await store.clear();
     return join(await guestToken(endpoint, store, fetchFn));
   }
+}
+
+let goneHandler: (() => Promise<boolean>) | null = null;
+
+/**
+ * The app's answer to a join refused with 401 (app/sessionCheck.ts): true when it took over (the device starts over),
+ * false to make a new guest as before. Returns the unregister function.
+ */
+export function onSessionGone(handler: () => Promise<boolean>): () => void {
+  goneHandler = handler;
+  return () => {
+    if (goneHandler === handler) goneHandler = null;
+  };
 }

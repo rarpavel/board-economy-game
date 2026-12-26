@@ -33,7 +33,7 @@ test('role cards show portraits and an event card shows its art', async ({ brows
     .locator('.choice-options button:not([aria-disabled=true])');
   const square = page.getByTestId('square-cells').getByRole('button');
   const turnButton = page.getByRole('button', {
-    name: /^(Кинути|Кинути ще|Кинути на дубль|Завершити хід|На аукціон|Сплатити)$/,
+    name: /^(Кинути|Кинути ще|Кинути на дубль|Завершити хід|Не купувати|Сплатити)$/,
   });
   const pass = page.getByTestId('auction').getByRole('button', { name: 'Пас' });
 

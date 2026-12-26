@@ -133,7 +133,8 @@ describe('substitute in the room (#67)', () => {
     expect(last(b, 'presence')).toEqual(p0);
 
     // B closes the tab.
-    await b.room.leave();
+    // Not consented: a closed tab, not «Вийти» (D243, which gives the seat to the substitute at once, spec §25 З150).
+    await b.room.leave(false);
     await until(() => (seatOf(a, seatB)?.connected === false ? true : undefined), 'B disconnected');
     expect(seatOf(a, seatB)?.control).toBe('human');
 
@@ -217,7 +218,7 @@ describe('substitute in the room (#67)', () => {
       return room.timers.zapasLeft().find((z) => z.seat === seat)?.msLeft;
     };
     const before = zapas();
-    await dropper.room.leave();
+    await dropper.room.leave(false); // a drop, not «Вийти» (spec §25 З150)
     const other = dropper === a ? b : a;
     await until(() => (seatOf(other, seat)?.connected === false ? true : undefined), 'dropped');
     shift(matchId, 25_000); // past the free 12 s: «Запас» would burn 13 s

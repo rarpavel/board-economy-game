@@ -1,6 +1,7 @@
 /**
  * «Цілі тижня» of the profile (UX v2 §4.3 item 3, issue 116 decision 4, issue 114): three goals with progress as text,
- * «Виконано» when done, and «Замінити» on a «Гра» goal not done yet while the week's one replacement is left (M11).
+ * «Виконано» when done, and «Замінити» on a goal not done yet while the week's one replacement is left (M11; any group
+ * since retention audit r1 M7, З148).
  * UI redesign S9 (mockup «Профіль»): a panel with the time left beside the title and a honey bar under each goal.
  */
 import { useState } from 'react';
@@ -53,7 +54,7 @@ export function Goals({ view, busy, onReplace }: GoalsProps) {
                 }}
               />
             </span>
-            {view.canReplace && g.group === 'game' && !g.done && (
+            {view.canReplace && !g.done && (
               <button
                 type="button"
                 className="rl-btn-text goal-replace"

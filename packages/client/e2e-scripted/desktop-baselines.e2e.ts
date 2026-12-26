@@ -73,7 +73,7 @@ for (const [width, height] of [
       await steady(page);
       await expect(page).toHaveScreenshot(`buy-${size}.png`, OPTIONS);
 
-      await page.getByRole('button', { name: 'На аукціон' }).click();
+      await page.getByRole('button', { name: 'Не купувати' }).click();
       await expect(
         page.getByTestId('auction').getByRole('heading', { name: 'Аукціон' }),
       ).toBeVisible();

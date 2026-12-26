@@ -57,8 +57,8 @@ describe('results: role line', () => {
 
   it('no message, no line; then «Роль: +N»', () => {
     expect(render(null)).toBeNull();
-    expect(render(90)).toBe('Роль: +90');
-    expect(render(90, 'en')).toBe('Role: +90');
+    expect(render(90)).toBe('Роль дала +90 за партію, вони вже в капіталі');
+    expect(render(90, 'en')).toBe('Your role gave +90 this match, already in your capital');
   });
 
   it('the session keeps the amount the room sent', () => {

@@ -288,8 +288,14 @@ writeFileSync(compose, `${good}# changed\n`);
 const busy = await openRoom();
 assert.match(apply(next, true), /^deferred: [1-9]/m);
 busy.ws.close();
-await sleep(2000);
-assert.match(apply(next, true), /^running: .*-next in server-b \(new compose.yml\)$/m);
+// The server notices closed sockets on its own schedule: wait for it to report empty, as the deploy timer does.
+let restarted = apply(next, true);
+for (let i = 0; /^deferred: /m.test(restarted); i++) {
+  assert(i < 30, `the server did not empty: ${restarted}`);
+  await sleep(1000);
+  restarted = apply(next, true);
+}
+assert.match(restarted, /^running: .*-next in server-b \(new compose.yml\)$/m);
 assert(!existsSync(`${compose}.prev`));
 
 // New server settings from the deploy (`env`): the same version starts again in the other slot.

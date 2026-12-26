@@ -242,7 +242,7 @@ describe('replacement and HTTP (decisions 3, 6)', () => {
     return { status, json: text === '' ? null : (JSON.parse(text) as unknown) };
   }
 
-  it('GET shows 2 «Гра» + 1 «Разом»; one replacement a week, only «Гра», never the same goal', async () => {
+  it('GET shows 2 «Гра» + 1 «Разом»; one replacement a week, never the same goal', async () => {
     const u = await user();
     const got = await call(u, 'GET', '/api/goals');
     expect(got.status).toBe(200);
@@ -250,7 +250,6 @@ describe('replacement and HTTP (decisions 3, 6)', () => {
     expect(view.goals.map((g) => g.group)).toEqual(['game', 'game', 'together']);
     expect(view.canReplace).toBe(true);
     expect(new Date(view.resetsAt).getTime()).toBeGreaterThan(Date.now());
-    expect((await call(u, 'POST', '/api/goals/replace', { slot: 2 })).status).toBe(400);
     const replaced = await call(u, 'POST', '/api/goals/replace', { slot: 1 });
     expect(replaced.status).toBe(200);
     const after = replaced.json as typeof view;
@@ -260,6 +259,18 @@ describe('replacement and HTTP (decisions 3, 6)', () => {
     expect((await call(u, 'POST', '/api/goals/replace', { slot: 0 })).json).toEqual({
       error: 'used',
     });
+  });
+
+  it('retention audit r1 M7 (З148): the «Разом» goal is replaced by a «Гра» goal', async () => {
+    const u = await user();
+    const before = (await call(u, 'GET', '/api/goals')).json as Awaited<ReturnType<typeof goalsOf>>;
+    const replaced = await call(u, 'POST', '/api/goals/replace', { slot: 2 });
+    expect(replaced.status).toBe(200);
+    const after = replaced.json as typeof before;
+    expect(after.goals[2]?.group).toBe('game');
+    expect(after.goals.map((g) => g.id)).not.toContain(before.goals[2]?.id);
+    expect(new Set(after.goals.map((g) => g.id)).size).toBe(3);
+    expect(after.canReplace).toBe(false);
   });
 
   it('a done goal cannot be replaced', async () => {

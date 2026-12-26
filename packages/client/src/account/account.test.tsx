@@ -331,7 +331,7 @@ describe("«Прив'язка входу» by email", () => {
       await flush();
     };
     await show('a');
-    expect(q('guest-banner')?.textContent).toBe("Ти гість · Прив'язати вхід");
+    expect(q('guest-banner')?.textContent).toBe('Ти гість · Зберегти прогрес');
     act(() => q('guest-banner')?.click());
     expect(open).toHaveBeenCalledOnce();
     expect(localStorage.getItem(GUEST_BANNER_KEY)).toBe(String(t));

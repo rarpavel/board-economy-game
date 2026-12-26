@@ -43,7 +43,7 @@ for (const height of [640, 560]) {
       await expect(match).toHaveAttribute('data-motion', 'idle', SETTLED);
       await expect(page).toHaveScreenshot(`buy-${height}.png`, OPTIONS);
 
-      await page.getByRole('button', { name: 'На аукціон' }).click();
+      await page.getByRole('button', { name: 'Не купувати' }).click();
       await expect(
         page.getByTestId('auction').getByRole('heading', { name: 'Аукціон' }),
       ).toBeVisible();

@@ -69,7 +69,14 @@ const LEET: Readonly<Record<string, string>> = {
   '8': 'b',
   '9': 'g',
 };
-const CYR_LEET: Readonly<Record<string, string>> = { '0': 'o', '3': 'з', '4': 'ч', '6': 'б' };
+const CYR_LEET: Readonly<Record<string, string>> = {
+  '0': 'o',
+  '3': 'з',
+  '4': 'ч',
+  '6': 'б',
+  // D355: «бл9дь».
+  '9': 'я',
+};
 const CYRILLIC = /\p{Script=Cyrillic}/u;
 const LETTER_DIGITS = /(?<!\p{N})\p{N}{1,2}(?=\p{L})/gu;
 const squeeze = (s: string): string => s.replace(/(.)\1+/gu, '$1');
@@ -100,6 +107,8 @@ const DENIED_WORDS = ENTRIES.filter((e) => !/^\d+$/.test(e.entry)).map((e) => ({
 
 /** Our names: no nick may contain them (a player passing as the game or the studio). */
 const RESERVED_NAMES = ['rollisle', 'ralevio'].map((w) => nameForm(fold(w)));
+/** D355: our name in Cyrillic without the final «е» («Роллісл»): as the start of a word only, so «Карол Сліпий» passes. */
+const CYRILLIC_NAME_STEM = nameForm(fold('rollisl'));
 /** Our names written in Cyrillic («Ролліслe»): read letter by letter as Latin before the name check. */
 const TRANSLIT: Readonly<Record<string, string>> = {
   а: 'a',
@@ -140,6 +149,15 @@ const RESERVED_ROLES = [
   'офіційний',
   'система',
   'бот',
+  // D355: more roles of the people behind the game.
+  'admins',
+  'mods',
+  'moder',
+  'модер',
+  'owner',
+  'helpdesk',
+  'security',
+  'developer',
 ].map((w) => fold(w));
 const ROLES_SQUEEZED = RESERVED_ROLES.map(squeeze);
 /** A role glued to a word that makes it a team («AdminTeam», «SupportTeam»). */
@@ -154,6 +172,23 @@ const RESERVED_STEMS = [
   'administrat',
   'офіційн',
   'официальн',
+  // D355: case endings of «адмін» («Адміни», «Адміна»), developers.
+  'адмін',
+  'админ',
+  'розробн',
+  'разработ',
+].map((w) => squeeze(fold(w)));
+/** D355: two words that together name the team behind the game («Game Master», «Служба безпеки»). */
+const RESERVED_PHRASES = [
+  'gamemaster',
+  'gameteam',
+  'службабезпеки',
+  'службабезопасности',
+  'безпекагри',
+  'командагри',
+  'командаигры',
+  'власникгри',
+  'владелецигры',
 ].map((w) => squeeze(fold(w)));
 /** What the game shows in place of a hidden or missing name (D191): refused as the whole nick, digits aside. */
 const RESERVED_WHOLE = ['гравець', 'player', 'гость', 'гість', 'guest'].map((w) => fold(w));
@@ -184,8 +219,93 @@ const CONTACT_WORDS = [
   'школьн',
   'schoolgirl',
   'schoolboy',
+  // D355: more contact and dating words.
+  'вконтакт',
+  'gmail',
+  'ukrnet',
+  'icloud',
+  'yahoo',
+  'outlook',
+  'sugardad',
+  'sugarbab',
+  'sugarmom',
 ].map((w) => fold(w));
-const CONTACT_HANDLES = ['tg', 'тг', 'ig', 'inst', 'insta', 'інста', 'инста'].map((w) => fold(w));
+const CONTACT_HANDLES = [
+  'tg',
+  'тг',
+  'ig',
+  'inst',
+  'insta',
+  'інста',
+  'инста',
+  'vk',
+  'вк',
+  'тт',
+  'ds',
+  'лс',
+  'signal',
+  'шукаю',
+  'ищу',
+  'пиши',
+].map((w) => fold(w));
+/** D355: a handle glued to a name («tganna»). */
+const HANDLE_PREFIX = new RegExp(
+  `^(?:${['tg', 'тг'].map((w) => fold(w)).join('|')})\\p{L}{3,}`,
+  'u',
+);
+/**
+ * D355: an age of 10–17 next to a word about age or sex («дівчина 13», «13 років», «f13», «13yo girl»): a nick that
+ * advertises a child. A year («Олена 2010») or a number after a name («Josh17») is not.
+ */
+const AGE_WORDS = [
+  'дівчина',
+  'дівчинка',
+  'дівчинці',
+  'хлопець',
+  'хлопчик',
+  'хлопцю',
+  'девушка',
+  'девочка',
+  'парень',
+  'мальчик',
+  'girl',
+  'boy',
+  'рік',
+  'роки',
+  'років',
+  'рочки',
+  'рочків',
+  'лет',
+  'годик',
+  'годиков',
+  'год',
+  'года',
+  'мені',
+  'мне',
+  'yo',
+  'yrs',
+].map((w) => fold(w));
+/** «f13», «13f», «m14», «13yo» in one word; a letter on its own («F-16», «Анна М 15») is not an age. */
+const AGE_MARKED = /^(?:(?:f|m|yo|y)\p{N}+|\p{N}+(?:f|m|yo|y))$/u;
+/**
+ * D355: real surnames, places and words the stems above would refuse («Пізднюк», «Москальчук», «Shiitake»). Only the
+ * whole word is allowed; anything around it is still checked.
+ */
+const ALLOWED_WORDS = [
+  'дрочин',
+  'пізднюк',
+  'москальчук',
+  'москаленко',
+  'хохолко',
+  'кацапова',
+  'кацапов',
+  'дебілья',
+  'shiitake',
+  'viberg',
+  'kikelia',
+  'chinka',
+  'лохвиця',
+].map((w) => fold(w));
 const PHONE = /\d{7,}/u;
 
 /** Hangul fillers are letters that draw nothing. */
@@ -204,10 +324,12 @@ export function checkNick(raw: string): NickCheck {
   if (length < 1 || length > MAX_NICK_LENGTH || !ALLOWED.test(nick))
     return { ok: false, error: 'invalid' };
   if (!/[\p{L}\p{N}]/u.test(nick) || INVISIBLE.test(nick)) return { ok: false, error: 'invalid' };
-  const words = nick
+  const all = nick
     .split(/[\s'’ʼ-]+/u)
     .map((w) => fold(w))
     .filter((w) => w !== '');
+  const words = all.filter((w) => !ALLOWED_WORDS.includes(w));
+  if (words.length === 0) return { ok: true, nick };
   // The whole nick with the spaces gone («f u c k»), each word read on its own (digits never across a gap).
   const whole = [
     ...new Set(
@@ -232,6 +354,12 @@ export function checkNick(raw: string): NickCheck {
   const names = [...nameVariants(fold(nick)), ...nameVariants(translit(nick))];
   if (names.some((v) => RESERVED_NAMES.some((w) => nameForm(v).includes(w))))
     return { ok: false, error: 'denied' };
+  if (
+    nick
+      .split(/[\s'’ʼ-]+/u)
+      .some((w) => w !== '' && nameForm(translit(w)).startsWith(CYRILLIC_NAME_STEM))
+  )
+    return { ok: false, error: 'denied' };
   const isRole = (form: string): boolean => {
     const w = squeeze(form);
     return (
@@ -241,12 +369,24 @@ export function checkNick(raw: string): NickCheck {
         RESERVED_ROLES.some((r) => form.startsWith(r) && TEAM_WORDS.includes(form.slice(r.length))))
     );
   };
-  if (perWord.some((forms) => forms.some(isRole))) return { ok: false, error: 'denied' };
+  // «Admln»: l for i, as in our names.
+  if (perWord.some((forms) => forms.some((f) => isRole(f) || isRole(f.replaceAll('l', 'i')))))
+    return { ok: false, error: 'denied' };
   const bare = words.map((w) => w.replace(/\p{N}/gu, '')).filter((w) => w !== '');
+  if (RESERVED_PHRASES.some((p) => squeeze(bare.join('')).includes(p)))
+    return { ok: false, error: 'denied' };
+  const ageNumber = words.some((w) =>
+    (w.match(/\p{N}+/gu) ?? []).some((n) => Number(n) >= 10 && Number(n) <= 17),
+  );
+  const ageWord = words.some(
+    (w) => AGE_MARKED.test(w) || AGE_WORDS.includes(w.replace(/\p{N}/gu, '')),
+  );
+  if (ageNumber && ageWord) return { ok: false, error: 'denied' };
   if (RESERVED_WHOLE.includes(bare.join(''))) return { ok: false, error: 'denied' };
   if (
     whole.some((v) => CONTACT_WORDS.some((w) => v.includes(w))) ||
     words.some((w) => CONTACT_HANDLES.includes(w.replace(/\p{N}/gu, ''))) ||
+    whole.some((v) => HANDLE_PREFIX.test(v)) ||
     PHONE.test(nick.replace(/[\s'’ʼ-]/gu, ''))
   )
     return { ok: false, error: 'denied' };

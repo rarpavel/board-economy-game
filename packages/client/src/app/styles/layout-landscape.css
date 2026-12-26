@@ -265,6 +265,16 @@
     padding-right: var(--space-2);
     padding-left: max(var(--space-2), env(safe-area-inset-left));
   }
+  /* Compat audit r2 L6: the board's «Перезавантажити» card sits over the island, between the rail and the column, not
+     half under the column. */
+  .screen.match.frame.phoneLandscape .board-lost {
+    left: calc(var(--rl-rail-w, 0px) + var(--space-2));
+    right: calc(var(--rl-side-col) + var(--space-2));
+  }
+  .screen.match.frame.phoneLandscape.left-hand .board-lost {
+    left: calc(var(--rl-side-col) + var(--space-2));
+    right: calc(var(--rl-rail-w, 0px) + var(--space-2));
+  }
   .screen.match.frame.phoneLandscape.left-hand .match-sheet.framed {
     inset: var(--rl-slots-h, 0px) auto 0 0;
   }

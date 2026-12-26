@@ -37,7 +37,7 @@ test('«Запросити» opens a waiting room and sends the invite for it', 
     await page.goto('/');
     await page.getByTestId('open-friends').click();
     await page.getByTestId('invite-friend').click();
-    await expect(page.getByTestId('cannot-join')).toHaveText('Запрошення надіслано', {
+    await expect(page.getByTestId('cannot-join')).toHaveText('Запрошення надіслано: Кіт', {
       timeout: 15_000,
     });
     expect(invited).toHaveLength(1);

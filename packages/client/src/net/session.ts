@@ -25,6 +25,8 @@ export interface RoomSession {
   readonly timers: Msg<'timers'> | null;
   /** Scenario audit group 3 H3: whose «Запас» runs down now (after the latest `timers`). */
   readonly zapasRun: Msg<'zapasRun'> | null;
+  /** Scenario audit r2 group 2 H-2: seats left with «Вийти» (D243), not waited for. */
+  readonly leftSeats: Msg<'leftSeats'> | null;
   /** Group 3 M1: the events before this (re)join, for the match journal only. */
   readonly history: Msg<'history'> | null;
   readonly lastRejection: Msg<'rejected'> | null;
@@ -56,6 +58,8 @@ export interface RoomSession {
   readonly rematchFailed: Msg<'notice'> | null;
   /** Issue 110 decision 9: who sits at each human seat (absent until seen), for the player card and results. */
   readonly players: Msg<'players'>['seats'];
+  /** Scenario audit r2 group 5 H-1: the waiting-room slot of each human seat (empty from an older server). */
+  readonly seatSlots: Msg<'seatSlots'>['seats'];
   /** Issue 237: waiting-room members paying on the web («в оплаті») and whether the host's start waits for them. */
   readonly paying: Omit<Msg<'paying'>, 'type'>;
   /** Issue 115 decision 7: this seat's league points in the finished match («Ліга: +N»); null = none (yet). */
@@ -93,6 +97,7 @@ export function emptySession(matchId: string): RoomSession {
     presence: null,
     timers: null,
     zapasRun: null,
+    leftSeats: null,
     history: null,
     lastRejection: null,
     closedOffers: {},
@@ -109,6 +114,7 @@ export function emptySession(matchId: string): RoomSession {
     botPlayed: null,
     rematchFailed: null,
     players: [],
+    seatSlots: [],
     paying: { slots: [], startInMs: null },
     leaguePoints: null,
     leagueSkip: null,
@@ -137,7 +143,7 @@ export function rejoinedSession(
   // timers and «Запас» run would be dropped as older than the held ones.
   const base =
     held !== null && held.matchId === matchId
-      ? { ...held, presence: null, timers: null, zapasRun: null, hint: null }
+      ? { ...held, presence: null, timers: null, zapasRun: null, leftSeats: null, hint: null }
       : emptySession(matchId);
   return messages.reduce(applyMessage, base);
 }
@@ -200,6 +206,8 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       return s.timers !== null && msg.seq < s.timers.seq ? s : { ...s, timers: msg };
     case 'zapasRun':
       return s.zapasRun !== null && msg.seq < s.zapasRun.seq ? s : { ...s, zapasRun: msg };
+    case 'leftSeats':
+      return s.leftSeats !== null && msg.seq < s.leftSeats.seq ? s : { ...s, leftSeats: msg };
     case 'history':
       return { ...s, history: msg };
     case 'rejected':
@@ -251,6 +259,8 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
     case 'players':
       // Issue 110 decision 9: the player card and results read it.
       return { ...s, players: msg.seats };
+    case 'seatSlots':
+      return { ...s, seatSlots: msg.seats };
     case 'paying':
       // Issue 237: «в оплаті» on the member's seat in the waiting room.
       return { ...s, paying: { slots: msg.slots, startInMs: msg.startInMs } };

@@ -3,7 +3,7 @@
  * (ux-spec-v2 §6.10, #56). The clock runs from the room's last `timers` message. After the emergency limit a banner
  * stays over the clock (D220), and a chip counts the doubles in a row of the running turn.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { State } from '../board/model.ts';
 import type { MessageKey, MessageValues } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -54,6 +54,13 @@ export function shownClock(
   return Math.min(limitMs, held);
 }
 
+/**
+ * The value last shown, per match (a rematch is another match and starts from its own 0). Scenario audit r2 group 4
+ * L-3: kept per match id, not per session object or per mount: a rejoin (the session briefly without `timers`) and
+ * the bar mounted again in another layout dropped it, and the clock stepped back (1:04 → 0:55).
+ */
+let lastShown: { readonly matchId: string; readonly ms: number } | null = null;
+
 export interface ClockBarProps {
   readonly session: RoomSession;
   readonly state: State;
@@ -80,11 +87,14 @@ export function ClockBar({
 }: ClockBarProps) {
   const { t } = useI18n();
   const timers = session.timers;
-  const [receivedAt, setReceivedAt] = useState(() => performance.now());
+  /**
+   * When the current `timers` came. Stamped in the same render as the value (state adjusted during render), not in an
+   * effect after it: that render read the new clock with the old stamp, ran up to 12 s ahead, and the hold kept it.
+   */
+  const [stamp, setStamp] = useState(() => ({ timers, at: performance.now() }));
+  if (stamp.timers !== timers) setStamp({ timers, at: performance.now() });
+  const receivedAt = stamp.timers === timers ? stamp.at : performance.now();
   const [now, setNow] = useState(() => performance.now());
-  useEffect(() => setReceivedAt(performance.now()), [timers]);
-  /** The value last shown, per room session (a rematch is a new session and starts from its own 0). */
-  const shown = useRef<{ readonly session: RoomSession; readonly ms: number } | null>(null);
   useEffect(() => {
     const id = window.setInterval(() => setNow(performance.now()), 1000);
     return () => window.clearInterval(id);
@@ -117,9 +127,9 @@ export function ClockBar({
     );
   }
   if (timers === null) return chip === false ? null : chip;
-  const prev = shown.current?.session === session ? shown.current.ms : null;
+  const prev = lastShown?.matchId === session.matchId ? lastShown.ms : null;
   const clock = shownClock(timers.clockMs, now - receivedAt, timers.limitMs, prev);
-  shown.current = { session, ms: clock };
+  lastShown = { matchId: session.matchId, ms: clock };
   const clockLine = t('ui.match.clock', {
     clock: clockText(clock),
     limit: String(Math.round(timers.limitMs / 60000)),
