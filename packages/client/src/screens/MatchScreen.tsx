@@ -77,6 +77,7 @@ import {
 } from '../match/toasts.ts';
 import {
   botPlaysForMe,
+  goneOthers,
   leftSeatSet,
   newFriendSeats,
   newLeavers,
@@ -1313,14 +1314,17 @@ export function MatchScreen({
     pauseWaits === null || pauseWaits.length === 0
       ? null
       : t('ui.solo.pausedWaits', { names: pauseWaits.map(name).join(', ') });
+  // Scenario audit r5 group 2 L-8 (spec §25 З421): when two or more people left, the card does not say «Суперник».
+  const goneHumans = state === null ? 0 : goneOthers(session.players, state.seats, leftSet, me);
+  const playOnText = t(goneHumans >= 2 ? 'ui.playOn.textMany' : 'ui.playOn.text');
   const playOnCard = state?.status === 'playing' && session.playOn !== null && (
     <DecisionCard
       className="rl-card"
       testId="play-on"
       tone="honey"
       icon={<Icon name="clock" />}
-      label={t('ui.playOn.text')}
-      title={t('ui.playOn.text')}
+      label={playOnText}
+      title={playOnText}
     >
       <div className="card-actions">
         <ContextButton onClick={() => onPlayOn?.()}>{t('ui.playOn.continue')}</ContextButton>

@@ -20,7 +20,10 @@ export function History({ list }: { readonly list: readonly HistoryEntry[] }) {
             <span>
               {m.place === 1 ? t('ui.results.won') : t('ui.results.placeTitle', { place: m.place })}
               {' · '}
-              {t('ui.results.xp', { n: m.xp })}
+              {/* Retention audit r3 (З423): «+0 XP» says why. */}
+              {m.zero === 'byBot'
+                ? t('ui.profile.history.xpZeroBot')
+                : t('ui.results.xp', { n: m.xp })}
             </span>
             <span className="meta">
               {date.format(m.finishedAt)}

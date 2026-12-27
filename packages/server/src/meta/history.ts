@@ -18,6 +18,11 @@ export interface HistoryEntry {
   /** People in the match, this player included (1 = only bots besides). */
   readonly people: number;
   readonly finishedAt: string;
+  /**
+   * Retention audit r3 (З423): why a match gave 0 XP, when a bot played most of the player's turns
+   * (`ownTurns`, `substituted`); absent otherwise. «Вийти» and an early surrender are not listed at all.
+   */
+  readonly zero?: 'byBot';
 }
 
 export async function historyOf(db: Pick<Db, 'select'>, userId: string): Promise<HistoryEntry[]> {
@@ -50,6 +55,7 @@ export async function historyOf(db: Pick<Db, 'select'>, userId: string): Promise
     if (r.finishedAt === null) return [];
     const b = (r.breakdown ?? {}) as Record<string, unknown>;
     const gained = Number.isInteger(b['gained']) ? (b['gained'] as number) : r.xp;
+    const byBot = gained === 0 && (b['zero'] === 'ownTurns' || b['zero'] === 'substituted');
     return [
       {
         matchId: r.matchId,
@@ -57,6 +63,7 @@ export async function historyOf(db: Pick<Db, 'select'>, userId: string): Promise
         xp: gained,
         people: Math.max(1, Number(r.people)),
         finishedAt: r.finishedAt.toISOString(),
+        ...(byBot ? { zero: 'byBot' as const } : {}),
       },
     ];
   });

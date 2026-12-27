@@ -22,6 +22,8 @@ export interface MatchRewards {
   /** XP the running total grew by since the screen opened; 0 until the meta worker has counted the match. */
   readonly gained: number;
   readonly goal: GoalView | null;
+  /** Retention audit r2 L2 (З423): a second goal this match finished, when it finished two; absent otherwise. */
+  readonly alsoDone?: GoalView;
   /** Retention audit H4: the level of the first read when it came before the worker counted this match (so a match
    * that climbed two levels names both rewards); absent when the first read already had this match. */
   readonly fromLevel?: number;
@@ -51,6 +53,18 @@ export function movedGoal(before: GoalsView | null, after: GoalsView | null): Go
     return was !== undefined && (g.progress > was.progress || (g.done && !was.done));
   });
   return moved.find((g) => g.done) ?? moved[0] ?? null;
+}
+
+/**
+ * Retention audit r2 L2 (З423): every goal this match finished, read against the goals before the meta worker counted
+ * it. `movedGoal` picks one row; this names the rest when the match finished two.
+ */
+export function finishedGoals(before: GoalsView | null, after: GoalsView | null): GoalView[] {
+  if (before === null || after === null) return [];
+  return after.goals.filter((g) => {
+    const was = before.goals.find((b) => b.slot === g.slot && b.id === g.id);
+    return was !== undefined && g.done && !was.done;
+  });
 }
 
 /** Reads only the weekly goals (for the read taken while the match runs). */
@@ -114,6 +128,7 @@ export function useMatchRewards(
     // The goal picked on the first read stays until a later read shows which goal this match really moved; that one
     // then stays too, so a goal this match finished keeps its row and its check.
     let slot: number | null = null;
+    let alsoSlot: number | null = null;
     let first: GoalsView | null = goalsBefore;
     let settled = false;
     const read = async (step: number): Promise<void> => {
@@ -137,13 +152,16 @@ export function useMatchRewards(
         if (moved !== null) {
           slot = moved.slot;
           settled = true;
+          alsoSlot = finishedGoals(first, r.goals).find((g) => g.slot !== moved.slot)?.slot ?? null;
         }
         const goal = r.goals?.goals.find((g) => g.slot === slot) ?? pickGoal(r.goals);
         slot ??= goal?.slot ?? null;
+        const alsoDone = r.goals?.goals.find((g) => alsoSlot !== null && g.slot === alsoSlot);
         setRewards({
           progress: r.progress.view,
           gained,
           goal,
+          ...(alsoDone !== undefined ? { alsoDone } : {}),
           ...(gained > 0 && startLevel !== null ? { fromLevel: startLevel } : {}),
         });
       }

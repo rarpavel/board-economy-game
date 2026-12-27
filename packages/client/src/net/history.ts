@@ -9,6 +9,8 @@ export interface HistoryEntry {
   /** People in the match, this player included; 1 = with bots only. */
   readonly people: number;
   readonly finishedAt: Date;
+  /** Retention audit r3 (З423): the match gave 0 XP because a bot played most of the player's turns. */
+  readonly zero?: 'byBot';
 }
 
 const MAX = 5;
@@ -19,7 +21,7 @@ export function parseHistory(body: unknown): HistoryEntry[] | null {
   const out: HistoryEntry[] = [];
   for (const raw of list.slice(0, MAX)) {
     if (typeof raw !== 'object' || raw === null) return null;
-    const { matchId, place, xp, people, finishedAt } = raw as Record<string, unknown>;
+    const { matchId, place, xp, people, finishedAt, zero } = raw as Record<string, unknown>;
     if (typeof matchId !== 'string' || typeof finishedAt !== 'string') return null;
     if (!Number.isInteger(place) || (place as number) < 1) return null;
     if (!Number.isInteger(xp) || (xp as number) < 0) return null;
@@ -32,6 +34,7 @@ export function parseHistory(body: unknown): HistoryEntry[] | null {
       xp: xp as number,
       people: people as number,
       finishedAt: at,
+      ...(zero === 'byBot' ? { zero: 'byBot' as const } : {}),
     });
   }
   return out;

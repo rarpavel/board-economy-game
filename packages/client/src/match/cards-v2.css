@@ -1088,4 +1088,74 @@
       transform: scale(1.08);
     }
   }
+
+  /* UI re-audit r8 M1 and its matrix (З398): on a phone the buy card's buttons are its row at the foot of the room it
+     has, at any text size. At 130 % on 640×360 and 844×390 (no sticky row below 150 % before) and at 200 % on
+     360×640 with an event, «Не купувати» lay under the fold. The row sticks only when it would be cut, so a card that
+     fits looks the same; its buttons share the row and are no larger than at 125 %, with their 100 % heights kept. */
+  .screen.match.frame .action-bar .buy-card .card-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-raise);
+    background: var(--surface-0);
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
+  .screen.match.frame .action-bar .buy-card .card-actions:has(> .no-buy-why) > .rl-cta {
+    flex: 1 1 0;
+    min-width: min-content;
+  }
+  .screen.match.frame .action-bar .buy-card .card-actions > .rl-cta {
+    min-height: calc(var(--control-hero) * max(1, var(--text-scale, 1) / 1.25));
+  }
+  /* From 150 % text-large.css stacks the buttons at full width; under the zoom they share the row as at 125 %. */
+  html[data-text-large]
+    .screen.match.frame
+    .action-bar
+    .buy-card
+    .card-actions:has(> .no-buy-why)
+    > .far {
+    flex: 1 1 0;
+    min-width: min-content;
+  }
+  .screen.match.frame .action-bar .buy-card .card-actions > .far {
+    min-height: calc(var(--control-sm) * max(1, var(--text-scale, 1) / 1.25));
+  }
+  .screen.match.frame .action-bar .buy-card .card-actions > .buy-short {
+    min-height: calc(var(--control-md) * max(1, var(--text-scale, 1) / 1.25));
+  }
+  /* The same for the trade draft's foot: at 150–200 % on a phone held sideways «Надіслати» and its reason covered the
+     whole slot, and no holding could be picked. */
+  .screen.match.frame .card-slot .trade-draft .rl2-card > .body > .foot {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
+  html[data-text-large]
+    .screen.match.frame
+    .card-slot
+    .trade-draft
+    .rl2-card
+    > .body
+    > .foot
+    .trade-send {
+    min-height: max(var(--control-sm), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
+  }
+  /* UI re-audit r8 M5 (З399): the jail card the same way: from 150 % on 360×640 with an event, and at 200 % on
+     360×780, 640×360 and 844×390, «Кинути на дубль» lay under the fold. Its buttons are the row at the foot of the
+     room the card has, no larger than at 125 %, with their 100 % heights kept. */
+  .screen.match.frame .action-bar [data-testid='jail-card'] .jail-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-raise);
+    background: var(--surface-0);
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
+  .screen.match.frame .action-bar [data-testid='jail-card'] .jail-actions > .rl-cta {
+    min-height: calc(var(--control-hero) * max(1, var(--text-scale, 1) / 1.25));
+  }
+  .screen.match.frame .action-bar [data-testid='jail-card'] .jail-actions > .chip {
+    min-height: max(var(--control-sm), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
+  }
 }

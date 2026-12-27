@@ -913,7 +913,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.why.cash` | Готівки було {cash}, а під заставу лишалося {assets}. | You had {cash} in cash and {assets} left to mortgage. |
 | `ui.why.tip.group` | Наступного разу збери групу: рента ×{rules.groupRentMult}. | Next time, complete a set: rent ×{rules.groupRentMult}. |
 | `ui.why.tip.cash` | Тримай готівку на одну велику ренту. | Keep enough cash for one big rent. |
-| `ui.why.tip.trade` | Обмін рятує: пропонуй, поки є що міняти. | Trading saves games: offer while you still can. |
+| `ui.why.tip.trade` ✎ v1.12 | Наступного разу спробуй обмін: він рятує, поки є що міняти. | Next time, try a trade: it saves games while you still have something to swap. |
 | `ui.why.tip.buy` ✎ v1.11 | Купуй вільні клітинки в перших колах: без майна нема ренти. | Buy free cells in the first laps: no property, no rent. |
 
 ### 4.36а Борг: кому, за що і що далі ✎ v1.10
@@ -1628,6 +1628,7 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.profile.history.title` | Останні партії | Recent matches |
 | `ui.profile.history.bots` | з ботами | with bots |
 | `ui.profile.history.people` | людей: {n} | players: {n} |
+| `ui.profile.history.xpZeroBot` (✎ v1.12, З423: «+0 XP» з причиною, коли понад половину ходів зіграв бот) | +0 XP: здебільшого грав бот | +0 XP: a bot played most turns |
 | `ui.profile.titleLine` | Титул: {title} | Title: {title} |
 | `ui.skins.new` | Нове | New |
 
@@ -2296,6 +2297,15 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.shop.cancelledBack` | Оплату не завершено. Гроші не списано | The payment wasn't completed. You weren't charged |
+
+### 4.145 Відкладені дрібниці партії: хто вийшов, своє майно, порада ✎ v1.12
+
+Аудит зрозумілості р4 (L6, L8), сценарний аудит р5 групи 2 (L-8), повторний аудит UI р7 (L9), 27.12. Картка «Грати далі» казала «Суперник вийшов», хоча пішли двоє; аукціон власного майна банкрута підписувався «Банкрутство: Ти»; порада після поразки «Обмін рятує: …» звучала як докір (новий текст `ui.why.tip.trade` у §4 вище). Рекомендоване, прийнято за дорученням Pasha (spec §25 З421).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.playOn.textMany` | Суперники вийшли: дограй проти ботів, щоб партія зарахувалась | Your opponents left: play on against bots so the game counts |
+| `ui.auction.why.liquidationOwn` | Твоє майно після банкрутства. Ставить кожен, платить лише переможець | Your property after bankruptcy. Anyone bids, only the winner pays |
 
 ## 5. Дані укр-скіна «Україна»
 

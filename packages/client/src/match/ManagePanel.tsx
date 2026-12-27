@@ -95,6 +95,8 @@ const DEBT_CAUSES: Readonly<Partial<Record<string, MessageKey>>> = {
 
 /** Clarity audit r4 M1: a confirm tap sooner than this after the window opened is ignored. */
 const BANKRUPT_GUARD_MS = 500;
+/** Clarity audit r4 L5: a tap on the debt's quick step this soon after the last one is ignored (`--lock-after-change`). */
+export const QUICK_STEP_GAP_MS = 500;
 
 export function ManagePanel({
   session,
@@ -246,6 +248,9 @@ export function ManagePanel({
   useEffect(() => () => onHighlights?.(null), [onHighlights]);
   // S5: the cell card's actions run through this panel's guards and its one pending action.
   const cellAct = useRef<(a: CellAction) => void>(() => undefined);
+  // Clarity audit r4 L5 (spec §25 З421): when one quick step is done, the same button offers the next one at once;
+  // a fast second tap must not mortgage a cell the player did not mean to.
+  const lastQuick = useRef(Number.NEGATIVE_INFINITY);
   useEffect(() => onCellAction((a) => cellAct.current(a)), []);
   cellAct.current = () => undefined;
 
@@ -333,6 +338,9 @@ export function ManagePanel({
         });
   const quickAct = (): void => {
     if (quick === null) return;
+    const now = performance.now();
+    if (now - lastQuick.current < QUICK_STEP_GAP_MS) return;
+    lastQuick.current = now;
     act(
       quick.kind === 'mortgage'
         ? { type: 'MORTGAGE', cell: quick.cell }

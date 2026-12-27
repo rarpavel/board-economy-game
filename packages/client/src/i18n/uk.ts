@@ -769,6 +769,8 @@ export const uk = {
   'ui.auction.soldBonus': 'Продано за {amount} + бонус {bonus}',
   'ui.auction.why.free': 'Не купили з ходу: ставить кожен, платить лише переможець',
   'ui.auction.why.liquidationOf': 'Банкрутство: {nick}. Ставить кожен, платить лише переможець',
+  'ui.auction.why.liquidationOwn':
+    'Твоє майно після банкрутства. Ставить кожен, платить лише переможець',
   'ui.auction.why.liquidation': 'Майно банкрута: ставить кожен, платить лише переможець',
   'ui.auction.why.cardTrade': 'Продає {nick}: ставить кожен, платить лише переможець',
   'ui.auction.passedWait': 'Ти спасував: пас остаточний, чекаємо решту',
@@ -854,7 +856,7 @@ export const uk = {
   'ui.why.cash': 'Готівки було {cash}, а під заставу лишалося {assets}.',
   'ui.why.tip.group': 'Наступного разу збери групу: рента ×{rules.groupRentMult}.',
   'ui.why.tip.cash': 'Тримай готівку на одну велику ренту.',
-  'ui.why.tip.trade': 'Обмін рятує: пропонуй, поки є що міняти.',
+  'ui.why.tip.trade': 'Наступного разу спробуй обмін: він рятує, поки є що міняти.',
   'ui.why.tip.buy': 'Купуй вільні клітинки в перших колах: без майна нема ренти.',
   'ui.debt.hint': 'Збери суму: застав, продай рівні або міняйся',
   'ui.debt.why': '{why} → {to}',
@@ -961,6 +963,7 @@ export const uk = {
   'ui.results.newGame': 'Грати ще',
   'ui.results.friends': 'Зіграти з друзями',
   'ui.playOn.text': 'Суперник вийшов: дограй проти бота, щоб партія зарахувалась',
+  'ui.playOn.textMany': 'Суперники вийшли: дограй проти ботів, щоб партія зарахувалась',
   'ui.playOn.continue': 'Грати далі',
   'ui.role.order':
     'Твоя черга: {n} з {players} · старт {cash}. Хто ходить пізніше, починає з більшими грошима',
@@ -1269,6 +1272,7 @@ export const uk = {
   'ui.profile.history.title': 'Останні партії',
   'ui.profile.history.bots': 'з ботами',
   'ui.profile.history.people': 'людей: {n}',
+  'ui.profile.history.xpZeroBot': '+0 XP: здебільшого грав бот',
   'ui.profile.xp': '{xp} / {next} XP до рівня {level}',
   'ui.profile.titleLine': 'Титул: {title}',
   'ui.skins.new': 'Нове',
