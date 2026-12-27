@@ -1,6 +1,6 @@
 /**
  * D267 ✎ (re-audit r5 UI 3 M1): the auto-end window of the turn's own player starts at its answer, not after the
- * start-of-turn event, hint and earlier windows chained before it.
+ * start-of-turn event, hint and earlier windows chained before it. D267 ✎ З448: dice alone (no move) play 900 ms.
  */
 import type { DomainEvent } from '@rollisle/engine';
 import { describe, expect, it } from 'vitest';
@@ -24,7 +24,7 @@ describe('auto-end window after the own answer (D267 ✎)', () => {
     const { t, m, now } = setup();
     t.sync(m.state, now, [ev('TURN_STARTED')], 5_000);
     t.sync(m.state, now + 500, [ev('DICE_ROLLED')], 0, true);
-    expect(t.autoEndFrom).toBe(now + 500 + 3_000);
+    expect(t.autoEndFrom).toBe(now + 500 + 900);
   });
 
   it('a purchase with nothing to play: the window ends at the purchase', () => {
@@ -38,13 +38,14 @@ describe('auto-end window after the own answer (D267 ✎)', () => {
     const { t, m, now } = setup();
     t.sync(m.state, now, [ev('TURN_STARTED')], 5_000);
     t.sync(m.state, now + 1_000, [ev('DICE_ROLLED'), ev('CARD_DRAWN')], 5_000, true);
-    expect(t.autoEndFrom).toBe(now + 1_000 + 3_000 + 3_000 + 5_000);
+    expect(t.autoEndFrom).toBe(now + 1_000 + 900 + 3_000 + 5_000);
   });
 
   it('without an own answer the windows chain as before (D265)', () => {
     const { t, m, now } = setup();
     t.sync(m.state, now, [ev('TURN_STARTED')], 5_000);
     t.sync(m.state, now + 500, [ev('DICE_ROLLED')]);
-    expect(t.autoEndFrom).toBe(now + 700 + 5_000 + 3_000);
+    // The dice (900 ms from the bots' window, now + 5 700) end before the turn start's own window (2 s + the hint).
+    expect(t.autoEndFrom).toBe(now + 2_000 + 5_000);
   });
 });

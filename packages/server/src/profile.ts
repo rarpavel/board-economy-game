@@ -234,10 +234,15 @@ export async function handleMyMatch(
     ((userId: string, authorization: string) => Promise<string | PeerReturn | null>) | null = null,
   isWaitingRoom: (matchId: string) => boolean = () => false,
   orphans: ((userId: string) => Promise<boolean>) | null = null,
+  /** Scenario audit r7 group 3 L-2 (spec §25 З446): the room code a match of this process started from. */
+  startedCodeOf: ((matchId: string) => string | null) | null = null,
   held: ((userId: string) => Promise<boolean>) | null = null,
 ): Promise<void> {
   try {
     if (req.method !== 'GET') return send(res, 405);
+    // `?code=` of a friend's link: the answer says when it leads into this very match (`sameRoom`).
+    const askedCode =
+      new URL(req.url ?? '/', 'http://x').searchParams.get('code')?.trim().toUpperCase() ?? null;
     const headers = new Headers();
     const authorization = req.headers.authorization;
     if (authorization !== undefined) headers.set('authorization', authorization);
@@ -280,11 +285,15 @@ export async function handleMyMatch(
       return send(res, 200, { matchId: null, pending: true });
     // Older clients read only `matchId`; a match in play keeps the old answer. A room of the other container is a
     // match unless the peer says it is a waiting room (network audit r3 M1, above).
-    return send(
-      res,
-      200,
-      matchId !== null && isWaitingRoom(matchId) ? { matchId, waiting: true } : { matchId },
-    );
+    if (matchId !== null && isWaitingRoom(matchId))
+      return send(res, 200, { matchId, waiting: true });
+    const sameRoom =
+      matchId !== null &&
+      askedCode !== null &&
+      askedCode !== '' &&
+      startedCodeOf !== null &&
+      startedCodeOf(matchId) === askedCode;
+    return send(res, 200, sameRoom ? { matchId, sameRoom: true } : { matchId });
   } catch (e) {
     console.error('my match request failed', (e as Error).message);
     if (!res.headersSent) send(res, 500);

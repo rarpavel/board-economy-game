@@ -941,7 +941,21 @@ export class BoardView {
 
   /** A decision card covers the bottom `px` of the board, in board px (Z1); the camera eases to keep its look above it. */
   setInset(px: number): void {
-    this.camera.setInset(px);
+    // З415: the picked cell's raised top keeps clear of the chrome, and of the page's controls over the board's upper
+    // half above it (the zoom buttons), when the card comes.
+    const c = this.selected === null ? undefined : this.geo.cells[this.selected];
+    let keep: { x: number; y: number; top: number } | undefined;
+    if (c !== undefined) {
+      const k = this.world.scale.x;
+      const x = this.world.x + c.x * k;
+      const half = (this.geo.cellLength * k) / 2;
+      const over = this.labelBlockers.filter(
+        (b) => b.y < this.app.screen.height / 2 && b.x < x + half && b.x + b.w > x - half,
+      );
+      const top = over.reduce((m, b) => Math.max(m, b.y + b.h), 0);
+      keep = { x: c.x, y: c.y - TILE_LIFT * this.geo.unit - this.geo.cellLength / 2, top };
+    }
+    this.camera.setInset(px, keep);
     this.shadeEdges();
     this.redraw();
   }

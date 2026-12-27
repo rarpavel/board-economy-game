@@ -286,7 +286,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.toast.timeout.roll` | Тайм-аут до кидка (іншим з 23.12: сценарний аудит r2 гр. 2 L-6, за дорученням Pasha, щоб хід за тайм-аутом не виглядав звичайним) 🔵 | Час вийшов: кубики кинуто | Time's up: dice rolled | {nick}: час вийшов, кубики кинуто | {nick}: time's up, dice rolled |
 | `ui.toast.timeout.buy` | Тайм-аут на картці купівлі | Час вийшов: {cell} на аукціоні | Time's up: {cell} to auction | Аукціон: {cell} | Auction: {cell} |
 | `ui.toast.timeout.bought` ✎ 23.12 | Тайм-аут на картці купівлі, готівки вистачило: гра купила за номінал (D249, spec §25 З12) | Час вийшов: куплено {cell}, {amount} | Time's up: bought {cell}, {amount} | `ui.toast.timeout.bought.others`: {nick}: час вийшов, куплено {cell} | {nick}: time's up, bought {cell} |
-| `ui.toast.timeout.card` | Тайм-аут на картці з вибором | Час вийшов: обрано «{option}» | Time's up: "{option}" chosen | — | — |
+| `ui.toast.timeout.card` ✎ v1.12 | Тайм-аут на картці з вибором (іншим з 27.12: сценарний аудит р3 гр. 2 L-8, §4.156, за дорученням Pasha) | Час вийшов: обрано «{option}» | Time's up: "{option}" chosen | {nick}: час вийшов, обрано «{option}» | {nick}: time's up, "{option}" chosen |
 | `ui.toast.timeout.jail` | Тайм-аут на «Затримці» | Час вийшов: кидок на дубль | Time's up: rolling for a double | — | — |
 | `ui.toast.timeout.end` | Тайм-аут після дії (не рахується) | Хід завершено | Turn ended | — | — |
 | `ui.toast.timeout.debt` | Тайм-аут боргу | Борг закрито автоматично | Debt settled automatically | Борг закрито: {nick} | Debt settled: {nick} |
@@ -1824,7 +1824,7 @@ Desktop і планшет горизонтально (каркас партії 
 | --- | --- | --- |
 | `ui.league.more` ✎ v1.12 (§4.148) | Коли партія йде в лігу | When a game counts for the league |
 | `ui.league.counts` | Партія йде в лігу, коли двоє з акаунтами самі грають свої ходи і годинник дійшов хоча б до чверті ліміту. На одному Wi‑Fi з різних пристроїв рахується, якщо ви друзі ще до старту: до 3 таких партій із 5 за тиждень. | A game counts for the league when two players with accounts play their own turns and the clock reaches at least a quarter of the limit. From different devices on one Wi‑Fi it counts if you were friends before the start: up to 3 such games of 5 a week. |
-| `ui.results.leagueSkip.guest` | У лігу не пішло: прив'яжи вхід | Not counted for the league: link a sign-in |
+| `ui.results.leagueSkip.guest` | У лігу не пішло: прив'яжи вхід у Профілі ✎ v1.12 | Not counted for the league: link a sign-in in Profile |
 | `ui.results.leagueSkip.short` | У лігу не пішло: партія закінчилась зарано | Not counted for the league: the game ended too early |
 | `ui.results.leagueSkip.ownTurns` | У лігу не пішло: менше половини ходів зіграно самому | Not counted for the league: under half of your turns played by you |
 | `ui.results.leagueSkip.callFriend` | У лігу не пішло: партія з «Покликати друга» | Not counted for the league: a «Call a friend» game |
@@ -2285,6 +2285,7 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.room.linkAskWhy` | У твоїй кімнаті вже хтось чекає. Якщо перейдеш, ти з неї вийдеш | Someone is already waiting in your room. If you go, you leave it |
 | `ui.room.linkGo` | Перейти | Go |
 | `ui.room.linkStay` | Лишитися | Stay |
+| `ui.room.linkSameMatch` ✎ v1.12 (§4.157) | Це посилання в партію, де ти вже граєш: «Повернутися в партію» | This link is to the game you are already in: «Back to the match» |
 | `ui.room.linkAfterMatch` | Твоя партія ще йде. Посилання друга відкрий, коли вона скінчиться | Your game is still on. Open your friend's link once it ends |
 
 ### 4.135 Старт, коли когось немає на зв'язку ✎ v1.12
@@ -2322,6 +2323,18 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | --- | --- | --- |
 | `ui.playOn.textMany` | Суперники вийшли: дограй проти ботів, щоб партія зарахувалась | Your opponents left: play on against bots so the game counts |
 | `ui.auction.why.liquidationOwn` | Твоє майно після банкрутства. Ставить кожен, платить лише переможець | Your property after bankruptcy. Anyone bids, only the winner pays |
+
+### 4.157 Причини, чому не пускає в кімнату ✎ v1.12
+
+Сценарні аудити р7 гр. 3, р5 гр. 1–2, р6 гр. 3, аудит мережі р7, 27.12. Посилання друга в ту саму партію, де ти вже граєш, казало «Твоя партія ще йде. Посилання друга відкрий, коли вона скінчиться». Тепер сервер на `GET /api/me/match?code=` каже, що код веде в цю саму партію, і головна показує `ui.room.linkSameMatch`. Рекомендоване, прийнято за дорученням Pasha (spec §25 З446).
+
+### 4.156 Вибір на картці за часом видно всім ✎ v1.12
+
+Сценарний аудит р3 групи 2 L-8, 27.12. Коли час на картці з вибором виходив, тост «Час вийшов: обрано …» бачив лише той, за кого вибрали, а решта не знала, що вибір зробила гра. Тепер решта бачить `ui.toast.timeout.card.others` (у таблиці §4.12). Рекомендоване, прийнято за дорученням Pasha (spec §25 З445).
+
+### 4.158 Що відхилено, де прив'язати вхід, нагорода рівня на хабі ✎ v1.12
+
+Відкладені Low, 27.12. Після відмови в обміні тост казав лише «Відхилено: {nick}», тож не було ясно, що саме відхилено (аудит зрозумілості р4 L2): тепер `ui.trade.rejected` «{nick} відхиляє твій обмін…» (§6.7). Гість у підсумках читав «прив'яжи вхід» і не знав де (UI р6 персони L4): тепер `ui.results.leagueSkip.guest` закінчується «…у Профілі». Картка «Поки тебе не було» з новим рівнем тепер показує й нагороду рівня з кнопкою «Вдягнути», як у підсумках (утримання р3 L3); нових ключів немає. Рекомендоване, прийнято за дорученням Pasha; закомічені тести змінено за карткою Pasha (spec §25 З447).
 
 ### 4.155 Нагорода біля цілі і безплатна заміна ✎ v1.12
 
@@ -2714,7 +2727,7 @@ Live-оголошення руху бере той самий `{name}`: «Глі
 | §6.10, D5 | Ти 2-й, −180 | Місце {place} · −{amount} | Place {place} · −{amount} |
 | §6.10 | Роль дала +N | Роль: +{amount} | Role: +{amount} |
 | §6.3 | Роль зайнята, твоя: Логіст | Роль зайнята. Твоя роль: {role.name} | Role taken. Yours: {role.name} |
-| §6.7 | Гліб відхилив | Відхилено: {nick}. Можна запропонувати більше | Declined: {nick}. You can offer more |
+| §6.7 | Гліб відхилив | {nick} відхиляє твій обмін. Можна запропонувати більше ✎ v1.12 | {nick} declined your trade. You can offer more |
 | §7.1, §7.2 | Затишна кав'ярня | шаблон розділу 7 | template, section 7 |
 
 Бейдж картки #8 для кошика: Толока / Work Day (укр-скін), Допомога / Helping Hands (нейтральний) ✎ v1.1. «Ти 2-й» і «Роль дала» мали рід, тому їх замінено. 🔵

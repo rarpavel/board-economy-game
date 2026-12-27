@@ -324,6 +324,7 @@ function mountAuth(
         elsewhereMatchOf,
         (id) => MatchRoom.isWaitingRoom(id),
         claimOrphansOf,
+        (id) => MatchRoom.startedCodeOf(id),
         heldElsewhere,
       );
     });

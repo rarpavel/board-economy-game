@@ -30,6 +30,8 @@ export async function askMyMatch(
 export interface MyReturn {
   readonly matchId: string;
   readonly waiting: boolean;
+  /** Scenario audit r7 group 3 L-2 (spec §25 З446): the asked room code is the one this match started from. */
+  readonly sameRoom?: boolean;
 }
 
 /** As `askMyMatch`, and whether the room is still a waiting room (an older server never says so). */
@@ -37,8 +39,10 @@ export async function askMyReturn(
   endpoint: string,
   token: string,
   fetchFn: typeof fetch = fetch,
+  /** A friend's link code: the answer says whether it leads into this very match. */
+  code: string | null = null,
 ): Promise<MyReturn | null | typeof UNREACHABLE> {
-  return (await askMyReturnPending(endpoint, token, fetchFn)).answer;
+  return (await askMyReturnPending(endpoint, token, fetchFn, code)).answer;
 }
 
 /**
@@ -49,9 +53,11 @@ export async function askMyReturnPending(
   endpoint: string,
   token: string,
   fetchFn: typeof fetch = fetch,
+  code: string | null = null,
 ): Promise<{ readonly answer: MyReturn | null | typeof UNREACHABLE; readonly pending: boolean }> {
   try {
-    const res = await fetchFn(`${endpoint}/api/me/match`, {
+    const query = code === null ? '' : `?code=${encodeURIComponent(code)}`;
+    const res = await fetchFn(`${endpoint}/api/me/match${query}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (res.status >= 500) return { answer: UNREACHABLE, pending: false };
@@ -59,12 +65,20 @@ export async function askMyReturnPending(
     const body = (await res.json()) as {
       matchId?: unknown;
       waiting?: unknown;
+      sameRoom?: unknown;
       pending?: unknown;
     } | null;
     const id = body?.matchId;
     if (typeof id !== 'string' || !MATCH_ID.test(id))
       return { answer: null, pending: body?.pending === true };
-    return { answer: { matchId: id, waiting: body?.waiting === true }, pending: false };
+    return {
+      answer: {
+        matchId: id,
+        waiting: body?.waiting === true,
+        ...(body?.sameRoom === true ? { sameRoom: true } : {}),
+      },
+      pending: false,
+    };
   } catch {
     return { answer: UNREACHABLE, pending: false };
   }
