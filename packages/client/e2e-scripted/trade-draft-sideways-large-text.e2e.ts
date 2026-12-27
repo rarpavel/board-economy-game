@@ -1,7 +1,7 @@
 /**
  * Backlog A33 (scenario audit r7 group 7 L3, spec §25 З419): held sideways at 180–200 % the trade draft's title took
  * four lines and «З ким» a row of cut names («Бот», «Бот», «Бот»); the first property sat 450–540 px down a 344 px
- * column. The title is one line again, the names are whole and the first property is within one column of the top.
+ * column. The title takes at most two lines, the names are whole and the first property is within one column of the top.
  * The audit's phone runs on every PR; the rest nightly (`@matrix`).
  */
 import { expect, test } from '@playwright/test';
@@ -40,15 +40,19 @@ for (const { width, height, scale, gate } of CASES) {
       await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle', SETTLED);
       const m = await draft.evaluate((d) => {
         const h = d.querySelector('h3');
-        const lh = h === null ? 0 : parseFloat(getComputedStyle(h).lineHeight);
+        const lines = (): number => {
+          if (h === null) return 0;
+          const r = document.createRange();
+          r.selectNodeContents(h);
+          return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size;
+        };
         const slot = d.closest('.card-slot')?.getBoundingClientRect();
         const item = d.querySelector('.trade-item')?.getBoundingClientRect();
         const cut = [...d.querySelectorAll('[data-testid=trade-to] .rl-seg-item > span')]
           .filter((s) => s.scrollWidth > s.clientWidth + 1)
           .map((s) => s.textContent);
         return {
-          titleLines:
-            h === null || lh === 0 ? 0 : Math.round(h.getBoundingClientRect().height / lh),
+          titleLines: lines(),
           itemFromTop: slot === undefined || item === undefined ? Infinity : item.top - slot.top,
           column: slot?.height ?? 0,
           cut,
