@@ -7,6 +7,7 @@ import { formatAmount } from '../../i18n/i18n.ts';
 import { useI18n } from '../../i18n/I18nProvider.tsx';
 import { Button } from '../Button.tsx';
 import { Icon } from '../icon/index.ts';
+import kitArt from './kit-art.svg';
 import { DecisionCard, DockSlot, Money, Portrait, PropertyCard } from './index.ts';
 
 const noop = (): void => undefined;
@@ -61,7 +62,7 @@ export function KitSection() {
           group="d"
           kicker={t('ui.buy.number', { n: 20 })}
           title="Kod-sloboda"
-          art="/icon.svg"
+          art={kitArt}
           price={180}
           priceNote={t('ui.buy.free', { price: formatAmount(locale, 180), level: 100 })}
           rents={['r0', 'r1', 'r2', 'r3'].map((label, i) => ({
@@ -80,7 +81,7 @@ export function KitSection() {
         icon={<Icon name="gavel" />}
         kicker={t('ui.auction.title')}
         title="Tsukrova lavka"
-        art="/icon.svg"
+        art={kitArt}
         artSize="sm"
         queue={t('ui.buy.infraCount', { n: 1, total: 3 })}
       >
