@@ -34,7 +34,18 @@ jobs:
       REPO: ${{ github.repository }}
       PR_FROM_EVENT: ${{ github.event.pull_request.number }}
       RUN_PRS: ${{ toJSON(github.event.workflow_run.pull_requests) }}
+      APPROVER: ${{ vars.PROTECTED_APPROVER }}
     steps:
+      # Only the gate's own files, from main: no PR code is checked out.
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: |
+            .claude/hooks/protected-paths.mjs
+            scripts/protected-changes.mjs
+            scripts/protected-gate.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Evaluate and merge
         run: |
           set -euo pipefail
@@ -56,7 +67,7 @@ jobs:
 
           # Every check on the head commit must be finished and green, and AI review must be among them.
           runs=$(gh api "repos/$REPO/commits/$sha/check-runs?per_page=100" \
-            --jq '[.check_runs[] | select(.name != "merge")]')
+            --jq '[.check_runs[] | select(.name != "merge" and .name != "Protected changes")]')
           jq -e 'any(.[]; .name == "AI review" and .conclusion == "success")' <<<"$runs" > /dev/null \
             || skip "AI review has not passed on $sha"
           pending=$(jq -r '[.[] | select(.status != "completed") | .name] | join(", ")' <<<"$runs")
@@ -66,6 +77,12 @@ jobs:
           legacy=$(gh api "repos/$REPO/commits/$sha/status" --jq .state)
           [ "$legacy" = success ] || [ "$(gh api "repos/$REPO/commits/$sha/status" --jq '.total_count')" = 0 ] \
             || skip "commit status is $legacy"
+
+          # A changed committed test, snapshot or golden replay needs a consent line in the description (and the
+          # PROTECTED_APPROVER review when that variable is set): the «Protected changes» gate, run here so that editing
+          # the description and toggling the label is enough.
+          gate=$(PR="$pr" SHA="$sha" bash scripts/protected-gate.sh) || { echo "$gate"; skip "protected-changes gate did not pass (see above)"; }
+          echo "$gate"
 
           # sha pins the merge to the reviewed commit; a newer push makes GitHub refuse it.
           # A conflict with main is the branch owner's to fix (merge main in, which starts CI and this gate again),
