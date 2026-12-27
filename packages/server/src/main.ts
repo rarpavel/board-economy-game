@@ -13,14 +13,9 @@
 import { devProgressFromEnv } from './meta/dev-level.ts';
 import { randomBytes } from 'node:crypto';
 import { createAuth, OTP_EXPIRES_SEC } from './auth/auth.ts';
-import { emailSenderFromEnv, withOutageReport } from './auth/email-sender.ts';
-import {
-  devEmailCodesFromEnv,
-  devEmailSender,
-  loginsOf,
-  socialLoginsFromEnv,
-  type EmailSender,
-} from './auth/logins.ts';
+import { loginEmailFromEnv } from './auth/login-email.ts';
+import { authSecretsFromEnv } from './auth/secrets.ts';
+import { devEmailCodesFromEnv, loginsOf, socialLoginsFromEnv } from './auth/logins.ts';
 import { billingFakeFromEnv, shopEnabledFromEnv } from './shop/billing.ts';
 import { FakeBillingProvider } from './shop/fake-billing.ts';
 import { PgAnalytics } from './analytics/analytics.ts';
@@ -116,17 +111,14 @@ const serverBuild = env('SERVER_BUILD') ?? 'dev';
 // Clients build `/b/<build>/` from it, so only a git SHA or `dev` goes out; anything else is logged, not fatal.
 if (ServerBuild.safeParse(serverBuild).success) MatchRoom.serverBuild = serverBuild;
 else console.warn('SERVER_BUILD is not a git SHA: clients are told `dev`');
-let secret = env('BETTER_AUTH_SECRET');
-if (secret === null) {
-  // Stored guests need a stable secret; in-memory guests die with the process, so a fresh one is enough.
-  if (hasDatabase) throw new Error('BETTER_AUTH_SECRET is not set');
-  console.warn('BETTER_AUTH_SECRET is not set: guests last until this process stops');
-  secret = randomBytes(32).toString('base64url');
-}
 // A rotation (docs/ops/secrets.md): tokens of the previous secret still sign in, and the derived keys keep their
 // seed (KEYS_SECRET, pinned to the old secret by install.sh) so device hashes, goals and web push stay as they were.
-const previousSecret = env('BETTER_AUTH_SECRET_PREVIOUS');
-const keysSecret = env('KEYS_SECRET') ?? secret;
+const { secret, previousSecret, keysSecret, generated } = authSecretsFromEnv(
+  process.env,
+  hasDatabase,
+  () => randomBytes(32).toString('base64url'),
+);
+if (generated) console.warn('BETTER_AUTH_SECRET is not set: guests last until this process stops');
 // D431: aliases of 13–17 players, the same on every slot and after a restart.
 aliasKey.key = deriveAliasKey(keysSecret);
 const sentryDsn = env('SENTRY_DSN');
@@ -160,16 +152,13 @@ setInterval(prune, 60 * 60_000).unref();
 const devEmailCodes = devEmailCodesFromEnv(process.env);
 // e2e (#112): DEV_PROGRESS=1 serves POST /dev/level; throws in production.
 const devProgress = devProgressFromEnv(process.env);
-const configuredSender = emailSenderFromEnv(process.env, Math.ceil(OTP_EXPIRES_SEC / 60));
 // An outage of the email provider is an ops alert (email-sender.ts): players are told the code went out anyway.
-const realEmailSender =
-  configuredSender === null
-    ? null
-    : withOutageReport(configuredSender, () => reportOps('email.failed'));
-const emailSender: EmailSender | null =
-  realEmailSender ??
-  (process.env['NODE_ENV'] === 'production' ? null : devEmailSender(console.log, devEmailCodes));
-if (devEmailCodes !== null && realEmailSender !== null)
+const { sender: emailSender, real: realEmail } = loginEmailFromEnv(process.env, {
+  minutes: Math.ceil(OTP_EXPIRES_SEC / 60),
+  reportOutage: () => reportOps('email.failed'),
+  devCodes: devEmailCodes,
+});
+if (devEmailCodes !== null && realEmail)
   console.warn(
     'DEV_EMAIL_CODES=1 is ignored: EMAIL_* sends real letters, /dev/last-email-code stays empty',
   );

@@ -1,6 +1,6 @@
 /**
  * Retention audit H3: «Поки тебе не було» on the hub. `GET /api/profile/last-result` answers the player's latest
- * finished match (3 days); the hub shows it once, only for a match this device joined and whose results it did not
+ * finished match (30 days, retention audit r2 M4); the hub shows it once, only for a match this device joined and whose results it did not
  * show. Both lists live in the device's storage, newest last, a few ids each.
  */
 import { deviceStorage } from '../app/storage.ts';
@@ -10,6 +10,8 @@ export interface LastResult {
   readonly place: number;
   readonly xp: number;
   readonly levelTo: number | null;
+  /** The match ended too early for the win, goals and achievements to count (D243; r2 M4). */
+  readonly short: boolean;
 }
 
 const JOINED_KEY = 'rollisle.matches.joined';
@@ -20,12 +22,18 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function parseLastResult(body: unknown): LastResult | null {
   const r = ((body ?? null) as { result?: unknown } | null)?.result;
   if (typeof r !== 'object' || r === null) return null;
-  const { matchId, place, xp, levelTo } = r as Record<string, unknown>;
+  const { matchId, place, xp, levelTo, short } = r as Record<string, unknown>;
   if (typeof matchId !== 'string' || !UUID.test(matchId)) return null;
   if (!Number.isInteger(place) || (place as number) < 1) return null;
   if (!Number.isInteger(xp) || (xp as number) < 0) return null;
   if (levelTo !== null && !Number.isInteger(levelTo)) return null;
-  return { matchId, place: place as number, xp: xp as number, levelTo: levelTo as number | null };
+  return {
+    matchId,
+    place: place as number,
+    xp: xp as number,
+    levelTo: levelTo as number | null,
+    short: short === true,
+  };
 }
 
 export async function loadLastResult(

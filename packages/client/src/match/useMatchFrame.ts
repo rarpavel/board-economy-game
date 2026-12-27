@@ -119,6 +119,9 @@ export function sideBands(
 const same = (a: SafeArea, b: SafeArea): boolean =>
   a.top === b.top && a.right === b.right && a.bottom === b.bottom && a.left === b.left;
 
+/** How long after the role cards go a new safe area still snaps the camera (their exit and the first measures). */
+const ROLE_PICK_SNAP_MS = 2_000;
+
 /** Side water of the upright frame on a tablet (the frame carries `.tablet` from layout 'tablet'). */
 const TABLET_SIDE = 32;
 
@@ -127,7 +130,8 @@ export function useMatchFrame(
   frame: RefObject<HTMLElement | null>,
   hud: RefObject<HTMLElement | null>,
   dock: RefObject<HTMLElement | null>,
-  setSafeArea: (cssPx: SafeArea) => void,
+  /** `snap`: the camera takes the new area at once instead of easing to it (the role pick has just closed). */
+  setSafeArea: (cssPx: SafeArea, snap?: boolean) => void,
   /** A phone held sideways (M4a): the bands are the rail, the top row and the right column. */
   sideways = false,
 ): void {
@@ -152,7 +156,16 @@ export function useMatchFrame(
     let last: SafeArea | null = null;
     let lastBand = -1;
     let lastVars = '';
+    /**
+     * Re-audit r6 i2 M1: the role cards stood over the island; the first new area after they go is taken at once.
+     * Eased, the island slid under «Кинути» for up to 1.4 s on a slow phone and a tap took the cell beside.
+     */
+    let rolePick = false;
+    let snapUntil = 0;
     const measure = (): void => {
+      const roles = el.querySelector('.role-cards') !== null;
+      if (rolePick && !roles) snapUntil = performance.now() + ROLE_PICK_SNAP_MS;
+      rolePick = roles;
       const frameBox = el.getBoundingClientRect();
       let area: SafeArea;
       let dockBand: number | null = null;
@@ -202,7 +215,9 @@ export function useMatchFrame(
       el.style.setProperty('--rl-dock-h', `${band}px`);
       root.style.setProperty('--rl-toast-top', `${area.top + 8}px`);
       root.style.setProperty('--rl-sheet-bottom', `${band}px`);
-      setSafeArea(area);
+      // Every step of the area in the window snaps: the dock may settle in two (the button's entrance re-measures).
+      if (performance.now() < snapUntil) setSafeArea(area, true);
+      else setSafeArea(area);
     };
     measure();
     const watch = new ResizeObserver(measure);

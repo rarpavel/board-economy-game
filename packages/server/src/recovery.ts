@@ -13,6 +13,7 @@ import {
   finishMatch,
   listRecoverable,
   loadForRecovery,
+  ownerOfVersion,
   releaseLeases,
   renewLeases,
 } from './db/matches-repo.ts';
@@ -23,6 +24,13 @@ import { LEASE_MS } from './db/pg-store.ts';
 /** D81: a lease lasts 10 s (LEASE_MS, the store's) and is renewed every 3 s. */
 export { LEASE_MS };
 export const LEASE_RENEW_MS = 3_000;
+/**
+ * Network audit r3 M4: a match of another rules version that another machine held is left to it this long after its
+ * lease ran out (a slot that crashed during a rollout comes back and plays it on); then it is abandoned as before.
+ */
+export const FOREIGN_VERSION_GRACE_MS = 5 * 60_000;
+/** Foreign-version matches left during the grace: asked once more when it ends, so one nobody comes back to ends. */
+const graceChecks = new Set<string>();
 
 export interface RestoreReport {
   readonly restored: string[];
@@ -55,7 +63,8 @@ export type RestoreOutcome = 'restored' | 'abandoned' | 'failed' | 'taken';
 /**
  * Claims one live match and rebuilds it as a room (#64 claim path): at boot for every recoverable match, and by the
  * deploy routing (#72) when a request names a match whose owner let the lease run out. `taken` = another machine
- * holds a valid lease, or the match is gone.
+ * holds a valid lease, the match is gone, or it has another rules version and its last owner may still come back
+ * (FOREIGN_VERSION_GRACE_MS).
  */
 export async function restoreMatch(
   db: Db,
@@ -64,6 +73,23 @@ export async function restoreMatch(
   now: () => number = Date.now,
 ): Promise<RestoreOutcome> {
   try {
+    const before = await ownerOfVersion(db, id);
+    if (
+      before !== null &&
+      before.engineVersion !== ENGINE_VERSION &&
+      before.ownerMachine !== machineId &&
+      now() - before.leaseUntil.getTime() < FOREIGN_VERSION_GRACE_MS
+    ) {
+      if (!graceChecks.has(id)) {
+        graceChecks.add(id);
+        const wait = before.leaseUntil.getTime() + FOREIGN_VERSION_GRACE_MS - now();
+        setTimeout(() => {
+          graceChecks.delete(id);
+          void restoreMatch(db, id, machineId, now);
+        }, wait).unref();
+      }
+      return 'taken';
+    }
     const claimed = await claimMatch(
       db,
       id,
