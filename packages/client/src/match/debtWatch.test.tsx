@@ -13,7 +13,7 @@ import { ActionBar } from './ActionBar.tsx';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 type Creditor = { kind: 'bank' } | { kind: 'player'; seat: number };
-const session = (me: number, creditor: Creditor | null): RoomSession =>
+const session = (me: number | null, creditor: Creditor | null, turnSeat = 0): RoomSession =>
   ({
     ...emptySession('m'),
     welcome: {
@@ -30,7 +30,13 @@ const session = (me: number, creditor: Creditor | null): RoomSession =>
       status: 'playing',
       round: 2,
       lastRound: false,
-      turn: { seat: 0, phase: 'postRoll', pendingExtraRoll: false, rollsThisTurn: 1, turnId: 3 },
+      turn: {
+        seat: turnSeat,
+        phase: 'postRoll',
+        pendingExtraRoll: false,
+        rollsThisTurn: 1,
+        turnId: 3,
+      },
       interrupts:
         creditor === null
           ? []
@@ -85,6 +91,10 @@ describe('someone else’s debt (D448)', () => {
   it('a third player reads the creditor’s name; a bank debt says «банку»', () => {
     expect(render(session(2, { kind: 'player', seat: 1 }))?.textContent).not.toContain('тобі');
     expect(render(session(2, { kind: 'bank' }))?.textContent).toContain('870 → банку');
+  });
+  it('a spectator sees it, and so does the turn seat while another seat pays a card (globalPay)', () => {
+    expect(render(session(null, { kind: 'bank' }))?.textContent).toContain('870 → банку');
+    expect(render(session(1, { kind: 'player', seat: 1 }, 1))?.textContent).toContain('→ тобі');
   });
   it('the debtor has no such line, and without a debt the turn line stays', () => {
     expect(render(session(0, { kind: 'bank' }))).toBeNull();

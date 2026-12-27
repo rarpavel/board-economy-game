@@ -164,7 +164,9 @@
     grid-column: 1;
     margin: 0;
   }
-  .debt-watch > .hint {
+  /* The caption takes the line's own colour: on the espresso dock and foot `--ink-muted` read about 2:1. */
+  .action-bar .debt-watch > .hint {
+    color: inherit;
     font: var(--text-caption);
   }
   .debt-watch > :not(p) {
