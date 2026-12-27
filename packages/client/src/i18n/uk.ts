@@ -733,6 +733,7 @@ export const uk = {
   'ui.hub.serverBusy': 'Сервер зараз не приймає нових ігор. Спробуй ще раз за хвилину',
   'ui.hub.away.title': 'Поки тебе не було, партію завершено',
   'ui.hub.away.ok': 'Зрозуміло',
+  'ui.hub.away.short': 'Партія закінчилась зарано, тому цілі й досягнення не зараховано',
   'ui.turn.other': 'Хід: {nick}',
 
   // ux-spec-v2 §6.5 і §9 (оголошення ставки): аукціон; стеля і «Власник не ставить» = texts-v1 §9.2 картка #7
@@ -1238,6 +1239,9 @@ export const uk = {
   'ui.goals.leftHours': 'ще {h} год',
   'ui.goals.left': 'ще {d} д {h} год',
   'ui.profile.level': 'Рів. {n}',
+  'ui.profile.history.title': 'Останні партії',
+  'ui.profile.history.bots': 'з ботами',
+  'ui.profile.history.people': 'людей: {n}',
   'ui.profile.xp': '{xp} / {next} XP до рівня {level}',
   'ui.profile.titleLine': 'Титул: {title}',
   'ui.skins.new': 'Нове',
