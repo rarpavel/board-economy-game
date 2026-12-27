@@ -25,6 +25,7 @@ import type { Analytics } from '../analytics/analytics.ts';
 import { isSuspended, type GameAuth } from '../auth/auth.ts';
 import type { Db } from '../db/client.ts';
 import { friendRequests, users } from '../db/schema.ts';
+import { FORWARDED_HEADER } from '../deploy/routing.ts';
 import { readBody, send } from '../profile.ts';
 import { metrics } from '../metrics.ts';
 import type { RateLimitStore } from '../rate-limit.ts';
@@ -102,7 +103,10 @@ async function userOf(auth: GameAuth, req: IncomingMessage) {
 }
 
 async function json<T>(req: IncomingMessage, schema: z.ZodType<T>): Promise<T | null> {
-  const raw = await readBody(req, 1024);
+  return parse(await readBody(req, 1024), schema);
+}
+
+function parse<T>(raw: string | null, schema: z.ZodType<T>): T | null {
   if (raw === null) return null;
   try {
     const parsed = schema.safeParse(JSON.parse(raw));
@@ -138,6 +142,19 @@ export interface FriendsDeps {
       userOfSlot?(slot: number): string | null;
     } | null;
   };
+  /**
+   * Network audit r3 M3: a room that lives in the other server container (a rollout drains the old slot while the
+   * new one answers the API): the request is answered there. True = answered; absent = no peers. A request a peer
+   * relayed here was counted against the limits there, so with `relay` set it is not counted again.
+   */
+  readonly relay?: (
+    room: { readonly id: string },
+    req: IncomingMessage,
+    res: ServerResponse,
+    body: string | null,
+  ) => Promise<boolean>;
+  /** Network audit r3 M3: codes of invited-to waiting rooms in the other server container, by room id. */
+  readonly peerCodes?: (userId: string, now: Date) => Promise<ReadonlyMap<string, string>>;
   /** #120: a push to the invited friend (fire and forget; the policy may drop it). */
   readonly push?: (userId: string, payload: PushPayload) => void;
 }
@@ -151,6 +168,26 @@ function userInRoom(
   const room = deps.rooms?.byId(at.roomId) ?? null;
   if (room === null || !room.holdsSeat(me)) return null;
   return room.userOfSlot?.(at.slot) ?? null;
+}
+
+/**
+ * Network audit r3 M3: invited-to waiting rooms in the other server container. A failed lookup is logged and reads as
+ * none, as before. With `only`, the lookup is skipped when no such room is asked about (no peers configured).
+ */
+async function peerCodesOf(
+  deps: FriendsDeps,
+  me: string,
+  now: Date,
+  only?: string,
+): Promise<ReadonlyMap<string, string>> {
+  if (deps.peerCodes === undefined) return new Map();
+  if (only !== undefined && deps.rooms?.byId(only) != null) return new Map();
+  try {
+    return await deps.peerCodes(me, now);
+  } catch (e) {
+    console.error('invite codes on other slots failed', (e as Error).message);
+    return new Map();
+  }
 }
 
 /** Routes every friends, blocks, reports and show-online request; answers 404 for an unknown path. */
@@ -167,6 +204,13 @@ export async function handleFriends(
     const me = user.id;
     const { db } = deps;
     await touch(db, me, now);
+    // Network audit r3 M3: counted once, on the slot the client reached (only where relaying is set up).
+    const relayed = deps.relay !== undefined && req.headers[FORWARDED_HEADER] !== undefined;
+    /** The room is not in this process: answered by the peer that holds it, if any. */
+    const relayRoom = async (roomId: string, raw: string | null): Promise<boolean> =>
+      deps.relay !== undefined &&
+      deps.rooms?.byId(roomId) == null &&
+      (await deps.relay({ id: roomId }, req, res, raw));
     const path = (req.url ?? '').split('?')[0] ?? '';
     const method = req.method ?? 'GET';
 
@@ -282,9 +326,10 @@ export async function handleFriends(
       } catch {
         return send(res, 400, { error: 'invalid' });
       }
-      const body = await json(req, InviteBody);
+      const raw = await readBody(req, 1024);
+      const body = parse(raw, InviteBody);
       if (body === null) return send(res, 400, { error: 'invalid' });
-      if (deps.limits !== null) {
+      if (deps.limits !== null && !relayed) {
         const hit = await deps.limits.hit(
           `friend-invite:${me}`,
           FRIEND_INVITES.windowMs,
@@ -296,6 +341,7 @@ export async function handleFriends(
           return send(res, 429);
         }
       }
+      if (await relayRoom(body.roomId, raw)) return;
       const room = deps.rooms?.byId(body.roomId) ?? null;
       if (room === null || !room.holdsSeat(me)) return send(res, 403, { error: 'notMember' });
       const w = room.waitingRoom;
@@ -317,8 +363,9 @@ export async function handleFriends(
       return send(res, 200, { id: result.id });
     }
     if (path === '/api/inbox' && method === 'GET') {
+      const peer = await peerCodesOf(deps, me, now);
       const codeOfRoom = (roomId: string): string | null =>
-        deps.rooms?.byId(roomId)?.waitingRoom?.code ?? null;
+        deps.rooms?.byId(roomId)?.waitingRoom?.code ?? peer.get(roomId) ?? null;
       return send(res, 200, {
         requests: await incomingOf(db, me, now),
         invites: await invitesTo(db, me, now, codeOfRoom),
@@ -331,7 +378,10 @@ export async function handleFriends(
       const used = await answerInvite(db, me, id, now);
       if (used === null) return send(res, 404);
       if (answer[2] === 'dismiss') return send(res, 200);
-      const code = deps.rooms?.byId(used.roomId)?.waitingRoom?.code ?? null;
+      const code =
+        deps.rooms?.byId(used.roomId)?.waitingRoom?.code ??
+        (await peerCodesOf(deps, me, now, used.roomId)).get(used.roomId) ??
+        null;
       return code === null ? send(res, 404) : send(res, 200, { code });
     }
     const friend = /^\/api\/friends\/([^/]{1,64})$/.exec(path);
@@ -348,7 +398,8 @@ export async function handleFriends(
     if (
       (path === BLOCKS_PATH || path === REPORTS_PATH) &&
       (method === 'POST' || method === 'DELETE') &&
-      deps.limits !== null
+      deps.limits !== null &&
+      !relayed
     ) {
       const hit = await deps.limits.hit(
         `safety:${me}`,
@@ -362,8 +413,10 @@ export async function handleFriends(
       }
     }
     if (path === BLOCKS_PATH && method === 'POST') {
-      const body = await json(req, BlockBody);
+      const raw = await readBody(req, 1024);
+      const body = parse(raw, BlockBody);
       if (body === null) return send(res, 400, { error: 'invalid' });
+      if ('roomId' in body && (await relayRoom(body.roomId, raw))) return;
       const other = 'userId' in body ? body.userId : userInRoom(deps, me, body);
       if (other === me) return send(res, 400, { error: 'invalid' });
       if (other === null) return send(res, 404);
@@ -382,8 +435,10 @@ export async function handleFriends(
       return send(res, 200);
     }
     if (path === REPORTS_PATH && method === 'POST') {
-      const body = await json(req, ReportBody);
+      const raw = await readBody(req, 1024);
+      const body = parse(raw, ReportBody);
       if (body === null) return send(res, 400, { error: 'invalid' });
+      if ('roomId' in body && (await relayRoom(body.roomId, raw))) return;
       const other = 'userId' in body ? body.userId : userInRoom(deps, me, body);
       if (other === null) return send(res, 404);
       const matchId = 'matchId' in body ? (body.matchId ?? null) : null;

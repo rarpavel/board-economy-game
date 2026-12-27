@@ -32,6 +32,7 @@ import { connect } from './db/client.ts';
 import { migrateDb } from './db/migrate.ts';
 import { PgMatchStore } from './db/pg-store.ts';
 import { blockedAmong } from './friends/friends.ts';
+import { peerWaitingCodes } from './friends/room-invites.ts';
 import { claimCallFriend } from './invites/invites.ts';
 import { PgLedgerStore } from './ledger/store.ts';
 import { PgFirstGameStore } from './accounts/first-game.ts';
@@ -251,6 +252,13 @@ function relayInvite(): NonNullable<GameServerOptions['relayInvite']> | null {
     return target !== null && relay(target, req, res, body);
   };
 }
+/** Network audit r3 M3: friend invites into waiting rooms of the other slot of the VPS during a rollout. */
+function peerInviteCodes(): NonNullable<GameServerOptions['peerInviteCodes']> | null {
+  if (db === null || vpsInstance === null) return null;
+  const gameDb = db.db;
+  const self = vpsInstance;
+  return (userId, now) => peerWaitingCodes(gameDb, userId, self, now);
+}
 const server = createGameServer({
   auth,
   webOrigin,
@@ -270,6 +278,7 @@ const server = createGameServer({
   devProgress,
   elsewhereMatchOf: elsewhereMatchOf(),
   relayInvite: relayInvite(),
+  peerInviteCodes: peerInviteCodes(),
 });
 // #120: the «Реванш разом» push from the results room.
 MatchRoom.push = db === null || pushTransport === null ? null : pushSender(db.db, pushTransport);
