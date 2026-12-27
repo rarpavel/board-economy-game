@@ -859,8 +859,8 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `hint.L03.payer` | Плати ренту, коли стаєш на чужий об'єкт | Pay rent when you land on another's property |
 | `hint.L03.receiver` | Отримуй ренту, коли стають на твій об'єкт | Collect rent when others land on your property |
 | `hint.L04` | Збери групу: рента ×{rules.groupRentMult} і можна будувати | Complete the set: rent ×{rules.groupRentMult}, then build |
-| `hint.L04.offer` (✎ v9) | Запропонувати {nick}: {amount} за «{cell}» | Offer {nick}: {amount} for «{cell}» |
-| `hint.L04.swap` (✎ v9) | Запропонувати {nick}: обмін на «{cell}» | Offer {nick}: a swap for «{cell}» |
+| `hint.L04.offer` (✎ v9, ✎ v1.12) | {nick}: запропонувати {amount} за «{cell}» | Offer {nick}: {amount} for «{cell}» |
+| `hint.L04.swap` (✎ v9, ✎ v1.12) | {nick}: запропонувати обмін на «{cell}» | Offer {nick}: a swap for «{cell}» |
 | `hint.L05` | Міняйся: до 1 власності з кожного боку плюс гроші | Trade: up to one property each way, plus cash |
 | `hint.L06` | Будуй рівні: рента зросте до ×{rules.levelRentMult3} | Build levels: rent grows up to ×{rules.levelRentMult3} |
 | `hint.build` | Будувати | Build |
@@ -2320,6 +2320,10 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | --- | --- | --- |
 | `ui.playOn.textMany` | Суперники вийшли: дограй проти ботів, щоб партія зарахувалась | Your opponents left: play on against bots so the game counts |
 | `ui.auction.why.liquidationOwn` | Твоє майно після банкрутства. Ставить кожен, платить лише переможець | Your property after bankruptcy. Anyone bids, only the winner pays |
+
+### 4.180 Підказка обміну без відмінка імені ✎ v1.12
+
+Повторний аудит UI р9 L3, відкладений Low I04, 27.12. У підказці «Запропонувати Оля: 70 за …» ім'я стояло в називному відмінку після дієслова, а відмінювати довільні ніки гра не може. Тепер ім'я стоїть першим: `hint.L04.offer` «{nick}: запропонувати {amount} за «{cell}»» і `hint.L04.swap` «{nick}: запропонувати обмін на «{cell}»» (у таблиці §4 вище). EN без змін. Рекомендоване, прийнято за дорученням Pasha (spec §25 З474).
 
 ### 4.156 Вибір на картці за часом видно всім ✎ v1.12
 

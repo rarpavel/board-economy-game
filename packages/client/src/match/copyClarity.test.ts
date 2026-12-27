@@ -32,7 +32,7 @@ describe('clarity copy', () => {
     const button = v?.button ?? null;
     expect(button).not.toBeNull();
     if (button === null) return;
-    expect(uk(button.key, button.values)).toBe('Запропонувати Бот 1: 84 за «Дубова артіль»');
+    expect(uk(button.key, button.values)).toBe('Бот 1: запропонувати 84 за «Дубова артіль»');
   });
 
   it('M8: the card queue says what it counts', () => {

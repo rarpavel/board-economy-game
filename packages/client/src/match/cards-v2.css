@@ -484,9 +484,11 @@
       zoom: min(1, calc(1.25 / var(--text-scale, 1)));
     }
   }
-  /* The bids are the dock: it keeps its height while the auction is open, and the card gives up the room instead. */
+  /* The bids are the dock: it keeps its height while the auction is open, and the card gives up the room instead.
+     Spec §25 З471 (UI re-audit r9 L1, postponed Low I02): on a tablet upright too; at 200 % in another's turn the
+     dock shrank and scrolled «Почати з 35» under the card. */
   html[data-text-large]
-    .screen.match.frame:not(.tablet)
+    .screen.match.frame
     .match-area--panel:has(> .card-slot > .auction-card:not([data-queued]))
     .match-dock {
     flex-shrink: 0;

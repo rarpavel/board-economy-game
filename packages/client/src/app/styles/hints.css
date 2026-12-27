@@ -18,6 +18,18 @@
     margin: 0;
     flex: 1 1 12em;
   }
+  /* Spec §25 З474 (UI re-audit r9 L3, postponed Low I04): on 1440×900 «Запропонувати Оля: 70 за «Яблуневий хутір»»
+     ran past its button's edges. The hint's button wraps its label inside it and keeps to the card's width. */
+  .hint-card .rl-btn2 {
+    max-width: 100%;
+    min-height: var(--control-md);
+    height: auto;
+    padding-block: var(--space-2);
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.25;
+    text-align: center;
+  }
   /* #96 (D61): L01, L02, L09 at the first buy, auction or own debt card, one line inside the card. */
   .card-hint {
     /* Compact: on a 360×560 screen the buy card must still leave the landing cell above it (Z1). */
