@@ -899,13 +899,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (vote === null || this.shuttingDown || (vote.done && !this.rematchCreating)) return false;
     const slot = this.lobby.slotOfUser(userId);
     const seat = slot === null ? null : this.lobby.seatOf(slot);
-    // One who voted and then went home (or left the match) gets no rematch seat, so holds none either.
-    return (
-      seat !== null &&
-      vote.hasVoted(seat) &&
-      !this.rematchQuit.has(seat) &&
-      !this.leftSeats.has(seat)
-    );
+    // One who voted and then went home (or left the match) gets no rematch seat, so holds none either (З356).
+    return seat !== null && vote.hasVoted(seat) && this.rematchSeats().has(seat);
   }
 
   /**
