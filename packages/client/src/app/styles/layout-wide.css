@@ -606,11 +606,12 @@
       > .match-area--panel:has(
         > .panel-body > [data-testid='panel-turn']:not([hidden]) .auction-card
       )
-      > .action-bar:has(> .status:only-child) {
+      > .action-bar:has(> p.status:only-child) {
       display: none;
     }
-    /* The bids with «Пас» (their row), and the buy card's buttons, keep the bottom edge of the area that scrolls, as on a phone. */
-    /* Only the position and a backing: a card that fits keeps its look to the pixel. */
+    /* The bids with «Пас» (their row), and the buttons of the card in the foot (buy, goal, first role,
+       quarantine), keep the bottom edge of the area that scrolls, as on a phone. Only the position and a
+       backing: a card that fits keeps its look to the pixel. */
     .screen.match.side-grid .panel-body .auction-card .auction-row,
     .screen.match.side-grid > .match-area--panel > .action-bar > .rl-card .card-actions {
       position: sticky;
