@@ -9,7 +9,7 @@ import type { Application } from 'pixi.js';
 import { audio } from '../audio/engine.ts';
 import { hapticFor, islandCue, sfxFor, viewerCue, type CueContext } from '../audio/cues.ts';
 import { STATE_CUES, type AnySfxId } from '../audio/ids.ts';
-import type { GameEvent, PlayedEvent } from '../events/eventQueue.ts';
+import type { DroppedEvent, GameEvent, PlayedEvent } from '../events/eventQueue.ts';
 import type { LayoutClass } from '../layout/layoutClass.ts';
 import { cameraCue } from '../motion/cues.ts';
 import { isCardMove } from '../motion/durations.ts';
@@ -85,9 +85,10 @@ export interface BoardEventsOptions {
   readonly onEvent: (played: PlayedEvent) => void;
   /**
    * The queue dropped events without playing them (a jump after falling behind, a welcome's full state): the screen's
-   * own turn cues follow `latest` again (UI redesign G2).
+   * own turn cues follow `latest` again (UI redesign G2). `dropped`: the events a jump skipped, in order (empty for a
+   * full state); the screen writes their journal lines (UI re-audit r9 M2, З426).
    */
-  readonly onResync?: () => void;
+  readonly onResync?: (dropped: readonly DroppedEvent[]) => void;
   /** The line under the dice: «Дубль!» or their sum, in the viewer's language. */
   readonly diceLabel: (dice: readonly [number, number]) => string;
   /**
@@ -655,7 +656,7 @@ export function useBoardEvents({
         );
       },
     };
-    const jump = (): void => {
+    const jump = (dropped: readonly DroppedEvent[]): void => {
       prevPlayed.current = null;
       // Skip (#88): sounds fade out in 50 ms with the motion.
       audio().stopAll();
@@ -668,7 +669,7 @@ export function useBoardEvents({
       const seat = latest.current?.turn?.seat ?? null;
       turnSeat.current = seat;
       view.setActivePlayer(seat === null ? null : playerOfSeat(seat));
-      onResyncRef.current?.();
+      onResyncRef.current?.(dropped);
     };
     /** The viewer is still in the match (sound audit r2 M4: only then is an auction opening its own). */
     const inMatch = (): boolean =>
@@ -892,7 +893,7 @@ export function useBoardEvents({
     // on a device that cannot keep up.
     view.setLife(true);
     view.setAutoPower(true);
-    jump();
+    jump([]);
     const unsubscribe = feed((seq, events) => {
       if (events.length > 0) onEventsRef.current?.(true);
       q.push(seq, events);
@@ -980,7 +981,7 @@ export function useBoardEvents({
       else if (s?.turn?.seat === seatRef.current) v.releaseManualCamera();
       v.snapCamera();
     }
-    onResyncRef.current?.();
+    onResyncRef.current?.([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [welcome]);
 

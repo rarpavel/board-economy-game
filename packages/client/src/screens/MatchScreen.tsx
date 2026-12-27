@@ -21,7 +21,7 @@ import { skinCardBadge, skinTerms, withSkinTerms } from '../skin/terms.ts';
 import { LoadingBoard } from '../match/LoadingBoard.tsx';
 import type { SkinManifest } from '@rollisle/skins';
 import { playerOfSeat, type State } from '../board/model.ts';
-import type { GameEvent, PlayedEvent } from '../events/eventQueue.ts';
+import type { DroppedEvent, GameEvent, PlayedEvent } from '../events/eventQueue.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { bankruptLine } from '../match/bankruptCredit.ts';
 import { TranslateProvider, useI18n } from '../i18n/I18nProvider.tsx';
@@ -421,6 +421,32 @@ export function MatchScreen({
     pendingMove.current = null;
     announcer.current?.push(move.say, move.seat);
   };
+  /** The journal line of an event (spec §14), or null for one the journal leaves out. */
+  const journalOf = (e: GameEvent, threeDoubles: boolean): string | null =>
+    journalLine(e, {
+      threeDoubles,
+      tradeGot: (seat, from) => tradeGot(latest.current, seat, from),
+      substitute: (seat) => presenceRef.current.get(seat)?.control === 'substitute',
+      surrendered: (seat) => surrenderedSeats.current.has(seat),
+      name: text.current.name,
+      t: text.current.t,
+      locale: text.current.locale,
+      cellName: (cell) =>
+        skinCellName(skinRef.current, cell, text.current.locale) ?? cellName(text.current.t, cell),
+    });
+  /**
+   * UI re-audit r9 M2 (З426): the queue fell behind (a hidden tab) and dropped events without playing them; their
+   * lines still go into the journal, in order, without sound, toasts or announcements.
+   */
+  const journalDropped = (dropped: readonly DroppedEvent[]): void => {
+    for (const { seq, event: e } of dropped) {
+      playedSeq.current = Math.max(playedSeq.current ?? 0, seq);
+      const line = journalOf(e, false);
+      if (line !== null) log(line, { seat: journalSeat(e), round: e.type === 'ROUND_STARTED' });
+      if (e.type === 'SURRENDERED') surrenderedSeats.current.add(e.payload.seat);
+    }
+    previous.current = null;
+  };
   /** The screen's side of a played event (toasts, journal, announcements, cards); the board moves in `useBoardEvents`. */
   const onEvent = ({ seq, event: e }: PlayedEvent): void => {
     playedSeq.current = Math.max(playedSeq.current ?? 0, seq);
@@ -483,17 +509,7 @@ export function MatchScreen({
     );
     if (e.type === 'MOVED') pendingMove.current = { say, seat: announcementSeat(e) };
     else announcer.current?.push(say, announcementSeat(e));
-    const line = journalLine(e, {
-      threeDoubles: three !== null,
-      tradeGot: (seat, from) => tradeGot(latest.current, seat, from),
-      substitute: (seat) => presenceRef.current.get(seat)?.control === 'substitute',
-      surrendered: (seat) => surrenderedSeats.current.has(seat),
-      name: text.current.name,
-      t: text.current.t,
-      locale: text.current.locale,
-      cellName: (cell) =>
-        skinCellName(skinRef.current, cell, text.current.locale) ?? cellName(text.current.t, cell),
-    });
+    const line = journalOf(e, three !== null);
     if (line !== null) log(line, { seat: journalSeat(e), round: e.type === 'ROUND_STARTED' });
     const own =
       e.type === 'CARD_DRAWN' && (e.payload as Record<string, unknown>)['seat'] === seatRef.current
@@ -742,7 +758,8 @@ export function MatchScreen({
     seatRef,
     latest,
     onEvent,
-    onResync: () => {
+    onResync: (dropped) => {
+      journalDropped(dropped);
       // Sound audit r2 M1 (D396): dropped events held the turn; the banner after a jump is for the state's turn.
       const turn = latest.current?.status === 'playing' ? latest.current.turn : null;
       if (turn !== null && turn !== undefined && turn.seat === seatRef.current)
