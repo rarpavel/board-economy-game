@@ -130,7 +130,7 @@ import { cellName, drawnCardText } from '../match/CardPanel.tsx';
 import { createBoardSignal, createMoneyFeed } from '../match/moneyFeed.ts';
 import { DecisionCard } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
-import { markJoined, markResultSeen } from '../net/lastResult.ts';
+import { botsCutOf, markJoined, markResultSeen } from '../net/lastResult.ts';
 import { useGoalsBefore } from '../match/rewards.ts';
 
 export interface MatchScreenProps {
@@ -330,6 +330,13 @@ export function MatchScreen({
     if (resultsShown) markResultSeen(session.matchId);
     else markJoined(session.matchId);
   }, [session.matchId, resultsShown]);
+  // Retention audit r3 L7 (З443): a match with no other person may have had its XP cut as the day's 4th bots-only one.
+  const botsOnly = (session.presence?.seats ?? []).filter((p) => p.control !== 'bot').length === 1;
+  const matchId = session.matchId;
+  const xpCut = useMemo(
+    () => (botsOnly && matchId !== '' ? () => botsCutOf(matchId) : undefined),
+    [botsOnly, matchId],
+  );
   const shownSession = useMemo(
     () => (hold.stale ? { ...session, state: shownState } : session),
     [hold.stale, session, shownState],
@@ -908,7 +915,10 @@ export function MatchScreen({
     pickedRole.current = pick !== undefined && pick !== null;
     myPick.current = pick ?? null;
   }
-  const chosen = useRef<{ readonly seq: number; readonly label: string } | null>(null);
+  /** The last few card choices, by seq and seat: another seat's choice in a later batch never hides this one (З445). */
+  const chosen = useRef<
+    readonly { readonly seq: number; readonly seat: number; readonly label: string }[]
+  >([]);
   // Scenario audit r1 group 2 H3: what a buy timeout bought (D249), so its toast says so instead of «на аукціоні».
   const bought = useRef<{
     readonly seq: number;
@@ -927,15 +937,17 @@ export function MatchScreen({
             bought.current = { seq, cell, price };
           continue;
         }
-        if (e.type !== 'CARD_RESOLVED' || p === undefined || p['seat'] !== seatRef.current)
-          continue;
+        // Every seat's choice: the card timeout toast names it for the others too (З445).
+        if (e.type !== 'CARD_RESOLVED' || p === undefined) continue;
         const option = p['option'];
         const card = p['card'];
         if ((option !== 0 && option !== 1) || typeof card !== 'string') continue;
         const { t: tr, locale: loc } = text.current;
         const round = latest.current?.round ?? 1;
         const label = cardOptionLabel(tr, loc, config, round, card, option, skinRef.current);
-        chosen.current = label === null ? null : { seq, label };
+        const seat = p['seat'];
+        if (label !== null && typeof seat === 'number')
+          chosen.current = [...chosen.current.slice(-7), { seq, seat, label }];
       }
     });
   }, [config, feed]);
@@ -948,7 +960,9 @@ export function MatchScreen({
     // An auction closed by time always ends in AUCTION_CLOSED, whose «Продано…» / «Ставок немає…» toast says more;
     // showing «Аукціон закрито» as well would race it and could hide the result.
     if (n.notice.kind === 'timeout' && n.notice.scope === 'auction') return;
-    const option = chosen.current?.seq === n.seq ? chosen.current.label : null;
+    const timedOut = n.notice.kind === 'timeout' ? n.notice.seat : null;
+    const option =
+      chosen.current.find((c) => c.seq === n.seq && c.seat === timedOut)?.label ?? null;
     const purchase = bought.current?.seq === n.seq ? bought.current : null;
     const line = noticeText(text.current.t, n.notice, {
       me: seatRef.current,
@@ -1706,6 +1720,7 @@ export function MatchScreen({
             you={session.welcome?.seat ?? null}
             onLeave={onLeave}
             goalsBefore={goalsBefore}
+            {...(xpCut === undefined ? {} : { xpCut })}
             clockMs={session.timers?.clockMs ?? null}
             newcomerRoom={session.newcomerRoom}
             wake={wakeMotion}

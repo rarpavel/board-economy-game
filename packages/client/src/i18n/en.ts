@@ -32,6 +32,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.toast.timeout.bought.others': "{nick}: time's up, bought {cell}",
   'ui.toast.timeout.roll.others': "{nick}: time's up, dice rolled",
   'ui.toast.timeout.card': 'Time\'s up: "{option}" chosen',
+  'ui.toast.timeout.card.others': '{nick}: time\'s up, "{option}" chosen',
   'ui.toast.timeout.jail': "Time's up: rolling for a double",
   'ui.toast.timeout.end': 'Turn ended',
   'ui.toast.timeout.debt': 'Debt settled automatically',
@@ -651,6 +652,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.goals.title': 'Weekly goals',
   'ui.goals.progress': '{progress} / {target}',
   'ui.goals.done': 'Done',
+  'ui.goals.reward': '+{n} XP',
+  'ui.goals.replaceFree': 'You can replace one goal a week, for free',
   'ui.goals.replace': 'Replace',
   'ui.goals.replaceTitle': 'Replace this goal?',
   'ui.goals.replaceText':
@@ -1241,6 +1244,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.other':
     '{place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place: {nick} · {amount}',
   'ui.results.xpZero.byBot': 'No XP: a bot played over half of your turns',
+  'ui.results.xpBotsDay': 'From the 4th bots-only game of the day, XP is ×0.6',
   'ui.results.xpShort': 'Full XP comes from matches of 40 minutes or more',
   'ui.results.xp': '+{n} XP',
   'ui.results.levelUp': 'New level {n}!',

@@ -246,6 +246,11 @@
   .goal-count {
     font-weight: 800;
   }
+  /* Clarity audit r4 M18 (З444): the goal's XP after its count. */
+  .goal-reward {
+    margin-inline-start: var(--space-2);
+    color: var(--ink-muted);
+  }
   .goal-done {
     display: inline-flex;
     align-items: center;

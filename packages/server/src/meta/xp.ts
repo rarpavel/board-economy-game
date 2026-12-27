@@ -61,6 +61,11 @@ export interface XpBreakdown {
   readonly multiplierBp: number;
   /** Why the XP is 0, when it is. */
   readonly zero: 'leave' | 'earlySurrender' | 'ownTurns' | 'substituted' | null;
+  /**
+   * Retention audit r3 L7 (spec §25 З443): the bots-only ×0.6 of the day set the multiplier (it is not smaller than
+   * the clock's), so the results can say why. Absent otherwise.
+   */
+  readonly botsCut?: true;
 }
 
 export interface SeatXp {
@@ -140,13 +145,21 @@ export function seatXp(
     h.botsOnlyOrdinalToday !== null && h.botsOnlyOrdinalToday > BOTS_ONLY_FREE_PER_DAY
       ? BOTS_ONLY_FACTOR_BP
       : BP;
-  const multiplierBp = Math.min(clockFactorBp(m, h), botsBp);
+  const clockBp = clockFactorBp(m, h);
+  const multiplierBp = Math.min(clockBp, botsBp);
   const xp = Math.floor(((base + place + friend) * multiplierBp) / BP);
   const counts = clockCounts(m);
   return {
     seat: h.seat,
     xp,
-    breakdown: { base, place, friend, multiplierBp, zero: null },
+    breakdown: {
+      base,
+      place,
+      friend,
+      multiplierBp,
+      zero: null,
+      ...(botsBp < BP && botsBp <= clockBp ? { botsCut: true as const } : {}),
+    },
     ownShareBp: share,
     countedWin: f.place === 1 && counts && !m.callFriend,
     countedProgress: xp > 0 && counts,
