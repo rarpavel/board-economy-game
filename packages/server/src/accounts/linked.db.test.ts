@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PgAnalytics, setConsent } from '../analytics/analytics.ts';
-import { createAuth, type GameAuth } from '../auth/auth.ts';
+import { AUTH_BASE_PATH, createAuth, type GameAuth } from '../auth/auth.ts';
 import { connect, databaseUrl, type DbHandle } from '../db/client.ts';
 import { migrateDb } from '../db/migrate.ts';
 import { analyticsEvents } from '../db/schema.ts';
@@ -16,6 +16,7 @@ import { handleLinkEmailVerify, handleLinkEmail, LINK_EMAIL_PATH } from './link-
 import { mergeMethodOf } from './linked.ts';
 import {
   fragment,
+  Jar,
   mockGoogleTokenEndpoint,
   nextGoogle,
   signInGuest,
@@ -23,6 +24,7 @@ import {
   startHarness,
   testSocialLogins,
   walk,
+  WEB,
   type Harness,
 } from './social-harness.test-util.ts';
 
@@ -125,6 +127,27 @@ describe('account_linked', () => {
     nextGoogle.sub = sub;
     const g = await signInGuest(h.base);
     expect(await google(g.token, 'signIn')).toBe('signedIn');
+    expect(linked).toEqual([{ userId: a.id, props: { method: 'google', merged_guest: true } }]);
+  });
+
+  it('on one address (З331) the guest cookie merges at the callback: still once', async () => {
+    const a = await signInGuest(h.base);
+    const { sub } = nextGoogle;
+    expect(await google(a.token, 'link')).toBe('linked');
+    linked = [];
+    nextGoogle.sub = sub;
+    const signIn = await fetch(`${h.base}${AUTH_BASE_PATH}/sign-in/anonymous`, {
+      method: 'POST',
+      headers: { origin: WEB, 'content-type': 'application/json' },
+      body: '{}',
+    });
+    const jar = new Jar();
+    jar.take(signIn);
+    const { token } = (await signIn.json()) as { token: string };
+    const res = await start(h.base, token, { provider: 'google', intent: 'signIn', popup: false });
+    const { ticket } = (await res.json()) as { ticket: string };
+    const { done } = await walk(h.base, ticket, { jar });
+    expect(fragment(done?.headers.get('location') ?? null)['social']).toBe('signedIn');
     expect(linked).toEqual([{ userId: a.id, props: { method: 'google', merged_guest: true } }]);
   });
 
