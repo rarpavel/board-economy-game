@@ -29,10 +29,11 @@ describe('findRematch after a late wake', () => {
   });
 
   it('keeps asking a short while after the wake while the network comes back, then gives up', async () => {
-    const ask = vi.fn(async () => UNREACHABLE) as unknown as typeof askMyReturn;
+    const spy = vi.fn(async () => UNREACHABLE);
+    const ask = spy as unknown as typeof askMyReturn;
     const c = clockAt(200_000);
     expect(await findRematch('e', OLD, 100_000, { token: async () => 't', ask, ...c })).toBeNull();
-    expect(ask.mock.calls.length).toBeGreaterThan(1);
+    expect(spy.mock.calls.length).toBeGreaterThan(1);
     expect(c.now()).toBeGreaterThanOrEqual(200_000 + REMATCH_FIND_AFTER_WAKE_MS);
     expect(c.now()).toBeLessThan(200_000 + REMATCH_FIND_AFTER_WAKE_MS + 5_000);
   });
