@@ -767,4 +767,19 @@
   html[data-text-large] .screen.match.side-grid .panel-body .auction-card .auction-row .far {
     white-space: nowrap;
   }
+  /* The choice card's text, in a 300 px panel at 200 %, pushed its ring past the card's edge: the ring stays beside
+     the picture and the text takes the row under them. */
+  html[data-text-large] .screen.match.side-grid .match-area--panel .event-card.choice .choice-top {
+    flex-wrap: wrap;
+  }
+  html[data-text-large]
+    .screen.match.side-grid
+    .match-area--panel
+    .event-card.choice
+    .choice-top
+    > p {
+    flex-basis: 100%;
+    min-width: 0;
+    order: 1;
+  }
 }
