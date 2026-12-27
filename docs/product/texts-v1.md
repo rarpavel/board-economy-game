@@ -286,7 +286,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.toast.timeout.roll` | Тайм-аут до кидка (іншим з 23.12: сценарний аудит r2 гр. 2 L-6, за дорученням Pasha, щоб хід за тайм-аутом не виглядав звичайним) 🔵 | Час вийшов: кубики кинуто | Time's up: dice rolled | {nick}: час вийшов, кубики кинуто | {nick}: time's up, dice rolled |
 | `ui.toast.timeout.buy` | Тайм-аут на картці купівлі | Час вийшов: {cell} на аукціоні | Time's up: {cell} to auction | Аукціон: {cell} | Auction: {cell} |
 | `ui.toast.timeout.bought` ✎ 23.12 | Тайм-аут на картці купівлі, готівки вистачило: гра купила за номінал (D249, spec §25 З12) | Час вийшов: куплено {cell}, {amount} | Time's up: bought {cell}, {amount} | `ui.toast.timeout.bought.others`: {nick}: час вийшов, куплено {cell} | {nick}: time's up, bought {cell} |
-| `ui.toast.timeout.card` | Тайм-аут на картці з вибором | Час вийшов: обрано «{option}» | Time's up: "{option}" chosen | — | — |
+| `ui.toast.timeout.card` ✎ v1.12 | Тайм-аут на картці з вибором (іншим з 27.12: сценарний аудит р3 гр. 2 L-8, §4.156, за дорученням Pasha) | Час вийшов: обрано «{option}» | Time's up: "{option}" chosen | {nick}: час вийшов, обрано «{option}» | {nick}: time's up, "{option}" chosen |
 | `ui.toast.timeout.jail` | Тайм-аут на «Затримці» | Час вийшов: кидок на дубль | Time's up: rolling for a double | — | — |
 | `ui.toast.timeout.end` | Тайм-аут після дії (не рахується) | Хід завершено | Turn ended | — | — |
 | `ui.toast.timeout.debt` | Тайм-аут боргу | Борг закрито автоматично | Debt settled automatically | Борг закрито: {nick} | Debt settled: {nick} |
@@ -2313,6 +2313,10 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | --- | --- | --- |
 | `ui.playOn.textMany` | Суперники вийшли: дограй проти ботів, щоб партія зарахувалась | Your opponents left: play on against bots so the game counts |
 | `ui.auction.why.liquidationOwn` | Твоє майно після банкрутства. Ставить кожен, платить лише переможець | Your property after bankruptcy. Anyone bids, only the winner pays |
+
+### 4.156 Вибір на картці за часом видно всім ✎ v1.12
+
+Сценарний аудит р3 групи 2 L-8, 27.12. Коли час на картці з вибором виходив, тост «Час вийшов: обрано …» бачив лише той, за кого вибрали, а решта не знала, що вибір зробила гра. Тепер решта бачить `ui.toast.timeout.card.others` (у таблиці §4.12). Рекомендоване, прийнято за дорученням Pasha (spec §25 З445).
 
 ### 4.146 Хто поза грою і чиє майно на аукціоні ✎ v1.12
 

@@ -32,6 +32,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.toast.timeout.bought.others': "{nick}: time's up, bought {cell}",
   'ui.toast.timeout.roll.others': "{nick}: time's up, dice rolled",
   'ui.toast.timeout.card': 'Time\'s up: "{option}" chosen',
+  'ui.toast.timeout.card.others': '{nick}: time\'s up, "{option}" chosen',
   'ui.toast.timeout.jail': "Time's up: rolling for a double",
   'ui.toast.timeout.end': 'Turn ended',
   'ui.toast.timeout.debt': 'Debt settled automatically',

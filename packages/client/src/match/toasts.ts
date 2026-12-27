@@ -139,9 +139,11 @@ export function noticeText(t: Translate, n: Notice, ctx: NoticeContext): string 
     case 'jail':
       return mine ? t('ui.toast.timeout.jail') : null;
     case 'card':
-      return mine && ctx.cardOption !== null
+      // Scenario audit r3 group 2 L-8 (spec §25 З445): the others hear what the game chose for that seat, too.
+      if (ctx.cardOption === null || n.seat === null) return null;
+      return mine
         ? t('ui.toast.timeout.card', { option: ctx.cardOption })
-        : null;
+        : t('ui.toast.timeout.card.others', { nick, option: ctx.cardOption });
     case 'buy': {
       const bought = ctx.bought ?? null;
       if (bought !== null) {
