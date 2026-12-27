@@ -1152,4 +1152,10 @@
   html[data-text-large] .screen.match.frame .basket-foot {
     bottom: calc(-1 * var(--foot-drop, 0px) * max(1, var(--text-scale, 1) / 1.25));
   }
+  /* Backlog A04 (scenario audit r6 group 7 L4, spec §25 З419): at 200 % on a phone the own debt's reason («Рента за
+     «…» Боту 2») took four lines, and the bottom row covered all but the first. On a phone it is no larger than at
+     125 %, as that row (З372). */
+  html[data-text-large] .screen.match.frame:not(.tablet) .debt-card .debt-why {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
 }

@@ -11,6 +11,8 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { equipItem } from '../net/appearance.ts';
 import { APPEARANCE_TABS, type AppearanceTab } from '../profile/wardrobe.ts';
 import { Button } from '../ui/index.ts';
+// The hub's «Поки тебе не було» card shows it too, without the results screen (retention audit r3 L3, З447).
+import './results.css';
 
 /** Puts the item on; true when the server took it. */
 export type Wear = (slot: AppearanceTab, itemId: string) => Promise<boolean>;

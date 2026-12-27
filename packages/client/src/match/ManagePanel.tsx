@@ -463,6 +463,13 @@ export function ManagePanel({
               <TimerRing msLeft={debtDeadline.msLeft} receivedAt={timersAt} sound="warn" />
             )}
           </div>
+          {/* Backlog B08 (clarity audit r4 L4, spec §25 З419): what the ring counts down to, beside it, not under
+              «Докладніше». */}
+          {debtDeadline !== undefined && mine.cash < ownDebt.amount && (
+            <p className="meta" data-testid="debt-timeout">
+              {t('ui.debt.timeout')}
+            </p>
+          )}
           {hopeless && (
             <p className="debt-hopeless" data-testid="debt-hopeless">
               {t(state.lastRound ? 'ui.debt.hopelessLast' : 'ui.debt.hopeless', {
@@ -498,11 +505,6 @@ export function ManagePanel({
                 {/* Scenario audit r3 group 2 M-2 (D449): in the last round trades are closed, so no «міняйся». */}
                 {t(state.lastRound ? 'ui.debt.howLast' : 'ui.debt.how')}
               </p>
-              {debtDeadline !== undefined && (
-                <p className="meta" data-testid="debt-timeout">
-                  {t('ui.debt.timeout')}
-                </p>
-              )}
               {!canBankrupt && (
                 <div className="debt-bankrupt">
                   {bankruptButton}

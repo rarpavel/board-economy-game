@@ -99,7 +99,13 @@ import { Banner } from '../ui/index.ts';
 import { ConfirmModal } from '../ui/overlay/index.ts';
 
 type View =
-  | { readonly kind: 'home'; readonly notice: RoomEnd | null; readonly busy: boolean }
+  | {
+      readonly kind: 'home';
+      readonly notice: RoomEnd | null;
+      readonly busy: boolean;
+      /** Backlog D09 (З454): a match whose server stopped answering; the hub asks for it again for a while. */
+      readonly matchLost?: true;
+    }
   /** «Реванш разом» (D19): the friend's link is accepted; waiting for that match to end. */
   | { readonly kind: 'rematchWait'; readonly invite: string }
   /** З463: the rematch started while this device had no connection; its seat is kept and the join is tried again. */
@@ -501,7 +507,9 @@ export function App({
           : lobby
             ? lobbyGoneNotice(serverSideSeen)
             : null;
-        setView({ kind: 'home', notice, busy: false });
+        // Backlog D09 (З454): the match's server may come back (a slot down for half a minute): the card asks again.
+        const matchLost = e instanceof RoomGoneError && !lobby;
+        setView({ kind: 'home', notice, busy: false, ...(matchLost ? { matchLost: true } : {}) });
       }
     },
   );
@@ -1068,6 +1076,7 @@ export function App({
       <Home
         notice={view.notice}
         busy={view.busy}
+        matchLost={view.matchLost === true}
         onCreate={(seats, limitMin) => {
           pendingSolo.current = null;
           void enter(() =>

@@ -113,6 +113,20 @@ export async function codeOf(db: Db, userId: string): Promise<{ code: string; ta
 }
 
 /**
+ * Backlog C06 (spec §25 З452): the user's tag alone, drawn on first use like in `codeOf` (crypto, not unique). The
+ * friend code is not drawn here: it still comes with the friends list.
+ */
+export async function tagOf(db: Db, userId: string): Promise<number> {
+  await db
+    .update(users)
+    .set({ tag: randomInt(10_000) })
+    .where(and(eq(users.id, userId), isNull(users.tag)));
+  const [u] = await db.select({ tag: users.tag }).from(users).where(eq(users.id, userId));
+  if (u?.tag == null) throw new Error('no such user');
+  return u.tag;
+}
+
+/**
  * D310: «Змінити мій код». A new code is drawn (crypto) and the old one stops working at once; the tag stays.
  * Requests already open are not touched: the player declines or blocks them.
  */
