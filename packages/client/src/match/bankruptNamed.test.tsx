@@ -37,17 +37,21 @@ const auction = {
   high: null,
   eligible: [0, 2],
   mortgaged: false,
-  proceedsTo: { kind: 'bank' },
+  proceedsTo: { kind: 'liquidation', debtor: 1 },
 };
 
-function why(interrupts: unknown[]): string | null | undefined {
+function why(interrupts: unknown[], status = 'bankrupt'): string | null | undefined {
   const session = {
     ...emptySession('m'),
     welcome: { config, seat: 0 },
     state: {
       seq: 1,
       interrupts,
-      seats: [0, 1, 2].map((seat) => ({ seat, cash: 1500 })),
+      seats: [0, 1, 2].map((seat) => ({
+        seat,
+        cash: 1500,
+        status: seat === 1 ? status : 'active',
+      })),
     } as unknown as State,
   } as unknown as RoomSession;
   act(() =>
@@ -73,6 +77,8 @@ it('names the bankrupt seat while its property is auctioned', () => {
   );
 });
 
-it('keeps the plain line without a liquidation under the auction', () => {
-  expect(why([auction])).toBe('Майно банкрута: ставить кожен, платить лише переможець');
+it('keeps the plain line for a seat that surrendered (its lots are liquidated too)', () => {
+  expect(why([auction], 'surrendered')).toBe(
+    'Майно банкрута: ставить кожен, платить лише переможець',
+  );
 });
