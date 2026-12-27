@@ -404,7 +404,12 @@ export function App({
         }
         if (c === null) {
           if (results !== undefined) results.settle();
-          else setView({ kind: 'home', notice: 'network', busy: false });
+          else if (lobby) {
+            // Scenario audit r4 g1 (PR 818 Low): the window is the room's whole life, so a waiting room is gone by its
+            // end. Offline to the last try, «Немає зв'язку» vanished with the network and nothing said the room closed.
+            saveSeat(tabStorage(), null);
+            setView({ kind: 'home', notice: lobbyGoneNotice(serverSideSeen), busy: false });
+          } else setView({ kind: 'home', notice: 'network', busy: false });
           return;
         }
         conn.current = c;
