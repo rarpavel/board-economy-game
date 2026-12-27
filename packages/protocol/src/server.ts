@@ -508,6 +508,16 @@ export const ServerMessage = z.discriminatedUnion('type', [
     type: z.literal('appearance'),
     seats: z.array(z.strictObject({ seat: SeatId, appearance: Appearance })).max(MAX_ROOM_SEATS),
   }),
+  /**
+   * З466 (#99 «Реванш разом»): the friends who accepted a link into this match's rematch, in accept order, so the
+   * whole table knows who joins. Sent to seats when a friend accepts and to a seat that comes back; `nick` is an alias
+   * for a 13–17 player (D431) and null when the room does not know it. Additive message (protocol 8): older clients
+   * ignore it.
+   */
+  z.strictObject({
+    type: z.literal('rematchGuests'),
+    nicks: z.array(z.string().min(1).max(MAX_PLAYER_NICK).nullable()).max(MAX_ROOM_SEATS),
+  }),
   /** The action was journaled at `seq`; a repeat of the same id gets the same answer (D18, D57). */
   z.strictObject({ type: z.literal('accepted'), clientActionId: ClientActionId, seq: NonNegInt }),
   /** The action was not applied. `clientActionId` is null when the envelope could not be read. */

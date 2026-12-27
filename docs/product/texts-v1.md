@@ -2358,6 +2358,60 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.auction.why.surrenderOf` | Здача: {nick}. Ставить кожен, платить лише переможець | Gave up: {nick}. Anyone bids, only the winner pays |
 | `ui.auction.why.surrenderOwn` | Твоє майно після здачі. Ставить кожен, платить лише переможець | Your property after giving up. Anyone bids, only the winner pays |
 
+### 4.170 Реванш: ти вже в ньому, скільки лишилось, обрив на старті ✎ v1.12
+
+Відкладені Medium і Low, B04 і C07 (27.12). Після натискання «Реванш» кнопка сіріла й читалась як вимкнена; тепер вона каже `ui.results.rematchJoined`. До першого голосу під кнопкою йде відлік `ui.results.rematchOpen` (без відомого часу кінця лишається `ui.results.rematchHow`). На підсумках кнопка запрошення називається `ui.rematchTogether.add`, щоб не плутати її з «Реванш» (у меню партії й на картці бота лишається `ui.rematchTogether.button`). Якщо зв'язок зник, коли реванш почався, екран `ui.results.rematchHold` сам повертає в нього. Рекомендоване, прийнято за дорученням Pasha (spec §25 З461, З463).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.results.rematchJoined` | Ти в реванші | You're in the rematch |
+| `ui.results.rematchOpen` | Реванш можна обрати ще {time} | Rematch is open for {time} more |
+| `ui.rematchTogether.add` | Додати ще друга | Add another friend |
+| `ui.results.rematchHold` | Реванш уже почався, твоє місце збережено. Повернемо тебе, щойно з'явиться зв'язок | The rematch has started and your seat is kept. You'll be back in as soon as there's a connection |
+
+### 4.171 Борг за часом: що продано й заставлено ✎ v1.12
+
+Відкладені Medium і Low, B05 (27.12). «Борг закрито автоматично» не казало, що саме пішло. Тепер тост називає до двох полів кожного виду. Без продажу чи застави лишаються рядки `ui.toast.timeout.debt` з §4.12. Рекомендоване, прийнято за дорученням Pasha (spec §25 З462).
+
+| Ключ | Коли | Тобі UK | Тобі EN | Іншим UK | Others EN |
+| --- | --- | --- | --- | --- | --- |
+| `ui.toast.timeout.debtRaised` | Тайм-аут боргу, гра продала рівні чи заставила майно | Борг закрито: {what} | Debt settled: {what} | Борг закрито за {nick}: {what} | Debt settled for {nick}: {what} |
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.debt.raised.sold` | продано рівні: {cells} | levels sold: {cells} |
+| `ui.debt.raised.pledged` | заставлено: {cells} | mortgaged: {cells} |
+| `ui.debt.raised.more` | {cells} і ще {count} | {cells} and {count} more |
+
+### 4.172 Кімната: менше часів на виду ✎ v1.12
+
+Відкладені Medium і Low, C25 (27.12). У налаштуваннях кімнати на виду лишаються тривалість гри, «Годинник партії» і «Без таймерів»; «Час на хід», «Запас» і темпи згорнуто під `ui.room.more`, поруч названо увімкнений темп. Рекомендоване, погоджено Pasha (spec §25 З465).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.room.more` | Додатково | More settings |
+
+### 4.173 Реванш разом: друг і стіл бачать одне одного ✎ v1.12
+
+Відкладені Medium і Low, C03 (27.12). Друг, якого покликали в реванш, бачив «Партія друга ще йде», хоча вона вже скінчилась, і жодного імені; решта столу не знала, що він прийде. Тепер він бачить, хто за столом, а після кінця партії `ui.rematchTogether.ended` і скільки лишилось; стіл бачить на підсумках `ui.results.rematchGuests` (`ui.rematchTogether.friend`, коли імені не знаємо). Рекомендоване, прийнято за дорученням Pasha (spec §25 З466).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.rematchTogether.ended` | Партія скінчилась. Чекаємо, хто обере реванш | The game is over. Waiting for players to pick the rematch |
+| `ui.rematchTogether.table` | За столом: {names} | At the table: {names} |
+| `ui.rematchTogether.left` | Лишилось {time} | {time} left |
+| `ui.rematchTogether.friend` | друг за посиланням | a friend with the link |
+| `ui.results.rematchGuests` | До реваншу долучиться: {names} | Joining the rematch: {names} |
+
+### 4.174 Картка купівлі під «Моїм майном» ✎ v1.12
+
+Відкладені Medium і Low, A15 (27.12). На телефоні «Бракує … · Заставити або продати» відкриває «Моє майно» поверх картки купівлі, і скільки бракує, вже не видно. Тепер над списком стоїть `ui.buy.gap`, а коли суми досить, `ui.buy.gapDone`. Рекомендоване, прийнято за дорученням Pasha (spec §25 З467).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.buy.gap` | До покупки бракує {amount} · {cell} | {amount} short to buy · {cell} |
+| `ui.buy.gapDone` | Суми досить, можна купити · {cell} | Enough to buy now · {cell} |
+
 ### 4.147 Що бот зробив за тебе ✎ v1.12
 
 Сценарний аудит р5 групи 3 (L-5), 27.12. Після обриву тост казав лише «бот зіграв за тебе ходів: 1», не кажучи, що саме. Рядок `ui.match.botPlayed` вище тепер показує, де це видно: у журналі, який після повернення дописано з історії кімнати. Рекомендоване, прийнято за дорученням Pasha (spec §25 З441).

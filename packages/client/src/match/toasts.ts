@@ -3,7 +3,7 @@
  * the translator, the state at the notice and what it remembers (the card option the room chose, whether this seat
  * picked a role), so every row is unit-tested.
  */
-import type { RejectionCode, ServerMessage } from '@rollisle/protocol';
+import type { RejectionCode, ServerMessage, WireEvent } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
 import type { GameEvent } from '../events/eventQueue.ts';
 import type { Config, State } from '../board/model.ts';
@@ -92,6 +92,59 @@ export function cardOptionLabel(
   });
 }
 
+/** What a seat raised to pay a debt: the cells it sold levels on (one entry per level) and those it pledged. */
+export interface Raised {
+  readonly sold: readonly number[];
+  readonly pledged: readonly number[];
+}
+
+/**
+ * З462: what each seat sold and pledged in one batch. A seat that went bankrupt in it is left out: its levels went
+ * with everything else, and the bankruptcy says so itself.
+ */
+export function raisedBySeat(events: readonly WireEvent[]): ReadonlyMap<number, Raised> {
+  const sums = new Map<number, { sold: number[]; pledged: number[] }>();
+  const out = new Set<number>();
+  for (const e of events) {
+    const seat = e.payload?.['seat'];
+    const cell = e.payload?.['cell'];
+    if (typeof seat !== 'number') continue;
+    if (e.type === 'BANKRUPT') out.add(seat);
+    if ((e.type !== 'UPGRADE_SOLD' && e.type !== 'MORTGAGED') || typeof cell !== 'number') continue;
+    const sum = sums.get(seat) ?? { sold: [], pledged: [] };
+    (e.type === 'UPGRADE_SOLD' ? sum.sold : sum.pledged).push(cell);
+    sums.set(seat, sum);
+  }
+  for (const seat of out) sums.delete(seat);
+  return sums;
+}
+
+/** How many cells a debt toast names before «і ще N». */
+const RAISED_NAMES = 2;
+
+/** «продано рівні: Бориспіль ×2; заставлено: Пирятин»; null when nothing was raised. */
+function raisedText(t: Translate, raised: Raised | null, ctx: NoticeContext): string | null {
+  if (raised === null) return null;
+  const list = (cells: readonly number[]): string => {
+    const count = new Map<number, number>();
+    for (const c of cells) count.set(c, (count.get(c) ?? 0) + 1);
+    const names = [...count].map(([c, n]) => {
+      const name = cellName(t, c, ctx.skin ?? null, ctx.locale);
+      return n > 1 ? `${name} ×${n}` : name;
+    });
+    const rest = names.length - RAISED_NAMES;
+    const shown = names.slice(0, RAISED_NAMES).join(', ');
+    return rest > 0 ? t('ui.debt.raised.more', { cells: shown, count: rest }) : shown;
+  };
+  const parts = [
+    ...(raised.sold.length > 0 ? [t('ui.debt.raised.sold', { cells: list(raised.sold) })] : []),
+    ...(raised.pledged.length > 0
+      ? [t('ui.debt.raised.pledged', { cells: list(raised.pledged) })]
+      : []),
+  ];
+  return parts.length === 0 ? null : parts.join('; ');
+}
+
 export interface NoticeContext {
   /** This client's seat; null for a spectator. */
   readonly me: number | null;
@@ -106,6 +159,8 @@ export interface NoticeContext {
    * covers it), from that step's PROPERTY_BOUGHT; null or absent = the property went to auction.
    */
   readonly bought?: { readonly cell: number; readonly price: number } | null;
+  /** З462: what the seat of a debt timeout sold and pledged, from that step's events; null or absent = nothing. */
+  readonly raised?: Raised | null;
   /** The room's pack and the viewer's locale for cell names; without them a cell shows as its number. */
   readonly skin?: SkinManifest | null;
   readonly locale?: Locale;
@@ -160,8 +215,14 @@ export function noticeText(t: Translate, n: Notice, ctx: NoticeContext): string 
         ? t('ui.toast.timeout.buy', { cell: name })
         : t('ui.toast.timeout.buy.others', { cell: name });
     }
-    case 'debt':
+    case 'debt': {
+      const what = raisedText(t, ctx.raised ?? null, ctx);
+      if (what !== null)
+        return mine
+          ? t('ui.toast.timeout.debtRaised', { what })
+          : t('ui.toast.timeout.debtRaised.others', { nick, what });
       return mine ? t('ui.toast.timeout.debt') : t('ui.toast.timeout.debt.others', { nick });
+    }
     case 'auction':
       return t(ctx.me === null ? 'ui.toast.timeout.auction.others' : 'ui.toast.timeout.auction');
     case 'offer':

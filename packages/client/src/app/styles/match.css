@@ -354,6 +354,14 @@
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-card);
   }
+  /* Backlog C21 (З469): over the waiting room's cards, not a bar across the page with its text in the corner. */
+  .toast.lobby-line {
+    align-self: center;
+    justify-self: center;
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: auto;
+  }
   .trade-panel {
     display: flex;
     flex-direction: column;
@@ -920,10 +928,27 @@
     color: var(--honey-ink);
     font-weight: 700;
   }
+  /* Backlog A15 (З467): what the buy card under this sheet is short of stays in view over the list. */
+  .buy-gap {
+    position: sticky;
+    top: calc(-1 * var(--foot-drop, 0px));
+    z-index: var(--z-raise);
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    background: var(--card);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-card);
+    font: var(--text-label);
+  }
+  /* Clear of the sheet's ✕, which lies over its top corner. */
+  .match-sheet.framed .buy-gap {
+    margin-right: var(--control);
+  }
   /* The sum and «Збудувати» stay at the bottom edge of the sheet while the rows scroll under them. */
   .basket-foot {
     position: sticky;
-    bottom: 0;
+    /* Backlog A12 (З467): sticky stops at the scroll box's padding, and a strip of the next row showed under it. */
+    bottom: calc(-1 * var(--foot-drop, 0px));
     z-index: var(--z-raise);
     display: flex;
     flex-direction: column;
@@ -1122,6 +1147,10 @@
   html[data-text-large] .screen.match.frame .basket > [data-testid='basket-empty'],
   html[data-text-large] .screen.match.frame .basket-foot {
     zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
+  /* The foot's zoom shrinks its offset too (З467). */
+  html[data-text-large] .screen.match.frame .basket-foot {
+    bottom: calc(-1 * var(--foot-drop, 0px) * max(1, var(--text-scale, 1) / 1.25));
   }
   /* Backlog A04 (scenario audit r6 group 7 L4, spec §25 З419): at 200 % on a phone the own debt's reason («Рента за
      «…» Боту 2») took four lines, and the bottom row covered all but the first. On a phone it is no larger than at
