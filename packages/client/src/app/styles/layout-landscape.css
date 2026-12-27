@@ -226,7 +226,7 @@
     width: auto;
     transform: none;
   }
-  .screen.match.frame.phoneLandscape > .match-area--board > .banner {
+  .screen.match.frame.phoneLandscape > .match-banners {
     left: calc(var(--rl-rail-w, 0px) + var(--space-2));
     right: calc(var(--rl-side-col) + var(--space-2));
   }
@@ -286,7 +286,7 @@
     right: calc(var(--rl-rail-w, 0px) + var(--space-4));
     left: calc(var(--rl-side-col) + var(--space-4));
   }
-  .screen.match.frame.phoneLandscape.left-hand > .match-area--board > .banner {
+  .screen.match.frame.phoneLandscape.left-hand > .match-banners {
     right: calc(var(--rl-rail-w, 0px) + var(--space-2));
     left: calc(var(--rl-side-col) + var(--space-2));
   }

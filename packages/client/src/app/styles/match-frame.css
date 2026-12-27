@@ -1012,12 +1012,23 @@
     z-index: var(--z-modal);
     overflow-y: auto;
   }
-  .screen.match.frame > .match-area--board > .banner {
+  /* Scenario audit r6 group 7 C-1 (spec §25 З406): the banners stand in one column under the HUD, the first one on top
+     («Бот грає за тебе · Я тут»), instead of each at the same spot over the one before. The column lies over the card
+     slot and the dock (MatchScreen renders it after them, outside the board's layer): a banner with a button is never
+     under a card; a banner that only tells lets taps through to what is under it, as the toasts do. */
+  .screen.match.frame > .match-banners {
     position: absolute;
     top: calc(var(--rl-hud-h, 0px) + var(--space-2));
     left: var(--space-3);
     right: var(--space-3);
-    z-index: var(--z-hud);
+    z-index: calc(var(--z-hud) + 1);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    pointer-events: none;
+  }
+  .screen.match.frame > .match-banners > :has(button) {
+    pointer-events: auto;
   }
 
   /* Round 3 (u1 M7, u2 L3): on a phone held upright the toasts start at the HUD's bottom, where «Центрувати», «+» and

@@ -998,6 +998,10 @@
   .banner {
     margin: 0;
   }
+  /* The match's banners (З406): on the desktop page they keep their place in the board's column, as before. */
+  .match-banners {
+    display: contents;
+  }
   .global-banner {
     margin: 0;
     padding: var(--space-3) var(--space-4);

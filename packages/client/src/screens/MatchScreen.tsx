@@ -1547,6 +1547,35 @@ export function MatchScreen({
     </>
   );
   // Children read the skin-aware `t` from context (useI18n), like this component.
+  // Scenario audit r6 group 7 C-1 (spec §25 З406): the match's banners stack in one column. Each stood at the same spot,
+  // and «Запас скінчився» lay over «Бот грає за тебе · Я тут»: the seat could not be taken back. In the frame the column
+  // stands over the card slot and the dock (the board's layer lies under them), on the desktop page in the board column.
+  const banners = (
+    <div className="match-banners">
+      {state?.status === 'playing' &&
+        botPlaysForMe(session.presence, session.welcome?.seat ?? null) && (
+          <Banner tone="hint" className="banner bot-plays">
+            <button type="button" data-testid="im-back" onClick={onImBack}>
+              {t('ui.banner.botPlays')}
+            </button>
+          </Banner>
+        )}
+      {outOfMatch && (
+        <Banner tone="hint" className="banner" testId="out-banner">
+          {/* Clarity audit r4 M4 (D493): after a bankruptcy the banner says where the property went. */}
+          {t(outBankrupt ? 'ui.banner.outBankrupt' : 'ui.banner.out')}{' '}
+          <Button variant="text" data-testid="out-leave" onClick={onLeave}>
+            {t('ui.room.toHub')}
+          </Button>
+        </Banner>
+      )}
+      {state?.status === 'playing' && zapasLine !== null && (
+        <Banner tone="hint" className="banner" testId="zapas-banner">
+          {t(zapasLine.key, { sec: zapasLine.sec })}
+        </Banner>
+      )}
+    </div>
+  );
   const screen = (
     <main
       ref={frameRef}
@@ -1598,28 +1627,7 @@ export function MatchScreen({
               text: reactionText(reactions.latest.id, t),
             })}
         </p>
-        {state?.status === 'playing' &&
-          botPlaysForMe(session.presence, session.welcome?.seat ?? null) && (
-            <Banner tone="hint" className="banner bot-plays">
-              <button type="button" data-testid="im-back" onClick={onImBack}>
-                {t('ui.banner.botPlays')}
-              </button>
-            </Banner>
-          )}
-        {outOfMatch && (
-          <Banner tone="hint" className="banner" testId="out-banner">
-            {/* Clarity audit r4 M4 (D493): after a bankruptcy the banner says where the property went. */}
-            {t(outBankrupt ? 'ui.banner.outBankrupt' : 'ui.banner.out')}{' '}
-            <Button variant="text" data-testid="out-leave" onClick={onLeave}>
-              {t('ui.room.toHub')}
-            </Button>
-          </Banner>
-        )}
-        {state?.status === 'playing' && zapasLine !== null && (
-          <Banner tone="hint" className="banner" testId="zapas-banner">
-            {t(zapasLine.key, { sec: zapasLine.sec })}
-          </Banner>
-        )}
+        {!frame && banners}
         {state?.status === 'finished' && finalePlayed && config !== null && (
           <Results
             state={state}
@@ -1934,6 +1942,7 @@ export function MatchScreen({
           aria-hidden="true"
         />
       </div>
+      {frame && banners}
     </main>
   );
   return (
