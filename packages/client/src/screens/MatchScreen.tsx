@@ -187,6 +187,11 @@ export function MatchScreen({
   const landscape = useLandscape();
   /** Card art and portraits of the loaded pack for the DOM panels (#79 decision 1). */
   const [skinImage, setSkinImage] = useState<SkinImageUrl | null>(null);
+  // Postponed Low C19 (spec §25 З482): the pack's manifest and art before the board's first frame, for the role pick.
+  const [earlySkin, setEarlySkin] = useState<{
+    readonly manifest: SkinManifest;
+    readonly imageUrl: SkinImageUrl;
+  } | null>(null);
   // texts-v1 §9.1: `term.*` and `card.*` come from the room's pack (Штиль, Записки, «Улов дня»…) once it is loaded.
   const t = useMemo(
     () => withSkinTerms(catalogueT, skinTerms(skin, locale)),
@@ -863,7 +868,16 @@ export function MatchScreen({
     let unload: (() => void) | null = null;
     let stopRetry: (() => void) | null = null;
     let attached = false;
-    void loadSkin({ ...source, allowDraft: import.meta.env.DEV })
+    void loadSkin({
+      ...source,
+      allowDraft: import.meta.env.DEV,
+      onManifest: (early) => {
+        if (cancelled) return;
+        // The portraits start loading now, beside the board's atlases.
+        for (const role of Object.values(early.manifest.roles)) void early.imageUrl(role.portrait);
+        setEarlySkin({ manifest: early.manifest, imageUrl: early.imageUrl });
+      },
+    })
       .then(async (skin) => {
         if (skin === null) return;
         unload = skin.unload;
@@ -890,6 +904,7 @@ export function MatchScreen({
       unload?.();
       setSkin(null);
       setSkinImage(null);
+      setEarlySkin(null);
     };
   }, [view, skinUrl, skinAttempt]);
 
@@ -1436,7 +1451,7 @@ export function MatchScreen({
       held={!auctionLive && hold.stale}
       leaving={!auctionLive && hold.leaving}
       send={sendFromBar}
-      skin={skin}
+      skin={skin ?? (state?.status === 'rolePick' ? (earlySkin?.manifest ?? null) : null)}
       firstGame={firstGame}
       tradeDraft={tradeDraft}
     />
@@ -2072,7 +2087,7 @@ export function MatchScreen({
   );
   return (
     <TranslateProvider t={t}>
-      <SkinArtProvider imageUrl={skinImage}>
+      <SkinArtProvider imageUrl={skinImage ?? earlySkin?.imageUrl ?? null}>
         <SeatNamesProvider value={name}>
           <SeatPortraitsProvider value={portraitId}>{screen}</SeatPortraitsProvider>
         </SeatNamesProvider>
