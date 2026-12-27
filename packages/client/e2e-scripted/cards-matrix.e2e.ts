@@ -128,6 +128,8 @@ for (const size of SIZES) {
           await expect(p.getByTestId('auction')).toBeVisible(SETTLED);
           await expectInView(p, `${label} auction (${who})`, [
             TITLE('[data-testid=auction]'),
+            // The high bid and its bidder, or the nominal before the first bid (UI re-audit r7 M1).
+            '[data-testid=auction] .auction-top',
             ':is([data-testid=auction] .auction-bids, .dock-bids) button',
           ]);
         }
