@@ -29,6 +29,8 @@ export const LEASE_RENEW_MS = 3_000;
  * lease ran out (a slot that crashed during a rollout comes back and plays it on); then it is abandoned as before.
  */
 export const FOREIGN_VERSION_GRACE_MS = 5 * 60_000;
+/** Foreign-version matches left during the grace: asked once more when it ends, so one nobody comes back to ends. */
+const graceChecks = new Set<string>();
 
 export interface RestoreReport {
   readonly restored: string[];
@@ -77,8 +79,17 @@ export async function restoreMatch(
       before.engineVersion !== ENGINE_VERSION &&
       before.ownerMachine !== machineId &&
       now() - before.leaseUntil.getTime() < FOREIGN_VERSION_GRACE_MS
-    )
+    ) {
+      if (!graceChecks.has(id)) {
+        graceChecks.add(id);
+        const wait = before.leaseUntil.getTime() + FOREIGN_VERSION_GRACE_MS - now();
+        setTimeout(() => {
+          graceChecks.delete(id);
+          void restoreMatch(db, id, machineId, now);
+        }, wait).unref();
+      }
       return 'taken';
+    }
     const claimed = await claimMatch(
       db,
       id,

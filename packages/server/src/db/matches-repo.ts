@@ -336,7 +336,7 @@ export async function claimMatch(
   return r[0]?.lastSeq ?? null;
 }
 
-/** Network audit r3 M4: the rules version of a match and who held it last, before a claim. */
+/** Network audit r3 M4: the rules version of a live match and who held it last, before a claim (null = not live). */
 export async function ownerOfVersion(
   db: Db,
   matchId: string,
@@ -348,7 +348,7 @@ export async function ownerOfVersion(
       leaseUntil: matches.leaseUntil,
     })
     .from(matches)
-    .where(eq(matches.id, matchId));
+    .where(and(eq(matches.id, matchId), inArray(matches.status, LIVE)));
   return r ?? null;
 }
 

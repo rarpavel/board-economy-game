@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { PROTOCOL_VERSION } from '@rollisle/protocol';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { connect, databaseUrl, type DbHandle } from './db/client.ts';
 import { createMatch, loadForRecovery, startMatch } from './db/matches-repo.ts';
 import { migrateDb } from './db/migrate.ts';
@@ -50,6 +50,24 @@ describe('a match of another rules version', () => {
       'abandoned',
     );
     expect(await status(id)).toBe('abandoned');
+  });
+
+  it('nobody came back: the check at the end of the grace ends it without a request', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      const self = `m-${randomUUID()}`;
+      const id = await oldMatch(`m-${randomUUID()}`, T0);
+      let clock = T0 + 14_000;
+      expect(await restoreMatch(h.db, id, self, () => clock)).toBe('taken');
+      clock = T0 + FOREIGN_VERSION_GRACE_MS;
+      vi.advanceTimersByTime(FOREIGN_VERSION_GRACE_MS - 14_000);
+      vi.useRealTimers();
+      for (let i = 0; i < 100 && (await status(id)) !== 'abandoned'; i++)
+        await new Promise((r) => setTimeout(r, 20));
+      expect(await status(id)).toBe('abandoned');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('this machine’s own is abandoned at once', async () => {
