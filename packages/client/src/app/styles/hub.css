@@ -426,9 +426,10 @@
     align-self: flex-start;
     font-variant-numeric: tabular-nums;
   }
-  /* Retention audit r2 M1 (З262): on the phone hub's water the brown link read at about 2 : 1. Cream on a dark plate,
-     like the wordmark: ≥ 6 : 1 over both hub waters. */
-  .hub-home:not(.wide) .hub-progress {
+  /* Retention audit r2 M1 (З262): on the hub's water the brown link read at about 2 : 1. Cream on a dark plate, like
+     the wordmark: ≥ 6 : 1 over both hub waters. Retention audit r3 M2 (З266): on every width, the desktop and tablet
+     hub too. */
+  .hub-progress {
     padding: var(--space-1) var(--space-3);
     border-radius: 999px;
     background: color-mix(in srgb, var(--espresso) 45%, transparent);

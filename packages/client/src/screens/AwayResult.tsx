@@ -47,8 +47,9 @@ export function AwayResult({ fetchFn = fetch, recheck = null }: AwayResultProps)
       .then(async (token) => {
         if (token === null) return;
         const r = await loadLastResult(ENDPOINT, token, fetchFn);
-        // A match left on purpose gives no XP and is no news.
-        if (live && r !== null && r.xp > 0 && isAwayResult(r.matchId)) setResult(r);
+        // A match left on purpose gives no XP and is no news. Retention audit r3 M1 (З269): a match a bot played for
+        // the player (a closed tab looks like a dead phone) is news, with the reason.
+        if (live && r !== null && (r.xp > 0 || r.byBot) && isAwayResult(r.matchId)) setResult(r);
       })
       .catch(() => undefined);
     return () => {
@@ -68,9 +69,14 @@ export function AwayResult({ fetchFn = fetch, recheck = null }: AwayResultProps)
         {result.place === 1
           ? t('ui.results.won')
           : t('ui.results.placeTitle', { place: result.place })}
-        {' · '}
-        {t('ui.results.xp', { n: result.xp })}
+        {!result.byBot && (
+          <>
+            {' · '}
+            {t('ui.results.xp', { n: result.xp })}
+          </>
+        )}
       </p>
+      {result.byBot && <p className="meta">{t('ui.results.xpZero.byBot')}</p>}
       {result.levelTo !== null && <p>{t('ui.results.levelUp', { n: result.levelTo })}</p>}
       {result.short && <p className="meta">{t('ui.hub.away.short')}</p>}
       <ContextButton

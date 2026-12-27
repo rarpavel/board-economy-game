@@ -437,6 +437,13 @@ export const ServerMessage = z.discriminatedUnion('type', [
     why: LeagueSkipWhy,
   }),
   /**
+   * Retention audit r3 M1 (spec §25 З269): this seat's finished match gave no XP, and why, for the results line in
+   * place of «+N XP»: `byBot` a bot played over half of its turns (it left the tab, its phone died). Sent like
+   * `matchRewards`, never with it; a match left with «Вийти» or an early surrender sends nothing. Additive message
+   * (protocol 8): older clients ignore it.
+   */
+  z.strictObject({ type: z.literal('xpZero'), why: z.enum(['byBot']) }),
+  /**
    * D209, D224 (spec 106 decision 6): seats that play with personal ×2 timers (screen reader or «План»), for the
    * mark «Таймери ×2» every viewer sees. Sent to everyone when a seat is added and on join when not empty; a seat
    * stays in it for the rest of the match. Additive message (protocol 8): older clients ignore it.

@@ -66,6 +66,7 @@ const MESSAGE_TYPES: Record<ServerMessage['type'], true> = {
   league: true,
   leagueSkip: true,
   matchRewards: true,
+  xpZero: true,
   roleGain: true,
   slow: true,
   lobbyAppearance: true,

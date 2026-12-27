@@ -36,6 +36,7 @@ export const RETENTION_RULES = [
   'deletedAccounts',
   'closedFriendRequests',
   'closedReports',
+  'goneReportTargets',
   'oldModerationLog',
   'oldSkinTrials',
   'oldAnalyticsEvents',
@@ -120,6 +121,18 @@ const closedRequests = (now: Date, limit: number | null): SQL =>
 const closedReports = (now: Date, limit: number | null): SQL =>
   sql`select id from reports
     where status <> 'open' and closed_at < ${monthsBefore(now, REPORT_KEEP_MONTHS)}
+    ${limit === null ? sql`` : sql`limit ${limit}`}`;
+
+/**
+ * Safety audit r3 M1 (D430): an open report on a player who deleted themselves keeps the nick for the decision, at
+ * most this long from the report; then the nick goes (the row stays, as for any report).
+ */
+export const REPORT_GONE_TARGET_DAYS = 30;
+
+const goneReportTargets = (now: Date, limit: number | null): SQL =>
+  sql`select id from reports
+    where status = 'open' and target_user is null and target_nick <> ''
+      and created_at < ${before(now, REPORT_GONE_TARGET_DAYS * DAY_MS)}
     ${limit === null ? sql`` : sql`limit ${limit}`}`;
 
 /**
@@ -247,8 +260,17 @@ export const RULES: readonly RetentionRule[] = [
   {
     name: 'guestsWithoutMatches',
     count: (db, now) => countOf(db, staleGuests(now, null)),
+    // Through the delete registry like any account (D341, D430): what other rows say about the guest goes too.
     deleteBatch: (db, now, limit) =>
-      deleted(db, sql`delete from users where id in (${staleGuests(now, limit)})`),
+      db.transaction(async (tx) => {
+        const r = await tx.execute<{ id: string }>(
+          sql`${staleGuests(now, limit)} for update of u skip locked`,
+        );
+        return deleteUsersIn(
+          tx,
+          r.rows.map((row) => row.id),
+        );
+      }),
   },
   {
     name: 'inactiveGuests',
@@ -292,6 +314,16 @@ export const RULES: readonly RetentionRule[] = [
     count: (db, now) => countOf(db, closedReports(now, null)),
     deleteBatch: (db, now, limit) =>
       deleted(db, sql`delete from reports where id in (${closedReports(now, limit)})`),
+  },
+  {
+    name: 'goneReportTargets',
+    count: (db, now) => countOf(db, goneReportTargets(now, null)),
+    // Not a delete: the report stays open without the nick.
+    deleteBatch: (db, now, limit) =>
+      deleted(
+        db,
+        sql`update reports set target_nick = '' where id in (${goneReportTargets(now, limit)})`,
+      ),
   },
   {
     name: 'oldModerationLog',
