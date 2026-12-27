@@ -1156,6 +1156,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.cardQueue.next': 'Next in queue',
   'ui.cardQueue.nextNamed': 'Next card: {card}',
   'ui.cardQueue.backNamed': 'This is the last. Back to the first: {card}',
+  'ui.cardQueue.nextShort': 'Next: {card}',
+  'ui.cardQueue.backShort': 'Back: {card}',
   'ui.toasts.label': 'Match news',
   // texts-v1 §4.70 Картки рішень v2: купівля, аукціон, обмін
   'ui.buy.after': '{amount} left after buying',

@@ -1170,6 +1170,8 @@ export const uk = {
   'ui.cardQueue.next': 'Далі в черзі',
   'ui.cardQueue.nextNamed': 'Наступна картка: {card}',
   'ui.cardQueue.backNamed': 'Це остання. Назад до першої: {card}',
+  'ui.cardQueue.nextShort': 'Далі: {card}',
+  'ui.cardQueue.backShort': 'Назад: {card}',
   'ui.toasts.label': 'Події партії',
   // texts-v1 §4.70 Картки рішень v2: купівля, аукціон, обмін
   'ui.buy.after': 'Лишиться {amount}',
