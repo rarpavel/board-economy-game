@@ -147,7 +147,7 @@ export default tseslint.config(
     },
   },
   {
-    // Re-audit r3 u5 M3: screens take their buttons from the kit (src/ui: Button, ContextButton, IconButton …), not a
+    // Re-audit r3 u5 M3: screens take their buttons from the kit (src/ui: Button, ContextButton …), not a
     // bare <button>. packages/client/bare-buttons.json lists the files that predate the rule with their count; it only
     // shrinks (src/ui/bareButtons.test.ts fails when a count moves either way).
     files: ['packages/client/src/**/*.tsx'],
@@ -162,7 +162,7 @@ export default tseslint.config(
         {
           selector: "JSXOpeningElement[name.name='button']",
           message:
-            'Use a kit button from src/ui (Button, ContextButton, IconButton …) instead of a bare <button> (re-audit r3 u5 M3).',
+            'Use a kit button from src/ui (Button, ContextButton) instead of a bare <button> (re-audit r3 u5 M3).',
         },
       ],
     },
