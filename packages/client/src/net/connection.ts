@@ -479,13 +479,19 @@ export class RoomConnection {
     return clientActionId;
   }
 
+  /** A host command the app sends by itself (the solo start): the SDK holds it over a short drop. */
+  sendHost(cmd: HostCommand): void {
+    this.room.send(HOST_MESSAGE, HostCommand.parse(cmd));
+  }
+
   /**
-   * Scenario audit r6 group 1 M-1 (spec §25 З402): a host command is sent only while the socket is up. The SDK would
-   * queue one sent offline and deliver it on the reconnect, so a «Старт» tapped without a network started the match
-   * 25–50 s later by itself, with a table the host no longer saw. Offline the tap does nothing (the banner says why).
+   * Scenario audit r6 group 1 M-1 (spec §25 З402): a host command the host tapped is sent only while the socket is
+   * up. The SDK would queue one tapped offline and deliver it on the reconnect, so a «Старт» tapped without a network
+   * started the match 25–50 s later by itself, with a table the host no longer saw. Offline the tap does nothing (the
+   * banner says why). False when it was not sent.
    */
-  sendHost(cmd: HostCommand): boolean {
-    if (!socketLive(this.room) || globalThis.navigator?.onLine === false) return false;
+  tapHost(cmd: HostCommand): boolean {
+    if (!socketLive(this.room)) return false;
     this.room.send(HOST_MESSAGE, HostCommand.parse(cmd));
     return true;
   }

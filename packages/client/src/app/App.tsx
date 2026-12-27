@@ -1177,10 +1177,10 @@ export function App({
               ? apiLink.link
               : inviteLink(location, session.lobby.code)
           }
-          onStart={() => conn.current?.sendHost({ type: 'start' })}
-          onKick={(slot) => conn.current?.sendHost({ type: 'kick', slot })}
-          onSettings={(settings) => conn.current?.sendHost({ type: 'settings', settings })}
-          onSeats={(seats) => conn.current?.sendHost({ type: 'seats', seats })}
+          onStart={() => conn.current?.tapHost({ type: 'start' })}
+          onKick={(slot) => conn.current?.tapHost({ type: 'kick', slot })}
+          onSettings={(settings) => conn.current?.tapHost({ type: 'settings', settings })}
+          onSeats={(seats) => conn.current?.tapHost({ type: 'seats', seats })}
           paying={session.paying}
           appearance={appearanceMap(session.lobbyAppearance, 'slot')}
           nicks={session.lobbyNicks}
