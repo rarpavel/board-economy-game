@@ -437,9 +437,15 @@ export async function ownersOfUserMatches(
 /**
  * Scenario audit r7 group 3 (spec §25 З406): live matches with a seat of `userId` that nobody holds: the owner let the
  * lease run out (an urgent rollout took the old slot down after the new one had booted), so no machine answers for
- * them until one claims them. A seat left with «Вийти» is not one to come back to. Oldest first.
+ * them until one claims them; also this machine's own (a claim in flight). A seat left with «Вийти» is not one to come
+ * back to. Oldest first.
  */
-export async function orphanMatchesOfUser(db: Db, userId: string, now: Date): Promise<string[]> {
+export async function orphanMatchesOfUser(
+  db: Db,
+  userId: string,
+  self: string,
+  now: Date,
+): Promise<string[]> {
   const rows = await db
     .selectDistinct({ id: matches.id, createdAt: matches.createdAt })
     .from(matches)
@@ -447,7 +453,8 @@ export async function orphanMatchesOfUser(db: Db, userId: string, now: Date): Pr
     .where(
       and(
         inArray(matches.status, LIVE),
-        lt(matches.leaseUntil, now),
+        // This machine's own too: a claim of another request may have just taken it (its room is still being built).
+        or(lt(matches.leaseUntil, now), eq(matches.ownerMachine, self)),
         eq(matchSeats.userId, userId),
         isNull(matchSeats.leftSeq),
       ),

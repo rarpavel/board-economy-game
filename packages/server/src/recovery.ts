@@ -139,13 +139,14 @@ export async function restoreMatch(
 export async function claimOrphansOf(
   db: Db,
   userId: string,
+  machineId: string,
   claim: (matchId: string) => Promise<ClaimOutcome>,
   now: () => number = Date.now,
 ): Promise<boolean> {
   if (MatchRoom.draining || MatchRoom.deployDraining) return false;
   let ids: string[];
   try {
-    ids = await orphanMatchesOfUser(db, userId, new Date(now()));
+    ids = await orphanMatchesOfUser(db, userId, machineId, new Date(now()));
   } catch (e) {
     console.error('looking up matches nobody holds failed', (e as Error).message);
     return false;

@@ -234,7 +234,7 @@ const server = createGameServer({
   claimOrphansOf:
     db === null || claimOrphan === null
       ? null
-      : (userId) => claimOrphansOf(db.db, userId, claimOrphan),
+      : (userId) => claimOrphansOf(db.db, userId, machineId, claimOrphan),
 });
 // #120: the «Реванш разом» push from the results room.
 MatchRoom.push = db === null || pushTransport === null ? null : pushSender(db.db, pushTransport);

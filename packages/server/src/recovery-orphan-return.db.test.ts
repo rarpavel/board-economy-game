@@ -93,7 +93,7 @@ async function slot(machine: string): Promise<Slot> {
   };
   const server = createGameServer({
     auth,
-    claimOrphansOf: (userId) => claimOrphansOf(h.db, userId, claim),
+    claimOrphansOf: (userId) => claimOrphansOf(h.db, userId, machine, claim),
   });
   const port = await freePort();
   await server.listen(port);
