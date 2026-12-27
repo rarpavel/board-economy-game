@@ -544,6 +544,43 @@
   .screen.match.frame.phoneLandscape .card-slot .trade-draft .rl2-card .trade-send {
     min-height: var(--control-sm);
   }
+  /* Backlog A33 (scenario audit r7 group 7 L3, spec §25 З419): at 180–200 % the draft's title («Обмін: Бот 2», four
+     lines) and «З ким» with its row of players took the whole 344 px column, the first property 450–540 px down. Held
+     sideways they and the sides' headings («Даєш», «Отримуєш») keep the size they have at 125 %, as the draft's foot
+     (З398); the amounts and the properties keep the chosen size. */
+  html[data-text-large] .screen.match.frame.phoneLandscape .card-slot .trade-draft .rl2-card > .rib,
+  html[data-text-large]
+    .screen.match.frame.phoneLandscape
+    .card-slot
+    .trade-draft
+    [data-testid='trade-to'],
+  html[data-text-large]
+    .screen.match.frame.phoneLandscape
+    .card-slot
+    .trade-draft
+    .trade-side
+    > legend {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
+  /* The zoomed ✕ and players stay 44 px targets on screen (as the draft's foot, cards-v2.css). */
+  html[data-text-large]
+    .screen.match.frame.phoneLandscape
+    .card-slot
+    .trade-draft
+    .rl2-card
+    > .rib
+    > .close {
+    width: max(var(--control-sm), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
+    height: max(var(--control-sm), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
+  }
+  html[data-text-large]
+    .screen.match.frame.phoneLandscape
+    .card-slot
+    .trade-draft
+    [data-testid='trade-to']
+    .rl-seg-item {
+    min-height: max(var(--control-sm), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
+  }
 
   /* «Купити за N» keeps its whole label in the 320–380 px column: «На аукціон» wraps under it when both do not fit. */
   .screen.match.frame.phoneLandscape .action-bar .card-actions {
