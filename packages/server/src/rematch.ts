@@ -71,22 +71,31 @@ export class RematchVote {
     return this.humans.filter((s) => connected.has(s)).length;
   }
 
-  /** Decides once; afterwards `wait` is never returned again. */
-  decide(now: number, connected: ReadonlySet<SeatId>): RematchOutcome {
+  /**
+   * Decides once; afterwards `wait` is never returned again. `connected` are the seats counted (network audit r5 H1:
+   * a ready seat away from the screen too); `present` those on the screen now or within a reconnect window, of which
+   * at least one ready seat must be there for a start (a rematch nobody present asked for does not start).
+   */
+  decide(
+    now: number,
+    connected: ReadonlySet<SeatId>,
+    present: ReadonlySet<SeatId> = connected,
+  ): RematchOutcome {
     if (this.resolved) return { kind: 'none' };
     const ready = this.readyOf(connected);
     const of = this.of(connected);
+    const here = this.readyOf(present).length > 0;
     if (this.deadline === null) {
       if (now < this.closesAt && of > 0) return { kind: 'wait' };
       this.resolved = true;
       return { kind: 'none' };
     }
-    if (ready.length > 0 && ready.length === of) {
+    if (here && ready.length === of) {
       this.resolved = true;
       return { kind: 'start', ready };
     }
     if (now < this.deadline && of > 0) return { kind: 'wait' };
     this.resolved = true;
-    return ready.length > 0 ? { kind: 'start', ready } : { kind: 'none' };
+    return here ? { kind: 'start', ready } : { kind: 'none' };
   }
 }
