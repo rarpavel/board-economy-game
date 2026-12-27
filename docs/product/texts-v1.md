@@ -1864,7 +1864,7 @@ Desktop і планшет горизонтально (каркас партії 
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.hub.join` | Зайти | Join |
-| `onb.claim.where` | Код показує старий пристрій: Налаштування, унизу «Перейти на інший пристрій» | Your old device shows it: Settings, at the bottom, «Move to another device» |
+| `onb.claim.where` | Код показує старий пристрій: «Перейти на інший пристрій» у Меню партії або внизу Налаштувань | Your old device shows it: «Move to another device» in the match Menu or at the bottom of Settings |
 
 ### 4.89.1 Годинник і час гри поруч, різниця темпів ✎ v1.10
 
