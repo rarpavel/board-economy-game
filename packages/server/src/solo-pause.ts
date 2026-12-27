@@ -140,6 +140,11 @@ export class SoloPause {
     return Math.max(now, this.idleSince + (this.asked ? IDLE_PAUSE_MS : STILL_THERE_MS));
   }
 
+  /** A pause saved before a restart that has not stood again yet. */
+  get carriesPause(): boolean {
+    return this.carried !== null;
+  }
+
   snapshot(): SoloPauseSnapshot {
     return { pauseMsTotal: Math.floor(this.totalMs), pauseStartedAt: this.since };
   }

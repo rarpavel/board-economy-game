@@ -251,6 +251,11 @@ export class SeatPresence {
     return `${this.control(seat)}:${this.frozen(seat)}`;
   }
 
+  /** The end of the reconnect grace after a restore (the creation time otherwise). */
+  get graceEnd(): number {
+    return this.graceUntil;
+  }
+
   /**
    * Scenario audit r7 group 3 (spec §25 З405): while the room stands (a pause of the people at the table) no budget is
    * spent, also when one of them is connected with the tab hidden: the time up to the pause is charged, the paused span

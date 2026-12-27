@@ -2714,6 +2714,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private nobodyConnected(): boolean {
     const presence = this.seatPresence;
     if (presence === null || this.lonePause === null) return false;
+    // After a restore nobody is connected yet: unless the match stood before it, the people get the reconnect grace
+    // first, so the timers count on from the snapshot (#65) instead of standing at once.
+    const pause = this.lonePause;
+    if (MatchRoom.now() < presence.graceEnd && !pause.paused && !pause.carriesPause) return false;
     const table = this.atTable();
     return table.length > 0 && table.every((seat) => !presence.connected(seat));
   }
@@ -2818,6 +2822,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
               ? (this.seatPresence?.nextWake(now) ?? Number.POSITIVE_INFINITY)
               : Math.max(now + 1000, this.seatPresence?.nextWake(now) ?? Number.POSITIVE_INFINITY),
             solo,
+            // З405: the pause may start when the reconnect grace after a restore ends.
+            this.lonePause !== null &&
+              this.seatPresence !== null &&
+              this.seatPresence.graceEnd > now
+              ? this.seatPresence.graceEnd
+              : Number.POSITIVE_INFINITY,
           ),
       this.timersRetryAt,
     );
