@@ -82,7 +82,7 @@ jobs:
 
           # Committed tests, snapshots, golden replays, migrations and the gate change only with the approver's review
           # (the same gate as the «Protected changes» check, run here so an approval needs no new check run).
-          gate=$(PR="$pr" bash scripts/protected-gate.sh) || { echo "$gate"; skip "protected files changed without approval"; }
+          gate=$(PR="$pr" SHA="$sha" bash scripts/protected-gate.sh) || { echo "$gate"; skip "protected files changed without approval"; }
           echo "$gate"
 
           # sha pins the merge to the reviewed commit; a newer push makes GitHub refuse it.

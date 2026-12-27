@@ -1,5 +1,5 @@
 // The paths that need the human's consent to change (agent hook and the «Protected changes» CI gate), and how a PR's
-// file list maps to the changes that need it. Pasha's decision 27.12: committed tests, snapshots, golden replays and
+// file list maps to the changes that need it. The human's decision 27.12: committed tests, snapshots, golden replays and
 // migrations do not change in a merged PR without his approval.
 import { describe, expect, it } from 'vitest';
 import { isProtected } from '../../.claude/hooks/protected-paths.mjs';
@@ -19,6 +19,7 @@ describe('protected paths', () => {
     'packages/server/migrations/0034_view.sql',
     'test/wire/v8.json',
     'tools/reference-engine/engine.py',
+    'packages/server/src/rng.test-util.ts',
   ])('%s is protected', (path) => {
     expect(isProtected(path)).toBe(true);
   });
@@ -28,14 +29,14 @@ describe('protected paths', () => {
     'packages/server/src/match-room.ts',
     'packages/client/playwright.config.ts',
     'docs/product/spec.md',
-    '.github/workflows/ci.yml',
+    'packages/server/migrations/meta/_journal.json',
   ])('%s is not', (path) => {
     expect(isProtected(path)).toBe(false);
   });
 });
 
 describe('protected changes of a PR', () => {
-  it('lists modified, removed and renamed-away protected files and any change to the gate; new files pass', () => {
+  it('lists modified, removed and renamed-away protected files and any change to the gate (even a new workflow); new tests pass', () => {
     expect(
       protectedChanges([
         { filename: 'packages/client/src/new.test.ts', status: 'added' },
@@ -49,7 +50,10 @@ describe('protected changes of a PR', () => {
         { filename: 'packages/client/src/App.tsx', status: 'modified' },
         { filename: '.claude/hooks/protected-paths.mjs', status: 'modified' },
         { filename: '.github/workflows/auto-merge.yml', status: 'modified' },
-        { filename: '.github/workflows/ci.yml', status: 'modified' },
+        { filename: '.github/workflows/ci.yml', status: 'added' },
+        { filename: 'scripts/protected-gate.sh', status: 'modified' },
+        { filename: 'packages/client/playwright.config.ts', status: 'modified' },
+        { filename: 'packages/server/migrations/meta/_journal.json', status: 'modified' },
       ]),
     ).toEqual([
       'modified packages/server/src/match-room.test.ts',
@@ -57,6 +61,9 @@ describe('protected changes of a PR', () => {
       'renamed packages/client/src/old.test.ts -> packages/client/src/moved.ts',
       'modified .claude/hooks/protected-paths.mjs (the gate)',
       'modified .github/workflows/auto-merge.yml (the gate)',
+      'added .github/workflows/ci.yml (the gate)',
+      'modified scripts/protected-gate.sh (the gate)',
+      'modified packages/client/playwright.config.ts (the gate)',
     ]);
   });
 });

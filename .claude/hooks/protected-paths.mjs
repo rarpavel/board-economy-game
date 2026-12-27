@@ -9,16 +9,24 @@ export const PROTECTED = [
   /(^|\/)__snapshots__\//, // Vitest snapshots
   /-snapshots\//, // Playwright reference screenshots
   /(^|\/)golden\//, // golden replays (conformance)
-  /(^|\/)migrations\//, // applied DB migrations
+  /(^|\/)migrations\/(?!meta\/_journal\.json$)/, // applied DB migrations (drizzle-kit appends to the journal)
+  /\.test-util\.[cm]?[jt]sx?$/, // shared test helpers next to code
   /^tools\/reference-engine\//, // Python reference engine (R9-2)
 ];
 
-/** The gate itself: CI asks for the same consent to change it (the agent hook leaves these to the usual review). */
+/**
+ * Files whose change could switch the gate or the tests off without touching a protected file: the gate itself, every
+ * workflow (one could merge its own PR), the hook's registration, and what decides which tests run. CI asks for the
+ * same consent to change them; the agent hook leaves them to the usual review.
+ */
 export const GATE = [
-  /^\.claude\/hooks\/protected-paths\.mjs$/,
-  /^\.claude\/hooks\/protect-committed\.mjs$/,
-  /^scripts\/protected-changes\.mjs$/,
-  /^\.github\/workflows\/(protected-changes|auto-merge)\.yml$/,
+  /^\.claude\/hooks\//,
+  /^\.claude\/settings\.json$/,
+  /^scripts\/protected-(changes\.mjs|changes\.d\.mts|gate\.sh)$/,
+  /^\.github\/workflows\//,
+  /^\.nvmrc$/,
+  /(^|\/)(vitest|playwright)(\.[a-z]+)*\.config\.[cm]?[jt]s$/,
+  /^tools\/golden-export\//,
 ];
 
 /** @param {string} rel repository-relative path with `/` */
