@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { project } from '@rollisle/engine';
 import type { Action, MatchState, SeatId } from '@rollisle/engine';
 import { BOTS_CONFIG } from './config.ts';
 import { easyAccepts } from './easy.ts';
@@ -52,7 +53,13 @@ describe('the easy bot at a table with two or more people (spec §25 З190)', ()
   it('the L04 quote asks the same price the bot takes', () => {
     const q = (table: Table) =>
       cashQuote(
-        { view: pair, config: pair.config, bot: 0 as SeatId, level: 'easy', table },
+        {
+          view: project(pair, { kind: 'seat', seat: 0 as SeatId }),
+          config: pair.config,
+          bot: 0 as SeatId,
+          level: 'easy',
+          table,
+        },
         1 as SeatId,
         9,
       );

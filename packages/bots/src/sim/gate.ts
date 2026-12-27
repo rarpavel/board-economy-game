@@ -204,6 +204,31 @@ export const FRIENDS_TABLE_CELLS: readonly GateCell[] = ([3, 4, 5] as const).map
   }),
 );
 
+/**
+ * Code audit r3 L1 (spec §25 З193, D453): the exploiter alone against intermediate bots, to see it if it grows. After
+ * spec §25 З100 it won 45.6 / 35.0 / 26.0% on 3 / 4 / 5 players, 1.5–2.8 p.p. above an ordinary person (an accepted
+ * risk, D106, D137); the band lets it win at most ~10 p.p. more.
+ */
+const EXPLOIT_BANDS: Readonly<Record<3 | 4 | 5, readonly [number, number]>> = {
+  3: [0, 56],
+  4: [0, 45],
+  5: [0, 36],
+};
+
+export const EXPLOIT_CELLS: readonly GateCell[] = ([3, 4, 5] as const).map((players): GateCell => ({
+  id: `Z${players}`,
+  what: `exploiter vs ${players - 1} intermediate, ${players} players, 40 min`,
+  players,
+  limitMin: 40,
+  tempo: 'normal',
+  focus: () => createExploiterBot(),
+  bots: 'intermediate',
+  newcomer: false,
+  measure: 'focus',
+  people: true,
+  band: EXPLOIT_BANDS[players],
+}));
+
 export interface GateResult {
   readonly cell: GateCell;
   readonly n: number;
