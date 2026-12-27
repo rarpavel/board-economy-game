@@ -159,25 +159,27 @@ for (const size of SIZES) {
                 // On a loaded runner the room's own end line (D114, about 2 s) can come and go between two reads, or
                 // before the first (CI, PRs 898–902). The turn is checked when one of the two is met; a later buy in the
                 // walk gives another chance, and the walk's end asks that it was met at least once.
+                // The event line goes in before the wait, so the read of the 2 s line follows the wait at once.
+                await eventLine(host, true);
                 const met = await expect(end.filter({ visible: true }).first())
                   .toBeVisible(SETTLED)
                   .then(() => true)
                   .catch(() => false);
                 const button = host.getByRole('button', { name: 'Завершити хід', exact: true });
                 if (met && (await button.isVisible())) {
+                  await eventLine(host, false);
                   await mark(button, 'end');
                   await expectInView(host, `${label} end of the turn`, ['[data-e2e=end]']);
                   seen.end = true;
                 } else if (met) {
                   // One read, with the event line, the tighter case.
-                  await eventLine(host, true);
                   const hidden = await blocked(host, ['[data-testid=auto-end]']);
                   await eventLine(host, false);
                   if (!(hidden.length === 1 && hidden[0] === '[data-testid=auto-end]: not shown')) {
                     expect(hidden, `${label} end of the turn`).toEqual([]);
                     seen.end = true;
                   }
-                }
+                } else await eventLine(host, false);
               }
               continue;
             }
