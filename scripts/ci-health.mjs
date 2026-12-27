@@ -15,11 +15,18 @@ export const SLOW_SHARD_MIN = 12;
  * @returns {string[]} the tests that passed only on retry
  */
 export function flakyTests(annotations) {
-  return annotations
-    .filter(
-      (a) => a.title === 'flaky test' && typeof a.message === 'string' && a.message.trim() !== '',
-    )
-    .map((a) => String(a.message).trim());
+  return (
+    annotations
+      .filter(
+        (a) => a.title === 'flaky test' && typeof a.message === 'string' && a.message.trim() !== '',
+      )
+      // Without the line and column: branches that edit the same spec file still count as the same test.
+      .map((a) =>
+        String(a.message)
+          .trim()
+          .replace(/(\.e2e\.ts):\d+:\d+/, '$1'),
+      )
+  );
 }
 
 /** @param {readonly number[]} values */
@@ -72,13 +79,14 @@ function api(path) {
 function main() {
   const repo = process.env.REPO;
   if (repo === undefined || repo === '') throw new Error('REPO is not set');
-  const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString().slice(0, 19);
+  const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString().slice(0, 19) + 'Z';
   /** @type {{ run: number; minutes: number; flaky: string[] }[]} */
   const jobs = [];
   for (let page = 1; page <= 10; page++) {
+    // The CI workflow's own runs: a page of all runs holds the other workflows too and would end the paging early.
     const runs = api(
-      `repos/${repo}/actions/runs?event=pull_request&status=completed&per_page=100&page=${page}&created=%3E${since}`,
-    ).workflow_runs.filter((r) => r.name === 'CI');
+      `repos/${repo}/actions/workflows/ci.yml/runs?event=pull_request&status=completed&per_page=100&page=${page}&created=%3E${since}`,
+    ).workflow_runs;
     for (const run of runs)
       for (const job of api(`repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`).jobs) {
         if (

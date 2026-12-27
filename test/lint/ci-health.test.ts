@@ -12,7 +12,7 @@ describe('ci health', () => {
         { title: 'flaky test', message: '' },
         { title: null, message: null },
       ]),
-    ).toEqual(['[scripted] › e2e-scripted/a.e2e.ts:3:1 › a']);
+    ).toEqual(['[scripted] › e2e-scripted/a.e2e.ts › a']);
   });
 
   it('takes the middle of the values', () => {
