@@ -340,6 +340,20 @@ export function createAuth(options: AuthOptions) {
           }
         }
       }),
+      // З331: the room and the server's own checks renew the session in the database, so Better Auth's own cookie
+      // refresh (on a `/get-session` past `updateAge`) rarely runs and the cookie died 180 days after the sign-in. The
+      // page's own `/get-session` now renews the cookie each time, for the session it asked with.
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.request === undefined || ctx.path !== '/get-session') return;
+        const token = (ctx.context.returned as { session?: { token?: unknown } } | null)?.session
+          ?.token;
+        if (typeof token !== 'string' || token === '') return;
+        const c = ctx.context.authCookies.sessionToken;
+        await ctx.setSignedCookie(c.name, token, ctx.context.secret, {
+          ...c.attributes,
+          maxAge: ctx.context.sessionConfig.expiresIn,
+        });
+      }),
     },
     databaseHooks: {
       account: {

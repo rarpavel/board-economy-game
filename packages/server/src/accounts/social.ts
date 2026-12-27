@@ -24,6 +24,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import { AUTH_BASE_PATH, trustedOrigins, type GameAuth } from '../auth/auth.ts';
 import type { LoginProvider } from '../auth/logins.ts';
+import { keepSessionCookie } from '../auth/session-cookie.ts';
 import type { Db } from '../db/client.ts';
 import { readBody, send } from '../profile.ts';
 import { CLIENT_IP_HEADER } from '../rate-limit.ts';
@@ -407,7 +408,11 @@ export async function handleSocialClaim(
     }
     if (code === null) return send(res, 400);
     const c = await take(deps.auth, CLAIM(code), Claim, (deps.now ?? Date.now)());
-    return c === null ? send(res, 404) : send(res, 200, { token: c.token });
+    if (c === null) return send(res, 404);
+    // З331: `done` forgets the cookie Better Auth set during the provider's redirects, before the device has taken the
+    // session (it may never claim it, or the session is ended there); the page that claims the token keeps it (З330).
+    await keepSessionCookie(deps.auth, req, res, c.token);
+    return send(res, 200, { token: c.token });
   } catch (e) {
     console.error('social claim failed', (e as Error).message);
     if (!res.headersSent) send(res, 500);
