@@ -170,7 +170,11 @@ export function Friends({
     if (friendCount === null) return;
     if (friendsWhenSent.current === null || friendCount < friendsWhenSent.current)
       friendsWhenSent.current = friendCount;
-    else if (friendCount > friendsWhenSent.current) setLine(null);
+    else if (friendCount > friendsWhenSent.current) {
+      setLine(null);
+      // Scenario audit r3 g4 L-6: the link card's own copy of «Запит надіслано» says it was answered, too.
+      setLinkLine((l) => (l === 'ui.friends.sent' ? 'ui.friends.added' : l));
+    }
   }, [line, friendCount]);
 
   // Scenario audit r2 group 4 H-1: a `/f/{code}` link opens a card on top that names who it adds (when the privacy
@@ -192,6 +196,17 @@ export function Friends({
       live = false;
     };
   }, [api, linkedCode]);
+
+  // Scenario audit r3 g4 L-6: the link's owner is already in the list (they accepted): the card says so.
+  const ownerIsFriend =
+    owner !== null &&
+    owner !== 'loading' &&
+    !owner.own &&
+    owner.nick !== null &&
+    view !== null &&
+    view !== 'loading' &&
+    view.friends.some((f) => f.nick === owner.nick && f.tag === owner.tag);
+  const linkShown: MessageKey | null = ownerIsFriend ? 'ui.friends.added' : linkLine;
 
   const send = async (raw: string): Promise<void> => {
     if (api === null || busy) return;
@@ -521,12 +536,12 @@ export function Friends({
                       </strong>
                     </div>
                     {/* The friend-line under the form announces the answer; this copy is for the eyes. */}
-                    {linkLine !== null && (
+                    {linkShown !== null && (
                       <p className="meta" aria-hidden="true" data-testid="friend-link-line">
-                        {t(linkLine, { email: OPERATOR_EMAIL })}
+                        {t(linkShown, { email: OPERATOR_EMAIL })}
                       </p>
                     )}
-                    {!linkDone && (
+                    {!linkDone && !ownerIsFriend && (
                       <Button
                         className="fr-btn teal"
                         data-testid="friend-link-add"
