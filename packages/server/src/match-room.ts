@@ -763,6 +763,13 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     return [...MatchRoom.live].some((r) => r.startedCode === code);
   }
 
+  /** Scenario audit r3 g1 M-4: may a friend still call someone into that match (a bot seat, under half the clock)? */
+  static startedCallable(code: string): boolean {
+    // A match started on another machine (#72 drain) is not known here: keep the general «Партія вже йде».
+    const here = [...MatchRoom.live].filter((r) => r.startedCode === code);
+    return here.length === 0 || here.some((r) => r.callFriendOpen());
+  }
+
   /** Rooms of this process, for the shutdown. */
   static readonly live = new Set<MatchRoom>();
   /**
@@ -1508,7 +1515,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
             botLevel: user.botLevel ?? null,
           },
     );
-    if (seat === null) throw new ServerError(403, 'room is full');
+    // Scenario audit r3 g1 M-3: below five seats the host can add one (З111), so the refused person is told whom to ask.
+    if (seat === null)
+      throw new ServerError(
+        403,
+        this.lobby.seats < MAX_ROOM_SEATS ? 'room is full, host can add a seat' : 'room is full',
+      );
     if (req.kind === 'code') this.viaCode.add(seat.slot);
     else this.viaCode.delete(seat.slot);
     this.hintPrefs.set(seat.slot, req.hints);

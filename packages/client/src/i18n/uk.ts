@@ -159,6 +159,7 @@ export const uk = {
   'ui.room.code': 'Код кімнати',
   'ui.room.seats': 'Місця',
   'ui.room.limit': 'Годинник партії',
+  'ui.room.clockMoved': 'Годинник партії тепер {limit} хв',
   'ui.room.limitValue': '{limit} хв',
   'ui.room.settings': 'Налаштування кімнати',
   'ui.room.step': 'Час на хід',
@@ -624,6 +625,8 @@ export const uk = {
   'ui.room.serverRestarted':
     'Сервер оновився, тож кімнату закрито. Створи нову або попроси в друга новий код.',
   'ui.room.full': 'Кімната повна',
+  'ui.room.fullAsk': "Попроси хоста додати місце: їх може бути до п'яти",
+  'ui.room.startedRematch': 'Партія вже йде. Попроси друга покликати тебе в реванш',
   'ui.room.started':
     'Партія вже йде. Попроси друга покликати тебе на місце бота: «Меню» → «Покликати друга»',
   'ui.room.codeBadChar': 'У кодах кімнат немає символів: {chars}. Перевір код у друга',
