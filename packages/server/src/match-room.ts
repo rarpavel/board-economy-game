@@ -1211,6 +1211,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     return this.solo ?? this.lonePause;
   }
   private soloSaves: Promise<void> = Promise.resolve();
+  /** Spec §25 З425: snapshots for «Вийти», in order, apart from the pause writes (they wait for the journal). */
+  private leftSaves: Promise<void> = Promise.resolve();
   private writer: MatchWriter | null = null;
   private shuttingDown = false;
   /** Epoch ms of the match start (stored `started_at` after a restore), for the deploy drain deadline (#72). */
@@ -1830,6 +1832,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (code === CloseCode.CONSENTED && seat !== null && state?.status !== 'finished' && inGame) {
       this.leftSeats.add(seat);
       if (state !== undefined) this.leftAt.set(seat, state.seq);
+      this.saveLeft();
     }
     if (code === CloseCode.CONSENTED && seat !== null && !inGame) this.wentHome.add(seat);
     // A closed tab after the start: the seat is disconnected for the substitute and the budget (#67).
@@ -2621,11 +2624,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       writer.enqueue({
         entries: fresh,
         state: match.state,
-        room: roomSnapshot(
-          timers.snapshot(),
-          this.seatPresence?.snapshot(),
-          this.pause?.snapshot(),
-        ),
+        room: this.roomSnap(timers),
       });
     }
     if (match.state.status === 'finished')
@@ -2796,11 +2795,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         ? {
             seq: match.state.seq,
             state: match.state,
-            room: roomSnapshot(
-              timers.snapshot(),
-              this.seatPresence?.snapshot(),
-              this.pause?.snapshot(),
-            ),
+            room: this.roomSnap(timers),
           }
         : null;
     // One write after another, so a quick background/foreground lands in order.
@@ -2809,6 +2804,47 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       .catch(log('pause status'))
       .then(() => (snap === null ? false : store.snapshot?.(id, snap)))
       .catch(log('pause snapshot'))
+      .then(() => undefined);
+  }
+
+  /** The room's part of a snapshot (#63); spec §25 З425: with the seats left with «Вийти» and the seq they left at. */
+  private roomSnap(timers: RoomTimers): RoomSnapshot {
+    return roomSnapshot(
+      timers.snapshot(),
+      this.seatPresence?.snapshot(),
+      this.pause?.snapshot(),
+      [...this.leftAt].filter(([seat]) => this.leftSeats.has(seat)),
+    );
+  }
+
+  /**
+   * Spec §25 З425 (scenario audit r7 group 3, Low after PR 901): «Вийти» or a return writes a fresh snapshot once the
+   * journal queued so far is written, so a restart or an urgent rollout keeps who left even when no move follows. A
+   * batch queued after it carries the same seats anyway.
+   */
+  private saveLeft(): void {
+    const store = MatchRoom.persistence?.store;
+    const writer = this.writer;
+    if (store?.snapshot === undefined || writer === null) return;
+    const id = this.roomId;
+    this.leftSaves = this.leftSaves
+      .then(() => writer.flush())
+      .then(() => {
+        const match = this.match;
+        const timers = this.timers;
+        if (match === null || timers === null || this.writer !== writer) return false;
+        if (writer.writtenSeq !== match.state.seq || match.state.status === 'finished')
+          return false;
+        return store.snapshot?.(id, {
+          seq: match.state.seq,
+          state: match.state,
+          room: this.roomSnap(timers),
+        });
+      })
+      .catch((e: unknown) => {
+        console.error(`match ${id}: left snapshot failed`, (e as Error).message);
+        return false;
+      })
       .then(() => undefined);
   }
 
@@ -3270,6 +3306,17 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const level = BOT_LEVELS.find((l) => l === stored) ?? roomBotLevel(humans.map(() => null));
     // #67: budgets and counters carry over; everyone is disconnected and the first 30 s spend no budget.
     this.seatPresence = new SeatPresence(humans, MatchRoom.now(), snap.presence);
+    // Spec §25 З425: who left with «Вийти» stays left after a restart (the hub no longer calls them back, the others
+    // read «вихід з гри», and the finish still writes `left_seq` for XP and placing). Only a seat still active goes
+    // back to its substitute here; one that surrendered or went bankrupt since keeps only the mark.
+    for (const [seat, seq] of snap.left) {
+      const x = seat as SeatId;
+      if (!humans.includes(x)) continue;
+      this.leftSeats.add(x);
+      this.leftAt.set(x, seq);
+      if (match.state.seats.find((y) => y.seat === x)?.status === 'active')
+        this.seatPresence.leave(x, MatchRoom.now());
+    }
     // #68: the pause totals carry over; the person is disconnected until it rejoins, so the match stands.
     const totals = { pauseMsTotal: snap.pauseMsTotal, pauseStartedAt: snap.pauseStartedAt };
     this.solo = humans.length === 1 ? new SoloPause(this.setup.timing.noTimers, totals) : null;
@@ -4036,11 +4083,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
           .snapshot(this.roomId, {
             seq: match.state.seq,
             state: match.state,
-            room: roomSnapshot(
-              timers.snapshot(),
-              this.seatPresence?.snapshot(),
-              this.pause?.snapshot(),
-            ),
+            room: this.roomSnap(timers),
           })
           .catch((e: unknown) => {
             console.error('shutdown snapshot failed', (e as Error).message);
@@ -4098,9 +4141,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // D243: a member who left and came back is in the match again.
     const seat = this.lobby.started ? this.lobby.seatOf(slot) : null;
     if (seat !== null) {
-      this.leftSeats.delete(seat);
+      const wasLeft = this.leftSeats.delete(seat);
       this.leftAt.delete(seat);
       this.wentHome.delete(seat);
+      if (wasLeft) this.saveLeft();
     }
     this.setConnected(slot, true);
   }

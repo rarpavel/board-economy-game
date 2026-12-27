@@ -48,8 +48,11 @@ export interface PlayedEvent {
 
 export interface QueueListener {
   readonly onPlay: (played: PlayedEvent) => void;
-  /** The queue dropped what it had: the view jumps to the latest server state. */
-  readonly onJump: () => void;
+  /**
+   * The queue dropped what it had: the view jumps to the latest server state. `dropped` are those events in order
+   * (UI re-audit r9 M2, З426: the journal still writes their lines).
+   */
+  readonly onJump: (dropped: readonly DroppedEvent[]) => void;
   /** Nothing left to play: the view settles on the latest server state. */
   readonly onIdle: () => void;
 }
@@ -58,6 +61,9 @@ interface Item {
   readonly seq: number;
   readonly event: GameEvent;
 }
+
+/** An event the queue dropped without playing it. */
+export type DroppedEvent = Item;
 
 /** Turns behind before the queue plays ×2, and before it jumps to the final state. */
 export const FAST_FORWARD_TURNS = 1;
@@ -146,9 +152,9 @@ export class EventQueue {
 
   update(nowMs: number): void {
     if (this.turnsBehind() > JUMP_TURNS) {
-      this.items.length = 0;
+      const dropped = this.items.splice(0);
       this.busyUntil = nowMs;
-      this.listener.onJump();
+      this.listener.onJump(dropped);
     }
     while (this.items.length > 0 && nowMs >= this.busyUntil) {
       const item = this.items.shift() as Item;

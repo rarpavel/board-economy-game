@@ -73,7 +73,7 @@
 | Одна річ, яку можна купити, заставити, обміняти (об'єкт або інфраструктура) | власність | property | EN holding |
 | Клітинка групи | об'єкт | property | — |
 | Три клітинки одного кольору | група | set | EN group |
-| Будівля на об'єкті, 1–3 | рівень | level | UK покращення (виняток до зміни закоміченого тесту: `ui.card.globalUpgrade` «Покращення −{pct}»); EN upgrade |
+| Будівля на об'єкті, 1–3 | рівень | level (✎ v1.12, З424: плитка капіталу й стовпчик таблиці підсумків — «Будівлі» / Buildings, бо «Рівні 0» читали як рівень гравця) | UK покращення (виняток до зміни закоміченого тесту: `ui.card.globalUpgrade` «Покращення −{pct}»); EN upgrade |
 | Сума на картці купівлі, в обміні | ціна | price | номінал в обміні |
 | База ставок аукціону, застави, капіталу | номінал | face value | — |
 | Головний екран поза партією | головна | home | хаб |
@@ -732,7 +732,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.results.capital` | Капітал | Net worth |
 | `ui.results.cash` | Готівка | Cash |
 | `ui.results.holdings` | Майно | Properties |
-| `ui.results.levels` | Рівні | Levels |
+| `ui.results.levels` (✎ v1.12, З424: «Рівні 0» плутали з рівнем гравця) | Будівлі | Buildings |
 | `ui.results.rematch` | Реванш | Rematch |
 
 ### 4.25 Реванш і «Грати далі» ✎ v1.4

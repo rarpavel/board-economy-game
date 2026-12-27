@@ -57,6 +57,11 @@ export const RoomSnapshot = z.object({
   slow: z.array(z.int().min(0).max(4)).max(5).default([]),
   /** Spec §25 З101: «Без таймерів» ended when a friend was called in. */
   timersOn: z.boolean().default(false),
+  /** Spec §25 З425: seats left with «Вийти» and the state seq they left at; [] in older snapshots. */
+  left: z
+    .array(z.tuple([z.int().min(0).max(4), NonNegInt]))
+    .max(5)
+    .default([]),
 });
 export type RoomSnapshot = z.infer<typeof RoomSnapshot>;
 
@@ -64,6 +69,7 @@ export function roomSnapshot(
   timers: TimersSnapshot,
   presence: readonly SeatPresenceSnapshot[] = [],
   solo: SoloPauseSnapshot | null = null,
+  left: readonly (readonly [number, number])[] = [],
 ): RoomSnapshot {
   return {
     v: ROOM_SNAPSHOT_VERSION,
@@ -82,5 +88,6 @@ export function roomSnapshot(
     friendTurns: (timers.friendTurns ?? []).map(([seat, ids]) => [seat, [...ids]]),
     slow: [...(timers.slow ?? [])],
     timersOn: timers.timersOn ?? false,
+    left: left.map(([seat, seq]) => [seat, seq]),
   };
 }
