@@ -13,6 +13,10 @@ export const REMATCH_FIND_EVERY_MS = 2_000;
  * the rematch may be running with its seat.
  */
 export const REMATCH_FIND_AFTER_WAKE_MS = 10_000;
+/** A pause between asks this much longer than planned means the page was frozen meanwhile. */
+const FROZEN_MS = 3 * REMATCH_FIND_EVERY_MS;
+/** While the server cannot be reached, the search goes on past its deadline, but not longer than this after it. */
+export const REMATCH_FIND_OFFLINE_MAX_MS = 5 * 60_000;
 
 export interface FindDeps {
   readonly token: () => Promise<string | null | undefined>;
@@ -31,17 +35,24 @@ export async function findRematch(
   deps: FindDeps,
 ): Promise<string | null> {
   const ask = deps.ask ?? askMyReturn;
-  const end = Math.max(until, deps.now() + REMATCH_FIND_AFTER_WAKE_MS);
+  const hardEnd = Math.max(until, deps.now()) + REMATCH_FIND_OFFLINE_MAX_MS;
+  // Network audit r4 M2: the search asks a while after the page wakes (it may start or go on past the deadline) and
+  // after the network comes back, so a rematch that holds the seat is not missed by a phone that slept.
+  let end = Math.max(until, deps.now() + REMATCH_FIND_AFTER_WAKE_MS);
+  const extend = (): void => {
+    end = Math.min(hardEnd, Math.max(end, deps.now() + REMATCH_FIND_AFTER_WAKE_MS));
+  };
   while (deps.now() < end && deps.stopped?.() !== true) {
     const token = await deps.token().catch(() => undefined);
     if (token === null) return null;
     if (token !== undefined) {
       const r = await ask(endpoint, token);
-      if (r !== null && r !== UNREACHABLE && !r.waiting && r.matchId !== finishedMatchId) {
-        return r.matchId;
-      }
+      if (r === UNREACHABLE) extend();
+      else if (r !== null && !r.waiting && r.matchId !== finishedMatchId) return r.matchId;
     }
+    const before = deps.now();
     await deps.sleep(REMATCH_FIND_EVERY_MS);
+    if (deps.now() - before > FROZEN_MS) extend();
   }
   return null;
 }
