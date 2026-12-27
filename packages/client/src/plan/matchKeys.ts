@@ -126,17 +126,33 @@ export function focusIfFree(doc: Document, el: HTMLElement | null | undefined): 
   return true;
 }
 
+/** How long a shown card waits for the focus to come free (the button pressed last can go a moment later). */
+const FREE_WAIT_MS = 3000;
+
 /**
  * Scenario audit r3 group 7 M-4: focusIfFree once `el` is in view; a card waiting in the phone's slot queue is checked a
- * few times a second until it comes to the front. Returns the cancel.
+ * few times a second until it comes to the front (or out of a closed panel). Scenario audit r4 group 7 M-4: on a phone «Кинути» sits in the dock,
+ * outside the bar, and goes only after the card shows; for up to 3 s after it shows the card takes the focus once it
+ * falls to the page (never from where the player has put it). Returns the cancel.
  */
 export function focusFreeWhenShown(doc: Document, el: HTMLElement): () => void {
   let poll: number | undefined;
+  let shownAt: number | null = null;
   const ready = (): boolean => {
     if (!el.isConnected) return true;
-    if (el.closest('[data-queued]') !== null) return false;
-    focusIfFree(doc, el);
-    return true;
+    // Out of view (a queued card, a closed panel): it waits, as focus() would not take.
+    if (unseen(el)) return false;
+    // The first look counts focus in the bar as free, as everywhere; a later one only focus that fell to the page,
+    // so a player who has gone to the bar or elsewhere meanwhile keeps it.
+    if (shownAt === null) {
+      shownAt = performance.now();
+      return focusIfFree(doc, el);
+    }
+    if (doc.activeElement === null || doc.activeElement === doc.body) {
+      el.focus();
+      return true;
+    }
+    return performance.now() - shownAt > FREE_WAIT_MS;
   };
   const id = requestAnimationFrame(() => {
     if (ready()) return;

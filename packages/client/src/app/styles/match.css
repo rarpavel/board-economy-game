@@ -635,6 +635,32 @@
   .debt-dock > .grow {
     flex: 1;
   }
+  /* Scenario audit r4 group 7 H-1 (spec §25 З125): the next step («Заставити «…» · +N») joins the row while the sum is
+     short; it takes a line of its own under the shortfall and «Сплатити» when they do not fit beside it. */
+  .debt-dock {
+    flex-wrap: wrap;
+  }
+  .debt-dock > .debt-dock-step {
+    flex: 1 1 12rem;
+    min-width: 0;
+    white-space: normal;
+    line-height: 1.25;
+  }
+  /* At 200 % on a 360×640 phone the row with the step filled the whole slot and cut the step's name; on a phone it is
+     no larger than at 150 % (125 % up to 700 px high), as the auction's name and bid (З120). */
+  html[data-text-large] .screen.match.frame:not(.tablet) .debt-dock {
+    zoom: min(1, calc(1.5 / var(--text-scale, 1)));
+  }
+  @media (max-height: 700px) {
+    html[data-text-large] .screen.match.frame:not(.tablet) .debt-dock {
+      zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+    }
+  }
+  /* The same audit: at 200 % «Збери 288» ran out of the ribbon on a phone; the sum stays the size it has at 150 %. */
+  html[data-text-large] .screen.match.frame:not(.tablet) .debt-card > .rib h3 {
+    zoom: min(1, calc(1.5 / var(--text-scale, 1)));
+    overflow-wrap: normal;
+  }
   /* Large text: the two buttons stack, each a full line. */
   html[data-text-large] .debt-card .debt-actions {
     flex-direction: column;
