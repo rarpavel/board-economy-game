@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Config, State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import { InlineSheet } from '../ui/index.ts';
+import { Button, InlineSheet } from '../ui/index.ts';
 import { CloseButton } from '../ui/overlay/index.ts';
 import { hasModal } from '../ui/overlay/layers.ts';
 import { activeDebt, canBuildNow } from './manage.ts';
@@ -52,6 +52,7 @@ export function MatchSheet({
   me,
   journal = [],
   control,
+  debtAside,
   children,
 }: {
   state: State | null;
@@ -61,6 +62,11 @@ export function MatchSheet({
   journal?: readonly JournalLine[];
   /** Open state and tab held by the page (the match frame's dock); the sheet keeps its own without it. */
   control?: SheetControl | undefined;
+  /**
+   * UI re-audit r7 H1: own debt steps aside for a trade (a draft or an incoming offer, edge-cases 12, 45): the sheet
+   * keeps one row (what is short and the timer) and «До боргу», which brings the debt card back.
+   */
+  debtAside?: { readonly onBack: () => void } | undefined;
   children: ReactNode;
 }) {
   const { t, locale } = useI18n();
@@ -102,7 +108,9 @@ export function MatchSheet({
     [],
   );
   // Own debt is a decision card (Z1, D130): the sheet that holds it never stays collapsed over it.
-  const mustOpen = state !== null && me !== null && activeDebt(state)?.debtor === me;
+  const debtNow = state !== null && me !== null && activeDebt(state)?.debtor === me;
+  const aside = debtNow && debtAside !== undefined;
+  const mustOpen = debtNow && !aside;
   const shown = control !== undefined && open && !mustOpen;
   // Re-audit r3 u2 M4: like the other layers of the match, Esc puts the sheet away (not over a dialog, not one that a
   // layer above already took). Only with focus in the sheet or on the dock's slot that opened it: elsewhere Esc stays
@@ -166,14 +174,35 @@ export function MatchSheet({
       role="region"
       aria-label={t('ui.sheet.toggle')}
       data-must-open={mustOpen ? '' : undefined}
-      hidden={control !== undefined && !open && !mustOpen}
+      data-debt-aside={aside ? '' : undefined}
+      hidden={control !== undefined && !open && !mustOpen && !aside}
     >
+      {aside && (
+        <Button
+          variant="secondary"
+          className="debt-back"
+          data-testid="debt-back"
+          onClick={() => {
+            debtAside.onBack();
+            // The button goes with the row: focus moves to the debt card's sum, not to the page.
+            requestAnimationFrame(() =>
+              box.current
+                ?.querySelector<HTMLElement>(
+                  '[data-testid="debt"] .rib [tabindex="-1"], [role="tab"][aria-selected="true"]',
+                )
+                ?.focus(),
+            );
+          }}
+        >
+          {t('ui.debt.back')}
+        </Button>
+      )}
       {/* Own debt holds the sheet open: no ✕ while it does. */}
-      {control !== undefined && !mustOpen && (
+      {control !== undefined && !mustOpen && !aside && (
         <CloseButton label={t('ui.common.close')} onClick={control.onClose} />
       )}
       <InlineSheet
-        open={open || mustOpen}
+        open={open || mustOpen || aside}
         onToggle={() => (control === undefined ? setOwnOpen((o) => !o) : control.onClose())}
         summary={summary}
         handleLabel={t('ui.sheet.toggle')}
@@ -182,15 +211,17 @@ export function MatchSheet({
           { id: 'journal', label: t('ui.plan.journal') },
         ]}
         // Own debt is a card of «Моє майно»: that tab is shown while it is open.
-        tab={mustOpen ? 'property' : tab}
+        tab={mustOpen || aside ? 'property' : tab}
         // While the own debt holds the sheet on «Моє майно», the journal tab waits.
         onTab={(id) => {
           if (!mustOpen) show(id === 'journal' ? 'journal' : 'property');
         }}
       >
         {/* Kept mounted when hidden: the panels hold their own state (basket, open cards). */}
-        <div hidden={tab === 'journal' && !mustOpen}>{children}</div>
-        {tab === 'journal' && !mustOpen && <JournalList journal={journal} you={me} orderNote />}
+        <div hidden={tab === 'journal' && !mustOpen && !aside}>{children}</div>
+        {tab === 'journal' && !mustOpen && !aside && (
+          <JournalList journal={journal} you={me} orderNote />
+        )}
       </InlineSheet>
     </div>
   );

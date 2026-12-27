@@ -1164,6 +1164,32 @@ export function MatchScreen({
     shownState !== null &&
     session.welcome?.seat != null &&
     activeDebt(shownState)?.debtor === session.welcome.seat;
+  /**
+   * UI re-audit r7 H1: on a phone own debt holds «Моє майно» open over the card slot, so a draft or an incoming offer
+   * (a way out the rules allow, edge-cases 12, 45) stayed under it. While there is one, the debt steps aside to its
+   * bottom row, unless the player went back to the debt card; «Обмін» or a new offer brings the trade forward again.
+   */
+  const incomingKey =
+    shownState === null || session.welcome?.seat == null
+      ? ''
+      : Object.entries((shownState.trades as State['trades'] | undefined) ?? {})
+          // An offer from a blocked player is turned down unseen (D324): it shows no card to step aside for.
+          .filter(([, o]) => {
+            const from = people.bySeat.get(o.from);
+            return (
+              o.to === session.welcome?.seat && !(from !== undefined && people.blocked(from.userId))
+            );
+          })
+          .map(([id]) => id)
+          .join(',');
+  const [debtFront, setDebtFront] = useState(false);
+  useEffect(() => {
+    if (!ownDebt) setDebtFront(false);
+  }, [ownDebt]);
+  useEffect(() => {
+    if (incomingKey !== '') setDebtFront(false);
+  }, [incomingKey]);
+  const debtAside = frame && ownDebt && (tradeDraft || incomingKey !== '') && !debtFront;
   const fairNow =
     shownState !== null &&
     config !== null &&
@@ -1510,7 +1536,7 @@ export function MatchScreen({
   const screen = (
     <main
       ref={frameRef}
-      className={`screen match ${layout}${sideGrid ? ' side-grid' : ''}${frame ? ' frame' : ''}${frame && ownDebt ? ' debt-sheet' : ''}${leftHand && (layout === 'phoneLandscape' || layout === 'phonePortrait') ? ' left-hand' : ''}`}
+      className={`screen match ${layout}${sideGrid ? ' side-grid' : ''}${frame ? ' frame' : ''}${frame && ownDebt && !debtAside ? ' debt-sheet' : ''}${leftHand && (layout === 'phoneLandscape' || layout === 'phonePortrait') ? ' left-hand' : ''}`}
       style={skinGroupVars(skin)}
     >
       <SkipToActions />
@@ -1755,7 +1781,9 @@ export function MatchScreen({
               >
                 <MatchDock
                   sheet={sheetTab}
+                  onTrade={() => setDebtFront(false)}
                   onSheet={(tab) => {
+                    if (tab === 'property') setDebtFront(true);
                     setReactionsOpen(false);
                     setSheetTab((open) => (open === tab ? null : tab));
                   }}
@@ -1868,6 +1896,7 @@ export function MatchScreen({
             me={me}
             journal={journal}
             control={sheetControl}
+            debtAside={debtAside ? { onBack: () => setDebtFront(true) } : undefined}
           >
             {manage}
           </MatchSheet>
