@@ -214,6 +214,17 @@ export function Home({
     forkSeen(deviceStorage());
     setFork(false);
   };
+  /**
+   * Scenario audit r4 group 5 L-5: a join by code may be refused (a wrong code, «Кімната повна»), so the fork stays
+   * on the hub until the room opens, which takes the hub away.
+   */
+  const forkOnJoin = useRef(false);
+  useEffect(
+    () => () => {
+      if (forkOnJoin.current) forkSeen(deviceStorage());
+    },
+    [],
+  );
   /** #97 decision 5: the level the solo bots get, read again after Settings (the lock may have changed). */
   const [botLevel, setBotLevel] = useState<BotLevel | null>(null);
   // Round-3 audit u4 M7: «Грати» names the limit the solo room will really get (20 min for a newcomer, D143).
@@ -246,7 +257,7 @@ export function Home({
   const submit = (e: FormEvent): void => {
     e.preventDefault();
     if (valid === null || busy) return;
-    closeFork();
+    if (fork) forkOnJoin.current = true;
     choose('friends');
     // Scenario audit r1 H-5, M-5: the sheet stays open, so a refusal shows under the field and one letter is fixed
     // in place; a join that works leaves the hub.
@@ -704,7 +715,7 @@ export function Home({
       onRequests={setRequests}
       onJoin={(c) => {
         if (busy) return;
-        closeFork();
+        if (fork) forkOnJoin.current = true;
         setSettings(false);
         setTab('play');
         choose('friends');
