@@ -643,6 +643,18 @@
     background: var(--surface-0);
     box-shadow: 0 -10px 12px -10px color-mix(in srgb, var(--ink) 35%, transparent);
   }
+  /* UI re-audit r6 architect M2: at 360×640 the sticky foot took 43 % of the draft and the picked holdings had no room.
+     On a short screen the range line («Можна дати від … до …» with «Поставити …») already says what to change, so the
+     «Нерівно» line above it is left out there; the reason for a grey «Надіслати» still sits right above it (r1 H5). */
+  @media (max-height: 700px) {
+    .screen.match.frame
+      .card-slot
+      .trade-draft
+      .trade-why:has(> .trade-range)
+      > [data-testid='trade-unfair'] {
+      display: none;
+    }
+  }
 
   /* Large text (issue 107): the card slot and the dock scroll as a whole, so a card does not scroll inside itself. */
   .screen.match.frame .card-slot > *,
