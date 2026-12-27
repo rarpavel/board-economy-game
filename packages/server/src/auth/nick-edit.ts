@@ -161,7 +161,9 @@ const RESERVED_ROLES = [
 ].map((w) => fold(w));
 const ROLES_SQUEEZED = RESERVED_ROLES.map(squeeze);
 /** A role glued to a word that makes it a team («AdminTeam», «SupportTeam»). */
-const TEAM_WORDS = ['team', 'crew', 'service', 'команда', 'служба'].map((w) => fold(w));
+const TEAM_WORDS = ['team', 'crew', 'service', 'bot', 'команда', 'служба', 'бот'].map((w) =>
+  fold(w),
+);
 const RESERVED_STEMS = [
   'адміністрац',
   'администрац',
@@ -177,6 +179,11 @@ const RESERVED_STEMS = [
   'админ',
   'розробн',
   'разработ',
+  // D434: «Техпідтримка», «Модерація».
+  'техпідтр',
+  'техподдер',
+  'модерац',
+  'moderation',
 ].map((w) => squeeze(fold(w)));
 /** D355: two words that together name the team behind the game («Game Master», «Служба безпеки»). */
 const RESERVED_PHRASES = [
@@ -229,6 +236,9 @@ const CONTACT_WORDS = [
   'sugardad',
   'sugarbab',
   'sugarmom',
+  // D434
+  'дайномер',
+  'скиньномер',
 ].map((w) => fold(w));
 const CONTACT_HANDLES = [
   'tg',
@@ -354,11 +364,11 @@ export function checkNick(raw: string): NickCheck {
   const names = [...nameVariants(fold(nick)), ...nameVariants(translit(nick))];
   if (names.some((v) => RESERVED_NAMES.some((w) => nameForm(v).includes(w))))
     return { ok: false, error: 'denied' };
-  if (
-    nick
-      .split(/[\s'’ʼ-]+/u)
-      .some((w) => w !== '' && nameForm(translit(w)).startsWith(CYRILLIC_NAME_STEM))
-  )
+  const split = nick.split(/[\s'’ʼ-]+/u).filter((w) => w !== '');
+  // D434: «Р о л л і с л» spelled out letter by letter is one word.
+  const spelled =
+    split.length >= 3 && split.every((w) => [...w].length === 1) ? [split.join('')] : [];
+  if ([...split, ...spelled].some((w) => nameForm(translit(w)).startsWith(CYRILLIC_NAME_STEM)))
     return { ok: false, error: 'denied' };
   const isRole = (form: string): boolean => {
     const w = squeeze(form);

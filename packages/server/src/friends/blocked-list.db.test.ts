@@ -5,6 +5,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { connect, databaseUrl, type DbHandle } from '../db/client.ts';
 import { migrateDb } from '../db/migrate.ts';
 import { users } from '../db/schema.ts';
+import { aliasLocale, minorAlias } from '../accounts/minor-alias.ts';
 import { block, blockedOf, unblock } from './friends.ts';
 
 const T0 = new Date('2027-04-04T10:00:00Z');
@@ -37,7 +38,7 @@ it('lists the blocked players of the blocker only, latest first', async () => {
   expect((await blockedOf(h.db, me)).map((b) => b.userId)).toEqual([fox]);
 });
 
-it('a blocked player of 13–17 is listed without nick and tag; an account being deleted is not listed', async () => {
+it('a blocked player of 13–17 is listed by an alias, not the nick (D431); an account being deleted is not listed', async () => {
   const me = await user('Я');
   const teen = await user('Підліток');
   await h.db
@@ -51,5 +52,7 @@ it('a blocked player of 13–17 is listed without nick and tag; an account being
     .where(eq(users.id, gone));
   await block(h.db, me, teen, T0);
   await block(h.db, me, gone, T0);
-  expect(await blockedOf(h.db, me, T0)).toEqual([{ userId: teen, nick: null, tag: null }]);
+  const alias = minorAlias(teen, `blocked:${me}`, aliasLocale('Підліток'));
+  expect(alias.nick).not.toContain('Підліток');
+  expect(await blockedOf(h.db, me, T0)).toEqual([{ userId: teen, ...alias }]);
 });

@@ -1,6 +1,6 @@
 /**
  * Round-3 audit u4 M2: the player's own nick, for their own seat in the waiting room and the match. The room names a
- * 13–17 player to nobody (D191: `players` and `lobbyNicks` carry null), not even to that player, who just chose the
+ * 13–17 player by an alias to the others and by null to that player (D191, D431: `players`, `lobbyNicks`), who just chose the
  * nick in onboarding; the session of this browser profile knows it and shows it back to its owner alone.
  */
 import { useEffect, useState } from 'react';

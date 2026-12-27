@@ -571,6 +571,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.hub.createRoom` | Створити кімнату | Create a room |
 | `ui.hub.enterCode` | Ввести код | Enter a code |
 | `ui.hub.noConnection` | Немає зв'язку | No connection |
+| `ui.hub.updated` (аудит мережі r3 H1, 26.12, за дорученням Pasha: сервер іншої версії, а збірки для неї немає) 🔵 | Гру оновлено. Онови сторінку, щоб грати далі | The game was updated. Reload the page to keep playing |
 | `ui.hub.serverBusy` 🔵 | Сервер зараз не приймає нових ігор. Спробуй ще раз за хвилину | The server isn't taking new games right now. Try again in a minute |
 | `ui.room.code` | Код кімнати | Room code |
 | `ui.room.seats` | Місця | Seats |
@@ -658,6 +659,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.trade.getMore` (✎ v9) | Ти отримуєш на {amount} більше, ніж віддаєш | You get {amount} more than you give |
 | `ui.trade.pairLimit` | Ліміт обмінів · {nick}: {used} з {limit} | Trade limit · {nick}: {used} of {limit} |
 | `ui.trade.send` | Надіслати | Send |
+| `ui.trade.sendIn` (✎ З191) | Надіслати через {n} с | Send in {n} s |
 | `ui.trade.waiting` | Чекаю відповіді | Waiting for an answer |
 | `ui.trade.cancel` | Скасувати | Cancel |
 | `ui.trade.changed` | Пропозицію змінено | The offer has changed |
@@ -707,7 +709,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.card.squareAuction` | Стеля {amount} · бонус банку {rules.squareBonusPct} | Cap {amount} · bank bonus {rules.squareBonusPct} |
 | `ui.card.globalInfraMult` | Рента інфраструктури ×{mult} | Infrastructure rent ×{mult} |
 | `ui.card.globalPropMult` | Рента об'єктів ×{mult} | Property rent ×{mult} |
-| `ui.card.globalUpgrade` | Покращення −{pct} | Levels −{pct} |
+| `ui.card.globalUpgrade` | Покращення −{pct} | Levels cost {pct} less |
 | `ui.card.globalPay` | Кожен платить {pct} готівки, не більше {amount} | Everyone pays {pct} of cash, at most {amount} |
 | `ui.card.globalGet` | Кожен отримує {amount} | Everyone gets {amount} |
 | `ui.card.hasPass` | Пропуск уже є | You already have a pass |
@@ -854,8 +856,8 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `hint.L03.payer` | Плати ренту, коли стаєш на чужий об'єкт | Pay rent when you land on another's property |
 | `hint.L03.receiver` | Отримуй ренту, коли стають на твій об'єкт | Collect rent when others land on your property |
 | `hint.L04` | Збери групу: рента ×{rules.groupRentMult} і можна будувати | Complete the set: rent ×{rules.groupRentMult}, then build |
-| `hint.L04.offer` (✎ v9) | Запропонувати {nick}: {amount} за «{cell}» | Offer {nick} {amount} for «{cell}» |
-| `hint.L04.swap` (✎ v9) | Запропонувати {nick}: обмін на «{cell}» | Offer {nick} a swap for «{cell}» |
+| `hint.L04.offer` (✎ v9) | Запропонувати {nick}: {amount} за «{cell}» | Offer {nick}: {amount} for «{cell}» |
+| `hint.L04.swap` (✎ v9) | Запропонувати {nick}: обмін на «{cell}» | Offer {nick}: a swap for «{cell}» |
 | `hint.L05` | Міняйся: до 1 власності з кожного боку плюс гроші | Trade: up to one property each way, plus cash |
 | `hint.L06` | Будуй рівні: рента зросте до ×{rules.levelRentMult3} | Build levels: rent grows up to ×{rules.levelRentMult3} |
 | `hint.build` | Будувати | Build |
@@ -1431,7 +1433,7 @@ UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рі�
 | `ui.log.bought` | Купівля → {nick}: {cell}, {amount} | Purchase → {nick}: {cell}, {amount} |
 | `ui.log.boughtBySubstitute` ✎ 23.12 | Купівля → {nick} (бот-підміна): {cell}, {amount} | Purchase → {nick} (bot stand-in): {cell}, {amount} |
 | `ui.log.built` | {nick}: {cell}, рівень {level} | {nick}: {cell}, level {level} |
-| `ui.log.sold` | {nick}: {cell}, продано рівень {level} | {nick}: {cell}, level {level} sold |
+| `ui.log.sold` | {nick}: {cell}, продано рівень, лишилось {level} | {nick}: {cell}, level {level} sold |
 | `ui.log.mortgaged` | Застава → {nick}: {cell} | Mortgage → {nick}: {cell} |
 | `ui.log.redeemed` | Викуп → {nick}: {cell} | Redeem → {nick}: {cell} |
 | `ui.log.trade` | Обмін: {a} і {b} | Trade: {a} and {b} |
@@ -1991,6 +1993,14 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.help.note` | У листі вкажи нік із тегом і що сталося | In the email, give your nick with its tag and what happened |
 | `ui.help.subject` | Rollisle: допомога | Rollisle: help |
 
+### 4.110 Блок у кімнаті очікування ✎ v1.12
+
+Аудит безпеки гравців р2 (23.12, L4): після «Заблокувати» в кімнаті обидва лишалися за одним столом без пояснення. Блок діє з наступної кімнати; рядок це каже і нагадує, що з цієї можна вийти (D342). Адреса на екрані відмови за віком (`onb.age.parents`) тепер посилання на пошту (L6).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.room.blockedHere` | Заблоковано. У нових кімнатах ви не зустрінетесь, а з цієї можна вийти | Blocked. You won't meet in new rooms, and you can leave this one |
+
 ### 4.106 Нещодавній гравець 13–17 без ніку ✎ v1.12
 
 Аудит безпеки гравців р2 (23.12, H3): нік гравця 13–17, прихований у кімнаті (D191), не з'являється і в «Нещодавніх гравцях» після партії (D336). Рядок замість ніку (він же підпис кнопки меню); «Додати» і меню працюють як для всіх, підтвердження блоку без ніку.
@@ -2044,6 +2054,16 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.friends.blockedList` | Заблоковані | Blocked players |
 | `ui.friends.blockedNoNick` | Заблокований гравець | Blocked player |
 
+### 4.114 Борг на телефоні: готовий крок у картці ✎ v1.12
+
+Аудит зрозумілості р3 (H1, 26.12): на телефоні картка боргу займала всю шторку, а відсилала до «списку нижче», якого не було видно; 3 з 3 читачів не знали, що натиснути першим. Картка тепер тримає суму, «Маєш X, бракує Y» з таймером, готовий наступний крок і «Сплатити». Крок той самий, що радить «Перша гра» (`recommendDebtStep`: спершу найдешевша застава поза повною групою, далі в групі, далі продаж рівня). Пояснення `ui.debt.how`, `ui.debt.timeout` і закрите банкрутство з причиною лежать під «Докладніше»; відкрите банкрутство лишається на виду, окремим рядком. Правил не змінено (spec §25 З180, D440). Рекомендоване, прийнято за дорученням Pasha (26.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.debt.stepMortgage` | Заставити «{name}» · +{amount} | Mortgage {name} · +{amount} |
+| `ui.debt.stepSell` | Продати рівень «{name}» · +{amount} | Sell a level of {name} · +{amount} |
+| `ui.debt.more` | Докладніше | More |
+
 ### 4.110 Обмін: межі суми замість нездійсненної поради ✎ v1.12
 
 Аудит зрозумілості партії р2 (23.12, H2): «Нерівно: попроси ще N» радило поле, яке вимкнено (гроші лише з одного боку, D269), а правила 67 % ніде не було. Тепер під «Нерівно» межі суми для того боку, де гроші, і кнопка, що ставить найближчу дозволену суму. Якщо стара порада нездійсненна, замість неї правило (`{pct}` = мінімальна частка з ядра, 67 %). Межа зверху та сама, що в `ui.trade.cap` (стеля 1,49×). Згода бота не обіцяється: дозволена сума ще не означає «так» (spec §25 З129, D389). Рекомендоване, прийнято за дорученням Pasha (23.12).
@@ -2072,6 +2092,15 @@ Desktop і планшет горизонтально (каркас партії 
 | --- | --- | --- |
 | `onb.roomWaits` | Друг чекає тебе в кімнаті. Ще кілька кроків | A friend is waiting for you in a room. Just a few steps |
 
+### 4.116 Партія: максимум рівнів, журнал, смужка рівня ✎ v1.12
+
+Аудит зрозумілості р3 (M6, M8, M10, M12, 26.12). Коли все вже збудовано, «Будувати» більше не відкриває кошик без «+»: кнопка сіра й каже `ui.build.maxed`. Журнал у шторці на телефоні пише «Нове зверху», бо його читали згори вниз (колонка журналу на комп'ютері має свій заголовок і закомічені знімки). `ui.log.sold` у UK каже, скільки рівнів лишилось: подія UPGRADE_SOLD несе новий рівень, а «продано рівень 2» читали як номер проданого. EN-рядок закріплено закоміченим тестом, тож він лишився. EN `ui.card.globalUpgrade` тепер «Levels cost {pct} less», бо «Levels −25%» читали як втрату рівнів. UK «Покращення −{pct}» закріплено тестом. Під смужкою XP у підсумках стоїть видимий підпис `ui.profile.xp` («… XP до рівня N»), бо смужку над ціллю тижня читали як прогрес цілі. EN кнопка підказки L04 має двокрапку після ніку («Offer Bot 3: 132 for …»), бо «Bot 3 132» читали як одне ім'я. «Ще один останній раунд» і «лідер +N» закріплені закоміченими тестами й не мінялись. Правил не змінено (spec §25 З182, D442). Рекомендоване, прийнято за дорученням Pasha (26.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.build.maxed` | Тут уже максимум рівнів | Every level here is built |
+| `ui.log.newestFirst` | Нове зверху | Newest first |
+
 ### 4.112 Реванш на хвилину, вихід із видалення акаунта ✎ v1.12
 
 Аудит зрозумілості меню р2 (23.12, M9, L2): кнопка «Реванш» зникала разом із кімнатою приблизно за хвилину після фіналу без жодного слова (вікно підсумків 60 с, перший голос відкриває 45 с, spec #93). Тепер до першого голосу під нею рядок про хвилину; коли йде відлік, його замінює лічильник. У підтвердженні видалення бліде «Скасувати» стояло поруч із «це не скасувати»: тепер це повна кнопка «Залишити акаунт». Також на картці сповіщень iPhone список більше не додає власних номерів до «1.» і «2.» у текстах (L8, лише стиль). Рекомендоване, прийнято за дорученням Pasha (spec §25 З134, D394, 23.12).
@@ -2080,6 +2109,19 @@ Desktop і планшет горизонтально (каркас партії 
 | --- | --- | --- |
 | `ui.results.rematchHow` | Реванш можна обрати протягом хвилини після фіналу | Rematch is open for a minute after the end |
 | `ui.account.deleteKeepIt` | Залишити акаунт | Keep my account |
+
+### 4.115 Обмін: що сталося з пропозицією і що просиш ✎ v1.12
+
+Аудит зрозумілості р3 (M1–M4, M7, 26.12). Коли пропозицію прийнято, вікно просто зникало, і про це здогадувались лише за грошима чи журналом (4 з 4). Тепер автор пропозиції бачить повідомлення `ui.trade.agreed` / `ui.trade.agreedGot`, а сторонні гравці, як і раніше, рядок журналу. Хто давав найбільше, що дозволяють правила або гаманець, отримував пораду «Можна запропонувати більше», якої не виконати. Тепер `ui.trade.rejectedMax`. У чернетці вибране майно ховалося під нижньою панеллю, тож угорі є рядок «Просиш: …» / «Даєш: …». Після «Змінити» в зустрічній чернетці є кнопка «Назад до пропозиції». «думає · 5:55» на телефоні тепер стоїть на верху аватара й не закриває гроші. Тексти черги карток і правило «67 %» закріплені закоміченими тестами, тому не мінялись. Правил не змінено (spec §25 З181, D441). Рекомендоване, прийнято за дорученням Pasha (26.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.trade.agreed` | {nick}: обмін прийнято | {nick} accepted your trade |
+| `ui.trade.agreedGot` | {nick}: обмін прийнято, тепер твоє {what} | {nick} accepted: {what} is yours now |
+| `ui.trade.rejectedMax` | {nick} не міняє це майно. Спробуй інше або пізніше | {nick} won't trade this. Try another property or later |
+| `ui.trade.pickedGive` | Даєш: «{name}» · {amount} | You give: {name} · {amount} |
+| `ui.trade.pickedGet` | Просиш: «{name}» · {amount} | You ask for: {name} · {amount} |
+| `ui.trade.backToOffer` | Назад до пропозиції | Back to the offer |
 
 ### 4.111 Карантин і остання картка черги ✎ v1.12
 
