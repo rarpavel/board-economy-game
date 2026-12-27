@@ -247,7 +247,8 @@ export function Onboarding({
         locale,
         minorUntil: until,
         cookie: leftSession(deviceStorage()) ? 'drop' : 'restore',
-        // З330: the player came back as they were; the server's age record stays, and a 13–17 one holds here too.
+        // З330: the player came back as they were. З370: a 13–17 answer is taken (guest.ts keepYounger); an older one
+        // never lifts the server's 13–17 record, which holds here too.
         onRestored: (serverUntil) => {
           restored.current = true;
           age = serverUntil ?? until;

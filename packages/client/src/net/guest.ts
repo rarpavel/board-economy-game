@@ -82,6 +82,8 @@ interface CookieSession {
   readonly nick: string | null;
   /** `YYYY-MM-01` while the player is 13–17 by the server's record, else null. */
   readonly minorUntil: string | null;
+  /** A guest's session; false for an account with a login (Google, Apple, Discord, email). */
+  readonly guest: boolean;
 }
 
 /** Better Auth's answer to an anonymous sign-in while the cookie holds a guest's session (З330). */
@@ -113,7 +115,12 @@ async function cookieSession(
     } | null;
     const token = tokenOf(body?.session ?? null);
     if (token === null) return null;
-    return { token, nick: nickOf(body), minorUntil: minorUntilOf(body?.user, new Date()) };
+    return {
+      token,
+      nick: nickOf(body),
+      minorUntil: minorUntilOf(body?.user, new Date()),
+      guest: (body?.user as { isAnonymous?: unknown } | null)?.isAnonymous !== false,
+    };
   } catch {
     return null;
   }
@@ -206,10 +213,55 @@ async function ageStepSignIn(
     await dropCookieSession(endpoint, fetchFn);
     return signIn(endpoint, store, fetchFn, options, false);
   }
-  const back = await cookieSession(endpoint, fetchFn);
-  if (back === null) return signIn(endpoint, store, fetchFn, options);
+  const found = await cookieSession(endpoint, fetchFn);
+  if (found === null) {
+    const made = await signIn(endpoint, store, fetchFn, options);
+    if (made.restored === null || !younger(made.restored, options.minorUntil)) return made;
+    // A refusal took a guest's cookie session back after all (another tab made it meanwhile).
+    try {
+      return { ...made, restored: await keepYounger(endpoint, fetchFn, made.restored, options) };
+    } catch (e) {
+      await store.clear();
+      throw e;
+    }
+  }
+  if (younger(found, options.minorUntil) && !found.guest) {
+    // З370, D631: an account with a login is never changed by another person's answer. Its session ends in this
+    // browser (the owner signs in again and loses nothing), and the player who answered starts as a new guest.
+    await dropCookieSession(endpoint, fetchFn);
+    return signIn(endpoint, store, fetchFn, options, false);
+  }
+  const back = younger(found, options.minorUntil)
+    ? await keepYounger(endpoint, fetchFn, found, options)
+    : found;
   await store.set(back.token);
   return { token: back.token, nick: back.nick, restored: back };
+}
+
+/** The age step answered 13–17 with a later month than the server's record of this session (none for an adult). */
+function younger(back: CookieSession, minorUntil: string | null | undefined): boolean {
+  return minorUntil != null && (back.minorUntil === null || back.minorUntil < minorUntil);
+}
+
+/**
+ * Scenario audit r5 group 5 M-2 (З370, D630): the guest who came back by cookie answered 13–17 (a shared computer: a
+ * teen after an adult). The answer is taken: the server keeps the later month (`POST /api/me/minor`), and an older
+ * answer never lifts a stored 13–17 record. Throws the server's refusal before the session is kept, so the step asks
+ * again.
+ */
+async function keepYounger(
+  endpoint: string,
+  fetchFn: typeof fetch,
+  back: CookieSession,
+  options: SignInOptions,
+): Promise<CookieSession> {
+  const res = await fetchFn(`${endpoint}/api/me/minor`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${back.token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ minorUntil: options.minorUntil }),
+  });
+  if (!res.ok) throw new AuthError(res.status);
+  return { ...back, minorUntil: options.minorUntil ?? back.minorUntil };
 }
 
 /**
