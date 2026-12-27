@@ -158,7 +158,7 @@ export interface BoardEvents {
    * Island plan I-R3, for the match layout (redesign M1): CSS px along each edge of the board canvas that the HUD, the
    * dock or a side panel covers for good. The camera fits the overview and centres every look in the rest.
    */
-  readonly setSafeArea: (cssPx: SafeArea) => void;
+  readonly setSafeArea: (cssPx: SafeArea, snap?: boolean) => void;
   /** Island plan I-A1: the cells an action can take now, over a dimmed rest (null clears); kept across a new board. */
   readonly setHighlights: (h: Highlights | null) => void;
 }
@@ -392,10 +392,14 @@ export function useBoardEvents({
     if (debug.current?.getAttribute('data-motion') === 'busy') return;
     const { app, view: v } = board;
     easing.current = true;
+    // Re-audit r6 i2 M1/L1: `data-motion` stays idle while the camera eases outside the queue; tests that tap a cell
+    // wait for `data-camera="still"` as well.
+    debug.current?.setAttribute('data-camera', 'moving');
     const step = (t: { deltaMS: number }): void => {
       const busy = debug.current?.getAttribute('data-motion') === 'busy';
       if (!busy && v.frame(t.deltaMS)) return;
       easing.current = false;
+      debug.current?.setAttribute('data-camera', 'still');
       app.ticker.remove(step);
       if (!busy) {
         app.ticker.stop();
@@ -986,10 +990,16 @@ export function useBoardEvents({
       view.placeTokens(positions.current);
       // Nothing will play a purchase for this state: its new flags stand up now.
       view.releaseFlags();
-      // The finished state came after the queue had settled (MATCH_ENDED first): the finale plays now, on frames of
-      // its own (re-audit r5 i3 L4: no queue runs the ticker here, and the results wait for the finale).
-      if (!finaleShown.current && showFinale(view, state, finaleShown)) easeRef.current?.();
     }
+    // The finished state came after the queue had settled (MATCH_ENDED first): the finale plays now, on frames of its
+    // own (re-audit r5 i3 L4: no queue runs the ticker here, and the results wait for the finale). Re-audit r6 i3 M1:
+    // also while the camera still eases to the overview that settle started; settle will not run again for it.
+    if (
+      (queue.current === null || queue.current.eventsSettled) &&
+      !finaleShown.current &&
+      showFinale(view, state, finaleShown)
+    )
+      easeRef.current?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [board, state, locale]);
   // Island plan I-M7: the lasting global event's badge on the plaza, while it lasts.
@@ -1038,7 +1048,7 @@ export function useBoardEvents({
     if (highlights.current !== null) view?.setHighlights(highlights.current);
   }, [view]);
   const setSafeArea = useCallback(
-    (cssPx: SafeArea): void => {
+    (cssPx: SafeArea, snap = false): void => {
       const a = safeCss.current;
       if (
         a.top === cssPx.top &&
@@ -1049,12 +1059,17 @@ export function useBoardEvents({
         return;
       safeCss.current = cssPx;
       if (!applySafeArea()) return;
+      // Re-audit r6 i2 M1: the role pick has just closed; the island stands in its place before «Кинути» takes taps.
+      if (snap) {
+        board?.view.snapCamera();
+        return;
+      }
       // While the queue plays it steps the camera; on a still board the camera eases on its own frames, so a picked
       // cell and its card stay (waking an idle queue would start it and drop them).
       if (debug.current?.getAttribute('data-motion') === 'busy') queue.current?.wake();
       else easeCamera();
     },
-    [applySafeArea, easeCamera],
+    [applySafeArea, easeCamera, board],
   );
   // A new view starts without one: the page's last safe area applies to it too.
   useEffect(() => {

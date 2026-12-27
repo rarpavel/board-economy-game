@@ -93,6 +93,14 @@ export class MotionQueue {
     this.running = false;
   }
 
+  /**
+   * Every event has played and `onIdle` has run; what they started may still tween (the camera easing to the overview).
+   * Re-audit r6 i3 M1: a state that comes in that tail must not wait for an `onIdle` that will not come again.
+   */
+  get eventsSettled(): boolean {
+    return this.queue.isIdle;
+  }
+
   /** Nothing queued, nothing tweening. */
   get isIdle(): boolean {
     return this.queue.isIdle && !motionBusy();

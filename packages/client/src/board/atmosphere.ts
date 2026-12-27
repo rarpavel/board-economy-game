@@ -123,6 +123,50 @@ function inside(points: readonly Point[], width: number, height: number): number
   ]);
 }
 
+/** Share of the room between the cliff's foot and the canvas edge the shoal may take (re-audit r6 i1 M1). */
+const SHOAL_ROOM = 0.6;
+
+/**
+ * Re-audit r6 i1 M1: the shoal's rings (outermost first, point k of each off `foot[k]`, the cliff's foot) eased into
+ * the canvas instead of cut by its edge, which drew a straight line beside the island. Along each axis, where the
+ * outermost ring would pass `SHOAL_ROOM` of the room to the edge, every ring at that point narrows by the same factor:
+ * near a side the rings follow the shore, closer together and in their order, and stop short of the edge. Where there
+ * is room nothing moves. The cached island texture still never grows past the canvas (island audit 4-perf).
+ */
+export function easedRings(
+  rings: readonly (readonly Point[])[],
+  foot: readonly Point[],
+  width: number,
+  height: number,
+): number[][] {
+  const outer = rings[0] ?? [];
+  /** Factor for the ring offsets at a point along one axis: 1 with room, below it as the outer ring nears the edge. */
+  const factor = (v: number, from: number, max: number): number => {
+    const d = Math.abs(v - from);
+    if (d === 0) return 1;
+    const cap = SHOAL_ROOM * Math.max(0, v > from ? max - from : from);
+    // As it is up to half the cap, then bent (same slope) so that it only nears the cap.
+    const knee = cap / 2;
+    if (d <= knee) return 1;
+    if (knee === 0) return 0;
+    return (knee + knee * Math.tanh((d - knee) / knee)) / d;
+  };
+  const scale = outer.map((p, k) => {
+    const f = foot[k] ?? p;
+    return { x: factor(p.x, f.x, width), y: factor(p.y, f.y, height) };
+  });
+  return rings.map((ring) =>
+    ring.flatMap((p, k) => {
+      const f = foot[k] ?? p;
+      const s = scale[k] ?? { x: 1, y: 1 };
+      return [
+        Math.max(0, Math.min(width, f.x + (p.x - f.x) * s.x)),
+        Math.max(0, Math.min(height, f.y + (p.y - f.y) * s.y)),
+      ];
+    }),
+  );
+}
+
 /** Open water over the whole canvas, its ripples, the steps of the shoal and the island's shadow on the water. */
 export function drawWater(
   g: Graphics,
@@ -142,10 +186,11 @@ export function drawWater(
       .stroke({ width: Math.max(1, 0.8 * u), color: tones.ripple, cap: 'round' });
   }
   // The island's shadow on open water, under the shoal so the shoal stays light.
-  g.poly(inside(geo.shadow, width, height), true).fill({ color: tones.deep, alpha: 0.28 });
-  geo.shoal.forEach((ring, k) => {
+  const [shadow = []] = easedRings([geo.shadow], geo.cliff, width, height);
+  g.poly(shadow, true).fill({ color: tones.deep, alpha: 0.28 });
+  easedRings(geo.shoal, geo.cliff, width, height).forEach((ring, k) => {
     const color = tones.steps[k];
-    if (color !== undefined) g.poly(inside(ring, width, height), true).fill({ color });
+    if (color !== undefined) g.poly(ring, true).fill({ color });
   });
   // A short contact shadow at the cliff's foot, cast to the right: the light comes from the left.
   g.poly(
