@@ -78,7 +78,7 @@ export class RematchVote {
   }
 
   /**
-   * Backlog C05 (spec §25 З481): the vote was decided with no rematch although someone had voted (nobody who voted was
+   * Backlog C05 (spec §25 З451): the vote was decided with no rematch although someone had voted (nobody who voted was
    * present at the deadline). The count then names no ready seat, so the others do not read «Реванш почався без тебе».
    */
   get lapsed(): boolean {

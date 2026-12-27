@@ -1,5 +1,5 @@
 /**
- * Backlog C05 (spec §25 З481, D711): one person voted for the rematch and dropped for longer than the reconnect
+ * Backlog C05 (spec §25 З451, D711): one person voted for the rematch and dropped for longer than the reconnect
  * window, nobody else voted: the vote lapses with no rematch. The others then get a count with no ready seat, so their
  * results do not say «Реванш почався без тебе». Helpers as in match-room.rematch-grace.test.ts.
  */

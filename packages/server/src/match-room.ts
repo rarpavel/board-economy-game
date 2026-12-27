@@ -3771,7 +3771,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       if (outcome.kind === 'start') {
         this.rematchStarting = this.startRematch(vote, outcome.ready);
       }
-      // Backlog C05 (З481): the others learn that the vote lapsed, so nobody reads that it started without them.
+      // Backlog C05 (З451): the others learn that the vote lapsed, so nobody reads that it started without them.
       if (vote.lapsed) this.broadcastRematch();
     }
     this.rematchWake?.clear();
@@ -3809,7 +3809,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const connected = this.rematchSeats();
     return {
       type: 'rematch',
-      // Backlog C05 (З481): a vote that lapsed (nobody who voted was there at the deadline) started nothing.
+      // Backlog C05 (З451): a vote that lapsed (nobody who voted was there at the deadline) started nothing.
       ready: vote.lapsed ? [] : vote.readyOf(connected),
       of: vote.of(connected),
       msLeft: Math.max(0, Math.floor(vote.deadlineAt - MatchRoom.now())),
