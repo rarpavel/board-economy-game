@@ -5,6 +5,18 @@
  */
 import { askMyReturn, UNREACHABLE } from './myMatch.ts';
 
+/**
+ * Network audit r4 H1: how long the results room stays open after the end without a vote (the server's
+ * RESULTS_WINDOW_MS, kept equal in test/parity/shared-constants.test.ts).
+ */
+export const RESULTS_WINDOW_MS = 60_000;
+
+/** Network audit r4 H1: a rejoin of the results room: tried until `until`, then `settle` decides the screen. */
+export interface ResultsReturn {
+  readonly until: number;
+  readonly settle: () => void;
+}
+
 /** How long after the vote's countdown the rematch is still looked for (its start, the network coming back). */
 export const REMATCH_FIND_GRACE_MS = 60_000;
 export const REMATCH_FIND_EVERY_MS = 2_000;
