@@ -301,6 +301,12 @@ export function Results({
   /** 0 = not known (no progress read and no new level from the room). */
   const level = Math.max(rewards?.progress.level ?? 0, matchRewards?.level ?? 0);
   const gained = matchRewards?.xp ?? rewards?.gained ?? 0;
+  const levelUp = matchRewards !== null && matchRewards.level !== null;
+  const tipLine = tip !== null && !(firstGame !== null && bankrupt && firstGame.why !== null) && (
+    <p className="meta results-tip" data-testid="results-tip">
+      {t(`ui.why.tip.${tip}`, { 'rules.groupRentMult': config.groupRentMultiplier })}
+    </p>
+  );
   // The layer opens over whatever had focus; focus starts on its heading.
   useEffect(() => headingRef.current?.focus({ preventScroll: true }), []);
   return (
@@ -377,12 +383,9 @@ export function Results({
       </div>
       <div className="results-body">
         {/* Retention audit M5: a loss teaches one thing; the first game's «Чому так сталося» already does. Retention
-            audit r2 M3 (З263): first in the body, right under the place, so «Грати ще» never covers it. */}
-        {tip !== null && !(firstGame !== null && bankrupt && firstGame.why !== null) && (
-          <p className="meta results-tip" data-testid="results-tip">
-            {t(`ui.why.tip.${tip}`, { 'rules.groupRentMult': config.groupRentMultiplier })}
-          </p>
-        )}
+            audit r2 M3 (З263): first in the body, right under the place, so «Грати ще» never covers it. Retention audit
+            r3 M3 (З267): a new level comes first, the tip right under its reward. */}
+        {!levelUp && tipLine}
         {/* G3-H1: the room's rewards show even when the progress read failed (no token, 401). Retention audit H4: first in
             the body, above the capital breakdown, so a phone sees the new level and its reward without scrolling. */}
         {(rewards !== null || matchRewards !== null) && (
@@ -398,17 +401,6 @@ export function Results({
                 </span>
               )}
             </p>
-            {/* Retention audit r2 M3 (З263): XP grows with the match clock up to 40 min (D243); a shorter match says so,
-                instead of a smaller number alone. «Перша гра» and a newcomer's own learning-pace match get the full XP. */}
-            {gained > 0 &&
-              firstGame === null &&
-              !newcomerRoom &&
-              clockMs !== null &&
-              clockMs < FULL_XP_CLOCK_MS && (
-                <p className="meta" data-testid="results-xp-why">
-                  {t('ui.results.xpShort')}
-                </p>
-              )}
             {matchRewards !== null && matchRewards.level !== null && (
               <p className="results-xp-row" role="status" data-testid="results-level-up">
                 <Icon name="star" size={18} />
@@ -438,6 +430,19 @@ export function Results({
               (matchRewards.level !== null || matchRewards.unlocked.length > 0) && (
                 <p className="meta" data-testid="results-rewards-where">
                   {t('ui.results.rewardsWhere')}
+                </p>
+              )}
+            {/* Retention audit r2 M3 (З263): XP grows with the match clock up to 40 min (D243); a shorter match says so,
+                instead of a smaller number alone. «Перша гра» and a newcomer's own learning-pace match get the full XP.
+                Retention audit r3 M3 (З267): under the new level and its reward, so on 360×640 the line never pushes
+                «Вдягнути» under the buttons. */}
+            {gained > 0 &&
+              firstGame === null &&
+              !newcomerRoom &&
+              clockMs !== null &&
+              clockMs < FULL_XP_CLOCK_MS && (
+                <p className="meta" data-testid="results-xp-why">
+                  {t('ui.results.xpShort')}
                 </p>
               )}
             {/* The bar is the progress read's; hidden while it still shows the level before this match's. */}
@@ -486,6 +491,7 @@ export function Results({
             )}
           </section>
         )}
+        {levelUp && tipLine}
         {me !== undefined && (
           <section
             className="results-mine"

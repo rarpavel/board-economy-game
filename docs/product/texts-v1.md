@@ -1322,6 +1322,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.push.ask.later` | Не зараз | Not now |
 | `ui.push.ask.done` | Сповіщення увімкнено. Змінити можна в Налаштуваннях | Notifications are on. You can change them in Settings |
 | `ui.push.ask.install` | Щоб сповіщення приходили на iPhone, додай Rollisle на початковий екран | To get notifications on iPhone, add Rollisle to your Home Screen |
+| `ui.push.ask.installGuest` | Щоб сповіщення приходили на iPhone, додай Rollisle на початковий екран. Але спершу прив'яжи вхід у Профілі: застосунок з початкового екрана може почати з нового гравця, а вхід поверне твій рівень і друзів | To get notifications on iPhone, add Rollisle to your Home Screen. But first link a sign-in in Profile: the Home Screen app may start as a new player, and signing in brings back your level and friends |
 | `ui.push.ask.step1` | 1. Натисни «Поширити» внизу екрана | 1. Tap Share at the bottom of the screen |
 | `ui.push.ask.step2` | 2. Обери «На початковий екран» | 2. Choose Add to Home Screen |
 | `ui.push.ask.ok` | Зрозуміло | Got it |

@@ -485,6 +485,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.push.ask.later': 'Not now',
   'ui.push.ask.done': 'Notifications are on. You can change them in Settings',
   'ui.push.ask.install': 'To get notifications on iPhone, add Rollisle to your Home Screen',
+  'ui.push.ask.installGuest':
+    'To get notifications on iPhone, add Rollisle to your Home Screen. But first link a sign-in in Profile: the Home Screen app may start as a new player, and signing in brings back your level and friends',
   'ui.push.ask.step1': '1. Tap Share at the bottom of the screen',
   'ui.push.ask.step2': '2. Choose Add to Home Screen',
   'ui.push.ask.ok': 'Got it',
