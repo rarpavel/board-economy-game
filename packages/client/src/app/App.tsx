@@ -22,8 +22,7 @@ import {
   type StoredSeat,
 } from '../net/connection.ts';
 import { ClockStopped } from '../match/clockStopped.ts';
-import { pauseWaitsFor, presenceBySeat } from '../match/presence.ts';
-import { seatNamer } from '../match/seatNames.ts';
+import { pauseWaitsFor } from '../match/presence.ts';
 import { withGuest } from '../net/guest.ts';
 import { joinedHere } from '../net/lastResult.ts';
 import { ActionOutbox } from '../net/outbox.ts';
@@ -1102,27 +1101,12 @@ export function App({
   if (!finishedRef.current) resultsOpenUntil.current = null;
   else resultsOpenUntil.current ??= Date.now() + RESULTS_WINDOW_MS;
   mySeatRef.current = session.welcome?.seat ?? null;
-  // Scenario audit r7 group 3 (spec §25 З405): one who surrendered or watches sees whom the pause waits for, no button.
+  // Scenario audit r7 group 3 (spec §25 З405): one who surrendered or watches neither holds nor lifts the pause; the
+  // match screen tells them whom it waits for, no «Продовжити?» here.
   const pauseWaits =
     phase === 'match' && session.soloPaused && session.state !== null
       ? pauseWaitsFor(session.state.seats, session.presence, session.leftSeats, mySeatRef.current)
       : null;
-  const waitNames =
-    pauseWaits === null
-      ? ''
-      : pauseWaits
-          .map(
-            seatNamer(
-              session.players,
-              presenceBySeat(session.presence),
-              t,
-              mySeatRef.current !== null && ownNick != null
-                ? { seat: mySeatRef.current, nick: ownNick }
-                : null,
-              session.seatSlots,
-            ),
-          )
-          .join(', ');
   return (
     // Network audit r3 L3: under «Сервер оновлюється, годинник стоїть» the countdown rings stop too.
     <ClockStopped.Provider
@@ -1157,11 +1141,6 @@ export function App({
       {phase === 'match' && (session.storagePaused || (restoring && serverSide)) && (
         <Banner tone="hint" className="banner">
           {t('ui.banner.serverRestore')}
-        </Banner>
-      )}
-      {pauseWaits !== null && (
-        <Banner tone="hint" className="banner" role="status" testId="pause-waits">
-          {t('ui.solo.pausedWaits', { names: waitNames })}
         </Banner>
       )}
       {phase === 'match' && pauseWaits === null && (session.stillThere || session.soloPaused) && (

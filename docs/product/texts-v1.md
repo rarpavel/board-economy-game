@@ -233,7 +233,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.solo.stillThere` | Продовжити? | Still there? |
 | `ui.solo.stillThereWhy` ✎ v1.12 | Ходу давно немає. Без відповіді партія скоро стане на паузу | No move for a while. Without an answer the game pauses soon |
 | `ui.solo.pausedWhy` ✎ v1.12 | Партія на паузі, поки тебе немає. Натисни, щоб грати далі | The game is paused while you are away. Tap to play on |
-| `ui.solo.pausedWaits` ✎ v1.12 | Чекаємо на {names}. Партія на паузі до 30 хв | Waiting for {names}. The game is paused for up to 30 min |
+| `ui.solo.pausedWaits` ✎ v1.12 | Чекаємо: {names}. Партія на паузі до 30 хв | Waiting for {names}. The game is paused for up to 30 min |
 
 Повний текст плашки «Останній раунд: обміни закриті, будувати вже невигідно» (D68) відкривається тапом. У «Плані» і скрінрідері читається повний текст.
 
