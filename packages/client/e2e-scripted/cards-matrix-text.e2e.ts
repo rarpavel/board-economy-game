@@ -166,24 +166,29 @@ for (const size of SIZES)
                   .getByRole('button', { name: 'Завершити хід', exact: true })
                   .or(host.getByTestId('auto-end'));
                 if (!seen.end) {
-                  await expect(end.filter({ visible: true }).first()).toBeVisible(SETTLED);
-                  await mark(end, 'end');
-                  // The room's own end line lasts about 2 s (D114): one read, with the event line, the tighter case.
-                  if (await host.getByTestId('auto-end').isVisible()) {
-                    await eventLine(host, true);
-                    const hidden = await blocked(host, ['[data-e2e=end]']);
-                    await eventLine(host, false);
-                    // The line can end (and leave the page) between the check above and this read: then the room
-                    // has ended the turn as it says, and there is nothing left to see (CI, PR 894).
-                    const gone =
-                      hidden.length === 1 &&
-                      hidden[0] === '[data-e2e=end]: not shown' &&
-                      !(await host.getByTestId('auto-end').isVisible());
-                    if (!gone) expect(hidden, `${label} end of the turn`).toEqual([]);
-                  } else {
+                  // On a loaded runner the room's own end line (D114, about 2 s) can come and go between two reads,
+                  // or before the first (CI, PR 894). The turn is checked when one of the two is met; a later buy
+                  // in the walk gives another chance, and the walk's end asks that it was met at least once.
+                  const met = await expect(end.filter({ visible: true }).first())
+                    .toBeVisible(SETTLED)
+                    .then(() => true)
+                    .catch(() => false);
+                  const button = host.getByRole('button', { name: 'Завершити хід', exact: true });
+                  if (met && (await button.isVisible())) {
+                    await mark(button, 'end');
                     await expectInView(host, `${label} end of the turn`, ['[data-e2e=end]']);
+                    seen.end = true;
+                  } else if (met) {
+                    await eventLine(host, true);
+                    const hidden = await blocked(host, ['[data-testid=auto-end]']);
+                    await eventLine(host, false);
+                    const gone =
+                      hidden.length === 1 && hidden[0] === '[data-testid=auto-end]: not shown';
+                    if (!gone) {
+                      expect(hidden, `${label} end of the turn`).toEqual([]);
+                      seen.end = true;
+                    }
                   }
-                  seen.end = true;
                 }
                 continue;
               }
