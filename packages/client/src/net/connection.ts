@@ -168,6 +168,15 @@ export function hubFailure(e: unknown): RoomEnd {
     : failure;
 }
 
+/**
+ * Network audit r3 L2: a new room or a code join (not a seat coming back) refused with «auth unavailable» is the same
+ * server that cannot start a game (its database is down), not this device's network.
+ */
+export function newRoomFailure(e: unknown): RoomEnd {
+  const err = e as { code?: unknown; message?: unknown } | null;
+  return err?.code === 503 && err.message === 'auth unavailable' ? 'serverBusy' : hubFailure(e);
+}
+
 /** Network audit r1 L2: an expiry close that came after the room's `serverMoving` notice was a restart, not expiry. */
 export function restartedReason(reason: RoomEnd, movingNoticed: boolean): RoomEnd {
   return reason === 'expired' && movingNoticed ? 'serverRestarted' : reason;
