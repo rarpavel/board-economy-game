@@ -240,6 +240,7 @@ export const uk = {
   'ui.league.points': '{n, plural, one {# очко} few {# очки} many {# очок} other {# очка}}',
   'ui.league.wins':
     '{wins, plural, one {# перемога} few {# перемоги} many {# перемог} other {# перемоги}} · {matches, plural, one {# партія} few {# партії} many {# партій} other {# партії}}',
+  'ui.league.resetsHours': 'До скидання {h} год',
   'ui.league.resets': 'До скидання {d} д {h} год',
   'ui.league.guest': "Прив'яжи вхід, щоб змагатися з друзями",
   'ui.league.title': 'Ліга тижня',
@@ -858,6 +859,12 @@ export const uk = {
   'ui.debt.bankrupt': 'Оголосити банкрутство',
   'ui.debt.bankruptWhat': 'Майно піде на аукціони, а ти дивитимешся партію до кінця',
   'ui.debt.bankruptLocked': 'Можна, лише коли застава й продаж усього не покриють борг',
+  'ui.debt.bankruptAsk': 'Оголосити банкрутство?',
+  'ui.debt.hopeless':
+    'Навіть з усім майном вийде {total} з {amount}. Лишається обмін або банкрутство',
+  'ui.debt.hopelessLast': 'Навіть з усім майном вийде {total} з {amount}. Лишається банкрутство',
+  'ui.debt.dockShort': 'Бракує {short}',
+  'ui.debt.dockReady': 'Суми досить',
   'ui.debt.bankruptConfirm': 'Так, банкрутство',
   'ui.match.surrender': 'Здатися',
   'ui.match.pauseNote': 'Можна просто закрити гру: партія з ботами почекає тебе до 30 хв.',
@@ -1224,6 +1231,7 @@ export const uk = {
   'ui.hub.league': 'Ліга друзів: місце {place}',
   'ui.hub.leagueGap':
     'До {place}-го місця: {n, plural, one {# очко} few {# очки} many {# очок} other {# очка}}',
+  'ui.goals.leftHours': 'ще {h} год',
   'ui.goals.left': 'ще {d} д {h} год',
   'ui.profile.level': 'Рів. {n}',
   'ui.profile.xp': '{xp} / {next} XP до рівня {level}',

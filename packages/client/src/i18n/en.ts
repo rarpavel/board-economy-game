@@ -343,6 +343,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.league.points': '{n, plural, one {# point} other {# points}}',
   'ui.league.wins':
     '{wins, plural, one {# win} other {# wins}} · {matches, plural, one {# game} other {# games}}',
+  'ui.league.resetsHours': 'Resets in {h} h',
   'ui.league.resets': 'Resets in {d} d {h} h',
   'ui.league.guest': 'Link a sign-in to compete with friends',
   'ui.league.title': 'Weekly league',
@@ -871,6 +872,13 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.debt.bankrupt': 'Declare bankruptcy',
   'ui.debt.bankruptWhat': 'Your property goes to auction and you watch the rest of the match',
   'ui.debt.bankruptLocked': "Only if mortgaging and selling everything can't cover the debt",
+  'ui.debt.bankruptAsk': 'Declare bankruptcy?',
+  'ui.debt.hopeless':
+    'Even with all your property you get {total} of {amount}. A trade or bankruptcy is left',
+  'ui.debt.hopelessLast':
+    'Even with all your property you get {total} of {amount}. Bankruptcy is left',
+  'ui.debt.dockShort': '{short} short',
+  'ui.debt.dockReady': 'Enough to pay',
   'ui.debt.bankruptConfirm': 'Yes, go bankrupt',
   'ui.match.surrender': 'Surrender',
   'ui.match.pauseNote':
@@ -1208,6 +1216,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.hub.league': "Friends' league: place {place}",
   'ui.hub.leagueGap':
     '{n, plural, one {# point} other {# points}} to {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place',
+  'ui.goals.leftHours': '{h} h left',
   'ui.goals.left': '{d} d {h} h left',
   'ui.profile.level': 'Lv {n}',
   'ui.profile.xp': '{xp} / {next} XP to level {level}',
