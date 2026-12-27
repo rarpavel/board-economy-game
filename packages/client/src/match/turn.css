@@ -153,6 +153,25 @@
     isolation: isolate;
     padding-block-end: 6px;
   }
+  /* Scenario audit r3 group 2 H-1: someone else's debt, with its countdown beside the two lines. */
+  .action-bar > .debt-watch {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    column-gap: var(--space-2);
+  }
+  .debt-watch > p {
+    grid-column: 1;
+    margin: 0;
+  }
+  .debt-watch > .hint {
+    font: var(--text-caption);
+  }
+  .debt-watch > :not(p) {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
   /* Re-audit r5 u2 L3: why the turn waits, a quiet caption beside «Завершити хід» (the bar keeps its height). */
   .action-bar > .status.end-why {
     margin: 0;
