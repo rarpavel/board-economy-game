@@ -8,7 +8,7 @@ import type { EasyParams } from './easy.ts';
 import type { MediumParams } from './medium.ts';
 import type { BotLevel } from './types.ts';
 
-export const BOTS_CONFIG_VERSION = '1.6.0';
+export const BOTS_CONFIG_VERSION = '1.7.0';
 
 const MEDIUM: MediumParams = Object.freeze({
   buyReserve: 100,
@@ -56,18 +56,22 @@ export const BOTS_CONFIG: BotsConfig = Object.freeze({
   }),
   intermediate: Object.freeze({
     ...MEDIUM,
-    buyReserve: 200,
     // #98 calibration. Config 1.2.0 (I1 ≈26% → 27.6–29.6%) held back building (300 left), bids (0.8 of its value) and
     // «Затримка» (never paid) while nobody at a table with a person completed a group. Spec §25 З100 (D360): with
     // group sales back, the person won 32.9% (target 25–30), so it builds with 150 left, bids up to 0.9 (still never
-    // above the nominal) and pays to leave «Затримка» up to round 10, like the medium bot.
-    buildReserve: 150,
+    // above the nominal) and pays to leave «Затримка» up to round 10, like the medium bot. Spec §25 З197 (D457, #846):
+    // I1 stood at 29.7% on the edge of 25–30 and failed a third of gate runs, so it builds with 110 left, bids up to
+    // 1.3 of its value (still never above the nominal) with ±5% noise and pays to leave «Затримка» up to round 30:
+    // I1 ≈28%. The reserve 200 (§12) and its piece prices (1.45×) stay: 1.47× drops I1 to 8%, 1.40× lifts it to 56%.
+    buyReserve: 200,
+    buildReserve: 110,
     bidReserve: 200,
     tradeReserve: 200,
-    bidCapBp: 9000,
+    bidCapBp: 13000,
+    bidNoiseBp: 500,
     capAtNominal: true,
     offersToHumans: false,
-    jailPayUntilRound: 10,
+    jailPayUntilRound: 30,
   }),
   medium: MEDIUM,
 });
