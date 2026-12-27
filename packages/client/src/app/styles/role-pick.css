@@ -210,3 +210,30 @@
     padding: var(--space-2) var(--space-3);
   }
 }
+/*
+ * UI re-audit r9 M1 (spec §25 З400): from 120 % text the hints over the roles (the turn order, «Моє майно» with five
+ * players, what happens without a pick) left no role on a phone held sideways or a low laptop, and the pick has 20 s.
+ * With larger text the roles come first under the title and the hints follow them; the reading order stays as it is.
+ */
+@layer features {
+  html[data-text-grown] .role-pick-card > .body {
+    display: flex;
+    flex-direction: column;
+  }
+  html[data-text-grown] .role-pick-card > .body > .role-cards {
+    order: -1;
+  }
+  /* Held sideways the panel is about 250 px: beside the portrait «Будівельник» at 125 % ran past the card's edge. The
+     portrait goes over the name, a size smaller, and the name has the card's whole width. */
+  html[data-text-grown] .screen.match.phoneLandscape .role-pick .role-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html[data-text-grown] .screen.match.phoneLandscape .role-pick .role-card > * {
+    grid-column: 1;
+  }
+  html[data-text-grown] .screen.match.phoneLandscape .role-pick .role-card > .role-ring {
+    grid-row: auto;
+    width: var(--control-sm);
+    height: var(--control-sm);
+  }
+}
