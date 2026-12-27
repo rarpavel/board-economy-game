@@ -1797,6 +1797,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   override async onDispose(): Promise<void> {
     MatchRoom.live.delete(this);
+    this.emptyWake?.clear();
+    this.emptyWake = null;
     this.stopPaying();
     this.rematchWake?.clear();
     this.rematchWake = null;
@@ -3517,11 +3519,27 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const vote = this.rematch;
     if (vote === null || !vote.done || this.rematchCreating || this.clients.length > 0) return;
     if (this.match?.state.status !== 'finished' || this.shuttingDown) return;
-    void (this.rematchStarting ?? Promise.resolve()).then(() => {
-      if (this.rematch === vote && this.clients.length === 0 && !this.disposed)
-        void this.disconnect();
-    });
+    if (this.disposed) return;
+    // A seat still within its reconnect window may come back for `rematchRoom`: look again when the window ends.
+    const graceMs = MatchRoom.reconnectWindowSec * 1000;
+    const now = MatchRoom.now();
+    let until = 0;
+    for (const at of this.seatDroppedAt.values())
+      if (now - at < graceMs) until = Math.max(until, at + graceMs);
+    if (until > 0) {
+      this.emptyWake?.clear();
+      this.emptyWake = this.clock.setTimeout(
+        () => {
+          this.emptyWake = null;
+          this.closeEmptyResults();
+        },
+        Math.max(1, (until - now) * MatchRoom.timeScale),
+      );
+      return;
+    }
+    void this.disconnect();
   }
+  private emptyWake: Delayed | null = null;
 
   /** Decides when it is time, then wakes at the next moment that matters; closes the room at the end. */
   private rematchStep(): void {
@@ -3533,11 +3551,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       // seat that did not go to the hub may still come back within the results window.
       const connected =
         vote.deadlineAt === null
-          ? new Set(this.humanSeats().filter((x) => !this.rematchQuit.has(x)))
+          ? new Set(
+              this.humanSeats().filter((x) => !this.rematchQuit.has(x) && !this.leftSeats.has(x)),
+            )
           : this.rematchSeats(now);
       const outcome = vote.decide(now, connected, this.rematchPresent(now));
       // A start is reported once its room exists (network audit r2 N5: a failed one reopens the vote).
-      if (outcome.kind === 'none' && vote.of(connected) > 0) {
+      // Analytics count the seats on the line as before (not the ones the open vote waits for).
+      if (outcome.kind === 'none' && vote.of(this.rematchSeats(now)) > 0) {
         try {
           this.reportRematch(vote, connected, false);
         } catch (e) {
@@ -3697,6 +3718,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     } finally {
       this.rematchCreating = false;
     }
+    if (this.rematch === vote) this.closeEmptyResults();
     // One `rematch` event per results room: a failure that opened a new vote leaves it to that vote.
     if (this.rematch !== vote) return;
     const connected = this.rematchSeats(MatchRoom.now());

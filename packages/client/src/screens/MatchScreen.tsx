@@ -796,6 +796,8 @@ export function MatchScreen({
   const skinUrl = packUrl(session.roomSkin);
   // Network audit r6 M1: a pack that failed to load (no network at the start) is asked for again.
   const [skinAttempt, setSkinAttempt] = useState(0);
+  // A new pack (or a new board) has its own retries.
+  useEffect(() => setSkinAttempt(0), [view, skinUrl]);
   // #79: the diorama layer from a verified skin pack (skin/source.ts: the dev server's own, or a published one).
   useEffect(() => {
     const source = skinSource(skinUrl, __SKIN_DEV_KEY__, import.meta.env.VITE_SKINS_URL);
@@ -803,6 +805,7 @@ export function MatchScreen({
     let cancelled = false;
     let unload: (() => void) | null = null;
     let stopRetry: (() => void) | null = null;
+    let attached = false;
     void loadSkin({ ...source, allowDraft: import.meta.env.DEV })
       .then(async (skin) => {
         if (skin === null) return;
@@ -812,6 +815,7 @@ export function MatchScreen({
           return;
         }
         view.attachSkin(skin.manifest, skin.texture);
+        attached = true;
         setSkin(skin.manifest);
         setSkinImage(() => skin.imageUrl);
         await skin.rest;
@@ -819,7 +823,9 @@ export function MatchScreen({
       })
       .catch((e: unknown) => {
         console.error('skin failed to load', e);
-        if (!cancelled) stopRetry = retrySkinLoad(skinAttempt, () => setSkinAttempt((n) => n + 1));
+        // Only a pack that never reached the board: one already on it (names, prices) stays as it is.
+        if (!cancelled && !attached)
+          stopRetry = retrySkinLoad(skinAttempt, () => setSkinAttempt((n) => n + 1));
       });
     return () => {
       cancelled = true;

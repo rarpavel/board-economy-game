@@ -257,4 +257,37 @@ describe('the results room with nobody on the line (network audit r6 H2, M2)', (
       'results room gone',
     );
   });
+
+  it('an empty room nobody comes back to goes at the end of the results window', async () => {
+    MatchRoom.resultsWindowMs = 2_500;
+    MatchRoom.rematchWindowMs = 2_000;
+    MatchRoom.reconnectWindowSec = 1;
+    const { players, results } = await finished(2);
+    const [a, b] = players as [Player, Player];
+    await Promise.all([a.room.leave(false), b.room.leave(false)]);
+    await sleep(1_500);
+    expect(roomOf(results)).toBeDefined();
+    await until(
+      () => ([...MatchRoom.live].some((r) => r.roomId === results) ? undefined : true),
+      'results room gone',
+    );
+  });
+
+  it('decided, then the last one leaves while a voter is within its reconnect window: the room waits for it', async () => {
+    MatchRoom.resultsWindowMs = 10_000;
+    MatchRoom.rematchWindowMs = 6_000;
+    MatchRoom.reconnectWindowSec = 3;
+    const { players, results } = await finished(2);
+    const [a, b] = players as [Player, Player];
+    a.room.send('rematch', { type: 'rematch' });
+    await until(() => last(b, 'rematch'), 'broadcast');
+    await a.room.leave(false);
+    b.room.send('rematch', { type: 'rematch' });
+    await until(() => last(b, 'rematchRoom'), 'rematchRoom B');
+    await b.room.leave(true);
+    await sleep(500);
+    const back = await rejoin(a, results);
+    await until(() => last(back, 'rematchRoom'), 'rematchRoom A');
+    await back.room.leave();
+  });
 });
