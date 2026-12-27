@@ -789,6 +789,7 @@ export const uk = {
   'ui.trade.reject': 'Відхилити',
   'ui.trade.counter': 'Змінити',
   'ui.trade.groupWarn': 'Обмін дасть: {nick} · повна група',
+  'ui.trade.groupWhy': 'Обережно: зможе будувати, і рента там зросте',
   'ui.trade.confirm': 'Так, прийняти',
   'ui.trade.afterAuction': 'Прийняти можна після аукціону',
   'ui.trade.debtWait': 'Чекає: {nick} збирає борг',

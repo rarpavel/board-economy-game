@@ -805,6 +805,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.trade.reject': 'Decline',
   'ui.trade.counter': 'Change',
   'ui.trade.groupWarn': 'This trade gives {nick} · a full set',
+  'ui.trade.groupWhy': 'Careful: they can build, and the rent there grows',
   'ui.trade.confirm': 'Yes, accept',
   'ui.trade.afterAuction': 'You can accept after the auction',
   'ui.trade.debtWait': 'On hold: {nick} is raising a debt',

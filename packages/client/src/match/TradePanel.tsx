@@ -61,6 +61,8 @@ export interface TradePanelProps {
    * so a refusal must not advise offering more.
    */
   readonly onOffer?: (to: number, maxed: boolean) => void;
+  /** Clarity audit r4 M7 (D496): a trade draft opens (true) or closes (false), so «Кинути» steps back meanwhile. */
+  readonly onDraft?: (open: boolean) => void;
 }
 
 interface Editing {
@@ -79,6 +81,7 @@ export function TradePanel({
   beside = null,
   blockedSeat,
   onOffer,
+  onDraft,
 }: TradePanelProps) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
@@ -86,6 +89,13 @@ export function TradePanel({
   const config = session.welcome?.config ?? null;
   const me = (session.welcome?.seat ?? null) as Seat | null;
   const [editing, setEditing] = useState<Editing | null>(null);
+  const draftOpen = editing !== null;
+  const onDraftRef = useRef(onDraft);
+  onDraftRef.current = onDraft;
+  useEffect(() => {
+    onDraftRef.current?.(draftOpen);
+  }, [draftOpen]);
+  useEffect(() => () => onDraftRef.current?.(false), []);
   const [confirm, setConfirm] = useState<number | null>(null);
   const [sentAt, setSentAt] = useState<number | null>(null);
   // Code audit r3 rules M1 (З191): a sent draft stays open until the room takes it, so a refusal keeps what was set.
@@ -458,6 +468,13 @@ function Incoming({
         {groups.map((s) => (
           <p key={s} className="hint trade-warn">
             {t('ui.trade.groupWarn', { nick: seatName(s) })}
+            {/* Clarity audit r4 M8 (D497): what a full group in someone else's hands means. */}
+            {s !== offer.to && (
+              <>
+                {' '}
+                <strong className="trade-warn-why">{t('ui.trade.groupWhy')}</strong>
+              </>
+            )}
           </p>
         ))}
         {wait?.kind === 'auction' && <p className="hint">{t('ui.trade.afterAuction')}</p>}
@@ -822,6 +839,13 @@ function DraftCard({
         {groups.map((s) => (
           <p key={s} className="hint trade-warn">
             {t('ui.trade.groupWarn', { nick: seatName(s) })}
+            {/* Clarity audit r4 M8 (D497): what a full group in someone else's hands means. */}
+            {s !== draft.from && (
+              <>
+                {' '}
+                <strong className="trade-warn-why">{t('ui.trade.groupWhy')}</strong>
+              </>
+            )}
           </p>
         ))}
       </DecisionCard>

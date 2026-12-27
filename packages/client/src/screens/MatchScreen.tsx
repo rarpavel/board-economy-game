@@ -235,6 +235,8 @@ export function MatchScreen({
   const maxedOffer = useRef<Set<number>>(new Set());
   /** Seats whose surrender was toasted; their following BANKRUPT is not toasted again. */
   const surrenderedSeats = useRef<Set<number>>(new Set());
+  /** Clarity audit r4 M7 (D496): a trade draft is open; «Кинути» steps back to a secondary button meanwhile. */
+  const [tradeDraft, setTradeDraft] = useState(false);
   latest.current = state;
 
   /** issue 106: live announcements of UX v2 §7.2, paced by the announcer; a repeat gets a trailing space. */
@@ -1222,6 +1224,7 @@ export function MatchScreen({
       send={send}
       skin={skin}
       firstGame={firstGame}
+      tradeDraft={tradeDraft}
     />
   );
   const reactionPicker =
@@ -1257,6 +1260,7 @@ export function MatchScreen({
         if (maxed) maxedOffer.current.add(to);
         else maxedOffer.current.delete(to);
       }}
+      onDraft={setTradeDraft}
     />
   );
   const hintCard = (
