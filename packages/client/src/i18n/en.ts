@@ -650,6 +650,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.goals.title': 'Weekly goals',
   'ui.goals.progress': '{progress} / {target}',
   'ui.goals.done': 'Done',
+  'ui.goals.reward': '+{n} XP',
+  'ui.goals.replaceFree': 'You can replace one goal a week, for free',
   'ui.goals.replace': 'Replace',
   'ui.goals.replaceTitle': 'Replace this goal?',
   'ui.goals.replaceText':

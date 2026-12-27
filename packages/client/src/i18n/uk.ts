@@ -542,6 +542,8 @@ export const uk = {
   'ui.goals.title': 'Цілі тижня',
   'ui.goals.progress': '{progress} / {target}',
   'ui.goals.done': 'Виконано',
+  'ui.goals.reward': '+{n} XP',
+  'ui.goals.replaceFree': 'Одну ціль на тиждень можна замінити безплатно',
   'ui.goals.replace': 'Замінити',
   'ui.goals.replaceTitle': 'Замінити ціль?',
   'ui.goals.replaceText':

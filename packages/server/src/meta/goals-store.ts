@@ -163,6 +163,8 @@ export interface GoalsView {
   readonly canReplace: boolean;
   /** Next Monday 00:00 in the player's zone. */
   readonly resetsAt: string;
+  /** XP a completed goal adds (clarity r4 M18, spec §25 З444): the reward shown beside each open goal. */
+  readonly goalXp: number;
 }
 
 /** `GET /api/goals` (decision 6). */
@@ -188,6 +190,7 @@ export async function goalsOf(
     })),
     canReplace: rows.every((r) => r.replacedFrom === null),
     resetsAt: nextLocalMonday(now, zone).toISOString(),
+    goalXp: GOAL_XP,
   };
 }
 
