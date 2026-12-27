@@ -1002,7 +1002,13 @@
   .screen.match.frame .action-bar .buy-card .card-actions > .rl-cta:not(.rl-cta-md) {
     min-height: calc(var(--control-hero) * max(1, var(--text-scale, 1) / 1.25));
   }
-  .screen.match.frame .action-bar .buy-card .card-actions:has(> .no-buy-why) > .far {
+  /* From 150 % text-large.css stacks the buttons at full width; under the zoom they share the row as at 125 %. */
+  html[data-text-large]
+    .screen.match.frame
+    .action-bar
+    .buy-card
+    .card-actions:has(> .no-buy-why)
+    > .far {
     flex: 1 1 0;
     min-width: min-content;
   }
