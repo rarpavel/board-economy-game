@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /** Spec §25 З463: a rematch join that lands after the player went elsewhere leaves the kept seats alone. */
 import { expect, it, vi } from 'vitest';
 
@@ -22,7 +23,7 @@ it('closes the socket like a drop and does not touch the stored seat', async () 
       null,
       () => false,
     ),
-  ).rejects.toThrow();
+  ).rejects.toThrow('join no longer wanted');
   // Not consented: the room keeps the seat.
   expect(room.leave).toHaveBeenCalledWith(false);
   expect(room.reconnection.enabled).toBe(false);
