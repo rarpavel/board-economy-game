@@ -210,7 +210,8 @@ describe('who went home is not waited for (network audit r7 M1, L3)', () => {
     MatchRoom.reconnectWindowSec = 1;
     const { players } = await finished(3);
     const [a, b, c] = players as [Player, Player, Player];
-    await c.room.leave(true);
+    // The winner was still in the game at the end, so only «На головну» on the results (rematchQuit) marks them.
+    await a.room.leave(true);
     let calls = 0;
     MatchRoom.rematchElsewhere = async (pending) => {
       calls += 1;
@@ -228,15 +229,15 @@ describe('who went home is not waited for (network audit r7 M1, L3)', () => {
         ? true
         : undefined;
     try {
-      a.room.send('rematch', { type: 'rematch' });
       b.room.send('rematch', { type: 'rematch' });
-      await until(() => failed(a), 'rematchFailed A');
-      a.room.send('rematch', { type: 'rematch' });
+      c.room.send('rematch', { type: 'rematch' });
+      await until(() => failed(b), 'rematchFailed B');
       b.room.send('rematch', { type: 'rematch' });
-      const room = await until(() => last(a, 'rematchRoom'), 'rematchRoom A', 300);
+      c.room.send('rematch', { type: 'rematch' });
+      const room = await until(() => last(c, 'rematchRoom'), 'rematchRoom C', 300);
       expect(last(b, 'rematchRoom')?.roomId).toBe(room.roomId);
       expect(calls).toBe(2);
-      for (const p of [a, b]) await p.room.leave();
+      for (const p of [b, c]) await p.room.leave();
     } finally {
       MatchRoom.deployDraining = false;
       MatchRoom.rematchElsewhere = null;
