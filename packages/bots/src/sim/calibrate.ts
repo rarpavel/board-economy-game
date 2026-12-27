@@ -20,6 +20,7 @@ import {
   formatGateReport,
   GATE_CELLS,
   GATE_MATCHES,
+  EASY_TABLE_CELLS,
   EXPLOIT_CELLS,
   FRIENDS_TABLE_CELLS,
   HUMAN_TABLE_CELLS,
@@ -265,6 +266,7 @@ if (import.meta.url === `file://${process.argv[1] ?? ''}`) {
       ...HUMAN_TABLE_CELLS,
       ...FRIENDS_TABLE_CELLS,
       ...EXPLOIT_CELLS,
+      ...EASY_TABLE_CELLS,
     ].map((cell) => {
       const r = playCell(cell, n, cryptoRng);
       out(`${cell.id}: ${r.share.toFixed(1)}% (${r.low.toFixed(1)}–${r.high.toFixed(1)}), N ${n}`);

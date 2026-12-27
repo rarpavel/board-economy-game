@@ -72,6 +72,19 @@ export function callFromUrl(pathname: string): string | null {
   return CALL_PATH.exec(pathname)?.[1] ?? null;
 }
 
+const CALL_ID = /^[0-9A-Za-z]{10}$/;
+
+/**
+ * The «Покликати друга» link of this page: the `/c/{id}` path, or `?call={id}` on the copy of another build
+ * (`/b/<build>/`, network audit r4 M3), where the call link is carried when its match runs on an older server.
+ */
+export function callFromLocation(pathname: string, search: string): string | null {
+  const path = callFromUrl(pathname);
+  if (path !== null) return path;
+  const id = new URLSearchParams(search).get('call');
+  return id !== null && CALL_ID.test(id) ? id : null;
+}
+
 /**
  * Scenario audit r1 group 4 M2: before a new person's onboarding, is this `/c/` link already used or closed? Asks the
  * session-free preview; true only for its 404, so a network error or a 429 never hides a working invite.

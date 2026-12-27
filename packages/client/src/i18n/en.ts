@@ -1209,6 +1209,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.yourCapital': 'Your net worth',
   'ui.results.other':
     '{place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place: {nick} · {amount}',
+  'ui.results.xpShort': 'Full XP comes from matches of 40 minutes or more',
   'ui.results.xp': '+{n} XP',
   'ui.results.levelUp': 'New level {n}!',
   'ui.results.achievements': 'Achievements this game: {names}',

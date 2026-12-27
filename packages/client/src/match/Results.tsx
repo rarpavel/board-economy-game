@@ -109,6 +109,11 @@ export interface ResultsProps {
   readonly scene?: ReactNode;
   /** Reads level, XP and weekly goals for the viewer; the server's by default (tests pass a stub). */
   readonly loadRewards?: RewardsLoader;
+  /**
+   * Retention audit r2 M3: a newcomer sat in this room, so «Навчальний темп» may have given full XP under 40 minutes
+   * (D243); the short-match XP line stays hidden.
+   */
+  readonly newcomerRoom?: boolean;
   /** Scenario audit r2 G6-M1: the weekly goals read while the match ran, to find the goal it moved. */
   readonly goalsBefore?: GoalsView | null;
 }
@@ -127,6 +132,9 @@ const POP_AT_MS = 200;
 
 /** Podium columns left to right: second, first, third (the winner in the middle). */
 const PODIUM_ORDER: Readonly<Record<number, number>> = { 1: 2, 2: 1, 3: 3 };
+
+/** D243: the match clock that gives full XP (server meta/xp.ts FULL_CLOCK_MS). */
+const FULL_XP_CLOCK_MS = 40 * 60_000;
 
 /** Whole seconds left of the rematch window, counted from when the count arrived. */
 function useSecondsLeft(msLeft: number | null): number | null {
@@ -206,6 +214,7 @@ export function Results({
   roleGain = null,
   appearance,
   clockMs = null,
+  newcomerRoom = false,
   scene,
   loadRewards = loadRewardsDefault,
   goalsBefore = null,
@@ -367,6 +376,13 @@ export function Results({
         </ol>
       </div>
       <div className="results-body">
+        {/* Retention audit M5: a loss teaches one thing; the first game's «Чому так сталося» already does. Retention
+            audit r2 M3 (З263): first in the body, right under the place, so «Грати ще» never covers it. */}
+        {tip !== null && !(firstGame !== null && bankrupt && firstGame.why !== null) && (
+          <p className="meta results-tip" data-testid="results-tip">
+            {t(`ui.why.tip.${tip}`, { 'rules.groupRentMult': config.groupRentMultiplier })}
+          </p>
+        )}
         {/* G3-H1: the room's rewards show even when the progress read failed (no token, 401). Retention audit H4: first in
             the body, above the capital breakdown, so a phone sees the new level and its reward without scrolling. */}
         {(rewards !== null || matchRewards !== null) && (
@@ -382,6 +398,17 @@ export function Results({
                 </span>
               )}
             </p>
+            {/* Retention audit r2 M3 (З263): XP grows with the match clock up to 40 min (D243); a shorter match says so,
+                instead of a smaller number alone. «Перша гра» and a newcomer's own learning-pace match get the full XP. */}
+            {gained > 0 &&
+              firstGame === null &&
+              !newcomerRoom &&
+              clockMs !== null &&
+              clockMs < FULL_XP_CLOCK_MS && (
+                <p className="meta" data-testid="results-xp-why">
+                  {t('ui.results.xpShort')}
+                </p>
+              )}
             {matchRewards !== null && matchRewards.level !== null && (
               <p className="results-xp-row" role="status" data-testid="results-level-up">
                 <Icon name="star" size={18} />
@@ -541,12 +568,6 @@ export function Results({
               })}
             </p>
           </section>
-        )}
-        {/* Retention audit M5: a loss teaches one thing; the first game's «Чому так сталося» already does. */}
-        {tip !== null && !(firstGame !== null && bankrupt && firstGame.why !== null) && (
-          <p className="meta results-tip" data-testid="results-tip">
-            {t(`ui.why.tip.${tip}`, { 'rules.groupRentMult': config.groupRentMultiplier })}
-          </p>
         )}
         {firstGame !== null ? (
           <div className="results-actions">
