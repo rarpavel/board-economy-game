@@ -1,0 +1,47 @@
+name: CI health
+# Tech-lead 27.12 (Pasha: "оптимізувати, щоб не було таких зависань"): a flaky e2e-scripted test retried on almost every
+# pull request from 23.12 and was noticed on 27.12, while the job grew from 10 to 19 minutes. Each morning this reads the
+# last day of pull-request CI runs (scripts/ci-health.mjs) and, when a test passed only on retry in 2 or more runs or
+# the e2e-scripted shards' median is over 12 minutes, alerts the ops channel and comments on one `ops:alert` issue.
+on:
+  schedule:
+    - cron: '30 6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            scripts/ci-health.mjs
+            scripts/ops-alert.sh
+            deploy/playtest/rollisle-alert
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OUT: ${{ runner.temp }}/ci-health.md
+        run: node scripts/ci-health.mjs
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SENTRY_DSN: ${{ vars.SENTRY_SERVER_DSN }}
+          ALERT_SOURCE: github
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          OUT: ${{ runner.temp }}/ci-health.md
+        run: |
+          set -euo pipefail
+          [ -s "$OUT" ] || { echo "The path to main is healthy."; exit 0; }
+          { echo '### CI health'; cat "$OUT"; } >> "$GITHUB_STEP_SUMMARY"
+          bash deploy/playtest/rollisle-alert ops.ci "the path to main needs a look: $RUN"
+          bash scripts/ops-alert.sh 'CI health: the path to main needs a look' "$(printf 'Last 24 h of pull-request CI (%s):\n\n%s' "$RUN" "$(cat "$OUT")")"
