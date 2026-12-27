@@ -10,7 +10,8 @@ export const uk = {
   'ui.banner.lastRoundMore': 'Додатковий раунд, він останній',
   'ui.banner.reconnecting': "Відновлюємо зв'язок…",
   'ui.banner.serverRestore': 'Сервер оновлюється, годинник стоїть',
-  'ui.match.botPlayed': 'Поки тебе не було, бот зіграв за тебе ходів: {n}',
+  'ui.match.botPlayed':
+    'Поки тебе не було, бот зіграв за тебе ходів: {n}. Що він зробив, видно в журналі',
   'ui.banner.botPlays': 'Бот грає за тебе · Я тут',
   'ui.banner.out': 'Ти поза грою: дивись до кінця чи виходь',
   'ui.banner.outBankrupt': 'Ти поза грою, майно пішло на аукціони',

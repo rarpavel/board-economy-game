@@ -1772,7 +1772,7 @@ Desktop і планшет горизонтально (каркас партії 
 
 | Ключ | UK | EN |
 | --- | --- | --- |
-| `ui.match.botPlayed` | Поки тебе не було, бот зіграв за тебе ходів: {n} | While you were away, the bot played turns for you: {n} |
+| `ui.match.botPlayed` ✎ v1.12 (§4.147) | Поки тебе не було, бот зіграв за тебе ходів: {n}. Що він зробив, видно в журналі | While you were away, the bot played turns for you: {n}. The journal shows what it did |
 
 ### 4.83 Сесію перенесено на інший пристрій ✎ v1.10
 
@@ -2316,6 +2316,10 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.hud.out` (без роду гравця; `ui.hud.left` лишається для «Вийти») | поза грою | out |
 | `ui.auction.why.surrenderOf` | Здача: {nick}. Ставить кожен, платить лише переможець | Gave up: {nick}. Anyone bids, only the winner pays |
 | `ui.auction.why.surrenderOwn` | Твоє майно після здачі. Ставить кожен, платить лише переможець | Your property after giving up. Anyone bids, only the winner pays |
+
+### 4.147 Що бот зробив за тебе ✎ v1.12
+
+Сценарний аудит р5 групи 3 (L-5), 27.12. Після обриву тост казав лише «бот зіграв за тебе ходів: 1», не кажучи, що саме. Рядок `ui.match.botPlayed` вище тепер показує, де це видно: у журналі, який після повернення дописано з історії кімнати. Рекомендоване, прийнято за дорученням Pasha (spec §25 З441).
 
 ## 5. Дані укр-скіна «Україна»
 
