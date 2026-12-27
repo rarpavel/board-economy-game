@@ -3,10 +3,12 @@ name: Protected changes
 # needs, in its description, a consent line per file naming the human's decision (scripts/protected-changes.mjs).
 # When the repository variable PROTECTED_APPROVER is set, that account must also approve the head commit (strict mode).
 # New files pass. This guards against oversight and a bypassed agent hook, not against a forged line.
-# pull_request_target runs this file and the scripts from main and checks out no PR code; the description is read
-# through the API, never placed in a command. Auto-merge runs the same gate itself and ignores this check.
+# The scripts come from main (sparse checkout, no PR code); the description is read through the API, never placed in a
+# command. pull_request, not pull_request_target: GitHub blocks the latter in public repositories by default (every run
+# was a startup_failure, tech-lead audit r4 M1). A PR can edit its own copy of this file, which is the forgery this
+# check does not claim to stop. Auto-merge runs the same gate itself and ignores this check.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened, ready_for_review, labeled, unlabeled]
   # A review runs the PR's copy of this file with a read-only token; it only refreshes the check after an approval.
   pull_request_review:
