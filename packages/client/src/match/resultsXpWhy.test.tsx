@@ -73,6 +73,29 @@ describe('results: XP of a short match (r2 M3)', () => {
     );
   });
 
+  it('a room with a newcomer (learning pace may give full XP) has no such line', async () => {
+    await act(async () =>
+      root.render(
+        <I18nProvider locale="uk">
+          <Results
+            state={state}
+            config={config}
+            left={new Set()}
+            you={0}
+            onLeave={() => undefined}
+            clockMs={22 * 60_000}
+            newcomerRoom
+            mode="none"
+            loadRewards={loadRewards}
+            matchRewards={{ type: 'matchRewards', xp: 51, level: null, unlocked: [] }}
+            onPlayAgain={() => undefined}
+          />
+        </I18nProvider>,
+      ),
+    );
+    expect(host.querySelector('[data-testid="results-xp-why"]')).toBeNull();
+  });
+
   it('from 40 minutes there is no such line', async () => {
     await render(45 * 60_000);
     expect(host.querySelector('[data-testid="results-xp-why"]')).toBeNull();

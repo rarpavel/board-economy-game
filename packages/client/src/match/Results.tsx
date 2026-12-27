@@ -109,6 +109,11 @@ export interface ResultsProps {
   readonly scene?: ReactNode;
   /** Reads level, XP and weekly goals for the viewer; the server's by default (tests pass a stub). */
   readonly loadRewards?: RewardsLoader;
+  /**
+   * Retention audit r2 M3: a newcomer sat in this room, so «Навчальний темп» may have given full XP under 40 minutes
+   * (D243); the short-match XP line stays hidden.
+   */
+  readonly newcomerRoom?: boolean;
   /** Scenario audit r2 G6-M1: the weekly goals read while the match ran, to find the goal it moved. */
   readonly goalsBefore?: GoalsView | null;
 }
@@ -209,6 +214,7 @@ export function Results({
   roleGain = null,
   appearance,
   clockMs = null,
+  newcomerRoom = false,
   scene,
   loadRewards = loadRewardsDefault,
   goalsBefore = null,
@@ -393,12 +399,16 @@ export function Results({
               )}
             </p>
             {/* Retention audit r2 M3 (З263): XP grows with the match clock up to 40 min (D243); a shorter match says so,
-                instead of a smaller number alone. «Перша гра» gets the full XP. */}
-            {gained > 0 && firstGame === null && clockMs !== null && clockMs < FULL_XP_CLOCK_MS && (
-              <p className="meta" data-testid="results-xp-why">
-                {t('ui.results.xpShort')}
-              </p>
-            )}
+                instead of a smaller number alone. «Перша гра» and a newcomer's own learning-pace match get the full XP. */}
+            {gained > 0 &&
+              firstGame === null &&
+              !newcomerRoom &&
+              clockMs !== null &&
+              clockMs < FULL_XP_CLOCK_MS && (
+                <p className="meta" data-testid="results-xp-why">
+                  {t('ui.results.xpShort')}
+                </p>
+              )}
             {matchRewards !== null && matchRewards.level !== null && (
               <p className="results-xp-row" role="status" data-testid="results-level-up">
                 <Icon name="star" size={18} />

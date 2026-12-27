@@ -1569,6 +1569,7 @@ export function MatchScreen({
             onLeave={onLeave}
             goalsBefore={goalsBefore}
             clockMs={session.timers?.clockMs ?? null}
+            newcomerRoom={session.newcomerRoom}
             wake={wakeMotion}
             mode={motion.mode}
             rematch={session.rematch}
