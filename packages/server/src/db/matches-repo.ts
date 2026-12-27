@@ -336,6 +336,22 @@ export async function claimMatch(
   return r[0]?.lastSeq ?? null;
 }
 
+/** Network audit r3 M4: the rules version of a match and who held it last, before a claim. */
+export async function ownerOfVersion(
+  db: Db,
+  matchId: string,
+): Promise<{ engineVersion: string; ownerMachine: string; leaseUntil: Date } | null> {
+  const [r] = await db
+    .select({
+      engineVersion: matches.engineVersion,
+      ownerMachine: matches.ownerMachine,
+      leaseUntil: matches.leaseUntil,
+    })
+    .from(matches)
+    .where(eq(matches.id, matchId));
+  return r ?? null;
+}
+
 /** Routing row (#72): who owns a match, by id. */
 export async function routeById(db: Db, matchId: string): Promise<RouteRow | null> {
   const [r] = await db
