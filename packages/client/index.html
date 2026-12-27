@@ -96,20 +96,26 @@
         <div class="boot-bar"></div>
       </div>
     </div>
-    <!-- Compat audit r2 N4: the splash above must not spin for ever. When the main script fails to load, cannot run
-         (a browser too old for its syntax) or has not started the app after BOOT_GIVE_UP_MS (well past 3G's ~10 s), it
-         says so with a reload button. Old syntax on purpose, so the oldest browsers run it too. Texts from texts-v1
-         (ui.crash.title, ui.oldBrowser.text, ui.crash.reload); the app, once it starts, replaces all of it. -->
+    <!-- Compat audit r2 N4: the splash above must not spin for ever. When the main script fails to load or cannot run
+         (a browser too old for its syntax), it says so with a reload button. Compat audit r3 M2 (З332): a slow network
+         is not a failure. After BOOT_SLOW_MS (well past 3G's ~10 s) without the app it says the game is still loading,
+         with no button (a reload starts the download over); only after BOOT_GIVE_UP_MS it offers the reload. A reload
+         asks again only for the scripts that failed. Old syntax on purpose, so the oldest browsers run it too. Texts
+         from texts-v1 (ui.crash.title, ui.oldBrowser.text, ui.crash.reload, ui.boot.slow); the app, once it starts,
+         replaces all of it. -->
     <script>
       (function () {
-        var BOOT_GIVE_UP_MS = 20000;
+        var BOOT_SLOW_MS = 20000;
+        var BOOT_GIVE_UP_MS = 90000;
         var T = {
           uk: {
+            slow: 'Повільна мережа: гра ще завантажується',
             title: 'Щось зламалось',
             old: 'Цей браузер застарий: щось може не працювати. Онови його або відкрий гру в іншому.',
             reload: 'Перезавантажити',
           },
           en: {
+            slow: 'Slow network: the game is still loading',
             title: 'Something broke',
             old: 'This browser is out of date, so some things may not work. Update it or open the game in another one.',
             reload: 'Reload',
@@ -128,18 +134,19 @@
           }
           return langs.length === 0 ? 'uk' : 'en';
         }
+        /** Scripts and preloads that failed to load: a reload asks for them past the cache. */
+        var failedFiles = [];
         function reload() {
-          // WebKit keeps a failed script in its cache over a reload (compat r2 N1): ask for the scripts past it first.
+          // WebKit keeps a failed script in its cache over a reload (compat r2 N1): ask for those first. The files that
+          // did arrive stay in the cache, so a slow network does not download them again (compat r3 M2).
           var go = function () {
             location.reload();
           };
           try {
-            var files = document.querySelectorAll('script[src], link[rel=modulepreload][href]');
             var asks = [];
             var ignore = function () {};
-            for (var i = 0; i < files.length; i++) {
-              var url = files[i].src || files[i].href;
-              asks.push(fetch(url, { cache: 'reload' })['catch'](ignore));
+            for (var i = 0; i < failedFiles.length; i++) {
+              asks.push(fetch(failedFiles[i], { cache: 'reload' })['catch'](ignore));
             }
             Promise.all(asks).then(go, go);
             setTimeout(go, 5000);
@@ -148,15 +155,35 @@
           }
         }
         var shown = false;
-        function fail(old) {
+        function started() {
+          return document.querySelector('.boot') === null;
+        }
+        /** The one message box under the splash, made on first use. */
+        function messageBox() {
           var boot = document.querySelector('.boot');
-          if (shown || boot === null) return;
+          var box = boot.querySelector('.boot-fail');
+          if (box === null) {
+            box = document.createElement('div');
+            box.className = 'boot-fail';
+            box.setAttribute('role', 'alert');
+            boot.appendChild(box);
+          }
+          while (box.firstChild) box.removeChild(box.firstChild);
+          return box;
+        }
+        function slow() {
+          if (shown || started()) return;
+          var p = document.createElement('p');
+          p.appendChild(document.createTextNode(T[locale()].slow));
+          messageBox().appendChild(p);
+        }
+        function fail(old) {
+          if (shown || started()) return;
           shown = true;
+          var boot = document.querySelector('.boot');
           boot.className += ' failed';
           var t = T[locale()];
-          var box = document.createElement('div');
-          box.className = 'boot-fail';
-          box.setAttribute('role', 'alert');
+          var box = messageBox();
           var p = document.createElement('p');
           p.appendChild(document.createTextNode(old ? t.old : t.title));
           var b = document.createElement('button');
@@ -165,14 +192,24 @@
           b.onclick = reload;
           box.appendChild(p);
           box.appendChild(b);
-          boot.appendChild(box);
         }
         function onError(e) {
           var el = e.target;
-          if (el && el.tagName === 'SCRIPT') fail(false);
-          else if (e.error && e.error.name === 'SyntaxError') fail(true);
+          if (
+            el &&
+            (el.tagName === 'SCRIPT' || (el.tagName === 'LINK' && el.rel === 'modulepreload'))
+          ) {
+            var url = el.src || el.href;
+            if (url) failedFiles.push(url);
+            fail(false);
+          } else if (e.error && e.error.name === 'SyntaxError') {
+            // A truncated or corrupt cached file shows up here: Reload fetches it again (compat r2 N1).
+            if (e.filename) failedFiles.push(e.filename);
+            fail(true);
+          }
         }
         window.addEventListener('error', onError, true);
+        setTimeout(slow, BOOT_SLOW_MS);
         setTimeout(function () {
           fail(false);
         }, BOOT_GIVE_UP_MS);

@@ -2,6 +2,7 @@
  * Sound settings (#91 decision 6, UX v2 §4.4): music and effects volume 0–100 in steps of 10, sound on/off and
  * vibration, stored on the device (`rl.audio`) until accounts (issue 109). Defaults: effects 80, music 50, on.
  */
+import { deviceStorage } from '../app/storage.ts';
 import { useSyncExternalStore } from 'react';
 import { DEFAULT_SOUND, type SoundSettings } from './engine.ts';
 
@@ -64,14 +65,8 @@ let store: SoundStore | null = null;
 
 export function soundStore(): SoundStore {
   if (store !== null) return store;
-  const storage = (() => {
-    try {
-      return window.localStorage;
-    } catch {
-      return null;
-    }
-  })();
-  store = new SoundStore(storage);
+  // Compat audit r3 L2 (З333): a full or blocked storage keeps the change in the page instead of refusing it.
+  store = new SoundStore(deviceStorage());
   return store;
 }
 
