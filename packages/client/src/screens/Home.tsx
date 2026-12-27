@@ -784,7 +784,10 @@ export function Home({
                   notice === 'matchStartedRematch' ||
                   notice === 'roomGone') &&
                 returnShown
-              ) && (
+              ) &&
+              // Scenario audit r7 g3 L-1 (З428): the waiting room was not left to close; its match goes on (the
+              // return card says so), so «за 30 хв партію так і не почали» would be wrong.
+              !(notice === 'expired' && returnShown) && (
                 <>
                   <Banner tone="hint" role="alert" testId="notice">
                     {t(NOTICE[notice], { email: OPERATOR_EMAIL })}
