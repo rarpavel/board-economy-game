@@ -158,6 +158,11 @@ export function MatchMenu({
             </div>
           </Section>
         )}
+        {/* Scenario audit r3 group 3 L-5: moving to another device mid-match, without leaving for the hub's settings.
+            Scenario audit r4 group 3 L-3: above the settings, not under them, where it was hard to find. */}
+        <div className="rl-set-card rl-set-card--more" data-testid="menu-transfer">
+          <TransferSession />
+        </div>
         <Section title={t('ui.settings.sound')}>
           <SoundSettings />
         </Section>
@@ -176,10 +181,6 @@ export function MatchMenu({
           <ShortcutsSetting />
           <ScreenReaderSetting {...(onA11yTempo === undefined ? {} : { onTurnOn: onA11yTempo })} />
         </Section>
-        {/* Scenario audit r3 group 3 L-5: moving to another device mid-match, without leaving for the hub's settings. */}
-        <div className="rl-set-card rl-set-card--more">
-          <TransferSession />
-        </div>
         {running && (
           <div className="match-menu-exit">
             {soloPause === true && playing && (
