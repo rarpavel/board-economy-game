@@ -484,6 +484,54 @@
     padding-bottom: 14px;
     background: var(--surface-0);
   }
+  /* Scenario audit r4 groups 2–3 H-1 (spec §25 З127): with a round event under the players a 360×640 phone left the
+     terms 26 px (none at 150 %) under the sticky answer: one accepted blind. The terms keep at least 96 px of the card in
+     view (60 px at large text up to 700 px high): «Прийняти» is a 48 px row over «Змінити» and «Відхилити» (from 150 %
+     no larger than at 125 %), and the body never shrinks below those rows and the terms' minimum; if the slot is
+     shorter still, the slot scrolls. */
+  .screen.match.frame:not(.phoneLandscape, .tablet)
+    .card-slot
+    .trade-card.incoming:not([data-queued])
+    > .rl2-card
+    > .body {
+    min-height: calc(2 * var(--control-md) + var(--space-2) + 14px + 96px);
+  }
+  .screen.match.frame:not(.phoneLandscape, .tablet)
+    .card-slot
+    .trade-card.incoming
+    .trade-actions
+    .rl-cta {
+    min-height: var(--control-md);
+    padding-inline: var(--space-2);
+  }
+  html[data-text-large]
+    .screen.match.frame:not(.phoneLandscape, .tablet)
+    .card-slot
+    .trade-card.incoming
+    .trade-actions {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
+  /* Each answer stays a 44 px target under that zoom. */
+  html[data-text-large]
+    .screen.match.frame:not(.phoneLandscape, .tablet)
+    .card-slot
+    .trade-card.incoming
+    .trade-actions
+    :is(button, .rl-cta) {
+    min-height: max(var(--control-md), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
+  }
+  /* At 200 % with an event in the HUD the HUD itself takes half of a 640 px screen. */
+  @media (max-height: 700px) {
+    html[data-text-large]
+      .screen.match.frame:not(.phoneLandscape, .tablet)
+      .card-slot
+      .trade-card.incoming:not([data-queued])
+      > .rl2-card
+      > .body {
+      min-height: calc(2 * var(--control-md) + var(--space-2) + 14px + 60px);
+    }
+  }
+
   /* Auction: the leader and the high bid large, the ring beside them. */
   .rl2-card.auction-card .rib .heading > .kicker > [role='heading'] {
     font: inherit;

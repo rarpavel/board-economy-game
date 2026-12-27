@@ -577,6 +577,70 @@
       font: var(--text-micro);
     }
   }
+  /* З127: with large text a card that asks to act (an auction, a choice, an offer to this player) takes the room the
+     event's second line held on a phone up to 700 px high; the screen reader still reads the event whole. */
+  @media (max-height: 700px) {
+    html[data-text-large]
+      .screen.match.frame:not(.tablet, .phoneLandscape):has(
+        .card-slot > :is(.auction-card, .event-card.choice):not([data-queued]),
+        .card-slot > .trade-panel > .trade-card.incoming:not([data-queued])
+      )
+      > .match-hud
+      > .hud-global {
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+    }
+    /* The last round's plaque (and the emergency one) in place of the clock took two lines of display type at 150 % and three at 200 %, and
+       the raises in the dock as much: both no larger than at 125 %, so «Пас» stays over the dock. */
+    html[data-text-large] .screen.match.frame:not(.tablet, .phoneLandscape) > .match-hud .rl-banner,
+    html[data-text-large] .screen.match.frame:not(.tablet, .phoneLandscape) .auction-bids.docked {
+      zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+    }
+    /* A raise stays a 44 px target under that zoom. */
+    html[data-text-large]
+      .screen.match.frame:not(.tablet, .phoneLandscape)
+      .auction-bids.docked
+      > .rl-cta {
+      min-height: max(var(--control-hero), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
+    }
+    html[data-text-large]
+      .screen.match.frame:not(.phoneLandscape, .tablet)
+      .card-slot
+      .trade-card.incoming:not([data-queued])
+      > .rl2-card
+      > .rib {
+      padding-block: 6px;
+    }
+    html[data-text-large]
+      .screen.match.frame:not(.phoneLandscape, .tablet)
+      .card-slot
+      .trade-card.incoming:not([data-queued])
+      > .rl2-card
+      > .rib
+      h3 {
+      zoom: min(1, calc(1.1 / var(--text-scale, 1)));
+    }
+  }
+  /* Scenario audit r4 groups 2–3 H-1 (З127): an incoming offer up to 700 px high gives the card the slot row, as the
+     draft does, and a bar with no button of its own («Хід: …», the HUD's chip says the same; not the debt being collected) steps
+     aside for it. */
+  @media (max-height: 700px) {
+    .screen.match.frame:not(.phoneLandscape)
+      .match-area--panel:has(> .card-slot .trade-card.incoming:not([data-queued]))
+      .match-dock
+      > .slots,
+    .screen.match.frame:not(.phoneLandscape, .tablet)
+      .match-area--panel:has(> .card-slot .trade-card.incoming:not([data-queued]))
+      .match-dock
+      > .action-bar:not(:has(button, .debt-watch)) {
+      display: none;
+    }
+    .screen.match.frame:not(.phoneLandscape)
+      .match-area--panel:has(> .card-slot .trade-card.incoming:not([data-queued]))
+      .match-dock {
+      padding-top: var(--space-2);
+    }
+  }
   @media (max-height: 700px) {
     .screen.match.frame .card-slot .trade-draft .rl2-card > .rib {
       min-height: 0;

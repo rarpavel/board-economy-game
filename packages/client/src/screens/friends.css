@@ -222,11 +222,17 @@
   }
   .fr-field {
     flex: 1 1 10rem;
+    /* Scenario audit r4 group 7 L-7: the field's own width (20 characters of large letter-spaced type) no longer sets
+       the row's, so at 140 % on a 360 px phone it stays on the screen. */
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
   }
   .friends .fr-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
     min-height: var(--control-md);
     padding: 0 var(--space-3);
     border: 2px solid var(--line-strong);
@@ -346,5 +352,9 @@
     text-align: start;
     text-decoration: underline;
     cursor: pointer;
+    /* Scenario audit r4 group 7 M-6: a sentence, not a button label, so it wraps at every text size; at 110 %
+       on a 360 px phone it was one line 36 px past the screen before the 120 % wrap rule. */
+    white-space: normal;
+    line-height: 1.3;
   }
 }
