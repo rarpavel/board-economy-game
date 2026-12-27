@@ -152,6 +152,37 @@
     left: -50%;
     text-align: center;
   }
+  /* Postponed Low A06, A34 (scenario audits r6–r7 group 7, spec §25 З414): from 150 % on its side the cash grew past the
+     chip: on 640×360 the row of four ran under the menu button and cut the first player, on 844×390 the rail's last
+     chip went under the bottom edge. The cash is no larger than at 115 %, as upright (З373). «без зв'язку» and
+     «думає…» lay over the avatar and the cash: from 150 % the pill is one small line on the chip's top edge. */
+  html[data-text-large] .screen.match.frame.phoneLandscape .players .cash {
+    zoom: min(1, calc(1.15 / var(--text-scale, 1)));
+  }
+  html[data-text-large] .screen.match.frame.phoneLandscape .players .thinking {
+    top: -6px;
+    font: var(--text-micro);
+    white-space: nowrap;
+    max-width: calc(100% + var(--space-2));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
+  /* Postponed Low A31 (scenario audit r7 group 7 L1, З414): «Суперник вийшов: дограй проти бота…» is a sentence set as
+     a card title; on its side from 130 % it took the slot's height, «Грати далі» went under the bottom edge and at
+     200 % «Суперн/ик» broke mid-word. Sideways the title is 75 % of its base size at any text scale, and from 150 % its button no larger than at 125 %. */
+  .screen.match.frame.phoneLandscape .card-slot [data-testid='play-on'] > .rib h3 {
+    zoom: min(0.75, calc(0.75 / var(--text-scale, 1)));
+  }
+  html[data-text-large]
+    .screen.match.frame.phoneLandscape
+    .card-slot
+    [data-testid='play-on']
+    .card-actions
+    button {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+    min-height: max(var(--control-md), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
+  }
   /* A bubble over the avatar's top, inside the rail: the rail scrolls, so what sticks out of it would be cut. */
   .screen.match.frame.phoneLandscape .players .reaction-bubble {
     top: 0;
@@ -663,7 +694,9 @@
     flex: 1 0 100%;
     order: 1;
   }
-  html[data-text-grown] .screen.match.frame.phoneLandscape .match-dock > .action-bar > button {
+  /* Postponed Low A32 (scenario audit r7 group 7 L2, З414): at 100 % too «Завершит/и хід» broke inside the word
+     beside its caption: a button in the bar is never narrower than its longest word. */
+  .screen.match.frame.phoneLandscape .match-dock > .action-bar > button {
     min-width: min-content;
   }
 }
