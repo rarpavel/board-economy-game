@@ -99,7 +99,7 @@
 | L10 | Затримка | Перше утримання на `term.jail` | Вийди дублем, штрафом {rules.jailFine} або карткою-пропуском | Leave with a double, a {rules.jailFine} fine or a pass | — | 1 вихід |
 | L11 | Ярмарок | Перша зупинка на `term.fair` з повною групою | Купи рівень −{rules.fairDiscount} до кінця ходу | Buy a level at −{rules.fairDiscount} this turn | «Будувати» → кошик зі знижкою | 1 купівля або 2 покази |
 | L12 | Інфраструктура | Перша купівля інфраструктури | Збирай інфраструктуру: що більше, то вища рента | Collect infrastructure: more means higher rent | — | 2 покази |
-| L13 | Подія острова | Перша подія острова | Подія діє на всіх гравців, не лише на того, хто її витяг (✎ v1.12) | This event affects every player, not only the one who drew it | — | 2 покази |
+| L13 | Подія острова | Перша подія острова | Подія діє на всіх гравців, не лише на того, хто її витяг (✎ v1.12) | This event affects every player, not just whoever drew it | — | 2 покази |
 | L14 | Роль | Перше спрацювання своєї ролі | Шаблон за роллю, таблиця нижче ✎ v1.1 | Per-role template, table below | — | 2 покази |
 | L15 | Останній раунд | Перший «Останній раунд» | Рахуй капітал: обміни закриті, місця за ним | Count your net worth: trades closed, places follow it ✎ v1.1 | — | 1 показ |
 | L16 | Запас | «Запас» уперше почав витрачатися | Вирішуй швидше: зараз іде твій «Запас» | Decide faster: your spare time is running ✎ v1.1 | — | 2 покази |
@@ -869,7 +869,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `hint.L10` | Вийди дублем, штрафом {rules.jailFine} або карткою-пропуском | Leave with a double, a {rules.jailFine} fine or a pass |
 | `hint.L11` | Купи рівень −{rules.fairDiscount} до кінця ходу | Buy a level at −{rules.fairDiscount} this turn |
 | `hint.L12` | Збирай інфраструктуру: що більше, то вища рента | Collect infrastructure: more means higher rent |
-| `hint.L13` (✎ v1.12, З422) | Подія діє на всіх гравців, не лише на того, хто її витяг | This event affects every player, not only the one who drew it |
+| `hint.L13` (✎ v1.12, З422) | Подія діє на всіх гравців, не лише на того, хто її витяг | This event affects every player, not just whoever drew it |
 | `hint.L14.builder` | Глянь: {role.name} · рівень дешевший на {amount} | Look: {role.name} · level {amount} cheaper |
 | `hint.L14.negotiator` | Глянь: {role.name} · пропонуй без паузи | Look: {role.name} · offer again without waiting |
 | `hint.L14.auctioneer` | Глянь: {role.name} · аукціон дешевший на {amount} | Look: {role.name} · auction {amount} cheaper |
