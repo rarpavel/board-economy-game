@@ -5,6 +5,7 @@
  * app calls them the way PRs 799 and 802 meant:
  * - a stored seat whose match answers 426 (it runs on a server of another build) moves the tab to that build's
  *   client with the seat (network audit r3 H1);
+ * - the same from the hub: «Повернутися» follows with the seat, a room code with the code;
  * - a drop on the results after this seat voted for the rematch, once the results room is gone (522), finds the
  *   rematch and joins it (network audit r3 H2, r4 H1).
  */
@@ -17,17 +18,23 @@ import type { RoomHandlers, StoredSeat } from '../net/connection.ts';
 
 const MATCH = '00000000-0000-4000-8000-0000000000a1';
 const REMATCH = '00000000-0000-4000-8000-0000000000b2';
+const CODE = 'ABC234';
 
 const fake = vi.hoisted(() => ({
   rejoin: vi.fn(),
   joinRematch: vi.fn(),
+  joinByCode: vi.fn(),
   followWithResume: vi.fn(),
   findRematch: vi.fn(),
 }));
 
 vi.mock(import('../net/connection.ts'), async (original) => {
   const real = await original();
-  const RoomConnection = { rejoin: fake.rejoin, joinRematch: fake.joinRematch };
+  const RoomConnection = {
+    rejoin: fake.rejoin,
+    joinRematch: fake.joinRematch,
+    joinByCode: fake.joinByCode,
+  };
   return { ...real, RoomConnection: RoomConnection as unknown as typeof real.RoomConnection };
 });
 vi.mock(
@@ -66,7 +73,19 @@ vi.mock(import('../net/rejoin.ts'), async (original) => {
 // The screens themselves are not under test: the hub and the match screen are stubs.
 vi.mock(import('../screens/Home.tsx'), async (original) => ({
   ...(await original()),
-  Home: () => <div data-testid="hub" />,
+  // «Повернутися» on the return card and a room code, as the hub calls them.
+  Home: ({
+    onReturn,
+    onJoin,
+  }: {
+    onReturn?: (id: string) => void;
+    onJoin: (code: string) => void;
+  }) => (
+    <div data-testid="hub">
+      <button data-testid="return" onClick={() => onReturn?.(MATCH)} />
+      <button data-testid="code" onClick={() => onJoin(CODE)} />
+    </div>
+  ),
 }));
 vi.mock(import('../screens/MatchScreen.tsx'), async (original) => ({
   ...(await original()),
@@ -187,3 +206,32 @@ it('a drop on the results without a vote rejoins the results room and stays ther
   expect(host.querySelector('[data-testid="hub"]')).toBeNull();
   expect(host.querySelector('[data-testid="match"], [data-testid="loading-board"]')).not.toBeNull();
 });
+
+it.each([
+  ['«Повернутися» on the return card', 'return', { seat: { matchId: MATCH, seatToken: null } }],
+  ['a room code', 'code', { code: CODE }],
+] as const)(
+  '%s whose room runs on another build follows that build',
+  async (_name, button, resume) => {
+    const refusal = { code: 426, message: 'protocol version; build=abc1234' };
+    fake.followWithResume.mockResolvedValue(true);
+    // No stored seat: the tab opens on the hub.
+    const { App } = await import('./App.tsx');
+    await act(async () => {
+      root = createRoot(host);
+      root.render(
+        <I18nProvider locale="uk">
+          <App />
+        </I18nProvider>,
+      );
+    });
+    await settle();
+    fake.rejoin.mockRejectedValue(refusal);
+    fake.joinByCode.mockRejectedValue(refusal);
+    act(() => host.querySelector<HTMLButtonElement>(`[data-testid="${button}"]`)?.click());
+    await settle();
+    expect(fake.followWithResume).toHaveBeenCalledTimes(1);
+    expect(fake.followWithResume.mock.calls[0]?.[0]).toBe(refusal);
+    expect(fake.followWithResume.mock.calls[0]?.[1]).toEqual(resume);
+  },
+);

@@ -100,7 +100,8 @@ describe('slotOptions', () => {
             // A machine that is not a slot of this VPS (a leftover owner) is never asked.
             return Promise.resolve(['fly-old', 'server-c']);
           },
-          ownersOfWaitingRooms: () => Promise.resolve(['server-c', 'server-b']),
+          // Waiting rooms list server-b first: the order asked must still be the matches' one.
+          ownersOfWaitingRooms: () => Promise.resolve(['server-b', 'server-c']),
         }),
         peers: 'server-a,server-b,server-c',
       },
