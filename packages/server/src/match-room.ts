@@ -2813,7 +2813,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       timers.snapshot(),
       this.seatPresence?.snapshot(),
       this.pause?.snapshot(),
-      [...this.leftSeats].map((seat) => [seat, this.leftAt.get(seat) ?? 0] as const),
+      [...this.leftAt].filter(([seat]) => this.leftSeats.has(seat)),
     );
   }
 
@@ -3307,14 +3307,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // #67: budgets and counters carry over; everyone is disconnected and the first 30 s spend no budget.
     this.seatPresence = new SeatPresence(humans, MatchRoom.now(), snap.presence);
     // Spec §25 З425: who left with «Вийти» stays left after a restart (the hub no longer calls them back, the others
-    // read «вихід з гри»). A seat no longer active (surrendered since) keeps no mark.
+    // read «вихід з гри», and the finish still writes `left_seq` for XP and placing). Only a seat still active goes
+    // back to its substitute here; one that surrendered or went bankrupt since keeps only the mark.
     for (const [seat, seq] of snap.left) {
       const x = seat as SeatId;
-      if (!humans.includes(x) || match.state.seats.find((y) => y.seat === x)?.status !== 'active')
-        continue;
+      if (!humans.includes(x)) continue;
       this.leftSeats.add(x);
       this.leftAt.set(x, seq);
-      this.seatPresence.leave(x, MatchRoom.now());
+      if (match.state.seats.find((y) => y.seat === x)?.status === 'active')
+        this.seatPresence.leave(x, MatchRoom.now());
     }
     // #68: the pause totals carry over; the person is disconnected until it rejoins, so the match stands.
     const totals = { pauseMsTotal: snap.pauseMsTotal, pauseStartedAt: snap.pauseStartedAt };
