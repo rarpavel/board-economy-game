@@ -46,9 +46,13 @@ function apply(next: string, reconfigure = false): string {
  * `apply` that keeps this process answering: an open socket must reply to the room's pings while the update runs,
  * or the server drops it (a test artifact, not the update).
  */
-async function applyLive(next: string, env: Record<string, string> = {}): Promise<string> {
+async function applyLive(
+  next: string,
+  env: Record<string, string> = {},
+  sameWait = false, // the timer again for the same wait: pending-since stays
+): Promise<string> {
   writeFileSync(`${STATE_DIR}/pending`, `${next}\n`);
-  writeFileSync(`${STATE_DIR}/pending-since`, `${Math.floor(Date.now() / 1000)}\n`);
+  if (!sameWait) writeFileSync(`${STATE_DIR}/pending-since`, `${Math.floor(Date.now() / 1000)}\n`);
   const { stdout } = await promisify(execFile)(
     'bash',
     ['deploy/playtest/rollisle-deploy', 'apply'],
@@ -297,7 +301,7 @@ const alerts = `${STATE_DIR}/alerts.log`;
 writeFileSync(`${STATE_DIR}/fake-alert`, `#!/bin/sh\necho "$@" >> '${alerts}'\n`, { mode: 0o755 });
 const alerting = { ALERT: `${STATE_DIR}/fake-alert`, DEFER_ALERT_SEC: '0' };
 assert.match(await applyLive(urgent, alerting), /^deferred: server-b still finishes/m);
-assert.match(await applyLive(urgent, alerting), /^deferred: server-b still finishes/m);
+assert.match(await applyLive(urgent, alerting, true), /^deferred: server-b still finishes/m);
 assert.equal(
   readFileSync(alerts, 'utf8').match(/^ops\.deploy .*waits for over/gm)?.length,
   1,
