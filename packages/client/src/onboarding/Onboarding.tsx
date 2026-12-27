@@ -196,7 +196,7 @@ export function Onboarding({
     () => !toRoom && callFromLocation(location.pathname, location.search) !== null,
   );
   const roomWaits =
-    toRoom || toCall ? (
+    toRoom || (toCall && !inviteGone) ? (
       <p className="meta" data-testid="onb-room-waits">
         {t(toRoom ? 'onb.roomWaits' : 'onb.callWaits')}
       </p>

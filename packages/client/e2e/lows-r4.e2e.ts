@@ -67,3 +67,26 @@ test('a refused code keeps «Вперше в такій грі?» on the hub', a
     await context.close();
   }
 });
+
+test('a closed call link drops «Друг кличе» once it says the call is gone', async ({ browser }) => {
+  const context = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+    viewport: { width: 390, height: 844 },
+  });
+  try {
+    const page = await context.newPage();
+    await page.route('**/api/invites/GoNe123456/preview', (route) =>
+      route.fulfill({ status: 404, headers: { 'Access-Control-Allow-Origin': '*' } }),
+    );
+    await page.goto('/c/GoNe123456');
+    await page.getByRole('button', { name: 'Українська' }).click();
+    await expect(page.getByTestId('onb-room-waits')).toBeVisible();
+    await page.getByTestId('birth-month').selectOption('3');
+    await page.getByTestId('birth-year').selectOption('2000');
+    await page.getByRole('button', { name: 'Далі' }).click();
+    await expect(page.getByTestId('invite-gone')).toBeVisible();
+    await expect(page.getByTestId('onb-room-waits')).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
