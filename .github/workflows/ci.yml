@@ -264,6 +264,9 @@ jobs:
           [ -f "$log" ] || exit 0
           { echo '### e2e-scripted ${{ matrix.shard }}/4'; echo '```'; sed -n '/^ *[0-9]\+ \(failed\|flaky\)$/,$p' "$log" | grep -E '^ *([0-9]+ (failed|flaky|passed|skipped)|\[scripted\])' || grep -E '^ *[0-9]+ passed' "$log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if grep -qE '^ *[0-9]+ flaky$' "$log"; then echo "::warning title=e2e-scripted ${{ matrix.shard }}/4::$(grep -E '^ *[0-9]+ flaky$' "$log" | xargs) (passed on retry), see the job summary"; fi
+          # One annotation per test that passed only on retry: ci-health.yml counts them across a day's runs.
+          sed -n '/^ *[0-9]\+ flaky$/,/^ *[0-9]\+ passed/p' "$log" | grep -E '^ +\[scripted\]' | sed 's/^ *//; s/ *$//' \
+            | while read -r t; do echo "::warning title=flaky test::$t"; done
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
