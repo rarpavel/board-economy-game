@@ -97,7 +97,7 @@ export const EXPORT_COVERAGE: Readonly<Record<string, string>> = {
   user_progress: 'export',
   user_appearance: 'export',
   user_achievements: 'export',
-  user_achievement_sets: 'export',
+  user_achievement_sets: 'export (a friend-keyed set, S08, by number instead of the friend id)',
   user_weekly_goals: 'export',
   league_week_summaries: 'export',
   user_ledger: 'export',
@@ -118,6 +118,29 @@ export const EXPORT_COVERAGE: Readonly<Record<string, string>> = {
     'export: decisions about the player, action, time and end (no operator text, no closed reports: they name reporters)',
   skin_trial_tokens: 'left out: single-use secrets for one solo match',
 };
+
+/** Sets keyed by another player's id (S08 «matches with a friend»): a friend is in the copy only as a number. */
+const FRIEND_KEYED_SETS: ReadonlySet<string> = new Set(['S08']);
+
+/**
+ * Safety audit r3 L1 (D432): the copy shows friends only as numbers, so a set keyed by a friend's id gets «friend N»
+ * keys instead, in a stable order.
+ */
+function withoutFriendIds<T extends { readonly achId: string; readonly key: string }>(
+  rows: readonly T[],
+): T[] {
+  const seen = new Map<string, number>();
+  return [...rows]
+    .sort((a, b) =>
+      a.achId === b.achId ? a.key.localeCompare(b.key) : a.achId.localeCompare(b.achId),
+    )
+    .map((r) => {
+      if (!FRIEND_KEYED_SETS.has(r.achId)) return r;
+      const n = (seen.get(r.achId) ?? 0) + 1;
+      seen.set(r.achId, n);
+      return { ...r, key: `friend ${n}` };
+    });
+}
 
 /** A copy of what the game keeps about the player (GDPR access), as EXPORT_COVERAGE says. Null when there is no such user. */
 export async function exportUser(db: Db, userId: string): Promise<Record<string, unknown> | null> {
@@ -148,10 +171,9 @@ export async function exportUser(db: Db, userId: string): Promise<Record<string,
       .select()
       .from(userAchievements)
       .where(eq(userAchievements.userId, userId)),
-    achievementSets: await db
-      .select()
-      .from(userAchievementSets)
-      .where(eq(userAchievementSets.userId, userId)),
+    achievementSets: withoutFriendIds(
+      await db.select().from(userAchievementSets).where(eq(userAchievementSets.userId, userId)),
+    ),
     weeklyGoals: await db.select().from(userWeeklyGoals).where(eq(userWeeklyGoals.userId, userId)),
     league: await db
       .select()
