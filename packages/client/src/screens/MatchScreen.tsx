@@ -73,9 +73,11 @@ import {
   doublesWarning,
   NO_DOUBLES,
   noticeText,
+  raisedBySeat,
   rejectionText,
   threeDoublesText,
   type DoublesWatch,
+  type Raised,
 } from '../match/toasts.ts';
 import {
   botPlaysForMe,
@@ -144,6 +146,8 @@ export interface MatchScreenProps {
   readonly onLeave: () => void;
   /** «Реванш» on the results screen (#93 decision 4). */
   readonly onRematch?: () => void;
+  /** З461: until when «Реванш» can be pressed (ms since the epoch); null = this client did not see the match end. */
+  readonly rematchOpenUntil?: number | null;
   /** «Грати далі» closes the C14 card (D243). */
   readonly onPlayOn?: () => void;
   /** issue 101: send a quick phrase or emoji. */
@@ -169,6 +173,7 @@ export function MatchScreen({
   onA11yTempo,
   onLeave,
   onRematch,
+  rematchOpenUntil = null,
   onPlayOn,
   onReact,
   onFriends,
@@ -925,9 +930,16 @@ export function MatchScreen({
     readonly cell: number;
     readonly price: number;
   } | null>(null);
+  /** З462: what each seat sold and pledged in the newest batch, so the debt timeout's toast can say what it cost. */
+  const raised = useRef<{ readonly seq: number; readonly bySeat: ReadonlyMap<number, Raised> }>({
+    seq: -1,
+    bySeat: new Map(),
+  });
   useEffect(() => {
     if (config === null) return;
     return feed((seq, events) => {
+      const sums = raisedBySeat(events);
+      if (sums.size > 0) raised.current = { seq, bySeat: sums };
       for (const e of events) {
         const p = e.payload;
         if (e.type === 'PROPERTY_BOUGHT' && p !== undefined) {
@@ -970,6 +982,10 @@ export function MatchScreen({
       pickedRole: pickedRole.current,
       cardOption: option,
       bought: purchase,
+      raised:
+        raised.current.seq === n.seq && timedOut !== null
+          ? (raised.current.bySeat.get(timedOut) ?? null)
+          : null,
       skin: skinRef.current,
       locale: text.current.locale,
       name: text.current.name,
@@ -1737,6 +1753,8 @@ export function MatchScreen({
               session.rematch?.of ?? null,
             )}
             {...(onRematch === undefined ? {} : { onRematch })}
+            rematchOpenUntil={rematchOpenUntil}
+            rematchGuests={session.rematchGuests}
             {...(onPlayAgain === undefined ? {} : { onPlayAgain })}
             person={(seat) => personCard(seat, true)}
             aside={

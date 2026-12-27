@@ -90,7 +90,7 @@ import {
   serverBuildSeen,
   type Resume,
 } from '../net/bundle.ts';
-import { RematchWait } from '../screens/RematchWait.tsx';
+import { RematchHold, RematchWait } from '../screens/RematchWait.tsx';
 import { FriendsApi, type Friend } from '../net/friends.ts';
 import { useOnline } from '../net/online.ts';
 import { OnlineSay } from '../plan/OnlineSay.tsx';
@@ -102,6 +102,8 @@ type View =
   | { readonly kind: 'home'; readonly notice: RoomEnd | null; readonly busy: boolean }
   /** «Реванш разом» (D19): the friend's link is accepted; waiting for that match to end. */
   | { readonly kind: 'rematchWait'; readonly invite: string }
+  /** З463: the rematch started while this device had no connection; its seat is kept and the join is tried again. */
+  | { readonly kind: 'rematchHold' }
   | {
       readonly kind: 'room';
       readonly session: RoomSession;
@@ -158,6 +160,8 @@ const ROOM_GONE = { code: 522, message: 'room gone' };
 const MATCH_ENDED = { matchEnded: true };
 /** The stored seat is gone and a `/c/` link came with the page: the hub stays quiet while the link is followed. */
 const LINK_NEXT = { linkNext: true };
+/** З463: the player went elsewhere while a join was tried again; what they opened stays on screen. */
+const WENT_ELSEWHERE = { wentElsewhere: true };
 
 /** A link join: «no room with this code» becomes a gone room. */
 async function linkJoin(join: () => Promise<RoomConnection>): Promise<RoomConnection> {
@@ -386,6 +390,8 @@ export function App({
   const rematchUntil = useRef<number | null>(null);
   /** Network audit r4 H1: until when the results room on screen may still be open (ms since the epoch). */
   const resultsOpenUntil = useRef<number | null>(null);
+  /** З461: the match this client was connected to while it still ran. */
+  const sawPlaying = useRef<string | null>(null);
   /** Bumped when the player leaves on purpose, so a running rejoin stops. */
   const generation = useRef(0);
   const restore = useRef(
@@ -514,6 +520,7 @@ export function App({
         inRoom.current = true;
         setView({ kind: 'room', session, dropped: false });
       } catch (e) {
+        if (e === WENT_ELSEWHERE) return;
         // A failed solo start must not start the next room the player creates (PR 242 review).
         pendingSolo.current = null;
         // The page is leaving for the match's build: the hub stays busy until it goes.
@@ -739,16 +746,41 @@ export function App({
     const old = conn.current;
     conn.current = null;
     inRoom.current = false;
-    generation.current += 1;
+    const gen = ++generation.current;
     void old?.leave();
+    const join = (): Promise<RoomConnection> =>
+      withGuest(ENDPOINT, TOKENS, (token) =>
+        RoomConnection.joinRematch(ENDPOINT, rematchTo, tabStorage(), stable, token),
+      );
     // A rematch of a solo match is still that solo match: its results keep «Нова гра» (round-5 ui-4 L7).
     const solo = soloShape.current;
     // The rematch's room id is its match id, which the copy of another build rejoins by session (network audit r3 H1).
     void enter(
-      () =>
-        withGuest(ENDPOINT, TOKENS, (token) =>
-          RoomConnection.joinRematch(ENDPOINT, rematchTo, tabStorage(), stable, token),
-        ),
+      async () => {
+        try {
+          return await join();
+        } catch (e) {
+          if (joinFailure(e) !== 'network') throw e;
+          // З463: the network went at the very moment the rematch started. The room keeps the seat, so the join is
+          // tried again here; before, the player landed on the hub and had to find «Повернутися в партію».
+          setView({ kind: 'rematchHold' });
+          const roomGone = roomGoneTracker(false);
+          const c = await rejoinWithBackoff(
+            () =>
+              join().catch((again: unknown) => {
+                if (roomGone(again, Date.now())) throw new RoomGoneError();
+                throw again;
+              }),
+            () => generation.current !== gen,
+          );
+          if (generation.current !== gen) {
+            void c?.leave();
+            throw WENT_ELSEWHERE;
+          }
+          if (c === null) throw e;
+          return c;
+        }
+      },
       { seat: { matchId: rematchTo, seatToken: null } },
     );
     if (solo !== null) setLastSolo(solo);
@@ -978,6 +1010,16 @@ export function App({
       token,
     );
   };
+  if (view.kind === 'rematchHold') {
+    return (
+      <RematchHold
+        onHub={() => {
+          generation.current += 1;
+          setView({ kind: 'home', notice: null, busy: false });
+        }}
+      />
+    );
+  }
   if (view.kind === 'rematchWait') {
     return (
       <RematchWait
@@ -1100,6 +1142,9 @@ export function App({
   // The results room stays open RESULTS_WINDOW_MS after the end (longer while a vote runs, see the `rematch` message).
   if (!finishedRef.current) resultsOpenUntil.current = null;
   else resultsOpenUntil.current ??= Date.now() + RESULTS_WINDOW_MS;
+  // З461: the countdown shows only when this client saw the match end; after a drop or a reload it cannot know when.
+  if (dropped || restoring) sawPlaying.current = null;
+  else if (phase === 'match' && !finishedRef.current) sawPlaying.current = session.matchId;
   mySeatRef.current = session.welcome?.seat ?? null;
   // Scenario audit r7 group 3 (spec §25 З405): one who surrendered or watches neither holds nor lifts the pause; the
   // match screen tells them whom it waits for, no «Продовжити?» here.
@@ -1249,6 +1294,9 @@ export function App({
             onA11yTempo={askA11yTempo}
             onReact={(id) => conn.current?.sendReact(id)}
             {...(view.ended === true ? {} : { onRematch: () => conn.current?.sendRematch() })}
+            rematchOpenUntil={
+              sawPlaying.current === session.matchId ? resultsOpenUntil.current : null
+            }
             {...(view.ended === true && lastSolo !== null
               ? {
                   // Round-5 audit ui-4 L7: once the results room has closed (no «Реванш»), one tap to the same

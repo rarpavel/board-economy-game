@@ -196,6 +196,10 @@ function SettingsPanel({
   const { t } = useI18n();
   const real = realMin(settings);
   const seats = seatRows(lobby).length;
+  const paces = [
+    ...(settings.learningPace ? [t('ui.tempo.learn.name')] : []),
+    ...(settings.calmPace ? [t('ui.tempo.calm.name')] : []),
+  ];
   // Round 2 re-audit u5 M1 / u4 M4: the kit's Select, not the browser's (a guest reads it disabled).
   const select = (
     id: string,
@@ -260,46 +264,54 @@ function SettingsPanel({
         (v) => t('ui.room.limitValue', { limit: v }),
         'limitMin',
       )}
-      {select(
-        'set-step',
-        t('ui.room.step'),
-        settings.stepSec,
-        STEP_CHOICES,
-        (v) => t('ui.room.secValue', { sec: v }),
-        'stepSec',
-      )}
-      {/* Clarity check r3: «базова частина 60 с» beside «на старті 7:40» read by no one; each choice is the start total. */}
-      {select(
-        'set-reserve',
-        t('ui.room.zapasPick'),
-        settings.reserveSec,
-        RESERVE_CHOICES,
-        (v) => minSecText(t, startTotalMs({ ...settings, reserveSec: v }, seats)),
-        'reserveSec',
-      )}
-      {!settings.noTimers && (
-        <p className="meta" data-testid="zapas-total">
-          {t('ui.room.zapasHow')}
-        </p>
-      )}
-      {check(
-        'set-learning',
-        t('ui.tempo.learn.name'),
-        // H1: the auto-on learning pace says why it is on; one switch, no second «Вимкнути» banner.
-        lobby.learningAuto === true ? t('ui.tempo.learn.auto') : t('ui.tempo.learn.desc'),
-        settings.learningPace,
-        'learningPace',
-      )}
-      {check(
-        'set-calm',
-        t('ui.tempo.calm.name'),
-        t('ui.tempo.calm.desc'),
-        settings.calmPace,
-        'calmPace',
-      )}
       {/* Р6-К5: only a solo room (one person, the rest bots) can play without timers. */}
       {lobby.members.length === 1 &&
         check('set-notimers', t('ui.tempo.notimers.desc'), '', settings.noTimers, 'noTimers')}
+      {/* З465: seven times in one list read by nobody; the length and the clock stay, the finer times fold. What is on
+          inside is named on the fold, so a guest sees it without opening. */}
+      <details className="room-more" data-testid="room-more">
+        <summary>
+          {t('ui.room.more')}
+          {paces.length > 0 && <span className="room-more-on"> · {paces.join(', ')}</span>}
+        </summary>
+        {select(
+          'set-step',
+          t('ui.room.step'),
+          settings.stepSec,
+          STEP_CHOICES,
+          (v) => t('ui.room.secValue', { sec: v }),
+          'stepSec',
+        )}
+        {/* Clarity check r3: «базова частина 60 с» beside «на старті 7:40» read by no one; each choice is the start total. */}
+        {select(
+          'set-reserve',
+          t('ui.room.zapasPick'),
+          settings.reserveSec,
+          RESERVE_CHOICES,
+          (v) => minSecText(t, startTotalMs({ ...settings, reserveSec: v }, seats)),
+          'reserveSec',
+        )}
+        {!settings.noTimers && (
+          <p className="meta" data-testid="zapas-total">
+            {t('ui.room.zapasHow')}
+          </p>
+        )}
+        {check(
+          'set-learning',
+          t('ui.tempo.learn.name'),
+          // H1: the auto-on learning pace says why it is on; one switch, no second «Вимкнути» banner.
+          lobby.learningAuto === true ? t('ui.tempo.learn.auto') : t('ui.tempo.learn.desc'),
+          settings.learningPace,
+          'learningPace',
+        )}
+        {check(
+          'set-calm',
+          t('ui.tempo.calm.name'),
+          t('ui.tempo.calm.desc'),
+          settings.calmPace,
+          'calmPace',
+        )}
+      </details>
     </section>
   );
 }
@@ -441,8 +453,189 @@ export function WaitingRoom({
     return row === undefined ? null : nickOf(row);
   })();
 
+  const codeCard = (
+    <section key="code" aria-labelledby="code-h" className="wr-code">
+      <h2 id="code-h">{t('ui.room.code')}</h2>
+      <p className="room-code" data-testid="room-code" lang="en">
+        {lobby.code}
+      </p>
+      {/* Scenario audit r3 g1 L-2: no free seat, nobody to sit on one. */}
+      {free > 0 && (
+        <p className="wr-invite" data-testid="room-invite">
+          {t('ui.room.invite')}
+        </p>
+      )}
+      {becameHost && (
+        <p className="wr-status" data-testid="room-now-host" role="status">
+          {t('ui.room.nowHost')}
+        </p>
+      )}
+      {/* Scenario audit r2 group 1 L-2: «Чекаємо друзів…» only while nobody has come yet. */}
+      {amHost && free > 0 && people === 1 && (
+        <p className="wr-status" data-testid="room-status">
+          {t('ui.room.waitFriends')}
+        </p>
+      )}
+      <div className="room-code-actions">
+        <Button onClick={() => void share()}>
+          <Icon name="share" size={20} />
+          {t('ui.room.share')}
+        </Button>
+        <Button onClick={() => void copy()} data-testid="room-copy">
+          <Icon name={copied ? 'check' : 'copy'} size={20} />
+          <span aria-live="polite">{t(copied ? 'ui.room.copied' : 'ui.room.copy')}</span>
+        </Button>
+      </div>
+      {/* Scenario audit r2 group 4 M-1: a friend is called into this room, not into a new one. */}
+      {onInviteFriend !== undefined && free > 0 && friends.length > 0 && (
+        <div className="wr-friends" data-testid="room-friends">
+          <h3 className="wr-friends-h">{t('ui.call.button')}</h3>
+          <ul>
+            {friends.map((f) => (
+              <li key={f.userId} data-friend={f.userId}>
+                <span className="wr-friend-nick">{f.nick}</span>
+                {f.invited ? (
+                  <span className="wr-friend-sent" data-testid="room-friend-invited">
+                    {t('ui.friends.invited')}
+                  </span>
+                ) : (
+                  <Button
+                    onClick={() => onInviteFriend(f.userId)}
+                    data-testid="room-friend-invite"
+                    aria-label={`${t('ui.friends.invite')}: ${f.nick}`}
+                  >
+                    {t('ui.friends.invite')}
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+  const seatsPanel = (
+    <section key="seats" aria-labelledby="seats-h" className="wr-panel wr-seats">
+      <h2 id="seats-h">{t('ui.room.seats')}</h2>
+      <p className="wr-count" data-testid="room-count" aria-live="polite">
+        {t('ui.room.peopleCount', { people, seats: rows.length })}
+      </p>
+      {/* Scenario audit r2 group 1 M-4: a fifth friend fits without a new room; never below a taken seat. */}
+      {amHost && onSeats !== undefined && (
+        <Stepper
+          label={t('ui.room.seats')}
+          downLabel={`${t('ui.room.seats')} −`}
+          upLabel={`${t('ui.room.seats')} +`}
+          value={rows.length}
+          min={Math.max(MIN_ROOM_SEATS, ...lobby.members.map((m) => m.slot + 1))}
+          max={MAX_ROOM_SEATS}
+          onChange={onSeats}
+          valueTestId="room-seats"
+        />
+      )}
+      {clockMoved !== null && (
+        <p className="wr-count" data-testid="room-clock-moved" role="status">
+          {t('ui.room.clockMoved', { limit: clockMoved })}
+        </p>
+      )}
+      {/* Scenario audit r1 group 4 M7: the board of the match, before the start. */}
+      <p className="wr-count" data-testid="room-field">
+        {t('ui.room.field', { skin: skinName(t, skin) })}
+      </p>
+      <ol className="seats" data-testid="seats-list">
+        {rows.map((row) => {
+          const nick = nickOf(row);
+          if (row.member === null) {
+            return (
+              <li key={row.index} data-testid="seat" data-kind="free">
+                {/* Clarity r1 H6: no «+», the row is not a button. */}
+                <span className="seat-free-mark" aria-hidden="true" />
+                <span className="seat-name">
+                  <span className="seat-title">{t('ui.room.freeSeat')}</span>{' '}
+                  <span className="seat-sub">{t('ui.room.freeSeatBot')}</span>
+                </span>
+              </li>
+            );
+          }
+          return (
+            <li
+              key={row.index}
+              data-testid="seat"
+              data-kind="member"
+              data-host={row.isHost || undefined}
+              aria-current={row.isYou || undefined}
+            >
+              <FrameRing frame={worn(row.member)?.frame}>
+                {/* Scenario audit r1 L-2: the colour follows the member's slot, so it stays when someone leaves. */}
+                <Portrait
+                  player={(row.member?.slot ?? row.index) + 1}
+                  initials={
+                    nick !== null ? initialsOf(nick) : `${(row.member?.slot ?? row.index) + 1}`
+                  }
+                />
+              </FrameRing>
+              <span className="seat-name">
+                <span className="seat-title">
+                  <span className="seat-nick">
+                    {nick ??
+                      t('ui.react.player', { nick: `${(row.member?.slot ?? row.index) + 1}` })}
+                  </span>
+                  {row.isHost && <Icon name="crown" size={16} className="seat-host" />}
+                  {row.isYou && <span className="seat-you">{t('ui.hud.you')}</span>}
+                </span>
+                <WornTitle id={worn(row.member)?.title} />
+                {/* Scenario audit r2 group 5 H-1: a 13–17 player learns the name the others see (D191). */}
+                {row.isYou &&
+                  row.member !== null &&
+                  nicks.some((n) => n.slot === row.member?.slot && n.nick === null) && (
+                    <span className="seat-sub" data-testid="seen-as">
+                      {t('ui.room.seenAs', {
+                        name: selfAlias ?? t('ui.react.player', { nick: `${row.member.slot + 1}` }),
+                      })}
+                    </span>
+                  )}
+                {/* Scenario audit r2 group 1 H-1: the chips and «Відновлюємо зв'язок…» sit under the nick, so on a
+                    phone they no longer squeeze it to nothing next to «…» and «Вигнати». */}
+                {(row.member?.newcomer === true ||
+                  (row.member !== null && paying.slots.includes(row.member.slot)) ||
+                  (row.member !== null && !row.member.connected)) && (
+                  <span className="seat-tags">
+                    {row.member?.newcomer === true && (
+                      <span className="seat-chip" data-testid="newcomer">
+                        {t('ui.room.newcomer')}
+                      </span>
+                    )}
+                    {row.member !== null && paying.slots.includes(row.member.slot) && (
+                      <span className="seat-chip" data-testid="seat-paying">
+                        {t('ui.room.paying')}
+                      </span>
+                    )}
+                    {row.member !== null && !row.member.connected && (
+                      <span className="dropped">{t('ui.banner.reconnecting')}</span>
+                    )}
+                  </span>
+                )}
+              </span>
+              {onSafety !== undefined && row.member !== null && !row.isYou && (
+                <SeatSafety
+                  name={nick ?? t('ui.react.player', { nick: `${row.member.slot + 1}` })}
+                  onAction={(action) => onSafety(row.member?.slot ?? -1, action)}
+                />
+              )}
+              {amHost && row.member !== null && !row.isYou && (
+                <Button className="kick" onClick={() => setKickSlot(row.member?.slot ?? null)}>
+                  {t('ui.room.kick')}
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+
   return (
-    <main className="screen waiting-room">
+    <main className={amHost ? 'screen waiting-room' : 'screen waiting-room guest'}>
       {/* Clarity r1 H6, scenario group 2 M2: a guest learns first who starts the game, also on a 360×640 phone. */}
       {!amHost && (
         <p className="wr-wait-host" data-testid="room-wait-host">
@@ -451,184 +644,8 @@ export function WaitingRoom({
             : t('ui.room.waitHostNick', { nick: hostNick })}
         </p>
       )}
-      <section aria-labelledby="code-h" className="wr-code">
-        <h2 id="code-h">{t('ui.room.code')}</h2>
-        <p className="room-code" data-testid="room-code" lang="en">
-          {lobby.code}
-        </p>
-        {/* Scenario audit r3 g1 L-2: no free seat, nobody to sit on one. */}
-        {free > 0 && (
-          <p className="wr-invite" data-testid="room-invite">
-            {t('ui.room.invite')}
-          </p>
-        )}
-        {becameHost && (
-          <p className="wr-status" data-testid="room-now-host" role="status">
-            {t('ui.room.nowHost')}
-          </p>
-        )}
-        {/* Scenario audit r2 group 1 L-2: «Чекаємо друзів…» only while nobody has come yet. */}
-        {amHost && free > 0 && people === 1 && (
-          <p className="wr-status" data-testid="room-status">
-            {t('ui.room.waitFriends')}
-          </p>
-        )}
-        <div className="room-code-actions">
-          <Button onClick={() => void share()}>
-            <Icon name="share" size={20} />
-            {t('ui.room.share')}
-          </Button>
-          <Button onClick={() => void copy()} data-testid="room-copy">
-            <Icon name={copied ? 'check' : 'copy'} size={20} />
-            <span aria-live="polite">{t(copied ? 'ui.room.copied' : 'ui.room.copy')}</span>
-          </Button>
-        </div>
-        {/* Scenario audit r2 group 4 M-1: a friend is called into this room, not into a new one. */}
-        {onInviteFriend !== undefined && free > 0 && friends.length > 0 && (
-          <div className="wr-friends" data-testid="room-friends">
-            <h3 className="wr-friends-h">{t('ui.call.button')}</h3>
-            <ul>
-              {friends.map((f) => (
-                <li key={f.userId} data-friend={f.userId}>
-                  <span className="wr-friend-nick">{f.nick}</span>
-                  {f.invited ? (
-                    <span className="wr-friend-sent" data-testid="room-friend-invited">
-                      {t('ui.friends.invited')}
-                    </span>
-                  ) : (
-                    <Button
-                      onClick={() => onInviteFriend(f.userId)}
-                      data-testid="room-friend-invite"
-                      aria-label={`${t('ui.friends.invite')}: ${f.nick}`}
-                    >
-                      {t('ui.friends.invite')}
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </section>
-
-      <section aria-labelledby="seats-h" className="wr-panel wr-seats">
-        <h2 id="seats-h">{t('ui.room.seats')}</h2>
-        <p className="wr-count" data-testid="room-count" aria-live="polite">
-          {t('ui.room.peopleCount', { people, seats: rows.length })}
-        </p>
-        {/* Scenario audit r2 group 1 M-4: a fifth friend fits without a new room; never below a taken seat. */}
-        {amHost && onSeats !== undefined && (
-          <Stepper
-            label={t('ui.room.seats')}
-            downLabel={`${t('ui.room.seats')} −`}
-            upLabel={`${t('ui.room.seats')} +`}
-            value={rows.length}
-            min={Math.max(MIN_ROOM_SEATS, ...lobby.members.map((m) => m.slot + 1))}
-            max={MAX_ROOM_SEATS}
-            onChange={onSeats}
-            valueTestId="room-seats"
-          />
-        )}
-        {clockMoved !== null && (
-          <p className="wr-count" data-testid="room-clock-moved" role="status">
-            {t('ui.room.clockMoved', { limit: clockMoved })}
-          </p>
-        )}
-        {/* Scenario audit r1 group 4 M7: the board of the match, before the start. */}
-        <p className="wr-count" data-testid="room-field">
-          {t('ui.room.field', { skin: skinName(t, skin) })}
-        </p>
-        <ol className="seats" data-testid="seats-list">
-          {rows.map((row) => {
-            const nick = nickOf(row);
-            if (row.member === null) {
-              return (
-                <li key={row.index} data-testid="seat" data-kind="free">
-                  {/* Clarity r1 H6: no «+», the row is not a button. */}
-                  <span className="seat-free-mark" aria-hidden="true" />
-                  <span className="seat-name">
-                    <span className="seat-title">{t('ui.room.freeSeat')}</span>{' '}
-                    <span className="seat-sub">{t('ui.room.freeSeatBot')}</span>
-                  </span>
-                </li>
-              );
-            }
-            return (
-              <li
-                key={row.index}
-                data-testid="seat"
-                data-kind="member"
-                data-host={row.isHost || undefined}
-                aria-current={row.isYou || undefined}
-              >
-                <FrameRing frame={worn(row.member)?.frame}>
-                  {/* Scenario audit r1 L-2: the colour follows the member's slot, so it stays when someone leaves. */}
-                  <Portrait
-                    player={(row.member?.slot ?? row.index) + 1}
-                    initials={
-                      nick !== null ? initialsOf(nick) : `${(row.member?.slot ?? row.index) + 1}`
-                    }
-                  />
-                </FrameRing>
-                <span className="seat-name">
-                  <span className="seat-title">
-                    <span className="seat-nick">
-                      {nick ??
-                        t('ui.react.player', { nick: `${(row.member?.slot ?? row.index) + 1}` })}
-                    </span>
-                    {row.isHost && <Icon name="crown" size={16} className="seat-host" />}
-                    {row.isYou && <span className="seat-you">{t('ui.hud.you')}</span>}
-                  </span>
-                  <WornTitle id={worn(row.member)?.title} />
-                  {/* Scenario audit r2 group 5 H-1: a 13–17 player learns the name the others see (D191). */}
-                  {row.isYou &&
-                    row.member !== null &&
-                    nicks.some((n) => n.slot === row.member?.slot && n.nick === null) && (
-                      <span className="seat-sub" data-testid="seen-as">
-                        {t('ui.room.seenAs', {
-                          name:
-                            selfAlias ?? t('ui.react.player', { nick: `${row.member.slot + 1}` }),
-                        })}
-                      </span>
-                    )}
-                  {/* Scenario audit r2 group 1 H-1: the chips and «Відновлюємо зв'язок…» sit under the nick, so on a
-                      phone they no longer squeeze it to nothing next to «…» and «Вигнати». */}
-                  {(row.member?.newcomer === true ||
-                    (row.member !== null && paying.slots.includes(row.member.slot)) ||
-                    (row.member !== null && !row.member.connected)) && (
-                    <span className="seat-tags">
-                      {row.member?.newcomer === true && (
-                        <span className="seat-chip" data-testid="newcomer">
-                          {t('ui.room.newcomer')}
-                        </span>
-                      )}
-                      {row.member !== null && paying.slots.includes(row.member.slot) && (
-                        <span className="seat-chip" data-testid="seat-paying">
-                          {t('ui.room.paying')}
-                        </span>
-                      )}
-                      {row.member !== null && !row.member.connected && (
-                        <span className="dropped">{t('ui.banner.reconnecting')}</span>
-                      )}
-                    </span>
-                  )}
-                </span>
-                {onSafety !== undefined && row.member !== null && !row.isYou && (
-                  <SeatSafety
-                    name={nick ?? t('ui.react.player', { nick: `${row.member.slot + 1}` })}
-                    onAction={(action) => onSafety(row.member?.slot ?? -1, action)}
-                  />
-                )}
-                {amHost && row.member !== null && !row.isYou && (
-                  <Button className="kick" onClick={() => setKickSlot(row.member?.slot ?? null)}>
-                    {t('ui.room.kick')}
-                  </Button>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      </section>
+      {/* З464: a guest is already in, so who else is here comes first; the host invites, so the code does. */}
+      {amHost ? [codeCard, seatsPanel] : [seatsPanel, codeCard]}
 
       {/* Re-audit u2 M9: the seats come right under the code; the newcomer's rule cards and the settings follow (a
           second column from 768 px). */}

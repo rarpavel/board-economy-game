@@ -57,6 +57,7 @@ const MESSAGE_TYPES: Record<ServerMessage['type'], true> = {
   notice: true,
   rematch: true,
   rematchRoom: true,
+  rematchGuests: true,
   playOnOffer: true,
   reaction: true,
   players: true,
