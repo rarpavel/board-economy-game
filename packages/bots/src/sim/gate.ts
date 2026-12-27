@@ -285,6 +285,27 @@ export const EASY_TABLE_CELLS: readonly GateCell[] = [
   },
 ];
 
+/**
+ * Spec §25 З361 (D621; code audit r5 M1), report only: a person who never offers a trade against easy bots, which
+ * trade among themselves since З195. The fair share is 25%; the hint «Збери групу» now comes back until the first deal,
+ * which the stand-in ignores, so this cell shows the floor.
+ */
+export const NO_TRADE_CELLS: readonly GateCell[] = [
+  {
+    id: 'N4',
+    what: 'a person who never offers a trade vs 3 easy, 4 players, 40 min',
+    players: 4,
+    limitMin: 40,
+    tempo: 'normal',
+    focus: () => createNewbieBot({ offerPct: 0 }),
+    bots: 'easy',
+    newcomer: false,
+    measure: 'focus',
+    people: true,
+    band: null,
+  },
+];
+
 export interface GateResult {
   readonly cell: GateCell;
   readonly n: number;
@@ -378,6 +399,9 @@ export function formatGateReport(results: readonly GateResult[], date: string): 
     `Written by \`pnpm --filter @rollisle/bots calibrate --gate\` (issue #98). Bots config **${BOTS_CONFIG_VERSION}**, ${date}. Randomness: crypto.randomInt.`,
     '',
     `Stand-ins (benchmark only, \`packages/bots/src/sim/\`): newcomer = \`newbie\` (hints 60/70%, accepts from 1.2×); after the first game = \`newbie\` with \`POST_FIRST_GAME\` (hints 80/85%, accepts from 1.1×). A stand-in decides in ${HUMAN_SEC} s per purchase (0.4 of it per roll, 0.75 per card, as in #59); room bots act in ${ROOM_BOT_SEC} s (server \`BOT_DELAY_MS\`). The measured seat rotates. Pass = the point estimate is inside the band and the 95% interval overlaps it.`,
+    '',
+    // Spec §25 З362 (D622; code audit r5 L1): what this simulator leaves out of the real room.
+    'Not the room: a 40-min room plays about 74 rounds against about 59 here (the room plays animations faster than the D236 clock table), and there is no trade gate (D25), so the exploiter cells (Z, W) overstate the threat; code audit r5 measured the exploiter vs 3 intermediate at 14.8% in the room against 33.5% here. After the first game vs 3 intermediate agreed: 26.5% in the room, I1 here.',
     '',
     '| cell | table | N | share, % | 95% interval | target | result |',
     '|---|---|---|---|---|---|---|',

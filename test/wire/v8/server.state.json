@@ -1,0 +1,1432 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "state"
+    },
+    "state": {
+      "type": "object",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "settings": {
+          "type": "object",
+          "properties": {
+            "turnTimerSec": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "reserveSec": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "matchLimitMin": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "auctionSec": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "rolePickSec": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "tradeTtlSec": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "tradeCooldownSec": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "debtTimerSec": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "matchClockStepCapSec": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "firstAuctionSec": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "turnTimerSec",
+            "reserveSec",
+            "matchLimitMin",
+            "auctionSec",
+            "rolePickSec",
+            "tradeTtlSec",
+            "tradeCooldownSec",
+            "debtTimerSec",
+            "matchClockStepCapSec",
+            "firstAuctionSec"
+          ],
+          "additionalProperties": false
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "rolePick",
+            "playing",
+            "finished"
+          ]
+        },
+        "seats": {
+          "minItems": 2,
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "seat": {
+                "type": "number",
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ]
+              },
+              "playerRef": {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^[\\x21-\\x7e]*$"
+              },
+              "role": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "builder",
+                      "negotiator",
+                      "auctioneer",
+                      "logist",
+                      "financier",
+                      "traveler"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "cash": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "position": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 31
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "surrendered",
+                  "bankrupt"
+                ]
+              },
+              "jail": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "turnsServed": {
+                        "type": "number",
+                        "enum": [
+                          0,
+                          1,
+                          2
+                        ]
+                      }
+                    },
+                    "required": [
+                      "turnsServed"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "jailPasses": {
+                "type": "number",
+                "enum": [
+                  0,
+                  1
+                ]
+              },
+              "upgradeDiscountToken": {
+                "type": "number",
+                "enum": [
+                  0,
+                  1
+                ]
+              },
+              "fairDiscountThisTurn": {
+                "type": "boolean"
+              },
+              "turnsTaken": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "skipTurns": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "doublesInTurn": {
+                "type": "number",
+                "enum": [
+                  0,
+                  1,
+                  2
+                ]
+              },
+              "zapasLeftMs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "seat",
+              "playerRef",
+              "role",
+              "cash",
+              "position",
+              "status",
+              "jail",
+              "jailPasses",
+              "upgradeDiscountToken",
+              "fairDiscountThisTurn",
+              "turnsTaken",
+              "skipTurns",
+              "doublesInTurn",
+              "zapasLeftMs"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "cells": {
+          "minItems": 32,
+          "maxItems": 32,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 31
+              },
+              "owner": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "enum": [
+                      0,
+                      1,
+                      2,
+                      3,
+                      4
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "level": {
+                "type": "number",
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3
+                ]
+              },
+              "mortgage": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "principal": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "feePaid": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "principal",
+                      "feePaid"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "builtAtGlobalTurn": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "index",
+              "owner",
+              "level",
+              "mortgage",
+              "builtAtGlobalTurn"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "turn": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "seat": {
+                  "type": "number",
+                  "enum": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
+                },
+                "phase": {
+                  "type": "string",
+                  "enum": [
+                    "preRoll",
+                    "awaitBuy",
+                    "postRoll",
+                    "ended"
+                  ]
+                },
+                "rollsThisTurn": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "lastRoll": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 6
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 6
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pendingExtraRoll": {
+                  "type": "boolean"
+                },
+                "turnId": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "seat",
+                "phase",
+                "rollsThisTurn",
+                "lastRoll",
+                "pendingExtraRoll",
+                "turnId"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "interrupts": {
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "auction"
+                  },
+                  "cell": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 31
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "declined",
+                      "timeout",
+                      "liquidation",
+                      "cardTrade"
+                    ]
+                  },
+                  "seller": {
+                    "type": "number",
+                    "enum": [
+                      0,
+                      1,
+                      2,
+                      3,
+                      4
+                    ]
+                  },
+                  "nominal": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "minBid": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "maxBid": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "high": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "seat": {
+                            "type": "number",
+                            "enum": [
+                              0,
+                              1,
+                              2,
+                              3,
+                              4
+                            ]
+                          },
+                          "bid": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "seat",
+                          "bid"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "passed": {
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "enum": [
+                        0,
+                        1,
+                        2,
+                        3,
+                        4
+                      ]
+                    }
+                  },
+                  "eligible": {
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "enum": [
+                        0,
+                        1,
+                        2,
+                        3,
+                        4
+                      ]
+                    }
+                  },
+                  "mortgaged": {
+                    "type": "boolean"
+                  },
+                  "proceedsTo": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "bank"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "liquidation"
+                          },
+                          "debtor": {
+                            "type": "number",
+                            "enum": [
+                              0,
+                              1,
+                              2,
+                              3,
+                              4
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "debtor"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "seller"
+                          },
+                          "seat": {
+                            "type": "number",
+                            "enum": [
+                              0,
+                              1,
+                              2,
+                              3,
+                              4
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "seat"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "cell",
+                  "reason",
+                  "nominal",
+                  "minBid",
+                  "maxBid",
+                  "high",
+                  "eligible",
+                  "mortgaged",
+                  "proceedsTo"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "debt"
+                  },
+                  "debtor": {
+                    "type": "number",
+                    "enum": [
+                      0,
+                      1,
+                      2,
+                      3,
+                      4
+                    ]
+                  },
+                  "creditor": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "bank"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "player"
+                          },
+                          "seat": {
+                            "type": "number",
+                            "enum": [
+                              0,
+                              1,
+                              2,
+                              3,
+                              4
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "seat"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "amount": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "cause": {
+                    "type": "string",
+                    "enum": [
+                      "rent",
+                      "tax",
+                      "card",
+                      "jailFine",
+                      "redeemFee",
+                      "globalPay"
+                    ]
+                  },
+                  "resume": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "postRoll"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "move"
+                          },
+                          "steps": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "steps"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "debtor",
+                  "creditor",
+                  "amount",
+                  "cause",
+                  "resume"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "liquidation"
+                  },
+                  "debtor": {
+                    "type": "number",
+                    "enum": [
+                      0,
+                      1,
+                      2,
+                      3,
+                      4
+                    ]
+                  },
+                  "creditor": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "bank"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "player"
+                          },
+                          "seat": {
+                            "type": "number",
+                            "enum": [
+                              0,
+                              1,
+                              2,
+                              3,
+                              4
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "seat"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "owedRemaining": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "queue": {
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 31
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "debtor",
+                  "creditor",
+                  "owedRemaining",
+                  "queue"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "trades": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^-?\\d+$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "openedBeforeLimit": {
+                "type": "boolean"
+              },
+              "from": {
+                "type": "number",
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ]
+              },
+              "to": {
+                "type": "number",
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ]
+              },
+              "give": {
+                "type": "object",
+                "properties": {
+                  "cash": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "cells": {
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 31
+                    }
+                  },
+                  "jailPass": {
+                    "type": "number",
+                    "enum": [
+                      0,
+                      1
+                    ]
+                  }
+                },
+                "required": [
+                  "cash",
+                  "cells",
+                  "jailPass"
+                ],
+                "additionalProperties": false
+              },
+              "get": {
+                "type": "object",
+                "properties": {
+                  "cash": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "cells": {
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 31
+                    }
+                  },
+                  "jailPass": {
+                    "type": "number",
+                    "enum": [
+                      0,
+                      1
+                    ]
+                  }
+                },
+                "required": [
+                  "cash",
+                  "cells",
+                  "jailPass"
+                ],
+                "additionalProperties": false
+              },
+              "createdSeq": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "ttlMs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "pausedWhileBlocked": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "openedBeforeLimit",
+              "from",
+              "to",
+              "give",
+              "get",
+              "createdSeq",
+              "ttlMs",
+              "pausedWhileBlocked"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "globalEvent": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "cardId": {
+                  "type": "string",
+                  "enum": [
+                    "G1",
+                    "G2",
+                    "G3",
+                    "G4",
+                    "G5",
+                    "G6"
+                  ]
+                },
+                "mod": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "infraRentMult"
+                        },
+                        "multBp": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "multBp"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "upgradePriceMult"
+                        },
+                        "multBp": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "multBp"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "propertyRentMult"
+                        },
+                        "multBp": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "multBp"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "drawnBy": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "enum": [
+                        0,
+                        1,
+                        2,
+                        3,
+                        4
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "expiresAtEndOfRound": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "cardId",
+                "mod",
+                "drawnBy",
+                "expiresAtEndOfRound"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "lastRound": {
+          "type": "boolean"
+        },
+        "lastRoundEnds": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "roundStart": {
+          "type": "boolean"
+        },
+        "emergency": {
+          "type": "boolean"
+        },
+        "pendingSurrenders": {
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "type": "number",
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        "deck": {
+          "type": "object",
+          "properties": {
+            "drawPile": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20
+            },
+            "discard": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20
+            }
+          },
+          "required": [
+            "drawPile",
+            "discard"
+          ],
+          "additionalProperties": false
+        },
+        "globalMiniDeck": {
+          "type": "object",
+          "properties": {
+            "drawPile": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20
+            },
+            "discard": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20
+            }
+          },
+          "required": [
+            "drawPile",
+            "discard"
+          ],
+          "additionalProperties": false
+        },
+        "globalsThisRound": {
+          "maxItems": 6,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6"
+            ]
+          }
+        },
+        "cardChoice": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "seat": {
+                  "type": "number",
+                  "enum": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
+                },
+                "cardId": {
+                  "type": "string",
+                  "pattern": "^(?:[1-9]|1[0-4]|G[1-6])$"
+                },
+                "disabled": {
+                  "maxItems": 2,
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "enum": [
+                      0,
+                      1
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "seat",
+                "cardId",
+                "disabled"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rolePick": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "offers": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "enum": [
+                      "0",
+                      "1",
+                      "2",
+                      "3",
+                      "4"
+                    ]
+                  },
+                  "additionalProperties": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "builder",
+                          "negotiator",
+                          "auctioneer",
+                          "logist",
+                          "financier",
+                          "traveler"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "builder",
+                          "negotiator",
+                          "auctioneer",
+                          "logist",
+                          "financier",
+                          "traveler"
+                        ]
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "picks": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "enum": [
+                      "0",
+                      "1",
+                      "2",
+                      "3",
+                      "4"
+                    ]
+                  },
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "builder",
+                          "negotiator",
+                          "auctioneer",
+                          "logist",
+                          "financier",
+                          "traveler"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "offers",
+                "picks"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "result": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "time",
+                    "lastStanding",
+                    "noHumans"
+                  ]
+                },
+                "ranking": {
+                  "maxItems": 5,
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "enum": [
+                      0,
+                      1,
+                      2,
+                      3,
+                      4
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "reason",
+                "ranking"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "globalTurn": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "pairTrades": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[0-4]-[0-4]$"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "tradeMoves": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^-?\\d+$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "number",
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ]
+              },
+              "to": {
+                "type": "number",
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ]
+              },
+              "round": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "round"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "eliminated": {
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "type": "number",
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              4
+            ]
+          }
+        }
+      },
+      "required": [
+        "seq",
+        "settings",
+        "status",
+        "seats",
+        "cells",
+        "turn",
+        "interrupts",
+        "trades",
+        "globalEvent",
+        "round",
+        "lastRound",
+        "lastRoundEnds",
+        "roundStart",
+        "emergency",
+        "pendingSurrenders",
+        "deck",
+        "globalMiniDeck",
+        "globalsThisRound",
+        "cardChoice",
+        "rolePick",
+        "result",
+        "globalTurn",
+        "pairTrades",
+        "tradeMoves",
+        "eliminated"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "type",
+    "state"
+  ],
+  "additionalProperties": false
+}

@@ -4,11 +4,107 @@
  * production: the deploy starts `main.ts`, which always uses the OS CSPRNG (AGENTS.md MUST: randomness only via
  * crypto.randomInt on the server).
  */
+import { createServer } from 'node:http';
+import type { Die } from '@rollisle/engine';
 import { MatchRoom } from './match-room.ts';
-import { scriptedRng } from './random.ts';
+import { rollDie, scriptedRng, type RoomRng } from './random.ts';
 import { nickRandom } from './auth/nick.ts';
 
 MatchRoom.rng = scriptedRng();
 // The same guest nick on every run («{noun 7} 0007»): the visual baselines show it.
 nickRandom.fn = (n) => Math.min(7, n - 1);
 await import('./main.ts');
+
+/**
+ * Scenario audit r5 group 7 H-1 (spec §25 З372): the scripted dice never bring a debt, so a client test can ask this
+ * e2e-only server, on 127.0.0.1 only, for one: POST /e2e/debt with a match id as the body sets that match, still in its first round, so that
+ * seat 0, on its turn before the roll, has 60 and the next roll (4 + 5) lands on a holding with three levels. The
+ * rent (288) is then a real debt reached by the rules from the roll on, with holdings of its own to mortgage. The
+ * state is changed in place, outside the journal: nothing here is ever started by the deploy (`main.ts`).
+ */
+interface Hooked {
+  readonly roomId: string;
+  readonly match: {
+    state: {
+      readonly round: number;
+      readonly status: string;
+    };
+    current: E2eState;
+    rng: RoomRng;
+  } | null;
+  afterChange(batches: readonly unknown[]): void;
+}
+interface E2eState {
+  cells: {
+    owner: number | null;
+    level: number;
+    mortgage: unknown;
+    builtAtGlobalTurn: number | null;
+  }[];
+  seats: { seat: number; cash: number; position: number; doublesInTurn: number; jail: unknown }[];
+  interrupts: unknown[];
+  cardChoice: unknown;
+  globalTurn: number;
+  turn: unknown;
+}
+
+function debtScenario(matchId: string): string {
+  const room = ([...MatchRoom.live] as unknown as Hooked[]).find((r) => r.roomId === matchId);
+  const match = room?.match ?? null;
+  if (room === undefined || match === null) return `no match ${matchId}`;
+  if (match.state.status !== 'playing' || match.state.round !== 1) return 'not in its first round';
+  const s = structuredClone(match.current);
+  const own: Record<number, [number, number]> = {
+    9: [0, 0],
+    10: [0, 0],
+    5: [0, 0],
+    1: [0, 0],
+    13: [1, 3],
+    14: [1, 2],
+    15: [1, 2],
+  };
+  for (const [cell, [owner, level]] of Object.entries(own)) {
+    const c = s.cells[Number(cell)];
+    if (c === undefined) return `no cell ${cell}`;
+    Object.assign(c, { owner, level, mortgage: null, builtAtGlobalTurn: level > 0 ? 0 : null });
+  }
+  s.interrupts = [];
+  s.cardChoice = null;
+  s.globalTurn += 1;
+  s.turn = {
+    seat: 0,
+    phase: 'preRoll',
+    rollsThisTurn: 0,
+    lastRoll: null,
+    pendingExtraRoll: false,
+    turnId: s.globalTurn,
+  };
+  for (const seat of s.seats) {
+    seat.doublesInTurn = 0;
+    if (seat.seat === 0) Object.assign(seat, { cash: 60, position: 4, jail: null });
+  }
+  match.current = s;
+  const dice = [4, 5];
+  const rng = MatchRoom.rng;
+  match.rng = {
+    int: (n) => rng.int(n),
+    die: () => (dice.shift() as Die | undefined) ?? rollDie(rng),
+  };
+  room.afterChange([]);
+  return 'ok';
+}
+
+const hookPort = Number(process.env['PORT'] || 2567) + 1000;
+createServer((req, res) => {
+  let body = '';
+  req.on('data', (chunk: Buffer) => (body += chunk.toString()));
+  req.on('end', () => {
+    const ok = req.method === 'POST' && req.url === '/e2e/debt';
+    const out = ok ? debtScenario(body.trim()) : 'not found';
+    res.writeHead(ok && out === 'ok' ? 200 : ok ? 409 : 404, { 'content-type': 'text/plain' });
+    res.end(out);
+  });
+})
+  // A taken port leaves the game server running: only the debt tests need the hook.
+  .on('error', (e) => console.warn(`e2e hook off: ${e.message}`))
+  .listen(hookPort, '127.0.0.1');

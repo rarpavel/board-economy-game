@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "slow"
+    },
+    "seats": {
+      "maxItems": 5,
+      "type": "array",
+      "items": {
+        "type": "number",
+        "enum": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      }
+    }
+  },
+  "required": [
+    "type",
+    "seats"
+  ],
+  "additionalProperties": false
+}

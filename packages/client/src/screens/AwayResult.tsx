@@ -21,9 +21,21 @@ export interface AwayResultProps {
    * again) asks again: a hub that came up without the network asked while nothing could answer.
    */
   readonly recheck?: string | null;
+  /** Scenario audit r5 g3 H-1 (З386): a count that grows when «Повернутися в партію» found the match over. */
+  readonly again?: number;
+  /**
+   * Scenario audit r5 g3 L-1 (З389): «Твоя партія ще триває» is on the hub. A result of an earlier match beside it read
+   * as «партію завершено» about the match in play; it waits until the card goes.
+   */
+  readonly hidden?: boolean;
 }
 
-export function AwayResult({ fetchFn = fetch, recheck = null }: AwayResultProps) {
+export function AwayResult({
+  fetchFn = fetch,
+  recheck = null,
+  again = 0,
+  hidden = false,
+}: AwayResultProps) {
   const { t } = useI18n();
   const [result, setResult] = useState<LastResult | null>(null);
   const [asks, setAsks] = useState(0);
@@ -55,9 +67,9 @@ export function AwayResult({ fetchFn = fetch, recheck = null }: AwayResultProps)
     return () => {
       live = false;
     };
-  }, [fetchFn, recheck, asks]);
+  }, [fetchFn, recheck, asks, again, hidden]);
 
-  if (result === null) return null;
+  if (result === null || hidden) return null;
   return (
     <section
       className="rl-card play-option"

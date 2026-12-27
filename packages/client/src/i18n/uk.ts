@@ -160,6 +160,10 @@ export const uk = {
   'ui.room.seats': 'Місця',
   'ui.room.limit': 'Годинник партії',
   'ui.room.clockMoved': 'Годинник партії тепер {limit} хв',
+  'ui.room.startAwayAsk': "Не на зв'язку: {nicks}",
+  'ui.room.startAwayWhy':
+    'Якщо почати зараз, поки їх немає, за них гратиме бот. Повернувшись, вони сядуть на своє місце',
+  'ui.room.startWait': 'Зачекати',
   'ui.room.linkAsk': 'Перейти до кімнати друга?',
   'ui.room.linkAskWhy': 'У твоїй кімнаті вже хтось чекає. Якщо перейдеш, ти з неї вийдеш',
   'ui.room.linkGo': 'Перейти',
@@ -724,6 +728,7 @@ export const uk = {
   'ui.turn.rollAgain': 'Кинути ще',
   'ui.turn.buy': 'Купити за {amount}',
   'ui.turn.toAuction': 'Не купувати',
+  'ui.turn.toAuctionWhy': 'Тоді клітинка піде на аукціон',
   'ui.turn.buyShort': 'Бракує {amount} · Заставити або продати',
   'ui.turn.end': 'Завершити хід',
   'ui.turn.autoEnd': 'Хід завершується',
@@ -962,6 +967,7 @@ export const uk = {
   // texts-v1 §4.1, §4.27: first launch (#94)
   'onb.lang.title': 'Мова гри',
   'onb.roomWaits': 'Друг чекає тебе в кімнаті. Ще кілька кроків',
+  'onb.callWaits': 'Друг кличе тебе в гру. Ще кілька кроків',
   'onb.lang.hint': 'Обери мову, щоб продовжити',
   'onb.age.title': 'Місяць і рік народження',
   'onb.age.why': 'Щоб налаштувати гру під твій вік',
@@ -994,7 +1000,8 @@ export const uk = {
   'ui.settings.transfer.rate': 'Забагато кодів, спробуй за 10 хв',
   'onb.claim.open': 'Переношу гру зі старого пристрою',
   'onb.claim.title': 'Код переносу зі старого пристрою',
-  'onb.claim.where': 'Код показує старий пристрій: Налаштування, унизу «Перейти на інший пристрій»',
+  'onb.claim.where':
+    'Код показує старий пристрій: «Перейти на інший пристрій» у Меню партії або внизу Налаштувань',
   'onb.claim.code': 'Код переносу',
   'onb.claim.submit': 'Перенести сюди',
   'onb.claim.notFound':

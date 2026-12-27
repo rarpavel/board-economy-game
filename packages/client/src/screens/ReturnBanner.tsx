@@ -20,10 +20,20 @@ export interface ReturnBannerProps {
   readonly fetchFn?: typeof fetch;
   /** Tests shorten it. */
   readonly retryMs?: number;
+  /**
+   * Scenario audit r5 g3 H-1 (З386): a tap on the card that did not lead into the room (the match ended meanwhile).
+   * The card asks the server again by itself; the hub asks for the away result.
+   */
+  readonly onReturnFailed?: () => void;
+  /** З386: how often the card asks again while it shows, so a match that ended takes it away. Tests shorten it. */
+  readonly pollMs?: number;
 }
 
 /** Network audit r2 N4: how often the hub asks again while the server gives no answer. */
 export const RETRY_MS = 10_000;
+
+/** З386: how often a shown card asks whether the match still holds the seat. */
+export const POLL_MS = 30_000;
 
 export function ReturnBanner({
   onReturn,
@@ -32,6 +42,8 @@ export function ReturnBanner({
   onShown,
   fetchFn = fetch,
   retryMs = RETRY_MS,
+  onReturnFailed,
+  pollMs = POLL_MS,
 }: ReturnBannerProps) {
   const { t } = useI18n();
   const [target, setTarget] = useState<MyReturn | null>(null);
@@ -95,6 +107,25 @@ export function ReturnBanner({
   }, [load]);
 
   const shown = target !== null;
+
+  // З386: while the card shows, the match may end without this player (friends finished, the results closed).
+  useEffect(() => {
+    if (!shown) return;
+    const id = window.setInterval(() => void load(), pollMs);
+    return () => window.clearInterval(id);
+  }, [shown, load, pollMs]);
+
+  // З386: a tap that ends with the hub still here (busy back to false) did not get into the room: ask again at once,
+  // so a match that ended takes the card away instead of leaving a button that does nothing.
+  const tapped = useRef(false);
+  const failed = useRef(onReturnFailed);
+  failed.current = onReturnFailed;
+  useEffect(() => {
+    if (busy || !tapped.current) return;
+    tapped.current = false;
+    void load();
+    failed.current?.();
+  }, [busy, load]);
   useEffect(() => {
     onShown?.(shown);
     return () => onShown?.(false);
@@ -111,7 +142,9 @@ export function ReturnBanner({
           variant="primary"
           aria-disabled={busy}
           onClick={() => {
-            if (!busy) onReturn(target.matchId);
+            if (busy) return;
+            tapped.current = true;
+            onReturn(target.matchId);
           }}
         >
           {t(waiting ? 'ui.hub.returnWaitingGo' : 'ui.hub.returnGo')}
