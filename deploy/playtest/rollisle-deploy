@@ -240,7 +240,7 @@ finish() { # finish <tag>: the version is running
     "$STATE_DIR/urgent" "$STATE_DIR/defer-alerted" "$APP_DIR/compose.yml.prev"
 }
 
-# The new version in the free slot; the old slot drains (ADR 0009).
+# The new version in the free slot; the old slot drains (ADR 0009), or with `urgent` stops.
 roll() {
   local tag=$1 slot new old_id since waited urgent=''
   [ ! -f "$STATE_DIR/urgent" ] || urgent=1 # finish() removes the file
@@ -374,6 +374,14 @@ apply() {
     # `reroll`: the same version again in the other slot, e.g. for a changed server environment.
     roll "$tag"
   else
+    # `--now` for the version that already runs (an earlier plain rollback went green): the other slot may still hold
+    # matches on the version it replaced. Stopped, they resume on this one (tech-lead audit r4 M3).
+    local other
+    other=$(other_slot "$(read_state active-slot)")
+    if [ -f "$STATE_DIR/urgent" ] && [ -n "$(container "server-$other" running)" ]; then
+      echo "urgent: $tag already runs; stopping server-$other (its matches are saved and resume on $tag)"
+      compose stop "server-$other" > /dev/null
+    fi
     finish "$tag"
   fi
 }
