@@ -84,5 +84,6 @@ describe('loginEmailFromEnv', () => {
     expect(real).toBe(false);
     await sender?.('a@example.com', '654321', 'sign-in');
     expect(lines.join('\n')).toContain('654321');
+    expect(devCodes.last('a@example.com')).toBe('654321');
   });
 });
