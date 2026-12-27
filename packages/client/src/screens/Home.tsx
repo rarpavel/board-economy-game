@@ -534,6 +534,10 @@ export function Home({
       });
     }
   };
+  const toCode = (): void => {
+    codeInput.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    codeInput.current?.focus({ preventScroll: true });
+  };
   // Menus clarity audit r1 M1: the subtitle names both ways the sheet offers, not the last one (after a match with
   // friends the hub read as «two buttons about friends and none to play alone»).
   const summary = t('ui.hub.playSub');
@@ -542,6 +546,16 @@ export function Home({
       <HubStage still={still} />
       <aside className="hub-side" aria-labelledby="hub-how">
         <h1 id="hub-how">{t('ui.hub.howPlay')}</h1>
+        {/* Scenario audit r3 g1 M-2: on a laptop window (1366×657) the code field is below the panel's edge; this goes
+            there, as the phone's «Ввести код» tile does. */}
+        <Button
+          variant="text"
+          className="hub-side-code"
+          data-testid="hub-side-code"
+          onClick={toCode}
+        >
+          {t('ui.hub.enterCode')}
+        </Button>
         {modes}
       </aside>
     </>

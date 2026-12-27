@@ -387,6 +387,9 @@
     margin: 0;
     font: var(--text-display);
   }
+  .hub-side-code {
+    align-self: flex-start;
+  }
 
   /* #93 hub (M01, M02): brand mark, then the two ways to play as cards. */
   .home .wordmark {
