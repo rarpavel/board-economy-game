@@ -171,11 +171,15 @@ for (const size of SIZES)
                   // The room's own end line lasts about 2 s (D114): one read, with the event line, the tighter case.
                   if (await host.getByTestId('auto-end').isVisible()) {
                     await eventLine(host, true);
-                    expect(
-                      await blocked(host, ['[data-e2e=end]']),
-                      `${label} end of the turn`,
-                    ).toEqual([]);
+                    const hidden = await blocked(host, ['[data-e2e=end]']);
                     await eventLine(host, false);
+                    // The line can end (and leave the page) between the check above and this read: then the room
+                    // has ended the turn as it says, and there is nothing left to see (CI, PR 894).
+                    const gone =
+                      hidden.length === 1 &&
+                      hidden[0] === '[data-e2e=end]: not shown' &&
+                      !(await host.getByTestId('auto-end').isVisible());
+                    if (!gone) expect(hidden, `${label} end of the turn`).toEqual([]);
                   } else {
                     await expectInView(host, `${label} end of the turn`, ['[data-e2e=end]']);
                   }
