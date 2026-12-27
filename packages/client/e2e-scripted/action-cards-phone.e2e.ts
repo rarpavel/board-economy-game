@@ -273,16 +273,20 @@ test('a room of two on 360×640 phones: the friend’s auction, an offer, an eve
           continue;
         }
         // The host's first holding goes to the friend before the host's next roll: the friend's incoming card, in
-        // the host's turn.
+        // the host's turn. «Кинути» stays on screen, pressed down (`data-sent`), while the board plays a roll already
+        // sent; only a roll not yet sent is «before the roll» (a landing auction would hide the dock and queue the draft).
+        const roll = host.getByRole('button', { name: 'Кинути', exact: true });
         if (
           p === host &&
           bought &&
           !offered &&
-          (await host.getByRole('button', { name: 'Кинути', exact: true }).isVisible())
+          (await roll.isVisible()) &&
+          (await roll.getAttribute('data-sent').catch(() => 'gone')) === null
         ) {
           if (await host.getByRole('button', { name: 'Обмін', exact: true }).isVisible()) {
             await host.getByRole('button', { name: 'Обмін', exact: true }).click();
             const draft = host.getByTestId('trade-draft');
+            await expect(draft).toBeVisible(SETTLED);
             const holdings = draft.getByRole('group', { name: 'Даєш' }).locator('[data-cell]');
             if ((await holdings.count()) > 0) {
               await holdings.first().click();
